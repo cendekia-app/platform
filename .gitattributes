@@ -1,0 +1,19 @@
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.woff2 binary
+*.ttf binary
+*.woff binary
+*.gif binary
+*.pdf binary
+*.zip binary
+
+# Generated files: collapse in diffs and exclude from language stats
+pnpm-lock.yaml linguist-generated=true -diff
+go.sum linguist-generated=true
+**/*_gen.go linguist-generated=true
+**/routeTree.gen.ts linguist-generated=true
