@@ -398,14 +398,15 @@ during the current sprint, so each sprint starts with ready stories.
 
 #### GitHub setup
 
-- Repository `cendekia-app/platform`; Project **Cendekia delivery** (organisation project 2). Fields:
+- Repository `cendekia-app/platform`; Project **Cendekia delivery** (organisation project 2). Priority, Effort,
+  Start date and Target date are organisation issue fields, so they show on the issue itself too. Fields:
   - Status: Backlog (planned), Ready (dependencies merged), In progress (on a branch), In review (PR open), Blocked
     (waits on an outside input or Fariz), Done (merged and verified).
   - Priority: Urgent (critical path of the release), High (needed for the release), Medium, Low. Pilot contract
     stories are Urgent and other Pilot stories High; v0.3.0–v0.5.0 Medium; later releases Low.
   - Effort: Low (under a day, story size S), Medium (one PR, M), High (several PRs or unknowns, L, XL and epics).
   - Iteration: one-week sprints starting Monday.
-  - Risk (Lane 3 work): Correctness, Security, Money, Tenancy, Provider failure, Performance, Cost, Compliance.
+  - Risk (issues labelled `safety`): Correctness, Security, Money, Tenancy, Provider failure, Performance, Cost, Compliance.
   - Workstream: Foundation, Persistence, Identity, Core data, Ledger, Finance, Academic, Engagement, API, Surfaces,
     Platform, Quality, Growth.
   - The release is the issue's milestone; parent issue and sub-issue progress come from the epic links.
@@ -416,10 +417,16 @@ during the current sprint, so each sprint starts with ready stories.
   merged, item closed, auto-close issue. They keep Status in step with issues and PRs; check their target status in
   the project's Workflows settings before changing the Status options.
 - One milestone per release (`v0.2.0 Savings live at the Pilot`); due dates are set from measured velocity.
-- Epics use the issue type Feature and the label `type:epic`; stories use Task and `type:story`, linked as sub-issues
-  of their epic, with "blocked by" links from the spec's Depends on column.
-- Labels: `module:<name>`, `engine:ledger`, `area:<backend|web|admin|packages|infra|ci|docs|tools|mobile>`, `contract`,
-  `pilot`, `size:<s|m|l|xl>`, `lane:<2|3>`, `blocked`.
+- Epics use the issue type Feature and stories use Task, linked as sub-issues of their epic, with GitHub "blocked by"
+  links from the spec's Depends on column.
+- Labels stay few; the rest is structure: issue type for epic or story, Effort for size, the milestone for the
+  release, "blocked by" for blocking. The labels, defined in `.github/labels.yml`:
+  - Kind: `bug`, `feature`, `debt`, `security`, `breaking`, `dependencies` (release notes group by these).
+  - Risk: `safety` (money, sign-in, children's data or the tenant boundary; Lane 3, the owner reviews) and `contract`
+    (a contract story that unblocks backend and web).
+  - Severity, for bugs: `sev1`, `sev2`, `sev3`.
+  - Area: `area:<backend|web|admin|mobile|packages|infra|ci|docs|tools>`, set on pull requests from the changed paths.
+  - Triage: `needs-triage`, `good first issue`, `help wanted`, `question`, `duplicate`, `wontfix`.
 
 #### Epics and their specs
 
