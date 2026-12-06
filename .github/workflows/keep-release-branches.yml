@@ -1,0 +1,33 @@
+# The repository deletes a pull request's branch when it merges. A release pull request's head is `develop` or
+# `staging`, which must live on, so this puts the branch back at the merged commit. Branch protection would prevent
+# the deletion, but it needs a paid plan for private repositories (ADR 0016). Skipped, without a billed minute, for
+# every other pull request.
+name: keep-release-branches
+on:
+  pull_request:
+    types: [closed]
+
+permissions: {}
+
+jobs:
+  restore:
+    name: Restore the release branch
+    if: github.event.pull_request.merged && contains(fromJSON('["develop","staging"]'), github.event.pull_request.head.ref) && !github.event.pull_request.head.repo.fork
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # recreate the branch ref
+    steps:
+      - name: Recreate the branch at the merged head if it was deleted
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if gh api "repos/$REPO/git/ref/heads/$BRANCH" --silent 2>/dev/null; then
+            echo "$BRANCH still exists"
+          else
+            gh api "repos/$REPO/git/refs" -f ref="refs/heads/$BRANCH" -f sha="$SHA" --silent
+            echo "restored $BRANCH at $SHA"
+          fi

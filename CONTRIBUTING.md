@@ -15,6 +15,8 @@
 - When the last sub-issue of an epic closes, the `close-parent` workflow closes the epic, and the project marks it
   Done. New sub-issues join the project by themselves.
 - Area and kind labels are added to the PR from its paths and branch name.
+- A merged PR's branch is deleted. The `keep-release-branches` workflow puts `develop` or `staging` back when a
+  release PR merges.
 
 ## Releases
 
