@@ -1,0 +1,44 @@
+# Glossary
+
+Terms the code and docs use with one meaning. Product terms are in [PRD.md](PRD.md).
+
+| Term                   | Meaning                                                                                                                                                                                       |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Foundation**         | Yayasan: the legal body that runs one or more institutions. Owned by `org`.                                                                                                                   |
+| **Unit**               | Satuan pendidikan: one school (a TK, MI or MTs) with its own NPSN. The tenant: every tenant row carries `unit_id`.                                                                            |
+| **Subject**            | The signed-in account: Cendekia's `AccountID`, mapped from the Clerk user by `auth` (spec 0003). Read with `tenancy.SubjectFrom`.                                                             |
+| **Membership**         | That a subject belongs to a unit, writing or read-only (a foundation board member reads, never writes). Owned by `access`.                                                                    |
+| **Scope**              | What one request may do: its subject, the unit it acts on, and whether it may write. Decided from memberships by the `tenancy.Resolver`; enforced by row-level security (`db.InTenantBatch`). |
+| **Module**             | A backend package under `modules/` with a `module.go`: its own schema, routes and layers. Not the product's paid modules, which `entitlement` switches on.                                    |
+| **Manifest**           | A module's name, kind (platform, foundation, daily, pack) and the modules it requires. Each module boots in tests with only those.                                                            |
+| **Contract**           | A module's `contract.go` and `events.go`: the only code another module may use. Plain types, so an HTTP client could implement it.                                                            |
+| **Outbox**             | A module's table of events written in the same transaction as the change. The worker's relay delivers them, at least once.                                                                    |
+| **Inbox**              | A consuming module's record of events it has handled (`event.Once`), so a redelivered event is skipped.                                                                                       |
+| **Institution**        | The organisation within a foundation that groups one or more school units. Owned by `org`.                                                                                                    |
+| **Class group**        | Rombel: the students taught together in a school year, with a dated homeroom assignment.                                                                                                      |
+| **Entitlement**        | A unit’s right to use a module on a given day. The `core` key covers foundation-kind modules.                                                                                                 |
+| **Support grant**      | A time-limited school authorisation for Cendekia staff to read or write within one unit. Owned by `access`.                                                                                   |
+| **Console scope**      | The context for Cendekia staff operations. It has no current tenant and uses policies for the console role.                                                                                   |
+| **Working day**        | For support and incident targets, Monday to Friday in Asia/Jakarta, excluding national holidays and joint leave.                                                                              |
+| **Posting date**       | The school business date of a journal. When today is locked, the posting calendar selects the next school day.                                                                                |
+| **Custody account**    | A ledger account for cash held by a staff member, in the unit safe, or in a bank account.                                                                                                     |
+| **Handover**           | Serah terima: the transfer of cash from a staff holder to the unit safe, verified by a count.                                                                                                 |
+| **Day close**          | Tutup kas harian: the counted and locked record of a unit’s cash for one posting date.                                                                                                        |
+| **Maker-checker**      | A control that requires a second authorised person to approve a proposed change.                                                                                                              |
+| **Journal**            | One ledger record containing balanced debit and credit postings for a transaction.                                                                                                            |
+| **Reversal**           | A new journal that negates an earlier journal while preserving the original.                                                                                                                  |
+| **Dormant account**    | An active savings account with no movement for the threshold set by the unit.                                                                                                                 |
+| **Completeness**       | The share of submitted student or class group records recorded by the school, measured by match key.                                                                                          |
+| **Guardian authority** | Verified legal authority to act for a specific child, with evidence and a validity period.                                                                                                    |
+| **Consent decision**   | A child-specific decision by a verified guardian for one processing purpose and notice version.                                                                                               |
+| **PSE**                | Penyelenggara Sistem Elektronik, the operator of an electronic system.                                                                                                                        |
+| **DPO**                | Data protection officer or other designated protection function. Applicability is assessed for each responsible party.                                                                        |
+| **JRA**                | Jadwal Retensi Arsip, an archival retention schedule by record class.                                                                                                                         |
+| **Legal hold**         | An authorised suspension of disposal for a record relevant to an obligation or case.                                                                                                          |
+| **NPSN**               | Eight-character national education unit number issued by the education authority.                                                                                                             |
+| **NSM**                | Twelve-digit madrasah statistics number issued by Kemenag.                                                                                                                                    |
+| **NISN**               | Ten-digit national pupil number, verified separately against the education authority’s record.                                                                                                |
+| **NIK**                | Sixteen-digit population identity number issued by Dukcapil.                                                                                                                                  |
+| **NUPTK**              | Sixteen-digit national identifier for educators and education staff.                                                                                                                          |
+| **NIP**                | Eighteen-digit civil servant employee number, verified against the BKN record.                                                                                                                |
+| **NKK**                | Sixteen-digit Dukcapil family-card number identifying a household. Outside the Pilot roster.                                                                                                  |

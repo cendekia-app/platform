@@ -1,0 +1,27 @@
+# Runbooks
+
+A runbook is a step-by-step procedure for operating Cendekia: something to do under pressure, at 2 a.m., by someone
+who did not build the system. It says what to run and how to tell that it worked, not why the system is designed
+that way (that is in the [ADRs](../adrs/README.md) and [specs](../specs/README.md)).
+
+## When to write one
+
+- Every alert that can page someone links to a runbook.
+- Every routine operation that touches production: deploys, migrations, backups and restores, rotating secrets,
+  quota changes.
+- After an incident, for any step that had to be worked out on the spot.
+
+## How
+
+1. Copy [template.md](template.md) to `short-title.md` (named after the task, for example `restore-from-backup.md`).
+2. Use exact commands with placeholders in `<angle-brackets>`, and say which environment each step targets.
+3. Every step that changes something has a check that proves it worked, and the runbook ends with a rollback.
+4. Test it in staging before it is merged, and record the date under "Last tested". Update it whenever a step turns
+   out to be wrong; a runbook that is out of date is worse than none.
+
+Never put secrets, real personal data, or customer names in a runbook; refer to where the secret lives instead.
+
+## Index
+
+| Runbook | Purpose | Last tested |
+| ------- | ------- | ----------- |
