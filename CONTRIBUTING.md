@@ -1,0 +1,79 @@
+# Contributing
+
+## Workflow
+
+1. Branch off `main` with a kind prefix: `feat/`, `fix/`, `sec/`, `debt/`, `chore/`, `docs/` (for example `feat/finance-collective-deposit`). The prefix and the changed paths label the pull request automatically (`.github/labeler.yml`).
+2. Make small, logical commits. The `pre-commit` hook formats and lints staged files and scans them for secrets, typos, and workflow or Dockerfile problems (install the tools with `mise install`).
+3. Push. The `pre-push` hook runs knip and `nx affected` lint, typecheck and test, so failures show up locally instead of costing CI minutes.
+4. Open a PR against `main`, as a draft while you iterate: drafts are not checked. Mark it ready for review to start CI. The PR title follows Conventional Commits because it becomes the commit message on squash merge.
+5. CI must be green: the single required `ci` check in `.github/workflows/ci.yml` runs only the checks your changes touch (format, lint, knip, typecheck, unit/integration/e2e tests, build, OpenAPI lint, govulncheck, image scan, OpenTofu validation, secret scan, workflow audit, Dockerfile lint, spelling). [ADR 0016](docs/adrs/0016-ci-and-dependencies.md) lists when each check runs. Merge only when `ci` is green and the branch is up to date with `main`: the merge itself is not re-checked, and on the current GitHub plan nothing enforces this for you.
+
+## Issues and labels
+
+Open issues from the forms: Bug report, Feature, Task, Technical debt, or Security issue (team only). Vulnerabilities
+from outside the team go through a private security advisory (`SECURITY.md`). Labels are defined in
+`.github/labels.yml` and synced by the `labels` workflow; add or rename a label there, never in the GitHub UI.
+
+## Language
+
+Everything in the repository is written in English: code, identifiers, comments, commit messages, docs, ADRs, test names, and CI output. Indonesian is used only for product content that users see, such as UI copy, message catalogs, and API problem titles.
+
+## Commit messages
+
+Use [Conventional Commits](https://www.conventionalcommits.org/):
+
+```
+<type>(<scope>): <lowercase subject>
+
+<optional body: why, not what>
+```
+
+| Type       | For                                |
+| ---------- | ---------------------------------- |
+| `feat`     | A new feature                      |
+| `fix`      | A bug fix                          |
+| `refactor` | A code change that keeps behavior  |
+| `perf`     | A performance improvement          |
+| `test`     | Adding or fixing tests             |
+| `docs`     | Documentation                      |
+| `build`    | Build system, dependencies, Docker |
+| `ci`       | CI configuration                   |
+| `chore`    | Other routine work                 |
+| `style`    | Formatting with no logic change    |
+| `revert`   | Reverting a commit                 |
+
+Scope: an Nx project name (`backend`, `web`, `admin`, `ui`, `api-client`, `contracts`, `i18n`, `core`, `observability`, `config`, `tools`), a backend module name (`finance`, `org`, `auth`, ...), or a repo area (`infra`, `ci`, `deps`, `docs`, `repo`). Mark breaking changes with `!` (`feat(backend)!: ...`) and explain them in a `BREAKING CHANGE:` footer.
+
+## Adding a backend module
+
+```sh
+pnpm new:module attendance --description="owns daily attendance records and their corrections"
+```
+
+The generator writes `module.go` (with its manifest: `--kind=platform|foundation|daily|pack`, default daily) and adds
+the module to `apps/backend/modules/catalog.go`; nothing else exists until it is needed. Other modules call it only
+through `contract.go` and `events.go`. Add resources with `pnpm new:resource <name> --module=attendance` and tables with
+`pnpm new:migration "<what>" --module=attendance --table=<table>`. `pnpm nx run backend:lint` runs `modcheck` to verify the
+module shape and import boundaries.
+
+## Changing an API
+
+1. Change the Huma operation and its request and response types in `internal/adapters/http/` of
+   `apps/backend/modules/<module>/`.
+2. `pnpm gen` regenerates the sqlc queries, each module's `openapi.yaml` and the TypeScript client (orval).
+3. Fix what no longer type-checks in the web app; the generated hooks (`api-client`) and zod schemas (`contracts`) follow the Go types.
+4. `openapi.yaml` and `*_gen.go` are committed; CI fails when they differ from what the code generates.
+
+## Changing the database
+
+- Add a migration in the module's `migrations/NNNN_description.sql`, with `-- +goose Up` and `-- +goose Down`.
+- Every table holding tenant data has a `unit_id` column, `ENABLE` and `FORCE ROW LEVEL SECURITY`, a tenant policy calling `tenancy.current_unit()` (see ADR 0006) and a grant to `cendekia_app`.
+- No foreign keys or joins across schemas. Read another module's data through its `contract.go` or its events; `modcheck` rejects SQL that names another module's schema.
+
+## UI copy
+
+All UI copy is plain, direct Indonesian with no decorative filler. Messages live in `packages/i18n/src/locales/<locale>/<namespace>.json` (Paraglide), with `id` as the base locale.
+
+## Architecture decisions
+
+Record new decisions as ADRs in `docs/adrs/` using the template. Claude may write ADRs with status Proposed; only the repository owner changes them to Accepted.
