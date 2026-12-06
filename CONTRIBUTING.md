@@ -2,11 +2,28 @@
 
 ## Workflow
 
-1. Branch off `main` with a kind prefix: `feat/`, `fix/`, `sec/`, `debt/`, `chore/`, `docs/` (for example `feat/finance-collective-deposit`). The prefix and the changed paths label the pull request automatically (`.github/labeler.yml`).
+1. Pick a Ready story from the delivery project and start its branch from the issue, so the branch, the pull request and the issue stay linked: `gh issue develop <number> --base develop --name feat/finance-collective-deposit --checkout` (or "Create a branch" on the issue). Branch off `develop`, the default branch, with a kind prefix: `feat/`, `fix/`, `sec/`, `debt/`, `chore/`, `docs/`. The prefix and the changed paths label the pull request automatically (`.github/labeler.yml`).
 2. Make small, logical commits. The `pre-commit` hook formats and lints staged files and scans them for secrets, typos, and workflow or Dockerfile problems (install the tools with `mise install`).
 3. Push. The `pre-push` hook runs knip and `nx affected` lint, typecheck and test, so failures show up locally instead of costing CI minutes.
-4. Open a PR against `main`, as a draft while you iterate: drafts are not checked. Mark it ready for review to start CI. The PR title follows Conventional Commits because it becomes the commit message on squash merge.
-5. CI must be green: the single required `ci` check in `.github/workflows/ci.yml` runs only the checks your changes touch (format, lint, knip, typecheck, unit/integration/e2e tests, build, OpenAPI lint, govulncheck, image scan, OpenTofu validation, secret scan, workflow audit, Dockerfile lint, spelling). [ADR 0016](docs/adrs/0016-ci-and-dependencies.md) lists when each check runs. Merge only when `ci` is green and the branch is up to date with `main`: the merge itself is not re-checked, and on the current GitHub plan nothing enforces this for you.
+4. Open a PR against `develop`, as a draft while you iterate: drafts are not checked. Mark it ready for review to start CI. The PR title follows Conventional Commits because it becomes the commit message on squash merge. Name every issue the PR finishes with a closing keyword, one per issue: `Closes #12, closes #13`. Keep one story per PR where you can; a PR may close several small stories of the same epic. For work that builds on an unmerged PR, stack the branch on it and open the PR against that branch, then merge the stack bottom first, changing each next PR's base to `develop` before merging it: closing keywords act only on merges into `develop`.
+5. CI must be green: the single required `ci` check in `.github/workflows/ci.yml` runs only the checks your changes touch (format, lint, knip, typecheck, unit/integration/e2e tests, build, OpenAPI lint, govulncheck, image scan, OpenTofu validation, secret scan, workflow audit, Dockerfile lint, spelling). [ADR 0016](docs/adrs/0016-ci-and-dependencies.md) lists when each check runs. Merge only when `ci` is green and the branch is up to date with its base: the merge itself is not re-checked, and on the current GitHub plan nothing enforces this for you.
+
+## What happens automatically
+
+- Merging a PR into `develop` closes every issue it names with `Closes #n`; the delivery project moves the PR's
+  issues to In review when the PR is linked and to Done when they close.
+- When the last sub-issue of an epic closes, the `close-parent` workflow closes the epic, and the project marks it
+  Done. New sub-issues join the project by themselves.
+- Area and kind labels are added to the PR from its paths and branch name.
+- A merged PR's branch is deleted. The `keep-release-branches` workflow puts `develop` or `staging` back when a
+  release PR merges.
+
+## Releases
+
+`develop` holds merged work, `staging` what runs on staging, and `main` what runs in production. A release is a PR
+from `develop` to `staging`, then from `staging` to `main`, each merged with a merge commit (not squash) so the three
+branches keep one history; the tag `vX.Y.Z` goes on `main`. A hotfix branches from `main`, merges into `main`, and
+is then merged into `develop`.
 
 ## Issues and labels
 

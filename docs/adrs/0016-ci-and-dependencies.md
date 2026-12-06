@@ -18,13 +18,13 @@ request costs a CI run.
   changed: `.github/scripts/changes.sh` maps changed paths to the backend, image and infra areas (table-tested in
   `changes_test.sh`), and `nx affected` selects the web projects. A change to CI itself, the setup action or the tool
   versions selects everything.
-- **When it runs:** pull requests that are ready for review (drafts are skipped), a weekly run on `main`, and by
-  hand. The weekly and manual runs check everything and warm the caches for later pull requests. Merges to `main`
-  are not re-checked: a pull request is merged only when `ci` is green and the branch is up to date with `main`, so
+- **When it runs:** pull requests that are ready for review (drafts are skipped), a weekly run on the default branch
+  (`develop`), and by hand. The weekly and manual runs check everything and warm the caches for later pull requests. Merges are not
+  re-checked: a pull request is merged only when `ci` is green and the branch is up to date with its base, so
   the last pull request run already checked the merged tree.
 - **Enforcement:** GitHub offers branch protection and rulesets for private repositories only on paid plans (Team,
   USD 4 per user a month, which also raises the included minutes from 2,000 to 3,000). On the Free plan the rule above
-  is a merge discipline, not a setting. With Team, protect `main` with the required check `ci`, "require branches to
+  is a merge discipline, not a setting. With Team, protect `develop`, `staging` and `main` with the required check `ci`, "require branches to
   be up to date" and no force-pushes.
 - **Local first:** `lefthook` runs format, lint and secret checks before a commit and `nx affected` lint, typecheck
   and test before a push, so most failures never reach a billed run.
@@ -61,7 +61,7 @@ The backend area is `apps/backend/**`, `tools/modcheck/**` and `tools/openapi/**
 - A docs-only pull request costs about two billed minutes (install, commitlint, format), against at least eight
   before. Backend pull requests are bounded below by a cold Postgres container and `go test -race`.
 - One status check to require, however the steps change.
-- On the Free plan nothing stops a red or stale merge; the weekly run is the backstop until `main` is protected.
+- On the Free plan nothing stops a red or stale merge; the weekly run is the backstop until the branches are protected.
 - A new vulnerability in an unchanged dependency surfaces in the weekly run, not on the next pull request.
 - Labels added at open time are not updated when a later push touches new paths.
 - Security updates still arrive immediately; everything else comes in a few predictable pull requests a month.

@@ -1,0 +1,36 @@
+# Closes an epic when its last open sub-issue closes, so the delivery project's "item closed" workflow moves the epic
+# to Done. Stories close from their pull request ("Closes #n" merged into the default branch). The job is skipped,
+# without a billed minute, for issues that have no parent.
+name: close-parent
+on:
+  issues:
+    types: [closed]
+
+permissions: {}
+
+concurrency:
+  group: close-parent-${{ github.event.issue.parent_issue_url }}
+  cancel-in-progress: false
+
+jobs:
+  close:
+    name: Close a finished parent issue
+    if: github.event.issue.parent_issue_url && github.event.issue.state_reason == 'completed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write # read the parent's sub-issue progress and close it
+    steps:
+      - name: Close the parent when every sub-issue is done
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PARENT_URL: ${{ github.event.issue.parent_issue_url }}
+          CHILD: ${{ github.event.issue.number }}
+        run: |
+          read -r state open total < <(gh api "$PARENT_URL" \
+            --jq '[.state, (.sub_issues_summary.total - .sub_issues_summary.completed), .sub_issues_summary.total] | @tsv')
+          echo "parent $PARENT_URL: $state, $open of $total sub-issues open"
+          if [ "$state" = "open" ] && [ "$total" -gt 0 ] && [ "$open" -eq 0 ]; then
+            gh api -X PATCH "$PARENT_URL" -f state=closed -f state_reason=completed --silent
+            gh api "$PARENT_URL/comments" -f body="Closed: every sub-issue is done (last: #$CHILD)." --silent
+          fi

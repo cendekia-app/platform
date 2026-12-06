@@ -93,9 +93,10 @@ func (s *Savings) Deposit(w http.ResponseWriter, r *http.Request, pool *pgxpool.
 
 ## Git workflow
 
-- Branch from `main` as `feat/`, `fix/`, `sec/`, `debt/`, `chore/` or `docs/` plus a short name.
+- Branch from `develop` (the default branch) as `feat/`, `fix/`, `sec/`, `debt/`, `chore/` or `docs/` plus a short name.
 - Conventional Commits with a project or module scope: `feat(finance): record collective withdrawals`.
-- Pull requests use `.github/pull_request_template.md`; the title becomes the squash commit. Details in
+- Pull requests target `develop`, use `.github/pull_request_template.md` and name every issue they finish with
+  `Closes #n`; the title becomes the squash commit. `staging` and `main` change only through release pull requests. Details in
   [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Boundaries

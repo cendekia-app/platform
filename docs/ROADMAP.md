@@ -300,11 +300,16 @@ These run through every release and are part of each epic's definition of done.
 
 ## Versioning
 
-- One SemVer version for the whole product; tags `vX.Y.Z` on `main`, trunk-based, no release branches.
+- One SemVer version for the whole product; tags `vX.Y.Z` on `main`.
+- Three long-lived branches: `develop` (default; every story PR is squash-merged here and closes its issues),
+  `staging` (what runs on staging) and `main` (what runs in production). A release is a pull request from `develop`
+  to `staging`, then from `staging` to `main`, each merged with a merge commit so the branches keep one history.
+  A hotfix branches from `main`, merges there, and is merged back into `develop`.
 - A minor release closes a milestone; patches are fixes only and ship any day; v1.0.0 freezes the public API, after
   which a breaking contract change needs a new major.
 - Features merge dark behind entitlement and flags, so a late epic moves to the next release instead of holding one.
-- A tag deploys to staging, smoke tests pass, Fariz approves, then production. Release notes come from Conventional
+- A merge to `staging` deploys to staging, smoke tests pass, Fariz approves the `staging` to `main` pull request,
+  then the tag on `main` deploys production. Release notes come from Conventional
   Commits, grouped by module.
 
 ## Decisions needed

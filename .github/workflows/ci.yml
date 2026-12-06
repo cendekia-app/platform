@@ -1,10 +1,10 @@
 # One job, `ci`, is the only required check. GitHub bills every job rounded up to a whole minute, so the checks run as
 # steps of one job and each step runs only when its inputs changed (.github/scripts/changes.sh; nx affected for the
-# web projects). Draft pull requests are not checked; marking one ready for review starts the run. Merges to main are
-# not re-checked: a pull request is merged only when it is green and up to date with main, so its last run already
+# web projects). Draft pull requests are not checked; marking one ready for review starts the run. Merges are not
+# re-checked: a pull request is merged only when it is green and up to date with its base branch, so its last run already
 # checked the merged tree. GitHub enforces that with branch protection only on a paid plan for private repositories;
 # until then it is a merge rule (CONTRIBUTING.md). The weekly run (and a manual run) checks everything, including the full-history secret
-# scan, the image scan and every npm advisory, and warms the caches on main for the next pull requests.
+# scan, the image scan and every npm advisory, and warms the caches on develop, the default branch, for the next pull requests.
 # ADR 0016 maps every check to when it runs.
 name: ci
 on:
@@ -89,7 +89,7 @@ jobs:
 
       - name: Setup Node and pnpm
         uses: ./.github/actions/setup
-      # The title becomes the squashed commit on main.
+      # The title becomes the squashed commit on develop.
       - name: Pull request title and commits (commitlint)
         if: github.event_name == 'pull_request'
         env:
