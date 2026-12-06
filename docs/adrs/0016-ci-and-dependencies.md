@@ -32,8 +32,10 @@ request costs a CI run.
   linters, and `.nx/cache` (actions/cache). No remote Nx cache service.
 - Every third-party action is pinned to a commit SHA with its version in a comment; permissions default to read.
 - `pr-labels` runs when a pull request opens or leaves draft, not on every push.
-- **Dependabot**, not Renovate: every ecosystem monthly; minor and patch updates grouped per ecosystem, majors alone,
-  a 7-day cooldown, no automatic rebases. Security updates ignore the schedule.
+- **Dependabot**, not Renovate: every ecosystem monthly against `develop`; per ecosystem one grouped pull request for
+  minor and patch updates and one for majors, a 7-day cooldown, and a rebase when `develop` moves under an open pull
+  request so its lockfile never goes stale. Majors that follow a decision (`@types/node` with Node, the Postgres image
+  with the database) are ignored. Security updates ignore the schedule.
 
 ### When each check runs
 

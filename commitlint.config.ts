@@ -7,6 +7,11 @@ import { RuleConfigSeverity, type UserConfig } from "@commitlint/types";
  */
 const config: UserConfig = {
   extends: ["@commitlint/config-conventional"],
+  // Dependabot's headers ("chore(deps): Bump x from 1 to 2", "chore(ci): Bump the actions group ...") start with a
+  // capital it cannot be told to drop. Only that exact shape is exempt.
+  ignores: [
+    (message) => /^chore\((deps|ci)\): Bump (the \S+ group |\S+ from \S+ to \S+)/.test(message),
+  ],
   rules: {
     "header-max-length": [RuleConfigSeverity.Error, "always", 100],
     "body-max-line-length": [RuleConfigSeverity.Warning, "always", 100],
