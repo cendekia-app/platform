@@ -1,0 +1,35 @@
+{
+  "name": "@cendekia/core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Framework-free rules every frontend shares, by domain: identity, organization, academic, finance. Not the product's Core module (docs/adrs/0018).",
+  "license": "UNLICENSED",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./academic": "./src/academic/index.ts",
+    "./finance": "./src/finance/index.ts",
+    "./identity": "./src/identity/index.ts",
+    "./organization": "./src/organization/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@cendekia/config": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "nx": {
+    "name": "core",
+    "tags": [
+      "type:util",
+      "lang:ts"
+    ]
+  }
+}

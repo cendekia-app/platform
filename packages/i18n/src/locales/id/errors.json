@@ -1,0 +1,9 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "error_title": "Halaman ini gagal dimuat",
+  "error_retry": "Muat ulang",
+  "not_found": "Halaman tidak ditemukan",
+  "module_unavailable": "Menu ini sedang tidak tersedia. Coba lagi nanti atau hubungi admin sekolah.",
+  "error_offline": "Tidak ada koneksi internet. Periksa jaringan, lalu coba lagi.",
+  "error_unexpected": "Terjadi kendala di server. Coba lagi beberapa saat lagi."
+}

@@ -1,0 +1,8 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "app_name": "Cendekia",
+  "nav_home": "Beranda",
+  "nav_savings": "Tabungan",
+  "home_title": "Selamat datang",
+  "home_description": "Pilih menu di samping untuk mulai bekerja."
+}

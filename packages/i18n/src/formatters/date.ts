@@ -1,0 +1,33 @@
+/**
+ * Indonesian dates. They default to Western Indonesia Time (Asia/Jakarta); pass the unit's time zone for WITA
+ * (Asia/Makassar) or WIT (Asia/Jayapura).
+ */
+
+export type TimeZone = "Asia/Jakarta" | "Asia/Makassar" | "Asia/Jayapura";
+
+/** "4 Desember 2026"; with weekday: "Jumat, 4 Desember 2026". */
+export function formatDate(
+  date: Date,
+  opts: { weekday?: boolean; timeZone?: TimeZone } = {},
+): string {
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    ...(opts.weekday ? { weekday: "long" } : {}),
+    timeZone: opts.timeZone ?? "Asia/Jakarta",
+  }).format(date);
+}
+
+/** "4 Des 2026 14.05": short date and 24-hour time, the way Indonesian receipts print it. */
+export function formatDateTime(date: Date, opts: { timeZone?: TimeZone } = {}): string {
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone: opts.timeZone ?? "Asia/Jakarta",
+  }).format(date);
+}

@@ -1,0 +1,169 @@
+/*
+ * Cendekia design tokens: "calm and trustworthy".
+ * Base theme tokens for the shared components.
+ * About 90% neutral (warm zinc), 8% brand blue (#2453E6), 2% status colors.
+ * Components from registries (shadcn, ReUI, Watermelon, EvilCharts) must use these tokens.
+ */
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/plus-jakarta-sans";
+
+@source "../components";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  /* Kanvas abu-abu muda, panel putih */
+  --background: oklch(0.975 0.002 75);
+  --foreground: oklch(0.21 0.006 285);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.21 0.006 285);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.21 0.006 285);
+
+  /* Biru merek #2453E6 */
+  --primary: oklch(0.52 0.21 266);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.955 0.003 75);
+  --secondary-foreground: oklch(0.27 0.006 285);
+  --muted: oklch(0.955 0.003 75);
+  --muted-foreground: oklch(0.5 0.01 285);
+  --accent: oklch(0.95 0.025 266);
+  --accent-foreground: oklch(0.38 0.17 266);
+
+  /* Status: always paired with text, never color alone */
+  --success: oklch(0.55 0.14 155);
+  --success-foreground: oklch(0.985 0 0);
+  --warning: oklch(0.75 0.15 75);
+  --warning-foreground: oklch(0.25 0.05 75);
+  --destructive: oklch(0.56 0.21 27);
+  --destructive-foreground: oklch(0.985 0 0);
+
+  /* 1 px lines at low opacity */
+  --border: oklch(0.21 0.006 285 / 0.1);
+  --input: oklch(0.21 0.006 285 / 0.14);
+  --ring: oklch(0.52 0.21 266 / 0.45);
+
+  --chart-1: oklch(0.52 0.21 266);
+  --chart-2: oklch(0.7 0.12 266);
+  --chart-3: oklch(0.55 0.14 155);
+  --chart-4: oklch(0.75 0.15 75);
+  --chart-5: oklch(0.5 0.01 285);
+
+  /* Radius: 8 for inputs and buttons, 12 for cards, 16 for panels */
+  --radius-control: 0.5rem;
+  --radius-card: 0.75rem;
+  --radius-panel: 1rem;
+
+  /* Two thin shadow layers: ambient + contact, no color */
+  --shadow-card: 0 1px 2px oklch(0 0 0 / 0.04), 0 4px 12px oklch(0 0 0 / 0.04);
+  --shadow-overlay: 0 2px 4px oklch(0 0 0 / 0.06), 0 12px 32px oklch(0 0 0 / 0.08);
+}
+
+.dark {
+  --background: oklch(0.16 0.004 285);
+  --foreground: oklch(0.96 0.002 75);
+  --card: oklch(0.205 0.005 285);
+  --card-foreground: oklch(0.96 0.002 75);
+  --popover: oklch(0.205 0.005 285);
+  --popover-foreground: oklch(0.96 0.002 75);
+  --primary: oklch(0.66 0.17 266);
+  --primary-foreground: oklch(0.16 0.004 285);
+  --secondary: oklch(0.26 0.006 285);
+  --secondary-foreground: oklch(0.96 0.002 75);
+  --muted: oklch(0.26 0.006 285);
+  --muted-foreground: oklch(0.72 0.01 285);
+  --accent: oklch(0.3 0.06 266);
+  --accent-foreground: oklch(0.88 0.06 266);
+  --success: oklch(0.68 0.14 155);
+  --success-foreground: oklch(0.16 0.004 285);
+  --warning: oklch(0.8 0.14 75);
+  --warning-foreground: oklch(0.2 0.04 75);
+  --destructive: oklch(0.66 0.19 27);
+  --destructive-foreground: oklch(0.16 0.004 285);
+  --border: oklch(1 0 0 / 0.1);
+  --input: oklch(1 0 0 / 0.15);
+  --ring: oklch(0.66 0.17 266 / 0.5);
+  --shadow-card: 0 1px 2px oklch(0 0 0 / 0.3), 0 4px 12px oklch(0 0 0 / 0.25);
+  --shadow-overlay: 0 2px 4px oklch(0 0 0 / 0.35), 0 12px 32px oklch(0 0 0 / 0.4);
+}
+
+@theme inline {
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
+
+  /* Type scale: 12, 14, 16, 20, 24, 32, 48, 64 */
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 2rem;
+  --text-3xl: 3rem;
+  --text-4xl: 4rem;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --radius-sm: var(--radius-control);
+  --radius-md: var(--radius-control);
+  --radius-lg: var(--radius-card);
+  --radius-xl: var(--radius-panel);
+
+  --shadow-card: var(--shadow-card);
+  --shadow-overlay: var(--shadow-overlay);
+
+  /* Gerak: 150 hover, 200 buka/tutup, 300 halaman; ease-out */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --default-transition-duration: 150ms;
+  --default-transition-timing-function: var(--ease-out);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "tnum" 0;
+  }
+  /* Numbers in tables and amounts: tabular, still proportional (not monospace) */
+  .tabular-nums,
+  td,
+  [data-numeric] {
+    font-variant-numeric: tabular-nums;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 1ms !important;
+      transition-duration: 1ms !important;
+    }
+  }
+}

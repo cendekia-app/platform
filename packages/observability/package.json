@@ -1,0 +1,28 @@
+{
+  "name": "@cendekia/observability",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Frontend error reporting with personal data redacted before anything leaves the device.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@cendekia/config": "workspace:*",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "nx": {
+    "name": "observability",
+    "tags": [
+      "type:util",
+      "lang:ts"
+    ]
+  }
+}

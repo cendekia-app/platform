@@ -1,0 +1,14 @@
+{
+  "$schema": "https://inlang.com/schema/project-settings",
+  "baseLocale": "id",
+  "locales": ["id", "en", "ar"],
+  "modules": ["https://cdn.jsdelivr.net/npm/@inlang/plugin-message-format@4/dist/index.js"],
+  "plugin.inlang.messageFormat": {
+    "pathPattern": [
+      "./src/locales/{locale}/common.json",
+      "./src/locales/{locale}/errors.json",
+      "./src/locales/{locale}/admin.json",
+      "./src/locales/{locale}/finance.json"
+    ]
+  }
+}
