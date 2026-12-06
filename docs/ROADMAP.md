@@ -398,8 +398,23 @@ during the current sprint, so each sprint starts with ready stories.
 
 #### GitHub setup
 
-- Repository `cendekia-app/platform`; Project **Cendekia delivery** with fields Status, Release, Size, Kind and Sprint
-  (one-week iterations), with board, sprint and roadmap views.
+- Repository `cendekia-app/platform`; Project **Cendekia delivery** (organisation project 2). Fields:
+  - Status: Backlog (planned), Ready (dependencies merged), In progress (on a branch), In review (PR open), Blocked
+    (waits on an outside input or Fariz), Done (merged and verified).
+  - Priority: Urgent (critical path of the release), High (needed for the release), Medium, Low. Pilot contract
+    stories are Urgent and other Pilot stories High; v0.3.0–v0.5.0 Medium; later releases Low.
+  - Effort: Low (under a day, story size S), Medium (one PR, M), High (several PRs or unknowns, L, XL and epics).
+  - Iteration: one-week sprints starting Monday.
+  - Risk (Lane 3 work): Correctness, Security, Money, Tenancy, Provider failure, Performance, Cost, Compliance.
+  - Workstream: Foundation, Persistence, Identity, Core data, Ledger, Finance, Academic, Engagement, API, Surfaces,
+    Platform, Quality, Growth.
+  - The release is the issue's milestone; parent issue and sub-issue progress come from the epic links.
+- Views: All items (backlog table), Delivery board (kanban by Status), Workstreams, Critical path and active work
+  (open Urgent and High items past Backlog), Roadmap (epics by milestone) and High-risk operations (Security, Money,
+  Tenancy).
+- Built-in workflows (enabled): item added to project, auto-add sub-issues, pull request linked to issue, pull request
+  merged, item closed, auto-close issue. They keep Status in step with issues and PRs; check their target status in
+  the project's Workflows settings before changing the Status options.
 - One milestone per release (`v0.2.0 Savings live at the Pilot`); due dates are set from measured velocity.
 - Epics use the issue type Feature and the label `type:epic`; stories use Task and `type:story`, linked as sub-issues
   of their epic, with "blocked by" links from the spec's Depends on column.
