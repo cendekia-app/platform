@@ -7,7 +7,8 @@ body:
     attributes:
       value: |
         Thanks for reporting. Keep it to one problem per issue.
-        **Never paste tokens, passwords, or anyone's name, NISN, NIK, or phone number**; screenshots included.
+        **Never paste tokens, passwords, or anyone's name, NISN, NIK, phone number or email**; screenshots included. Prefer a
+        request ID to logs; if you must paste logs, redact them first.
 
   - type: textarea
     id: summary

@@ -8,6 +8,26 @@ body:
         Title: imperative and outcome-first, at most 80 characters, for example "Reject collective deposits over 60 lines".
         Write it so nobody needs the conversation behind it. A choice that is costly to reverse needs an ADR first.
 
+  - type: dropdown
+    id: lane
+    attributes:
+      label: Lane
+      description: From the roadmap's "How work flows". Lane 2 and 3 work starts from an approved spec.
+      options:
+        - "0: trivial"
+        - "1: one module"
+        - "2: contract, schema or several modules"
+        - "3: money, sign-in, children's data or infrastructure"
+    validations:
+      required: true
+
+  - type: input
+    id: spec
+    attributes:
+      label: Spec and story
+      description: Required for Lanes 2 and 3. Link the spec and give the story ID; link the `ST-nn.0` contract story when this builds on it.
+      placeholder: docs/specs/0001-student-savings.md · ST-12.1
+
   - type: textarea
     id: goal
     attributes:
@@ -42,7 +62,7 @@ body:
     attributes:
       label: Acceptance criteria
       value: |
-        - [ ] Given …, when …, then …
+        - [ ] AC-nnn: Given …, when …, then … (copy each AC this task proves from the spec)
         - [ ] Tests added: unit beside the code, integration or e2e in the project's `tests/`
         - [ ] The `ci` check passes
     validations:
@@ -68,4 +88,4 @@ body:
     attributes:
       label: Risk
       options:
-        - label: Moves money, authenticates, or crosses a tenant boundary (add the `safety` label; open the pull request as a draft with its plan)
+        - label: Moves money, authenticates, touches children's personal data or infrastructure, or crosses a tenant boundary (add the `safety` label; open the pull request as a draft with its plan)

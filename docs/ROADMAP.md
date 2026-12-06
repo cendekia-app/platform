@@ -350,9 +350,9 @@ Process matches risk. Every change gets a lane before work starts:
 2. **Contract story** (`ST-nn.0`). Operations as stubs returning 501, then `pnpm gen`. When it merges, backend and web
    stories of the epic start in parallel against the generated client.
 3. **Stories.** One branch and one pull request each, closing its issue, listing the ACs it proves and pasting each
-   check's result ([pull-request workflow](../.agents/workflows/pull-request.md)).
+   check's result ([pull-request workflow](../CONTRIBUTING.md#workflow)).
 4. **Review.** A reviewer that has not seen the build checks the diff against the spec's ACs; Lane 3 also gets the
-   security review ([review workflow](../.agents/workflows/review.md)).
+   security review ([review criteria](#definition-of-done-a-story-is-done-when)).
 5. **Release.** A tag deploys to staging; Fariz approves production ([spec 0002](specs/0002-core-platform-for-the-pilot.md)).
 
 #### Case matrix
@@ -418,7 +418,7 @@ during the current sprint, so each sprint starts with ready stories.
 - One milestone per release (`v0.2.0 Savings live at the Pilot`); due dates are set from measured velocity.
 - Epics use the issue type Feature and the label `type:epic`; stories use Task and `type:story`, linked as sub-issues
   of their epic, with "blocked by" links from the spec's Depends on column.
-- Labels: `module:<name>`, `engine:ledger`, `area:<web|admin|packages|infra|ci|docs|tooling|mobile>`, `contract`,
+- Labels: `module:<name>`, `engine:ledger`, `area:<backend|web|admin|packages|infra|ci|docs|tools|mobile>`, `contract`,
   `pilot`, `size:<s|m|l|xl>`, `lane:<2|3>`, `blocked`.
 
 #### Epics and their specs

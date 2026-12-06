@@ -19,21 +19,21 @@ Cendekia covers savings (tabungan), attendance, grading, exams, finance, and oth
 
 ## Repository layout
 
-| Path                                               | Contents                                                          | Stack                                                  |
-| -------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------ |
-| [`apps/backend`](apps/backend)                     | Every module; the api, worker and job commands in one image       | Go 1.27, fx, Huma, net/http, pgx, sqlc, goose          |
-| [`apps/frontend/web`](apps/frontend/web)           | Web app for every school role                                     | Vite, React 19, TanStack Router/Query/Form, Tailwind 4 |
-| [`apps/frontend/admin`](apps/frontend/admin)       | The Cendekia team's internal console                              | Vite, React 19, Tailwind 4                             |
-| [`packages/api-client`](packages/api-client)       | TanStack Query hooks generated from each `openapi.yaml`           | orval, TanStack Query                                  |
-| [`packages/contracts`](packages/contracts)         | zod schemas generated from each `openapi.yaml`                    | orval, zod                                             |
-| [`packages/i18n`](packages/i18n)                   | Shared messages and Indonesian date, number and rupiah formatting | Paraglide                                              |
-| [`packages/ui`](packages/ui)                       | shadcn components and design tokens                               | Tailwind 4, Radix, Phosphor                            |
-| [`packages/core`](packages/core)                   | Rules: national identifiers, levels, school years, rupiah input   | TypeScript, zod                                        |
-| [`packages/observability`](packages/observability) | Error reporting with personal data redacted                       | TypeScript                                             |
-| [`packages/config`](packages/config)               | Shared tsconfig presets                                           | TypeScript                                             |
-| [`infra`](infra)                                   | Cloud Run, Neon, Cloudflare R2                                    | OpenTofu                                               |
-| [`tools`](tools)                                   | Nx generators and `modcheck` (module boundaries)                  | Node, Go                                               |
-| [`docs`](docs)                                     | ADRs, specs and runbooks                                          | Markdown                                               |
+| Path                                               | Contents                                                                   | Stack                                                  |
+| -------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------ |
+| [`apps/backend`](apps/backend)                     | Every module; the api, worker and job commands in one image                | Go 1.27, fx, Huma, net/http, pgx, sqlc, goose          |
+| [`apps/frontend/web`](apps/frontend/web)           | Web app for every school role                                              | Vite, React 19, TanStack Router/Query/Form, Tailwind 4 |
+| [`apps/frontend/admin`](apps/frontend/admin)       | The Cendekia team's internal console (scaffold; first screen in spec 0002) | Vite, React 19, Tailwind 4                             |
+| [`packages/api-client`](packages/api-client)       | TanStack Query hooks generated from each `openapi.yaml`                    | orval, TanStack Query                                  |
+| [`packages/contracts`](packages/contracts)         | zod schemas generated from each `openapi.yaml`                             | orval, zod                                             |
+| [`packages/i18n`](packages/i18n)                   | Shared messages and Indonesian date, number and rupiah formatting          | Paraglide                                              |
+| [`packages/ui`](packages/ui)                       | shadcn components and design tokens                                        | Tailwind 4, Radix, Phosphor                            |
+| [`packages/core`](packages/core)                   | Rules: national identifiers, levels, school years, rupiah input            | TypeScript, zod                                        |
+| [`packages/observability`](packages/observability) | Error reporting with personal data redacted                                | TypeScript                                             |
+| [`packages/config`](packages/config)               | Shared tsconfig presets                                                    | TypeScript                                             |
+| [`infra`](infra)                                   | Cloud Run, Neon, Cloudflare R2                                             | OpenTofu                                               |
+| [`tools`](tools)                                   | Nx generators and `modcheck` (module boundaries)                           | Node, Go                                               |
+| [`docs`](docs)                                     | ADRs, specs and runbooks                                                   | Markdown                                               |
 
 ## Prerequisites
 
