@@ -1,0 +1,19 @@
+# Generated release notes: merged pull requests grouped by kind label (labels.yml). A pull request appears once, in
+# the first category that matches. Dependency updates are left out.
+changelog:
+  exclude:
+    labels: [dependencies, duplicate, wontfix]
+    authors: [dependabot]
+  categories:
+    - title: Breaking changes
+      labels: [breaking]
+    - title: Security
+      labels: [security]
+    - title: Features
+      labels: [feature]
+    - title: Fixes
+      labels: [bug]
+    - title: Debt paid back
+      labels: [debt]
+    - title: Other changes
+      labels: ["*"]

@@ -1,0 +1,97 @@
+# Grouped updates, and never a release younger than seven days (pnpm itself refuses anything under three): every
+# ecosystem monthly, since each Dependabot pull request costs CI minutes. Minor and patch updates come as one pull request per ecosystem; each major
+# update comes alone, since it can change behaviour. Pull requests are not rebased on every change to main; comment
+# `@dependabot rebase` when one conflicts. Security updates ignore the schedule and the cooldown. Labels come from
+# labels.yml, so Dependabot never creates its own.
+version: 2
+updates:
+  - package-ecosystem: npm # the pnpm workspace: root package.json and pnpm-lock.yaml
+    directory: /
+    schedule:
+      interval: monthly
+      time: "06:00"
+      timezone: Asia/Jakarta
+    cooldown:
+      default-days: 7
+    rebase-strategy: disabled
+    versioning-strategy: increase
+    groups:
+      npm:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    labels: [dependencies, area:web, area:packages]
+    commit-message:
+      prefix: chore(deps)
+
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: monthly
+      time: "06:00"
+      timezone: Asia/Jakarta
+    cooldown:
+      default-days: 7
+    rebase-strategy: disabled
+    groups:
+      go:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    labels: [dependencies, area:backend]
+    commit-message:
+      prefix: chore(deps)
+
+  - package-ecosystem: github-actions
+    directories: [/, /.github/actions/*]
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    rebase-strategy: disabled
+    groups:
+      actions:
+        patterns: ["*"]
+    labels: [dependencies, area:ci]
+    commit-message:
+      prefix: chore(ci)
+
+  - package-ecosystem: docker
+    directory: /apps/backend
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    rebase-strategy: disabled
+    groups:
+      images:
+        patterns: ["*"]
+    labels: [dependencies, area:backend]
+    commit-message:
+      prefix: chore(deps)
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    rebase-strategy: disabled
+    groups:
+      images:
+        patterns: ["*"]
+    labels: [dependencies, area:ci]
+    commit-message:
+      prefix: chore(deps)
+
+  - package-ecosystem: opentofu
+    directory: /infra
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    rebase-strategy: disabled
+    groups:
+      providers:
+        patterns: ["*"]
+    labels: [dependencies, area:infra]
+    commit-message:
+      prefix: chore(deps)

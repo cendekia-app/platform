@@ -1,0 +1,29 @@
+# Labels each pull request from its changed paths and branch name (.github/labeler.yml), so reviewers see the area at
+# a glance and release notes group it. It runs when a pull request opens or leaves draft, not on every push, since each
+# run is a billed minute; push new paths and the labels stay as they were. Dependabot labels its own pull requests.
+name: pr-labels
+on:
+  pull_request:
+    types: [opened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-labels-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  label:
+    name: Label pull request
+    if: github.actor != 'dependabot[bot]' && !github.event.pull_request.head.repo.fork && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read # read .github/labeler.yml and the changed files
+      pull-requests: write # add labels to the pull request
+    steps:
+      - uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7.0.0
+        with:
+          configuration-path: .github/labeler.yml
+          sync-labels: false

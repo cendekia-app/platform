@@ -1,0 +1,7 @@
+# GitHub lists the forms in this folder alphabetically by filename. Each sets an organization issue type (Bug,
+# Feature, Task) and its starting labels; triage adds the area and severity.
+blank_issues_enabled: false
+contact_links:
+  - name: Report a vulnerability privately
+    url: https://github.com/cendekia-app/platform/security/advisories/new
+    about: For anyone outside the team, or anything being exploited now. See SECURITY.md.
