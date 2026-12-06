@@ -207,4 +207,4 @@ Under `## Contract`, in this order:
 - A spec's stories always start with `Contract` (the 501 stubs), followed by backend and web stories that depend
   only on it.
 - One PR closes one story (`Closes #123`), names the spec and the ACs it proves, and pastes each check's result.
-  The reviewer checks the diff against those ACs ([.agents/workflows/review.md](../../.agents/workflows/review.md)).
+  The reviewer checks the diff against those ACs ([.agents/workflows/review.md](../ROADMAP.md#definition-of-done-a-story-is-done-when)).
