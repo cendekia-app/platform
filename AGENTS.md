@@ -37,13 +37,14 @@ pnpm new:adr "Use Valkey for sessions"              # also new:spec and new:runb
 | ------------------------ | ------------------------------------------------ | -------------------------------------------------------- |
 | `apps/backend`           | Every module; `cmd/api`, `cmd/worker`, `cmd/job` | Go 1.27, fx, Huma v2, pgx v5, sqlc, goose, PostgreSQL 18 |
 | `apps/frontend/web`      | Web app for every school role                    | Vite, React 19, TanStack Router/Query/Form, Tailwind 4   |
-| `apps/frontend/admin`    | The Cendekia team's internal console             | Vite, React 19, Tailwind 4                               |
+| `apps/frontend/admin`    | The Cendekia team's internal console (scaffold)  | Vite, React 19, Tailwind 4                               |
 | `packages/api-client`    | TanStack Query hooks from each `openapi.yaml`    | orval, TanStack Query                                    |
 | `packages/contracts`     | zod schemas from each `openapi.yaml`             | orval, zod                                               |
 | `packages/i18n`          | Messages, Indonesian date/number/rupiah format   | Paraglide                                                |
 | `packages/ui`            | Shared components and design tokens              | shadcn, Radix, Tailwind 4                                |
 | `packages/core`          | National identifiers, levels, school years       | TypeScript, zod                                          |
 | `packages/observability` | Frontend error reporting, personal data redacted | TypeScript                                               |
+| `packages/config`        | Shared tsconfig presets                          | TypeScript                                               |
 | `tools`                  | Nx generators and `modcheck`                     | Node 24, Go                                              |
 | `infra`                  | Cloud Run, Neon, Cloudflare R2 in Singapore      | OpenTofu                                                 |
 

@@ -84,14 +84,14 @@ Present today:
 
 Planned, with the trigger that creates each one:
 
-| Path                         | Name                                                   | Will hold                                                                        | Trigger (roadmap)                             |
-| ---------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------- | --------------------------------------------- |
-| `apps/mobile`                | `mobile`                                               | Guardian and teacher app, with exam and kiosk modes                              | EP-31 Mobile app (v0.4.0)                     |
-| `apps/site`                  | `site`                                                 | Public school websites                                                           | EP-54 School website (v0.7.0)                 |
-| `packages/auth`              | `@cendekia/auth`                                       | Session, active unit and permission checks over Clerk                            | The mobile app signs in                       |
-| `packages/testing`           | `@cendekia/testing`                                    | Render helpers with providers, shared test setup                                 | A second app repeats the web test setup       |
-| `packages/kernel`, `engines` | Go `kernel`, `engines`                                 | `kernel/` and `engines/` moved out of the backend, same root Go module           | A Go program outside the backend (Decision 6) |
-| `apps/backend/engines/*`     | Go `workflow`, `numbering`, `form`, `schedule`, `rule` | The other shared engines ([engine README](../../apps/backend/engines/README.md)) | The first story that needs each one           |
+| Path                                  | Name                                                   | Will hold                                                                        | Trigger (roadmap)                             |
+| ------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------- | --------------------------------------------- |
+| `apps/frontend/mobile`                | `mobile`                                               | Guardian and teacher app, with exam and kiosk modes                              | EP-31 Mobile app (v0.4.0)                     |
+| `apps/frontend/site`                  | `site`                                                 | Public school websites                                                           | EP-54 School website (v0.7.0)                 |
+| `packages/auth`                       | `@cendekia/auth`                                       | Session, active unit and permission checks over Clerk                            | The mobile app signs in                       |
+| `packages/testing`                    | `@cendekia/testing`                                    | Render helpers with providers, shared test setup                                 | A second app repeats the web test setup       |
+| `packages/kernel`, `packages/engines` | Go `kernel`, `engines`                                 | `kernel/` and `engines/` moved out of the backend, same root Go module           | A Go program outside the backend (Decision 6) |
+| `apps/backend/engines/*`              | Go `workflow`, `numbering`, `form`, `schedule`, `rule` | The other shared engines ([engine README](../../apps/backend/engines/README.md)) | The first story that needs each one           |
 
 Not planned: `packages/ui-native` (the mobile app keeps its own screens) and `packages/offline` (each app persists
 its TanStack Query cache). A TypeScript `packages/db` is not planned either. The frontends never reach the database; only the Go backend does,
