@@ -1,0 +1,16 @@
+# vacuum ruleset for every module contract: the recommended OpenAPI rules plus
+# the OWASP API Security rules.
+extends:
+  - [vacuum:oas, recommended]
+  - [vacuum:owasp, all]
+rules:
+  # The documents are generated from Go types: every property carries an example
+  # from its `example` tag, so a media-type example would repeat the same data.
+  oas3-missing-example: off
+  # Rate limiting (per unit and per IP) arrives in phase 3 with
+  # golang.org/x/time/rate. Turn these back on when the api answers 429 with
+  # RateLimit headers; until then the contract would promise what the server
+  # does not do.
+  owasp-rate-limit: off
+  owasp-rate-limit-retry-after: off
+  owasp-define-error-responses-429: off

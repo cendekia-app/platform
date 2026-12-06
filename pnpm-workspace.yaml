@@ -1,0 +1,34 @@
+packages:
+  - apps/frontend/*
+  - packages/*
+  - tools
+
+# Supply-chain hardening: a new version must be at least 3 days old before it is installed. Dependabot waits 7 days (.github/dependabot.yml).
+minimumReleaseAge: 4320
+
+# Only these packages may run install scripts.
+allowBuilds:
+  "esbuild": true
+  "lefthook": true
+  "msw": true
+  "nx": true
+
+engineStrict: true
+autoInstallPeers: true
+strictPeerDependencies: false
+linkWorkspacePackages: true
+
+# Shared versions for packages used by several workspace projects.
+catalog:
+  "react": "19.3.1"
+  "react-dom": "19.3.1"
+  "@types/react": "^19.3.3"
+  "@types/react-dom": "^19.3.0"
+  "typescript": "7.0.2"
+  "zod": "^4.6.7"
+  "@tanstack/react-query": "^5.108.4"
+  "@tanstack/react-form": "^1.33.6"
+  "@phosphor-icons/react": "^2.1.10"
+  "tailwindcss": "^4.3.5"
+  "vitest": "^5.1.2"
+  "@types/node": "^24.19.2"

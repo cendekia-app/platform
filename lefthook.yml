@@ -1,0 +1,53 @@
+# Git hooks. Installed automatically by `pnpm install` (prepare script). The CLI linters are pinned in .tool-versions;
+# install them with `mise install`. Skip once with LEFTHOOK=0 git commit ... (do not make it a habit; CI runs the same
+# checks).
+min_version: 2.0.0
+
+pre-commit:
+  parallel: true
+  jobs:
+    - name: oxfmt
+      glob: "*.{js,jsx,ts,tsx,mjs,cjs,json,jsonc,css,md,yaml,yml}"
+      run: pnpm exec oxfmt {staged_files}
+      stage_fixed: true
+    - name: oxlint
+      glob: "*.{js,jsx,ts,tsx,mjs,cjs}"
+      run: pnpm exec oxlint --fix {staged_files}
+      stage_fixed: true
+    - name: gofmt
+      glob: "*.go"
+      run: gofmt -l -w {staged_files}
+      stage_fixed: true
+    - name: tofu-fmt
+      root: infra/
+      glob: "*.{tf,tofu}"
+      run: tofu fmt {staged_files}
+      stage_fixed: true
+    - name: gitleaks
+      run: gitleaks git --pre-commit --staged --redact --no-banner --config .gitleaks.toml
+    - name: typos
+      run: typos --force-exclude {staged_files}
+    - name: actionlint
+      glob: ".github/workflows/*.{yml,yaml}"
+      run: actionlint {staged_files}
+    - name: zizmor
+      glob: ".github/**/*.{yml,yaml}"
+      run: zizmor --offline --persona regular .github
+    - name: hadolint
+      glob: "**/Dockerfile"
+      run: hadolint {staged_files}
+
+commit-msg:
+  jobs:
+    - name: commitlint
+      run: pnpm exec commitlint --edit {1}
+
+# CI minutes are billed, so the push finds the failures first: the same checks CI runs on what this branch changed,
+# served from the local Nx cache when nothing changed since the last run.
+pre-push:
+  parallel: false
+  jobs:
+    - name: knip
+      run: pnpm exec knip
+    - name: affected
+      run: pnpm nx affected -t lint typecheck test --base=origin/main --head=HEAD

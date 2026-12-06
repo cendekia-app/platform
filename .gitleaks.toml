@@ -1,0 +1,22 @@
+# Secret scanning: gitleaks' built-in rules plus the allowlist below. Runs in the pre-commit hook on staged changes
+# and in CI over the full history. A real secret that was committed must be rotated, not just removed.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Example files, lockfiles and test fixtures"
+paths = [
+  '''(^|/)\.env\.example$''',
+  '''(^|/)[^/]+\.tfvars\.example$''',
+  '''(^|/)pnpm-lock\.yaml$''',
+  '''(^|/)go\.sum$''',
+  '''(^|/)testdata/''',
+]
+
+[[allowlists]]
+description = "Local throwaway credentials of compose.yaml and Testcontainers"
+regexes = [
+  '''postgres://cendekia:cendekia@localhost''',
+  '''postgres://owner:owner@''',
+  '''app_rw:app_rw@''',
+]

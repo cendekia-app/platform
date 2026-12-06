@@ -1,0 +1,29 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 100,
+  "tabWidth": 2,
+  "useTabs": false,
+  "semi": true,
+  "singleQuote": false,
+  "trailingComma": "all",
+  "arrowParens": "always",
+  "endOfLine": "lf",
+  "sortImports": true,
+  "sortPackageJson": true,
+  "sortTailwindcss": {
+    "stylesheet": "./packages/ui/src/styles/globals.css",
+    "functions": ["cn", "cva"]
+  },
+  "ignorePatterns": [
+    "pnpm-lock.yaml",
+    "**/route-tree.gen.ts",
+    "**/public/mockServiceWorker.js",
+    "**/src/gen/**",
+    "**/src/paraglide/**",
+    "**/types/uniwind.d.ts",
+    "**/*_gen.go",
+    "apps/backend/**/*.sql",
+    "infra/**/.terraform/**",
+    ".nx/**"
+  ]
+}

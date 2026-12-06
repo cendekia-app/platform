@@ -1,0 +1,32 @@
+# Spell check for code, comments and docs (English). Indonesian product copy is excluded.
+[files]
+extend-exclude = [
+  "pnpm-lock.yaml",
+  "go.sum",
+  "go.mod",
+  "*_gen.go",
+  "route-tree.gen.ts",
+  "mockServiceWorker.js",
+  "packages/i18n/src/locales/",
+  "CHANGELOG.md",
+]
+
+[default.extend-words]
+# Recovery time objective.
+RTO = "RTO"
+# Paket A/B/C: Indonesian equivalency programmes (PKBM).
+Paket = "Paket"
+# Indonesian terms quoted in docs and specs.
+Sistem = "Sistem"
+Standar = "Standar"
+Operasional = "Operasional"
+modul = "modul"
+templat = "templat"
+staf = "staf"
+periode = "periode"
+foto = "foto"
+# Column abbreviations in permission matrices (treasurer) and diagram node IDs (worker).
+tre = "tre"
+WRK = "WRK"
+OT = "OT"
+UPDAT = "UPDAT"
