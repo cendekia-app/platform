@@ -1,31 +1,24 @@
-# One job, `ci`, is the only required check. GitHub bills every job rounded up to a whole minute, so the checks run as
-# steps of one job and each step runs only when its inputs changed (.github/scripts/changes.sh; nx affected for the
-# web projects). Draft pull requests are not checked; marking one ready for review starts the run. Merges are not
-# re-checked: a pull request is merged only when it is green and up to date with its base branch, so its last run already
-# checked the merged tree. GitHub enforces that with branch protection only on a paid plan for private repositories;
-# until then it is a merge rule (CONTRIBUTING.md). The weekly run (and a manual run) checks everything, including the full-history secret
-# scan, the image scan and every npm advisory, and warms the caches on develop, the default branch, for the next pull requests.
-# ADR 0016 maps every check to when it runs.
+# One job named ci serves all three gates. Story PRs into develop check the changed inputs. Release PRs into
+# staging check the whole tree and run the scans and browser tests selected by the release diff. PRs into main
+# run the whole tree, all scans and browser tests, and rerun every Go test. Weekly and manual runs use the main
+# gate. Runs on develop warm shared caches. Drafts wait for review, and releases merge only after a green run
+# on a PR up to date with its base. See ADR 0016 for the checks at each gate.
 name: ci
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
   schedule:
     - cron: "0 22 * * 0" # Monday 05:00 Asia/Jakarta
   workflow_dispatch:
-
-concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 env:
   NX_DAEMON: "false"
+  NX_CACHE_DIRECTORY: .nx/cache
   NX_NO_CLOUD: "true"
-  # true on a scheduled or manual run: every step runs, whatever changed.
-  EVERYTHING: ${{ github.event_name != 'pull_request' }}
+  WARM_CACHES: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/develop' }}
 
 jobs:
   ci:
@@ -33,6 +26,9 @@ jobs:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
     steps:
       - name: Checkout with history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -40,16 +36,17 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      - name: Areas changed by this pull request
+      - name: Select the gate and changed inputs
         id: changes
         env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          if [ "$EVERYTHING" = true ]; then
-            printf 'backend=true\nimage=true\ninfra=true\nfull=true\n' >> "$GITHUB_OUTPUT"
-          else
-            git diff --name-only "$BASE...HEAD" | .github/scripts/changes.sh >> "$GITHUB_OUTPUT"
-          fi
+          # Compare the tested merge tree to its base. Include both sides of renames.
+          if [ "$EVENT" = pull_request ]; then
+            git diff --no-renames --name-only -z "$BASE" HEAD
+          fi | .github/scripts/changes.sh "$EVENT" "$BASE_REF" >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
 
       - name: Node and Go versions match .tool-versions
@@ -64,17 +61,24 @@ jobs:
       - name: Install repository linters
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
-          install_args: gitleaks actionlint zizmor hadolint shellcheck typos
-      - name: Secrets (gitleaks; this pull request's commits, or the full history on a weekly run)
+          cache_save: ${{ env.WARM_CACHES }}
+          install_args: >-
+            gitleaks typos
+            ${{ steps.changes.outputs.workflow == 'true' && 'actionlint zizmor shellcheck' || '' }}
+            ${{ steps.changes.outputs.dockerfile == 'true' && 'hadolint' || '' }}
+      - name: Secrets (gitleaks)
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          STAGE: ${{ steps.changes.outputs.stage }}
         run: |
-          if [ "$EVERYTHING" = true ]; then
+          if [ "$STAGE" = 3 ]; then
             gitleaks git --redact --no-banner --config .gitleaks.toml
           else
-            gitleaks git --redact --no-banner --config .gitleaks.toml --log-opts="$BASE..HEAD"
+            gitleaks git --redact --no-banner --config .gitleaks.toml --log-opts="$BASE..$HEAD"
           fi
       - name: Workflows (actionlint with shellcheck, zizmor)
+        if: steps.changes.outputs.workflow == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -83,12 +87,15 @@ jobs:
           shellcheck .github/scripts/*.sh
           .github/scripts/changes_test.sh
       - name: Dockerfile (hadolint)
+        if: steps.changes.outputs.dockerfile == 'true'
         run: hadolint apps/backend/Dockerfile
       - name: Spelling (typos)
         run: typos
 
       - name: Setup Node and pnpm
         uses: ./.github/actions/setup
+        with:
+          save-cache: ${{ env.WARM_CACHES }}
       # The title becomes the squashed commit on develop.
       - name: Pull request title and commits (commitlint)
         if: github.event_name == 'pull_request'
@@ -99,36 +106,63 @@ jobs:
         run: |
           printf '%s\n' "$TITLE" | pnpm exec commitlint
           pnpm exec commitlint --from "$BASE" --to "$HEAD" --verbose
-      - name: Nx cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Format (oxfmt)
+        run: pnpm exec oxfmt --check
+      - name: Restore Nx cache
+        if: steps.changes.outputs.web == 'true'
+        id: nx-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: .nx/cache
-          key: nx-${{ runner.os }}-${{ github.sha }}
-          restore-keys: nx-${{ runner.os }}-
+          # Nx 24 indexes these artifacts in its workspace SQLite database.
+          path: |
+            .nx/cache
+            .nx/workspace-data/*-v*.db
+          key: nx-ci-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.tool-versions', 'pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: nx-ci-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.tool-versions', 'pnpm-lock.yaml') }}-
       - name: Generate TypeScript code (routes, i18n, API client)
+        if: steps.changes.outputs.web == 'true'
+        env:
+          NX_SKIP_NX_CACHE: ${{ steps.changes.outputs.web_all == 'true' || steps.changes.outputs.full == 'true' }}
         run: pnpm nx run-many -t gen --exclude=backend,tools
-      - name: Format, lint, unused code (oxfmt, oxlint, knip)
+      - name: Lint and unused code (oxlint, knip)
+        if: steps.changes.outputs.web == 'true'
         run: |
-          pnpm exec oxfmt --check
           pnpm exec oxlint --deny-warnings
           pnpm exec knip
-      - name: Base and head for nx affected
-        if: env.EVERYTHING != 'true'
-        uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
       - name: Web projects (typecheck, test, build)
+        if: steps.changes.outputs.web == 'true'
         id: web
+        env:
+          NX_BASE: ${{ github.event.pull_request.base.sha }}
+          NX_HEAD: ${{ github.sha }}
+          # Project hashes do not cover every workspace-level input (such as the generated API contracts).
+          NX_SKIP_NX_CACHE: ${{ steps.changes.outputs.web_all == 'true' || steps.changes.outputs.full == 'true' }}
+          WEB_ALL: ${{ steps.changes.outputs.web_all }}
+          FULL: ${{ steps.changes.outputs.full }}
+          STAGE: ${{ steps.changes.outputs.stage }}
         run: |
-          if [ "$EVERYTHING" = true ]; then cmd=run-many; else cmd=affected; fi
+          if [ "$WEB_ALL" = true ] || [ "$FULL" = true ] || [ "$STAGE" -ge 2 ]; then cmd=run-many; else cmd=affected; fi
           pnpm nx "$cmd" -t typecheck test build --exclude=backend,tools
-          e2e="$(pnpm -s nx show projects --affected -t e2e --exclude=backend,tools --json)"
-          echo "affected projects with e2e: $e2e"
-          if [ "$EVERYTHING" = true ] || [ "$e2e" != "[]" ]; then echo "e2e=true" >> "$GITHUB_OUTPUT"; fi
-      - name: Playwright browser
+          if [ "$STAGE" = 3 ] || [ "$FULL" = true ] || [ "$WEB_ALL" = true ]; then
+            echo "e2e=true" >> "$GITHUB_OUTPUT"
+          else
+            e2e="$(pnpm -s nx show projects --affected -t e2e --exclude=backend,tools --json)"
+            echo "affected projects with e2e: $e2e"
+            if [ "$e2e" != "[]" ]; then echo "e2e=true" >> "$GITHUB_OUTPUT"; fi
+          fi
+      - name: Restore Playwright browsers
         if: steps.web.outputs.e2e == 'true'
-        run: pnpm --filter @cendekia/web exec playwright install --with-deps chromium
+        id: playwright-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-headless-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Playwright browser and system dependencies
+        if: steps.web.outputs.e2e == 'true'
+        run: pnpm --filter @cendekia/web exec playwright install --with-deps --only-shell chromium
       - name: Web E2E (Playwright)
         if: steps.web.outputs.e2e == 'true'
-        run: pnpm nx run web:e2e
+        run: pnpm --filter @cendekia/web e2e
       - name: Playwright report on failure
         if: failure() && steps.web.outputs.e2e == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -136,44 +170,119 @@ jobs:
           name: playwright-report
           path: apps/frontend/web/playwright-report
           retention-days: 7
-      - name: Every npm advisory (weekly)
-        if: env.EVERYTHING == 'true'
-        run: pnpm audit --audit-level low
-
       - name: Go
         if: steps.changes.outputs.backend == 'true'
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-          cache-dependency-path: go.sum
-      - name: Generated Go code is up to date
+          cache: false
+      - name: Locate Go caches
         if: steps.changes.outputs.backend == 'true'
+        id: go-paths
+        run: |
+          echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
+          echo "modules=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
+      - name: Restore Go modules, builds and test results
+        if: steps.changes.outputs.backend == 'true'
+        id: go-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.go-paths.outputs.build }}
+            ${{ steps.go-paths.outputs.modules }}
+          key: go-ci-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.tool-versions') }}-${{ hashFiles('**/go.mod', '**/go.sum') }}-${{ github.sha }}-${{ github.run_id }}
+          restore-keys: |
+            go-ci-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.tool-versions') }}-${{ hashFiles('**/go.mod', '**/go.sum') }}-
+            go-ci-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.tool-versions') }}-
+      - name: Restore compiled Go generators and linters
+        if: steps.changes.outputs.sqlc == 'true' || steps.changes.outputs.openapi == 'true'
+        id: go-tool-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/ci-go-tools
+          key: go-tools-ci-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.tool-versions', '**/go.mod', '**/go.sum') }}
+      - name: Build missing Go tools
+        if: steps.go-tool-cache.outcome == 'success'
+        id: go-tools
+        env:
+          SQLC: ${{ steps.changes.outputs.sqlc }}
+          VACUUM: ${{ steps.changes.outputs.openapi }}
+          # Keep these tools' large compilation caches out of ordinary backend PRs.
+          GOCACHE: ${{ runner.temp }}/ci-go-tool-build
+          GOMODCACHE: ${{ runner.temp }}/ci-go-tool-modules
+        run: |
+          tools="$RUNNER_TEMP/ci-go-tools"
+          mkdir -p "$tools"
+          if [ "$SQLC" = true ] && [ ! -x "$tools/sqlc" ]; then
+            go build -ldflags="-s -w" -o "$tools/sqlc" github.com/sqlc-dev/sqlc/cmd/sqlc
+          fi
+          if [ "$VACUUM" = true ] && [ ! -x "$tools/vacuum" ]; then
+            go build -ldflags="-s -w" -o "$tools/vacuum" github.com/daveshanley/vacuum
+          fi
+      - name: Generated sqlc code is up to date
+        if: steps.changes.outputs.sqlc == 'true'
         working-directory: apps/backend
         run: |
-          go generate ./...
-          go tool sqlc generate
-          git diff --exit-code -- . || (echo "::error::Run pnpm nx run backend:gen and commit the result" && exit 1)
-      - name: golangci-lint (includes gosec)
-        if: steps.changes.outputs.backend == 'true'
-        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
-        with:
-          version: v2.15.0
-          args: --build-tags=integration,e2e
-      - name: Module rules (modcheck) and OpenAPI contracts (vacuum, OWASP rules)
-        if: steps.changes.outputs.backend == 'true'
-        run: |
-          go run ./tools/modcheck apps/backend
-          (cd tools/openapi && go tool vacuum lint -r ruleset.yaml -d ../../apps/backend/modules/*/openapi.yaml)
-      - name: Unit, property, integration and e2e tests (Postgres via Testcontainers)
-        if: steps.changes.outputs.backend == 'true'
-        run: go test -race -count=1 -tags=integration,e2e ./...
-      - name: Known vulnerabilities in reachable code (govulncheck)
-        if: steps.changes.outputs.backend == 'true'
-        run: go tool govulncheck ./...
+          "$RUNNER_TEMP/ci-go-tools/sqlc" generate
+          if [ -n "$(git status --porcelain --untracked-files=all -- '*_gen.go')" ]; then
+            git status --short -- '*_gen.go'
+            echo "::error::Run pnpm nx run backend:gen and commit the result"
+            exit 1
+          fi
       - name: Build every backend command
         if: steps.changes.outputs.backend == 'true'
         working-directory: apps/backend
         run: CGO_ENABLED=0 go build -trimpath -o bin/ ./cmd/...
+      - name: Generated OpenAPI contracts are up to date
+        if: steps.changes.outputs.api == 'true'
+        working-directory: apps/backend
+        run: |
+          go generate ./...
+          if [ -n "$(git status --porcelain --untracked-files=all -- .)" ]; then
+            git status --short -- .
+            echo "::error::Commit the generated backend files"
+            exit 1
+          fi
+          # Generate outside the checkout so a removed registration also fails the comparison.
+          generated="$(mktemp -d)"
+          trap 'rm -rf "$generated"' EXIT
+          for module in modules/*/; do mkdir "$generated/$(basename "$module")"; done
+          bin/api openapi "$generated"
+          shopt -s nullglob
+          for contract in "$generated"/*/openapi.yaml modules/*/openapi.yaml; do
+            module="$(basename "$(dirname "$contract")")"
+            diff -u "modules/$module/openapi.yaml" "$generated/$module/openapi.yaml" ||
+              { echo "::error::Run pnpm nx run backend:gen and commit the result"; exit 1; }
+          done
+      - name: golangci-lint (includes gosec)
+        if: steps.changes.outputs.backend == 'true'
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version-file: .tool-versions
+          args: --build-tags=integration,e2e
+          skip-save-cache: ${{ env.WARM_CACHES != 'true' }}
+      - name: Module rules (modcheck)
+        if: steps.changes.outputs.backend == 'true'
+        run: go run ./tools/modcheck apps/backend
+      - name: OpenAPI rules (vacuum)
+        if: steps.changes.outputs.openapi == 'true'
+        working-directory: tools/openapi
+        run: '"$RUNNER_TEMP/ci-go-tools/vacuum" lint -r ruleset.yaml -d ../../apps/backend/modules/*/openapi.yaml'
+      - name: Unit, property, integration and e2e tests (Postgres via Testcontainers)
+        if: steps.changes.outputs.backend == 'true'
+        env:
+          STAGE: ${{ steps.changes.outputs.stage }}
+        run: |
+          flags=()
+          if [ "$STAGE" = 3 ]; then flags+=(-count=1); fi
+          go test -race "${flags[@]}" -tags=integration,e2e ./...
+      - name: Warm unit and property test results
+        if: env.WARM_CACHES == 'true'
+        # Seed only untagged results. PRs execute the Postgres and command suites against the tested tree.
+        run: go test -race ./...
+      - name: Known vulnerabilities in reachable code (govulncheck)
+        if: steps.changes.outputs.vuln == 'true'
+        run: go tool govulncheck ./...
 
       - name: Buildx
         if: steps.changes.outputs.image == 'true'
@@ -187,15 +296,27 @@ jobs:
           push: false
           load: true
           tags: cendekia-backend:ci
-          build-args: VERSION=${{ github.sha }}
+          # These images are for scanning. A stable version lets the same inputs reuse the image layers.
+          build-args: VERSION=ci
           cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-to: ${{ env.WARM_CACHES == 'true' && 'type=gha,mode=max' || '' }}
+      - name: Restore Trivy vulnerability database
+        if: steps.changes.outputs.image == 'true'
+        id: trivy-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/ci-trivy/db
+          key: trivy-db-v2-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}
+          restore-keys: trivy-db-v2-${{ runner.os }}-${{ runner.arch }}-
       # Fails on a HIGH or CRITICAL finding that has a fix.
       - name: Image scan (Trivy)
+        id: trivy
         if: steps.changes.outputs.image == 'true'
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: cendekia-backend:ci
+          cache-dir: ${{ runner.temp }}/ci-trivy
+          cache: false
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: "1"
@@ -216,3 +337,42 @@ jobs:
           tofu fmt -check -recursive
           tofu init -backend=false
           tofu validate
+
+      - name: Save compiled Go tools on develop
+        if: ${{ !cancelled() && env.WARM_CACHES == 'true' && steps.go-tools.outcome == 'success' && steps.go-tool-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/ci-go-tools
+          key: ${{ steps.go-tool-cache.outputs.cache-primary-key }}
+      - name: Save Go modules, builds and test results on develop
+        if: ${{ !cancelled() && env.WARM_CACHES == 'true' && steps.go-cache.outcome == 'success' && steps.go-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.go-paths.outputs.build }}
+            ${{ steps.go-paths.outputs.modules }}
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}
+      - name: Save Nx cache on develop
+        if: ${{ !cancelled() && env.WARM_CACHES == 'true' && steps.nx-cache.outcome == 'success' && steps.nx-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          # Nx 24 indexes these artifacts in its workspace SQLite database.
+          path: |
+            .nx/cache
+            .nx/workspace-data/*-v*.db
+          key: ${{ steps.nx-cache.outputs.cache-primary-key }}
+      - name: Save Playwright browsers on develop
+        if: ${{ !cancelled() && env.WARM_CACHES == 'true' && steps.playwright-cache.outcome == 'success' && steps.playwright-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.playwright-cache.outputs.cache-primary-key }}
+      - name: Save Trivy vulnerability database on develop
+        if: ${{ !cancelled() && env.WARM_CACHES == 'true' && steps.trivy.outcome == 'success' && steps.trivy-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/ci-trivy/db
+          key: ${{ steps.trivy-cache.outputs.cache-primary-key }}
+      - name: Every npm advisory
+        if: steps.changes.outputs.stage == '3'
+        run: pnpm audit --audit-level low
