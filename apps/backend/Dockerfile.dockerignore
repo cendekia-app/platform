@@ -1,0 +1,11 @@
+# The build context is the repository root (one Go module, docs/adrs/0018); send only what the api binary needs.
+*
+!go.mod
+!go.sum
+!apps/backend/
+apps/backend/bin/
+apps/backend/tests/
+apps/backend/**/*_test.go
+apps/backend/**/*.md
+apps/backend/project.json
+apps/backend/.env*

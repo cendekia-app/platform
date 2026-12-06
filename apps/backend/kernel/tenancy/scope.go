@@ -1,0 +1,67 @@
+// Package tenancy owns who a request acts for and on which unit (the tenant). The
+// unit header names the unit; a Resolver, filled by the access module, turns the
+// signed-in subject and that unit into a Scope or refuses; db.InTenantBatch hands
+// the Scope to row-level security. Every tenant request passes through here, so
+// a forged unit header is refused in one place.
+package tenancy
+
+import (
+	"context"
+	"errors"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+)
+
+// Header names the unit a request acts on.
+const Header = "X-Unit-ID"
+
+// LocalSubject is the subject of every request when sign-in is turned off,
+// which config allows only with APP_ENV=local.
+const LocalSubject = "local-dev"
+
+// Scope is what one request may do: who is asking, the unit it acts on, and
+// whether it may write there. A read-only scope (a foundation board member)
+// leaves the database's write unit unset, so row-level security refuses every
+// write whatever the code above it does.
+type Scope struct {
+	Subject string
+	Unit    value.ID
+	Write   bool
+}
+
+// ErrForbidden is returned by a Resolver when the subject may not act on the
+// unit, including when the unit does not exist, so unit IDs cannot be probed.
+var ErrForbidden = errors.New("tenancy: subject may not act on this unit")
+
+// Resolver decides the Scope of a subject acting on a unit.
+type Resolver interface {
+	Resolve(ctx context.Context, subject string, unit value.ID) (Scope, error)
+}
+
+type (
+	scopeKey   struct{}
+	subjectKey struct{}
+)
+
+// With returns a context carrying s.
+func With(ctx context.Context, s Scope) context.Context {
+	return context.WithValue(ctx, scopeKey{}, s)
+}
+
+// From returns the Scope stored by With.
+func From(ctx context.Context) (Scope, bool) {
+	s, ok := ctx.Value(scopeKey{}).(Scope)
+	return s, ok
+}
+
+// WithSubject returns a context carrying the signed-in subject (the Clerk user
+// ID), set by authentication before the unit is resolved.
+func WithSubject(ctx context.Context, subject string) context.Context {
+	return context.WithValue(ctx, subjectKey{}, subject)
+}
+
+// SubjectFrom returns the subject stored by WithSubject.
+func SubjectFrom(ctx context.Context) (string, bool) {
+	s, ok := ctx.Value(subjectKey{}).(string)
+	return s, ok && s != ""
+}

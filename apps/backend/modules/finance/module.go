@@ -1,0 +1,63 @@
+// Package finance is the student finance module (catalog H06): savings
+// (Tabungan), invoices and payments. Funds stay with the school; this module
+// is a ledger only.
+//
+// This file is the module's composition root: Module wires internal/ (domain ←
+// application ← adapters/http, adapters/postgres) and exports only the
+// contract (contract.go) and events (events.go) to other modules.
+package finance
+
+import (
+	"context"
+	"embed"
+
+	"github.com/danielgtaylor/huma/v2"
+	"go.uber.org/fx"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/http"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/postgres"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
+)
+
+// Name is the module's name: its schema, URL segment and fx module name.
+const Name = "finance"
+
+//go:embed migrations/*.sql
+var migrations embed.FS
+
+// Module is the finance module. It needs access for the tenant scope of its
+// routes.
+var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access"}},
+	fx.Provide(
+		fx.Private,
+		fx.Annotate(postgres.NewSavingsRepository, fx.As(new(application.SavingsRepository))),
+		application.NewSavings,
+		http.NewSavings,
+	),
+	fx.Provide(fx.Annotate(newService, fx.As(new(Service)))),
+	app.ProvideRoutes(func(h *http.Savings) app.Routes {
+		return app.Routes{Module: Name, Title: "Cendekia Finance API",
+			Description: "Student finance. Savings (Tabungan) is a balance per student for school costs such as the canteen, " +
+				"uniforms and books, topped up by collective deposits and debited directly. The money stays in the school's " +
+				"own account; this module only records it.",
+			Tags:   []*huma.Tag{{Name: "savings", Description: "Tabungan murid"}},
+			Tenant: true, Register: h.Register}
+	}),
+	app.ProvideMigrations(Name, migrations),
+	app.ProvideOutbox(Name),
+)
+
+// service implements Service on top of the use cases.
+type service struct{ savings *application.Savings }
+
+func newService(s *application.Savings) *service { return &service{savings: s} }
+
+func (s *service) SavingsBalance(ctx context.Context, account value.ID) (Balance, error) {
+	acc, err := s.savings.Account(ctx, account)
+	if err != nil {
+		return Balance{}, err
+	}
+	return Balance{AccountID: acc.ID, StudentID: acc.StudentID, Amount: acc.Balance}, nil
+}

@@ -1,0 +1,109 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "backend",
+  "projectType": "application",
+  "sourceRoot": "apps/backend",
+  "tags": ["type:app", "lang:go"],
+  "targets": {
+    "gen": {
+      "executor": "nx:run-commands",
+      "inputs": [
+        "{projectRoot}/**/*.go",
+        "{projectRoot}/**/queries.sql",
+        "{projectRoot}/**/migrations/*.sql",
+        "{projectRoot}/sqlc.yaml",
+        "!{projectRoot}/**/*_test.go"
+      ],
+      "outputs": ["{projectRoot}/**/*_gen.go", "{projectRoot}/**/openapi.yaml"],
+      "options": {
+        "cwd": "apps/backend",
+        "commands": ["go tool sqlc generate", "go run ./cmd/api openapi modules"],
+        "parallel": false
+      }
+    },
+    "build": {
+      "executor": "nx:run-commands",
+      "inputs": ["go"],
+      "outputs": ["{projectRoot}/bin"],
+      "options": {
+        "cwd": "apps/backend",
+        "command": "CGO_ENABLED=0 go build -trimpath -ldflags=\"-s -w -X main.version=$(git describe --tags --always --dirty 2>/dev/null || echo dev)\" -o bin/ ./cmd/..."
+      }
+    },
+    "dev": {
+      "executor": "nx:run-commands",
+      "continuous": true,
+      "options": {
+        "cwd": "apps/backend",
+        "command": "air"
+      }
+    },
+    "migrate": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "apps/backend",
+        "command": "go run ./cmd/job migrate"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "inputs": ["go"],
+      "options": {
+        "cwd": "apps/backend",
+        "command": "go test -race -count=1 ./..."
+      }
+    },
+    "test-integration": {
+      "executor": "nx:run-commands",
+      "inputs": ["go"],
+      "cache": true,
+      "options": {
+        "cwd": "apps/backend",
+        "command": "go test -race -count=1 -tags=integration ./tests/integration/..."
+      }
+    },
+    "test-e2e": {
+      "executor": "nx:run-commands",
+      "inputs": ["go"],
+      "cache": true,
+      "options": {
+        "cwd": "apps/backend",
+        "command": "go test -race -count=1 -tags=e2e ./tests/e2e/..."
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "inputs": [
+        "go",
+        "{workspaceRoot}/.golangci.yml",
+        "{projectRoot}/**/openapi.yaml",
+        "{workspaceRoot}/tools/openapi/ruleset.yaml"
+      ],
+      "options": {
+        "cwd": "apps/backend",
+        "commands": [
+          "golangci-lint run --allow-parallel-runners ./...",
+          "cd ../../tools/modcheck && go run . ../../apps/backend",
+          "cd ../../tools/openapi && go tool vacuum lint -r ruleset.yaml -d ../../apps/backend/modules/*/openapi.yaml"
+        ],
+        "parallel": false
+      }
+    },
+    "vuln": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "apps/backend",
+        "command": "go tool govulncheck ./..."
+      }
+    },
+    "docker": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "docker build -f apps/backend/Dockerfile -t cendekia-backend:local ."
+      }
+    }
+  }
+}
