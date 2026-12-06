@@ -1,0 +1,98 @@
+// Package postgres is finance's PostgreSQL adapter: it implements the application
+// ports with the SQL in queries.sql under row-level security. Every method
+// costs one network round trip: db.InTenantBatch sends the unit's set_config
+// and the statement together, and Postgres runs them as one transaction.
+package postgres
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/db"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
+)
+
+// SavingsRepository is the PostgreSQL application.SavingsRepository.
+type SavingsRepository struct {
+	pool  *pgxpool.Pool
+	clock value.Clock
+}
+
+var _ application.SavingsRepository = (*SavingsRepository)(nil)
+
+// NewSavingsRepository returns a SavingsRepository backed by finance's pool.
+func NewSavingsRepository(pool *pgxpool.Pool, clock value.Clock) *SavingsRepository {
+	return &SavingsRepository{pool: pool, clock: clock}
+}
+
+// Account implements application.SavingsRepository.
+func (r *SavingsRepository) Account(ctx context.Context, id value.ID) (domain.Account, error) {
+	var row GetAccountRow
+	err := db.InTenantBatch(ctx, r.pool, func(b *pgx.Batch) {
+		b.Queue(getAccount, id).QueryRow(func(r pgx.Row) error {
+			return r.Scan(&row.ID, &row.StudentID, &row.Balance)
+		})
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Account{}, domain.ErrAccountNotFound
+	}
+	if err != nil {
+		return domain.Account{}, err
+	}
+	return domain.Account{ID: row.ID, StudentID: row.StudentID, Balance: value.Rupiah(row.Balance)}, nil
+}
+
+// RecordDeposit implements application.SavingsRepository. The whole deposit (balances,
+// entries, idempotency key and the domain.DepositCreated outbox event) is one
+// statement, so its cost does not grow with the number of lines.
+func (r *SavingsRepository) RecordDeposit(ctx context.Context, d domain.CollectiveDeposit) (value.ID, bool, error) {
+	p := RecordDepositParams{
+		EntryIds:   make([]value.ID, len(d.Lines)),
+		AccountIds: make([]value.ID, len(d.Lines)),
+		Amounts:    make([]int64, len(d.Lines)),
+		Key:        d.Key,
+		BatchID:    value.NewID(),
+		Note:       pgtype.Text{String: d.Note, Valid: d.Note != ""},
+		EventID:    value.NewID(),
+		EventName:  domain.DepositCreated,
+		OccurredAt: pgtype.Timestamptz{Time: r.clock.Now(), Valid: true},
+	}
+	for i, l := range d.Lines {
+		p.EntryIds[i], p.AccountIds[i], p.Amounts[i] = value.NewID(), l.AccountID, int64(l.Amount)
+	}
+	payload, err := json.Marshal(domain.DepositCreatedV1{SchemaVersion: 1, BatchID: p.BatchID, Total: d.Total(), Count: len(d.Lines)})
+	if err != nil {
+		return value.ID{}, false, fmt.Errorf("deposit event: %w", err)
+	}
+	p.Payload = payload
+
+	var row RecordDepositRow
+	err = db.InTenantBatch(ctx, r.pool, func(b *pgx.Batch) {
+		b.Queue(recordDeposit,
+			p.EntryIds, p.AccountIds, p.Amounts, p.Key, p.BatchID, p.Note,
+			p.EventID, p.EventName, p.OccurredAt, p.Payload,
+		).QueryRow(func(r pgx.Row) error {
+			return r.Scan(&row.Ok, &row.BatchID, &row.Replayed, &row.Updated, &row.Written, &row.Events)
+		})
+	})
+	switch {
+	case err != nil:
+		return value.ID{}, false, fmt.Errorf("record deposit: %w", err)
+	case row.Replayed:
+		return row.BatchID, true, nil
+	case !row.Ok:
+		return value.ID{}, false, domain.ErrAccountNotFound
+	case row.Written != int64(len(d.Lines)) || row.Updated != int64(len(d.Lines)) || row.Events != 1:
+		// A concurrent request claimed the same key between our snapshot and our insert.
+		return value.ID{}, false, fmt.Errorf("record deposit: key %q claimed concurrently, retry", d.Key)
+	}
+	return row.BatchID, false, nil
+}

@@ -1,0 +1,93 @@
+// Package db opens one bounded connection pool per module and runs a request's
+// work under its tenancy.Scope, enforced by row-level security.
+package db
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/exaring/otelpgx"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
+)
+
+// ErrNoUnit is returned when tenant work starts without a tenancy.Scope in the
+// context.
+var ErrNoUnit = errors.New("db: no unit in context")
+
+// OpenPool opens a pool for one module. The pool's search_path is the module's
+// schema, and maxConns bounds how much of the database one module can take,
+// so a busy module cannot starve the others (bulkhead). It opens no connection
+// until the first query, and idle connections close after a minute so a quiet
+// service lets Neon scale to zero.
+func OpenPool(ctx context.Context, url, schema string, maxConns int32) (*pgxpool.Pool, error) {
+	cfg, err := pgxpool.ParseConfig(url)
+	if err != nil {
+		return nil, fmt.Errorf("db: parse url: %w", err)
+	}
+	cfg.MaxConns = maxConns
+	cfg.MinConns = 0
+	cfg.MaxConnIdleTime = time.Minute
+	cfg.ConnConfig.RuntimeParams["search_path"] = schema
+	cfg.ConnConfig.RuntimeParams["application_name"] = "cendekia-" + schema
+	cfg.ConnConfig.Tracer = otelpgx.NewTracer()
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		return nil, fmt.Errorf("db: open %s pool: %w", schema, err)
+	}
+	return pool, nil
+}
+
+// setScope scopes the rest of the transaction: $1 is the unit it writes to
+// (empty for a read-only scope), $2 the units it reads.
+const setScope = "SELECT set_config('app.unit_id', $1, true), set_config('app.unit_ids', $2, true)"
+
+// Batcher is the part of a pool or connection that sends a batch.
+type Batcher interface {
+	SendBatch(ctx context.Context, b *pgx.Batch) pgx.BatchResults
+}
+
+// InTenantBatch sends the request's tenancy.Scope and every statement fn queues in
+// one network round trip. Postgres runs a pipelined batch as one implicit
+// transaction: either every statement commits or none does, and row-level
+// security sees the unit from the first statement on. Read results with the
+// QueuedQuery callbacks (QueryRow, Query, Exec); the first error aborts the
+// batch and is returned.
+func InTenantBatch(ctx context.Context, conn Batcher, fn func(b *pgx.Batch)) error {
+	s, ok := tenancy.From(ctx)
+	if !ok {
+		return ErrNoUnit
+	}
+	write := ""
+	if s.Write {
+		write = s.Unit.String()
+	}
+	b := &pgx.Batch{}
+	b.Queue(setScope, write, s.Unit.String())
+	fn(b)
+	if err := conn.SendBatch(ctx, b).Close(); err != nil {
+		return fmt.Errorf("db: tenant batch: %w", err)
+	}
+	return nil
+}
+
+// ScopeTx applies the scope in ctx to tx, for code that needs a transaction
+// rather than a batch (an event handler recording its inbox row).
+func ScopeTx(ctx context.Context, tx pgx.Tx) error {
+	s, ok := tenancy.From(ctx)
+	if !ok {
+		return ErrNoUnit
+	}
+	write := ""
+	if s.Write {
+		write = s.Unit.String()
+	}
+	if _, err := tx.Exec(ctx, setScope, write, s.Unit.String()); err != nil {
+		return fmt.Errorf("db: scope transaction: %w", err)
+	}
+	return nil
+}

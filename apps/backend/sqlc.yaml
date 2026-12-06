@@ -1,0 +1,36 @@
+# sqlc: SQL is hand-written in each module's internal/adapters/postgres/queries.sql; the Go code is generated next to it.
+# Add one block per module that owns tables. Run: pnpm nx run backend:gen
+version: "2"
+sql:
+  - engine: postgresql
+    schema: modules/finance/migrations
+    queries: modules/finance/internal/adapters/postgres/queries.sql
+    gen:
+      go:
+        package: postgres
+        out: modules/finance/internal/adapters/postgres
+        sql_package: pgx/v5
+        output_db_file_name: db_gen.go
+        output_models_file_name: models_gen.go
+        output_files_suffix: _gen
+        emit_interface: false
+        emit_empty_slices: true
+        overrides:
+          - db_type: uuid
+            go_type: github.com/google/uuid.UUID
+  - engine: postgresql
+    schema: modules/access/migrations
+    queries: modules/access/internal/adapters/postgres/queries.sql
+    gen:
+      go:
+        package: postgres
+        out: modules/access/internal/adapters/postgres
+        sql_package: pgx/v5
+        output_db_file_name: db_gen.go
+        output_models_file_name: models_gen.go
+        output_files_suffix: _gen
+        emit_interface: false
+        emit_empty_slices: true
+        overrides:
+          - db_type: uuid
+            go_type: github.com/google/uuid.UUID

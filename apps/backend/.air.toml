@@ -1,0 +1,17 @@
+# Live reload for `pnpm dev`: rebuilds and restarts the api when Go or SQL files change.
+# air is pinned in the root .tool-versions (mise install); it is not a Go module dependency.
+root = "."
+tmp_dir = "tmp"
+
+[build]
+cmd = "go build -o ./tmp/api ./cmd/api"
+entrypoint = ["./tmp/api"]
+include_ext = ["go", "sql"]
+exclude_dir = ["tmp", "tests", "bin"]
+exclude_regex = ["_test\\.go$"]
+delay = 200
+kill_delay = "2s"
+send_interrupt = true
+
+[log]
+main_only = true
