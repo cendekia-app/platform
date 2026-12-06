@@ -1,0 +1,8 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "app_name": "Cendekia",
+  "nav_home": "Home",
+  "nav_savings": "Savings",
+  "home_title": "Welcome",
+  "home_description": "Pick a menu on the side to start working."
+}

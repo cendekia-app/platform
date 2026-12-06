@@ -1,0 +1,43 @@
+{
+  "name": "@cendekia/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "description": "zod schemas generated from each backend module's openapi.yaml: the API's validation rules, with no framework.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./*": "./src/gen/*.ts"
+  },
+  "scripts": {
+    "gen": "orval --config orval.config.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@cendekia/config": "workspace:*",
+    "@types/node": "catalog:",
+    "orval": "^8.51.0",
+    "typescript": "catalog:"
+  },
+  "nx": {
+    "name": "contracts",
+    "tags": [
+      "type:data-access",
+      "lang:ts"
+    ],
+    "targets": {
+      "gen": {
+        "inputs": [
+          "{workspaceRoot}/apps/backend/**/openapi.yaml",
+          "{projectRoot}/orval.config.ts"
+        ],
+        "outputs": [
+          "{projectRoot}/src/gen"
+        ]
+      }
+    }
+  }
+}

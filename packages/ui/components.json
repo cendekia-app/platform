@@ -1,0 +1,25 @@
+{
+  "$schema": "https://ui.shadcn.com/schema.json",
+  "style": "new-york",
+  "rsc": false,
+  "tsx": true,
+  "tailwind": {
+    "config": "",
+    "css": "src/styles/globals.css",
+    "baseColor": "zinc",
+    "cssVariables": true
+  },
+  "iconLibrary": "phosphor",
+  "aliases": {
+    "components": "@cendekia/ui/components",
+    "ui": "@cendekia/ui/components",
+    "utils": "@cendekia/ui/lib/utils",
+    "lib": "@cendekia/ui/lib",
+    "hooks": "@cendekia/ui/hooks"
+  },
+  "registries": {
+    "@reui": "https://reui.io/r/{name}.json",
+    "@watermelon": "https://ui.watermelon.sh/r/{name}.json",
+    "@evilcharts": "https://evilcharts.com/r/{name}.json"
+  }
+}

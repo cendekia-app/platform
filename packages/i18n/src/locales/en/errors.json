@@ -1,0 +1,9 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "error_title": "This page failed to load",
+  "error_retry": "Reload",
+  "not_found": "Page not found",
+  "module_unavailable": "This menu is not available right now. Try again later or contact the school admin.",
+  "error_offline": "No internet connection. Check your network, then try again.",
+  "error_unexpected": "Something went wrong on the server. Try again in a moment."
+}

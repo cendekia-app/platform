@@ -1,0 +1,44 @@
+{
+  "name": "@cendekia/i18n",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Everything a reader sees in their language: the messages every frontend shares (Indonesian base, English, Arabic) compiled by Paraglide, and Indonesian date, number and rupiah formatting.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./messages": "./src/paraglide/messages.js",
+    "./runtime": "./src/paraglide/runtime.js"
+  },
+  "scripts": {
+    "gen": "paraglide-js compile --project ./project.inlang --outdir ./src/paraglide --strategy localStorage baseLocale",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@cendekia/config": "workspace:*",
+    "@inlang/paraglide-js": "^3.2.2",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "nx": {
+    "name": "i18n",
+    "tags": [
+      "type:util",
+      "lang:ts"
+    ],
+    "targets": {
+      "gen": {
+        "inputs": [
+          "{projectRoot}/src/locales/**/*",
+          "{projectRoot}/project.inlang/settings.json"
+        ],
+        "outputs": [
+          "{projectRoot}/src/paraglide"
+        ]
+      }
+    }
+  }
+}
