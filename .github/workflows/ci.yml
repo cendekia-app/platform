@@ -11,9 +11,14 @@ on:
     - cron: "0 22 * * 0" # Monday 05:00 Asia/Jakarta
   workflow_dispatch:
 
-# A newer push to the same pull request supersedes its older run; scheduled and manual runs always finish.
+# A newer push to the same pull request supersedes its older run; scheduled and manual runs always finish. An edit
+# that will not rerun the checks (see the job's `if`) gets a group of its own, so it never cancels a real run.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: >-
+    ci-${{ github.event.pull_request.number || github.ref }}${{ (github.event.action == 'edited' &&
+    !github.event.changes.title && !(github.event.changes.base &&
+    contains(fromJSON('["staging","main"]'), github.event.pull_request.base.ref))) &&
+    format('-edit-{0}', github.run_id) || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
