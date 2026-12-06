@@ -14,22 +14,28 @@ request costs a CI run.
 
 ## Decision
 
-- **One job, `ci`, is the only check a merge waits for.** Its checks are steps, and each step runs only when its inputs
-  changed: `.github/scripts/changes.sh` maps changed paths to the backend, image and infra areas (table-tested in
-  `changes_test.sh`), and `nx affected` selects the web projects. A change to CI itself, the setup action or the tool
-  versions selects everything.
-- **When it runs:** pull requests that are ready for review (drafts are skipped), a weekly run on the default branch
-  (`develop`), and by hand. The weekly and manual runs check everything and warm the caches for later pull requests. Merges are not
-  re-checked: a pull request is merged only when `ci` is green and the branch is up to date with its base, so
-  the last pull request run already checked the merged tree.
+- **One job, `ci`, is the only check a merge waits for.** `.github/scripts/changes.sh` selects the gate and
+  maps changed paths to checks. Changes to workflows, the setup action, CI scripts, tool versions, the shared
+  Go kernel or Go engines select the whole tree; other files under `.github/` (Dependabot, labels, issue forms)
+  run only the workflow linters. A pull request reruns on a new commit, a new title, or a new base of `staging`
+  or `main`; a body edit or a retarget between story bases (a stacked pull request moving to `develop`) does not. Nx uses the pull request base and proposed merge to identify affected web projects.
+- **When it runs:** ready pull requests into `develop` check changed inputs. Release pull requests into
+  `staging` check the whole tree and run the scans and browser tests selected by the release diff. Pull
+  requests into `main` add full-history secret scanning, every npm advisory, unconditional Go and image
+  vulnerability scans, unconditional browser tests, and a fresh run of every Go test.
+  Weekly runs on `develop` and manual runs use the `main` gate. Manual runs on `develop` also warm its caches.
+  Merges rely on the green result for a pull request up to date with its base.
 - **Enforcement:** GitHub offers branch protection and rulesets for private repositories only on paid plans (Team,
   USD 4 per user a month, which also raises the included minutes from 2,000 to 3,000). On the Free plan the rule above
   is a merge discipline, not a setting. With Team, protect `develop`, `staging` and `main` with the required check `ci`, "require branches to
   be up to date" and no force-pushes.
-- **Local first:** `lefthook` runs format, lint and secret checks before a commit and `nx affected` lint, typecheck
-  and test before a push, so most failures never reach a billed run.
-- **Caches:** pnpm store (setup-node), Go modules and build cache (setup-go), golangci-lint, Docker layers, the mise
-  linters, and `.nx/cache` (actions/cache). No remote Nx cache service.
+- **Local first:** `lefthook` runs format, lint and secret checks before a commit, and the frozen lockfile check,
+  knip and `nx affected` lint, typecheck and test before a push, so most failures never reach a billed run.
+- **Prebuilt tools:** sqlc and vacuum run as checksum-verified release binaries installed by mise, at the versions
+  `go.mod` pins for `go tool`; compiling them on a runner took over twelve minutes.
+- **Caches:** pull requests restore caches populated by the weekly or manual runs on `develop`. These runs
+  save the pnpm store, Go module and build caches, Go unit and property test results, Nx outputs,
+  browser binaries, and Docker layers. Nx uses a local cache.
 - Every third-party action is pinned to a commit SHA with its version in a comment; permissions default to read.
 - `pr-labels` runs when a pull request opens or leaves draft, not on every push.
 - **Dependabot**, not Renovate: every ecosystem monthly; minor and patch updates grouped per ecosystem, majors alone,
@@ -37,31 +43,31 @@ request costs a CI run.
 
 ### When each check runs
 
-| Check                                                  | Pull request                                                                   | Weekly and manual    |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------ | -------------------- |
-| Node and Go versions match `.tool-versions`            | always                                                                         | yes                  |
-| gitleaks                                               | the pull request's commits                                                     | full history         |
-| actionlint, zizmor, shellcheck, `changes_test.sh`      | always                                                                         | yes                  |
-| hadolint, typos                                        | always                                                                         | yes                  |
-| commitlint (title and commits)                         | always                                                                         | no (no pull request) |
-| TypeScript codegen, oxfmt, oxlint, knip                | always                                                                         | yes                  |
-| Web typecheck, unit tests, build                       | affected projects (`nx affected`)                                              | every project        |
-| Web e2e (Playwright)                                   | when a project with an `e2e` target is affected                                | yes                  |
-| `pnpm audit --audit-level low` (was `audit.yml`)       | no                                                                             | yes                  |
-| Go codegen up to date, golangci-lint, modcheck, vacuum | backend area                                                                   | yes                  |
-| Go unit, property, integration and e2e tests (`-race`) | backend area                                                                   | yes                  |
-| govulncheck, backend build                             | backend area                                                                   | yes                  |
-| Image build and Trivy                                  | `Dockerfile`, `Dockerfile.dockerignore`, the root `go.mod` or `go.sum` changed | yes                  |
-| OpenTofu fmt and validate                              | infra area                                                                     | yes                  |
-
-The backend area is `apps/backend/**`, `tools/modcheck/**` and `tools/openapi/**`; the infra area is `infra/**`.
+| Check                                                            | `develop` PR                                      | `staging` PR             | `main`, weekly and manual                |
+| ---------------------------------------------------------------- | ------------------------------------------------- | ------------------------ | ---------------------------------------- |
+| Tool version alignment, oxfmt, typos                             | Always                                            | Always                   | Always                                   |
+| Commitlint                                                       | PR title and commits                              | PR title and commits     | PR title and commits, when there is a PR |
+| Gitleaks                                                         | PR commits                                        | PR commits               | Full history                             |
+| Actionlint, zizmor, shellcheck, path selection tests             | CI and shared inputs                              | Whole tree               | Whole tree                               |
+| Hadolint                                                         | Dockerfile and shared inputs                      | Yes                      | Yes                                      |
+| TypeScript generation, oxlint, knip                              | TypeScript workspace and API contract inputs      | Whole tree               | Whole tree                               |
+| Web typecheck, unit tests, build                                 | Affected projects                                 | Whole tree               | Whole tree                               |
+| Playwright                                                       | Web app or its inputs                             | Selected by release diff | Always                                   |
+| Every npm advisory                                               |                                                   |                          | Always                                   |
+| Go lint (including gosec), modcheck, build                       | Backend inputs                                    | Whole tree               | Whole tree                               |
+| Go unit, property, integration and e2e tests with race detection | Backend inputs                                    | Whole tree               | Whole tree, with test caching disabled   |
+| sqlc and Go OpenAPI drift                                        | Changes to generator inputs or checked-in outputs | Whole tree               | Whole tree                               |
+| Vacuum OpenAPI rules                                             | Contracts, rules or Go dependencies               | All contracts            | All contracts                            |
+| Govulncheck                                                      | Backend inputs                                    | Selected by release diff | Always                                   |
+| Image build and Trivy                                            | Image inputs                                      | Selected by release diff | Always                                   |
+| OpenTofu fmt and validate                                        | Infra inputs                                      | Whole tree               | Whole tree                               |
 
 ## Consequences
 
-- A docs-only pull request costs about two billed minutes (install, commitlint, format), against at least eight
-  before. Backend pull requests are bounded below by a cold Postgres container and `go test -race`.
+- Docs-only pull requests target one billed minute. Backend pull requests also pay for Go cache restoration,
+  a real Postgres container, race tests and the image checks when the production image inputs change.
 - One status check to require, however the steps change.
 - On the Free plan nothing stops a red or stale merge; the weekly run is the backstop until the branches are protected.
-- A new vulnerability in an unchanged dependency surfaces in the weekly run, not on the next pull request.
+- Main release PRs and the weekly run can discover new advisories in unchanged dependencies.
 - Labels added at open time are not updated when a later push touches new paths.
 - Security updates still arrive immediately; everything else comes in a few predictable pull requests a month.
