@@ -7,10 +7,14 @@ import { RuleConfigSeverity, type UserConfig } from "@commitlint/types";
  */
 const config: UserConfig = {
   extends: ["@commitlint/config-conventional"],
-  // Dependabot's headers ("chore(deps): Bump x from 1 to 2", "chore(ci): Bump the actions group ...") start with a
-  // capital it cannot be told to drop. Only that exact shape is exempt.
+  // Dependabot starts its headers with a capital it cannot be told to drop. Exempt its pull request titles by their
+  // exact shape ("chore(deps): Bump x from 1 to 2", "chore(ci): Bump the actions group ...") and its commits by
+  // their sign-off, whatever the header says.
   ignores: [
-    (message) => /^chore\((deps|ci)\): Bump (the \S+ group |\S+ from \S+ to \S+)/.test(message),
+    (message) =>
+      /^chore\((deps|ci)\): Bump (the \S+ group |\S+ from \S+ to \S+)/.test(message) ||
+      (/^chore\((deps|ci)\): Bump /.test(message) &&
+        /^Signed-off-by: dependabot\[bot\] <support@github\.com>$/m.test(message)),
   ],
   rules: {
     "header-max-length": [RuleConfigSeverity.Error, "always", 100],
