@@ -1,8 +1,10 @@
-# Grouped updates, and never a release younger than seven days (pnpm itself refuses anything under three): every
-# ecosystem monthly, since each Dependabot pull request costs CI minutes. Minor and patch updates come as one pull request per ecosystem; each major
-# update comes alone, since it can change behaviour. Pull requests are not rebased on every change to main; comment
-# `@dependabot rebase` when one conflicts. Security updates ignore the schedule and the cooldown. Labels come from
-# labels.yml, so Dependabot never creates its own.
+# Every ecosystem is checked monthly and grouped, since each Dependabot pull request costs CI minutes: at most one
+# pull request for minor and patch updates and one for major updates per ecosystem, against develop. Nothing younger
+# than seven days (pnpm itself refuses anything under three). Dependabot rebases its pull requests when develop moves
+# under them, so a lockfile never goes stale. Security updates ignore the schedule and the cooldown. Majors that must
+# follow a decision are ignored: @types/node follows the Node version in .tool-versions, and the Postgres image
+# follows the database version we run (PostgreSQL 18, AGENTS.md). Labels come from labels.yml, so Dependabot never
+# creates its own; commitlint accepts Dependabot's "Bump" headers (commitlint.config.ts).
 version: 2
 updates:
   - package-ecosystem: npm # the pnpm workspace: root package.json and pnpm-lock.yaml
@@ -13,12 +15,18 @@ updates:
       timezone: Asia/Jakarta
     cooldown:
       default-days: 7
-    rebase-strategy: disabled
+    target-branch: develop
     versioning-strategy: increase
     groups:
       npm:
         patterns: ["*"]
         update-types: [minor, patch]
+      npm-major:
+        patterns: ["*"]
+        update-types: [major]
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
     labels: [dependencies, area:web, area:packages]
     commit-message:
       prefix: chore(deps)
@@ -31,11 +39,14 @@ updates:
       timezone: Asia/Jakarta
     cooldown:
       default-days: 7
-    rebase-strategy: disabled
+    target-branch: develop
     groups:
       go:
         patterns: ["*"]
         update-types: [minor, patch]
+      go-major:
+        patterns: ["*"]
+        update-types: [major]
     labels: [dependencies, area:backend]
     commit-message:
       prefix: chore(deps)
@@ -46,7 +57,7 @@ updates:
       interval: monthly
     cooldown:
       default-days: 7
-    rebase-strategy: disabled
+    target-branch: develop
     groups:
       actions:
         patterns: ["*"]
@@ -60,7 +71,7 @@ updates:
       interval: monthly
     cooldown:
       default-days: 7
-    rebase-strategy: disabled
+    target-branch: develop
     groups:
       images:
         patterns: ["*"]
@@ -74,10 +85,13 @@ updates:
       interval: monthly
     cooldown:
       default-days: 7
-    rebase-strategy: disabled
+    target-branch: develop
     groups:
       images:
         patterns: ["*"]
+    ignore:
+      - dependency-name: postgres
+        update-types: [version-update:semver-major]
     labels: [dependencies, area:ci]
     commit-message:
       prefix: chore(deps)
@@ -88,7 +102,7 @@ updates:
       interval: monthly
     cooldown:
       default-days: 7
-    rebase-strategy: disabled
+    target-branch: develop
     groups:
       providers:
         patterns: ["*"]
