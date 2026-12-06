@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/schema",
+  "$id": "CendekiaModule",
+  "title": "Cendekia module",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Module name: one lowercase word (for example attendance).",
+      "pattern": "^[a-z][a-z0-9]*$",
+      "$default": {
+        "$source": "argv",
+        "index": 0
+      },
+      "x-prompt": "Module name (one lowercase word)?"
+    },
+    "kind": {
+      "type": "string",
+      "description": "Where the module sits in the product: platform and foundation (every school), daily (the twelve paid modules) or pack.",
+      "enum": ["platform", "foundation", "daily", "pack"],
+      "default": "daily"
+    },
+    "description": {
+      "type": "string",
+      "description": "What the module owns, finishing the sentence \"Package <name> ...\": for example \"owns attendance records and their corrections\".",
+      "x-prompt": "What does the module own?"
+    }
+  },
+  "required": ["name", "description"]
+}

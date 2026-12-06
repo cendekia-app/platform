@@ -1,0 +1,35 @@
+package application_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/<%= module %>/internal/application"
+	"github.com/cendekia-app/platform/apps/backend/modules/<%= module %>/internal/domain"
+)
+
+type fake<%= className %>Repo map[value.ID]domain.<%= className %>
+
+func (f fake<%= className %>Repo) <%= className %>(_ context.Context, id value.ID) (domain.<%= className %>, error) {
+	e, ok := f[id]
+	if !ok {
+		return domain.<%= className %>{}, domain.Err<%= className %>NotFound
+	}
+	return e, nil
+}
+
+func Test<%= className %>sGet(t *testing.T) {
+	t.Parallel()
+	id := value.NewID()
+	uc := application.New<%= className %>s(fake<%= className %>Repo{id: {ID: id, UnitID: value.NewID()}})
+
+	got, err := uc.Get(t.Context(), id)
+	if err != nil || got.ID != id {
+		t.Fatalf("Get(existing) = %+v, %v; want ID %s", got, err, id)
+	}
+	if _, err := uc.Get(t.Context(), value.NewID()); !errors.Is(err, domain.Err<%= className %>NotFound) {
+		t.Fatalf("Get(missing) error = %v; want Err<%= className %>NotFound", err)
+	}
+}

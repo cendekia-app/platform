@@ -1,0 +1,61 @@
+package http
+
+import (
+	"context"
+	"errors"
+	nethttp "net/http"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/<%= module %>/internal/application"
+	"github.com/cendekia-app/platform/apps/backend/modules/<%= module %>/internal/domain"
+)
+
+// <%= className %> is the API shape of one <%= words %>.
+type <%= className %> struct {
+	ID value.ID `json:"id" format:"uuid" maxLength:"36" doc:"ID of the <%= words %>." example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69"`
+}
+
+// SchemaDescription describes <%= className %> in the OpenAPI document.
+func (<%= className %>) SchemaDescription() string { return "One <%= words %>." }
+
+// <%= className %>s serves the <%= words %> operations.
+type <%= className %>s struct {
+	uc *application.<%= className %>s
+}
+
+// New<%= className %>s returns the <%= words %> operations backed by uc.
+func New<%= className %>s(uc *application.<%= className %>s) *<%= className %>s {
+	return &<%= className %>s{uc: uc}
+}
+
+type get<%= className %>Input struct {
+	ID value.ID `path:"id" format:"uuid" maxLength:"36" doc:"ID of the <%= words %>." example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69"`
+}
+
+type get<%= className %>Output struct {
+	Body *<%= className %>
+}
+
+// Register adds the <%= words %> operations to api.
+func (h *<%= className %>s) Register(api huma.API) {
+	huma.Register(api, huma.Operation{
+		OperationID: "get<%= className %>", Method: nethttp.MethodGet, Path: "/<%= path %>/{id}",
+		Tags: []string{"<%= module %>"}, Summary: "One <%= words %>",
+		Description: "Returns the <%= words %> if it belongs to the unit in X-Unit-ID; one of another unit is not found.",
+		Errors:      []int{nethttp.StatusBadRequest, nethttp.StatusUnauthorized, nethttp.StatusNotFound},
+	}, h.get)
+}
+
+func (h *<%= className %>s) get(ctx context.Context, in *get<%= className %>Input) (*get<%= className %>Output, error) {
+	e, err := h.uc.Get(ctx, in.ID)
+	if errors.Is(err, domain.Err<%= className %>NotFound) {
+		return nil, app.Problem(nethttp.StatusNotFound, "Data tidak ditemukan", nil)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &get<%= className %>Output{Body: &<%= className %>{ID: e.ID}}, nil
+}

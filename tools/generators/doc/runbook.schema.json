@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/schema",
+  "$id": "CendekiaRunbook",
+  "title": "Cendekia runbook",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Title of the runbook.",
+      "$default": { "$source": "argv", "index": 0 },
+      "x-prompt": "Title?"
+    }
+  },
+  "required": ["title"]
+}

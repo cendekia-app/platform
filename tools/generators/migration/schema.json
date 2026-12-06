@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/schema",
+  "$id": "CendekiaMigration",
+  "title": "Cendekia migration",
+  "type": "object",
+  "properties": {
+    "description": {
+      "type": "string",
+      "description": "What the migration does (for example add savings withdrawal).",
+      "$default": { "$source": "argv", "index": 0 },
+      "x-prompt": "What does the migration do?"
+    },
+    "module": {
+      "type": "string",
+      "description": "Backend module that owns the schema.",
+      "x-prompt": "Which module?"
+    },
+    "table": {
+      "type": "string",
+      "description": "Create this tenant table with row-level security.",
+      "pattern": "^[a-z][a-z0-9_]*$"
+    }
+  },
+  "required": ["description", "module"]
+}

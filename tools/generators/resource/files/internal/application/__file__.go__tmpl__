@@ -1,0 +1,35 @@
+package application
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/<%= module %>/internal/domain"
+)
+
+// <%= className %>Repository persists <%= words %> records. adapters/postgres
+// implements it; tests use an in-memory fake.
+type <%= className %>Repository interface {
+	// <%= className %> returns domain.Err<%= className %>NotFound if id is not in the caller's unit.
+	<%= className %>(ctx context.Context, id value.ID) (domain.<%= className %>, error)
+}
+
+// <%= className %>s holds the <%= words %> use cases.
+type <%= className %>s struct {
+	repo <%= className %>Repository
+}
+
+// New<%= className %>s returns the <%= words %> use cases backed by repo.
+func New<%= className %>s(repo <%= className %>Repository) *<%= className %>s {
+	return &<%= className %>s{repo: repo}
+}
+
+// Get returns one <%= words %>.
+func (u *<%= className %>s) Get(ctx context.Context, id value.ID) (domain.<%= className %>, error) {
+	e, err := u.repo.<%= className %>(ctx, id)
+	if err != nil {
+		return domain.<%= className %>{}, fmt.Errorf("<%= words %>: %w", err)
+	}
+	return e, nil
+}
