@@ -4,7 +4,10 @@ area:backend:
       - any-glob-to-any-file: apps/backend/**
 area:web:
   - changed-files:
-      - any-glob-to-any-file: [apps/frontend/web/**, apps/frontend/admin/**]
+      - any-glob-to-any-file: apps/frontend/web/**
+area:admin:
+  - changed-files:
+      - any-glob-to-any-file: apps/frontend/admin/**
 area:packages:
   - changed-files:
       - any-glob-to-any-file: packages/**
