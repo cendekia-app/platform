@@ -14,8 +14,12 @@ full=false backend=false image=false infra=false web=false web_all=false
 workflow=false dockerfile=false sqlc=false api=false openapi=false
 while IFS= read -r -d '' path; do
   case "$path" in
-    .github/* | .tool-versions | .nvmrc | apps/backend/kernel/* | apps/backend/engines/*)
+    .github/workflows/* | .github/actions/* | .github/scripts/* | .tool-versions | .nvmrc | \
+    apps/backend/kernel/* | apps/backend/engines/*)
       full=true ;;
+    .github/*)
+      # Dependabot, labels, issue forms and the PR template build nothing; the workflow linters still read them.
+      workflow=true ;;
     apps/backend/* | tools/modcheck/* | tools/openapi/* | .golangci.* | go.mod | go.sum | */go.mod | */go.sum)
       backend=true ;;
   esac

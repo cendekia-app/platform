@@ -28,10 +28,13 @@ env:
 jobs:
   ci:
     name: ci
-    # A body edit does not rerun the checks; a new title (commitlint) or a new base branch (another gate) does.
+    # A body edit does not rerun the checks. A new title does (commitlint), and so does a new base of staging or main
+    # (a stricter gate). Moving between story bases, such as a stacked PR retargeted to develop when the PR below it
+    # merges, keeps the gate and the tested tree, so it does not rerun.
     if: >-
       github.event_name != 'pull_request' || (!github.event.pull_request.draft &&
-      (github.event.action != 'edited' || github.event.changes.title || github.event.changes.base))
+      (github.event.action != 'edited' || github.event.changes.title ||
+      (github.event.changes.base && contains(fromJSON('["staging","main"]'), github.event.pull_request.base.ref))))
     runs-on: ubuntu-latest
     timeout-minutes: 40
     defaults:

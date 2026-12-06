@@ -15,8 +15,10 @@ request costs a CI run.
 ## Decision
 
 - **One job, `ci`, is the only check a merge waits for.** `.github/scripts/changes.sh` selects the gate and
-  maps changed paths to checks. Changes to CI, tool versions, the shared Go kernel or Go engines select the
-  whole tree. Nx uses the pull request base and proposed merge to identify affected web projects.
+  maps changed paths to checks. Changes to workflows, the setup action, CI scripts, tool versions, the shared
+  Go kernel or Go engines select the whole tree; other files under `.github/` (Dependabot, labels, issue forms)
+  run only the workflow linters. A pull request reruns on a new commit, a new title, or a new base of `staging`
+  or `main`; a body edit or a retarget between story bases (a stacked pull request moving to `develop`) does not. Nx uses the pull request base and proposed merge to identify affected web projects.
 - **When it runs:** ready pull requests into `develop` check changed inputs. Release pull requests into
   `staging` check the whole tree and run the scans and browser tests selected by the release diff. Pull
   requests into `main` add full-history secret scanning, every npm advisory, unconditional Go and image

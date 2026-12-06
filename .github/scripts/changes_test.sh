@@ -35,6 +35,9 @@ all='full backend image infra web workflow dockerfile sqlc api openapi vuln'
 tree='backend infra web workflow dockerfile sqlc api openapi'
 heavy='backend image infra web workflow dockerfile sqlc api openapi vuln'
 story "nothing" ''
+story "repo config under .github" 'workflow' .github/zizmor.yml .github/dependabot.yml .github/labels.yml .github/ISSUE_TEMPLATE/bug.yml .github/pull_request_template.md
+story "workflow file" "$all" .github/workflows/labels.yml
+story "composite action" "$all" .github/actions/setup/action.yml
 story "docs only" '' README.md docs/specs/0001-student-savings.md docs/architecture/diagram.png
 story "docs mixed with infra" 'infra' README.md infra/main.tf
 story "web source" 'web' apps/frontend/web/src/main.tsx packages/ui/src/components/button.tsx
@@ -69,7 +72,7 @@ story "hadolint config" 'image dockerfile' .hadolint.yaml
 story "NUL-delimited filename" 'web' $'apps/frontend/web/src/hello\nworld.ts'
 story "multiple inputs" 'backend image infra web api vuln' README.md infra/main.tf apps/backend/cmd/api/main.go packages/ui/src/a.ts
 for shared in .github/workflows/ci.yml .github/workflows/labels.yml .github/actions/setup/action.yml \
-  .github/scripts/changes.sh .github/zizmor.yml .tool-versions .nvmrc \
+  .github/scripts/changes.sh .tool-versions .nvmrc \
   apps/backend/kernel/value/clock.go apps/backend/engines/ledger/post.go; do
   story "$shared selects everything" "$all" "$shared"
 done
