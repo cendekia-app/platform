@@ -1,0 +1,5 @@
+# Dockerfile lint. Fail on warnings; every ignored rule needs a reason here.
+failure-threshold: warning
+trustedRegistries:
+  - docker.io
+  - gcr.io

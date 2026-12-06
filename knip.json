@@ -1,0 +1,29 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreBinaries": ["go", "golangci-lint", "air"],
+  "ignoreDependencies": ["@nx/js"],
+  "workspaces": {
+    "apps/frontend/web": {
+      "entry": ["src/app/routes/**/*.tsx", "src/features/*/index.ts", "tests/**/*.ts"],
+      "ignoreDependencies": ["tailwindcss"]
+    },
+    "packages/api-client": {
+      "ignoreDependencies": [
+        "@tanstack/react-query",
+        "react",
+        "@types/react",
+        "msw",
+        "@faker-js/faker"
+      ]
+    },
+    "packages/ui": {
+      "entry": ["src/components/*.tsx"]
+    },
+    "packages/contracts": {
+      "ignoreDependencies": ["zod"]
+    },
+    "apps/frontend/admin": {
+      "ignoreDependencies": ["tailwindcss"]
+    }
+  }
+}
