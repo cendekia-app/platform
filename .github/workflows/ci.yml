@@ -66,7 +66,11 @@ jobs:
           cat "$GITHUB_OUTPUT"
 
       - name: Node and Go versions match .tool-versions
+        id: versions
         run: |
+          # sqlc and vacuum run as prebuilt, checksum-verified binaries at the versions go.mod pins for `go tool`.
+          echo "sqlc=$(awk '$1 == "github.com/sqlc-dev/sqlc" && $2 ~ /^v[0-9]/ {sub(/^v/, "", $2); print $2}' go.mod)" >> "$GITHUB_OUTPUT"
+          echo "vacuum=$(awk '$1 == "github.com/daveshanley/vacuum" && $2 ~ /^v[0-9]/ {sub(/^v/, "", $2); print $2}' go.mod)" >> "$GITHUB_OUTPUT"
           test "$(cat .nvmrc)" = "$(awk '/^nodejs /{print $2}' .tool-versions)"
           want="go$(awk '/^golang /{print $2}' .tool-versions)"
           got="$(awk '/^toolchain /{print $2}' go.mod)"
@@ -82,6 +86,8 @@ jobs:
             gitleaks typos
             ${{ steps.changes.outputs.workflow == 'true' && 'actionlint zizmor shellcheck' || '' }}
             ${{ steps.changes.outputs.dockerfile == 'true' && 'hadolint' || '' }}
+            ${{ steps.changes.outputs.sqlc == 'true' && format('sqlc@{0}', steps.versions.outputs.sqlc) || '' }}
+            ${{ steps.changes.outputs.openapi == 'true' && format('vacuum@{0}', steps.versions.outputs.vacuum) || '' }}
       - name: Secrets (gitleaks)
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
@@ -210,36 +216,13 @@ jobs:
           restore-keys: |
             go-ci-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.tool-versions') }}-${{ hashFiles('**/go.mod', '**/go.sum') }}-
             go-ci-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.tool-versions') }}-
-      - name: Restore compiled Go generators and linters
-        if: steps.changes.outputs.sqlc == 'true' || steps.changes.outputs.openapi == 'true'
-        id: go-tool-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/ci-go-tools
-          key: go-tools-ci-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.tool-versions', '**/go.mod', '**/go.sum') }}
-      - name: Build missing Go tools
-        if: steps.go-tool-cache.outcome == 'success'
-        id: go-tools
-        env:
-          SQLC: ${{ steps.changes.outputs.sqlc }}
-          VACUUM: ${{ steps.changes.outputs.openapi }}
-          # Keep these tools' large compilation caches out of ordinary backend PRs.
-          GOCACHE: ${{ runner.temp }}/ci-go-tool-build
-          GOMODCACHE: ${{ runner.temp }}/ci-go-tool-modules
-        run: |
-          tools="$RUNNER_TEMP/ci-go-tools"
-          mkdir -p "$tools"
-          if [ "$SQLC" = true ] && [ ! -x "$tools/sqlc" ]; then
-            go build -ldflags="-s -w" -o "$tools/sqlc" github.com/sqlc-dev/sqlc/cmd/sqlc
-          fi
-          if [ "$VACUUM" = true ] && [ ! -x "$tools/vacuum" ]; then
-            go build -ldflags="-s -w" -o "$tools/vacuum" github.com/daveshanley/vacuum
-          fi
       - name: Generated sqlc code is up to date
         if: steps.changes.outputs.sqlc == 'true'
         working-directory: apps/backend
+        env:
+          SQLC: ${{ steps.versions.outputs.sqlc }}
         run: |
-          "$RUNNER_TEMP/ci-go-tools/sqlc" generate
+          mise exec "sqlc@$SQLC" -- sqlc generate
           if [ -n "$(git status --porcelain --untracked-files=all -- '*_gen.go')" ]; then
             git status --short -- '*_gen.go'
             echo "::error::Run pnpm nx run backend:gen and commit the result"
@@ -283,7 +266,9 @@ jobs:
       - name: OpenAPI rules (vacuum)
         if: steps.changes.outputs.openapi == 'true'
         working-directory: tools/openapi
-        run: '"$RUNNER_TEMP/ci-go-tools/vacuum" lint -r ruleset.yaml -d ../../apps/backend/modules/*/openapi.yaml'
+        env:
+          VACUUM: ${{ steps.versions.outputs.vacuum }}
+        run: mise exec "vacuum@$VACUUM" -- vacuum lint -r ruleset.yaml -d ../../apps/backend/modules/*/openapi.yaml
       - name: Unit, property, integration and e2e tests (Postgres via Testcontainers)
         if: steps.changes.outputs.backend == 'true'
         env:
@@ -354,12 +339,6 @@ jobs:
           tofu init -backend=false
           tofu validate
 
-      - name: Save compiled Go tools on develop
-        if: ${{ !cancelled() && env.WARM_CACHES == 'true' && steps.go-tools.outcome == 'success' && steps.go-tool-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/ci-go-tools
-          key: ${{ steps.go-tool-cache.outputs.cache-primary-key }}
       - name: Save Go modules, builds and test results on develop
         if: ${{ !cancelled() && env.WARM_CACHES == 'true' && steps.go-cache.outcome == 'success' && steps.go-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
