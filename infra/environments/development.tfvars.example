@@ -1,0 +1,8 @@
+# Copy to development.tfvars (not committed), then:
+#   tofu init -reconfigure -backend-config=environments/development.gcs.tfbackend
+#   tofu plan -var-file=environments/development.tfvars
+# Development: deployed from every merge to main, in the cendekia-dev project.
+environment           = "development"
+cloudflare_account_id = "00000000000000000000000000000000"
+image_tag             = "latest"
+api                   = { cpu = "1", memory = "512Mi", concurrency = 40, max_instances = 1 }
