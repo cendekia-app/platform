@@ -1,0 +1,86 @@
+# Every label of the repository. The labels workflow syncs this file on merge to main: labels missing here are deleted,
+# `from_name` renames one in place. Issue forms, the PR labeler and release.yml use only these names.
+
+# Kind: what a change or issue is. Release notes group by these.
+- name: bug
+  color: d73a4a
+  description: Something does not work as it should
+- name: feature
+  from_name: enhancement
+  color: 1d76db
+  description: A new capability for users
+- name: debt
+  color: fbca04
+  description: A deliberate shortcut, with the trigger to pay it back
+- name: security
+  color: b60205
+  description: A vulnerability or a hardening change
+- name: breaking
+  color: b60205
+  description: Changes an API contract, a migration, or behaviour that callers rely on
+- name: dependencies
+  color: 0366d6
+  description: A dependency update (Dependabot)
+
+# Risk
+- name: safety
+  color: e11d21
+  description: Moves money, authenticates, or crosses a tenant boundary; needs the owner's review
+
+# Severity, for bugs
+- name: sev1
+  color: b60205
+  description: Student or financial data at risk, or the platform down
+- name: sev2
+  color: d93f0b
+  description: A major feature down or badly degraded
+- name: sev3
+  color: fbca04
+  description: Minor; a workaround exists
+
+# Area: set automatically on pull requests from the changed paths (labeler.yml)
+- name: area:backend
+  color: c5def5
+  description: apps/backend
+- name: area:web
+  color: c5def5
+  description: apps/frontend/web
+- name: area:packages
+  color: c5def5
+  description: packages/ (ui, api, config)
+- name: area:infra
+  color: c5def5
+  description: infra/ (OpenTofu)
+- name: area:ci
+  color: c5def5
+  description: .github/, git hooks and repository tooling
+- name: area:docs
+  from_name: documentation
+  color: c5def5
+  description: docs/ and READMEs
+- name: area:tools
+  color: c5def5
+  description: tools/ (generators, modcheck, openapi)
+
+# Status
+- name: needs-triage
+  color: ededed
+  description: New; not reviewed yet
+- name: blocked
+  color: 000000
+  description: Waiting on another issue or an outside decision
+- name: good first issue
+  color: 7057ff
+  description: Small and well described; a good start in this repository
+- name: help wanted
+  color: 008672
+  description: Open for anyone to pick up
+- name: question
+  color: d876e3
+  description: Needs an answer before work can start
+- name: duplicate
+  color: cfd3d7
+  description: Already reported; link the original
+- name: wontfix
+  color: ffffff
+  description: Will not be done; the reason is in a comment

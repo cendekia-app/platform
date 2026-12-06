@@ -1,0 +1,218 @@
+# One job, `ci`, is the only required check. GitHub bills every job rounded up to a whole minute, so the checks run as
+# steps of one job and each step runs only when its inputs changed (.github/scripts/changes.sh; nx affected for the
+# web projects). Draft pull requests are not checked; marking one ready for review starts the run. Merges to main are
+# not re-checked: a pull request is merged only when it is green and up to date with main, so its last run already
+# checked the merged tree. GitHub enforces that with branch protection only on a paid plan for private repositories;
+# until then it is a merge rule (CONTRIBUTING.md). The weekly run (and a manual run) checks everything, including the full-history secret
+# scan, the image scan and every npm advisory, and warms the caches on main for the next pull requests.
+# ADR 0016 maps every check to when it runs.
+name: ci
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  schedule:
+    - cron: "0 22 * * 0" # Monday 05:00 Asia/Jakarta
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  NX_DAEMON: "false"
+  NX_NO_CLOUD: "true"
+  # true on a scheduled or manual run: every step runs, whatever changed.
+  EVERYTHING: ${{ github.event_name != 'pull_request' }}
+
+jobs:
+  ci:
+    name: ci
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout with history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Areas changed by this pull request
+        id: changes
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$EVERYTHING" = true ]; then
+            printf 'backend=true\nimage=true\ninfra=true\nfull=true\n' >> "$GITHUB_OUTPUT"
+          else
+            git diff --name-only "$BASE...HEAD" | .github/scripts/changes.sh >> "$GITHUB_OUTPUT"
+          fi
+          cat "$GITHUB_OUTPUT"
+
+      - name: Node and Go versions match .tool-versions
+        run: |
+          test "$(cat .nvmrc)" = "$(awk '/^nodejs /{print $2}' .tool-versions)"
+          want="go$(awk '/^golang /{print $2}' .tool-versions)"
+          got="$(awk '/^toolchain /{print $2}' go.mod)"
+          [ "$got" = "$want" ] || { echo "go.mod: toolchain $got, .tool-versions wants $want"; exit 1; }
+
+      # Repository linters. Versions come from .tool-versions, the same pins developers install with `mise install`;
+      # mise verifies each download through the aqua registry and caches the binaries.
+      - name: Install repository linters
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          install_args: gitleaks actionlint zizmor hadolint shellcheck typos
+      - name: Secrets (gitleaks; this pull request's commits, or the full history on a weekly run)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$EVERYTHING" = true ]; then
+            gitleaks git --redact --no-banner --config .gitleaks.toml
+          else
+            gitleaks git --redact --no-banner --config .gitleaks.toml --log-opts="$BASE..HEAD"
+          fi
+      - name: Workflows (actionlint with shellcheck, zizmor)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          actionlint
+          zizmor --persona regular .github
+          shellcheck .github/scripts/*.sh
+          .github/scripts/changes_test.sh
+      - name: Dockerfile (hadolint)
+        run: hadolint apps/backend/Dockerfile
+      - name: Spelling (typos)
+        run: typos
+
+      - name: Setup Node and pnpm
+        uses: ./.github/actions/setup
+      # The title becomes the squashed commit on main.
+      - name: Pull request title and commits (commitlint)
+        if: github.event_name == 'pull_request'
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          printf '%s\n' "$TITLE" | pnpm exec commitlint
+          pnpm exec commitlint --from "$BASE" --to "$HEAD" --verbose
+      - name: Nx cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .nx/cache
+          key: nx-${{ runner.os }}-${{ github.sha }}
+          restore-keys: nx-${{ runner.os }}-
+      - name: Generate TypeScript code (routes, i18n, API client)
+        run: pnpm nx run-many -t gen --exclude=backend,tools
+      - name: Format, lint, unused code (oxfmt, oxlint, knip)
+        run: |
+          pnpm exec oxfmt --check
+          pnpm exec oxlint --deny-warnings
+          pnpm exec knip
+      - name: Base and head for nx affected
+        if: env.EVERYTHING != 'true'
+        uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
+      - name: Web projects (typecheck, test, build)
+        id: web
+        run: |
+          if [ "$EVERYTHING" = true ]; then cmd=run-many; else cmd=affected; fi
+          pnpm nx "$cmd" -t typecheck test build --exclude=backend,tools
+          e2e="$(pnpm -s nx show projects --affected -t e2e --exclude=backend,tools --json)"
+          echo "affected projects with e2e: $e2e"
+          if [ "$EVERYTHING" = true ] || [ "$e2e" != "[]" ]; then echo "e2e=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Playwright browser
+        if: steps.web.outputs.e2e == 'true'
+        run: pnpm --filter @cendekia/web exec playwright install --with-deps chromium
+      - name: Web E2E (Playwright)
+        if: steps.web.outputs.e2e == 'true'
+        run: pnpm nx run web:e2e
+      - name: Playwright report on failure
+        if: failure() && steps.web.outputs.e2e == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: apps/frontend/web/playwright-report
+          retention-days: 7
+      - name: Every npm advisory (weekly)
+        if: env.EVERYTHING == 'true'
+        run: pnpm audit --audit-level low
+
+      - name: Go
+        if: steps.changes.outputs.backend == 'true'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: Generated Go code is up to date
+        if: steps.changes.outputs.backend == 'true'
+        working-directory: apps/backend
+        run: |
+          go generate ./...
+          go tool sqlc generate
+          git diff --exit-code -- . || (echo "::error::Run pnpm nx run backend:gen and commit the result" && exit 1)
+      - name: golangci-lint (includes gosec)
+        if: steps.changes.outputs.backend == 'true'
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: v2.15.0
+          args: --build-tags=integration,e2e
+      - name: Module rules (modcheck) and OpenAPI contracts (vacuum, OWASP rules)
+        if: steps.changes.outputs.backend == 'true'
+        run: |
+          go run ./tools/modcheck apps/backend
+          (cd tools/openapi && go tool vacuum lint -r ruleset.yaml -d ../../apps/backend/modules/*/openapi.yaml)
+      - name: Unit, property, integration and e2e tests (Postgres via Testcontainers)
+        if: steps.changes.outputs.backend == 'true'
+        run: go test -race -count=1 -tags=integration,e2e ./...
+      - name: Known vulnerabilities in reachable code (govulncheck)
+        if: steps.changes.outputs.backend == 'true'
+        run: go tool govulncheck ./...
+      - name: Build every backend command
+        if: steps.changes.outputs.backend == 'true'
+        working-directory: apps/backend
+        run: CGO_ENABLED=0 go build -trimpath -o bin/ ./cmd/...
+
+      - name: Buildx
+        if: steps.changes.outputs.image == 'true'
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Backend image
+        if: steps.changes.outputs.image == 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/backend/Dockerfile
+          push: false
+          load: true
+          tags: cendekia-backend:ci
+          build-args: VERSION=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      # Fails on a HIGH or CRITICAL finding that has a fix.
+      - name: Image scan (Trivy)
+        if: steps.changes.outputs.image == 'true'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: cendekia-backend:ci
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: OpenTofu version from .tool-versions
+        if: steps.changes.outputs.infra == 'true'
+        id: tofu
+        run: echo "version=$(awk '/^opentofu /{print $2}' .tool-versions)" >> "$GITHUB_OUTPUT"
+      - name: OpenTofu
+        if: steps.changes.outputs.infra == 'true'
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: ${{ steps.tofu.outputs.version }}
+      - name: OpenTofu (fmt, validate)
+        if: steps.changes.outputs.infra == 'true'
+        working-directory: infra
+        run: |
+          tofu fmt -check -recursive
+          tofu init -backend=false
+          tofu validate

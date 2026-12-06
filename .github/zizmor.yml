@@ -1,0 +1,9 @@
+# GitHub Actions security audit (zizmor). Every disabled rule needs a reason here.
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        "*": hash-pin
+  # The `$/` self-repository syntax is new; keep `./` until actionlint and every runner support it.
+  self-repository:
+    disable: true

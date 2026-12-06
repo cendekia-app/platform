@@ -1,0 +1,101 @@
+name: Bug report
+description: Something does not work as it should.
+type: Bug
+labels: [bug, needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Keep it to one problem per issue.
+        **Never paste tokens, passwords, or anyone's name, NISN, NIK, or phone number**; screenshots included.
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: What is wrong?
+      description: One or two sentences.
+      placeholder: Saving a collective deposit with 30 lines returns an error.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Sign in as a homeroom teacher
+        2. Open Tabungan → Setoran kolektif
+        3. Add 30 lines and press Simpan
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+      placeholder: The deposit is saved and the balances go up.
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+      description: Error text, request ID (`X-Request-ID`), or logs. Logs are formatted as code automatically.
+      render: text
+    validations:
+      required: true
+
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Environment
+      options:
+        - production
+        - staging
+        - development
+        - local
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Your best guess; triage corrects it.
+      options:
+        - Web app
+        - Backend / API
+        - Infrastructure
+        - CI or repository tooling
+        - Not sure
+    validations:
+      required: true
+
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Impact
+      options:
+        - Minor, there is a workaround (sev3)
+        - A major feature is down or badly degraded (sev2)
+        - Student or financial data at risk, or the platform is down (sev1)
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: Shown at `/version` of the API. Add the browser if it is a web problem.
+      placeholder: 1a2b3c4, Chrome 142
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched open issues and this is not a duplicate.
+          required: true
+        - label: I removed secrets and personal data from everything above.
+          required: true

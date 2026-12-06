@@ -1,0 +1,71 @@
+name: Task
+description: One pull request of work (about 400 changed lines) that someone new to the repository can pick up.
+type: Task
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Title: imperative and outcome-first, at most 80 characters, for example "Reject collective deposits over 60 lines".
+        Write it so nobody needs the conversation behind it. A choice that is costly to reverse needs an ADR first.
+
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What this delivers and for whom, in one or two sentences.
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: What exists today (paths, exported names, merged pull requests) and why this is needed now.
+    validations:
+      required: true
+
+  - type: textarea
+    id: requirements
+    attributes:
+      label: Requirements
+      description: Numbered, testable statements.
+      value: |
+        1. 
+
+        **Out of scope**
+        - 
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      value: |
+        - [ ] Given …, when …, then …
+        - [ ] Tests added: unit beside the code, integration or e2e in the project's `tests/`
+        - [ ] The `ci` check passes
+    validations:
+      required: true
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Technical notes
+      description: Module and files to touch, routes, tables, migrations, or flags involved. Optional.
+
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies
+      description: Also set them as GitHub "blocked by" relationships.
+      value: |
+        - Blocked by: none
+        - Blocks: none
+
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Risk
+      options:
+        - label: Moves money, authenticates, or crosses a tenant boundary (add the `safety` label; open the pull request as a draft with its plan)

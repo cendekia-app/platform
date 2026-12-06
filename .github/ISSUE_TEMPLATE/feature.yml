@@ -1,0 +1,59 @@
+name: Feature
+description: A capability for users, usually split into several tasks.
+type: Feature
+labels: [feature, needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe the problem before the solution. Title: the capability in plain words, for example
+        "Homeroom teachers record collective savings deposits". Break it into tasks later, added as sub-issues.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: Who has it (role), what they do today instead, and why that hurts.
+    validations:
+      required: true
+
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Desired outcome
+      description: What the user can do when this is done.
+    validations:
+      required: true
+
+  - type: textarea
+    id: criteria
+    attributes:
+      label: Done when
+      description: Measurable criteria that close this feature.
+      value: |
+        - [ ] 
+    validations:
+      required: true
+
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      value: |
+        **In scope**
+        - 
+
+        **Out of scope**
+        - 
+
+  - type: input
+    id: module
+    attributes:
+      label: Backend module
+      placeholder: finance
+
+  - type: textarea
+    id: risks
+    attributes:
+      label: Risks and open questions
+      description: Each open question with a suggested answer. Money, sign-in, or data shared across schools counts as a risk.

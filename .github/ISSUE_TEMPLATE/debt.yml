@@ -1,0 +1,34 @@
+name: Technical debt
+description: A shortcut taken on purpose, with its reason and when it must be paid back.
+type: Task
+labels: [debt]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What was left undone
+      description: Link the pull request or the code (`path/to/file.go:42`).
+    validations:
+      required: true
+
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it was taken
+    validations:
+      required: true
+
+  - type: textarea
+    id: trigger
+    attributes:
+      label: Pay it back when
+      description: The event or threshold that makes it due.
+      placeholder: Before the second school goes live.
+    validations:
+      required: true
+
+  - type: textarea
+    id: cost
+    attributes:
+      label: Cost of leaving it
+      description: Risk, performance, or money while it stays. Optional.

@@ -1,0 +1,52 @@
+name: Security issue (team only)
+description: A vulnerability found by a member of the team. Everyone else reports privately (see the link below).
+type: Bug
+labels: [security, safety, needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This repository is private, so only the team sees this issue. If it is being exploited now, or student or
+        financial data is exposed, tell the maintainer directly as well. **Never paste secrets or personal data**, and
+        never test against production data or another school's account.
+
+  - type: textarea
+    id: affected
+    attributes:
+      label: What is affected
+      description: Module, endpoint, table, or trust boundary (tenant isolation, authentication, ledger).
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+    validations:
+      required: true
+
+  - type: textarea
+    id: impact
+    attributes:
+      label: Impact
+      description: What an attacker gains, and what they need first.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Environments affected
+      multiple: true
+      options:
+        - production
+        - staging
+        - development
+        - local only
+    validations:
+      required: true
+
+  - type: textarea
+    id: mitigation
+    attributes:
+      label: Suggested fix or mitigation

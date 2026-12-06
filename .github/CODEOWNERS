@@ -1,0 +1,18 @@
+# Review owners. Later lines win, so the catch-all comes first. Until a team owns a part, the maintainer owns all of
+# it; the specific paths below stay with the maintainer even then, because a mistake there is costly to undo.
+
+*                                  @frzxw
+
+# Infrastructure, CI and repository policy
+/infra/                            @frzxw
+/.github/                          @frzxw
+/.tool-versions                    @frzxw
+/lefthook.yml                      @frzxw
+
+# Money, identity and tenant isolation
+/apps/backend/**/migrations/       @frzxw
+/apps/backend/engines/ledger/       @frzxw
+/apps/backend/modules/auth/       @frzxw
+/apps/backend/modules/access/     @frzxw
+/apps/backend/kernel/db/           @frzxw
+/apps/backend/kernel/tenancy/      @frzxw

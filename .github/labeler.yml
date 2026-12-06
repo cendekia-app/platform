@@ -1,0 +1,45 @@
+# Labels a pull request from its changed paths (area) and its branch name (kind). Used by the pr-labels workflow.
+area:backend:
+  - changed-files:
+      - any-glob-to-any-file: apps/backend/**
+area:web:
+  - changed-files:
+      - any-glob-to-any-file: [apps/frontend/web/**, apps/frontend/admin/**]
+area:packages:
+  - changed-files:
+      - any-glob-to-any-file: packages/**
+area:infra:
+  - changed-files:
+      - any-glob-to-any-file: infra/**
+area:ci:
+  - changed-files:
+      - any-glob-to-any-file:
+          - .github/**
+          - lefthook.yml
+          - .tool-versions
+          - .gitleaks.toml
+          - _typos.toml
+          - .hadolint.yaml
+area:docs:
+  - changed-files:
+      - any-glob-to-any-file: ["docs/**", "**/*.md"]
+area:tools:
+  - changed-files:
+      - any-glob-to-any-file: tools/**
+safety:
+  - changed-files:
+      - any-glob-to-any-file:
+          - apps/backend/**/migrations/**
+          - apps/backend/engines/ledger/**
+          - apps/backend/modules/auth/**
+          - apps/backend/modules/access/**
+          - apps/backend/kernel/db/**
+          - apps/backend/kernel/tenancy/**
+feature:
+  - head-branch: ["^feat/"]
+bug:
+  - head-branch: ["^fix/"]
+security:
+  - head-branch: ["^sec/", "^security/"]
+debt:
+  - head-branch: ["^debt/"]
