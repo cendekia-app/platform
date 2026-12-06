@@ -1,0 +1,6 @@
+{
+  "routesDirectory": "./src/app/routes",
+  "generatedRouteTree": "./src/app/route-tree.gen.ts",
+  "quoteStyle": "double",
+  "semicolons": true
+}

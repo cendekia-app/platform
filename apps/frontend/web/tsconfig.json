@@ -1,0 +1,9 @@
+{
+  "extends": "@cendekia/config/tsconfig/react.json",
+  "compilerOptions": {
+    "paths": { "~/*": ["./src/*"] },
+    "types": ["vite/client", "vitest/globals", "@testing-library/jest-dom"],
+    "allowJs": true
+  },
+  "include": ["src", "mocks", "tests", "*.config.ts", "vitest.setup.ts"]
+}
