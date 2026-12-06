@@ -47,6 +47,13 @@ body:
         - 
 
   - type: input
+    id: spec
+    attributes:
+      label: Spec
+      description: Optional at intake. Triage records the lane and the approved spec before Lane 2 or 3 work is scheduled.
+      placeholder: docs/specs/0001-student-savings.md
+
+  - type: input
     id: module
     attributes:
       label: Backend module

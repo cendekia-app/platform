@@ -1,5 +1,6 @@
-# Every label of the repository. The labels workflow syncs this file on merge to main: labels missing here are deleted,
-# `from_name` renames one in place. Issue forms, the PR labeler and release.yml use only these names.
+# Every label of the repository. The labels workflow syncs this file on merge to main: it creates and updates labels and
+# `from_name` renames one in place. It never deletes (skip-delete), so removing a label is a deliberate manual step.
+# Issue forms, the PR labeler, release.yml and the delivery issues use only these names.
 
 # Kind: what a change or issue is. Release notes group by these.
 - name: bug
@@ -47,7 +48,7 @@
   description: apps/frontend/web
 - name: area:packages
   color: c5def5
-  description: packages/ (ui, api, config)
+  description: Shared workspace packages under packages/
 - name: area:infra
   color: c5def5
   description: infra/ (OpenTofu)
@@ -55,12 +56,18 @@
   color: c5def5
   description: .github/, git hooks and repository tooling
 - name: area:docs
-  from_name: documentation
   color: c5def5
   description: docs/ and READMEs
-- name: area:tools
+- name: area:admin
   color: c5def5
-  description: tools/ (generators, modcheck, openapi)
+  description: apps/frontend/admin
+- name: area:mobile
+  color: c5def5
+  description: The mobile app (spec 0025)
+- name: area:tools
+  from_name: area:tooling
+  color: c5def5
+  description: tools/ (generators, modcheck, openapi) and monorepo tooling
 
 # Status
 - name: needs-triage
@@ -84,3 +91,169 @@
 - name: wontfix
   color: ffffff
   description: Will not be done; the reason is in a comment
+
+# Delivery: roadmap epics and stories (docs/ROADMAP.md, GitHub setup)
+- name: type:epic
+  color: 3e4b9e
+  description: "One outcome for a module or engine, delivered in one release"
+- name: type:story
+  color: 0e8a16
+  description: "One thing a user can do and see; closed by one PR"
+- name: contract
+  color: fbca04
+  description: "Contract story: operations returning 501 plus regenerated clients; unblocks backend and web"
+- name: pilot
+  color: d93f0b
+  description: "Needed for the Pilot (v0.1.0 to v0.2.x)"
+- name: size:s
+  color: c5def5
+  description: "Size s"
+- name: size:m
+  color: c5def5
+  description: "Size m"
+- name: size:l
+  color: c5def5
+  description: "Size l"
+- name: size:xl
+  color: c5def5
+  description: "Size xl"
+- name: lane:2
+  color: f9d0c4
+  description: "Significant: spec, plan, independent review"
+- name: lane:3
+  color: e99695
+  description: "High risk: money, auth, personal data; threat model and release gate"
+- name: accessibility
+  color: f143ab
+  description: "Barrier affecting people with disabilities"
+
+# Backend modules and engines (apps/backend/modules, apps/backend/engines)
+- name: engine:ledger
+  color: 1d76db
+  description: "engines/ledger"
+- name: module:academic
+  color: 1d76db
+  description: "Backend module academic"
+- name: module:access
+  color: 1d76db
+  description: "Backend module access"
+- name: module:accounting
+  color: 1d76db
+  description: "Backend module accounting"
+- name: module:administration
+  color: 1d76db
+  description: "Backend module administration"
+- name: module:admission
+  color: 1d76db
+  description: "Backend module admission"
+- name: module:affairs
+  color: 1d76db
+  description: "Backend module affairs"
+- name: module:attendance
+  color: 1d76db
+  description: "Backend module attendance"
+- name: module:audit
+  color: 1d76db
+  description: "Backend module audit"
+- name: module:auth
+  color: 1d76db
+  description: "Backend module auth"
+- name: module:billing
+  color: 1d76db
+  description: "Backend module billing"
+- name: module:boarding
+  color: 1d76db
+  description: "Backend module boarding"
+- name: module:canteen
+  color: 1d76db
+  description: "Backend module canteen"
+- name: module:communication
+  color: 1d76db
+  description: "Backend module communication"
+- name: module:consolidation
+  color: 1d76db
+  description: "Backend module consolidation"
+- name: module:coop
+  color: 1d76db
+  description: "Backend module coop"
+- name: module:course
+  color: 1d76db
+  description: "Backend module course"
+- name: module:diniyah
+  color: 1d76db
+  description: "Backend module diniyah"
+- name: module:document
+  color: 1d76db
+  description: "Backend module document"
+- name: module:entitlement
+  color: 1d76db
+  description: "Backend module entitlement"
+- name: module:exam
+  color: 1d76db
+  description: "Backend module exam"
+- name: module:finance
+  color: 1d76db
+  description: "Backend module finance"
+- name: module:grading
+  color: 1d76db
+  description: "Backend module grading"
+- name: module:hr
+  color: 1d76db
+  description: "Backend module hr"
+- name: module:importer
+  color: 1d76db
+  description: "Backend module importer"
+- name: module:inclusive
+  color: 1d76db
+  description: "Backend module inclusive"
+- name: module:learning
+  color: 1d76db
+  description: "Backend module learning"
+- name: module:library
+  color: 1d76db
+  description: "Backend module library"
+- name: module:notify
+  color: 1d76db
+  description: "Backend module notify"
+- name: module:org
+  color: 1d76db
+  description: "Backend module org"
+- name: module:payroll
+  color: 1d76db
+  description: "Backend module payroll"
+- name: module:people
+  color: 1d76db
+  description: "Backend module people"
+- name: module:pkbm
+  color: 1d76db
+  description: "Backend module pkbm"
+- name: module:preschool
+  color: 1d76db
+  description: "Backend module preschool"
+- name: module:privacy
+  color: 1d76db
+  description: "Backend module privacy"
+- name: module:procurement
+  color: 1d76db
+  description: "Backend module procurement"
+- name: module:quality
+  color: 1d76db
+  description: "Backend module quality"
+- name: module:roster
+  color: 1d76db
+  description: "Backend module roster"
+- name: module:search
+  color: 1d76db
+  description: "Backend module search"
+- name: module:setting
+  color: 1d76db
+  description: "Backend module setting"
+- name: module:tahfizh
+  color: 1d76db
+  description: "Backend module tahfizh"
+- name: module:transport
+  color: 1d76db
+  description: "Backend module transport"
+- name: module:vocational
+  color: 1d76db
+  description: "Backend module vocational"
