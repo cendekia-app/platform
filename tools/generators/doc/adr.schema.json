@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/schema",
+  "$id": "CendekiaAdr",
+  "title": "Cendekia adr",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Title of the adr.",
+      "$default": { "$source": "argv", "index": 0 },
+      "x-prompt": "Title?"
+    }
+  },
+  "required": ["title"]
+}

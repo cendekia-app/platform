@@ -1,0 +1,46 @@
+{
+  "name": "@cendekia/tools",
+  "version": "0.0.0",
+  "generators": {
+    "module": {
+      "factory": "./generators/module/generator.cjs",
+      "schema": "./generators/module/schema.json",
+      "description": "Backend module (module.go with its manifest), added to modules/catalog.go."
+    },
+    "resource": {
+      "factory": "./generators/resource/generator.cjs",
+      "schema": "./generators/resource/schema.json",
+      "description": "Domain entity, use case with its port and a test, and a GET operation in an existing module."
+    },
+    "migration": {
+      "factory": "./generators/migration/generator.cjs",
+      "schema": "./generators/migration/schema.json",
+      "description": "Next goose migration of a module; --table creates a tenant table with row-level security."
+    },
+    "adapter": {
+      "factory": "./generators/adapter/generator.cjs",
+      "schema": "./generators/adapter/schema.json",
+      "description": "Integration with an outside system in apps/backend/adapters."
+    },
+    "feature": {
+      "factory": "./generators/feature/generator.cjs",
+      "schema": "./generators/feature/schema.json",
+      "description": "Web feature with its first screen, its route and the screen's copy."
+    },
+    "adr": {
+      "factory": "./generators/doc/adr.cjs",
+      "schema": "./generators/doc/adr.schema.json",
+      "description": "Next numbered ADR from the template, added to the index."
+    },
+    "spec": {
+      "factory": "./generators/doc/spec.cjs",
+      "schema": "./generators/doc/spec.schema.json",
+      "description": "Next numbered spec from the template, added to the index."
+    },
+    "runbook": {
+      "factory": "./generators/doc/runbook.cjs",
+      "schema": "./generators/doc/runbook.schema.json",
+      "description": "Runbook from the template, added to the index."
+    }
+  }
+}

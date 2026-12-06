@@ -1,0 +1,16 @@
+package domain
+
+import (
+	"errors"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+)
+
+// Err<%= className %>NotFound means the <%= words %> does not exist in the caller's unit.
+var Err<%= className %>NotFound = errors.New("<%= words %> not found")
+
+// <%= className %> is one <%= words %>. Add its fields and the rules that keep it valid.
+type <%= className %> struct {
+	ID     value.ID
+	UnitID value.ID
+}

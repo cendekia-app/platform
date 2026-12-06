@@ -1,0 +1,46 @@
+{
+  "name": "@cendekia/tools",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Nx generators and repo tools for Cendekia.",
+  "license": "UNLICENSED",
+  "type": "commonjs",
+  "devDependencies": {
+    "@nx/devkit": "24.1.0"
+  },
+  "generators": "./generators.json",
+  "nx": {
+    "name": "tools",
+    "tags": [
+      "type:tool"
+    ],
+    "targets": {
+      "test": {
+        "executor": "nx:run-commands",
+        "options": {
+          "commands": [
+            "node --test generators/scaffolding.test.cjs",
+            "cd modcheck && go test ./..."
+          ],
+          "cwd": "tools",
+          "parallel": true
+        },
+        "inputs": [
+          "{projectRoot}/modcheck/**/*.go",
+          "{projectRoot}/generators/**/*",
+          "{workspaceRoot}/apps/backend/modules/catalog.go",
+          "{workspaceRoot}/packages/i18n/project.inlang/settings.json",
+          "{workspaceRoot}/docs/*/template.md",
+          "{workspaceRoot}/docs/*/README.md"
+        ]
+      },
+      "lint": {
+        "executor": "nx:run-commands",
+        "options": {
+          "cwd": "tools/modcheck",
+          "command": "golangci-lint run --allow-parallel-runners --config ../../.golangci.yml ./..."
+        }
+      }
+    }
+  }
+}

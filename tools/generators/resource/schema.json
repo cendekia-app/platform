@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/schema",
+  "$id": "CendekiaResource",
+  "title": "Cendekia backend resource",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Resource name in kebab-case (for example collective-deposit).",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+      "$default": { "$source": "argv", "index": 0 },
+      "x-prompt": "Resource name (kebab-case)?"
+    },
+    "module": {
+      "type": "string",
+      "description": "Existing backend module that owns it (for example finance).",
+      "x-prompt": "Which module?"
+    }
+  },
+  "required": ["name", "module"]
+}

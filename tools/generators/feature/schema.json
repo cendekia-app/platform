@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/schema",
+  "$id": "CendekiaFeature",
+  "title": "Cendekia web feature",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Feature name in kebab-case, usually the backend resource (for example savings).",
+      "pattern": "^[a-z][a-z0-9-]*$",
+      "$default": {
+        "$source": "argv",
+        "index": 0
+      },
+      "x-prompt": "Feature name (kebab-case)?"
+    },
+    "route": {
+      "type": "string",
+      "description": "Path of the feature's first screen, for example /finance/savings.",
+      "x-prompt": "Route path?"
+    },
+    "title": {
+      "type": "string",
+      "description": "Screen title in Indonesian.",
+      "x-prompt": "Judul layar?"
+    },
+    "description": {
+      "type": "string",
+      "description": "One-sentence screen description in Indonesian.",
+      "x-prompt": "Deskripsi singkat?"
+    }
+  },
+  "required": ["name", "route", "title", "description"]
+}

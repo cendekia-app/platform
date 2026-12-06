@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/schema",
+  "$id": "CendekiaSpec",
+  "title": "Cendekia spec",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Title of the spec.",
+      "$default": { "$source": "argv", "index": 0 },
+      "x-prompt": "Title?"
+    }
+  },
+  "required": ["title"]
+}
