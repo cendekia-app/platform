@@ -6,7 +6,7 @@
 2. Make small, logical commits. The `pre-commit` hook formats and lints staged files and scans them for secrets, typos, and workflow or Dockerfile problems (install the tools with `mise install`).
 3. Push. The `pre-push` hook runs knip and `nx affected` lint, typecheck and test, so failures show up locally instead of costing CI minutes.
 4. Open a PR against `develop`, as a draft while you iterate: drafts are not checked. Mark it ready for review to start CI. The PR title follows Conventional Commits because it becomes the commit message on squash merge. Name every issue the PR finishes with a closing keyword, one per issue: `Closes #12, closes #13`. Keep one story per PR where you can; a PR may close several small stories of the same epic. For work that builds on an unmerged PR, stack the branch on it and open the PR against that branch, then merge the stack bottom first, changing each next PR's base to `develop` before merging it: closing keywords act only on merges into `develop`.
-5. CI must be green: the single required `ci` check in `.github/workflows/ci.yml` runs only the checks your changes touch (format, lint, knip, typecheck, unit/integration/e2e tests, build, OpenAPI lint, govulncheck, image scan, OpenTofu validation, secret scan, workflow audit, Dockerfile lint, spelling). [ADR 0016](docs/adrs/0016-ci-and-dependencies.md) lists when each check runs. Merge only when `ci` is green and the branch is up to date with its base: the merge itself is not re-checked, and on the current GitHub plan nothing enforces this for you.
+5. CI must be green. The single required `ci` check selects the checks affected by a story PR. [ADR 0016](docs/adrs/0016-ci-and-dependencies.md) lists the checks for each gate. Merge only when `ci` is green and the branch is up to date with its base. CI checks the proposed merge in the PR. On the current GitHub plan, the team enforces this rule.
 
 ## What happens automatically
 
@@ -20,10 +20,16 @@
 
 ## Releases
 
-`develop` holds merged work, `staging` what runs on staging, and `main` what runs in production. A release is a PR
-from `develop` to `staging`, then from `staging` to `main`, each merged with a merge commit (not squash) so the three
-branches keep one history; the tag `vX.Y.Z` goes on `main`. A hotfix branches from `main`, merges into `main`, and
-is then merged into `develop`.
+`develop` holds merged work, `staging` what runs on staging, and `main` what runs in production.
+
+- Squash story PRs into `develop` after CI checks their changed inputs.
+- Open a release PR from `develop` to `staging`. CI runs the whole-tree checks and runs the image scan,
+  Go vulnerability scan, and browser tests when the release diff calls for them. Merge with a merge commit.
+- Open a release PR from `staging` to `main`. CI runs the whole-tree checks, all scans, the browser tests, and
+  a fresh run of every Go test. Merge with a merge commit and tag `vX.Y.Z` on `main`.
+
+The weekly and manual runs use the `main` gate. Select `develop` when running CI by hand to warm its shared
+caches. A hotfix branches from `main`, goes through the `main` gate, and is then merged into `develop`.
 
 ## Issues and labels
 
@@ -93,4 +99,4 @@ All UI copy is plain, direct Indonesian with no decorative filler. Messages live
 
 ## Architecture decisions
 
-Record new decisions as ADRs in `docs/adrs/` using the template. Claude may write ADRs with status Proposed; only the repository owner changes them to Accepted.
+Record new decisions as ADRs in `docs/adrs/` using the template. Submit ADRs with status Proposed. Only the repository owner changes them to Accepted.
