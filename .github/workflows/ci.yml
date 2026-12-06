@@ -11,6 +11,11 @@ on:
     - cron: "0 22 * * 0" # Monday 05:00 Asia/Jakarta
   workflow_dispatch:
 
+# A newer push to the same pull request supersedes its older run; scheduled and manual runs always finish.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
@@ -23,7 +28,10 @@ env:
 jobs:
   ci:
     name: ci
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    # A body edit does not rerun the checks; a new title (commitlint) or a new base branch (another gate) does.
+    if: >-
+      github.event_name != 'pull_request' || (!github.event.pull_request.draft &&
+      (github.event.action != 'edited' || github.event.changes.title || github.event.changes.base))
     runs-on: ubuntu-latest
     timeout-minutes: 40
     defaults:
