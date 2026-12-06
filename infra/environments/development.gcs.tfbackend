@@ -1,0 +1,4 @@
+# Not secret, so committed. Select before plan or apply:
+#   tofu init -reconfigure -backend-config=environments/development.gcs.tfbackend
+bucket = "cendekia-dev-tofu-state"
+prefix = "development"

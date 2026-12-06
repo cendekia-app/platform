@@ -1,0 +1,8 @@
+# Copy to production.tfvars (not committed), then:
+#   tofu init -reconfigure -backend-config=environments/production.gcs.tfbackend
+#   tofu plan -var-file=environments/production.tfvars
+# Production: the cendekia-prod project only. Deploys need a manual approval.
+environment           = "production"
+cloudflare_account_id = "00000000000000000000000000000000"
+image_tag             = "latest"
+api                   = { cpu = "1", memory = "1Gi", concurrency = 40, max_instances = 5 }

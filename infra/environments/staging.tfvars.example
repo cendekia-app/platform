@@ -1,0 +1,8 @@
+# Copy to staging.tfvars (not committed), then:
+#   tofu init -reconfigure -backend-config=environments/staging.gcs.tfbackend
+#   tofu plan -var-file=environments/staging.tfvars
+# Staging: a release candidate on production-like settings, in the cendekia-dev project, behind Cloudflare Access.
+environment           = "staging"
+cloudflare_account_id = "00000000000000000000000000000000"
+image_tag             = "latest"
+api                   = { cpu = "1", memory = "1Gi", concurrency = 40, max_instances = 2 }
