@@ -29,10 +29,12 @@ request costs a CI run.
   USD 4 per user a month, which also raises the included minutes from 2,000 to 3,000). On the Free plan the rule above
   is a merge discipline, not a setting. With Team, protect `develop`, `staging` and `main` with the required check `ci`, "require branches to
   be up to date" and no force-pushes.
-- **Local first:** `lefthook` runs format, lint and secret checks before a commit and `nx affected` lint, typecheck
-  and test before a push, so most failures never reach a billed run.
+- **Local first:** `lefthook` runs format, lint and secret checks before a commit, and the frozen lockfile check,
+  knip and `nx affected` lint, typecheck and test before a push, so most failures never reach a billed run.
+- **Prebuilt tools:** sqlc and vacuum run as checksum-verified release binaries installed by mise, at the versions
+  `go.mod` pins for `go tool`; compiling them on a runner took over twelve minutes.
 - **Caches:** pull requests restore caches populated by the weekly or manual runs on `develop`. These runs
-  save the pnpm store, Go module and build caches, Go unit and property test results, Nx outputs, compiled tools,
+  save the pnpm store, Go module and build caches, Go unit and property test results, Nx outputs,
   browser binaries, and Docker layers. Nx uses a local cache.
 - Every third-party action is pinned to a commit SHA with its version in a comment; permissions default to read.
 - `pr-labels` runs when a pull request opens or leaves draft, not on every push.
