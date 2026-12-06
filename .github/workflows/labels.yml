@@ -1,9 +1,9 @@
 # Keeps the repository's labels equal to .github/labels.yml. A pull request that edits the file gets a dry run; the
-# merge to main applies it.
+# merge to develop, the default branch, applies it.
 name: labels
 on:
   push:
-    branches: [main]
+    branches: [develop]
     paths: [.github/labels.yml, .github/workflows/labels.yml]
   pull_request:
     paths: [.github/labels.yml, .github/workflows/labels.yml]
