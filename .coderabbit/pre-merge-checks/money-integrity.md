@@ -21,7 +21,10 @@ Fail if any of these is true, and name the file and line:
 - SQL or Go code updates or deletes a ledger entry or journal row (UPDATE or DELETE against a ledger table, or a
   repository method that does so).
 - A correction changes a posted amount in place instead of posting a reversing entry plus a new entry.
-- A new endpoint or use case that moves money has no idempotency key handling.
+- An endpoint or use case that moves money does not follow the replay contract in docs/specs/conventions.md: it
+  takes `Idempotency-Key`; the same key with the same body returns the first response with `Idempotent-Replayed:
+  true`; the same key with a different body is refused with `422 idempotency-key-reused`, never answered with the
+  first result.
 
 Pass if no changed code handles money, or every money change uses value.Rupiah or bigint, appends to the ledger,
 and corrects by reversal.

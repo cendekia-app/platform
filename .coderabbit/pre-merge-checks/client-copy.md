@@ -16,7 +16,9 @@ email and notification templates.
 Fail if new client-facing text:
 
 - contains the word "pilot" in any case (it must be "uji coba");
-- is written in English where the user is a school user (it must be plain Indonesian);
+- is not plain Indonesian in the base locale (`packages/i18n/src/locales/id/`) or in a component or template.
+  Translations in the other locales of `packages/i18n/project.inlang/settings.json` (`en`, `ar`) are expected to be
+  in their own language;
 - is a hard-coded string in a component instead of a Paraglide message.
 
 Code identifiers, comments, logs and test names are not client-facing. Pass otherwise.

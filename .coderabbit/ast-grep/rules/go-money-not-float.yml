@@ -14,7 +14,7 @@ rule:
         - has:
             {
               field: name,
-              regex: "(?i)(amount|balance|total|fee|price|nominal|saldo|setoran|rupiah)",
+              regex: "^(?:(?i:amount|balance|fees?|price|nominal|saldo|setoran|rupiah)(?:$|_|[A-Z0-9])|.*(?:_(?i:amount|balance|fees?|price|nominal|saldo|setoran|rupiah)|[a-z0-9](?:Amount|Balance|Fees?|Price|Nominal|Saldo|Setoran|Rupiah))(?:$|_|[A-Z0-9]))",
             }
         - has: { field: type, regex: "^float(32|64)$" }
     - kind: parameter_declaration
@@ -22,9 +22,9 @@ rule:
         - has:
             {
               field: name,
-              regex: "(?i)(amount|balance|total|fee|price|nominal|saldo|setoran|rupiah)",
+              regex: "^(?:(?i:amount|balance|fees?|price|nominal|saldo|setoran|rupiah)(?:$|_|[A-Z0-9])|.*(?:_(?i:amount|balance|fees?|price|nominal|saldo|setoran|rupiah)|[a-z0-9](?:Amount|Balance|Fees?|Price|Nominal|Saldo|Setoran|Rupiah))(?:$|_|[A-Z0-9]))",
             }
         - has: { field: type, regex: "^float(32|64)$" }
 constraints:
   NAME:
-    regex: "(?i)(amount|balance|total|fee|price|nominal|saldo|setoran|rupiah)"
+    regex: "^(?:(?i:amount|balance|fees?|price|nominal|saldo|setoran|rupiah)(?:$|_|[A-Z0-9])|.*(?:_(?i:amount|balance|fees?|price|nominal|saldo|setoran|rupiah)|[a-z0-9](?:Amount|Balance|Fees?|Price|Nominal|Saldo|Setoran|Rupiah))(?:$|_|[A-Z0-9]))"

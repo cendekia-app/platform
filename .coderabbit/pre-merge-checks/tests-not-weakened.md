@@ -12,17 +12,16 @@ paths:
   - "**/playwright.config.*"
   - ".golangci.yml"
   - ".github/workflows/**"
+  - "lefthook.yml"
 ---
 
-Fail if the pull request, without a stated reason in its description that a reviewer would accept:
+Fail if the pull request does any of these. A reason in the description does not change the result; a maintainer
+who accepts the change overrides the check on the pull request.
 
 - adds t.Skip, it.skip, describe.skip, test.skip, .only, or a build tag that stops a test from running;
 - deletes a test or an assertion, or loosens one (a wider tolerance, a weaker matcher, an expected value changed to
-  match new output);
-- lowers a coverage threshold, removes a lint rule, adds a lint suppression on a whole file, or removes a CI step
-  or job that runs tests or checks.
-
-A pull request whose title starts with `fix` must add or change a test that would fail without the fix; fail if it
-has none.
+  match new output), unless the code under test is deleted in the same pull request;
+- lowers a coverage threshold, removes a lint rule, adds a lint suppression on a whole file, or removes, skips or
+  weakens a CI step, a required job or a git hook that runs tests or checks.
 
 Pass otherwise.

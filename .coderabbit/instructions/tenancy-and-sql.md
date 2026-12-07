@@ -18,7 +18,9 @@ to another, so treat each finding here as Critical.
   SECURITY`, the tenancy policy, a grant to `cendekia_app`, and an isolation test. Compare with what
   `pnpm new:migration --table` writes.
 - Queries run inside `db.InTenantBatch` (or the tenant transaction helpers). Code never passes a unit ID as a query
-  parameter and never filters by unit by hand.
+  parameter and never filters by unit by hand. The one exception is the membership lookup that establishes the scope
+  (`modules/access/internal/adapters/postgres/membership.go`): it runs before any unit is in scope, so it takes the
+  unit as a parameter under the subject policy. Anything else that does this is a finding.
 - No query joins across module schemas. Data from another module comes through its `contract.go`.
 - Migrations follow expand and contract: a release never drops, renames or narrows a column or table that the
   previous release still reads. Indexes on tables that hold data are created `CONCURRENTLY` in their own migration.

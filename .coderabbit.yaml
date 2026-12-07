@@ -51,6 +51,10 @@ reviews:
           - ".github/**"
           - ".coderabbit.yaml"
           - ".coderabbit/**"
+          - "**/AGENTS.md"
+          - "docs/specs/conventions.md"
+          - "CONTRIBUTING.md"
+          - "GLOSSARY.md"
           - "lefthook.yml"
           - ".tool-versions"
         enabled: false
@@ -157,9 +161,9 @@ reviews:
     custom:
       - name: regenerate
         instructions: >-
-          Run `pnpm install --frozen-lockfile`, then `pnpm gen`. Commit every regenerated file (sqlc *_gen.go,
-          openapi.yaml, packages/api-client/src/gen, packages/contracts/src/gen, route-tree.gen.ts, Paraglide
-          messages) with the message `chore(repo): regenerate code`. Never edit a generated file by hand. If
+          Run `pnpm install --frozen-lockfile`, then `pnpm gen`. Commit the regenerated files git tracks (sqlc
+          *_gen.go and each module's openapi.yaml; the API client, zod schemas, route tree and Paraglide output are
+          gitignored and rebuilt by CI) with the message `chore(repo): regenerate code`. Never edit a generated file by hand. If
           `pnpm gen` fails, stop and report its output.
       - name: verify
         instructions: >-
