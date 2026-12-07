@@ -17,6 +17,10 @@ rule:
               regex: "^(?:(?i:amount|balance|fees?|price|nominal|saldo|setoran|rupiah)(?:$|_|[A-Z0-9])|.*(?:_(?i:amount|balance|fees?|price|nominal|saldo|setoran|rupiah)|[a-z0-9](?:Amount|Balance|Fees?|Price|Nominal|Saldo|Setoran|Rupiah))(?:$|_|[A-Z0-9])|(?:.*(?:_|[a-z0-9]))?(?:total|Total|TOTAL)$)",
             }
         - has: { field: right, stopBy: end, kind: float_literal }
+        - not:
+            has:
+              field: right
+              has: { kind: call_expression, not: { regex: "^float(32|64)\\(" } }
     - kind: var_spec
       all:
         - has:
@@ -25,6 +29,12 @@ rule:
               regex: "^(?:(?i:amount|balance|fees?|price|nominal|saldo|setoran|rupiah)(?:$|_|[A-Z0-9])|.*(?:_(?i:amount|balance|fees?|price|nominal|saldo|setoran|rupiah)|[a-z0-9](?:Amount|Balance|Fees?|Price|Nominal|Saldo|Setoran|Rupiah))(?:$|_|[A-Z0-9])|(?:.*(?:_|[a-z0-9]))?(?:total|Total|TOTAL)$)",
             }
         - has: { field: value, stopBy: end, kind: float_literal }
+        - not:
+            has: { field: type, not: { regex: "^float(32|64)$" } }
+        - not:
+            has:
+              field: value
+              has: { kind: call_expression, not: { regex: "^float(32|64)\\(" } }
     - kind: field_declaration
       all:
         - has:

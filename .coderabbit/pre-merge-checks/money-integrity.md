@@ -18,6 +18,7 @@ Fail if any of these is true, and name the file and line:
 - An amount is stored, computed or parsed as a float: float32, float64, strconv.ParseFloat, math on a float, SQL
   real, double precision or numeric with a scale, or JavaScript number arithmetic on an amount other than formatting
   it for display.
+- A SQL column that holds an amount is not `bigint` (an `integer` column overflows above Rp 2,147,483,647).
 - SQL or Go code updates or deletes a ledger entry or journal row (UPDATE or DELETE against a ledger table, or a
   repository method that does so).
 - A correction changes a posted amount in place instead of posting a reversing entry plus a new entry.

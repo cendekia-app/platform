@@ -5,7 +5,7 @@ message: Ledger entries are append-only. Post a reversing entry instead of UPDAT
 note: AGENTS.md - never UPDATE or DELETE ledger entries; record corrections as reversing entries.
 rule:
   kind: interpreted_string_literal
-  regex: '(?is)\bupdate(?:\s|\\[nrt])+(?:only(?:\s|\\[nrt])+)?[\w.\\\"]*(?:ledger|journal|entr(?:y|ies))[\w\\\"]*(?:\s|\\[nrt])+(?:(?:as(?:\s|\\[nrt])+)?\w+(?:\s|\\[nrt])+)?set\b|\bdelete(?:\s|\\[nrt])+from(?:\s|\\[nrt])+(?:only(?:\s|\\[nrt])+)?[\w.\\\"]*(?:ledger|journal|entr(?:y|ies))[\w\\\"]*(?:\s|\\[nrt])+(?:(?:as(?:\s|\\[nrt])+)?\w+(?:\s|\\[nrt])+)?(?:where|using|returning)\b|^[\"`](?:\s|\\[nrt])*delete(?:\s|\\[nrt])+from(?:\s|\\[nrt])+(?:only(?:\s|\\[nrt])+)?[\w.\\\"]*(?:ledger|journal|entr(?:y|ies))[\w\\\"]*(?:\s|\\[nrt])*;?(?:\s|\\[nrt])*[\"`]$'
+  regex: '(?is)\bupdate(?:\s|\\[nrt])+(?:only(?:\s|\\[nrt])+)?[\w.\\\"]*(?:ledger|journal|entr(?:y|ies))[\w\\\"]*(?:\s|\\[nrt])+(?:(?:as(?:\s|\\[nrt])+)?\w+(?:\s|\\[nrt])+)?set\b|\bdelete(?:\s|\\[nrt])+from(?:\s|\\[nrt])+(?:only(?:\s|\\[nrt])+)?[\w.\\\"]*(?:ledger|journal|entr(?:y|ies))[\w\\\"]*(?:\s|\\[nrt])+(?:(?:as(?:\s|\\[nrt])+)?\w+(?:\s|\\[nrt])+)?(?:where|using|returning)\b|(?:^[\"`]|[;(])(?:\s|\\[nrt])*delete(?:\s|\\[nrt])+from(?:\s|\\[nrt])+(?:only(?:\s|\\[nrt])+)?[\w.\\\"]*(?:ledger|journal|entr(?:y|ies))[\w\\\"]*(?:(?:\s|\\[nrt])+(?:as(?:\s|\\[nrt])+)?\w+)?(?:\s|\\[nrt])*(?:[;)]|[\"`]$)'
 files:
   - "apps/backend/**/*.go"
 ignores:

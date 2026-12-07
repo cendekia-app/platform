@@ -7,6 +7,7 @@ paths:
   - "packages/i18n/**"
   - "packages/ui/**"
   - "apps/backend/**/adapters/http/**"
+  - "apps/backend/kernel/server/**"
   - "apps/backend/**/templates/**"
 ---
 

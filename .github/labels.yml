@@ -86,6 +86,12 @@
 - name: plan
   color: 0e8a16
   description: Ready for an automated coding plan before work starts
+- name: autofix
+  color: 0e8a16
+  description: Let the automated fixer repair failing checks and review findings on this pull request
+- name: agent:implement
+  color: 0e8a16
+  description: Small lane 0 or 1 issue the automated coding agent may implement and open a pull request for
 - name: question
   color: d876e3
   description: Needs an answer before work can start
