@@ -1,0 +1,27 @@
+---
+id: money-integrity
+name: Money integrity
+mode: error
+paths:
+  - "apps/backend/**"
+  - "packages/i18n/**"
+  - "apps/frontend/**"
+exclude:
+  - "**/*_gen.go"
+---
+
+Check every changed line that handles a money amount (names such as amount, balance, total, fee, price, nominal,
+saldo, setoran, rupiah, or the types value.Rupiah and bigint money columns).
+
+Fail if any of these is true, and name the file and line:
+
+- An amount is stored, computed or parsed as a float: float32, float64, strconv.ParseFloat, math on a float, SQL
+  real, double precision or numeric with a scale, or JavaScript number arithmetic on an amount other than formatting
+  it for display.
+- SQL or Go code updates or deletes a ledger entry or journal row (UPDATE or DELETE against a ledger table, or a
+  repository method that does so).
+- A correction changes a posted amount in place instead of posting a reversing entry plus a new entry.
+- A new endpoint or use case that moves money has no idempotency key handling.
+
+Pass if no changed code handles money, or every money change uses value.Rupiah or bigint, appends to the ledger,
+and corrects by reversal.

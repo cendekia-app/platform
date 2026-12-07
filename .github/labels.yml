@@ -83,6 +83,9 @@
 - name: help wanted
   color: 008672
   description: Open for anyone to pick up
+- name: plan
+  color: 0e8a16
+  description: Ready for an automated coding plan before work starts
 - name: question
   color: d876e3
   description: Needs an answer before work can start
