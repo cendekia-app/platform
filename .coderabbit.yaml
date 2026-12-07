@@ -3,7 +3,7 @@
 # Pull request review for Cendekia. The settings below decide when reviews run and what they produce. Review
 # guidance and merge gates sit in .coderabbit/instructions and .coderabbit/pre-merge-checks, one file per rule, so
 # each rule can be read, changed and switched off on its own. The rules themselves come from AGENTS.md (root,
-# backend, web), docs/specs/conventions.md and ADR 0020; when those change, change the matching file here.
+# backend, web) and docs/specs/conventions.md; when those change, change the matching file here.
 #
 # Lanes (ROADMAP "How work flows"): 0 trivial, 1 one module, 2 contract/schema/several modules, 3 money, auth,
 # children's data, infra. Automation never approves or merges lane 3 paths; a human (Fariz) does.

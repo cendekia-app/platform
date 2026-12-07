@@ -18,7 +18,7 @@ This code moves real money that schools hold for children. Review it as if a wro
 - Amounts are `value.Rupiah` in Go and `bigint` in SQL: whole rupiah, never floats, never `float64` arithmetic or
   `strconv.ParseFloat` on an amount, never JavaScript `number` arithmetic on amounts beyond display.
 - Ledger entries are never updated or deleted. A correction is a reversing journal plus a new entry, approved by a
-  second person (ADR 0020, Corrections). Every journal balances: debits equal credits.
+  second person (docs/specs/0001, 0011). Every journal balances: debits equal credits.
 - Writes that move money are idempotent: a retried request with the same idempotency key posts once.
 - Maker-checker: the person who requests an approval can never approve it; refusal is `422 same-person-refused`
   (docs/specs/0005).
