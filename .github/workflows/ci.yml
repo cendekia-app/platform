@@ -133,6 +133,9 @@ jobs:
       # Every Mermaid diagram in Markdown, with Mermaid's own parser (about 2 s).
       - name: Diagrams (Mermaid)
         run: pnpm lint:diagrams
+      # Every spec's operations, schemas, requirements, stories and dependencies resolve and agree (under 1 s).
+      - name: Specs
+        run: pnpm lint:specs
       - name: Restore Nx cache
         if: steps.changes.outputs.web == 'true'
         id: nx-cache

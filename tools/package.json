@@ -8,7 +8,8 @@
   "devDependencies": {
     "@nx/devkit": "24.1.0",
     "jsdom": "^31.0.1",
-    "mermaid": "^11.17.2"
+    "mermaid": "^11.17.2",
+    "yaml": "2.9.1"
   },
   "generators": "./generators.json",
   "nx": {

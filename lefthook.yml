@@ -13,6 +13,9 @@ pre-commit:
     - name: mermaid
       glob: "*.{md,mdx}"
       run: node tools/diagrams/lint-mermaid.mjs {staged_files}
+    - name: specs
+      glob: "docs/specs/**/*.md"
+      run: node tools/specs/lint-specs.mjs
     - name: oxlint
       glob: "*.{js,jsx,ts,tsx,mjs,cjs}"
       run: pnpm exec oxlint --fix {staged_files}

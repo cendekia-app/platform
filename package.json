@@ -16,6 +16,7 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "lint:diagrams": "node tools/diagrams/lint-mermaid.mjs",
+    "lint:specs": "node tools/specs/lint-specs.mjs",
     "knip": "knip",
     "affected": "nx affected -t lint typecheck test build",
     "commitlint": "commitlint --edit",
