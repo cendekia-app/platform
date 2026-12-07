@@ -6,7 +6,9 @@
   "license": "UNLICENSED",
   "type": "commonjs",
   "devDependencies": {
-    "@nx/devkit": "24.1.0"
+    "@nx/devkit": "24.1.0",
+    "jsdom": "^31.0.1",
+    "mermaid": "^11.17.2"
   },
   "generators": "./generators.json",
   "nx": {

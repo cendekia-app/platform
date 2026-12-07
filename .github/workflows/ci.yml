@@ -130,6 +130,9 @@ jobs:
           pnpm exec commitlint --from "$BASE" --to "$HEAD" --verbose
       - name: Format (oxfmt)
         run: pnpm exec oxfmt --check
+      # Every Mermaid diagram in Markdown, with Mermaid's own parser (about 2 s).
+      - name: Diagrams (Mermaid)
+        run: pnpm lint:diagrams
       - name: Restore Nx cache
         if: steps.changes.outputs.web == 'true'
         id: nx-cache
