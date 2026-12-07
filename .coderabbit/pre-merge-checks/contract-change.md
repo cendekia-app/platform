@@ -18,4 +18,5 @@ optional request field required, or changes a field's type or meaning, and eithe
 Also fail if `contract.go` or `events.go` changes and the owning spec in docs/specs (its Contract or Events section)
 is not changed in the same pull request or linked from the description.
 
-Additive, backward-compatible changes pass.
+An additive, backward-compatible change passes the first rule; it still fails the second when it changes
+`contract.go` or `events.go` without its spec.

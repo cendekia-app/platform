@@ -2,18 +2,6 @@
 id: tests-not-weakened
 name: Tests not weakened
 mode: error
-paths:
-  - "**/*_test.go"
-  - "**/*.test.ts"
-  - "**/*.test.tsx"
-  - "**/*.spec.ts"
-  - "apps/backend/tests/**"
-  - "**/vitest.config.*"
-  - "**/playwright.config.*"
-  - ".golangci.yml"
-  - ".oxlintrc.json"
-  - ".github/workflows/**"
-  - "lefthook.yml"
 ---
 
 Fail if the pull request does any of these. For skipped tests and weakened checks, a reason in the description does

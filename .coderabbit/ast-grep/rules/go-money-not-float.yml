@@ -2,39 +2,18 @@ id: go-money-not-float
 language: go
 severity: error
 message: Money is value.Rupiah (whole rupiah), never a float.
-note: AGENTS.md - Store money as value.Rupiah / bigint. A float rounds and loses rupiah.
+note: >-
+  AGENTS.md - Store money as value.Rupiah / bigint. A float rounds and loses rupiah. This rule only flags money
+  names declared with a float type or a float conversion; amounts inferred from untyped literals are left to the
+  Money integrity check.
 rule:
   any:
     - pattern: var $NAME float64
     - pattern: var $NAME float32
+    - pattern: var $NAME float64 = $$$
+    - pattern: var $NAME float32 = $$$
     - pattern: $NAME := float64($$$)
     - pattern: $NAME := float32($$$)
-    - kind: short_var_declaration
-      all:
-        - has:
-            {
-              field: left,
-              regex: "^(?:(?i:amount|balance|fees?|price|nominal|saldo|setoran|rupiah)(?:$|_|[A-Z0-9])|.*(?:_(?i:amount|balance|fees?|price|nominal|saldo|setoran|rupiah)|[a-z0-9](?:Amount|Balance|Fees?|Price|Nominal|Saldo|Setoran|Rupiah))(?:$|_|[A-Z0-9])|(?:.*(?:_|[a-z0-9]))?(?:total|Total|TOTAL)$)",
-            }
-        - has: { field: right, stopBy: end, kind: float_literal }
-        - not:
-            has:
-              field: right
-              has: { kind: call_expression, not: { regex: "^float(32|64)\\(" } }
-    - kind: var_spec
-      all:
-        - has:
-            {
-              field: name,
-              regex: "^(?:(?i:amount|balance|fees?|price|nominal|saldo|setoran|rupiah)(?:$|_|[A-Z0-9])|.*(?:_(?i:amount|balance|fees?|price|nominal|saldo|setoran|rupiah)|[a-z0-9](?:Amount|Balance|Fees?|Price|Nominal|Saldo|Setoran|Rupiah))(?:$|_|[A-Z0-9])|(?:.*(?:_|[a-z0-9]))?(?:total|Total|TOTAL)$)",
-            }
-        - has: { field: value, stopBy: end, kind: float_literal }
-        - not:
-            has: { field: type, not: { regex: "^float(32|64)$" } }
-        - not:
-            has:
-              field: value
-              has: { kind: call_expression, not: { regex: "^float(32|64)\\(" } }
     - kind: field_declaration
       all:
         - has:
