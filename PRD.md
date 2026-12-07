@@ -4,7 +4,7 @@
 | ------- | ----------------------------------------------------------------------------------------------------------- |
 | Status  | Draft for review; nothing here is approved until Fariz signs it off                                         |
 | Owner   | Fariz                                                                                                       |
-| Updated | 4 December 2026                                                                                             |
+| Updated | 7 December 2026                                                                                             |
 | Detail  | Requirements in [docs/specs](docs/specs/README.md); technical decisions in [docs/adrs](docs/adrs/README.md) |
 
 This document answers what Cendekia is, why it is worth building, how success is measured, who it is for, what it
@@ -47,7 +47,7 @@ anyway, and AI-assisted development lets a small team build a full suite at a pr
 | Metric                                             | Target          | By                |
 | -------------------------------------------------- | --------------- | ----------------- |
 | Submitted student and class data recorded          | ≥95% (contract) | Activation        |
-| Treasurers and homeroom teachers active each week  | ≥80%            | Every Pilot week  |
+| Treasurers and homeroom teachers active each week  | ≥80% (proposed) | Every Pilot week  |
 | Unexplained differences between ledger and cash    | 0               | Monthly           |
 | Critical incidents open longer than 3 working days | 0 (contract)    | Monthly           |
 | Availability                                       | ≥99% (contract) | Monthly           |
@@ -55,8 +55,9 @@ anyway, and AI-assisted development lets a small team build a full suite at a pr
 | Net revenue retention                              | ≥110%           | From year 2       |
 | Cost to serve a Complete-bundle student            | ≤Rp575 a month  | Commercial launch |
 
-Targets without "(contract)" are proposals for Fariz to confirm. Revenue and school-count targets are not set yet
-(open question 6).
+Targets without "(contract)" are proposals for Fariz to confirm. The 80% weekly-use target is a proposed target, to
+be written into the contract; until it is, the contract's own criteria decide the Pilot. Revenue and school-count
+targets are not set yet (open question 6).
 
 ## Audience: Who are we building for?
 
@@ -73,9 +74,9 @@ public schools follow once Cendekia is listed on SIPLah.
 | Treasurer        | Close the day's cash with no unexplained difference, so every rupiah can be proven |
 | Homeroom teacher | Record a whole class's deposits in the time it takes to read the list              |
 | Operator         | Enter student data once, so no module or government system asks for it again       |
-| Principal        | Approve deductions and corrections with the facts on one screen                    |
+| Principal        | Approve the purpose list and corrections with the facts on one screen              |
 | Foundation board | See every unit side by side, read-only                                             |
-| Guardian         | Get proof of every deposit and deduction, and approve deductions                   |
+| Guardian         | Get proof of every deposit and deduction, and approve deductions and withdrawals   |
 
 **The Pilot** is the first client: a foundation in Cirebon with a kindergarten (TK), an MI and an MTs, contracted for
 the Core and Savings modules for 1,000 students across its units. Client-facing text calls it "uji coba".
@@ -100,9 +101,16 @@ Indonesian with current official terms.
 
 **First release (the Pilot).** Core platform ([spec 0002](docs/specs/0002-core-platform-for-the-pilot.md)) and Savings
 ([spec 0001](docs/specs/0001-student-savings.md)): one balance per student for school costs, collective deposits by
-the homeroom teacher verified by the treasurer, deductions against cost categories, withdrawals with a second
-approver, daily close and reconciliation, and reports for the principal and foundation. Out of scope: other modules,
-the mobile app, parent logins, payment gateways, WhatsApp.
+the homeroom teacher verified by the treasurer, daily close and reconciliation, and reports for the principal and
+foundation. Deductions and withdrawals follow in v0.2.x: the guardian approves each one with a PIN at the teller desk
+(approval in the app comes with v0.4.0), a withdrawal above the unit's threshold also needs the treasurer as second
+approver, and the principal approves the list of purposes a deduction may be for. There is no approvals engine in the
+Pilot: each module keeps its own maker-checker on one shared rule (the approver is never the requester, and both are
+audited); the shared engine and inbox arrive with v0.4.0. Out of scope: other modules, the mobile app, parent logins,
+payment gateways, WhatsApp.
+
+The first unit goes live on Tuesday 5 January 2027, the day the two-month count starts. The second and third units go
+live during v0.2.x; a unit goes live after the previous unit has had a clean week.
 
 **Price.** Per active student per month on an annual contract. This is a proposal; the list of 20 October 2026
 (Complete bundle Rp4,000) stays until Fariz accepts it.
@@ -138,11 +146,11 @@ verified sign-up, server-side business rules, unpublished API contracts and bot 
 
 The Pilot is the experiment. It tests three hypotheses before Cendekia is sold to anyone else:
 
-| Hypothesis                                                         | Measured by                                | If it fails                               |
-| ------------------------------------------------------------------ | ------------------------------------------ | ----------------------------------------- |
-| Treasurers and homeroom teachers use it daily without being pushed | Weekly active staff ≥80% for 2 months      | Watch them work and fix the slowest flow  |
-| Cash and records reconcile with no unexplained difference          | Monthly reconciliation report              | Stop new features until they do           |
-| The foundation will pay to keep it and add modules                 | Conversion in July 2027; modules requested | Revisit scope and price before the launch |
+| Hypothesis                                                         | Measured by                                             | If it fails                               |
+| ------------------------------------------------------------------ | ------------------------------------------------------- | ----------------------------------------- |
+| Treasurers and homeroom teachers use it daily without being pushed | Weekly active staff ≥80% for 2 months (proposed target) | Watch them work and fix the slowest flow  |
+| Cash and records reconcile with no unexplained difference          | Monthly reconciliation report                           | Stop new features until they do           |
+| The foundation will pay to keep it and add modules                 | Conversion in July 2027; modules requested              | Revisit scope and price before the launch |
 
 Alongside it: 5–8 interviews at the Pilot to rank the problems, a time study of collective deposits to replace the
 value estimates behind the prices, and a willingness-to-pay survey (Van Westendorp) with 20–30 schools before the
@@ -152,15 +160,19 @@ price list is published.
 
 Each release is a GitHub milestone named after its version; [ROADMAP.md](docs/ROADMAP.md) has the outcome, exit criteria and
 epics of every release. Versions follow SemVer for the whole product; v1.0.0
-means every module below is live and the API is frozen. Dates are set on the milestones.
+means every module below is live and the API is frozen. The Pilot milestones are due 22 December 2026 (v0.1.0),
+5 January 2027 (v0.2.0) and 5 March 2027 (v0.2.x); later dates are set on the milestones from measured velocity.
+Work merges to `develop`, a release moves `develop` to `staging` and then `staging` to `main`, and production deploys
+from a tag on `main` after Fariz approves it.
 
 | Release | Contents                                                                                       |
 | ------- | ---------------------------------------------------------------------------------------------- |
-| v0.1.0  | Platform foundation: sign-in, organisation, roles, audit trail, import                         |
-| v0.2.0  | Savings live at the Pilot                                                                      |
+| v0.1.0  | Platform foundation: sign-in, organisation, roles, audit trail, import, transactional email    |
+| v0.2.0  | Savings live at the Pilot (first unit)                                                         |
+| v0.2.x  | Pilot proven: deductions and withdrawals, custom fields, the second and third units            |
 | v0.3.0  | Commercial launch: student fees and payments, self-serve sign-up and billing                   |
 | v0.4.0  | Attendance, communication, admissions, parent mobile app                                       |
-| v0.5.0  | School-year rollover; all three Pilot units live                                               |
+| v0.5.0  | School-year rollover, savings payout batches, scale to 1,000 students, Help centre             |
 | v0.6.0  | Academics, grading and report cards, preschool, madrasah (EMIS, RDM, tahfizh, diniyah)         |
 | v0.7.0  | The rest of the 12 daily modules: the Complete bundle                                          |
 | v0.8.0  | Operations (HR, payroll, accounting, canteen, cooperative) and consolidated foundation finance |

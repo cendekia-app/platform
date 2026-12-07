@@ -4,13 +4,14 @@
 | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Status  | Accepted by Fariz, 5 December 2026; delivered through GitHub milestones, issues and the Cendekia delivery Project                                    |
 | Owner   | Fariz                                                                                                                                                |
-| Updated | 5 December 2026                                                                                                                                      |
+| Updated | 7 December 2026                                                                                                                                      |
 | Related | Why and for whom: [PRD](../PRD.md) · Requirements: [specs](specs/README.md) · Backlog: GitHub issues ([how](#backlog)) · Delivery: GitHub milestones |
 
 This roadmap is the whole suite Cendekia aims to build, from the Pilot to v1.0.0, and the order it is built in. Each
 release states the outcome it must achieve and how that outcome is checked, then the epics that get there. Dates live
-on the GitHub milestones and are reset from measured velocity after every release; the school calendar anchors below
-are the only fixed points.
+on the GitHub milestones and are reset from measured velocity after every release. The Pilot dates are fixed: v0.1.0 is
+due 22 December 2026, v0.2.0 on 5 January 2027 (go-live for the first unit, a Tuesday, when the two-month count
+starts) and v0.2.x on 5 March 2027. The school calendar anchors below are the other fixed points.
 
 ## Where we are going
 
@@ -34,19 +35,20 @@ Five rules hold for every release:
 
 | Horizon   | Releases        | Outcome                                                         | Confidence                                  |
 | --------- | --------------- | --------------------------------------------------------------- | ------------------------------------------- |
-| **Now**   | v0.1.0 – v0.2.x | The Pilot runs savings daily with zero unexplained differences  | Committed: scoped by contract and spec 0001 |
-| **Next**  | v0.3.0 – v0.5.0 | A school can sign up, pay and run its daily operations alone    | Planned: epics known, specs to be written   |
+| **Now**   | v0.1.0 – v0.2.x | The Pilot runs savings daily with zero unexplained differences  | Committed once specs 0001–0016 are approved |
+| **Next**  | v0.3.0 – v0.5.0 | A school can sign up, pay and run its daily operations alone    | Planned: specs 0017–0030 exist as Draft     |
 | **Later** | v0.6.0 – v1.0.0 | Any Indonesian school or foundation can run its whole year here | Directional: order may change with evidence |
 
 ### School calendar anchors
 
-| When                        | Event                                   | What must be ready                             |
-| --------------------------- | --------------------------------------- | ---------------------------------------------- |
-| Early January 2027          | Semester 2 starts; Pilot 2-month count  | v0.2.0 in production at the Pilot              |
-| Before Lebaran, ~March 2027 | Savings payout, if the Pilot chooses it | Payout batches (v0.5.0)                        |
-| April – July 2027           | Admissions (SPMB)                       | Admissions portal (v0.4.0)                     |
-| June 2027                   | Semester report cards                   | Grading and report cards, e-Rapor/RDM (v0.6.0) |
-| July 2027                   | New school year; Pilot evaluation       | Year rollover (v0.5.0), conversion proposal    |
+| When                        | Event                                             | What must be ready                                                      |
+| --------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------- |
+| Tuesday 5 January 2027      | Semester 2; first unit live; 2-month count starts | v0.2.0 in production at the Pilot                                       |
+| End of January 2027         | First deduction or withdrawal needed              | Deductions and withdrawals (v0.2.x)                                     |
+| Before Lebaran, ~March 2027 | Savings payout, if the Pilot chooses it           | Per-student withdrawals (v0.2.x, 0013); payout batches arrive in v0.5.0 |
+| April – July 2027           | Admissions (SPMB)                                 | Admissions portal (v0.4.0)                                              |
+| June 2027                   | Semester report cards                             | Grading and report cards, e-Rapor/RDM (v0.6.0)                          |
+| July 2027                   | New school year; Pilot evaluation                 | Year rollover (v0.5.0), conversion proposal                             |
 
 ## The full suite
 
@@ -56,16 +58,18 @@ except higher education, which stays a separate future product.
 | Layer                  | Capability                                                                                                      | Release |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------- | ------- |
 | **Platform**           | Sign-in, organisation tree, roles and permissions, entitlement, audit trail, privacy and consent                | v0.1.0  |
-|                        | Notifications (in-app, email), approvals inbox, reports and exports                                             | v0.2.0  |
+|                        | Transactional email (invitations, password reset, incident notices)                                             | v0.1.0  |
+|                        | Notifications (in-app, email), each module's own maker-checker, reports and exports                             | v0.2.0  |
 |                        | Self-serve sign-up, billing and metering, full tenant export                                                    | v0.3.0  |
-|                        | Global search, task inbox, digital cards                                                                        | v0.4.0  |
+|                        | Global search, task inbox (the shared approvals inbox), digital cards                                           | v0.4.0  |
 |                        | Help centre and status page, success-criteria dashboard                                                         | v0.5.0  |
 |                        | Hijri calendar and Arabic text                                                                                  | v0.6.0  |
 |                        | Automation rules and student timeline, AI gateway, school website                                               | v0.7.0  |
 |                        | Public API and webhooks, physical devices (RFID, attendance machines, kiosks)                                   | v0.8.0  |
 |                        | Certified e-signature, dedicated and white-label deployment, kiosk mode, template gallery                       | v1.0.0  |
 | **Core data** (free)   | Foundation, institution and unit profile; school years, levels, classes                                         | v0.1.0  |
-|                        | Students, guardians, staff; spreadsheet import and export; numbering and custom fields                          | v0.1.0  |
+|                        | Students, guardians, staff; spreadsheet import and export; numbering                                            | v0.1.0  |
+|                        | Custom fields                                                                                                   | v0.2.x  |
 |                        | Year rollover: promotion, graduation, new classes                                                               | v0.5.0  |
 |                        | School committee                                                                                                | v1.0.0  |
 | **12 daily modules**   | Student Finance: Savings                                                                                        | v0.2.0  |
@@ -81,7 +85,7 @@ except higher education, which stays a separate future product.
 | **Foundation modules** | Foundation profile, member units, consolidated dashboard, central policies, board access, one invoice           | v0.7.0  |
 |                        | Consolidated finance (ISAK 35/335), levies and cross-subsidy, internal audit, central HR, central admissions    | v0.8.0  |
 |                        | Foundation assets, donations, strategic planning                                                                | v1.0.0  |
-| **Integrations**       | Email                                                                                                           | v0.2.0  |
+| **Integrations**       | Email                                                                                                           | v0.1.0  |
 |                        | Payment gateway (into the school's own account), bank statement import                                          | v0.3.0  |
 |                        | WhatsApp Business (metered)                                                                                     | v0.4.0  |
 |                        | Dapodik, EMIS, e-Rapor, RDM                                                                                     | v0.6.0  |
@@ -98,9 +102,9 @@ except higher education, which stays a separate future product.
 | ------------------------- | ------------- | ------------------------------------------------------------- |
 | Tenancy and permissions   | v0.1.0        | Everything                                                    |
 | Import and export         | v0.1.0        | Core data, every module's lists, government formats           |
-| Forms and custom fields   | v0.1.0        | Settings, admissions, surveys                                 |
+| Forms and custom fields   | v0.2.x        | Settings, admissions, surveys                                 |
 | Ledger                    | v0.2.0        | Savings, fees, canteen, pocket money, coop, accounting        |
-| Approvals (maker-checker) | v0.2.0        | Deductions, corrections, leave, procurement                   |
+| Approvals (maker-checker) | v0.4.0        | Every module's approval tasks; leave and procurement (below)  |
 | Documents and PDF         | v0.2.0        | Passbooks, receipts, report cards, letters, certificates      |
 | Notifications             | v0.2.0        | Every module                                                  |
 | Reporting                 | v0.2.0        | Every module, foundation consolidation                        |
@@ -111,72 +115,89 @@ except higher education, which stays a separate future product.
 | Catalogue and inventory   | v0.7.0        | Library, assets, shop, canteen                                |
 | AI gateway                | v0.7.0        | Report descriptions, question generation (opt-in, anonymised) |
 
+**Maker-checker before v0.4.0.** There is no approvals engine in v0.2.0. Until the shared approvals inbox arrives
+with [spec 0027](specs/0027-search-and-task-inbox.md) in v0.4.0 (it gathers every module's approval tasks in one
+place; the decision stays on the owner's screen), each module keeps its own maker-checker on one shared rule: the approver is never the requester (`422 same-person-refused`, "Persetujuan harus oleh orang lain",
+[spec 0005](specs/0005-roles-and-permissions.md)), and every request and decision is audited. Savings corrections
+(0001), money policy changes (0010), deductions, withdrawals and purposes (0013) work this way in the Pilot; fees,
+billing, attendance, admissions, rollover and payouts follow the same rule in their releases.
+
 ## Releases
 
 Sizes: S up to 3 days, M about a week, L two weeks, XL more than two weeks. Epic numbers become GitHub issues.
 
-### v0.1.0 Platform foundation · Now
+### v0.1.0 Platform foundation · Now · due 22 December 2026
 
 **Outcome:** the Pilot's data is in Cendekia and each user sees exactly what their role allows.
 **Done when:** sign-in, roles, the organisation tree, core data and import work end to end on staging; the audit log,
-daily backup and monitoring are on. Requirements: [spec 0002](specs/0002-core-platform-for-the-pilot.md).
+consent records, daily backup with one restore drill, monitoring and transactional email are on. Requirements:
+[spec 0002](specs/0002-core-platform-for-the-pilot.md) and specs 0003–0010, with the email part of 0015.
 
 | Epic                           | Scope                                                                                                                    | Size |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------ | ---- |
 | EP-00 Repository scaffold      | Monorepo tooling, backend kernel and 42 module manifests, web and admin apps, shared packages, infra, CI, docs and specs | M    |
 | EP-01 Delivery pipeline        | First deploy to development and staging, migrations in the deploy, smoke tests                                           | S    |
-| EP-02 Identity and sign-in     | Email and Google sign-in, account-to-person link, invitations, recovery, MFA for treasurer and admin                     | M    |
+| EP-02 Identity and sign-in     | Email and Google sign-in, account-to-person link, invitations, recovery, MFA for treasurer and operator                  | M    |
 | EP-03 Organisation and tenancy | Foundation, institution and unit screens, letterhead and officials, unit switcher, board read access                     | M    |
 | EP-04 Roles and permissions    | Operator, treasurer, teller, homeroom teacher, principal, board; homeroom teacher → class scope                          | L    |
-| EP-05 Entitlement and flags    | Active modules and student quota per foundation, read-only on lapse, menus driven by entitlement                         | M    |
+| EP-05 Entitlement and flags    | Module on/off per foundation, read-only on lapse, menus driven by entitlement (quota and metering in v0.3.0)             | M    |
 | EP-06 Core data                | Students with class history and transfers, guardians, staff, school years, levels and classes                            | L    |
-| EP-07 Import and export        | Templates with validation, preview, duplicate detection and error report; CSV and Excel export                           | M    |
-| EP-08 Audit and privacy        | Append-only activity log, sensitive-read log, consent records, data subject requests                                     | M    |
-| EP-09 Settings                 | Numbering formats, custom fields, unit policy settings                                                                   | S    |
-| EP-10 Operations baseline      | Encrypted daily backup and restore drill, uptime and error monitoring, incident runbook, tenant console                  | M    |
+| EP-07 Import and export        | Templates with validation, preview, duplicate detection and error report; CSV and `.xlsx` import and export              | M    |
+| EP-08 Audit and privacy        | Append-only activity log, consent records (sensitive-read log and data subject requests in v0.2.x)                       | M    |
+| EP-09 Settings                 | Numbering formats, unit policy settings (custom fields in v0.2.x)                                                        | S    |
+| EP-10 Operations baseline      | Encrypted daily backup and one restore drill, uptime and error monitoring, incident runbook, the console go-live needs   | M    |
+| EP-17 Notifications (email)    | Transactional email: invitations, password reset, incident notices (the rest of EP-17 is v0.2.0)                         | S    |
 
-### v0.2.0 Savings live at the Pilot · Now
+### v0.2.0 Savings live at the Pilot · Now · due 5 January 2027
 
 **Outcome:** every rupiah of student savings is traceable from the guardian's hand to its current holder.
-**Done when:** Savings ([spec 0001](specs/0001-student-savings.md)) runs in production for the first unit and the
-contract's activation criteria are met.
+**Done when:** Savings ([spec 0001](specs/0001-student-savings.md)) runs in production for the first unit from
+Tuesday 5 January 2027, its opening balances are signed off against the paper book, and the contract's activation
+criteria are met.
 
-| Epic                           | Scope                                                                                                         | Size |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------- | ---- |
-| EP-11 Ledger engine            | Append-only entries, reversing corrections, integer rupiah, no negative balances, nightly reconciliation      | M    |
-| EP-12 Savings accounts         | One balance per student, statuses, history, passbook PDF                                                      | M    |
-| EP-13 Collection               | Collective deposits by the homeroom teacher, blind count and handover, disputes, teller deposits, suggestions | L    |
-| EP-14 Cash custody and closing | Custody accounts, shortages and surpluses, daily close and lock, treasurer inbox                              | M    |
-| EP-15 Deductions with approval | Locked purpose list, guardian approval (app or PIN at the teller), per student or per class                   | L    |
-| EP-16 Savings reports          | Student, class, unit and foundation reports; dormant accounts; reconciliation; weekly fraud report            | M    |
-| EP-17 Notifications            | In-app and email: invitations, resets, pending verifications, approval requests                               | S    |
-| EP-18 Compliance guardrails    | No interest, fees or loans; registered students only; regional check recorded before go-live                  | S    |
-| EP-19 Pilot onboarding         | Data collection, import, roles, training material, activation record                                          | S    |
+| Epic                           | Scope                                                                                                                                                              | Size |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---- |
+| EP-11 Ledger engine            | Append-only entries, reversing corrections, integer rupiah, no negative balances, nightly reconciliation                                                           | M    |
+| EP-12 Savings accounts         | One balance per student, statuses, history, passbook PDF                                                                                                           | M    |
+| EP-13 Collection               | Collective deposits by the homeroom teacher, blind count and handover, disputes, teller deposits by name search, receipts, corrections approved by a second person | L    |
+| EP-14 Cash custody and closing | Custody accounts, shortages and surpluses, daily close and lock, treasurer task list                                                                               | M    |
+| EP-16 Savings reports          | Student, class and unit reports; nightly reconciliation                                                                                                            | M    |
+| EP-17 Notifications            | In-app and email notices the savings flows need: pending verifications, approval requests                                                                          | S    |
+| EP-18 Compliance guardrails    | No interest, fees or loans; registered students only; regional check recorded before go-live                                                                       | S    |
+| EP-19 Pilot onboarding         | Data collection, import, roles, training material, opening balances signed off, activation record                                                                  | M    |
 
-### v0.2.x Pilot proven · Now
+### v0.2.x Pilot proven · Now · due 5 March 2027
 
-**Outcome:** the contract's success criteria hold for two months of daily use.
-**Done when:** ≥80% of treasurers and homeroom teachers are active weekly, reconciliation shows zero unexplained
-differences and no critical incident stays open past 3 working days.
+**Outcome:** the Pilot's success criteria hold for two months of daily use from 5 January 2027, and the second and
+third units are live.
+**Done when:** reconciliation shows zero unexplained differences, no critical incident stays open past 3 working days,
+and ≥80% of treasurers and homeroom teachers are active weekly (a proposed target, to be written into the contract;
+the contract's own criteria win where they differ). Units 2 and 3 go live during v0.2.x; a unit goes live after the
+previous unit has had a clean week ([spec 0016](specs/0016-pilot-onboarding-and-proof.md)).
 
-| Epic                          | Scope                                                                   | Size |
-| ----------------------------- | ----------------------------------------------------------------------- | ---- |
-| EP-20 Success measurement     | Data completeness, daily use, reconciliation rate, uptime, incident age | S    |
-| EP-21 Monthly client report   | Usage and service report for the foundation                             | S    |
-| EP-22 Hardening from real use | Fixes and workflow changes; reserve about 40% of capacity               | M    |
+| Epic                           | Scope                                                                                                                                                                                                                                                                                       | Size |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| EP-15 Deductions with approval | Locked purpose list approved by the principal; deductions and withdrawals approved by the guardian's PIN at the teller (app approval in v0.4.0); a withdrawal above the unit threshold also needs the treasurer (maker-checker); leavers paid out by withdrawal. Target end of January 2027 | L    |
+| EP-13 Collection (rest)        | QR savings cards and camera scan, deposit suggestions, offline draft of the collective form                                                                                                                                                                                                 | M    |
+| EP-16 Savings reports (rest)   | Foundation report, dormant accounts, weekly fraud report, report exports                                                                                                                                                                                                                    | M    |
+| EP-08 Audit and privacy (rest) | Sensitive-read log, data subject requests                                                                                                                                                                                                                                                   | S    |
+| EP-09 Settings (rest)          | Custom fields                                                                                                                                                                                                                                                                               | S    |
+| EP-20 Success measurement      | Data completeness, daily use, reconciliation rate, uptime, incident age                                                                                                                                                                                                                     | S    |
+| EP-21 Monthly client report    | Usage and service report for the foundation                                                                                                                                                                                                                                                 | S    |
+| EP-22 Hardening from real use  | Fixes and workflow changes; reserve about 40% of capacity                                                                                                                                                                                                                                   | M    |
 
 ### v0.3.0 Commercial launch · Next
 
 **Outcome:** a school signs up, picks modules, imports data, collects fees and is invoiced without a sales call.
 **Done when:** a second school activates end to end on its own and pays its first invoice.
 
-| Epic                       | Scope                                                                                                     | Size |
-| -------------------------- | --------------------------------------------------------------------------------------------------------- | ---- |
-| EP-24 Self-serve sign-up   | Price calculator, sign-up, unit setup wizard, module picker, sandbox data                                 | L    |
-| EP-25 Billing and metering | Contracts, semester invoices, active-student metering, prepaid credits, tax invoices, BOSP-ready invoices | L    |
-| EP-26 Student fees (SPP)   | Fee setup, discounts and waivers, bulk bills, cash desk, receipts, reminders, arrears                     | XL   |
-| EP-27 Payment collection   | Gateway into the school's own merchant account (VA, QRIS), bank statement import and reconciliation       | L    |
-| EP-34 Exit export          | Self-serve full export of data and documents in open formats                                              | S    |
+| Epic                       | Scope                                                                                                                  | Size |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ---- |
+| EP-24 Self-serve sign-up   | Price calculator, sign-up, unit setup wizard, module picker, sandbox data                                              | L    |
+| EP-25 Billing and metering | Contracts, semester invoices, active-student metering, prepaid credits, tax invoices, BOSP-ready invoices              | L    |
+| EP-26 Student fees (SPP)   | Fee setup, discounts and waivers, bulk bills, cash desk, receipts, reminders, arrears                                  | XL   |
+| EP-27 Payment collection   | Gateway into the school's own merchant account (VA, QRIS), bank statement import and reconciliation                    | L    |
+| EP-34 Exit export          | Self-serve full export of every enabled module's data and documents in open formats (each module declares its dataset) | S    |
 
 ### v0.4.0 Daily operations · Next
 
@@ -194,16 +215,18 @@ differences and no critical incident stays open past 3 working days.
 
 ### v0.5.0 New school year · Next
 
-**Outcome:** a school closes one year and opens the next without re-entering data, and all three Pilot units are live.
+**Outcome:** a school closes one year and opens the next without re-entering data.
 **Done when:** rollover passes on a copy of the Pilot's data, payout batches reconcile, and a load test at 1,000
-students on a peak collection day meets the budgets.
+students on a peak collection day meets the budgets. The larger 20-unit fixture in
+[spec 0030](specs/0030-scale-and-help-centre.md) is a proposal awaiting Fariz's decision there; until he decides, the
+1,000-student test is the gate.
 
-| Epic                          | Scope                                                                | Size |
-| ----------------------------- | -------------------------------------------------------------------- | ---- |
-| EP-35 Year rollover           | New year, promotion and graduation, new classes, homeroom assignment | M    |
-| EP-36 Savings payout          | Payout batches to guardians, closing on graduation or transfer       | M    |
-| EP-37 Scale to 1,000 students | k6 load test, query budgets, report performance                      | S    |
-| EP-23 Help centre             | Guides per role, FAQ, status page                                    | S    |
+| Epic                          | Scope                                                                                                     | Size |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------- | ---- |
+| EP-35 Year rollover           | New year, promotion and graduation, new classes, homeroom assignment                                      | M    |
+| EP-36 Savings payout          | Payout batches per class on policy dates, approved by a second person; leavers stay with 0013 withdrawals | M    |
+| EP-37 Scale to 1,000 students | Load test, query budgets, report performance, admission limits, recovery drill                            | M    |
+| EP-23 Help centre             | Guides per role, FAQ, status page, school-submitted tickets extending the 0002 support log                | M    |
 
 ### v0.6.0 Academic core and madrasah · Later
 
@@ -288,15 +311,15 @@ These run through every release and are part of each epic's definition of done.
 
 ## Dependencies outside our control
 
-| Dependency            | Why it cannot be rushed                                                       | Mitigation                                             |
-| --------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------ |
-| Pilot proof           | The contract requires two months of daily use                                 | Go live before semester 2; count from January 2027     |
-| Client data           | Activation needs complete student, guardian and staff data                    | Send import templates before v0.1.0                    |
-| School calendar       | Admissions, rollover and report cards are proven only when they happen        | Prove on staging with seeded data first                |
-| Third-party approvals | Payment gateway KYC per school, WhatsApp Business, app stores, PSrE contracts | Apply early; ship switched off until approved          |
-| Government formats    | e-Rapor, RDM, EMIS, Dapodik, ARKAS and Coretax templates change yearly        | Collect official templates; version importers          |
-| SIPLah listing        | Public schools buy through SIPLah                                             | Apply before v0.7.0                                    |
-| Review capacity       | One owner reviews every release                                               | Review outcomes per release; reset dates from velocity |
+| Dependency            | Why it cannot be rushed                                                       | Mitigation                                              |
+| --------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------- |
+| Pilot proof           | The contract requires two months of daily use                                 | First unit live Tuesday 5 January 2027; count from then |
+| Client data           | Activation needs complete student, guardian and staff data                    | Send import templates before v0.1.0                     |
+| School calendar       | Admissions, rollover and report cards are proven only when they happen        | Prove on staging with seeded data first                 |
+| Third-party approvals | Payment gateway KYC per school, WhatsApp Business, app stores, PSrE contracts | Apply early; ship switched off until approved           |
+| Government formats    | e-Rapor, RDM, EMIS, Dapodik, ARKAS and Coretax templates change yearly        | Collect official templates; version importers           |
+| SIPLah listing        | Public schools buy through SIPLah                                             | Apply before v0.7.0                                     |
+| Review capacity       | One owner reviews every release                                               | Review outcomes per release; reset dates from velocity  |
 
 ## Versioning
 
@@ -314,13 +337,13 @@ These run through every release and are part of each epic's definition of done.
 
 ## Decisions needed
 
-| #   | Decision                                                                | Suggested answer                                               |
-| --- | ----------------------------------------------------------------------- | -------------------------------------------------------------- |
-| D1  | Accept this order (fees and payments before attendance and admissions)? | Yes: Indonesian competitors grew by leading with fees or exams |
-| D2  | Does the Pilot's 2-month count start in semester 2?                     | Yes; confirm with the foundation in writing                    |
-| D3  | Savings payout before Lebaran 2027 or at year end?                      | Ask the Pilot; build for either in v0.5.0                      |
-| D4  | Mobile app: one app with roles, or separate parent and teacher apps?    | One app with roles, matching the web app                       |
-| D5  | Which payment gateway to apply to first?                                | Decide in a spec before v0.3.0 on fees and school onboarding   |
+| #   | Decision                                                                | Suggested answer                                                                                                                                                             |
+| --- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | Accept this order (fees and payments before attendance and admissions)? | Yes: Indonesian competitors grew by leading with fees or exams                                                                                                               |
+| D2  | Does the Pilot's 2-month count start in semester 2?                     | Yes; confirm with the foundation in writing                                                                                                                                  |
+| D3  | Savings payout before Lebaran 2027 or at year end?                      | Ask the Pilot; a Lebaran 2027 payout uses per-student withdrawals (v0.2.x); batches for either from v0.5.0                                                                   |
+| D4  | Mobile app: one app with roles, or separate parent and teacher apps?    | One app with roles, matching the web app                                                                                                                                     |
+| D5  | Which payment gateway to apply to first?                                | Open: a BLOCKING question in [spec 0020](specs/0020-payment-collection.md); Fariz decides before the v0.3.0 backend stories start; the contract story stays provider-neutral |
 
 ## Backlog
 
@@ -358,7 +381,8 @@ Process matches risk. Every change gets a lane before work starts:
    check's result ([pull-request workflow](../CONTRIBUTING.md#workflow)).
 4. **Review.** A reviewer that has not seen the build checks the diff against the spec's ACs; Lane 3 also gets the
    security review ([review criteria](#definition-of-done-a-story-is-done-when)).
-5. **Release.** A tag deploys to staging; Fariz approves production ([spec 0002](specs/0002-core-platform-for-the-pilot.md)).
+5. **Release.** A merge to `staging` deploys staging; Fariz approves the `staging` to `main` pull request, and the tag
+   on `main` deploys production ([spec 0002](specs/0002-core-platform-for-the-pilot.md)).
 
 #### Case matrix
 
@@ -421,7 +445,8 @@ during the current sprint, so each sprint starts with ready stories.
 - Built-in workflows (enabled): item added to project, auto-add sub-issues, pull request linked to issue, pull request
   merged, item closed, auto-close issue. They keep Status in step with issues and PRs; check their target status in
   the project's Workflows settings before changing the Status options.
-- One milestone per release (`v0.2.0 Savings live at the Pilot`); due dates are set from measured velocity.
+- One milestone per release (`v0.2.0 Savings live at the Pilot`). The Pilot milestones are due 22 December 2026
+  (v0.1.0), 5 January 2027 (v0.2.0) and 5 March 2027 (v0.2.x); later due dates are set from measured velocity.
 - Epics use the issue type Feature and stories use Task, linked as sub-issues of their epic, with GitHub "blocked by"
   links from the spec's Depends on column.
 - Labels stay few; the rest is structure: issue type for epic or story, Effort for size, the milestone for the
@@ -438,7 +463,7 @@ during the current sprint, so each sprint starts with ready stories.
 | Release       | Epics and specs                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | v0.1.0        | EP-00 scaffold · EP-01, EP-10 [0002](specs/0002-core-platform-for-the-pilot.md) · EP-02 [0003](specs/0003-identity-and-sign-in.md) · EP-03 [0004](specs/0004-organisation-and-tenancy.md) · EP-04 [0005](specs/0005-roles-and-permissions.md) · EP-05 [0006](specs/0006-entitlement-and-feature-flags.md) · EP-06 [0007](specs/0007-school-structure-and-people.md) · EP-07 [0008](specs/0008-import-and-export.md) · EP-08 [0009](specs/0009-audit-and-privacy.md) · EP-09 [0010](specs/0010-settings-and-numbering.md) |
-| v0.2.0        | EP-11 [0011](specs/0011-ledger-engine.md) · EP-12, EP-13, EP-18 [0001](specs/0001-student-savings.md) · EP-14 [0012](specs/0012-cash-custody-and-daily-close.md) · EP-15 [0013](specs/0013-deductions-approval-and-withdrawals.md) · EP-16 [0014](specs/0014-savings-reports-and-reconciliation.md) · EP-17 [0015](specs/0015-notifications.md) · EP-19 [0016](specs/0016-pilot-onboarding-and-proof.md)                                                                                                                 |
-| v0.2.x        | EP-20, EP-21, EP-22 [0016](specs/0016-pilot-onboarding-and-proof.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| v0.2.0        | EP-11 [0011](specs/0011-ledger-engine.md) · EP-12, EP-13, EP-18 [0001](specs/0001-student-savings.md) · EP-14 [0012](specs/0012-cash-custody-and-daily-close.md) · EP-16 [0014](specs/0014-savings-reports-and-reconciliation.md) · EP-17 [0015](specs/0015-notifications.md) (its email part in v0.1.0) · EP-19 [0016](specs/0016-pilot-onboarding-and-proof.md)                                                                                                                                                        |
+| v0.2.x        | EP-15 [0013](specs/0013-deductions-approval-and-withdrawals.md) · EP-20, EP-21, EP-22 [0016](specs/0016-pilot-onboarding-and-proof.md) · the v0.2.x stories of 0001, 0007, 0009, 0010 and 0014, by their `Release` column                                                                                                                                                                                                                                                                                                |
 | v0.3.0–v0.5.0 | Specs 0017–0030, listed in the [spec index](specs/README.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | v0.6.0–v1.0.0 | [Release briefs](specs/briefs/README.md); full specs are written the sprint before each release                                                                                                                                                                                                                                                                                                                                                                                                                          |

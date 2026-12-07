@@ -5,9 +5,22 @@ Owner: Fariz
 Lane: 3
 Release: v0.5.0
 Epics: EP-37, EP-23
-Modules: notify (Help centre), auth, access, org, entitlement, people, roster, importer, finance, audit, privacy, document (capacity and existing controls)
-Depends on: 0001 (collective savings), 0003 (identity), 0004 (scope), 0005 (permissions and support grants), 0006 (entitlement and flags), 0007 (roster), 0008 (import and export), 0009 (audit and privacy), 0011 (ledger), 0012 (day close), 0014 (reports), 0015 (notify), 0020 (optional payment workload), 0028 (rollover), 0029 (payout)
+Modules: notify (Help centre), billing (support tickets, extending 0002), auth, access, org, entitlement, people, roster, importer, finance, audit, privacy, document (capacity and existing controls)
+Depends on: 0001 (collective savings), 0002 (support ticket and scheduler), 0003 (identity), 0004 (scope), 0005 (permissions and support grants), 0006 (entitlement and flags), 0007 (roster), 0008 (import and export), 0009 (audit and privacy), 0011 (ledger), 0012 (day close), 0014 (reports), 0015 (notify), 0020 (optional payment workload), 0028 (rollover), 0029 (payout)
 Updated: 2026-12-05
+
+## Summary for approval
+
+- **Decides:** the release passes capacity, accuracy and cost gates for a 1,000-student school while other units do
+  the same; staff get role-based Help guides, a public status page and in-app tickets. Tickets extend 0002's support
+  ticket (owner `billing`): school-submitted tickets are `billing.support_ticket` rows with a thread, and the console
+  keeps 0002's operations. Ticket rights never grant access to school data.
+- **Leaves out:** attachments, live chat, email delivery of tickets, a content editor, new billing or finance rules.
+- **Assumed defaults a reviewer may strike:** first human response within 1 working day for `work_blocked` and 2 for
+  `question`; text redacted 365 days after closure.
+- **Risks:** the larger 20-unit fixture is a proposal (BLOCKING); until Fariz decides, the 1,000-student load test of
+  the ROADMAP is the gate.
+- **Release split:** every story is v0.5.0.
 
 ## Objective
 
@@ -161,50 +174,63 @@ and a ticket can be handled without access to school records.
 ## Contract
 
 Written to [the conventions](conventions.md#how-a-spec-writes-its-contract). The platform module `notify` owns
-Help and the case conversation because they are Cendekia service channels. Existing operational flows keep their
-owner routes and schemas. Operations below return JSON. The public `/status` destination serves static HTML from
-a separate origin. It has no application operation or account requirement.
+Help. Tickets extend the support ticket of [spec 0002](0002-core-platform-for-the-pilot.md#release-v050-for-0030),
+owned by `billing`: a school-submitted ticket is a `billing.support_ticket` row with `source` `school_app` and channel
+`in_app`, and its thread is 0002's declared `support_message` table. This spec adds operations with names distinct
+from 0002's and reuses 0002's console operations `listSupportTickets`, `getSupportTicket`, `resolveSupportTicket` and
+`reopenSupportTicket` for both sources. Existing operational flows keep their owner routes and schemas. Operations
+below return JSON. The public `/status` destination serves static HTML from a separate origin. It has no application
+operation or account requirement.
 
 ### Operations (`notify`)
 
-| Operation                     | Method and path                                    | Permission                              | Idempotency    | Success                        | Errors (codes)                                                             | Covers                 |
-| ----------------------------- | -------------------------------------------------- | --------------------------------------- | -------------- | ------------------------------ | -------------------------------------------------------------------------- | ---------------------- |
-| `listHelpArticles`            | `GET /help-articles`                               | `notify.help_article.read`              | —              | 200 HelpArticlePage            | `invalid-help-cursor`                                                      | FR-002, FR-006, FR-014 |
-| `getHelpArticle`              | `GET /help-articles/{articleId}`                   | `notify.help_article.read`              | —              | 200 HelpArticle                | —                                                                          | FR-006, FR-014         |
-| `listSupportTickets`          | `GET /support-tickets`                             | `notify.support_ticket.read` (author)   | —              | 200 SupportTicketPage          | `invalid-help-cursor`                                                      | FR-002, FR-008         |
-| `getSupportTicket`            | `GET /support-tickets/{ticketId}`                  | `notify.support_ticket.read` (author)   | —              | 200 SupportTicketDetail        | `invalid-help-cursor`, `support-audit-unavailable`                         | FR-008, FR-011         |
-| `createSupportTicket`         | `POST /support-tickets`                            | `notify.support_ticket.create`          | key            | 201 SupportTicket              | `support-text-unsafe`, `support-audit-unavailable`                         | FR-007, FR-011, FR-012 |
-| `replyToSupportTicket`        | `POST /support-tickets/{ticketId}/replies`         | `notify.support_ticket.reply` (author)  | key + If-Match | 201 SupportReplyResult         | `support-text-unsafe`, `support-ticket-state`, `support-audit-unavailable` | FR-008, FR-011         |
-| `closeSupportTicket`          | `POST /support-tickets/{ticketId}/close`           | `notify.support_ticket.close` (author)  | If-Match       | 200 SupportTicket              | `support-ticket-state`, `support-audit-unavailable`                        | FR-008, FR-011         |
-| `reopenSupportTicket`         | `POST /support-tickets/{ticketId}/reopen`          | `notify.support_ticket.reopen` (author) | If-Match       | 200 SupportTicket              | `support-ticket-state`, `support-audit-unavailable`                        | FR-008, FR-011         |
-| `listConsoleSupportTickets`   | `GET /console/support-tickets`                     | `notify.console_support_ticket.read`    | —              | 200 ConsoleSupportTicketPage   | `invalid-help-cursor`                                                      | FR-002, FR-008, FR-012 |
-| `getConsoleSupportTicket`     | `GET /console/support-tickets/{ticketId}`          | `notify.console_support_ticket.read`    | —              | 200 ConsoleSupportTicketDetail | `invalid-help-cursor`, `support-audit-unavailable`                         | FR-008, FR-011         |
-| `replyToConsoleSupportTicket` | `POST /console/support-tickets/{ticketId}/replies` | `notify.console_support_ticket.reply`   | key + If-Match | 201 ConsoleSupportReplyResult  | `support-text-unsafe`, `support-ticket-state`, `support-audit-unavailable` | FR-008, FR-011, FR-012 |
-| `resolveConsoleSupportTicket` | `POST /console/support-tickets/{ticketId}/resolve` | `notify.console_support_ticket.resolve` | If-Match       | 200 ConsoleSupportTicket       | `support-ticket-state`, `support-audit-unavailable`                        | FR-008, FR-011         |
+| Operation          | Method and path                  | Permission                 | Idempotency | Success             | Errors (codes)   | Covers                 |
+| ------------------ | -------------------------------- | -------------------------- | ----------- | ------------------- | ---------------- | ---------------------- |
+| `listHelpArticles` | `GET /help-articles`             | `notify.help_article.read` | —           | 200 HelpArticlePage | `invalid-cursor` | FR-002, FR-006, FR-014 |
+| `getHelpArticle`   | `GET /help-articles/{articleId}` | `notify.help_article.read` | —           | 200 HelpArticle     | —                | FR-006, FR-014         |
+
+### Operations (`billing`)
+
+| Operation                   | Method and path                                    | Permission                                    | Idempotency    | Success                       | Errors (codes)                                                             | Covers                 |
+| --------------------------- | -------------------------------------------------- | --------------------------------------------- | -------------- | ----------------------------- | -------------------------------------------------------------------------- | ---------------------- |
+| `listUnitSupportTickets`    | `GET /support-tickets`                             | `billing.unit_support_ticket.read` (author)   | —              | 200 UnitSupportTicketPage     | `invalid-cursor`                                                           | FR-002, FR-008         |
+| `getUnitSupportTicket`      | `GET /support-tickets/{ticketId}`                  | `billing.unit_support_ticket.read` (author)   | —              | 200 UnitSupportTicketDetail   | `invalid-cursor`, `support-audit-unavailable`                              | FR-008, FR-011         |
+| `submitUnitSupportTicket`   | `POST /support-tickets`                            | `billing.unit_support_ticket.create`          | key            | 201 UnitSupportTicket         | `support-text-unsafe`, `support-audit-unavailable`                         | FR-007, FR-011, FR-012 |
+| `replyToUnitSupportTicket`  | `POST /support-tickets/{ticketId}/replies`         | `billing.unit_support_ticket.reply` (author)  | key + If-Match | 201 UnitSupportReplyResult    | `support-text-unsafe`, `support-ticket-state`, `support-audit-unavailable` | FR-008, FR-011         |
+| `closeUnitSupportTicket`    | `POST /support-tickets/{ticketId}/close`           | `billing.unit_support_ticket.close` (author)  | If-Match       | 200 UnitSupportTicket         | `support-ticket-state`, `support-audit-unavailable`                        | FR-008, FR-011         |
+| `reopenUnitSupportTicket`   | `POST /support-tickets/{ticketId}/reopen`          | `billing.unit_support_ticket.reopen` (author) | If-Match       | 200 UnitSupportTicket         | `support-ticket-state`, `support-audit-unavailable`                        | FR-008, FR-011         |
+| `listSupportTicketMessages` | `GET /console/support-tickets/{ticketId}/messages` | `billing.support_ticket.read`                 | —              | 200 SupportMessagePage        | `invalid-cursor`, `support-audit-unavailable`                              | FR-008, FR-011, FR-012 |
+| `replySupportTicket`        | `POST /console/support-tickets/{ticketId}/replies` | `billing.support_ticket.update`               | key + If-Match | 201 ConsoleSupportReplyResult | `support-text-unsafe`, `support-ticket-state`, `support-audit-unavailable` | FR-008, FR-011, FR-012 |
+
+The console reads and resolves school tickets with 0002's `listSupportTickets` (new filter `source`),
+`getSupportTicket` and `resolveSupportTicket`, which return 0002's `SupportTicket` with the fields declared there
+for v0.5.0 (`source`, `code`, `topic`, `urgency`, `firstResponseDueAt`, `firstResponseOverdue`, `closedAt`). For an
+`in_app` ticket, `resolveSupportTicket` requires a human console reply in the current open cycle and otherwise returns
+`support-ticket-state`.
 
 Every tenant operation takes `X-Unit-ID`. Console operations take neither tenancy header and need console role.
 Help reads are seeded for all school roles with unit scope, including read-only board members and signed-in
 guardians where available. Ticket permissions are seeded for operator, principal, treasurer, teller and homeroom
 teacher with writable membership. Boards and guardians use guides and the school's existing contact channel.
-Console permissions are seeded to `console_staff`. Ticket routes in tenant scope require a school staff subject
+Console permissions are 0002's `billing.support_ticket.read` and `.update`, seeded to `console_staff`. Ticket routes in tenant scope require a school staff subject
 even when a console caller has a support grant. Deny wrong role with `403 forbidden`, absent membership with
 `403 no-membership`, and same-unit non-author or foreign ticket with `404 not-found`. Console ticket access
 covers only the ticket and its thread. [0005 role and permission contract](0005-roles-and-permissions.md#contract)
 
 Operation summaries in table order are “Cari panduan”, “Baca panduan”, “Lihat tiket saya”, “Lihat isi tiket”,
-“Kirim tiket bantuan”, “Balas tiket saya”, “Tutup tiket saya”, “Buka kembali tiket saya”, “Lihat antrean bantuan”,
-“Baca tiket bantuan”, “Balas tiket bantuan”, and “Tandai tiket selesai”. Use tag `notify`. The descriptions state
+“Kirim tiket bantuan”, “Balas tiket saya”, “Tutup tiket saya”, “Buka kembali tiket saya”, “Baca percakapan tiket”
+and “Balas tiket bantuan”. Use tag `notify` for Help and `billing` for tickets. The descriptions state
 the current scope and the effect in one English sentence per operation.
 
-| Operation                                         | Input and ordering                                                                                                                                                                             |
-| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `listHelpArticles`                                | HelpArticleQuery. Search published title, summary and keywords case-insensitively with every normalised word required. Filter to visible articles first. Sort by rank ascending, id ascending. |
-| `getHelpArticle`                                  | ArticlePath. Roles and publication constraints also apply to direct reads.                                                                                                                     |
-| `listSupportTickets`, `listConsoleSupportTickets` | SupportTicketQuery. Tenant order is createdAt descending, id descending. Console defaults to open and orders by firstResponseDueAt ascending, id ascending within the requested status.        |
-| `getSupportTicket`, `getConsoleSupportTicket`     | TicketPath and PageQuery. Messages order by createdAt ascending, id ascending. The initial description is message 1.                                                                           |
-| `createSupportTicket`                             | CreateSupportTicketRequest. Return `Location: /api/v1/notify/support-tickets/{ticketId}`.                                                                                                      |
-| Reply operations                                  | TicketPath and CreateSupportReplyRequest. Return the current ticket and the committed message.                                                                                                 |
-| Close, reopen, resolve                            | TicketPath, empty request body. Return the resulting version.                                                                                                                                  |
+| Operation                                           | Input and ordering                                                                                                                                                                             |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `listHelpArticles`                                  | HelpArticleQuery. Search published title, summary and keywords case-insensitively with every normalised word required. Filter to visible articles first. Sort by rank ascending, id ascending. |
+| `getHelpArticle`                                    | ArticlePath. Roles and publication constraints also apply to direct reads.                                                                                                                     |
+| `listUnitSupportTickets`                            | UnitSupportTicketQuery. Order is createdAt descending, id descending. 0002's console list with `source=school_app` orders by firstResponseDueAt ascending, id ascending.                       |
+| `getUnitSupportTicket`, `listSupportTicketMessages` | TicketPath and PageQuery. Messages order by createdAt ascending, id ascending. The initial description is message 1.                                                                           |
+| `submitUnitSupportTicket`                           | SubmitUnitSupportTicketRequest. Return `Location: /api/v1/billing/support-tickets/{ticketId}`.                                                                                                 |
+| Reply operations                                    | TicketPath and CreateSupportReplyRequest. Return the current ticket and the committed message.                                                                                                 |
+| Close, reopen                                       | TicketPath, empty request body. Return the resulting version.                                                                                                                                  |
 
 Cursors bind operation, scope, author or console actor where applicable, filters, order, page size and the last
 key. Expire after 15 minutes. Article cursors also bind the catalogue revision. Capture a first-page upper
@@ -296,7 +322,7 @@ components:
         topic: { $ref: "#/components/schemas/HelpTopic" }
         context: { $ref: "#/components/schemas/HelpContext" }
         kind: { $ref: "#/components/schemas/HelpArticleKind" }
-    SupportTicketQuery:
+    UnitSupportTicketQuery:
       type: object
       additionalProperties: false
       properties:
@@ -336,7 +362,7 @@ components:
             maxLength: 8000,
             description: "Restricted Markdown without HTML or images.",
           }
-    CreateSupportTicketRequest:
+    SubmitUnitSupportTicketRequest:
       type: object
       additionalProperties: false
       required: [topic, urgency, text]
@@ -351,7 +377,7 @@ components:
       required: [text]
       properties:
         text: { $ref: "#/components/schemas/SupportText" }
-    SupportTicket:
+    UnitSupportTicket:
       type: object
       additionalProperties: false
       required: [id, code, topic, urgency, status, version, createdAt, updatedAt]
@@ -378,12 +404,13 @@ components:
         createdAt: { $ref: "#/components/schemas/HelpInstant" }
         text: { $ref: "#/components/schemas/SupportText" }
         redacted: { type: boolean }
-    SupportTicketPage:
+    UnitSupportTicketPage:
       type: object
       additionalProperties: false
       required: [items]
       properties:
-        items: { type: array, maxItems: 200, items: { $ref: "#/components/schemas/SupportTicket" } }
+        items:
+          { type: array, maxItems: 200, items: { $ref: "#/components/schemas/UnitSupportTicket" } }
         nextCursor: { $ref: "#/components/schemas/HelpCursor" }
     SupportMessagePage:
       type: object
@@ -393,55 +420,30 @@ components:
         items:
           { type: array, maxItems: 200, items: { $ref: "#/components/schemas/SupportMessage" } }
         nextCursor: { $ref: "#/components/schemas/HelpCursor" }
-    SupportTicketDetail:
+    UnitSupportTicketDetail:
       type: object
       additionalProperties: false
       required: [ticket, messages]
       properties:
-        ticket: { $ref: "#/components/schemas/SupportTicket" }
+        ticket: { $ref: "#/components/schemas/UnitSupportTicket" }
         messages: { $ref: "#/components/schemas/SupportMessagePage" }
-    SupportReplyResult:
+    UnitSupportReplyResult:
       type: object
       additionalProperties: false
       required: [ticket, message]
       properties:
-        ticket: { $ref: "#/components/schemas/SupportTicket" }
+        ticket: { $ref: "#/components/schemas/UnitSupportTicket" }
         message: { $ref: "#/components/schemas/SupportMessage" }
-    ConsoleSupportTicket:
-      type: object
-      additionalProperties: false
-      required: [ticket, unitId, firstResponseDueAt, firstResponseOverdue]
-      properties:
-        ticket: { $ref: "#/components/schemas/SupportTicket" }
-        unitId: { $ref: "#/components/schemas/HelpID" }
-        firstResponseDueAt: { $ref: "#/components/schemas/HelpInstant" }
-        firstRespondedAt: { $ref: "#/components/schemas/HelpInstant" }
-        firstResponseOverdue: { type: boolean }
-    ConsoleSupportTicketPage:
-      type: object
-      additionalProperties: false
-      required: [items]
-      properties:
-        items:
-          {
-            type: array,
-            maxItems: 200,
-            items: { $ref: "#/components/schemas/ConsoleSupportTicket" },
-          }
-        nextCursor: { $ref: "#/components/schemas/HelpCursor" }
-    ConsoleSupportTicketDetail:
-      type: object
-      additionalProperties: false
-      required: [case, messages]
-      properties:
-        case: { $ref: "#/components/schemas/ConsoleSupportTicket" }
-        messages: { $ref: "#/components/schemas/SupportMessagePage" }
     ConsoleSupportReplyResult:
       type: object
       additionalProperties: false
-      required: [case, message]
+      required: [ticket, message]
       properties:
-        case: { $ref: "#/components/schemas/ConsoleSupportTicket" }
+        ticket:
+          {
+            $ref: "#/components/schemas/SupportTicket",
+            description: "0002's ticket with its v0.5.0 fields.",
+          }
         message: { $ref: "#/components/schemas/SupportMessage" }
     SupportProblem:
       type: object
@@ -475,7 +477,6 @@ and wait for a supported state before offering transitions.
 
 | Code                        | Status | Title (shown to users)                           | When                                                                                                |
 | --------------------------- | ------ | ------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
-| `invalid-help-cursor`       | 422    | Muat ulang daftar                                | Cursor signature, scope, filters, catalogue version or age fails validation.                        |
 | `support-text-unsafe`       | 422    | Hapus data pribadi atau rahasia dari pesan       | Text includes an obvious identifier, credential or URL. Point to the field without echoing content. |
 | `support-ticket-state`      | 409    | Tindakan ini tidak tersedia untuk tiket tersebut | Ticket state or reopen window forbids the action.                                                   |
 | `support-audit-unavailable` | 503    | Tiket belum dapat diproses. Coba lagi nanti.     | Mandatory audit failed. Return Retry-After of 30 seconds.                                           |
@@ -490,42 +491,18 @@ transient response. Version, permission, scope and request errors use the conven
 
 ### Events
 
-| Event                           | Published when                                                      | Payload                | Consumers                                                            |
-| ------------------------------- | ------------------------------------------------------------------- | ---------------------- | -------------------------------------------------------------------- |
-| `notify.support_ticket_created` | Ticket and first message commit, in their transaction               | SupportTicketCreatedV1 | `notify` schedules a first-response deadline check using event.Once. |
-| Consumed from other modules     | None. The Pilot resolver and audit use their synchronous contracts. | —                      | —                                                                    |
-
-```yaml
-components:
-  schemas:
-    SupportTicketCreatedV1:
-      type: object
-      additionalProperties: false
-      required: [unit_id, ticket_id, first_response_due_at]
-      properties:
-        unit_id: { type: string, format: uuid, maxLength: 36 }
-        ticket_id: { type: string, format: uuid, maxLength: 36 }
-        first_response_due_at: { type: string, format: date-time, maxLength: 35, pattern: "Z$" }
-```
-
-The owner publishes version 1 and consumes that same declared version. Write the deadline schedule and inbox acknowledgement in one transaction. The one-minute deadline worker
-claims due rows and a five-minute reconciliation scan repairs missing schedules or expired leases. Deduplicate
-alert dispatch on ticket ID and the first-response deadline.
+None. This spec publishes and consumes no events. The first-response deadline is a delayed `job.Queue` task that
+`submitUnitSupportTicket` schedules in its transaction for `firstResponseDueAt`; the task rechecks the ticket in the
+unit's transaction and sends one duty alert, deduplicated on ticket ID and deadline. The `billing.support_tickets`
+step of 0002's `reconcile` job repairs any missing task.
 
 ### Module contracts
 
 #### Module contracts exposed
 
-Help and tickets are HTTP and internal job surfaces. No other module needs a Go service for the conversation.
-`notify/events.go` exposes the typed V1 payload for the owner publisher and consumer.
-
-```go
-type SupportTicketCreatedV1 struct {
-    UnitID             value.ID  `json:"unit_id"`
-    TicketID           value.ID  `json:"ticket_id"`
-    FirstResponseDueAt time.Time `json:"first_response_due_at"`
-}
-```
+Help and tickets are HTTP surfaces and one delayed task. No other module needs a Go service for the conversation.
+The ticket additions are declared by their owner in
+[0002, Release v0.5.0, for 0030](0002-core-platform-for-the-pilot.md#release-v050-for-0030).
 
 #### Module contracts consumed
 
@@ -547,22 +524,26 @@ The Help interface uses the ticket web thread and console queue for notification
 for deadlines. No provider template or new Pilot contract is required. The support and grant flows exercise the
 existing sensitive-read audit path and its own resolver.
 
+#### Exit-export dataset (for 0021)
+
+Register the `export.Source` dataset `billing.unit_support_tickets` through the 0008 export registry: the unit's school-submitted tickets and their messages not yet redacted. It is included in the
+full export (rule "Pay for what you use") and excludes the Help catalogue and status page, which are Cendekia content.
+
 ## Data
 
-Schema `notify`. Use UUIDv7 keys unless noted. Tenant tables use `unit_id uuid NOT NULL DEFAULT
+Help content is release content, not a table. Tickets live in schema `billing`, extending 0002's `support_ticket` as 0002 declares.
+Use UUIDv7 keys unless noted. Tenant tables use `unit_id uuid NOT NULL DEFAULT
 tenancy.current_unit()`, ENABLE and FORCE ROW LEVEL SECURITY and grants limited to the listed operations.
 The tenant path always uses `db.InTenantBatch`. Console access uses a separate scoped transaction, with the
 special-purpose policies below. Product roles and relation checks apply before querying.
 
-| Table or store                                  | Columns and constraints                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Indexes and access                                                                                                                                                                                                                                                                                                                                      |
-| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `notify.support_ticket`                         | `id uuid PK`, `unit_id uuid`, `author_account_id uuid NOT NULL`, `code varchar(16) NOT NULL UNIQUE`, `topic text NOT NULL`, optional `context text`, `urgency text NOT NULL`, `status text NOT NULL DEFAULT 'open'`, `version int4 NOT NULL DEFAULT 1 CHECK (version > 0)`, `created_at, updated_at, first_response_due_at timestamptz NOT NULL`, optional `first_responded_at, resolved_at, closed_at, redacted_at timestamptz`. Schema enum checks apply. Closed requires closed_at. Resolved requires resolved_at. | Unique `(unit_id,id)`. Tenant listing `(unit_id,author_account_id,created_at DESC,id DESC)` and equivalent with status before created_at. Console `(status,first_response_due_at,id)`. Partial indexes on `(first_response_due_at,id)` for unresponded open rows and `(closed_at,id)` for unredacted closed rows. SELECT, INSERT and restricted UPDATE. |
-| `notify.support_message`                        | `id uuid PK`, `unit_id uuid`, `ticket_id uuid NOT NULL`, `author_account_id uuid NOT NULL`, `author_kind text NOT NULL CHECK IN ('requester','cendekia')`, `created_at timestamptz NOT NULL`, `body_ciphertext bytea`, `key_version int4`, optional `redacted_at timestamptz`. The ciphertext and key version are present until redaction. Composite FK `(unit_id,ticket_id)` to ticket.                                                                                                                              | `(unit_id,ticket_id,created_at,id)`. SELECT and INSERT. UPDATE only for system redaction of ciphertext, key version and redaction time.                                                                                                                                                                                                                 |
-| `notify.support_replay`                         | `unit_id uuid`, `scope_kind text NOT NULL` (tenant/console), `actor_account_id uuid NOT NULL`, `operation text NOT NULL`, `key varchar(64) NOT NULL`, `request_mac bytea NOT NULL`, `ticket_id uuid NOT NULL`, `status_code int2 NOT NULL CHECK IN (201)`, `response_ciphertext bytea NOT NULL`, `key_version int4 NOT NULL`, `expires_at timestamptz NOT NULL`. Composite FK `(unit_id,ticket_id)` to ticket, deferred until commit.                                                                                 | PK `(unit_id,scope_kind,actor_account_id,operation,key)`. Index `(expires_at)`. INSERT and SELECT for matching scope and actor. System cleanup deletes expired records. Redaction immediately clears the ticket's replay records.                                                                                                                       |
-| `notify.support_outbox`, `notify.support_inbox` | Use the existing module-local outbox and inbox layouts for `notify.support_ticket_created` and its local handler. Include the authoritative unit, event ID, version and payload.                                                                                                                                                                                                                                                                                                                                      | Dedupe consumption by handler and event ID. Relay updates delivery metadata only.                                                                                                                                                                                                                                                                       |
-| `notify.support_deadline`                       | `unit_id uuid`, `ticket_id uuid NOT NULL`, `due_at timestamptz NOT NULL`, optional `lease_until, alerted_at, completed_at timestamptz`. PK `(unit_id,ticket_id,due_at)`. Composite ticket FK.                                                                                                                                                                                                                                                                                                                         | Partial index `(due_at,ticket_id)` for incomplete checks. Restricted service role may claim scheduled metadata, then enters the unit transaction to recheck and dispatch.                                                                                                                                                                               |
-| Help catalogue                                  | Versioned release content with UUID, revision, kind, topic, integer rank, audience role set, unit type set, optional module key and access mode, context keys, keywords, title, summary, body and revisedAt. Stable IDs across edits. Published entries only are loaded into the app's catalogue.                                                                                                                                                                                                                     | Bound catalogue at 200 articles for this release. Filter and order in memory. General guides use no module or unit-type restriction.                                                                                                                                                                                                                    |
-| Public status                                   | A release-independent static publication. Store publication time and a reading-ordered list of components plus at most 30 days of reviewed incident entries. Each entry has an ID, component, state, opened time, last update, next update while active, reviewed Indonesian message, and optional resolved time.                                                                                                                                                                                                     | Public read. Only the operational publishing role can update. Store publication audit separately. Locations and text use public component names and include no unit identity or user-submitted text.                                                                                                                                                    |
+| Table or store                            | Columns and constraints                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Indexes and access                                                                                                                                                                                                                                                                                                                                      |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `billing.support_ticket` (0002, extended) | New nullable columns on 0002's table: `unit_id uuid` (required for `in_app`), `source text NOT NULL DEFAULT 'console_log'`, `author_account_id uuid`, `code varchar(16) UNIQUE`, `topic text`, `context text`, `urgency text`, `first_response_due_at timestamptz`, and the existing `status` check gains `closed`; `version`, `created_at` and `responded_at` are 0002's; optional `first_responded_at, resolved_at, closed_at, redacted_at timestamptz`. A check requires `unit_id`, `author_account_id`, `code`, `topic`, `urgency` and `first_response_due_at` when `source = 'school_app'`. Closed requires closed_at. Resolved requires resolved_at. | Unique `(unit_id,id)`. Tenant listing `(unit_id,author_account_id,created_at DESC,id DESC)` and equivalent with status before created_at. Console `(status,first_response_due_at,id)`. Partial indexes on `(first_response_due_at,id)` for unresponded open rows and `(closed_at,id)` for unredacted closed rows. SELECT, INSERT and restricted UPDATE. |
+| `billing.support_message`                 | `id uuid PK`, `unit_id uuid`, `ticket_id uuid NOT NULL`, `author_account_id uuid NOT NULL`, `author_kind text NOT NULL CHECK IN ('requester','cendekia')`, `created_at timestamptz NOT NULL`, `body_ciphertext bytea`, `key_version int4`, optional `redacted_at timestamptz`. The ciphertext and key version are present until redaction. Composite FK `(unit_id,ticket_id)` to ticket.                                                                                                                                                                                                                                                                   | `(unit_id,ticket_id,created_at,id)`. SELECT and INSERT. UPDATE only for system redaction of ciphertext, key version and redaction time.                                                                                                                                                                                                                 |
+| `billing.support_replay`                  | `unit_id uuid`, `scope_kind text NOT NULL` (tenant/console), `actor_account_id uuid NOT NULL`, `operation text NOT NULL`, `key varchar(64) NOT NULL`, `request_mac bytea NOT NULL`, `ticket_id uuid NOT NULL`, `status_code int2 NOT NULL CHECK IN (201)`, `response_ciphertext bytea NOT NULL`, `key_version int4 NOT NULL`, `expires_at timestamptz NOT NULL`. Composite FK `(unit_id,ticket_id)` to ticket, deferred until commit.                                                                                                                                                                                                                      | PK `(unit_id,scope_kind,actor_account_id,operation,key)`. Index `(expires_at)`. INSERT and SELECT for matching scope and actor. System cleanup deletes expired records. Redaction immediately clears the ticket's replay records.                                                                                                                       |
+| Help catalogue                            | Versioned release content with UUID, revision, kind, topic, integer rank, audience role set, unit type set, optional module key and access mode, context keys, keywords, title, summary, body and revisedAt. Stable IDs across edits. Published entries only are loaded into the app's catalogue.                                                                                                                                                                                                                                                                                                                                                          | Bound catalogue at 200 articles for this release. Filter and order in memory. General guides use no module or unit-type restriction.                                                                                                                                                                                                                    |
+| Public status                             | A release-independent static publication. Store publication time and a reading-ordered list of components plus at most 30 days of reviewed incident entries. Each entry has an ID, component, state, opened time, last update, next update while active, reviewed Indonesian message, and optional resolved time.                                                                                                                                                                                                                                                                                                                                          | Public read. Only the operational publishing role can update. Store publication audit separately. Locations and text use public component names and include no unit identity or user-submitted text.                                                                                                                                                    |
 
 The ticket tenant policy requires current unit, school staff subject and matching author. The message tenant policy
 requires a readable parent with the same unit. Tenant inserts check matching author and message kind. Console
@@ -666,7 +647,7 @@ rollover to `year_rollover`, and temporary access to `support_access`. Pass no d
 error details. Keep focus on the invoking link when closing embedded Help. Include general guides for sign-in,
 finding the right unit, contacting support and checking service status. Include operator guides for Dapodik and
 EMIS import checks, class setup and rollover, treasurer guides for deposit, receipts, custody, reconciliation
-and payout, and principal, teacher and board guides for their scoped jobs. Use “Semester ganjil”, “Semester genap”,
+and payout, and principal, homeroom teacher and board guides for their scoped jobs. Use “Semester ganjil”, “Semester genap”,
 “Tahun ajaran”, “Madrasah” and “Sekolah” where appropriate. Provide a help article for pending payment that
 says “Pembayaran sedang diperiksa. Cek status sebelum membayar lagi.” External registry and payment guides link to
 reviewed official sources. Each guide has an owner and review date. The content owner reviews it each semester
@@ -695,8 +676,10 @@ Transitions lock a ticket and check the supplied version before mutation. An ope
 Console may resolve after at least one human response in the current open cycle. On reopen, clear resolvedAt
 and retain the first response metrics. A new console reply is needed before re-resolving. A resolved ticket can
 reopen while now is earlier than resolvedAt + 7 × 24 hours. At or after that time the API refuses reopen,
-regardless of scheduler lag. The close job runs every 15 minutes. It changes only resolved rows whose window
-has ended, compares the recorded version and audits the result using the close action with system actor.
+regardless of when the row is updated. A resolved ticket whose window has ended reads as `closed` at once (checked on
+read), and the `billing.support_tickets` step of 0002's nightly `reconcile` job persists the change. That step changes
+only resolved rows whose window has ended, compares the recorded version and audits the result using the close action
+with system actor.
 Every committed change increments the ticket's version once. For a state action with no replay key, the web
 app reads back state after a timeout or conflict before offering another action.
 
@@ -820,20 +803,23 @@ or compromised account.
 
 ## Acceptance Criteria
 
-### AC-001: C1 happy path: school-day workload meets release budgets
+### AC-001: C1 happy path: the release gate passes or holds promotion on the budgets
 
 Covers: FR-001, NFR-001, NFR-002, NFR-003
-Given both fixture shapes and the declared staging configuration, when the normal profiles run with the minimum
-samples, then each per-operation and hot-unit budget passes, with query counts, job acceptance and deadlines, pool
-headroom, receipt results and offered versus accepted load in the release evidence. Injecting a 1.1-second p95
-for payout payment fails the gate even if the aggregate cash p95 passes.
+Given the 1,000-student fixture (and the larger fixture once Fariz approves it, Open Questions) and the declared
+staging configuration, when the normal profiles have run with the minimum samples and the gate check reads their
+results file, then the check exits 0 and lists every gated operation as passed with its p95, query count, job
+acceptance and pool headroom. When the same results file has the payout-payment p95 replaced by 1.1 seconds, then the
+check exits non-zero, names `payPayoutLine`, and the staging-to-production promotion is blocked, even though the
+aggregate cash-write p95 passes. The measured values themselves are NFR-001–NFR-003 measurements recorded in the
+release evidence.
 
 ### AC-002: C2 validation: bad page inputs do not start a scan
 
 Covers: FR-002, FR-006, NFR-002
 Given a signed-in role and an article list, when it passes limit 201, a one-character query or an unknown context,
 then it receives validation-failed. When it passes a forged cursor, a cursor older than 15 minutes or a cursor for
-a previous catalogue revision, then it receives invalid-help-cursor and no items.
+a previous catalogue revision, then it receives `400 invalid-cursor` and no items.
 
 ### AC-003: C4 tenancy: pages keep author and scope
 
@@ -846,8 +832,8 @@ without membership is 403 no-membership. A console query reaches ticket metadata
 ### AC-004: C3 permission: guide and ticket actions follow roles
 
 Covers: FR-006, FR-007, FR-008, FR-014, UX-001
-Given a teacher, a board member and a console staff member without a school role in unit A, when they use the
-appropriate scoped Help entry, then the teacher sees relevant published articles and can create a ticket, the
+Given a homeroom teacher, a board member and a console staff member without a school role in unit A, when they use
+the appropriate scoped Help entry, then the homeroom teacher sees relevant published articles and can create a ticket, the
 board can read only visible guides and only an authorised console role can open the console queue. A forbidden
 tenant create or console reply is 403 and its action does not appear in the wrong role's UI.
 
@@ -898,7 +884,7 @@ and stored reply replays are redacted or removed, header and evidence survive, a
 Covers: FR-008, FR-011
 Given a resolved ticket six days after resolution, when the requester reopens with the current version, then
 it becomes open and requires a new console reply to resolve again. At the seven-day boundary a reopen fails
-with support-ticket-state, even if the close job has not run. When close and another state change contend,
+with support-ticket-state and the ticket reads as `closed`, even if the nightly step has not run. When close and another state change contend,
 then at most one transition commits for the observed version. A closed ticket rejects replies.
 
 ### AC-011: C8 notice: support deadline and incident escalation
@@ -907,7 +893,7 @@ Covers: FR-012, NFR-004, NFR-006
 Given a new work-blocked ticket accepted at 16:00 on a Friday and Monday is a national holiday, when the
 calendar calculates nine remaining working hours from acceptance, then the deadline is Tuesday 16:00 WIB.
 When the deadline passes without a human reply, then the queue marks it overdue and delivers one duty alert
-despite a duplicated event or scheduler scan. When it qualifies as a critical incident, then the owning
+despite a repeated deadline task or a repair by the nightly step. When it qualifies as a critical incident, then the owning
 incident record tracks the 3-working-day target independently.
 
 ### AC-012: C9 entitlement: help remains available after lapse
@@ -1008,11 +994,11 @@ export and delivery restrictions.
 
 ## Rollout
 
-- `notify.help_centre` gates the catalogue and navigation, `notify.support_tickets` gates the conversation
+- `notify.help_centre` gates the catalogue and navigation, `billing.support_tickets` gates the conversation
   routes and console queue. Ship Help and public status first, ticketing after permissions, grant boundaries
   and audit tests pass. Disabled new flows return module-not-active. Access, privacy requests and support grants
   remain on their original paths. The platform flow does not require a paid module.
-- `notify.support_tickets` is checked per target unit for console reads and writes. Console lists omit disabled
+- `billing.support_tickets` is checked per target unit for console reads and writes. Console lists omit disabled
   units before paginating. Rollback disables new case activity while keeping committed cases and audit history.
   Deadline, retention and scope rules remain in force. On-call handles already escalated cases through the
   operational process and posts service impact if needed.
@@ -1030,11 +1016,11 @@ export and delivery restrictions.
 ## Open Questions
 
 - [BLOCKING] Will Fariz approve the proposed 20-unit / 24,000-student deployment fixture, latency gates and the
-  v0.5.0 cost ceiling, or set a different staging budget before release-gate approval?
+  v0.5.0 cost ceiling, or set a different staging budget before release-gate approval? Decides: Fariz. By: before ST-37.1 builds the fixtures; it can stop that story. Meanwhile the 1,000-student fixture and the ROADMAP's 1,000-student load test are the gate (AC-001).
 - [BLOCKING] Who owns the duty queue and publication credentials, and will the response targets and holiday
-  calendar be staffed before support tickets open to schools?
+  calendar be staffed before support tickets open to schools? Decides: Fariz. By: before `billing.support_tickets` is enabled in production. Meanwhile ST-23.0 declares the operations and tickets stay off.
 - [BLOCKING] Has the data controller approved classification, transfer safeguards, retention schedule and incident
-  recipients for the deployed support stack and backup locations before production activation?
+  recipients for the deployed support stack and backup locations before production activation? Decides: the data controller of each foundation. By: before production activation. Meanwhile staging uses synthetic tickets only.
 - [NON-BLOCKING] Should cases later notify staff by email? Default assumed for this release is the in-app thread
   and queue. Email remains a separate delivery design with templates, consent and routing reviewed then.
 - [NON-BLOCKING] Should a board member open tickets for a foundation? Default assumed is read-only guidance,
@@ -1043,3 +1029,7 @@ export and delivery restrictions.
 ## Changes
 
 - 2026-12-05: first draft for EP-37 and EP-23 using the Next release gates, Pilot contracts and Indonesian ecosystem evidence.
+- 2026-12-07: exit-export dataset `billing.unit_support_tickets` declared for 0021 ([ADR 0020](../adrs/0020-cut-the-pilot-scope-and-settle-spec-conflicts.md) Review fixes).
+- 2026-12-07: each BLOCKING question names who decides, by when, and what the contract story assumes meanwhile.
+- 2026-12-07: Summary for approval added.
+- 2026-12-07: tickets extend 0002's `billing.support_ticket` (operations renamed with the Unit prefix, console reuses 0002's operations, event and outbox removed, deadline is a delayed task, close is checked on read and by the `billing.support_tickets` step); flag renamed `billing.support_tickets`; "teacher" is the homeroom teacher of 0005; AC-001 is a gate check; cursor errors use the convention's `400 invalid-cursor`; 0002 added to Depends on.

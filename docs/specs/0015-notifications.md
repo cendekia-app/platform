@@ -3,11 +3,32 @@
 Status: Draft
 Owner: Fariz
 Lane: 3
-Release: v0.2.0
+Release: v0.1.0 (transactional email: invitation, sign-in reset, incident notice, delivery list), v0.2.0 (inbox, finance and work notices)
 Epics: EP-17
 Modules: notify, adapters (email provider), apps/frontend/web
-Depends on: 0002 (outbox relay in the cloud, nightly steps, working days), 0003 (invitations and sign-in resets), 0005 (`access.HoldersOf`, roles), 0007 (`people.Staff`, staff record bounce flag), 0001 and 0012–0014 (finance events), 0009 (audit), 0004 (foundation contacts)
-Updated: 2026-12-05
+Depends on: 0002 (outbox relay in the cloud, nightly steps, working days), 0003 (invitations and sign-in resets), 0004 (foundation contacts), 0005 (`access.HoldersOf`, roles), 0007 (`people.Staff`, staff record bounce flag), 0009 (audit)
+Integrates with: 0001 and 0012–0014 (finance events, v0.2.0 part; 0013 events from v0.2.x), 0008 and 0010 (work events), 0006 (activation notices, later)
+Updated: 2026-12-07
+
+## Summary for approval
+
+- **Decides:** `notify.Enqueue` writes a notice in the caller's transaction, so a notice exists only if the change
+  commits. Transactional email (invitation, sign-in reset and the incident notice to the foundation) ships in v0.1.0
+  ([ADR 0020](../adrs/0020-cut-the-pilot-scope-and-settle-spec-conflicts.md) Email in v0.1.0), with retries, bounce and complaint handling that flags the staff record, suppression per unit, and an
+  operator delivery list with retry. In v0.2.0 staff get an in-app inbox per unit and notices for handovers waiting
+  for verification, approval requests and finance status changes, with coalesced emails and rate limits. Emails carry
+  no student or guardian data, only the unit, the action, a count and a link; one-time links are erased after
+  delivery.
+- **Leaves to later releases:** messages to guardians (receipts by email, v0.3.0 with 0010; app notices with 0025,
+  v0.4.0); WhatsApp, SMS and push (0023, 0025); preferences and quiet hours; the cross-module task inbox (0027,
+  v0.4.0); the later-release templates and contracts.
+- **Assumed defaults a reviewer may strike:** OQ-1 the email provider is chosen in an ADR before ST-17.7, with a data
+  processing agreement before production; OQ-2 a no-reply sender on a product subdomain; OQ-3 no guardian email
+  receipts in the Pilot; OQ-4 the teller sees deduction requests in-app only.
+- **Risks:** the provider choice (OQ-1) blocks real invitations in staging and production, so it must land before the
+  v0.1.0 due date; bounced addresses block onboarding of the affected staff until the operator fixes the address.
+- **Release split:** ST-17.0, ST-17.1, ST-17.3, ST-17.6 to ST-17.10 are v0.1.0; ST-17.2, ST-17.4 and ST-17.5 are
+  v0.2.0.
 
 ## Objective
 
@@ -311,51 +332,52 @@ Published:
 
 Consumed (names owned by the publishing spec; notify maps each to a template and a permission):
 
-| Event                                  | Owner | Template               | Recipients: holders of                                            |
-| -------------------------------------- | ----- | ---------------------- | ----------------------------------------------------------------- |
-| `finance.handover_submitted`           | 0012  | `verification_pending` | `finance.handover.count`                                          |
-| `finance.withdrawal_requested`         | 0013  | `approval_requested`   | `finance.withdrawal.approve`, not requester                       |
-| `finance.deposit_correction_requested` | 0001  | `approval_requested`   | `finance.correction.approve`, not requester                       |
-| `finance.purpose_proposed`             | 0013  | `approval_requested`   | `finance.purpose.approve`, not requester                          |
-| `finance.deduction_requested`          | 0013  | `approval_requested`   | `finance.deduction.approve` (teller desk)                         |
-| `finance.handover_closed`              | 0012  | `finance_status`       | Holder with `finance.handover.read`                               |
-| `finance.handover_disputed`            | 0012  | `finance_status`       | Holder and principal with `finance.handover.read`                 |
-| `finance.shortage_recorded`            | 0012  | `finance_status`       | Principal with `finance.cash_difference.read`                     |
-| `finance.day_closed`                   | 0012  | `finance_status`       | Principal with `finance.day_close.read`                           |
-| `finance.deposit_correction_decided`   | 0001  | `finance_status`       | Requester with `finance.correction.read`                          |
-| `finance.deduction_approved`           | 0013  | `finance_status`       | Requester with `finance.deduction.read`                           |
-| `finance.deduction_declined`           | 0013  | `finance_status`       | Requester with `finance.deduction.read`                           |
-| `finance.deduction_expired`            | 0013  | `finance_status`       | Requester with `finance.deduction.read`                           |
-| `finance.withdrawal_paid`              | 0013  | `finance_status`       | Requester with `finance.withdrawal.read`                          |
-| `finance.purpose_payment_paid`         | 0013  | `finance_status`       | Requester with `finance.purpose_payment.read`                     |
-| `finance.weekly_report_ready`          | 0014  | `weekly_report_ready`  | Principal with `finance.weekly_report.read`                       |
-| `auth.account_deactivated`             | 0003  | —                      | Cancel the account’s queued deliveries                            |
-| `access.membership_changed`            | 0005  | `work_status`          | Affected staff account if it can still read its inbox in the unit |
-| `roster.homeroom_assigned`             | 0007  | `work_status`          | Assigned staff with `roster.class_group.read`                     |
-| `people.guardian_pin_locked`           | 0007  | `work_status`          | Operators with `people.guardian.reset_pin`                        |
-| `importer.export_completed`            | 0008  | `work_status`          | Staff requester with `importer.export.read`                       |
-| `audit.chain_broken`                   | 0009  | —                      | Console alert for staff with `audit.platform_entry.read`          |
-| `privacy.request_due_soon`             | 0009  | `work_status`          | Principal and operator with `privacy.request.read`                |
-| `setting.policy_change_proposed`       | 0010  | `work_status`          | Eligible principal with `setting.policy.approve`                  |
-| `setting.policy_changed`               | 0010  | `work_status`          | Proposer with `setting.policy.read`                               |
+| Event                                  | Owner | Template               | Recipients: holders of                                                                                                                         |
+| -------------------------------------- | ----- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `finance.handover_submitted`           | 0012  | `verification_pending` | `finance.handover.count`                                                                                                                       |
+| `finance.withdrawal_requested`         | 0013  | `approval_requested`   | `finance.withdrawal.approve`, not requester; when `needs_authorization`, `finance.withdrawal.authorize` (the unit's treasurers), not requester |
+| `finance.withdrawal_authorized`        | 0013  | `approval_requested`   | `finance.withdrawal.approve` (teller desk), not requester                                                                                      |
+| `finance.deposit_correction_requested` | 0001  | `approval_requested`   | `finance.correction.approve`, not requester                                                                                                    |
+| `finance.purpose_proposed`             | 0013  | `approval_requested`   | `finance.purpose.approve`, not requester                                                                                                       |
+| `finance.deduction_requested`          | 0013  | `approval_requested`   | `finance.deduction.approve` (teller desk)                                                                                                      |
+| `finance.handover_closed`              | 0012  | `finance_status`       | Holder with `finance.handover.read`                                                                                                            |
+| `finance.handover_disputed`            | 0012  | `finance_status`       | Holder and principal with `finance.handover.read`                                                                                              |
+| `finance.shortage_recorded`            | 0012  | `finance_status`       | Principal with `finance.cash_difference.read`                                                                                                  |
+| `finance.day_closed`                   | 0012  | `finance_status`       | Principal with `finance.day_close.read`                                                                                                        |
+| `finance.deposit_correction_decided`   | 0001  | `finance_status`       | Requester with `finance.correction.read`                                                                                                       |
+| `finance.deduction_approved`           | 0013  | `finance_status`       | Requester with `finance.deduction.read`                                                                                                        |
+| `finance.deduction_declined`           | 0013  | `finance_status`       | Requester with `finance.deduction.read`                                                                                                        |
+| `finance.deduction_expired`            | 0013  | `finance_status`       | Requester with `finance.deduction.read`                                                                                                        |
+| `finance.withdrawal_paid`              | 0013  | `finance_status`       | Requester with `finance.withdrawal.read`                                                                                                       |
+| `finance.purpose_payment_paid`         | 0013  | `finance_status`       | Requester with `finance.purpose_payment.read`                                                                                                  |
+| `finance.weekly_report_ready`          | 0014  | `weekly_report_ready`  | Principal with `finance.weekly_report.read`                                                                                                    |
+| `auth.account_deactivated`             | 0003  | —                      | Cancel the account’s queued deliveries                                                                                                         |
+| `access.membership_changed`            | 0005  | `work_status`          | Affected staff account if it can still read its inbox in the unit                                                                              |
+| `roster.homeroom_assigned`             | 0007  | `work_status`          | Assigned staff with `roster.class_group.read`                                                                                                  |
+| `people.guardian_pin_locked`           | 0007  | `work_status`          | Operators with `people.guardian.reset_pin`                                                                                                     |
+| `importer.export_completed`            | 0008  | `work_status`          | Staff requester with `importer.export.read`                                                                                                    |
+| `audit.chain_broken`                   | 0009  | —                      | Console alert for staff with `audit.platform_entry.read`                                                                                       |
+| `privacy.request_due_soon`             | 0009  | `work_status`          | Principal and operator with `privacy.request.read`                                                                                             |
+| `setting.policy_change_proposed`       | 0010  | `work_status`          | Eligible principal with `setting.policy.approve`                                                                                               |
+| `setting.policy_changed`               | 0010  | `work_status`          | Proposer with `setting.policy.read`                                                                                                            |
 
 ```yaml
 components:
   schemas:
     EmailQueuedV1:
       type: object
-      required: [deliveryId, unitId]
+      required: [delivery_id, unit_id]
       properties:
-        deliveryId: { type: string, format: uuid }
-        unitId: { type: string, format: uuid }
+        delivery_id: { type: string, format: uuid }
+        unit_id: { type: string, format: uuid }
     EmailBouncedV1:
       type: object
-      required: [unitId, staffId, kind, occurredAt]
+      required: [unit_id, staff_id, kind, occurred_at]
       properties:
-        unitId: { type: string, format: uuid }
-        staffId: { type: string, format: uuid }
+        unit_id: { type: string, format: uuid }
+        staff_id: { type: string, format: uuid }
         kind: { type: string, enum: [hard_bounce, complaint] }
-        occurredAt: { type: string, format: date-time }
+        occurred_at: { type: string, format: date-time }
 ```
 
 ### Templates
@@ -386,6 +408,9 @@ no tracking pixels or click-tracking links.
 | `communication_report_opened`   | In-app eligible Moderation staff      | “Ada laporan komunikasi yang perlu ditinjau.” and a fixed moderation-list link | Release v0.4.0, for 0023 |
 | `admission_contact_code`        | Purpose-bound contact-handle delivery | `unitName` and ephemeral `code`                                                | Release v0.4.0, for 0024 |
 | `admission_status`              | Verified contact-handle delivery      | `unitName` and fixed portal entry link                                         | Release v0.4.0, for 0024 |
+| `payout_approval_requested`     | In-app principals of the unit         | `unitName`, `classGroupName`, `payoutDate`; link to the batch                  | Release v0.5.0, for 0029 |
+| `payout_batch_approved`         | In-app the creating treasurer         | `classGroupName`, `payoutDate`; link to the batch                              | Release v0.5.0, for 0029 |
+| `payout_unclaimed`              | In-app treasurers of the unit         | `classGroupName`, `count`; link to the batch's unclaimed lines                 | Release v0.5.0, for 0029 |
 
 The 0018 contractual notice templates cover invoice issue, due reminder, grace, read-only, lapse and restored access (Release v0.3.0, for 0018). Resolve the current billing destination before handoff. Carry no protected tax evidence or attachments.
 
@@ -427,6 +452,8 @@ Consumed: `access.HoldersOf(ctx, permission string, target access.Target) ([]val
 delay for retries; the nightly step list (0002).
 
 ### Later-release module contracts
+
+These contracts are later releases and are not part of Pilot approval.
 
 Each declaration applies starting with the indicated release and remains subject to that release’s activation and scope checks.
 
@@ -596,7 +623,7 @@ stateDiagram-v2
   `incident_notice` are never coalesced or rate limited.
 - Retries are delayed `job.Queue` tasks at `next_attempt_at`; the nightly step re-queues any delivery left `queued` or
   `rate_limited` for more than 30 minutes.
-- Nightly step (00:30 Asia/Jakarta, inside the `reconcile` job, per unit): expire soft-bounce suppressions, erase secret
+- Nightly step `notify.nightly` (00:30 Asia/Jakarta, inside 0002's `reconcile` job, per unit): expire soft-bounce suppressions, erase secret
   parameters (FR-041), apply retention (FR-042).
 
 ## Threat model
@@ -781,18 +808,19 @@ most 500 ms in the integration suite.
 
 ## Stories
 
-| Story   | Title                                                                                      | Delivers                                                               | Depends on                  | Size |
-| ------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- | --------------------------- | ---- |
-| ST-17.0 | Contract: notify operations as 501 stubs, `contract.go`, events, `pnpm gen`                | Contract                                                               | —                           | S    |
-| ST-17.1 | Backend: `Enqueue`, templates, sender with retries, coalescing and rate limits (fake port) | AC-001, AC-005, AC-007, AC-008, AC-009, AC-020, AC-022, AC-026, AC-027 | ST-17.0, 0002 ST-01.8       | L    |
-| ST-17.2 | Backend: event handlers and recipient lookup                                               | AC-002, AC-003, AC-004, AC-006                                         | ST-17.1, 0005, 0012, 0013   | M    |
-| ST-17.3 | Backend: provider webhook, suppression, `notify.email_bounced`                             | AC-010, AC-011, AC-012, AC-013                                         | ST-17.1                     | M    |
-| ST-17.4 | Backend: inbox operations, delivery list, retry                                            | AC-014, AC-015, AC-016, AC-018, AC-019, AC-025                         | ST-17.0                     | M    |
-| ST-17.5 | Web: bell, inbox list and states                                                           | AC-017, AC-023                                                         | ST-17.0                     | M    |
-| ST-17.6 | Web: operator delivery list with retry                                                     | AC-014, UX-003                                                         | ST-17.0                     | S    |
-| ST-17.7 | Backend: email provider adapter (after OQ-1)                                               | AC-024                                                                 | ST-17.1, OQ-1               | M    |
-| ST-17.8 | Ops: sending domain records and provider secrets per environment                           | AC-024                                                                 | OQ-2                        | S    |
-| ST-17.9 | Backend: nightly step for expiry, secret erasure and retention                             | AC-021                                                                 | ST-17.1, 0002 nightly steps | S    |
+| Story    | Title                                                                                                                  | Delivers                                               | Depends on             | Release | Size |
+| -------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ---------------------- | ------- | ---- |
+| ST-17.0  | Contract: notify operations as 501 stubs, `contract.go`, events, `pnpm gen`                                            | Contract                                               | —                      | v0.1.0  | S    |
+| ST-17.1  | Backend: `Enqueue`, the `invitation`, `sign_in_reset` and `incident_notice` templates, sender with retries (fake port) | AC-001, AC-004, AC-007, AC-009, AC-020, AC-022         | ST-17.0, 0002 ST-01.8  | v0.1.0  | L    |
+| ST-17.2  | Backend: event handlers, recipient lookup, coalescing and rate limits (0013 events handled once 0013 ships in v0.2.x)  | AC-002, AC-003, AC-005, AC-006, AC-008, AC-026, AC-027 | ST-17.1, 0012 ST-14.0  | v0.2.0  | M    |
+| ST-17.3  | Backend: provider webhook, suppression, `notify.email_bounced`                                                         | AC-010, AC-011, AC-012, AC-013                         | ST-17.1                | v0.1.0  | M    |
+| ST-17.4  | Backend: inbox operations                                                                                              | AC-018, AC-019, AC-025                                 | ST-17.0                | v0.2.0  | M    |
+| ST-17.5  | Web: bell, inbox list and states                                                                                       | AC-017, AC-023                                         | ST-17.0                | v0.2.0  | M    |
+| ST-17.6  | Web: operator delivery list with retry                                                                                 | AC-014, UX-003                                         | ST-17.0                | v0.1.0  | S    |
+| ST-17.7  | Backend: email provider adapter (after OQ-1)                                                                           | AC-024                                                 | ST-17.1, OQ-1          | v0.1.0  | M    |
+| ST-17.8  | Ops: sending domain records and provider secrets per environment                                                       | AC-024                                                 | OQ-2                   | v0.1.0  | S    |
+| ST-17.9  | Backend: nightly step for expiry, secret erasure and retention                                                         | AC-021                                                 | ST-17.1, 0002 ST-10.13 | v0.1.0  | S    |
+| ST-17.10 | Backend: operator delivery list and retry                                                                              | AC-014, AC-015, AC-016                                 | ST-17.1                | v0.1.0  | M    |
 
 ## Rollout
 
@@ -835,3 +863,9 @@ invitations can be delivered only in development (the fake logs a delivery ID, n
 - 5 December 2026: declared full data layouts (module-local outbox and subscriber inbox layouts).
 
 - 6 December 2026: declared contracts requested by later specs (0017, 0018, 0019, 0020, 0022, 0023, 0024, 0025).
+
+- 2026-12-07: ADR 0020 Email in v0.1.0: transactional email (invitation, sign-in reset, incident notice), bounce handling, the delivery list and retry ship in v0.1.0 (ST-17.0, ST-17.1, ST-17.3, ST-17.6–ST-17.10); the inbox, the finance and work notices, coalescing and rate limits stay in v0.2.0 (ST-17.2, ST-17.4, ST-17.5). ST-17.4 split into ST-17.4 and ST-17.10.
+- 2026-12-07: ADR 0020 Depends on: Depends on lists only build-first specs; the finance publishers moved to Integrates with. ADR 0020 Event payloads: event payloads in snake_case.
+- 2026-12-07: Summary for approval and the stories' Release column added.
+- 2026-12-07: later-release templates `payout_approval_requested`, `payout_batch_approved` and `payout_unclaimed` declared for 0029 (v0.5.0). 0030's tickets notify through the ticket thread and console queue and need no template.
+- 2026-12-07: `finance.withdrawal_requested` with `needs_authorization` routes to holders of `finance.withdrawal.authorize`, and `finance.withdrawal_authorized` routes to the desk staff, matching 0013's Events.

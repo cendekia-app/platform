@@ -7,7 +7,19 @@ Release: v0.5.0
 Epics: EP-35
 Modules: roster, people, finance, org, access, auth, entitlement, importer, audit, notify
 Depends on: 0003, 0004, 0005, 0006, 0007, 0008, 0009, 0015, 0019, 0029
-Updated: 5 December 2026
+Integrates with: 0013 (pays graduates' balances through its leaver withdrawal), 0021 (exit-export dataset)
+Updated: 2026-12-07
+
+## Summary for approval
+
+- **Decides:** an operator prepares the next school year from the current roster; the principal, never the plan's
+  maker, reviews promotions, repeats, graduations, new classes and finance warnings, and one job opens the new year
+  and freezes the old one, per unit. Graduations are recorded through people, so 0013 freezes each graduate's savings
+  account and pays the balance through its withdrawal flow ([ADR 0020](../adrs/0020-cut-the-pilot-scope-and-settle-spec-conflicts.md) Leavers); 0029 only warns and cancels batch lines.
+- **Leaves out:** deciding results from marks; registry integrations; moving or writing off money.
+- **Assumed defaults a reviewer may strike:** comparison columns start as manual reference sheets.
+- **Risks:** a lock with unverified liabilities (finance checks block it); local calendars and tracks (BLOCKING).
+- **Release split:** every story is v0.5.0.
 
 ## Objective
 
@@ -43,7 +55,8 @@ school records and trace savings and unpaid fees back to their original records.
 - Integrating with Dapodik, e-Rapor, EMIS, RDM or Pontren services, asserting external acceptance, generating a
   rapor or diploma, or automating admissions or transfer between units.
 - Posting or moving money, paying a guardian, closing custody, charging tuition again, writing off arrears or
-  changing a billing period. 0019 owns invoices and 0029 owns payout.
+  changing a billing period. 0019 owns invoices; 0013 owns the payout of a graduate's savings (leaver withdrawal) and
+  0029 owns scheduled payout batches.
 - Automatically promoting a learner across education institutions or operating a second academic year in the
   same unit. A later admission or transfer follows its own authority and does not clone balances or identity.
 
@@ -65,7 +78,8 @@ school records and trace savings and unpaid fees back to their original records.
   its scope and omit any misleading completeness signal.
 - FR-005: When the principal reviews finance readiness, roster shall show 0029 warnings for graduates' savings
   and the unit's 0019 arrears summary. On lock, it shall keep continuing pupils' savings accounts and obligations
-  in place, emit normal people graduation events to 0029, and preserve old invoice references for next-year
+  in place, record each graduation through people so that 0007 publishes its normal status event, which 0013
+  consumes to freeze the account and pay the balance through its withdrawal flow (ADR 0020 Leavers), and preserve old invoice references for next-year
   arrears reporting. If a required finance check cannot determine whether a liability exists, it shall block
   lock. [Cash, evidence and liabilities](../architecture/external-systems.md#6-field-practices-the-specs-must-model)
 - FR-006: While a verified preview awaits lock, the system shall give the unit at least 48 hours to review it.
@@ -219,7 +233,7 @@ Lists use `limit` 1–200 (default 50) and opaque `cursor`. Plans order by `crea
 by `status`. Classes order by normalized name then ID; decisions order by source grade position and ID and may
 filter by `decision` or `sourceClassGroupId`; reconciliations order by `recordedAt DESC, id DESC` and may filter
 by `system`. Child cursors bind the plan and the projection revision. When that revision changes, return
-`invalid-cursor` and the client restarts paging. A plan status GET remains readable if the same unit's Core is
+the convention's `400 invalid-cursor` and the client restarts paging. A plan status GET remains readable if the same unit's Core is
 lapsed and the caller retains permission. Finance check codes and counts are visible on the plan;
 `totalAmount` is present only for an authorised principal with unit-wide `finance.account.read` for savings or
 `finance.fee_invoice.read` for fees. Plan list results omit monetary totals.
@@ -566,7 +580,7 @@ different programme or semester.
 | `rollover-review-open`       | 409    | Masa peninjauan belum selesai      | Less than 48 hours have elapsed since the verified preview.                                  |
 | `rollover-too-early`         | 409    | Tahun ajaran baru belum dimulai    | The target school day has not arrived in Asia/Jakarta.                                       |
 | `rollover-blocked`           | 409    | Selesaikan pemeriksaan rencana     | Blocking checks remain or warnings are unacknowledged.                                       |
-| `same-person-refused`        | 422    | Peninjau harus berbeda             | Principal is the maker or last editor of the approved revision.                              |
+| `same-person-refused`        | 422    | Persetujuan harus oleh orang lain  | Principal is the maker or last editor of the approved revision.                              |
 | `rollover-not-locked`        | 409    | Kunci tahun ajaran terlebih dahulu | Reconciliation or promotion export has no locked decisions yet.                              |
 | `rollover-reference-invalid` | 422    | Periksa bukti pencocokan data      | System, period, synchronisation or programme evidence is invalid or incompatible.            |
 | `school-year-closed`         | 409    | Tahun ajaran sudah ditutup         | Existing owner mutation targets a closed period.                                             |
@@ -624,9 +638,10 @@ components:
 
 At lock, roster also publishes `roster.enrolment_changed` and `roster.homeroom_assigned` when writing the
 normal 0007 placement and assignment records. People publishes `people.student_status_changed` with
-`event: graduated` once per graduation status entry. The graduation route to 0029 uses the same event,
-effective date and status entry ID as an individually recorded graduation. Do not dispatch a second payout
-instruction. Existing access and notice subscribers use the owner payloads.
+`event: graduated` once per graduation status entry. 0013 consumes it exactly as for an individually recorded
+graduation (same event, effective date and status entry ID): it freezes the account for deposits and the balance is
+paid through its withdrawal flow. 0029 only cancels any payable batch line of the graduate. Roster dispatches no
+payout instruction. Existing access and notice subscribers use the owner payloads.
 
 | Consumed event                  | Owner and payload             | Reaction                                                                                                                                                                             |
 | ------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -749,10 +764,14 @@ Install the owner dependencies below before enabling the affected stories.
   Current outstanding amount remains calculated by 0019 as receipts and reversals arrive. Do not duplicate
   original invoices or create collection orders in this hook.
 - **0029 finance (declared in spec 0029).** Use the registered check for units with savings history.
-  The owner verifies readiness to consume graduate status entries. `RolloverCheck.Check` returns a blocker
-  when payout routing or source inspection is unavailable.
+  `RolloverCheck.Check` returns a blocker when source inspection is unavailable.
   Missing registration or unsafe history shall fail closed until the finance owner verifies there is no savings
-  data to route. A positive balance or pending approval reported by FR-024 remains a warning, not academic ineligibility.
+  data to check. A positive balance or pending approval reported by FR-024 remains a warning, not academic ineligibility.
+
+#### Exit-export dataset (for 0021)
+
+Register the `export.Source` dataset `roster.year_rollovers` through the 0008 export registry: rollover plans, class proposals, decisions and reconciliations. It is included in the
+full export (rule "Pay for what you use") and excludes preview job files.
 
 ## Data
 
@@ -912,8 +931,8 @@ sequenceDiagram
    plan lock and existing domain events. If the process crashes before commit, no graduation or new year is
    visible. After commit, subsequent academic writes to the closed year return `school-year-closed`, including
    importing historical rows or replaying an unrelated status event against a closed projection.
-4. Publish after commit. Payout reads one graduate status entry, reuses any eligible payable line or creates the
-   closure line, and decides zero-close versus actual payout using the current book under 0029. Unpaid liability
+4. Publish after commit. 0013 reads each graduate status entry, freezes the account and leaves the balance owed
+   to the student until a guardian collects it through a withdrawal; 0029 cancels any payable batch line. Unpaid liability
    stays traceable by pupil and origin unit. Continuing pupils keep the same accounts. Arrears do not generate a
    journal, day close, charge, receipt or payment order. Settlements against an older invoice can still reduce
    its current balance. 0019's projection references the original invoice year even across multiple rollovers.
@@ -1010,8 +1029,8 @@ Covers: FR-005, FR-007, BR-004, NFR-001, NFR-004
 
 Given a continuing pupil with savings and arrears, a graduate with a positive balance, and a pending debit,
 when the unit locks, then the continuing account and original invoice/receipt IDs survive unchanged, and the
-new year's arrears view points to the existing open invoices. The graduate creates one 0029 closure reaction
-through the original status event. No rollover journal, new fee, duplicate payout or cash movement occurs.
+new year's arrears view points to the existing open invoices. The graduate's status event freezes the account once
+in 0013 (balance still owed) and cancels any 0029 batch line. No rollover journal, new fee, duplicate payout or cash movement occurs.
 
 ### AC-008: C7 audit: preserve approval, cutoff and provenance
 
@@ -1037,7 +1056,7 @@ Covers: FR-005, FR-008, FR-011, FR-012, BR-004
 Given a lapsed Core and either absent or lapsed finance, when a new mutation is attempted or a queued write
 rechecks entitlement, then the request or worker refuses the write. Previously authorised history and locked
 export remain readable while Core is read-only. Core off uses the existing inactive guard. An active Core with
-lapsed finance and known historical liabilities uses read-only readiness, with 0029's existing closure rules.
+lapsed finance and known historical liabilities uses read-only readiness, with 0013's leaver rules.
 
 ### AC-011: C10 weak network: reconstruct status after interruption
 
@@ -1095,7 +1114,7 @@ invoice payment still follows its normal rules.
 
 Covers: FR-004, FR-005, FR-007, FR-011, FR-012, BR-004, NFR-002, NFR-004
 
-Given a year with savings history and an unavailable closure subscriber or unverified fee source, when the
+Given a year with savings history and an unavailable savings check or unverified fee source, when the
 principal requests lock, then the administrative status stays open and the check records a blocker instead of
 zero balances. When only a positive balance or pending debit warning remains, the principal may acknowledge
 it and lock; the payout owner still enforces its own authorisation and debit protections.
@@ -1131,10 +1150,10 @@ be rolled back through this feature.
 
 - [BLOCKING] Who signs the local school calendar, promotion/retention decisions and each unit's track map, and
   can the authority provide verified terminal stages and decision references for any four-year or Pontren track
-  included in the first rollout? Blocks live lock for any uncovered unit or track.
+  included in the first rollout? Blocks live lock for any uncovered unit or track. Decides: each unit's principal and foundation. By: before that unit's first live lock (July 2027). Meanwhile ST-35.0 models tracks and decisions as unit data.
 - [BLOCKING] Who signs the 0019 and 0029 readiness evidence for each unit with finance history before first
   lock, including graduate routing during finance lapse and verification of historic fee arrears? Blocks lock
-  for a unit whose liabilities cannot be verified.
+  for a unit whose liabilities cannot be verified. Decides: each unit's treasurer and principal. By: before that unit's first live lock. Meanwhile the finance checks block lock when they cannot verify.
 - [NON-BLOCKING] Which Dapodik, e-Rapor, EMIS and RDM comparison columns and issuer references can operators
   verify for the first transition, and which official programme dates apply? Ship a documented manual worksheet
   and add more specific mappings when verified for the relevant release and cycle.
@@ -1146,3 +1165,7 @@ be rolled back through this feature.
 - 6 December 2026: declared contracts requested by later specs (0004, 0005, 0006, 0007).
 
 - 6 December 2026: declared contracts requested by later specs (0019, 0029).
+- 2026-12-07: exit-export dataset `roster.year_rollovers` declared for 0021 (ADR 0020 Review fixes).
+- 2026-12-07: graduation goes to the roster and 0013 path (ADR 0020 Leavers): 0013 freezes the account and pays through its withdrawal; 0029 only checks and cancels batch lines (ADR 0020 Review fixes). Same-person title unified; exit-export dataset declared.
+- 2026-12-07: each BLOCKING question names who decides, by when, and what the contract story assumes meanwhile.
+- 2026-12-07: Summary for approval added.

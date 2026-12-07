@@ -6,14 +6,32 @@ Lane: 3
 Release: v0.2.0
 Epics: EP-11
 Modules: engines/ledger (Go package), finance (tables, reconciliation status operations), cmd/job (`reconcile`)
-Depends on: 0002 (jobs, alerting), 0004 (units), 0005 (permissions), 0006 (entitlement), 0009 (audit), 0010 (none directly; callers use its numbering)
-Updated: 2026-12-05
+Depends on: 0002 (jobs, alerting), 0004 (units), 0005 (permissions), 0006 (entitlement), 0009 (audit)
+Integrates with: 0010 (callers number their documents), 0012 (posting date through `NextPostingDay`, daily close lock), 0001, 0013 and 0016 (callers of `Post` and `Reverse`)
+Updated: 2026-12-07
+
+## Summary for approval
+
+- **Decides:** one Go engine, `engines/ledger`, writes every ledger row of the product: balanced double-entry journals
+  in integer rupiah, append-only, no protected balance below zero, corrections only by a reversing journal that
+  carries a reason, a requester and a different approver. It declares the six Pilot account kinds and one journal
+  source per posting kind of 0001, 0012, 0013 and 0016. The nightly reconciliation runs as the `ledger.reconcile` step of
+  0002's `reconcile` job at 00:30 Asia/Jakarta and alerts Cendekia support on any difference.
+- **Leaves to later releases:** the durable ledger export for retention and offboarding (FR-021, v0.3.0 with 0021);
+  fee and gateway kinds and sources (v0.3.0, 0019 and 0020). The business-day rule is 0012's (FR-018); the engine
+  asks for it through `NextPostingDay`.
+- **Assumed defaults a reviewer may strike:** OQ-1 a difference alerts but does not stop postings; OQ-2 Fariz is the
+  only on-call contact; OQ-3 NFR-002 to NFR-006 thresholds as proposed; OQ-4 the finance archive custodian is confirmed
+  under 0009. OQ-5 and OQ-6 only record later-release contracts.
+- **Risks:** a caller that bypasses the engine (blocked by the module boundary check and the nightly reconcile); lock
+  contention on a busy class deposit (bounded by the 5-second lock timeout and `ledger-busy`).
+- **Release split:** every story is v0.2.0 except ST-11.9 (ledger export, v0.3.0).
 
 ## Objective
 
 Every rupiah that Cendekia records for a school moves through one engine, `engines/ledger`, that only accepts balanced
 double-entry journals in integer rupiah, never changes or deletes what it wrote, refuses to drive a protected balance
-below zero, and fixes mistakes only with reversing journals that carry a reason and the principal's approval. A nightly
+below zero, and fixes mistakes only with reversing journals that carry a reason and a second person's approval. A nightly
 job proves for every unit that each balance equals the sum of its postings and each journal balances, and alerts
 Cendekia support when it does not. Success: during the Pilot's two months of daily use, every nightly reconciliation of
 every unit reports zero differences (ROADMAP v0.2.x "reconciliation shows zero unexplained differences"), and no
@@ -49,8 +67,8 @@ code path outside the engine writes a ledger row.
   operations (savings in 0001, custody and close in 0012, deductions in 0013, payout in 0029).
 - The correction request and approval workflow (who asks, the principal's inbox, receipts). The engine enforces that
   a reversal carries an approval; the workflow is in 0001 (deposit corrections) and the specs that own each movement.
-- Deciding when a day closes. 0012 owns the daily close and calls `LockThrough`; the engine only refuses postings into
-  a locked day.
+- Deciding when a day closes or which day is the next business day. 0012 owns the daily close, calls `LockThrough`
+  and owns the one business-day rule (0012/FR-018); the engine only refuses postings into a locked day.
 - A chart of accounts, general ledger, trial balance or financial statements for the foundation (the `accounting`
   pack, v0.8.0).
 - Interest, profit share, fees or loans: no account kind exists for them (0001 EP-18).
@@ -79,7 +97,7 @@ code path outside the engine writes a ledger row.
 - FR-007: The engine shall refuse, writing nothing, a reversal of a journal that is already reversed
   (`ErrAlreadyReversed`) or that is itself a reversal (`ErrReversalOfReversal`).
 - FR-008: The engine shall refuse a journal dated on or before the unit's locked-through day (`ErrDayLocked`) or
-  after the unit's open day (`ErrDateOutOfRange`), and a reversal dated on any day other than the open day.
+  after the unit's open day of BR-007 (`ErrDateOutOfRange`), and a reversal dated on any day other than the open day.
 - FR-009: When 0012's daily close calls `LockThrough` for a day, the engine shall wait for postings in flight to commit,
   record the day as locked, and refuse any later attempt to lock an earlier day with `ErrDateOutOfRange`.
 - FR-010: When a caller asks for an account's balance on a day, the engine shall return the sum of the account's
@@ -92,7 +110,7 @@ code path outside the engine writes a ledger row.
   FR-003, and neither deadlocks.
 - FR-013: If the engine cannot take its locks within 5 seconds, then it shall roll back nothing itself, return
   `ErrBusy`, and leave the caller's transaction for the caller to roll back.
-- FR-014: When the nightly `reconcile` job runs, it shall check, for every unit with ledger rows and in one consistent
+- FR-014: When the `ledger.reconcile` step of the nightly `reconcile` job runs, it shall check, for every unit with ledger rows and in one consistent
   snapshot per unit, that every journal balances and has at least 2 postings, every account balance equals the sum of
   its postings, no protected account is negative, every posting's balance-after follows from the one before, and every
   reversal negates its original (was 0001/R14).
@@ -110,7 +128,7 @@ code path outside the engine writes a ledger row.
 - FR-020: If a caller posts to a closed account or closes an account whose balance is not zero, then the engine shall
   refuse with `ErrAccountClosed` or `ErrBalanceNotZero`.
 
-- FR-021: When a custodian exports a ledger journal, reversal or reconciliation record for retention or offboarding, the system shall provide a scoped, verifiable copy under 0009’s schedule with record IDs, period, source evidence references, counts and manifest integrity, preserving the originating unit and held evidence without modifying the original ledger.
+- FR-021: (Release v0.3.0, for 0021; not part of the Pilot approval) When a custodian exports a ledger journal, reversal or reconciliation record for retention or offboarding, the system shall provide a scoped, verifiable copy under 0009’s schedule with record IDs, period, source evidence references, counts and manifest integrity, preserving the originating unit and held evidence without modifying the original ledger.
 
 ## Business Rules
 
@@ -126,9 +144,12 @@ code path outside the engine writes a ledger row.
 - BR-005: An account belongs to one unit, a journal and its postings belong to the same unit as every account they
   touch; the database enforces it with foreign keys that include `unit_id`.
 - BR-006: Every reversal carries an approval in which the requester and approver are different staff members; the
-  caller proves the approver holds the principal's permission before it calls `Reverse` (0005 maker-checker).
-- BR-007: The engine never posts into a locked day; a journal's date is between the day after the locked-through day
-  and the open day, where the open day is the later of today in Asia/Jakarta and the day after the locked-through day.
+  caller proves the approver holds the owning spec's approve permission (0005) before it calls `Reverse`, and refuses
+  a same-person approval with 0005's `same-person-refused`.
+- BR-007: The engine never posts into a locked day; a journal's date is after the locked-through day and not after the
+  open day. The open day is today in Asia/Jakarta when today is after the locked-through day; otherwise it is the day
+  the caller's `NextPostingDay` returns. For finance that is the next school day of 0012/FR-018, the one business-day
+  rule of the product; this spec does not restate it.
 - BR-008: Only `engines/ledger` writes the ledger tables. A module's own SQL may read them; the module boundary check
   rejects an `INSERT` into a `ledger_` table outside `engines/ledger`.
 - BR-009: Each caller writes its audit entry (0009) in the same transaction as its `Post` or `Reverse` call; the engine
@@ -139,9 +160,9 @@ code path outside the engine writes a ledger row.
 
 - NFR-001: Correctness: the nightly reconciliation reports 0 differences on every unit on every night of the
   Pilot's two-month proof period (set by: ROADMAP v0.2.x done-when).
-- NFR-002: Timeliness: the reconcile job starts at 01:00 Asia/Jakarta and finishes for all units by 05:00 Asia/Jakarta,
-  so a difference is known before school opens (set by: ROADMAP ST-11.3 "caught the next morning"; the 4-hour window
-  is Fariz's in this draft).
+- NFR-002: Timeliness: the `ledger.reconcile` step of 0002's `reconcile` job starts at 00:30 Asia/Jakarta (0002's schedule) and
+  finishes for all units by 05:00 Asia/Jakarta, so a difference is known before school opens (set by: ROADMAP ST-11.3
+  "caught the next morning"; the window end is Fariz's in this draft).
 - NFR-003: Alert latency: an alert reaches Cendekia support within 15 minutes of a run ending in `difference` or
   `failed`, and within 15 minutes of 05:00 Asia/Jakarta if no run finished that night (set by: Fariz in this draft).
 - NFR-004: Posting latency: `Post` of a journal with 61 postings (a 60-student collective deposit and its cash side)
@@ -294,14 +315,13 @@ components:
 The HTTP codes below are defined here and reused by every spec whose operation calls the engine, so that the web app
 switches on one code per engine error.
 
-| Code                   | Status | Title (shown to users)                       | When                                                                    |
-| ---------------------- | ------ | -------------------------------------------- | ----------------------------------------------------------------------- |
-| `invalid-cursor`       | 400    | Halaman data tidak valid. Muat ulang daftar. | `cursor` was not issued by this list or its filters changed             |
-| `insufficient-balance` | 422    | Saldo tidak cukup                            | A caller's `Post` or `Reverse` returned `*InsufficientBalanceError`     |
-| `account-closed`       | 422    | Rekening sudah ditutup                       | `ErrAccountClosed`                                                      |
-| `day-locked`           | 409    | Kas hari itu sudah ditutup                   | `ErrDayLocked` (the caller should have used the open day; a stale form) |
-| `already-reversed`     | 409    | Transaksi ini sudah dikoreksi                | `ErrAlreadyReversed` or `ErrReversalOfReversal`                         |
-| `ledger-busy`          | 503    | Sistem sedang sibuk. Coba lagi sebentar.     | `ErrBusy`; the response carries `Retry-After: 2`                        |
+| Code                   | Status | Title (shown to users)                   | When                                                                    |
+| ---------------------- | ------ | ---------------------------------------- | ----------------------------------------------------------------------- |
+| `insufficient-balance` | 422    | Saldo tidak cukup                        | A caller's `Post` or `Reverse` returned `*InsufficientBalanceError`     |
+| `account-closed`       | 422    | Rekening sudah ditutup                   | `ErrAccountClosed`                                                      |
+| `day-locked`           | 409    | Kas hari itu sudah ditutup               | `ErrDayLocked` (the caller should have used the open day; a stale form) |
+| `already-reversed`     | 409    | Transaksi ini sudah dikoreksi            | `ErrAlreadyReversed` or `ErrReversalOfReversal`                         |
+| `ledger-busy`          | 503    | Sistem sedang sibuk. Coba lagi sebentar. | `ErrBusy`; the response carries `Retry-After: 2`                        |
 
 Every other engine error (`ErrUnbalanced`, `ErrSourceConflict`, `ErrInvalidAccount`, ...) is a programming error in
 the caller and becomes `500` with no detail; the caller's tests must make them unreachable from input.
@@ -357,7 +377,7 @@ const (
 	HolderSafe        HolderKind = "safe"         // the unit's safe (brankas); HolderID is zero
 	HolderBankAccount HolderKind = "bank_account" // finance bank account ID (0012)
 	HolderUnit        HolderKind = "unit"         // the unit itself; HolderID is zero
-	HolderRecipient   HolderKind = "recipient"    // finance recipient ID (0013)
+	HolderRecipient   HolderKind = "recipient"    // deduction purpose ID (0013): one payable per purpose; each purpose payment names its payee as free text
 )
 
 // AccountSpec opens or finds an account. Allowed (Kind, Holder) pairs:
@@ -397,13 +417,21 @@ type Posting struct {
 // snake_case, matching ^[a-z]+\.[a-z_]+$ and at most 64 bytes.
 type Source string
 
-// Sources in v0.2.0. Owners add theirs here in the same PR as their spec.
+// Sources of the Pilot, one per posting kind. Owners add theirs here in the same PR as their spec.
 const (
-	SourceCollectiveDeposit Source = "finance.collective_deposit" // 0001
-	SourceTellerDeposit     Source = "finance.teller_deposit"     // 0001
-	SourceDepositCorrection Source = "finance.deposit_correction" // 0001 replacement after a reversal
-	SourceMigration         Source = "finance.migration"          // backfill in this spec
-	SourceReversal          Source = "ledger.reversal"            // set by Reverse only
+	SourceCollectiveDeposit  Source = "finance.collective_deposit"  // 0001, v0.2.0; SourceRef = deposit line
+	SourceTellerDeposit      Source = "finance.teller_deposit"      // 0001, v0.2.0; SourceRef = deposit line
+	SourceDepositCorrection  Source = "finance.deposit_correction"  // 0001, v0.2.0; replacement line after a reversal
+	SourceMigration          Source = "finance.migration"           // v0.2.0: legacy backfill in this spec (SourceRef = savings_entry)
+	                                                                // and the opening-balance import of 0016 (SourceRef = opening balance line)
+	SourceHandover           Source = "finance.handover"            // 0012, v0.2.0; SourceRef = handover (closed, closed_short, closed_over)
+	SourceShortageSettlement Source = "finance.shortage_settlement" // 0012, v0.2.0; SourceRef = settlement
+	SourceCashTransfer       Source = "finance.cash_transfer"       // 0012, v0.2.0; SourceRef = transfer
+	SourceDayCloseDifference Source = "finance.day_close_difference" // 0012, v0.2.0; SourceRef = day close
+	SourceDeduction          Source = "finance.deduction"           // 0013, v0.2.x; SourceRef = debit request
+	SourceWithdrawal         Source = "finance.withdrawal"          // 0013, v0.2.x; SourceRef = debit request
+	SourcePurposePayment     Source = "finance.purpose_payment"     // 0013, v0.2.x; SourceRef = purpose payment
+	SourceReversal           Source = "ledger.reversal"             // set by Reverse only
 )
 
 // Journal is one balanced business transaction.
@@ -420,7 +448,7 @@ type Journal struct {
 type Approval struct {
 	CorrectionID value.ID // the caller's correction request
 	RequestedBy  value.ID // StaffID
-	ApprovedBy   value.ID // StaffID holding the principal's approve permission; != RequestedBy
+	ApprovedBy   value.ID // StaffID holding the owning spec's approve permission (0005); != RequestedBy
 }
 
 type JournalView struct {
@@ -589,6 +617,7 @@ All added kinds disallow negative normal balances and use integer rupiah. If the
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Release v0.3.0, for 0019 | `finance.fee_invoice`, `finance.fee_payment`, `finance.fee_credit`, `finance.fee_contribution`, `finance.fee_refund`                             |
 | Release v0.3.0, for 0020 | `finance.gateway_capture`, `finance.gateway_application`, `finance.gateway_settlement`, `finance.gateway_refund`, `finance.gateway_refund_debit` |
+| Release v0.5.0, for 0029 | `finance.payout` (`SourcePayout`; SourceRef = payout line; student `student_savings` to the paying `custody_cash`, no new account kind)          |
 
 Use the existing `ledger.reversal` for reversals. These names identify journal sources.
 
@@ -734,7 +763,8 @@ Migration plan for finance (expand, migrate, contract), all before production ho
 2. `0006_savings_on_ledger.sql` (0001 adds its columns here): add `savings_account.ledger_account_id uuid` with a
    unit-including foreign key to `ledger_account`; for every `savings_account` create a `student_savings` account;
    for every distinct `savings_entry.batch_id` and account, post through SQL that mirrors `Post` a journal with source
-   `finance.migration`, `source_ref` = the entry ID, `recorded_by` = the nil UUID, `posted_on` = the entry's
+   `finance.migration` (the source 0016's opening-balance import also uses, with its own line IDs as `source_ref`),
+   `source_ref` = the entry ID, `recorded_by` = the nil UUID, `posted_on` = the entry's
    `created_at` day in Asia/Jakarta, debiting the unit's `custody_cash`/`safe` account and crediting the student. The
    migration ends with an assertion that every `savings_account.balance` equals its ledger balance, and aborts if not.
 3. Code switches to the engine (ST-11.5); `savings_entry` keeps its append-only trigger and becomes read-only.
@@ -786,15 +816,15 @@ whose money was already spent leaves the student short, and the caller must say 
 
 - `OpenDay` is `value.Today(clock)` when today is after `locked_through`. Otherwise it is the result of the
   ledger's configured `NextPostingDay(ctx, lockedThrough)` function, which returns a day strictly after the lock.
-  Finance supplies the school-week calculation of 0012 to this function. The engine's default without a configured
+  Finance supplies the next-school-day rule of 0012/FR-018 to this function. The engine's default without a configured
   function is the next calendar day. The function reads policy without taking calendar or ledger locks.
 - `LockThrough(day)`: `SELECT ... FOR UPDATE` the period row (waits for in-flight postings), refuse `day` earlier than
   the current `locked_through` (`ErrDateOutOfRange`), refuse `day` after today, set `locked_through = day`. 0012 decides which day to close.
 
 ### Nightly reconciliation job
 
-- **Schedule.** The scheduler triggers the job `reconcile` daily at 01:00, time zone
-  `Asia/Jakarta` (cron `0 1 * * *`). One run has one `run_id`.
+- **Schedule.** The ledger check is the first step of 0002's `reconcile` scheduler job, which runs daily at 00:30
+  Asia/Jakarta; 0002 owns the schedule and this spec adds no scheduler job. One run has one `run_id`.
 - **Per unit.** The job connects as a login role that is a member of `cendekia_reconcile` only, lists units with
   `ledger_reconcile_units()`, and for each unit, sequentially:
   1. opens a `REPEATABLE READ READ ONLY` transaction with that unit's read scope and calls `ledger.Reconcile`;
@@ -810,7 +840,7 @@ whose money was already spent leaves the student short, and the caller must say 
   `ledger reconciliation not ok` and fields `unit_id`, `schema`, `run_id`, `status`, `difference_count` (no names, no
   amounts). At the end it logs `ledger reconciliation finished` at `INFO` with counts. An alert rule
   fires on any `ledger reconciliation not ok` line, and a second rule fires when no `ledger reconciliation finished`
-  line appears between 01:00 and 05:00 Asia/Jakarta; both notify Cendekia support's on-call contact (0002). Support
+  line appears between 00:30 and 05:00 Asia/Jakarta; both notify Cendekia support's on-call contact (0002). Support
   follows the runbook `docs/runbooks/ledger-difference.md` (ST-11.7).
 - The job never writes ledger journals and never locks accounts, so it does not block daytime postings.
 
@@ -844,7 +874,7 @@ Postgres and compare.
 | Balance cache                                     | Bug or manual SQL by an operator of the DB    | `balance` drifts from postings                                 | Nightly reconcile (FR-014) with alert (FR-015); `balance_after` chain                                         |
 | Reconciliation results                            | Anyone wanting to hide a difference           | Deletes or rewrites a `difference` row                         | Append-only `ledger_reconciliation`; missing-run alert (NFR-003)                                              |
 | Cross-tenant data                                 | Compromised reconcile job credentials         | Reads all units' ledgers                                       | Role has `SELECT` only, no personal data in ledger tables (holder IDs only), unit scope per transaction       |
-| Evidence and scope                                | Signed source proof disappears at offboarding | Premature cleanup                                              | Scoped archive manifest, legal hold and append-only originals (FR-021).                                       |
+| Evidence and scope                                | Signed source proof disappears at offboarding | Premature cleanup                                              | Scoped archive manifest, legal hold and append-only originals (FR-021, v0.3.0).                               |
 
 ## Acceptance Criteria
 
@@ -1047,26 +1077,28 @@ Covers: BR-009
 Given the finance deposit use case of 0001, when it posts a journal, then the same transaction holds the audit entry,
 and a fault injected after `Post` and before commit leaves neither the journal nor the audit entry.
 
-### AC-030: C7 audit: a durable ledger export survives offboarding
+### AC-030: C7 audit: a durable ledger export survives offboarding (Release v0.3.0)
 
 Covers: FR-021, BR-001, BR-005
 Given a unit with a reversed journal, a signed original and a legal hold, when its custodian exports records for offboarding, then the archive contains both journal IDs, the source proof reference, unit scope and manifest integrity. A routine application role cannot change or dispose of the records after the handoff.
 
 ## Stories
 
-| Story   | Title                                                                                                | Delivers                                                       | Depends on | Size |
-| ------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | ---------- | ---- |
-| ST-11.0 | Contract: ledger Go API, `value.Date`, reconciliation operation stubs                                | Contract; generated clients                                    | —          | S    |
-| ST-11.1 | Backend: post balanced entries (pure core, `Post`, `EnsureAccount`, tables)                          | AC-001, AC-002, AC-003, AC-004, AC-022, AC-023, AC-024, AC-025 | ST-11.0    | L    |
-| ST-11.2 | Backend: reversing corrections (`Reverse`, open day with `NextPostingDay`, `LockThrough`)            | AC-007, AC-008, AC-009, AC-010, AC-011, AC-012                 | ST-11.1    | M    |
-| ST-11.3 | Backend: `cendekia_reconcile` group role, nightly reconciliation job and status operations           | AC-015, AC-016, AC-017, AC-018, AC-019, AC-020                 | ST-11.1    | M    |
-| ST-11.4 | Backend: concurrency, property and append-only tests on real Postgres                                | AC-005, AC-006, AC-021, AC-026, AC-029                         | ST-11.2    | M    |
-| ST-11.5 | Backend: balances and movements reads; finance savings moved onto the ledger (migrations 0005, 0006) | AC-013, AC-014                                                 | ST-11.1    | M    |
-| ST-11.6 | Web: reconciliation status line and console run list                                                 | AC-018, AC-020, UX-001, UX-002                                 | ST-11.0    | S    |
-| ST-11.7 | Ops: schedule, reconcile job login role, alert rules, runbook `ledger-difference`                    | AC-027, AC-030                                                 | ST-11.3    | S    |
-| ST-11.8 | Ops: posting latency load test on staging                                                            | AC-028                                                         | ST-11.5    | S    |
+| Story   | Title                                                                                                | Delivers                                                       | Depends on | Release | Size |
+| ------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | ---------- | ------- | ---- |
+| ST-11.0 | Contract: ledger Go API, `value.Date`, reconciliation operation stubs                                | Contract; generated clients                                    | —          | v0.2.0  | S    |
+| ST-11.1 | Backend: post balanced entries (pure core, `Post`, `EnsureAccount`, tables)                          | AC-001, AC-002, AC-003, AC-004, AC-022, AC-023, AC-024, AC-025 | ST-11.0    | v0.2.0  | L    |
+| ST-11.2 | Backend: reversing corrections (`Reverse`, open day with `NextPostingDay`, `LockThrough`)            | AC-007, AC-008, AC-009, AC-010, AC-011, AC-012                 | ST-11.1    | v0.2.0  | M    |
+| ST-11.3 | Backend: `cendekia_reconcile` group role, nightly reconciliation step and status operations          | AC-015, AC-016, AC-017, AC-018, AC-019, AC-020                 | ST-11.1    | v0.2.0  | M    |
+| ST-11.4 | Backend: concurrency, property and append-only tests on real Postgres                                | AC-005, AC-006, AC-021, AC-026, AC-029                         | ST-11.2    | v0.2.0  | M    |
+| ST-11.5 | Backend: balances and movements reads; finance savings moved onto the ledger (migrations 0005, 0006) | AC-013, AC-014                                                 | ST-11.1    | v0.2.0  | M    |
+| ST-11.6 | Web: reconciliation status line and console run list                                                 | AC-018, AC-020, UX-001, UX-002                                 | ST-11.0    | v0.2.0  | S    |
+| ST-11.7 | Ops: reconcile step registration, reconcile login role, alert rules, runbook `ledger-difference`     | AC-027                                                         | ST-11.3    | v0.2.0  | S    |
+| ST-11.8 | Ops: posting latency load test on staging                                                            | AC-028                                                         | ST-11.5    | v0.2.0  | S    |
+| ST-11.9 | Backend: durable ledger export for retention and offboarding (with 0021)                             | AC-030                                                         | ST-11.3    | v0.3.0  | M    |
 
-ST-11.7 changes infrastructure and a database role; Fariz approves and applies it.
+ST-11.7 changes infrastructure and a database role; Fariz approves and applies it. ST-11.9 belongs to v0.3.0 and is
+not part of the Pilot approval.
 
 ## Rollout
 
@@ -1081,20 +1113,17 @@ ST-11.7 changes infrastructure and a database role; Fariz approves and applies i
 
 ## Open Questions
 
-- [NON-BLOCKING] Should a reconciliation difference automatically stop new postings for the affected unit until
+- OQ-1: [NON-BLOCKING] Should a reconciliation difference automatically stop new postings for the affected unit until
   support clears it? Default assumed: no; alert only, support follows the runbook within the support hours of 0002.
-- [NON-BLOCKING] 0012's same-day handover correction (was 0001/R5: "the teacher may ... correct a recording error the
-  same day") needs a reversal; must it also carry the principal's approval? Default assumed: yes, every reversal
-  carries an approval (BR-006); 0012 asks for a change to this spec if the school's workflow needs a lighter path.
-- [NON-BLOCKING] Who besides Fariz receives reconciliation alerts during the Pilot? Default assumed: Fariz's email and
+- OQ-2: [NON-BLOCKING] Who besides Fariz receives reconciliation alerts during the Pilot? Default assumed: Fariz's email and
   phone as the only on-call contact (0002).
-- [NON-BLOCKING] NFR-002 to NFR-006 thresholds are proposed in this draft. Default assumed: accepted at approval and
+- OQ-3: [NON-BLOCKING] NFR-002 to NFR-006 thresholds are proposed in this draft. Default assumed: accepted at approval and
   re-measured after the first month of the Pilot.
 
-- [NON-BLOCKING] Confirm each unit’s finance archive custodian, applicable fiscal trigger and Indonesian storage arrangements under the approved 0009 schedule.
+- OQ-4: [NON-BLOCKING] Confirm each unit’s finance archive custodian, applicable fiscal trigger and Indonesian storage arrangements under the approved 0009 schedule.
 
-- [NON-BLOCKING] Release v0.3.0, for 0019. The fee and contribution posting contracts are built with spec 0019.
-- [NON-BLOCKING] Release v0.3.0, for 0020. The gateway posting contracts are built with spec 0020.
+- OQ-5: [NON-BLOCKING] Release v0.3.0, for 0019. The fee and contribution posting contracts are built with spec 0019.
+- OQ-6: [NON-BLOCKING] Release v0.3.0, for 0020. The gateway posting contracts are built with spec 0020.
 
 ## Changes
 
@@ -1107,3 +1136,16 @@ ST-11.7 changes infrastructure and a database role; Fariz approves and applies i
 - 5 December 2026: declared full data layouts (legacy source and account ownership for the ledger backfill).
 
 - 6 December 2026: declared contracts requested by later specs (0019, 0020).
+
+- 2026-12-07: added the Summary for approval and a Release column to the Stories table ([ADR 0020](../adrs/0020-cut-the-pilot-scope-and-settle-spec-conflicts.md) Pilot cut, Spec approval).
+- 2026-12-07: corrections follow ADR 0020 Corrections: every reversal is approved by a second person holding the owning spec's approve
+  permission (BR-006); the open question on 0012's same-day correction is closed.
+- 2026-12-07: declared a ledger source for every posting kind of 0012, 0013 and 0016; `finance.migration` also serves
+  0016's opening-balance import (ADR 0020 Opening balances); the recipient holder is the deduction purpose (ADR 0020 Review fixes).
+- 2026-12-07: the open day defers to 0012/FR-018, the one business-day rule (ADR 0020 Review fixes).
+- 2026-12-07: the reconcile check is a step of 0002's `reconcile` job at 00:30, not a job at 01:00 (ADR 0020 Scheduler jobs).
+- 2026-12-07: Depends on lists only build-first specs; 0010 and the mutual links moved to Integrates with (ADR 0020 Depends on).
+- 2026-12-07: the ledger export (FR-021, AC-030) is marked for v0.3.0 with 0021 and has its own story ST-11.9.
+- 2026-12-07: `invalid-cursor` is now a convention-level error (400); its row left this error table.
+- 2026-12-07: declared the v0.5.0 journal source `finance.payout` (`SourcePayout`) that 0029 needs.
+- 2026-12-07: the reconcile check is named the `ledger.reconcile` step, the one naming form of 0002's step table (FR-014, NFR-002).

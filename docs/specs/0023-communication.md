@@ -6,8 +6,21 @@ Lane: 3
 Release: v0.4.0
 Epics: EP-29
 Modules: communication, notify, auth, org, access, entitlement, people, roster, privacy, audit, setting, billing
-Depends on: 0003 (subject), 0004 (unit), 0005 (permissions and relations), 0006 (entitlement and flags), 0007 (roster, people and authority), 0009 (privacy and audit), 0010 (policy), 0015 (notifications), 0018 (prepaid extras), 0025 / EP-31 (verified adult guardian sessions and push enrolment)
-Updated: 2026-12-05
+Depends on: 0003 (subject), 0004 (unit), 0005 (permissions and relations), 0006 (entitlement and flags), 0007 (roster, people and authority), 0009 (privacy and audit), 0010 (policy), 0015 (notifications), 0018 (prepaid extras)
+Integrates with: 0025 / EP-31 (verified adult guardian sessions and push enrolment; guardian-side reads switch on when 0025 ships), 0021 (exit-export dataset)
+Updated: 2026-12-07
+
+## Summary for approval
+
+- **Decides:** school staff publish notices to the school or a class, a homeroom teacher and an authorised guardian
+  exchange private messages about one child within service hours, and a notice may carry a one-question survey.
+  Every selected delivery has an explainable status, and the original is always readable in Cendekia even if an
+  optional alert fails. Paid routes (WhatsApp, SMS) use prepaid credit from 0018.
+- **Leaves out:** student accounts, family chat, attachments, a general form builder, statutory notices.
+- **Assumed defaults a reviewer may strike:** service hours and quiet hours from unit settings (07:00 start).
+- **Risks:** guardian reads depend on 0025's guardian sessions (Integrates with, not Depends on); paid senders need
+  approval (BLOCKING).
+- **Release split:** every story is v0.4.0.
 
 ## Objective
 
@@ -100,7 +113,7 @@ in a separate view from private threads. Display school service hours alongside 
 
 Paths are relative to `/api/v1/communication`. Tags use `communication`. Each operation uses the Indonesian summary
 below and a description of its linked requirement in English. All operations take `X-Unit-ID` and reject body-supplied
-scope. Shared errors follow the conventions. Missing or expired sessions receive 401. Invalid cursor syntax, unit, owner or filter binding returns 422 `validation-failed` without any rows. Route permissions apply before target selection. A role denied a
+scope. Shared errors follow the conventions. Missing or expired sessions receive 401. Invalid cursor syntax, unit, owner or filter binding returns the convention's `400 invalid-cursor` without any rows. Route permissions apply before target selection. A role denied a
 permission receives 403. A permitted role outside a relation receives 404.
 
 ### Operations (`communication`)
@@ -974,6 +987,11 @@ effective date. If configuration is inconsistent or unavailable, fail closed and
 existing operations support. Moderation inbox notices are visible at all hours. Quiet hours apply at submission
 to optional external channels, since a carrier that already accepted a message can deliver it later.
 
+#### Exit-export dataset (for 0021)
+
+Register the `export.Source` dataset `communication.records` through the 0008 export registry: announcements, templates, threads and messages, moderation reports and survey results. It is included in the
+full export (rule "Pay for what you use") and excludes device tokens, provider credentials and delivery provider evidence.
+
 ## Data
 
 Schema `communication`. Every tenant table has `unit_id uuid NOT NULL DEFAULT tenancy.current_unit()`,
@@ -1343,12 +1361,12 @@ are rendered literally. User-entered control characters, oversized text and sens
 ## Open Questions
 
 - [BLOCKING] EP-31 production dependency. Who signs off the verified adult guardian linkage and revocation path,
-  account-to-unit scope, and device binding lifecycle before guardian-facing activation?
+  account-to-unit scope, and device binding lifecycle before guardian-facing activation? Decides: Fariz and the data controller of each unit. By: before 0025's guardian sessions go to production. Meanwhile ST-29.0 declares guardian reads, which switch on with 0025.
 - [BLOCKING] Paid-route activation. Which approved WhatsApp Business sender and SMS provider bindings satisfy
   opt-in, callback authentication, stable submission reconciliation, supplier charge evidence, and the 0018 tariff
-  and wallet contract?
+  and wallet contract? Decides: Fariz. By: before ST-29.8 connects a live sender. Meanwhile ST-29.0 keeps routes provider-neutral and paid routes stay off.
 - [BLOCKING] Controller approval. Which public/private scope, processor and destination approvals, authority-backed
-  consent notice, risk assessment and retention schedule apply to each initial unit and each external route?
+  consent notice, risk assessment and retention schedule apply to each initial unit and each external route? Decides: the data controller of each unit. By: before external routes are enabled for that unit. Meanwhile the in-app route only.
 
 - [NON-BLOCKING] Confirm service hours and principal-approved closures with the initial schools before external alert activation.
 
@@ -1357,3 +1375,7 @@ are rendered literally. User-entered control characters, oversized text and sens
 - 2026-12-05: first draft for EP-29, using Pilot notice, privacy and roster contracts and v0.3.0 prepaid extras.
 
 - 6 December 2026: declared contracts requested by later specs (0005, 0006, 0007, 0009, 0010, 0015).
+- 2026-12-07: exit-export dataset `communication.records` declared for 0021 ([ADR 0020](../adrs/0020-cut-the-pilot-scope-and-settle-spec-conflicts.md) Review fixes).
+- 2026-12-07: each BLOCKING question names who decides, by when, and what the contract story assumes meanwhile.
+- 2026-12-07: Summary for approval added.
+- 2026-12-07: cursor errors use the convention's `400 invalid-cursor`; 0025 moved from Depends on to Integrates with to break a cycle (ADR 0020 Review fixes).

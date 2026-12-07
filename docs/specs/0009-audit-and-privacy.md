@@ -6,8 +6,32 @@ Lane: 3
 Release: v0.1.0
 Epics: EP-08
 Modules: audit, privacy, apps/frontend/web, apps/frontend/admin
-Depends on: 0002 (console, write-once storage, incident runbook), 0003 (actor identity), 0004 (org), 0005 (roles, support access enforcement), 0007 (people), 0015 (notify)
-Updated: 2026-12-05
+Depends on: 0002 (console, write-once storage, incident runbook, nightly steps), 0003 (actor identity), 0004 (org), 0005 (roles, support access enforcement), 0007 (people, guardian authority for consent)
+Integrates with: 0006, 0008 and 0010 (callers of `Record` and `RecordRead`), 0015 (due-soon and incident notices), 0016 (incident register)
+Updated: 2026-12-07
+
+## Summary for approval
+
+- **Decides:** every write leaves a hash-chained audit entry per unit, in the same transaction, that nobody can
+  update or delete; personal fields keep only the field name. A daily digest of each chain is locked in write-once
+  storage and the chain is re-verified every night; a break raises a critical alert. Every read of a child's sensitive
+  data is recorded before the response, and no data is returned if the record fails. The principal searches and
+  exports the trail and sees chain health. Guardian consent is recorded per child, guardian and purpose against a
+  versioned privacy notice. Console staff read a unit only under the unit's time-boxed grant. Breach notices run on
+  two independent clocks (24 hours to the foundation, 72 hours to subjects and the institution) with alerts.
+- **Leaves to later releases:** the list and search of sensitive reads (FR-013, `listSensitiveReads`, AC-011,
+  ST-08.14) and data subject requests (FR-021–FR-023, the request operations, AC-019–AC-021, ST-08.8, ST-08.15) move
+  to v0.2.x, not part of v0.1.0 approval; until then reads are still recorded and requests are handled by hand and
+  recorded in the incident or support log. The audit and privacy contracts for 0017 to 0026 under Later-release module
+  contracts.
+- **Assumed defaults a reviewer may strike:** OQ-1 retention waits for an answer and test environments lock 1 day;
+  OQ-2 a 72-hour internal target for every request type; OQ-3 seven request types plus `other`; OQ-4 ledger and audit
+  entries survive deletion requests; OQ-5 the Pilot's consent purpose is `guardian_email`; OQ-6 consent per unit; OQ-7 and OQ-9
+  confirmed with each controller; OQ-8 only records what the later card spec owns.
+- **Risks:** the write-once bucket is an infrastructure change that needs approval before ST-08.4, and its lock
+  cannot be shortened once set; an audit outage blocks writes and sensitive reads by design; statutory deadlines are
+  unconfirmed with counsel (OQ-2).
+- **Release split:** every story is v0.1.0 except ST-08.8, ST-08.14 and ST-08.15 (v0.2.x).
 
 ## Objective
 
@@ -66,12 +90,14 @@ Pilot data subject request or foundation breach notice passes its due time unsee
   console or system transaction records one, the system shall use the entry's unit, else the platform chain.
 - FR-005: When a module appends a change, the system shall allowlist old and new values by audited action and field. For a credential, national personal identifier, contact detail, photo or other personal field, and for any field absent from the allowlist, it shall keep only the field name and that it changed. Apply the rule recursively before hashing or writing, including structured values, free text and evidence references.
 
-- FR-006: At 00:30 Asia/Jakarta each day, the system shall write one digest per chain with entries on the previous day
-  to write-once storage under a retention lock, and record its object key. (0001/R13)
-- FR-007: At 01:00 Asia/Jakarta each day, the system shall recompute every chain and compare it with its digests.
+- FR-006: When the `audit.digest` step of 0002's nightly `reconcile` job runs (00:30 Asia/Jakarta), the system shall
+  write one digest per chain with entries on the previous day to write-once storage under a retention lock, and record
+  its object key. (0001/R13)
+- FR-007: When the `audit.verify` step runs, after `audit.digest` in the same `reconcile` run, the system shall
+  recompute every chain and compare it with its digests.
 - FR-008: If verification finds a break, then the system shall record it, raise a critical alert and publish `audit.chain_broken`; a break is a hash mismatch, a sequence gap, or a digest that is missing or differs.
-- FR-009: If a digest write fails, then the system shall retry every 15 minutes until 06:00 Asia/Jakarta and then
-  raise a critical alert.
+- FR-009: If a digest write fails, then the system shall retry it as a delayed `job.Queue` task every 15 minutes until
+  06:00 Asia/Jakarta and then raise a critical alert.
 
 ### Sensitive reads
 
@@ -82,7 +108,7 @@ Pilot data subject request or foundation breach notice passes its due time unsee
 ### Audit viewer
 
 - FR-012: When a principal searches audit entries, the system shall return the unit's matches newest first, filtered by period, actor, action, target type or target. (ST-08.1 C11)
-- FR-013: When a principal searches the unit's read entries by period, actor or target, the system shall return the
+- FR-013: (Release v0.2.x) When a principal searches the unit's read entries by period, actor or target, the system shall return the
   matches, newest first.
 - FR-014: When a principal requests an export of entries for at most 366 days, the system shall build a CSV file as a
   job, record the export as a sensitive read and return a link valid 15 minutes. (ST-08.1 C11)
@@ -101,15 +127,17 @@ Pilot data subject request or foundation breach notice passes its due time unsee
 
 - FR-020: When a module checks consent for a child, guardian and purpose in the request unit, the system shall permit that consent-based processing only if the latest decision for that tuple is `given`, the purpose remains active and the referenced authority version still applies. On withdrawal, expiry, revocation or replacement of authority, the system shall stop new consent-based processing and suppress queued optional sends before delivery. Preserve the earlier decisions for accountability and retain data only under a separate applicable basis or hold.
 
-### Data subject requests
+### Data subject requests (Release v0.2.x, not part of v0.1.0 approval)
+
+Until these ship, staff handle a request by hand and record it as a support ticket (0002) without personal data.
 
 - FR-021: When an operator records a data subject request, the system shall store the subject, the requester's
   relation, the type, the received time and how identity was checked, and set the due time to received time plus the
   type's response period. (ST-08.3 C1; was 0002/R15)
 - FR-022: When staff move a request between states, the system shall allow only the transitions in Behaviour and
   record actor, time and note; refusing needs the principal and a reason.
-- FR-023: At 07:00 Asia/Jakarta each day, the system shall publish `privacy.request_due_soon` for each open request
-  due within 48 hours or overdue.
+- FR-023: When the `privacy.requests_due` step of 0002's nightly `reconcile` job runs, the system shall publish
+  `privacy.request_due_soon` for each open request due within 48 hours or overdue.
 
 ### Support access
 
@@ -187,7 +215,7 @@ Base paths `/api/v1/audit` and `/api/v1/privacy`. Tenant operations take `X-Unit
 | `listPlatformAuditEntries` | `GET /console/entries`      | `audit.platform_entry.read` | —           | 200     | `invalid-date-range` | FR-004         |
 | `listChainBreaks`          | `GET /console/chain-breaks` | `audit.platform_entry.read` | —           | 200     | —                    | FR-008         |
 
-Roles: `audit.entry.read` principal and foundation board (read-only membership); `audit.sensitive_read.read` and
+`listSensitiveReads` is Release v0.2.x (FR-013). Roles: `audit.entry.read` principal and foundation board (read-only membership); `audit.sensitive_read.read` and
 `audit.entry.export` principal; console permissions `console_staff` only. Every successful call to an audit
 read operation is itself a sensitive read (BR-002).
 
@@ -222,7 +250,7 @@ read operation is itself a sensitive read (BR-002).
 | `createIncidentNotice`       | `POST /console/incidents/{incidentId}/notices`              | `privacy.incident.manage` | key         | 201     | —                                                                                                             | FR-029                 |
 | `markIncidentNoticeSent`     | `POST /console/incident-notices/{noticeId}/send`            | `privacy.incident.manage` | —           | 200     | `already-sent`                                                                                                | FR-028, FR-029, UX-006 |
 
-Roles: `privacy.notice.read` every school role; `privacy.consent.read`, `privacy.consent.record`,
+The six data subject request operations are Release v0.2.x. Roles: `privacy.notice.read` every school role; `privacy.consent.read`, `privacy.consent.record`,
 `privacy.request.read`, `privacy.request.create`, `privacy.request.update` operator and principal;
 `privacy.request.refuse` principal; `*.manage` `console_staff` only.
 `getCurrentPrivacyNotice` answers `application/pdf` when asked with `Accept: application/pdf`.
@@ -241,7 +269,7 @@ Roles: `privacy.notice.read` every school role; `privacy.consent.read`, `privacy
 components:
   schemas:
     Text500: { type: string, maxLength: 500, pattern: '^[^\x00-\x1f]*$' }
-    Cursor: { type: string, maxLength: 200, pattern: ^, [A-Za-z0-9_-], +$ }
+    Cursor: { type: string, maxLength: 200, pattern: "^[A-Za-z0-9_-]+$" }
     ActorKind: { type: string, enum: [staff, console, system, guardian_pin] }
 
     AuditChange:
@@ -249,7 +277,7 @@ components:
       additionalProperties: false
       required: [field, secret]
       properties:
-        field: { type: string, maxLength: 100, pattern: ^, [a-zA-Z], [a-zA-Z0-9_.\, [\]], *$ }
+        field: { type: string, maxLength: 100, pattern: "^[a-zA-Z][a-zA-Z0-9_.\\[\\]]*$" }
         secret:
           {
             type: boolean,
@@ -275,42 +303,28 @@ components:
             description: Resolved at read time,
             not stored.,
           }
-        role: { type: string, maxLength: 50, pattern: ^, [a-z_], +$ }
+        role: { type: string, maxLength: 50, pattern: "^[a-z_]+$" }
         sourceIp: { type: string, maxLength: 45 }
         userAgent: { type: string, maxLength: 300, pattern: '^[^\x00-\x1f]*$' }
         action:
           {
             type: string,
             maxLength: 100,
-            pattern: ^,
-            [a-z],
-            [a-z0-9_],
-            *(\.,
-            [a-z],
-            [a-z0-9_],
-            *),
-            { 2 },
-            $,
+            pattern: "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){2}$",
             examples: [finance.deposit.create],
           }
         targetType:
           {
             type: string,
             maxLength: 60,
-            pattern: ^,
-            [a-z],
-            [a-z0-9_],
-            *\.,
-            [a-z],
-            [a-z0-9_],
-            *$,
+            pattern: "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$",
             examples: [finance.deposit],
           }
         targetId: { type: string, format: uuid, maxLength: 36 }
         changes: { type: array, maxItems: 200, items: { $ref: "#/components/schemas/AuditChange" } }
         note: { $ref: "#/components/schemas/Text500" }
         unitId: { type: string, format: uuid, maxLength: 36, description: Console lists only. }
-        hash: { type: string, pattern: ^, [0-9a-f], { 64 }, $ }
+        hash: { type: string, pattern: "^[0-9a-f]{64}$" }
     AuditEntryList:
       type: object
       additionalProperties: false
@@ -328,21 +342,12 @@ components:
         actorKind: { $ref: "#/components/schemas/ActorKind" }
         actorSubject: { type: string, maxLength: 100, pattern: '^[^\x00-\x1f]*$' }
         actorName: { type: string, maxLength: 200, pattern: '^[^\x00-\x1f]*$' }
-        role: { type: string, maxLength: 50, pattern: ^, [a-z_], +$ }
+        role: { type: string, maxLength: 50, pattern: "^[a-z_]+$" }
         sourceIp: { type: string, maxLength: 45 }
         operation:
-          {
-            type: string,
-            maxLength: 80,
-            pattern: ^,
-            [a-z],
-            [A-Za-z0-9],
-            *$,
-            examples: [getStudent],
-          }
+          { type: string, maxLength: 80, pattern: "^[a-z][A-Za-z0-9]*$", examples: [getStudent] }
         purpose: { type: string, enum: [view, export, print, support] }
-        targetType:
-          { type: string, maxLength: 60, pattern: ^, [a-z], [a-z0-9_], *\., [a-z], [a-z0-9_], *$ }
+        targetType: { type: string, maxLength: 60, pattern: "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$" }
         targetCount: { type: integer, format: int32, minimum: 0, maximum: 1000000 }
         targetIds: { type: array, maxItems: 200, items: { type: string, format: uuid } }
     SensitiveReadList:
@@ -359,7 +364,7 @@ components:
       properties:
         from: { type: string, format: date }
         to: { type: string, format: date, description: Inclusive; at most 366 days after from. }
-        action: { type: string, maxLength: 100, pattern: ^, [a-z], [a-z0-9_.], *$ }
+        action: { type: string, maxLength: 100, pattern: "^[a-z][a-z0-9_.]*$" }
         actorSubject: { type: string, maxLength: 100, pattern: '^[^\x00-\x1f]*$' }
     AuditExport:
       type: object
@@ -860,20 +865,20 @@ components:
   schemas:
     ChainBrokenV1:
       type: object
-      required: [unitId, breakId, kind, detectedAt]
+      required: [unit_id, break_id, kind, detected_at]
       properties:
-        unitId: { type: string, format: uuid, description: The nil UUID for the platform chain. }
-        breakId: { type: string, format: uuid }
+        unit_id: { type: string, format: uuid, description: The nil UUID for the platform chain. }
+        break_id: { type: string, format: uuid }
         kind: { type: string, enum: [hash_mismatch, sequence_gap, digest_missing, digest_mismatch] }
         seq: { type: integer, format: int64 }
-        detectedAt: { type: string, format: date-time }
+        detected_at: { type: string, format: date-time }
     RequestDueSoonV1:
       type: object
-      required: [unitId, requestId, dueAt, overdue]
+      required: [unit_id, request_id, due_at, overdue]
       properties:
-        unitId: { type: string, format: uuid }
-        requestId: { type: string, format: uuid }
-        dueAt: { type: string, format: date-time }
+        unit_id: { type: string, format: uuid }
+        request_id: { type: string, format: uuid }
+        due_at: { type: string, format: date-time }
         overdue: { type: boolean }
 ```
 
@@ -952,6 +957,8 @@ Optional child-related email callers pass the child and guardian IDs, and rechec
 Manifests: audit `Requires: [org]`; privacy `Requires: [audit, org, people, document]`.
 
 ### Later-release module contracts
+
+These contracts are later releases and are not part of Pilot approval.
 
 Each declaration applies starting with the indicated release and remains subject to that release’s activation and scope checks.
 
@@ -1363,12 +1370,12 @@ Canonical content and hash (FR-002): fields joined with the unit separator (0x1F
 `action`, `target_type`, `target_id`, `changes` (normalized JSON text, keys sorted), `note`; an absent field is the
 empty string. `hash = SHA-256(prev_hash ‖ UTF-8 bytes)`; the first entry's `prev_hash` is 32 zero bytes.
 
-Digest job (00:30 Asia/Jakarta, FR-006, FR-009): for each chain with entries on day D, write
+Digest step `audit.digest` (in 0002's `reconcile` job, 00:30 Asia/Jakarta, FR-006, FR-009): for each chain with entries on day D, write
 `audit/{unitId}/{YYYY}/{MM}/{DD}.json` holding `unitId`, `day`, `entryCount`, `firstSeq`, `lastSeq`, `lastHash` and
 `previousDigestSha256`, with a compliance-mode retention lock; then insert `daily_digest`. The writer holds a
 write-only credential for that bucket; the API holds none. No personal data is in a digest.
 
-Verification job (01:00 Asia/Jakarta, FR-007, FR-008): per chain, recompute every hash from seq 1, check sequence
+Verification step `audit.verify` (after `audit.digest` in the same run, FR-007, FR-008): per chain, recompute every hash from seq 1, check sequence
 continuity, read each day's digest object and compare; write one `chain_break` per finding.
 
 Request states (FR-022):
@@ -1388,11 +1395,12 @@ notice use the controller deadline unless counsel specifies an earlier externall
 Keep updates versioned. Restrict the written notices and manifest to the responsible controller’s authorised incident
 staff. The incident register stores opaque evidence IDs and counts instead of recipients’ contact details. Each
 evidence reference identifies the written version, channel, recipient coverage, dispatch time and delivery status.
-Append attempts so retrying partial sends cannot erase prior evidence. The alert job checks both clocks every 15
-minutes. Refuse a future awareness time or closing an incident before required evidence is complete with
+Append attempts so retrying partial sends cannot erase prior evidence. Alerts are delayed `job.Queue` tasks scheduled
+when a notice is created, at its due time minus 4 hours and at its due time; each checks the notice when it runs, and
+the nightly `reconcile` run re-schedules any task found missing. Refuse a future awareness time or closing an incident before required evidence is complete with
 `invalid-transition`.
 
-Due-soon job (07:00 Asia/Jakarta, FR-023). Support grants and their expiry are `access`'s ([spec 0005](0005-roles-and-permissions.md)).
+Due-soon step `privacy.requests_due` (in 0002's `reconcile` job, from v0.2.x, FR-023). Support grants and their expiry are `access`'s ([spec 0005](0005-roles-and-permissions.md)).
 
 ## Threat model
 
@@ -1527,27 +1535,27 @@ Given "given" on 2027-01-05 and "withdrawn" on 2027-02-10 for `guardian_email`, 
 
 ### AC-018: C4 tenancy: consent and requests stay in their unit
 
-Covers: FR-019, FR-021
-Given consent and a request recorded in the TK, when an MTs operator lists consent decisions and requests with a forged
-TK `X-Unit-ID`, then 403 `no-membership`; with the MTs header, the TK rows are absent.
+Covers: FR-019
+Given consent recorded in the TK, when an MTs operator lists consent decisions with a forged TK `X-Unit-ID`, then 403
+`no-membership`; with the MTs header, the TK rows are absent.
 
-### AC-019: C1 happy path: a request gets its due time
+### AC-019: C1 happy path: a request gets its due time (Release v0.2.x)
 
 Covers: FR-021
 Given the response period 72 hours, when an operator records an access request received 2027-01-11 09:00 WIB after
 seeing the guardian's identity card, then `dueAt` is 2027-01-14 09:00 WIB and status `received`; a received time 8
 days ago is 422 `validation-failed`; an unknown subject is `subject-not-found`.
 
-### AC-020: C3 permission: only the principal refuses a request
+### AC-020: C3 permission: only the principal refuses a request (Release v0.2.x)
 
 Covers: FR-022
 Given a request in progress, when an operator calls refuse, then 403 `forbidden`; when the principal refuses with a
 reason, then 200 `refused` with a transition row; completing a refused request is 409 `invalid-transition`.
 
-### AC-021: C8 notice: due requests reach the principal
+### AC-021: C8 notice: due requests reach the principal (Release v0.2.x)
 
 Covers: FR-023, UX-004
-Given one request due in 30 hours, one overdue and one completed, when the 07:00 job runs, then two
+Given one request due in 30 hours, one overdue and one completed, when the `privacy.requests_due` step runs, then two
 `privacy.request_due_soon` events publish (one overdue); the list shows "Jatuh tempo dalam 30 jam" and "Terlambat"
 as text.
 
@@ -1607,23 +1615,24 @@ Given a held signed slip and a temporary export, when the link expires and the u
 
 ## Stories
 
-| Story    | Title                                                                                                 | Delivers                                     | Depends on            | Size |
-| -------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------- | --------------------- | ---- |
-| ST-08.0  | Contract: audit and privacy operations (501 stubs), regenerated clients                               | Contract                                     | —                     | S    |
-| ST-08.1  | Backend: hash-chained audit trail (`append_entry`, `Record`, `tenancy.ActorFrom`)                     | AC-001–AC-004, AC-025 (audit part), AC-028   | ST-08.0               | L    |
-| ST-08.4  | Backend: daily digest and nightly verification jobs                                                   | AC-005–AC-007                                | ST-08.1, ST-08.5      | M    |
-| ST-08.5  | Ops: write-once bucket with retention lock and a write-only credential (infra change, needs approval) | prerequisite for AC-005                      | —                     | S    |
-| ST-08.2  | Backend: sensitive-read log and its list                                                              | AC-008, AC-009, AC-011                       | ST-08.0               | M    |
-| ST-08.6  | Backend: audit viewer queries, export job, chain status                                               | AC-010, AC-012–AC-014                        | ST-08.1               | M    |
-| ST-08.7  | Web: audit screen, chain status and export                                                            | AC-010, AC-013 (web parts)                   | ST-08.0               | M    |
-| ST-08.3  | Backend: privacy notices, consent purposes and decisions, `HasConsent`                                | AC-015–AC-018, AC-025 (privacy part), AC-027 | ST-08.0, ST-08.1      | M    |
-| ST-08.8  | Backend: data subject requests with due times and the due-soon job                                    | AC-019–AC-021                                | ST-08.0, ST-08.1      | M    |
-| ST-08.9  | Backend: consume support grant events, `support` read purpose                                         | AC-022 (privacy part)                        | ST-08.2, 0005 ST-04.7 | S    |
-| ST-08.10 | Backend: incidents, notices and alert job                                                             | AC-023, AC-024, AC-029                       | ST-08.0               | M    |
-| ST-08.11 | Web: consent and request screens, support-read marks                                                  | AC-016, AC-021, AC-022, AC-026 (web parts)   | ST-08.0               | L    |
-| ST-08.12 | Web: console notices, purposes and incidents (apps/frontend/admin)                                    | AC-015, AC-023, AC-026 (console parts)       | ST-08.0               | M    |
-
-| ST-08.13 | Ops: approved archival schedule, holds and offboarding evidence | AC-030 | ST-08.1, 0002 | M |
+| Story    | Title                                                                                                 | Delivers                                     | Depends on            | Release | Size |
+| -------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------- | --------------------- | ------- | ---- |
+| ST-08.0  | Contract: audit and privacy operations (501 stubs), regenerated clients                               | Contract                                     | —                     | v0.1.0  | S    |
+| ST-08.1  | Backend: hash-chained audit trail (`append_entry`, `Record`, `tenancy.ActorFrom`)                     | AC-001–AC-004, AC-025 (audit part), AC-028   | ST-08.0               | v0.1.0  | L    |
+| ST-08.4  | Backend: digest and verification steps of the nightly job, retry task                                 | AC-005–AC-007                                | ST-08.1, ST-08.5      | v0.1.0  | M    |
+| ST-08.5  | Ops: write-once bucket with retention lock and a write-only credential (infra change, needs approval) | prerequisite for AC-005                      | —                     | v0.1.0  | S    |
+| ST-08.2  | Backend: sensitive-read recording (`RecordRead`)                                                      | AC-008, AC-009                               | ST-08.0               | v0.1.0  | M    |
+| ST-08.6  | Backend: audit viewer queries, export job, chain status                                               | AC-010, AC-012–AC-014                        | ST-08.1               | v0.1.0  | M    |
+| ST-08.7  | Web: audit screen, chain status and export                                                            | AC-010, AC-013 (web parts)                   | ST-08.0               | v0.1.0  | M    |
+| ST-08.3  | Backend: privacy notices, consent purposes and decisions, `HasConsent`                                | AC-015–AC-018, AC-025 (privacy part), AC-027 | ST-08.0, ST-08.1      | v0.1.0  | M    |
+| ST-08.8  | Backend: data subject requests with due times and the due-soon step                                   | AC-019–AC-021                                | ST-08.0, ST-08.1      | v0.2.x  | M    |
+| ST-08.9  | Backend: consume support grant events, `support` read purpose                                         | AC-022 (privacy part)                        | ST-08.2, 0005 ST-04.7 | v0.1.0  | S    |
+| ST-08.10 | Backend: incidents, notices and alert tasks                                                           | AC-023, AC-024, AC-029                       | ST-08.0               | v0.1.0  | M    |
+| ST-08.11 | Web: consent screens, support-read marks                                                              | AC-016, AC-022, AC-026 (web parts)           | ST-08.0               | v0.1.0  | L    |
+| ST-08.12 | Web: console notices, purposes and incidents (apps/frontend/admin)                                    | AC-015, AC-023, AC-026 (console parts)       | ST-08.0               | v0.1.0  | M    |
+| ST-08.13 | Ops: approved archival schedule, holds and offboarding evidence                                       | AC-030                                       | ST-08.1               | v0.1.0  | M    |
+| ST-08.14 | Backend and web: sensitive-read list for the principal                                                | AC-011                                       | ST-08.2               | v0.2.x  | S    |
+| ST-08.15 | Web: data subject request screens                                                                     | AC-021 (web part)                            | ST-08.8               | v0.2.x  | M    |
 
 ## Rollout
 
@@ -1636,24 +1645,24 @@ Given a held signed slip and a temporary export, when the link expires and the u
 
 ## Open Questions
 
-- [NON-BLOCKING] Retention period for audit entries, read entries and the digest lock (NFR-003)? A compliance-mode lock
+- [NON-BLOCKING] OQ-1: Retention period for audit entries, read entries and the digest lock (NFR-003)? A compliance-mode lock
   cannot be shortened once set, so the production bucket waits for this answer. Build and staging use 1 day.
-- [NON-BLOCKING] Statutory response periods per request type and the statutory breach notice deadlines to data subjects
+- [NON-BLOCKING] OQ-2: Statutory response periods per request type and the statutory breach notice deadlines to data subjects
   and the authority under UU PDP and its implementing regulation: confirm with counsel. Default assumed: 72 hours
   internal target for every request type; breach notices other than the foundation's have no computed due time.
-- [NON-BLOCKING] Do the request types cover every data subject right UU PDP grants? Default assumed: the seven types in
+- [NON-BLOCKING] OQ-3: Do the request types cover every data subject right UU PDP grants? Default assumed: the seven types in
   the schema, `other` for the rest.
-- [NON-BLOCKING] How does deletion interact with savings records the school must keep? Default assumed: ledger and
+- [NON-BLOCKING] OQ-4: How does deletion interact with savings records the school must keep? Default assumed: ledger and
   audit entries stay (BR-006); the outcome note cites the retention reason.
-- [NON-BLOCKING] Which consent purposes does the Pilot need? Default assumed: `guardian_email` (receipts and notices by
+- [NON-BLOCKING] OQ-5: Which consent purposes does the Pilot need? Default assumed: `guardian_email` (receipts and notices by
   email, 0001 ST-13.4); data processing for the school's own records relies on the foundation's agreement, not consent.
-- [NON-BLOCKING] Should consent be one decision per foundation rather than per unit? Default assumed: per unit.
+- [NON-BLOCKING] OQ-6: Should consent be one decision per foundation rather than per unit? Default assumed: per unit.
 
-- [NON-BLOCKING] Confirm with each controller the statutory institution and accepted delivery channel, public notice criteria, and the applicable archival schedule and disposal authority. Record these decisions before the relevant workflow operates.
+- [NON-BLOCKING] OQ-7: Confirm with each controller the statutory institution and accepted delivery channel, public notice criteria, and the applicable archival schedule and disposal authority. Record these decisions before the relevant workflow operates.
 
-- [NON-BLOCKING] The v0.4.0 digital-card spec (0026) owns photo purpose, applicable child consent, original and rendered-file retention, outstanding download revocation and printed-card handling. Direct child-facing access will assess applicable safeguards in its release.
+- [NON-BLOCKING] OQ-8: The v0.4.0 digital-card spec (0026) owns photo purpose, applicable child consent, original and rendered-file retention, outstanding download revocation and printed-card handling. Direct child-facing access will assess applicable safeguards in its release.
 
-- [NON-BLOCKING] Confirm how the controller records the legally applicable awareness trigger if it differs from the operational clock defined here. Escalate earlier if required.
+- [NON-BLOCKING] OQ-9: Confirm how the controller records the legally applicable awareness trigger if it differs from the operational clock defined here. Escalate earlier if required.
 
 - [NON-BLOCKING] Release v0.3.0, for 0017. The pre-tenant audit and processing acceptance contracts are built with spec 0017.
 - [NON-BLOCKING] Release v0.3.0, for 0018. The commercial audit scope contracts are built with spec 0018.
@@ -1675,3 +1684,9 @@ Given a held signed slip and a temporary export, when the link expires and the u
 - 5 December 2026: declared full data layouts (typed audit and privacy tables, incident dispatch evidence, retention versions, holds and dispositions).
 
 - 6 December 2026: declared contracts requested by later specs (0017, 0018, 0019, 0021, 0022, 0023, 0024, 0025).
+
+- 2026-12-07: Pilot cut: the sensitive-read list (FR-013, `listSensitiveReads`, AC-011, ST-08.14) and data subject requests (FR-021–FR-023, AC-019–AC-021, ST-08.8, ST-08.15) move to Release v0.2.x; recording sensitive reads stays in v0.1.0 so no read goes unlogged at go-live.
+- 2026-12-07: [ADR 0020](../adrs/0020-cut-the-pilot-scope-and-settle-spec-conflicts.md) Scheduler jobs: the digest and verification jobs became the `audit.digest` and `audit.verify` steps of 0002's `reconcile` job; retries and breach alerts are delayed worker tasks; the due-soon job became the `privacy.requests_due` step.
+- 2026-12-07: the `Cursor` pattern is quoted so the schema block parses; ST-08.13 joined the stories table so it delivers AC-030.
+- 2026-12-07: ADR 0020 Depends on: Depends on lists only build-first specs; 0015 moved to Integrates with. ADR 0020 Event payloads: event payloads in snake_case.
+- 2026-12-07: Summary for approval and the stories' Release column added.

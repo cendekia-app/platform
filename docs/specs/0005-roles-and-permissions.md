@@ -6,8 +6,32 @@ Lane: 3
 Release: v0.1.0
 Epics: EP-04
 Modules: access, kernel/tenancy, kernel/app (permission middleware), apps/frontend/web
-Depends on: 0003 (AccountID subject), 0004 (units, foundation scope), 0007 (staff, class groups, homeroom assignments), 0009 (audit)
-Updated: 2026-12-05
+Depends on: 0002 (kernel, nightly steps), 0003 (AccountID subject), 0004 (units, foundation scope)
+Integrates with: 0007 (staff, class groups, homeroom assignments for the class relation), 0009 (audit), 0001 and 0006–0016 (the permissions their operations declare)
+Updated: 2026-12-07
+
+## Summary for approval
+
+- **Decides:** the six Pilot school roles (operator, treasurer, teller, homeroom teacher, principal, foundation board)
+  plus console staff, each with the permissions in the role × permission matrix, which wins any conflict with another
+  spec. Every operation declares exactly one permission and the server refuses to start otherwise. Relations narrow a
+  permission: a homeroom teacher reaches only the class they lead on that day; custody records belong to their holder.
+  A record outside the caller's relation is `not-found`. The maker of a record is never its checker: one shared error,
+  `422 same-person-refused` "Persetujuan harus oleh orang lain", for every spec. In the Pilot each module keeps its own
+  maker-checker on that one rule (refusal plus audit); the shared approvals engine and inbox arrive with 0027 in
+  v0.4.0. The board reads every unit and writes nothing; console staff reach a unit only under the principal's
+  time-boxed support grant, never for money.
+- **Leaves to later releases:** the guardian relation (FR-010, ST-04.10, v0.4.0); custom roles; the matrix rows
+  marked Release v0.2.x or v0.3.0 and every row of Later-release grants (ST-04.11 to ST-04.13), which are listed so the
+  catalogue stays whole and are not part of Pilot approval.
+- **Assumed defaults a reviewer may strike:** OQ-1 support grants of 1–72 hours and onboarding grants up to 14 days;
+  OQ-2 the board reads student detail, logged, never reveals NIK; OQ-3 a second principal-role holder is needed before
+  money settings change in a one-principal unit; OQ-4 only the operator sets guardian PINs.
+- **Risks:** one person holding several roles in a small unit (separation is checked per record, not by role); a
+  support grant misused (time-boxed, audited, never money); a stale cache granting a revoked role for up to 60 seconds
+  on reads (writes always re-check).
+- **Release split:** ST-04.0 to ST-04.9 are v0.1.0; ST-04.11 is v0.3.0; ST-04.10 and ST-04.12 are v0.4.0; ST-04.13 is
+  v0.5.0.
 
 ## Objective
 
@@ -81,6 +105,12 @@ action a role cannot perform.
 - FR-025: When a refusal for permission, relation or separation of duties happens on a write, the system shall record an audit entry of the attempt with actor, role, unit, permission and target. (roadmap ST-04.3 C7)
 - FR-026: When a membership, role, board grant or support grant is created, changed, revoked or expires, the system shall record an audit entry with old → new values in the same transaction. (roadmap ST-04.1 C7, ST-04.2 C7)
 
+Approvals in the Pilot: each module keeps its own maker-checker (0001 corrections, 0010 money settings, 0013 purposes
+and withdrawal authorization, 0016 opening balances) on one shared rule: FR-024's same-person refusal with
+`422 same-person-refused` and an audit entry of every refusal (FR-025). There is no shared approvals engine or
+approvals inbox in v0.1.0 to v0.2.x; both arrive with 0027 (search and task inbox) in v0.4.0, which then reads the
+modules' pending requests instead of replacing their rules.
+
 ### Menus
 
 - FR-027: When the web app renders navigation and actions, the system shall show only entries whose permission the caller holds in the current unit. (roadmap ST-04.1 C3)
@@ -127,210 +157,213 @@ authority. Those fields require a unit operator acting for the school (0007/FR-0
 Relations: **class** = FR-007; **custody** = FR-009 (own holder or creator); **holder-not** = allowed except on a
 record the caller holds or made (FR-024).
 
-| Permission                           | Spec | op  | tre | tel | hrt | pri | brd | con | Relation and notes                                           |
-| ------------------------------------ | ---- | --- | --- | --- | --- | --- | --- | --- | ------------------------------------------------------------ |
-| `auth.invitation.read`               | 0003 | Y   | —   | —   | —   | Y   | —   | sW  |                                                              |
-| `auth.invitation.create`             | 0003 | Y   | —   | —   | —   | Y   | —   | sW  | onboarding: first operator                                   |
-| `auth.invitation.resend`             | 0003 | Y   | —   | —   | —   | Y   | —   | sW  |                                                              |
-| `auth.invitation.revoke`             | 0003 | Y   | —   | —   | —   | Y   | —   | sW  |                                                              |
-| `auth.account.read`                  | 0003 | Y   | —   | —   | —   | Y   | —   | sR  |                                                              |
-| `auth.account.deactivate`            | 0003 | Y   | —   | —   | —   | Y   | —   | —   | not own account                                              |
-| `auth.account.reactivate`            | 0003 | Y   | —   | —   | —   | Y   | —   | —   | not own account                                              |
-| `auth.account.reset`                 | 0003 | Y   | —   | —   | —   | Y   | —   | —   | not own account                                              |
-| `auth.board_invitation.read`         | 0003 | —   | —   | —   | —   | —   | —   | C   |                                                              |
-| `auth.board_invitation.create`       | 0003 | —   | —   | —   | —   | —   | —   | C   |                                                              |
-| `auth.board_invitation.revoke`       | 0003 | —   | —   | —   | —   | —   | —   | C   |                                                              |
-| `auth.me.read`                       | 0003 | —   | —   | —   | —   | —   | —   | —   | implicit for authenticated callers as defined by 0003        |
-| `auth.invitation.accept`             | 0003 | —   | —   | —   | —   | —   | —   | —   | implicit with a session and valid invitation                 |
-| `auth.invitation.inspect`            | 0003 | —   | —   | —   | —   | —   | —   | —   | public with a valid invitation token                         |
-| `auth.invitation.expire`             | 0003 | —   | —   | —   | —   | —   | —   | —   | system job only                                              |
-| `org.unit.read`                      | 0004 | Y   | Y   | Y   | Y   | Y   | Y   | sR  |                                                              |
-| `org.unit.update`                    | 0004 | Y   | —   | —   | —   | —   | —   | sW  |                                                              |
-| `org.official.read`                  | 0004 | Y   | Y   | Y   | Y   | Y   | Y   | sR  |                                                              |
-| `org.official.create`                | 0004 | Y   | —   | —   | —   | —   | —   | sW  |                                                              |
-| `org.official.update`                | 0004 | Y   | —   | —   | —   | —   | —   | sW  |                                                              |
-| `org.official.cancel`                | 0004 | Y   | —   | —   | —   | —   | —   | sW  |                                                              |
-| `org.foundation_unit.read`           | 0004 | Y   | Y   | Y   | Y   | Y   | Y   | —   | foundation scope                                             |
-| `org.foundation.read`                | 0004 | —   | —   | —   | —   | —   | —   | C   |                                                              |
-| `org.foundation.create`              | 0004 | —   | —   | —   | —   | —   | —   | C   |                                                              |
-| `org.foundation.update`              | 0004 | —   | —   | —   | —   | —   | —   | C   |                                                              |
-| `org.institution.read`               | 0004 | —   | —   | —   | —   | —   | —   | C   |                                                              |
-| `org.institution.create`             | 0004 | —   | —   | —   | —   | —   | —   | C   |                                                              |
-| `org.institution.update`             | 0004 | —   | —   | —   | —   | —   | —   | C   |                                                              |
-| `org.unit.list`                      | 0004 | —   | —   | —   | —   | —   | —   | C   |                                                              |
-| `org.unit.create`                    | 0004 | —   | —   | —   | —   | —   | —   | C   |                                                              |
-| `org.unit_identity.update`           | 0004 | —   | —   | —   | —   | —   | —   | C   |                                                              |
-| `org.unit.move`                      | 0004 | —   | —   | —   | —   | —   | —   | C   |                                                              |
-| `org.level.read`                     | 0004 | Y   | Y   | Y   | Y   | Y   | Y   | C   | every signed-in account, even without membership             |
-| `org.me.read`                        | 0004 | Y   | Y   | Y   | Y   | Y   | Y   | C   | every signed-in account. Lists only own units                |
-| `document.upload.create`             | 0004 | Y   | —   | —   | —   | —   | —   | sW  | per purpose, see 0004                                        |
-| `access.role.read`                   | 0005 | Y   | —   | —   | —   | Y   | —   | sR  |                                                              |
-| `access.membership.read`             | 0005 | Y   | —   | —   | —   | Y   | Y   | sR  |                                                              |
-| `access.membership.create`           | 0005 | Y   | —   | —   | —   | Y   | —   | sW  | FR-013 grantable roles                                       |
-| `access.membership.update`           | 0005 | Y   | —   | —   | —   | Y   | —   | sW  | not own (FR-014)                                             |
-| `access.membership.revoke`           | 0005 | Y   | —   | —   | —   | Y   | —   | sW  | not own (FR-014)                                             |
-| `access.me.read`                     | 0005 | —   | —   | —   | —   | —   | —   | —   | implicit for the caller’s own access summary                 |
-| `access.support_grant.read`          | 0005 | Y   | —   | —   | —   | Y   | Y   | sR  |                                                              |
-| `access.support_grant.create`        | 0005 | —   | —   | —   | —   | Y   | —   | —   |                                                              |
-| `access.support_grant.revoke`        | 0005 | Y   | —   | —   | —   | Y   | —   | —   |                                                              |
-| `access.onboarding_grant.create`     | 0005 | —   | —   | —   | —   | —   | —   | C   | FR-022                                                       |
-| `access.board_member.read`           | 0005 | —   | —   | —   | —   | —   | —   | C   |                                                              |
-| `access.board_member.revoke`         | 0005 | —   | —   | —   | —   | —   | —   | C   |                                                              |
-| `entitlement.module.read`            | 0006 | Y   | Y   | Y   | Y   | Y   | Y   | sR  |                                                              |
-| `entitlement.quota.read`             | 0006 | Y   | —   | —   | —   | Y   | Y   | sR  |                                                              |
-| `entitlement.unit_flag.read`         | 0006 | Y   | Y   | Y   | Y   | Y   | Y   | sR  |                                                              |
-| `entitlement.agreement.read`         | 0006 | —   | —   | —   | —   | —   | —   | C   |                                                              |
-| `entitlement.agreement.create`       | 0006 | —   | —   | —   | —   | —   | —   | C   |                                                              |
-| `entitlement.agreement.update`       | 0006 | —   | —   | —   | —   | —   | —   | C   |                                                              |
-| `entitlement.activation.read`        | 0006 | —   | —   | —   | —   | —   | —   | C   |                                                              |
-| `entitlement.activation.create`      | 0006 | —   | —   | —   | —   | —   | —   | C   |                                                              |
-| `entitlement.activation.update`      | 0006 | —   | —   | —   | —   | —   | —   | C   |                                                              |
-| `entitlement.flag.read`              | 0006 | —   | —   | —   | —   | —   | —   | C   |                                                              |
-| `entitlement.flag.update`            | 0006 | —   | —   | —   | —   | —   | —   | C   |                                                              |
-| `roster.school_year.read`            | 0007 | Y   | Y   | Y   | Y   | Y   | Y   | sR  |                                                              |
-| `roster.school_year.create`          | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                              |
-| `roster.school_year.update`          | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                              |
-| `roster.school_year.activate`        | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                              |
-| `roster.grade_level.read`            | 0007 | Y   | Y   | Y   | Y   | Y   | Y   | sR  |                                                              |
-| `roster.grade_level.create`          | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                              |
-| `roster.grade_level.update`          | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                              |
-| `roster.grade_level.archive`         | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                              |
-| `roster.class_group.read`            | 0007 | Y   | Y   | Y   | own | Y   | Y   | sR  | class                                                        |
-| `roster.class_group.create`          | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                              |
-| `roster.class_group.update`          | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                              |
-| `roster.class_group.assign_homeroom` | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                              |
-| `roster.class_group.archive`         | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                              |
-| `roster.enrolment.read`              | 0007 | Y   | Y   | Y   | own | Y   | Y   | sR  | class                                                        |
-| `roster.enrolment.create`            | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                              |
-| `roster.enrolment.move`              | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                              |
-| `roster.enrolment.cancel`            | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                              |
-| `people.student.list`                | 0007 | Y   | Y   | Y   | —   | Y   | Y   | sR  | homeroom lists via enrolments                                |
-| `people.student.read`                | 0007 | Y   | Y   | Y   | own | Y   | Y   | sR  | class                                                        |
-| `people.student.reveal`              | 0007 | Y   | —   | —   | —   | Y   | —   | —   | NIK; never board or console                                  |
-| `people.student.create`              | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                              |
-| `people.student.update`              | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                              |
-| `people.student.transfer`            | 0007 | Y   | —   | —   | —   | —   | —   | —   |                                                              |
-| `people.student.graduate`            | 0007 | Y   | —   | —   | —   | —   | —   | —   |                                                              |
-| `people.student.withdraw`            | 0007 | Y   | —   | —   | —   | —   | —   | —   |                                                              |
-| `people.student.reinstate`           | 0007 | —   | —   | —   | —   | Y   | —   | —   |                                                              |
-| `people.transfer.read`               | 0007 | Y   | —   | —   | —   | Y   | Y   | —   |                                                              |
-| `people.transfer.accept`             | 0007 | Y   | —   | —   | —   | —   | —   | —   |                                                              |
-| `people.transfer.decline`            | 0007 | Y   | —   | —   | —   | —   | —   | —   |                                                              |
-| `people.guardian.list`               | 0007 | Y   | Y   | —   | —   | Y   | Y   | sR  |                                                              |
-| `people.guardian.read`               | 0007 | Y   | Y   | Y   | own | Y   | Y   | sR  | class (guardians of own students)                            |
-| `people.guardian.create`             | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                              |
-| `people.guardian.update`             | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                              |
-| `people.guardian.match`              | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                              |
-| `people.guardian.set_pin`            | 0007 | Y   | —   | —   | —   | —   | —   | —   | in person only                                               |
-| `people.guardian.reset_pin`          | 0007 | Y   | —   | —   | —   | Y   | —   | —   | in person only                                               |
-| `people.guardian_link.create`        | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                              |
-| `people.guardian_link.update`        | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                              |
-| `people.guardian_link.end`           | 0007 | Y   | —   | —   | —   | —   | —   | —   |                                                              |
-| `people.staff.list`                  | 0007 | Y   | —   | —   | —   | Y   | Y   | sR  |                                                              |
-| `people.staff.read`                  | 0007 | Y   | —   | —   | —   | Y   | Y   | sR  |                                                              |
-| `people.staff.create`                | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                              |
-| `people.staff.update`                | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                              |
-| `people.staff.match`                 | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                              |
-| `people.staff_assignment.create`     | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                              |
-| `people.staff_assignment.update`     | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                              |
-| `people.staff_assignment.end`        | 0007 | Y   | —   | —   | —   | —   | —   | —   |                                                              |
-| `importer.template.read`             | 0008 | Y   | —   | —   | —   | —   | —   | sR  |                                                              |
-| `importer.import.create`             | 0008 | Y   | —   | —   | —   | —   | —   | sW  | upload, validate, preview                                    |
-| `importer.import.read`               | 0008 | Y   | —   | —   | —   | Y   | —   | sR  |                                                              |
-| `importer.import.commit`             | 0008 | Y   | —   | —   | —   | —   | —   | sW  |                                                              |
-| `importer.export.create`             | 0008 | Y   | Y   | —   | own | Y   | Y   | —   | rows limited to what the role reads                          |
-| `importer.export.read`               | 0008 | Y   | Y   | —   | own | Y   | Y   | —   | own exports                                                  |
-| `audit.entry.read`                   | 0009 | —   | —   | —   | —   | Y   | Y   | sR  |                                                              |
-| `audit.entry.export`                 | 0009 | —   | —   | —   | —   | Y   | —   | —   |                                                              |
-| `audit.sensitive_read.read`          | 0009 | —   | —   | —   | —   | Y   | —   | —   |                                                              |
-| `audit.platform_entry.read`          | 0009 | —   | —   | —   | —   | —   | —   | C   |                                                              |
-| `privacy.notice.read`                | 0009 | Y   | Y   | Y   | Y   | Y   | Y   | sR  |                                                              |
-| `privacy.consent.read`               | 0009 | Y   | —   | —   | —   | Y   | —   | —   |                                                              |
-| `privacy.consent.record`             | 0009 | Y   | —   | —   | —   | Y   | —   | —   |                                                              |
-| `privacy.request.read`               | 0009 | Y   | —   | —   | —   | Y   | —   | —   |                                                              |
-| `privacy.request.create`             | 0009 | Y   | —   | —   | —   | Y   | —   | —   |                                                              |
-| `privacy.request.update`             | 0009 | Y   | —   | —   | —   | Y   | —   | —   |                                                              |
-| `privacy.incident.manage`            | 0009 | —   | —   | —   | —   | —   | —   | C   |                                                              |
-| `privacy.notice.manage`              | 0009 | —   | —   | —   | —   | —   | —   | C   |                                                              |
-| `privacy.purpose.manage`             | 0009 | —   | —   | —   | —   | —   | —   | C   |                                                              |
-| `privacy.request.refuse`             | 0009 | —   | —   | —   | —   | Y   | —   | —   |                                                              |
-| `setting.policy.read`                | 0010 | Y   | Y   | Y   | Y   | Y   | Y   | sR  |                                                              |
-| `setting.policy.propose`             | 0010 | Y   | —   | —   | —   | Y   | —   | sW  | maker                                                        |
-| `setting.policy.approve`             | 0010 | —   | —   | —   | —   | Y   | —   | —   | holder-not (checker)                                         |
-| `setting.numbering.read`             | 0010 | Y   | Y   | —   | —   | Y   | —   | —   |                                                              |
-| `setting.numbering.update`           | 0010 | Y   | —   | —   | —   | —   | —   | sW  |                                                              |
-| `setting.custom_field.read`          | 0010 | Y   | Y   | Y   | Y   | Y   | Y   | sR  |                                                              |
-| `setting.custom_field.create`        | 0010 | Y   | —   | —   | —   | —   | —   | sW  |                                                              |
-| `setting.custom_field.update`        | 0010 | Y   | —   | —   | —   | —   | —   | sW  |                                                              |
-| `finance.account.read`               | 0001 | —   | Y   | Y   | own | Y   | Y   | sR  | class                                                        |
-| `finance.account.update_status`      | 0001 | —   | Y   | —   | —   | Y   | —   | —   | treasurer freezes or closes. Principal freezes or unfreezes. |
-| `finance.passbook.read`              | 0001 | —   | Y   | Y   | own | Y   | —   | —   | class                                                        |
-| `finance.card.read`                  | 0001 | —   | Y   | Y   | —   | —   | —   | —   | QR scan                                                      |
-| `finance.savings_card.block`         | 0001 | Y   | Y   | —   | —   | —   | —   | —   |                                                              |
-| `finance.deposit.create`             | 0001 | —   | Y   | Y   | own | —   | —   | —   | class (collective); teller any student                       |
-| `finance.deposit.read`               | 0001 | —   | Y   | own | own | Y   | Y   | sR  | tel: custody; hrt: class                                     |
-| `finance.receipt.read`               | 0001 | —   | Y   | Y   | own | Y   | —   | —   | class                                                        |
-| `finance.regional_check.read`        | 0001 | —   | —   | —   | —   | Y   | Y   | C   |                                                              |
-| `finance.regional_check.create`      | 0001 | —   | —   | —   | —   | —   | —   | C   |                                                              |
-| `finance.reconciliation.read`        | 0011 | —   | Y   | —   | —   | Y   | Y   | —   |                                                              |
-| `finance.reconciliation_run.read`    | 0011 | —   | —   | —   | —   | —   | —   | C   |                                                              |
-| `finance.business_day.read`          | 0012 | Y   | Y   | Y   | Y   | Y   | Y   | —   |                                                              |
-| `finance.custody.read`               | 0012 | —   | Y   | own | own | Y   | Y   | —   | custody                                                      |
-| `finance.bank_account.create`        | 0012 | —   | —   | —   | —   | Y   | —   | —   |                                                              |
-| `finance.handover.create`            | 0012 | —   | Y   | own | own | —   | —   | —   | custody                                                      |
-| `finance.handover.read`              | 0012 | —   | Y   | own | own | Y   | Y   | —   | custody                                                      |
-| `finance.handover.count`             | 0012 | —   | Y   | —   | —   | Y   | —   | —   | holder-not                                                   |
-| `finance.handover.correct`           | 0012 | —   | —   | own | own | —   | —   | —   | holder only                                                  |
-| `finance.handover.resolve`           | 0012 | —   | Y   | —   | —   | Y   | —   | —   | holder-not                                                   |
-| `finance.handover.cancel`            | 0012 | —   | Y   | own | own | —   | —   | —   | custody                                                      |
-| `finance.cash_difference.read`       | 0012 | —   | Y   | own | own | Y   | Y   | —   | custody                                                      |
-| `finance.shortage.settle`            | 0012 | —   | Y   | —   | —   | —   | —   | —   |                                                              |
-| `finance.cash_transfer.create`       | 0012 | —   | Y   | —   | —   | —   | —   | —   |                                                              |
-| `finance.cash_transfer.read`         | 0012 | —   | Y   | —   | —   | Y   | Y   | —   |                                                              |
-| `finance.day_close.create`           | 0012 | —   | Y   | —   | —   | —   | —   | —   |                                                              |
-| `finance.day_close.lock`             | 0012 | —   | Y   | —   | —   | —   | —   | —   |                                                              |
-| `finance.day_close.read`             | 0012 | —   | Y   | —   | —   | Y   | Y   | —   |                                                              |
-| `finance.task.read`                  | 0012 | —   | Y   | —   | —   | Y   | —   | —   | tasks the caller can act on                                  |
-| `finance.purpose.read`               | 0013 | Y   | Y   | Y   | Y   | Y   | Y   | —   |                                                              |
-| `finance.purpose.propose`            | 0013 | Y   | —   | —   | —   | —   | —   | —   | maker; also proposes deactivation                            |
-| `finance.purpose.approve`            | 0013 | —   | —   | —   | —   | Y   | —   | —   | holder-not (checker)                                         |
-| `finance.deduction.read`             | 0013 | —   | Y   | Y   | own | Y   | Y   | —   | class                                                        |
-| `finance.deduction.create`           | 0013 | —   | Y   | —   | —   | —   | —   | —   | maker; one student or a class                                |
-| `finance.deduction.cancel`           | 0013 | —   | Y   | —   | —   | Y   | —   | —   |                                                              |
-| `finance.withdrawal.read`            | 0013 | —   | Y   | Y   | own | Y   | Y   | —   | Homeroom: own class                                          |
-| `finance.withdrawal.create`          | 0013 | —   | Y   | Y   | —   | —   | —   | —   | maker                                                        |
-| `finance.withdrawal.approve`         | 0013 | —   | Y   | Y   | —   | —   | —   | —   | desk permission. Guardian decides. Requester excluded        |
-| `finance.correction.read`            | 0001 | —   | Y   | —   | own | Y   | Y   | —   | Homeroom: own class                                          |
-| `finance.correction.create`          | 0001 | —   | Y   | —   | own | —   | —   | —   | maker. Homeroom: own class                                   |
-| `finance.correction.approve`         | 0001 | —   | —   | —   | —   | Y   | —   | —   | holder-not                                                   |
-| `finance.report.read`                | 0014 | —   | Y   | —   | own | Y   | Y   | —   | class                                                        |
-| `finance.report.export`              | 0014 | —   | Y   | —   | —   | Y   | Y   | —   |                                                              |
-| `finance.foundation_report.read`     | 0014 | —   | —   | —   | —   | —   | Y   | —   | foundation scope                                             |
-| `finance.fraud_report.read`          | 0014 | —   | —   | —   | —   | Y   | Y   | —   |                                                              |
-| `finance.account.create`             | 0001 | —   | Y   | —   | —   | —   | —   | —   | manual account opening                                       |
-| `finance.savings_card.create`        | 0001 | —   | Y   | —   | —   | —   | —   | —   |                                                              |
-| `finance.deposit_suggestion.read`    | 0001 | —   | Y   | Y   | own | —   | —   | —   | class                                                        |
-| `finance.withdrawal.cancel`          | 0013 | —   | Y   | own | —   | —   | —   | —   | Teller: own request                                          |
-| `finance.deduction.approve`          | 0013 | —   | Y   | Y   | —   | —   | —   | —   | desk permission. Guardian decides. Requester excluded        |
-| `finance.purpose_payment.approve`    | 0013 | —   | —   | —   | —   | Y   | —   | —   | holder-not                                                   |
-| `finance.purpose_payment.create`     | 0013 | —   | Y   | —   | —   | —   | —   | —   |                                                              |
-| `finance.purpose_payment.read`       | 0013 | —   | Y   | —   | —   | Y   | Y   | —   |                                                              |
-| `finance.weekly_report.read`         | 0014 | —   | —   | —   | —   | Y   | —   | —   |                                                              |
-| `finance.pilot_metrics.read`         | 0016 | —   | —   | —   | —   | —   | —   | C   |                                                              |
-| `notify.delivery.read`               | 0015 | Y   | —   | —   | —   | Y   | —   | C   | bounces on staff records                                     |
-| `notify.notification.read`           | 0015 | own | own | own | own | own | own | —   | own items for staff                                          |
-| `notify.notification.update`         | 0015 | own | own | own | own | own | own | —   | own items for staff                                          |
-| `notify.delivery.retry`              | 0015 | Y   | —   | —   | —   | —   | —   | —   |                                                              |
-| `importer.completeness.read`         | 0008 | Y   | —   | —   | —   | Y   | Y   | —   | console accesses counts through 0016                         |
-| `billing.activation_record.create`   | 0016 | —   | —   | —   | —   | —   | —   | C   |                                                              |
-| `billing.activation_record.read`     | 0016 | —   | —   | —   | —   | —   | —   | C   |                                                              |
-| `billing.client_report.create`       | 0016 | —   | —   | —   | —   | —   | —   | C   |                                                              |
-| `billing.client_report.read`         | 0016 | —   | —   | —   | —   | —   | —   | C   |                                                              |
-| `billing.client_report.update`       | 0016 | —   | —   | —   | —   | —   | —   | C   |                                                              |
-| `billing.support_ticket.create`      | 0002 | —   | —   | —   | —   | —   | —   | C   |                                                              |
-| `billing.support_ticket.read`        | 0002 | —   | —   | —   | —   | —   | —   | C   |                                                              |
-| `billing.support_ticket.update`      | 0002 | —   | —   | —   | —   | —   | —   | C   |                                                              |
-| `document.console_upload.create`     | 0004 | —   | —   | —   | —   | —   | —   | C   | limited document purposes                                    |
+| Permission                           | Spec | op  | tre | tel | hrt | pri | brd | con | Relation and notes                                                                                                  |
+| ------------------------------------ | ---- | --- | --- | --- | --- | --- | --- | --- | ------------------------------------------------------------------------------------------------------------------- |
+| `auth.invitation.read`               | 0003 | Y   | —   | —   | —   | Y   | —   | sW  |                                                                                                                     |
+| `auth.invitation.create`             | 0003 | Y   | —   | —   | —   | Y   | —   | sW  | onboarding: first operator                                                                                          |
+| `auth.invitation.resend`             | 0003 | Y   | —   | —   | —   | Y   | —   | sW  |                                                                                                                     |
+| `auth.invitation.revoke`             | 0003 | Y   | —   | —   | —   | Y   | —   | sW  |                                                                                                                     |
+| `auth.account.read`                  | 0003 | Y   | —   | —   | —   | Y   | —   | sR  |                                                                                                                     |
+| `auth.account.deactivate`            | 0003 | Y   | —   | —   | —   | Y   | —   | —   | not own account                                                                                                     |
+| `auth.account.reactivate`            | 0003 | Y   | —   | —   | —   | Y   | —   | —   | not own account                                                                                                     |
+| `auth.account.reset`                 | 0003 | Y   | —   | —   | —   | Y   | —   | —   | not own account                                                                                                     |
+| `auth.board_invitation.read`         | 0003 | —   | —   | —   | —   | —   | —   | C   |                                                                                                                     |
+| `auth.board_invitation.create`       | 0003 | —   | —   | —   | —   | —   | —   | C   |                                                                                                                     |
+| `auth.board_invitation.revoke`       | 0003 | —   | —   | —   | —   | —   | —   | C   |                                                                                                                     |
+| `auth.me.read`                       | 0003 | —   | —   | —   | —   | —   | —   | —   | implicit for authenticated callers as defined by 0003                                                               |
+| `auth.invitation.accept`             | 0003 | —   | —   | —   | —   | —   | —   | —   | implicit with a session and valid invitation                                                                        |
+| `auth.invitation.inspect`            | 0003 | —   | —   | —   | —   | —   | —   | —   | public with a valid invitation token                                                                                |
+| `auth.invitation.expire`             | 0003 | —   | —   | —   | —   | —   | —   | —   | system job only                                                                                                     |
+| `org.unit.read`                      | 0004 | Y   | Y   | Y   | Y   | Y   | Y   | sR  |                                                                                                                     |
+| `org.unit.update`                    | 0004 | Y   | —   | —   | —   | —   | —   | sW  |                                                                                                                     |
+| `org.official.read`                  | 0004 | Y   | Y   | Y   | Y   | Y   | Y   | sR  |                                                                                                                     |
+| `org.official.create`                | 0004 | Y   | —   | —   | —   | —   | —   | sW  |                                                                                                                     |
+| `org.official.update`                | 0004 | Y   | —   | —   | —   | —   | —   | sW  |                                                                                                                     |
+| `org.official.cancel`                | 0004 | Y   | —   | —   | —   | —   | —   | sW  |                                                                                                                     |
+| `org.foundation_unit.read`           | 0004 | Y   | Y   | Y   | Y   | Y   | Y   | —   | foundation scope                                                                                                    |
+| `org.foundation.read`                | 0004 | —   | —   | —   | —   | —   | —   | C   |                                                                                                                     |
+| `org.foundation.create`              | 0004 | —   | —   | —   | —   | —   | —   | C   |                                                                                                                     |
+| `org.foundation.update`              | 0004 | —   | —   | —   | —   | —   | —   | C   |                                                                                                                     |
+| `org.institution.read`               | 0004 | —   | —   | —   | —   | —   | —   | C   |                                                                                                                     |
+| `org.institution.create`             | 0004 | —   | —   | —   | —   | —   | —   | C   |                                                                                                                     |
+| `org.institution.update`             | 0004 | —   | —   | —   | —   | —   | —   | C   |                                                                                                                     |
+| `org.unit.list`                      | 0004 | —   | —   | —   | —   | —   | —   | C   |                                                                                                                     |
+| `org.unit.create`                    | 0004 | —   | —   | —   | —   | —   | —   | C   |                                                                                                                     |
+| `org.unit_identity.update`           | 0004 | —   | —   | —   | —   | —   | —   | C   |                                                                                                                     |
+| `org.unit.move`                      | 0004 | —   | —   | —   | —   | —   | —   | C   | Release v0.3.0 (0004 `moveUnit`)                                                                                    |
+| `org.level.read`                     | 0004 | Y   | Y   | Y   | Y   | Y   | Y   | C   | every signed-in account, even without membership                                                                    |
+| `org.me.read`                        | 0004 | Y   | Y   | Y   | Y   | Y   | Y   | C   | every signed-in account. Lists only own units                                                                       |
+| `document.upload.create`             | 0004 | Y   | —   | —   | —   | —   | —   | sW  | per purpose, see 0004                                                                                               |
+| `access.role.read`                   | 0005 | Y   | —   | —   | —   | Y   | —   | sR  |                                                                                                                     |
+| `access.membership.read`             | 0005 | Y   | —   | —   | —   | Y   | Y   | sR  |                                                                                                                     |
+| `access.membership.create`           | 0005 | Y   | —   | —   | —   | Y   | —   | sW  | FR-013 grantable roles                                                                                              |
+| `access.membership.update`           | 0005 | Y   | —   | —   | —   | Y   | —   | sW  | not own (FR-014)                                                                                                    |
+| `access.membership.revoke`           | 0005 | Y   | —   | —   | —   | Y   | —   | sW  | not own (FR-014)                                                                                                    |
+| `access.me.read`                     | 0005 | —   | —   | —   | —   | —   | —   | —   | implicit for the caller’s own access summary                                                                        |
+| `access.support_grant.read`          | 0005 | Y   | —   | —   | —   | Y   | Y   | sR  |                                                                                                                     |
+| `access.support_grant.create`        | 0005 | —   | —   | —   | —   | Y   | —   | —   |                                                                                                                     |
+| `access.support_grant.revoke`        | 0005 | Y   | —   | —   | —   | Y   | —   | —   |                                                                                                                     |
+| `access.onboarding_grant.create`     | 0005 | —   | —   | —   | —   | —   | —   | C   | FR-022                                                                                                              |
+| `access.board_member.read`           | 0005 | —   | —   | —   | —   | —   | —   | C   |                                                                                                                     |
+| `access.board_member.revoke`         | 0005 | —   | —   | —   | —   | —   | —   | C   |                                                                                                                     |
+| `entitlement.module.read`            | 0006 | Y   | Y   | Y   | Y   | Y   | Y   | sR  |                                                                                                                     |
+| `entitlement.quota.read`             | 0006 | Y   | —   | —   | —   | Y   | Y   | sR  | Release v0.3.0 (0006 quota)                                                                                         |
+| `entitlement.unit_flag.read`         | 0006 | Y   | Y   | Y   | Y   | Y   | Y   | sR  |                                                                                                                     |
+| `entitlement.agreement.read`         | 0006 | —   | —   | —   | —   | —   | —   | C   |                                                                                                                     |
+| `entitlement.agreement.create`       | 0006 | —   | —   | —   | —   | —   | —   | C   |                                                                                                                     |
+| `entitlement.agreement.update`       | 0006 | —   | —   | —   | —   | —   | —   | C   |                                                                                                                     |
+| `entitlement.activation.read`        | 0006 | —   | —   | —   | —   | —   | —   | C   |                                                                                                                     |
+| `entitlement.activation.create`      | 0006 | —   | —   | —   | —   | —   | —   | C   |                                                                                                                     |
+| `entitlement.activation.update`      | 0006 | —   | —   | —   | —   | —   | —   | C   |                                                                                                                     |
+| `entitlement.flag.read`              | 0006 | —   | —   | —   | —   | —   | —   | C   |                                                                                                                     |
+| `entitlement.flag.update`            | 0006 | —   | —   | —   | —   | —   | —   | C   |                                                                                                                     |
+| `roster.school_year.read`            | 0007 | Y   | Y   | Y   | Y   | Y   | Y   | sR  |                                                                                                                     |
+| `roster.school_year.create`          | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                                                                                     |
+| `roster.school_year.update`          | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                                                                                     |
+| `roster.school_year.activate`        | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                                                                                     |
+| `roster.grade_level.read`            | 0007 | Y   | Y   | Y   | Y   | Y   | Y   | sR  |                                                                                                                     |
+| `roster.grade_level.create`          | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                                                                                     |
+| `roster.grade_level.update`          | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                                                                                     |
+| `roster.grade_level.archive`         | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                                                                                     |
+| `roster.class_group.read`            | 0007 | Y   | Y   | Y   | own | Y   | Y   | sR  | class                                                                                                               |
+| `roster.class_group.create`          | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                                                                                     |
+| `roster.class_group.update`          | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                                                                                     |
+| `roster.class_group.assign_homeroom` | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                                                                                     |
+| `roster.class_group.archive`         | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                                                                                     |
+| `roster.enrolment.read`              | 0007 | Y   | Y   | Y   | own | Y   | Y   | sR  | class                                                                                                               |
+| `roster.enrolment.create`            | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                                                                                     |
+| `roster.enrolment.move`              | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                                                                                     |
+| `roster.enrolment.cancel`            | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                                                                                     |
+| `people.student.list`                | 0007 | Y   | Y   | Y   | —   | Y   | Y   | sR  | homeroom lists via enrolments                                                                                       |
+| `people.student.read`                | 0007 | Y   | Y   | Y   | own | Y   | Y   | sR  | class                                                                                                               |
+| `people.student.reveal`              | 0007 | Y   | —   | —   | —   | Y   | —   | —   | NIK; never board or console                                                                                         |
+| `people.student.create`              | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                                                                                     |
+| `people.student.update`              | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                                                                                     |
+| `people.student.transfer`            | 0007 | Y   | —   | —   | —   | —   | —   | —   |                                                                                                                     |
+| `people.student.graduate`            | 0007 | Y   | —   | —   | —   | —   | —   | —   |                                                                                                                     |
+| `people.student.withdraw`            | 0007 | Y   | —   | —   | —   | —   | —   | —   |                                                                                                                     |
+| `people.student.reinstate`           | 0007 | —   | —   | —   | —   | Y   | —   | —   |                                                                                                                     |
+| `people.transfer.read`               | 0007 | Y   | —   | —   | —   | Y   | Y   | —   | Release v0.3.0 (0007 transfer offers)                                                                               |
+| `people.transfer.accept`             | 0007 | Y   | —   | —   | —   | —   | —   | —   | Release v0.3.0 (0007 transfer offers)                                                                               |
+| `people.transfer.decline`            | 0007 | Y   | —   | —   | —   | —   | —   | —   | Release v0.3.0 (0007 transfer offers)                                                                               |
+| `people.guardian.list`               | 0007 | Y   | Y   | —   | —   | Y   | Y   | sR  |                                                                                                                     |
+| `people.guardian.read`               | 0007 | Y   | Y   | Y   | own | Y   | Y   | sR  | class (guardians of own students)                                                                                   |
+| `people.guardian.create`             | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                                                                                     |
+| `people.guardian.update`             | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                                                                                     |
+| `people.guardian.match`              | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                                                                                     |
+| `people.guardian.set_pin`            | 0007 | Y   | —   | —   | —   | —   | —   | —   | in person only                                                                                                      |
+| `people.guardian.reset_pin`          | 0007 | Y   | —   | —   | —   | Y   | —   | —   | in person only                                                                                                      |
+| `people.guardian_link.create`        | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                                                                                     |
+| `people.guardian_link.update`        | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                                                                                     |
+| `people.guardian_link.end`           | 0007 | Y   | —   | —   | —   | —   | —   | —   |                                                                                                                     |
+| `people.staff.list`                  | 0007 | Y   | —   | —   | —   | Y   | Y   | sR  |                                                                                                                     |
+| `people.staff.read`                  | 0007 | Y   | —   | —   | —   | Y   | Y   | sR  |                                                                                                                     |
+| `people.staff.create`                | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                                                                                     |
+| `people.staff.update`                | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                                                                                     |
+| `people.staff.match`                 | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                                                                                     |
+| `people.staff_assignment.create`     | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                                                                                     |
+| `people.staff_assignment.update`     | 0007 | Y   | —   | —   | —   | —   | —   | sW  |                                                                                                                     |
+| `people.staff_assignment.end`        | 0007 | Y   | —   | —   | —   | —   | —   | —   |                                                                                                                     |
+| `importer.template.read`             | 0008 | Y   | —   | —   | —   | —   | —   | sR  |                                                                                                                     |
+| `importer.import.create`             | 0008 | Y   | —   | —   | —   | —   | —   | sW  | upload, validate, preview                                                                                           |
+| `importer.import.read`               | 0008 | Y   | —   | —   | —   | Y   | —   | sR  |                                                                                                                     |
+| `importer.import.commit`             | 0008 | Y   | —   | —   | —   | —   | —   | sW  |                                                                                                                     |
+| `importer.export.create`             | 0008 | Y   | Y   | —   | own | Y   | —   | —   | rows limited to what the role reads; no board export: a read-only membership cannot create the export record (0008) |
+| `importer.export.read`               | 0008 | Y   | Y   | —   | own | Y   | —   | —   | own exports; no board export: a read-only membership cannot create the export record (0008)                         |
+| `audit.entry.read`                   | 0009 | —   | —   | —   | —   | Y   | Y   | sR  |                                                                                                                     |
+| `audit.entry.export`                 | 0009 | —   | —   | —   | —   | Y   | —   | —   |                                                                                                                     |
+| `audit.sensitive_read.read`          | 0009 | —   | —   | —   | —   | Y   | —   | —   | Release v0.2.x (0009 sensitive-read list)                                                                           |
+| `audit.platform_entry.read`          | 0009 | —   | —   | —   | —   | —   | —   | C   |                                                                                                                     |
+| `privacy.notice.read`                | 0009 | Y   | Y   | Y   | Y   | Y   | Y   | sR  |                                                                                                                     |
+| `privacy.consent.read`               | 0009 | Y   | —   | —   | —   | Y   | —   | —   |                                                                                                                     |
+| `privacy.consent.record`             | 0009 | Y   | —   | —   | —   | Y   | —   | —   |                                                                                                                     |
+| `privacy.request.read`               | 0009 | Y   | —   | —   | —   | Y   | —   | —   | Release v0.2.x (0009 data subject requests)                                                                         |
+| `privacy.request.create`             | 0009 | Y   | —   | —   | —   | Y   | —   | —   | Release v0.2.x (0009 data subject requests)                                                                         |
+| `privacy.request.update`             | 0009 | Y   | —   | —   | —   | Y   | —   | —   | Release v0.2.x (0009 data subject requests)                                                                         |
+| `privacy.incident.manage`            | 0009 | —   | —   | —   | —   | —   | —   | C   |                                                                                                                     |
+| `privacy.notice.manage`              | 0009 | —   | —   | —   | —   | —   | —   | C   |                                                                                                                     |
+| `privacy.purpose.manage`             | 0009 | —   | —   | —   | —   | —   | —   | C   |                                                                                                                     |
+| `privacy.request.refuse`             | 0009 | —   | —   | —   | —   | Y   | —   | —   | Release v0.2.x (0009 data subject requests)                                                                         |
+| `setting.policy.read`                | 0010 | Y   | Y   | Y   | Y   | Y   | Y   | sR  |                                                                                                                     |
+| `setting.policy.propose`             | 0010 | Y   | —   | —   | —   | Y   | —   | sW  | maker                                                                                                               |
+| `setting.policy.approve`             | 0010 | —   | —   | —   | —   | Y   | —   | —   | holder-not (checker)                                                                                                |
+| `setting.numbering.read`             | 0010 | Y   | Y   | —   | —   | Y   | —   | —   |                                                                                                                     |
+| `setting.numbering.update`           | 0010 | Y   | —   | —   | —   | —   | —   | sW  |                                                                                                                     |
+| `setting.custom_field.read`          | 0010 | Y   | Y   | Y   | Y   | Y   | Y   | sR  | Release v0.2.x (0010 custom fields)                                                                                 |
+| `setting.custom_field.create`        | 0010 | Y   | —   | —   | —   | —   | —   | sW  | Release v0.2.x (0010 custom fields)                                                                                 |
+| `setting.custom_field.update`        | 0010 | Y   | —   | —   | —   | —   | —   | sW  | Release v0.2.x (0010 custom fields)                                                                                 |
+| `finance.account.read`               | 0001 | —   | Y   | Y   | own | Y   | Y   | sR  | class                                                                                                               |
+| `finance.account.update_status`      | 0001 | —   | Y   | —   | —   | Y   | —   | —   | treasurer freezes or closes. Principal freezes or unfreezes.                                                        |
+| `finance.passbook.read`              | 0001 | —   | Y   | Y   | own | Y   | —   | —   | class                                                                                                               |
+| `finance.card.read`                  | 0001 | —   | Y   | Y   | —   | —   | —   | —   | QR scan                                                                                                             |
+| `finance.savings_card.block`         | 0001 | Y   | Y   | —   | —   | —   | —   | —   |                                                                                                                     |
+| `finance.deposit.create`             | 0001 | —   | Y   | Y   | own | —   | —   | —   | class (collective); teller any student                                                                              |
+| `finance.deposit.read`               | 0001 | —   | Y   | own | own | Y   | Y   | sR  | tel: custody; hrt: class                                                                                            |
+| `finance.receipt.read`               | 0001 | —   | Y   | Y   | own | Y   | —   | —   | class                                                                                                               |
+| `finance.regional_check.read`        | 0001 | —   | —   | —   | —   | Y   | Y   | C   |                                                                                                                     |
+| `finance.regional_check.create`      | 0001 | —   | —   | —   | —   | —   | —   | C   |                                                                                                                     |
+| `finance.reconciliation.read`        | 0011 | —   | Y   | —   | —   | Y   | Y   | —   |                                                                                                                     |
+| `finance.reconciliation_run.read`    | 0011 | —   | —   | —   | —   | —   | —   | C   |                                                                                                                     |
+| `finance.business_day.read`          | 0012 | Y   | Y   | Y   | Y   | Y   | Y   | —   |                                                                                                                     |
+| `finance.custody.read`               | 0012 | —   | Y   | own | own | Y   | Y   | —   | custody                                                                                                             |
+| `finance.bank_account.create`        | 0012 | —   | —   | —   | —   | Y   | —   | —   |                                                                                                                     |
+| `finance.handover.create`            | 0012 | —   | Y   | own | own | —   | —   | —   | custody                                                                                                             |
+| `finance.handover.read`              | 0012 | —   | Y   | own | own | Y   | Y   | —   | custody                                                                                                             |
+| `finance.handover.count`             | 0012 | —   | Y   | —   | —   | Y   | —   | —   | holder-not                                                                                                          |
+| `finance.handover.correct`           | 0012 | —   | —   | own | own | —   | —   | —   | holder only                                                                                                         |
+| `finance.handover.resolve`           | 0012 | —   | Y   | —   | —   | Y   | —   | —   | holder-not                                                                                                          |
+| `finance.handover.cancel`            | 0012 | —   | Y   | own | own | —   | —   | —   | custody                                                                                                             |
+| `finance.cash_difference.read`       | 0012 | —   | Y   | own | own | Y   | Y   | —   | custody                                                                                                             |
+| `finance.shortage.settle`            | 0012 | —   | Y   | —   | —   | —   | —   | —   |                                                                                                                     |
+| `finance.cash_transfer.create`       | 0012 | —   | Y   | —   | —   | —   | —   | —   |                                                                                                                     |
+| `finance.cash_transfer.read`         | 0012 | —   | Y   | —   | —   | Y   | Y   | —   |                                                                                                                     |
+| `finance.day_close.create`           | 0012 | —   | Y   | —   | —   | —   | —   | —   |                                                                                                                     |
+| `finance.day_close.lock`             | 0012 | —   | Y   | —   | —   | —   | —   | —   |                                                                                                                     |
+| `finance.day_close.read`             | 0012 | —   | Y   | —   | —   | Y   | Y   | —   |                                                                                                                     |
+| `finance.task.read`                  | 0012 | —   | Y   | —   | —   | Y   | —   | —   | tasks the caller can act on                                                                                         |
+| `finance.purpose.read`               | 0013 | Y   | Y   | Y   | Y   | Y   | Y   | —   |                                                                                                                     |
+| `finance.purpose.propose`            | 0013 | Y   | —   | —   | —   | —   | —   | —   | maker; also proposes deactivation                                                                                   |
+| `finance.purpose.approve`            | 0013 | —   | —   | —   | —   | Y   | —   | —   | holder-not (checker)                                                                                                |
+| `finance.deduction.read`             | 0013 | —   | Y   | Y   | own | Y   | Y   | —   | class                                                                                                               |
+| `finance.deduction.create`           | 0013 | —   | Y   | —   | —   | —   | —   | —   | maker; one student or a class                                                                                       |
+| `finance.deduction.cancel`           | 0013 | —   | Y   | —   | —   | Y   | —   | —   |                                                                                                                     |
+| `finance.withdrawal.read`            | 0013 | —   | Y   | Y   | own | Y   | Y   | —   | Homeroom: own class                                                                                                 |
+| `finance.withdrawal.create`          | 0013 | —   | Y   | Y   | —   | —   | —   | —   | maker                                                                                                               |
+| `finance.withdrawal.approve`         | 0013 | —   | Y   | Y   | —   | —   | —   | —   | desk permission. Guardian decides. Requester excluded                                                               |
+| `finance.correction.read`            | 0001 | —   | Y   | —   | own | Y   | Y   | —   | Homeroom: own class                                                                                                 |
+| `finance.correction.create`          | 0001 | —   | Y   | —   | own | —   | —   | —   | maker. Homeroom: own class                                                                                          |
+| `finance.correction.approve`         | 0001 | —   | —   | —   | —   | Y   | —   | —   | holder-not                                                                                                          |
+| `finance.report.read`                | 0014 | —   | Y   | —   | own | Y   | Y   | —   | class                                                                                                               |
+| `finance.report.export`              | 0014 | —   | Y   | —   | —   | Y   | —   | —   |                                                                                                                     |
+| `finance.foundation_report.read`     | 0014 | —   | —   | —   | —   | —   | Y   | —   | foundation scope                                                                                                    |
+| `finance.account.create`             | 0001 | —   | Y   | —   | —   | —   | —   | —   | manual account opening                                                                                              |
+| `finance.savings_card.create`        | 0001 | —   | Y   | —   | —   | —   | —   | —   |                                                                                                                     |
+| `finance.deposit_suggestion.read`    | 0001 | —   | Y   | Y   | own | —   | —   | —   | class                                                                                                               |
+| `finance.withdrawal.cancel`          | 0013 | —   | Y   | own | —   | —   | —   | —   | Teller: own request                                                                                                 |
+| `finance.deduction.approve`          | 0013 | —   | Y   | Y   | —   | —   | —   | —   | desk permission. Guardian decides. Requester excluded                                                               |
+| `finance.purpose_payment.approve`    | 0013 | —   | —   | —   | —   | Y   | —   | —   | holder-not                                                                                                          |
+| `finance.purpose_payment.create`     | 0013 | —   | Y   | —   | —   | —   | —   | —   |                                                                                                                     |
+| `finance.purpose_payment.read`       | 0013 | —   | Y   | —   | —   | Y   | Y   | —   |                                                                                                                     |
+| `finance.withdrawal.authorize`       | 0013 | —   | Y   | —   | —   | Y   | —   | —   | holder-not. Principal only for a treasurer's request                                                                |
+| `finance.opening_balance.read`       | 0016 | Y   | Y   | —   | —   | Y   | —   | —   |                                                                                                                     |
+| `finance.opening_balance.create`     | 0016 | Y   | —   | —   | —   | —   | —   | —   | maker; one import per unit                                                                                          |
+| `finance.opening_balance.sign_off`   | 0016 | —   | Y   | —   | —   | Y   | —   | —   | holder-not; treasurer and principal each sign                                                                       |
+| `finance.weekly_report.read`         | 0014 | —   | —   | —   | —   | Y   | —   | —   |                                                                                                                     |
+| `finance.pilot_metrics.read`         | 0016 | —   | —   | —   | —   | —   | —   | C   |                                                                                                                     |
+| `notify.delivery.read`               | 0015 | Y   | —   | —   | —   | Y   | —   | C   | bounces on staff records                                                                                            |
+| `notify.notification.read`           | 0015 | own | own | own | own | own | own | —   | own items for staff                                                                                                 |
+| `notify.notification.update`         | 0015 | own | own | own | own | own | own | —   | own items for staff                                                                                                 |
+| `notify.delivery.retry`              | 0015 | Y   | —   | —   | —   | —   | —   | —   |                                                                                                                     |
+| `importer.completeness.read`         | 0008 | Y   | —   | —   | —   | Y   | Y   | —   | console accesses counts through 0016                                                                                |
+| `billing.activation_record.create`   | 0016 | —   | —   | —   | —   | —   | —   | C   |                                                                                                                     |
+| `billing.activation_record.read`     | 0016 | —   | —   | —   | —   | —   | —   | C   |                                                                                                                     |
+| `billing.client_report.create`       | 0016 | —   | —   | —   | —   | —   | —   | C   |                                                                                                                     |
+| `billing.client_report.read`         | 0016 | —   | —   | —   | —   | —   | —   | C   |                                                                                                                     |
+| `billing.client_report.update`       | 0016 | —   | —   | —   | —   | —   | —   | C   |                                                                                                                     |
+| `billing.support_ticket.create`      | 0002 | —   | —   | —   | —   | —   | —   | C   |                                                                                                                     |
+| `billing.support_ticket.read`        | 0002 | —   | —   | —   | —   | —   | —   | C   |                                                                                                                     |
+| `billing.support_ticket.update`      | 0002 | —   | —   | —   | —   | —   | —   | C   |                                                                                                                     |
+| `document.console_upload.create`     | 0004 | —   | —   | —   | —   | —   | —   | C   | limited document purposes                                                                                           |
 
 Rows for 0006, 0007, 0011 and 0012 restate those specs' own seeds; rows for 0001, 0008–0010 and 0013–0016 are the
 names those specs' contracts must use. The v0.4.0 mobile grants for the `guardian` role include `finance.account.read`,
@@ -339,7 +372,7 @@ names those specs' contracts must use. The v0.4.0 mobile grants for the `guardia
 
 ### Later-release grants
 
-These grants activate only with the requesting release and its feature and scope checks. A dash in every staff column permits only the named capability in the notes. “C” still requires the separately named console scope. Existing Pilot cells retain their meaning.
+These rows are later releases and are not part of Pilot approval. These grants activate only with the requesting release and its feature and scope checks. A dash in every staff column permits only the named capability in the notes. “C” still requires the separately named console scope. Existing Pilot cells retain their meaning.
 
 | Permission                                        | Release                  | op  | tre | tel | hrt | pri | brd | con | Relation and notes                                                                                                                                                                                                                          |
 | ------------------------------------------------- | ------------------------ | --- | --- | --- | --- | --- | --- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -405,11 +438,11 @@ These grants activate only with the requesting release and its feature and scope
 | `finance.fee_correction.decide`                   | Release v0.3.0, for 0019 | —   | —   | —   | —   | Y   | —   | —   | Distinct maker and checker where approval applies                                                                                                                                                                                           |
 | `finance.fee_receipt.read`                        | Release v0.3.0, for 0019 | —   | Y   | Y   | —   | Y   | —   | —   | Teller reads only own payments and receipts                                                                                                                                                                                                 |
 | `finance.fee_aging.read`                          | Release v0.3.0, for 0019 | —   | Y   | —   | —   | Y   | —   | —   |                                                                                                                                                                                                                                             |
-| `finance.guardian_fee_invoice.read`               | Release v0.3.0, for 0019 | —   | —   | —   | —   | —   | —   | —   | Verified guardian, currently authorised child                                                                                                                                                                                               |
-| `finance.guardian_fee_receipt.read`               | Release v0.3.0, for 0019 | —   | —   | —   | —   | —   | —   | —   | Verified guardian, currently authorised child                                                                                                                                                                                               |
-| `finance.collection_capability.read`              | Release v0.3.0, for 0020 | —   | —   | —   | —   | —   | —   | —   | Verified guardian and current child relation when applicable                                                                                                                                                                                |
-| `finance.collection_instruction.create`           | Release v0.3.0, for 0020 | —   | —   | —   | —   | —   | —   | —   | Verified guardian and current child relation when applicable                                                                                                                                                                                |
-| `finance.collection_instruction.read`             | Release v0.3.0, for 0020 | —   | —   | —   | —   | —   | —   | —   | Verified guardian and current child relation when applicable                                                                                                                                                                                |
+| `finance.guardian_fee_invoice.read`               | Release v0.4.0, for 0019 | —   | —   | —   | —   | —   | —   | —   | Verified guardian (0025 session), current child                                                                                                                                                                                             |
+| `finance.guardian_fee_receipt.read`               | Release v0.4.0, for 0019 | —   | —   | —   | —   | —   | —   | —   | Verified guardian (0025 session), current child                                                                                                                                                                                             |
+| `finance.collection_capability.read`              | Release v0.3.0, for 0020 | —   | Y   | —   | —   | —   | —   | —   | Treasurer, unit (v0.3.0, staff-issued); verified guardian, current child, from v0.4.0 (0025)                                                                                                                                                |
+| `finance.collection_instruction.create`           | Release v0.3.0, for 0020 | —   | Y   | —   | —   | —   | —   | —   | Treasurer, unit (v0.3.0, staff-issued); verified guardian, current child, from v0.4.0 (0025)                                                                                                                                                |
+| `finance.collection_instruction.read`             | Release v0.3.0, for 0020 | —   | Y   | —   | —   | —   | —   | —   | Treasurer, unit (v0.3.0, staff-issued); verified guardian, current child, from v0.4.0 (0025)                                                                                                                                                |
 | `finance.gateway_payment.read`                    | Release v0.3.0, for 0020 | —   | Y   | —   | —   | Y   | —   | —   |                                                                                                                                                                                                                                             |
 | `finance.collection_exception.read`               | Release v0.3.0, for 0020 | —   | Y   | —   | —   | Y   | —   | —   |                                                                                                                                                                                                                                             |
 | `finance.collection_match.propose`                | Release v0.3.0, for 0020 | —   | Y   | —   | —   | —   | —   | —   |                                                                                                                                                                                                                                             |
@@ -424,7 +457,7 @@ These grants activate only with the requesting release and its feature and scope
 | `finance.gateway_reconciliation.read`             | Release v0.3.0, for 0020 | —   | Y   | —   | —   | Y   | —   | —   |                                                                                                                                                                                                                                             |
 | `finance.gateway_reconciliation.retry`            | Release v0.3.0, for 0020 | —   | Y   | —   | —   | —   | —   | —   |                                                                                                                                                                                                                                             |
 | `finance.gateway_event.receive`                   | Release v0.3.0, for 0020 | —   | —   | —   | —   | —   | —   | —   | Verified unit-bound machine principal                                                                                                                                                                                                       |
-| `finance.savings_va_instruction.create`           | Release v0.3.0, for 0020 | —   | —   | —   | —   | —   | —   | —   | Verified guardian and current child relation when applicable                                                                                                                                                                                |
+| `finance.savings_va_instruction.create`           | Release v0.4.0, for 0020 | —   | —   | —   | —   | —   | —   | —   | Verified guardian (0025 session), current child relation                                                                                                                                                                                    |
 | `importer.exit_request.create`                    | Release v0.3.0, for 0021 | —   | —   | —   | —   | —   | —   | —   | Explicit verified exit authority, under a grant for the approved request and scope                                                                                                                                                          |
 | `importer.exit_request.read`                      | Release v0.3.0, for 0021 | —   | —   | —   | —   | —   | —   | —   | Explicit verified exit authority, under a grant for the approved request and scope                                                                                                                                                          |
 | `importer.exit_unit.read`                         | Release v0.3.0, for 0021 | —   | —   | —   | —   | —   | —   | —   | Explicit verified exit authority, under a grant for the approved request and scope                                                                                                                                                          |
@@ -440,7 +473,7 @@ These grants activate only with the requesting release and its feature and scope
 | `attendance.correction_request.read`              | Release v0.4.0, for 0022 | —   | —   | —   | Y   | Y   | —   | —   | Own class or assigned lesson slot; current scope and historical authority                                                                                                                                                                   |
 | `attendance.correction_request.create`            | Release v0.4.0, for 0022 | —   | —   | —   | Y   | Y   | —   | —   | Own class or assigned lesson slot; current scope and historical authority                                                                                                                                                                   |
 | `attendance.correction_request.decide`            | Release v0.4.0, for 0022 | —   | —   | —   | —   | Y   | —   | —   | Current principal authority and independent reviewer on decisions                                                                                                                                                                           |
-| `attendance.semester_recap.read`                  | Release v0.4.0, for 0022 | Y   | —   | —   | Y   | Y   | —   | —   | Own class for homeroom, designated report-card operator                                                                                                                                                                                     |
+| `attendance.semester_recap.read`                  | Release v0.4.0, for 0022 | Y   | —   | —   | Y   | Y   | —   | —   | Own class for homeroom; unit for operator and principal                                                                                                                                                                                     |
 | `attendance.monthly_report.read`                  | Release v0.4.0, for 0022 | —   | —   | —   | —   | Y   | —   | —   | Current principal authority and independent reviewer on decisions                                                                                                                                                                           |
 | `attendance.foundation_report.read`               | Release v0.4.0, for 0022 | —   | —   | —   | —   | —   | Y   | —   | Authorised foundation scope                                                                                                                                                                                                                 |
 | `attendance.export.create`                        | Release v0.4.0, for 0022 | Y   | —   | —   | —   | Y   | —   | —   | Authorised cohort; job results require requester and current rights                                                                                                                                                                         |
@@ -520,19 +553,16 @@ These grants activate only with the requesting release and its feature and scope
 | `roster.rollover.reconcile`                       | Release v0.5.0, for 0028 | Y   | —   | —   | —   | —   | —   | —   | Current unit and plan scope                                                                                                                                                                                                                 |
 | `roster.rollover_export.read`                     | Release v0.5.0, for 0028 | Y   | —   | —   | —   | Y   | —   | —   | Explicit promotion export authority                                                                                                                                                                                                         |
 | `notify.help_article.read`                        | Release v0.5.0, for 0030 | Y   | Y   | Y   | Y   | Y   | Y   | —   | All scoped school roles, including signed-in guardians                                                                                                                                                                                      |
-| `notify.support_ticket.read`                      | Release v0.5.0, for 0030 | Y   | Y   | Y   | Y   | Y   | —   | —   | Writable school staff membership; own ticket                                                                                                                                                                                                |
-| `notify.support_ticket.create`                    | Release v0.5.0, for 0030 | Y   | Y   | Y   | Y   | Y   | —   | —   | Writable school staff membership; own ticket                                                                                                                                                                                                |
-| `notify.support_ticket.reply`                     | Release v0.5.0, for 0030 | Y   | Y   | Y   | Y   | Y   | —   | —   | Writable school staff membership; own ticket                                                                                                                                                                                                |
-| `notify.support_ticket.close`                     | Release v0.5.0, for 0030 | Y   | Y   | Y   | Y   | Y   | —   | —   | Writable school staff membership; own ticket                                                                                                                                                                                                |
-| `notify.support_ticket.reopen`                    | Release v0.5.0, for 0030 | Y   | Y   | Y   | Y   | Y   | —   | —   | Writable school staff membership; own ticket                                                                                                                                                                                                |
-| `notify.console_support_ticket.read`              | Release v0.5.0, for 0030 | —   | —   | —   | —   | —   | —   | C   | Explicit console role and case scope                                                                                                                                                                                                        |
-| `notify.console_support_ticket.reply`             | Release v0.5.0, for 0030 | —   | —   | —   | —   | —   | —   | C   | Explicit console role and case scope                                                                                                                                                                                                        |
-| `notify.console_support_ticket.resolve`           | Release v0.5.0, for 0030 | —   | —   | —   | —   | —   | —   | C   | Explicit console role and case scope                                                                                                                                                                                                        |
+| `billing.unit_support_ticket.read`                | Release v0.5.0, for 0030 | Y   | Y   | Y   | Y   | Y   | —   | —   | Writable school staff membership; own ticket                                                                                                                                                                                                |
+| `billing.unit_support_ticket.create`              | Release v0.5.0, for 0030 | Y   | Y   | Y   | Y   | Y   | —   | —   | Writable school staff membership; own ticket                                                                                                                                                                                                |
+| `billing.unit_support_ticket.reply`               | Release v0.5.0, for 0030 | Y   | Y   | Y   | Y   | Y   | —   | —   | Writable school staff membership; own ticket                                                                                                                                                                                                |
+| `billing.unit_support_ticket.close`               | Release v0.5.0, for 0030 | Y   | Y   | Y   | Y   | Y   | —   | —   | Writable school staff membership; own ticket                                                                                                                                                                                                |
+| `billing.unit_support_ticket.reopen`              | Release v0.5.0, for 0030 | Y   | Y   | Y   | Y   | Y   | —   | —   | Writable school staff membership; own ticket                                                                                                                                                                                                |
 
 | `people.card.read` | Release v0.4.0, for 0026 | Y | Y | Y | own | Y | — | sR | hrt: class (students of own class groups) |
 | `people.card.create` | Release v0.4.0, for 0026 | Y | Y | — | — | — | — | — | treasurer through 0001's facade and directly |
 | `people.card.replace` | Release v0.4.0, for 0026 | Y | Y | — | — | — | — | — | same role grants as card issuance |
-| `people.card.block` | Release v0.4.0, for 0026 | Y | Y | Y | — | Y | — | — | teller blocks a reported lost card at desk |
+| `people.card.block` | Release v0.4.0, for 0026 | Y | Y | — | — | Y | — | — | operator, treasurer or principal; the teller reports a lost card |
 | `people.card_print.read` | Release v0.4.0, for 0026 | Y | Y | — | — | — | — | — | |
 | `people.card_print_job.create` | Release v0.4.0, for 0026 | Y | Y | — | — | — | — | — | |
 | `people.card_print_job.read` | Release v0.4.0, for 0026 | Y | Y | — | — | — | — | — | |
@@ -800,13 +830,13 @@ components:
   schemas:
     MembershipChangedV1:
       type: object
-      required: [unitId, accountId, change, roles]
+      required: [unit_id, account_id, change, roles]
       properties:
-        unitId: { type: string, format: uuid }
-        accountId: { type: string, format: uuid }
+        unit_id: { type: string, format: uuid }
+        account_id: { type: string, format: uuid }
         change: { type: string, enum: [created, roles_changed, revoked] }
         roles: { type: array, items: { type: string } }
-        previousRoles: { type: array, items: { type: string } }
+        previous_roles: { type: array, items: { type: string } }
     SupportGrantCreatedV1:
       type: object
       required: [schema_version, unit_id, grant_id, kind, access, starts_at, expires_at]
@@ -895,6 +925,8 @@ Consumed: `roster.ClassGroupsLedBy(ctx, StaffID, value.Date)` and `roster.ClassG
 kind, foundation and status, `org.Unit`/`org.UnitsOfFoundation`, `audit.Record`.
 
 ### Later-release module contracts
+
+These contracts are later releases and are not part of Pilot approval.
 
 Each declaration applies starting with the indicated release and remains subject to that release’s activation and scope checks.
 
@@ -1062,9 +1094,15 @@ Board memberships: `GrantBoard` inserts `board_grant` and one read-only membersh
 `org.unit_created` handler adds memberships for every unrevoked `board_grant` of that foundation, as the system
 account, in the new unit's scope; `revokeBoardMember` revokes all of them.
 
-Jobs: `access.expire_support_grants` every 15 minutes, writing the expiry audit entry once per grant (FR-026);
-`access.end_staff_memberships` daily at 00:05 Asia/Jakarta for memberships whose staff assignment ended that day
-(FR-018).
+Periodic work (no scheduler job of its own, 0002/FR-033):
+
+- Support grant expiry is checked on every request (`expires_at` against `value.Clock`), so access ends at the expiry
+  instant. When a grant is created, a delayed `job.Queue` task scheduled at `expires_at` writes the expiry audit entry
+  once per grant (FR-026); the `access.sweep_support_grants` step of 0002's nightly `reconcile` job writes any entry
+  the task missed.
+- The `people.staff_assignment_ended` handler stores the end date on the membership; the resolver treats a membership
+  whose end date has passed as revoked (check on read), and the `access.end_staff_memberships` step of 0002's
+  `reconcile` job (00:30 Asia/Jakarta) marks it revoked and writes the audit entry (FR-018).
 
 ## Threat model
 
@@ -1119,7 +1157,7 @@ Covers: FR-009
 Given tellers T1 and T2, when T1 reads T2's handover or cash difference, then the response is 404 `not-found`; T1
 reads their own.
 
-### AC-006: C4 tenancy: a guardian relation never exposes other children
+### AC-006: C4 tenancy: a guardian relation never exposes other children (Release v0.4.0)
 
 Covers: FR-010
 Given a guardian account (v0.4.0 test fixture) linked to a child in the MI and one in the MTs, when it reads each
@@ -1162,8 +1200,9 @@ staff create a fourth unit, the board member gets a read-only membership there a
 ### AC-012: C4 tenancy: ending a staff assignment ends access
 
 Covers: FR-018
-Given a teacher whose MI staff assignment ends on 2027-03-31, when the job runs on that day, then the MI membership is
-revoked and the teacher's other units are unchanged.
+Given a teacher whose MI staff assignment ends on 2027-03-31, when they call an MI operation on 2027-04-01 before the
+nightly step has run, then it is refused like a revoked membership; when the `access.end_staff_memberships` step runs,
+the MI membership is revoked with an audit entry and the teacher's other units are unchanged.
 
 ### AC-013: C4 tenancy: scopes follow the membership
 
@@ -1227,22 +1266,22 @@ Shows: UX-001, UX-002, UX-003
 
 ## Stories
 
-| Story    | Title                                                                                                                | Delivers                                         | Depends on                    | Size |
-| -------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ----------------------------- | ---- |
-| ST-04.0  | Contract: access operations as 501 stubs, `authz` interface, permission metadata on operations                       | Contract                                         | —                             | M    |
-| ST-04.1  | Backend: catalogue, role matrix, `authz.Authorizer` and middleware, start-up check, generated role × operation tests | AC-001, AC-002, AC-019                           | ST-04.0                       | L    |
-| ST-04.2  | Backend: relations (class, custody) with `Can` and `Filter`                                                          | AC-003, AC-004, AC-005, AC-020                   | ST-04.1, 0007 roster contract | M    |
-| ST-04.3  | Backend: separation of duties (`same-person-refused`) and audit of refusals                                          | AC-017, AC-018 (refusals)                        | ST-04.1                       | S    |
-| ST-04.4  | Backend: membership migration to `account_id`, roles table, resolver with board membership resolution                | AC-013                                           | ST-04.0, 0003 ST-02.0         | M    |
-| ST-04.5  | Backend: membership operations, grantable roles, last operator                                                       | AC-007–AC-010, AC-018 (grants)                   | ST-04.4                       | M    |
-| ST-04.6  | Backend: invitation and board grants, `org.unit_created` and staff-assignment handlers                               | AC-011, AC-012                                   | ST-04.4                       | M    |
-| ST-04.7  | Backend: support and onboarding grants                                                                               | AC-015, AC-016                                   | ST-04.4                       | M    |
-| ST-04.8  | Web: permission-driven menus and actions from `getMyAccess`                                                          | AC-014                                           | ST-04.0                       | S    |
-| ST-04.9  | Web: users and roles page, support access page                                                                       | AC-021                                           | ST-04.0                       | M    |
-| ST-04.10 | Backend: guardian relation (v0.4.0, with spec 0025)                                                                  | AC-006                                           | ST-04.2, 0025                 | S    |
-| ST-04.11 | Backend: v0.3.0 signup, commercial, fee, collection and exit grants                                                  | Later-release permission and authority contracts | 0017–0021                     | L    |
-| ST-04.12 | Backend: v0.4.0 attendance, communication, admission, mobile, card and inbox grants                                  | Later-release permission and authority contracts | 0022–0027                     | L    |
-| ST-04.13 | Backend: v0.5.0 rollover, payout and Help grants                                                                     | Later-release permission and authority contracts | 0028–0030                     | M    |
+| Story    | Title                                                                                                                | Delivers                                         | Depends on                    | Release | Size |
+| -------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ----------------------------- | ------- | ---- |
+| ST-04.0  | Contract: access operations as 501 stubs, `authz` interface, permission metadata on operations                       | Contract                                         | —                             | v0.1.0  | M    |
+| ST-04.1  | Backend: catalogue, role matrix, `authz.Authorizer` and middleware, start-up check, generated role × operation tests | AC-001, AC-002, AC-019                           | ST-04.0                       | v0.1.0  | L    |
+| ST-04.2  | Backend: relations (class, custody) with `Can` and `Filter`                                                          | AC-003, AC-004, AC-005, AC-020                   | ST-04.1, 0007 roster contract | v0.1.0  | M    |
+| ST-04.3  | Backend: separation of duties (`same-person-refused`) and audit of refusals                                          | AC-017, AC-018 (refusals)                        | ST-04.1                       | v0.1.0  | S    |
+| ST-04.4  | Backend: membership migration to `account_id`, roles table, resolver with board membership resolution                | AC-013                                           | ST-04.0, 0003 ST-02.0         | v0.1.0  | M    |
+| ST-04.5  | Backend: membership operations, grantable roles, last operator                                                       | AC-007–AC-010, AC-018 (grants)                   | ST-04.4                       | v0.1.0  | M    |
+| ST-04.6  | Backend: invitation and board grants, `org.unit_created` and staff-assignment handlers                               | AC-011, AC-012                                   | ST-04.4                       | v0.1.0  | M    |
+| ST-04.7  | Backend: support and onboarding grants                                                                               | AC-015, AC-016                                   | ST-04.4                       | v0.1.0  | M    |
+| ST-04.8  | Web: permission-driven menus and actions from `getMyAccess`                                                          | AC-014                                           | ST-04.0                       | v0.1.0  | S    |
+| ST-04.9  | Web: users and roles page, support access page                                                                       | AC-021                                           | ST-04.0                       | v0.1.0  | M    |
+| ST-04.10 | Backend: guardian relation (v0.4.0, with spec 0025)                                                                  | AC-006                                           | ST-04.2, 0025                 | v0.4.0  | S    |
+| ST-04.11 | Backend: v0.3.0 signup, commercial, fee, collection and exit grants                                                  | Later-release permission and authority contracts | 0017–0021                     | v0.3.0  | L    |
+| ST-04.12 | Backend: v0.4.0 attendance, communication, admission, mobile, card and inbox grants                                  | Later-release permission and authority contracts | 0022–0027                     | v0.4.0  | L    |
+| ST-04.13 | Backend: v0.5.0 rollover, payout and Help grants                                                                     | Later-release permission and authority contracts | 0028–0030                     | v0.5.0  | M    |
 
 ## Rollout
 
@@ -1254,13 +1293,13 @@ Shows: UX-001, UX-002, UX-003
 
 ## Open Questions
 
-- [NON-BLOCKING] Support grant length (NFR-004). Default assumed: 1–72 hours; onboarding grants up to 14 days.
-- [NON-BLOCKING] Should the foundation board read student detail, or only reports? Default assumed: reads, logged as
+- [NON-BLOCKING] OQ-1: Support grant length (NFR-004). Default assumed: 1–72 hours; onboarding grants up to 14 days.
+- [NON-BLOCKING] OQ-2: Should the foundation board read student detail, or only reports? Default assumed: reads, logged as
   sensitive reads (spec 0009); never `people.student.reveal`.
-- [NON-BLOCKING] In a unit where the operator is also the only principal, maker-checker requests can never be
+- [NON-BLOCKING] OQ-3: In a unit where the operator is also the only principal, maker-checker requests can never be
   approved. Default assumed: a second principal-role holder (for example the foundation's appointee) is required
   before money policies change; onboarding checks it.
-- [NON-BLOCKING] May a teller set a guardian PIN at the desk (spec 0007 grants it to the operator only)? Default
+- [NON-BLOCKING] OQ-4: May a teller set a guardian PIN at the desk (spec 0007 grants it to the operator only)? Default
   assumed: operator only, in person, as spec 0007 says.
 
 ## Changes
@@ -1273,3 +1312,14 @@ Shows: UX-001, UX-002, UX-003
 - 5 December 2026: closed real-world gaps from external-systems (authority attestation restricted to the school operator and support-grant operation clarified).
 
 - 6 December 2026: declared contracts requested by later specs (0017, 0018, 0019, 0020, 0021, 0022, 0023, 0024, 0025, 0026, 0027, 0028, 0029, 0030).
+
+- 2026-12-07: matrix rows `finance.withdrawal.authorize` and `finance.opening_balance.read`, `.create` and `.sign_off` added; `finance.fraud_report.read` removed (it had no operation); `finance.report.export` no longer granted to the board (finance coherence pass).
+- 2026-12-07: [ADR 0020](../adrs/0020-cut-the-pilot-scope-and-settle-spec-conflicts.md) Review fixes: the board no longer holds `importer.export.create` or `importer.export.read`, because a read-only membership cannot create the export record (0008's reason); teller stays without export.
+- 2026-12-07: ADR 0020 Review fixes: Pilot approvals use each module's own maker-checker on the shared same-person rule; the shared engine and inbox arrive with 0027 in v0.4.0.
+- 2026-12-07: ADR 0020 Scheduler jobs: the 15-minute and 00:05 jobs became checks on read, a delayed worker task and two steps of 0002's `reconcile` job (Behaviour, AC-012).
+- 2026-12-07: Pilot cut: matrix rows of features moved to v0.2.x or v0.3.0 carry their release in the notes; Later-release grants are marked as not part of Pilot approval; AC-006 is v0.4.0.
+- 2026-12-07: ADR 0020 Depends on: Depends on lists 0002–0004; 0007 and 0009 moved to Integrates with. ADR 0020 Event payloads: event payloads in snake_case.
+- 2026-12-07: Summary for approval and the stories' Release column added.
+- 2026-12-07: 0030's ticket permissions moved to the owner module: `notify.support_ticket.*` became `billing.unit_support_ticket.*`, and the console uses 0002's `billing.support_ticket.read` and `.update` instead of `notify.console_support_ticket.*`.
+- 2026-12-07: guardian fee and collection grants move to v0.4.0 with 0025's guardian sessions (ADR 0020 Review fixes); in v0.3.0 the treasurer issues collection instructions for a pupil's bill.
+- 2026-12-07: `people.card.block` (0026, v0.4.0) no longer granted to the teller, matching `finance.savings_card.block`.

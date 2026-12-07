@@ -9,13 +9,27 @@ Modules: people (cards, student photo), document (card PDFs, uploads), finance (
 Depends on: 0001 (student card QR, BR-008), 0004 (unit profile, logo), 0005 (permissions), 0006 (entitlement, flags), 0007 (students, staff, roster), 0009 (audit, sensitive reads)
 Updated: 2026-12-06
 
+## Summary for approval
+
+- **Decides:** every active student and staff member can carry one printed QR card owned by `people`; a blocked card
+  stops working at once; operators design a template and print a class in one PDF. 0001's savings card becomes this
+  card through a facade, with 0001's paths, schemas and permissions unchanged. Blocking is for the operator,
+  treasurer or principal, never the teller (matching 0005).
+- **Leaves out:** NFC or RFID, paying by card, cards in the app, attendance check-in by scan (not in 0022).
+- **Assumed defaults a reviewer may strike:** photos optional per template with a consent check; no printed expiry;
+  no card QR in the app in v0.4.0.
+- **Risks:** QR read rate on low-end phones (measured, NFR-004); the backfill from `savings_card` (rehearsed on
+  staging).
+- **Release split:** every story is v0.4.0.
+
 ## Objective
 
 Every active student and staff member of a unit can carry one printed card that identifies them by a QR code, and a
 lost card stops working the moment it is blocked. An operator designs the unit's card once from a template, prints a
 whole class or the whole staff room in one PDF, and blocks and replaces a single card at the desk in under a minute.
 The card that 0001 introduced for savings becomes this card: one card per holder, owned by `people`, read by
-`finance` at the teller and by `attendance` at check-in. Success: at the first unit that turns the flag on, every
+`finance` at the teller (and available to a later attendance check-in by scan, which 0022 leaves out of scope).
+Success: at the first unit that turns the flag on, every
 active student holds exactly one active card, no holder has two active cards (checked by query), and the teller's
 scan of a card printed under this spec opens the savings account exactly as a 0001 card did (AC-012).
 
@@ -28,8 +42,9 @@ scan of a card printed under this spec opens the savings account exactly as a 00
 - Evidence: the roadmap scopes EP-32 as "student and staff cards with QR, bulk print" with stories "card templates;
   bulk print; block and replace a card" (ROADMAP v0.4.0, stories to refine).
 - Evidence: ID-1 is the card size 85.60 × 53.98 mm used by bank and identity cards (ISO/IEC 7810:2019, clause 5.1).
-- Evidence: attendance check-in by QR arrives in the same release (ROADMAP EP-28); it needs a holder from a scanned
-  code, for students and staff alike.
+- Evidence: attendance check-in by QR is listed under EP-28, but 0022 puts QR and kiosk attendance out of scope
+  pending separate EP-28 decisions. `people.ResolveCard` resolves students and staff alike, so a later attendance
+  spec can use it without a change here.
 - Assumption: schools print on A4 card stock with an office printer and cut, or on a PVC card printer that takes one
   ID-1 page per card. If wrong: another sheet layout is an enum value added to `CardSheetLayout`.
 - Assumption: a photo on the card is optional per template, and a unit without photos can still print cards. If
@@ -46,7 +61,8 @@ scan of a card printed under this spec opens the savings account exactly as a 00
 - Cards in the mobile app (a digital card on the guardian's phone): spec 0025 may show the QR later; out of scope
   here.
 - Guardian cards and visitor passes: not planned before v1.0.0.
-- Attendance check-in by scanning: spec 0022 consumes `people.ResolveCard`; this spec only supplies it.
+- Attendance check-in by scanning: not in 0022 (QR and kiosk attendance are out of its scope); this spec only
+  supplies `people.ResolveCard` for a later attendance decision.
 - Changing 0001's card operations' paths or schemas: they stay as they are and call this spec's contract.
 
 ## Requirements
@@ -198,25 +214,25 @@ Notes:
 Role grants for 0005. Sync the card replacement, printing, template and photo permission rows with the draft matrix
 when seeding these grants:
 
-| Permission                      | op  | tre | tel | hrt | pri | brd | con | Relation and notes                           |
-| ------------------------------- | --- | --- | --- | --- | --- | --- | --- | -------------------------------------------- |
-| `people.card.read`              | Y   | Y   | Y   | own | Y   | —   | sR  | hrt: class (students of own class groups)    |
-| `people.card.create`            | Y   | Y   | —   | —   | —   | —   | —   | treasurer through 0001's facade and directly |
-| `people.card.replace`           | Y   | Y   | —   | —   | —   | —   | —   | same role grants as card issuance            |
-| `people.card.block`             | Y   | Y   | Y   | —   | Y   | —   | —   | teller blocks a reported lost card at desk   |
-| `people.card_print.read`        | Y   | Y   | —   | —   | —   | —   | —   |                                              |
-| `people.card_print_job.create`  | Y   | Y   | —   | —   | —   | —   | —   |                                              |
-| `people.card_print_job.read`    | Y   | Y   | —   | —   | —   | —   | —   |                                              |
-| `people.card_template.read`     | Y   | Y   | —   | —   | Y   | —   | sR  |                                              |
-| `people.card_template.create`   | Y   | —   | —   | —   | —   | —   | sW  |                                              |
-| `people.card_template.update`   | Y   | —   | —   | —   | —   | —   | sW  |                                              |
-| `people.card_template.activate` | Y   | —   | —   | —   | —   | —   | sW  |                                              |
-| `people.photo.update`           | Y   | —   | —   | —   | —   | —   | —   |                                              |
-| `people.photo.delete`           | Y   | —   | —   | —   | —   | —   | —   |                                              |
+| Permission                      | op  | tre | tel | hrt | pri | brd | con | Relation and notes                                         |
+| ------------------------------- | --- | --- | --- | --- | --- | --- | --- | ---------------------------------------------------------- |
+| `people.card.read`              | Y   | Y   | Y   | own | Y   | —   | sR  | hrt: class (students of own class groups)                  |
+| `people.card.create`            | Y   | Y   | —   | —   | —   | —   | —   | treasurer through 0001's facade and directly               |
+| `people.card.replace`           | Y   | Y   | —   | —   | —   | —   | —   | same role grants as card issuance                          |
+| `people.card.block`             | Y   | Y   | —   | —   | Y   | —   | —   | same as 0005's `finance.savings_card.block` plus principal |
+| `people.card_print.read`        | Y   | Y   | —   | —   | —   | —   | —   |                                                            |
+| `people.card_print_job.create`  | Y   | Y   | —   | —   | —   | —   | —   |                                                            |
+| `people.card_print_job.read`    | Y   | Y   | —   | —   | —   | —   | —   |                                                            |
+| `people.card_template.read`     | Y   | Y   | —   | —   | Y   | —   | sR  |                                                            |
+| `people.card_template.create`   | Y   | —   | —   | —   | —   | —   | sW  |                                                            |
+| `people.card_template.update`   | Y   | —   | —   | —   | —   | —   | sW  |                                                            |
+| `people.card_template.activate` | Y   | —   | —   | —   | —   | —   | sW  |                                                            |
+| `people.photo.update`           | Y   | —   | —   | —   | —   | —   | —   |                                                            |
+| `people.photo.delete`           | Y   | —   | —   | —   | —   | —   | —   |                                                            |
 
-0005 names `finance.card.read` and `finance.card.block` for 0001 while 0001's operations declare
-`finance.savings_card.create` and `finance.savings_card.block`; the facade keeps 0001's declared permissions and
-0005 is reconciled to them (Open Questions).
+The 0001 facade keeps 0001's declared permissions, which 0005 seeds as `finance.card.read` (teller and treasurer, QR
+scan), `finance.savings_card.create` (treasurer) and `finance.savings_card.block` (operator and treasurer). A teller
+reports a lost card to the operator or treasurer, who blocks it; the teller never blocks a card, matching 0005.
 
 ### Schemas
 
@@ -512,10 +528,10 @@ components:
 
 ### Events
 
-| Event                 | Published when                            | Payload         | Consumers                                                       |
-| --------------------- | ----------------------------------------- | --------------- | --------------------------------------------------------------- |
-| `people.card_issued`  | A card is issued (FR-002, FR-005, FR-016) | `CardIssuedV1`  | none required; 0022 may cache resolvable codes                  |
-| `people.card_blocked` | A card is blocked (FR-002, FR-004–FR-006) | `CardBlockedV1` | 0022 (drop a cached code); notify (0015): operators on `misuse` |
+| Event                 | Published when                            | Payload         | Consumers                            |
+| --------------------- | ----------------------------------------- | --------------- | ------------------------------------ |
+| `people.card_issued`  | A card is issued (FR-002, FR-005, FR-016) | `CardIssuedV1`  | none required                        |
+| `people.card_blocked` | A card is blocked (FR-002, FR-004–FR-006) | `CardBlockedV1` | notify (0015): operators on `misuse` |
 
 ```yaml
 components:
@@ -549,11 +565,11 @@ Payloads never carry the code. Consumers process each event with `event.Once`.
 
 Consumed from [0007](0007-school-structure-and-people.md#events) for FR-006:
 
-| Event                           | Owner payload            | Apply when                                                         |
-| ------------------------------- | ------------------------ | ------------------------------------------------------------------ |
-| `people.student_status_changed` | `StudentStatusChangedV1` | `fromStatus` is `active` and `event` is `graduated` or `withdrawn` |
-| `people.student_transferred`    | `StudentTransferredV1`   | Transfer direction is `out`                                        |
-| `people.staff_assignment_ended` | `StaffAssignmentEndedV1` | `activeAssignmentsLeft` is 0                                       |
+| Event                           | Owner payload            | Apply when                                                          |
+| ------------------------------- | ------------------------ | ------------------------------------------------------------------- |
+| `people.student_status_changed` | `StudentStatusChangedV1` | `from_status` is `active` and `event` is `graduated` or `withdrawn` |
+| `people.student_transferred`    | `StudentTransferredV1`   | Transfer direction is `out`                                         |
+| `people.staff_assignment_ended` | `StaffAssignmentEndedV1` | `active_assignments_left` is 0                                      |
 
 Handle each event in its unit and record `event.Once` in the transaction that blocks the card.
 
@@ -606,6 +622,11 @@ Consumed: `access.Can`, `access.Filter` (0005); `roster.ClassGroupOf`, `roster.S
 (needs from document: width and height of an image upload), `document.RenderPDF` with templates
 `people.card_sheet` and `people.card_single`; `audit.Record`, `audit.RecordRead` (0009); `entitlement.Check(ctx,
 "core", write)` (0006); `kernel/job` for print jobs.
+
+#### Exit-export dataset (for 0021)
+
+Register the `export.Source` dataset `people.cards` through the 0008 export registry: cards with status, block reasons and holder, templates, and photos as documents. It is included in the
+full export (rule "Pay for what you use") and excludes print job files, which expire after 24 hours.
 
 ## Data
 
@@ -686,20 +707,20 @@ Holder leaving (FR-006): handlers in `people` for the 0007 events block the acti
 
 ## Threat model
 
-Assets: the card code (it opens a student's savings account at the teller and identifies a student at check-in);
+Assets: the card code (it opens a student's savings account at the teller and identifies its holder);
 children's names and photos on cards and in print PDFs; the guarantee that one holder has one active card.
 
-| Abuse case                                                  | Control                                                                                                                            |
-| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| A found or copied card is used to take money                | Cards never authorize money out (BR-004); withdrawals and deductions need the guardian (0013)                                      |
-| A lost card is used for attendance check-in by someone else | Block at once by teller, operator or principal (FR-004); a blocked card resolves as blocked (FR-007)                               |
-| Guessing codes through `resolveCard`                        | 130-bit random codes (BR-002); unknown and other-unit codes answer the same `card-not-found`; per-subject rate limit of the kernel |
-| QR reveals identity numbers                                 | QR holds only `CDK1:` and the random code (BR-002); the face never shows NIK, NISN or birth date (BR-006)                          |
-| Print PDFs with children's photos leak                      | Presigned URL 15 minutes, object deleted after 24 hours, sensitive read logged (FR-022), operator-only print                       |
-| Unit B resolves unit A's card with a forged `X-Unit-ID`     | Scope resolver and RLS; `card-not-found`                                                                                           |
-| Two active cards after concurrent issues                    | Partial unique index (BR-001); the second transaction fails and retries the block-then-insert                                      |
-| Codes in logs                                               | Code only in request bodies; audit keeps the last four characters (FR-021)                                                         |
-| A blocked card silently reactivated                         | Trigger refuses `blocked` → `active` (BR-003)                                                                                      |
+| Abuse case                                              | Control                                                                                                                            |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| A found or copied card is used to take money            | Cards never authorize money out (BR-004); withdrawals and deductions need the guardian (0013)                                      |
+| A lost card is used by someone else at the desk         | Block at once by operator, treasurer or principal (FR-004); a blocked card resolves as blocked (FR-007)                            |
+| Guessing codes through `resolveCard`                    | 130-bit random codes (BR-002); unknown and other-unit codes answer the same `card-not-found`; per-subject rate limit of the kernel |
+| QR reveals identity numbers                             | QR holds only `CDK1:` and the random code (BR-002); the face never shows NIK, NISN or birth date (BR-006)                          |
+| Print PDFs with children's photos leak                  | Presigned URL 15 minutes, object deleted after 24 hours, sensitive read logged (FR-022), operator-only print                       |
+| Unit B resolves unit A's card with a forged `X-Unit-ID` | Scope resolver and RLS; `card-not-found`                                                                                           |
+| Two active cards after concurrent issues                | Partial unique index (BR-001); the second transaction fails and retries the block-then-insert                                      |
+| Codes in logs                                           | Code only in request bodies; audit keeps the last four characters (FR-021)                                                         |
+| A blocked card silently reactivated                     | Trigger refuses `blocked` → `active` (BR-003)                                                                                      |
 
 ## Acceptance Criteria
 
@@ -725,7 +746,7 @@ each, then both answer `422 holder-not-active` and no card row is written.
 ### AC-004: C1 happy path: block a lost card at the desk
 
 Covers: FR-004, UX-005
-Given an active card, when a teller blocks it with reason `lost`, then it is `blocked` with reason, time and actor,
+Given an active card, when a treasurer blocks it with reason `lost`, then it is `blocked` with reason, time and actor,
 `people.card_blocked` is in the outbox, and resolving its code returns `status: blocked`, which the teller screen
 shows as "Kartu diblokir. Saldo tetap aman.".
 
@@ -908,9 +929,6 @@ is attempted in the unit's scope as `cendekia_app`, then the database denies it 
 
 ## Open Questions
 
-- [NON-BLOCKING] 0005's matrix names `finance.card.read` and `finance.card.block`, while 0001's operations declare
-  `finance.savings_card.create` and `finance.savings_card.block`. Default assumed: 0001's names stand. Reconcile
-  those rows in 0005 when syncing the grants for this spec.
 - [NON-BLOCKING] Do schools want photos on student cards, and do they need guardian consent for printing them?
   Default assumed: photos optional per template; a consent purpose `card_photo` (0009) is checked before printing a
   photo once the foundation creates that purpose.
@@ -925,3 +943,7 @@ is attempted in the unit's scope as `cendekia_app`, then the database denies it 
 
 - 2026-12-05: first draft from ROADMAP EP-32 and 0001/FR-006–FR-008; cards move from `finance` to `people`.
 - 6 December 2026: closed requirement coverage and EARS gaps; aligned with conventions
+- 2026-12-07: consumed 0007 payload fields renamed to snake_case (`from_status`, `active_assignments_left`), following conventions and 0007.
+- 2026-12-07: QR attendance check-in is not claimed for this release (0022 leaves it out of scope); `people.card.block` no longer goes to the teller, matching 0005's `finance.savings_card.block`; the 0005 permission-name question removed (0005 already seeds `finance.card.read` and `finance.savings_card.*`); `UploadInfo` declared in 0004 and the 0001 Changes entry added.
+- 2026-12-07: exit-export dataset `people.cards` declared for 0021 ([ADR 0020](../adrs/0020-cut-the-pilot-scope-and-settle-spec-conflicts.md) Review fixes).
+- 2026-12-07: Summary for approval added.

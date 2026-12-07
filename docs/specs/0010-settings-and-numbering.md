@@ -6,8 +6,30 @@ Lane: 3
 Release: v0.1.0
 Epics: EP-09
 Modules: setting, apps/frontend/web
-Depends on: 0005 (roles), 0006 (entitlement), 0009 (audit), 0015 (notify)
-Updated: 2026-12-05
+Depends on: 0005 (roles), 0006 (entitlement)
+Integrates with: 0007 (custom values on people records, NIS series), 0008 (custom-field columns, v0.2.x), 0009 (audit), 0015 (notice of money proposals), 0001 and 0011–0016 (owners of keys and series)
+Updated: 2026-12-07
+
+## Summary for approval
+
+- **Decides:** each unit's rules are named, typed policy settings with effective dates, read by owner modules through
+  one `Policy` contract; a setting holds a value, never code. A change to a money setting takes effect only after a
+  principal other than its proposer approves it (`422 same-person-refused` otherwise); other settings apply at once.
+  Receipts and closing reports get numbers per unit and calendar year that never repeat and never skip, even under
+  concurrent writes and rollbacks; the formats live only here (`finance.receipt` `KW/{YYYY}/{SEQ:6}`,
+  `finance.closing_report` `BA/{ROM}/{YYYY}/{SEQ:4}`) and owner specs reference them.
+- **Leaves to later releases:** custom fields on student, guardian and staff records (FR-012–FR-015, the custom field
+  operations, AC-012–AC-014, ST-09.6, ST-09.7: v0.2.x, not part of v0.1.0 approval); email receipts to guardians (the
+  `email` option of `finance.receipt_channels`, v0.3.0); payout dates (v0.5.0); the attendance and communication
+  policies and the numbering contracts under Later-release module contracts. The policy rows that 0013 reads are used
+  from v0.2.x.
+- **Assumed defaults a reviewer may strike:** OQ-1 numbering resets per calendar year; OQ-2 the registry defaults
+  until 0012 and 0013 confirm them with the Pilot; OQ-3 settings per unit, not per foundation; OQ-4 a series may start
+  after the paper book's last number, once.
+- **Risks:** a unit whose only principal is also the proposer cannot change money settings (0005 OQ-3); a format
+  change mid-year that breaks uniqueness (refused by FR-019 and FR-020); gap-free numbering serialises receipts per
+  series (one teller desk in the Pilot).
+- **Release split:** every story is v0.1.0 except ST-09.6 and ST-09.7 (custom fields, v0.2.x).
 
 ## Objective
 
@@ -59,7 +81,8 @@ a concurrency test of 50 simultaneous receipts with 10 rollbacks yields numbers 
   as decider.
 - FR-005: When an approver approves a proposed money change, the system shall mark it `approved` and mark any approved
   change of the same key and effective date `superseded`. (ST-09.1 C3)
-- FR-006: If the approver is the proposer, then the system shall refuse with 403 `same-person`. (ST-09.1 C3)
+- FR-006: If the approver is the proposer, then the system shall refuse with 422 `same-person-refused`, the shared
+  error of 0005. (ST-09.1 C3)
 - FR-007: If the effective date of a change is before today when it is proposed or approved, then the system shall
   refuse with 422 `effective-date-passed`.
 - FR-008: If a key already has a proposed change in the unit, then the system shall refuse a second proposal with 409
@@ -71,7 +94,7 @@ a concurrency test of 50 simultaneous receipts with 10 rollbacks yields numbers 
 - FR-011: When a money change is proposed, the system shall publish `setting.policy_change_proposed`; when any change
   is approved, `setting.policy_changed`.
 
-### Custom fields
+### Custom fields (Release v0.2.x, not part of v0.1.0 approval)
 
 - FR-012: When an operator defines a custom field for students, guardians or staff, the system shall store its key,
   label, type, required flag and constraints, at most 30 active fields per entity per unit. (was 0002/R11)
@@ -105,7 +128,7 @@ a concurrency test of 50 simultaneous receipts with 10 rollbacks yields numbers 
   kepala sekolah."
 - UX-003: The principal's approval view shows old → new, effective date, proposer and reason, with "Setujui" and
   "Tolak" (reason required); a principal viewing their own proposal sees "Perlu disetujui kepala sekolah lain".
-- UX-004: The custom field screen previews the field as it will look in the form and warns "Jangan simpan data
+- UX-004: (Release v0.2.x) The custom field screen previews the field as it will look in the form and warns "Jangan simpan data
   kesehatan atau data sensitif lain di kolom tambahan."
 - UX-005: The numbering screen shows each series' format, a live example ("Contoh: KW/2027/000001") and the next
   number, and refuses an invalid format with the reason under the field.
@@ -120,7 +143,7 @@ a concurrency test of 50 simultaneous receipts with 10 rollbacks yields numbers 
   INSERT).
 - BR-005: The period of a number is decided by the document's school day (after a day lock, the next day), never by
   the wall clock.
-- BR-006: Custom field keys are unique per unit and entity and never reused, even after archiving.
+- BR-006: (Release v0.2.x) Custom field keys are unique per unit and entity and never reused, even after archiving.
 
 ## Quality Requirements
 
@@ -141,7 +164,7 @@ Base path `/api/v1/setting`, tenant operations with `X-Unit-ID`. `setting` is a 
 | `listPolicyChanges`    | `GET /policy-changes`                      | `setting.policy.read`                   | —           | 200     | —                                                                                   | FR-009, BR-001                                 |
 | `getPolicyChange`      | `GET /policy-changes/{changeId}`           | `setting.policy.read`                   | —           | 200     | —                                                                                   | UX-003                                         |
 | `createPolicyChange`   | `POST /policy-changes`                     | `setting.policy.propose`                | key         | 201     | `unknown-policy`, `invalid-policy-value`, `effective-date-passed`, `change-pending` | FR-003, FR-004, FR-007, FR-008, FR-010, FR-011 |
-| `approvePolicyChange`  | `POST /policy-changes/{changeId}/approve`  | `setting.policy.approve`                | —           | 200     | `same-person`, `effective-date-passed`, `already-decided`                           | FR-005–FR-007, FR-010, FR-011                  |
+| `approvePolicyChange`  | `POST /policy-changes/{changeId}/approve`  | `setting.policy.approve`                | —           | 200     | `same-person-refused`, `effective-date-passed`, `already-decided`                   | FR-005–FR-007, FR-010, FR-011                  |
 | `rejectPolicyChange`   | `POST /policy-changes/{changeId}/reject`   | `setting.policy.approve`                | —           | 200     | `already-decided`                                                                   | FR-009, FR-010                                 |
 | `withdrawPolicyChange` | `POST /policy-changes/{changeId}/withdraw` | `setting.policy.propose` (own proposal) | —           | 200     | `already-decided`                                                                   | FR-009, FR-010                                 |
 | `listCustomFields`     | `GET /custom-fields`                       | `setting.custom_field.read`             | —           | 200     | —                                                                                   | FR-012                                         |
@@ -152,7 +175,7 @@ Base path `/api/v1/setting`, tenant operations with `X-Unit-ID`. `setting` is a 
 | `updateNumberSeries`   | `PATCH /number-series/{seriesId}`          | `setting.numbering.update`              | If-Match    | 200     | `invalid-number-format`, `series-in-use`                                            | FR-019, FR-020                                 |
 | `listIssuedNumbers`    | `GET /number-series/{seriesId}/issued`     | `setting.numbering.read`                | —           | 200     | —                                                                                   | FR-021, BR-004                                 |
 
-Roles: `setting.policy.read` and `setting.custom_field.read` every school role (forms and menus depend on them);
+The four custom field operations are Release v0.2.x. Roles: `setting.policy.read` and `setting.custom_field.read` every school role (forms and menus depend on them);
 `setting.policy.propose` operator and principal; `setting.policy.approve` principal; `setting.custom_field.create` and `setting.custom_field.update`
 operator; `setting.numbering.read` operator, treasurer, principal; `setting.numbering.update` operator.
 `withdrawPolicyChange` by anyone but the proposer is 403 `forbidden`.
@@ -167,24 +190,25 @@ operator; `setting.numbering.read` operator, treasurer, principal; `setting.numb
 
 ### Policy registry (Pilot)
 
-| Key                               | Type            | Default                                                                         | Constraints                                 | Money | Owner spec     | Used from |
-| --------------------------------- | --------------- | ------------------------------------------------------------------------------- | ------------------------------------------- | ----- | -------------- | --------- |
-| `finance.collection_channels`     | `choices`       | `[collective]`                                                                  | options `collective`, `teller`; 1–2         | yes   | 0001 (ST-13.1) | v0.2.0    |
-| `finance.deposit_line_max_amount` | `amount_limit`  | Rp100.000.000                                                                   | 1–100.000.000; no "no limit"                | yes   | 0001 (ST-13.2) | v0.2.0    |
-| `finance.receipt_channels`        | `choices`       | `[print]`                                                                       | options `print`, `email`; 1–2               | no    | 0001 (ST-13.4) | v0.2.0    |
-| `finance.handover_due_time`       | `time_of_day`   | `13:00`                                                                         | 06:00–20:00, 5-minute steps                 | no    | 0012           | v0.2.0    |
-| `finance.day_close_time`          | `time_of_day`   | `15:00`                                                                         | 06:00–23:00, 5-minute steps                 | no    | 0012           | v0.2.0    |
-| `finance.deduction_max_amount`    | `amount_limit`  | no limit                                                                        | 1–100.000.000 or no limit                   | yes   | 0013           | v0.2.0    |
-| `finance.withdrawal_max_amount`   | `amount_limit`  | no limit                                                                        | 1–100.000.000 or no limit                   | yes   | 0013           | v0.2.0    |
-| `finance.cash_denominations`      | `denominations` | Notes 100000, 50000, 20000, 10000, 5000, 2000, 1000. Coins 1000, 500, 200, 100. | 1–50 unique value/form pairs, 1–100.000.000 | yes   | 0012           | v0.2.0    |
-| `finance.school_week`             | `weekdays`      | [1, 2, 3, 4, 5, 6]                                                              | 1–7 unique ISO weekdays                     | yes   | 0012           | v0.2.0    |
-| `finance.deduction_expiry_days`   | `integer`       | 14                                                                              | 1–60                                        | yes   | 0013           | v0.2.0    |
-| `finance.withdrawals_enabled`     | `boolean`       | true                                                                            | true or false                               | yes   | 0013           | v0.2.0    |
-| `finance.dormant_after_days`      | `integer`       | 180                                                                             | 30–730                                      | no    | 0014           | v0.2.0    |
-| `finance.payout_dates`            | `dates`         | `[]`                                                                            | 0–12 dates, ascending, unique               | yes   | 0029           | v0.5.0    |
+| Key                                      | Type            | Default                                                                         | Constraints                                        | Money | Owner spec     | Used from |
+| ---------------------------------------- | --------------- | ------------------------------------------------------------------------------- | -------------------------------------------------- | ----- | -------------- | --------- |
+| `finance.collection_channels`            | `choices`       | `[collective]`                                                                  | options `collective`, `teller`; 1–2                | yes   | 0001 (ST-13.1) | v0.2.0    |
+| `finance.deposit_line_max_amount`        | `amount_limit`  | Rp100.000.000                                                                   | 1–100.000.000; no "no limit"                       | yes   | 0001 (ST-13.2) | v0.2.0    |
+| `finance.receipt_channels`               | `choices`       | `[print]`                                                                       | options `print`, `email` (from v0.3.0); 1–2        | no    | 0001 (ST-13.4) | v0.2.0    |
+| `finance.handover_due_time`              | `time_of_day`   | `13:00`                                                                         | 06:00–20:00, 5-minute steps                        | no    | 0012           | v0.2.0    |
+| `finance.day_close_time`                 | `time_of_day`   | `15:00`                                                                         | 06:00–23:00, 5-minute steps                        | no    | 0012           | v0.2.0    |
+| `finance.deduction_max_amount`           | `amount_limit`  | no limit                                                                        | 1–100.000.000 or no limit                          | yes   | 0013           | v0.2.x    |
+| `finance.withdrawal_max_amount`          | `amount_limit`  | no limit                                                                        | 1–100.000.000 or no limit                          | yes   | 0013           | v0.2.x    |
+| `finance.cash_denominations`             | `denominations` | Notes 100000, 50000, 20000, 10000, 5000, 2000, 1000. Coins 1000, 500, 200, 100. | 1–50 unique value/form pairs, 1–100.000.000        | yes   | 0012           | v0.2.0    |
+| `finance.school_week`                    | `weekdays`      | [1, 2, 3, 4, 5, 6]                                                              | 1–7 unique ISO weekdays                            | yes   | 0012           | v0.2.0    |
+| `finance.deduction_expiry_days`          | `integer`       | 14                                                                              | 1–60                                               | yes   | 0013           | v0.2.x    |
+| `finance.withdrawals_enabled`            | `boolean`       | true                                                                            | true or false                                      | yes   | 0013           | v0.2.x    |
+| `finance.withdrawal_authorization_above` | `amount_limit`  | Rp500.000                                                                       | 1–100.000.000 or no limit (no limit: never needed) | yes   | 0013           | v0.2.x    |
+| `finance.dormant_after_days`             | `integer`       | 180                                                                             | 30–730                                             | no    | 0014           | v0.2.0    |
+| `finance.payout_dates`                   | `dates`         | `[]`                                                                            | 0–12 dates, ascending, unique                      | yes   | 0029           | v0.5.0    |
 
 This registry lists the supported keys. The owner spec defines their behaviour. Every Pilot deduction requires guardian approval (0013/BR-003).
-Email receipts also need the guardian's consent (`privacy.HasConsent`, spec 0009). The purpose list for deductions is
+Email receipts (Release v0.3.0, not part of Pilot approval) also need the guardian's consent (`privacy.HasConsent`, spec 0009). The purpose list for deductions is
 `finance`'s (spec 0013).
 
 ### Attendance policies (Release v0.4.0, for 0022)
@@ -213,10 +237,10 @@ Use the unit's effective `finance.school_week` to start only after the unit conf
 
 ### Number series registry (Pilot)
 
-| Code                     | Document                                                                    | Default format            | Reset  | Owner spec |
-| ------------------------ | --------------------------------------------------------------------------- | ------------------------- | ------ | ---------- |
-| `finance.receipt`        | Every guardian receipt (deposit, deduction, withdrawal, correction, payout) | `KW/{YYYY}/{SEQ:6}`       | yearly | 0001       |
-| `finance.closing_report` | Daily closing report (berita acara)                                         | `BA/{ROM}/{YYYY}/{SEQ:4}` | yearly | 0012       |
+| Code                     | Document                                                                                                                       | Default format            | Reset  | Owner spec |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------- | ------ | ---------- |
+| `finance.receipt`        | Every guardian receipt (deposit, deduction, withdrawal, correction, payout; fee and contribution receipts of 0019 from v0.3.0) | `KW/{YYYY}/{SEQ:6}`       | yearly | 0001       |
+| `finance.closing_report` | Daily closing report (berita acara)                                                                                            | `BA/{ROM}/{YYYY}/{SEQ:4}` | yearly | 0012       |
 
 A unit's series row is created with these defaults the first time it is read or used.
 
@@ -565,7 +589,6 @@ components:
 | `invalid-policy-value`     | 422    | Nilai pengaturan tidak sesuai                                  | Wrong member for the type, or outside the constraints |
 | `effective-date-passed`    | 422    | Tanggal berlaku tidak boleh sebelum hari ini                   | FR-007                                                |
 | `change-pending`           | 409    | Masih ada perubahan yang menunggu persetujuan                  | FR-008                                                |
-| `same-person`              | 403    | Perubahan harus disetujui orang lain                           | FR-006                                                |
 | `already-decided`          | 409    | Perubahan ini sudah diputuskan                                 | Decision on a change that is not `proposed`           |
 | `field-key-taken`          | 409    | Kode kolom ini sudah dipakai                                   | BR-006, including archived fields                     |
 | `field-limit-reached`      | 422    | Paling banyak 30 kolom tambahan aktif                          | FR-012                                                |
@@ -589,22 +612,22 @@ components:
   schemas:
     PolicyChangeProposedV1:
       type: object
-      required: [proposed_by, unitId, changeId, key, effectiveFrom]
+      required: [proposed_by, unit_id, change_id, key, effective_from]
       properties:
         proposed_by: { type: string, format: uuid }
-        unitId: { type: string, format: uuid }
-        changeId: { type: string, format: uuid }
+        unit_id: { type: string, format: uuid }
+        change_id: { type: string, format: uuid }
         key: { type: string, maxLength: 80 }
-        effectiveFrom: { type: string, format: date }
+        effective_from: { type: string, format: date }
     PolicyChangedV1:
       type: object
-      required: [proposed_by, unitId, changeId, key, effectiveFrom]
+      required: [proposed_by, unit_id, change_id, key, effective_from]
       properties:
         proposed_by: { type: string, format: uuid }
-        unitId: { type: string, format: uuid }
-        changeId: { type: string, format: uuid }
+        unit_id: { type: string, format: uuid }
+        change_id: { type: string, format: uuid }
         key: { type: string, maxLength: 80 }
-        effectiveFrom: { type: string, format: date }
+        effective_from: { type: string, format: date }
 ```
 
 ### Module contracts
@@ -692,13 +715,22 @@ Owner modules store custom values in their own records (`custom_fields`, a JSON 
 
 ### Later-release module contracts
 
+These contracts are later releases and are not part of Pilot approval.
+
 Each declaration applies starting with the indicated release and remains subject to that release’s activation and scope checks.
 
 #### Release v0.3.0, for 0018
 
 **Seller-scoped numbering.** `NextBillingNumber(ctx context.Context, tx pgx.Tx, sellerID value.ID, series string, on value.Date) (string, error)`.
 A platform seller-scoped commercial sequence is atomic and append-only, separate from `finance.receipt`.
-Series cover commercial invoice, credit note and receipt, never fiscal identifiers.
+Series cover commercial invoice, credit note and receipt, never fiscal identifiers. Default formats, per seller and
+not editable by schools:
+
+| Code                  | Document                          | Default format         | Reset  | Owner spec |
+| --------------------- | --------------------------------- | ---------------------- | ------ | ---------- |
+| `billing.invoice`     | Cendekia subscription invoice     | `INV/{YYYY}/{SEQ:6}`   | yearly | 0018       |
+| `billing.credit_note` | Credit note against an invoice    | `CN/{YYYY}/{SEQ:5}`    | yearly | 0018       |
+| `billing.receipt`     | Receipt for a verified settlement | `KWT-C/{YYYY}/{SEQ:6}` | yearly | 0018       |
 
 #### Release v0.3.0, for 0021
 
@@ -876,7 +908,7 @@ an empty set, then 422 `invalid-policy-value` at `body.value`; `finance.deposit_
 ### AC-004: C1 happy path: non-money keys apply at once
 
 Covers: FR-004
-Given an operator, when they set `finance.receipt_channels` to `[print, email]` from today, then the change is
+Given an operator, when they set `finance.handover_due_time` to `13:30` from today, then the change is
 `approved` with the operator as decider and `Policy` returns the new value immediately.
 
 ### AC-005: C3 permission: money keys need the principal, and someone else
@@ -884,8 +916,8 @@ Given an operator, when they set `finance.receipt_channels` to `[print, email]` 
 Covers: FR-005, FR-006, BR-003, UX-003
 Given an operator's proposal to raise `finance.withdrawal_max_amount` to Rp300.000 from tomorrow, when the operator
 approves it, then 403 `forbidden`; when the principal approves it, then `approved` and an earlier approved change for
-the same date becomes `superseded`; given a principal's own proposal, when they approve it, then 403 `same-person`
-and UX-003's "Perlu disetujui kepala sekolah lain" is shown; a treasurer proposing gets 403 `forbidden`.
+the same date becomes `superseded`; given a principal's own proposal, when they approve it, then 422
+`same-person-refused` with the title "Persetujuan harus oleh orang lain" and UX-003's "Perlu disetujui kepala sekolah lain" is shown; a treasurer proposing gets 403 `forbidden`.
 
 ### AC-006: C2 validation: no backdated changes
 
@@ -925,20 +957,20 @@ Given the TK uses `[teller]` and the MTs `[collective]`, when an MTs operator re
 `X-Unit-ID`, then 403 `no-membership`; `Policy` in an MTs scope returns `[collective]`; an SQL test in the MTs scope
 reads no TK `policy_change` rows.
 
-### AC-012: C1 happy path: custom fields appear and validate
+### AC-012: C1 happy path: custom fields appear and validate (Release v0.2.x)
 
 Covers: FR-012, FR-013
 Given an operator creates student field `ukuran_seragam` (choice S, M, L, required), when `people` validates
 `{ "ukuran_seragam": "XL" }` or no value, then `CustomErrors` with location `body.customFields.ukuran_seragam`; "M"
 passes; a 31st active field is 422 `field-limit-reached`; a reused key, also archived, is 409 `field-key-taken`.
 
-### AC-013: C2 validation: field edits never break stored values
+### AC-013: C2 validation: field edits never break stored values (Release v0.2.x)
 
 Covers: FR-014, BR-006
 Given field `ukuran_seragam` with stored values, when an operator adds option XL and renames a label, then 200 with
 version + 1; removing option M, changing the type or the key is 422 `field-change-not-allowed`; a stale `If-Match` is 412.
 
-### AC-014: C11 reports and export: archived fields stay exportable
+### AC-014: C11 reports and export: archived fields stay exportable (Release v0.2.x)
 
 Covers: FR-015
 Given an archived field with stored values, when the operator opens the student form, then the field is absent; an
@@ -974,8 +1006,8 @@ first receipt is seq 1532.
 ### AC-019: C3 permission: only the operator changes series and fields
 
 Covers: FR-021, BR-004
-Given a treasurer, when they list issued numbers for 2027, then 200 in seq order; when they call `updateNumberSeries`
-or `createCustomField`, then 403 `forbidden`; the application role's UPDATE or DELETE on `issued_number` fails.
+Given a treasurer, when they list issued numbers for 2027, then 200 in seq order; when they call `updateNumberSeries`,
+then 403 `forbidden`; the application role's UPDATE or DELETE on `issued_number` fails.
 
 ### AC-020: C6 money and limits: limits arrive as integer rupiah
 
@@ -991,22 +1023,22 @@ Given a unit with 1,000 historical changes per key, when `Policy` is read 1,000 
 ### AC-022: C12 usability: settings screens on a phone
 
 Covers: UX-001, UX-002, UX-004
-Given a 360 px wide screen and a screen reader, when the principal opens settings and an operator edits a money key
-and adds a custom field, then every value shows its effective date or "Bawaan", the money note is shown, the rupiah
-field offers "Tanpa batas" only where allowed, and the custom field form shows the UX-004 warning.
+Given a 360 px wide screen and a screen reader, when the principal opens settings and an operator edits a money key,
+then every value shows its effective date or "Bawaan", the money note is shown and the rupiah field offers "Tanpa
+batas" only where allowed; and from v0.2.x, when an operator adds a custom field, the form shows the UX-004 warning.
 
 ## Stories
 
-| Story   | Title                                                            | Delivers                              | Depends on            | Size |
-| ------- | ---------------------------------------------------------------- | ------------------------------------- | --------------------- | ---- |
-| ST-09.0 | Contract: setting operations (501 stubs), regenerated clients    | Contract                              | —                     | S    |
-| ST-09.1 | Backend: policy registry, value lookup and the `Policy` contract | AC-001–AC-004, AC-011, AC-020, AC-021 | ST-09.0               | M    |
-| ST-09.3 | Backend: maker-checker change flow, audit and events             | AC-005–AC-010                         | ST-09.1, 0009 ST-08.1 | M    |
-| ST-09.4 | Web: settings screen and principal approval                      | AC-005, AC-022 (web parts)            | ST-09.0               | M    |
-| ST-09.2 | Backend: gap-free numbering, series registry and issued list     | AC-015–AC-019                         | ST-09.0               | M    |
-| ST-09.5 | Web: numbering screen with live example                          | AC-017 (web part)                     | ST-09.0               | S    |
-| ST-09.6 | Backend: custom fields and `ValidateCustomValues`                | AC-012–AC-014                         | ST-09.0               | M    |
-| ST-09.7 | Web: custom field management                                     | AC-022 (custom fields)                | ST-09.0               | S    |
+| Story   | Title                                                            | Delivers                              | Depends on            | Release | Size |
+| ------- | ---------------------------------------------------------------- | ------------------------------------- | --------------------- | ------- | ---- |
+| ST-09.0 | Contract: setting operations (501 stubs), regenerated clients    | Contract                              | —                     | v0.1.0  | S    |
+| ST-09.1 | Backend: policy registry, value lookup and the `Policy` contract | AC-001–AC-004, AC-011, AC-020, AC-021 | ST-09.0               | v0.1.0  | M    |
+| ST-09.3 | Backend: maker-checker change flow, audit and events             | AC-005–AC-010                         | ST-09.1, 0009 ST-08.1 | v0.1.0  | M    |
+| ST-09.4 | Web: settings screen and principal approval                      | AC-005, AC-022 (web parts)            | ST-09.0               | v0.1.0  | M    |
+| ST-09.2 | Backend: gap-free numbering, series registry and issued list     | AC-015–AC-019                         | ST-09.0               | v0.1.0  | M    |
+| ST-09.5 | Web: numbering screen with live example                          | AC-017 (web part)                     | ST-09.0               | v0.1.0  | S    |
+| ST-09.6 | Backend: custom fields and `ValidateCustomValues`                | AC-012–AC-014                         | ST-09.0               | v0.2.x  | M    |
+| ST-09.7 | Web: custom field management                                     | AC-022 (custom fields)                | ST-09.0               | v0.2.x  | S    |
 
 ## Rollout
 
@@ -1018,12 +1050,12 @@ field offers "Tanpa batas" only where allowed, and the custom field form shows t
 
 ## Open Questions
 
-- [NON-BLOCKING] Should numbering reset per school year instead of calendar year? Default assumed: calendar year.
-- [NON-BLOCKING] Pilot values for handover due time, day-close time and limits. Default assumed: the registry
+- [NON-BLOCKING] OQ-1: Should numbering reset per school year instead of calendar year? Default assumed: calendar year.
+- [NON-BLOCKING] OQ-2: Pilot values for handover due time, day-close time and limits. Default assumed: the registry
   defaults until owner specs 0012 and 0013 confirm them with the Pilot.
-- [NON-BLOCKING] Does a foundation want one set of money rules for all its units? Default assumed: per unit; a
+- [NON-BLOCKING] OQ-3: Does a foundation want one set of money rules for all its units? Default assumed: per unit; a
   foundation-level layer comes with a later spec.
-- [NON-BLOCKING] Do Pilot receipts continue numbering from the paper books? Default assumed: possible once per series
+- [NON-BLOCKING] OQ-4: Do Pilot receipts continue numbering from the paper books? Default assumed: possible once per series
   with `startAt` before the first number.
 
 - [NON-BLOCKING] Release v0.3.0, for 0018. The seller-scoped numbering contracts are built with spec 0018.
@@ -1043,3 +1075,10 @@ field offers "Tanpa batas" only where allowed, and the custom field form shows t
 - 6 December 2026: declared contracts requested by later specs (0018, 0021, 0022, 0023).
 
 - 6 December 2026: declared contracts requested by later specs (0029).
+
+- 2026-12-07: [ADR 0020](../adrs/0020-cut-the-pilot-scope-and-settle-spec-conflicts.md) Same-person refusal: the local `403 same-person` became the shared `422 same-person-refused` of 0005 (FR-006, `approvePolicyChange`, AC-005); the local error row removed.
+- 2026-12-07: Pilot cut: custom fields (FR-012–FR-015, BR-006, UX-004, operations, AC-012–AC-014, ST-09.6, ST-09.7) move to Release v0.2.x; the `email` receipt channel moves to v0.3.0 (AC-004 now uses `finance.handover_due_time`).
+- 2026-12-07: the policy rows read by 0013 say "Used from v0.2.x"; the closing report format stays here only and 0012 references it (ADR 0020 Numbering formats).
+- 2026-12-07: ADR 0020 Depends on: Depends on lists 0005 and 0006; 0009 and 0015 moved to Integrates with.
+- 2026-12-07: Summary for approval and the stories' Release column added.
+- 2026-12-07: `finance.receipt` also numbers 0019's fee and contribution receipts (v0.3.0); default formats of 0018's billing series declared (ADR 0020 Review fixes).

@@ -9,6 +9,18 @@ Modules: search, auth, org, access, entitlement, people, roster, finance, import
 Depends on: 0001 (savings and receipts), 0003–0009 (identity, tenancy, permissions, entitlements, people and roster, imports, audit and privacy), 0012–0013 (custody and debit tasks), 0015 (notices), 0019–0020 (fee receipts and payments), 0024 (admissions)
 Updated: 2026-12-05
 
+## Summary for approval
+
+- **Decides:** staff get one search box for people and financial records in the selected unit and one inbox for work
+  they can act on. The inbox is the roadmap's shared approvals inbox: it gathers every module's maker-checker tasks,
+  each decided on the owner's screen under 0005's same-person rule. Owner events keep it current; a nightly
+  `reconcile` step repairs it.
+- **Leaves out:** foundation-wide search, guardian search, approving from the inbox, registry queries.
+- **Assumed defaults a reviewer may strike:** 90 days of assignment history; the legacy savings task list keeps its
+  kinds.
+- **Risks:** exact NISN lookup of children (off until each controller approves, BLOCKING).
+- **Release split:** every story is v0.4.0. 0029 adds two task kinds in v0.5.0.
+
 ## Objective
 
 Give school staff one search box for people and financial records in the selected unit and one inbox for work they can
@@ -41,7 +53,9 @@ of the five task families appears within two minutes of becoming actionable in a
 - Foundation-wide lookup, guardian search, public applicant search, console and support-grant search.
 - Direct queries to government registries or payment providers, upstream corrections, and linking records by name.
 - Issuing receipts, creating fees, moving money, reviewing evidence or approving work from the inbox. Owners retain
-  their decisions, maker-checker controls and money rules.
+  their decisions, maker-checker controls and money rules. This inbox is the shared approvals inbox of the roadmap: it
+  gathers every module's maker-checker tasks, each decided on the owner's screen under 0005's shared rule
+  (`422 same-person-refused`).
 - Editing owner deadlines or exporting search hits and task assignments. Reports and exports stay with the owners.
 
 ## Requirements
@@ -270,8 +284,7 @@ components:
     TaskKind:
       type: string
       maxLength: 24
-      enum:
-        [
+      enum: [
           deduction_approval,
           handover_count,
           handover_resolution,
@@ -280,6 +293,8 @@ components:
           day_close_lock,
           admission_review,
           admission_conversion,
+          payout_batch_approval, # from v0.5.0, for 0029
+          payout_unclaimed, # from v0.5.0, for 0029
         ]
     TaskPath:
       type: object
@@ -407,7 +422,6 @@ version conflict. Only use generic validation messages, with no re-echoed input.
 
 | Code                  | Status | Title (shown to users)                   | When                                                                             |
 | --------------------- | ------ | ---------------------------------------- | -------------------------------------------------------------------------------- |
-| `invalid-cursor`      | 422    | Halaman sudah kedaluwarsa. Mulai lagi.   | Cursor invalid, expired or outside its bound request                             |
 | `assignee-ineligible` | 422    | Petugas tidak dapat menangani tugas ini  | Assignee ID unknown, outside the unit or ineligible. Same response in each case. |
 | `search-unavailable`  | 503    | Data belum dapat dimuat. Coba lagi.      | Required internal read or assignment dependency failed. Return `Retry-After: 5`. |
 | `audit-unavailable`   | 503    | Data belum dapat ditampilkan. Coba lagi. | Required audit failed as in 0009, with task write rollback.                      |
@@ -446,7 +460,7 @@ components:
 | `finance.handover_disputed`       | 0012 `HandoverDisputedV1`     | Recheck both phases for handover ID                               |
 | `finance.handover_closed`         | 0012 `HandoverClosedV1`       | Recheck both phases for handover ID                               |
 | `finance.day_closed`              | 0012 `DayClosedV1`            | Recheck both day-close phases by business date                    |
-| `importer.import_committed`       | 0008 `ImportCommittedV1`      | Recheck the import, using the owner's existing camelCase payload  |
+| `importer.import_committed`       | 0008 `ImportCommittedV1`      | Recheck the import, using the owner's snake_case payload          |
 | `admission.application_submitted` | 0024 `ApplicationSubmittedV1` | Recheck review and conversion for the application                 |
 | `admission.application_withdrawn` | 0024 `ApplicationWithdrawnV1` | Recheck both application phases                                   |
 | `admission.application_converted` | 0024 `ApplicationConvertedV1` | Recheck both application phases                                   |
@@ -550,7 +564,13 @@ only if its independent activation condition has occurred.
 | 0024 admission              | `TaskSource` for review and conversion (declared in spec 0024)                                                                                                                                                                                                                                  | Pending authorised SPMB or madrasah PMB work and owner cut-offs                                                                                   |
 
 Kernel uses the scoped batch resolver, feature flags, at-least-once relay and `event.Once`. No ledger database
-or owner schema is queried by `search`. No dependency on the Next-horizon payout spec is needed at release.
+or owner schema is queried by `search`. 0029 adds its `TaskSource` and the task kinds `payout_batch_approval` and `payout_unclaimed` in v0.5.0; nothing
+in this release depends on it.
+
+#### Exit-export dataset (for 0021)
+
+Register the `export.Source` dataset `search.task_assignments` through the 0008 export registry: task delegations and assignment history. It is included in the
+full export (rule "Pay for what you use") and excludes the search index and task projection, which are derived from owner records and rebuilt.
 
 ## Data
 
@@ -662,8 +682,10 @@ sequenceDiagram
 
 ### Reconciliation and notices
 
-Reconcile every minute by unit and source, including when event handlers encounter inactive owners. Use a lease
-per unit and source so one full scan runs at a time. Scan owner pages and refresh each discovered key with current
+Owner events refresh the projection as they arrive. A full scan by unit and source runs as the `search.task_scan`
+step of 0002's nightly `reconcile` job, and as a delayed `job.Queue` task scheduled one minute after an event handler
+fails or meets an inactive owner; 0002 allows no extra scheduler job. Use a lease per unit and source so one full scan
+runs at a time. Scan owner pages and refresh each discovered key with current
 state under the same lock ordering as assignment. Scan existing open task keys as well. Close only after a
 fresh owner observation confirms a terminal or replaced episode. Never interpret a failed page as deletion.
 Retry events and worker transactions on transient failures, and alert on oldest unprocessed age without
@@ -753,7 +775,7 @@ Covers: FR-001, FR-004, FR-006, FR-007, BR-001, UX-001
 
 Given membership in school A, read-only board membership in madrasah B and no membership in unit C, when the
 subject searches B and switches to A, then each result set uses its selected unit and late B results are discarded.
-Using a B cursor in A returns `422 invalid-cursor`, a B task ID in A returns 404 for reading or assigning, and
+Using a B cursor in A returns `400 invalid-cursor`, a B task ID in A returns 404 for reading or assigning, and
 forging C as the active header returns `403 no-membership`. A read-only board membership never permits assignment.
 
 ### AC-005: C1 happy path: five owner task families and due dates
@@ -773,7 +795,7 @@ Covers: FR-006, FR-007
 Given a visible pending task, when PATCH lacks If-Match, then it returns 428. Malformed versions, ambiguous modes,
 missing staff ID, and a list limit over 200 are refused. A syntactically valid but unknown ID, an ID from a different
 unit and an inactive staff ID each return `422 assignee-ineligible` to an eligible delegator; none changes the version.
-An expired or damaged cursor returns `422 invalid-cursor`.
+An expired or damaged cursor returns `400 invalid-cursor`.
 
 ### AC-007: C3 permission: role change and maker-checker are immediate
 
@@ -902,7 +924,7 @@ one minute for the unit, then the over-cap attempt returns 429 and `Retry-After`
 
 - [BLOCKING] For the first enabled units, who signs the controller's DPIA and approves exact NISN lookup for
   operators under 0009, including notice, purpose and the child-specific processing conditions? Required to
-  enable production search in those units.
+  enable production search in those units. Decides: the data controller of each unit. By: before `search.global_lookup` is enabled in production there. Meanwhile ST-33.0 declares exact NISN lookup and it stays off.
 - [NON-BLOCKING] Is the 90-day operational assignment history appropriate for the first units? Default assumed:
   90 days subject to the controller's retention schedule and legal hold.
 - [NON-BLOCKING] Should the legacy savings task list migrate more kinds in a later release? Default assumed:
@@ -915,3 +937,10 @@ one minute for the unit, then the over-cap attempt returns 429 and `Retry-After`
 - 6 December 2026: declared contracts requested by later specs (0001, 0005, 0007, 0008, 0012, 0013).
 
 - 6 December 2026: declared contracts requested by later specs (0019, 0020, 0024).
+- 2026-12-07: the consumed `ImportCommittedV1` payload is snake_case, following conventions and 0008.
+- 2026-12-07: `invalid-cursor` is the convention's 400 code; its local 422 row removed.
+- 2026-12-07: task kinds `payout_batch_approval` and `payout_unclaimed` added to `TaskKind` for 0029 (v0.5.0).
+- 2026-12-07: the every-minute reconcile became the nightly `search.task_scan` step of 0002 plus a delayed repair task ([ADR 0020](../adrs/0020-cut-the-pilot-scope-and-settle-spec-conflicts.md) Scheduler jobs).
+- 2026-12-07: exit-export dataset `search.task_assignments` declared for 0021 (ADR 0020 Review fixes).
+- 2026-12-07: each BLOCKING question names who decides, by when, and what the contract story assumes meanwhile.
+- 2026-12-07: Summary for approval added.

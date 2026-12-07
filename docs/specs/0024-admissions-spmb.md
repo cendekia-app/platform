@@ -9,6 +9,18 @@ Modules: admission, org, auth, access, entitlement, people, roster, document, pr
 Depends on: 0003, 0004, 0005, 0006, 0007, 0008, 0009, 0015, 0017, 0019
 Updated: 5 December 2026
 
+## Summary for approval
+
+- **Decides:** a unit publishes its intake terms and capacity, parents apply from a phone without an account, staff
+  verify evidence, run an explainable selection (publishing needs a second person), announce results privately, fill
+  vacancies from an auditable reserve list and enrol accepted pupils through 0007. Each unit keeps its own queue.
+- **Leaves out:** central foundation admissions; registry lookups; payment processing; public lists of children.
+- **Assumed defaults a reviewer may strike:** expired offers are released nightly by a `reconcile` step; no fees
+  unless a BLOCKING decision allows them.
+- **Risks:** children's documents in a public portal (controls per unit, BLOCKING); local SPMB rules differ by
+  region (versioned unit policy).
+- **Release split:** every story is v0.4.0.
+
 ## Objective
 
 A unit publishes its intake terms and capacity. Parents and legal guardians apply from a phone without creating a
@@ -896,7 +908,7 @@ until resolved by the authorised reviewer. Proof for `accept` or `withdraw_conse
 | `admission-identity-unresolved`  | 409    | Identitas calon murid perlu diperiksa  | Duplicate, authority or issuer mismatch needs authorised review.                  |
 | `admission-placement-invalid`    | 422    | Kelas tujuan belum sesuai              | Scoped year, semester, class or school day cannot accept enrolment.               |
 | `admission-fee-not-authorised`   | 422    | Biaya pendaftaran belum memiliki dasar | The fee plan, unit, source or legal authority will not permit the charge.         |
-| `same-person-refused`            | 422    | Peninjau harus berbeda                 | Publisher and maker cannot be the same account.                                   |
+| `same-person-refused`            | 422    | Persetujuan harus oleh orang lain      | Publisher and maker cannot be the same account.                                   |
 | `audit-unavailable`              | 503    | Catatan akses belum tersedia           | Protected read audit did not commit.                                              |
 
 Use existing shared permission, cursor, rate limit, module, quota, validation and version problems. OTP
@@ -1080,6 +1092,11 @@ Proposals below describe additions owned by the referenced specs. Existing signa
   It revalidates BR-006 and returns invoice references. Finance uses its existing receivable posting path
   for positive net invoices. The handoff creates no payment or collection instruction.
   A second issue for the same conversion with changed identifiers is a conflict, not a second receivable.
+
+#### Exit-export dataset (for 0021)
+
+Register the `export.Source` dataset `admission.records` through the 0008 export registry: intakes, applications, rankings, offers, decisions and evidence documents still within retention. It is included in the
+full export (rule "Pay for what you use") and excludes contact codes and other one-time secrets.
 
 ## Data
 
@@ -1290,7 +1307,7 @@ and privacy rights and 0019 when relevant; do not remove the pupil, erase histor
 Waitlist refill selects the earliest still eligible reserve in the applicable authority bucket and atomically
 records a new offer. A documented disqualification or consent withdrawal can remove a reserve; otherwise staff
 cannot jump the order. An offer's response deadline is the policy-approved duration, clipped to the final
-cutoff. Nightly cleanup releases expired offers and tracks notice/disposition eligibility; the next offer action
+cutoff. The `admission.release_expired_offers` step of 0002's nightly `reconcile` job releases expired offers and tracks notice/disposition eligibility; the next offer action
 also reconciles expired reservations on the same lock. Keep accepted seats without a second expiry until the
 published conversion deadline or verified withdrawal; after that deadline release only through a recorded
 school decision following the applicable policy.
@@ -1538,12 +1555,12 @@ privacy rights, and drain only authorised already-committed evidence/export/invo
 
 - [BLOCKING] Which official cycle/local rules and capacity decisions are approved for each participating
   unit and grade, including private partnerships, SMK priority rules, exceptions and current Kemenag PMB
-  instructions? Keep unsupported intakes closed until the authority signs the applicable policy and tie rules.
+  instructions? Keep unsupported intakes closed until the authority signs the applicable policy and tie rules. Decides: each unit's principal and foundation under the regional rules. By: before that unit publishes an intake. Meanwhile ST-30.0 models cycle rules as versioned unit policy.
 - [BLOCKING] Who signs each controller notice, child-processing assessment and retention schedule, approves
   incident contacts, approved region and processors, and verifies deletion and dispute holds? Blocks public
-  handling of children's documents until those unit-specific controls are accepted.
+  handling of children's documents until those unit-specific controls are accepted. Decides: the data controller of each unit. By: before the public portal accepts documents for that unit. Meanwhile ST-30.0 includes the evidence routes and they stay off.
 - [BLOCKING] Which private units may charge registration and entry fees, at what approved basis, exemptions
-  and disclosure, and can 0019 issue both after conversion? Blocks those charges; a lawful no-fee intake can proceed.
+  and disclosure, and can 0019 issue both after conversion? Blocks those charges; a lawful no-fee intake can proceed. Decides: each private unit's foundation, checked by Fariz. By: before 0019 issues an admission charge. Meanwhile intakes have no fees.
 - [NON-BLOCKING] Which stable Dapodik and madrasah comparison columns are verified for the relevant cycle?
   Until confirmed, provide the documented manual worksheet with issuer and calendar provenance.
 
@@ -1554,3 +1571,8 @@ privacy rights, and drain only authorised already-committed evidence/export/invo
 - 6 December 2026: declared contracts requested by later specs (0003, 0004, 0005, 0006, 0007, 0009, 0015).
 
 - 6 December 2026: declared contracts requested by later specs (0019, 0027).
+- 2026-12-07: the nightly cleanup is the `admission.release_expired_offers` step of 0002's `reconcile` job ([ADR 0020](../adrs/0020-cut-the-pilot-scope-and-settle-spec-conflicts.md) Scheduler jobs).
+- 2026-12-07: exit-export dataset `admission.records` declared for 0021 (ADR 0020 Review fixes).
+- 2026-12-07: each BLOCKING question names who decides, by when, and what the contract story assumes meanwhile.
+- 2026-12-07: Summary for approval added.
+- 2026-12-07: cursor errors use the convention's `400 invalid-cursor`; same-person refusal titled "Persetujuan harus oleh orang lain" (ADR 0020 Review fixes).

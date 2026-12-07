@@ -6,8 +6,27 @@ Lane: 3
 Release: v0.1.0
 Epics: EP-03
 Modules: org, document (uploads), kernel/tenancy, apps/frontend/web, apps/frontend/admin
-Depends on: 0002 (console pool), 0003 (AccountID subject), 0005 (memberships, permissions), 0009 (audit)
-Updated: 2026-12-05
+Depends on: 0002 (console pool, nightly steps), 0003 (AccountID subject)
+Integrates with: 0005 (memberships, permissions), 0009 (audit), 0014 and 0016 (callers of `RenderPDF` and uploads)
+Updated: 2026-12-07
+
+## Summary for approval
+
+- **Decides:** the unit is the tenant. Console staff build the foundation → institution → unit tree, each unit with
+  its NPSN or NSM, level and time zone; a unit's level and foundation never change. An operator keeps the unit's
+  profile, logo and signing officials, and every document carries the letterhead and officials in office on its date.
+  A staff member in several units switches units from the header and can never act on a unit without a membership; a
+  board member reads every unit of the foundation and writes nothing. Uploads go straight to storage through
+  10-minute presigned URLs, per purpose with a size and type limit, including `finance.opening_balances` for 0016.
+- **Leaves to later releases:** moving a unit between institutions (`moveUnit`, v0.3.0, kept below and marked; not part
+  of Pilot approval); the organisation contracts for 0017 to 0028 under Later-release module contracts.
+- **Assumed defaults a reviewer may strike:** OQ-1 unclaimed uploads deleted 24 hours after expiry; OQ-2 a unit created
+  with the wrong level is replaced, not changed; OQ-3 only principal and treasurer positions; OQ-4 school days in
+  Asia/Jakarta; OQ-5 the registry evidence format is confirmed with the registries.
+- **Risks:** a forged unit header is the main tenancy threat (refused by the membership check and row-level security,
+  AC-014); a wrong NPSN or NSM on letterheads; an upload of the wrong type claimed into a flow (purpose limits checked
+  at issue and at claim).
+- **Release split:** every story is v0.1.0 except ST-03.12 (`moveUnit`, v0.3.0).
 
 ## Objective
 
@@ -67,7 +86,7 @@ staging.
   list. (was 0002/R6)
 - FR-005: If an NPSN or NSM is already held by another unit, then the system shall refuse the create or update with
   `school-number-taken`.
-- FR-006: When console staff move a unit to another institution of the same foundation, the system shall re-parent
+- FR-006: (Release v0.3.0, not part of Pilot approval) When console staff move a unit to another institution of the same foundation, the system shall re-parent
   it and publish `org.unit_moved`; if the target institution belongs to another foundation, then the system shall
   refuse with `unit-move-across-foundation`.
 - FR-007: When console staff edit a structure record, the system shall apply the change if the
@@ -171,30 +190,32 @@ Written to [the conventions](conventions.md#how-a-spec-writes-its-contract).
 
 ### Operations (`org`)
 
-| Operation                   | Method and path                                    | Permission                                 | Idempotency | Success | Errors (codes)                                   | Covers                 |
-| --------------------------- | -------------------------------------------------- | ------------------------------------------ | ----------- | ------- | ------------------------------------------------ | ---------------------- |
-| `listUnitLevels`            | `GET /levels`                                      | `org.level.read` (every signed-in account) | —           | 200     | —                                                | FR-004, BR-004         |
-| `listMyUnits`               | `GET /me/units`                                    | `org.me.read` (every signed-in account)    | —           | 200     | —                                                | FR-019, FR-020         |
-| `getUnitProfile`            | `GET /unit`                                        | `org.unit.read`                            | —           | 200     | —                                                | FR-009                 |
-| `updateUnitProfile`         | `PATCH /unit`                                      | `org.unit.update`                          | If-Match    | 200     | `logo-invalid`                                   | FR-010, FR-011         |
-| `getLetterheadPreview`      | `GET /unit/letterhead` (`Accept: application/pdf`) | `org.unit.read`                            | —           | 200     | —                                                | FR-017, FR-018         |
-| `listOfficialAppointments`  | `GET /officials`                                   | `org.official.read`                        | —           | 200     | —                                                | FR-013, FR-017         |
-| `createOfficialAppointment` | `POST /officials`                                  | `org.official.create`                      | key         | 201     | `appointment-out-of-order`                       | FR-013, FR-014, BR-005 |
-| `updateOfficialAppointment` | `PATCH /officials/{appointmentId}`                 | `org.official.update`                      | If-Match    | 200     | `appointment-in-effect`, `appointment-cancelled` | FR-015                 |
-| `cancelOfficialAppointment` | `POST /officials/{appointmentId}/cancel`           | `org.official.cancel`                      | If-Match    | 200     | `appointment-in-effect`, `appointment-cancelled` | FR-016                 |
-| `listFoundationUnits`       | `GET /foundation/units`                            | `org.foundation_unit.read`                 | —           | 200     | —                                                | FR-023, FR-024, BR-006 |
-| `listFoundations`           | `GET /console/foundations`                         | `org.foundation.read` (console)            | —           | 200     | —                                                | FR-001, FR-008         |
-| `createFoundation`          | `POST /console/foundations`                        | `org.foundation.create` (console)          | key         | 201     | —                                                | FR-001, FR-008         |
-| `getFoundation`             | `GET /console/foundations/{foundationId}`          | `org.foundation.read` (console)            | —           | 200     | —                                                | FR-001                 |
-| `updateFoundation`          | `PATCH /console/foundations/{foundationId}`        | `org.foundation.update` (console)          | If-Match    | 200     | —                                                | FR-007                 |
-| `listInstitutions`          | `GET /console/institutions`                        | `org.institution.read` (console)           | —           | 200     | —                                                | FR-002                 |
-| `createInstitution`         | `POST /console/institutions`                       | `org.institution.create` (console)         | key         | 201     | —                                                | FR-002, FR-008         |
-| `updateInstitution`         | `PATCH /console/institutions/{institutionId}`      | `org.institution.update` (console)         | If-Match    | 200     | —                                                | FR-007                 |
-| `listConsoleUnits`          | `GET /console/units`                               | `org.unit.list` (console)                  | —           | 200     | —                                                | FR-003                 |
-| `createUnit`                | `POST /console/units`                              | `org.unit.create` (console)                | key         | 201     | `school-number-taken`                            | FR-003–FR-005, BR-003  |
-| `updateUnitIdentity`        | `PATCH /console/units/{unitId}`                    | `org.unit_identity.update` (console)       | If-Match    | 200     | `school-number-taken`                            | FR-005, FR-007, BR-004 |
-| `moveUnit`                  | `POST /console/units/{unitId}/move`                | `org.unit.move` (console)                  | If-Match    | 200     | `unit-move-across-foundation`                    | FR-006, BR-002         |
+| Operation                   | Method and path                               | Permission                                 | Idempotency | Success | Errors (codes)                                   | Covers                 |
+| --------------------------- | --------------------------------------------- | ------------------------------------------ | ----------- | ------- | ------------------------------------------------ | ---------------------- |
+| `listUnitLevels`            | `GET /levels`                                 | `org.level.read` (every signed-in account) | —           | 200     | —                                                | FR-004, BR-004         |
+| `listMyUnits`               | `GET /me/units`                               | `org.me.read` (every signed-in account)    | —           | 200     | —                                                | FR-019, FR-020         |
+| `getUnitProfile`            | `GET /unit`                                   | `org.unit.read`                            | —           | 200     | —                                                | FR-009                 |
+| `updateUnitProfile`         | `PATCH /unit`                                 | `org.unit.update`                          | If-Match    | 200     | `logo-invalid`                                   | FR-010, FR-011         |
+| `getLetterheadPreview`      | `GET /unit/letterhead`                        | `org.unit.read`                            | —           | 200     | —                                                | FR-017, FR-018         |
+| `listOfficialAppointments`  | `GET /officials`                              | `org.official.read`                        | —           | 200     | —                                                | FR-013, FR-017         |
+| `createOfficialAppointment` | `POST /officials`                             | `org.official.create`                      | key         | 201     | `appointment-out-of-order`                       | FR-013, FR-014, BR-005 |
+| `updateOfficialAppointment` | `PATCH /officials/{appointmentId}`            | `org.official.update`                      | If-Match    | 200     | `appointment-in-effect`, `appointment-cancelled` | FR-015                 |
+| `cancelOfficialAppointment` | `POST /officials/{appointmentId}/cancel`      | `org.official.cancel`                      | If-Match    | 200     | `appointment-in-effect`, `appointment-cancelled` | FR-016                 |
+| `listFoundationUnits`       | `GET /foundation/units`                       | `org.foundation_unit.read`                 | —           | 200     | —                                                | FR-023, FR-024, BR-006 |
+| `listFoundations`           | `GET /console/foundations`                    | `org.foundation.read` (console)            | —           | 200     | —                                                | FR-001, FR-008         |
+| `createFoundation`          | `POST /console/foundations`                   | `org.foundation.create` (console)          | key         | 201     | —                                                | FR-001, FR-008         |
+| `getFoundation`             | `GET /console/foundations/{foundationId}`     | `org.foundation.read` (console)            | —           | 200     | —                                                | FR-001                 |
+| `updateFoundation`          | `PATCH /console/foundations/{foundationId}`   | `org.foundation.update` (console)          | If-Match    | 200     | —                                                | FR-007                 |
+| `listInstitutions`          | `GET /console/institutions`                   | `org.institution.read` (console)           | —           | 200     | —                                                | FR-002                 |
+| `createInstitution`         | `POST /console/institutions`                  | `org.institution.create` (console)         | key         | 201     | —                                                | FR-002, FR-008         |
+| `updateInstitution`         | `PATCH /console/institutions/{institutionId}` | `org.institution.update` (console)         | If-Match    | 200     | —                                                | FR-007                 |
+| `listConsoleUnits`          | `GET /console/units`                          | `org.unit.list` (console)                  | —           | 200     | —                                                | FR-003                 |
+| `createUnit`                | `POST /console/units`                         | `org.unit.create` (console)                | key         | 201     | `school-number-taken`                            | FR-003–FR-005, BR-003  |
+| `updateUnitIdentity`        | `PATCH /console/units/{unitId}`               | `org.unit_identity.update` (console)       | If-Match    | 200     | `school-number-taken`                            | FR-005, FR-007, BR-004 |
+| `moveUnit`                  | `POST /console/units/{unitId}/move`           | `org.unit.move` (console)                  | If-Match    | 200     | `unit-move-across-foundation`                    | FR-006, BR-002         |
 
+- `getLetterheadPreview` answers `Accept: application/pdf`.
+- `moveUnit` is Release v0.3.0 (ST-03.12); it is listed so the contract stays whole and is not part of Pilot approval.
 - Tenant operations (`/unit`, `/officials`) take `X-Unit-ID`. `/foundation/units` takes `X-Foundation-ID` instead.
   `/me/units` and `/levels` take neither. Console operations run on the console pool and take neither.
 - Lists and orders: `listUnitLevels` in display order then `code` (default and maximum limit 50; the set is fixed);
@@ -225,6 +246,7 @@ creation. The schema limits bound the declared file size. The purpose limits app
 | `privacy.consent_form`        | 1 MiB   | PNG, JPEG                                                                                    | `privacy.consent.record`           |
 | `finance.regional_check`      | 10 MiB  | PDF, PNG, JPEG                                                                               | `finance.regional_check.create`    |
 | `billing.activation_evidence` | 10 MiB  | PDF                                                                                          | `billing.activation_record.create` |
+| `finance.opening_balances`    | 5 MiB   | XLSX (`application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`)                   | `finance.opening_balance.create`   |
 
 `createConsoleUpload` uses `CreateConsoleUploadRequest` and returns the same `Upload` shape.
 
@@ -586,6 +608,7 @@ components:
           privacy.consent_form,
           finance.regional_check,
           billing.activation_evidence,
+          finance.opening_balances,
         ]
     CreateUploadRequest:
       type: object
@@ -666,7 +689,7 @@ it in an immutable audit change value.
 | Event                       | Published when                      | Payload                 | Consumers                                                             |
 | --------------------------- | ----------------------------------- | ----------------------- | --------------------------------------------------------------------- |
 | `org.unit_created`          | `createUnit` commits                | `UnitCreatedV1`         | access (0005: board memberships for the new unit), entitlement (0006) |
-| `org.unit_moved`            | `moveUnit` commits                  | `UnitMovedV1`           | none in v0.1.0                                                        |
+| `org.unit_moved`            | `moveUnit` commits (v0.3.0)         | `UnitMovedV1`           | none                                                                  |
 | `org.unit_identity_changed` | `updateUnitIdentity` commits        | `UnitIdentityChangedV1` | none in v0.1.0 (search, 0027)                                         |
 | `org.official_appointed`    | `createOfficialAppointment` commits | `OfficialAppointedV1`   | none in v0.1.0                                                        |
 
@@ -675,34 +698,34 @@ components:
   schemas:
     UnitCreatedV1:
       type: object
-      required: [unitId, institutionId, foundationId, level]
+      required: [unit_id, institution_id, foundation_id, level]
       properties:
-        unitId: { type: string, format: uuid }
-        institutionId: { type: string, format: uuid }
-        foundationId: { type: string, format: uuid }
+        unit_id: { type: string, format: uuid }
+        institution_id: { type: string, format: uuid }
+        foundation_id: { type: string, format: uuid }
         level: { type: string }
     UnitMovedV1:
       type: object
-      required: [unitId, fromInstitutionId, toInstitutionId, foundationId]
+      required: [unit_id, from_institution_id, to_institution_id, foundation_id]
       properties:
-        unitId: { type: string, format: uuid }
-        fromInstitutionId: { type: string, format: uuid }
-        toInstitutionId: { type: string, format: uuid }
-        foundationId: { type: string, format: uuid }
+        unit_id: { type: string, format: uuid }
+        from_institution_id: { type: string, format: uuid }
+        to_institution_id: { type: string, format: uuid }
+        foundation_id: { type: string, format: uuid }
     UnitIdentityChangedV1:
       type: object
-      required: [unitId, changedFields]
+      required: [unit_id, changed_fields]
       properties:
-        unitId: { type: string, format: uuid }
-        changedFields: { type: array, items: { type: string, enum: [name, npsn, nsm] } }
+        unit_id: { type: string, format: uuid }
+        changed_fields: { type: array, items: { type: string, enum: [name, npsn, nsm] } }
     OfficialAppointedV1:
       type: object
-      required: [unitId, appointmentId, position, effectiveFrom]
+      required: [unit_id, appointment_id, position, effective_from]
       properties:
-        unitId: { type: string, format: uuid }
-        appointmentId: { type: string, format: uuid }
+        unit_id: { type: string, format: uuid }
+        appointment_id: { type: string, format: uuid }
         position: { type: string }
-        effectiveFrom: { type: string, format: date }
+        effective_from: { type: string, format: date }
 ```
 
 ### Module contracts
@@ -794,6 +817,8 @@ Consumed: `access.MembershipsOf(ctx, AccountID)` for `listMyUnits`; `access.Can`
 
 ### Later-release module contracts
 
+These contracts are later releases and are not part of Pilot approval.
+
 Each declaration applies starting with the indicated release and remains subject to that release’s activation and scope checks.
 
 #### Release v0.3.0, for 0017
@@ -839,6 +864,14 @@ Document owns the original-object read.
 `ExitDocument` carries the approved original's immutable version, media type, size, SHA-256 and availability.
 Pin eligible versions only through the snapshot lease or read them under an equivalent immutable version grant.
 Other documents use the source registry for metadata. Use the 0004 private object storage adapter for ciphertext.
+
+#### Release v0.4.0, for 0026
+
+**Card photo uploads.** Register upload purpose `people.photo` (JPEG or PNG, at most 1 MB, tenant scope) and add
+`UploadInfo(ctx context.Context, upload value.ID) (UploadInfo, error)` to `document.Service`, returning
+`UploadInfo{ContentType string, Bytes int64, Width, Height int32}` for a completed, unclaimed upload of the current
+unit, or `ErrUploadNotFound` / `ErrUploadInvalid`. It reads the stored object's header only and never returns its
+content or key.
 
 #### Release v0.4.0, for 0024
 
@@ -935,7 +968,7 @@ Unique partial index `(unit_id, position, effective_from) WHERE status = 'active
 UPDATE` to `cendekia_app` (no DELETE). `effectiveTo` is computed in the query, never stored.
 
 `document.upload`: tenant table: `id uuid PK`, `unit_id uuid NOT NULL DEFAULT tenancy.current_unit()`, `purpose text
-NOT NULL CHECK IN ('unit_logo','importer.import','privacy.consent_form','finance.regional_check','billing.activation_evidence')`, `declared_type text NOT NULL`, `declared_size integer NOT NULL CHECK (declared_size
+NOT NULL CHECK IN ('unit_logo','importer.import','privacy.consent_form','finance.regional_check','billing.activation_evidence','finance.opening_balances','people.photo')` (`people.photo` from v0.4.0), `declared_type text NOT NULL`, `declared_size integer NOT NULL CHECK (declared_size
 BETWEEN 1 AND 10485760)`, `object_key text NOT NULL UNIQUE`, `status text NOT NULL DEFAULT 'pending' CHECK IN
 ('pending','claimed','expired')`, `created_by uuid NOT NULL`, `expires_at timestamptz NOT NULL`, `claimed_at
 timestamptz NULL`, `created_at timestamptz NOT NULL DEFAULT now()`. RLS ENABLE and FORCE, tenancy policy (current unit
@@ -991,8 +1024,9 @@ operation. The appointment’s unit policy is unchanged.
 - Foundation scope: the kernel middleware calls `ResolveFoundation`; `access` returns the caller's member units in
   that foundation (memberships carry `foundation_id`, [spec 0005](0005-roles-and-permissions.md)); none → 403
   `no-membership`.
-- Job `document.purge_uploads`: every day at 02:00 Asia/Jakarta, marks pending uploads past `expires_at` plus 24 hours
-  as expired and deletes their objects.
+- Step `document.purge_uploads`: a registered step of 0002's `reconcile` job (00:30 Asia/Jakarta); marks pending
+  uploads past `expires_at` plus 24 hours as expired and deletes their objects. A claim checks `expires_at` on read,
+  so an expired upload is refused whether or not the step has run.
 
 ## Threat model
 
@@ -1031,7 +1065,7 @@ Covers: FR-005, BR-003
 Given a unit with NPSN `20212345`, when console staff create or update another unit with that NPSN (or an NSM held
 by another unit), then the response is 409 `school-number-taken`.
 
-### AC-004: C1 happy path: a unit moves within its foundation
+### AC-004: C1 happy path: a unit moves within its foundation (Release v0.3.0)
 
 Covers: FR-006, BR-002
 Given two institutions of one foundation, when console staff move the MTs to the second, then its `institutionId`
@@ -1047,7 +1081,7 @@ Given a unit at version 3, when console staff patch its name with `If-Match: "2"
 ### AC-006: C3 permission: only console staff change the structure
 
 Covers: FR-008, BR-007
-Given an operator and a principal of the MTs, when they call `createUnit`, `updateUnitIdentity` or `moveUnit`, then
+Given an operator and a principal of the MTs, when they call `createUnit` or `updateUnitIdentity`, then
 each response is 403 `forbidden`.
 
 ### AC-007: C1 happy path: an operator edits the unit profile
@@ -1154,20 +1188,21 @@ Given valid-looking NPSN and NSM whose issuer records identify different schools
 
 ## Stories
 
-| Story    | Title                                                                                                      | Delivers                          | Depends on                                   | Size |
-| -------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------- | -------------------------------------------- | ---- |
-| ST-03.0  | Contract: org and document operations as 501 stubs, generated clients                                      | Contract                          | —                                            | M    |
-| ST-03.1  | Backend: console foundations, institutions and units                                                       | AC-001–AC-006, AC-020, AC-021     | ST-03.0, 0002 console pool                   | L    |
-| ST-03.2  | Backend: unit profile and logo claim                                                                       | AC-007, AC-008, AC-009            | ST-03.0, ST-03.5                             | M    |
-| ST-03.3  | Backend: `listMyUnits` and membership check coverage for forged headers                                    | AC-013 (API), AC-014              | ST-03.0, 0005 ST-04.4                        | S    |
-| ST-03.4  | Backend: official appointments and `Letterhead`/`LetterheadOn`                                             | AC-010, AC-011, AC-015            | ST-03.0                                      | M    |
-| ST-03.5  | Backend: document uploads, `ClaimUpload`, purge job                                                        | AC-009 (upload part), AC-015      | ST-03.0                                      | M    |
-| ST-03.6  | Backend: letterhead preview PDF                                                                            | AC-012                            | ST-03.4, 0014 PDF header component           | S    |
-| ST-03.7  | Backend: audit entries for every org write                                                                 | AC-018                            | ST-03.1, ST-03.2, ST-03.4, 0009 audit writer | S    |
-| ST-03.8  | Web: unit switcher and current-unit header                                                                 | AC-013 (UI), AC-019               | ST-03.0                                      | M    |
-| ST-03.9  | Web: unit profile, logo upload and officials screens                                                       | AC-007–AC-012 (UI), UX-004–UX-006 | ST-03.0                                      | M    |
-| ST-03.10 | Backend: `tenancy.Resolver.ResolveFoundation` and foundation scope in the kernel and `listFoundationUnits` | AC-016, AC-017                    | ST-03.0, 0005 ST-04.4                        | M    |
-| ST-03.11 | Web: console foundation, institution and unit screens (admin app)                                          | AC-001 (UI), UX-007               | ST-03.0                                      | M    |
+| Story    | Title                                                                                                      | Delivers                                      | Depends on                                   | Release | Size |
+| -------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------- | -------------------------------------------- | ------- | ---- |
+| ST-03.0  | Contract: org and document operations as 501 stubs, generated clients                                      | Contract                                      | —                                            | v0.1.0  | M    |
+| ST-03.1  | Backend: console foundations, institutions and units                                                       | AC-001–AC-003, AC-005, AC-006, AC-020, AC-021 | ST-03.0, 0002 ST-10.8                        | v0.1.0  | L    |
+| ST-03.2  | Backend: unit profile and logo claim                                                                       | AC-007, AC-008, AC-009                        | ST-03.0, ST-03.5                             | v0.1.0  | M    |
+| ST-03.3  | Backend: `listMyUnits` and membership check coverage for forged headers                                    | AC-013 (API), AC-014                          | ST-03.0, 0005 ST-04.4                        | v0.1.0  | S    |
+| ST-03.4  | Backend: official appointments and `Letterhead`/`LetterheadOn`                                             | AC-010, AC-011, AC-015                        | ST-03.0                                      | v0.1.0  | M    |
+| ST-03.5  | Backend: document uploads, `ClaimUpload`, purge job                                                        | AC-009 (upload part), AC-015                  | ST-03.0                                      | v0.1.0  | M    |
+| ST-03.6  | Backend: `RenderPDF` with the letterhead header component, letterhead preview PDF                          | AC-012                                        | ST-03.4                                      | v0.1.0  | S    |
+| ST-03.7  | Backend: audit entries for every org write                                                                 | AC-018                                        | ST-03.1, ST-03.2, ST-03.4, 0009 audit writer | v0.1.0  | S    |
+| ST-03.8  | Web: unit switcher and current-unit header                                                                 | AC-013 (UI), AC-019                           | ST-03.0                                      | v0.1.0  | M    |
+| ST-03.9  | Web: unit profile, logo upload and officials screens                                                       | AC-007–AC-012 (UI), UX-004–UX-006             | ST-03.0                                      | v0.1.0  | M    |
+| ST-03.10 | Backend: `tenancy.Resolver.ResolveFoundation` and foundation scope in the kernel and `listFoundationUnits` | AC-016, AC-017                                | ST-03.0, 0005 ST-04.4                        | v0.1.0  | M    |
+| ST-03.11 | Web: console foundation, institution and unit screens (admin app)                                          | AC-001 (UI), UX-007                           | ST-03.0                                      | v0.1.0  | M    |
+| ST-03.12 | Backend and web: `moveUnit` in the console (later release)                                                 | AC-004                                        | ST-03.1                                      | v0.3.0  | S    |
 
 ## Rollout
 
@@ -1181,15 +1216,15 @@ Given valid-looking NPSN and NSM whose issuer records identify different schools
 
 ## Open Questions
 
-- [NON-BLOCKING] Retention of unclaimed uploads (NFR-002). Default assumed: deleted 24 hours after the URL expires.
-- [NON-BLOCKING] A unit created with the wrong level (BR-004). Default assumed: console staff create a new unit
+- [NON-BLOCKING] OQ-1: Retention of unclaimed uploads (NFR-002). Default assumed: deleted 24 hours after the URL expires.
+- [NON-BLOCKING] OQ-2: A unit created with the wrong level (BR-004). Default assumed: console staff create a new unit
   before any data is entered; no level change operation.
-- [NON-BLOCKING] Positions beyond principal and treasurer (foundation chair, committee chair) on Pilot documents.
+- [NON-BLOCKING] OQ-3: Positions beyond principal and treasurer (foundation chair, committee chair) on Pilot documents.
   Default assumed: not needed until a report asks for them; the enum grows without a break.
-- [NON-BLOCKING] Should school days follow the unit's time zone instead of Asia/Jakarta for WITA and WIT units?
+- [NON-BLOCKING] OQ-4: Should school days follow the unit's time zone instead of Asia/Jakarta for WITA and WIT units?
   Default assumed: the Pilot is in WIB; time zone is display-only until a non-WIB school signs up.
 
-- [NON-BLOCKING] Confirm the accepted reference and evidence format with the education and Kemenag registries. NSPP and its issuer-confirmed length are reserved for v1.0.0. Programme eligibility, government reporting acceptance and relevant cycle rules belong to EP-30 (v0.4.0) and EP-50 (v0.7.0).
+- [NON-BLOCKING] OQ-5: Confirm the accepted reference and evidence format with the education and Kemenag registries. NSPP and its issuer-confirmed length are reserved for v1.0.0. Programme eligibility, government reporting acceptance and relevant cycle rules belong to EP-30 (v0.4.0) and EP-50 (v0.7.0).
 
 - [NON-BLOCKING] Release v0.3.0, for 0017. The organisation claims, provisioning and evidence contracts are built with spec 0017.
 - [NON-BLOCKING] Release v0.3.0, for 0019. The fee authority contracts are built with spec 0019.
@@ -1209,3 +1244,12 @@ Given valid-looking NPSN and NSM whose issuer records identify different schools
 - 5 December 2026: declared full data layouts (organisation hierarchy, issuer history and signatory evidence).
 
 - 6 December 2026: declared contracts requested by later specs (0017, 0019, 0020, 0021, 0024, 0028).
+
+- 2026-12-07: Pilot cut: `moveUnit` (FR-006, AC-004, `org.unit_moved`) moves to Release v0.3.0 in new story ST-03.12.
+- 2026-12-07: upload purpose `finance.opening_balances` (XLSX, 5 MiB, claimed by `finance.opening_balance.create`) added for 0016's opening-balance import.
+- 2026-12-07: the `getLetterheadPreview` path cell holds only the method and path; ST-03.6 builds the letterhead header component itself instead of waiting for 0014.
+- 2026-12-07: [ADR 0020](../adrs/0020-cut-the-pilot-scope-and-settle-spec-conflicts.md) Scheduler jobs: upload purge is a step of 0002's `reconcile` job plus a check on claim.
+- 2026-12-07: ADR 0020 Depends on: Depends on lists 0002 and 0003; 0005 and 0009 moved to Integrates with. ADR 0020 Event payloads: event payloads in snake_case.
+- 2026-12-07: Summary for approval, numbered open questions and the stories' Release column added.
+- 2026-12-07: declared the v0.4.0 upload purpose `people.photo` and `document.UploadInfo` that 0026 needs.
+- 2026-12-07: the `document.upload` purpose CHECK lists `finance.opening_balances` and `people.photo` (v0.4.0), matching the purpose table.

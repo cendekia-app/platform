@@ -148,7 +148,11 @@ Errors are RFC 9457 `application/problem+json`, the Huma error model:
   `422` validation or a business rule (`insufficient-balance`); `429` rate limited.
 - Each spec lists its own codes in an error table. Codes shared by every operation (`forbidden`, `not-found`,
   `validation-failed`, `module-not-active`, `module-read-only`, `version-conflict`, `precondition-required`,
-  `idempotency-key-reused`, `no-membership`, `rate-limited`) are not repeated.
+  `idempotency-key-reused`, `no-membership`, `rate-limited`, `invalid-cursor`) are not repeated.
+- `400 invalid-cursor`, title "Halaman data tidak valid. Muat ulang daftar.", is returned by every list whose `cursor`
+  was not issued by that list, was issued for other filters, scope or unit, or has expired. It returns no rows, and
+  the client starts again from the first page. A spec may list it in an operation's error cell but never redefines
+  its status or title.
 
 ### Files, documents and long work
 

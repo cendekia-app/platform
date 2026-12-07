@@ -9,6 +9,17 @@ Modules: auth, access, org, people, roster, privacy, audit, entitlement, finance
 Depends on: 0001 (savings and deposits), 0003 (identity), 0004 (unit scope), 0005 (permissions), 0006 (entitlement and flags), 0007 (authority and roster), 0009 (consent and audit), 0013 (debit decisions), 0015 (notifications), 0019 (fees), 0022 (attendance), 0023 (announcements and push handoff)
 Updated: 2026-12-05
 
+## Summary for approval
+
+- **Decides:** one app for verified adult guardians (savings balance, bills, attendance, notices, and deciding pending
+  deductions under 0013's rules) and for staff (collective deposits, attendance), on the same backend as the web.
+  Sessions are bound to the device, a guardian sees only their own children, and the role is fixed per request.
+- **Leaves out:** student sign-in; mobile payments (0020); publishing notices (0023); payout codes before 0029.
+- **Assumed defaults a reviewer may strike:** offline child views kept four hours.
+- **Risks:** the identity provider's mobile flow must prove the device binding (BLOCKING, can stop ST-31.1); push
+  processors abroad (off per unit until approved).
+- **Release split:** every story is v0.4.0.
+
 ## Objective
 
 Give verified adult guardians one app to check each child's tabungan, tagihan, kehadiran and pengumuman, and decide
@@ -93,15 +104,15 @@ The summaries and descriptions below follow table order. The reused operations r
 
 ### Operations (`auth`)
 
-| Operation                  | Method and path                                           | Permission                                                                         | Idempotency | Success                    | Errors (codes)                                                                                                                    | Covers                 |
-| -------------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------- | ----------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| `createGuardianPairing`    | POST /guardian-pairings                                   | `auth.guardian_pairing.create` (verified Clerk identity)                           | key         | 201 MobilePairing          | mobile-proof-invalid, mobile-reauth-required, identity-provider-unavailable                                                       | FR-001, FR-002, FR-014 |
-| `confirmGuardianPairing`   | POST /guardian-pairings/confirm                           | `auth.guardian_pairing.confirm` (operator, no support grant)                       | key         | 200 MobileGuardianLink     | pairing-invalid, guardian-already-bound, account-in-other-foundation, audit-unavailable                                           | FR-002, FR-013, FR-014 |
-| `listMobileGuardianLinks`  | GET /mobile-guardian-links                                | `auth.guardian_account_link.read` (operator, own unit)                             | —           | 200 MobileGuardianLinkPage | audit-unavailable                                                                                                                 | FR-002–FR-004, FR-013  |
-| `revokeMobileGuardianLink` | POST /mobile-guardian-links/{mobileGuardianLinkId}/revoke | `auth.guardian_account_link.revoke` (operator, own unit)                           | If-Match    | 200 MobileGuardianLink     | audit-unavailable                                                                                                                 | FR-003, FR-004, FR-013 |
-| `createMobileSession`      | POST /mobile-sessions                                     | `auth.mobile_session.create` (linked account, self)                                | key         | 201 MobileSession          | mobile-proof-invalid, mobile-reauth-required, mobile-device-limit, identity-provider-unavailable, mfa-required, audit-unavailable | FR-001, FR-013, FR-014 |
-| `listMobileSessions`       | GET /mobile-sessions                                      | `auth.mobile_session.read` (own account)                                           | —           | 200 MobileSessionPage      | mobile-proof-invalid, mobile-session-inactive                                                                                     | FR-004                 |
-| `revokeMobileSession`      | POST /mobile-sessions/{mobileSessionId}/revoke            | `auth.mobile_session.revoke` (own account, fresh verification for another session) | If-Match    | 200 MobileSession          | mobile-proof-invalid, mobile-session-inactive, mobile-reauth-required, audit-unavailable                                          | FR-004, FR-013         |
+| Operation                  | Method and path                                             | Permission                                                                         | Idempotency | Success                    | Errors (codes)                                                                                                                                | Covers                 |
+| -------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------- | ----------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| `createGuardianPairing`    | `POST /guardian-pairings`                                   | `auth.guardian_pairing.create` (verified Clerk identity)                           | key         | 201 MobilePairing          | `mobile-proof-invalid`, `mobile-reauth-required`, `identity-provider-unavailable`                                                             | FR-001, FR-002, FR-014 |
+| `confirmGuardianPairing`   | `POST /guardian-pairings/confirm`                           | `auth.guardian_pairing.confirm` (operator, no support grant)                       | key         | 200 MobileGuardianLink     | `pairing-invalid`, `guardian-already-bound`, `account-in-other-foundation`, `audit-unavailable`                                               | FR-002, FR-013, FR-014 |
+| `listMobileGuardianLinks`  | `GET /mobile-guardian-links`                                | `auth.guardian_account_link.read` (operator, own unit)                             | —           | 200 MobileGuardianLinkPage | `audit-unavailable`                                                                                                                           | FR-002–FR-004, FR-013  |
+| `revokeMobileGuardianLink` | `POST /mobile-guardian-links/{mobileGuardianLinkId}/revoke` | `auth.guardian_account_link.revoke` (operator, own unit)                           | If-Match    | 200 MobileGuardianLink     | `audit-unavailable`                                                                                                                           | FR-003, FR-004, FR-013 |
+| `createMobileSession`      | `POST /mobile-sessions`                                     | `auth.mobile_session.create` (linked account, self)                                | key         | 201 MobileSession          | `mobile-proof-invalid`, `mobile-reauth-required`, `mobile-device-limit`, `identity-provider-unavailable`, `mfa-required`, `audit-unavailable` | FR-001, FR-013, FR-014 |
+| `listMobileSessions`       | `GET /mobile-sessions`                                      | `auth.mobile_session.read` (own account)                                           | —           | 200 MobileSessionPage      | `mobile-proof-invalid`, `mobile-session-inactive`                                                                                             | FR-004                 |
+| `revokeMobileSession`      | `POST /mobile-sessions/{mobileSessionId}/revoke`            | `auth.mobile_session.revoke` (own account, fresh verification for another session) | If-Match    | 200 MobileSession          | `mobile-proof-invalid`, `mobile-session-inactive`, `mobile-reauth-required`, `audit-unavailable`                                              | FR-004, FR-013         |
 
 Summaries: “Buat kode penautan wali”, “Tautkan akun wali”, “Lihat akun wali yang tertaut”, “Cabut akses akun wali”, “Daftarkan perangkat ini”,
 “Lihat perangkat yang terdaftar”, “Cabut akses perangkat”.
@@ -118,21 +129,21 @@ Descriptions:
 
 ### Operations (`access`)
 
-| Operation            | Method and path      | Permission                                       | Idempotency | Success             | Errors (codes)                                | Covers                         |
-| -------------------- | -------------------- | ------------------------------------------------ | ----------- | ------------------- | --------------------------------------------- | ------------------------------ |
-| `listMobileUnits`    | GET /mobile-units    | `access.mobile_unit.read` (own memberships)      | —           | 200 MobileUnitPage  | mobile-proof-invalid, mobile-session-inactive | FR-003, FR-011, FR-012, BR-003 |
-| `listMobileChildren` | GET /mobile-children | `access.mobile_child.read` (guardian, own child) | —           | 200 MobileChildPage | audit-unavailable                             | FR-003, FR-011, FR-013, BR-001 |
+| Operation            | Method and path        | Permission                                       | Idempotency | Success             | Errors (codes)                                    | Covers                         |
+| -------------------- | ---------------------- | ------------------------------------------------ | ----------- | ------------------- | ------------------------------------------------- | ------------------------------ |
+| `listMobileUnits`    | `GET /mobile-units`    | `access.mobile_unit.read` (own memberships)      | —           | 200 MobileUnitPage  | `mobile-proof-invalid`, `mobile-session-inactive` | FR-003, FR-011, FR-012, BR-003 |
+| `listMobileChildren` | `GET /mobile-children` | `access.mobile_child.read` (guardian, own child) | —           | 200 MobileChildPage | `audit-unavailable`                               | FR-003, FR-011, FR-013, BR-001 |
 
 Summaries: “Lihat sekolah dan peran”, “Lihat anak yang terhubung”. Descriptions: List the caller’s current unit roles
 and flow states. List the verified guardian’s currently authorised children in the selected unit.
 
 ### Operations (`finance`)
 
-| Operation                   | Method and path                                          | Permission                                                         | Idempotency    | Success                  | Errors (codes)                                                                                                                                        | Covers                        |
-| --------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------ | -------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| `getGuardianSavingsBalance` | GET /savings/guardian-balances/{studentId}               | `finance.account.read` (guardian, own child)                       | —              | 200 MobileSavingsBalance | audit-unavailable                                                                                                                                     | FR-005, FR-011–FR-013, BR-002 |
-| `listGuardianDebitRequests` | GET /savings/guardian-debit-requests                     | `finance.guardian_debit_request.read` (guardian, own child)        | —              | 200 MobileDebitPage      | audit-unavailable                                                                                                                                     | FR-006, FR-012, FR-013        |
-| `decideGuardianDeduction`   | POST /savings/deductions/{deductionId}/guardian-decision | `finance.deduction.approve` (guardian, own child, distinct person) | key + If-Match | 200 MobileDebit          | request-expired, request-not-pending, same-person-refused, insufficient-balance, account-not-active, purpose-inactive, ledger-busy, audit-unavailable | FR-006, FR-012–FR-014         |
+| Operation                   | Method and path                                            | Permission                                                         | Idempotency    | Success                  | Errors (codes)                                                                                                                                                        | Covers                        |
+| --------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------ | -------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| `getGuardianSavingsBalance` | `GET /savings/guardian-balances/{studentId}`               | `finance.account.read` (guardian, own child)                       | —              | 200 MobileSavingsBalance | `audit-unavailable`                                                                                                                                                   | FR-005, FR-011–FR-013, BR-002 |
+| `listGuardianDebitRequests` | `GET /savings/guardian-debit-requests`                     | `finance.guardian_debit_request.read` (guardian, own child)        | —              | 200 MobileDebitPage      | `audit-unavailable`                                                                                                                                                   | FR-006, FR-012, FR-013        |
+| `decideGuardianDeduction`   | `POST /savings/deductions/{deductionId}/guardian-decision` | `finance.deduction.approve` (guardian, own child, distinct person) | key + If-Match | 200 MobileDebit          | `request-expired`, `request-not-pending`, `same-person-refused`, `insufficient-balance`, `account-not-active`, `purpose-inactive`, `ledger-busy`, `audit-unavailable` | FR-006, FR-012–FR-014         |
 
 Summaries: “Lihat saldo tabungan anak”, “Lihat permintaan tabungan”, “Putuskan permintaan potongan”.
 Descriptions: Read the latest committed school-held savings balance for one authorised child. List the selected child’s
@@ -140,20 +151,20 @@ debit requests and current statuses. Apply the guardian’s decision through the
 
 ### Operations (`attendance`)
 
-| Operation                    | Method and path               | Permission                                           | Idempotency | Success                  | Errors (codes)                                                                | Covers                        |
-| ---------------------------- | ----------------------------- | ---------------------------------------------------- | ----------- | ------------------------ | ----------------------------------------------------------------------------- | ----------------------------- |
-| `listGuardianAttendanceDays` | GET /guardian-attendance-days | `attendance.guardian_day.read` (guardian, own child) | —           | 200 MobileAttendancePage | attendance-semester-missing, attendance-source-unavailable, audit-unavailable | FR-008, FR-011–FR-013, BR-003 |
+| Operation                    | Method and path                 | Permission                                           | Idempotency | Success                  | Errors (codes)                                                                      | Covers                        |
+| ---------------------------- | ------------------------------- | ---------------------------------------------------- | ----------- | ------------------------ | ----------------------------------------------------------------------------------- | ----------------------------- |
+| `listGuardianAttendanceDays` | `GET /guardian-attendance-days` | `attendance.guardian_day.read` (guardian, own child) | —           | 200 MobileAttendancePage | `attendance-semester-missing`, `attendance-source-unavailable`, `audit-unavailable` | FR-008, FR-011–FR-013, BR-003 |
 
 Summary: “Lihat kehadiran anak”. Description: List the effective daily attendance for the selected child and semester.
 
 ### Operations (`notify`)
 
-| Operation                      | Method and path                                                   | Permission                                                         | Idempotency | Success                        | Errors (codes)                                | Covers                 |
-| ------------------------------ | ----------------------------------------------------------------- | ------------------------------------------------------------------ | ----------- | ------------------------------ | --------------------------------------------- | ---------------------- |
-| `listMobilePushSubscriptions`  | GET /mobile-push-subscriptions                                    | `notify.mobile_push_subscription.read` (current device and role)   | —           | 200 MobilePushSubscriptionPage | audit-unavailable                             | FR-010, FR-013         |
-| `createMobilePushSubscription` | POST /mobile-push-subscriptions                                   | `notify.mobile_push_subscription.create` (current device and role) | key         | 201 MobilePushSubscription     | push-registration-conflict, audit-unavailable | FR-010, FR-013, FR-014 |
-| `updateMobilePushSubscription` | PATCH /mobile-push-subscriptions/{mobilePushSubscriptionId}       | `notify.mobile_push_subscription.update` (current device and role) | If-Match    | 200 MobilePushSubscription     | push-registration-conflict, audit-unavailable | FR-010, FR-013         |
-| `revokeMobilePushSubscription` | POST /mobile-push-subscriptions/{mobilePushSubscriptionId}/revoke | `notify.mobile_push_subscription.revoke` (current device and role) | If-Match    | 200 MobilePushSubscription     | audit-unavailable                             | FR-010, FR-013         |
+| Operation                      | Method and path                                                     | Permission                                                         | Idempotency | Success                        | Errors (codes)                                    | Covers                 |
+| ------------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------ | ----------- | ------------------------------ | ------------------------------------------------- | ---------------------- |
+| `listMobilePushSubscriptions`  | `GET /mobile-push-subscriptions`                                    | `notify.mobile_push_subscription.read` (current device and role)   | —           | 200 MobilePushSubscriptionPage | `audit-unavailable`                               | FR-010, FR-013         |
+| `createMobilePushSubscription` | `POST /mobile-push-subscriptions`                                   | `notify.mobile_push_subscription.create` (current device and role) | key         | 201 MobilePushSubscription     | `push-registration-conflict`, `audit-unavailable` | FR-010, FR-013, FR-014 |
+| `updateMobilePushSubscription` | `PATCH /mobile-push-subscriptions/{mobilePushSubscriptionId}`       | `notify.mobile_push_subscription.update` (current device and role) | If-Match    | 200 MobilePushSubscription     | `push-registration-conflict`, `audit-unavailable` | FR-010, FR-013         |
+| `revokeMobilePushSubscription` | `POST /mobile-push-subscriptions/{mobilePushSubscriptionId}/revoke` | `notify.mobile_push_subscription.revoke` (current device and role) | If-Match    | 200 MobilePushSubscription     | `audit-unavailable`                               | FR-010, FR-013         |
 
 Summaries: “Lihat pemberitahuan perangkat”, “Aktifkan pemberitahuan perangkat”, “Perbarui pemberitahuan perangkat”, “Matikan pemberitahuan perangkat”. Descriptions: List this device’s push registrations for the current unit and role.
 Register the device for optional push. Rotate its token using its version. Revoke a registration for that device.
@@ -178,7 +189,7 @@ Mobile transport:
 - Clerk mobile-origin sessions are distinguished by trusted provider configuration or claims. For ordinary mobile resource calls send the verified Clerk session credential, RFC 9449 proof using its hash as ath, and the returned X-Mobile-Session-ID. Bind the proof key thumbprint to the account and verified provider session ID. The provider's raw mobile bearer alone fails on both existing and new API routes. Web-origin staff sessions keep existing behaviour. For pairing creation and initial binding, accept only a fresh interactive mobile provider session (at most five minutes since verification) with a proof from the same key attested by the sign-in exchange. Bootstrapping and getMyAccount are pre-binding exceptions, and getMyAccount requires that same fresh key proof. After fresh key-bound sign-in, a linked user without a current binding may also list and revoke their own devices for recovery. The current field is false in that recovery list. An unlinked identity may create pairing codes but has no tenant access. [RFC 9449](https://www.rfc-editor.org/rfc/rfc9449.html)
 - Use ES256, an installation key generated in the platform keystore, and signed htm, htu, iat, jti and ath claims. Check URL and method, token hash, allowed key type and thumbprint, and a maximum 60-second proof age or 10 seconds in the future. Claim each thumbprint + jti atomically in shared storage for 120 seconds. Require a new proof per retry, including an idempotent retry. Deny on replay-store outage. Verify provider subject, session and existing MFA independently of claims supplied by the app. Device keys are non-exportable through app APIs. No hardware serial, IMEI or advertising ID.
 - A bound session may request staff or guardian mode. Tenant mobile requests carry X-Mobile-Role and X-Unit-ID, both validated server-side. Confirmation and school link revocation are staff tenant settings and work via the existing web authentication path as well. Pair creation, session management and unit discovery are pre-unit operations. Fix the role before any handler runs and never union both permission sets. Guardian links remain in one foundation per auth account. On mobile, only the explicit guardian operations, guardian fee read and published announcement reads are enabled for guardian mode in v0.4.0.
-- Use convention pagination and scope-bound opaque cursors. Sessions sort by createdAt desc, then id desc; units by id; children by student id; debit requests by requestedAt desc, then id desc; days by day desc, then id desc; links and subscriptions by createdAt desc, then id desc. Preserve 0023 announcement ordering. Unit discovery returns flags and paid flow state for the current unit roles. These are menu hints, and resource handlers enforce current permissions independently. A unit may return one item with both available roles. Lists recheck current access per page. Expired or mismatched cursors return validation-failed and restart at the first page. Attendance defaults to the current semester and at most 30 calendar days ending today or its last day, whichever is earlier. Supplying from and to requires both, within the same selected semester, at most 31 inclusive days. Return only scheduled daily rows for that child's period of enrolment. A missing calendar or roster produces the owner's source error.
+- Use convention pagination and scope-bound opaque cursors. Sessions sort by createdAt desc, then id desc; units by id; children by student id; debit requests by requestedAt desc, then id desc; days by day desc, then id desc; links and subscriptions by createdAt desc, then id desc. Preserve 0023 announcement ordering. Unit discovery returns flags and paid flow state for the current unit roles. These are menu hints, and resource handlers enforce current permissions independently. A unit may return one item with both available roles. Lists recheck current access per page. Expired or mismatched cursors return the convention's `400 invalid-cursor` and restart at the first page. Attendance defaults to the current semester and at most 30 calendar days ending today or its last day, whichever is earlier. Supplying from and to requires both, within the same selected semester, at most 31 inclusive days. Return only scheduled daily rows for that child's period of enrolment. A missing calendar or roster produces the owner's source error.
 - Every scoped result is HTTP Cache-Control: private, no-store. For successful mobile cache-eligible reads return X-Mobile-Read-At and X-Mobile-Cache-Until. Use the resource authorization boundary and its earliest known expiry, including any earlier expiry known to that owner. Local cache projections may use those headers only on the endpoints and fields allowed in Behaviour. Retry-After applies to rate limits and to temporary service outages when the server has an estimate.
 - Exact replays recheck live device, role, scope, consent and entitlement, then compare the canonical path, body, If-Match if present and scoped key. Keep non-money keys for seven days and debit decision keys permanently in finance. A committed decision hit returns the original allowlisted response before version checking. A rejected guard does not reserve the key. Keep replay responses containing pairing codes only for that code's valid, unconsumed lifetime. Afterwards a pairing-create replay returns pairing-invalid. Key scope includes the actor, operation and unit where applicable; pairing creation and binding also include the verified Clerk session and installation key. Auth never reissues a revoked session through a replay.
 
@@ -542,19 +553,19 @@ codes below follow application/problem+json. Protected mobile calls also return 
 below. A role without a permission gets forbidden. A record outside the caller's current relation or unit gets
 not-found. A requested unit outside the live membership gets no-membership.
 
-| Code                            | Status | Title (shown to users)                            | When                                                                                                          |
-| ------------------------------- | ------ | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| mobile-proof-invalid            | 401    | Perangkat ini belum terverifikasi                 | Missing binding proof, wrong key, invalid claims or replayed proof.                                           |
-| mobile-session-inactive         | 401    | Sesi perangkat sudah berakhir                     | Binding revoked, expired, provider session ended or bound to another provider session.                        |
-| mobile-reauth-required          | 401    | Masuk kembali untuk melanjutkan                   | Binding, pairing, recovery or remote revocation requires fresh interactive verification.                      |
-| identity-provider-unavailable   | 503    | Layanan masuk sedang terganggu                    | 0003 provider cannot prove a required identity, freshness or session state. Retry with a fresh proof.         |
-| mobile-device-limit             | 409    | Batas perangkat aktif tercapai                    | Five active bindings. Revoke an old one after fresh verification.                                             |
-| pairing-invalid                 | 422    | Kode penautan tidak berlaku                       | Unknown, expired, consumed, replaced or no verified authority and consent for the selected child.             |
-| guardian-already-bound          | 409    | Akun wali sudah tertaut di unit ini               | Conflicting guardian or account association in the same unit. Resolve the school record before pairing again. |
-| account-in-other-foundation     | 409    | Akun ini terdaftar di yayasan lain                | Existing account belongs to a different foundation (0003).                                                    |
-| push-registration-conflict      | 409    | Pemberitahuan sudah terdaftar untuk perangkat ini | An active registration already exists in this device, role and unit. Update the existing subscription.        |
-| audit-unavailable               | 503    | Riwayat akses belum dapat dicatat                 | 0009 required record could not be committed.                                                                  |
-| mobile-verification-unavailable | 503    | Verifikasi akses sedang terganggu                 | An authoritative access, proof replay or consent check cannot complete. Do not return protected data.         |
+| Code                              | Status | Title (shown to users)                            | When                                                                                                          |
+| --------------------------------- | ------ | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `mobile-proof-invalid`            | 401    | Perangkat ini belum terverifikasi                 | Missing binding proof, wrong key, invalid claims or replayed proof.                                           |
+| `mobile-session-inactive`         | 401    | Sesi perangkat sudah berakhir                     | Binding revoked, expired, provider session ended or bound to another provider session.                        |
+| `mobile-reauth-required`          | 401    | Masuk kembali untuk melanjutkan                   | Binding, pairing, recovery or remote revocation requires fresh interactive verification.                      |
+| `identity-provider-unavailable`   | 503    | Layanan masuk sedang terganggu                    | 0003 provider cannot prove a required identity, freshness or session state. Retry with a fresh proof.         |
+| `mobile-device-limit`             | 409    | Batas perangkat aktif tercapai                    | Five active bindings. Revoke an old one after fresh verification.                                             |
+| `pairing-invalid`                 | 422    | Kode penautan tidak berlaku                       | Unknown, expired, consumed, replaced or no verified authority and consent for the selected child.             |
+| `guardian-already-bound`          | 409    | Akun wali sudah tertaut di unit ini               | Conflicting guardian or account association in the same unit. Resolve the school record before pairing again. |
+| `account-in-other-foundation`     | 409    | Akun ini terdaftar di yayasan lain                | Existing account belongs to a different foundation (0003).                                                    |
+| `push-registration-conflict`      | 409    | Pemberitahuan sudah terdaftar untuk perangkat ini | An active registration already exists in this device, role and unit. Update the existing subscription.        |
+| `audit-unavailable`               | 503    | Riwayat akses belum dapat dicatat                 | 0009 required record could not be committed.                                                                  |
+| `mobile-verification-unavailable` | 503    | Verifikasi akses sedang terganggu                 | An authoritative access, proof replay or consent check cannot complete. Do not return protected data.         |
 
 ### Events
 
@@ -753,6 +764,11 @@ provider result, ExpiresAt refers to the provider session boundary, separate fro
 The auth adapter checks current provider session validity for daily API enforcement using the existing verified
 credential plus an authoritative session revocation check, with no positive cache beyond the credential lifetime.
 On bind and high-risk decisions, revocation checks are live.
+
+#### Exit-export dataset (for 0021)
+
+Register the `export.Source` dataset `auth.mobile_guardian_links` through the 0008 export registry: guardian pairing confirmations and link history. It is included in the
+full export (rule "Pay for what you use") and excludes device keys, session proofs and push tokens.
 
 ## Data
 
@@ -1130,11 +1146,13 @@ If the financial decision commits first, its audit and journal remain intact and
 ### AC-020: C7 audit and release gate: privacy and provider assessment
 
 Covers: FR-002, FR-010, FR-013, BR-001, BR-004
-Given a staged public-scope unit and a private madrasah with a proposed foreign push processor,
-when the release gate is reviewed and a breach exercise is run, then the unit has recorded classification,
-controller and processor roles, a transfer decision, impact assessment and DPO and registration applicability.
-The exercise records processor escalation and statutory written notices on their separate clocks. A missing
-assessment keeps push disabled for the affected unit.
+Given a staged public-scope unit whose privacy record holds classification, controller and processor roles, a
+transfer decision, impact assessment and DPO and registration applicability, and a private madrasah with a proposed
+foreign push processor whose impact assessment is missing, when a paired guardian device in each unit calls
+`createMobilePushSubscription`, then the first returns 201 and the second returns `403 module-not-active` with push
+still disabled for that unit, and the release-gate check over the two units exits non-zero naming the madrasah's missing assessment.
+When a synthetic breach is recorded for the first unit through 0009, then the incident shows the processor escalation
+time and the statutory written-notice deadline as two separate clocks.
 
 ## Stories
 
@@ -1177,10 +1195,10 @@ assessment keeps push disabled for the affected unit.
 
 - [BLOCKING] Which supported Clerk mobile flow proves both mobile provenance and the installation-key binding at
   interactive sign-in, including existing staff MFA? Confirm against the provider before enabling auth.mobile_app.
-  Keep new sessions disabled where a raw mobile bearer could use a web route.
+  Keep new sessions disabled where a raw mobile bearer could use a web route. Decides: Fariz, after testing against the identity provider. By: before ST-31.1 starts; it can stop that story. Meanwhile ST-31.0 declares the proof headers and session operations and they return 501.
 - [BLOCKING] Which deployment classification, controller/processor allocation and push provider and processing locations
   are approved for the first units? Evaluate FCM for supported Android devices and APNs for iOS. Confirm the impact assessment, DPO and registration applicability,
-  and Art. 56 safeguards where required before real data or provider tokens enter that path.
+  and Art. 56 safeguards where required before real data or provider tokens enter that path. Decides: the data controller of each unit. By: before push is enabled for that unit. Meanwhile push stays off and the app works by polling.
 - [NON-BLOCKING] Is four hours acceptable for offline child views in the first unit? Default assumed: four hours
   with device credential protection, or shorter if required by the unit's impact assessment.
 
@@ -1192,3 +1210,7 @@ assessment keeps push disabled for the affected unit.
 - 6 December 2026: declared contracts requested by later specs (0003, 0005, 0006, 0007, 0009, 0015).
 
 - 6 December 2026: declared contracts requested by later specs (0022).
+- 2026-12-07: exit-export dataset `auth.mobile_guardian_links` declared for 0021 ([ADR 0020](../adrs/0020-cut-the-pilot-scope-and-settle-spec-conflicts.md) Review fixes).
+- 2026-12-07: AC-020 rewritten with observable outcomes (ADR 0020 Testable criteria); `invalid-cursor` from the conventions replaces `validation-failed` for cursors; method and path cells and error codes backticked.
+- 2026-12-07: each BLOCKING question names who decides, by when, and what the contract story assumes meanwhile.
+- 2026-12-07: Summary for approval added.

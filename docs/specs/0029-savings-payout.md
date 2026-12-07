@@ -6,16 +6,36 @@ Lane: 3
 Release: v0.5.0
 Epics: EP-36
 Modules: finance (savings), engines/ledger, apps/frontend/web
-Depends on: 0001 (accounts, receipts), 0005 (roles, relations), 0006 (entitlement, flags), 0007 (students, guardians, PIN, status events), 0009 (audit), 0010 (`finance.payout_dates`, numbering), 0011 (ledger), 0012 (custody, posting date, day close), 0013 (debit requests, desk approval pattern), 0014 (reports), 0015 (notifications), 0025 (guardian sign-in, for the app channel only), 0026 (card blocking), 0027 (task inbox), 0028 (rollover checks)
-Updated: 2026-12-06
+Depends on: 0001 (accounts, receipts), 0005 (roles, relations), 0006 (entitlement, flags), 0007 (students, guardians, PIN, status events), 0009 (audit), 0010 (`finance.payout_dates`, numbering), 0011 (ledger), 0012 (custody, posting date, day close), 0013 (debit requests, desk approval pattern, leaver withdrawals), 0014 (reports), 0015 (notifications), 0025 (guardian sign-in, for the app channel only), 0027 (task inbox)
+Integrates with: 0021 (exit-export dataset), 0028 (registers the rollover check it calls)
+Updated: 2026-12-07
+
+## Summary for approval
+
+- **Decides:** a unit pays out student savings on the dates of its `finance.payout_dates` policy, one batch per class
+  group. The treasurer prepares the batch and the principal, never the same person, approves it (BR-003); that
+  second-person batch approval is this spec's maker-checker and stands in for 0013's per-withdrawal treasurer
+  authorization ([ADR 0020](../adrs/0020-cut-the-pilot-scope-and-settle-spec-conflicts.md) Approvals). Each line pays the account's whole balance at the desk only with the guardian's own PIN, or
+  a code the guardian created in the app, from a named custody account. A balance not collected stays owed to the
+  student. Students who leave are not paid here: 0013 freezes their account and pays the balance through its
+  withdrawal flow (ADR 0020 Leavers), and this spec cancels any payable line of a leaver.
+- **Leaves out:** closure payouts for leavers (0013 owns them); partial payouts; bank transfers; carrying a balance
+  to another unit; guardian notices outside the app.
+- **Assumed defaults a reviewer may strike:** whole balance only; cash only; payout at the leaving unit; unclaimed
+  balances stay owed indefinitely; guardians only, never an adult student; codes of 10 base32 characters valid
+  10 minutes.
+- **Risks:** a payout day moves a lot of cash through the desk (custody checks and the day close of 0012); the app
+  channel waits on 0025's guardian sign-in in production.
+- **Release split:** every story is v0.5.0. A Lebaran 2027 payout, if the Pilot chooses one, is done per student
+  with 0013 withdrawals in v0.2.x (ROADMAP D3).
 
 ## Objective
 
 When a unit pays out student savings, on the dates its policy names or when a student leaves, every rupiah reaches a
 guardian who confirms receipt with their own credential, and every rupiah not collected stays owed to the student.
 The treasurer prepares one payout batch per class group, the principal approves it, and a teller or treasurer pays
-each guardian at the desk out of a named custody account. A student who graduates, withdraws or transfers out gets a
-closure payout, and their account closes once its balance is paid. This replaces old requirement R11 of spec 0001
+each guardian at the desk out of a named custody account. A student who graduates, withdraws or transfers out is
+paid through 0013's withdrawal flow, not through a batch (ADR 0020 Leavers). This replaces old requirement R11 of spec 0001
 (see the mapping table in 0001). Success: in the first payout at the Pilot, the sum of paid lines of every batch
 equals the ledger's payout postings for that batch, unclaimed lines equal the balances still held, and the day
 closes of the payout days show zero unexplained differences.
@@ -36,6 +56,8 @@ closes of the payout days show zero unexplained differences.
   minutes (0007/FR-046–FR-049); the app channel arrives with the mobile app (0025, v0.4.0).
 - Evidence: people publishes `people.student_status_changed` (graduated, withdrawn, reinstated) and
   `people.student_transferred` (`out`) with the status entry ID (0007 Events).
+- Evidence: ADR 0020 Leavers (a leaver's account is frozen and paid through 0013's withdrawal) and Approvals
+  (guardian PIN, and a second person for larger amounts or a batch).
 - Assumption: a payout pays the account's whole balance at the moment of payment. If wrong: a partial amount field
   is added to `payPayoutLine` (minor contract change; see Open Questions).
 - Assumption: payouts are paid in cash at a desk at school. If wrong: a bank-transfer channel needs a slip reference
@@ -45,6 +67,7 @@ closes of the payout days show zero unexplained differences.
 
 ## Non-Goals
 
+- Paying a student who left: 0013 freezes the account and pays the balance through its withdrawal flow (ADR 0020 Leavers).
 - Moving a balance to another unit's account when a student transfers within the foundation: the leaving unit pays
   out; a deposit at the new unit starts the new balance (Open Questions).
 - Interest, profit share or a payout fee (0001/BR-002).
@@ -76,12 +99,12 @@ Paying at the desk
 - FR-013: When the desk pays a line with channel `guardian_app` and a code, the system shall accept the code only if it is unused, unexpired and bound to that line, mark it used, take the guardian from the code, and apply FR-007 without a PIN; otherwise it shall refuse with `confirmation-code-invalid`, and with `confirmation-channel-unavailable` while the flag is off.
 - FR-014: If five consecutive wrong codes are submitted for one line, then the system shall invalidate every unused code of that line.
 
-Closure on leaving
+Students who leave
 
-- FR-015: When people publishes that a student graduated or withdrew, or transferred out, the system shall, once per status entry: close the student's account at once if its balance is zero, or else create a closure batch in status `open` with one `pending` line marked `closesAccount` and payable from the status change's effective date; an existing payable line of the account becomes the closure line instead of a second line.
-- FR-016: When a line marked `closesAccount` is paid, the system shall in the same transaction close the savings account and its ledger account, block its active card and publish `finance.savings_account_status_changed`.
-- FR-017: When people publishes that a student was reinstated, the system shall cancel the unpaid closure line created for the reversed status entry, with reason `reinstated`, and leave the account `active`.
-- FR-018: When a treasurer cancels a single payable line with a reason, the system shall set it to `cancelled`; if the line is marked `closesAccount` and the balance is zero, the system shall also close the account as in FR-016; if the line is marked `closesAccount` and the balance is above zero, then it shall refuse with `closure-line-required`.
+- FR-015: When people publishes that a student graduated or withdrew, or transferred out, the system shall, once per status entry, cancel the payable (`pending` or `unclaimed`) line of the student's account with reason `student_left`, post nothing, and leave the balance to 0013's leaver withdrawal (ADR 0020 Leavers).
+- FR-016: When a line is paid, the system shall leave the savings account `active` with a zero balance; this spec never closes or freezes an account.
+- FR-017: If the account of a payable line is `frozen` because its student left, then the system shall refuse payment with `account-frozen` and show where the balance is paid instead (UX-003).
+- FR-018: When a treasurer cancels a single payable line with a reason, the system shall set it to `cancelled` and post nothing; the balance stays owed to the student (BR-004).
 
 Reading, reconciliation and cross-cutting
 
@@ -89,17 +112,17 @@ Reading, reconciliation and cross-cutting
 - FR-020: When a user asks for the unit's payout summary, the system shall return the count and current balance total of `pending` and `unclaimed` lines and the count and paid total of lines paid in the requested period.
 - FR-021: When a user requests an `open` or `closed` batch as `application/pdf`, the system shall return the payout list with the letterhead, class group, payout date, and per line the student, the current balance, and status.
 - FR-022: When the nightly reconciliation of 0011 runs, the system shall check for every batch that the sum of `paidAmount` of its `paid` lines equals the sum of ledger postings with source `finance.payout` whose source reference is one of its lines, and report any difference as a reconciliation difference.
-- FR-023: When the savings task list or the task inbox (0027) is read, the system shall add `payout_batch_awaiting_approval` for the principal and `closure_payout_pending` for the treasurer.
-- FR-024: When roster asks for rollover checks (0028), the system shall return a warning with the count and balance total of students the rollover would graduate whose savings balance is above zero, and a warning with the count of those students with a debit request in `pending_approval`.
+- FR-023: When the savings task list or the task inbox (0027) is read, the system shall add a `payout_batch_approval` task for each `draft` batch for the principals who did not create it, and a `payout_unclaimed` task for the treasurers for each `closed` batch with an `unclaimed` line.
+- FR-024: When roster asks for rollover checks (0028), the system shall return a warning with the count and balance total of students the rollover would graduate whose savings balance is above zero (to be paid through 0013's leaver withdrawal), and a warning with the count of those students with a debit request in `pending_approval`.
 - FR-025: When any write of this spec commits, the system shall record an audit entry in the same transaction with actor, role, unit, action (the permission), target, source and old and new values; a failed PIN or code attempt shall be audited without the PIN or code.
-- FR-026: If the unit's `finance` entitlement is off, then the system shall refuse every operation with `module-not-active`; if it has lapsed, then it shall serve reads and refuse writes with `module-read-only`; event-driven closure (FR-015) still runs while lapsed.
+- FR-026: If the unit's `finance` entitlement is off, then the system shall refuse every operation with `module-not-active`; if it has lapsed, then it shall serve reads and refuse writes with `module-read-only`; event-driven line cancellation (FR-015) still runs while lapsed.
 - FR-027: When a write is retried with the same `Idempotency-Key` and body, the system shall return the first response with `Idempotent-Replayed: true` and post nothing again; with a different body, `idempotency-key-reused`.
 
 ### User experience requirements
 
 - UX-001: The batch screen lists the lines in roster order with the current balance and status chips "Menunggu", "Dibayar", "Belum diambil", "Dibatalkan", and a total row; "Cetak daftar" prints the payout list.
 - UX-002: The desk pay screen shows the student, class group, amount to pay and the paying account ("Kas Anda" or "Brankas"), then hands the device to the guardian with "Serahkan perangkat kepada wali murid" and a masked 6-digit field labelled "PIN wali"; the staff member never sees the digits.
-- UX-003: A wrong PIN shows "PIN salah. Sisa percobaan: {n}."; a lock shows "PIN terkunci sampai {jam}." in the unit's time zone; `debit-request-pending` shows "Masih ada permintaan potongan yang menunggu. Selesaikan dulu sebelum pembayaran."
+- UX-003: A wrong PIN shows "PIN salah. Sisa percobaan: {n}."; a lock shows "PIN terkunci sampai {jam}." in the unit's time zone; `debit-request-pending` shows "Masih ada permintaan potongan yang menunggu. Selesaikan dulu sebelum pembayaran."; `account-frozen` for a student who left shows "Siswa sudah keluar. Sisa tabungan dibayarkan lewat penarikan."
 - UX-004: An unclaimed line shows "Belum diambil, tetap menjadi hak siswa" and stays payable from the same screen.
 - UX-005: When the pay request fails on the network, the form keeps its values, shows "Belum terkirim. Coba lagi." and retries with the same `Idempotency-Key`; the PIN field is cleared and must be typed again.
 - UX-006: Every screen of this spec works at 360 CSS pixels wide, by keyboard and screen reader, in plain Indonesian, without colour as the only signal.
@@ -108,10 +131,10 @@ Reading, reconciliation and cross-cutting
 
 - BR-001: A payout pays the account's whole balance at the moment of payment, as one journal from the student's `student_savings` account to the paying `custody_cash` account; every journal balances.
 - BR-002: No staff member records a guardian's receipt without that guardian's credential: the PIN at the desk or a code the guardian created in the app.
-- BR-003: The principal who approves a batch is never its creator.
+- BR-003: The principal who approves a batch is never its creator (`422 same-person-refused`, 0005). This approval by a second person is the maker-checker for every line of the batch, in place of 0013's per-withdrawal treasurer authorization (ADR 0020 Approvals); the guardian's credential is still required for each line (BR-002).
 - BR-004: An unpaid line never moves money; its balance stays in the student's savings account, owed to the student, until a guardian collects it.
 - BR-005: An account has at most one payable (`pending` or `unclaimed`) line.
-- BR-006: A savings account of a student who left closes only when its balance is zero; this spec closes it only on a paid or cancelled closure line or on a zero balance at the leaving event.
+- BR-006: This spec never pays a student who left and never closes an account; leavers are paid and their accounts closed by 0013 and 0001 (ADR 0020 Leavers).
 - BR-007: Paid and cancelled lines, payout receipts, PIN failures and used codes are never updated or deleted.
 - BR-008: The PIN and confirmation codes are never stored in clear, logged, audited, sent in events or echoed.
 - BR-009: Amounts are integer rupiah. A payout line pays at most Rp1.000.000.000.000, the `PositiveRupiah` limit
@@ -123,7 +146,7 @@ Reading, reconciliation and cross-cutting
 - NFR-002: Payout receipt and payout list PDFs (up to 60 lines) render in at most 2 seconds at p95 (set by: conventions.md, "Files, documents and long work").
 - NFR-003: End-to-end `payPayoutLine` latency is at most 1 second at p95 under the normal load profiles defined
   in [0030](0030-scale-and-help-centre.md) (set by: 0030/NFR-001).
-- NFR-004: A closure line or account closure exists within 60 seconds of the people status change commit at p95 (set by: this spec, matching 0007/NFR-004).
+- NFR-004: A leaver's payable line is cancelled within 60 seconds of the people status change commit at p95 (set by: this spec, matching 0007/NFR-004).
 - NFR-005: A confirmation code is valid for 10 minutes and carries 50 random bits (set by: this spec; Open Questions).
 
 ## Contract
@@ -146,7 +169,7 @@ resource takes `If-Match`. Idempotency keys of money operations are kept for goo
 | `listPayoutLines`              | `GET /savings/payout-lines`                                    | `finance.payout.read` (homeroom: own class)                     | —             | 200     | —                                                                                                                                                                                                                                                                                                                                                                      | FR-019                                                         |
 | `getPayoutLine`                | `GET /savings/payout-lines/{payoutLineId}`                     | `finance.payout.read` (homeroom: own class)                     | —             | 200     | `not-paid` (PDF only)                                                                                                                                                                                                                                                                                                                                                  | FR-011, NFR-002                                                |
 | `payPayoutLine`                | `POST /savings/payout-lines/{payoutLineId}/pay`                | `finance.payout_line.pay`                                       | key, If-Match | 200     | `payout-line-not-payable`, `payout-not-yet-due`, `pin-incorrect`, `pin-not-set`, `pin-locked`, `guardian-not-linked`, `account-frozen`, `account-not-active`, `nothing-to-pay`, `debit-request-pending`, `insufficient-cash`, `confirmation-code-invalid`, `confirmation-channel-unavailable`, `custody-account-not-yours`, `amount-above-payout-limit`, `ledger-busy` | FR-007–FR-010, FR-013, FR-016, BR-001, BR-002, BR-009, NFR-003 |
-| `cancelPayoutLine`             | `POST /savings/payout-lines/{payoutLineId}/cancel`             | `finance.payout_line.cancel`                                    | If-Match      | 200     | `payout-line-not-payable`, `closure-line-required`                                                                                                                                                                                                                                                                                                                     | FR-018                                                         |
+| `cancelPayoutLine`             | `POST /savings/payout-lines/{payoutLineId}/cancel`             | `finance.payout_line.cancel`                                    | If-Match      | 200     | `payout-line-not-payable`                                                                                                                                                                                                                                                                                                                                              | FR-018                                                         |
 | `createPayoutConfirmationCode` | `POST /savings/payout-lines/{payoutLineId}/confirmation-codes` | `finance.payout_confirmation_code.create` (guardian: own child) | key           | 201     | `payout-line-not-payable`, `payout-not-yet-due`, `confirmation-channel-unavailable`                                                                                                                                                                                                                                                                                    | FR-012, NFR-005                                                |
 | `getPayoutSummary`             | `GET /savings/payout-summary`                                  | `finance.payout.read`                                           | —             | 200     | `period-invalid`                                                                                                                                                                                                                                                                                                                                                       | FR-020                                                         |
 
@@ -173,9 +196,9 @@ when seeding these grants:
 
 Query parameters (all lists: `limit`, `cursor`):
 
-- `listPayoutBatches`: `status` (repeatable: `draft`, `open`, `closed`, `cancelled`), `kind` (`scheduled`,
-  `closure`), `classGroupId`, `payoutDateFrom`, `payoutDateTo`. Order: `payoutDate` descending, then `id` descending.
-- `listPayoutLines`: `batchId`, `status` (repeatable), `accountId`, `studentId`, `closesAccount` (boolean). Order:
+- `listPayoutBatches`: `status` (repeatable: `draft`, `open`, `closed`, `cancelled`), `classGroupId`,
+  `payoutDateFrom`, `payoutDateTo`. Order: `payoutDate` descending, then `id` descending.
+- `listPayoutLines`: `batchId`, `status` (repeatable), `accountId`, `studentId`. Order:
   `createdAt`, then `id` (lines of a batch are created in roster name order, 0007 `StudentsIn`). Default limit 100
   when `batchId` is given.
 - `getPayoutSummary`: `from`, `to` (inclusive, `format: date`, at most 366 days apart; default the first day of the
@@ -186,11 +209,11 @@ Query parameters (all lists: `limit`, `cursor`):
 ```yaml
 components:
   schemas:
-    PayoutBatchKind: { type: string, enum: [scheduled, closure] }
     PayoutBatchStatus: { type: string, enum: [draft, open, closed, cancelled] }
     PayoutLineStatus: { type: string, enum: [pending, paid, unclaimed, cancelled] }
     PayoutChannel: { type: string, enum: [teller_pin, guardian_app] }
-    PayoutCloseTrigger: { type: string, enum: [graduated, withdrawn, transferred_out] }
+    PayoutLineCancelReason:
+      { type: string, enum: [batch_cancelled, cancelled_by_treasurer, student_left] }
     PayoutSkipReason:
       type: string
       enum: [zero_balance, account_frozen, account_closed, no_account, payout_pending]
@@ -207,7 +230,7 @@ components:
       required:
         [
           id,
-          kind,
+          classGroupId,
           payoutDate,
           status,
           lineCount,
@@ -221,9 +244,7 @@ components:
         ]
       properties:
         id: { $ref: "#/components/schemas/Id" }
-        kind: { $ref: "#/components/schemas/PayoutBatchKind" }
-        classGroupId:
-          { $ref: "#/components/schemas/Id", description: Present for scheduled batches. }
+        classGroupId: { $ref: "#/components/schemas/Id" }
         payoutDate: { $ref: "#/components/schemas/Date" }
         status: { $ref: "#/components/schemas/PayoutBatchStatus" }
         lineCount: { type: integer, format: int32, minimum: 1, maximum: 60 }
@@ -239,11 +260,7 @@ components:
             description: Amount is the current balances.,
           }
         cancelled: { $ref: "#/components/schemas/PayoutTotals", description: Amount is 0. }
-        createdBy:
-          {
-            $ref: "#/components/schemas/Id",
-            description: AccountID; the system account for closure batches.,
-          }
+        createdBy: { $ref: "#/components/schemas/Id", description: AccountID of the treasurer. }
         createdAt: { $ref: "#/components/schemas/Instant" }
         approvedBy: { $ref: "#/components/schemas/Id" }
         approvedAt: { $ref: "#/components/schemas/Instant" }
@@ -281,26 +298,13 @@ components:
     PayoutLine:
       type: object
       additionalProperties: false
-      required:
-        [
-          id,
-          batchId,
-          accountId,
-          studentId,
-          status,
-          closesAccount,
-          snapshotBalance,
-          createdAt,
-          version,
-        ]
+      required: [id, batchId, accountId, studentId, status, snapshotBalance, createdAt, version]
       properties:
         id: { $ref: "#/components/schemas/Id" }
         batchId: { $ref: "#/components/schemas/Id" }
         accountId: { $ref: "#/components/schemas/Id" }
         studentId: { $ref: "#/components/schemas/Id" }
         status: { $ref: "#/components/schemas/PayoutLineStatus" }
-        closesAccount: { type: boolean }
-        closeTrigger: { $ref: "#/components/schemas/PayoutCloseTrigger" }
         snapshotBalance:
           { $ref: "#/components/schemas/Rupiah", description: Balance when the line was created. }
         currentBalance:
@@ -314,6 +318,7 @@ components:
         deskStaffId: { $ref: "#/components/schemas/Id" }
         paidFromAccountId: { $ref: "#/components/schemas/Id", description: The custody account. }
         paidAt: { $ref: "#/components/schemas/Instant" }
+        cancelReasonCode: { $ref: "#/components/schemas/PayoutLineCancelReason" }
         cancelReason: { type: string, maxLength: 200, pattern: "^[^\\x00-\\x1f]*$" }
         createdAt: { $ref: "#/components/schemas/Instant" }
         version: { $ref: "#/components/schemas/Version" }
@@ -362,6 +367,8 @@ Reused codes, with the meaning of their owner spec: `same-person-refused`, `insu
 `custody-account-not-yours` (0012, 0013); `pin-incorrect`, `pin-not-set`, `pin-locked`, `guardian-not-linked`,
 `account-not-active` (0013); `ledger-busy` (0011); `period-invalid` (0014).
 
+`account-frozen` (409) is 0001's code and title; it applies when the account is `frozen` at payment (FR-010, FR-017).
+
 | Code                               | Status | Title (shown to users)                                     | When                                                                      |
 | ---------------------------------- | ------ | ---------------------------------------------------------- | ------------------------------------------------------------------------- |
 | `payout-date-not-in-policy`        | 422    | Tanggal ini bukan tanggal pembayaran tabungan sekolah      | The date is not in `finance.payout_dates` in force (FR-002, FR-004)       |
@@ -370,53 +377,50 @@ Reused codes, with the meaning of their owner spec: `same-person-refused`, `insu
 | `no-payable-accounts`              | 422    | Tidak ada tabungan yang bisa dibayarkan di kelas ini       | Every student was skipped (FR-003)                                        |
 | `payout-batch-not-draft`           | 409    | Daftar pembayaran ini sudah diproses                       | Approve on a batch that is not `draft`                                    |
 | `payout-batch-has-payments`        | 409    | Sudah ada pembayaran; tutup daftar, jangan dibatalkan      | Cancel with a `paid` line (FR-005)                                        |
-| `payout-batch-not-cancellable`     | 409    | Daftar pembayaran ini tidak bisa dibatalkan                | Cancel on a `closed` or `cancelled` batch, or a closure batch             |
-| `payout-batch-not-open`            | 409    | Daftar pembayaran ini tidak terbuka                        | Close on a batch that is not `open`, or a closure batch                   |
+| `payout-batch-not-cancellable`     | 409    | Daftar pembayaran ini tidak bisa dibatalkan                | Cancel on a `closed` or `cancelled` batch                                 |
+| `payout-batch-not-open`            | 409    | Daftar pembayaran ini tidak terbuka                        | Close on a batch that is not `open`                                       |
 | `payout-batch-not-printable`       | 409    | Daftar pembayaran belum disetujui                          | PDF of a `draft` or `cancelled` batch                                     |
 | `payout-not-yet-due`               | 409    | Tabungan baru bisa dibayarkan mulai {tanggal}              | Pay, code or close before the payout date (FR-006, FR-008)                |
 | `payout-line-not-payable`          | 409    | Pembayaran ini sudah selesai atau dibatalkan               | The line is `paid` or `cancelled`, or its batch is `draft` or `cancelled` |
-| `account-frozen`                   | 409    | Tabungan sedang dibekukan                                  | The account is `frozen` at payment (FR-010)                               |
 | `nothing-to-pay`                   | 409    | Saldo tabungan Rp0                                         | The balance is zero at payment (FR-010)                                   |
 | `amount-above-payout-limit`        | 422    | Saldo melebihi batas pembayaran tabungan                   | The balance exceeds the maximum in BR-009.                                |
 | `debit-request-pending`            | 409    | Masih ada permintaan potongan atau penarikan yang menunggu | A debit request of 0013 is `pending_approval` (FR-010)                    |
 | `confirmation-code-invalid`        | 422    | Kode konfirmasi tidak berlaku                              | Unknown, used, expired or bound to another line (FR-013)                  |
 | `confirmation-channel-unavailable` | 409    | Konfirmasi lewat aplikasi belum tersedia                   | `guardian_app` while `finance.payout_app_confirmation` is off             |
-| `closure-line-required`            | 409    | Siswa sudah keluar; sisa tabungan harus dibayarkan         | Cancel of a closure line while the balance is above zero (FR-018)         |
 | `not-paid`                         | 409    | Pembayaran belum dilakukan                                 | Receipt PDF of a line that is not `paid`                                  |
 
 ### Events
 
-| Event                                    | Published when                                    | Payload                         | Consumers                                                      |
-| ---------------------------------------- | ------------------------------------------------- | ------------------------------- | -------------------------------------------------------------- |
-| `finance.payout_batch_created`           | A scheduled or closure batch is created           | `PayoutBatchChangedV1`          | notify (0015): principal for scheduled, treasurers for closure |
-| `finance.payout_batch_approved`          | FR-004                                            | `PayoutBatchChangedV1`          | notify (0015): the creating treasurer                          |
-| `finance.payout_batch_closed`            | FR-006                                            | `PayoutBatchChangedV1`          | 0014 reports                                                   |
-| `finance.payout_line_paid`               | FR-007                                            | `PayoutLinePaidV1`              | 0014 reports; notify (0015, guardian receipt email later)      |
-| `finance.savings_account_status_changed` | FR-015 or FR-016 closes an account (exists, 0001) | `SavingsAccountStatusChangedV1` | 0013, 0014 (unchanged)                                         |
+| Event                           | Published when     | Payload                | Consumers                                                 |
+| ------------------------------- | ------------------ | ---------------------- | --------------------------------------------------------- |
+| `finance.payout_batch_created`  | A batch is created | `PayoutBatchChangedV1` | notify (0015): principals                                 |
+| `finance.payout_batch_approved` | FR-004             | `PayoutBatchChangedV1` | notify (0015): the creating treasurer                     |
+| `finance.payout_batch_closed`   | FR-006             | `PayoutBatchChangedV1` | 0014 reports                                              |
+| `finance.payout_line_paid`      | FR-007             | `PayoutLinePaidV1`     | 0014 reports; notify (0015, guardian receipt email later) |
 
-Declare new payload types in `finance/events.go` and write them to the outbox in the payout transaction.
-Reuse the existing [0001 payload](0001-student-savings.md#events) for `finance.savings_account_status_changed`.
+Declare new payload types in `finance/events.go` and write them to the outbox in the payout transaction. This spec
+publishes no account status change; 0001 and 0013 own them.
 
 Consumed from [0007](0007-school-structure-and-people.md#events):
 
-| Event                           | Owner payload            | Apply when                                                    |
-| ------------------------------- | ------------------------ | ------------------------------------------------------------- |
-| `people.student_status_changed` | `StudentStatusChangedV1` | `graduated` or `withdrawn` (FR-015), or `reinstated` (FR-017) |
-| `people.student_transferred`    | `StudentTransferredV1`   | `direction` is `out` (FR-015)                                 |
+| Event                           | Owner payload            | Apply when                                     |
+| ------------------------------- | ------------------------ | ---------------------------------------------- |
+| `people.student_status_changed` | `StudentStatusChangedV1` | `event` is `graduated` or `withdrawn` (FR-015) |
+| `people.student_transferred`    | `StudentTransferredV1`   | `direction` is `out` (FR-015)                  |
 
-Record `event.Once` by status entry ID in the same tenant transaction as the closure or reinstatement changes.
+Record `event.Once` by status entry ID in the same tenant transaction as the line cancellation. Field names are
+0007's snake_case payload fields (`status_entry_id`, `event`, `direction`).
 
 ```yaml
 components:
   schemas:
     PayoutBatchChangedV1:
       type: object
-      required: [schema_version, unit_id, batch_id, kind, status, payout_date, line_count]
+      required: [schema_version, unit_id, batch_id, class_group_id, status, payout_date, line_count]
       properties:
         schema_version: { type: integer, const: 1 }
         unit_id: { $ref: "#/components/schemas/Id" }
         batch_id: { $ref: "#/components/schemas/Id" }
-        kind: { $ref: "#/components/schemas/PayoutBatchKind" }
         status: { $ref: "#/components/schemas/PayoutBatchStatus" }
         class_group_id: { $ref: "#/components/schemas/Id" }
         payout_date: { $ref: "#/components/schemas/Date" }
@@ -436,7 +440,6 @@ components:
           posting_date,
           channel,
           guardian_id,
-          closes_account,
           journal_id,
         ]
       properties:
@@ -451,7 +454,6 @@ components:
         channel: { $ref: "#/components/schemas/PayoutChannel" }
         guardian_id: { $ref: "#/components/schemas/Id" }
         paid_from_account_id: { $ref: "#/components/schemas/Id" }
-        closes_account: { type: boolean }
         journal_id: { $ref: "#/components/schemas/Id" }
 ```
 
@@ -470,11 +472,10 @@ func (c *PayoutRolloverCheck) Check(ctx context.Context, plan roster.RolloverPla
 ```
 
 Check the plan's unit and graduates under current tenant scope. Run the check for units with savings history,
-including lapsed units, and verify that the existing status-event consumer can route graduates to payout
-closure. Return a blocker when source inspection or routing is unavailable. Missing registration or unverified
-history blocks lock until the owner verifies there is no savings data to route. Verified positive balances
-with integer rupiah totals and pending approvals remain FR-024 warnings. The existing status-event path
-owns closure.
+including lapsed units. Return a blocker when source inspection is unavailable. Missing registration or unverified
+history blocks lock until the owner verifies there is no savings data to check. Verified positive balances with
+integer rupiah totals and pending approvals remain FR-024 warnings. Graduates are paid through 0013's leaver
+withdrawal after 0007 publishes their status change; this check only warns.
 
 Inside finance, paying reuses 0013's desk pattern with the payout as the target:
 
@@ -491,18 +492,19 @@ func (p *Payouts) PayLine(ctx context.Context, lineID value.ID, version int32, c
 
 Needs from other specs:
 
-| Needs from     | What                                                                                                                                                                                                    | Used for       |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| ledger (0011)  | `const SourcePayout Source = "finance.payout" // 0029`, SourceRef = payout line ID                                                                                                                      | BR-001, FR-022 |
-| ledger (0011)  | a reconciliation check `payout_batch_total` in the nightly run, or a finance-side check run in the same job reading `JournalBySource`                                                                   | FR-022         |
-| people (0007)  | `Purpose` value `"finance.payout"` for `VerifyGuardianPINFor`; `ErrPINIncorrect{AttemptsLeft}` as requested by 0013                                                                                     | FR-007, FR-009 |
-| finance (0001) | the `active`/`frozen` → `closed` transition by the system actor when a closure line is paid or cancelled at balance 0, or at a leaving event with balance 0                                             | FR-015, FR-016 |
-| setting (0010) | `finance.receipt` series covers payout receipts (declared in spec 0010)                                                                                                                                 | FR-011         |
-| access (0005)  | the permission rows above; the guardian role's `finance.payout_confirmation_code.create` with the own-child relation                                                                                    | Contract       |
-| auth (0025)    | the guardian request scope and the own-child relation resolution for `createPayoutConfirmationCode`                                                                                                     | FR-012         |
-| notify (0015)  | templates `payout_approval_requested` (principal: `unitName`, `classGroupName`, `payoutDate`), `payout_batch_approved` (`classGroupName`, `payoutDate`), `closure_payout_created` (`unitName`, `count`) | C8 notices     |
-| search (0027)  | `search.TaskSource` interface                                                                                                                                                                           | FR-023         |
-| roster (0028)  | `roster.RolloverCheck`, `roster.RolloverPlanView`, `roster.CheckItem`                                                                                                                                   | FR-024         |
+| Needs from      | What                                                                                                                                                                                                    | Used for       |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| ledger (0011)   | `const SourcePayout Source = "finance.payout" // 0029`, SourceRef = payout line ID                                                                                                                      | BR-001, FR-022 |
+| platform (0002) | the `finance.payout_batch_total` step in the `reconcile` job's step table, run by finance reading `JournalBySource` (declared in 0002)                                                                  | FR-022         |
+| people (0007)   | `Purpose` value `"finance.payout"` for `VerifyGuardianPINFor`; `ErrPINIncorrect{AttemptsLeft}` as requested by 0013                                                                                     | FR-007, FR-009 |
+| setting (0010)  | `finance.receipt` series covers payout receipts (declared in spec 0010)                                                                                                                                 | FR-011         |
+| access (0005)   | the permission rows above; the guardian role's `finance.payout_confirmation_code.create` with the own-child relation                                                                                    | Contract       |
+| auth (0025)     | the guardian request scope and the own-child relation resolution for `createPayoutConfirmationCode`                                                                                                     | FR-012         |
+| notify (0015)   | templates `payout_approval_requested` (principal: `unitName`, `classGroupName`, `payoutDate`), `payout_batch_approved` (`classGroupName`, `payoutDate`), `payout_unclaimed` (`classGroupName`, `count`) | C8 notices     |
+| search (0027)   | task kinds `payout_batch_approval` and `payout_unclaimed` in the closed `TaskKind` enum (declared in 0027)                                                                                              | FR-023         |
+| importer (0021) | exit-export dataset `finance.payout` (batches, lines, receipts; no PIN or code data), included in the full export                                                                                       | 0021/FR-001    |
+| search (0027)   | `search.TaskSource` interface                                                                                                                                                                           | FR-023         |
+| roster (0028)   | `roster.RolloverCheck`, `roster.RolloverPlanView`, `roster.CheckItem`                                                                                                                                   | FR-024         |
 
 Consumed as defined: `setting.Policy(ctx, "finance.payout_dates", on, &[]value.Date)`
 ([0010 policy registry](0010-settings-and-numbering.md#policy-registry-pilot));
@@ -513,7 +515,7 @@ Consumed as defined: `setting.Policy(ctx, "finance.payout_dates", on, &[]value.D
 `access.CurrentStaff` (0005, 0001); `PostingCalendar.PostingDate` and the custody accounts (0012); the `Book`'s
 `Post`, `Balance`, `CloseAccount`, `JournalBySource` (0011); `audit.Record` (0009); `entitlement.Check(ctx,
 "finance", write)` (0006); `document.RenderPDF` with templates `finance/payout_receipt` and `finance/payout_list`;
-`org.Letterhead` (0004); `notify.Enqueue` (0015); `people.CardService.ActiveCardOf` and `BlockCard` (0026).
+`org.Letterhead` (0004); `notify.Enqueue` (0015).
 
 ## Data
 
@@ -522,15 +524,14 @@ Schema `finance`; every table follows 0012's rules (`unit_id uuid NOT NULL DEFAU
 `unit_id`, append-only tables with `SELECT, INSERT` only and the `refuse_entry_change` trigger, an isolation test per
 table).
 
-- `payout_batch` (SELECT, INSERT, UPDATE): `id uuid PK`; `unit_id`; `kind text NOT NULL CHECK (kind IN ('scheduled','closure'))`; `class_group_id uuid`; `payout_date date NOT NULL`; `status text NOT NULL CHECK (status IN ('draft','open','closed','cancelled'))`; `line_count smallint NOT NULL CHECK (line_count BETWEEN 1 AND 60)`; `created_by uuid NOT NULL`; `created_at timestamptz NOT NULL DEFAULT now()`; `approved_by uuid`; `approved_at timestamptz`; `closed_by uuid`; `closed_at timestamptz`; `cancelled_by uuid`; `cancel_reason text CHECK (length(cancel_reason) BETWEEN 10 AND 200)`; `version int NOT NULL DEFAULT 1`; `CHECK ((kind = 'scheduled') = (class_group_id IS NOT NULL))`; `CHECK (approved_by IS DISTINCT FROM created_by OR approved_by IS NULL)` (BR-003); `CHECK (kind = 'scheduled' OR status IN ('open','closed'))`; `UNIQUE (unit_id, id)`. Unique partial index `(unit_id, class_group_id, payout_date) WHERE kind = 'scheduled' AND status <> 'cancelled'`; index `(unit_id, payout_date DESC, id DESC)`; index `(unit_id, status) WHERE status IN ('draft','open')`.
-- `payout_line` (SELECT, INSERT, UPDATE): `id uuid PK`; `unit_id`; `batch_id uuid NOT NULL` FK with unit; `account_id uuid NOT NULL` FK with unit to `savings_account`; `student_id uuid NOT NULL`; `status text NOT NULL CHECK (status IN ('pending','paid','unclaimed','cancelled'))`; `closes_account boolean NOT NULL DEFAULT false`; `close_trigger text CHECK (close_trigger IN ('graduated','withdrawn','transferred_out'))`; `trigger_entry_id uuid`; `snapshot_balance bigint NOT NULL CHECK (snapshot_balance >= 0)`; `payable_from date NOT NULL`; `paid_amount bigint CHECK (paid_amount BETWEEN 1 AND 1000000000000)`; `journal_id uuid`; `receipt_number text CHECK (length(receipt_number) <= 40)`; `posting_date date`; `channel text CHECK (channel IN ('teller_pin','guardian_app'))`; `guardian_id uuid`; `desk_staff_id uuid`; `paid_from_account_id uuid` FK with unit to `custody_account`; `paid_at timestamptz`; `cancel_reason text CHECK (length(cancel_reason) <= 200)`; `created_at timestamptz NOT NULL DEFAULT now()`; `version int NOT NULL DEFAULT 1`; `CHECK ((status = 'paid') = (journal_id IS NOT NULL AND paid_amount IS NOT NULL AND receipt_number IS NOT NULL AND guardian_id IS NOT NULL AND channel IS NOT NULL))`; `CHECK (closes_account = (close_trigger IS NOT NULL))`. Unique partial index `(unit_id, account_id) WHERE status IN ('pending','unclaimed')` (BR-005); unique partial index `(unit_id, trigger_entry_id) WHERE trigger_entry_id IS NOT NULL`; `UNIQUE (unit_id, journal_id)`; `UNIQUE (unit_id, receipt_number)`; index `(unit_id, batch_id, created_at, id)`; index `(unit_id, status) WHERE status IN ('pending','unclaimed')`. A trigger refuses any update of a row whose status is `paid` or `cancelled` (BR-007).
+- `payout_batch` (SELECT, INSERT, UPDATE): `id uuid PK`; `unit_id`; `class_group_id uuid NOT NULL`; `payout_date date NOT NULL`; `status text NOT NULL CHECK (status IN ('draft','open','closed','cancelled'))`; `line_count smallint NOT NULL CHECK (line_count BETWEEN 1 AND 60)`; `created_by uuid NOT NULL`; `created_at timestamptz NOT NULL DEFAULT now()`; `approved_by uuid`; `approved_at timestamptz`; `closed_by uuid`; `closed_at timestamptz`; `cancelled_by uuid`; `cancel_reason text CHECK (length(cancel_reason) BETWEEN 10 AND 200)`; `version int NOT NULL DEFAULT 1`; `CHECK ((kind = 'scheduled') = (class_group_id IS NOT NULL))`; `CHECK (approved_by IS DISTINCT FROM created_by OR approved_by IS NULL)` (BR-003); `CHECK (kind = 'scheduled' OR status IN ('open','closed'))`; `UNIQUE (unit_id, id)`. Unique partial index `(unit_id, class_group_id, payout_date) WHERE kind = 'scheduled' AND status <> 'cancelled'`; index `(unit_id, payout_date DESC, id DESC)`; index `(unit_id, status) WHERE status IN ('draft','open')`.
+- `payout_line` (SELECT, INSERT, UPDATE): `id uuid PK`; `unit_id`; `batch_id uuid NOT NULL` FK with unit; `account_id uuid NOT NULL` FK with unit to `savings_account`; `student_id uuid NOT NULL`; `status text NOT NULL CHECK (status IN ('pending','paid','unclaimed','cancelled'))`; `cancel_reason_code text CHECK (cancel_reason_code IN ('batch_cancelled','cancelled_by_treasurer','student_left'))`; `cancel_entry_id uuid` (the status entry for `student_left`); `snapshot_balance bigint NOT NULL CHECK (snapshot_balance >= 0)`; `payable_from date NOT NULL`; `paid_amount bigint CHECK (paid_amount BETWEEN 1 AND 1000000000000)`; `journal_id uuid`; `receipt_number text CHECK (length(receipt_number) <= 40)`; `posting_date date`; `channel text CHECK (channel IN ('teller_pin','guardian_app'))`; `guardian_id uuid`; `desk_staff_id uuid`; `paid_from_account_id uuid` FK with unit to `custody_account`; `paid_at timestamptz`; `cancel_reason text CHECK (length(cancel_reason) <= 200)`; `created_at timestamptz NOT NULL DEFAULT now()`; `version int NOT NULL DEFAULT 1`; `CHECK ((status = 'paid') = (journal_id IS NOT NULL AND paid_amount IS NOT NULL AND receipt_number IS NOT NULL AND guardian_id IS NOT NULL AND channel IS NOT NULL))`. Unique partial index `(unit_id, account_id) WHERE status IN ('pending','unclaimed')` (BR-005); unique partial index `(unit_id, cancel_entry_id, account_id) WHERE cancel_entry_id IS NOT NULL`; `UNIQUE (unit_id, journal_id)`; `UNIQUE (unit_id, receipt_number)`; index `(unit_id, batch_id, created_at, id)`; index `(unit_id, status) WHERE status IN ('pending','unclaimed')`. A trigger refuses any update of a row whose status is `paid` or `cancelled` (BR-007).
 - `payout_confirmation_code` (SELECT, INSERT, UPDATE): `id uuid PK`; `unit_id`; `line_id uuid NOT NULL` FK with unit; `guardian_id uuid NOT NULL`; `code_hash bytea NOT NULL` (HMAC-SHA-256 under a server-side key held outside the database); `expires_at timestamptz NOT NULL`; `used_at timestamptz`; `invalidated_at timestamptz`; `created_at timestamptz NOT NULL DEFAULT now()`. Unique `(unit_id, code_hash)`; unique partial index `(unit_id, line_id, guardian_id) WHERE used_at IS NULL AND invalidated_at IS NULL`. UPDATE is granted on `used_at` and `invalidated_at` only.
 - `payout_attempt_failure` (SELECT, INSERT): `id uuid PK`; `unit_id`; `line_id uuid NOT NULL` FK with unit; `channel text NOT NULL CHECK (channel IN ('teller_pin','guardian_app'))`; `guardian_id uuid`; `desk_staff_id uuid NOT NULL`; `outcome text NOT NULL CHECK (outcome IN ('pin_incorrect','pin_locked','pin_not_set','code_invalid'))`; `at timestamptz NOT NULL DEFAULT now()`; index `(unit_id, line_id, at DESC)` (FR-014 counts consecutive `code_invalid` since the last success or invalidation). Written in its own transaction, so a refused payment still leaves the record.
 
 Ledger: no new account kind; journals use the student's `student_savings` and the paying `custody_cash` accounts.
-Migration: one migration on empty tables. Backfill: a one-off task `finance-payout-closure-backfill` replays FR-015
-for students of finance-active units who left before this spec shipped and still hold a balance, recorded in the
-operations runbook.
+Migration: one migration on empty tables. No backfill: students who left before this spec shipped are already paid
+through 0013.
 
 ## Behaviour
 
@@ -538,17 +539,14 @@ operations runbook.
 
 ```mermaid
 stateDiagram-v2
-    [*] --> draft: createPayoutBatch (scheduled)
-    [*] --> open: leaving event (closure, FR-015)
+    [*] --> draft: createPayoutBatch
     draft --> open: approvePayoutBatch (principal, not creator)
     draft --> cancelled: cancelPayoutBatch
-    open --> cancelled: cancelPayoutBatch, no paid line (scheduled only)
-    open --> closed: closePayoutBatch on or after payout date (scheduled); last line paid or cancelled (closure)
+    open --> cancelled: cancelPayoutBatch, no paid line
+    open --> closed: closePayoutBatch on or after payout date
     closed --> [*]
     cancelled --> [*]
 ```
-
-A closure batch moves to `closed` in the transaction that pays or cancels its only line.
 
 ### Line state machine
 
@@ -558,8 +556,8 @@ stateDiagram-v2
     pending --> paid: payPayoutLine
     pending --> unclaimed: batch closed
     unclaimed --> paid: payPayoutLine
-    pending --> cancelled: batch cancelled, cancelPayoutLine, reinstatement
-    unclaimed --> cancelled: cancelPayoutLine, reinstatement
+    pending --> cancelled: batch cancelled, cancelPayoutLine, student left
+    unclaimed --> cancelled: cancelPayoutLine, student left
     paid --> [*]
     cancelled --> [*]
 ```
@@ -571,9 +569,7 @@ the posting calendar) and compare it to `payable_from`; for `teller_pin` check t
 (people commits the attempt in its own transaction); for `guardian_app` look up the code by hash `FOR UPDATE`; read
 the savings account `FOR UPDATE` and check status and pending debit requests; read the balance and return `422 amount-above-payout-limit` if it exceeds BR-009; resolve the paying
 custody account and check its cash; post the journal (source `finance.payout`, ref = line ID, memo without names);
-take the receipt number; update the line; mark the code used; when `closes_account`, close the savings account, its
-ledger account and any still-active card; write the audit entry and the outbox events. Use 0026's
-`people.CardService` for card lookup and blocking in the same transaction. A PIN or code failure rolls back and is then
+take the receipt number; update the line; mark the code used; write the audit entry and the outbox events. A PIN or code failure rolls back and is then
 recorded in `payout_attempt_failure` and the audit log. Two desks paying the same line: one succeeds, the other gets
 `412 version-conflict` or `409 payout-line-not-payable`.
 
@@ -581,20 +577,18 @@ recorded in `payout_attempt_failure` and the audit log. Two desks paying the sam
 | -------------------- | ------------------------- | -------------------------------------------- | ------------- |
 | Payout paid (FR-007) | student `student_savings` | teller `custody_cash` or safe `custody_cash` | whole balance |
 
-### Closure on leaving (FR-015)
+### A student leaves (FR-015)
 
 For a `graduated` or `withdrawn` status change or a transfer `out`, in the handler's transaction: find the account
-(`SavingsAccountOf`); none or `closed` → nothing; balance 0 → close; payable line exists → set `closes_account`,
-`close_trigger`, `trigger_entry_id` and `payable_from` = the later of its own and the effective date; else create a
-closure batch (`open`, `payout_date` = effective date, created by the system account) with one line. A reinstatement
-cancels the unpaid line whose `trigger_entry_id` equals the reversed entry; a line that was already the scheduled
-line goes back to `closes_account = false`.
+(`SavingsAccountOf`); if it has a payable line, set it `cancelled` with reason `student_left`. Nothing else changes
+here: 0013 consumes the same events, freezes the account and pays the balance through its withdrawal flow. A
+reinstatement does not restore the cancelled line; the treasurer adds the student to a later batch.
 
-### Jobs
+### Periodic work
 
-`finance.expire_payout_codes`: every 15 minutes, Asia/Jakarta; sets `invalidated_at` on unused codes past
-`expires_at` (codes are checked against `expires_at` at use regardless). The reconciliation check of FR-022 runs
-inside the nightly reconciliation of 0011.
+No scheduler job of its own (0002 has exactly three). A code is checked against `expires_at` whenever it is used, so
+expiry needs no job. The reconciliation check of FR-022 is the `finance.payout_batch_total` step of 0002's `reconcile` job at
+00:30 (0002 step table).
 
 ## Threat model
 
@@ -606,7 +600,7 @@ the record of who received what.
 | Staff pay a line to themselves and pocket the cash          | Guardian PIN or a guardian-created code required (BR-002); no staff override exists                                 |
 | Treasurer inflates a batch or targets accounts              | Amount is the ledger balance at payment, never typed; principal approves the batch (BR-003)                         |
 | Teller records a payout but keeps the cash                  | The payout credits the teller's custody account, which the blind count and day close then miss (0012)               |
-| A leaver's balance is quietly closed or forfeited           | No close above zero (BR-006); no write-off operation (BR-004); unclaimed totals in the summary                      |
+| A leaver's balance is quietly closed or forfeited           | Leavers are paid only through 0013 (BR-006); no write-off operation (BR-004); unclaimed totals in the summary       |
 | Paying twice (double click, two desks)                      | `Idempotency-Key`, `If-Match`, row lock, one payable line per account (BR-005), journal unique per source ref       |
 | Brute force of a PIN or code at the desk                    | 0007 lockout after 5 PIN failures; codes carry 50 bits, live 10 minutes and are invalidated after 5 misses (FR-014) |
 | Code shown on a guardian's phone is photographed and reused | Single use, bound to one line and guardian, short expiry                                                            |
@@ -732,33 +726,34 @@ Given a draft batch, when the treasurer cancels it with a reason of 10 character
 `cancelled`; given an open batch with one paid line, when the treasurer cancels it, then the response is `409
 payout-batch-has-payments`; a reason of 5 characters is `validation-failed`.
 
-### AC-017: C6 money: graduation creates a closure line and payment closes the account
+### AC-017: C6 money: a leaver's payable line is cancelled and nothing is posted
 
-Covers: FR-015, FR-016, BR-006
-Given a student with balance Rp275.000 and no payable line, when people publishes `graduated` effective 2027-06-26,
-then a closure batch `open` with one line marked `closesAccount` and `payableFrom` 2027-06-26 exists; when the line is
-paid with the guardian's PIN, then the account and its ledger account are `closed`, the active card is blocked,
-`finance.savings_account_status_changed` is published, and the closure batch is `closed`.
+Covers: FR-015, BR-006
+Given a student with balance Rp275.000 and a `pending` line in an open batch, when people publishes `graduated`
+effective 2027-06-26, then the line is `cancelled` with `cancelReasonCode` `student_left`, no journal is posted, the
+balance is still Rp275.000, and no payout batch or line is created for the student; redelivering the event changes
+nothing.
 
-### AC-018: C6 money: leaving with zero balance closes at once; existing line is reused
+### AC-018: C6 money: a paid payout leaves the account active
 
-Covers: FR-015, BR-005
-Given a student with balance 0 who transfers out, when the event is handled, then the account is `closed` and no line
-exists; given another student with a `pending` scheduled line who withdraws, when the event is handled, then that line
-is marked `closesAccount` and no second line exists; redelivering either event changes nothing.
+Covers: FR-016, BR-005
+Given a line whose account holds Rp120.000, when the line is paid with the guardian's PIN, then the account is
+`active` with balance 0, no `finance.savings_account_status_changed` event is published, and the student can be added
+to a later batch once the balance is above zero again.
 
-### AC-019: C6 money: reinstatement cancels the closure line
+### AC-019: C6 money: a frozen leaver account cannot be paid from a batch
 
-Covers: FR-017
-Given an unpaid closure line created for graduation entry E, when people publishes `reinstated` reversing E, then the
-line is `cancelled` with reason `reinstated` and the account stays `active` with its balance.
+Covers: FR-017, FR-010
+Given an `unclaimed` line whose student withdrew and whose account 0013 has frozen, when the desk pays the line, then
+the response is `409 account-frozen`, nothing is posted, and the desk screen shows "Siswa sudah keluar. Sisa tabungan
+dibayarkan lewat penarikan."
 
-### AC-020: C6 money: cancelling a closure line with money left is refused
+### AC-020: C6 money: cancelling a single line keeps the balance owed
 
-Covers: FR-018
-Given a closure line whose account holds Rp10.000, when the treasurer cancels it, then the response is `409
-closure-line-required`; when the balance is 0 (after an approved withdrawal), then the cancel succeeds and the account
-is `closed`.
+Covers: FR-018, BR-004
+Given a `pending` line whose account holds Rp10.000, when the treasurer cancels it with a reason of 10 characters,
+then the line is `cancelled`, the balance is still Rp10.000 and no journal exists; cancelling a `paid` line is `409
+payout-line-not-payable`.
 
 ### AC-021: C4 tenancy: another unit's batch and line are not found
 
@@ -796,9 +791,9 @@ when the treasurer counts Rp1.550.000 and locks the day close, then the differen
 ### AC-026: C8 notice: approver and treasurer are told
 
 Covers: FR-023
-Given a new draft batch, when the principal opens the task inbox, then a `payout_batch_awaiting_approval` task and an
-in-app notice with the class group and date exist; given a new closure batch, then each treasurer of the unit has a
-`closure_payout_pending` task and notice.
+Given a new draft batch, when a principal who did not create it opens the task inbox, then a `payout_batch_approval`
+task and an in-app notice with the class group and date exist, and the creator sees no such task; given a closed batch
+with 3 unclaimed lines, then each treasurer of the unit has one `payout_unclaimed` task for the batch.
 
 ### AC-027: C11 reports: rollover warns about savings of graduating students
 
@@ -814,12 +809,12 @@ Given each write of this spec, when it commits, then one audit entry with actor,
 source and old → new exists in the same transaction; a failed PIN or code attempt has an audit entry whose changes hold
 neither the PIN nor the code; an attempt to `UPDATE` a paid line fails in the database.
 
-### AC-029: C9 entitlement: lapsed finance is read-only; closure still runs
+### AC-029: C9 entitlement: lapsed finance is read-only; leaver cancellation still runs
 
 Covers: FR-026
 Given the unit's `finance` entitlement lapsed, when a treasurer creates a batch or pays a line, then the response is
-`403 module-read-only`, while `listPayoutBatches` works; when a student graduates, then the closure line is still
-created; with `finance` off, every operation returns `403 module-not-active`.
+`403 module-read-only`, while `listPayoutBatches` works; when a student with a payable line graduates, then the line
+is still cancelled with reason `student_left`; with `finance` off, every operation returns `403 module-not-active`.
 
 ### AC-030: C10 weak network: the pay form survives a dropped connection
 
@@ -853,13 +848,12 @@ each applicable profile, then the end-to-end p95 from request send to complete r
 this operation, including at the busiest unit. A payout p95 of 1.1 seconds fails even if the aggregate cash-write
 p95 passes. Report timeouts and unexpected throttling as failures under the 0030 workload rules.
 
-### AC-034: C1 happy path: leaving creates a closure promptly
+### AC-034: C1 happy path: a leaver's line is cancelled promptly
 
 Covers: NFR-004
-Given a healthy outbox and worker on staging and synthetic students with zero and positive balances, when their
-leaving changes commit in people, then the 95th percentile from commit to durable savings-account closure is at
-most 60 seconds for zero balances. The 95th percentile from commit to a durable payable closure line is also at most
-60 seconds for positive balances. Count every committed change and record a missing outcome as a failure.
+Given a healthy outbox and worker on staging and 200 synthetic students with payable lines, when their leaving
+changes commit in people, then the 95th percentile from commit to the durable line cancellation is at most 60 seconds.
+Count every committed change and record a missing outcome as a failure.
 
 ### AC-035: C3 permission: confirmation codes use 50 random bits and expire at ten minutes
 
@@ -874,19 +868,19 @@ characters draw from separate groups of source bits.
 
 ## Stories
 
-| Story    | Title                                                                  | Delivers                                              | Depends on | Size |
-| -------- | ---------------------------------------------------------------------- | ----------------------------------------------------- | ---------- | ---- |
-| ST-36.0  | Contract: payout operations (501 stubs, generated clients)             | Contract                                              | —          | S    |
-| ST-36.1  | Backend: payout tables, migration, isolation tests                     | AC-021                                                | ST-36.0    | S    |
-| ST-36.2  | Backend: create, approve, cancel and close batches                     | AC-001–AC-005, AC-015, AC-016, AC-028                 | ST-36.1    | M    |
-| ST-36.3  | Backend: pay at the desk with PIN, receipt, ledger source              | AC-006–AC-011, AC-025, AC-030, AC-032, AC-033         | ST-36.2    | L    |
-| ST-36.4  | Backend: closure on leaving, reinstatement, line cancel, backfill task | AC-017–AC-020, AC-034                                 | ST-36.3    | M    |
-| ST-36.5  | Backend: lists, summary, PDFs, reconciliation check                    | AC-012, AC-022–AC-024                                 | ST-36.3    | M    |
-| ST-36.6  | Backend: task source, rollover check, notifications, entitlement       | AC-026, AC-027, AC-029                                | ST-36.2    | S    |
-| ST-36.7  | Backend: guardian app confirmation codes (flag off)                    | AC-013, AC-014, AC-035                                | ST-36.3    | M    |
-| ST-36.8  | Web: batch list, create, approve, close and payout list                | AC-001, AC-005, AC-015, UX-001, AC-031                | ST-36.0    | M    |
-| ST-36.9  | Web: desk pay screen with PIN hand-over and code entry, receipts       | AC-006, AC-009, AC-013, AC-030, UX-002–UX-005, AC-031 | ST-36.0    | M    |
-| ST-36.10 | Docs: payout runbook (policy dates, payout day, backfill) and guide    | AC-015                                                | ST-36.4    | S    |
+| Story    | Title                                                              | Delivers                                              | Depends on | Size |
+| -------- | ------------------------------------------------------------------ | ----------------------------------------------------- | ---------- | ---- |
+| ST-36.0  | Contract: payout operations (501 stubs, generated clients)         | Contract                                              | —          | S    |
+| ST-36.1  | Backend: payout tables, migration, isolation tests                 | AC-021                                                | ST-36.0    | S    |
+| ST-36.2  | Backend: create, approve, cancel and close batches                 | AC-001–AC-005, AC-015, AC-016, AC-028                 | ST-36.1    | M    |
+| ST-36.3  | Backend: pay at the desk with PIN, receipt, ledger source          | AC-006–AC-011, AC-025, AC-030, AC-032, AC-033         | ST-36.2    | L    |
+| ST-36.4  | Backend: leaver line cancellation, frozen refusal, line cancel     | AC-017–AC-020, AC-034                                 | ST-36.3    | S    |
+| ST-36.5  | Backend: lists, summary, PDFs, reconciliation check                | AC-012, AC-022–AC-024                                 | ST-36.3    | M    |
+| ST-36.6  | Backend: task source, rollover check, notifications, entitlement   | AC-026, AC-027, AC-029                                | ST-36.2    | S    |
+| ST-36.7  | Backend: guardian app confirmation codes (flag off)                | AC-013, AC-014, AC-035                                | ST-36.3    | M    |
+| ST-36.8  | Web: batch list, create, approve, close and payout list            | AC-001, AC-005, AC-015, UX-001, AC-031                | ST-36.0    | M    |
+| ST-36.9  | Web: desk pay screen with PIN hand-over and code entry, receipts   | AC-006, AC-009, AC-013, AC-030, UX-002–UX-005, AC-031 | ST-36.0    | M    |
+| ST-36.10 | Docs: payout runbook (policy dates, payout day, leavers) and guide | AC-015                                                | ST-36.4    | S    |
 
 ## Rollout
 
@@ -895,15 +889,15 @@ characters draw from separate groups of source bits.
 - Entitlement: `finance`; read-only on lapse (FR-026).
 - Environments: development, staging with synthetic data and a seeded payout day, then production per unit after the
   principal approves `finance.payout_dates`.
-- Data: migration on empty tables; the closure backfill task runs once per unit after deploy, its counts recorded in
-  the runbook.
+- Data: migration on empty tables; no backfill.
 - Rollback: turn `finance.payout` off; paid lines and journals stay (append-only); open batches stay payable when it is
   turned on again.
 
 ## Open Questions
 
 - [NON-BLOCKING] Pilot payout timing: before Lebaran, at year end or each semester (ROADMAP D3)? Default assumed: any
-  of these through `finance.payout_dates`.
+  of these through `finance.payout_dates` from v0.5.0; a Lebaran 2027 payout is done per student with 0013
+  withdrawals in v0.2.x.
 - [NON-BLOCKING] Partial payouts (keep a balance for next year)? Default assumed: whole balance only.
 - [NON-BLOCKING] Bank-transfer payouts to a guardian's account? Default assumed: cash only in v0.5.0.
 - [NON-BLOCKING] Transfer within the foundation: carry the balance to the new unit's account instead of a payout?
@@ -920,3 +914,14 @@ characters draw from separate groups of source bits.
 - 6 December 2026: closed requirement coverage and EARS gaps; aligned with conventions
 
 - 6 December 2026: declared contracts requested by later specs (0010, 0028).
+- 2026-12-07: ADR 0020 Leavers: closure batches for leavers removed; 0013 pays leavers through its withdrawal flow, and this spec
+  cancels a leaver's payable line (FR-015–FR-018, AC-017–AC-020, AC-034 rewritten; batch `kind`, `closesAccount`,
+  `closure-line-required`, the account status event and the backfill task dropped).
+- 2026-12-07: ADR 0020 Approvals: the principal's batch approval by a second person is the maker-checker for every line (BR-003).
+- 2026-12-07: task kinds renamed to `payout_batch_approval` and `payout_unclaimed` (≤24 characters) and declared in
+  0027; template `closure_payout_created` replaced by `payout_unclaimed`.
+- 2026-12-07: the 15-minute code expiry job removed (expiry checked on use); the FR-022 check is the
+  `finance.payout_batch_total` step of 0002's `reconcile` job (ADR 0020 Scheduler jobs).
+- 2026-12-07: exit-export dataset `finance.payout` declared for 0021; Depends on drops 0026 and 0028, 0028 moves to
+  Integrates with (ADR 0020 Depends on); Summary for approval added.
+- 2026-12-07: `account-frozen` is referenced from 0001, its one owner, instead of being defined here with a second title.

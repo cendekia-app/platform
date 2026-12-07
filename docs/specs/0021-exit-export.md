@@ -7,7 +7,21 @@ Release: v0.3.0
 Epics: EP-34
 Modules: importer, access, auth, org, document, entitlement, people, roster, finance, audit, privacy, setting
 Depends on: 0003, 0004, 0005, 0006, 0007, 0008, 0009, 0010, 0011, 0012, 0013, 0014, 0019, 0020
-Updated: 5 December 2026
+Integrates with: 0017, 0018 and 0022–0030 (each registers its own exit-export dataset when its release ships)
+Updated: 2026-12-07
+
+## Summary for approval
+
+- **Decides:** the foundation owner, after step-up, can export every record the foundation entrusted to Cendekia (every
+  enabled module's data and documents, each module declaring its dataset) in CSV and `.xlsx` with a dictionary and
+  manifest, and verify that each unit's books balance. A narrower export serves a verified individual's portability
+  request. Packages are encrypted and delivered through short-lived links.
+- **Leaves out:** government submissions; moving money; re-importing an archive. Disposal of retained copies and the
+  deletion certificate (FR-009, FR-010) are marked for v0.5.0.
+- **Assumed defaults a reviewer may strike:** start with manual reference sheets for Dapodik and ARKAS columns.
+- **Risks:** where retained books may live (BLOCKING); an export missing a module (each module must register its
+  dataset before its module counts as complete).
+- **Release split:** v0.3.0, except ST-34.7, ST-34.8 and ST-34.10 (disposal), v0.5.0.
 
 ## Objective
 
@@ -88,12 +102,12 @@ restricted custody, and when Cendekia will revisit any records it still holds.
   authenticated key retrieval bound to that grant. When the grant, authority, case, delivery window or artifact
   expires or is revoked, the importer shall deny new key releases and remove the hosted artifact on cancellation
   or expiry.
-- FR-009: Before disposal becomes eligible, the importer shall require a controller-approved, versioned schedule
+- FR-009: (Release v0.5.0; the self-serve export of v0.3.0 needs no disposal.) Before disposal becomes eligible, the importer shall require a controller-approved, versioned schedule
   by unit, record class and custodian. When the earliest permitted disposition date arrives, the worker shall recheck
   the actual agreement end, end-of-window, holds, final handoff and finance readiness and either destroy eligible
   copies or verify lawful retention or transfer. When a hold is added, it shall block the affected disposal until
   the approved release and next review. [Tax and school records](../architecture/external-systems.md#5-regulations-and-required-spec-coverage)
-- FR-010: When all scheduled classes for a disposition pass have verified outcomes, the importer shall issue an
+- FR-010: (Release v0.5.0, with FR-009.) When all scheduled classes for a disposition pass have verified outcomes, the importer shall issue an
   immutable deletion certificate with scope, dates, verified evidence, surviving classes, custodians, legal bases
   and review dates. When any active copy or backup remains pending verification, the importer shall expose the
   pending status and refrain from certifying it as deleted. It shall append a later certificate on subsequent disposal.
@@ -921,19 +935,19 @@ serving rows, and no expired archive grants or keys are restored.
 
 ## Stories
 
-| Story    | Title                                                                   | Delivers                               | Depends on | Size |
-| -------- | ----------------------------------------------------------------------- | -------------------------------------- | ---------- | ---- |
-| ST-34.0  | Contract: exit operations, payloads and permission declarations         | Contract                               | —          | S    |
-| ST-34.1  | Backend: owner scope, drafts, step-up and queue replay                  | AC-001, AC-002, AC-003, AC-004, AC-005 | ST-34.0    | S    |
-| ST-34.2  | Backend: verified notice, unit authority and entitlement readiness      | AC-008, AC-009                         | ST-34.0    | S    |
-| ST-34.3  | Backend: scoped capture, people and roster sources, documents and audit | AC-004, AC-011, AC-013                 | ST-34.0    | S    |
-| ST-34.4  | Backend: finance books, source reconciliation and external mappings     | AC-006, AC-009, AC-011                 | ST-34.0    | S    |
-| ST-34.5  | Backend: package dictionary, manifest and encrypted artifact lifecycle  | AC-001, AC-011, AC-014, AC-016         | ST-34.0    | S    |
-| ST-34.6  | Backend: delivery grants, key release and protected read audit          | AC-003, AC-007, AC-010, AC-016         | ST-34.0    | S    |
-| ST-34.7  | Backend: class schedules and hold fencing                               | AC-015, AC-016, AC-017                 | ST-34.0    | S    |
-| ST-34.8  | Backend: certificate chain and evidence access                          | AC-004, AC-007, AC-015, AC-017         | ST-34.0    | S    |
-| ST-34.9  | Web: request, status, download, verification and certificate screens    | AC-001, AC-003, AC-008, AC-010, AC-012 | ST-34.0    | S    |
-| ST-34.10 | Backend: owner disposition retries and restore fence                    | AC-015, AC-017                         | ST-34.0    | S    |
+| Story    | Title                                                                   | Delivers                               | Depends on | Size | Release |
+| -------- | ----------------------------------------------------------------------- | -------------------------------------- | ---------- | ---- | ------- |
+| ST-34.0  | Contract: exit operations, payloads and permission declarations         | Contract                               | —          | S    | v0.3.0  |
+| ST-34.1  | Backend: owner scope, drafts, step-up and queue replay                  | AC-001, AC-002, AC-003, AC-004, AC-005 | ST-34.0    | S    | v0.3.0  |
+| ST-34.2  | Backend: verified notice, unit authority and entitlement readiness      | AC-008, AC-009                         | ST-34.0    | S    | v0.3.0  |
+| ST-34.3  | Backend: scoped capture, people and roster sources, documents and audit | AC-004, AC-011, AC-013                 | ST-34.0    | S    | v0.3.0  |
+| ST-34.4  | Backend: finance books, source reconciliation and external mappings     | AC-006, AC-009, AC-011                 | ST-34.0    | S    | v0.3.0  |
+| ST-34.5  | Backend: package dictionary, manifest and encrypted artifact lifecycle  | AC-001, AC-011, AC-014, AC-016         | ST-34.0    | S    | v0.3.0  |
+| ST-34.6  | Backend: delivery grants, key release and protected read audit          | AC-003, AC-007, AC-010, AC-016         | ST-34.0    | S    | v0.3.0  |
+| ST-34.7  | Backend: class schedules and hold fencing                               | AC-015, AC-016, AC-017                 | ST-34.0    | S    | v0.5.0  |
+| ST-34.8  | Backend: certificate chain and evidence access                          | AC-004, AC-007, AC-015, AC-017         | ST-34.0    | S    | v0.5.0  |
+| ST-34.9  | Web: request, status, download, verification and certificate screens    | AC-001, AC-003, AC-008, AC-010, AC-012 | ST-34.0    | S    | v0.3.0  |
+| ST-34.10 | Backend: owner disposition retries and restore fence                    | AC-015, AC-017                         | ST-34.0    | S    | v0.5.0  |
 
 ## Rollout
 
@@ -950,10 +964,10 @@ controller's authorised recovery workflow. No backfill or change to a source mod
 
 - [BLOCKING] Where will covered Indonesia-resident books and supporting originals be held, and which approved key,
   backup and R2 routes meet the public/private deployment classification and PDP transfer decision? Before enabling
-  FR-008 or FR-009 for a foundation, record the approved region, processors, custody and restore evidence.
+  FR-008 or FR-009 for a foundation, record the approved region, processors, custody and restore evidence. Decides: the data controller of each foundation, with Fariz. By: before the first real export is delivered. Meanwhile ST-34.0 assumes the Singapore R2 bucket of 0002 and records the region on each package.
 - [BLOCKING] Who signs the controller authority and archival schedule per foundation, how does it map fiscal and
   JRA triggers to each record class, and who confirms backups, held evidence and final handoff or waiver before
-  authorising destruction? Blocks live disposition under FR-009 and FR-010 until agreed.
+  authorising destruction? Blocks live disposition under FR-009 and FR-010 until agreed. Decides: the data controller of each foundation. By: before the v0.5.0 disposal stories (ST-34.7, ST-34.8, ST-34.10) are enabled. Meanwhile v0.3.0 delivers exports only and disposes of nothing.
 - [NON-BLOCKING] Which sample export columns can operators confirm for current Dapodik and ARKAS versions? Start
   with versioned manual reference sheets and stable canonical datasets, and confirm current issuer formats before
   adding any mappings. No automated government submission is required.
@@ -967,3 +981,6 @@ controller's authorised recovery workflow. No backfill or change to a source mod
 - 6 December 2026: declared contracts requested by later specs (0019, 0020).
 
 - 6 December 2026: renumbered stories ST-21.x to ST-34.x to match epic EP-34.
+- 2026-12-07: FR-009 and FR-010 (disposal and deletion certificates) marked v0.5.0 with stories ST-34.7, ST-34.8 and ST-34.10; FR-008 (encrypted delivery) stays in v0.3.0 because the self-serve export cannot be delivered without it ([ADR 0020](../adrs/0020-cut-the-pilot-scope-and-settle-spec-conflicts.md) Review fixes). Later modules register their datasets (ADR 0020 Review fixes).
+- 2026-12-07: each BLOCKING question names who decides, by when, and what the contract story assumes meanwhile.
+- 2026-12-07: Summary for approval added.

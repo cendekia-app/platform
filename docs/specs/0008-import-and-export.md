@@ -6,8 +6,30 @@ Lane: 3
 Release: v0.1.0
 Epics: EP-07
 Modules: importer, people, roster, apps/frontend/web
-Depends on: 0004 (document uploads), 0005, 0006, 0007, 0009, 0015
-Updated: 2026-12-05
+Depends on: 0004 (document uploads), 0005 (permissions), 0006 (`core` entitlement), 0007 (per-row rules and import functions), 0009 (audit, sensitive reads)
+Integrates with: 0002 (nightly steps, console completeness), 0015 (job notices), 0016 (completeness counts, opening-balance template rules)
+Updated: 2026-12-07
+
+## Summary for approval
+
+- **Decides:** an operator loads staff, class groups, students and guardians from one Indonesian spreadsheet template
+  (`.xlsx` or CSV), sees per row and column what will happen before anything is saved, and commits all rows at once or
+  none. Re-importing the same file updates instead of duplicating, and blank cells never erase. A completeness
+  report shows how much of the submitted student and class data is recorded (the activation measure, at least 95%).
+  Any list can be exported to CSV or Excel with only the rows the role may read, no formulas and NIK masked; each
+  export is a recorded sensitive read. Files and parsed rows are deleted within a day; export downloads stop after 24
+  hours. One maintained Go spreadsheet library is allowed, chosen and justified in ST-07.0 ([ADR 0020](../adrs/0020-cut-the-pilot-scope-and-settle-spec-conflicts.md) Spreadsheet library).
+- **Leaves to later releases:** the student cap as an import issue (AC-014, ST-07.14, v0.3.0 with 0006's quota);
+  Dapodik and EMIS imports; scheduled exports and the full exit export (0021, v0.3.0); custom-field columns (with
+  0010's custom fields, v0.2.x); the import and export contracts listed under Later-release module contracts.
+- **Assumed defaults a reviewer may strike:** OQ-2 limits of 5 MiB, 5,000 rows, 50,000 export rows, 3 concurrent
+  exports and 24-hour retention; OQ-3 the board exports nothing in the Pilot (its membership is read-only); OQ-4 comma
+  as the CSV delimiter, semicolon selectable; OQ-5 completeness counted by rows; OQ-6 source templates confirmed with
+  samples.
+- **Risks:** spreadsheet programs turning identifiers into numbers (the `identifier-as-number` rule); a crafted file
+  exhausting memory (size, row and cell limits with a streaming parser); a wrong import overwriting good data (preview
+  of changed fields, every change audited).
+- **Release split:** every story is v0.1.0 except ST-07.14 (student cap issue, v0.3.0).
 
 ## Objective
 
@@ -79,7 +101,7 @@ spreadsheet formula.
 - FR-013: If a student row may duplicate someone, then the system shall flag it with the warning `possible-duplicate`: it matches no key but an existing or another file student has the same normalized name and birth date.
 - FR-014: If a student has more than one guardian row marked primary, then the system shall reject those rows with
   `multiple-primary`.
-- FR-015: If an import-wide rule fails, then the system shall record an import-level issue that blocks the commit, such as `student-quota-exceeded` when the import would exceed the foundation's student cap.
+- FR-015: If an import-wide rule fails, then the system shall record an import-level issue that blocks the commit, such as `student-quota-exceeded` when the import would exceed the foundation's student cap (that rule from Release v0.3.0, with 0006's quota).
 - FR-016: When validation finishes, the system shall show counts per sheet and action, list rows filtered by sheet and
   outcome with masked identifiers, and set the import `ready` (no errors) or `has_errors`.
 - FR-017: When an operator excludes or re-includes rows, the system shall re-validate the whole import as a job, so
@@ -125,7 +147,9 @@ spreadsheet formula.
 - FR-031: If an export is too big or too many are running, then the system shall fail it with `export-too-large` above 50,000 rows, or refuse it with `export-limit-reached` when the user already has 3 exports queued or running.
 - FR-032: When an export succeeds, the system shall record a sensitive read with source, format, filter names, row
   count and columns, recording a `q` filter by its length only, and publish `importer.export_completed`.
-- FR-033: When an export result is 24 hours old, the system shall delete the file and mark the export `expired`.
+- FR-033: When an export result is 24 hours old, the system shall report the export `expired` and refuse its download
+  (checked on read), and the next `importer.purge` step of 0002's nightly `reconcile` job shall delete the file and
+  store the `expired` status.
 - FR-034: If a user's permission for the source is gone when the job runs, then the system shall fail it with
   `forbidden` and write no file.
 - FR-035: When an export includes a NIK column, the system shall write it masked to the last four digits.
@@ -133,8 +157,9 @@ spreadsheet formula.
 ### Retention and entitlement
 
 - FR-036: When an import is committed, cancelled or expired, the system shall delete its parsed rows and stored file
-  within 24 hours of that state, keeping only counts and FR-025 digests; an import not committed within 7 days of
-  creation shall expire.
+  in the next `importer.purge` step of 0002's nightly `reconcile` job, so within 24 hours of that state, keeping only
+  counts and FR-025 digests; an import not committed within 7 days of creation shall expire (checked on read, and
+  stored by the same step).
 - FR-037: If the foundation's Core entitlement is lapsed, then the system shall refuse new imports and commits with
   `module-read-only` and keep templates, reports and exports working.
 
@@ -169,8 +194,9 @@ spreadsheet formula.
 - NFR-002: File limits 5 MiB, 50 MiB expanded, 5,000 data rows (set by: this spec's proposal from Pilot sizes, see
   Open Questions).
 - NFR-003: A 10,000-row export finishes within 60 seconds at p95 (set by: this spec's proposal, see Open Questions).
-- NFR-004: Retention: parsed rows and files gone within 24 hours of commit, cancel or expiry; export files after
-  24 hours (set by: this spec's proposal under data minimization, see Open Questions).
+- NFR-004: Retention: parsed rows and files gone within 24 hours of commit, cancel or expiry; export downloads stop
+  at 24 hours and their files are gone within 24 hours after that (set by: this spec's proposal under data
+  minimization, see Open Questions).
 - NFR-005: 100% of importer tables have an isolation test (set by: 0002/R20).
 
 ## Templates
@@ -263,13 +289,17 @@ outcome is `error`, `warning`, `create`, `update`, `unchanged` or `excluded`; `l
 
 Permission seed for 0005:
 
-| Role                                      | Permissions                                                                         |
-| ----------------------------------------- | ----------------------------------------------------------------------------------- |
-| `operator`                                | every `importer.*` permission                                                       |
-| `principal`                               | `importer.import.read`, `importer.completeness.read`, `importer.export.*`           |
-| `treasurer`, `teller`, `homeroom_teacher` | `importer.export.*` (each source still checks its own list permission and relation) |
-| `foundation_board`                        | `importer.completeness.read` (exports: Open Questions)                              |
-| `console_staff`                           | completeness through the 0016 console contract                                      |
+This table mirrors the 0005 matrix, which wins a conflict (ADR 0020 Precedence).
+
+| Role               | Permissions                                                                                                                                                                                          |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `operator`         | every Pilot `importer.*` permission above                                                                                                                                                            |
+| `principal`        | `importer.import.read`, `importer.completeness.read`, `importer.export.create`, `importer.export.read`                                                                                               |
+| `treasurer`        | `importer.export.create`, `importer.export.read` (each source still checks its own list permission and relation)                                                                                     |
+| `homeroom_teacher` | `importer.export.create`, `importer.export.read` with the class relation                                                                                                                             |
+| `teller`           | none                                                                                                                                                                                                 |
+| `foundation_board` | `importer.completeness.read`; no export, because a read-only membership cannot create the export record (OQ-3)                                                                                       |
+| `console_staff`    | `importer.template.read` and `importer.import.read` under a support grant, `importer.import.create` and `importer.import.commit` under a write grant; completeness through the 0016 console contract |
 
 ### Schemas
 
@@ -565,10 +595,10 @@ Records created by an import publish 0007's events (`people.student_created` wit
 components:
   schemas:
     ImportCommittedV1:
-      required: [importId, unitId, kind, source, created, updated, unchanged, excluded]
+      required: [import_id, unit_id, kind, source, created, updated, unchanged, excluded]
       properties:
-        importId: { type: string, format: uuid }
-        unitId: { type: string, format: uuid }
+        import_id: { type: string, format: uuid }
+        unit_id: { type: string, format: uuid }
         kind: { type: string, enum: [workbook, staff, class_groups, students, guardians] }
         source: { type: string, enum: [client_submission, correction] }
         created: { type: integer, format: int32, minimum: 0 }
@@ -576,13 +606,13 @@ components:
         unchanged: { type: integer, format: int32, minimum: 0 }
         excluded: { type: integer, format: int32, minimum: 0 }
     ExportCompletedV1:
-      required: [exportId, unitId, subject, source, rowCount]
+      required: [export_id, unit_id, subject, source, row_count]
       properties:
-        exportId: { type: string, format: uuid }
-        unitId: { type: string, format: uuid }
+        export_id: { type: string, format: uuid }
+        unit_id: { type: string, format: uuid }
         subject: { type: string, maxLength: 100 }
         source: { type: string, maxLength: 60 }
-        rowCount: { type: integer, format: int32, minimum: 0 }
+        row_count: { type: integer, format: int32, minimum: 0 }
 ```
 
 ### Module contracts
@@ -628,6 +658,8 @@ to subject and unit) and object storage for results (0004); `access.Can`; `audit
 `entitlement.Check`; `org.UnitsOfFoundation`; the job queue.
 
 ### Later-release module contracts
+
+These contracts are later releases and are not part of Pilot approval.
 
 Each declaration applies starting with the indicated release and remains subject to that release’s activation and scope checks.
 
@@ -765,13 +797,15 @@ the job ends.
 
 ### Jobs
 
-| Job                       | Schedule (Asia/Jakarta) | Does                                                                                                                      |
-| ------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `importer.validate`       | On demand               | Validation job                                                                                                            |
-| `importer.commit`         | On demand               | Commit job                                                                                                                |
-| `importer.export`         | On demand               | Streams the source into a file, records the read, publishes the event                                                     |
-| `importer.purge`          | Hourly at :15           | Deletes parsed rows and files of imports committed, cancelled or expired over 24 h ago; expires imports past `expires_at` |
-| `importer.expire_exports` | Hourly at :45           | Deletes export files older than 24 h and marks them `expired`                                                             |
+| Job                 | Schedule (Asia/Jakarta)                | Does                                                                                                                                                                               |
+| ------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `importer.validate` | On demand                              | Validation job                                                                                                                                                                     |
+| `importer.commit`   | On demand                              | Commit job                                                                                                                                                                         |
+| `importer.export`   | On demand                              | Streams the source into a file, records the read, publishes the event                                                                                                              |
+| `importer.purge`    | Step of 0002's `reconcile` job (00:30) | Deletes parsed rows and files of imports committed, cancelled or expired; stores `expired` on imports past `expires_at`; deletes export files older than 24 h and stores `expired` |
+
+Expiry of imports and exports is also checked on read, so a download or commit after expiry is refused whether or
+not the step has run.
 
 ## Threat model
 
@@ -876,7 +910,7 @@ Given a row without NISN or NIS whose name and birth date match an existing stud
 Covers: FR-014
 Given two Wali rows for one student both "Ya" in Wali Utama, when validated, then both get `multiple-primary`.
 
-### AC-014: C6 limits: student cap blocks the import
+### AC-014: C6 limits: student cap blocks the import (Release v0.3.0)
 
 Covers: FR-015
 Given 990 active students and a cap of 1,000, when a file creating 20 students is validated, then the import has the
@@ -989,8 +1023,8 @@ filter names, `q` length 4, 37 rows and the columns, and `importer.export_comple
 ### AC-031: C1 happy path: export files expire
 
 Covers: FR-033, NFR-004
-Given an export finished 25 hours ago, when the hourly job has run, then the file is gone, the export is `expired`
-and the history hides "Unduh".
+Given an export finished 25 hours ago, when it is read before the nightly step, then it is `expired` and its download
+link is refused; and when the `importer.purge` step has run, the file is gone and the history hides "Unduh".
 
 ### AC-032: C11 reports: NIK masked in exports
 
@@ -1000,7 +1034,7 @@ Given guardians with NIK, when exported, then the NIK column shows "************
 ### AC-033: C1 happy path: staging data is purged
 
 Covers: FR-036, NFR-004
-Given an import committed 25 hours ago and another created 8 days ago without commit, when the purge job runs, then
+Given an import committed 25 hours ago and another created 8 days ago without commit, when the `importer.purge` step runs, then
 both have no `import_row` and no stored file, the second is `expired`, `listImportRows` returns 410 `import-purged`,
 and the `import_key` digests remain.
 
@@ -1046,22 +1080,23 @@ Given an operator-prepared EMIS workbook with an NSM containing leading zeros, a
 
 ## Stories
 
-| Story    | Title                                                              | Delivers                                       | Depends on       | Size |
-| -------- | ------------------------------------------------------------------ | ---------------------------------------------- | ---------------- | ---- |
-| ST-07.0  | Contract: importer stubs and kernel `export.Source`                | Contract                                       | —                | M    |
-| ST-07.1  | Backend: templates and spreadsheet parser with limits              | AC-001, AC-003, AC-004, AC-005, AC-007, AC-008 | ST-07.0          | L    |
-| ST-07.2  | Backend: export jobs with CSV and Excel writers                    | AC-025, AC-027–AC-032                          | ST-07.0          | L    |
-| ST-07.3  | Backend: people and roster import functions (0007 rules per row)   | AC-009–AC-014, AC-020                          | ST-06.3–ST-06.6  | L    |
-| ST-07.4  | Backend: validation job and preview                                | AC-002, AC-006, AC-015, AC-040                 | ST-07.1, ST-07.3 | M    |
-| ST-07.5  | Backend: commit job, stale preview, one commit per unit, audit     | AC-016–AC-019, AC-035                          | ST-07.4          | M    |
-| ST-07.6  | Backend: error report                                              | AC-021, AC-039                                 | ST-07.4          | S    |
-| ST-07.7  | Backend: completeness report (unit and foundation)                 | AC-022–AC-024                                  | ST-07.5          | M    |
-| ST-07.8  | Backend: export sources for people and roster lists                | AC-026                                         | ST-07.2, ST-06.3 | M    |
-| ST-07.9  | Backend: purge and expiry jobs, entitlement guard, isolation suite | AC-033, AC-034, AC-036, AC-037                 | ST-07.5, ST-07.2 | S    |
-| ST-07.10 | Web: import wizard (upload, progress, preview, exclusions, commit) | AC-002, AC-012, AC-015, AC-018, UX-001–UX-003  | ST-07.0          | L    |
-| ST-07.11 | Web: error report download and completeness screen                 | AC-021, AC-022, UX-005                         | ST-07.0          | M    |
-| ST-07.12 | Web: export on every list and export history                       | AC-025, AC-031, AC-038, UX-004, UX-006         | ST-07.0          | M    |
-| ST-07.13 | Docs: template guide for schools (Indonesian)                      | AC-001                                         | ST-07.1          | S    |
+| Story    | Title                                                                                                                            | Delivers                                       | Depends on            | Release | Size |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | --------------------- | ------- | ---- |
+| ST-07.0  | Contract: importer stubs and kernel `export.Source`; the spreadsheet library chosen and justified (ADR 0020 Spreadsheet library) | Contract                                       | —                     | v0.1.0  | M    |
+| ST-07.1  | Backend: templates and spreadsheet parser with limits                                                                            | AC-001, AC-003, AC-004, AC-005, AC-007, AC-008 | ST-07.0               | v0.1.0  | L    |
+| ST-07.2  | Backend: export jobs with CSV and Excel writers                                                                                  | AC-025, AC-027–AC-032                          | ST-07.0               | v0.1.0  | L    |
+| ST-07.3  | Backend: people and roster import functions (0007 rules per row)                                                                 | AC-009–AC-013, AC-020                          | ST-06.3–ST-06.6       | v0.1.0  | L    |
+| ST-07.4  | Backend: validation job and preview                                                                                              | AC-002, AC-006, AC-015, AC-040                 | ST-07.1, ST-07.3      | v0.1.0  | M    |
+| ST-07.5  | Backend: commit job, stale preview, one commit per unit, audit                                                                   | AC-016–AC-019, AC-035                          | ST-07.4               | v0.1.0  | M    |
+| ST-07.6  | Backend: error report                                                                                                            | AC-021, AC-039                                 | ST-07.4               | v0.1.0  | S    |
+| ST-07.7  | Backend: completeness report (unit and foundation)                                                                               | AC-022–AC-024                                  | ST-07.5               | v0.1.0  | M    |
+| ST-07.8  | Backend: export sources for people and roster lists                                                                              | AC-026                                         | ST-07.2, ST-06.3      | v0.1.0  | M    |
+| ST-07.9  | Backend: purge step, entitlement guard, isolation suite                                                                          | AC-033, AC-034, AC-036, AC-037                 | ST-07.5, ST-07.2      | v0.1.0  | S    |
+| ST-07.10 | Web: import wizard (upload, progress, preview, exclusions, commit)                                                               | AC-002, AC-012, AC-015, AC-018, UX-001–UX-003  | ST-07.0               | v0.1.0  | L    |
+| ST-07.11 | Web: error report download and completeness screen                                                                               | AC-021, AC-022, UX-005                         | ST-07.0               | v0.1.0  | M    |
+| ST-07.12 | Web: export on every list and export history                                                                                     | AC-025, AC-031, AC-038, UX-004, UX-006         | ST-07.0               | v0.1.0  | M    |
+| ST-07.13 | Docs: template guide for schools (Indonesian)                                                                                    | AC-001                                         | ST-07.1               | v0.1.0  | S    |
+| ST-07.14 | Backend: student cap as an import-level issue (with 0006 ST-05.5)                                                                | AC-014                                         | ST-07.4, 0006 ST-05.5 | v0.3.0  | S    |
 
 ## Rollout
 
@@ -1074,18 +1109,18 @@ Given an operator-prepared EMIS workbook with an NSM containing leading zeros, a
 
 ## Open Questions
 
-- [BLOCKING] Reading and writing `.xlsx` needs a spreadsheet library, which is a new dependency and needs approval.
-  Blocks ST-07.1 and ST-07.2.
-- [NON-BLOCKING] Confirm the proposed limits and retention: 5 MiB, 5,000 rows, 50,000 export rows, 3 concurrent
+- [RESOLVED] OQ-1: Reading and writing `.xlsx` needs a spreadsheet library, which is a new dependency. Resolved
+  2026-12-07 (ADR 0020 Spreadsheet library): one maintained Go `.xlsx` library is allowed on the backend, chosen and justified in ST-07.0.
+- [NON-BLOCKING] OQ-2: Confirm the proposed limits and retention: 5 MiB, 5,000 rows, 50,000 export rows, 3 concurrent
   exports, 10,000 rows in 60 s, 24-hour retention (NFR-002–NFR-004). Default assumed: as written.
-- [NON-BLOCKING] Should the board export lists across units in the Pilot? A read-only scope cannot create the export
-  record. Default assumed: no; foundation reports in 0014.
-- [NON-BLOCKING] Default CSV delimiter for Indonesian spreadsheet settings: comma or semicolon? Default assumed:
+- [NON-BLOCKING] OQ-3: Should the board export lists across units in the Pilot? A read-only scope cannot create the export
+  record. Default assumed: no; foundation reports in 0014. The 0005 matrix grants the board no `importer.export.*`.
+- [NON-BLOCKING] OQ-4: Default CSV delimiter for Indonesian spreadsheet settings: comma or semicolon? Default assumed:
   comma, with semicolon selectable.
-- [NON-BLOCKING] Does the Pilot agreement count completeness by rows or by fields? Default assumed: rows of students
+- [NON-BLOCKING] OQ-5: Does the Pilot agreement count completeness by rows or by fields? Default assumed: rows of students
   and class groups, with field counts shown alongside.
 
-- [NON-BLOCKING] Confirm actual source export templates and issuer identifiers. Stable Dapodik source IDs and system-specific adapters belong to v0.6.0; programme cycle rules and official acceptance references belong to their later admissions and reporting specs.
+- [NON-BLOCKING] OQ-6: Confirm actual source export templates and issuer identifiers. Stable Dapodik source IDs and system-specific adapters belong to v0.6.0; programme cycle rules and official acceptance references belong to their later admissions and reporting specs.
 
 - [NON-BLOCKING] Release v0.3.0, for 0020. The bank statement parsing and evidence contracts are built with spec 0020.
 - [NON-BLOCKING] Release v0.3.0, for 0021. The exit snapshot and disposition registry contracts are built with spec 0021.
@@ -1102,3 +1137,10 @@ Given an operator-prepared EMIS workbook with an NSM containing leading zeros, a
 - 5 December 2026: declared full data layouts (module-local outbox and replay layouts).
 
 - 6 December 2026: declared contracts requested by later specs (0020, 0021, 0027).
+
+- 2026-12-07: ADR 0020 Review fixes: the permission seed mirrors 0005; teller has no export (0005 wins), the board has no export because its read-only membership cannot write the export record (this spec's reason wins, so 0005 changed too).
+- 2026-12-07: ADR 0020 Spreadsheet library: OQ-1 resolved; the spreadsheet library is chosen in ST-07.0.
+- 2026-12-07: ADR 0020 Scheduler jobs: the two hourly jobs became the `importer.purge` step of 0002's `reconcile` job plus expiry checked on read (FR-033, FR-036, NFR-004, AC-031, AC-033).
+- 2026-12-07: Pilot cut: the student cap import issue (AC-014) moves to Release v0.3.0 in ST-07.14.
+- 2026-12-07: ADR 0020 Depends on: Depends on lists only build-first specs; 0015 moved to Integrates with. ADR 0020 Event payloads: event payloads in snake_case.
+- 2026-12-07: Summary for approval and the stories' Release column added.

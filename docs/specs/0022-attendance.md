@@ -9,6 +9,19 @@ Modules: attendance, roster, people, access, entitlement, setting, audit, privac
 Depends on: 0003, 0004, 0005, 0006, 0007, 0008, 0009, 0010, 0015
 Updated: 2026-12-05
 
+## Summary for approval
+
+- **Decides:** a homeroom teacher records daily attendance for a whole class on a low-end phone, offline-safe with no
+  duplicate marks; corrections after the window need the principal, never the requester (`422 same-person-refused`);
+  principals get semester recaps and the foundation board compares coverage across units. Guardians get notices of an
+  unexcused absence through 0025.
+- **Leaves out:** staff check-in, leave, QR or kiosk attendance and devices (separate EP-28 decisions); lesson
+  registers (FR-008), which move to v0.6.0 with the scheduling slot contract.
+- **Assumed defaults a reviewer may strike:** three school days to correct a register; alerts only on explicit
+  unexcused absence; no self-approval in single-principal units.
+- **Risks:** e-Rapor import formats change per build (reference workbook only until verified).
+- **Release split:** v0.4.0, except ST-28.11 and ST-28.12 (lesson registers), v0.6.0.
+
 ## Objective
 
 A _wali kelas_ (homeroom teacher) records daily attendance for a whole class on a low-end phone. The principal can explain each pupil's semester absence totals and the _yayasan_ (foundation) can compare reporting coverage across its units. In rehearsal, a 40-pupil class survives a forced disconnect with no duplicate marks or notices, and each exported count matches the accepted daily records.
@@ -35,7 +48,7 @@ A _wali kelas_ (homeroom teacher) records daily attendance for a whole class on 
 - FR-005: When a submitted daily mark enters unexcused absence, the system shall queue a guardian notice via 0015 after checking verified authority, contact and child-specific consent. If a mark changes back, then suppress obsolete notices and send a neutral correction to any still-eligible recipient who may already have received an obsolete notice. [UU PDP](https://peraturan.bpk.go.id/Details/229798/uu-no-27-tahun-2022)
 - FR-006: When authorised staff requests semester data, the system shall report daily totals per pupil, including late and missing separately, and map sick, excused and unexcused days into the three e-Rapor absence fields. For pupils moving classes, principal totals shall follow day-effective placements within the unit. [SMK guide](https://smk.kemendikdasmen.go.id/storage/Panduan%20Lengkap%20eRapor%20SMK.pdf#page=201)
 - FR-007: When a principal or board user opens a monthly report, the system shall return class-level totals for the principal and disclosure-safe unit aggregates for the board. Both include expected, recorded and unresolved pupil-days where disclosure permits. [Multi-unit practice](../architecture/external-systems.md#6-field-practices-the-specs-must-model)
-- FR-008: Where lesson recording is enabled and a unit opts in, the system shall allow the assigned teacher to record one register per authoritative lesson slot. Lesson registers shall have separate totals and no effect on guardian notices or daily report-card counts.
+- FR-008: (Release v0.6.0, with the scheduling engine's slot contract; the v0.4.0 contract keeps the `lesson` variant but returns `attendance-lesson-disabled`.) Where lesson recording is enabled and a unit opts in, the system shall allow the assigned teacher to record one register per authoritative lesson slot. Lesson registers shall have separate totals and no effect on guardian notices or daily report-card counts.
 - FR-009: If the connection drops after class preview, the system shall retain a draft for the original device session and scope, freeze submitted commands with their idempotency key and version, and replay on reconnection after authentication. If the calendar, roster, scope, entitlement or deadline changes, it shall stop and explain the required action.
 - FR-010: If a day is future, outside the semester, a holiday or outside the approved school week, then the system shall reject the write. It shall evaluate dates and correction windows in Asia/Jakarta using 0010 policies.
 - FR-011: When authorised staff requests an export, the system shall bind scope, purpose, profile and report watermark to a private job, recheck authority at job execution and retrieval, and audit before issuing a short-lived download. [UU PDP](https://peraturan.bpk.go.id/Details/229798/uu-no-27-tahun-2022)
@@ -51,7 +64,7 @@ A _wali kelas_ (homeroom teacher) records daily attendance for a whole class on 
 
 ## Business Rules
 
-- BR-001: While reading or writing individual data, the system shall require current unit access, the operation permission and the required date-effective relation. Homeroom teachers need both a current assignment to that class and historical responsibility on the marked day. Principals have unit scope. A designated report-card operator can read or export recaps within their authorised scope.
+- BR-001: While reading or writing individual data, the system shall require current unit access, the operation permission and the required date-effective relation. Homeroom teachers need both a current assignment to that class and historical responsibility on the marked day. Principals have unit scope. A designated operator can read or export recaps within their authorised scope.
 - BR-002: While a register is effective, the system shall enforce one daily register per unit, class and date, and one lesson register per eligible slot. It shall enforce one effective daily pupil mark per unit and date. Missing, held and non-working data shall never become Alpa. A late mark is included in Hadir.
 - BR-003: When validating a command, the system shall accept at most 200 roster rows with unique student IDs and a bounded reason enum. It shall reject clinical notes, duplicate IDs and rows outside scope.
 - BR-004: When a change commits, the system shall record the actor, unit, role, source, action and allowlisted changes with its reason in 0009 audit in the same transaction. It shall audit sensitive reads before disclosure and apply controller schedules and 0009 legal holds. [Records and UU PDP](../architecture/external-systems.md#5-regulations-and-required-spec-coverage)
@@ -81,8 +94,8 @@ A _wali kelas_ (homeroom teacher) records daily attendance for a whole class on 
 | `createAttendanceCorrection`             | `POST /registers/{registerId}/corrections`               | `attendance.correction.create` (principal, own class or assigned slot)                                                      | key + If-Match | 201 Register                    | `attendance-correction-window`, `attendance-basis-conflict`, `attendance-roster-mismatch`, `attendance-exception-open`, `attendance-source-unavailable`                                                                                                                  | FR-003–FR-005, BR-004, BR-008                        |
 | `listAttendanceCorrectionRequests`       | `GET /correction-requests`                               | `attendance.correction_request.read` (principal or own requests while scoped)                                               | —              | 200 CorrectionRequestPage       | shared                                                                                                                                                                                                                                                                   | FR-003, FR-012, BR-001                               |
 | `createAttendanceCorrectionRequest`      | `POST /registers/{registerId}/correction-requests`       | `attendance.correction_request.create` (principal, own class or assigned slot for correction; principal for rebase or void) | key + If-Match | 201 CorrectionRequest           | `attendance-request-pending`, `attendance-basis-conflict`, `attendance-roster-mismatch`, `attendance-source-unavailable`                                                                                                                                                 | FR-003, FR-012, BR-004                               |
-| `decideAttendanceCorrectionRequest`      | `POST /correction-requests/{correctionRequestId}/decide` | `attendance.correction_request.decide` (principal other than maker)                                                         | key + If-Match | 200 CorrectionRequest           | `attendance-maker-checker`, `attendance-request-decided`, `attendance-basis-conflict`, `attendance-source-unavailable`                                                                                                                                                   | FR-003–FR-005, FR-012, BR-004                        |
-| `listAttendanceSemesterRecaps`           | `GET /semester-recaps`                                   | `attendance.semester_recap.read` (principal, report-card operator or own class)                                             | —              | 200 SemesterRecapPage           | `attendance-semester-missing`, `attendance-source-unavailable`, `attendance-report-pending`                                                                                                                                                                              | FR-006, FR-013, BR-001, BR-009                       |
+| `decideAttendanceCorrectionRequest`      | `POST /correction-requests/{correctionRequestId}/decide` | `attendance.correction_request.decide` (principal other than maker)                                                         | key + If-Match | 200 CorrectionRequest           | `same-person-refused`, `attendance-request-decided`, `attendance-basis-conflict`, `attendance-source-unavailable`                                                                                                                                                        | FR-003–FR-005, FR-012, BR-004                        |
+| `listAttendanceSemesterRecaps`           | `GET /semester-recaps`                                   | `attendance.semester_recap.read` (principal, operator or own class)                                                         | —              | 200 SemesterRecapPage           | `attendance-semester-missing`, `attendance-source-unavailable`, `attendance-report-pending`                                                                                                                                                                              | FR-006, FR-013, BR-001, BR-009                       |
 | `listAttendanceMonthlyReports`           | `GET /monthly-reports`                                   | `attendance.monthly_report.read` (unit principal)                                                                           | —              | 200 MonthlyReportPage           | `attendance-source-unavailable`, `attendance-report-pending`                                                                                                                                                                                                             | FR-007, BR-001, BR-009                               |
 | `listFoundationAttendanceMonthlyReports` | `GET /foundation/monthly-reports`                        | `attendance.foundation_report.read` (board, scoped units)                                                                   | —              | 200 FoundationMonthlyReportPage | `attendance-source-unavailable`, `attendance-report-pending`                                                                                                                                                                                                             | FR-007, BR-006, BR-007, BR-009                       |
 | `createAttendanceExport`                 | `POST /exports`                                          | `attendance.export.create` (principal or authorised operator with full cohort scope)                                        | key            | 202 AttendanceExportJob         | `attendance-profile-unavailable`, `attendance-export-incomplete`, `attendance-report-pending`                                                                                                                                                                            | FR-006, FR-011, BR-005, BR-006, BR-009               |
@@ -92,12 +105,12 @@ Tag all operations `attendance`. Summaries in table order: `Siapkan absensi kela
 
 Seed register read/create and correction create to homeroom and principal with the stated relation checks.
 Seed request read/create to those roles and review to principal and authorised acting principal, subject to
-the independent-person check. The lesson role can receive the same register permissions only with an
-assigned-slot relation and receives no daily scope from that grant. Seed unit monthly reporting to principal,
+the independent-person check. From v0.6.0 (FR-008), a staff member with 0005's `homeroom_teacher` role may hold the same register
+permissions for an assigned lesson slot only, with an assigned-slot relation, and receives no daily scope from that grant. Seed unit monthly reporting to principal,
 semester/export reads to the specified unit roles and foundation report read to board. When an allowed
 class is outside the dated relation, return 404.
 
-Use `X-Unit-ID` except foundation GET, which uses `X-Foundation-ID`. All path IDs are UUIDv7. Correction and review actions take the quoted parent register or request version respectively. Approval also compares the stored proposed register version. Missing header: 428. Version mismatch: 412 with current version. Exact authorised replay precedes version comparison and returns `Idempotent-Replayed: true`. Failure of a guard or 503 does not claim the key. Lists default to 50 and cap at 200. Cursors bind scope, filters, order tuple and watermark. A cursor for another scope/filters is invalid. A retired watermark returns `attendance-report-pending` and requests a restart. Shared identity, membership, permission, entitlement, validation, rate-limit, idempotency and version errors use the conventions.
+Use `X-Unit-ID` except foundation GET, which uses `X-Foundation-ID`. All path IDs are UUIDv7. Correction and review actions take the quoted parent register or request version respectively. Approval also compares the stored proposed register version. Missing header: 428. Version mismatch: 412 with current version. Exact authorised replay precedes version comparison and returns `Idempotent-Replayed: true`. Failure of a guard or 503 does not claim the key. Lists default to 50 and cap at 200. Cursors bind scope, filters, order tuple and watermark. A cursor for another scope or filters returns the convention's `400 invalid-cursor`. A retired watermark returns `attendance-report-pending` and requests a restart. Shared identity, membership, permission, entitlement, validation, rate-limit, idempotency and version errors use the conventions.
 
 | Operation                              | Request components                        |
 | -------------------------------------- | ----------------------------------------- |
@@ -782,7 +795,7 @@ Write headers use AttendanceKey and AttendanceIfMatch. Scoped GETs have no reque
 | `attendance-exception-open`      | 409    | Absensi perlu ditinjau                  | Held register requires principal review.                                                                          |
 | `attendance-request-pending`     | 409    | Masih ada pengajuan koreksi             | One request for the register is already pending.                                                                  |
 | `attendance-request-decided`     | 409    | Pengajuan sudah diproses                | Request terminal or superseded.                                                                                   |
-| `attendance-maker-checker`       | 422    | Pengajuan perlu ditinjau petugas lain   | Maker and reviewer identify the same person.                                                                      |
+| `same-person-refused`            | 422    | Persetujuan harus oleh orang lain       | Maker and reviewer identify the same person.                                                                      |
 | `attendance-report-pending`      | 409    | Rekap belum siap                        | Report generation, recomputation or a requested historical watermark is unavailable.                              |
 | `attendance-profile-unavailable` | 422    | Format unduhan belum tersedia           | Profile and template unsupported for the current institution/version.                                             |
 | `attendance-export-incomplete`   | 422    | Rekap belum lengkap untuk format ini    | Held/unrecorded pupil-days, missing required identity, or no verified profile matches.                            |
@@ -958,6 +971,11 @@ type AttendanceSlot struct {
 }
 LockAttendanceSlot(ctx context.Context, tx pgx.Tx, id value.ID) (AttendanceSlot, error)
 ```
+
+#### Exit-export dataset (for 0021)
+
+Register the `export.Source` dataset `attendance.daily_records` through the 0008 export registry: registers, marks, correction requests and reviews, with their versions and actors. It is included in the
+full export (rule "Pay for what you use") and excludes notice delivery receipts and rate-limiter state.
 
 ## Data
 
@@ -1170,22 +1188,22 @@ Given a submitted replacement is under review and its owner facts change, When t
 
 ## Stories
 
-| Story    | Title                                                         | Delivers                                               | Depends on                                | Size |
-| -------- | ------------------------------------------------------------- | ------------------------------------------------------ | ----------------------------------------- | ---- |
-| ST-28.0  | Contract: operations, types, seeded permissions and 501 stubs | Contract for AC-001–AC-016                             | —                                         | S    |
-| ST-28.1  | Backend: scoped school calendar and class preview             | AC-001–AC-004, AC-006                                  | ST-28.0, 0007/0010 additions              | M    |
-| ST-28.2  | Backend: atomic whole-class submit, audit and replay          | AC-001, AC-002, AC-004, AC-005, AC-007, AC-009, AC-013 | ST-28.1                                   | M    |
-| ST-28.3  | Web: marking, review and scoped encrypted queue               | AC-001, AC-003, AC-005, AC-009, AC-010, AC-012         | ST-28.0                                   | M    |
-| ST-28.4  | Backend: correction and independent exception decisions       | AC-003, AC-005–AC-007, AC-014, AC-016                  | ST-28.2                                   | M    |
-| ST-28.5  | Web: conflict resolution and correction requests              | AC-003, AC-005, AC-007, AC-010, AC-012, AC-016         | ST-28.0                                   | M    |
-| ST-28.6  | Backend: scoped guardian notice reconciler                    | AC-008, AC-013, AC-014                                 | ST-28.2, ST-28.4, 0015 addition           | M    |
-| ST-28.7  | Backend: day facts, semester recap and unit month projection  | AC-011, AC-013, AC-014                                 | ST-28.2, ST-28.4                          | M    |
-| ST-28.8  | Backend: board disclosure release and pagination              | AC-004, AC-009, AC-015                                 | ST-28.7                                   | S    |
-| ST-28.9  | Backend: reference XLSX and scoped result jobs                | AC-004, AC-009, AC-011, AC-013, AC-015                 | ST-28.7                                   | M    |
-| ST-28.10 | Web: recap and export controls                                | AC-011, AC-012, AC-015                                 | ST-28.0                                   | M    |
-| ST-28.11 | Optional backend: assigned lessons and hold invalidations     | AC-003, AC-009, AC-014                                 | ST-28.4, timetable port                   | M    |
-| ST-28.12 | Optional web: scheduled lesson picker and entry               | AC-003, AC-009, AC-012, AC-014                         | ST-28.0, timetable port                   | S    |
-| ST-28.13 | Optional backend: first verified native XLSX profile          | AC-011, AC-013, AC-015                                 | ST-28.9, official template and round trip | S    |
+| Story    | Title                                                         | Delivers                                               | Depends on                                | Size | Release |
+| -------- | ------------------------------------------------------------- | ------------------------------------------------------ | ----------------------------------------- | ---- | ------- |
+| ST-28.0  | Contract: operations, types, seeded permissions and 501 stubs | Contract for AC-001–AC-016                             | —                                         | S    | v0.4.0  |
+| ST-28.1  | Backend: scoped school calendar and class preview             | AC-001–AC-004, AC-006                                  | ST-28.0, 0007/0010 additions              | M    | v0.4.0  |
+| ST-28.2  | Backend: atomic whole-class submit, audit and replay          | AC-001, AC-002, AC-004, AC-005, AC-007, AC-009, AC-013 | ST-28.1                                   | M    | v0.4.0  |
+| ST-28.3  | Web: marking, review and scoped encrypted queue               | AC-001, AC-003, AC-005, AC-009, AC-010, AC-012         | ST-28.0                                   | M    | v0.4.0  |
+| ST-28.4  | Backend: correction and independent exception decisions       | AC-003, AC-005–AC-007, AC-014, AC-016                  | ST-28.2                                   | M    | v0.4.0  |
+| ST-28.5  | Web: conflict resolution and correction requests              | AC-003, AC-005, AC-007, AC-010, AC-012, AC-016         | ST-28.0                                   | M    | v0.4.0  |
+| ST-28.6  | Backend: scoped guardian notice reconciler                    | AC-008, AC-013, AC-014                                 | ST-28.2, ST-28.4, 0015 addition           | M    | v0.4.0  |
+| ST-28.7  | Backend: day facts, semester recap and unit month projection  | AC-011, AC-013, AC-014                                 | ST-28.2, ST-28.4                          | M    | v0.4.0  |
+| ST-28.8  | Backend: board disclosure release and pagination              | AC-004, AC-009, AC-015                                 | ST-28.7                                   | S    | v0.4.0  |
+| ST-28.9  | Backend: reference XLSX and scoped result jobs                | AC-004, AC-009, AC-011, AC-013, AC-015                 | ST-28.7                                   | M    | v0.4.0  |
+| ST-28.10 | Web: recap and export controls                                | AC-011, AC-012, AC-015                                 | ST-28.0                                   | M    | v0.4.0  |
+| ST-28.11 | Optional backend: assigned lessons and hold invalidations     | AC-003, AC-009, AC-014                                 | ST-28.4, timetable port                   | M    | v0.6.0  |
+| ST-28.12 | Optional web: scheduled lesson picker and entry               | AC-003, AC-009, AC-012, AC-014                         | ST-28.0, timetable port                   | S    | v0.6.0  |
+| ST-28.13 | Optional backend: first verified native XLSX profile          | AC-011, AC-013, AC-015                                 | ST-28.9, official template and round trip | S    | v0.4.0  |
 
 The contract story publishes 501 stubs and shared client/interface types so web and backend can start in parallel. Story proofs use synthetic records and exercise unit isolation and versions with PostgreSQL.
 
@@ -1198,12 +1216,12 @@ The contract story publishes 501 stubs and shared client/interface types so web 
 
 ## Open Questions
 
-- [BLOCKING] Which exact e-Rapor levels/builds actually import attendance counts, and can the operator supply a blank official template and round-trip proof for each? Blocks native profile only. The verified workbook mirrors the displayed fields for manual transfer.
-- [BLOCKING] What authenticated guardian surface and verified contact channel can show the attendance notice to the right guardian for the right pupil? Blocks external delivery only.
+- [BLOCKING] Which exact e-Rapor levels/builds actually import attendance counts, and can the operator supply a blank official template and round-trip proof for each? Blocks native profile only. The verified workbook mirrors the displayed fields for manual transfer. Decides: Fariz with the Pilot's operators. By: before ST-28.13 starts; it can stop that optional story. Meanwhile ST-28.0 declares only the reference workbook `erapor_reference_v1`.
+- [BLOCKING] What authenticated guardian surface and verified contact channel can show the attendance notice to the right guardian for the right pupil? Blocks external delivery only. Decides: Fariz and the data controller of each unit. By: before guardian notices are enabled outside the app. Meanwhile ST-28.6 sends notices to the guardian surfaces of 0025 only.
 - [NON-BLOCKING] Confirm the academic slot contract and a cancellation/fact revision signal. Default assumed: lesson flag off until scheduling is available.
 - [NON-BLOCKING] Confirm a second principal or authorised acting principal for outside-window decisions in single-principal units. Default assumed: no self-approval; unresolved requests stay visible.
 - [NON-BLOCKING] Decide EP-28 staff, leave and QR/kiosk slices. Default assumed: separate requirements on the roadmap, with no automatic staff tracking or student device ingestion under this contract.
-- [NON-BLOCKING] Confirm unit controller retention schedules, readiness of the report recipient role and whether the proposed board suppression thresholds and publication delay fit foundation reporting. Default assumed: no widening or publication until approved.
+- [NON-BLOCKING] Confirm unit controller retention schedules, readiness of the foundation board (0005 `foundation_board`) as report recipient and whether the proposed board suppression thresholds and publication delay fit foundation reporting. Default assumed: no widening or publication until approved.
 
 ## Changes
 
@@ -1212,3 +1230,7 @@ The contract story publishes 501 stubs and shared client/interface types so web 
 - 6 December 2026: declared contracts requested by later specs (0005, 0007, 0009, 0010, 0015).
 
 - 6 December 2026: declared contracts requested by later specs (0025).
+- 2026-12-07: exit-export dataset `attendance.daily_records` declared for 0021 ([ADR 0020](../adrs/0020-cut-the-pilot-scope-and-settle-spec-conflicts.md) Review fixes).
+- 2026-12-07: FR-008 lesson registers and stories ST-28.11 and ST-28.12 move to v0.6.0 with the scheduling slot contract (ADR 0020 Review fixes); `attendance-maker-checker` replaced by 0005's `same-person-refused`.
+- 2026-12-07: each BLOCKING question names who decides, by when, and what the contract story assumes meanwhile.
+- 2026-12-07: Summary for approval added.

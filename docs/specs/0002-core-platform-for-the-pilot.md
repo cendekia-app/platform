@@ -6,13 +6,37 @@ Lane: 3
 Release: v0.1.0
 Epics: EP-01, EP-10
 Modules: infra, kernel (server, db, tenancy, event, value), billing (support log), apps/frontend/admin, apps/frontend/web (footer)
-Depends on: 0004 (console foundation operations), 0005 (`console_staff` role, permission matrix), 0006 (module activation), 0009 (incident register, breach notice record), 0015 (`incident_notice` template), 0003 (MFA for `console_staff`)
-Updated: 2026-12-05
+Depends on: none (built first: the kernel, the delivery pipeline, the scheduled jobs and the console scope that every other spec builds on)
+Integrates with: 0003 (MFA for `console_staff`), 0004 (console foundation operations), 0005 (`console_staff` role, permission matrix), 0006 (module activation), 0008 (completeness counts), 0009 (incident register, breach notice record), 0015 (`incident_notice` template), 0016 (monthly report content)
+Updated: 2026-12-07
+
+## Summary for approval
+
+- **Decides:** one backend image is built per commit and promoted by digest through three branches: a merge to
+  `develop` deploys development, a merge to `staging` (a release pull request) deploys staging, and a tag on a merge to
+  `main` deploys production after Fariz approves it. Every deploy migrates before traffic, smoke tests a revision at 0%
+  and rolls traffic back on failure. Production has exactly three scheduled jobs: `reconcile` at 00:30, `backup` at
+  01:00 and `restore-drill` at 02:00 on the 2nd of each month (Asia/Jakarta); every other periodic task in any spec
+  is a registered step of `reconcile`, a delayed worker task or a check on read. Alerts cover downtime, errors, missed
+  jobs, missing backups, quota and a breach notice due within 24 hours. Cendekia staff run a console that reads no
+  school's personal data, and log support contacts without personal data. Working days come from a yearly table.
+- **Leaves to later releases:** a public status page and help centre and peak-day load tests (0030, v0.5.0); the
+  monthly report's content (0016); support access to personal data (0005, v0.3.0); the self-serve deployment
+  clearance (0017, v0.3.0, under Later-release module contracts).
+- **Assumed defaults a reviewer may strike:** OQ-1 GitHub Free with an approver-checked production job; OQ-2 email
+  plus the Grafana app for on-call; OQ-3 a 4-hour recovery time; OQ-4 a 60-working-minute first response; OQ-5 the
+  monthly report by the 5th working day; OQ-6 the browsers in NFR-010; OQ-7 15% of Actions minutes for deploys; OQ-8
+  support tickets kept to contract end plus 1 year; OQ-9 no object lock on backups in the Pilot; OQ-10 maintenance
+  counts as downtime.
+- **Risks:** on the Free plan the production approval is a workflow check, not a GitHub-enforced review; Fariz is the
+  only on-call engineer and approver; the three free scheduler slots are all used, so new periodic work must fit
+  `reconcile`; the backup private key exists in only two places.
+- **Release split:** every story is v0.1.0.
 
 ## Objective
 
-Cendekia ships the same tested build from `main` to development, staging and production with one decision (a tag
-and an approval), and runs it within the service levels the Pilot contract promises: 99% monthly availability, a daily
+Cendekia ships the same tested build through `develop`, `staging` and `main` to development, staging and production,
+with one decision for production (an approved, tagged merge to `main`), and runs it within the service levels the Pilot contract promises: 99% monthly availability, a daily
 encrypted backup with a restore drill that passes every month, breach notice to the foundation within 24 hours,
 support on working days 08.00–16.00 WIB, a monthly usage report, and an accessible Indonesian interface. Cendekia staff
 onboard a foundation from a console without database access and without reading any school's personal data. Success
@@ -50,7 +74,10 @@ them; R17–R23 stay here.
   hosting ([ADR 0009](../adrs/0009-hosting.md)); one image with `/api`, `/worker` and `/job` binaries, `/health` never
   touches the database ([ADR 0010](../adrs/0010-deploy-units.md)); separate environments, one image promoted by digest
   ([ADR 0011](../adrs/0011-environments.md)); OpenTelemetry and Grafana Cloud only ([ADR 0012](../adrs/0012-observability.md)).
-- Evidence: CI is one billed job, `ci`, run on ready pull requests and weekly; merges to `main` are not re-checked;
+- Evidence: three long-lived branches: `develop` (default, every story pull request), `staging` and `main`; a release
+  is a pull request from `develop` to `staging`, then from `staging` to `main`, tagged `vX.Y.Z` on `main`
+  (CONTRIBUTING.md, ROADMAP Versioning, [ADR 0016](../adrs/0016-ci-and-dependencies.md)).
+- Evidence: CI is one billed job, `ci`, run on ready pull requests and weekly; merges themselves are not re-checked;
   GitHub Free gives 2,000 minutes a month plus a USD 20 credit, and each job is billed in whole minutes
   ([ADR 0016](../adrs/0016-ci-and-dependencies.md), `.github/workflows/ci.yml`).
 - Evidence: `infra/` is not applied yet; it has no Workload Identity Federation, Cloud Scheduler, Cloud Tasks,
@@ -87,20 +114,24 @@ them; R17–R23 stay here.
 
 ### Delivery pipeline (EP-01)
 
-- FR-001: The deploy workflow shall, when a merge to `main` changes the backend, image, web or admin areas, build one backend image tagged with the full commit SHA, push it to the development Artifact
+- FR-001: The deploy workflow shall, when a merge to `develop` changes the backend, image, web or admin areas, build one backend image tagged with the full commit SHA, push it to the development Artifact
   Registry, and deploy that digest and the development web and admin builds to `development`.
-- FR-002: The deploy workflow shall build and deploy nothing, and finish in its first step, when a merge to `main`
+- FR-002: The deploy workflow shall build and deploy nothing, and finish in its first step, when a merge to `develop`
   changes only files outside the backend, image, web, admin and infra areas mapped by `.github/scripts/changes.sh`.
-- FR-003: The deploy workflow shall, when a tag `vMAJOR.MINOR.PATCH` (SemVer 2.0.0, optional pre-release, no build
-  metadata) is pushed on a commit reachable from `main`, deploy that commit's image digest to `staging`, building
-  the image once only if no image exists for that commit.
-- FR-004: If a pushed `v` tag is not valid SemVer or not on `main`, then the deploy workflow shall fail in its first step with a message naming the tag and deploy nothing.
-- FR-005: When a release tag without a pre-release part has passed its staging smoke tests, the deploy workflow shall
-  wait for production approval and, once approved, deploy the same image digest to `production`.
-- FR-006: If a tag has a pre-release part (`v0.2.0-rc.1`), then the deploy workflow shall deploy it to `staging` only
-  and shall offer no production approval for it.
-- FR-007: If production approval comes from anyone off the approver list, then the production job shall refuse to run
-  and deploy nothing; the same holds for a tag whose staging smoke tests did not pass (BR-005).
+- FR-003: The deploy workflow shall, when a release pull request from `develop` is merged into `staging` with a title
+  naming a version `vMAJOR.MINOR.PATCH` (SemVer 2.0.0, optional pre-release, no build metadata), deploy to `staging`
+  the image digest built for the merged `develop` commit, building the image once only if none exists for it.
+- FR-004: If a release pull request title names no valid SemVer version, or a pushed `v` tag is not valid SemVer or is
+  not on a merge commit of `main`, then the deploy workflow shall fail in its first step with a message naming the
+  version or tag and deploy nothing.
+- FR-005: When a tag `vMAJOR.MINOR.PATCH` without a pre-release part is pushed on the merge commit of an approved
+  release pull request from `staging` into `main`, and staging serves that version with passing smoke tests, the
+  deploy workflow shall deploy the image digest staging serves to `production`.
+- FR-006: If a release version has a pre-release part (`v0.2.0-rc.1`), then the deploy workflow shall deploy it to
+  `staging` only and shall refuse a production deploy for it.
+- FR-007: If the production tag is pushed by anyone off the approver list, or the release pull request into `main` was
+  not approved by someone on it, then the production job shall refuse to run and deploy nothing; the same holds for a
+  version whose staging smoke tests did not pass (BR-005).
 - FR-008: When deploying to any environment, the deploy workflow shall run `/job migrate` from the new image as a Cloud
   Run Job before the new revision receives traffic.
 - FR-009: If `/job migrate` fails, then the deploy workflow shall stop, leave the previously serving revision at 100%
@@ -116,11 +147,12 @@ them; R17–R23 stay here.
 - FR-013: When `GET /health` is called, the system shall return 200 with `{status, unit}` without opening a database
   connection.
 - FR-014: When `GET /version` is called, the system shall return 200 with `{version, commit, unit}`, where `commit` is
-  the commit SHA baked into the binary at build time and `version` is the environment's `APP_VERSION`: the tag in
-  `staging` and `production`, and `dev-` followed by the 12-character commit SHA in `development` and `local`.
+  the commit SHA baked into the binary at build time and `version` is the environment's `APP_VERSION`: the release
+  version in `staging` and the tag in `production`, and `dev-` followed by the 12-character commit SHA in
+  `development` and `local`.
 - FR-015: When the production deploy of a tag succeeds, the deploy workflow shall publish a GitHub Release for the tag
   with notes generated from `.github/release.yml` (grouped by kind label, Conventional Commit titles that carry the
-  module scope) and mark it latest; a pre-release tag gets a GitHub pre-release after its staging deploy.
+  module scope) and mark it latest; a staging deploy publishes no release.
 - FR-016: While a deploy to an environment is running, the deploy workflow shall queue any later deploy to the same
   environment until the first finishes, and shall never cancel a running production deploy.
 - FR-017: When the web or admin app is deployed, the deploy workflow shall build it from the same commit as the backend
@@ -131,6 +163,10 @@ them; R17–R23 stay here.
   OIDC-protected internal endpoint `POST /internal/relay` shall drain undelivered events until none remain or 25
   seconds pass.
 - FR-019: If outbox rows stay undelivered for 10 minutes, then the next relay task and the nightly job shall deliver them, and the nightly job shall emit the count of such rows as a metric.
+- FR-033: The system shall run exactly three Cloud Scheduler jobs in production (Behaviour, Scheduled jobs). When a
+  spec needs periodic work, it shall register a named step of `reconcile` (run at 00:30 Asia/Jakarta, in registration
+  order), schedule a delayed `job.Queue` task, or check the condition when the data is read; no spec adds a fourth
+  scheduler job.
 
 ### Operations baseline (EP-10)
 
@@ -563,6 +599,8 @@ Consumed:
 
 ### Later-release module contracts
 
+These contracts are later releases and are not part of Pilot approval.
+
 Each declaration applies starting with the indicated release and remains subject to that release’s activation and scope checks.
 
 #### Release v0.3.0, for 0017
@@ -572,6 +610,28 @@ Return scoped approval ID, applicable hosting and purpose restrictions, transfer
 days and state. The 0002 deployment evidence and signed reviewer exception are authoritative. Existing
 `DeploymentClearance(ctx, foundation, unit)` remains the post-provisioned assisted scope. Public-scope processing
 requires affirmative deployment classification and the approved hosting path.
+
+#### Release v0.5.0, for 0030
+
+**School-submitted support tickets.** 0030 extends this spec's `billing.support_ticket` instead of adding a second
+ticket store. Additions, all optional on existing rows:
+
+- `SupportChannel` gains `in_app`; `SupportTicketStatus` gains `closed` (a resolved `in_app` ticket the author closes,
+  or that passes its seven-day reopen window). Console-logged tickets keep their current states.
+- `SupportTicket` gains `source` (`console_log`, `school_app`), `code` (`BNT-` plus 12 characters), `topic`,
+  `context`, `urgency` (`question`, `work_blocked`), `authorAccountId`, `firstResponseDueAt`, `firstResponseOverdue`
+  and `closedAt`. `channel` is `in_app`, `reporterRole` is the author's role and `summary` is the first 500 characters
+  of the first message, checked by the same rule (BR-008).
+- A `support_message` thread table (encrypted, redactable after the retention period) and a `support_replay` table
+  for idempotent replays, both in schema `billing`, and a tenant policy on `support_ticket` and `support_message`
+  that lets the author read their own `in_app` tickets in the current unit.
+- New operations, with names distinct from this spec's: tenant `listUnitSupportTickets`, `getUnitSupportTicket`,
+  `submitUnitSupportTicket`, `replyToUnitSupportTicket`, `closeUnitSupportTicket`, `reopenUnitSupportTicket`
+  (permissions `billing.unit_support_ticket.*`), and console `replySupportTicket` and `listSupportTicketMessages`
+  (permissions `billing.support_ticket.update` and `billing.support_ticket.read`). The console keeps
+  `listSupportTickets`, `getSupportTicket`, `resolveSupportTicket` and `reopenSupportTicket` for both sources.
+- The first-response deadline is a delayed `job.Queue` task scheduled when the ticket commits; the
+  `billing.support_tickets` step of `reconcile` repairs missing tasks and closes tickets past the reopen window.
 
 ## Data
 
@@ -729,8 +789,8 @@ with `id-token: write` only on deploy jobs.
 ```mermaid
 stateDiagram-v2
     [*] --> Classify
-    Classify --> Skipped: main, no deployable area changed
-    Classify --> Rejected: tag not SemVer or not on main
+    Classify --> Skipped: develop, no deployable area changed
+    Classify --> Rejected: version not SemVer or tag not on main
     Classify --> Build: no image for commit
     Classify --> Migrate: image exists
     Build --> Migrate
@@ -742,36 +802,74 @@ stateDiagram-v2
     Shift --> Smoke100
     Smoke100 --> RolledBack: smoke fails (traffic back to previous)
     Smoke100 --> Done
-    Done --> AwaitApproval: staging, final tag
-    AwaitApproval --> Migrate: approved by BR-005 approver (production)
-    AwaitApproval --> [*]: not approved within 7 days
+    Done --> AwaitApproval: staging, final version
+    AwaitApproval --> Migrate: approved merge to main, tag pushed by BR-005 approver (production)
+    AwaitApproval --> [*]: no approved tag
     Skipped --> [*]
     Rejected --> [*]
     Failed --> [*]
     RolledBack --> [*]
 ```
 
-- Triggers: `push` to `main` (development), `push` of tags `v*` (staging), and `workflow_dispatch` with input `tag`
-  (production). The production job reads the approver list (BR-005), checks that `github.actor` is on it, and checks
-  that the staging deploy run for the same tag and commit concluded `success`; otherwise it fails before
+- Triggers: `push` to `develop` (development), `push` to `staging` from a merged release pull request (staging), and
+  `push` of tags `v*` on `main` (production). The production job reads the approver list (BR-005), checks that
+  `github.actor` pushed the tag and is on it, that the release pull request into `main` was approved by someone on
+  it, and that the staging deploy run for the same version and digest concluded `success`; otherwise it fails before
   authenticating to Google Cloud (FR-007). If OQ-1 resolves to a paid plan, the production job also uses the
   `production` GitHub environment with Fariz as required reviewer.
 - Concurrency group `deploy-{environment}`, `cancel-in-progress: false` (FR-016).
 - The web and admin builds run as steps in the same job, after the backend smoke at 0% traffic passes, so a failed
   backend never publishes a new frontend.
-- Release notes: `gh release create {tag} --generate-notes --verify-tag` after production; `--prerelease` after
-  staging for pre-release tags (FR-015).
+- Release notes: `gh release create {tag} --generate-notes --verify-tag` after production (FR-015).
 
 ### Scheduled jobs (production, Asia/Jakarta)
 
-| Job             | Schedule       | Steps                                                                                                                    | On failure                         |
-| --------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------- |
-| `reconcile`     | daily 00:30    | ledger reconcile (0011); stale outbox sweep (FR-019); Neon quota check (FR-028); nightly steps registered by other specs | alert per step, heartbeat not sent |
-| `backup`        | daily 01:00    | FR-020                                                                                                                   | `backup-missing` (FR-021)          |
-| `restore-drill` | 02:00 on day 2 | FR-022                                                                                                                   | `restore-drill-failed` (FR-023)    |
+| Job             | Schedule       | Steps                                                                                                                          | On failure                         |
+| --------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------- |
+| `reconcile`     | daily 00:30    | `ledger.reconcile` (0011); `kernel.sweep_outbox` (FR-019); `kernel.check_neon_quota` (FR-028); steps registered by other specs | alert per step, heartbeat not sent |
+| `backup`        | daily 01:00    | FR-020                                                                                                                         | `backup-missing` (FR-021)          |
+| `restore-drill` | 02:00 on day 2 | FR-022                                                                                                                         | `restore-drill-failed` (FR-023)    |
 
 The three jobs use the whole free Cloud Scheduler quota. A spec that needs nightly work adds a step to `reconcile`
-(registered through a `job.NightlyStep` list in `cmd/job`), never a fourth scheduler job.
+(registered through a `job.NightlyStep` list in `cmd/job`), never a fourth scheduler job (FR-033). Work that must
+happen sooner than nightly is a delayed `job.Queue` task scheduled when the triggering write commits, or a check made
+when the data is read. Every step is named `module.step_name`. Steps registered by the v0.1.0, v0.2.0 and v0.2.x
+specs, in order:
+
+| Step                            | Owner | What it does                                                                                                       |
+| ------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------ |
+| `audit.digest`                  | 0009  | Writes the previous day's digest per chain (0009/FR-006)                                                           |
+| `audit.verify`                  | 0009  | Recomputes every chain against its digests after `audit.digest` (0009/FR-007)                                      |
+| `auth.expire_invitations`       | 0003  | Marks pending invitations past their expiry as expired (0003/FR-011)                                               |
+| `access.end_staff_memberships`  | 0005  | Ends memberships whose staff assignment ended before today (0005, Behaviour)                                       |
+| `access.sweep_support_grants`   | 0005  | Writes the expiry audit entry for any support grant whose expiry task did not run (0005/FR-026)                    |
+| `entitlement.notices`           | 0006  | Publishes activation and lapse events and sends their notices (0006, Behaviour)                                    |
+| `document.purge_uploads`        | 0004  | Purges unclaimed uploads past their expiry (0004, Behaviour)                                                       |
+| `importer.purge`                | 0008  | Deletes imports and export files past their 24-hour life (0008, Behaviour)                                         |
+| `notify.nightly`                | 0015  | Expires suppressions, erases secrets, applies retention (0015, Behaviour)                                          |
+| `privacy.requests_due`          | 0009  | Publishes due-soon notices for data subject requests (0009/FR-023; v0.2.x)                                         |
+| `ledger.reconcile`              | 0011  | Checks that every journal balances and every balance matches its entries (0011/FR-014)                             |
+| `finance.expire_debit_requests` | 0013  | Records `expired` for deductions and withdrawals past their expiry (0013/FR-016; v0.2.x)                           |
+| `finance.weekly_report`         | 0014  | Generates the weekly savings report on Mondays (0014/FR-009; v0.2.x)                                               |
+| `finance.report_export_cleanup` | 0014  | Deletes report delivery copies 7 days old or older (0014/FR-014; v0.2.x)                                           |
+| `finance.pilot_usage`           | 0016  | Recomputes the current and previous week's usage snapshot per unit, after `ledger.reconcile` (0016/FR-020; v0.2.x) |
+| `kernel.sweep_outbox`           | 0002  | Delivers outbox rows undelivered for 10 minutes and emits their count (FR-019)                                     |
+| `kernel.check_neon_quota`       | 0002  | Raises the `quota` alert when Neon storage or compute use passes its threshold (FR-028)                            |
+
+Steps registered by later-release specs (not part of Pilot approval), run in the same `reconcile` job at 00:30:
+
+| Step                               | Owner | What it does                                                                                                  |
+| ---------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------- |
+| `people.expire_transfers`          | 0007  | Expires transfer offers past their expiry (0007, Behaviour; v0.3.0)                                           |
+| `billing.daily_usage`              | 0018  | Reads the previous closed day's active-student counts for metering (v0.3.0)                                   |
+| `billing.invoice_reminders`        | 0018  | Sends due, grace and read-only reminders and requests lapse for invoices whose deadline passed (v0.3.0)       |
+| `finance.fee_reconcile`            | 0019  | Checks fee invoices, allocations and receipts against the receivable journals through the last day (v0.3.0)   |
+| `finance.fee_reminders`            | 0019  | Claims one overdue summary per recipient and day, coalescing missed days (v0.3.0)                             |
+| `finance.gateway_reconcile`        | 0020  | Schedules a delayed `job.Queue` task for 05:00 that compares the prior school day's provider records (v0.3.0) |
+| `admission.release_expired_offers` | 0024  | Releases offers past their response deadline and refills the waitlist (v0.4.0)                                |
+| `search.task_scan`                 | 0027  | Rescans owner task sources by unit to repair and backfill the task projection (v0.4.0)                        |
+| `finance.payout_batch_total`       | 0029  | Compares each payout batch's paid lines with its `finance.payout` journals (v0.5.0)                           |
+| `billing.support_tickets`          | 0030  | Closes resolved school tickets past their reopen window and repairs missing first-response tasks (v0.5.0)     |
 
 ### Support ticket
 
@@ -797,27 +895,27 @@ stateDiagram-v2
 
 ## Threat model
 
-| Asset                | Actor                                            | Abuse case                                                | Control                                                                                                           |
-| -------------------- | ------------------------------------------------ | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Production database  | Attacker with a stolen GitHub token              | Pushes a workflow change or tag that deploys hostile code | WIF trusts tags only for prod (BR-004); approver check (FR-007, BR-005); tags only on `main` commits (FR-004)     |
-| Production database  | A faulty migration                               | Drops or corrupts data during deploy                      | Expand-contract (BR-003); migrate before traffic, old revision serves on failure (FR-009); daily backup and drill |
-| Backups              | Anyone with R2 access                            | Reads children's data from a dump                         | Encrypted in the job (BR-006); bucket token scoped to backup jobs; key in a different provider                    |
-| Backups              | Attacker or mistake                              | Deletes backups                                           | Lifecycle rules only delete by age (FR-024); `backup-missing` alert (FR-021); OQ-9 on object lock                 |
-| Production data      | Developer                                        | Copies production into staging to debug                   | BR-002; restore drill only in the production project; separate projects and credentials (ADR 0011)                |
-| Tenant personal data | Console staff member                             | Browses a school's students from the console              | Console scope sets no unit (FR-046); RLS returns nothing; generated console isolation test; BR-007                |
-| Console              | Outsider                                         | Reaches the console                                       | Cloudflare Access, Clerk with MFA and `console_staff` (FR-040); audit of every write (BR-010)                     |
-| Support records      | Console staff member                             | Writes children's names into tickets                      | Summary pattern check (UX-003, `personal-data-in-summary`); reporter by role (BR-008)                             |
-| Relay endpoint       | Outsider                                         | Triggers relays to cause load                             | OIDC token from the Cloud Tasks service account only (FR-018); relay is idempotent                                |
-| Service levels       | Silent failure                                   | Backup or reconcile stops and nobody notices              | Heartbeats and `job-missed` (FR-027); every alert has a runbook (FR-029)                                          |
-| Breach duty          | Overload during an incident                      | 24-hour notice missed                                     | `breach-notice-due` alert at 20 hours (FR-030); notice template ready (FR-031)                                    |
-| Evidence and scope   | Overseas route changes after deployment approval | Release or vendor change                                  | A versioned route inventory, documented transfer basis and live readiness gate (FR-032).                          |
+| Asset                | Actor                                            | Abuse case                                                | Control                                                                                                             |
+| -------------------- | ------------------------------------------------ | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Production database  | Attacker with a stolen GitHub token              | Pushes a workflow change or tag that deploys hostile code | WIF trusts tags only for prod (BR-004); approver check (FR-007, BR-005); tags only on `main` merge commits (FR-004) |
+| Production database  | A faulty migration                               | Drops or corrupts data during deploy                      | Expand-contract (BR-003); migrate before traffic, old revision serves on failure (FR-009); daily backup and drill   |
+| Backups              | Anyone with R2 access                            | Reads children's data from a dump                         | Encrypted in the job (BR-006); bucket token scoped to backup jobs; key in a different provider                      |
+| Backups              | Attacker or mistake                              | Deletes backups                                           | Lifecycle rules only delete by age (FR-024); `backup-missing` alert (FR-021); OQ-9 on object lock                   |
+| Production data      | Developer                                        | Copies production into staging to debug                   | BR-002; restore drill only in the production project; separate projects and credentials (ADR 0011)                  |
+| Tenant personal data | Console staff member                             | Browses a school's students from the console              | Console scope sets no unit (FR-046); RLS returns nothing; generated console isolation test; BR-007                  |
+| Console              | Outsider                                         | Reaches the console                                       | Cloudflare Access, Clerk with MFA and `console_staff` (FR-040); audit of every write (BR-010)                       |
+| Support records      | Console staff member                             | Writes children's names into tickets                      | Summary pattern check (UX-003, `personal-data-in-summary`); reporter by role (BR-008)                               |
+| Relay endpoint       | Outsider                                         | Triggers relays to cause load                             | OIDC token from the Cloud Tasks service account only (FR-018); relay is idempotent                                  |
+| Service levels       | Silent failure                                   | Backup or reconcile stops and nobody notices              | Heartbeats and `job-missed` (FR-027); every alert has a runbook (FR-029)                                            |
+| Breach duty          | Overload during an incident                      | 24-hour notice missed                                     | `breach-notice-due` alert at 20 hours (FR-030); notice template ready (FR-031)                                      |
+| Evidence and scope   | Overseas route changes after deployment approval | Release or vendor change                                  | A versioned route inventory, documented transfer basis and live readiness gate (FR-032).                            |
 
 ## Acceptance Criteria
 
-### AC-001: C1 happy path: a merge to main deploys to development
+### AC-001: C1 happy path: a merge to develop deploys to development
 
 Covers: FR-001, FR-008, FR-010, FR-012, BR-001
-Given a merged pull request that changes `apps/backend/**`, when the deploy workflow runs on `main`, then one image
+Given a merged pull request that changes `apps/backend/**`, when the deploy workflow runs on `develop`, then one image
 tagged with the commit SHA is pushed, `/job migrate` runs before the revision takes traffic, the smoke tests pass on the
 revision URL, development serves 100% from the new revision, and its image digest equals the digest pushed by the
 build step.
@@ -828,31 +926,35 @@ Covers: FR-002, NFR-014
 Given a merged pull request that changes only `docs/**`, when the deploy workflow runs, then it builds nothing, deploys
 nothing and bills 1 minute.
 
-### AC-003: C1 happy path: a tag releases to staging then production with the same digest
+### AC-003: C1 happy path: a release reaches staging then production with the same digest
 
 Covers: FR-003, FR-005, FR-015, BR-001, NFR-015
-Given commit X on `main` with an image, when `v0.1.0` is pushed on X, then staging serves X's digest within 15 minutes,
-and when Fariz runs the production dispatch for `v0.1.0`, production serves the same digest within 10 minutes and a
-GitHub Release `v0.1.0` with generated notes is marked latest.
+Given commit X on `develop` with an image, when the release pull request "release: v0.1.0" is merged into `staging`,
+then staging serves X's digest within 15 minutes; and when Fariz approves and merges the release pull request into
+`main` and pushes `v0.1.0` on its merge commit, production serves the same digest within 10 minutes and a GitHub
+Release `v0.1.0` with generated notes is marked latest.
 
-### AC-004: C2 validation: an invalid or off-main tag is refused
+### AC-004: C2 validation: an invalid version or off-main tag is refused
 
 Covers: FR-004
-Given tags `v1.2`, `v1.2.3+build.5` and `v1.2.4` on a commit that is not reachable from `main`, when each is pushed,
-then each run fails in its first step with a message naming the tag, and no environment changes revision.
+Given a release pull request titled "release: v1.2", and tags `v1.2.3+build.5` and `v1.2.4` on a commit that is not a
+merge commit of `main`, when each is merged or pushed, then each run fails in its first step with a message naming the
+version or tag, and no environment changes revision.
 
-### AC-005: C2 validation: a pre-release tag never reaches production
+### AC-005: C2 validation: a pre-release version never reaches production
 
 Covers: FR-006, FR-015
-Given `v0.2.0-rc.1` deployed to staging, when anyone runs the production dispatch for it, then the job fails before
-authenticating to Google Cloud and the tag has a GitHub pre-release, not a release.
+Given `v0.2.0-rc.1` deployed to staging from a release pull request, when `v0.2.0-rc.1` is pushed as a tag on `main`,
+then the production job fails before authenticating to Google Cloud, production keeps its revision, and no GitHub
+Release exists for it.
 
 ### AC-006: C3 permission: only an approver deploys to production
 
 Covers: FR-007, BR-005
-Given a collaborator not on the approver list, when they run the production dispatch for a staged tag, then the job
-fails before authenticating and production keeps its revision; and given Fariz runs it for a tag whose staging run
-failed, then the job also fails before authenticating.
+Given a collaborator not on the approver list, when they push a release tag on `main` for a staged version, then the
+job fails before authenticating and production keeps its revision; and given Fariz pushes a tag for a version whose
+staging run failed, or whose release pull request into `main` has no approval from the list, then the job also fails
+before authenticating.
 
 ### AC-007: C5 retries: a failed migration keeps the old revision serving
 
@@ -870,8 +972,8 @@ traffic returns to the previous revision in the same run.
 ### AC-009: C5 concurrency: two deploys to one environment queue
 
 Covers: FR-016
-Given a running staging deploy, when a second tag is pushed, then the second run waits until the first finishes, and a
-running production deploy is never cancelled by a later dispatch.
+Given a running staging deploy, when a second release pull request is merged into `staging`, then the second run waits
+until the first finishes, and a running production deploy is never cancelled by a later tag.
 
 ### AC-010: C1 happy path: health and version answer without the database
 
@@ -883,7 +985,7 @@ built SHA, and no database connection is opened (pool metrics show 0 acquisition
 ### AC-011: C11 reports: the footer and meta tag show the version
 
 Covers: FR-017, UX-001
-Given staging deployed from `v0.1.0`, when the web and admin entry pages load, then the footer reads "Versi v0.1.0",
+Given staging deployed from the release pull request for `v0.1.0`, when the web and admin entry pages load, then the footer reads "Versi v0.1.0",
 the meta tag `cendekia-version` is `v0.1.0`, and the admin page is reachable only through Cloudflare Access.
 
 ### AC-012: C5 retries: outbox events reach consumers in the cloud
@@ -939,6 +1041,14 @@ then `error-rate` fires; and the monthly availability panel counts those minutes
 Covers: FR-027, FR-028, FR-029
 Given the `reconcile` heartbeat older than 26.5 hours, when the alert rules evaluate, then `job-missed` fires naming `reconcile`; given Neon use at 80%
 of quota, then `quota` fires; each alert's annotation links a runbook that exists in `docs/runbooks/`.
+
+### AC-036: C6 limits: exactly three scheduler jobs, steps in order
+
+Covers: FR-033
+Given the production infrastructure plan and the `cmd/job` step registry, when they are read by the infra test, then
+Cloud Scheduler has exactly the jobs `reconcile` (00:30), `backup` (01:00) and `restore-drill` (02:00 on day 2) in
+Asia/Jakarta; and given two registered steps where the first fails, when `reconcile` runs, then the second step still
+runs, the failed step raises its alert and no heartbeat is sent.
 
 ### AC-020: C8 notice: a breach notice is due within 24 hours
 
@@ -1033,12 +1143,6 @@ Given the production API and web domains, when tested with a TLS scanner, then T
 least 31,536,000 seconds; the generated role × operation test passes with every operation declaring one permission;
 and a pull request touching `apps/backend/**` runs the isolation tests in `ci`.
 
-### AC-034: C11 reports: monthly report and cost duties are tracked
-
-Covers: NFR-007, NFR-017, NFR-014
-Given the end of a Pilot month, when the release owner checks the month, then a sent monthly report is recorded (0016),
-the Google Cloud bill is within USD 10, and GitHub's usage report shows deploy workflows at or below 300 minutes.
-
 ### AC-035: C3 permission: live processing requires current approved routes
 
 Covers: FR-032
@@ -1046,30 +1150,31 @@ Given an approved private-scope Pilot deployment, when an overseas subprocessor 
 
 ## Stories
 
-| Story    | Title                                                                                                                                                                  | Delivers                                               | Depends on                       | Size |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | -------------------------------- | ---- |
-| ST-01.0  | Contract: `/version` with `commit`, `Version` schema, contract test for root endpoints                                                                                 | Contract (root)                                        | —                                | S    |
-| ST-01.1  | Ops: deploy workflow for development, staging and production with the approver check                                                                                   | AC-001, AC-002, AC-003, AC-004, AC-005, AC-006, AC-009 | ST-01.0, ST-01.7                 | L    |
-| ST-01.2  | Ops: migrate job before traffic, smoke at 0% and 100%, automatic traffic rollback                                                                                      | AC-007, AC-008                                         | ST-01.1                          | M    |
-| ST-01.3  | Backend: `/version` returns `APP_VERSION` and the baked commit                                                                                                         | AC-010                                                 | ST-01.0                          | S    |
-| ST-01.4  | Web: version in footer and meta tag for web and admin                                                                                                                  | AC-011                                                 | ST-01.0                          | S    |
-| ST-01.5  | Ops: GitHub Release with generated notes after production; pre-release after staging                                                                                   | AC-003, AC-005                                         | ST-01.1                          | S    |
-| ST-01.6  | Docs: release and rollback runbooks, tested on staging                                                                                                                 | AC-021 (release, rollback)                             | ST-01.2                          | S    |
-| ST-01.7  | Ops: infra for WIF, Cloud Run Jobs, Cloud Tasks queue, secrets, Cloudflare static sites                                                                                | AC-031                                                 | —                                | L    |
-| ST-01.8  | Backend: outbox relay trigger, internal relay endpoint, stale sweep                                                                                                    | AC-012                                                 | ST-01.7                          | M    |
-| ST-10.0  | Contract: `billing` support ticket operations as 501 stubs; `pnpm gen`                                                                                                 | Contract (billing)                                     | —                                | S    |
-| ST-10.1  | Backend: daily encrypted backup job with manifest and heartbeat                                                                                                        | AC-013                                                 | ST-01.7                          | M    |
-| ST-10.2  | Ops: uptime checks, error-rate, job heartbeat and quota alerts in Grafana                                                                                              | AC-014, AC-018, AC-019                                 | ST-10.1                          | M    |
-| ST-10.3  | Docs: incident response and breach notice runbooks with the notice template                                                                                            | AC-020, AC-021                                         | —                                | S    |
-| ST-10.4  | Web: console shell, sign-in gate, tenant list, create foundation, activate modules                                                                                     | AC-022, AC-023                                         | ST-10.8, 0004 and 0006 contracts | L    |
-| ST-10.5  | Backend: monthly restore drill job and result file                                                                                                                     | AC-015, AC-016                                         | ST-10.1                          | M    |
-| ST-10.6  | Backend: support tickets (use cases, console policy migration, audit, idempotency)                                                                                     | AC-025, AC-026, AC-027, AC-028, AC-029                 | ST-10.0, ST-10.8                 | M    |
-| ST-10.7  | Web: support log screens in the console                                                                                                                                | AC-025, AC-026, UX-003                                 | ST-10.0                          | M    |
-| ST-10.8  | Backend: console scope, `cendekia_console` role and dedicated pool in kernel (`tenancy.console_scope()`, `db.InConsoleBatch`) and the generated console isolation test | AC-024                                                 | —                                | M    |
-| ST-10.9  | Backend: working-day helpers and calendar in `kernel/value` with the 2027 table                                                                                        | AC-030                                                 | —                                | S    |
-| ST-10.10 | Ops: R2 lifecycle rules and backup bucket token scope                                                                                                                  | AC-017                                                 | ST-01.7                          | S    |
-| ST-10.11 | Web: accessibility and message-catalogue checks in the end-to-end suite; browser profiles                                                                              | AC-032                                                 | —                                | S    |
-| ST-10.12 | Ops: TLS and HSTS settings on Cloudflare; monthly service checklist and approved deployment register                                                                   | AC-033, AC-034, AC-035                                 | ST-01.7                          | S    |
+| Story    | Title                                                                                                                                                                  | Delivers                                                  | Depends on                       | Release | Size |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | -------------------------------- | ------- | ---- |
+| ST-01.0  | Contract: `/version` with `commit`, `Version` schema, contract test for root endpoints                                                                                 | Contract (root)                                           | —                                | v0.1.0  | S    |
+| ST-01.1  | Ops: deploy workflow for development, staging and production with the approver check                                                                                   | AC-001, AC-002, AC-003, AC-004, AC-005, AC-006, AC-009    | ST-01.0, ST-01.7                 | v0.1.0  | L    |
+| ST-01.2  | Ops: migrate job before traffic, smoke at 0% and 100%, automatic traffic rollback                                                                                      | AC-007, AC-008                                            | ST-01.1                          | v0.1.0  | M    |
+| ST-01.3  | Backend: `/version` returns `APP_VERSION` and the baked commit                                                                                                         | AC-010                                                    | ST-01.0                          | v0.1.0  | S    |
+| ST-01.4  | Web: version in footer and meta tag for web and admin                                                                                                                  | AC-011                                                    | ST-01.0                          | v0.1.0  | S    |
+| ST-01.5  | Ops: GitHub Release with generated notes after production                                                                                                              | AC-003, AC-005                                            | ST-01.1                          | v0.1.0  | S    |
+| ST-01.6  | Docs: release and rollback runbooks, tested on staging                                                                                                                 | AC-021 (release, rollback)                                | ST-01.2                          | v0.1.0  | S    |
+| ST-01.7  | Ops: infra for WIF, Cloud Run Jobs, Cloud Tasks queue, secrets, Cloudflare static sites                                                                                | AC-031                                                    | —                                | v0.1.0  | L    |
+| ST-01.8  | Backend: outbox relay trigger, internal relay endpoint, stale sweep                                                                                                    | AC-012                                                    | ST-01.7                          | v0.1.0  | M    |
+| ST-10.0  | Contract: `billing` support ticket operations as 501 stubs; `pnpm gen`                                                                                                 | Contract (billing)                                        | —                                | v0.1.0  | S    |
+| ST-10.1  | Backend: daily encrypted backup job with manifest and heartbeat                                                                                                        | AC-013                                                    | ST-01.7                          | v0.1.0  | M    |
+| ST-10.2  | Ops: uptime checks, error-rate, job heartbeat and quota alerts in Grafana                                                                                              | AC-014, AC-018, AC-019                                    | ST-10.1                          | v0.1.0  | M    |
+| ST-10.3  | Docs: incident response and breach notice runbooks with the notice template                                                                                            | AC-020, AC-021                                            | —                                | v0.1.0  | S    |
+| ST-10.4  | Web: console shell, sign-in gate, tenant list, create foundation, activate modules                                                                                     | AC-022, AC-023                                            | ST-10.8, 0004 and 0006 contracts | v0.1.0  | L    |
+| ST-10.5  | Backend: monthly restore drill job and result file                                                                                                                     | AC-015, AC-016                                            | ST-10.1                          | v0.1.0  | M    |
+| ST-10.6  | Backend: support tickets (use cases, console policy migration, audit, idempotency)                                                                                     | AC-025, AC-026, AC-027, AC-028, AC-029                    | ST-10.0, ST-10.8                 | v0.1.0  | M    |
+| ST-10.7  | Web: support log screens in the console                                                                                                                                | AC-025, AC-026, UX-003                                    | ST-10.0                          | v0.1.0  | M    |
+| ST-10.8  | Backend: console scope, `cendekia_console` role and dedicated pool in kernel (`tenancy.console_scope()`, `db.InConsoleBatch`) and the generated console isolation test | AC-024                                                    | —                                | v0.1.0  | M    |
+| ST-10.9  | Backend: working-day helpers and calendar in `kernel/value` with the 2027 table                                                                                        | AC-030                                                    | —                                | v0.1.0  | S    |
+| ST-10.10 | Ops: R2 lifecycle rules and backup bucket token scope                                                                                                                  | AC-017                                                    | ST-01.7                          | v0.1.0  | S    |
+| ST-10.11 | Web: accessibility and message-catalogue checks in the end-to-end suite; browser profiles                                                                              | AC-032                                                    | —                                | v0.1.0  | S    |
+| ST-10.12 | Ops: TLS and HSTS settings on Cloudflare; monthly service checklist and approved deployment register                                                                   | AC-033, AC-035, NFR-007, NFR-014 and NFR-017 measurements | ST-01.7                          | v0.1.0  | S    |
+| ST-10.13 | Backend: `job.NightlyStep` registry in `cmd/job`, step isolation, and the infra test for exactly three scheduler jobs                                                  | AC-036                                                    | ST-01.7                          | v0.1.0  | S    |
 
 ST-01.0 and ST-10.0 can merge first; after them, backend (ST-01.3, ST-01.8, ST-10.1, ST-10.6, ST-10.8, ST-10.9),
 web (ST-01.4, ST-10.4, ST-10.7, ST-10.11) and ops (ST-01.7, then ST-01.1) proceed in parallel.
@@ -1126,3 +1231,11 @@ web (ST-01.4, ST-10.4, ST-10.7, ST-10.11) and ops (ST-01.7, then ST-01.1) procee
 - 5 December 2026: declared full data layouts (console read allowlist and deployment evidence).
 
 - 6 December 2026: declared contracts requested by later specs (0017).
+
+- 2026-12-07: [ADR 0020](../adrs/0020-cut-the-pilot-scope-and-settle-spec-conflicts.md) Branches: branches `develop` → `staging` → `main`; a merge to `develop` deploys development, a merge to `staging` deploys staging, and an approved, tagged merge to `main` deploys production (FR-001–FR-007, FR-014, FR-015, AC-001, AC-003–AC-006, AC-009, AC-011, Behaviour).
+- 2026-12-07: ADR 0020 Scheduler jobs: FR-033 and AC-036 fix exactly three scheduler jobs and list the `reconcile` steps registered by 0003–0015 (ST-10.13).
+- 2026-12-07: ADR 0020 Depends on: Depends on is empty (this spec is built first); every former entry moved to Integrates with.
+- 2026-12-07: ADR 0020 Testable criteria: AC-034 (monthly report, cloud bill and deploy minutes checked by hand) became NFR-007, NFR-014 and NFR-017 measurements in ST-10.12.
+- 2026-12-07: Summary for approval and the stories' Release column added.
+- 2026-12-07: later-release `reconcile` steps registered for 0018, 0019, 0020, 0024, 0027, 0029 and 0030 (ADR 0020 Scheduler jobs), and the v0.5.0 additions to the support ticket that 0030 needs declared here (owner: billing).
+- 2026-12-07: the `reconcile` step table lists every step the v0.1.0, v0.2.0 and v0.2.x specs register, named `module.step_name` (`ledger.reconcile`, `finance.expire_debit_requests`, `finance.weekly_report`, `finance.report_export_cleanup`, `finance.pilot_usage`, `kernel.sweep_outbox`, `kernel.check_neon_quota`); `people.expire_transfers` moved to the later-release table (v0.3.0).

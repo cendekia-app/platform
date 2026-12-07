@@ -3,18 +3,37 @@
 Status: Draft
 Owner: Fariz
 Lane: 3
-Release: v0.2.0
+Release: v0.2.0 (student, class and unit reports, reconciliation), v0.2.x (foundation report, dormant accounts, weekly report, exports)
 Epics: EP-16
 Modules: finance (savings), document, apps/frontend/web
-Depends on: 0001 (accounts, deposits), 0004 (org, foundation scope), 0005 (roles), 0006 (entitlement), 0007 (people, roster), 0009 (audit), 0010 (settings), 0011 (ledger, nightly reconciliation), 0012 (custody, day close), 0013 (deductions, withdrawals, purpose payments)
-Updated: 2026-12-05
+Depends on: 0001 (accounts, deposits, corrections), 0002 (jobs), 0004 (org, foundation scope), 0005 (roles), 0006 (entitlement), 0007 (people, roster), 0009 (audit), 0010 (settings), 0011 (ledger, nightly reconciliation), 0012 (custody, day close)
+Integrates with: 0013 (deduction, withdrawal and purpose payment postings and weekly signals, v0.2.x), 0015 (weekly report notice), 0016 (opening balances), 0030 (timings)
+Updated: 2026-12-07
+
+## Summary for approval
+
+- **Decides:** every savings figure a treasurer, principal or board member reads is computed from the ledger and
+  equals it to the rupiah: student statements, class and unit reports, and a reconciliation summary that proves
+  recorded savings are covered by the safe, banks and staff cash as of the latest locked day. Opening balances
+  imported at go-live (0016) appear as their own movement. A weekly report of fraud signals per staff member goes to
+  the principal only.
+- **Leaves to later releases:** v0.2.0 ships statements, class and unit reports and the reconciliation summary;
+  v0.2.x adds the foundation report, dormant accounts, the weekly report and Excel or PDF exports. Exit report history
+  (0021) is v0.3.0; payouts in the totals arrive with 0029 (v0.5.0).
+- **Assumed defaults a reviewer may strike:** OQ-1 read and export time budgets are measured first; OQ-2 the weekly
+  report reads finance's own records, not the audit log; OQ-3 the board does not receive the weekly report; OQ-4
+  dormancy after 180 days; OQ-5 the weekly report is ready from Monday 01:00; OQ-6 retention custodian for exported
+  evidence. OQ-7 only records a later-release contract.
+- **Risks:** export files are copies of children's data (15-minute links, 7-day deletion, every read audited); a board
+  member must never learn of units outside their scope; reports run slow at 1,000 students until 0030 measures them.
+- **Release split:** ST-16.0, 16.1, 16.2, 16.5 and 16.6 are v0.2.0; ST-16.3, 16.4, 16.7 to 16.11 are v0.2.x.
 
 ## Objective
 
 The treasurer, principal and foundation board see balances and movements per student, class, unit and foundation,
 prove that recorded savings are covered by cash and bank, and the principal gets a weekly report of the signals of
 fraud named in 0001/R15. Every figure equals the ledger. Success: at the Pilot, the monthly reconciliation summary
-shows zero unexplained difference (PRD success measure) and every report exports to Excel and PDF.
+shows zero unexplained difference (PRD success measure), and from v0.2.x every report exports to Excel and PDF.
 
 ## Evidence and assumptions
 
@@ -44,13 +63,13 @@ shows zero unexplained difference (PRD success measure) and every report exports
 
 Reports
 
-- FR-001: When a user requests a student statement for a savings account and a period, the system shall return the opening balance, totals per movement kind, the closing balance, and the movement lines with a running balance, ordered by posting date, then journal time, then `id`.
+- FR-001: When a user requests a student statement for a savings account and a period, the system shall return the opening balance, totals per movement kind (including an opening balance imported at go-live by 0016, as kind `opening_balance`), the closing balance, and the movement lines with a running balance, ordered by posting date, then journal time, then `id`.
 - FR-002: When a user requests a class group report for a period, the system shall return one row per student enrolled in the class group during the period with opening, deposits, deductions, withdrawals, net corrections and closing, and the class totals on every page, ordered by student name, then `accountId`.
 - FR-003: When a user requests the unit report for a period, the system shall return one row per class group with the same figures, and the unit totals on every page, ordered by grade level, class group name, then `classGroupId`.
-- FR-004: When a foundation board member requests the foundation report with `X-Foundation-ID`, a period and common `asOfDate` (default period end), the system shall show one coverage row per permitted unit. For each unit show the latest lock on or before the requested date, the effective period and whether the requested coverage is complete, partial or unavailable. Sum only included amounts through each unit’s actual lock, and label mixed-date, incomplete or omitted-unit totals as partial. Return equivalent coverage in JSON, PDF and Excel. Never disclose the names, IDs, counts or balances of units outside the board member’s scope.
+- FR-004: (Release v0.2.x) When a foundation board member requests the foundation report with `X-Foundation-ID`, a period and common `asOfDate` (default period end), the system shall show one coverage row per permitted unit. For each unit show the latest lock on or before the requested date, the effective period and whether the requested coverage is complete, partial or unavailable. Sum only included amounts through each unit’s actual lock, and label mixed-date, incomplete or omitted-unit totals as partial. Return equivalent coverage in JSON, PDF and Excel. Never disclose the names, IDs, counts or balances of units outside the board member’s scope.
 
 - FR-005: If a period starts after it ends, spans more than 366 days, or ends after today in Asia/Jakarta, then the system shall refuse it with `period-invalid`.
-- FR-006: When a user lists dormant accounts, the system shall return active accounts with no movement for at least the given number of days (default from `finance.dormant_after_days`), with balance and last movement date, ordered by last movement date, then `accountId`.
+- FR-006: (Release v0.2.x) When a user lists dormant accounts, the system shall return active accounts with no movement for at least the given number of days (default from `finance.dormant_after_days`), with balance and last movement date, ordered by last movement date, then `accountId`.
 
 Reconciliation
 
@@ -59,15 +78,15 @@ Reconciliation
 
 Weekly report
 
-- FR-009: Every Monday at 05:00 Asia/Jakarta, the system shall generate for each unit with Savings active a report of the previous Monday to Sunday, listing per staff member: reversals requested (count and amount), deposit corrections (count, amount up, amount down), handovers disputed as holder and as counter, late handovers, handover and day close differences (shortages and surpluses, count and amount), PIN failures as desk staff, and declined or expired deductions as requester (was 0001/R15).
-- FR-010: When a weekly report is generated, the system shall store it unchanged and publish `finance.weekly_report_ready`.
-- FR-011: When the principal lists or opens weekly reports, the system shall return them newest first, and an opened report as JSON or `application/pdf`.
+- FR-009: (Release v0.2.x) When the nightly step `finance.weekly_report` of 0002's `reconcile` job runs on a Monday (00:30 Asia/Jakarta), the system shall generate for each unit with Savings active a report of the previous Monday to Sunday, listing per staff member: reversals requested (count and amount), deposit corrections (count, amount up, amount down), handovers disputed as holder and as counter, late handovers, handover and day close differences (shortages and surpluses, count and amount), PIN failures as desk staff, and declined or expired deductions as requester (was 0001/R15).
+- FR-010: (Release v0.2.x) When a weekly report is generated, the system shall store it unchanged and publish `finance.weekly_report_ready`.
+- FR-011: (Release v0.2.x) When the principal lists or opens weekly reports, the system shall return them newest first, and an opened report as JSON or `application/pdf`.
 
 Export
 
-- FR-012: When a user asks to export a unit-scoped report as `xlsx` or `pdf`, the system shall create an export job, return `202` with the job, and when the job succeeds offer a result URL valid for 15 minutes.
-- FR-013: If a user has 3 export jobs `queued` or `running`, then the system shall refuse a new one with `rate-limited`.
-- FR-014: When a generated report copy reaches seven days, the system shall delete the copy and stop returning its download link. Source journals, locked closes, signed source evidence and classed privacy proof shall remain subject to 0009’s schedule and any hold. When a report copy becomes required evidence, preserve a restricted archive copy with an evidence reference before deleting the delivery copy.
+- FR-012: (Release v0.2.x) When a user asks to export a unit-scoped report as `xlsx` or `pdf`, the system shall create an export job record, run it as a worker task, return `202` with the job, and when the job succeeds offer a result URL valid for 15 minutes.
+- FR-013: (Release v0.2.x) If a user has 3 export jobs `queued` or `running`, then the system shall refuse a new one with `rate-limited`.
+- FR-014: (Release v0.2.x) When the nightly step `finance.report_export_cleanup` of 0002's `reconcile` job finds a generated report copy seven days old or older, the system shall delete the copy and stop returning its download link. Source journals, locked closes, signed source evidence and classed privacy proof shall remain subject to 0009’s schedule and any hold. When a report copy becomes required evidence, preserve a restricted archive copy with an evidence reference before deleting the delivery copy.
 
 - FR-015: When a homeroom teacher requests a student statement or class report, the system shall serve only students and class groups of their own class; any other is `404 not-found`.
 - FR-016: When a report containing student names or balances is read or exported, the system shall record a sensitive-read audit entry with the report kind and parameters, without names.
@@ -76,7 +95,7 @@ Export
 ## Business Rules
 
 - BR-001: Every report figure is computed from posted journals of 0011; a report total equals the sum of the ledger balances or postings it summarises, to the rupiah.
-- BR-002: For every row and total: closing = opening + deposits − deductions − withdrawals + net corrections, where net corrections is the signed sum of deposit corrections (0012) and reversals (0011), and from v0.5.0 − payouts (0029).
+- BR-002: For every row and total: closing = opening + opening balances imported + deposits − deductions − withdrawals + net corrections, where opening balances imported are 0016's `finance.migration` journals, net corrections is the signed sum of deposit corrections (0001, including those requested from a disputed handover in 0012) and other reversals (0011), and from v0.5.0 − payouts (0029).
 - BR-003: The foundation report and every foundation-scoped read never write and return only units the member may read; a unit outside the foundation or the member's memberships is absent, not an error.
 - BR-004: A stored weekly report is never changed or deleted.
 - BR-005: Staff cash in the reconciliation summary is a total for the unit, only for locked dates, so a treasurer cannot read one staff member's balance before a handover count (0012/BR-002).
@@ -85,14 +104,15 @@ Export
 ## Quality Requirements
 
 - NFR-001: Synchronous PDFs (weekly report, foundation report) render in at most 2 seconds at p95 (set by: conventions.md).
-- NFR-002: Student statement, class, unit, dormant and reconciliation reads at p95 for a unit of 1,000 students and one year of movements: threshold: unset (Open Questions; measured by spec 0030).
-- NFR-003: An export job for a unit report of one year finishes within: threshold: unset (Open Questions).
-- NFR-004: The weekly report of the previous week is available by Monday 07:00 Asia/Jakarta (set by: this spec, so it is ready before the school day; confirm with the Pilot).
+- NFR-002: Student statement, class, unit, dormant and reconciliation reads at p95 for a unit of 1,000 students and one year of movements: threshold: unset (OQ-1; set by spec 0030). Measurement: on staging with the Pilot's largest unit and one synthetic year, p95 of each read recorded in the release notes (ST-16.5); no pass or fail until the threshold is set.
+- NFR-003: An export job for a unit report of one year finishes within: threshold: unset (OQ-1). Measurement: the same data, ten exports per format, the slowest recorded in the release notes (ST-16.10).
+- NFR-004: The weekly report of the previous week is available by Monday 07:00 Asia/Jakarta (set by: this spec, so it is ready before the school day; the step starts at 00:30).
 - NFR-005: Export result URLs expire 15 minutes after issue (set by: conventions.md) and files are deleted after 7 days (set by: this spec, to limit copies of children's data).
+- NFR-006: The report and reconciliation screens work at 360 CSS pixels wide without horizontal page scroll (set by: ROADMAP case C12; width as in 0012/NFR-004).
 
 ## User Experience
 
-- UX-001: Every report screen has a period picker defaulting to the current month, shows figures in rupiah format `Rp1.250.000`, and offers "Unduh Excel" and "Unduh PDF".
+- UX-001: Every report screen has a period picker defaulting to the current month and shows figures in rupiah format `Rp1.250.000`; from v0.2.x it also offers "Unduh Excel" and "Unduh PDF".
 - UX-002: An export shows "Sedang disiapkan…" with progress, then "Unduh" while the link is valid, and "Tautan kedaluwarsa, minta lagi" after 15 minutes.
 - UX-003: The reconciliation screen shows a green "Seimbang" when the difference is 0 and a red "Ada selisih Rp…" otherwise, with the date it is as of.
 - UX-004: The weekly report lists staff with any non-zero signal first, sorted by the number of signals, and explains each column in plain Indonesian.
@@ -127,11 +147,12 @@ Paths are relative to `/api/v1/finance`. Shared schemas (`Id`, `Date`, `Instant`
 | -------------------------------- | -------- | --------- | ------ | ---------------- | --------- | ---------------- |
 | `finance.report.read`            | —        | yes       | —      | own class        | yes       | yes (read)       |
 | `finance.foundation_report.read` | —        | —         | —      | —                | —         | yes              |
-| `finance.report.export`          | —        | yes       | —      | own class        | yes       | —                |
+| `finance.report.export`          | —        | yes       | —      | —                | yes       | —                |
 | `finance.reconciliation.read`    | —        | yes       | —      | —                | yes       | yes (read)       |
 | `finance.weekly_report.read`     | —        | —         | —      | —                | yes       | —                |
 
-The board exports only the foundation report (synchronously); its read-only scope cannot create a job record.
+The board exports only the foundation report (synchronously); its read-only scope cannot create a job record. A
+homeroom teacher reads their class on screen and does not export. This table mirrors the 0005 matrix.
 
 Query parameters (lists also take `limit`, `cursor`):
 
@@ -163,9 +184,14 @@ components:
           correctionNetAmount,
           closingBalance,
         ]
-      description: closing = opening + deposits − deductions − withdrawals + net corrections (BR-002).
+      description: closing = opening + opening import + deposits − deductions − withdrawals + net corrections (BR-002).
       properties:
         openingBalance: { $ref: "#/components/schemas/Rupiah" }
+        openingImportAmount:
+          {
+            $ref: "#/components/schemas/Rupiah",
+            description: Opening balances imported at go-live (0016); absent when none.,
+          }
         depositAmount: { $ref: "#/components/schemas/Rupiah" }
         deductionAmount: { $ref: "#/components/schemas/Rupiah" }
         withdrawalAmount: { $ref: "#/components/schemas/Rupiah" }
@@ -191,7 +217,8 @@ components:
         postingDate: { $ref: "#/components/schemas/Date" }
         kind:
           type: string
-          enum: [deposit, deposit_correction, deduction, withdrawal, reversal, payout]
+          enum:
+            [opening_balance, deposit, deposit_correction, deduction, withdrawal, reversal, payout]
           description: Clients show an unknown kind as "lainnya".
         amount:
           { $ref: "#/components/schemas/SignedRupiah", description: Positive raises the balance. }
@@ -511,23 +538,25 @@ storage prefix; the Excel file has one sheet per table with rupiah as integers i
 
 ### Jobs (Asia/Jakarta)
 
-| Job                             | Schedule              | Does                                                                              |
-| ------------------------------- | --------------------- | --------------------------------------------------------------------------------- |
-| `finance.weekly_report`         | Monday 05:00          | FR-009, FR-010 for every unit with Savings active; skips a unit whose week exists |
-| `finance.report_export`         | On demand (job queue) | FR-012; retries a failure twice, then `failed` with `errorCode`                   |
-| `finance.report_export_cleanup` | Daily 02:00           | FR-014: deletes delivery copies older than 7 days and sets `deleted_at`           |
+| Work                            | Runs as                                                     | Does                                                                              |
+| ------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `finance.weekly_report`         | Nightly step of 0002's `reconcile` job, Mondays only, 00:30 | FR-009, FR-010 for every unit with Savings active; skips a unit whose week exists |
+| `finance.report_export`         | Worker task, on demand                                      | FR-012; retries a failure twice, then `failed` with `errorCode`                   |
+| `finance.report_export_cleanup` | Nightly step of 0002's `reconcile` job, 00:30               | FR-014: deletes delivery copies older than 7 days and sets `deleted_at`           |
+
+Steps register with `job.NightlyStep`; 0002 runs exactly three scheduler jobs, and this spec adds none.
 
 ### Weekly signals
 
-| Signal                          | Source                                                                                |
-| ------------------------------- | ------------------------------------------------------------------------------------- |
-| Reversals                       | Reversal journals of 0011 dated in the week, by requesting staff member               |
-| Corrections                     | `handover_correction` rows (0012), by `created_by`                                    |
-| Disputed as holder / as counter | `handover_count` rows that differed from expected (0012), by holder / by `counted_by` |
-| Late handovers                  | `day_close_custody` rows (0012) of day closes locked in the week, by holder           |
-| Shortages, surpluses            | `cash_difference` rows (0012), by holder (shortage) or by source creator (surplus)    |
-| PIN failures                    | `pin_failure` rows (0013), by `desk_staff_id`                                         |
-| Declined or expired deductions  | `debit_request` rows of kind deduction decided in the week (0013), by `requested_by`  |
+| Signal                          | Source                                                                                                   |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Reversals                       | Reversal journals of 0011 dated in the week, by requesting staff member                                  |
+| Corrections                     | `deposit_correction` rows (0001) approved in the week, by `requested_by`                                 |
+| Disputed as holder / as counter | `handover_count` rows that differed from expected (0012), by holder / by `counted_by`                    |
+| Late handovers                  | `day_close_custody` rows (0012) of day closes locked in the week, by holder                              |
+| Shortages, surpluses            | `cash_difference` rows (0012), by holder (shortage) or by source creator (surplus)                       |
+| PIN failures                    | `pin_failure` rows (0013), by `desk_staff_id`                                                            |
+| Declined or expired deductions  | `debit_request` rows of kind deduction decided in the week (0013), by `requested_by`; 0 until 0013 ships |
 
 ## Threat model
 
@@ -551,7 +580,8 @@ Actors: treasurer, principal, homeroom teacher, foundation board; an outsider ho
 ### AC-001: C11 reports: student statement equals the ledger
 
 Covers: FR-001, BR-001, BR-002
-Given an account with opening Rp50.000, deposits Rp30.000, a deduction Rp25.000, a withdrawal Rp10.000 and a downward
+Given an account with opening Rp50.000, deposits Rp30.000, a deduction Rp25.000, a withdrawal Rp10.000 (the last two
+posted to the ledger directly by the test, with sources `finance.deduction` and `finance.withdrawal`) and a downward
 correction Rp5.000 in January 2027, when the treasurer requests the statement for January, then totals are opening
 50000, deposits 30000, deductions 25000, withdrawals 10000, net corrections −5000, closing 40000, the closing equals the
 ledger balance on 31 January, and the lines' running balances end at 40000.
@@ -618,7 +648,7 @@ cash is a single total; given no locked day exists, then `409 no-closed-day`.
 
 Covers: FR-009, FR-010, NFR-004
 Given a week with 2 reversals by staff X, 1 correction and 1 disputed handover by teacher T, a late handover by T, and
-3 PIN failures at teller TL, when the Monday 05:00 job runs, then by 07:00 one report exists with those counts on X, T
+3 PIN failures at teller TL, when the Monday 00:30 nightly step runs, then by 07:00 one report exists with those counts on X, T
 and TL, and `finance.weekly_report_ready` is in the outbox.
 
 ### AC-012: C8 notice: principal is told
@@ -637,7 +667,7 @@ lists weekly reports, then `403 forbidden` and the menu hides them.
 
 Covers: BR-004
 Given a stored weekly report, when the application role runs `UPDATE` or `DELETE` on it, then the database refuses it;
-when the job reruns for the same week, then no second row is created.
+when the step reruns for the same week, then no second row is created.
 
 ### AC-015: C11 reports: export job end to end
 
@@ -661,7 +691,7 @@ when they repeat a request with the same `Idempotency-Key`, then the same job re
 ### AC-018: C7 audit: exported files are deleted after 7 days
 
 Covers: FR-014
-Given a file created 8 days ago, when the cleanup job runs, then the object is gone from storage and the job record has
+Given a file created 8 days ago, when the nightly cleanup step runs, then the object is gone from storage and the job record has
 `deleted_at`, its source and any held archive copy remain, and a later `getFinanceJob` has no `resultUrl`.
 
 ### AC-019: C3 permission: homeroom teacher reads only their class
@@ -673,14 +703,14 @@ student's statement, then `404 not-found`.
 ### AC-020: C7 audit: report reads are logged without names
 
 Covers: FR-016, BR-006
-Given a class report read and an export, when they complete, then each has one sensitive-read audit entry with the
+Given a class report read (and, from v0.2.x, an export), when it completes, then it has one sensitive-read audit entry with the
 report kind and parameters and no student name; no report schema or file contains NISN, NIK, guardian contact data or
 a PIN.
 
 ### AC-021: C9 entitlement: lapsed module still reports
 
 Covers: FR-017
-Given `finance` lapsed, when the treasurer requests the unit report and an export, then both succeed; given `finance`
+Given `finance` lapsed, when the treasurer requests the unit report (and, from v0.2.x, an export), then it succeeds; given `finance`
 off, then `403 module-not-active` and the reports menu is hidden.
 
 ### AC-022: C11 reports: a class change splits movements
@@ -691,50 +721,62 @@ Given student S moved from 7A to 7B on 15 January, when January reports are requ
 
 ### AC-023: C12 usability: report screens
 
-Covers: NFR-002, NFR-003
-Given a 360 × 640 viewport and the Pilot's largest unit with synthetic data for one year, when the report, export and
+Covers: NFR-006
+Screen behaviour: UX-001, UX-003
+Given a 360 × 640 viewport and the Pilot's largest unit with synthetic data for one year, when the report and
 reconciliation screens render, then nothing scrolls horizontally, tables scroll inside their own container with
-headers read by a screen reader, and the p95 read and export times are recorded for the threshold decision.
-Screen behaviour: UX-001, UX-002, UX-003, UX-004
+headers read by a screen reader, and figures show as `Rp1.250.000`.
 
 ### AC-024: C11 reports: mixed closing dates and omitted units are visible
 
 Covers: FR-004, FR-007
 Given one readable unit locked through the requested date, another locked earlier, and a third with no lock, when the board exports any of the three formats, then each permitted unit’s coverage is labelled with actual dates or reason. The partial total includes only attributable locked coverage and the unavailable row shows no money. An unreadable unit reveals neither identity nor figures, and the report remains marked scope-limited.
 
+### AC-025: C11 reports: opening balance imported at go-live
+
+Covers: FR-001, BR-002
+Given an account whose opening balance Rp120.000 was imported by 0016 on 6 January 2027 and a deposit Rp10.000 on
+7 January, when the treasurer requests the January statement, then the first line has kind `opening_balance` and
+amount 120000, `openingImportAmount` is 120000, opening is 0, closing is 130000 and equals the ledger balance; the
+unit report's totals include the same 120000.
+
 ## Stories
 
-| Story   | Title                                                                                                | Delivers                               | Depends on                          | Size |
-| ------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------- | ----------------------------------- | ---- |
-| ST-16.0 | Contract: report, reconciliation, weekly report and export operations (501 stubs, generated clients) | Contract                               | 0012 ST-14.0                        | S    |
-| ST-16.1 | Backend: student, class, unit and foundation reports                                                 | AC-001–AC-007, AC-019, AC-022, AC-024  | ST-16.0, 0011 postings              | L    |
-| ST-16.2 | Backend: reconciliation summary and dormant accounts                                                 | AC-008–AC-010                          | ST-16.0, 0012 ST-14.3               | M    |
-| ST-16.3 | Backend: weekly report job                                                                           | AC-011–AC-014                          | ST-16.0, 0012 ST-14.1, 0013 ST-15.3 | M    |
-| ST-16.4 | Backend: export jobs, cleanup, audit and entitlement                                                 | AC-015–AC-018, AC-020, AC-021          | ST-16.1                             | M    |
-| ST-16.5 | Web: report screens with period picker and exports                                                   | AC-002, AC-015, AC-023, UX-001, UX-002 | ST-16.0                             | L    |
-| ST-16.6 | Web: reconciliation, dormant accounts and weekly report screens                                      | AC-009, AC-013, UX-003, UX-004         | ST-16.0                             | M    |
-| ST-16.7 | Web: foundation board report                                                                         | AC-004, AC-005, AC-024                 | ST-16.0                             | S    |
+| Story    | Title                                                                                                | Delivers                                                               | Depends on                          | Release | Size |
+| -------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------- | ------- | ---- |
+| ST-16.0  | Contract: report, reconciliation, weekly report and export operations (501 stubs, generated clients) | Contract                                                               | 0012 ST-14.0                        | v0.2.0  | S    |
+| ST-16.1  | Backend: student, class and unit reports, read audit and entitlement                                 | AC-001, AC-002, AC-003, AC-007, AC-019, AC-020, AC-021, AC-022, AC-025 | ST-16.0, 0011 ST-11.5               | v0.2.0  | L    |
+| ST-16.2  | Backend: reconciliation summary                                                                      | AC-009, AC-010                                                         | ST-16.0, 0012 ST-14.3               | v0.2.0  | M    |
+| ST-16.3  | Backend: weekly report nightly step                                                                  | AC-011–AC-014                                                          | ST-16.0, 0012 ST-14.1, 0013 ST-15.3 | v0.2.x  | M    |
+| ST-16.4  | Backend: export worker task, cleanup step, export audit and entitlement                              | AC-015–AC-018, AC-020, AC-021                                          | ST-16.1                             | v0.2.x  | M    |
+| ST-16.5  | Web: report screens with period picker; read timings on staging                                      | AC-002, AC-023, UX-001, NFR-002 measurement                            | ST-16.0                             | v0.2.0  | L    |
+| ST-16.6  | Web: reconciliation screen                                                                           | AC-009, UX-003                                                         | ST-16.0                             | v0.2.0  | M    |
+| ST-16.7  | Web: foundation board report                                                                         | AC-004, AC-005, AC-024                                                 | ST-16.0, ST-16.8                    | v0.2.x  | S    |
+| ST-16.8  | Backend: foundation report                                                                           | AC-004, AC-005, AC-006, AC-024                                         | ST-16.1                             | v0.2.x  | M    |
+| ST-16.9  | Backend: dormant accounts                                                                            | AC-008                                                                 | ST-16.1                             | v0.2.x  | S    |
+| ST-16.10 | Web: exports with progress and expiry; export timings on staging                                     | AC-015, UX-002, NFR-003 measurement                                    | ST-16.5                             | v0.2.x  | M    |
+| ST-16.11 | Web: dormant accounts and weekly report screens                                                      | AC-008, AC-013, UX-004                                                 | ST-16.6                             | v0.2.x  | M    |
 
 ## Rollout
 
 - Flag `finance.savings_reports`; entitlement `finance` (reads stay available when lapsed).
-- The weekly job starts the Monday after the first unit's go-live; the first report covers the first full week.
+- The weekly step starts the Monday after the first unit's go-live in v0.2.x; the first report covers the first full
+  week after that release.
 - Development → staging (synthetic year of data for timings) → production. Roll back: flag off; stored reports remain.
 
 ## Open Questions
 
-- [NON-BLOCKING] Report and export time budgets (NFR-002, NFR-003). Default assumed: measured on staging now, set by
-  spec 0030 before v0.5.0.
-- [NON-BLOCKING] Does the principal want the weekly report built literally from the audit log? Default assumed: from
-  finance records written in the same transaction as each audit entry (same figures).
-- [NON-BLOCKING] Should the foundation board also receive the weekly report? Default assumed: no; principal only
+- OQ-1: [NON-BLOCKING] Report and export time budgets (NFR-002, NFR-003). Default assumed: measured on staging now
+  (ST-16.5, ST-16.10), set by spec 0030 before v0.5.0.
+- OQ-2: [NON-BLOCKING] Does the principal want the weekly report built literally from the audit log? Default assumed:
+  from finance records written in the same transaction as each audit entry (same figures).
+- OQ-3: [NON-BLOCKING] Should the foundation board also receive the weekly report? Default assumed: no; principal only
   (0001/R15).
-- [NON-BLOCKING] Dormancy threshold at the Pilot. Default assumed: 180 days.
-- [NON-BLOCKING] Is Monday 07:00 WIB early enough for the weekly report? Default assumed: yes.
-
-- [NON-BLOCKING] Confirm the retention trigger and authorised custodian for signed close proof and exported evidence under 0009. A future foundation finance release owns a consolidated statutory custody statement.
-
-- [NON-BLOCKING] Release v0.3.0, for 0021. The exit financial report history contracts are built with spec 0021.
+- OQ-4: [NON-BLOCKING] Dormancy threshold at the Pilot. Default assumed: 180 days.
+- OQ-5: [NON-BLOCKING] Is a weekly report ready from about 01:00 on Monday early enough? Default assumed: yes.
+- OQ-6: [NON-BLOCKING] Confirm the retention trigger and authorised custodian for signed close proof and exported
+  evidence under 0009. A future foundation finance release owns a consolidated statutory custody statement.
+- OQ-7: [NON-BLOCKING] Release v0.3.0, for 0021. The exit financial report history contracts are built with spec 0021.
 
 ## Changes
 
@@ -747,3 +789,11 @@ Given one readable unit locked through the requested date, another locked earlie
 - 5 December 2026: declared full data layouts (ledger posting date and report index alignment).
 
 - 6 December 2026: declared contracts requested by later specs (0021).
+
+- 2026-12-07: [ADR 0020](../adrs/0020-cut-the-pilot-scope-and-settle-spec-conflicts.md) Corrections: net corrections come from 0001's deposit corrections, including those requested from a disputed handover; the weekly signal reads `deposit_correction` by requester (BR-002, Weekly signals).
+- 2026-12-07: ADR 0020 Opening balances: opening balances imported by 0016 shown as kind `opening_balance` and `openingImportAmount` (FR-001, BR-002, AC-025).
+- 2026-12-07: permission grants match 0005: no export for the homeroom teacher or the board.
+- 2026-12-07: no scheduler jobs of its own: the weekly report and export cleanup are nightly steps of 0002's `reconcile` job, and the export runs as a worker task (FR-009, FR-012, FR-014).
+- 2026-12-07: the measurement in AC-023 moved into NFR-002 and NFR-003; AC-023 now covers the new NFR-006.
+- 2026-12-07: release split: reports and reconciliation in v0.2.0; foundation report, dormant accounts, weekly report and exports in v0.2.x (new stories ST-16.8 to ST-16.11); 0013 moves to Integrates with; Summary for approval and numbered open questions added.
+- 2026-12-07: the steps are named `finance.weekly_report` and `finance.report_export_cleanup`, the one naming form of 0002's step table.

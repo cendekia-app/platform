@@ -6,8 +6,32 @@ Lane: 3
 Release: v0.1.0
 Epics: EP-06
 Modules: roster, people, apps/frontend/web
-Depends on: 0003, 0004, 0005, 0006, 0009, 0010, 0015
-Updated: 2026-12-05
+Depends on: 0003 (staff accounts), 0004 (units, foundation tree), 0005 (permissions, relations), 0006 (`core` entitlement guard)
+Integrates with: 0008 (import functions), 0009 (audit, sensitive reads, consent), 0010 (`people.nis` series and `people.nis_auto_number` setting), 0013 (consumes the leaving events), 0015 (PIN lock notice)
+Updated: 2026-12-07
+
+## Summary for approval
+
+- **Decides:** each unit keeps its school years and semesters, grade levels, class groups with dated homeroom
+  teachers, and which student is in which class group on any day. Students carry a status history (active,
+  transferred out, graduated, withdrawn, reinstated by the principal only); guardians are one identity across the
+  foundation's units, with at most one primary guardian per student; staff carry positions with dates. Guardians, who
+  have no login in the Pilot, approve money at the teller desk with a six-digit PIN that locks for 30 minutes after five
+  wrong tries and is reset only in person. NIK is masked unless a principal reveals it, and every sensitive read is
+  recorded. Leaving a school publishes events that finance consumes (0013).
+- **Leaves to later releases:** transfer offers between units of the foundation (FR-029 offer part, FR-031, FR-032,
+  the incoming-transfer operations, ST-06.21: v0.3.0, not part of Pilot approval; in the Pilot the destination unit
+  records the student as a new admission `transfer_within_foundation`); the foundation student cap (FR-027, ST-06.22,
+  v0.3.0 with 0006's quota); year rollover (0028, v0.5.0); guardian sign-in (0025, v0.4.0); the roster and people
+  contracts listed under Later-release module contracts.
+- **Assumed defaults a reviewer may strike:** OQ-1 20 matches per hour, 60-second event latency, 30-day offer expiry;
+  OQ-2 NISN optional at every level; OQ-3 the PIN hashing implementation becomes a direct dependency with ST-06.8;
+  OQ-4 reinstatement not time-limited; OQ-5 the position list with `other`; OQ-6 manual identifier checks with issuer
+  samples.
+- **Risks:** a guardian PIN watched at the desk (masked entry, lockout, notice to operators); duplicate guardians when
+  parents share phones (only NIK identifies a guardian); children's data in an operator's hands (masked NIK, sensitive
+  reads recorded, isolation tests per table).
+- **Release split:** every story is v0.1.0 except ST-06.21 (transfer offers) and ST-06.22 (student cap), both v0.3.0.
 
 ## Objective
 
@@ -109,18 +133,18 @@ audit log.
 - FR-025: If a possible duplicate exists, then the system shall refuse with `possible-duplicate` listing up to five candidate IDs: another student of the unit with the same normalized name and birth date, unless `acknowledgePossibleDuplicate` is set.
 - FR-026: When a student is created without NIS and the unit setting `people.nis_auto_number` is on, the system shall
   assign the next number of series `people.nis` in the same transaction.
-- FR-027: If the student cap would be exceeded, then the system shall refuse with `student-quota-exceeded`: creating, accepting a transfer for or reinstating a student beyond the foundation's active-student cap from `entitlement`.
+- FR-027: (Release v0.3.0, with 0006's student quota; not part of Pilot approval) If the student cap would be exceeded, then the system shall refuse with `student-quota-exceeded`: creating, accepting a transfer for or reinstating a student beyond the foundation's active-student cap from `entitlement`.
 - FR-028: When an operator edits an active student with a current version, the system shall save the changed fields,
   increment `version` and audit old → new.
 - FR-029: When an operator transfers an active student out with a date and destination, the system shall set
-  `transferred_out`, append a status entry, publish `people.student_transferred` and, for another unit of the same
-  foundation, create a pending transfer offer for it (was 0002/R7).
+  `transferred_out`, append a status entry, publish `people.student_transferred` and, from Release v0.3.0, for another
+  unit of the same foundation, create a pending transfer offer for it (was 0002/R7).
 - FR-030: If the destination unit is the student's own unit or outside the foundation, then the system shall refuse
   with `destination-unit-invalid`.
-- FR-031: When the destination unit accepts a pending offer, the system shall create an active student there from the
+- FR-031: (Release v0.3.0, not part of Pilot approval) When the destination unit accepts a pending offer, the system shall create an active student there from the
   snapshot with a `transferred_in` entry, link the same guardians with the same relationship and primary flag, mark the
   offer `accepted`, delete its snapshot and publish `people.student_created` and `people.student_transferred` (`in`).
-- FR-032: When the destination declines a pending offer, or 30 days pass after creation, the system shall mark it
+- FR-032: (Release v0.3.0, not part of Pilot approval) When the destination declines a pending offer, or 30 days pass after creation, the system shall mark it
   `declined` or `expired` and delete its snapshot.
 - FR-033: When a student comes from a school outside the foundation, the system shall record the origin school name and
   optional NPSN with the `transferred_in` entry.
@@ -315,6 +339,8 @@ Base path `/api/v1/people`.
 | `createStaffAssignment`    | `POST /staff-assignments`                       | `people.staff_assignment.create`  | key      | 201     | `assignment-exists`, `match-token-invalid`                                          | FR-054, FR-055         |
 | `updateStaffAssignment`    | `PATCH /staff-assignments/{assignmentId}`       | `people.staff_assignment.update`  | If-Match | 200     | `assignment-exists`, `assignment-ended`                                             | FR-055                 |
 | `endStaffAssignment`       | `POST /staff-assignments/{assignmentId}/end`    | `people.staff_assignment.end`     | If-Match | 200     | `assignment-ended`                                                                  | FR-055                 |
+
+The four incoming-transfer operations are Release v0.3.0 (transfer offers) and not part of Pilot approval.
 
 Orders (all end with `id`): students, guardians, staff `nameKey`; status history `effectiveOn` desc, `createdAt`
 desc; incoming transfers `createdAt` desc; student guardians `isPrimary` desc, `startedAt`. Filters:
@@ -1009,7 +1035,7 @@ Payloads carry IDs only. Consumers record each handled event once (inbox).
 
 | Event                           | Published when                            | Payload                  | Consumers                                                      |
 | ------------------------------- | ----------------------------------------- | ------------------------ | -------------------------------------------------------------- |
-| `people.student_created`        | Created, imported or accepted by transfer | `StudentCreatedV1`       | finance (0012, 0013), search (0027)                            |
+| `people.student_created`        | Created, imported or accepted by transfer | `StudentCreatedV1`       | search (0027)                                                  |
 | `people.student_transferred`    | Transfer out; transfer in accepted        | `StudentTransferredV1`   | roster (FR-018), finance (0013, 0029)                          |
 | `people.student_status_changed` | Graduated, withdrawn, reinstated          | `StudentStatusChangedV1` | roster (FR-018, FR-019), finance (0013, 0029)                  |
 | `people.guardian_linked`        | Link created or primary moved             | `GuardianLinkChangedV1`  | none in the Pilot                                              |
@@ -1017,94 +1043,95 @@ Payloads carry IDs only. Consumers record each handled event once (inbox).
 | `people.guardian_pin_locked`    | FR-049                                    | `GuardianPinLockedV1`    | notify (0015: unit operators)                                  |
 | `people.guardian_pin_reset`     | FR-050                                    | `GuardianPinResetV1`     | guardian notice deferred until a guardian channel is available |
 | `people.staff_assignment_ended` | FR-055                                    | `StaffAssignmentEndedV1` | roster (FR-013), access (0005)                                 |
-| `roster.enrolment_changed`      | FR-014, FR-016–FR-019                     | `EnrolmentChangedV1`     | access (0005 cache), finance (0013)                            |
+| `roster.enrolment_changed`      | FR-014, FR-016–FR-019                     | `EnrolmentChangedV1`     | access (0005 cache), finance (0001, 0013)                      |
 | `roster.homeroom_assigned`      | FR-010, FR-013                            | `HomeroomAssignedV1`     | access (0005 relation cache), notify (0015)                    |
 
 ```yaml
 components:
   schemas:
     StudentCreatedV1:
-      required: [studentId, unitId, foundationId, admission, occurredOn]
+      required: [student_id, unit_id, foundation_id, admission, occurred_on]
       properties:
-        studentId: { format: uuid }
-        unitId: { format: uuid }
-        foundationId: { format: uuid }
+        student_id: { format: uuid }
+        unit_id: { format: uuid }
+        foundation_id: { format: uuid }
         admission: { enum: [new, transfer_in, transfer_within_foundation, import] }
-        sourceStudentId: { format: uuid } # transfer within the foundation
-        occurredOn: { format: date }
+        source_student_id: { format: uuid } # transfer within the foundation
+        occurred_on: { format: date }
     StudentTransferredV1:
-      required: [studentId, unitId, foundationId, direction, effectiveOn, statusEntryId]
+      required: [student_id, unit_id, foundation_id, direction, effective_on, status_entry_id]
       properties:
-        studentId: { format: uuid }
-        unitId: { format: uuid }
-        foundationId: { format: uuid }
+        student_id: { format: uuid }
+        unit_id: { format: uuid }
+        foundation_id: { format: uuid }
         direction: { enum: [out, in] }
-        effectiveOn: { format: date }
-        statusEntryId: { format: uuid }
-        counterpartUnitId: { format: uuid } # within the foundation
-        counterpartStudentId: { format: uuid }
+        effective_on: { format: date }
+        status_entry_id: { format: uuid }
+        counterpart_unit_id: { format: uuid } # within the foundation
+        counterpart_student_id: { format: uuid }
     StudentStatusChangedV1:
-      required: [studentId, unitId, event, fromStatus, toStatus, effectiveOn, statusEntryId]
+      required: [student_id, unit_id, event, from_status, to_status, effective_on, status_entry_id]
       properties:
-        studentId: { format: uuid }
-        unitId: { format: uuid }
+        student_id: { format: uuid }
+        unit_id: { format: uuid }
         event: { enum: [graduated, withdrawn, reinstated] }
-        fromStatus: { enum: [active, transferred_out, graduated, withdrawn] }
-        toStatus: { enum: [active, transferred_out, graduated, withdrawn] }
-        effectiveOn: { format: date }
-        statusEntryId: { format: uuid }
-        reversesEntryId: { format: uuid }
+        from_status: { enum: [active, transferred_out, graduated, withdrawn] }
+        to_status: { enum: [active, transferred_out, graduated, withdrawn] }
+        effective_on: { format: date }
+        status_entry_id: { format: uuid }
+        reverses_entry_id: { format: uuid }
     GuardianLinkChangedV1:
-      required: [linkId, guardianId, studentId, unitId, isPrimary, active]
+      required: [link_id, guardian_id, student_id, unit_id, is_primary, active]
       properties:
-        linkId: { format: uuid }
-        guardianId: { format: uuid }
-        studentId: { format: uuid }
-        unitId: { format: uuid }
-        isPrimary: { type: boolean }
+        link_id: { format: uuid }
+        guardian_id: { format: uuid }
+        student_id: { format: uuid }
+        unit_id: { format: uuid }
+        is_primary: { type: boolean }
         active: { type: boolean }
     GuardianPinLockedV1:
-      required: [guardianId, unitId, lockedUntil]
+      required: [guardian_id, unit_id, locked_until]
       properties:
         {
-          guardianId: { format: uuid },
-          unitId: { format: uuid },
-          lockedUntil: { format: date-time },
+          guardian_id: { format: uuid },
+          unit_id: { format: uuid },
+          locked_until: { format: date-time },
         }
     GuardianPinResetV1:
-      required: [guardianId, unitId, identityCheck]
+      required: [guardian_id, unit_id, identity_check]
       properties:
-        guardianId: { format: uuid }
-        unitId: { format: uuid }
-        identityCheck: { enum: [ktp, kk, known_in_person] }
+        guardian_id: { format: uuid }
+        unit_id: { format: uuid }
+        identity_check: { enum: [ktp, kk, known_in_person] }
     StaffAssignmentEndedV1:
-      required: [assignmentId, staffId, unitId, position, endsOn, activeAssignmentsLeft]
+      required: [assignment_id, staff_id, unit_id, position, ends_on, active_assignments_left]
       properties:
-        assignmentId: { format: uuid }
-        staffId: { format: uuid }
-        unitId: { format: uuid }
+        assignment_id: { format: uuid }
+        staff_id: { format: uuid }
+        unit_id: { format: uuid }
         position: { type: string, maxLength: 30 }
-        endsOn: { format: date }
-        activeAssignmentsLeft: { type: integer, format: int32, minimum: 0 }
+        ends_on: { format: date }
+        active_assignments_left: { type: integer, format: int32, minimum: 0 }
     EnrolmentChangedV1:
-      required: [enrolmentId, studentId, unitId, semesterId, change, effectiveOn]
+      required: [enrolment_id, student_id, unit_id, semester_id, change, effective_on]
       properties:
-        enrolmentId: { format: uuid }
-        studentId: { format: uuid }
-        unitId: { format: uuid }
-        semesterId: { format: uuid }
+        enrolment_id: { format: uuid }
+        student_id: { format: uuid }
+        unit_id: { format: uuid }
+        semester_id: { format: uuid }
         change: { enum: [enrolled, moved, ended, reopened] }
-        fromClassGroupId: { format: uuid }
-        toClassGroupId: { format: uuid }
-        effectiveOn: { format: date }
+        reason: { enum: [transferred_out, graduated, withdrawn, entered_in_error] } # present when change is ended
+        from_class_group_id: { format: uuid }
+        to_class_group_id: { format: uuid }
+        effective_on: { format: date }
     HomeroomAssignedV1:
-      required: [classGroupId, unitId, effectiveFrom]
+      required: [class_group_id, unit_id, effective_from]
       properties:
-        classGroupId: { format: uuid }
-        unitId: { format: uuid }
-        staffId: { format: uuid } # absent when cleared
-        previousStaffId: { format: uuid }
-        effectiveFrom: { format: date }
+        class_group_id: { format: uuid }
+        unit_id: { format: uuid }
+        staff_id: { format: uuid } # absent when cleared
+        previous_staff_id: { format: uuid }
+        effective_from: { format: date }
 ```
 
 All payload fields with `format` are strings.
@@ -1121,10 +1148,8 @@ type GuardianID value.ID
 type StaffID value.ID
 
 var (
-	ErrNotFound   = errors.New("people: not found") // absent or in another unit
-	ErrPINInvalid = errors.New("people: wrong PIN")
-	ErrPINLocked  = errors.New("people: PIN locked") // wrapped in *PINLockedError{Until time.Time}
-	ErrPINNotSet  = errors.New("people: PIN not set")
+	ErrNotFound  = errors.New("people: not found") // absent or in another unit
+	ErrPINNotSet = errors.New("people: PIN not set")
 )
 
 type StudentInfo struct {
@@ -1149,11 +1174,10 @@ type StaffInfo struct {
 	FullName  string
 	Positions []string // active in the caller's unit on the date
 }
-type Purpose string // why a PIN is checked: "finance.deduction", "finance.withdrawal"
+type Purpose string // why a PIN is checked: "finance.deduction", "finance.withdrawal"; "finance.payout" from v0.5.0 (0029)
 
-type ErrPINIncorrect struct{ AttemptsLeft int32 } // implements error
-type ErrPINLocked struct{ Until time.Time }       // implements error
-var ErrPINNotSet = errors.New("people: PIN not set")
+type ErrPINIncorrect struct{ AttemptsLeft int32 } // implements error; a wrong PIN
+type ErrPINLocked struct{ Until time.Time }       // implements error; locked until Until
 
 type Service interface {
 	Student(ctx context.Context, id StudentID) (StudentInfo, error)
@@ -1202,6 +1226,7 @@ type SemesterInfo struct {
 type Service interface {
 	ClassGroupOf(ctx context.Context, s people.StudentID, on value.Date) (ClassGroupID, error)
 	StudentsIn(ctx context.Context, c ClassGroupID, on value.Date) ([]people.StudentID, error)
+	EnrolledStudents(ctx context.Context, on value.Date) ([]people.StudentID, error) // active enrolments in the scoped unit (0001/FR-001)
 	HomeroomOf(ctx context.Context, c ClassGroupID, on value.Date) (people.StaffID, error)
 	CurrentSemester(ctx context.Context, on value.Date) (SemesterInfo, error)
 	ClassGroupsLedBy(ctx context.Context, s people.StaffID, on value.Date) ([]ClassGroupID, error)
@@ -1214,10 +1239,12 @@ type Service interface {
 
 `roster` requires `people`; `people` never requires `roster`. `access.ClassGroupsOf` (0005) answers from
 `roster.ClassGroupsLedBy`. Consumed: `org.Unit`, `org.UnitsOfFoundation` (level, foundation, FR-006, FR-030);
-`access.Can`; `audit.Record`, `audit.RecordRead`; `entitlement.Check(ctx, "core", write)`, `entitlement.StudentCap(ctx, FoundationID, on)` for quota display, and
-`entitlement.CheckStudentQuota(ctx, active, adding, on)` for admissions under the foundation lock.
+`access.Can`; `audit.Record`, `audit.RecordRead`; `entitlement.Check(ctx, "core", write)`; from v0.3.0, `entitlement.StudentCap(ctx, FoundationID, on)` for quota display
+and `entitlement.CheckStudentQuota(ctx, active, adding, on)` for admissions under the foundation lock.
 
 ### Later-release module contracts
+
+These contracts are later releases and are not part of Pilot approval.
 
 Each declaration applies starting with the indicated release and remains subject to that release’s activation and scope checks.
 
@@ -1612,7 +1639,7 @@ stateDiagram-v2
 
 Each arrow appends a status entry and publishes an event; `status` and `status_since` mirror the latest entry.
 
-### Transfer offer
+### Transfer offer (Release v0.3.0)
 
 ```mermaid
 stateDiagram-v2
@@ -1646,11 +1673,15 @@ mismatch increment, and at 5 set `locked_until = now() + 30 min`, reset the coun
 enrolment whose semester contains `d` and which is active on `d` (`active`, or `ended_on > d`). `StudentsIn` and
 `HomeroomOf` use the same rule; `HomeroomOf` breaks ties on `created_at`.
 
-### Jobs
+### Periodic work
 
-| Job                       | Schedule (Asia/Jakarta) | Does                                                           |
-| ------------------------- | ----------------------- | -------------------------------------------------------------- |
-| `people.expire_transfers` | Daily 01:00             | Marks pending offers past `expires_at` expired, nulls snapshot |
+| Step                      | When                                                | Does                                                           |
+| ------------------------- | --------------------------------------------------- | -------------------------------------------------------------- |
+| `people.expire_transfers` | Step of 0002's `reconcile` job (00:30), from v0.3.0 | Marks pending offers past `expires_at` expired, nulls snapshot |
+
+Accepting or declining an offer checks `expires_at` on read, so an offer past its expiry is refused with
+`transfer-not-pending` whether or not the step has run. PIN lockout needs no periodic work: `locked_until` is checked
+on every verification.
 
 Pepper rotation adds version n+1, makes it current and keeps old versions until every hash is rehashed or reset.
 
@@ -1831,7 +1862,7 @@ Covers: FR-026
 Given `people.nis_auto_number` is on and the last number was 2027-0041, when a student is created without NIS, then
 it gets 2027-0042, and two concurrent creates get different numbers.
 
-### AC-026: C6 limits: foundation student cap
+### AC-026: C6 limits: foundation student cap (Release v0.3.0)
 
 Covers: FR-027
 Given cap 1,000 and 1,000 active students, when an operator creates, accepts a transfer for or reinstates a student,
@@ -1847,7 +1878,7 @@ Given two operators at version 3, when the first saves, then version is 4; when 
 Covers: FR-028, FR-058
 Given an active student, when an operator changes the address and NIK, then one audit entry has actor, role, unit, `people.student.update`, target, source, the address old → new and the NIK masked.
 
-### AC-029: C1 happy path: transfer within the foundation creates an offer
+### AC-029: C1 happy path: transfer within the foundation creates an offer (Release v0.3.0)
 
 Covers: FR-029
 Given an active MI student, when the MI operator transfers them to the MTs from 2027-01-15, then the student is `transferred_out` with an entry, `people.student_transferred` (`out`) is published and the MTs sees a pending incoming transfer.
@@ -1857,18 +1888,19 @@ Given an active MI student, when the MI operator transfers them to the MTs from 
 Covers: FR-030, BR-005
 Given an active MI student, when the destination is a unit of another foundation, or the MI itself, then 422 `destination-unit-invalid` and no offer exists.
 
-### AC-031: C1 happy path: accepting keeps guardians
+### AC-031: C1 happy path: accepting keeps guardians (Release v0.3.0)
 
 Covers: FR-031, BR-005
 Given a pending offer for a student with two guardians (mother primary), when the MTs accepts it, then a new active
 MTs student with a `transferred_in` entry exists, both guardians are linked with the mother primary, the offer is
 `accepted` without snapshot, and the MI record stays read-only.
 
-### AC-032: C1 happy path: decline and expiry delete the snapshot
+### AC-032: C1 happy path: decline and expiry delete the snapshot (Release v0.3.0)
 
 Covers: FR-032
-Given two pending offers, when the MTs declines one with a reason and the job runs 30 days after the other's creation,
-then they are `declined` and `expired` with no snapshot.
+Given two pending offers, when the MTs declines one with a reason and the `people.expire_transfers` step runs 30 days
+after the other's creation, then they are `declined` and `expired` with no snapshot, and accepting the expired offer
+before the step runs returns 409 `transfer-not-pending`.
 
 ### AC-033: C1 happy path: transfer in from outside
 
@@ -2000,7 +2032,7 @@ in both staff lists and each unit sees only its own assignments.
 ### AC-056: C2 validation: duplicate position and ending
 
 Covers: FR-055
-Given Rina is `teacher` in the MTs, when the operator adds `teacher` again, then 409 `assignment-exists`; when the operator ends it on 2027-03-31, then `people.staff_assignment_ended` is published with `activeAssignmentsLeft` 0.
+Given Rina is `teacher` in the MTs, when the operator adds `teacher` again, then 409 `assignment-exists`; when the operator ends it on 2027-03-31, then `people.staff_assignment_ended` is published with `active_assignments_left` 0.
 
 ### AC-057: C4 tenancy: staff search stays in the unit
 
@@ -2042,10 +2074,9 @@ Given 20 match requests in the last hour, when the operator sends a 21st, then 4
 
 ### AC-064: C12 usability: phone, keyboard and screen reader
 
-Covers: UX-008, NFR-006
+Covers: UX-008
 Given a 360 px screen, when an operator creates a student, links a guardian and a guardian sets a PIN by keyboard and
-screen reader, then every field is labelled, errors are announced in Indonesian and nothing scrolls sideways; search
-latency is measured and reported.
+screen reader, then every field is labelled, errors are announced in Indonesian and nothing scrolls sideways.
 
 ### AC-065: C4 tenancy: identity verification stays in its unit
 
@@ -2059,33 +2090,35 @@ Given a primary guardian with a valid PIN, when privacy queries legal authority 
 
 ## Stories
 
-| Story    | Title                                                         | Delivers                                      | Depends on        | Size |
-| -------- | ------------------------------------------------------------- | --------------------------------------------- | ----------------- | ---- |
-| ST-06.0  | Contract: roster and people stubs, schemas, events            | Contract                                      | —                 | L    |
-| ST-06.1  | Backend: school years and semesters                           | AC-001–AC-005                                 | ST-06.0           | M    |
-| ST-06.2  | Backend: grade levels, class groups, homeroom history         | AC-006–AC-013                                 | ST-06.0, ST-06.5  | L    |
-| ST-06.3  | Backend: students: create, edit, search, graduate, withdraw   | AC-021–AC-028, AC-034, AC-036, AC-062, AC-065 | ST-06.0           | L    |
-| ST-06.4  | Backend: guardians linked across units                        | AC-038–AC-045, AC-063, AC-066                 | ST-06.3           | L    |
-| ST-06.5  | Backend: staff and assignments                                | AC-053–AC-057                                 | ST-06.0           | M    |
-| ST-06.6  | Backend: enrolment, class moves, class history                | AC-014–AC-020                                 | ST-06.2, ST-06.3  | L    |
-| ST-06.7  | Backend: transfers within the foundation, reinstatement       | AC-029–AC-033, AC-035                         | ST-06.4           | M    |
-| ST-06.8  | Backend: guardian PIN set, reset, verify, lockout             | AC-046–AC-052                                 | ST-06.4           | L    |
-| ST-06.9  | Backend: sensitive reads, entitlement guard, isolation suite  | AC-037, AC-058, AC-060, AC-061                | ST-06.3–ST-06.5   | M    |
-| ST-06.10 | Backend: module contracts and event consumers                 | AC-013, AC-018, AC-019                        | ST-06.6, ST-06.7  | M    |
-| ST-06.11 | Backend: generated role × operation tests                     | AC-059                                        | ST-06.0, 0005     | S    |
-| ST-06.12 | Web: school year, semester and grade level setup              | AC-001, AC-002, AC-006, AC-007                | ST-06.0           | M    |
-| ST-06.13 | Web: class groups and homeroom history                        | AC-008–AC-010, UX-006                         | ST-06.0           | M    |
-| ST-06.14 | Web: student list, search, form, duplicate warning            | AC-021–AC-024, AC-027, UX-002, UX-004         | ST-06.0           | L    |
-| ST-06.15 | Web: student detail, status changes, transfers, class history | AC-016, AC-029, AC-031, AC-034, AC-037        | ST-06.0           | L    |
-| ST-06.16 | Web: guardians, matching and linking                          | AC-038–AC-043                                 | ST-06.0           | M    |
-| ST-06.17 | Web: guardian-entry PIN screens                               | AC-046, AC-049, AC-051, UX-001, UX-007        | ST-06.0           | M    |
-| ST-06.18 | Web: staff and assignments                                    | AC-053–AC-056                                 | ST-06.0           | M    |
-| ST-06.19 | Web: homeroom class list and enrolment screens                | AC-014, AC-015, AC-020, AC-064                | ST-06.0           | M    |
-| ST-06.20 | Docs: operator guide for setup, students, guardians, PINs     | UX-001, UX-003                                | ST-06.14–ST-06.17 | S    |
+| Story    | Title                                                                                             | Delivers                                                      | Depends on                    | Release | Size |
+| -------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ----------------------------- | ------- | ---- |
+| ST-06.0  | Contract: roster and people stubs, schemas, events                                                | Contract                                                      | —                             | v0.1.0  | L    |
+| ST-06.1  | Backend: school years and semesters                                                               | AC-001–AC-005                                                 | ST-06.0                       | v0.1.0  | M    |
+| ST-06.2  | Backend: grade levels, class groups, homeroom history                                             | AC-006–AC-013                                                 | ST-06.0, ST-06.5              | v0.1.0  | L    |
+| ST-06.3  | Backend: students: create, edit, search, graduate, withdraw                                       | AC-021–AC-025, AC-027, AC-028, AC-034, AC-036, AC-062, AC-065 | ST-06.0, 0010 ST-09.2         | v0.1.0  | L    |
+| ST-06.4  | Backend: guardians linked across units                                                            | AC-038–AC-045, AC-063, AC-066                                 | ST-06.3                       | v0.1.0  | L    |
+| ST-06.5  | Backend: staff and assignments                                                                    | AC-053–AC-057                                                 | ST-06.0                       | v0.1.0  | M    |
+| ST-06.6  | Backend: enrolment, class moves, class history                                                    | AC-014–AC-020                                                 | ST-06.2, ST-06.3              | v0.1.0  | L    |
+| ST-06.7  | Backend: transfer out, transfer in from outside, reinstatement                                    | AC-030, AC-033, AC-035                                        | ST-06.4                       | v0.1.0  | M    |
+| ST-06.8  | Backend: guardian PIN set, reset, verify, lockout                                                 | AC-046–AC-052                                                 | ST-06.4                       | v0.1.0  | L    |
+| ST-06.9  | Backend: sensitive reads, entitlement guard, isolation suite                                      | AC-037, AC-058, AC-060, AC-061, NFR-006 measurement           | ST-06.3–ST-06.5, 0009 ST-08.1 | v0.1.0  | M    |
+| ST-06.10 | Backend: module contracts and event consumers                                                     | AC-013, AC-018, AC-019                                        | ST-06.6, ST-06.7              | v0.1.0  | M    |
+| ST-06.11 | Backend: generated role × operation tests                                                         | AC-059                                                        | ST-06.0, 0005                 | v0.1.0  | S    |
+| ST-06.12 | Web: school year, semester and grade level setup                                                  | AC-001, AC-002, AC-006, AC-007                                | ST-06.0                       | v0.1.0  | M    |
+| ST-06.13 | Web: class groups and homeroom history                                                            | AC-008–AC-010, UX-006                                         | ST-06.0                       | v0.1.0  | M    |
+| ST-06.14 | Web: student list, search, form, duplicate warning                                                | AC-021–AC-024, AC-027, UX-002, UX-004                         | ST-06.0                       | v0.1.0  | L    |
+| ST-06.15 | Web: student detail, status changes, transfer out, class history                                  | AC-016, AC-034, AC-037                                        | ST-06.0                       | v0.1.0  | L    |
+| ST-06.16 | Web: guardians, matching and linking                                                              | AC-038–AC-043                                                 | ST-06.0                       | v0.1.0  | M    |
+| ST-06.17 | Web: guardian-entry PIN screens                                                                   | AC-046, AC-049, AC-051, UX-001, UX-007                        | ST-06.0                       | v0.1.0  | M    |
+| ST-06.18 | Web: staff and assignments                                                                        | AC-053–AC-056                                                 | ST-06.0                       | v0.1.0  | M    |
+| ST-06.19 | Web: homeroom class list and enrolment screens                                                    | AC-014, AC-015, AC-020, AC-064                                | ST-06.0                       | v0.1.0  | M    |
+| ST-06.20 | Docs: operator guide for setup, students, guardians, PINs                                         | UX-001, UX-003                                                | ST-06.14–ST-06.17             | v0.1.0  | S    |
+| ST-06.21 | Backend and web: transfer offers between units of the foundation, incoming transfers, expiry step | AC-029, AC-031, AC-032                                        | ST-06.7                       | v0.3.0  | M    |
+| ST-06.22 | Backend: foundation student cap on admissions (with 0006 ST-05.5)                                 | AC-026                                                        | ST-06.3, 0006 ST-05.5         | v0.3.0  | S    |
 
 ## Rollout
 
-- Flags `people.guardian_pin` and `people.transfer_within_foundation`; the rest ships behind Core entitlement.
+- Flags `people.guardian_pin` and `people.transfer_within_foundation` (the second from v0.3.0); the rest ships behind Core entitlement.
 - Secrets `PEOPLE_DIGEST_KEY` and `PEOPLE_PIN_PEPPER_V1`, distinct per environment, exist before ST-06.4 and ST-06.8
   deploy.
 - Development → staging (synthetic data) → production; Pilot data arrives through 0008 after staging sign-off.
@@ -2093,16 +2126,16 @@ Given a primary guardian with a valid PIN, when privacy queries legal authority 
 
 ## Open Questions
 
-- [NON-BLOCKING] Confirm the proposed numbers: 20 matches per hour (NFR-003), 60 s event latency (NFR-004), 30-day
+- [NON-BLOCKING] OQ-1: Confirm the proposed numbers: 20 matches per hour (NFR-003), 60 s event latency (NFR-004), 30-day
   offer expiry (FR-032). Default assumed: as written.
-- [NON-BLOCKING] Is NISN required for MI and MTs? Default assumed: optional; 0008's completeness report shows gaps.
-- [NON-BLOCKING] The Argon2id implementation is an indirect dependency today; making it direct is a dependency change
+- [NON-BLOCKING] OQ-2: Is NISN required for MI and MTs? Default assumed: optional; 0008's completeness report shows gaps.
+- [NON-BLOCKING] OQ-3: The Argon2id implementation is an indirect dependency today; making it direct is a dependency change
   that needs approval. Default assumed: approved with ST-06.8.
-- [NON-BLOCKING] Should reinstatement be time-limited? Default assumed: no; each is audited and in the principal's
+- [NON-BLOCKING] OQ-4: Should reinstatement be time-limited? Default assumed: no; each is audited and in the principal's
   weekly report (0009).
-- [NON-BLOCKING] Is the `Position` list enough for the Pilot? Default assumed: `other` covers the rest.
+- [NON-BLOCKING] OQ-5: Is the `Position` list enough for the Pilot? Default assumed: `other` covers the rest.
 
-- [NON-BLOCKING] Confirm accepted manual verification evidence with issuer samples. Future intake (v0.4.0) will decide whether its defined purpose needs sixteen-digit NKK verified against the Dukcapil family card and retained as expiring evidence.
+- [NON-BLOCKING] OQ-6: Confirm accepted manual verification evidence with issuer samples. Future intake (v0.4.0) will decide whether its defined purpose needs sixteen-digit NKK verified against the Dukcapil family card and retained as expiring evidence.
 
 - [NON-BLOCKING] Release v0.3.0, for 0017. The operator staff and planned years contracts are built with spec 0017.
 - [NON-BLOCKING] Release v0.3.0, for 0018. The historical student-day counts contracts are built with spec 0018.
@@ -2126,3 +2159,12 @@ Given a primary guardian with a valid PIN, when privacy queries legal authority 
 - 5 December 2026: declared full data layouts (candidate and verification storage, unit-qualified guardian authority and explicit PIN timestamp).
 
 - 6 December 2026: declared contracts requested by later specs (0017, 0018, 0019, 0021, 0022, 0023, 0024, 0025, 0027, 0028).
+
+- 2026-12-07: Pilot cut: transfer offers between units (FR-029 offer part, FR-031, FR-032, incoming-transfer operations, AC-029, AC-031, AC-032) move to Release v0.3.0 in ST-06.21; the student cap (FR-027, AC-026) moves to v0.3.0 with 0006's quota in ST-06.22.
+- 2026-12-07: the duplicate `ErrPINLocked` and `ErrPINNotSet` declarations removed; the contract keeps `ErrPINIncorrect{AttemptsLeft}`, `ErrPINLocked{Until}` and `ErrPINNotSet`, which 0013 consumes.
+- 2026-12-07: [ADR 0020](../adrs/0020-cut-the-pilot-scope-and-settle-spec-conflicts.md) Scheduler jobs: the 01:00 transfer expiry job became a step of 0002's `reconcile` job plus a check on read.
+- 2026-12-07: ADR 0020 Testable criteria: search latency left AC-064 and became an NFR-006 measurement in ST-06.9.
+- 2026-12-07: ADR 0020 Depends on: Depends on lists 0003–0006; 0009, 0010 and 0015 moved to Integrates with (ST-06.3 names 0010 ST-09.2 for NIS numbering). ADR 0020 Event payloads: event payloads in snake_case.
+- 2026-12-07: Summary for approval and the stories' Release column added.
+- 2026-12-07: PIN `Purpose` value `finance.payout` declared for 0029 (v0.5.0).
+- 2026-12-07: `EnrolmentChangedV1` carries `reason` (the enrolment's end reason, including `entered_in_error`) when `change` is `ended`, so 0013 does not freeze an account for a wrong enrolment; `roster.EnrolledStudents` added for 0001's accounts at activation; Events consumers corrected (`student_created` has no finance consumer; `enrolment_changed` lists 0001 and 0013).

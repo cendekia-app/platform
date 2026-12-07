@@ -6,8 +6,29 @@ Lane: 3
 Release: v0.1.0
 Epics: EP-05
 Modules: entitlement, kernel/flag, kernel/app, kernel/tenancy, apps/frontend/web, apps/frontend/admin
-Depends on: 0002 (console and kernel), 0004 (org: foundations and units), 0005 (roles and the permission check), 0007 (people: the active-student count), 0009 (audit)
-Updated: 2026-12-05
+Depends on: 0002 (console and kernel, nightly steps), 0004 (org: foundations and units), 0005 (roles and the permission check)
+Integrates with: 0007 (people: the active-student count, v0.3.0), 0009 (audit), 0012 (consumes `entitlement.module_activated`), 0018 (metering and billing, v0.3.0)
+Updated: 2026-12-07
+
+## Summary for approval
+
+- **Decides:** Cendekia staff switch modules on and off per unit from the console, under a foundation agreement with
+  start and end dates. A module's state on a school day (`active`, `read_only` after it ends, `not_active` otherwise)
+  is computed from the dates at request time, with the day changing at 00:00 WIB. The API refuses every operation of a
+  module the unit lacks (`module-not-active`), a lapsed module keeps reads and refuses writes (`module-read-only`),
+  and the web app never shows a module the unit lacks. `core` covers org, people, roster and importer; platform
+  modules are never checked. Every feature flag change, even by SQL, has a history row with actor and reason.
+- **Leaves to later releases:** the student quota check and its metering (Student quota and metering section,
+  `getStudentQuota`, `listQuotaChecks`, ST-05.5: v0.3.0, not part of Pilot approval; the agreement records its quota
+  in the Pilot but nothing enforces it); prices, invoices and monthly counts (0018, v0.3.0); self-serve activation
+  (0017, v0.3.0); reminders before an activation ends; the entitlement contracts listed under Later-release module
+  contracts.
+- **Assumed defaults a reviewer may strike:** OQ-1 no grace period after an end date; OQ-2 a student in two units
+  counts once (v0.3.0); OQ-3 a 30-day warning comes with billing in v0.3.0; OQ-4 an advisory lock, not a database
+  extension, prevents overlapping activations.
+- **Risks:** a console mistake switches a school off (audited, reversible by a new activation, reads never stop); a
+  missed nightly notice step delays the activation notice but never access (BR-008).
+- **Release split:** every story is v0.1.0 except ST-05.8 (console flag screens, v0.2.x: until then console staff change flags by a reviewed SQL script, which the history trigger records, FR-018) and ST-05.5 (quota, v0.3.0).
 
 ## Objective
 
@@ -74,7 +95,9 @@ the date-boundary tests pass at 00:00 WIB, and every flag change after ST-05.3 s
 - FR-009: When a request reaches a tenant operation of a module of kind daily, pack or foundation, the system shall
   check the module's state for the request's unit before the handler runs, and shall refuse `not_active` with 403
   `module-not-active` for every method, refuse `read_only` with 403 `module-read-only` for every method other than
-  GET and HEAD, and pass `active`.
+  GET and HEAD, and pass `active`. An operation its owning spec declares a preparation operation also passes
+  `not_active` when an activation of that module and unit is recorded with `startsOn` in the future, so a unit can
+  prepare before its go-live day (0012 custody accounts, 0016 opening balances).
 - FR-010: The system shall check foundation-kind modules (`org`, `people`, `roster`, `importer`) against the key
   `core`, and shall never check platform-kind modules, so sign-in, audit, privacy, settings, documents and
   notifications keep working whatever the unit's entitlement.
@@ -83,7 +106,11 @@ the date-boundary tests pass at 00:00 WIB, and every flag change after ST-05.3 s
 - FR-012: When the web app asks for the unit's entitlements, the system shall return every module in the catalogue
   with its state today and the dates of its current activation, else its next one, else its last one. (ST-05.2)
 
-### Student quota
+### Student quota and metering (Release v0.3.0, not part of Pilot approval)
+
+In the Pilot the agreement records its student quota and the console shows it, but no admission is checked against
+it. FR-013 to FR-015, BR-007, UX-004, `getStudentQuota`, `listQuotaChecks`, AC-013, AC-014 and ST-05.5 ship in
+v0.3.0 with metering and billing (0018).
 
 - FR-013: When `people` admits students (create, reactivate, transfer in, import), the system shall refuse with `ErrQuotaExceeded` if the foundation's active count plus the number added exceeds the quota of the agreement covering today, and shall record every check with its result. (ST-05.1 C6; was 0002/R14)
 - FR-014: If the unit's `core` state is not `active` when `people` asks to admit students, then the system shall
@@ -93,7 +120,8 @@ the date-boundary tests pass at 00:00 WIB, and every flag change after ST-05.3 s
 
 ### Notices and audit
 
-- FR-016: When an activation's start date arrives, the system shall publish `entitlement.module_activated` once; when
+- FR-016: When an activation is created, the system shall publish `entitlement.activation_scheduled` in the same
+  transaction. When an activation's start date arrives, the system shall publish `entitlement.module_activated` once; when
   the day after its end date arrives and no other activation of the same module and unit covers that day, the system
   shall publish `entitlement.module_lapsed` once.
 - FR-017: When an agreement or activation is created or changed, the system shall record an audit entry in the same
@@ -124,9 +152,9 @@ the date-boundary tests pass at 00:00 WIB, and every flag change after ST-05.3 s
   dilihat dan diunduh. Hubungi tim Cendekia untuk memperpanjang." and hides its create, edit and approve actions.
 - UX-003: When any operation returns 403 `module-not-active` or `module-read-only`, the web app shows the problem's
   title, refetches the entitlements and redraws the navigation.
-- UX-004: When an admission is refused for the quota, the form shows "Kuota siswa yayasan sudah penuh (1.000 siswa).
+- UX-004: (Release v0.3.0) When an admission is refused for the quota, the form shows "Kuota siswa yayasan sudah penuh (1.000 siswa).
   Hubungi tim Cendekia untuk menambah kuota." with the quota from the problem, and keeps the entered data.
-- UX-005: The console shows each agreement with its quota, the latest recorded count and its time, and each
+- UX-005: The console shows each agreement with its quota (and, from v0.3.0, the latest recorded count and its time), and each
   activation per unit and module with its state; a version conflict shows "Data ini baru saja diubah orang lain. Muat
   ulang untuk melihat versi terbaru." and reloads.
 - UX-006: The console flag screen lists every declared flag with its default, global value and unit overrides; set,
@@ -144,7 +172,7 @@ the date-boundary tests pass at 00:00 WIB, and every flag change after ST-05.3 s
 - BR-005: Only `console_staff` creates or changes agreements, activations and flag values. No school role can.
 - BR-006: A flag gates the rollout of an unfinished flow only. Its key has the form module.flow, and its declaration
   names the flow and the release in which the flag is removed.
-- BR-007: The quota belongs to the agreement (the foundation), never to one unit.
+- BR-007: (Release v0.3.0) The quota belongs to the agreement (the foundation), never to one unit.
 - BR-008: State is computed from the activation dates at request time, never from a job's output, so a missed or late
   job cannot lengthen or shorten access.
 
@@ -171,8 +199,8 @@ header and run in the console scope and dedicated pool owned by 0002/ST-10.8 (se
 | `getStudentQuota`      | `GET /student-quota` | `entitlement.quota.read`     | —           | 200     | `no-agreement` | FR-015                 |
 | `listUnitFlags`        | `GET /flags`         | `entitlement.unit_flag.read` | —           | 200     | —              | FR-022                 |
 
-Every school role (operator, treasurer, teller, homeroom teacher, principal, foundation board) holds the three read
-permissions: the web app needs them to draw the menu. `listUnitEntitlements` orders by `module` (unique per response) and pages with default 100, maximum 200 (the catalogue holds 34 keys).
+`getStudentQuota` is Release v0.3.0 (Student quota and metering). Every school role (operator, treasurer, teller,
+homeroom teacher, principal, foundation board) holds the three read permissions: the web app needs them to draw the menu. `listUnitEntitlements` orders by `module` (unique per response) and pages with default 100, maximum 200 (the catalogue holds 34 keys).
 `listUnitFlags` orders by `key`, default 100, maximum 200.
 
 ### Operations (`entitlement`, console)
@@ -195,7 +223,7 @@ permissions: the web app needs them to draw the menu. `listUnitEntitlements` ord
 | `removeFeatureFlagValue` | `POST /console/flag-values/{flagValueId}/remove`     | `entitlement.flag.update`       | —           | 200     | `already-removed`                                                                                                                                                    | FR-018, FR-019                |
 | `listFeatureFlagChanges` | `GET /console/flag-changes`                          | `entitlement.flag.read`         | —           | 200     | —                                                                                                                                                                    | FR-021                        |
 
-Only `console_staff` holds the console permissions (BR-005). `removeFeatureFlagValue` deletes the value row (the
+`listQuotaChecks` is Release v0.3.0 (Student quota and metering). Only `console_staff` holds the console permissions (BR-005). `removeFeatureFlagValue` deletes the value row (the
 key then falls back to the global value or the default) and returns the `FeatureFlagChange` it recorded; a second
 call on the same ID is 409 `already-removed`.
 
@@ -563,10 +591,11 @@ berakhir; data hanya bisa dilihat".
 
 ### Events
 
-| Event                          | Published when                                                                                | Payload             | Consumers                                                                                                |
-| ------------------------------ | --------------------------------------------------------------------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------- |
-| `entitlement.module_activated` | The daily job reaches an activation's `startsOn` (or creation, when it starts today) (FR-016) | `ModuleActivatedV1` | finance (0012: initial custody accounts), `notify` (later: tell the principal), `billing` (0018, v0.3.0) |
-| `entitlement.module_lapsed`    | The daily job reaches `endsOn + 1` with no following activation (FR-016)                      | `ModuleLapsedV1`    | `notify` (0015, later), `billing` (0018, v0.3.0)                                                         |
+| Event                              | Published when                                                                                   | Payload             | Consumers                                                                                                                                                                            |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `entitlement.activation_scheduled` | An activation is created (FR-016)                                                                | `ModuleActivatedV1` | finance (0012: custody accounts before the go-live day; 0001: accounts for students already enrolled)                                                                                |
+| `entitlement.module_activated`     | The nightly step reaches an activation's `startsOn` (or creation, when it starts today) (FR-016) | `ModuleActivatedV1` | finance (0012: custody accounts if still missing; 0001: accounts still missing; 0016: posts signed opening balances), `notify` (later: tell the principal), `billing` (0018, v0.3.0) |
+| `entitlement.module_lapsed`        | The nightly step reaches `endsOn + 1` with no following activation (FR-016)                      | `ModuleLapsedV1`    | `notify` (0015, later), `billing` (0018, v0.3.0)                                                                                                                                     |
 
 ```yaml
 components:
@@ -574,24 +603,24 @@ components:
     ModuleActivatedV1:
       type: object
       additionalProperties: false
-      required: [unitId, foundationId, activationId, module, startsOn, endsOn]
+      required: [unit_id, foundation_id, activation_id, module, starts_on, ends_on]
       properties:
-        unitId: { type: string, format: uuid }
-        foundationId: { type: string, format: uuid }
-        activationId: { type: string, format: uuid }
+        unit_id: { type: string, format: uuid }
+        foundation_id: { type: string, format: uuid }
+        activation_id: { type: string, format: uuid }
         module: { type: string, maxLength: 31 }
-        startsOn: { type: string, format: date }
-        endsOn: { type: string, format: date }
+        starts_on: { type: string, format: date }
+        ends_on: { type: string, format: date }
     ModuleLapsedV1:
       type: object
       additionalProperties: false
-      required: [unitId, foundationId, activationId, module, endedOn]
+      required: [unit_id, foundation_id, activation_id, module, ended_on]
       properties:
-        unitId: { type: string, format: uuid }
-        foundationId: { type: string, format: uuid }
-        activationId: { type: string, format: uuid }
+        unit_id: { type: string, format: uuid }
+        foundation_id: { type: string, format: uuid }
+        activation_id: { type: string, format: uuid }
         module: { type: string, maxLength: 31 }
-        endedOn: { type: string, format: date }
+        ended_on: { type: string, format: date }
 ```
 
 ### Module contracts
@@ -667,6 +696,8 @@ Consumed:
 Manifest: `Requires: [org, audit]`.
 
 ### Later-release module contracts
+
+These contracts are later releases and are not part of Pilot approval.
 
 Each declaration applies starting with the indicated release and remains subject to that release’s activation and scope checks.
 
@@ -861,13 +892,13 @@ unit's activations in a per-instance cache (key: unit; value: every activation's
 computes today in Asia/Jakarta from `value.Clock`, and applies FR-009. A cache miss reads `activation` in the request's
 tenant scope.
 
-Job `entitlement-notices`: runs daily at 00:05 Asia/Jakarta in the scheduled job runner. For each activation with `starts_on <= today`
+Step `entitlement.notices`: a registered step of 0002's `reconcile` job (00:30 Asia/Jakarta). For each activation with `starts_on <= today`
 and `activated_event_at IS NULL` it writes `module_activated` to the outbox and sets `activated_event_at`; for each with
 `ends_on < today`, `lapsed_event_at IS NULL` and no other activation of the same unit and module covering today, it
 writes `module_lapsed` and sets `lapsed_event_at`. Each row is handled in its own transaction in the console scope, so
 a rerun after a failure publishes nothing twice.
 
-Quota check (inside the caller's transaction): resolve the unit's foundation; find the agreement covering today; check
+Quota check (Release v0.3.0, inside the caller's transaction): resolve the unit's foundation; find the agreement covering today; check
 `core` state (FR-014); compare `active + adding` with `student_quota`; insert `quota_check`; return.
 
 ## Threat model
@@ -899,9 +930,10 @@ one entry with action `entitlement.agreement.create` and the new values.
 ### AC-002: C1 happy path: a module works between its dates and is hidden before
 
 Covers: FR-002, FR-008, FR-009
-Given `core` active for the MTs from 2026-12-15 and `finance` from 2027-01-04, when the clock is 2027-01-03 WIB, then
+Given `core` active for the MTs from 2026-12-15 and `finance` from 2027-01-05, when the clock is 2027-01-04 WIB, then
 `createCollectiveDeposit` returns 403 `module-not-active` and `listUnitEntitlements` shows `finance` as `not_active`
-with `startsOn` 2027-01-04; when the clock is 2027-01-04 08:00 WIB, the same deposit returns 201.
+with `startsOn` 2027-01-05, while `listOpeningBalanceImports` (a 0016 preparation operation) returns 200; when the
+clock is 2027-01-05 08:00 WIB, the same deposit returns 201.
 
 ### AC-003: C9 entitlement: a lapsed module reads but refuses writes
 
@@ -921,7 +953,7 @@ existing `finance` activation of the same unit, then each returns 422 with `unit
 ### AC-005: C2 validation: a paid module needs core on the same days
 
 Covers: FR-004, BR-001
-Given the TK has `core` from 2027-01-11 only, when the console activates `finance` for the TK from 2027-01-04, then the
+Given the TK has `core` from 2027-01-11 only, when the console activates `finance` for the TK from 2027-01-05, then the
 response is 422 `core-required`; from 2027-01-11 it is 201.
 
 ### AC-006: C2 validation: finance without the regional check is refused
@@ -969,11 +1001,11 @@ Given an operator of the MTs only, when they call `listUnitEntitlements` with `X
 ### AC-012: C1 happy path: the web app gets every module with its state
 
 Covers: FR-012, UX-001
-Given the Pilot MTs on 2027-01-04, when the web app calls `listUnitEntitlements`, then `core` and `finance` are `active`
+Given the Pilot MTs on 2027-01-05, when the web app calls `listUnitEntitlements`, then `core` and `finance` are `active`
 and every other catalogue module is `not_active`; the rendered navigation holds the core and finance items only, and a
 browser test that records every frame from sign-in finds no other module item.
 
-### AC-013: C6 money and limits: the quota refuses the 1,001st student
+### AC-013: C6 money and limits: the quota refuses the 1,001st student (Release v0.3.0)
 
 Covers: FR-013, BR-007, UX-004
 Given the Pilot agreement with quota 1000 and 999 active students across the three units, when an MI operator adds two
@@ -981,7 +1013,7 @@ students in one import, then `people` returns 422 `student-quota-exceeded` with 
 the form shows the UX-004 message with the entered rows kept, and `listQuotaChecks` holds a refused check with
 activeCount 999 and adding 2; adding one student instead is allowed and recorded.
 
-### AC-014: C9 entitlement: no quota without active core
+### AC-014: C9 entitlement: no quota without active core (Release v0.3.0)
 
 Covers: FR-014, FR-015
 Given a unit whose `core` lapsed, when `people` calls `CheckStudentQuota`, then it returns `ErrModuleReadOnly`; given a
@@ -991,9 +1023,11 @@ activeCount and countedAt; with no agreement covering today it is 404 `no-agreem
 ### AC-015: C8 notice: activation and lapse are published once
 
 Covers: FR-016
-Given an activation that starts today and one that ended yesterday, when the notices job runs twice, then the outbox holds
+Given an activation that starts today and one that ended yesterday, when the `entitlement.notices` step runs twice, then the outbox holds
 exactly one `entitlement.module_activated` and one `entitlement.module_lapsed` with the V1 payloads; an activation ended
-yesterday but followed by one covering today publishes no lapse.
+yesterday but followed by one covering today publishes no lapse. When console staff create a `finance` activation
+starting 2027-01-05 on 2026-12-28, the outbox holds one `entitlement.activation_scheduled` from that transaction and no
+`entitlement.module_activated` until the step runs on 2027-01-05.
 
 ### AC-016: C7 audit: activation changes are in the unit's chain
 
@@ -1069,30 +1103,30 @@ a failure shows the UX-001 message with "Coba lagi", and pressing it after the n
 ### AC-026: C12 usability: console screens for agreements and flags
 
 Covers: UX-005, UX-006
-Given a console staff member, when they open the Pilot agreement, then they see quota 1000, the latest count with its
-time and every activation with its state; a stale save shows the UX-005 message and reloads; the flag screen lists each
+Given a console staff member, when they open the Pilot agreement, then they see quota 1000 and every activation with
+its state; a stale save shows the UX-005 message and reloads; the flag screen lists each
 declared flag with default, global value and overrides, refuses a save without a reason, and links to the history.
 
 ## Stories
 
-| Story   | Title                                                                                                 | Delivers                                      | Depends on                          | Size |
-| ------- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------- | ----------------------------------- | ---- |
-| ST-05.0 | Contract: entitlement tenant and console operations, flag operations (501 stubs), regenerated clients | Contract                                      | —                                   | S    |
-| ST-05.1 | Backend: agreements and activations in the console, with validation, guards and audit                 | AC-001, AC-004–AC-008, AC-016, AC-017         | ST-05.0, 0002 ST-10.8, 0009 ST-08.1 | L    |
-| ST-05.4 | Backend: entitlement guard in kernel/app, state derivation, cache, unit entitlements                  | AC-002, AC-003, AC-009–AC-012, AC-022, AC-023 | ST-05.0                             | L    |
-| ST-05.5 | Backend: student quota check and quota reads                                                          | AC-013 (backend part), AC-014                 | ST-05.0                             | M    |
-| ST-05.6 | Backend: daily notices job for activation and lapse                                                   | AC-015                                        | ST-05.1                             | S    |
-| ST-05.2 | Web: menus follow entitlement; read-only banner; refused-call handling                                | AC-012 (web part), AC-024, AC-025             | ST-05.0                             | M    |
-| ST-05.3 | Backend: audited feature flags (history trigger, catalogue, console operations)                       | AC-018–AC-021                                 | ST-05.0, 0002 ST-10.8               | M    |
-| ST-05.7 | Web: console agreement and activation screens (apps/frontend/admin)                                   | AC-026 (agreements)                           | ST-05.0                             | M    |
-| ST-05.8 | Web: console flag screens (apps/frontend/admin)                                                       | AC-026 (flags)                                | ST-05.0                             | S    |
+| Story   | Title                                                                                                 | Delivers                                      | Depends on                          | Release | Size |
+| ------- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------- | ----------------------------------- | ------- | ---- |
+| ST-05.0 | Contract: entitlement tenant and console operations, flag operations (501 stubs), regenerated clients | Contract                                      | —                                   | v0.1.0  | S    |
+| ST-05.1 | Backend: agreements and activations in the console, with validation, guards and audit                 | AC-001, AC-004–AC-008, AC-016, AC-017         | ST-05.0, 0002 ST-10.8, 0009 ST-08.1 | v0.1.0  | L    |
+| ST-05.4 | Backend: entitlement guard in kernel/app, state derivation, cache, unit entitlements                  | AC-002, AC-003, AC-009–AC-012, AC-022, AC-023 | ST-05.0                             | v0.1.0  | L    |
+| ST-05.5 | Backend: student quota check and quota reads                                                          | AC-013 (backend part), AC-014                 | ST-05.0                             | v0.3.0  | M    |
+| ST-05.6 | Backend: nightly notices step for activation and lapse                                                | AC-015                                        | ST-05.1                             | v0.1.0  | S    |
+| ST-05.2 | Web: menus follow entitlement; read-only banner; refused-call handling                                | AC-012 (web part), AC-024, AC-025             | ST-05.0                             | v0.1.0  | M    |
+| ST-05.3 | Backend: audited feature flags (history trigger, catalogue, console operations)                       | AC-018–AC-021                                 | ST-05.0, 0002 ST-10.8               | v0.1.0  | M    |
+| ST-05.7 | Web: console agreement and activation screens (apps/frontend/admin)                                   | AC-026 (agreements)                           | ST-05.0                             | v0.1.0  | M    |
+| ST-05.8 | Web: console flag screens (apps/frontend/admin)                                                       | AC-026 (flags)                                | ST-05.0                             | v0.2.x  | S    |
 
 ## Rollout
 
 - No flag of its own: entitlement is the gate. Until ST-05.4 merges, the guard is absent and every module behaves as
   `active` in development only; production refuses to start without the guard (kernel change above).
 - Data: no backfill. For the Pilot, console staff create the agreement and activate `core` for the first unit when
-  data collection starts, then `finance` on its go-live day (target 2027-01-04, semester 2), then the other units after
+  data collection starts, then `finance` on its go-live day (target Tuesday 2027-01-05, semester 2), then the other units after
   a clean week (ST-19.3).
 - The flag migration adds columns with defaults and a trigger; it is additive. Rollback: drop the trigger and the
   history table in a down migration; existing flag rows are untouched.
@@ -1100,13 +1134,13 @@ declared flag with default, global value and overrides, refuses a save without a
 
 ## Open Questions
 
-- [NON-BLOCKING] Grace period after an agreement's end date (for example while a renewal invoice is unpaid)? Default
+- [NON-BLOCKING] OQ-1: Grace period after an agreement's end date (for example while a renewal invoice is unpaid)? Default
   assumed: none; console staff extend the end date.
-- [NON-BLOCKING] Does the quota count a student enrolled in two units of the foundation once or twice? Default assumed:
+- [NON-BLOCKING] OQ-2: Does the quota count a student enrolled in two units of the foundation once or twice? Default assumed:
   once (distinct person); spec 0007 implements the count.
-- [NON-BLOCKING] Should the principal see a warning 30 days before an activation ends? Default assumed: yes, as a
+- [NON-BLOCKING] OQ-3: Should the principal see a warning 30 days before an activation ends? Default assumed: yes, as a
   v0.3.0 story with billing, using `entitlement.module_lapsed`'s sibling event to be defined then.
-- [NON-BLOCKING] Should an exclusion constraint (extension `btree_gist`) replace the advisory-lock overlap check?
+- [NON-BLOCKING] OQ-4: Should an exclusion constraint (extension `btree_gist`) replace the advisory-lock overlap check?
   Default assumed: no; an extension needs approval as a new dependency.
 
 - [NON-BLOCKING] Release v0.3.0, for 0017. The trial activation contracts are built with spec 0017.
@@ -1129,3 +1163,11 @@ declared flag with default, global value and overrides, refuses a save without a
 - 5 December 2026: declared full data layouts (console replay schema, full flag base fields and shared outbox ownership).
 
 - 6 December 2026: declared contracts requested by later specs (0017, 0018, 0019, 0021, 0023, 0024, 0025, 0028).
+
+- 2026-12-07: Pilot cut: the student quota check and metering (FR-013–FR-015, BR-007, UX-004, `getStudentQuota`, `listQuotaChecks`, AC-013, AC-014, ST-05.5) move to a marked Release v0.3.0 section; module on and off stays v0.1.0.
+- 2026-12-07: [ADR 0020](../adrs/0020-cut-the-pilot-scope-and-settle-spec-conflicts.md) Scheduler jobs: the 00:05 notices job became the `entitlement.notices` step of 0002's `reconcile` job; state still comes from dates at request time (BR-008).
+- 2026-12-07: ADR 0020 Depends on: Depends on lists 0002, 0004 and 0005; 0007 and 0009 moved to Integrates with. ADR 0020 Event payloads: event payloads in snake_case.
+- 2026-12-07: Pilot cut: the console flag screens (ST-05.8) move to v0.2.x as console work beyond what go-live needs.
+- 2026-12-07: Summary for approval, numbered open questions and the stories' Release column added.
+- 2026-12-07: the finance go-live target is Tuesday 2027-01-05 (ADR 0020 Pilot cut); AC-002, AC-005, AC-012 and Rollout follow.
+- 2026-12-07: `entitlement.activation_scheduled` is published when an activation is created, and preparation operations pass before `startsOn` (FR-009, FR-016, Events, AC-002, AC-015), so a unit's custody accounts and opening balances can be prepared before go-live.

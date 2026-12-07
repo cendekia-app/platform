@@ -6,8 +6,28 @@ Lane: 3
 Release: v0.1.0
 Epics: EP-02
 Modules: auth, notify (invitation email), adapters/clerk, apps/frontend/web, apps/frontend/admin
-Depends on: 0002 (kernel, console pool), 0004 (units), 0005 (memberships, roles, MFA roles), 0007 (staff records), 0009 (audit), 0015 (email delivery)
-Updated: 2026-12-05
+Depends on: 0002 (kernel, console pool, nightly steps)
+Integrates with: 0004 (units), 0005 (memberships, roles, MFA roles), 0007 (staff records), 0009 (audit), 0015 (invitation and reset email, its v0.1.0 part)
+Updated: 2026-12-07
+
+## Summary for approval
+
+- **Decides:** staff get into Cendekia only from an emailed invitation, signing in with Google or a one-time email
+  code, never a password. An invitation is single-use, bound to one email address and valid for 7 days. Treasurers,
+  operators and Cendekia console staff must use a second factor. An operator or principal can deactivate, reactivate
+  or reset an account; a deactivated account is refused within 60 seconds and its sign-in provider sessions end.
+  Console staff invite foundation board members. Every invitation and account change is audited.
+- **Leaves to later releases:** guardian sign-in (0025, v0.4.0); phone sign-in; self-serve sign-up (0017, v0.3.0);
+  exam tokens (v0.7.0); whole-school single sign-on (v1.0.0); the identity contracts listed under Later-release module
+  contracts for 0017 to 0025.
+- **Assumed defaults a reviewer may strike:** OQ-1 email and Google only; OQ-2 10 requests per minute on the public
+  invitation operations; OQ-3 sessions of 7 days with a 12-hour idle timeout; OQ-4 the principal needs no second
+  factor in the Pilot; OQ-5 console staff invite each unit's first operator under a support grant; OQ-6 one person
+  works for one foundation.
+- **Risks:** a staff member without a usable email address cannot join (phone sign-in is paid); the sign-in provider is
+  outside Indonesia and an outage blocks new sign-ins (existing sessions keep working); the invitation email depends on
+  the transactional email of 0015, which therefore ships in v0.1.0 ([ADR 0020](../adrs/0020-cut-the-pilot-scope-and-settle-spec-conflicts.md) Email in v0.1.0).
+- **Release split:** every story is v0.1.0.
 
 ## Objective
 
@@ -82,8 +102,9 @@ through an invitation (no shared accounts), and the deactivation test in AC-012 
   for a new link.
 - FR-010: When the same Clerk user accepts an invitation they already accepted, the system shall return the existing
   account and membership without creating anything.
-- FR-011: When the nightly expiry job runs, the system shall mark every pending invitation whose expiry has passed as
-  expired and record an audit entry for each.
+- FR-011: When the `auth.expire_invitations` step of 0002's nightly `reconcile` job runs, the system shall mark every
+  pending invitation whose expiry has passed as expired and record an audit entry for each; acceptance and inspection
+  check the expiry on read, so a link stops working at its expiry instant whether or not the step has run.
 - FR-012: When console staff invite a foundation board member for a foundation, the system shall create a board
   invitation with the same 7-day, single-use rules, whose acceptance creates a board account and asks `access` to grant
   `foundation_board` read-only memberships in every unit of that foundation.
@@ -585,44 +606,44 @@ components:
   schemas:
     InvitationSentV1:
       type: object
-      required: [invitationId, kind, unitId, expiresAt]
+      required: [invitation_id, kind, unit_id, expires_at]
       properties:
-        invitationId: { type: string, format: uuid }
+        invitation_id: { type: string, format: uuid }
         kind: { type: string, enum: [staff, board] }
-        unitId:
+        unit_id:
           {
             type: string,
             format: uuid,
             description: "Event unit; for board invitations the foundation's first unit by creation.",
           }
-        foundationId: { type: string, format: uuid }
-        staffId: { type: string, format: uuid }
-        replacesInvitationId: { type: string, format: uuid }
-        expiresAt: { type: string, format: date-time }
+        foundation_id: { type: string, format: uuid }
+        staff_id: { type: string, format: uuid }
+        replaces_invitation_id: { type: string, format: uuid }
+        expires_at: { type: string, format: date-time }
     InvitationAcceptedV1:
       type: object
-      required: [invitationId, accountId, unitId, acceptedAt]
+      required: [invitation_id, account_id, unit_id, accepted_at]
       properties:
-        invitationId: { type: string, format: uuid }
-        accountId: { type: string, format: uuid }
-        unitId: { type: string, format: uuid }
-        staffId: { type: string, format: uuid }
+        invitation_id: { type: string, format: uuid }
+        account_id: { type: string, format: uuid }
+        unit_id: { type: string, format: uuid }
+        staff_id: { type: string, format: uuid }
         purpose: { type: string, enum: [new_account, relink] }
-        acceptedAt: { type: string, format: date-time }
+        accepted_at: { type: string, format: date-time }
     AccountDeactivatedV1:
       type: object
-      required: [accountId, unitId, deactivatedAt]
+      required: [account_id, unit_id, deactivated_at]
       properties:
-        accountId: { type: string, format: uuid }
-        unitId: { type: string, format: uuid, description: "The unit the operator acted in." }
-        deactivatedAt: { type: string, format: date-time }
+        account_id: { type: string, format: uuid }
+        unit_id: { type: string, format: uuid, description: "The unit the operator acted in." }
+        deactivated_at: { type: string, format: date-time }
     AccountReactivatedV1:
       type: object
-      required: [accountId, unitId, reactivatedAt]
+      required: [account_id, unit_id, reactivated_at]
       properties:
-        accountId: { type: string, format: uuid }
-        unitId: { type: string, format: uuid }
-        reactivatedAt: { type: string, format: date-time }
+        account_id: { type: string, format: uuid }
+        unit_id: { type: string, format: uuid }
+        reactivated_at: { type: string, format: date-time }
 ```
 
 Payloads carry no email address and no Clerk user ID.
@@ -704,6 +725,8 @@ Every call has a 5-second timeout; a failure before commit returns `identity-pro
 
 ### Later-release module contracts
 
+These contracts are later releases and are not part of Pilot approval.
+
 Each declaration applies starting with the indicated release and remains subject to that release’s activation and scope checks.
 
 #### Release v0.3.0, for 0017
@@ -718,11 +741,11 @@ revision into one active staff account mapped to the generated staff and foundat
 provider-side create call in the bootstrap transaction. Existing staff, board or console identities in another
 context are never changed by this path.
 
-#### Release v0.3.0, for 0019
+#### Release v0.4.0, for 0019
 
 **Verified fee guardian identity.** Allow a verified foundation-bound guardian account or a verified guardian link on an existing same-foundation staff account for the fee and collection scopes. The groundwork is built with 0019 and available independently of the v0.4.0 mobile session flow. Authority comes from the recorded link and the current child scope checked by access.
 
-#### Release v0.3.0, for 0020
+#### Release v0.4.0, for 0020
 
 **Collection guardian identity reuse.** Reuse the verified adult account and foundation binding declared for 0019 when a guardian requests a collection instruction. The collection machine scope is owned by 0004.
 
@@ -891,7 +914,7 @@ stateDiagram-v2
     [*] --> pending: createInvitation / resendInvitation (new row)
     pending --> accepted: acceptInvitation (email matches, unexpired)
     pending --> revoked: revokeInvitation / resendInvitation (old row)
-    pending --> expired: nightly job after expiresAt
+    pending --> expired: nightly reconcile step after expiresAt
     expired --> revoked: resendInvitation (old row)
     accepted --> [*]
     revoked --> [*]
@@ -919,8 +942,8 @@ Request path (auth middleware, after JWT verification):
 
 Jobs:
 
-- `auth.expire_invitations`: every day at 01:00 Asia/Jakarta, through `kernel/job`, one run per unit in that unit's
-  scope; marks expired invitations (FR-011) and revokes any Clerk invitation still open. Board invitations expire in
+- `auth.expire_invitations`: a registered step of 0002's `reconcile` job (00:30 Asia/Jakarta), one run per unit in
+  that unit's scope; marks expired invitations (FR-011) and revokes any Clerk invitation still open. Board invitations expire in
   the same run on the console pool.
 - Clerk ban and unban: handlers of `auth.account_deactivated` and `auth.account_reactivated` inside `auth`, with
   `event.Once` and retries every minute for 24 hours, then an alert. Cendekia refuses the account within 60 seconds
@@ -1024,7 +1047,7 @@ labels, masked email `g***@example.com`, expiry and status only; a random 43-cha
 
 Covers: FR-011, FR-024
 Given invitations and accounts in the MTs, when an invitation is created, resent, revoked, accepted, and another
-passes its expiry and the 01:00 job runs, and an account is deactivated, reactivated and reset, then each action has
+passes its expiry and the nightly `auth.expire_invitations` step runs, and an account is deactivated, reactivated and reset, then each action has
 one audit entry with actor (or `system` for the job), role, unit, source and old → new status.
 
 ### AC-012: C3 permission: a deactivated account loses access within one minute
@@ -1134,21 +1157,21 @@ Clerk recovers succeeds.
 
 ## Stories
 
-| Story    | Title                                                                                                                                     | Delivers                                                                  | Depends on                   | Size |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ---------------------------- | ---- |
-| ST-02.0  | Contract: auth operations as 501 stubs, kernel `Public`/`AllowUnlinked` flags                                                             | Contract                                                                  | 0005 ST-04.0                 | S    |
-| ST-02.1  | Backend: invitation create, inspect, accept, with Clerk adapter                                                                           | AC-001–AC-003, AC-006–AC-010, AC-020, AC-026                              | ST-02.0, ST-02.3             | L    |
-| ST-02.2  | Backend: resend, revoke and reset sign-in, relink                                                                                         | AC-004, AC-005, AC-016, AC-017                                            | ST-02.1                      | M    |
-| ST-02.3  | Backend: auth middleware with AccountID subject, cache, MFA and deactivation checks                                                       | AC-012 (API part), AC-014, AC-015, AC-023                                 | ST-02.0, 0005 ST-04.4        | M    |
-| ST-02.4  | Backend: deactivate, reactivate, account lists, Clerk ban handlers                                                                        | AC-012, AC-013, AC-018, AC-019                                            | ST-02.3                      | M    |
-| ST-02.5  | Backend: expiry job and audit entries for every auth action                                                                               | AC-011                                                                    | ST-02.1, 0009 audit writer   | S    |
-| ST-02.6  | Backend: console board invitations                                                                                                        | AC-021                                                                    | ST-02.1, 0002 console pool   | S    |
-| ST-02.7  | Ops: Clerk instances (Invite-only, Google and email code, MFA with TOTP and backup codes, no passwords, session lifetime) per environment | AC-025                                                                    | —                            | S    |
-| ST-02.8  | Web: invitation page, sign-in, MFA step, deactivated state                                                                                | AC-006 (UI), AC-007 (UI), AC-008 (UI), AC-014 (UI), AC-022, UX-001–UX-005 | ST-02.0                      | M    |
-| ST-02.9  | Web: staff sign-in states and account actions on the staff list                                                                           | AC-004 (UI), AC-022, UX-006, UX-007                                       | ST-02.0, 0007 staff list     | M    |
-| ST-02.10 | Backend: invitation email template through `notify.Enqueue`                                                                               | AC-001 (email), UX-008                                                    | ST-02.1, 0015 email delivery | S    |
-| ST-02.11 | Backend: rate limits on inspect and accept                                                                                                | AC-024                                                                    | ST-02.1                      | S    |
-| ST-02.12 | Web: console board invitation screen (apps/frontend/admin)                                                                                | AC-021 (UI)                                                               | ST-02.0                      | S    |
+| Story    | Title                                                                                                                                     | Delivers                                                                  | Depends on                 | Release | Size |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | -------------------------- | ------- | ---- |
+| ST-02.0  | Contract: auth operations as 501 stubs, kernel `Public`/`AllowUnlinked` flags                                                             | Contract                                                                  | 0005 ST-04.0               | v0.1.0  | S    |
+| ST-02.1  | Backend: invitation create, inspect, accept, with Clerk adapter                                                                           | AC-001–AC-003, AC-006–AC-010, AC-020, AC-026                              | ST-02.0, ST-02.3           | v0.1.0  | L    |
+| ST-02.2  | Backend: resend, revoke and reset sign-in, relink                                                                                         | AC-004, AC-005, AC-016, AC-017                                            | ST-02.1                    | v0.1.0  | M    |
+| ST-02.3  | Backend: auth middleware with AccountID subject, cache, MFA and deactivation checks                                                       | AC-012 (API part), AC-014, AC-015, AC-023                                 | ST-02.0, 0005 ST-04.4      | v0.1.0  | M    |
+| ST-02.4  | Backend: deactivate, reactivate, account lists, Clerk ban handlers                                                                        | AC-012, AC-013, AC-018, AC-019                                            | ST-02.3                    | v0.1.0  | M    |
+| ST-02.5  | Backend: expiry job and audit entries for every auth action                                                                               | AC-011                                                                    | ST-02.1, 0009 audit writer | v0.1.0  | S    |
+| ST-02.6  | Backend: console board invitations                                                                                                        | AC-021                                                                    | ST-02.1, 0002 console pool | v0.1.0  | S    |
+| ST-02.7  | Ops: Clerk instances (Invite-only, Google and email code, MFA with TOTP and backup codes, no passwords, session lifetime) per environment | AC-025                                                                    | —                          | v0.1.0  | S    |
+| ST-02.8  | Web: invitation page, sign-in, MFA step, deactivated state                                                                                | AC-006 (UI), AC-007 (UI), AC-008 (UI), AC-014 (UI), AC-022, UX-001–UX-005 | ST-02.0                    | v0.1.0  | M    |
+| ST-02.9  | Web: staff sign-in states and account actions on the staff list                                                                           | AC-004 (UI), AC-022, UX-006, UX-007                                       | ST-02.0, 0007 staff list   | v0.1.0  | M    |
+| ST-02.10 | Backend: invitation email template through `notify.Enqueue`                                                                               | AC-001 (email), UX-008                                                    | ST-02.1, 0015 ST-17.1      | v0.1.0  | S    |
+| ST-02.11 | Backend: rate limits on inspect and accept                                                                                                | AC-024                                                                    | ST-02.1                    | v0.1.0  | S    |
+| ST-02.12 | Web: console board invitation screen (apps/frontend/admin)                                                                                | AC-021 (UI)                                                               | ST-02.0                    | v0.1.0  | S    |
 
 ## Rollout
 
@@ -1163,22 +1186,22 @@ Clerk recovers succeeds.
 
 ## Open Questions
 
-- [NON-BLOCKING] Phone sign-in for staff without email (0002/R1 says "email or phone"). Default assumed: email and
+- [NON-BLOCKING] OQ-1: Phone sign-in for staff without email (0002/R1 says "email or phone"). Default assumed: email and
   Google only for the Pilot; price Clerk SMS before v0.3.0.
-- [NON-BLOCKING] Rate limits for `inspectInvitation` and `acceptInvitation` (NFR-005). Default assumed: 10 requests
+- [NON-BLOCKING] OQ-2: Rate limits for `inspectInvitation` and `acceptInvitation` (NFR-005). Default assumed: 10 requests
   per minute per IP address and per Clerk user.
-- [NON-BLOCKING] Clerk session lifetime and inactivity timeout (NFR-006). Default assumed: 7 days maximum, 12 hours
+- [NON-BLOCKING] OQ-3: Clerk session lifetime and inactivity timeout (NFR-006). Default assumed: 7 days maximum, 12 hours
   idle.
-- [NON-BLOCKING] Should `principal` also require MFA, since the principal approves corrections and purposes?
+- [NON-BLOCKING] OQ-4: Should `principal` also require MFA, since the principal approves corrections and purposes?
   Default assumed: no for the Pilot (BR-005 as written); revisit after the first month.
-- [NON-BLOCKING] Who invites each unit's first operator at the Pilot? Default assumed: console staff under a
+- [NON-BLOCKING] OQ-5: Who invites each unit's first operator at the Pilot? Default assumed: console staff under a
   support grant ([spec 0005](0005-roles-and-permissions.md)), recorded in the onboarding runbook.
-- [NON-BLOCKING] A person who works for two foundations (BR-003). Default assumed: refused with
+- [NON-BLOCKING] OQ-6: A person who works for two foundations (BR-003). Default assumed: refused with
   `account-in-other-foundation`; console staff decide case by case.
 
 - [NON-BLOCKING] Release v0.3.0, for 0017. The provisional identity and first operator contracts are built with spec 0017.
-- [NON-BLOCKING] Release v0.3.0, for 0019. The verified fee guardian identity contracts are built with spec 0019.
-- [NON-BLOCKING] Release v0.3.0, for 0020. The collection guardian identity reuse contracts are built with spec 0020.
+- [NON-BLOCKING] Release v0.4.0, for 0019. The verified fee guardian identity contracts are built with spec 0019, on the guardian sessions of 0025.
+- [NON-BLOCKING] Release v0.4.0, for 0020. The collection guardian identity reuse contracts are built with spec 0020, on the guardian sessions of 0025.
 - [NON-BLOCKING] Release v0.3.0, for 0021. The exit step-up proof contracts are built with spec 0021.
 - [NON-BLOCKING] Release v0.4.0, for 0024. The purpose-limited admission subject contracts are built with spec 0024.
 - [NON-BLOCKING] Release v0.4.0, for 0025. The guardian account and mobile authentication contracts are built with spec 0025.
@@ -1192,3 +1215,10 @@ Clerk recovers succeeds.
 - 5 December 2026: declared full data layouts (board invitation columns, token policies and staff-only relink).
 
 - 6 December 2026: declared contracts requested by later specs (0017, 0019, 0020, 0021, 0024, 0025).
+
+- 2026-12-07: ADR 0020 Depends on: Depends on lists only 0002; 0004, 0005, 0007, 0009 and 0015 moved to Integrates with (their stories still name the 0005 stories they need).
+- 2026-12-07: ADR 0020 Email in v0.1.0: the invitation email uses the v0.1.0 transactional email of 0015 (ST-02.10 depends on 0015 ST-17.1).
+- 2026-12-07: ADR 0020 Scheduler jobs: invitation expiry is a step of 0002's `reconcile` job plus a check on read (FR-011, Behaviour).
+- 2026-12-07: ADR 0020 Event payloads: event payloads in snake_case.
+- 2026-12-07: Summary for approval, numbered open questions and the stories' Release column added.
+- 2026-12-07: the guardian identity contracts for 0019 and 0020 move to v0.4.0 with the guardian sessions of 0025 (ADR 0020 Review fixes).

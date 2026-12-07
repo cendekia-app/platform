@@ -3,18 +3,43 @@
 Status: Draft
 Owner: Fariz
 Lane: 3
-Release: v0.2.0
+Release: v0.2.x
 Epics: EP-15
 Modules: finance (savings), engines/ledger, apps/frontend/web
-Depends on: 0001 (accounts, receipts), 0005 (roles), 0006 (entitlement, flags), 0007 (people: guardians, PIN), 0009 (audit), 0010 (settings), 0011 (ledger engine), 0012 (custody accounts, posting date, task list)
-Updated: 2026-12-05
+Depends on: 0001 (accounts, freeze causes, receipts), 0005 (roles), 0006 (entitlement, flags), 0007 (people: guardians, PIN, leaving events), 0009 (audit), 0010 (settings, numbering), 0011 (ledger engine), 0012 (custody accounts, posting date, task list)
+Integrates with: 0014 (reports and weekly signals), 0015 (notices), 0025 (app approval, v0.4.0), 0029 (payout batches, v0.5.0)
+Updated: 2026-12-07
+
+## Summary for approval
+
+- **Decides:** no rupiah leaves a student's savings without the guardian's own PIN at the teller desk, for a purpose
+  the principal approved, and never past zero. A withdrawal above the unit's `finance.withdrawal_authorization_above`
+  setting also needs a treasurer's authorization before the guardian decides (maker-checker, [ADR 0020](../adrs/0020-cut-the-pilot-scope-and-settle-spec-conflicts.md) Approvals). Money held for a
+  purpose leaves the safe only with the principal's approval. When a student leaves, the account is frozen for
+  deposits, pending deductions are cancelled and the balance is paid out through the normal withdrawal flow; when a
+  guardian link ends, the student's pending requests are cancelled (ADR 0020 Leavers). Every approved deduction or withdrawal gets
+  a receipt numbered from 0010's `finance.receipt` series.
+- **Leaves to later releases:** guardian approval in the app (0025, v0.4.0); deductions without approval for some
+  categories; payout batches (0029, v0.5.0); the v0.3.0 and v0.4.0 contracts under Later-release module contracts.
+  The whole spec ships in v0.2.x, targeted for the end of January 2027, before anyone needs a deduction.
+- **Assumed defaults a reviewer may strike:** OQ-1 desk staff are never the requester, even in a one-person unit;
+  OQ-2 a deduction expires after 14 days; OQ-3 withdrawals allowed with no maximum and no minimum balance; OQ-4 only
+  the treasurer requests deductions; OQ-5 guardians are told by email where an address exists; OQ-6 the desk latency
+  target is measured first; OQ-7 stamp duty confirmed per receipt purpose; OQ-10 the authorization threshold is
+  Rp500.000; OQ-11 a leaver with no linked guardian is paid only after the operator links one. OQ-8 and OQ-9 only
+  record later-release contracts.
+- **Risks:** a guardian watched while typing the PIN (masked field, lockout, weekly failure report); a unit with one
+  treasurer who is also the requester needs the principal as stand-in authorizer; leaver payouts depend on 0007
+  publishing the leaving events.
+- **Release split:** every story is v0.2.x.
 
 ## Objective
 
 No rupiah leaves a student's savings without the guardian's own approval, for a purpose the principal approved, and
 never past zero. A treasurer requests a deduction for one student or a whole class from a locked purpose list; the
-guardian approves or declines it with their own PIN at the teller desk; a guardian withdraws cash the same way. Money
-collected for a purpose leaves the safe only with the principal's approval. Success: at the Pilot, every deduction and
+guardian approves or declines it with their own PIN at the teller desk; a guardian withdraws cash the same way, and a
+withdrawal above the unit's threshold is first authorized by a treasurer. A student who leaves gets their balance paid
+out through a withdrawal. Money collected for a purpose leaves the safe only with the principal's approval. Success: at the Pilot, every deduction and
 withdrawal posted has a guardian approval record, and no balance is negative (0001 goals; PRD "Guardian: approve
 deductions").
 
@@ -26,6 +51,9 @@ deductions").
   arrives with the mobile app in v0.4.0 (spec 0025; ROADMAP ST-15.3).
 - Evidence: five wrong PINs lock approval for 30 minutes and a PIN reset is in person only (ROADMAP ST-15.3 C5).
 - Evidence: a frozen account takes no deductions; a closed account takes nothing (ROADMAP ST-12.1 C6).
+- Evidence: ADR 0020 Leavers (a leaver's account is frozen for deposits, pending deductions cancelled, the
+  balance paid out through the withdrawal flow, pending approvals cancelled when a guardian link ends) and Approvals
+  (guardian PIN at the desk; a treasurer as second approver above a unit threshold; the principal approves purposes).
 - Assumption: in a per-class request every student is charged the same amount. If wrong: a per-student amount list is
   added to the class request (minor contract change).
 - Assumption: the guardian PIN is 6 digits and spec 0007 stores it, verifies it and enforces the lockout. If wrong: the
@@ -41,7 +69,7 @@ deductions").
 - Deductions without approval for some categories, and approval limits per category: 0001/R7 makes them settings;
   in v0.2.0 every deduction needs approval (BR-003). A later spec adds the setting.
 - Setting, resetting or unlocking a guardian PIN: spec 0007.
-- Payout batches at year end: spec 0029 (v0.5.0).
+- Payout batches at year end: spec 0029 (v0.5.0). A leaver is paid out by a withdrawal of this spec (ADR 0020 Leavers).
 - Interest, fees or loans on savings: never (ROADMAP EP-18).
 - Reports of deductions and withdrawals: spec 0014.
 
@@ -69,14 +97,14 @@ Guardian approval at the teller desk
 - FR-012: If the named guardian is not linked to the student, then the system shall refuse with `guardian-not-linked` without verifying the PIN.
 - FR-013: When a guardian declines a pending deduction at the desk with their PIN, the system shall set it to `declined` and post nothing.
 - FR-014: If at approval the balance is below the amount, the account is not `active`, or the purpose is no longer `active`, then the system shall refuse with `insufficient-balance`, `account-not-active` or `purpose-inactive`, post nothing and leave the deduction `pending_approval` (was 0001/R10).
-- FR-015: When the requester or a treasurer cancels a pending deduction with a reason, the system shall set it to `cancelled`.
-- FR-016: When a pending deduction or withdrawal passes its expiry, the system shall set it to `expired` within 15 minutes, and an approval submitted after the expiry shall be refused with `request-expired`.
+- FR-015: When the requester, a treasurer or the principal cancels a pending deduction with a reason, the system shall set it to `cancelled`.
+- FR-016: When a pending deduction or withdrawal passes its expiry, the system shall return it as `expired` in every response from that moment, refuse an authorization or approval with `request-expired`, and record the `expired` status (publishing `finance.deduction_expired` for a deduction) in the nightly step `finance.expire_debit_requests` of 0002's `reconcile` job.
 
 Withdrawals
 
-- FR-017: When a teller (from their own custody account) or a treasurer (from the safe) records a withdrawal request for a savings account with an amount, the system shall create it in `pending_approval`, expiring at the end of its posting date in Asia/Jakarta (was 0001/R10, ROADMAP ST-15.4).
-- FR-018: If the unit's `finance.withdrawals_enabled` is false or the amount exceeds `finance.withdrawal_max_amount`, or the account is `closed`, then the system shall refuse the request with `withdrawals-not-allowed`, `amount-above-withdrawal-limit` or `account-not-active`.
-- FR-019: When a guardian approves a pending withdrawal at the desk with their PIN, the system shall apply FR-010 to FR-012 and post the withdrawal from the student's savings to the paying custody account; if the balance or the paying account's cash is short, it shall refuse with `insufficient-balance` or `insufficient-cash` (was 0001/R9, 0001/R10).
+- FR-017: When a teller (from their own custody account) or a treasurer (from the safe) records a withdrawal request for a savings account with an amount, the system shall create it in `pending_approval`, or in `pending_authorization` under FR-029, expiring at the end of its posting date in Asia/Jakarta (was 0001/R10, ROADMAP ST-15.4).
+- FR-018: If the account is `closed` or `frozen` with a cause other than `student_left`, then the system shall refuse the request with `account-not-active`; if it is not a leaver payout (FR-034) and the unit's `finance.withdrawals_enabled` is false or the amount exceeds `finance.withdrawal_max_amount`, then it shall refuse with `withdrawals-not-allowed` or `amount-above-withdrawal-limit`.
+- FR-019: When a guardian approves a withdrawal in `pending_approval` at the desk with their PIN, the system shall apply FR-010 to FR-012 and post the withdrawal from the student's savings to the paying custody account; if the balance or the paying account's cash is short, it shall refuse with `insufficient-balance` or `insufficient-cash`; if the withdrawal is still `pending_authorization`, it shall refuse with `authorization-required` without verifying the PIN (was 0001/R9, 0001/R10).
 - FR-020: When a guardian declines, or the requester cancels, a pending withdrawal, the system shall apply FR-013 or FR-015.
 
 Payments to purpose recipients
@@ -87,29 +115,42 @@ Payments to purpose recipients
 
 Receipts, tasks and cross-cutting
 
-- FR-024: When a user with read access requests an `approved` deduction or withdrawal as `application/pdf`, the system shall return a receipt with the student, amount, purpose or "Penarikan", posting date, approval channel and desk staff member (was 0001/R3 extended to debits).
-- FR-025: When a principal or treasurer opens the savings task list (0012), the system shall add the kinds `purpose_change_awaiting_approval` and `purpose_payment_awaiting_approval` for the principal and `deduction_awaiting_guardian` for the treasurer.
+- FR-024: When a deduction or withdrawal is approved, the system shall take a receipt number from series `finance.receipt` with `setting.NextNumber` (0010) in the approval transaction; when a user with read access requests the approved request as `application/pdf`, it shall return the receipt with that number, the student, amount, purpose or "Penarikan", posting date, approval channel and desk staff member (was 0001/R3 extended to debits).
+- FR-025: When a principal or treasurer opens the savings task list (0012), the system shall add the kinds `purpose_change_awaiting_approval` and `purpose_payment_awaiting_approval` for the principal and `deduction_awaiting_guardian` and `withdrawal_awaiting_authorization` for the treasurer.
 - FR-026: When any write of this spec commits, the system shall record an audit entry in the same transaction with actor, role, unit, action, target, source and old and new values; a failed PIN attempt shall be audited without the PIN.
 - FR-027: If the unit's `finance` entitlement is off, then the system shall refuse every operation with `module-not-active`; if it has lapsed, then the system shall serve reads and refuse writes with `module-read-only`.
 - FR-028: When a write is retried with the same `Idempotency-Key` and body, the system shall return the first response with `Idempotent-Replayed: true` and post nothing again.
 
+Treasurer authorization of large withdrawals (ADR 0020 Approvals)
+
+- FR-029: When a withdrawal request's amount is above the unit's `finance.withdrawal_authorization_above` setting, the system shall create it in `pending_authorization`; when a treasurer who did not request it authorizes it, the system shall record the authorization and move it to `pending_approval` for the guardian's decision at the desk.
+- FR-030: If the authorizer is the requester, or the withdrawal is not `pending_authorization`, then the system shall refuse the authorization with `same-person-refused` or `request-not-pending`; a principal may authorize only a withdrawal that a treasurer requested.
+
+Leavers and guardian links (ADR 0020 Leavers)
+
+- FR-031: When `people.student_transferred` with direction `out`, `people.student_status_changed` with event `graduated` or `withdrawn`, or `roster.enrolment_changed` with change `ended`, a `reason` other than `entered_in_error`, and no other active enrolment of the student in the unit arrives (0007), the system shall, once per student and leaving, freeze the student's `active` savings account with cause `student_left` (0001), cancel the student's pending deductions with cause `student_left`, and keep pending withdrawals.
+- FR-032: When `people.student_status_changed` with event `reinstated` arrives, the system shall unfreeze the student's account if it is `frozen` with cause `student_left`, and change nothing for any other status or cause.
+- FR-033: When `people.guardian_unlinked` arrives, the system shall cancel every pending deduction and withdrawal of that student with cause `guardian_unlinked`, so remaining guardians decide on a new request.
+- FR-034: When a withdrawal is requested for an account `frozen` with cause `student_left`, the system shall mark it a leaver payout, ignore `finance.withdrawals_enabled` and `finance.withdrawal_max_amount`, and apply FR-029 and the guardian's approval as for any withdrawal.
+
 ## Business Rules
 
-- BR-001: The person who proposes a purpose change never decides it; the person who records a purpose payment never approves it; the staff member who requested a deduction or withdrawal never operates the desk for its approval. Each is refused with `same-person-refused` (was 0001/R9, ROADMAP ST-15.4 C3).
+- BR-001: The person who proposes a purpose change never decides it; the person who records a purpose payment never approves it; the staff member who requested a deduction or withdrawal never operates the desk for its approval and never authorizes it. Each is refused with 0005's shared `same-person-refused` (422) (was 0001/R9, ROADMAP ST-15.4 C3).
 - BR-002: No operation lets a staff member record a guardian's approval or decline without that guardian's credential (PIN in v0.2.0); photos of signed slips are not accepted (was 0001/R9).
 - BR-003: In v0.2.0 every deduction needs guardian approval before the balance moves (was 0001/R7).
 - BR-004: No savings balance, custody balance or purpose payable balance is ever negative (was 0001/R10).
 - BR-005: A purpose is never deleted and its name never changes, so every past entry keeps its label (was 0001/R8).
-- BR-006: A deduction or withdrawal moves from `pending_approval` exactly once, to `approved`, `declined`, `expired` or `cancelled`; the approval channel does not change the states or transitions.
+- BR-006: A deduction or withdrawal moves from `pending_approval` exactly once, to `approved`, `declined`, `expired` or `cancelled`; a withdrawal in `pending_authorization` moves exactly once, to `pending_approval`, `expired` or `cancelled`; the approval channel does not change the states or transitions.
 - BR-007: A deduction is posted as student savings → the purpose's payable account; a withdrawal as student savings → the paying custody account; a purpose payment as payable account → the paying account. Every journal balances and is dated on the posting date of 0012/FR-018.
 - BR-008: The PIN is never stored, logged, audited or echoed by finance.
 - BR-009: Amounts are integer rupiah; a deduction or withdrawal line is at most Rp100.000.000.
+- BR-010: A `frozen` savings account takes no deduction; it allows a withdrawal only when its freeze cause is `student_left` (the leaver's payout), and the balance of a leaver stays owed to the student until it is paid out (ADR 0020 Leavers, 0001/BR-005).
 
 ## Quality Requirements
 
 - NFR-001: A receipt PDF renders in at most 2 seconds at p95 (set by: conventions.md, "Files, documents and long work").
-- NFR-002: Expired requests leave `pending_approval` within 15 minutes of their expiry (set by: this spec, so a guardian at the desk never sees an expired request as pending for longer than one job interval).
-- NFR-003: Latency of a desk approval (PIN verification and posting) at p95: threshold: unset (Open Questions).
+- NFR-002: An expired request is never returned or accepted as pending after its expiry (0 cases), and its `expired` status is recorded by the nightly step that runs at 00:30 Asia/Jakarta (set by: this spec and 0002's three scheduler jobs).
+- NFR-003: Latency of a desk approval (PIN verification and posting) at p95: threshold: unset (OQ-6). Measurement: 200 desk approvals under 0002's staging load profile, p95 recorded in the release notes (ST-15.11); no pass or fail until the threshold is set.
 - NFR-004: The desk approval and request screens work at 360 CSS pixels wide (set by: ROADMAP case C12; width as in 0012/NFR-004).
 
 ## User Experience
@@ -119,6 +160,7 @@ Receipts, tasks and cross-cutting
 - UX-003: A wrong PIN shows "PIN salah. Sisa percobaan: {n}."; a lockout shows "PIN terkunci. Coba lagi pukul {jam}." and "Atur ulang PIN hanya di sekolah dengan petugas."
 - UX-004: A class request shows, before submission, the number of students who will be charged, the total, and the skipped students with their reason.
 - UX-005: When the request or approval fails on the network, the form keeps its values, shows "Belum terkirim. Coba lagi." and retries with the same `Idempotency-Key`; the PIN field is cleared and must be typed again.
+- UX-006: A withdrawal awaiting authorization shows "Menunggu persetujuan bendahara" at the desk with no PIN field; the treasurer's task list offers "Setujui penarikan" with the student, amount and requester; a leaver payout is labelled "Pencairan saldo siswa keluar".
 
 ## Contract
 
@@ -129,32 +171,35 @@ are kept for good.
 
 ### Operations (`finance`)
 
-| Operation                    | Method and path                                      | Permission                        | Idempotency   | Success | Errors (codes)                                                                                                                                                                                         | Covers                        |
-| ---------------------------- | ---------------------------------------------------- | --------------------------------- | ------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------- |
-| `listDeductionPurposes`      | `GET /savings/purposes`                              | `finance.purpose.read`            | —             | 200     | —                                                                                                                                                                                                      | FR-005, UX-001                |
-| `createDeductionPurpose`     | `POST /savings/purposes`                             | `finance.purpose.propose`         | key           | 201     | `purpose-name-taken`                                                                                                                                                                                   | FR-001, FR-004                |
-| `requestPurposeDeactivation` | `POST /savings/purposes/{purposeId}/deactivate`      | `finance.purpose.propose`         | If-Match      | 200     | `purpose-change-pending`, `purpose-state-invalid`                                                                                                                                                      | FR-002                        |
-| `requestPurposeReactivation` | `POST /savings/purposes/{purposeId}/reactivate`      | `finance.purpose.propose`         | If-Match      | 200     | `purpose-change-pending`, `purpose-state-invalid`, `purpose-name-taken`                                                                                                                                | FR-002, FR-004                |
-| `approvePurposeChange`       | `POST /savings/purposes/{purposeId}/approve`         | `finance.purpose.approve`         | If-Match      | 200     | `no-pending-change`, `same-person-refused`                                                                                                                                                             | FR-003, BR-001                |
-| `rejectPurposeChange`        | `POST /savings/purposes/{purposeId}/reject`          | `finance.purpose.approve`         | If-Match      | 200     | `no-pending-change`, `same-person-refused`                                                                                                                                                             | FR-003, BR-001                |
-| `createDeductions`           | `POST /savings/deductions`                           | `finance.deduction.create`        | key           | 201     | `purpose-inactive`, `amount-above-purpose-limit`, `amount-above-deduction-limit`, `no-chargeable-students`                                                                                             | FR-006–FR-009                 |
-| `listDeductions`             | `GET /savings/deductions`                            | `finance.deduction.read`          | —             | 200     | —                                                                                                                                                                                                      | FR-006, FR-007                |
-| `getDeduction`               | `GET /savings/deductions/{deductionId}`              | `finance.deduction.read`          | —             | 200     | `not-approved` (PDF only)                                                                                                                                                                              | FR-024                        |
-| `approveDeduction`           | `POST /savings/deductions/{deductionId}/approve`     | `finance.deduction.approve`       | key, If-Match | 200     | `pin-incorrect`, `pin-not-set`, `pin-locked`, `guardian-not-linked`, `insufficient-balance`, `account-not-active`, `purpose-inactive`, `request-expired`, `request-not-pending`, `same-person-refused` | FR-010–FR-012, FR-014, FR-016 |
-| `declineDeduction`           | `POST /savings/deductions/{deductionId}/decline`     | `finance.deduction.approve`       | key, If-Match | 200     | `pin-incorrect`, `pin-not-set`, `pin-locked`, `guardian-not-linked`, `request-not-pending`                                                                                                             | FR-013                        |
-| `cancelDeduction`            | `POST /savings/deductions/{deductionId}/cancel`      | `finance.deduction.cancel`        | If-Match      | 200     | `request-not-pending`                                                                                                                                                                                  | FR-015                        |
-| `createWithdrawal`           | `POST /savings/withdrawals`                          | `finance.withdrawal.create`       | key           | 201     | `withdrawals-not-allowed`, `amount-above-withdrawal-limit`, `account-not-active`, `custody-account-not-yours`                                                                                          | FR-017, FR-018                |
-| `listWithdrawals`            | `GET /savings/withdrawals`                           | `finance.withdrawal.read`         | —             | 200     | —                                                                                                                                                                                                      | FR-017                        |
-| `getWithdrawal`              | `GET /savings/withdrawals/{withdrawalId}`            | `finance.withdrawal.read`         | —             | 200     | `not-approved` (PDF only)                                                                                                                                                                              | FR-024                        |
-| `approveWithdrawal`          | `POST /savings/withdrawals/{withdrawalId}/approve`   | `finance.withdrawal.approve`      | key, If-Match | 200     | as `approveDeduction` without `purpose-inactive`, plus `insufficient-cash`                                                                                                                             | FR-019                        |
-| `declineWithdrawal`          | `POST /savings/withdrawals/{withdrawalId}/decline`   | `finance.withdrawal.approve`      | key, If-Match | 200     | as `declineDeduction`                                                                                                                                                                                  | FR-020                        |
-| `cancelWithdrawal`           | `POST /savings/withdrawals/{withdrawalId}/cancel`    | `finance.withdrawal.cancel`       | If-Match      | 200     | `request-not-pending`                                                                                                                                                                                  | FR-020                        |
-| `createPurposePayment`       | `POST /savings/purpose-payments`                     | `finance.purpose_payment.create`  | key           | 201     | `purpose-state-invalid`, `transfer-pair-not-allowed`                                                                                                                                                   | FR-021                        |
-| `listPurposePayments`        | `GET /savings/purpose-payments`                      | `finance.purpose_payment.read`    | —             | 200     | —                                                                                                                                                                                                      | FR-021                        |
-| `approvePurposePayment`      | `POST /savings/purpose-payments/{paymentId}/approve` | `finance.purpose_payment.approve` | key, If-Match | 200     | `exceeds-payable`, `insufficient-cash`, `request-not-pending`, `same-person-refused`                                                                                                                   | FR-022, FR-023                |
-| `rejectPurposePayment`       | `POST /savings/purpose-payments/{paymentId}/reject`  | `finance.purpose_payment.approve` | If-Match      | 200     | `request-not-pending`, `same-person-refused`                                                                                                                                                           | FR-022                        |
+| Operation                    | Method and path                                      | Permission                        | Idempotency   | Success              | Errors (codes)                                                                                                                                                                                                                    | Covers                         |
+| ---------------------------- | ---------------------------------------------------- | --------------------------------- | ------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| `listDeductionPurposes`      | `GET /savings/purposes`                              | `finance.purpose.read`            | —             | 200                  | —                                                                                                                                                                                                                                 | FR-005, UX-001                 |
+| `createDeductionPurpose`     | `POST /savings/purposes`                             | `finance.purpose.propose`         | key           | 201                  | `purpose-name-taken`                                                                                                                                                                                                              | FR-001, FR-004                 |
+| `requestPurposeDeactivation` | `POST /savings/purposes/{purposeId}/deactivate`      | `finance.purpose.propose`         | If-Match      | 200                  | `purpose-change-pending`, `purpose-state-invalid`                                                                                                                                                                                 | FR-002                         |
+| `requestPurposeReactivation` | `POST /savings/purposes/{purposeId}/reactivate`      | `finance.purpose.propose`         | If-Match      | 200                  | `purpose-change-pending`, `purpose-state-invalid`, `purpose-name-taken`                                                                                                                                                           | FR-002, FR-004                 |
+| `approvePurposeChange`       | `POST /savings/purposes/{purposeId}/approve`         | `finance.purpose.approve`         | If-Match      | 200                  | `no-pending-change`, `same-person-refused`                                                                                                                                                                                        | FR-003, BR-001                 |
+| `rejectPurposeChange`        | `POST /savings/purposes/{purposeId}/reject`          | `finance.purpose.approve`         | If-Match      | 200                  | `no-pending-change`, `same-person-refused`                                                                                                                                                                                        | FR-003, BR-001                 |
+| `createDeductions`           | `POST /savings/deductions`                           | `finance.deduction.create`        | key           | 201 `DeductionBatch` | `purpose-inactive`, `amount-above-purpose-limit`, `amount-above-deduction-limit`, `no-chargeable-students`                                                                                                                        | FR-006–FR-009                  |
+| `listDeductions`             | `GET /savings/deductions`                            | `finance.deduction.read`          | —             | 200                  | —                                                                                                                                                                                                                                 | FR-006, FR-007                 |
+| `getDeduction`               | `GET /savings/deductions/{deductionId}`              | `finance.deduction.read`          | —             | 200                  | `not-approved` (PDF only)                                                                                                                                                                                                         | FR-024                         |
+| `approveDeduction`           | `POST /savings/deductions/{deductionId}/approve`     | `finance.deduction.approve`       | key, If-Match | 200                  | `pin-incorrect`, `pin-not-set`, `pin-locked`, `guardian-not-linked`, `insufficient-balance`, `account-not-active`, `purpose-inactive`, `request-expired`, `request-not-pending`, `same-person-refused`                            | FR-010–FR-012, FR-014, FR-016  |
+| `declineDeduction`           | `POST /savings/deductions/{deductionId}/decline`     | `finance.deduction.approve`       | key, If-Match | 200                  | `pin-incorrect`, `pin-not-set`, `pin-locked`, `guardian-not-linked`, `request-not-pending`                                                                                                                                        | FR-013                         |
+| `cancelDeduction`            | `POST /savings/deductions/{deductionId}/cancel`      | `finance.deduction.cancel`        | If-Match      | 200                  | `request-not-pending`                                                                                                                                                                                                             | FR-015                         |
+| `createWithdrawal`           | `POST /savings/withdrawals`                          | `finance.withdrawal.create`       | key           | 201                  | `withdrawals-not-allowed`, `amount-above-withdrawal-limit`, `account-not-active`, `custody-account-not-yours`                                                                                                                     | FR-017, FR-018, FR-029, FR-034 |
+| `listWithdrawals`            | `GET /savings/withdrawals`                           | `finance.withdrawal.read`         | —             | 200                  | —                                                                                                                                                                                                                                 | FR-017                         |
+| `getWithdrawal`              | `GET /savings/withdrawals/{withdrawalId}`            | `finance.withdrawal.read`         | —             | 200                  | `not-approved` (PDF only)                                                                                                                                                                                                         | FR-024                         |
+| `authorizeWithdrawal`        | `POST /savings/withdrawals/{withdrawalId}/authorize` | `finance.withdrawal.authorize`    | key, If-Match | 200                  | `same-person-refused`, `request-not-pending`, `request-expired`                                                                                                                                                                   | FR-029, FR-030, FR-016         |
+| `approveWithdrawal`          | `POST /savings/withdrawals/{withdrawalId}/approve`   | `finance.withdrawal.approve`      | key, If-Match | 200                  | `pin-incorrect`, `pin-not-set`, `pin-locked`, `guardian-not-linked`, `insufficient-balance`, `insufficient-cash`, `account-not-active`, `authorization-required`, `request-expired`, `request-not-pending`, `same-person-refused` | FR-019, FR-016                 |
+| `declineWithdrawal`          | `POST /savings/withdrawals/{withdrawalId}/decline`   | `finance.withdrawal.approve`      | key, If-Match | 200                  | `pin-incorrect`, `pin-not-set`, `pin-locked`, `guardian-not-linked`, `request-not-pending`                                                                                                                                        | FR-020                         |
+| `cancelWithdrawal`           | `POST /savings/withdrawals/{withdrawalId}/cancel`    | `finance.withdrawal.cancel`       | If-Match      | 200                  | `request-not-pending`                                                                                                                                                                                                             | FR-020                         |
+| `createPurposePayment`       | `POST /savings/purpose-payments`                     | `finance.purpose_payment.create`  | key           | 201                  | `purpose-state-invalid`, `transfer-pair-not-allowed`                                                                                                                                                                              | FR-021                         |
+| `listPurposePayments`        | `GET /savings/purpose-payments`                      | `finance.purpose_payment.read`    | —             | 200                  | —                                                                                                                                                                                                                                 | FR-021                         |
+| `approvePurposePayment`      | `POST /savings/purpose-payments/{paymentId}/approve` | `finance.purpose_payment.approve` | key, If-Match | 200                  | `exceeds-payable`, `insufficient-cash`, `request-not-pending`, `same-person-refused`                                                                                                                                              | FR-022, FR-023                 |
+| `rejectPurposePayment`       | `POST /savings/purpose-payments/{paymentId}/reject`  | `finance.purpose_payment.approve` | If-Match      | 200                  | `request-not-pending`, `same-person-refused`                                                                                                                                                                                      | FR-022                         |
 
 `getDeduction` and `getWithdrawal` return JSON, or the receipt with `Accept: application/pdf` when `approved`.
+`authorizeWithdrawal` takes no body. `cancelWithdrawal` also cancels a withdrawal in `pending_authorization`; that is
+how a treasurer declines to authorize it.
 
 | Permission                        | operator | treasurer  | teller            | homeroom_teacher | principal | foundation_board |
 | --------------------------------- | -------- | ---------- | ----------------- | ---------------- | --------- | ---------------- |
@@ -164,23 +209,26 @@ are kept for good.
 | `finance.deduction.create`        | —        | yes        | —                 | —                | —         | —                |
 | `finance.deduction.read`          | —        | yes        | yes               | own class        | yes       | yes (read)       |
 | `finance.deduction.approve`       | —        | yes        | yes               | —                | —         | —                |
-| `finance.deduction.cancel`        | —        | yes        | —                 | —                | —         | —                |
+| `finance.deduction.cancel`        | —        | yes        | —                 | —                | yes       | —                |
 | `finance.withdrawal.create`       | —        | yes (safe) | yes (own custody) | —                | —         | —                |
 | `finance.withdrawal.read`         | —        | yes        | yes               | own class        | yes       | yes (read)       |
 | `finance.withdrawal.approve`      | —        | yes        | yes               | —                | —         | —                |
+| `finance.withdrawal.authorize`    | —        | yes        | —                 | —                | stand-in  | —                |
 | `finance.withdrawal.cancel`       | —        | yes        | own request       | —                | —         | —                |
 | `finance.purpose_payment.create`  | —        | yes        | —                 | —                | —         | —                |
 | `finance.purpose_payment.read`    | —        | yes        | —                 | —                | yes       | yes (read)       |
 | `finance.purpose_payment.approve` | —        | —          | —                 | —                | yes       | —                |
 
 `approve` permissions mean "operate the desk where the guardian approves"; the approval itself is the guardian's PIN.
+`finance.withdrawal.authorize` is the treasurer's second approval (FR-029); a principal holds it only to authorize a
+withdrawal a treasurer requested (FR-030). This table mirrors the 0005 matrix.
 
 Query parameters (all lists: `limit`, `cursor`):
 
 - `listDeductionPurposes`: `status` (repeatable). Default limit 200. Order: `name`, then `id`.
 - `listDeductions`: `status` (repeatable), `accountId`, `batchId`, `purposeId`, `classGroupId`. Order: `requestedAt`
   descending, then `id` descending.
-- `listWithdrawals`: `status`, `accountId`. Same order.
+- `listWithdrawals`: `status` (repeatable), `accountId`, `leaverPayout`. Same order.
 - `listPurposePayments`: `status`, `purposeId`. Same order.
 
 ### Schemas
@@ -270,7 +318,16 @@ components:
         decidedAt: { $ref: "#/components/schemas/Instant" }
     DebitRequestStatus:
       type: string
-      enum: [pending_approval, approved, declined, expired, cancelled]
+      description: pending_authorization applies to withdrawals only (FR-029).
+      enum: [pending_authorization, pending_approval, approved, declined, expired, cancelled]
+    CancelCause:
+      type: string
+      description: Who or what cancelled the request (FR-015, FR-031, FR-033).
+      enum: [requester, treasurer, student_left, guardian_unlinked]
+    ReceiptNumber:
+      type: string
+      maxLength: 40
+      description: From 0010's finance.receipt series, for example KW/2027/000123; present when approved.
     Deduction:
       type: object
       required:
@@ -300,7 +357,9 @@ components:
         status: { $ref: "#/components/schemas/DebitRequestStatus" }
         approval: { $ref: "#/components/schemas/Approval" }
         postingDate: { $ref: "#/components/schemas/Date", description: Present when approved. }
+        receiptNumber: { $ref: "#/components/schemas/ReceiptNumber" }
         cancelReason: { $ref: "#/components/schemas/Text200" }
+        cancelCause: { $ref: "#/components/schemas/CancelCause" }
         requestedBy: { $ref: "#/components/schemas/Id" }
         requestedAt: { $ref: "#/components/schemas/Instant" }
         expiresAt: { $ref: "#/components/schemas/Instant" }
@@ -369,6 +428,8 @@ components:
           requestedBy,
           requestedAt,
           expiresAt,
+          leaverPayout,
+          authorizationRequired,
           version,
         ]
       properties:
@@ -381,8 +442,19 @@ components:
         status: { $ref: "#/components/schemas/DebitRequestStatus" }
         approval: { $ref: "#/components/schemas/Approval" }
         postingDate: { $ref: "#/components/schemas/Date" }
+        receiptNumber: { $ref: "#/components/schemas/ReceiptNumber" }
+        leaverPayout:
+          {
+            type: boolean,
+            description: True when paid from an account frozen with cause student_left (FR-034).,
+          }
+        authorizationRequired:
+          { type: boolean, description: True when the amount was above the threshold (FR-029). }
+        authorizedBy: { $ref: "#/components/schemas/Id" }
+        authorizedAt: { $ref: "#/components/schemas/Instant" }
         note: { $ref: "#/components/schemas/Text200" }
         cancelReason: { $ref: "#/components/schemas/Text200" }
+        cancelCause: { $ref: "#/components/schemas/CancelCause" }
         requestedBy: { $ref: "#/components/schemas/Id" }
         requestedAt: { $ref: "#/components/schemas/Instant" }
         expiresAt: { $ref: "#/components/schemas/Instant" }
@@ -444,48 +516,60 @@ returns the resource in its new state.
 
 ### Errors
 
-| Code                            | Status | Title (shown to users)                        | When                                                                                                     |
-| ------------------------------- | ------ | --------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `purpose-name-taken`            | 422    | Nama keperluan sudah ada                      | FR-004                                                                                                   |
-| `purpose-change-pending`        | 409    | Masih ada perubahan yang menunggu persetujuan | A purpose already has a pending action                                                                   |
-| `purpose-state-invalid`         | 409    | Status keperluan tidak sesuai                 | Deactivate a non-active purpose, reactivate a non-deactivated one, or pay a rejected or proposed purpose |
-| `no-pending-change`             | 409    | Tidak ada perubahan yang perlu disetujui      | Approve or reject without a pending action                                                               |
-| `same-person-refused`           | 422    | Orang yang sama tidak boleh menyetujui        | BR-001 (shared with 0012)                                                                                |
-| `purpose-inactive`              | 409    | Keperluan ini tidak aktif                     | FR-008, FR-014                                                                                           |
-| `amount-above-purpose-limit`    | 422    | Jumlah melebihi batas keperluan               | FR-008                                                                                                   |
-| `no-chargeable-students`        | 422    | Tidak ada siswa yang bisa dipotong            | A class request where every student is skipped                                                           |
-| `pin-incorrect`                 | 422    | PIN salah                                     | FR-011; the problem carries `attemptsLeft` (integer)                                                     |
-| `pin-not-set`                   | 422    | Wali belum membuat PIN                        | FR-011                                                                                                   |
-| `pin-locked`                    | 429    | PIN terkunci sementara                        | FR-011; `Retry-After` in seconds and `lockedUntil` in the problem                                        |
-| `guardian-not-linked`           | 422    | Wali ini tidak terdaftar untuk siswa tersebut | FR-012                                                                                                   |
-| `insufficient-balance`          | 422    | Saldo tidak cukup                             | FR-014, FR-019 (shared with 0001 and 0012)                                                               |
-| `insufficient-cash`             | 422    | Uang di kas tidak cukup                       | FR-019, FR-023 (defined in 0012)                                                                         |
-| `account-not-active`            | 409    | Rekening tabungan tidak aktif                 | Frozen account for a deduction; closed account for any debit                                             |
-| `request-expired`               | 409    | Permintaan sudah kedaluwarsa                  | FR-016                                                                                                   |
-| `request-not-pending`           | 409    | Permintaan ini sudah diproses                 | Any decision or cancel on a request not `pending_approval`                                               |
-| `withdrawals-not-allowed`       | 422    | Penarikan tidak diizinkan di unit ini         | FR-018                                                                                                   |
-| `amount-above-deduction-limit`  | 422    | Jumlah melebihi batas potongan sekolah        | FR-008                                                                                                   |
-| `amount-above-withdrawal-limit` | 422    | Jumlah melebihi batas penarikan               | FR-018                                                                                                   |
-| `custody-account-not-yours`     | 403    | Kas ini bukan milik Anda                      | A teller pays from a custody account other than their own                                                |
-| `exceeds-payable`               | 422    | Jumlah melebihi dana keperluan yang terkumpul | FR-023                                                                                                   |
-| `not-approved`                  | 409    | Bukti tersedia setelah disetujui              | Receipt PDF for a request not `approved`                                                                 |
+| Code                            | Status | Title (shown to users)                         | When                                                                                                                               |
+| ------------------------------- | ------ | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `purpose-name-taken`            | 422    | Nama keperluan sudah ada                       | FR-004                                                                                                                             |
+| `purpose-change-pending`        | 409    | Masih ada perubahan yang menunggu persetujuan  | A purpose already has a pending action                                                                                             |
+| `purpose-state-invalid`         | 409    | Status keperluan tidak sesuai                  | Deactivate a non-active purpose, reactivate a non-deactivated one, or pay a rejected or proposed purpose                           |
+| `no-pending-change`             | 409    | Tidak ada perubahan yang perlu disetujui       | Approve or reject without a pending action                                                                                         |
+| `purpose-inactive`              | 409    | Keperluan ini tidak aktif                      | FR-008, FR-014                                                                                                                     |
+| `amount-above-purpose-limit`    | 422    | Jumlah melebihi batas keperluan                | FR-008                                                                                                                             |
+| `no-chargeable-students`        | 422    | Tidak ada siswa yang bisa dipotong             | A class request where every student is skipped                                                                                     |
+| `pin-incorrect`                 | 422    | PIN salah                                      | FR-011; the problem carries `attemptsLeft` (integer)                                                                               |
+| `pin-not-set`                   | 422    | Wali belum membuat PIN                         | FR-011                                                                                                                             |
+| `pin-locked`                    | 429    | PIN terkunci sementara                         | FR-011; `Retry-After` in seconds and `lockedUntil` in the problem                                                                  |
+| `guardian-not-linked`           | 422    | Wali ini tidak terdaftar untuk siswa tersebut  | FR-012                                                                                                                             |
+| `insufficient-balance`          | 422    | Saldo tidak cukup                              | FR-014, FR-019 (shared with 0001 and 0012)                                                                                         |
+| `insufficient-cash`             | 422    | Uang di kas tidak cukup                        | FR-019, FR-023 (defined in 0012)                                                                                                   |
+| `account-not-active`            | 409    | Rekening tabungan tidak aktif                  | Frozen account for a deduction; closed account, or frozen with a cause other than `student_left`, for a withdrawal (BR-010)        |
+| `request-expired`               | 409    | Permintaan sudah kedaluwarsa                   | FR-016                                                                                                                             |
+| `request-not-pending`           | 409    | Permintaan ini sudah diproses                  | A decision on a request not `pending_approval`, an authorization on one not `pending_authorization`, or a cancel on one in neither |
+| `authorization-required`        | 409    | Penarikan ini perlu persetujuan bendahara dulu | FR-019: desk approval of a withdrawal still `pending_authorization`                                                                |
+| `withdrawals-not-allowed`       | 422    | Penarikan tidak diizinkan di unit ini          | FR-018                                                                                                                             |
+| `amount-above-deduction-limit`  | 422    | Jumlah melebihi batas potongan sekolah         | FR-008                                                                                                                             |
+| `amount-above-withdrawal-limit` | 422    | Jumlah melebihi batas penarikan                | FR-018                                                                                                                             |
+| `custody-account-not-yours`     | 403    | Kas ini bukan milik Anda                       | A teller pays from a custody account other than their own                                                                          |
+| `exceeds-payable`               | 422    | Jumlah melebihi dana keperluan yang terkumpul  | FR-023                                                                                                                             |
+| `not-approved`                  | 409    | Bukti tersedia setelah disetujui               | Receipt PDF for a request not `approved`                                                                                           |
 
-`transfer-pair-not-allowed` (0012) is returned when a purpose payment names a staff custody account.
+`transfer-pair-not-allowed` (0012) is returned when a purpose payment names a staff custody account. BR-001 refusals
+use 0005's shared `422 same-person-refused` ("Persetujuan harus oleh orang lain"); this spec does not redefine it.
 
 ### Events
 
-| Event                          | Published when                                    | Payload                 | Consumers                          |
-| ------------------------------ | ------------------------------------------------- | ----------------------- | ---------------------------------- |
-| `finance.purpose_proposed`     | A purpose change becomes pending (FR-001, FR-002) | `PurposeProposedV1`     | notify (0015): eligible principal  |
-| `finance.deduction_requested`  | A deduction batch is created                      | `DeductionRequestedV1`  | notify (0015): eligible desk staff |
-| `finance.deduction_approved`   | A deduction is approved and posted                | `DebitDecidedV1`        | notify (0015): the requester       |
-| `finance.deduction_declined`   | A deduction is declined                           | `DebitDecidedV1`        | notify (0015): the requester       |
-| `finance.deduction_expired`    | A deduction expires                               | `DebitDecidedV1`        | notify (0015): the requester       |
-| `finance.withdrawal_requested` | A withdrawal request is recorded (FR-017)         | `WithdrawalRequestedV1` | notify (0015): eligible desk staff |
-| `finance.withdrawal_paid`      | A withdrawal is approved and posted               | `DebitDecidedV1`        | notify (0015): the requester       |
-| `finance.purpose_payment_paid` | A purpose payment is approved and posted          | `PurposePaymentPaidV1`  | notify (0015): the requester       |
+| Event                           | Published when                                    | Payload                  | Consumers                                                                               |
+| ------------------------------- | ------------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------- |
+| `finance.purpose_proposed`      | A purpose change becomes pending (FR-001, FR-002) | `PurposeProposedV1`      | notify (0015): eligible principal                                                       |
+| `finance.deduction_requested`   | A deduction batch is created                      | `DeductionRequestedV1`   | notify (0015): eligible desk staff                                                      |
+| `finance.deduction_approved`    | A deduction is approved and posted                | `DebitDecidedV1`         | notify (0015): the requester                                                            |
+| `finance.deduction_declined`    | A deduction is declined                           | `DebitDecidedV1`         | notify (0015): the requester                                                            |
+| `finance.deduction_expired`     | A deduction expires                               | `DebitDecidedV1`         | notify (0015): the requester                                                            |
+| `finance.withdrawal_requested`  | A withdrawal request is recorded (FR-017)         | `WithdrawalRequestedV1`  | notify (0015): eligible desk staff, or the unit's treasurers when `needs_authorization` |
+| `finance.withdrawal_authorized` | A treasurer authorizes a withdrawal (FR-029)      | `WithdrawalAuthorizedV1` | notify (0015): eligible desk staff                                                      |
+| `finance.withdrawal_paid`       | A withdrawal is approved and posted               | `DebitDecidedV1`         | notify (0015): the requester                                                            |
+| `finance.purpose_payment_paid`  | A purpose payment is approved and posted          | `PurposePaymentPaidV1`   | notify (0015): the requester                                                            |
 
-The request event routes the approval. `finance.withdrawal_paid` records the posted withdrawal.
+The request event routes the approval. `finance.withdrawal_paid` records the posted withdrawal. Cancellations from
+FR-031 and FR-033 publish nothing new: the cancelled request carries its `cancelCause`, and 0014 reads it.
+
+Consumed (0007), each handled once per event with `event.Once` and inside the unit's tenancy:
+
+| Event                           | Filter                                                                                                                                               | Handling       |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| `people.student_transferred`    | direction `out`                                                                                                                                      | FR-031         |
+| `people.student_status_changed` | event `graduated` or `withdrawn`; event `reinstated`                                                                                                 | FR-031; FR-032 |
+| `roster.enrolment_changed`      | change `ended`, `reason` not `entered_in_error`, and the student has no other enrolment in the unit (an enrolment entered in error is 0001/FR-001's) | FR-031         |
+| `people.guardian_unlinked`      | any                                                                                                                                                  | FR-033         |
 
 ```yaml
 components:
@@ -509,6 +593,31 @@ components:
         requested_by: { type: string, format: uuid }
         account_id: { type: string, format: uuid }
         amount: { type: integer, format: int64, minimum: 1 }
+        needs_authorization: { type: boolean }
+        leaver_payout: { type: boolean }
+    WithdrawalAuthorizedV1:
+      type: object
+      required:
+        [
+          schema_version,
+          unit_id,
+          request_id,
+          requested_by,
+          account_id,
+          amount,
+          authorized_by,
+          authorized_at,
+        ]
+      properties:
+        schema_version: { type: integer, enum: [1] }
+        unit_id: { type: string, format: uuid }
+        request_id: { type: string, format: uuid }
+        requested_by: { type: string, format: uuid }
+        account_id: { type: string, format: uuid }
+        amount: { type: integer, format: int64, minimum: 1 }
+        authorized_by: { type: string, format: uuid }
+        authorized_at: { type: string, format: date-time }
+        leaver_payout: { type: boolean }
     DeductionRequestedV1:
       required:
         [
@@ -612,14 +721,17 @@ Consumed:
 | access (0005)  | `Can(ctx, permission, target)`, `ClassGroupsOf(ctx, StaffID)`                                                                                    | Permissions; homeroom own class                        |
 | audit (0009)   | `Record(ctx, tx, audit.Entry)`                                                                                                                   | FR-026                                                 |
 | entitlement    | `Check(ctx, "finance", write)`                                                                                                                   | FR-027                                                 |
-| setting (0010) | `Policy(ctx, key, on, &out)` for the keys below                                                                                                  | FR-009, FR-018                                         |
+| setting (0010) | `Policy(ctx, key, on, &out)` for the keys below; `NextNumber(ctx, tx, "finance.receipt", on)`                                                    | FR-009, FR-018, FR-029; FR-024                         |
+| finance (0001) | savings account freeze and unfreeze with a cause (inside the module), `SavingsAccountInfo.FrozenCause`                                           | FR-031, FR-032, BR-010                                 |
 | document       | `RenderPDF(ctx, "finance/receipt", data)`                                                                                                        | FR-024                                                 |
 | ledger (0011)  | `Post(ctx, tx, ledger.Journal)`, `Balance(ctx, AccountID, on)`                                                                                   | BR-007, BR-004                                         |
 | finance (0012) | `PostingCalendar.PostingDate(ctx, tx)`, custody accounts, task list                                                                              | Posting date, paying accounts, FR-025                  |
 
 Use the values and defaults from the [0010 policy registry](0010-settings-and-numbering.md#policy-registry-pilot).
-Read `finance.deduction_expiry_days` into `int32`, `finance.withdrawals_enabled` into `bool` and the two amount
-limits (`finance.deduction_max_amount` and `finance.withdrawal_max_amount`) into `setting.AmountLimit`.
+Read `finance.deduction_expiry_days` into `int32`, `finance.withdrawals_enabled` into `bool` and the three amount
+limits (`finance.deduction_max_amount`, `finance.withdrawal_max_amount` and `finance.withdrawal_authorization_above`)
+into `setting.AmountLimit`. `finance.withdrawal_authorization_above` is declared in the 0010 registry (default
+Rp500.000; "no limit" means authorization is never needed); the amount is compared on the request's posting date.
 
 ### Later-release module contracts
 
@@ -651,12 +763,13 @@ row-level security, tenancy policy, grant to `cendekia_app`, foreign keys includ
 - `deduction_purpose` (SELECT, INSERT, UPDATE): `id uuid PK`; `unit_id`; `name text NOT NULL CHECK (length(name) BETWEEN 3 AND 60)`; `name_key text NOT NULL` (lower-cased, trimmed); `max_amount bigint CHECK (max_amount BETWEEN 1 AND 100000000)`; `status text NOT NULL CHECK (status IN ('proposed','active','rejected','deactivated'))`; `pending_action text CHECK (pending_action IN ('activate','deactivate','reactivate'))`; `payable_account_id uuid` (ledger account, set on first activation); `proposed_by uuid NOT NULL`; `proposed_at timestamptz NOT NULL`; `decided_by uuid`; `decided_at timestamptz`; `decision_reason text CHECK (length(decision_reason) <= 200)`; `version int NOT NULL DEFAULT 1`. Unique `(unit_id, name_key) WHERE status <> 'rejected'`. A trigger refuses any change to `name` (BR-005); no `DELETE` grant.
 - `purpose_event` (SELECT, INSERT): `id uuid PK`; `unit_id`; `purpose_id uuid NOT NULL` FK; `kind text CHECK (kind IN ('proposed','approved','rejected'))`; `action text NOT NULL`; `actor uuid NOT NULL`; `reason text`; `at timestamptz NOT NULL DEFAULT now()`.
 - `debit_batch` (SELECT, INSERT): `id uuid PK`; `unit_id`; `purpose_id uuid NOT NULL` FK; `amount bigint NOT NULL CHECK (amount BETWEEN 1 AND 100000000)`; `class_group_id uuid`; `note text CHECK (length(note) <= 200)`; `created_by uuid NOT NULL`; `created_at timestamptz NOT NULL DEFAULT now()`.
-- `debit_request` (SELECT, INSERT, UPDATE): `id uuid PK`; `unit_id`; `kind text CHECK (kind IN ('deduction','withdrawal'))`; `batch_id uuid` FK (deductions); `account_id uuid NOT NULL` FK to `savings_account`; `student_id uuid NOT NULL`; `purpose_id uuid` FK; `paid_from_account_id uuid` FK to `custody_account` (withdrawals); `amount bigint NOT NULL CHECK (amount BETWEEN 1 AND 100000000)`; `status text NOT NULL CHECK (status IN ('pending_approval','approved','declined','expired','cancelled'))`; `requested_by uuid NOT NULL`; `requested_at timestamptz NOT NULL`; `expires_at timestamptz NOT NULL`; `decided_at timestamptz`; `posting_date date`; `journal_id uuid`; `cancel_reason text CHECK (length(cancel_reason) <= 200)`; `version int NOT NULL DEFAULT 1`; `CHECK ((kind = 'deduction') = (purpose_id IS NOT NULL AND batch_id IS NOT NULL))`; `CHECK ((kind = 'withdrawal') = (paid_from_account_id IS NOT NULL))`; `CHECK ((status = 'approved') = (journal_id IS NOT NULL))`.
+- `debit_request` (SELECT, INSERT, UPDATE): `id uuid PK`; `unit_id`; `kind text CHECK (kind IN ('deduction','withdrawal'))`; `batch_id uuid` FK (deductions); `account_id uuid NOT NULL` FK to `savings_account`; `student_id uuid NOT NULL`; `purpose_id uuid` FK; `paid_from_account_id uuid` FK to `custody_account` (withdrawals); `amount bigint NOT NULL CHECK (amount BETWEEN 1 AND 100000000)`; `status text NOT NULL CHECK (status IN ('pending_authorization','pending_approval','approved','declined','expired','cancelled'))`; `leaver_payout boolean NOT NULL DEFAULT false`; `authorization_required boolean NOT NULL DEFAULT false`; `authorized_by uuid`; `authorized_at timestamptz`; `receipt_number text`; `cancel_cause text CHECK (cancel_cause IN ('requester','treasurer','student_left','guardian_unlinked'))`; `requested_by uuid NOT NULL`; `requested_at timestamptz NOT NULL`; `expires_at timestamptz NOT NULL`; `decided_at timestamptz`; `posting_date date`; `journal_id uuid`; `cancel_reason text CHECK (length(cancel_reason) <= 200)`; `version int NOT NULL DEFAULT 1`; `CHECK ((kind = 'deduction') = (purpose_id IS NOT NULL AND batch_id IS NOT NULL))`; `CHECK ((kind = 'withdrawal') = (paid_from_account_id IS NOT NULL))`; `CHECK ((status = 'approved') = (journal_id IS NOT NULL AND receipt_number IS NOT NULL))`; `CHECK (kind = 'withdrawal' OR (NOT leaver_payout AND NOT authorization_required))`; `CHECK (status <> 'pending_authorization' OR authorization_required)`; `CHECK (authorized_by IS NULL OR authorization_required)`; `UNIQUE (unit_id, receipt_number)`.
 - `debit_approval` (SELECT, INSERT): `id uuid PK`; `unit_id`; `request_id uuid NOT NULL` FK, `UNIQUE (unit_id, request_id)`; `channel text CHECK (channel IN ('teller_pin','guardian_app'))`; `decision text CHECK (decision IN ('approved','declined'))`; `guardian_id uuid NOT NULL`; `desk_staff_id uuid`; `decided_at timestamptz NOT NULL DEFAULT now()`; `CHECK ((channel = 'teller_pin') = (desk_staff_id IS NOT NULL))`.
 - `pin_failure` (SELECT, INSERT): `id uuid PK`; `unit_id`; `request_id uuid NOT NULL` FK; `guardian_id uuid NOT NULL`; `desk_staff_id uuid NOT NULL`; `outcome text CHECK (outcome IN ('incorrect','locked','not_set'))`; `at timestamptz NOT NULL DEFAULT now()`. Written in its own transaction, so a refused approval still leaves the record.
 - `purpose_payment` (SELECT, INSERT, UPDATE): `id uuid PK`; `unit_id`; `purpose_id uuid NOT NULL` FK; `amount bigint NOT NULL CHECK (amount > 0)`; `paid_from_account_id uuid NOT NULL` FK to `custody_account`; `recipient text NOT NULL CHECK (length(recipient) BETWEEN 3 AND 100)`; `reference text NOT NULL CHECK (length(reference) BETWEEN 1 AND 40)`; `status text CHECK (status IN ('pending_approval','paid','rejected'))`; `requested_by uuid NOT NULL`; `requested_at timestamptz NOT NULL`; `decided_by uuid`; `decided_at timestamptz`; `decision_reason text`; `posting_date date`; `journal_id uuid`; `version int NOT NULL DEFAULT 1`.
 
-Indexes: `debit_request (unit_id, status, expires_at) WHERE status = 'pending_approval'` (expiry job);
+Indexes: `debit_request (unit_id, status, expires_at) WHERE status IN ('pending_authorization','pending_approval')` (expiry step);
+`debit_request (unit_id, student_id) WHERE status IN ('pending_authorization','pending_approval')` (leavers and guardian links);
 `debit_request (unit_id, account_id, requested_at DESC, id DESC)`; `debit_request (unit_id, batch_id)`;
 `debit_request (unit_id, requested_by, decided_at)` and `pin_failure (unit_id, desk_staff_id, at)` for 0014's weekly
 report; `purpose_payment (unit_id, status)`.
@@ -682,10 +795,14 @@ both `paid_from_account_id` columns to `custody_account`, and `debit_approval.re
 
 ```mermaid
 stateDiagram-v2
-    [*] --> pending_approval: createDeductions or createWithdrawal
+    [*] --> pending_approval: createDeductions, or createWithdrawal at or below the threshold
+    [*] --> pending_authorization: createWithdrawal above the threshold
+    pending_authorization --> pending_approval: treasurer authorizes
+    pending_authorization --> cancelled: requester, treasurer, student left or guardian unlinked
+    pending_authorization --> expired: expiry passes
     pending_approval --> approved: guardian approves (any channel), checks pass, journal posted
     pending_approval --> declined: guardian declines (any channel)
-    pending_approval --> cancelled: requester or treasurer cancels
+    pending_approval --> cancelled: requester, treasurer, student left or guardian unlinked
     pending_approval --> expired: expiry passes
     approved --> [*]
     declined --> [*]
@@ -700,7 +817,16 @@ stateDiagram-v2
   audit entry and the outbox event. A PIN failure rolls back and is then recorded in `pin_failure` and the audit log.
 - Two desks approving the same request at once: one succeeds, the other gets `412 version-conflict` or
   `409 request-not-pending`.
-- A withdrawal's expiry is 23:59:59 Asia/Jakarta of its posting date at creation.
+- A withdrawal's expiry is 23:59:59 Asia/Jakarta of its posting date at creation, so an authorization must happen the
+  same day.
+- Authorization order in one transaction: read the withdrawal `FOR UPDATE`, check `If-Match`, status and expiry, check
+  that the caller is not the requester (and, for a principal, that the requester holds the treasurer role), record
+  `authorized_by` and `authorized_at`, set `pending_approval`, write the audit entry and the outbox event.
+- The receipt number is taken with `setting.NextNumber` after the journal posts and before the commit, so a rolled-back
+  approval consumes no number.
+- Leaving handlers run in one transaction per event: freeze (0001), cancel pending deductions with
+  `cancel_cause = 'student_left'`, audit with the system as actor. A second leaving event for the same student finds the
+  account already frozen and changes nothing.
 
 ### Purpose state machine
 
@@ -717,9 +843,10 @@ stateDiagram-v2
 
 ### Jobs
 
-`finance.expire_debit_requests`: every 15 minutes, all day, Asia/Jakarta. For each unit, sets pending requests past
-`expires_at` to `expired` in batches of 500, writes an audit entry with the system as actor and publishes
-`finance.deduction_expired` for deductions. Idempotent: it selects only `pending_approval` rows.
+No scheduler job of its own. Reads treat a pending request past `expires_at` as `expired` (FR-016). The nightly step
+`finance.expire_debit_requests` (registered with `job.NightlyStep` in 0002's `reconcile` job at 00:30 Asia/Jakarta)
+persists `expired` for each unit in batches of 500, writes an audit entry with the system as actor and publishes
+`finance.deduction_expired` for deductions. Idempotent: it selects only rows still pending in the database.
 
 ## Threat model
 
@@ -739,6 +866,9 @@ outsider with a stolen staff session.
 | Money collected for a purpose taken from the safe                              | Purpose payments need the principal; cash check; payable cannot go negative (FR-022, FR-023)                                 |
 | Deduction over the balance                                                     | Balance check under row lock at approval (FR-014, BR-004)                                                                    |
 | Old request approved months later                                              | Expiry and `request-expired` (FR-016)                                                                                        |
+| Teller and a guardian collude on a large cash withdrawal                       | Treasurer authorization above `finance.withdrawal_authorization_above`; requester cannot authorize (FR-029, FR-030)          |
+| A leaver's balance taken by a deduction after they leave                       | Account frozen on the leaving event; pending deductions cancelled; payout only by withdrawal (FR-031, BR-010)                |
+| An unlinked guardian approves at the desk                                      | Pending requests cancelled on `people.guardian_unlinked`; link checked at approval (FR-033, FR-012)                          |
 | Replay of an approval request                                                  | `Idempotency-Key`, `If-Match`, single transition (BR-006)                                                                    |
 | PIN leaked in logs or audit                                                    | `writeOnly`, never logged, never audited (BR-008)                                                                            |
 | Cross-unit approval with a forged `X-Unit-ID`                                  | Scope resolver and row-level security; another unit's request is `404`                                                       |
@@ -855,14 +985,16 @@ Given the account was frozen after the request, when the guardian approves, then
 
 Covers: FR-015
 Given a pending deduction, when the requester cancels with a reason, then it is `cancelled`; when anyone then approves
-it, then the response is `409 request-not-pending`.
+it, then the response is `409 request-not-pending`; given another pending deduction, when the principal cancels it with
+a reason, then it is `cancelled`.
 
 ### AC-018: C5 concurrency: expiry
 
 Covers: FR-016, FR-009, NFR-002
-Given a deduction created 14 days ago at 08:00, when the expiry job runs within 15 minutes after its expiry, then it is
-`expired` and `finance.deduction_expired` is in the outbox; when an approval arrives after `expiresAt` and before the
-job, then the response is `409 request-expired`.
+Given a deduction created 14 days ago at 08:00, when it is read one second after `expiresAt`, then its status is
+`expired`; when an approval arrives at that moment, then the response is `409 request-expired` and nothing is posted; when the
+nightly step runs at 00:30, then the row is `expired`, one `finance.deduction_expired` is in the outbox, and a second run
+adds nothing.
 
 ### AC-019: C5 concurrency: two desks approve the same request
 
@@ -896,7 +1028,8 @@ Given teller TL, when TL requests a withdrawal paid from the safe or another tel
 
 Covers: FR-020, FR-016
 Given a pending withdrawal, when the guardian declines with their PIN, then it is `declined`; given another, when the
-teller cancels it, then it is `cancelled`; given one still pending at 23:59:59 WIB, then by 00:15 it is `expired`.
+teller cancels it, then it is `cancelled`; given one still pending at 23:59:59 WIB, then from 00:00 it reads `expired`
+and after the 00:30 step its row is `expired`.
 
 ### AC-024: C1 happy path: purpose payment with principal approval
 
@@ -928,9 +1061,10 @@ one, `409 not-approved`.
 ### AC-028: C8 notice: tasks for principal and treasurer
 
 Covers: FR-025
-Given one pending purpose change, one pending purpose payment and three pending deductions, when the principal opens
-the task list, then it contains the two approval tasks; when the treasurer opens it, then it contains three
-`deduction_awaiting_guardian` tasks.
+Given one pending purpose change, one pending purpose payment, three pending deductions and one withdrawal in
+`pending_authorization` requested by a teller, when the principal opens the task list, then it contains the two
+approval tasks; when the treasurer opens it, then it contains three `deduction_awaiting_guardian` tasks and one
+`withdrawal_awaiting_authorization` task.
 
 ### AC-029: C7 audit: writes and PIN failures are audited without the PIN
 
@@ -974,28 +1108,86 @@ Given a 360 × 640 viewport, when the desk approval and class request screens re
 horizontally, the PIN field masks digits and is labelled "PIN wali" for screen readers, and the class request shows the
 charged count, total and skipped students before submission.
 
-### AC-035: C1 happy path: desk latency is measured
+### AC-036: C1 happy path: treasurer authorizes a large withdrawal
 
-Covers: NFR-003
-Given the staging load profile of spec 0002, when 200 desk approvals run, then their p95 latency is recorded in the
-release notes for the threshold decision.
+Covers: FR-029, FR-019
+Screen behaviour: UX-006
+Given `finance.withdrawal_authorization_above` Rp500.000 and balance Rp900.000, when teller TL requests Rp600.000 from
+their custody, then the withdrawal is `pending_authorization` with `authorizationRequired` true and the desk shows
+"Menunggu persetujuan bendahara" with no PIN field; when treasurer TR authorizes it, then it is `pending_approval` with
+`authorizedBy` TR; when the guardian approves with their PIN, then it is `approved`; a Rp500.000 request goes straight
+to `pending_approval`.
+
+### AC-037: C3 permission: authorization refusals
+
+Covers: FR-030, FR-019, BR-001
+Given treasurer TR requested a Rp600.000 withdrawal from the safe, when TR authorizes it, then the response is
+`422 same-person-refused`; when the principal authorizes it, then it is `pending_approval`; given teller TL's Rp600.000
+request, when the principal authorizes it, then the response is `403 forbidden`; when the guardian approves it before
+any authorization, then the response is `409 authorization-required` and no PIN check runs; when TR authorizes an
+already authorized withdrawal, then `409 request-not-pending`.
+
+### AC-038: C6 money: a student who leaves is frozen and pending deductions are cancelled
+
+Covers: FR-031, BR-010
+Given student S with balance Rp80.000, two pending deductions and one pending withdrawal, when
+`people.student_status_changed` with event `graduated` arrives, then S's account is `frozen` with cause `student_left`,
+both deductions are `cancelled` with cause `student_left`, the withdrawal stays pending, and the balance is still
+Rp80.000; when the same event is delivered again, or `roster.enrolment_changed` with change `ended` follows, then
+nothing changes; given student T enrolled in two classes of the unit, when one enrolment ends, then T's account stays
+`active`; given student U whose only enrolment ends with `reason` `entered_in_error`, then U's account is not frozen and
+U's pending deductions stay pending; when a deduction is requested for S, then S is skipped with `account_frozen`.
+
+### AC-039: C6 money: reinstatement unfreezes only a leaver's freeze
+
+Covers: FR-032
+Given S frozen with cause `student_left`, when `people.student_status_changed` with event `reinstated` arrives, then
+the account is `active`; given U frozen with cause `manual`, when U is reinstated, then U stays `frozen`.
+
+### AC-040: C3 permission: an ended guardian link cancels pending requests
+
+Covers: FR-033
+Given student S with one pending deduction and one withdrawal in `pending_authorization`, when
+`people.guardian_unlinked` arrives for S, then both are `cancelled` with cause `guardian_unlinked` and a later approval
+returns `409 request-not-pending`.
+
+### AC-041: C6 money: leaver payout
+
+Covers: FR-034, FR-018, BR-010
+Given S frozen with cause `student_left`, balance Rp80.000, `finance.withdrawals_enabled` false and
+`finance.withdrawal_max_amount` Rp50.000, when the treasurer requests Rp80.000 from the safe, then the withdrawal is
+created with `leaverPayout` true and, after the guardian's PIN, S's balance is 0 and the receipt is labelled
+"Pencairan saldo siswa keluar"; when a deposit is then recorded for S, then the response is `409 account-frozen`
+(0001); given V frozen with cause `manual`, when a withdrawal is requested, then the response is
+`409 account-not-active`; given a leaver payout of Rp600.000 with the threshold at Rp500.000, then it starts in
+`pending_authorization`.
+
+### AC-042: C6 money: receipt numbers from the shared series
+
+Covers: FR-024
+Given the unit's `finance.receipt` series at `KW/2027/000041`, when a deduction and then a withdrawal are approved,
+then they carry `KW/2027/000042` and `KW/2027/000043`; when an approval is refused with `insufficient-balance`, then no
+number is consumed; two approvals at the same moment never share a number.
 
 ## Stories
 
-| Story    | Title                                                                                        | Delivers                                       | Depends on            | Size |
-| -------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------- | --------------------- | ---- |
-| ST-15.0  | Contract: purposes, deductions, withdrawals, purpose payments (501 stubs, generated clients) | Contract                                       | 0012 ST-14.0          | M    |
-| ST-15.1  | Backend: locked purpose list with maker-checker                                              | AC-001–AC-005                                  | ST-15.0               | M    |
-| ST-15.2  | Backend: deduction requests per student and per class, expiry job                            | AC-006–AC-008, AC-017, AC-018                  | ST-15.1               | M    |
-| ST-15.3  | Backend: guardian approval and decline with a PIN at the desk                                | AC-009–AC-016, AC-019, AC-029, AC-031, AC-032  | ST-15.2, 0007 PIN     | L    |
-| ST-15.4  | Backend: withdrawals                                                                         | AC-020–AC-023                                  | ST-15.3, 0012 ST-14.6 | M    |
-| ST-15.5  | Backend: purpose payments with principal approval                                            | AC-024–AC-026                                  | ST-15.1, 0012 ST-14.6 | M    |
-| ST-15.6  | Backend: receipts, task kinds, entitlement                                                   | AC-027, AC-028, AC-030                         | ST-15.3, 0012 ST-14.4 | S    |
-| ST-15.7  | Web: purpose list, proposals and principal decisions                                         | AC-002, AC-005, UX-001                         | ST-15.0               | M    |
-| ST-15.8  | Web: deduction request screens (student and class)                                           | AC-006, AC-008, UX-004                         | ST-15.0               | M    |
-| ST-15.9  | Web: desk approval for deductions and withdrawals                                            | AC-010, AC-033, AC-034, UX-002, UX-003, UX-005 | ST-15.0               | L    |
-| ST-15.10 | Web: purpose payments and receipts                                                           | AC-024, AC-027                                 | ST-15.0               | S    |
-| ST-15.11 | Ops: desk latency measurement on staging                                                     | AC-035                                         | ST-15.3               | S    |
+| Story    | Title                                                                                          | Delivers                                       | Depends on            | Release | Size |
+| -------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------- | --------------------- | ------- | ---- |
+| ST-15.0  | Contract: purposes, deductions, withdrawals, purpose payments (501 stubs, generated clients)   | Contract                                       | 0012 ST-14.0          | v0.2.x  | M    |
+| ST-15.1  | Backend: locked purpose list with maker-checker                                                | AC-001–AC-005                                  | ST-15.0               | v0.2.x  | M    |
+| ST-15.2  | Backend: deduction requests per student and per class, expiry on read and nightly step         | AC-006–AC-008, AC-017, AC-018                  | ST-15.1               | v0.2.x  | M    |
+| ST-15.3  | Backend: guardian approval and decline with a PIN at the desk                                  | AC-009–AC-016, AC-019, AC-029, AC-031, AC-032  | ST-15.2, 0007 PIN     | v0.2.x  | L    |
+| ST-15.4  | Backend: withdrawals                                                                           | AC-020–AC-023                                  | ST-15.3, 0012 ST-14.6 | v0.2.x  | M    |
+| ST-15.5  | Backend: purpose payments with principal approval                                              | AC-024–AC-026                                  | ST-15.1, 0012 ST-14.6 | v0.2.x  | M    |
+| ST-15.6  | Backend: receipts, task kinds, entitlement                                                     | AC-027, AC-028, AC-030, AC-042                 | ST-15.3, 0012 ST-14.4 | v0.2.x  | S    |
+| ST-15.7  | Web: purpose list, proposals and principal decisions                                           | AC-002, AC-005, UX-001                         | ST-15.0               | v0.2.x  | M    |
+| ST-15.8  | Web: deduction request screens (student and class)                                             | AC-006, AC-008, UX-004                         | ST-15.0               | v0.2.x  | M    |
+| ST-15.9  | Web: desk approval for deductions and withdrawals                                              | AC-010, AC-033, AC-034, UX-002, UX-003, UX-005 | ST-15.0               | v0.2.x  | L    |
+| ST-15.10 | Web: purpose payments and receipts                                                             | AC-024, AC-027                                 | ST-15.0               | v0.2.x  | S    |
+| ST-15.11 | Ops: desk latency measurement on staging                                                       | NFR-003 measurement                            | ST-15.3               | v0.2.x  | S    |
+| ST-15.12 | Backend: leavers and ended guardian links (consume 0007 events, freeze, cancel, leaver payout) | AC-038–AC-041                                  | ST-15.4, 0001 ST-12.1 | v0.2.x  | M    |
+| ST-15.13 | Backend: treasurer authorization above the unit threshold                                      | AC-036, AC-037                                 | ST-15.4               | v0.2.x  | M    |
+| ST-15.14 | Web: authorization task, waiting state at the desk, leaver payout label                        | AC-036, UX-006                                 | ST-15.0               | v0.2.x  | S    |
 
 ## Rollout
 
@@ -1003,26 +1195,32 @@ release notes for the threshold decision.
 - Entitlement `finance`. The 0010 registry values consumed here are confirmed per unit
   at onboarding (spec 0016); guardians set their PIN in person before the flag turns on for their unit (0007).
 - Development → staging (synthetic guardians and PINs) → the first Pilot unit, then the others after a clean week.
-- Roll back: turn the flags off; pending requests stay and expire through the job; approved ones are history.
+- Roll back: turn the flags off; pending requests stay and expire through the nightly step; approved ones are history.
+  Leaving events keep freezing accounts while the flag is off, so no leaver can receive a deposit.
 
 ## Open Questions
 
-- [NON-BLOCKING] Should desk staff ≠ requester (BR-001) hold in a unit where one person is both treasurer and teller?
-  Default assumed: yes; the principal can operate the desk only if spec 0005 grants it, which it does not by default.
-- [NON-BLOCKING] Expiry of a pending deduction at the Pilot. Default assumed: 14 days.
-- [NON-BLOCKING] Withdrawal rules at the Pilot (allowed at all, maximum per withdrawal, minimum balance to keep).
+- OQ-1: [NON-BLOCKING] Should desk staff ≠ requester (BR-001) hold in a unit where one person is both treasurer and
+  teller? Default assumed: yes; the principal can operate the desk only if spec 0005 grants it, which it does not by
+  default.
+- OQ-2: [NON-BLOCKING] Expiry of a pending deduction at the Pilot. Default assumed: 14 days.
+- OQ-3: [NON-BLOCKING] Withdrawal rules at the Pilot (allowed at all, maximum per withdrawal, minimum balance to keep).
   Default assumed: allowed, no maximum, no minimum.
-- [NON-BLOCKING] May a homeroom teacher request a deduction for their own class? Default assumed: no; only the
-  treasurer requests in v0.2.0 (ROADMAP ST-15.2).
-- [NON-BLOCKING] Is a guardian told of a pending request by email where an address exists (0015), or only at the desk?
-  Default assumed: email where an address exists, desk otherwise.
-- [NON-BLOCKING] Desk approval latency target (NFR-003). Default assumed: measured on staging (AC-035), set before
-  v0.3.0.
-
-- [NON-BLOCKING] Confirm which receipt purposes require a documented stamp duty treatment. Fee and committee levy policy belongs to EP-26 (v0.3.0) and EP-71 (v1.0.0).
-
-- [NON-BLOCKING] Release v0.3.0, for 0021. The exit obligation evidence contracts are built with spec 0021.
-- [NON-BLOCKING] Release v0.4.0, for 0027. The deduction approval task source contracts are built with spec 0027.
+- OQ-4: [NON-BLOCKING] May a homeroom teacher request a deduction for their own class? Default assumed: no; only the
+  treasurer requests in v0.2.x (ROADMAP ST-15.2).
+- OQ-5: [NON-BLOCKING] Is a guardian told of a pending request by email where an address exists (0015), or only at the
+  desk? Default assumed: email where an address exists, desk otherwise.
+- OQ-6: [NON-BLOCKING] Desk approval latency target (NFR-003). Default assumed: measured on staging (ST-15.11), set
+  before v0.3.0.
+- OQ-7: [NON-BLOCKING] Confirm which receipt purposes require a documented stamp duty treatment. Fee and committee levy
+  policy belongs to EP-26 (v0.3.0) and EP-71 (v1.0.0).
+- OQ-8: [NON-BLOCKING] Release v0.3.0, for 0021. The exit obligation evidence contracts are built with spec 0021.
+- OQ-9: [NON-BLOCKING] Release v0.4.0, for 0027. The deduction approval task source contracts are built with spec 0027.
+- OQ-10: [NON-BLOCKING] Authorization threshold `finance.withdrawal_authorization_above` at the Pilot. Default assumed:
+  Rp500.000 per withdrawal, set per unit at onboarding (0016).
+- OQ-11: [NON-BLOCKING] How is a leaver with no linked guardian paid (for example a student who withdrew after the only
+  guardian link ended)? Default assumed: the operator links a guardian in people (0007) first; no payout without a
+  guardian's PIN.
 
 ## Changes
 
@@ -1035,3 +1233,14 @@ release notes for the threshold decision.
 - 5 December 2026: declared full data layouts (unit-qualified purpose, batch and debit-request keys).
 
 - 6 December 2026: declared contracts requested by later specs (0021, 0027).
+
+- 2026-12-07: ADR 0020 Leavers: consume the leaving events of 0007; freeze the account with cause `student_left`, cancel pending deductions, and pay the leaver out through a withdrawal (FR-031–FR-034, BR-010, AC-038–AC-041, ST-15.12).
+- 2026-12-07: ADR 0020 Leavers: a frozen account allows a withdrawal only for a leaver's payout, matching 0001/BR-005 (FR-018, error `account-not-active`).
+- 2026-12-07: ADR 0020 Approvals: treasurer authorization above the unit setting `finance.withdrawal_authorization_above`, declared in the 0010 registry (FR-029, FR-030, `authorizeWithdrawal`, AC-036, AC-037, ST-15.13, ST-15.14).
+- 2026-12-07: shared `same-person-refused` from 0005; the local error row with a different title removed (BR-001).
+- 2026-12-07: the 15-minute expiry job replaced by expiry on read plus a nightly step of 0002's `reconcile` job (FR-016, NFR-002, AC-018, AC-023).
+- 2026-12-07: receipt numbers from 0010's `finance.receipt` series (FR-024, `receiptNumber`, `receipt_number`, AC-042).
+- 2026-12-07: the desk latency AC replaced by an NFR-003 measurement in ST-15.11.
+- 2026-12-07: the whole spec moves to Release v0.2.x; Integrates with line, Summary for approval, numbered open questions and the stories' Release column added; the permission table mirrors 0005.
+- 2026-12-07: FR-015 lets the principal cancel a deduction, as the matrices grant (AC-017); an enrolment ended with `reason` `entered_in_error` is not a leaver (FR-031, consumed events, AC-038); `approveWithdrawal` and `declineWithdrawal` list their error codes; `createDeductions` returns a `DeductionBatch`; `finance.withdrawal_authorized` carries its own `WithdrawalAuthorizedV1` with `authorized_by` and `authorized_at`.
+- 2026-12-07: the expiry step is named `finance.expire_debit_requests`, the one naming form of 0002's step table.

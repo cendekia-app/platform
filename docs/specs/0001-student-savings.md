@@ -6,15 +6,38 @@ Lane: 3
 Release: v0.2.0
 Epics: EP-12, EP-13, EP-18
 Modules: finance, document, engines/ledger
-Depends on: 0004 (units, letterhead), 0005 (roles, relations), 0006 (entitlement), 0007 (students, classes), 0009 (audit), 0010 (policy, numbering), 0011 (ledger), 0012 (posting calendar, custody and corrections)
-Updated: 2026-12-05
+Depends on: 0004 (units, letterhead), 0005 (roles, relations), 0006 (entitlement), 0007 (students, classes), 0009 (audit), 0010 (policy, numbering), 0011 (ledger)
+Integrates with: 0012 (posting calendar, custody accounts, correction requests from disputed handovers), 0013 (leaver freeze and payout), 0016 (opening balances)
+Updated: 2026-12-07
+
+## Summary for approval
+
+- **Decides:** one savings account per registered student per unit, with balance and history from the ledger (0011)
+  and a passbook PDF; collective deposits by the homeroom teacher and teller deposits found by name search; a numbered
+  receipt slip for every deposit line; corrections only as a reversing journal plus a new entry, requested by one
+  person, approved by a different principal, with a new receipt ([ADR 0020](../adrs/0020-cut-the-pilot-scope-and-settle-spec-conflicts.md) Corrections); a frozen account takes no deposit and allows
+  only a leaver's payout withdrawal (ADR 0020 Leavers, through 0013); the regional check gate and the no-interest, no-fee, no-loan
+  rule.
+- **Leaves to later releases:** QR savings cards and camera scan (FR-006 to FR-008), deposit suggestions (FR-014,
+  FR-015) and the offline draft of the collective form (UX-002) ship in v0.2.x; guardian sign-in and online receipts
+  (0025, v0.4.0); email receipts; the v0.3.0 and v0.4.0 contracts under Later-release module contracts.
+- **Assumed defaults a reviewer may strike:** OQ-1 every purpose is a `payable_recipient`; OQ-2 payout dates are
+  policy in 0029; OQ-3 printed slips, no WhatsApp in the Pilot; OQ-4 guardian sign-in by Google and email OTP first;
+  OQ-5 prototype pages reviewed with the school before ST-13.5; OQ-6 A4 slips, 8 per page; OQ-7 no substitute records
+  a collective deposit; OQ-8 the first-load target is measured, not set; OQ-9 regional authority confirmed before
+  opening; OQ-10 stamp duty confirmed per receipt class; OQ-13 a manually frozen account takes no deposits. OQ-11 and
+  OQ-12 only record later-release contracts.
+- **Risks:** the regional check may block a unit at go-live; a homeroom teacher may under-record (mitigated by the
+  receipt slip and the weekly report of 0014); without card scan the TK teller searches by name.
+- **Release split:** accounts, statuses, history, passbook, collective and teller deposits, receipts, corrections and
+  the compliance guardrails are v0.2.0; ST-12.4, ST-12.6, ST-13.9 to ST-13.12 are v0.2.x.
 
 ## Objective
 
 Each registered student of a unit has one savings account whose balance and history the treasurer, the principal and
 the student's homeroom teacher can see, and whose passbook a guardian can hold on paper. Money comes in through the
-channels the unit uses: the homeroom teacher collecting in class, or a teller at a desk who opens the account by
-scanning the student's card. Every deposit produces a numbered receipt slip that reaches the guardian, so a recorded
+channels the unit uses: the homeroom teacher collecting in class, or a teller at a desk who finds the student by name (by
+scanning the student's card from v0.2.x). Every deposit produces a numbered receipt slip that reaches the guardian, so a recorded
 amount that differs from the cash handed over is visible to the person who handed it over. Success: in the Pilot's
 first two months, every deposit has a receipt, every unit's nightly reconciliation (0011) is clean, and entering a
 class of 30 students takes no longer than reading the list aloud (median at most 3 minutes, measured in the web app).
@@ -103,21 +126,27 @@ The previous version of this spec (2026-12-04) numbered requirements R1–R17. E
 Accounts (EP-12)
 
 - FR-001: When roster publishes that a student is enrolled in a unit with no savings account there, the system shall
-  open one `active` account for the student and its `student_savings` ledger account, once per event.
+  open one `active` account for the student and its `student_savings` ledger account, once per event. When a
+  `finance` activation is recorded for a unit (`entitlement.activation_scheduled`, and again on
+  `entitlement.module_activated`), the system shall open such an account for every student actively enrolled in the
+  unit that day (`roster.EnrolledStudents`) who has none, skipping students who already have one, so students imported
+  before Savings was activated get an account. When an enrolment ends with reason `entered_in_error` and the student
+  has no other active enrolment in the unit, the system shall close the student's account if it has no ledger entries,
+  and leave it unchanged otherwise.
 - FR-002: When a treasurer creates an account, the system shall open it only for a student registered and enrolled in
   the unit on the open day, refusing others with `422 student-not-registered` and a duplicate with `409 account-exists`.
-- FR-003: The system shall let a treasurer or principal freeze, a principal unfreeze and a treasurer close an
-  account by the state machine under Behaviour, refusing other transitions with `409 invalid-status` and a close with a
+- FR-003: The system shall let a treasurer or principal freeze (cause `manual`), a principal unfreeze and a treasurer
+  close an account by the state machine under Behaviour, refusing other transitions with `409 invalid-status` and a close with a
   non-zero balance with `409 account-not-empty`.
 - FR-004: When a permitted user opens an account, the system shall show its balance from the ledger and its movements
   newest first, each with day, kind, channel, staff member, signed amount, balance after and receipt number.
 - FR-005: When a permitted user requests a passbook for a range of at most 366 days, the system shall return a PDF with
   the unit letterhead, the student, the opening balance, every movement in the range and the closing balance.
-- FR-006: When a treasurer issues a card for an active account, the system shall create a card with a new random code,
+- FR-006: (Release v0.2.x) When a treasurer issues a card for an active account, the system shall create a card with a new random code,
   block the account's previous active card, and return the card.
-- FR-007: When a teller scans a card code, the system shall return the account with the card's status; it shall refuse
+- FR-007: (Release v0.2.x) When a teller scans a card code, the system shall return the account with the card's status; it shall refuse
   a deposit naming a blocked card with `409 card-blocked` and leave the balance unchanged.
-- FR-008: When a treasurer prints cards for a class group, the system shall return a PDF of one card per active card of
+- FR-008: (Release v0.2.x) When a treasurer prints cards for a class group, the system shall return a PDF of one card per active card of
   the class's students, each with name, class, unit name and a QR code holding only the card code.
 
 Collection (EP-13)
@@ -128,24 +157,29 @@ Collection (EP-13)
   journal per line dated on the open day, debiting the teacher's `custody_cash` and crediting each student.
 - FR-011: When a collective deposit names a class group that is not the teacher's, the system shall refuse it with
   `403 forbidden`, and a line for a student outside that class group on the open day with `422 student-not-in-class`.
-- FR-012: When a teller or treasurer records a teller deposit, the system shall record one line for one account, dated
-  on the open day, debiting the recorder's `custody_cash` and crediting the student.
+- FR-012: When a teller or treasurer records a teller deposit for an account found by name or NIS search
+  (`listSavingsAccounts` with `q`) (or, from v0.2.x, by card scan), the system shall record one line for one account, dated on the open day, debiting the recorder's `custody_cash` and crediting the student.
 - FR-013: When a deposit is retried with the same `Idempotency-Key` and body, the system shall return the first
   response with `Idempotent-Replayed: true` and record nothing new; with a different body, `422 idempotency-key-reused`.
-- FR-014: When a deposit form loads, the system shall suggest per student the median of their last 4 non-reversed
+- FR-014: (Release v0.2.x) When a deposit form loads, the system shall suggest per student the median of their last 4 non-reversed
   deposits on the same weekday, else the class median, else no amount (was 0001/R2; rule under Behaviour).
-- FR-015: When a deposit is saved, the system shall save only amounts the user submitted and record in the audit entry
+- FR-015: (Release v0.2.x) When a deposit is saved, the system shall save only amounts the user submitted and record in the audit entry
   of each line the server-computed suggestion and whether the saved amount equals it (was 0001/R2).
 - FR-016: When a deposit line is recorded, the system shall issue a receipt in the same transaction with a unit-unique
   number, amount, day, channel, staff member, student, class and balance after, printable as a PDF slip (was 0001/R3).
 - FR-017: When a permitted user reprints a receipt, the system shall return the same number and content marked
   "SALINAN" and log the reprint as a read in the audit log.
-- FR-018: When a treasurer, teller or the line's homeroom teacher requests a deposit line correction, the system shall
-  record a `pending` correction with a reason of 10–500 characters and an optional corrected amount.
-- FR-019: When a principal other than the requester approves a pending correction, the system shall reverse the line's
-  journal on the open day, post a replacement deposit if a corrected amount was given, and issue a correction receipt.
-- FR-020: The system shall refuse an approval with `403 self-approval` if the approver is the requester, `409
-  already-reversed` if the line is reversed, and `422 insufficient-balance` if the student would go negative.
+- FR-018: When a treasurer, or the homeroom teacher of the line's class group, requests a deposit line correction (or
+  the holder of a disputed handover does so through 0012/FR-011), the system shall record a `pending` correction with
+  a reason of 10–500 characters and an optional corrected amount, linked to the handover when it came from one. It
+  shall refuse a line that does not exist, belongs to another unit or, for a homeroom teacher, to another class group
+  with `422 deposit-line-not-found`, and a corrected amount equal to the recorded amount with 0012's
+  `422 correction-unchanged`.
+- FR-019: When a principal other than the requester approves a pending correction, the system shall, in one
+  transaction, reverse the line's journal on the open day, post a replacement deposit if a corrected amount was given,
+  issue a correction receipt with a new number, and, for a correction linked to a handover, apply 0012/FR-030 (ADR 0020 Corrections).
+- FR-020: The system shall refuse an approval with 0005's `422 same-person-refused` if the approver is the requester,
+  `409 already-reversed` if the line is reversed, and `422 insufficient-balance` if the student would go negative.
 - FR-021: When a principal rejects, or the requester cancels, a pending correction, the system shall close it with no
   ledger change, a principal's rejection carrying a reason of 10–500 characters.
 
@@ -157,19 +191,24 @@ Compliance guardrails (EP-18)
 
 - FR-024: If the unit's `finance` entitlement is off, then every savings operation shall return `403
   module-not-active`; if it lapsed, then reads shall work and writes shall return `403 module-read-only`.
+- FR-025: If a deposit line names a `frozen` account, then the system shall refuse the whole deposit with `409
+  account-frozen`, naming the line in `errors[].location`, and record nothing (ADR 0020 Leavers).
 
 ## Business Rules
 
 - BR-001: A student has at most one savings account per unit; the account's ledger holder is the student's ID.
 - BR-002: No operation, policy, purpose or ledger account kind exists for interest, profit share, fees or loans on
-  savings; a savings balance changes only by deposits, approved corrections, and the deductions, withdrawals and payouts
-  of 0013 and 0029.
-- BR-003: Accounts exist only for students registered in people and enrolled in the unit; staff, guardians and
-  outsiders never hold one.
+  savings; a savings balance changes only by deposits, approved corrections, the opening balances posted once by 0016,
+  and the deductions, withdrawals and payouts of 0013 and 0029.
+- BR-003: Accounts are opened only for students registered in people and enrolled in the unit; staff, guardians and
+  outsiders never hold one. When a student leaves (transfer out, graduation, withdrawal), the account stays open and
+  `frozen` with cause `student_left` until 0013 pays the balance out through a withdrawal and a treasurer closes it
+  (ADR 0020 Leavers).
 - BR-004: Deposit amounts are integer rupiah from Rp1 to Rp100.000.000 per line, at most 60 lines per collective
   deposit.
-- BR-005: An `active` account takes everything; a `frozen` account takes deposits but no outgoing movement (0013 checks
-  the status); a `closed` account takes nothing.
+- BR-005: An `active` account takes everything. A `frozen` account takes no deposit and no deduction; it allows a
+  withdrawal only when its freeze cause is `student_left`, as the leaver's payout (0013 checks the status and cause).
+  A `closed` account takes nothing.
 - BR-006: A homeroom teacher reads and deposits only for the students of their own class group; a teller and a
   treasurer act on every student of the unit; a foundation board member reads and never writes.
 - BR-007: Receipt numbers are unique within a unit and never reused; receipts, deposits, deposit lines, regional checks
@@ -185,17 +224,18 @@ Compliance guardrails (EP-18)
   (set by: Fariz in this draft, from the goal "as long as reading the list aloud").
 - NFR-002: Receipt and passbook PDFs (a year of movements) render in at most 2 seconds at the 95th percentile (set by:
   spec conventions, synchronous PDF rule).
-- NFR-003: The deposit form and teller screen are usable at 360 px width; first load on a slow mobile connection:
-  threshold: unset (Open Questions; 0002 sets page-load targets).
+- NFR-003: The deposit form and teller screen are usable at 360 px width (set by: ROADMAP case C12). First load on a
+  slow mobile connection: threshold: unset (OQ-8); measured on staging with a throttled low-end Android profile and
+  recorded in the release notes, no pass or fail until the threshold is set.
 
 ## User Experience
 
-- UX-001: The collective deposit screen lists the class in roster order with each suggested amount pre-filled and
-  marked "saran"; the total updates as the teacher types; "Simpan setoran" shows the count and total before submitting.
-- UX-002: A draft is kept on the device with its idempotency key from the first keystroke; with no connection the
+- UX-001: The collective deposit screen lists the class in roster order (from v0.2.x with each suggested amount
+  pre-filled and marked "saran"); the total updates as the teacher types; "Simpan setoran" shows the count and total before submitting.
+- UX-002: (Release v0.2.x) A draft is kept on the device with its idempotency key from the first keystroke; with no connection the
   screen shows "Belum terkirim, tersimpan di perangkat" and retries with the same key when the connection returns.
-- UX-003: The teller screen opens the phone camera to scan; a blocked card shows "Kartu diblokir. Saldo tetap aman."
-  and offers a search by name instead.
+- UX-003: The teller screen searches students by name. From v0.2.x it also opens the phone camera to scan a card; a
+  blocked card shows "Kartu diblokir. Saldo tetap aman." and offers the search by name instead.
 - UX-004: After saving, the screen offers "Cetak struk" (one slip per line, 8 slips per A4 page for a class).
 - UX-005: Every screen works by keyboard and screen reader, in plain Indonesian, without colour as the only signal.
 
@@ -206,48 +246,60 @@ Written to [the conventions](conventions.md#how-a-spec-writes-its-contract). All
 
 ### Operations (`finance`)
 
-| Operation                          | Method and path                                        | Permission                                              | Idempotency    | Success         | Errors (codes)                                                                                                                | Covers                                 |
-| ---------------------------------- | ------------------------------------------------------ | ------------------------------------------------------- | -------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| `listSavingsAccounts`              | `GET /savings/accounts`                                | `finance.account.read` (homeroom: own class)            | —              | 200             | `invalid-cursor`                                                                                                              | FR-004, FR-007                         |
-| `getSavingsAccount` (exists)       | `GET /savings/accounts/{accountId}`                    | `finance.account.read` (homeroom: own class)            | —              | 200             | —                                                                                                                             | FR-004                                 |
-| `createSavingsAccount`             | `POST /savings/accounts`                               | `finance.account.create`                                | key            | 201             | `student-not-registered`, `account-exists`, `savings-not-cleared`                                                             | FR-002, BR-003                         |
-| `freezeSavingsAccount`             | `POST /savings/accounts/{accountId}/freeze`            | `finance.account.update_status`                         | If-Match       | 200             | `invalid-status`                                                                                                              | FR-003                                 |
-| `unfreezeSavingsAccount`           | `POST /savings/accounts/{accountId}/unfreeze`          | `finance.account.update_status`                         | If-Match       | 200             | `invalid-status`                                                                                                              | FR-003                                 |
-| `closeSavingsAccount`              | `POST /savings/accounts/{accountId}/close`             | `finance.account.update_status`                         | If-Match       | 200             | `invalid-status`, `account-not-empty`                                                                                         | FR-003                                 |
-| `listSavingsMovements`             | `GET /savings/accounts/{accountId}/movements`          | `finance.account.read` (homeroom: own class)            | —              | 200             | `invalid-cursor`                                                                                                              | FR-004                                 |
-| `getSavingsPassbook`               | `GET /savings/accounts/{accountId}/passbook`           | `finance.passbook.read` (homeroom: own class)           | —              | 200 PDF         | `range-too-long`                                                                                                              | FR-005                                 |
-| `issueSavingsCard`                 | `POST /savings/accounts/{accountId}/cards`             | `finance.savings_card.create`                           | key            | 201             | `invalid-status`                                                                                                              | FR-006, BR-008                         |
-| `blockSavingsCard`                 | `POST /savings/cards/{cardId}/block`                   | `finance.savings_card.block`                            | If-Match       | 200             | `invalid-status`                                                                                                              | FR-007                                 |
-| `getSavingsCardSheet`              | `GET /savings/cards/sheet`                             | `finance.card.read`                                     | —              | 200 PDF         | —                                                                                                                             | FR-008                                 |
-| `listDepositSuggestions`           | `GET /savings/deposit-suggestions`                     | `finance.deposit_suggestion.read` (homeroom: own class) | —              | 200             | `class-group-required`                                                                                                        | FR-014                                 |
-| `createCollectiveDeposit` (exists) | `POST /savings/deposits/collective`                    | `finance.deposit.create` (homeroom: own class)          | key            | 201             | `channel-not-enabled`, `student-not-in-class`, `class-group-required`, `account-closed`, `savings-not-cleared`, `ledger-busy` | FR-009–FR-011, FR-013, FR-015, FR-016  |
-| `createTellerDeposit`              | `POST /savings/deposits/teller`                        | `finance.deposit.create`                                | key            | 201             | `channel-not-enabled`, `student-not-registered`, `card-blocked`, `account-closed`, `savings-not-cleared`, `ledger-busy`       | FR-007, FR-009, FR-012, FR-013, FR-016 |
-| `listDeposits`                     | `GET /savings/deposits`                                | `finance.deposit.read` (homeroom: own class)            | —              | 200             | `invalid-cursor`                                                                                                              | FR-004                                 |
-| `getDeposit`                       | `GET /savings/deposits/{depositId}`                    | `finance.deposit.read` (homeroom: own class)            | —              | 200             | —                                                                                                                             | FR-004                                 |
-| `listReceipts`                     | `GET /savings/receipts`                                | `finance.receipt.read` (homeroom: own class)            | —              | 200             | `invalid-cursor`                                                                                                              | FR-016                                 |
-| `getReceipt`                       | `GET /savings/receipts/{receiptId}`                    | `finance.receipt.read` (homeroom: own class)            | —              | 200 JSON or PDF | —                                                                                                                             | FR-016, FR-017                         |
-| `getDepositReceipts`               | `GET /savings/deposits/{depositId}/receipts`           | `finance.receipt.read` (homeroom: own class)            | —              | 200 PDF         | —                                                                                                                             | FR-016, FR-017                         |
-| `createDepositCorrection`          | `POST /savings/corrections`                            | `finance.correction.create` (homeroom: own class)       | key            | 201             | `already-reversed`, `correction-pending`, `savings-not-cleared`                                                               | FR-018                                 |
-| `listDepositCorrections`           | `GET /savings/corrections`                             | `finance.correction.read` (homeroom: own requests)      | —              | 200             | `invalid-cursor`                                                                                                              | FR-018                                 |
-| `getDepositCorrection`             | `GET /savings/corrections/{correctionId}`              | `finance.correction.read` (homeroom: own requests)      | —              | 200             | —                                                                                                                             | FR-018                                 |
-| `approveDepositCorrection`         | `POST /savings/corrections/{correctionId}/approve`     | `finance.correction.approve`                            | key + If-Match | 200             | `self-approval`, `correction-not-pending`, `already-reversed`, `insufficient-balance`, `ledger-busy`                          | FR-019, FR-020                         |
-| `rejectDepositCorrection`          | `POST /savings/corrections/{correctionId}/reject`      | `finance.correction.approve`                            | If-Match       | 200             | `correction-not-pending`                                                                                                      | FR-021                                 |
-| `cancelDepositCorrection`          | `POST /savings/corrections/{correctionId}/cancel`      | `finance.correction.create` (own request)               | If-Match       | 200             | `correction-not-pending`                                                                                                      | FR-021                                 |
-| `recordRegionalCheck`              | `POST /console/units/{unitId}/savings-regional-checks` | `finance.regional_check.create`                         | key            | 201             | —                                                                                                                             | FR-022                                 |
-| `listRegionalChecks`               | `GET /console/units/{unitId}/savings-regional-checks`  | `finance.regional_check.read`                           | —              | 200             | `invalid-cursor`                                                                                                              | FR-022                                 |
+| Operation                          | Method and path                                        | Permission                                              | Idempotency    | Success         | Errors (codes)                                                                                                                                  | Covers                                         |
+| ---------------------------------- | ------------------------------------------------------ | ------------------------------------------------------- | -------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `listSavingsAccounts`              | `GET /savings/accounts`                                | `finance.account.read` (homeroom: own class)            | —              | 200             | `invalid-cursor`, `validation-failed` (`q` under 2 characters)                                                                                  | FR-004, FR-007, FR-012                         |
+| `getSavingsAccount` (exists)       | `GET /savings/accounts/{accountId}`                    | `finance.account.read` (homeroom: own class)            | —              | 200             | —                                                                                                                                               | FR-004                                         |
+| `createSavingsAccount`             | `POST /savings/accounts`                               | `finance.account.create`                                | key            | 201             | `student-not-registered`, `account-exists`, `savings-not-cleared`                                                                               | FR-002, BR-003                                 |
+| `freezeSavingsAccount`             | `POST /savings/accounts/{accountId}/freeze`            | `finance.account.update_status`                         | If-Match       | 200             | `invalid-status`                                                                                                                                | FR-003                                         |
+| `unfreezeSavingsAccount`           | `POST /savings/accounts/{accountId}/unfreeze`          | `finance.account.update_status`                         | If-Match       | 200             | `invalid-status`                                                                                                                                | FR-003                                         |
+| `closeSavingsAccount`              | `POST /savings/accounts/{accountId}/close`             | `finance.account.update_status`                         | If-Match       | 200             | `invalid-status`, `account-not-empty`                                                                                                           | FR-003                                         |
+| `listSavingsMovements`             | `GET /savings/accounts/{accountId}/movements`          | `finance.account.read` (homeroom: own class)            | —              | 200             | `invalid-cursor`                                                                                                                                | FR-004                                         |
+| `getSavingsPassbook`               | `GET /savings/accounts/{accountId}/passbook`           | `finance.passbook.read` (homeroom: own class)           | —              | 200 PDF         | `range-too-long`                                                                                                                                | FR-005                                         |
+| `issueSavingsCard`                 | `POST /savings/accounts/{accountId}/cards`             | `finance.savings_card.create`                           | key            | 201             | `invalid-status`                                                                                                                                | FR-006, BR-008                                 |
+| `blockSavingsCard`                 | `POST /savings/cards/{cardId}/block`                   | `finance.savings_card.block`                            | If-Match       | 200             | `invalid-status`                                                                                                                                | FR-007                                         |
+| `getSavingsCardSheet`              | `GET /savings/cards/sheet`                             | `finance.card.read`                                     | —              | 200 PDF         | —                                                                                                                                               | FR-008                                         |
+| `listDepositSuggestions`           | `GET /savings/deposit-suggestions`                     | `finance.deposit_suggestion.read` (homeroom: own class) | —              | 200             | `class-group-required`                                                                                                                          | FR-014                                         |
+| `createCollectiveDeposit` (exists) | `POST /savings/deposits/collective`                    | `finance.deposit.create` (homeroom: own class)          | key            | 201             | `channel-not-enabled`, `student-not-in-class`, `class-group-required`, `account-closed`, `account-frozen`, `savings-not-cleared`, `ledger-busy` | FR-009–FR-011, FR-013, FR-015, FR-016, FR-025  |
+| `createTellerDeposit`              | `POST /savings/deposits/teller`                        | `finance.deposit.create`                                | key            | 201             | `channel-not-enabled`, `student-not-registered`, `card-blocked`, `account-closed`, `account-frozen`, `savings-not-cleared`, `ledger-busy`       | FR-007, FR-009, FR-012, FR-013, FR-016, FR-025 |
+| `listDeposits`                     | `GET /savings/deposits`                                | `finance.deposit.read` (homeroom: own class)            | —              | 200             | `invalid-cursor`                                                                                                                                | FR-004                                         |
+| `getDeposit`                       | `GET /savings/deposits/{depositId}`                    | `finance.deposit.read` (homeroom: own class)            | —              | 200             | —                                                                                                                                               | FR-004                                         |
+| `listReceipts`                     | `GET /savings/receipts`                                | `finance.receipt.read` (homeroom: own class)            | —              | 200             | `invalid-cursor`                                                                                                                                | FR-016                                         |
+| `getReceipt`                       | `GET /savings/receipts/{receiptId}`                    | `finance.receipt.read` (homeroom: own class)            | —              | 200 JSON or PDF | —                                                                                                                                               | FR-016, FR-017                                 |
+| `getDepositReceipts`               | `GET /savings/deposits/{depositId}/receipts`           | `finance.receipt.read` (homeroom: own class)            | —              | 200 PDF         | —                                                                                                                                               | FR-016, FR-017                                 |
+| `createDepositCorrection`          | `POST /savings/corrections`                            | `finance.correction.create` (homeroom: own class)       | key            | 201             | `deposit-line-not-found`, `correction-unchanged`, `already-reversed`, `correction-pending`, `savings-not-cleared`                               | FR-018                                         |
+| `listDepositCorrections`           | `GET /savings/corrections`                             | `finance.correction.read` (homeroom: own requests)      | —              | 200             | `invalid-cursor`                                                                                                                                | FR-018                                         |
+| `getDepositCorrection`             | `GET /savings/corrections/{correctionId}`              | `finance.correction.read` (homeroom: own requests)      | —              | 200             | —                                                                                                                                               | FR-018                                         |
+| `approveDepositCorrection`         | `POST /savings/corrections/{correctionId}/approve`     | `finance.correction.approve`                            | key + If-Match | 200             | `same-person-refused`, `correction-not-pending`, `already-reversed`, `insufficient-balance`, `insufficient-cash`, `ledger-busy`                 | FR-019, FR-020                                 |
+| `rejectDepositCorrection`          | `POST /savings/corrections/{correctionId}/reject`      | `finance.correction.approve`                            | If-Match       | 200             | `correction-not-pending`                                                                                                                        | FR-021                                         |
+| `cancelDepositCorrection`          | `POST /savings/corrections/{correctionId}/cancel`      | `finance.correction.create` (own request)               | If-Match       | 200             | `correction-not-pending`                                                                                                                        | FR-021                                         |
+| `recordRegionalCheck`              | `POST /console/units/{unitId}/savings-regional-checks` | `finance.regional_check.create`                         | key            | 201             | —                                                                                                                                               | FR-022                                         |
+| `listRegionalChecks`               | `GET /console/units/{unitId}/savings-regional-checks`  | `finance.regional_check.read`                           | —              | 200             | `invalid-cursor`                                                                                                                                | FR-022                                         |
 
-Role grants (seeded by 0005): `treasurer` all tenant permissions except `correction.approve` and
-`savings_account.unfreeze`; `principal` all `read`, `savings_account.freeze`, `savings_account.unfreeze`,
-`correction.approve`; `homeroom_teacher` `savings_account.read`, `deposit_suggestion.read`, `deposit.create`,
-`deposit.read`, `receipt.read`, `correction.create`, `correction.read`, each limited to the own class group; `teller`
-`savings_account.read`, `deposit_suggestion.read`, `teller_deposit.create`, `deposit.read`, `receipt.read`,
-`savings_card.block`, `correction.create`, `correction.read`; `foundation_board` every `read`; `console_staff`
-`regional_check.create`, `regional_check.read`. `operator` has none.
+Role grants are 0005's matrix; this table restates them (all names are `finance.` permissions):
+
+| Role               | Grants                                                                                                                                                                                                                                                                    |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `operator`         | `savings_card.block`                                                                                                                                                                                                                                                      |
+| `treasurer`        | `account.read`, `account.create`, `account.update_status` (freeze, close), `passbook.read`, `card.read`, `savings_card.create`, `savings_card.block`, `deposit_suggestion.read`, `deposit.create`, `deposit.read`, `receipt.read`, `correction.create`, `correction.read` |
+| `teller`           | `account.read`, `passbook.read`, `card.read`, `deposit_suggestion.read`, `deposit.create` (teller channel, any student), `deposit.read` (own custody), `receipt.read`                                                                                                     |
+| `homeroom_teacher` | `account.read`, `passbook.read`, `deposit_suggestion.read`, `deposit.create`, `deposit.read`, `receipt.read`, `correction.create`, `correction.read`, each for the own class group                                                                                        |
+| `principal`        | `account.read`, `account.update_status` (freeze, unfreeze), `passbook.read`, `deposit.read`, `receipt.read`, `correction.read`, `correction.approve`, `regional_check.read`                                                                                               |
+| `foundation_board` | `account.read`, `deposit.read`, `correction.read`, `regional_check.read` (read scope)                                                                                                                                                                                     |
+| `console_staff`    | `regional_check.create`, `regional_check.read`                                                                                                                                                                                                                            |
+
+A teller who holds a disputed handover requests a correction through 0012's `finance.handover.correct`, not
+`correction.create`.
+
+Later-release operations: `issueSavingsCard`, `blockSavingsCard`, `getSavingsCardSheet` and `listDepositSuggestions`,
+the `cardCode` filter of `listSavingsAccounts` and the `cardId` field of `TellerDepositRequest` ship in v0.2.x and are
+not part of the v0.2.0 contract story.
 
 Query parameters:
 
-- `listSavingsAccounts`: `classGroupId`, `studentId`, `status` (`active`, `frozen`, `closed`), `cardCode` (26 chars,
-  `^[A-Z2-7]{26}$`), `limit` (1–200, default 50), `cursor`. Order: student name as people returns it, then `id`. A
+- `listSavingsAccounts`: `q` (string, `minLength: 2`, `maxLength: 100`; matches the student's normalized name by
+  substring, or the NIS by prefix when `q` is digits, by 0007/FR-036's rule), `classGroupId`, `studentId`, `status`
+  (`active`, `frozen`, `closed`), `cardCode` (26 chars, `^[A-Z2-7]{26}$`), `limit` (1–200, default 50), `cursor`. Order: student name as people returns it, then `id`. A
   homeroom teacher without `classGroupId` gets their own class.
 - `listSavingsMovements`: `from`, `to` (dates), `limit`, `cursor`; order of 0011/FR-011.
 - `getSavingsPassbook`: `from`, `to` (dates, required, `to - from` at most 366 days), `Accept: application/pdf`.
@@ -300,6 +352,10 @@ components:
           { type: string, format: uuid, maxLength: 36, description: Class group on the open day. }
         status: { $ref: "#/components/schemas/SavingsAccountStatus" }
         frozenReason: { $ref: "#/components/schemas/Text500" }
+        frozenCause:
+          type: string
+          enum: [manual, student_left]
+          description: Present when frozen. student_left is set by 0013 when the student leaves (ADR 0020 Leavers).
         openedOn: { type: string, format: date }
         closedOn: { type: string, format: date }
         card:
@@ -592,6 +648,11 @@ components:
         decidedBy: { type: string, format: uuid, maxLength: 36 }
         decidedAt: { type: string, format: date-time }
         decisionReason: { $ref: "#/components/schemas/Text500" }
+        handoverId:
+          type: string
+          format: uuid
+          maxLength: 36
+          description: The disputed handover the holder requested it from (0012/FR-011).
         reversalJournalId: { type: string, format: uuid, maxLength: 36 }
         replacementLineId: { type: string, format: uuid, maxLength: 36 }
         receiptId: { type: string, format: uuid, maxLength: 36 }
@@ -686,8 +747,9 @@ Request and response pairs: `createSavingsAccount` takes `CreateSavingsAccountRe
 
 ### Errors
 
-The ledger codes `insufficient-balance`, `account-closed`, `day-locked`, `already-reversed`, `ledger-busy` and
-`invalid-cursor` are defined in 0011.
+The ledger codes `insufficient-balance`, `account-closed`, `day-locked`, `already-reversed` and `ledger-busy` are
+defined in 0011, and `invalid-cursor` in the conventions; `insufficient-cash` and `correction-unchanged` in 0012. `same-person-refused` (422, "Persetujuan harus oleh
+orang lain") is 0005's shared code for an approver who is the requester.
 
 | Code                     | Status | Title (shown to users)                                     | When                                                                              |
 | ------------------------ | ------ | ---------------------------------------------------------- | --------------------------------------------------------------------------------- |
@@ -702,7 +764,8 @@ The ledger codes `insufficient-balance`, `account-closed`, `day-locked`, `alread
 | `student-not-in-class`   | 422    | Ada murid yang bukan anggota kelas ini                     | A line's account is not of a student of the class group (or not visible)          |
 | `correction-pending`     | 409    | Koreksi untuk setoran ini sedang menunggu persetujuan      | A pending correction exists for the line                                          |
 | `correction-not-pending` | 409    | Koreksi ini sudah diputuskan                               | Approve, reject or cancel of a non-pending correction                             |
-| `self-approval`          | 403    | Koreksi tidak dapat disetujui oleh pengaju                 | Approver is the requester                                                         |
+| `account-frozen`         | 409    | Rekening tabungan dibekukan                                | A deposit line names a `frozen` account (FR-025); the one owner of this code      |
+| `deposit-line-not-found` | 422    | Setoran yang akan dikoreksi tidak ditemukan                | Line unknown, of another unit, or outside the homeroom teacher's class (FR-018)   |
 | `savings-not-cleared`    | 409    | Tabungan belum dapat digunakan di sekolah ini              | Regional clearance absent, stale, unresolved, prohibited or out of scope (FR-023) |
 
 ### Events
@@ -712,13 +775,18 @@ Payload field names stay snake_case, matching the existing `DepositCreatedV1`.
 | Event                                    | Published when                         | Payload                           | Consumers                                                        |
 | ---------------------------------------- | -------------------------------------- | --------------------------------- | ---------------------------------------------------------------- |
 | `finance.savings_account_opened`         | An account is opened                   | `SavingsAccountOpenedV1`          | 0014 reports                                                     |
-| `finance.savings_account_status_changed` | Freeze, unfreeze or close              | `SavingsAccountStatusChangedV1`   | 0013 (refuses outgoing on frozen), 0014                          |
+| `finance.savings_account_status_changed` | Freeze, unfreeze or close              | `SavingsAccountStatusChangedV1`   | 0014 (0013 reads the status and cause synchronously)             |
 | `finance.deposit_created` (exists)       | A collective or teller deposit commits | `DepositCreatedV1` (fields added) | none in the Pilot (receipt email deferred)                       |
 | `finance.deposit_correction_requested`   | A correction is requested              | `DepositCorrectionRequestedV1`    | 0015 (principal inbox notice)                                    |
 | `finance.deposit_correction_decided`     | Approved, rejected or cancelled        | `DepositCorrectionDecidedV1`      | 0015: the requester                                              |
 | `finance.regional_check_recorded`        | A regional check is recorded           | `RegionalCheckRecordedV1`         | none in the Pilot. 0006 uses the activation guard synchronously. |
 
-Consumed with `event.Once`: `roster.enrolment_changed` (0007) opens the account (FR-001). On `finance.deposit_corrected` (0012), finance issues one replacement guardian receipt for the original `deposit_line_id` with `new_amount` and `balance_after`. It uses the event business date and handover correction ID, allocates a new receipt number through 0010, and keeps the original receipt.
+Consumed with `event.Once`: `roster.enrolment_changed` (0007) opens the account, or closes an empty one when the
+enrolment ended with reason `entered_in_error` (FR-001); `entitlement.activation_scheduled` and
+`entitlement.module_activated` (0006) for `finance` open accounts for the students already enrolled (FR-001). A correction requested from
+a disputed handover (0012/FR-011) is an ordinary `DepositCorrection` with `handoverId` set; its approval issues the
+correction receipt (FR-019), so no event from 0012 is consumed. 0013 consumes the people and roster leaving events
+and freezes the account with cause `student_left` through the same account use case (ADR 0020 Leavers).
 
 ```yaml
 components:
@@ -741,6 +809,7 @@ components:
         unit_id: { type: string, format: uuid }
         from: { type: string, enum: [active, frozen, closed] }
         to: { type: string, enum: [active, frozen, closed] }
+        cause: { type: string, enum: [manual, student_left] }
         changed_by: { type: string, format: uuid }
     DepositCreatedV1:
       type: object
@@ -813,6 +882,7 @@ type SavingsAccountInfo struct {
 	StudentID       value.ID
 	LedgerAccountID value.ID
 	Status          string // active, frozen, closed
+	FrozenCause     string // manual or student_left when frozen (ADR 0020 Leavers); empty otherwise
 	Balance         value.Rupiah
 }
 
@@ -843,6 +913,7 @@ Consumed:
 - `entitlement.Check(ctx, "finance", write)` (0006); `audit.Record`, `audit.RecordRead` (0009).
 - The ledger `Book` (0011): `EnsureAccount`, `Post`, `Reverse(ctx, tx, id, reason, on, ledger.Approval)`, `Account`, `Movements`, `Balance`.
 - `finance.PostingCalendar.PostingDate(ctx, tx)` (0012) supplies the posting date for deposits and corrections in their write transaction.
+- `finance.HandoverCorrections.ApplyApproved(ctx, tx, handoverID, delta)` (0012) for an approved correction linked to a handover (FR-019).
 
 ### Later-release module contracts
 
@@ -873,15 +944,15 @@ All tables in schema `finance`, with `unit_id uuid NOT NULL DEFAULT tenancy.curr
 LEVEL SECURITY`, the tenancy policy of finance's existing tables, and grants to `cendekia_app` as listed. Foreign keys
 to another finance table include `unit_id`. Ledger tables are 0011's.
 
-| Table                     | Columns (beyond `id uuid PK`, `unit_id`)                                                                                                                                                                                                                                                                                                                                              | Constraints and indexes                                                                                                                                                                                                                                                                                             | Grants                                                                                                                                    |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `savings_account` (alter) | add `ledger_account_id uuid NOT NULL`, `status text NOT NULL DEFAULT 'active'`, `frozen_reason text`, `opened_on date NOT NULL`, `closed_on date`, `version integer NOT NULL DEFAULT 1`; `balance` dropped in v0.2.x (0011 plan)                                                                                                                                                      | `status IN ('active','frozen','closed')`; `(status='frozen') = (frozen_reason IS NOT NULL)`; `(status='closed') = (closed_on IS NOT NULL)`; existing `UNIQUE (unit_id, student_id)`; FK `(unit_id, ledger_account_id)` → `ledger_account`                                                                           | `SELECT, INSERT, UPDATE (status, frozen_reason, closed_on, version)`                                                                      |
-| `savings_card`            | `account_id uuid NOT NULL`, `code text NOT NULL`, `status text NOT NULL DEFAULT 'active'`, `issued_at timestamptz NOT NULL`, `blocked_at timestamptz`, `blocked_reason text`, `version integer NOT NULL DEFAULT 1`                                                                                                                                                                    | `code ~ '^[A-Z2-7]{26}$'`, `UNIQUE (code)`; unique partial index `(account_id) WHERE status = 'active'`; `blocked_reason IN ('lost','damaged','misuse','replaced')`                                                                                                                                                 | `SELECT, INSERT, UPDATE (status, blocked_at, blocked_reason, version)`                                                                    |
-| `deposit`                 | `channel text NOT NULL`, `class_group_id uuid`, `recorded_by uuid NOT NULL`, `posted_on date NOT NULL`, `total bigint NOT NULL`, `line_count smallint NOT NULL`, `note text`, `created_at timestamptz NOT NULL DEFAULT now()`                                                                                                                                                         | `channel IN ('collective','teller')`; `(channel='collective') = (class_group_id IS NOT NULL)`; `total > 0`; `line_count BETWEEN 1 AND 60`; index `(unit_id, posted_on DESC, id DESC)`                                                                                                                               | `SELECT, INSERT`                                                                                                                          |
-| `deposit_line`            | `deposit_id uuid NOT NULL`, `account_id uuid NOT NULL`, `amount bigint NOT NULL`, `journal_id uuid NOT NULL`, `suggested_amount bigint`, `suggestion_basis text NOT NULL`, `correction_id uuid`                                                                                                                                                                                       | `amount BETWEEN 1 AND 100000000`; `UNIQUE (deposit_id, account_id)`; `UNIQUE (unit_id, journal_id)`; index `(account_id)`                                                                                                                                                                                           | `SELECT, INSERT`                                                                                                                          |
-| `receipt`                 | `number text NOT NULL`, `kind text NOT NULL`, `deposit_line_id uuid NOT NULL`, `correction_id uuid`, `handover_correction_id uuid`, `account_id uuid NOT NULL`, `amount bigint NOT NULL`, `balance_after bigint NOT NULL`, `issued_on date NOT NULL`, `created_at timestamptz NOT NULL DEFAULT now()`                                                                                 | `UNIQUE (unit_id, number)`; `kind IN ('deposit','correction')`; A correction receipt references exactly one correction (deposit or handover). Other receipts reference neither. Unique partial index on `(unit_id, handover_correction_id)` for handover corrections; index `(account_id, issued_on DESC, id DESC)` | `SELECT, INSERT`                                                                                                                          |
-| `deposit_correction`      | `deposit_line_id uuid NOT NULL`, `reason text NOT NULL`, `corrected_amount bigint`, `status text NOT NULL DEFAULT 'pending'`, `requested_by uuid NOT NULL`, `requested_at timestamptz NOT NULL`, `decided_by uuid`, `decided_at timestamptz`, `decision_reason text`, `reversal_journal_id uuid`, `replacement_line_id uuid`, `receipt_id uuid`, `version integer NOT NULL DEFAULT 1` | `status IN ('pending','approved','rejected','cancelled')`; unique partial index `(deposit_line_id) WHERE status = 'pending'`; `decided_by IS DISTINCT FROM requested_by OR status = 'cancelled'`; a trigger refuses any update of a row whose status is not `pending`                                               | `SELECT, INSERT, UPDATE (status, decided_by, decided_at, decision_reason, reversal_journal_id, replacement_line_id, receipt_id, version)` |
-| `regional_check`          | `checked_on date NOT NULL`, `review_by date NOT NULL`, `region text NOT NULL`, `authority text NOT NULL`, `scope text NOT NULL`, `outcome text NOT NULL`, `sources text NOT NULL`, `evidence_upload_id uuid`, `recorded_by uuid NOT NULL`, `recorded_at timestamptz NOT NULL DEFAULT now()`                                                                                           | `outcome IN ('no_ban_found','ban_found','unresolved')` and `review_by > checked_on`; index `(unit_id, checked_on DESC, id DESC)`                                                                                                                                                                                    | `SELECT, INSERT`                                                                                                                          |
+| Table                     | Columns (beyond `id uuid PK`, `unit_id`)                                                                                                                                                                                                                                                                                                                                                                                                | Constraints and indexes                                                                                                                                                                                                                                                                                                                  | Grants                                                                                                                                    |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `savings_account` (alter) | add `ledger_account_id uuid NOT NULL`, `status text NOT NULL DEFAULT 'active'`, `frozen_reason text`, `frozen_cause text`, `opened_on date NOT NULL`, `closed_on date`, `version integer NOT NULL DEFAULT 1`; `balance` dropped in v0.2.x (0011 plan)                                                                                                                                                                                   | `status IN ('active','frozen','closed')`; `(status='frozen') = (frozen_reason IS NOT NULL)`; `(status='frozen') = (frozen_cause IS NOT NULL)`; `frozen_cause IN ('manual','student_left')`; `(status='closed') = (closed_on IS NOT NULL)`; existing `UNIQUE (unit_id, student_id)`; FK `(unit_id, ledger_account_id)` → `ledger_account` | `SELECT, INSERT, UPDATE (status, frozen_reason, frozen_cause, closed_on, version)`                                                        |
+| `savings_card`            | `account_id uuid NOT NULL`, `code text NOT NULL`, `status text NOT NULL DEFAULT 'active'`, `issued_at timestamptz NOT NULL`, `blocked_at timestamptz`, `blocked_reason text`, `version integer NOT NULL DEFAULT 1`                                                                                                                                                                                                                      | `code ~ '^[A-Z2-7]{26}$'`, `UNIQUE (code)`; unique partial index `(account_id) WHERE status = 'active'`; `blocked_reason IN ('lost','damaged','misuse','replaced')`                                                                                                                                                                      | `SELECT, INSERT, UPDATE (status, blocked_at, blocked_reason, version)`                                                                    |
+| `deposit`                 | `channel text NOT NULL`, `class_group_id uuid`, `recorded_by uuid NOT NULL`, `posted_on date NOT NULL`, `total bigint NOT NULL`, `line_count smallint NOT NULL`, `note text`, `created_at timestamptz NOT NULL DEFAULT now()`                                                                                                                                                                                                           | `channel IN ('collective','teller')`; `(channel='collective') = (class_group_id IS NOT NULL)`; `total > 0`; `line_count BETWEEN 1 AND 60`; index `(unit_id, posted_on DESC, id DESC)`                                                                                                                                                    | `SELECT, INSERT`                                                                                                                          |
+| `deposit_line`            | `deposit_id uuid NOT NULL`, `account_id uuid NOT NULL`, `amount bigint NOT NULL`, `journal_id uuid NOT NULL`, `suggested_amount bigint`, `suggestion_basis text NOT NULL`, `correction_id uuid`                                                                                                                                                                                                                                         | `amount BETWEEN 1 AND 100000000`; `UNIQUE (deposit_id, account_id)`; `UNIQUE (unit_id, journal_id)`; index `(account_id)`                                                                                                                                                                                                                | `SELECT, INSERT`                                                                                                                          |
+| `receipt`                 | `number text NOT NULL`, `kind text NOT NULL`, `deposit_line_id uuid NOT NULL`, `correction_id uuid`, `account_id uuid NOT NULL`, `amount bigint NOT NULL`, `balance_after bigint NOT NULL`, `issued_on date NOT NULL`, `created_at timestamptz NOT NULL DEFAULT now()`                                                                                                                                                                  | `UNIQUE (unit_id, number)`; `kind IN ('deposit','correction')`; `(kind='correction') = (correction_id IS NOT NULL)`; unique partial index on `(unit_id, correction_id)` for correction receipts; index `(account_id, issued_on DESC, id DESC)`                                                                                           | `SELECT, INSERT`                                                                                                                          |
+| `deposit_correction`      | `deposit_line_id uuid NOT NULL`, `handover_id uuid` (0012 handover, FK with unit), `reason text NOT NULL`, `corrected_amount bigint`, `status text NOT NULL DEFAULT 'pending'`, `requested_by uuid NOT NULL`, `requested_at timestamptz NOT NULL`, `decided_by uuid`, `decided_at timestamptz`, `decision_reason text`, `reversal_journal_id uuid`, `replacement_line_id uuid`, `receipt_id uuid`, `version integer NOT NULL DEFAULT 1` | `status IN ('pending','approved','rejected','cancelled')`; unique partial index `(deposit_line_id) WHERE status = 'pending'`; `decided_by IS DISTINCT FROM requested_by OR status = 'cancelled'`; a trigger refuses any update of a row whose status is not `pending`                                                                    | `SELECT, INSERT, UPDATE (status, decided_by, decided_at, decision_reason, reversal_journal_id, replacement_line_id, receipt_id, version)` |
+| `regional_check`          | `checked_on date NOT NULL`, `review_by date NOT NULL`, `region text NOT NULL`, `authority text NOT NULL`, `scope text NOT NULL`, `outcome text NOT NULL`, `sources text NOT NULL`, `evidence_upload_id uuid`, `recorded_by uuid NOT NULL`, `recorded_at timestamptz NOT NULL DEFAULT now()`                                                                                                                                             | `outcome IN ('no_ban_found','ban_found','unresolved')` and `review_by > checked_on`; index `(unit_id, checked_on DESC, id DESC)`                                                                                                                                                                                                         | `SELECT, INSERT`                                                                                                                          |
 
 `deposit`, `deposit_line`, `receipt` and `regional_check` get the append-only triggers of 0011. The existing
 `idempotency` table keeps money keys for good (conventions). Migrations: `0006_savings_on_ledger.sql` (with 0011's
@@ -910,6 +981,7 @@ CREATE TABLE finance.savings_account (
     ledger_account_id uuid NOT NULL,
     status text NOT NULL DEFAULT 'active' CHECK (status IN ('active','frozen','closed')),
     frozen_reason text,
+    frozen_cause text CHECK (frozen_cause IN ('manual','student_left')),
     opened_on date NOT NULL,
     closed_on date,
     version integer NOT NULL DEFAULT 1 CHECK (version > 0),
@@ -917,6 +989,7 @@ CREATE TABLE finance.savings_account (
     UNIQUE (unit_id, id),
     FOREIGN KEY (unit_id, ledger_account_id) REFERENCES finance.ledger_account (unit_id, id),
     CHECK ((status = 'frozen') = (frozen_reason IS NOT NULL)),
+    CHECK ((status = 'frozen') = (frozen_cause IS NOT NULL)),
     CHECK ((status = 'closed') = (closed_on IS NOT NULL))
 );
 CREATE TABLE finance.savings_entry (
@@ -934,7 +1007,7 @@ CREATE INDEX savings_entry_account_idx ON finance.savings_entry (account_id, cre
 ```
 
 Enable and force RLS with the tenant policy on both tables (current or readable-unit reads, current-unit
-writes). Grant `SELECT, INSERT` and UPDATE of status, frozen reason, close date and version on `savings_account`
+writes). Grant `SELECT, INSERT` and UPDATE of status, frozen reason, frozen cause, close date and version on `savings_account`
 to `cendekia_app`. The backfill uses the migration role. Legacy entries use the append-only trigger and tolerate
 no update, delete or truncate. The application’s INSERT grant on them is revoked at engine cutover.
 
@@ -1012,21 +1085,23 @@ dedicated actor or subject key and no tenant default.
 ```mermaid
 stateDiagram-v2
     [*] --> active: opened (FR-001, FR-002)
-    active --> frozen: freeze with reason (treasurer, principal)
-    frozen --> active: unfreeze (principal)
+    active --> closed: enrolment entered in error, no ledger entries (FR-001)
+    active --> frozen: freeze with reason (treasurer or principal, cause manual) or student leaves (0013, cause student_left)
+    frozen --> active: unfreeze (principal) or student reinstated (0013, cause student_left only)
     active --> closed: close at balance 0 (treasurer)
     frozen --> closed: close at balance 0 (treasurer)
     closed --> [*]
 ```
 
-Closing also closes the ledger account and blocks the active card.
+Closing also closes the ledger account and blocks the active card. A `frozen` account takes no deposit (FR-025); with
+cause `student_left` it allows only the leaver's payout withdrawal of 0013, after which a treasurer closes it.
 
 ### Correction states
 
 ```mermaid
 stateDiagram-v2
     [*] --> pending: requested (FR-018)
-    pending --> approved: principal, not the requester (FR-019)
+    pending --> approved: principal, not the requester (FR-019, applies 0012 FR-030 when linked to a handover)
     pending --> rejected: principal with reason (FR-021)
     pending --> cancelled: requester (FR-021)
 ```
@@ -1047,7 +1122,7 @@ is always an amount someone deposited. Teller suggestions use the student rule a
 ### Deposit flow
 
 Within one transaction scoped to the unit: check entitlement, `SavingsCleared`, channel policy, permission and
-relation; claim the idempotency key; for each line check the account is `active` or `frozen` and its student enrolled
+relation; claim the idempotency key; for each line check the account is `active` (FR-025) and its student enrolled
 (class group of the open day for collective); `EnsureAccount(custody_cash, staff, recorder)`; `Post` one journal per line;
 insert deposit, lines and receipts (numbers from `setting.NextNumber`); audit each line with the suggestion; publish
 `finance.deposit_created`. Feature flag `finance.teller_deposit` hides and refuses the teller channel until it is on.
@@ -1058,7 +1133,7 @@ insert deposit, lines and receipts (numbers from `setting.NextNumber`); audit ea
 | ----------------------------- | ----------------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | Cash handed over by guardians | Homeroom teacher, teller                                    | Records less than collected                     | Receipt slip per line with number and amount (FR-016); reprints marked (FR-017)                                        |
 | Deposit records               | Staff member                                                | Edits or deletes a deposit afterwards           | Append-only tables and ledger (BR-007); correction only with principal approval (FR-019)                               |
-| Deposit records               | Requester                                                   | Approves their own correction                   | `self-approval` (FR-020); DB check `decided_by` differs from `requested_by`                                            |
+| Deposit records               | Requester                                                   | Approves their own correction                   | `same-person-refused` (FR-020); DB check `decided_by` differs from `requested_by`                                      |
 | Students' balances and names  | Homeroom teacher                                            | Reads or deposits for another class             | Relation in permission check (FR-011, BR-006)                                                                          |
 | Unit isolation                | Staff of unit A                                             | Uses an account ID of unit B                    | RLS; such IDs read as absent: `404` or `student-not-in-class`                                                          |
 | Card                          | Anyone holding a lost card                                  | Opens a student's account at the teller         | Card shows only the account, never moves money out; block (FR-007); random code (BR-008)                               |
@@ -1150,14 +1225,13 @@ Covers: FR-009
 Given the TK's policy `{collective: false, teller: true}`, when a homeroom teacher of the TK submits a collective
 deposit, then `422 channel-not-enabled` and nothing is recorded; a teller deposit succeeds.
 
-### AC-013: C1 happy path: collective deposit with suggestions and receipts
+### AC-013: C1 happy path: collective deposit with receipts
 
-Covers: FR-010, FR-014, FR-016
+Covers: FR-010, FR-016
 Also shows: UX-001.
-Given 7A where student S deposited Rp5.000, Rp7.000, Rp5.000 and Rp10.000 on the last four Mondays, when teacher T opens
-the form on a Monday, then S's suggestion is Rp5.000 (`student_weekday_median`); when T submits 30 lines, then 30
-journals dated on the open day debit T's custody cash and credit each student, 30 receipts with consecutive unit
-numbers exist, and the response lists each line's receipt number.
+Given 7A with 30 students with active accounts, when teacher T submits 30 lines, then 30 journals dated on the open
+day debit T's custody cash and credit each student, 30 receipts with consecutive unit numbers exist, and the response
+lists each line's receipt number.
 
 ### AC-014: C2 validation: malformed or foreign lines are refused
 
@@ -1169,8 +1243,8 @@ Given teacher T of 7A, when T submits a line with amount 0, a line with amount R
 ### AC-015: C1 happy path: teller deposit
 
 Covers: FR-012, FR-016
-Given a teller and a TK student's active account, when the teller deposits Rp10.000 after scanning the card, then one
-journal debits the teller's custody cash and credits the student, and one receipt with balance after returns.
+Given a teller and a TK student's active account, when the teller finds the student by name and deposits Rp10.000,
+then one journal debits the teller's custody cash and credits the student, and one receipt with balance after returns.
 
 ### AC-016: C5 concurrency: a retried deposit records once
 
@@ -1212,8 +1286,8 @@ is posted, a correction receipt with net change −Rp45.000 is issued, and the c
 ### AC-021: C3 permission: corrections need a different principal
 
 Covers: FR-020, FR-018
-Given a pending correction requested by the principal acting as treasurer, when the same principal approves it, then
-`403 self-approval`; when a treasurer approves any correction, then `403 forbidden`; a reason of 5 characters is
+Given a pending correction requested by a staff member who holds both the treasurer and the principal role, when the
+same staff member approves it, then `422 same-person-refused` and nothing is posted; when a treasurer approves any correction, then `403 forbidden`; a reason of 5 characters is
 refused with `422 validation-failed`; a second pending request for the line returns `409 correction-pending`.
 
 ### AC-022: C6 money: a correction cannot overdraw or repeat
@@ -1266,8 +1340,9 @@ percentile response time is at most 1 second.
 
 Covers: NFR-003
 Also shows: UX-003, UX-005.
-Given a 360 px wide screen, keyboard only and a screen reader, when a teacher enters a class deposit and a teller scans
-a card, then every field and action is reachable, labelled in Indonesian, and states are not shown by colour alone.
+Given a 360 px wide screen, keyboard only and a screen reader, when a teacher enters a class deposit and a teller finds
+a student by name, then every field and action is reachable, labelled in Indonesian, and states are not shown by colour
+alone.
 
 ### AC-030: C4 tenancy: new tables isolate units
 
@@ -1281,65 +1356,115 @@ checks fail for every role.
 Covers: FR-022, FR-023
 Given a recorded no-ban decision, when its review date passes or the unit changes jurisdiction, then a new deposit or activation is refused. Given a newer unresolved or ban decision, an older eligible record never clears the unit. A current no-ban decision for the unit’s voluntary school-held savings scope returns the exact approval ID.
 
+### AC-032: C1 happy path: deposit suggestions follow the weekday median (Release v0.2.x)
+
+Covers: FR-014
+Also shows: UX-001.
+Given 7A where student S deposited Rp5.000, Rp7.000, Rp5.000 and Rp10.000 on the last four Mondays and student R has
+no Monday deposit, when teacher T lists suggestions on a Monday, then S's suggestion is Rp5.000 with basis
+`student_weekday_median`, R's is the class median with basis `class_median`, and a class with no Monday deposits
+returns basis `none` and no amount.
+
+### AC-033: C6 money: a frozen account takes no deposit
+
+Covers: FR-025, BR-005
+Given 7A where student L's account is `frozen` with cause `student_left` and another student's account is `frozen`
+with cause `manual`, when T submits a collective deposit including L's line, then `409 account-frozen` names that line
+and nothing is recorded; a teller deposit to the manually frozen account returns `409 account-frozen`; the same
+deposit without the frozen lines succeeds.
+
+### AC-034: C1 happy path: activation opens accounts for students already enrolled
+
+Covers: FR-001, BR-001
+Given the MTs with 3 students actively enrolled (imported in v0.1.0) and 1 of them already holding an account, when
+`entitlement.activation_scheduled` for `finance` is delivered, then the 2 students without one get exactly one `active`
+account each and the third keeps its account; when `entitlement.module_activated` for the same activation is then
+delivered, no account is added. Given a student whose only enrolment ends with reason `entered_in_error`, when
+`roster.enrolment_changed` is delivered, then the account with no ledger entries is `closed`; the same event for an
+account holding a deposit leaves it `active`, and an enrolment ended with reason `withdrawn` does not close it here.
+
+### AC-035: C1 happy path: the teller finds an account by name or NIS
+
+Covers: FR-012
+Given students "Ahmad Fauzi" (NIS 01612) and "Ahmad Rizki" in the MI, when a teller calls `listSavingsAccounts` with
+`q=ahmad`, then both accounts return; with `q=0161`, only Ahmad Fauzi's; with `q=a`, `422 validation-failed`; an MTs
+student named Ahmad never appears.
+
+### AC-036: C2 validation: a correction names a real line and a new amount
+
+Covers: FR-018
+Given a deposit line of Rp50.000 in unit A, when a treasurer requests a correction for an unknown line ID or a line of
+unit B, then `422 deposit-line-not-found`; when a homeroom teacher of 7A names a line of 7B, then
+`422 deposit-line-not-found`; when the corrected amount is 50000, then `422 correction-unchanged`; nothing is recorded
+in any case.
+
 ## Stories
 
-| Story   | Title                                                                       | Delivers                               | Depends on       | Size |
-| ------- | --------------------------------------------------------------------------- | -------------------------------------- | ---------------- | ---- |
-| ST-12.0 | Contract: account and card operation stubs                                  | Contract                               | ST-11.0          | S    |
-| ST-12.1 | Backend: one account per student, statuses                                  | AC-001, AC-002, AC-003, AC-004, AC-030 | ST-12.0, ST-11.5 | M    |
-| ST-12.2 | Backend: balance, history and lists                                         | AC-005, AC-006, AC-007                 | ST-12.1          | M    |
-| ST-12.3 | Backend: passbook PDF                                                       | AC-008                                 | ST-12.2          | S    |
-| ST-12.4 | Backend: student card QR, block, card sheet                                 | AC-009, AC-010, AC-011                 | ST-12.1          | M    |
-| ST-12.5 | Web: account list, detail, history, passbook, status actions                | AC-003, AC-005, AC-006, AC-008         | ST-12.0          | M    |
-| ST-12.6 | Web: card issue, block and print                                            | AC-009, AC-011                         | ST-12.0          | S    |
-| ST-13.0 | Contract: deposit, suggestion, receipt and correction stubs                 | Contract                               | ST-12.0          | S    |
-| ST-13.1 | Backend: collection channels policy and enforcement                         | AC-012                                 | ST-13.0          | S    |
-| ST-13.2 | Backend: collective deposit on the ledger with suggestions                  | AC-013, AC-014, AC-016, AC-017, AC-028 | ST-13.0, ST-12.1 | L    |
-| ST-13.3 | Backend: teller deposit                                                     | AC-015, AC-010                         | ST-13.2, ST-12.4 | M    |
-| ST-13.4 | Backend: receipts and slips                                                 | AC-019                                 | ST-13.2          | M    |
-| ST-13.5 | Web: collective deposit form with offline draft                             | AC-013, AC-018, AC-029                 | ST-13.0          | L    |
-| ST-13.6 | Web: teller screen with camera scan, receipt printing                       | AC-010, AC-015, AC-019, AC-029         | ST-13.0          | M    |
-| ST-13.7 | Backend: deposit corrections with principal approval                        | AC-020, AC-021, AC-022, AC-023         | ST-13.4, ST-11.2 | M    |
-| ST-13.8 | Web: correction request and principal inbox                                 | AC-020, AC-021, AC-023                 | ST-13.0          | M    |
-| ST-18.0 | Contract: regional check console stubs                                      | Contract                               | —                | S    |
-| ST-18.1 | Backend: savings rules enforced (no interest, fees, loans; registered only) | AC-027, AC-026                         | ST-12.1          | S    |
-| ST-18.2 | Backend: regional check, savings gate and activation gate                   | AC-024, AC-025, AC-031                 | ST-18.0          | S    |
-| ST-18.3 | Web: console regional check form and list                                   | AC-024                                 | ST-18.0          | S    |
+| Story    | Title                                                                       | Delivers                                       | Depends on                         | Release | Size |
+| -------- | --------------------------------------------------------------------------- | ---------------------------------------------- | ---------------------------------- | ------- | ---- |
+| ST-12.0  | Contract: account operation stubs (card operations from v0.2.x)             | Contract                                       | ST-11.0                            | v0.2.0  | S    |
+| ST-12.1  | Backend: one account per student, statuses and freeze causes                | AC-001, AC-002, AC-003, AC-004, AC-030, AC-034 | ST-12.0, ST-11.5                   | v0.2.0  | M    |
+| ST-12.2  | Backend: balance, history and lists                                         | AC-005, AC-006, AC-007                         | ST-12.1                            | v0.2.0  | M    |
+| ST-12.3  | Backend: passbook PDF                                                       | AC-008                                         | ST-12.2                            | v0.2.0  | S    |
+| ST-12.4  | Backend: student card QR, block, card sheet                                 | AC-009, AC-011                                 | ST-12.1                            | v0.2.x  | M    |
+| ST-12.5  | Web: account list, detail, history, passbook, status actions                | AC-003, AC-005, AC-006, AC-008                 | ST-12.0                            | v0.2.0  | M    |
+| ST-12.6  | Web: card issue, block and print                                            | AC-009, AC-011                                 | ST-12.0                            | v0.2.x  | S    |
+| ST-13.0  | Contract: deposit, receipt and correction stubs (suggestions from v0.2.x)   | Contract                                       | ST-12.0                            | v0.2.0  | S    |
+| ST-13.1  | Backend: collection channels policy and enforcement                         | AC-012                                         | ST-13.0                            | v0.2.0  | S    |
+| ST-13.2  | Backend: collective deposit on the ledger                                   | AC-013, AC-014, AC-016, AC-028, AC-033         | ST-13.0, ST-12.1, ST-14.3, ST-14.6 | v0.2.0  | L    |
+| ST-13.3  | Backend: teller deposit by name search                                      | AC-015, AC-033, AC-035                         | ST-13.2                            | v0.2.0  | M    |
+| ST-13.4  | Backend: receipts and slips                                                 | AC-019                                         | ST-13.2                            | v0.2.0  | M    |
+| ST-13.5  | Web: collective deposit form                                                | AC-013, AC-029                                 | ST-13.0                            | v0.2.0  | L    |
+| ST-13.6  | Web: teller screen with search by name, receipt printing                    | AC-015, AC-019, AC-029                         | ST-13.0                            | v0.2.0  | M    |
+| ST-13.7  | Backend: deposit corrections with principal approval                        | AC-020, AC-021, AC-022, AC-023, AC-036         | ST-13.4, ST-11.2                   | v0.2.0  | M    |
+| ST-13.8  | Web: correction request and principal inbox                                 | AC-020, AC-021, AC-023                         | ST-13.0                            | v0.2.0  | M    |
+| ST-13.9  | Backend: teller deposit by card scan, blocked card refusal                  | AC-010                                         | ST-13.3, ST-12.4                   | v0.2.x  | S    |
+| ST-13.10 | Web: camera scan on the teller screen                                       | AC-010, UX-003                                 | ST-13.6, ST-12.6                   | v0.2.x  | S    |
+| ST-13.11 | Backend: deposit suggestions and the suggestion audit                       | AC-017, AC-032                                 | ST-13.2                            | v0.2.x  | M    |
+| ST-13.12 | Web: offline draft and suggested amounts on the collective form             | AC-018, AC-032, UX-001, UX-002                 | ST-13.5                            | v0.2.x  | M    |
+| ST-18.0  | Contract: regional check console stubs                                      | Contract                                       | —                                  | v0.2.0  | S    |
+| ST-18.1  | Backend: savings rules enforced (no interest, fees, loans; registered only) | AC-027, AC-026                                 | ST-12.1                            | v0.2.0  | S    |
+| ST-18.2  | Backend: regional check, savings gate and activation gate                   | AC-024, AC-025, AC-031                         | ST-18.0                            | v0.2.0  | S    |
+| ST-18.3  | Web: console regional check form and list                                   | AC-024                                         | ST-18.0                            | v0.2.0  | S    |
 
 ## Rollout
 
 - Entitlement `finance` per unit (0006) and the regional check gate; flag `finance.teller_deposit` for the teller
-  channel until ST-13.3 and ST-13.6 are done.
+  channel until ST-13.3 and ST-13.6 are done; flags `finance.savings_card` and `finance.deposit_suggestion` keep the
+  v0.2.x card and suggestion operations off until their stories are done.
 - Development, then staging with synthetic data, then production for one unit (the MTs) before the other two.
 - Migrations only add until 0011's contract step; rolling back redeploys the previous image.
-- Pilot go-live checklist: regional check recorded for each unit, accounts opened from the import (0008), cards printed
-  for the TK, channel policy set per unit, staff trained on receipts.
+- Pilot go-live checklist: regional check recorded for each unit, accounts opened from the import (0008), opening
+  balances imported and signed off (0016), channel policy set per unit, staff trained on receipts. Cards for the TK
+  are printed once v0.2.x ships them.
 
 ## Open Questions
 
-- [NON-BLOCKING] Canteen and other purposes: does the money go to school revenue or to an outside vendor? Default
+- OQ-1: [NON-BLOCKING] Canteen and other purposes: does the money go to school revenue or to an outside vendor? Default
   assumed: every purpose is booked as `payable_recipient` and settled out of the safe (0013).
-- [NON-BLOCKING] Payout at the Pilot: end of year, before Lebaran or each semester; full balance; cash or transfer?
+- OQ-2: [NON-BLOCKING] Payout at the Pilot: end of year, before Lebaran or each semester; full balance; cash or transfer?
   Default assumed: dates as policy, built in 0029 (ROADMAP D3).
-- [NON-BLOCKING] Do Pilot guardians mostly have smartphones and WhatsApp? Default assumed: printed slips in the Pilot;
+- OQ-3: [NON-BLOCKING] Do Pilot guardians mostly have smartphones and WhatsApp? Default assumed: printed slips in the Pilot;
   price the WhatsApp Business API before 0015 adds a channel.
-- [NON-BLOCKING] Guardian sign-in from v0.4.0: Google and email OTP first; check SMS and WhatsApp OTP pricing before
+- OQ-4: [NON-BLOCKING] Guardian sign-in from v0.4.0: Google and email OTP first; check SMS and WhatsApp OTP pricing before
   phone sign-in (0003, 0025).
-- [NON-BLOCKING] Prototype pages not yet reviewed against this spec: approvals, handovers, class-today, operator
+- OQ-5: [NON-BLOCKING] Prototype pages not yet reviewed against this spec: approvals, handovers, class-today, operator
   transfers, mock data. Default assumed: reviewed with the school before ST-13.5.
-- [NON-BLOCKING] Receipt paper: A4 slips or a 58 mm thermal printer at the TK teller? Default assumed: A4, 8 slips per
+- OQ-6: [NON-BLOCKING] Receipt paper: A4 slips or a 58 mm thermal printer at the TK teller? Default assumed: A4, 8 slips per
   page.
-- [NON-BLOCKING] May a substitute or the treasurer record a collective deposit when the homeroom teacher is absent?
+- OQ-7: [NON-BLOCKING] May a substitute or the treasurer record a collective deposit when the homeroom teacher is absent?
   Default assumed: no; the substitute is assigned as homeroom in roster for the day.
-- [NON-BLOCKING] Page-load target for the deposit form on low-end Android (NFR-003). Default assumed: set by 0002
+- OQ-8: [NON-BLOCKING] Page-load target for the deposit form on low-end Android (NFR-003). Default assumed: set by 0002
   before the commercial launch.
 
-- [NON-BLOCKING] Confirm the unit’s applicable regional authority, rules, scope and evidence before opening savings. Confirm review cadence with that authority. Fee and committee collections belong to EP-26 (v0.3.0) and EP-71 (v1.0.0).
+- OQ-9: [NON-BLOCKING] Confirm the unit’s applicable regional authority, rules, scope and evidence before opening savings. Confirm review cadence with that authority. Fee and committee collections belong to EP-26 (v0.3.0) and EP-71 (v1.0.0).
 
-- [NON-BLOCKING] Receipt stamp assessment must be confirmed for each receipt class before introducing stamp status. Lapsed-entitlement payout recovery and unclaimed liability handoff belong to 0029 (v0.5.0).
+- OQ-10: [NON-BLOCKING] Receipt stamp assessment must be confirmed for each receipt class before introducing stamp status. Lapsed-entitlement payout recovery and unclaimed liability handoff belong to 0029 (v0.5.0).
 
-- [NON-BLOCKING] Release v0.3.0, for 0020. The optional settled savings funding contracts are built with spec 0020.
-- [NON-BLOCKING] Release v0.4.0, for 0027. The savings record search contracts are built with spec 0027.
+- OQ-11: [NON-BLOCKING] Release v0.3.0, for 0020. The optional settled savings funding contracts are built with spec 0020.
+- OQ-12: [NON-BLOCKING] Release v0.4.0, for 0027. The savings record search contracts are built with spec 0027.
+- OQ-13: [NON-BLOCKING] Should a manually frozen account still take deposits, as the earlier draft allowed? Default assumed:
+  no; a frozen account takes no deposit, and only a leaver's account allows the payout withdrawal (ADR 0020 Leavers).
 
 ## Changes
 
@@ -1353,3 +1478,24 @@ Given a recorded no-ban decision, when its review date passes or the unit change
 - 5 December 2026: declared full data layouts (existing savings and canonical module-local outbox, inbox and replay storage).
 
 - 6 December 2026: declared contracts requested by later specs (0020, 0027).
+
+- 2026-12-07: added the Summary for approval and a Release column to the Stories table (ADR 0020 Pilot cut, Spec approval).
+- 2026-12-07: corrections follow ADR 0020 Corrections: requested by a treasurer or the class's homeroom teacher (or the holder of a
+  disputed handover through 0012), approved by a different principal, reversal plus new entry, new receipt; corrections
+  from a handover carry `handoverId`; the `finance.deposit_corrected` consumer and `handover_correction_id` are removed.
+- 2026-12-07: leavers follow ADR 0020 Leavers: freeze cause `manual` or `student_left`; a frozen account takes no deposit
+  (`account-frozen`, FR-025) and allows only the leaver's payout withdrawal (BR-003, BR-005, 0013).
+- 2026-12-07: `self-approval` (403) replaced by 0005's `422 same-person-refused` (ADR 0020 Same-person refusal).
+- 2026-12-07: role grants restated from 0005's matrix; unused names `savings_account.*` and `teller_deposit.create`
+  removed; teller has no `correction.create` and operator holds `savings_card.block` as 0005 says (ADR 0020 Review fixes).
+- 2026-12-07: QR cards and camera scan (FR-006 to FR-008), deposit suggestions (FR-014, FR-015) and the offline draft
+  (UX-002) marked v0.2.x with their own stories ST-12.4, ST-12.6, ST-13.9 to ST-13.12; teller deposits search by name
+  in v0.2.0; AC-013 split into AC-013 and AC-032 (ADR 0020 Review fixes).
+- 2026-12-07: NFR-003 no longer defers to 0002; its first-load time is a measurement (ADR 0020 Review fixes).
+- 2026-12-07: Depends on lists only build-first specs; 0012 moved to Integrates with to break the 0001↔0012 cycle
+  (ADR 0020 Depends on).
+- 2026-12-07: `invalid-cursor` is now defined in the conventions, not in 0011.
+- 2026-12-07: from v0.4.0, spec 0026 moves cards to `people`: `issueSavingsCard`, `blockSavingsCard`,
+  `getSavingsCardSheet`, `listSavingsAccounts?cardCode=` and `createTellerDeposit` keep their paths and schemas but call
+  `people.CardService`, and `savings_card` stops taking writes (0026 Data). No Pilot behaviour changes.
+- 2026-12-07: accounts open for every actively enrolled student when the `finance` activation is recorded, and an empty account of an enrolment entered in error is closed (FR-001, Events, account states, AC-034); `listSavingsAccounts` takes `q` for the teller's name or NIS search (FR-012, AC-035); `createDepositCorrection` lists `deposit-line-not-found` and `correction-unchanged` (FR-018, AC-036); BR-002 names 0016's opening balances; `account-frozen` is owned here and referenced by 0029; ST-13.2 depends on 0012's ST-14.3 and ST-14.6.
