@@ -320,7 +320,7 @@ sequenceDiagram
     participant LED as engines/ledger
 
     HT->>FIN: submit handover (custody account, business date)
-    FIN->>FIN: expected = custody balance; handover open
+    FIN->>FIN: expected = custody balance, handover open
     TL->>FIN: counted amount (expected hidden from teller)
     alt counted = expected
         FIN->>LED: Dr custody_cash[safe], Cr custody_cash[teacher]
@@ -372,7 +372,7 @@ sequenceDiagram
     participant NT as notify
 
     TR->>FIN: count safe by denomination
-    FIN->>FIN: expected = safe balance + open custody; compare
+    FIN->>FIN: expected = safe balance + open custody, then compare
     alt difference
         FIN->>LED: Dr staff_receivable or suspense / Cr custody_cash[safe]
         FIN->>FIN: cash_difference recorded
