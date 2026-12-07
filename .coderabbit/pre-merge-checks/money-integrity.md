@@ -26,5 +26,4 @@ Fail if any of these is true, and name the file and line:
   true`; the same key with a different body is refused with `422 idempotency-key-reused`, never answered with the
   first result.
 
-Pass if no changed code handles money, or every money change uses value.Rupiah or bigint, appends to the ledger,
-and corrects by reversal.
+Pass only if none of the conditions above is true.

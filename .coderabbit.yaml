@@ -162,8 +162,8 @@ reviews:
       - name: regenerate
         instructions: >-
           Run `pnpm install --frozen-lockfile`, then `pnpm gen`. Commit the regenerated files git tracks (sqlc
-          *_gen.go and each module's openapi.yaml; the API client, zod schemas, route tree and Paraglide output are
-          gitignored and rebuilt by CI) with the message `chore(repo): regenerate code`. Never edit a generated file by hand. If
+          *_gen.go, each module's openapi.yaml and apps/frontend/web/src/app/route-tree.gen.ts; the API client, zod
+          schemas and Paraglide output are gitignored and rebuilt by CI) with the message `chore(repo): regenerate code`. Never edit a generated file by hand. If
           `pnpm gen` fails, stop and report its output.
       - name: verify
         instructions: >-
