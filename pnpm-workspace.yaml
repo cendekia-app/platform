@@ -22,6 +22,8 @@ linkWorkspacePackages: true
 overrides:
   # GHSA-3924-r96c-gp9w (low), pulled in by nx and @nx/devkit.
   "minimatch@>=11.0.6 <11.0.10": "11.0.10"
+  # GHSA-238p-pmpm-9mq7 (low), pulled in by mermaid 11, which the diagram lint uses only to parse.
+  "mermaid>katex@<0.18.2": "0.18.11"
 
 # Shared versions for packages used by several workspace projects.
 catalog:

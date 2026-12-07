@@ -15,6 +15,7 @@
     "gen": "nx run-many -t gen",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
+    "lint:diagrams": "node tools/diagrams/lint-mermaid.mjs",
     "knip": "knip",
     "affected": "nx affected -t lint typecheck test build",
     "commitlint": "commitlint --edit",

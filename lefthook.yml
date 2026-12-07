@@ -10,6 +10,9 @@ pre-commit:
       glob: "*.{js,jsx,ts,tsx,mjs,cjs,json,jsonc,css,md,yaml,yml}"
       run: pnpm exec oxfmt --no-error-on-unmatched-pattern {staged_files}
       stage_fixed: true
+    - name: mermaid
+      glob: "*.{md,mdx}"
+      run: node tools/diagrams/lint-mermaid.mjs {staged_files}
     - name: oxlint
       glob: "*.{js,jsx,ts,tsx,mjs,cjs}"
       run: pnpm exec oxlint --fix {staged_files}
