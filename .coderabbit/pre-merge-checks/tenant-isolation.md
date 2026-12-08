@@ -19,8 +19,8 @@ Fail if any of these is true, and name the file and line:
   SECURITY DEFINER function that reads tenant tables without the unit condition. The outbox relay policy for
   `cendekia_relay` (all units, with grants limited to reading the outbox and setting `published_at`) is the one
   allowed exception; a relay policy with wider grants fails, and so does granting `cendekia_relay` membership to
-  `cendekia_app` itself or to the API login. The worker login may hold both roles, because it relays the outbox
-  and reads its own inbox.
+  any role other than the worker login. The worker login may hold both `cendekia_relay` and `cendekia_app`,
+  because it relays the outbox and reads its own inbox.
 - Go code passes a unit ID as a SQL parameter or filters rows by unit by hand instead of running inside
   db.InTenantBatch or the tenant transaction helper.
 - SQL names another module's schema (a cross-module join or read).

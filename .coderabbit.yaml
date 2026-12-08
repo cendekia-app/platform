@@ -26,7 +26,8 @@ reviews:
     migrations folder, RLS policies), children's personal data, or infra and CI (infra/, .github/). Rate Moderate for
     an API contract change (openapi.yaml, contract.go, events.go) or a change across several modules. Rate Low for
     docs, tests-only changes, one module's internals behind an unchanged contract, and patch or minor dependency
-    updates with green CI.
+    updates with green CI. The highest matching rating wins: a contract change that touches money, sign-in,
+    permissions, tenant isolation or children's personal data is High, not Moderate.
   security_risk_instructions: >-
     Treat these as security boundaries: Postgres row-level security and tenancy.current_unit(); permission checks
     against the 0005 matrix; session, MFA and PIN handling; exports and data-subject requests; logs and error

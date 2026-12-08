@@ -12,6 +12,8 @@ rule:
     - pattern: var $NAME float32
     - pattern: var $NAME float64 = $$$
     - pattern: var $NAME float32 = $$$
+    - pattern: var $NAME = float64($$$)
+    - pattern: var $NAME = float32($$$)
     - pattern: $NAME := float64($$$)
     - pattern: $NAME := float32($$$)
     - kind: field_declaration
