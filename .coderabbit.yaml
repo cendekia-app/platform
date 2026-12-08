@@ -134,7 +134,8 @@ reviews:
   auto_review:
     enabled: true
     auto_incremental_review: true
-    auto_pause_after_reviewed_commits: 5
+    # Never pause: every commit an agent pushes gets reviewed before it can merge.
+    auto_pause_after_reviewed_commits: 0
     drafts: false
     # develop is the default branch; staging and main only take release pull requests of reviewed code.
     base_branches:
