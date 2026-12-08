@@ -7,8 +7,13 @@ report: platform
 
 Use the review comments CodeRabbit posted on this pull request.
 
-Fail if any CodeRabbit review thread with severity Critical or Major is not resolved, or is resolved but its code
-status is not addressed, unless a person replied in the thread with a reason the finding does not apply. List each
-such thread with its file, line and severity.
+A Critical or Major CodeRabbit review thread fails when it is not resolved, or when it is resolved and none of
+these is true:
 
-Pass if every Critical and Major thread is resolved and addressed, or there are none.
+- its code status is addressed;
+- a person replied with the commit or change that fixed it, and the current code still contains that fix;
+- a person replied with a reason the finding does not apply, for example because the file was deleted or
+  rewritten, and the current code supports that reason.
+
+Fail if any thread fails, and list every failing thread, resolved or not, with its file, line and severity. Pass
+if no thread fails, or there are none.
