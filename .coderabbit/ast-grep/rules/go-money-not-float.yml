@@ -8,12 +8,25 @@ note: >-
   Money integrity check.
 rule:
   any:
-    - pattern: var $NAME float64
-    - pattern: var $NAME float32
-    - pattern: var $NAME float64 = $$$
-    - pattern: var $NAME float32 = $$$
-    - pattern: var $NAME = float64($$$)
-    - pattern: var $NAME = float32($$$)
+    - kind: var_spec
+      all:
+        - has:
+            {
+              field: name,
+              regex: "^(?:(?i:amount|balance|fees?|price|nominal|saldo|setoran|rupiah)(?:$|_|[A-Z0-9])|.*(?:_(?i:amount|balance|fees?|price|nominal|saldo|setoran|rupiah)|[a-z0-9](?:Amount|Balance|Fees?|Price|Nominal|Saldo|Setoran|Rupiah))(?:$|_|[A-Z0-9])|(?:.*(?:_|[a-z0-9]))?(?:total|Total|TOTAL)$)",
+            }
+        - has: { field: type, regex: "^float(32|64)$" }
+    - kind: var_spec
+      all:
+        - not: { regex: "^\\w+\\s*," }
+        - has:
+            {
+              field: name,
+              regex: "^(?:(?i:amount|balance|fees?|price|nominal|saldo|setoran|rupiah)(?:$|_|[A-Z0-9])|.*(?:_(?i:amount|balance|fees?|price|nominal|saldo|setoran|rupiah)|[a-z0-9](?:Amount|Balance|Fees?|Price|Nominal|Saldo|Setoran|Rupiah))(?:$|_|[A-Z0-9])|(?:.*(?:_|[a-z0-9]))?(?:total|Total|TOTAL)$)",
+            }
+        - has:
+            field: value
+            has: { kind: call_expression, regex: "^float(32|64)\\(" }
     - pattern: $NAME := float64($$$)
     - pattern: $NAME := float32($$$)
     - kind: field_declaration
