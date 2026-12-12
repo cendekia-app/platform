@@ -1,3 +1,3 @@
-export { formatRupiah } from "./formatters/currency";
+export { formatRupiah, formatRupiahCompact } from "./formatters/currency";
 export { formatDate, formatDateTime, type TimeZone } from "./formatters/date";
-export { formatNumber } from "./formatters/number";
+export { formatCompact, formatNumber } from "./formatters/number";
