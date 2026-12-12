@@ -4,5 +4,8 @@
   "nav_home": "Beranda",
   "nav_savings": "Tabungan",
   "home_title": "Selamat datang",
-  "home_description": "Pilih menu di samping untuk mulai bekerja."
+  "home_description": "Pilih menu di samping untuk mulai bekerja.",
+  "field_optional": "Opsional",
+  "number_decrease": "Kurangi",
+  "number_increase": "Tambah"
 }

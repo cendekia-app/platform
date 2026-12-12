@@ -1,6 +1,7 @@
 {
   "extends": "@cendekia/config/tsconfig/react.json",
   "compilerOptions": {
+    "allowJs": true,
     "types": ["vitest/globals", "@testing-library/jest-dom"]
   },
   "include": ["src", "vitest.config.ts", "vitest.setup.ts"]

@@ -1,0 +1,87 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { describe, expect, it } from "vitest";
+
+import { Field } from "./field";
+import { NumberInput } from "./number-input";
+
+function Copies({
+  initial = 1,
+  max,
+  readOnly,
+}: {
+  initial?: number;
+  max?: number;
+  readOnly?: boolean;
+}) {
+  const [value, setValue] = useState(initial);
+  return (
+    <Field label="Jumlah salinan" hint="Paling banyak 5">
+      <NumberInput value={value} onValueChange={setValue} min={1} max={max} readOnly={readOnly} />
+    </Field>
+  );
+}
+
+describe("NumberInput", () => {
+  it("is a spinbutton named and described by its Field", () => {
+    render(<Copies max={5} />);
+    const input = screen.getByRole("spinbutton", { name: "Jumlah salinan" });
+    expect(input).toHaveAccessibleDescription("Paling banyak 5");
+    expect(input).toHaveAttribute("aria-valuenow", "1");
+    expect(input).toHaveAttribute("aria-valuemin", "1");
+    expect(input).toHaveAttribute("aria-valuemax", "5");
+  });
+
+  it("steps with the arrow keys and jumps with Home and End, within its limits", () => {
+    render(<Copies max={5} />);
+    const input = screen.getByRole("spinbutton", { name: "Jumlah salinan" });
+    input.focus();
+    fireEvent.keyDown(input, { key: "ArrowUp" });
+    expect(input).toHaveValue("2");
+    fireEvent.keyDown(input, { key: "End" });
+    expect(input).toHaveValue("5");
+    fireEvent.keyDown(input, { key: "ArrowUp" });
+    expect(input).toHaveValue("5");
+    fireEvent.keyDown(input, { key: "Home" });
+    expect(input).toHaveValue("1");
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(input).toHaveValue("1");
+  });
+
+  it("keeps only the digits that are typed and clamps them", () => {
+    render(<Copies max={5} />);
+    const input = screen.getByRole("spinbutton", { name: "Jumlah salinan" });
+    fireEvent.change(input, { target: { value: "3a" } });
+    expect(input).toHaveValue("3");
+    fireEvent.change(input, { target: { value: "40" } });
+    expect(input).toHaveValue("5");
+  });
+
+  it("offers pointer buttons outside the tab order that stop at the limits", () => {
+    render(<Copies initial={4} max={5} />);
+    const increase = screen.getByRole("button", { name: "Tambah" });
+    const decrease = screen.getByRole("button", { name: "Kurangi" });
+    expect(increase).toHaveAttribute("tabindex", "-1");
+    fireEvent.click(increase);
+    expect(screen.getByRole("spinbutton")).toHaveValue("5");
+    expect(increase).toBeDisabled();
+    expect(decrease).toBeEnabled();
+  });
+
+  it("has no upper limit to announce or jump to when none is set", () => {
+    render(<Copies initial={7} />);
+    const input = screen.getByRole("spinbutton", { name: "Jumlah salinan" });
+    expect(input).not.toHaveAttribute("aria-valuemax");
+    fireEvent.keyDown(input, { key: "End" });
+    expect(input).toHaveValue("7");
+  });
+
+  it("cannot be changed by keys or buttons while read-only", () => {
+    render(<Copies initial={3} max={5} readOnly />);
+    const input = screen.getByRole("spinbutton", { name: "Jumlah salinan" });
+    for (const key of ["ArrowUp", "ArrowDown", "Home", "End"]) fireEvent.keyDown(input, { key });
+    expect(input).toHaveValue("3");
+    expect(screen.getByRole("button", { name: "Tambah" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Kurangi" })).toBeDisabled();
+  });
+});
