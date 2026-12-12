@@ -18,3 +18,22 @@ export function caretAfterDigits(text: string, digits: number): number {
   }
   return text.length;
 }
+
+/**
+ * The digits an edit leaves, and how many of them stand before the caret. A forward Delete that removed only a
+ * grouping dot also removes the digit after it, as the person meant; otherwise the dot comes back and the caret
+ * cannot pass it.
+ */
+export function editDigits(
+  shown: string,
+  edited: string,
+  caret: number,
+  forwardDelete: boolean,
+): { digits: string; before: number } {
+  const digits = edited.replace(/\D/g, "");
+  const before = edited.slice(0, caret).replace(/\D/g, "").length;
+  if (forwardDelete && digits === shown.replace(/\D/g, "")) {
+    return { digits: digits.slice(0, before) + digits.slice(before + 1), before };
+  }
+  return { digits, before };
+}

@@ -1,6 +1,6 @@
 import { m } from "@cendekia/i18n/messages";
 import { MinusIcon, PlusIcon } from "@phosphor-icons/react";
-import type { ComponentProps, KeyboardEvent } from "react";
+import { type ComponentProps, type FocusEvent, type KeyboardEvent, useState } from "react";
 
 import { controlGroupStates } from "../lib/control-states";
 import { cn } from "../lib/utils";
@@ -19,7 +19,9 @@ type NumberInputProps = Omit<
 
 /**
  * A whole-number counter for counts that move one at a time (notes in a cash drawer, copies, seats). It is a
- * spinbutton: arrow keys step by one, Home and End jump to `min` and `max`, and typing keeps only the digits.
+ * spinbutton: arrow keys step by one, Home and End jump to `min` and `max`, and typing keeps only the digits. A typed
+ * count is held as a draft until the field is left or Enter is pressed, then kept within the limits, so "25" can be
+ * typed over "10" when the lowest count is 10.
  */
 export function NumberInput({
   value,
@@ -30,12 +32,19 @@ export function NumberInput({
   readOnly,
   className,
   onKeyDown,
+  onBlur,
   ...props
 }: NumberInputProps) {
   const upper = max ?? Number.MAX_SAFE_INTEGER;
   const locked = disabled || readOnly;
+  // The digits being typed, shown in place of `value` until they are committed.
+  const [draft, setDraft] = useState<string | null>(null);
   const set = (n: number) => {
+    setDraft(null);
     if (!locked) onValueChange(Math.min(upper, Math.max(min, n)));
+  };
+  const commit = () => {
+    if (draft !== null) set(parseWholeNumber(draft) ?? value);
   };
   const keys: Record<string, () => void> = {
     ArrowUp: () => set(value + 1),
@@ -45,6 +54,8 @@ export function NumberInput({
   };
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     onKeyDown?.(e);
+    // Enter commits the draft and still submits the form.
+    if (e.key === "Enter") commit();
     const action = keys[e.key];
     if (!action || e.defaultPrevented) return;
     e.preventDefault();
@@ -77,14 +88,21 @@ export function NumberInput({
         aria-valuenow={value}
         aria-valuemin={min}
         aria-valuemax={max}
-        value={value}
+        value={draft ?? value}
         disabled={disabled}
         readOnly={readOnly}
         onChange={(e) => {
-          const n = parseWholeNumber(e.target.value);
-          if (n !== null) set(n);
+          const digits = e.target.value.replace(/\D/g, "");
+          setDraft(digits);
+          const n = parseWholeNumber(digits);
+          // A count already within the limits counts at once; any other waits for the commit.
+          if (n !== null && n >= min && n <= upper && digits !== "") onValueChange(n);
         }}
         onKeyDown={handleKeyDown}
+        onBlur={(e: FocusEvent<HTMLInputElement>) => {
+          commit();
+          onBlur?.(e);
+        }}
         className="h-full w-12 min-w-0 bg-transparent text-center font-medium outline-none disabled:cursor-not-allowed"
         {...useFieldControl(props)}
       />

@@ -3,7 +3,7 @@ import { type ComponentProps, useCallback, useLayoutEffect, useReducer, useRef }
 
 import { controlGroupStates } from "../lib/control-states";
 import { cn } from "../lib/utils";
-import { caretAfterDigits, parseWholeNumber } from "../lib/whole-number";
+import { caretAfterDigits, editDigits, parseWholeNumber } from "../lib/whole-number";
 import { useFieldControl } from "./field";
 
 type RupiahInputProps = Omit<
@@ -57,10 +57,15 @@ export function RupiahInput({ value, onValueChange, className, ref, ...props }: 
         value={value ? formatNumber(value) : ""}
         onChange={(e) => {
           const { value: text, selectionStart } = e.target;
-          caretDigits.current = text
-            .slice(0, selectionStart ?? text.length)
-            .replace(/\D/g, "").length;
-          const n = parseWholeNumber(text);
+          const { inputType } = e.nativeEvent as InputEvent;
+          const edit = editDigits(
+            value ? formatNumber(value) : "",
+            text,
+            selectionStart ?? text.length,
+            inputType === "deleteContentForward",
+          );
+          caretDigits.current = edit.before;
+          const n = parseWholeNumber(edit.digits);
           if (n !== null) onValueChange(n);
           // Render even when the amount stays the same, so the caret is put back after React restores the text.
           rerender();
