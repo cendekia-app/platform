@@ -8,14 +8,17 @@ type Opener = { element: HTMLElement; key: string | null };
  * Sends focus back to where it was when an overlay closes. Radix returns focus to its own trigger, but a dialog opened
  * from code has no trigger, and after an action the opener is often gone (a row leaves a filtered list). The overlay
  * remembers the element that had focus as it opened; on close it focuses that element or, when it was removed, the
- * element that now carries the same `data-focus-key` as the opener's row or card.
+ * element that now carries the same `data-focus-key` as the opener's row or card. When the person closed a non-modal
+ * overlay by moving to something outside it, focus stays where they put it.
  *
- * Returns the two Radix focus handlers to compose into the overlay's content.
+ * Returns the Radix focus and outside-interaction handlers to compose into the overlay's content.
  */
 export function useFocusReturn() {
   const opener = useRef<Opener | null>(null);
+  const leftByOutside = useRef(false);
 
   function onOpenAutoFocus() {
+    leftByOutside.current = false;
     const element = document.activeElement;
     opener.current =
       element instanceof HTMLElement && element !== document.body
@@ -26,7 +29,22 @@ export function useFocusReturn() {
         : null;
   }
 
+  /** Notes a press or focus outside the overlay, which closes a non-modal one. */
+  function onInteractOutside() {
+    leftByOutside.current = true;
+  }
+
   function onCloseAutoFocus(event: Event) {
+    // A non-modal overlay closed by the person focusing something outside it: that element keeps focus. A modal one
+    // leaves nothing outside focusable, so focus is on the body and still goes back to the opener.
+    const moved =
+      document.activeElement instanceof HTMLElement && document.activeElement !== document.body;
+    const outside = leftByOutside.current;
+    leftByOutside.current = false;
+    if (outside && moved) {
+      opener.current = null;
+      return;
+    }
     const candidates = returnCandidates(opener.current);
     opener.current = null;
     // A disabled or hidden control ignores focus(), so try each until one takes it.
@@ -39,7 +57,7 @@ export function useFocusReturn() {
     target.scrollIntoView({ block: "nearest" });
   }
 
-  return { onOpenAutoFocus, onCloseAutoFocus };
+  return { onOpenAutoFocus, onInteractOutside, onCloseAutoFocus };
 }
 
 /** The opener while it is still on the page, otherwise the focusable controls of the row with the same key. */

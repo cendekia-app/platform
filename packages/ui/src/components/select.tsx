@@ -13,11 +13,27 @@ export type SelectOption = {
   disabled?: boolean;
 };
 
-type SelectProps = Omit<ComponentProps<typeof SelectPrimitive.Root>, "children"> &
-  Pick<
-    ComponentProps<typeof SelectPrimitive.Trigger>,
-    "id" | "ref" | "className" | "aria-label" | "aria-describedby"
-  > & {
+type RootProps = ComponentProps<typeof SelectPrimitive.Root>;
+type RootOnly =
+  | "value"
+  | "defaultValue"
+  | "onValueChange"
+  | "open"
+  | "defaultOpen"
+  | "onOpenChange"
+  | "dir"
+  | "name"
+  | "autoComplete"
+  | "disabled"
+  | "required"
+  | "form";
+
+/**
+ * The choice and its form state go to the Radix root; everything else (id, ref, className, every `aria-*` and
+ * `data-*`) goes to the trigger, the element a person and assistive technology meet.
+ */
+type SelectProps = Pick<RootProps, RootOnly> &
+  Omit<ComponentProps<typeof SelectPrimitive.Trigger>, RootOnly | "children"> & {
     options: SelectOption[];
     placeholder?: string;
     /** Draws the danger ring and sets `aria-invalid`, like Input. */
@@ -32,25 +48,45 @@ export function Select({
   options,
   placeholder,
   invalid,
-  id,
-  ref,
   className,
-  "aria-label": ariaLabel,
-  "aria-describedby": ariaDescribedBy,
-  ...rootProps
+  value,
+  defaultValue,
+  onValueChange,
+  open,
+  defaultOpen,
+  onOpenChange,
+  dir,
+  name,
+  autoComplete,
+  disabled,
+  required,
+  form,
+  ...triggerProps
 }: SelectProps) {
-  const aria = useFieldControl({
-    id,
-    "aria-describedby": ariaDescribedBy,
-    "aria-invalid": invalid || undefined,
+  const rootProps = {
+    value,
+    defaultValue,
+    onValueChange,
+    open,
+    defaultOpen,
+    onOpenChange,
+    dir,
+    name,
+    autoComplete,
+    disabled,
+    required,
+    form,
+  };
+  // The surrounding Field adds the control's id, its hint and error, and marks it invalid.
+  const trigger = useFieldControl({
+    ...triggerProps,
+    "aria-invalid": invalid || triggerProps["aria-invalid"] || undefined,
   });
   return (
     <SelectPrimitive.Root {...rootProps}>
       <SelectPrimitive.Trigger
         data-slot="select-trigger"
-        ref={ref}
-        aria-label={ariaLabel}
-        {...aria}
+        {...trigger}
         className={cn(
           "flex h-9 w-full items-center gap-2 rounded-sm bg-card px-3 text-left text-sm text-foreground shadow-control transition-shadow outline-none hover:shadow-control-hover focus-visible:shadow-focus disabled:cursor-not-allowed disabled:bg-subtle disabled:opacity-60 data-[placeholder]:text-faint-foreground data-[state=open]:shadow-focus",
           "aria-invalid:shadow-danger-ring aria-invalid:hover:shadow-danger-ring aria-invalid:focus-visible:shadow-danger-ring",
@@ -70,7 +106,7 @@ export function Select({
           position="popper"
           sideOffset={6}
           collisionPadding={8}
-          className="z-50 max-h-[min(18rem,var(--radix-select-content-available-height))] max-w-(--radix-select-content-available-width) min-w-(--radix-select-trigger-width) origin-(--radix-select-content-transform-origin) overflow-hidden rounded-md bg-popover p-1 text-popover-foreground shadow-pop ease-out-quint data-[state=closed]:animate-out data-[state=closed]:duration-100 data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:duration-200 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
+          className="z-50 max-h-[min(18rem,var(--radix-select-content-available-height))] max-w-(--radix-select-content-available-width) min-w-[min(var(--radix-select-trigger-width),var(--radix-select-content-available-width))] origin-(--radix-select-content-transform-origin) overflow-hidden rounded-md bg-popover p-1 text-popover-foreground shadow-pop ease-out-quint data-[state=closed]:animate-out data-[state=closed]:duration-100 data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:duration-200 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
         >
           <SelectPrimitive.Viewport>
             {options.map((option) => (
@@ -78,7 +114,7 @@ export function Select({
                 key={option.value}
                 value={option.value}
                 disabled={option.disabled}
-                className="flex h-9 cursor-default items-center gap-2 rounded-sm px-2 text-sm text-foreground outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-muted data-[state=checked]:font-semibold"
+                className="flex h-11 cursor-default items-center gap-2 rounded-sm px-2 text-sm text-foreground outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-muted data-[state=checked]:font-semibold pointer-fine:h-9"
               >
                 <span className="min-w-0 flex-1 truncate">
                   <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>

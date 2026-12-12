@@ -1,3 +1,4 @@
+import { m } from "@cendekia/i18n/messages";
 import { XIcon } from "@phosphor-icons/react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { Dialog as DialogPrimitive } from "radix-ui";
@@ -70,6 +71,7 @@ export function DialogContent({
   size,
   onOpenAutoFocus,
   onCloseAutoFocus,
+  onInteractOutside,
   ...props
 }: DialogContentProps) {
   const focusReturn = useFocusReturn();
@@ -88,6 +90,10 @@ export function DialogContent({
             onCloseAutoFocus?.(event);
             if (!event.defaultPrevented) focusReturn.onCloseAutoFocus(event);
           }}
+          onInteractOutside={(event) => {
+            onInteractOutside?.(event);
+            if (!event.defaultPrevented) focusReturn.onInteractOutside();
+          }}
           {...props}
         />
       </DialogPositioner>
@@ -95,16 +101,8 @@ export function DialogContent({
   );
 }
 
-/**
- * The title row of a Dialog or Sheet, with the close button on the right. `closeLabel` names that button in the
- * person's language, so the caller passes it from its messages.
- */
-export function DialogHeader({
-  className,
-  children,
-  closeLabel,
-  ...props
-}: ComponentProps<"header"> & { closeLabel: string }) {
+/** The title row of a Dialog or Sheet, with the close button on the right, named in the person's language. */
+export function DialogHeader({ className, children, ...props }: ComponentProps<"header">) {
   return (
     <header
       data-slot="dialog-header"
@@ -113,8 +111,8 @@ export function DialogHeader({
     >
       <div className="flex min-w-0 flex-1 flex-col gap-1">{children}</div>
       <DialogPrimitive.Close
-        aria-label={closeLabel}
-        className="-mt-1 -mr-2 grid size-11 shrink-0 place-items-center rounded-sm text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:shadow-focus sm:size-9"
+        aria-label={m.dialog_close()}
+        className="-mt-1 -mr-2 grid size-11 shrink-0 place-items-center rounded-sm text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:shadow-focus pointer-fine:size-9"
       >
         <XIcon className="size-4" aria-hidden />
       </DialogPrimitive.Close>

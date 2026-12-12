@@ -54,6 +54,7 @@ export function SheetContent({
   side,
   onOpenAutoFocus,
   onCloseAutoFocus,
+  onInteractOutside,
   ...props
 }: SheetContentProps) {
   const focusReturn = useFocusReturn();
@@ -70,6 +71,10 @@ export function SheetContent({
         onCloseAutoFocus={(event) => {
           onCloseAutoFocus?.(event);
           if (!event.defaultPrevented) focusReturn.onCloseAutoFocus(event);
+        }}
+        onInteractOutside={(event) => {
+          onInteractOutside?.(event);
+          if (!event.defaultPrevented) focusReturn.onInteractOutside();
         }}
         {...props}
       />
