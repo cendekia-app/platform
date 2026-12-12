@@ -1,32 +1,152 @@
 import { m } from "@cendekia/i18n/messages";
-import {
-  createMemoryHistory,
-  createRootRoute,
-  createRouter,
-  RouterProvider,
-} from "@tanstack/react-router";
-import { render, screen } from "@testing-library/react";
-import { NuqsTestingAdapter } from "nuqs/adapters/testing";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { AppShell } from "./app-shell";
+import { apiRepositories, type Repositories } from "~/api/repositories";
+
+import { renderApp } from "../../../../tests/render-app";
+import type { Access } from "../model/lenses";
+import type { Workspace } from "../model/shell-repository";
+
+const sd = { id: "unit-sd", name: "SD Contoh" };
+const workspace: Workspace = {
+  foundation: "Yayasan Contoh",
+  units: [{ id: "unit-tk", name: "TK Contoh" }, sd],
+  acrossUnits: true,
+  person: "Sari Lestari",
+};
+const depositor: Access = {
+  roles: ["treasurer"],
+  readOnly: false,
+  permissions: [
+    { key: "finance.deposit.create", relation: "all" },
+    { key: "finance.account.read", relation: "all" },
+  ],
+};
+
+/** The API adapters, with a shell that answers `workspace` and, for every unit, finance with `access`. */
+function repositories(access: Access = depositor, over: Partial<Workspace> = {}): Repositories {
+  return {
+    ...apiRepositories,
+    shell: {
+      getWorkspace: () => Promise.resolve({ ...workspace, ...over }),
+      getContext: () =>
+        Promise.resolve({
+          entitlements: [{ module: "finance", state: "active" }],
+          flags: [],
+          access,
+        }),
+    },
+  };
+}
+
+const classDeposits = () => screen.findByRole("link", { name: m.nav_class_deposits() });
 
 describe("AppShell", () => {
-  it("shows the savings menu", async () => {
-    const rootRoute = createRootRoute({
-      component: () => (
-        <NuqsTestingAdapter>
-          <AppShell>content</AppShell>
-        </NuqsTestingAdapter>
-      ),
-    });
-    const router = createRouter({
-      routeTree: rootRoute,
-      history: createMemoryHistory({ initialEntries: ["/"] }),
-    });
-    render(<RouterProvider router={router} />);
-    expect((await screen.findAllByRole("link", { name: m.nav_savings() })).length).toBeGreaterThan(
-      0,
+  it("lists the catalogue's systems in the rail and the system's pages in the sidebar", async () => {
+    renderApp("/", repositories());
+    const rail = await screen.findByRole("navigation", { name: m.shell_systems() });
+
+    expect(within(rail).getByRole("link", { name: m.nav_home() })).toHaveAttribute(
+      "aria-current",
+      "page",
     );
+    expect(await within(rail).findByRole("button", { name: m.nav_savings() })).toBeInTheDocument();
+    expect(await classDeposits()).toHaveAttribute("href", "/finance/savings");
+  });
+
+  it("hides the pages the router has no route for yet", async () => {
+    renderApp("/", repositories());
+    await classDeposits();
+    // The person may open Rekening (finance.account), but its screen is not built.
+    expect(screen.queryByRole("link", { name: m.nav_accounts() })).not.toBeInTheDocument();
+  });
+
+  it("marks the page in view and keeps the unit on its links", async () => {
+    renderApp(`/finance/savings?unit=${sd.id}`, repositories());
+    const link = await classDeposits();
+    expect(link).toHaveAttribute("aria-current", "page");
+    expect(link).toHaveAttribute("href", `/finance/savings?unit=${sd.id}`);
+  });
+
+  it("shows the 403 forbidden screen on a page the person has no lens on", async () => {
+    renderApp("/finance/savings", repositories({ ...depositor, permissions: [] }));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: m.status_forbidden_title() }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the 404 screen for an address that matches no page, inside the shell", async () => {
+    renderApp("/no-such-page", repositories());
+    expect(
+      await screen.findByRole("heading", { level: 1, name: m.not_found() }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: m.shell_systems() })).toBeInTheDocument();
+  });
+
+  it("offers the lens switcher only when the person has more than one lens on the page", async () => {
+    const homeroomTreasurer: Access = {
+      ...depositor,
+      permissions: [...depositor.permissions, { key: "finance.deposit.read", relation: "own" }],
+    };
+    const { router } = renderApp("/finance/savings", repositories(homeroomTreasurer));
+    const lens = await screen.findByRole("button", {
+      name: m.shell_lens_current({ lens: m.nav_lens_manage() }),
+    });
+
+    fireEvent.keyDown(lens, { key: "Enter" });
+    fireEvent.click(screen.getByRole("menuitemradio", { name: m.nav_lens_class() }));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ lens: "kelas" }));
+    expect(
+      screen.getByRole("button", { name: m.shell_lens_current({ lens: m.nav_lens_class() }) }),
+    ).toBeInTheDocument();
+  });
+
+  it("has no lens switcher for a single lens", async () => {
+    renderApp("/finance/savings", repositories());
+    await classDeposits();
+    expect(screen.queryByRole("button", { name: /^Lensa halaman/ })).not.toBeInTheDocument();
+  });
+
+  it("names the one unit of a person who works in it, without a menu", async () => {
+    renderApp("/", repositories(depositor, { units: [sd], acrossUnits: false }));
+    const scope = await screen.findByRole("navigation", { name: m.shell_workspace() });
+    expect(await within(scope).findByText(sd.name)).toBeInTheDocument();
+    expect(within(scope).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("opens the command palette with Ctrl+K and goes to the page picked", async () => {
+    const { router } = renderApp("/", repositories());
+    await classDeposits();
+
+    fireEvent.keyDown(document.body, { key: "k", code: "KeyK", ctrlKey: true });
+    const search = await screen.findByRole("combobox", { name: m.shell_search_label() });
+    fireEvent.change(search, { target: { value: "setoran" } });
+    const option = await screen.findByRole("option", { name: new RegExp(m.nav_class_deposits()) });
+    fireEvent.click(option);
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/finance/savings"));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("opens the sidebar as a sheet from the menu button", async () => {
+    renderApp("/", repositories());
+    await classDeposits();
+    fireEvent.click(screen.getByRole("button", { name: m.shell_open_menu() }));
+    const sheet = await screen.findByRole("dialog", { name: m.shell_menu() });
+    fireEvent.click(await within(sheet).findByRole("link", { name: m.nav_class_deposits() }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("switches the theme from the user menu", async () => {
+    renderApp("/", repositories());
+    const person = await screen.findByRole("button", { name: workspace.person! });
+    const dark = document.documentElement.classList.contains("dark");
+
+    fireEvent.keyDown(person, { key: "Enter" });
+    fireEvent.click(
+      screen.getByRole("menuitem", { name: dark ? m.shell_theme_light() : m.shell_theme_dark() }),
+    );
+    expect(document.documentElement.classList.contains("dark")).toBe(!dark);
   });
 });

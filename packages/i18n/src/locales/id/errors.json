@@ -5,5 +5,13 @@
   "not_found": "Halaman tidak ditemukan",
   "module_unavailable": "Menu ini sedang tidak tersedia. Coba lagi nanti atau hubungi admin sekolah.",
   "error_offline": "Tidak ada koneksi internet. Periksa jaringan, lalu coba lagi.",
-  "error_unexpected": "Terjadi kendala di server. Coba lagi beberapa saat lagi."
+  "error_unexpected": "Terjadi kendala di server. Coba lagi beberapa saat lagi.",
+  "status_not_found_description": "Tautan ini tidak ada atau sudah berubah. Periksa alamatnya, atau mulai lagi dari Beranda.",
+  "status_forbidden_title": "Halaman ini di luar akses Anda",
+  "status_forbidden_description": "Halaman ini tidak termasuk tugas jabatan Anda. Minta akses ke admin sekolah bila perlu.",
+  "status_module_not_active_title": "Modul ini belum aktif untuk unit Anda",
+  "status_module_not_active_description": "Kepala sekolah bisa mengaktifkan modul ini lewat tim Cendekia.",
+  "status_crash_description": "Terjadi kendala saat membuka halaman ini. Muat ulang, atau kembali ke Beranda.",
+  "status_back": "Kembali",
+  "status_home": "Ke Beranda"
 }

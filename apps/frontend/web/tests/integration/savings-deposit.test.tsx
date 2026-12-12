@@ -118,6 +118,7 @@ describe("collective deposit", () => {
     queryClient.clear();
     const { promise: pending, resolve: finish } = Promise.withResolvers<CollectiveDeposit>();
     const repositories: Repositories = {
+      ...apiRepositories,
       savings: {
         listAccounts: () => Promise.resolve([]),
         recordCollectiveDeposit: () => pending,
@@ -146,6 +147,7 @@ describe("collective deposit", () => {
     queryClient.clear();
     const sent: { key: string; form: DepositForm }[] = [];
     const repositories: Repositories = {
+      ...apiRepositories,
       savings: {
         listAccounts: () => Promise.resolve([]),
         recordCollectiveDeposit: (form, key) => {

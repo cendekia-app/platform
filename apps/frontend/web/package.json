@@ -23,6 +23,8 @@
     "@clerk/react": "^6.19.7",
     "@phosphor-icons/react": "catalog:",
     "@tanstack/react-form": "catalog:",
+    "@tanstack/react-hotkeys": "^0.35.0",
+    "@tanstack/react-pacer": "^0.24.1",
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-router": "^1.170.46",
     "nuqs": "^2.10.3",

@@ -4,6 +4,7 @@ import type { Repositories } from "~/api/repositories";
 
 import { accountsOf, recordCollectiveDeposit } from "./savings";
 import { scenario } from "./scenario";
+import { createDemoShell } from "./shell";
 import { createDemoStore, type DemoStore } from "./store";
 
 /**
@@ -20,6 +21,7 @@ export function createDemoRepositories(
     return requested ?? home.id;
   };
   return {
+    shell: createDemoShell(store),
     savings: {
       listAccounts: async (unitId) => accountsOf(store.read(), unit(unitId)),
       async recordCollectiveDeposit(form, idempotencyKey) {

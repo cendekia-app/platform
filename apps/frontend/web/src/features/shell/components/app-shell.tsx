@@ -1,54 +1,44 @@
-import { configureApi } from "@cendekia/api-client";
 import { m } from "@cendekia/i18n/messages";
-import { HouseIcon, PiggyBankIcon } from "@phosphor-icons/react";
-import { Link } from "@tanstack/react-router";
-import { type ReactNode, useEffect } from "react";
+import type { ReactNode } from "react";
 
-import { useActiveUnit } from "~/hooks";
+import { ShellProvider } from "../hooks/use-shell";
+import { RouteGate } from "./route-gate";
+import { ShellSidebar } from "./shell-sidebar";
+import { SiteHeader } from "./site-header";
 
-const nav = [
-  { to: "/", label: () => m.nav_home(), icon: HouseIcon },
-  { to: "/finance/savings", label: () => m.nav_savings(), icon: PiggyBankIcon },
-] as const;
+const mainId = "main-content";
 
 /**
- * App frame: a sidebar on wide screens and a bottom bar on phones.
- * Later the menu is built from active modules (license) and role permissions (access).
+ * The tray shell (DESIGN.md "Layout"): the rail and the active system's sidebar sit flat on the canvas from 1024 px
+ * (a sheet below it), the header above, and the page in one rounded panel that scrolls on its own.
  */
 export function AppShell({ children }: { children: ReactNode }) {
-  const [unit] = useActiveUnit();
-  useEffect(() => configureApi({ getUnitId: () => unit }), [unit]);
-
   return (
-    <div className="min-h-dvh md:grid md:grid-cols-[240px_1fr]">
-      <aside className="hidden border-r bg-card p-4 md:block">
-        <p className="mb-6 px-2 text-lg font-semibold">{m.app_name()}</p>
-        <NavLinks />
-      </aside>
-      <main className="mx-auto w-full max-w-5xl p-4 pb-24 md:p-8">{children}</main>
-      <nav className="fixed inset-x-0 bottom-0 border-t bg-card p-2 md:hidden">
-        <NavLinks horizontal />
-      </nav>
-    </div>
-  );
-}
-
-function NavLinks({ horizontal = false }: { horizontal?: boolean }) {
-  return (
-    <ul className={horizontal ? "flex justify-around" : "flex flex-col gap-1"}>
-      {nav.map(({ to, label, icon: Icon }) => (
-        <li key={to}>
-          <Link
-            to={to}
-            className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            activeProps={{ className: "bg-muted text-foreground font-medium" }}
-            activeOptions={{ exact: to === "/" }}
-          >
-            <Icon className="size-5" aria-hidden />
-            {label()}
-          </Link>
-        </li>
-      ))}
-    </ul>
+    <ShellProvider>
+      <div className="flex h-dvh overflow-hidden bg-canvas text-foreground">
+        <button
+          type="button"
+          onClick={() => document.getElementById(mainId)?.focus()}
+          className="sr-only rounded-md bg-card px-3 py-2 text-sm font-medium shadow-pop focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50"
+        >
+          {m.shell_skip_to_content()}
+        </button>
+        <ShellSidebar className="hidden lg:flex" />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <SiteHeader />
+          <div className="flex min-h-0 flex-1 sm:pr-2 sm:pb-2">
+            <main
+              id={mainId}
+              tabIndex={-1}
+              className="flex min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain bg-page shadow-panel outline-none sm:rounded-2xl"
+            >
+              <div className="flex flex-1 flex-col p-4 sm:p-6">
+                <RouteGate>{children}</RouteGate>
+              </div>
+            </main>
+          </div>
+        </div>
+      </div>
+    </ShellProvider>
   );
 }
