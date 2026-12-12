@@ -3,20 +3,10 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { cssVariables } from "./css-variables";
 import { color } from "./tokens";
 
 const css = readFileSync(join(import.meta.dirname, "globals.css"), "utf8");
-
-/** The custom properties declared in one top-level block, such as `:root` or `.dark`. */
-function block(selector: string): Map<string, string> {
-  const start = css.indexOf(`\n${selector} {`);
-  const body = css.slice(start, css.indexOf("\n}", start));
-  const vars = new Map<string, string>();
-  for (const [, name = "", value = ""] of body.matchAll(/--([a-z0-9-]+):\s*([^;]+);/g)) {
-    vars.set(name, value.trim().toLowerCase());
-  }
-  return vars;
-}
 
 const cssName: Record<keyof typeof color.light, string> = {
   canvas: "canvas",
@@ -39,7 +29,7 @@ describe("tokens.ts", () => {
     ["light", ":root"],
     ["dark", ".dark"],
   ] as const)("matches globals.css in the %s theme", (theme, selector) => {
-    const vars = block(selector);
+    const vars = cssVariables(css, selector);
     for (const [key, name] of Object.entries(cssName)) {
       expect(vars.get(name), `--${name}`).toBe(
         color[theme][key as keyof typeof color.light].toLowerCase(),
