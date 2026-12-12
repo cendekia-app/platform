@@ -8,6 +8,8 @@
   "deposit_amount": "Amount",
   "deposit_add_line": "Add student",
   "deposit_submit": "Record deposit",
+  "deposit_retry": "Send again",
+  "deposit_unconfirmed": "This deposit is not confirmed yet. Send the same lines again so it is not recorded twice.",
   "deposit_saved": "Deposit for {count} students recorded",
   "deposit_account_option": "{name} · {classGroup} · NIS {nis}"
 }

@@ -1,3 +1,4 @@
+import { ApiError } from "@cendekia/api-client";
 import type { CollectiveDeposit } from "@cendekia/api-client/finance";
 import { m } from "@cendekia/i18n/messages";
 import { Toaster } from "@cendekia/ui/components/toaster";
@@ -142,7 +143,7 @@ describe("collective deposit", () => {
     expect(screen.getByLabelText(m.deposit_account())).toHaveValue(OTHER_ACCOUNT);
   });
 
-  it("brings an unconfirmed deposit back with its key after switching units and back", async () => {
+  it("brings an unconfirmed deposit back, locked, with its key after switching units and back", async () => {
     queryClient.clear();
     const sent: { key: string; form: DepositForm }[] = [];
     const repositories: Repositories = {
@@ -160,19 +161,76 @@ describe("collective deposit", () => {
     const { rerender } = render(page(repositories, UNIT_A));
     fillAndSubmit();
     await waitFor(() => expect(sent).toHaveLength(1));
-    await waitFor(() => expect(submit()).toBeEnabled());
+    const retry = await screen.findByRole("button", { name: m.deposit_retry() });
 
     rerender(page(repositories, UNIT_B));
     expect(screen.getByLabelText(m.deposit_account())).toHaveValue("");
     rerender(page(repositories, UNIT_A));
-    // The sent lines are back, so the retry is the same deposit and not new lines under a used key.
+    // The sent lines are back and locked, so the retry is the same deposit and not new lines under a used key.
     expect(screen.getByLabelText(m.deposit_account())).toHaveValue(ACCOUNT);
-    expect(screen.getByLabelText(m.deposit_amount())).toHaveValue("10000");
-    fireEvent.click(submit());
+    expect(screen.getByLabelText(m.deposit_amount())).toHaveAttribute("readonly");
+    expect(screen.getByText(m.deposit_unconfirmed())).toBeInTheDocument();
+    expect(retry).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: m.deposit_retry() }));
 
     await waitFor(() => expect(sent).toHaveLength(2));
     expect(sent[1]).toEqual(sent[0]);
-    // Once confirmed, the form empties and the next deposit gets a new key.
+    // Once confirmed, the form empties and unlocks for the next deposit.
     await waitFor(() => expect(screen.getByLabelText(m.deposit_account())).toHaveValue(""));
+    expect(screen.getByLabelText(m.deposit_amount())).not.toHaveAttribute("readonly");
+  });
+
+  it("retries the original lines even if a field is changed after a lost answer", async () => {
+    queryClient.clear();
+    const sent: { key: string; form: DepositForm }[] = [];
+    const repositories: Repositories = {
+      savings: {
+        listAccounts: () => Promise.resolve([]),
+        recordCollectiveDeposit: (form, key) => {
+          sent.push({ key, form });
+          return sent.length === 1
+            ? Promise.reject(new Error("network"))
+            : Promise.resolve({ id: ACCOUNT, total: 10_000, count: 1 });
+        },
+      },
+    };
+    render(page(repositories, UNIT_A));
+    fillAndSubmit();
+    await screen.findByRole("button", { name: m.deposit_retry() });
+
+    fireEvent.change(screen.getByLabelText(m.deposit_amount()), { target: { value: "20000" } });
+    fireEvent.click(screen.getByRole("button", { name: m.deposit_retry() }));
+
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]).toEqual(sent[0]);
+  });
+
+  it("unlocks refused lines for correction and sends them under a new key", async () => {
+    queryClient.clear();
+    const sent: { key: string; form: DepositForm }[] = [];
+    const repositories: Repositories = {
+      savings: {
+        listAccounts: () => Promise.resolve([]),
+        recordCollectiveDeposit: (form, key) => {
+          sent.push({ key, form });
+          return sent.length === 1
+            ? Promise.reject(new ApiError(422, "Nominal setoran tidak valid"))
+            : Promise.resolve({ id: ACCOUNT, total: 20_000, count: 1 });
+        },
+      },
+    };
+    render(page(repositories, UNIT_A));
+    fillAndSubmit();
+    await waitFor(() => expect(sent).toHaveLength(1));
+    await waitFor(() => expect(submit()).toBeEnabled());
+
+    const amount = screen.getByLabelText(m.deposit_amount());
+    expect(amount).not.toHaveAttribute("readonly");
+    fireEvent.change(amount, { target: { value: "20000" } });
+    fireEvent.click(submit());
+
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]?.key).not.toBe(sent[0]?.key);
+    expect(sent[1]?.form.lines[0]?.amount).toBe(20_000);
   });
 });
