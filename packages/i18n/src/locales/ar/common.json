@@ -2,5 +2,8 @@
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "app_name": "Cendekia",
   "nav_home": "الرئيسية",
-  "nav_savings": "المدخرات"
+  "nav_savings": "المدخرات",
+  "field_optional": "اختياري",
+  "number_decrease": "إنقاص",
+  "number_increase": "زيادة"
 }

@@ -4,5 +4,8 @@
   "nav_home": "Home",
   "nav_savings": "Savings",
   "home_title": "Welcome",
-  "home_description": "Pick a menu on the side to start working."
+  "home_description": "Pick a menu on the side to start working.",
+  "field_optional": "Optional",
+  "number_decrease": "Decrease",
+  "number_increase": "Increase"
 }
