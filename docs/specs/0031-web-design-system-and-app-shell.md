@@ -2,7 +2,7 @@
 
 Status: Draft
 Owner: Fariz
-Lane: 2
+Lane: 3
 Release: v0.1.0
 Epics: EP-73 (#498)
 Modules: packages/ui, packages/i18n, apps/frontend/web, tools; apps/backend `cmd/job` (seed only)
@@ -22,8 +22,8 @@ tables), and a reviewer can open every screen in demo mode at 1440, 1024, 768, 3
 ## Evidence and assumptions
 
 - Evidence: the prototype's screens were reviewed and declared stable by Fariz on 2026-12-12.
-- Evidence: [DESIGN.md](../../DESIGN.md) records the tokens and UI rules; a test keeps it in step with
-  `packages/ui/src/styles/globals.css`.
+- Evidence: the prototype's tokens and UI rules are written up as [DESIGN.md](../../DESIGN.md); ST-73.2 adds it to
+  this repository, and AC-001 keeps it in step with `packages/ui/src/styles/globals.css`.
 - Evidence: the backend serves three operations today (finance two, org one), so most screens have no API yet.
 - Assumption: the module epics' specs keep their own web stories (for example 0007 ST-06.14 student list). If wrong:
   this epic grows a story per screen and the module specs lose their web stories.
@@ -66,8 +66,8 @@ tables), and a reviewer can open every screen in demo mode at 1440, 1024, 768, 3
 - FR-011: When the same scenario file and seed are used, the demo generator shall produce the same records every run.
 - FR-012: When `pnpm db:seed` runs against a development or staging database, the system shall write the scenario's
   foundations, units, school structure and people through each module's use cases.
-- FR-013: If `pnpm db:seed` runs with `APP_ENV=production`, then the system shall refuse and exit non-zero without
-  writing.
+- FR-013: If `pnpm db:seed` runs with `APP_ENV` set to anything other than `development` or `staging`, including
+  unset, then the system shall refuse before the first write and exit non-zero.
 
 ## Business Rules
 
@@ -121,6 +121,19 @@ flowchart LR
   port --> demo
   port --> api[API adapter, @cendekia/api-client]
 ```
+
+## Threat model
+
+Assets: the production database, children's records in it, and the correctness of what a role sees.
+
+| Abuse or failure                                                | Control                                                                                                                             |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Seeder pointed at production writes synthetic people among real | FR-013 allow-list of `development` and `staging`, checked before the first write; AC-015, AC-018                                    |
+| Demo adapter or scenario shipped in a production bundle         | Dynamic import behind `VITE_API_MOCK=true`; AC-012 inspects production chunks                                                       |
+| Demo data mistaken for a real child                             | BR-001: generated names and identifiers that fail their real check digit                                                            |
+| Shell shows a module or action the unit or role may not use     | Navigation and actions derive only from `listUnitEntitlements` and `getMyAccess`; the API still refuses (0005, 0006); AC-006–AC-008 |
+| A refused call reveals another unit's record                    | The web app shows 404 for another unit's record, never 403 (FR-006)                                                                 |
+| Demo ledger diverges from ledger rules                          | BR-002 append-only demo ledger; AC-011, AC-017                                                                                      |
 
 ## Acceptance Criteria
 
@@ -188,10 +201,16 @@ Covers: FR-010, BR-002, BR-003
 Given demo mode, when a person records a deposit and then corrects it, then the list shows the deposit and a reversing
 entry, the balance equals the sum of its lines, and reset restores the seeded state.
 
+### AC-017: C6 money: demo ledger lines cannot change
+
+Covers: BR-002
+Given demo mode with a recorded deposit, when the demo adapter is asked to edit or delete that ledger line, then it
+refuses and the original line and the balance stay unchanged.
+
 ### AC-012: C12 usability: demo code not shipped
 
 Covers: FR-010
-Given a production build, when its chunks are inspected, then none contains the demo adapter or the scenario.
+Given a production build without `VITE_API_MOCK=true`, when its chunks are inspected, then none contains the demo adapter or the scenario.
 
 ### AC-013: C1 happy path: deterministic scenario
 
@@ -208,6 +227,12 @@ Given an empty development database, when `pnpm db:seed` runs twice, then the sc
 
 Covers: FR-013
 Given `APP_ENV=production`, when `pnpm db:seed` runs, then it exits non-zero and writes nothing.
+
+### AC-018: C2 validation: seeder refuses an unset environment
+
+Covers: FR-013
+Given `APP_ENV` unset and any `DATABASE_URL`, when `pnpm db:seed` runs, then it exits non-zero before connecting
+to write and writes nothing.
 
 ### AC-016: C12 usability: responsive screens
 
@@ -228,8 +253,8 @@ The issues this spec becomes, in build order. There is no contract story because
 | ST-73.5  | Packages: form primitives                                                      | AC-005 (forms)                 | ST-73.4           | M    |
 | ST-73.6  | Packages: display primitives                                                   | AC-005 (display)               | ST-73.4           | M    |
 | ST-73.7  | Tools: UI lint contract (raw values, accessibility, shadcn rules)              | AC-002, AC-003                 | ST-73.2           | M    |
-| ST-73.8  | Web: demo scenario, deterministic generator and repository port                | AC-011, AC-012, AC-013         | —                 | L    |
-| ST-73.9  | Backend: `pnpm db:seed` from the demo scenario                                 | AC-014, AC-015                 | ST-73.8           | M    |
+| ST-73.8  | Web: demo scenario, deterministic generator and repository port                | AC-011, AC-012, AC-013, AC-017 | —                 | L    |
+| ST-73.9  | Backend: `pnpm db:seed` from the demo scenario                                 | AC-014, AC-015, AC-018         | ST-73.8           | M    |
 | ST-73.10 | Web: module catalogue, feature flags and lenses                                | AC-006, AC-008                 | ST-73.8           | M    |
 | ST-73.11 | Web: app shell (rail, sidebar, header, workspace scope, status screens)        | AC-007, AC-009, AC-016 (shell) | ST-73.6, ST-73.10 | L    |
 | ST-73.12 | Web: page kit (page header, bento grid, data table, states, import and export) | AC-010, AC-016 (page kit)      | ST-73.5, ST-73.11 | L    |
@@ -257,3 +282,5 @@ The issues this spec becomes, in build order. There is no contract story because
 ## Changes
 
 - 2026-12-12: first draft.
+- 2026-12-12: Lane 3 with a threat model (every v0.1.0 spec is Lane 3); FR-013 allow-lists environments; AC-017 and
+  AC-018 added; AC-012 scoped to builds without demo mode.
