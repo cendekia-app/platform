@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import type { FormEvent } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { Button } from "./button";
@@ -37,6 +38,33 @@ describe("Button", () => {
     expect(button).toHaveAttribute("aria-busy", "true");
     fireEvent.click(button);
     expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it("does not submit its form while loading", () => {
+    const onSubmit = vi.fn<() => void>();
+    const submit = (event: FormEvent) => {
+      event.preventDefault();
+      onSubmit();
+    };
+    const { rerender } = render(
+      <form onSubmit={submit}>
+        <Button type="submit" loading>
+          Catat setoran
+        </Button>
+      </form>,
+    );
+    const button = screen.getByRole("button", { name: "Catat setoran" });
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(button);
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    rerender(
+      <form onSubmit={submit}>
+        <Button type="submit">Catat setoran</Button>
+      </form>,
+    );
+    fireEvent.click(button);
+    expect(onSubmit).toHaveBeenCalledOnce();
   });
 
   it("passes presses through once it stops loading", () => {

@@ -1,6 +1,6 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { Slot } from "radix-ui";
-import type { ComponentProps } from "react";
+import type { ComponentProps, MouseEvent } from "react";
 
 import { cn } from "../lib/utils";
 
@@ -78,7 +78,8 @@ export function Button({
       type={type}
       className={classes}
       aria-busy={loading || undefined}
-      onClick={loading ? undefined : onClick}
+      aria-disabled={loading || undefined}
+      onClick={loading ? cancelActivation : onClick}
       {...props}
     >
       {loading ? (
@@ -93,6 +94,14 @@ export function Button({
       )}
     </button>
   );
+}
+
+/**
+ * Cancels a press while loading. A click, a key press and a form's implicit submission all reach the
+ * button as a click, so preventing it stops a second submit without `disabled`, which would drop focus.
+ */
+function cancelActivation(event: MouseEvent<HTMLButtonElement>) {
+  event.preventDefault();
 }
 
 /** A 16 px ring in the current text colour; still under reduced motion, where the kept label carries the state. */
