@@ -27,22 +27,28 @@ export function useFocusReturn() {
   }
 
   function onCloseAutoFocus(event: Event) {
-    const target = returnTarget(opener.current);
+    const candidates = returnCandidates(opener.current);
     opener.current = null;
+    // A disabled or hidden control ignores focus(), so try each until one takes it.
+    const target = candidates.find((candidate) => {
+      candidate.focus({ preventScroll: true });
+      return document.activeElement === candidate;
+    });
     if (!target) return;
     event.preventDefault();
-    target.focus({ preventScroll: true });
     target.scrollIntoView({ block: "nearest" });
   }
 
   return { onOpenAutoFocus, onCloseAutoFocus };
 }
 
-function returnTarget(opener: Opener | null): HTMLElement | null {
-  if (!opener) return null;
-  if (opener.element.isConnected) return opener.element;
-  if (!opener.key) return null;
+/** The opener while it is still on the page, otherwise the focusable controls of the row with the same key. */
+function returnCandidates(opener: Opener | null): HTMLElement[] {
+  if (!opener) return [];
+  if (opener.element.isConnected) return [opener.element];
+  if (!opener.key) return [];
   const keyed = document.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(opener.key)}"]`);
-  if (!keyed) return null;
-  return keyed.matches(focusable) ? keyed : keyed.querySelector<HTMLElement>(focusable);
+  if (!keyed) return [];
+  const inside = [...keyed.querySelectorAll<HTMLElement>(focusable)];
+  return keyed.matches(focusable) ? [keyed, ...inside] : inside;
 }

@@ -56,12 +56,13 @@ function EditDialog() {
 }
 
 /** A row that re-renders with a new button when the dialog closes, as a filtered list does. */
-function ReplacedRow() {
+function ReplacedRow({ disabledFirst = false }: { disabledFirst?: boolean }) {
   const [open, setOpen] = useState(false);
   const [version, setVersion] = useState(0);
   return (
     <>
       <div data-focus-key="setoran-1" key={version}>
+        {disabledFirst && version > 0 && <Button disabled>Terkunci</Button>}
         <Button onClick={() => setOpen(true)}>Setoran 1</Button>
       </div>
       <Dialog
@@ -145,6 +146,17 @@ describe("Dialog", () => {
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     const replacement = screen.getByRole("button", { name: "Setoran 1" });
     expect(replacement).not.toBe(opener);
+    await waitFor(() => expect(replacement).toHaveFocus());
+  });
+
+  it("skips a disabled control in the replacement row and focuses the next one", async () => {
+    render(<ReplacedRow disabledFirst />);
+    const opener = screen.getByRole("button", { name: "Setoran 1" });
+    opener.focus();
+    fireEvent.click(opener);
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    const replacement = screen.getByRole("button", { name: "Setoran 1" });
+    expect(screen.getByRole("button", { name: "Terkunci" })).toBeDisabled();
     await waitFor(() => expect(replacement).toHaveFocus());
   });
 });
