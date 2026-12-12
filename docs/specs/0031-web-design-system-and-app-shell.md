@@ -68,7 +68,8 @@ tables), and a reviewer can open every screen in demo mode at 1440, 1024, 768, 3
   foundations, units, school structure and people through each module's use cases.
 - FR-013: If `pnpm db:seed` runs with `APP_ENV` set to anything other than `development` or `staging`, including
   unset, then the system shall refuse before the first write and exit non-zero.
-- FR-014: If the target database's environment marker (a value written when that environment's database is
+- FR-014: If the target database's environment marker (the database-level setting `cendekia.environment`, read with
+  `current_setting('cendekia.environment', true)` and set by the database owner when that environment's database is
   provisioned, never by the seeder) is missing or differs from `APP_ENV`, then `pnpm db:seed` shall refuse before the
   first write and exit non-zero.
 
@@ -111,6 +112,12 @@ demo adapter implements the same repository ports as the API adapter.
 
 No new tables. The seeder writes existing tables only through module use cases inside `db.InTenantBatch`, one unit at a
 time, and is idempotent: a second run with the same scenario changes nothing.
+
+The environment marker of FR-014 is a database setting, not a row: `ALTER DATABASE cendekia SET cendekia.environment =
+'development'`, run as the database owner. `cendekia_app` does not own the database, so it can read the marker but not
+change it. ST-73.9 sets it for the local database (an init script for the `db` service in `compose.yaml`, so
+`pnpm db:up` and `pnpm db:reset` produce a marked database) and adds the one statement for staging to the provisioning
+runbook. The production database is never marked, so the seeder can never pass FR-014 there.
 
 ## Behaviour
 
@@ -278,8 +285,8 @@ The issues this spec becomes, in build order. There is no contract story because
 
 ## Open Questions
 
-- [NON-BLOCKING] 0. Where the database environment marker of FR-014 lives. Default assumed: a row in a kernel settings
-  table written by provisioning (OpenTofu) for the development and staging databases only, read-only to `cendekia_app`.
+- [NON-BLOCKING] 0. Setting the staging marker is an infra step and needs Fariz's approval. Default assumed: a runbook
+  statement run once by the database owner; until then the seeder refuses staging, which fails safe.
 - [NON-BLOCKING] 1. Initial JavaScript budget for the shell route. Default assumed: 200 KB gzipped, measured in CI
   from ST-73.11.
 - [NON-BLOCKING] 2. New dependencies for ST-73.7, ST-73.12 and ST-73.13 (ESLint with jsx-a11y and the shadcn rules,
@@ -296,3 +303,5 @@ The issues this spec becomes, in build order. There is no contract story because
 - 2026-12-12: Lane 3 with a threat model (every v0.1.0 spec is Lane 3); FR-013 allow-lists environments; AC-017 and
   AC-018 added; AC-012 scoped to builds without demo mode.
 - 2026-12-12: FR-014 and AC-019: the seeder also checks the target database's environment marker.
+- 2026-12-12: the FR-014 marker is the database setting `cendekia.environment`, set by the owner at provisioning (local
+  init script, staging runbook); no new table.
