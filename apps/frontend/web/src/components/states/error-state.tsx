@@ -9,9 +9,7 @@ export function ErrorState({ onRetry }: { onRetry: () => void }) {
       className="flex flex-col items-start gap-3 rounded-xl bg-card p-6 shadow-card"
     >
       <p className="font-medium">{m.error_title()}</p>
-      <Button variant="outline" onClick={onRetry}>
-        {m.error_retry()}
-      </Button>
+      <Button onClick={onRetry}>{m.error_retry()}</Button>
     </div>
   );
 }
