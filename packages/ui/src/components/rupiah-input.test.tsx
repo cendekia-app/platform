@@ -69,6 +69,24 @@ describe("RupiahInput", () => {
     expect(screen.getByLabelText("Tersimpan")).toHaveTextContent("150");
   });
 
+  it("keeps the caret in place when a leading zero is dropped", () => {
+    render(<Amount />);
+    const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Jumlah setoran" });
+    fireEvent.change(input, { target: { value: "1250" } });
+    input.focus();
+    // Replace the first digit of 1.250 with 0: the browser shows 0|.250, and the zero is dropped.
+    setNativeValue(input, "0.250");
+    input.setSelectionRange(1, 1);
+    fireEvent.input(input);
+    expect(input).toHaveValue("250");
+    expect(input.selectionStart).toBe(0);
+    // Then type 5 where the 1 was.
+    setNativeValue(input, "5250");
+    input.setSelectionRange(1, 1);
+    fireEvent.input(input);
+    expect(input).toHaveValue("5.250");
+  });
+
   it("keeps the last amount when the typed one is too large to hold exactly", () => {
     render(<Amount />);
     const input = screen.getByRole("textbox", { name: "Jumlah setoran" });

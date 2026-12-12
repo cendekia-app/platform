@@ -21,7 +21,7 @@ type NumberInputProps = Omit<
  * A whole-number counter for counts that move one at a time (notes in a cash drawer, copies, seats). It is a
  * spinbutton: arrow keys step by one, Home and End jump to `min` and `max`, and typing keeps only the digits. A typed
  * count is held as a draft until the field is left or Enter is pressed, then kept within the limits, so "25" can be
- * typed over "10" when the lowest count is 10.
+ * typed over "10" when the lowest count is 10. A form receives the committed count from a hidden field, never a draft.
  */
 export function NumberInput({
   value,
@@ -33,14 +33,18 @@ export function NumberInput({
   className,
   onKeyDown,
   onBlur,
+  name,
+  form,
   ...props
 }: NumberInputProps) {
   const upper = max ?? Number.MAX_SAFE_INTEGER;
   const locked = disabled || readOnly;
-  // The digits being typed, shown in place of `value` until they are committed.
-  const [draft, setDraft] = useState<string | null>(null);
+  // The digits being typed and the count they were typed over. They show in place of `value` until committed, and
+  // only while `value` is still that count: a count the caller sets replaces them.
+  const [typed, setTyped] = useState<{ text: string; over: number } | null>(null);
+  const draft = typed?.over === value ? typed.text : null;
   const set = (n: number) => {
-    setDraft(null);
+    setTyped(null);
     if (!locked) onValueChange(Math.min(upper, Math.max(min, n)));
   };
   const commit = () => {
@@ -54,10 +58,12 @@ export function NumberInput({
   };
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     onKeyDown?.(e);
+    // A key the caller handled, or one that confirms an input method's composition, is not ours.
+    if (e.defaultPrevented || e.nativeEvent.isComposing) return;
     // Enter commits the draft and still submits the form.
     if (e.key === "Enter") commit();
     const action = keys[e.key];
-    if (!action || e.defaultPrevented) return;
+    if (!action) return;
     e.preventDefault();
     action();
   };
@@ -93,10 +99,11 @@ export function NumberInput({
         readOnly={readOnly}
         onChange={(e) => {
           const digits = e.target.value.replace(/\D/g, "");
-          setDraft(digits);
           const n = parseWholeNumber(digits);
           // A count already within the limits counts at once; any other waits for the commit.
-          if (n !== null && n >= min && n <= upper && digits !== "") onValueChange(n);
+          const counts = n !== null && n >= min && n <= upper && digits !== "";
+          setTyped({ text: digits, over: counts ? n : value });
+          if (counts) onValueChange(n);
         }}
         onKeyDown={handleKeyDown}
         onBlur={(e: FocusEvent<HTMLInputElement>) => {
@@ -116,6 +123,9 @@ export function NumberInput({
       >
         <PlusIcon className="size-4" aria-hidden />
       </button>
+      {name !== undefined && (
+        <input type="hidden" name={name} form={form} value={value} disabled={disabled} />
+      )}
     </div>
   );
 }

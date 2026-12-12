@@ -41,6 +41,8 @@ describe("editDigits", () => {
     ["1.250", "1250", 1, false, "1250", 1],
     ["1.250", "1.2550", 4, false, "12550", 3],
     ["", "7", 1, false, "7", 1],
+    ["1.250", "0.250", 1, false, "250", 0],
+    ["1.250", "00250", 3, false, "250", 1],
   ])(
     "%j edited to %j at %d (Delete %s) leaves %j with %d before",
     (shown, edited, caret, del, digits, before) => {
