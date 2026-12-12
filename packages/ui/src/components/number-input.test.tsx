@@ -24,6 +24,47 @@ function Copies({
   );
 }
 
+function Resettable() {
+  const [value, setValue] = useState(10);
+  return (
+    <>
+      <Field label="Jumlah salinan">
+        <NumberInput value={value} onValueChange={setValue} min={10} max={99} />
+      </Field>
+      <button type="button" onClick={() => setValue(12)}>
+        Atur ulang
+      </button>
+    </>
+  );
+}
+
+function Handled() {
+  const [value, setValue] = useState(10);
+  return (
+    <Field label="Jumlah salinan">
+      <NumberInput
+        value={value}
+        onValueChange={setValue}
+        min={10}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.preventDefault();
+        }}
+      />
+    </Field>
+  );
+}
+
+function Order() {
+  const [value, setValue] = useState(10);
+  return (
+    <form aria-label="Pesanan">
+      <Field label="Jumlah salinan">
+        <NumberInput name="copies" value={value} onValueChange={setValue} min={10} max={99} />
+      </Field>
+    </form>
+  );
+}
+
 describe("NumberInput", () => {
   it("is a spinbutton named and described by its Field", () => {
     render(<Copies max={5} />);
@@ -80,6 +121,42 @@ describe("NumberInput", () => {
     fireEvent.change(input, { target: { value: "2" } });
     fireEvent.keyDown(input, { key: "Enter" });
     expect(input).toHaveValue("10");
+  });
+
+  it("drops a draft when the caller sets another count, and does not send it on blur", () => {
+    render(<Resettable />);
+    const input = screen.getByRole("spinbutton", { name: "Jumlah salinan" });
+    fireEvent.change(input, { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Atur ulang" }));
+    expect(input).toHaveValue("12");
+    expect(input).toHaveAttribute("aria-valuenow", "12");
+    fireEvent.blur(input);
+    expect(input).toHaveValue("12");
+  });
+
+  it("does not commit on the Enter that confirms an input method's composition", () => {
+    render(<Copies initial={10} min={10} max={99} />);
+    const input = screen.getByRole("spinbutton", { name: "Jumlah salinan" });
+    fireEvent.change(input, { target: { value: "2" } });
+    fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+    expect(input).toHaveValue("2");
+  });
+
+  it("leaves Enter to a caller that handled it", () => {
+    render(<Handled />);
+    const input = screen.getByRole("spinbutton", { name: "Jumlah salinan" });
+    fireEvent.change(input, { target: { value: "2" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(input).toHaveValue("2");
+  });
+
+  it("sends the committed count with its form, never a draft", () => {
+    render(<Order />);
+    const input = screen.getByRole("spinbutton", { name: "Jumlah salinan" });
+    fireEvent.change(input, { target: { value: "2" } });
+    const form = screen.getByRole<HTMLFormElement>("form", { name: "Pesanan" });
+    expect(new FormData(form).getAll("copies")).toEqual(["10"]);
+    expect(input).not.toHaveAttribute("name");
   });
 
   it("offers pointer buttons outside the tab order that stop at the limits", () => {
