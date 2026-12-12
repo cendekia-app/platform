@@ -43,7 +43,7 @@ export function MenuContent({
 }
 
 const rowBase =
-  "relative flex h-9 cursor-default items-center gap-2 rounded-sm text-sm outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-muted";
+  "relative flex h-9 cursor-default items-center gap-2 rounded-sm text-sm outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-muted focus-visible:shadow-focus";
 
 const menuItemVariants = cva(
   `${rowBase} px-2 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground`,

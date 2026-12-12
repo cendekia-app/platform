@@ -24,7 +24,7 @@ export function Toaster({ toastOptions, ...props }: ToasterProps) {
           content: "flex min-w-0 flex-1 flex-col gap-1",
           title: "font-semibold text-foreground",
           description: "text-sm text-muted-foreground",
-          icon: "grid size-5 shrink-0 place-items-center",
+          icon: "relative grid size-5 shrink-0 place-items-center",
           actionButton:
             "h-8 shrink-0 self-center rounded-sm bg-card px-3 text-sm font-semibold text-foreground shadow-control transition-shadow hover:shadow-control-hover",
           cancelButton:

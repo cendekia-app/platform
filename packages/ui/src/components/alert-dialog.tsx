@@ -39,7 +39,7 @@ export function AlertDialogContent({
       <DialogPositioner>
         <AlertDialogPrimitive.Content
           data-slot="alert-dialog-content"
-          className={cn(dialogContentVariants({ size: "sm" }), className)}
+          className={cn(dialogContentVariants({ size: "sm" }), "overflow-y-auto", className)}
           onOpenAutoFocus={(event) => {
             focusReturn.onOpenAutoFocus();
             onOpenAutoFocus?.(event);
