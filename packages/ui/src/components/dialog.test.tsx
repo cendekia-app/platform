@@ -22,7 +22,7 @@ function DeleteDialog() {
         <Button>Hapus setoran</Button>
       </DialogTrigger>
       <DialogContent>
-        <DialogHeader>
+        <DialogHeader closeLabel="Tutup">
           <DialogTitle>Hapus setoran?</DialogTitle>
           <DialogDescription>Setoran Rp 50.000 dibatalkan dengan entri pembalik.</DialogDescription>
         </DialogHeader>
@@ -46,7 +46,7 @@ function EditDialog() {
       <Button onClick={() => setOpen(true)}>Ubah</Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent aria-describedby={undefined}>
-          <DialogHeader>
+          <DialogHeader closeLabel="Tutup">
             <DialogTitle>Ubah setoran</DialogTitle>
           </DialogHeader>
         </DialogContent>
@@ -73,7 +73,7 @@ function ReplacedRow({ disabledFirst = false }: { disabledFirst?: boolean }) {
         }}
       >
         <DialogContent aria-describedby={undefined}>
-          <DialogHeader>
+          <DialogHeader closeLabel="Tutup">
             <DialogTitle>Detail setoran</DialogTitle>
           </DialogHeader>
         </DialogContent>
@@ -127,6 +127,19 @@ describe("Dialog", () => {
     last.focus();
     fireEvent.keyDown(dialog, { key: "Tab" });
     expect(screen.getByRole("button", { name: "Tutup" })).toHaveFocus();
+  });
+
+  it("names the close button with the label the caller passes", () => {
+    render(
+      <Dialog defaultOpen>
+        <DialogContent>
+          <DialogHeader closeLabel="Close">
+            <DialogTitle>Delete class</DialogTitle>
+          </DialogHeader>
+        </DialogContent>
+      </Dialog>,
+    );
+    expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
   });
 
   it("returns focus to the opener when the dialog is opened from code", async () => {

@@ -95,8 +95,16 @@ export function DialogContent({
   );
 }
 
-/** The title row of a Dialog or Sheet, with the close button on the right. */
-export function DialogHeader({ className, children, ...props }: ComponentProps<"header">) {
+/**
+ * The title row of a Dialog or Sheet, with the close button on the right. `closeLabel` names that button in the
+ * person's language, so the caller passes it from its messages.
+ */
+export function DialogHeader({
+  className,
+  children,
+  closeLabel,
+  ...props
+}: ComponentProps<"header"> & { closeLabel: string }) {
   return (
     <header
       data-slot="dialog-header"
@@ -105,7 +113,7 @@ export function DialogHeader({ className, children, ...props }: ComponentProps<"
     >
       <div className="flex min-w-0 flex-1 flex-col gap-1">{children}</div>
       <DialogPrimitive.Close
-        aria-label="Tutup"
+        aria-label={closeLabel}
         className="-mt-1 -mr-2 grid size-11 shrink-0 place-items-center rounded-sm text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:shadow-focus sm:size-9"
       >
         <XIcon className="size-4" aria-hidden />
