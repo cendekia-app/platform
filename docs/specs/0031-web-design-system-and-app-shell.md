@@ -75,9 +75,10 @@ tables), and a reviewer can open every screen in demo mode at 1440, 1024, 768, 3
   missing or differs from `APP_ENV`, then `pnpm db:seed` shall refuse before the first write and exit non-zero.
 - FR-015: When `pnpm db:seed` refuses, the system shall name the failed check and its fix: for FR-013, a permitted
   `APP_ENV`; for FR-014 with a marker that differs from `APP_ENV`, pointing the connection and `APP_ENV` at the intended
-  database; for FR-014 with no marker, confirming that the connection points at the intended database, then `pnpm
-  db:mark` when `APP_ENV=local` or the provisioning runbook otherwise. No refusal shall suggest marking a database whose
-  marker differs.
+  database; for FR-014 with no marker, confirming that the connection points at the intended database, then, when
+  `APP_ENV=local`, `pnpm db:mark` if the connection targets the Compose `db` service or the owner's `ALTER DATABASE`
+  statement (Data) for any other local server, and the provisioning runbook otherwise. No refusal shall suggest marking
+  a database whose marker differs.
 
 ## Business Rules
 
@@ -121,6 +122,12 @@ scenario's foundations, institutions and units through the organisation module's
 to FR-003) inside `db.InConsoleBatch` on the console pool, because `cendekia_app` has no `INSERT` grant on those tables.
 Then it writes each unit's school structure and people inside `db.InTenantBatch`, one unit at a time. Both phases are
 idempotent: a second run with the same scenario changes nothing.
+
+The seeder is a system actor, never a user session (spec 0005): `cmd/job` gives it actor kind `system` and subject
+`seeder`, and grants it the console scope in that process only after FR-013 and FR-014 pass. It holds no account,
+membership or `console_staff` role, and the HTTP authorizer never sees it. Spec 0009 records each of its console and
+tenant writes with actor kind `system` and subject `seeder`, so AC-014 starts from an empty database with no staff
+account.
 
 The environment marker of FR-014 is a database setting, not a row: `ALTER DATABASE cendekia SET cendekia.environment =
 'local'` (or `development`, `staging`), run as the database owner. `cendekia_app` does not own the database, so it can read the marker but not
@@ -313,6 +320,8 @@ The issues this spec becomes, in build order. There is no contract story because
 - [NON-BLOCKING] 4. Rupiah with or without a space after "Rp" (`formatRupiah` writes none, DESIGN.md writes one).
   Default assumed: with a non-breaking space everywhere, changed in `@cendekia/i18n` in ST-73.3.
 - [NON-BLOCKING] 5. Do modules a school has not bought show locked in the rail? Default assumed: hidden (FR-005).
+- [NON-BLOCKING] 6. May the seeder's system actor hold the console scope without the `console_staff` check that spec
+  0006 puts in the HTTP authorizer? Default assumed: yes, in `cmd/job` only and only after FR-013 and FR-014 pass.
 
 ## Changes
 
@@ -328,3 +337,5 @@ The issues this spec becomes, in build order. There is no contract story because
 - 2026-12-12: FR-013 allows `local` (the backend's local environment); FR-015 names the fix for each refusal.
 - 2026-12-12: the seeder creates foundations, institutions and units on the console pool before unit-scoped writes;
   FR-015 never suggests marking a database whose marker differs.
+- 2026-12-12: the seeder runs as the audited system actor `seeder`; FR-015 offers `pnpm db:mark` only for the Compose
+  database.
