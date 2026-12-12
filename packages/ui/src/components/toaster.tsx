@@ -7,9 +7,9 @@ export function Toaster(props: ToasterProps) {
       className="toaster group"
       style={
         {
-          "--normal-bg": "var(--color-popover)",
-          "--normal-text": "var(--color-popover-foreground)",
-          "--normal-border": "var(--color-border)",
+          "--normal-bg": "var(--popover)",
+          "--normal-text": "var(--foreground)",
+          "--normal-border": "var(--border)",
         } as React.CSSProperties
       }
       {...props}
