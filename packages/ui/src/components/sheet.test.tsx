@@ -19,7 +19,7 @@ function DetailSheet({ side }: { side?: "start" | "end" }) {
         <Button>Lihat detail</Button>
       </SheetTrigger>
       <SheetContent side={side}>
-        <SheetHeader>
+        <SheetHeader closeLabel="Tutup">
           <SheetTitle>Siti Aminah</SheetTitle>
           <SheetDescription>Kelas 4A</SheetDescription>
         </SheetHeader>
