@@ -232,8 +232,8 @@ components:
     height: 36px
     padding: 12px
   button-danger:
-    backgroundColor: "{colors.light.danger}"
-    textColor: "{colors.light.primary-foreground}"
+    backgroundColor: "{colors.light.card}"
+    textColor: "{colors.light.danger-ink}"
     typography: "{typography.label-md}"
     rounded: "{rounded.sm}"
     height: 36px
@@ -382,7 +382,7 @@ Hierarchy comes from surface change first (canvas, page, card, subtle) and from 
 | Hairline | `shadow-card`, `shadow-panel`               | Cards and the page panel                           |
 | Raised   | `shadow-raised`                             | Icon tiles, the active rail item                   |
 | Control  | `shadow-control`, `shadow-control-hover`    | Inputs, selects, checkboxes, secondary buttons     |
-| Layered  | `shadow-primary`, `shadow-ink`              | The primary button and the dark button only        |
+| Layered  | `shadow-primary`, `shadow-ink`              | The primary button only                            |
 | Overlay  | `shadow-pop`, `shadow-overlay`              | Popover, menu, dialog, sheet, toast                |
 | Focus    | `shadow-focus`, `shadow-selected`           | Keyboard focus, an open control, a picked card row |
 | Invalid  | `shadow-danger-ring`, `shadow-warning-ring` | A field that failed or needs attention             |
@@ -593,14 +593,13 @@ These are applied as written above until Fariz decides otherwise.
 
 ### Contrast to fix
 
-The official linter (`npx @google/design.md lint DESIGN.md`) and a manual check found three pairs below the 4.5:1 that
-14 px button text needs. They come from the prototype and are kept as built until a fix is approved.
+The official linter (`npx @google/design.md lint DESIGN.md`) and a manual check found one pair below the 4.5:1 that
+14 px button text needs. It comes from the prototype and is kept as built until a fix is approved. The danger button
+avoids the white-on-`danger` pairs by setting `danger-ink` text on the card surface.
 
-| Pair                              | Ratio  | Proposed fix                                              |
-| --------------------------------- | ------ | --------------------------------------------------------- |
-| White on `danger` #E5484D (light) | 3.91:1 | Fill the danger button with `danger-ink` #BE2329 (6.07:1) |
-| White on `danger` #F2555A (dark)  | 3.37:1 | Dark text #18181B on the dark danger fill (5.25:1)        |
-| White on `primary` #5B82F5 (dark) | 3.53:1 | A deeper dark-mode primary, or dark text on it            |
+| Pair                              | Ratio  | Proposed fix                                   |
+| --------------------------------- | ------ | ---------------------------------------------- |
+| White on `primary` #5B82F5 (dark) | 3.53:1 | A deeper dark-mode primary, or dark text on it |
 
 The linter's other warnings are expected: palette tokens such as `scale-*` and `chart-*` are used by charts, not by
 the component tokens above, so it reports them as unreferenced.
