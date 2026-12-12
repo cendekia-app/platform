@@ -14,16 +14,22 @@ export function createDemoRepositories(
   store: DemoStore,
   newId: () => string = () => crypto.randomUUID(),
 ): Repositories {
-  const unit = () => {
+  const unit = (requested: string | null) => {
     const data = store.read();
     const home = data.units.find((u) => u.modules.finance?.includes("savings")) ?? data.units[0]!;
-    return activeUnitId() ?? home.id;
+    return requested ?? home.id;
   };
   return {
     savings: {
-      listAccounts: async () => accountsOf(store.read(), unit()),
+      listAccounts: async (unitId) => accountsOf(store.read(), unit(unitId)),
       async recordCollectiveDeposit(form, idempotencyKey) {
-        const recorded = recordCollectiveDeposit(store.read(), unit(), form, idempotencyKey, newId);
+        const recorded = recordCollectiveDeposit(
+          store.read(),
+          unit(activeUnitId()),
+          form,
+          idempotencyKey,
+          newId,
+        );
         store.write(recorded.data);
         return recorded.deposit;
       },

@@ -6,8 +6,10 @@ import { Input } from "@cendekia/ui/components/input";
 import { Label } from "@cendekia/ui/components/label";
 import { PlusIcon } from "@phosphor-icons/react";
 import { useForm } from "@tanstack/react-form";
-import { useId, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import { toast } from "sonner";
+
+import { useActiveUnit } from "~/hooks";
 
 import { useCollectiveDeposit } from "../hooks/use-collective-deposit";
 import { useSavingsAccounts } from "../hooks/use-savings-accounts";
@@ -33,6 +35,15 @@ export function DepositForm() {
       form.reset();
     },
   });
+
+  // Accounts belong to one unit: switching unit clears the lines picked for the previous one.
+  const [unit] = useActiveUnit();
+  const formUnit = useRef(unit);
+  useEffect(() => {
+    if (formUnit.current === unit) return;
+    formUnit.current = unit;
+    form.reset();
+  }, [unit, form]);
 
   return (
     <form

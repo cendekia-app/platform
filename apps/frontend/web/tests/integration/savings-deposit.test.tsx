@@ -3,6 +3,7 @@ import { Toaster } from "@cendekia/ui/components/toaster";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
+import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { describe, expect, it } from "vitest";
 
 import { queryClient } from "~/api/query-client";
@@ -19,19 +20,33 @@ import { server } from "../../mocks/server";
 // Synthetic account id; the page is rendered with the app's real query client and toaster.
 const ACCOUNT = "0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69";
 
+function page(repositories: Repositories, unit: string | null = null) {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <NuqsTestingAdapter searchParams={unit ? { unit } : {}} hasMemory>
+        <RepositoriesProvider repositories={repositories}>
+          <SavingsPage />
+        </RepositoriesProvider>
+      </NuqsTestingAdapter>
+      <Toaster />
+    </QueryClientProvider>
+  );
+}
+
+/** The account IDs the account field suggests. */
+function suggested() {
+  const list = screen.getByLabelText(m.deposit_account()).getAttribute("list");
+  return [...document.querySelectorAll<HTMLOptionElement>(`[id="${list}"] option`)].map(
+    (o) => o.value,
+  );
+}
+
 function submitDeposit(
   amount: string,
   repositories: Repositories = apiRepositories,
   account = ACCOUNT,
 ) {
-  render(
-    <QueryClientProvider client={queryClient}>
-      <RepositoriesProvider repositories={repositories}>
-        <SavingsPage />
-      </RepositoriesProvider>
-      <Toaster />
-    </QueryClientProvider>,
-  );
+  render(page(repositories));
   fireEvent.change(screen.getByLabelText(m.deposit_account()), { target: { value: account } });
   fireEvent.change(screen.getByLabelText(m.deposit_amount()), { target: { value: amount } });
   fireEvent.click(screen.getByRole("button", { name: m.deposit_submit() }));
@@ -65,9 +80,23 @@ describe("collective deposit", () => {
 
     expect(await screen.findByText(m.deposit_saved({ count: 1 }))).toBeInTheDocument();
     expect(balanceOf(store.read(), accounts[0]!.id)).toBe(before + 10_000);
-    await waitFor(() => {
-      const list = screen.getByLabelText(m.deposit_account()).getAttribute("list");
-      expect(document.querySelectorAll(`[id="${list}"] option`)).toHaveLength(accounts.length);
-    });
+    await waitFor(() => expect(suggested()).toHaveLength(accounts.length));
+  });
+
+  it("suggests the new unit's accounts and clears the picked ones when the unit switches", async () => {
+    queryClient.clear();
+    const store = createDemoStore(scenario.tenants[0]!);
+    const [tk, sd] = store.read().units;
+    const ids = (unitId: string) => accountsOf(store.read(), unitId).map((a) => a.id);
+    const repositories = createDemoRepositories(store);
+    const { rerender } = render(page(repositories, tk!.id));
+    await waitFor(() => expect(suggested()).toEqual(ids(tk!.id)));
+    const field = screen.getByLabelText(m.deposit_account());
+    fireEvent.change(field, { target: { value: ids(tk!.id)[0] } });
+
+    rerender(page(repositories, sd!.id));
+
+    await waitFor(() => expect(suggested()).toEqual(ids(sd!.id)));
+    expect(screen.getByLabelText(m.deposit_account())).toHaveValue("");
   });
 });

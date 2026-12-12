@@ -15,8 +15,8 @@ type SavingsAccountOption = {
  * root plugs in the API adapter, or the demo adapter in mock mode. Both act on the active unit.
  */
 export interface SavingsRepository {
-  /** The active unit's savings accounts, for picking one instead of typing its ID. */
-  listAccounts(): Promise<SavingsAccountOption[]>;
+  /** A unit's savings accounts (null: the active unit), for picking one instead of typing its ID. */
+  listAccounts(unitId: string | null): Promise<SavingsAccountOption[]>;
   /** Records every line or none; a retry with the same key never records the deposit twice. */
   recordCollectiveDeposit(form: DepositForm, idempotencyKey: string): Promise<CollectiveDeposit>;
 }
