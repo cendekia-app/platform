@@ -5,6 +5,11 @@ import { describe, expect, it } from "vitest";
 import { Field } from "./field";
 import { RupiahInput } from "./rupiah-input";
 
+// Sets the value the way typing does, without moving React's value tracker or the caret afterwards.
+function setNativeValue(input: HTMLInputElement, value: string) {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
+}
+
 function Amount({ error }: { error?: string }) {
   const [value, setValue] = useState(0);
   return (
@@ -35,6 +40,19 @@ describe("RupiahInput", () => {
 
     fireEvent.change(input, { target: { value: "1.250.000,50" } });
     expect(screen.getByLabelText("Tersimpan")).toHaveTextContent("125000050");
+  });
+
+  it("keeps the caret after the same digit when the amount is regrouped", () => {
+    render(<Amount />);
+    const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Jumlah setoran" });
+    fireEvent.change(input, { target: { value: "1250000" } });
+    // Insert "5" after "1.2": the browser shows 1.25|50.000 before the amount regroups.
+    input.focus();
+    setNativeValue(input, "1.2550.000");
+    input.setSelectionRange(4, 4);
+    fireEvent.input(input);
+    expect(input).toHaveValue("12.550.000");
+    expect(input.selectionStart).toBe(4);
   });
 
   it("keeps the last amount when the typed one is too large to hold exactly", () => {
