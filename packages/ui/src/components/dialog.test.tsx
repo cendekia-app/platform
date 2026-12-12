@@ -31,7 +31,7 @@ function DeleteDialog() {
           <DialogClose asChild>
             <Button variant="secondary">Batal</Button>
           </DialogClose>
-          <Button variant="destructive">Hapus</Button>
+          <Button variant="danger">Hapus</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

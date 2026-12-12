@@ -18,7 +18,7 @@ function DeleteConfirmation({ onDelete }: { onDelete: () => void }) {
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <Button variant="destructive">Hapus setoran</Button>
+        <Button variant="danger">Hapus setoran</Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
@@ -30,7 +30,7 @@ function DeleteConfirmation({ onDelete }: { onDelete: () => void }) {
             <Button variant="secondary">Batal</Button>
           </AlertDialogCancel>
           <AlertDialogAction asChild>
-            <Button variant="destructive" onClick={onDelete}>
+            <Button variant="danger" onClick={onDelete}>
               Hapus
             </Button>
           </AlertDialogAction>
