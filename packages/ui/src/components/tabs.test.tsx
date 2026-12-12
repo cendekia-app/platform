@@ -84,4 +84,24 @@ describe("Tabs", () => {
     render(<StudentTabs />);
     expect(tab("Tagihan")).toBeDisabled();
   });
+
+  it("lays out and moves vertically when the orientation is vertical", async () => {
+    render(
+      <Tabs defaultValue="umum" orientation="vertical">
+        <TabsList aria-label="Pengaturan">
+          <TabsTrigger value="umum">Umum</TabsTrigger>
+          <TabsTrigger value="keuangan">Keuangan</TabsTrigger>
+        </TabsList>
+        <TabsContent value="umum">Nama sekolah</TabsContent>
+        <TabsContent value="keuangan">Rekening</TabsContent>
+      </Tabs>,
+    );
+    const list = screen.getByRole("tablist", { name: "Pengaturan" });
+    expect(list).toHaveAttribute("aria-orientation", "vertical");
+    expect(list).toHaveClass("data-[orientation=vertical]:flex-col");
+    act(() => tab("Umum").focus());
+    await press("ArrowDown");
+    expect(tab("Keuangan")).toHaveFocus();
+    expect(screen.getByRole("tabpanel", { name: "Keuangan" })).toHaveTextContent("Rekening");
+  });
 });
