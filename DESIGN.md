@@ -475,8 +475,8 @@ its look and its states; pages compose primitives and never restyle them.
 - **Feedback:** an action button turns into a done state with undo; effects in other modules are listed in the toast
   ("Juga masuk ke …") and undo reverts all of them. A toast is never the only place an error appears.
 - **States:** every data view has loading (skeleton), empty, error and success states. Error routes use one status
-  screen: the code set large in place of an icon, a title, one sentence and at most two actions (404 Tidak
-  ditemukan, 403 a feature switched off, 500 a crash).
+  screen: the code set large in place of an icon, a title, one sentence and at most two actions (404 not found or
+  another unit's record, 403 a role without the permission or a module that is off, 500 a crash).
 - **Charts:** library charts (Recharts, ApexCharts), chosen by the shape of the data. Current value in brand blue,
   history down the blue scale, the prior period a dashed warm orange line, 2.5 px area lines with a soft wash, five
   fixed heatmap steps with a word legend. No scatter, box plot or waterfall; funnels only for real conversion
@@ -509,8 +509,9 @@ hand; logos inside illustrations are flat and single colour.
 
 - **Modules and features.** Every module and feature stands behind its switch. Menus, dashboards and cross-module
   links read the module and feature flags; a block from a module that is off drops out and the layout closes the gap.
-  A route of a module that is off, or a page the jabatan cannot open, shows the 404 screen, and the API answers 404
-  too. Code for modules a school has not bought is not loaded. A lapsed module stays readable with export, without
+  A route of a module that is off shows the 403 screen with the title of the API's `module-not-active` problem and the
+  navigation redraws without the module; a page the jabatan cannot open shows the 403 `forbidden` screen; a record of
+  another unit is 404, so its existence is never revealed (spec 0006 UX-003, spec conventions "Errors"). Code for modules a school has not bought is not loaded. A lapsed module stays readable with export, without
   write actions.
 - **Lenses, not permissions.** A feature declares lenses: Kelola (manage), Pantau (oversee), Kelas (one class) and
   Pribadi (own data). A role gets the lens it needs; a role that only reads gets the page without write actions,
@@ -570,7 +571,7 @@ files.
 ## Definition of done for a screen
 
 - Information designed per jabatan; every lens shows what that role needs.
-- Follows module and feature switches; an off module or a blocked role gets 404.
+- Follows module and feature switches; an off module or a blocked role gets 403, another unit's record 404.
 - Every action changes state and runs end to end, with undo where it fits.
 - Loading, empty, error and success states; all five control states.
 - No blank space inside cards; the page uses its space without filler.
@@ -586,7 +587,7 @@ These are applied as written above until Fariz decides otherwise.
 | Question                                                    | Applied for now                        |
 | ----------------------------------------------------------- | -------------------------------------- |
 | Brand blue: #1F5FD6 in the brief, #2453E6 in code           | #2453E6                                |
-| Do modules a school has not bought show locked in the rail? | Routes answer 404; rail treatment open |
+| Do modules a school has not bought show locked in the rail? | Routes answer 403; rail treatment open |
 | Rupiah with or without a space after "Rp"                   | With a space ("Rp 1.250.000")          |
 | Rail system names (chosen 10 Dec 2026)                      | As in the web prototype catalogue      |
 
