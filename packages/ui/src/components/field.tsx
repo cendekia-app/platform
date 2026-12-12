@@ -40,7 +40,7 @@ export function useFieldControl<P extends ControlAria>(props: P): P {
     ...props,
     id: field.controlId,
     "aria-describedby": describedBy || undefined,
-    "aria-invalid": props["aria-invalid"] ?? (field.invalid || undefined),
+    "aria-invalid": field.invalid || props["aria-invalid"],
   };
 }
 

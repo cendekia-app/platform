@@ -39,6 +39,15 @@ describe("Field", () => {
     expect(input).toHaveAccessibleDescription("Dari Dapodik 10 digit angka NISN harus 10 digit.");
   });
 
+  it("keeps the control invalid while it shows an error, even if the control says otherwise", () => {
+    render(
+      <Field label="NISN" error="NISN harus 10 digit.">
+        <Input aria-invalid={false} />
+      </Field>,
+    );
+    expect(screen.getByRole("textbox", { name: "NISN" })).toHaveAttribute("aria-invalid", "true");
+  });
+
   it("adds the optional marker to the accessible name", () => {
     render(
       <Field label="Catatan" optional>
