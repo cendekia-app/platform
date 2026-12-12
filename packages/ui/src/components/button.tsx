@@ -48,7 +48,10 @@ type ButtonProps = ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
     /** Render as the child element (for example a Link) with button styles. */
     asChild?: boolean;
-    /** Ignore presses until the action settles; a native button also shows a spinner over its label. */
+    /**
+     * Ignore presses until the action settles; a native button also shows a spinner over its label. With asChild the
+     * press is stopped before the child's onClick, but a child's own onClickCapture runs first and must guard itself.
+     */
     loading?: boolean;
   };
 
