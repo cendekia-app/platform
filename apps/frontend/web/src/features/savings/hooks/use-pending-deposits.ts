@@ -18,6 +18,11 @@ export type PendingDeposits = {
    * them, and other lines under the same key would be answered as saved without being recorded.
    */
   begin: (unit: string, lines: DepositForm["lines"]) => PendingDeposit;
+  /**
+   * How many of the unit's deposits were confirmed. The page keys the unit's form on it, so a confirmation clears
+   * whichever form shows the unit, also one remounted after a switch while the request was in flight.
+   */
+  confirmed: (unit: string) => number;
   /** Forgets the unit's deposit once the server confirmed it, so the next deposit gets a new key. */
   settle: (unit: string) => void;
   /**
@@ -34,9 +39,11 @@ export type PendingDeposits = {
  */
 export function usePendingDeposits(): PendingDeposits {
   const [pending, setPending] = useState<ReadonlyMap<string, PendingDeposit>>(new Map());
+  const [confirmations, setConfirmations] = useState<ReadonlyMap<string, number>>(new Map());
   return useMemo(
     () => ({
       of: (unit) => pending.get(unit),
+      confirmed: (unit) => confirmations.get(unit) ?? 0,
       begin: (unit, lines) => {
         const existing = pending.get(unit);
         if (existing) return existing;
@@ -50,6 +57,7 @@ export function usePendingDeposits(): PendingDeposits {
           next.delete(unit);
           return next;
         });
+        setConfirmations((current) => new Map(current).set(unit, (current.get(unit) ?? 0) + 1));
       },
       fail: (unit, refused) => {
         setPending((current) => {
@@ -62,6 +70,6 @@ export function usePendingDeposits(): PendingDeposits {
         });
       },
     }),
-    [pending],
+    [pending, confirmations],
   );
 }

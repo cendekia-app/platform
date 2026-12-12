@@ -29,8 +29,13 @@ export function SavingsPage() {
             <CardDescription>{m.deposit_card_description()}</CardDescription>
           </CardHeader>
           <CardContent>
-            {/* One form per unit: accounts belong to one unit, so a switch starts with that unit's own lines. */}
-            <DepositForm key={unit ?? ""} unit={unit ?? ""} pending={pending} />
+            {/* One form per unit and confirmed deposit: accounts belong to one unit, so a switch starts with that
+                unit's own lines, and a confirmation starts the unit's next deposit empty. */}
+            <DepositForm
+              key={`${unit ?? ""}:${pending.confirmed(unit ?? "")}`}
+              unit={unit ?? ""}
+              pending={pending}
+            />
           </CardContent>
         </Card>
       </div>

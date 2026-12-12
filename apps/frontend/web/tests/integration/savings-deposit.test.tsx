@@ -180,6 +180,28 @@ describe("collective deposit", () => {
     expect(screen.getByLabelText(m.deposit_amount())).not.toHaveAttribute("readonly");
   });
 
+  it("empties the remounted form when a deposit sent before a unit switch is confirmed", async () => {
+    queryClient.clear();
+    const { promise: answer, resolve: confirm } = Promise.withResolvers<CollectiveDeposit>();
+    const repositories: Repositories = {
+      savings: { listAccounts: () => Promise.resolve([]), recordCollectiveDeposit: () => answer },
+    };
+    const { rerender } = render(page(repositories, UNIT_A));
+    fillAndSubmit();
+    await waitFor(() => expect(submit()).toBeDisabled());
+
+    rerender(page(repositories, UNIT_B));
+    rerender(page(repositories, UNIT_A));
+    // Touching the remounted form must not keep the confirmed lines once the original request succeeds.
+    const amount = screen.getByLabelText(m.deposit_amount());
+    fireEvent.focus(amount);
+    fireEvent.blur(amount);
+    confirm({ id: ACCOUNT, total: 10_000, count: 1 });
+
+    await waitFor(() => expect(screen.getByLabelText(m.deposit_account())).toHaveValue(""));
+    expect(screen.getByLabelText(m.deposit_amount())).not.toHaveAttribute("readonly");
+  });
+
   it("retries the original lines even if a field is changed after a lost answer", async () => {
     queryClient.clear();
     const sent: { key: string; form: DepositForm }[] = [];

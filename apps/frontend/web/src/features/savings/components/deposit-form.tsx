@@ -17,9 +17,9 @@ import { type DepositForm as DepositValues, depositFormSchema, emptyLine } from 
 import { wasRefused } from "../model/deposit-outcome";
 
 /**
- * The collective deposit form for one unit. The page mounts one instance per unit, so a switch starts a fresh form,
- * and a deposit still pending for the previous unit only ever resets that unmounted instance. Unconfirmed deposits
- * live in the page. While a unit's deposit is unconfirmed its lines are locked and the only action is to send them
+ * The collective deposit form for one unit. The page mounts one instance per unit and confirmed deposit, so a switch
+ * starts a fresh form and a confirmation clears the unit's form wherever it is shown. Unconfirmed deposits live in
+ * the page. While a unit's deposit is unconfirmed its lines are locked and the only action is to send them
  * again under the same key; a refusal before any attempt went unanswered means nothing was recorded, so the lines
  * unlock for correction.
  */
@@ -48,8 +48,8 @@ export function DepositForm({ unit, pending }: { unit: string; pending: PendingD
       toast.success(m.deposit_saved({ count: res.count }), {
         description: formatRupiah(res.total),
       });
+      // The page remounts the unit's form on confirmation, so whichever instance shows the unit starts empty.
       pending.settle(unit);
-      form.reset({ lines: [emptyLine] });
     },
   });
 
