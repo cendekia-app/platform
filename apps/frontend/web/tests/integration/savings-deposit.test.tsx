@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import { queryClient } from "~/api/query-client";
 import { apiRepositories, type Repositories } from "~/api/repositories";
 import { SavingsPage } from "~/features/savings";
+import type { DepositForm } from "~/features/savings/model/deposit";
 import { RepositoriesProvider } from "~/providers/repositories";
 
 import { createDemoRepositories } from "../../mocks/demo/repositories";
@@ -141,18 +142,16 @@ describe("collective deposit", () => {
     expect(screen.getByLabelText(m.deposit_account())).toHaveValue(OTHER_ACCOUNT);
   });
 
-  it("retries an unconfirmed deposit with the same key after switching units and back", async () => {
+  it("brings an unconfirmed deposit back with its key after switching units and back", async () => {
     queryClient.clear();
-    const keys: string[] = [];
-    let attempts = 0;
+    const sent: { key: string; form: DepositForm }[] = [];
     const repositories: Repositories = {
       savings: {
         listAccounts: () => Promise.resolve([]),
-        recordCollectiveDeposit: (_, key) => {
-          keys.push(key);
-          attempts += 1;
+        recordCollectiveDeposit: (form, key) => {
+          sent.push({ key, form });
           // The first answer is lost, as if the server committed it but the connection dropped.
-          return attempts === 1
+          return sent.length === 1
             ? Promise.reject(new Error("network"))
             : Promise.resolve({ id: ACCOUNT, total: 10_000, count: 1 });
         },
@@ -160,14 +159,20 @@ describe("collective deposit", () => {
     };
     const { rerender } = render(page(repositories, UNIT_A));
     fillAndSubmit();
-    await waitFor(() => expect(keys).toHaveLength(1));
+    await waitFor(() => expect(sent).toHaveLength(1));
     await waitFor(() => expect(submit()).toBeEnabled());
 
     rerender(page(repositories, UNIT_B));
+    expect(screen.getByLabelText(m.deposit_account())).toHaveValue("");
     rerender(page(repositories, UNIT_A));
-    fillAndSubmit();
+    // The sent lines are back, so the retry is the same deposit and not new lines under a used key.
+    expect(screen.getByLabelText(m.deposit_account())).toHaveValue(ACCOUNT);
+    expect(screen.getByLabelText(m.deposit_amount())).toHaveValue("10000");
+    fireEvent.click(submit());
 
-    await waitFor(() => expect(keys).toHaveLength(2));
-    expect(keys[1]).toBe(keys[0]);
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]).toEqual(sent[0]);
+    // Once confirmed, the form empties and the next deposit gets a new key.
+    await waitFor(() => expect(screen.getByLabelText(m.deposit_account())).toHaveValue(""));
   });
 });

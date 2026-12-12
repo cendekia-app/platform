@@ -11,16 +11,16 @@ import { useId } from "react";
 import { toast } from "sonner";
 
 import { collectiveDepositKey, useCollectiveDeposit } from "../hooks/use-collective-deposit";
-import type { DepositKeys } from "../hooks/use-deposit-keys";
+import type { PendingDeposits } from "../hooks/use-pending-deposits";
 import { useSavingsAccounts } from "../hooks/use-savings-accounts";
 import { type DepositForm as DepositValues, depositFormSchema, emptyLine } from "../model/deposit";
 
 /**
  * The collective deposit form for one unit. The page mounts one instance per unit, so a switch starts a fresh form,
- * and a deposit still pending for the previous unit only ever resets that unmounted instance. The idempotency keys
- * live in the page, so an unconfirmed attempt keeps its key across a switch.
+ * and a deposit still pending for the previous unit only ever resets that unmounted instance. Unconfirmed deposits
+ * live in the page, so coming back to a unit shows its unconfirmed lines again, ready to retry under the same key.
  */
-export function DepositForm({ unit, keys }: { unit: string; keys: DepositKeys }) {
+export function DepositForm({ unit, pending }: { unit: string; pending: PendingDeposits }) {
   const deposit = useCollectiveDeposit();
   // Any collective deposit in flight, also one sent from the previous unit's form, blocks a second submission.
   const depositing = useIsMutating({ mutationKey: collectiveDepositKey }) > 0;
@@ -28,19 +28,19 @@ export function DepositForm({ unit, keys }: { unit: string; keys: DepositKeys })
   const accountList = useId();
 
   const form = useForm({
-    defaultValues: { lines: [emptyLine] } satisfies DepositValues,
+    defaultValues: { lines: pending.of(unit)?.lines ?? [emptyLine] } satisfies DepositValues,
     validators: { onSubmit: depositFormSchema },
     onSubmit: async ({ value }) => {
-      // On failure the query client shows the reason; the key stays, so a retry cannot record the deposit twice.
+      // On failure the query client shows the reason; the deposit stays pending, so a retry reuses its key.
       const res = await deposit
-        .mutateAsync({ form: value, key: keys.current(unit) })
+        .mutateAsync({ form: value, key: pending.send(unit, value.lines) })
         .catch(() => null);
       if (!res) return;
       toast.success(m.deposit_saved({ count: res.count }), {
         description: formatRupiah(res.total),
       });
-      keys.rotate(unit);
-      form.reset();
+      pending.settle(unit);
+      form.reset({ lines: [emptyLine] });
     },
   });
 
