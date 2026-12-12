@@ -52,6 +52,14 @@ describe("Select", () => {
     expect(trigger).toHaveFocus();
   });
 
+  it("keeps the popup within the width the viewport has left", () => {
+    render(<ClassSelect />);
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Rombel" }), { key: "Enter" });
+    expect(screen.getByRole("listbox")).toHaveClass(
+      "max-w-(--radix-select-content-available-width)",
+    );
+  });
+
   it("closes on Escape without changing the value", () => {
     render(<ClassSelect />);
     const trigger = screen.getByRole("combobox", { name: "Rombel" });
