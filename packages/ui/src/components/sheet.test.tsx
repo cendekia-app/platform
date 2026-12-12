@@ -19,7 +19,7 @@ function DetailSheet() {
         <Button>Lihat detail</Button>
       </SheetTrigger>
       <SheetContent>
-        <SheetHeader>
+        <SheetHeader closeLabel="Tutup">
           <SheetTitle>Siti Aminah</SheetTitle>
           <SheetDescription>Kelas 4A</SheetDescription>
         </SheetHeader>
