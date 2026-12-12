@@ -68,10 +68,10 @@ tables), and a reviewer can open every screen in demo mode at 1440, 1024, 768, 3
   foundations, units, school structure and people through each module's use cases.
 - FR-013: If `pnpm db:seed` runs with `APP_ENV` set to anything other than `development` or `staging`, including
   unset, then the system shall refuse before the first write and exit non-zero.
-- FR-014: If the target database's environment marker (the database-level setting `cendekia.environment`, read with
-  `current_setting('cendekia.environment', true)` and set by the database owner when that environment's database is
-  provisioned, never by the seeder) is missing or differs from `APP_ENV`, then `pnpm db:seed` shall refuse before the
-  first write and exit non-zero.
+- FR-014: If the target database's environment marker (the database-level setting `cendekia.environment`, set by the
+  database owner when that environment's database is provisioned, never by the seeder, and read from the
+  `pg_db_role_setting` catalog row for the current database so that a session-level value cannot stand in for it) is
+  missing or differs from `APP_ENV`, then `pnpm db:seed` shall refuse before the first write and exit non-zero.
 
 ## Business Rules
 
@@ -115,9 +115,12 @@ time, and is idempotent: a second run with the same scenario changes nothing.
 
 The environment marker of FR-014 is a database setting, not a row: `ALTER DATABASE cendekia SET cendekia.environment =
 'development'`, run as the database owner. `cendekia_app` does not own the database, so it can read the marker but not
-change it. ST-73.9 sets it for the local database (an init script for the `db` service in `compose.yaml`, so
-`pnpm db:up` and `pnpm db:reset` produce a marked database) and adds the one statement for staging to the provisioning
-runbook. The production database is never marked, so the seeder can never pass FR-014 there.
+change it. The seeder reads the stored value from `pg_db_role_setting` (database row, no role), not
+`current_setting()`, because a connection option such as `options=-c cendekia.environment=development` overrides the
+session value but not the catalog. ST-73.9 marks the local database in `pnpm db:up` and `pnpm db:reset`: after the `db`
+service is healthy they run the `ALTER DATABASE` statement, which is idempotent, so an existing `db-data` volume is
+marked without losing data. It also adds the one statement for staging to the provisioning runbook. The production
+database is never marked, so the seeder can never pass FR-014 there.
 
 ## Behaviour
 
@@ -247,8 +250,9 @@ to write and writes nothing.
 ### AC-019: C2 validation: seeder refuses a mismatched database
 
 Covers: FR-014
-Given `APP_ENV=development` and a database whose environment marker is `production` or missing, when
-`pnpm db:seed` runs, then it exits non-zero and writes nothing.
+Given `APP_ENV=development` and a database whose environment marker is `production` or missing, including when the
+connection sets the session value `cendekia.environment=development`, when `pnpm db:seed` runs, then it exits non-zero
+and writes nothing.
 
 ### AC-016: C12 usability: responsive screens
 
@@ -305,3 +309,5 @@ The issues this spec becomes, in build order. There is no contract story because
 - 2026-12-12: FR-014 and AC-019: the seeder also checks the target database's environment marker.
 - 2026-12-12: the FR-014 marker is the database setting `cendekia.environment`, set by the owner at provisioning (local
   init script, staging runbook); no new table.
+- 2026-12-12: FR-014 reads the marker from `pg_db_role_setting`, not the session; `pnpm db:up` marks existing local
+  databases without a reset; AC-019 adds the session-override case.
