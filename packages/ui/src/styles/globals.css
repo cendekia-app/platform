@@ -309,7 +309,7 @@
   --brand-gradient-via: #2a56b6;
   --brand-gradient-to: #417bdd;
 
-  --elev-card: 0 0 0 1px rgb(23 37 92 / 0.07), 0 1px 2px rgb(23 37 92 / 0.04);
+  --elev-card: 0 0 0 1px rgb(23 37 92 / 0.07);
   --elev-raised: 0 0 0 1px rgb(24 24 27 / 0.08);
   --elev-panel: 0 0 0 1px rgb(24 24 27 / 0.06);
   --elev-pop:
