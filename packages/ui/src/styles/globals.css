@@ -505,6 +505,20 @@
   }
 }
 
+/* Control transitions: colour, surface, press nudge and fade, all on the "fast" duration. */
+@utility transition-control {
+  transition-property: background-color, background-image, box-shadow, color, transform, opacity;
+  transition-timing-function: var(--ease-out-quint);
+  transition-duration: var(--duration-fast);
+}
+/* The primary button's surface: brand blue lit from the top edge. */
+@utility bg-primary-layered {
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--primary) 84%, white) 0%,
+    var(--primary) 100%
+  );
+}
 /* Skeleton fill: a lighter band that `animate-shimmer` sweeps across; under reduced motion it rests as a flat tint. */
 @utility bg-shimmer {
   background-image: linear-gradient(90deg, var(--muted) 25%, var(--subtle) 37%, var(--muted) 63%);
