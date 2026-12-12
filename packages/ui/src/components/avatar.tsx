@@ -23,11 +23,19 @@ type AvatarProps = Omit<ComponentProps<"span">, "children"> &
     name: string;
   };
 
+const graphemes = new Intl.Segmenter("id-ID", { granularity: "grapheme" });
+
+/** The first user-perceived character of a word, so a surrogate pair or a combining mark stays whole. */
+function firstGrapheme(word: string | undefined): string {
+  if (!word) return "";
+  return graphemes.segment(word)[Symbol.iterator]().next().value?.segment ?? "";
+}
+
 /** Up to two initials: the first letter of the first and the last word. */
 function initialsOf(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
-  const first = words[0]?.[0] ?? "";
-  const last = words.length > 1 ? (words.at(-1)?.[0] ?? "") : "";
+  const first = firstGrapheme(words[0]);
+  const last = words.length > 1 ? firstGrapheme(words.at(-1)) : "";
   return (first + last).toLocaleUpperCase("id-ID");
 }
 

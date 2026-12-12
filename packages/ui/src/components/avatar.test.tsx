@@ -17,6 +17,8 @@ describe("Avatar", () => {
     ["Sri Wahyuni", "SW"],
     ["Yusuf", "Y"],
     ["  dewi  ayu   lestari ", "DL"],
+    ["𠮷田 太郎", "𠮷太"],
+    ["𠮷田 太郎", "𠮷太"],
   ])("shows the initials of %j", (name, initials) => {
     const { container } = render(<Avatar name={name} />);
     expect(container.querySelector('[aria-hidden="true"]')).toHaveTextContent(
