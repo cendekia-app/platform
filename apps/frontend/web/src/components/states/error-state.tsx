@@ -4,7 +4,7 @@ import { Button } from "@cendekia/ui/components/button";
 /** What a person sees when a screen fails: a plain message and a way to try again. */
 export function ErrorState({ onRetry }: { onRetry: () => void }) {
   return (
-    <div role="alert" className="flex flex-col items-start gap-3 rounded-lg border bg-card p-6">
+    <div role="alert" className="flex flex-col items-start gap-3 rounded-xl border bg-card p-6">
       <p className="font-medium">{m.error_title()}</p>
       <Button variant="outline" onClick={onRetry}>
         {m.error_retry()}
