@@ -282,6 +282,7 @@ export const systems: readonly System[] = [
 
 /** Sidebar groups that gather features from several sections. */
 export type GroupKey =
+  | "child-school"
   | "transactions"
   | "cash"
   | "data"
@@ -291,6 +292,7 @@ export type GroupKey =
   | "health-services";
 
 export const groupLabel: Record<GroupKey, () => string> = {
+  "child-school": m.nav_child_school,
   transactions: m.nav_transactions,
   cash: m.nav_cash,
   data: m.nav_data,
@@ -2206,16 +2208,27 @@ export const sections: readonly Section[] = [
         permission: "finance.savings_card",
         lenses: ["pribadi"],
       },
+    ],
+  },
+  // A guardian's view of fees belongs to the fees part, so it shows in a unit that sells fees without savings.
+  {
+    id: "family-fees",
+    label: m.nav_child_bills,
+    system: "finance",
+    module: "finance",
+    part: "fees",
+    features: [
       {
         key: "invoices",
         label: m.nav_bills,
         icon: FileIcon,
-        route: "/family-savings/invoices",
+        route: "/family-fees/invoices",
         permission: "finance.guardian_fee_invoice",
         lenses: ["pribadi"],
       },
     ],
   },
+  // Sekolah Anak gathers pages of four modules; each stays behind its own module's entitlement.
   {
     id: "family-school",
     label: m.nav_child_school,
@@ -2229,7 +2242,16 @@ export const sections: readonly Section[] = [
         route: "/family-school/report-card",
         permission: "grading.report_card",
         lenses: ["pribadi"],
+        place: { system: "academic", group: "child-school" },
       },
+    ],
+  },
+  {
+    id: "family-attendance",
+    label: m.nav_child_school,
+    system: "academic",
+    module: "attendance",
+    features: [
       {
         key: "attendance",
         label: m.nav_attendance_record,
@@ -2237,7 +2259,16 @@ export const sections: readonly Section[] = [
         route: "/family-school/attendance",
         permission: "attendance.guardian_day",
         lenses: ["pribadi"],
+        place: { system: "academic", group: "child-school" },
       },
+    ],
+  },
+  {
+    id: "family-schedule",
+    label: m.nav_child_school,
+    system: "academic",
+    module: "academic",
+    features: [
       {
         key: "schedule",
         label: m.nav_schedule,
@@ -2245,7 +2276,16 @@ export const sections: readonly Section[] = [
         route: "/family-school/schedule",
         permission: "academic.schedule",
         lenses: ["pribadi"],
+        place: { system: "academic", group: "child-school" },
       },
+    ],
+  },
+  {
+    id: "family-messages",
+    label: m.nav_child_school,
+    system: "academic",
+    module: "communication",
+    features: [
       {
         key: "announcements",
         label: m.nav_announcements,
@@ -2253,6 +2293,7 @@ export const sections: readonly Section[] = [
         route: "/family-school/announcements",
         permission: "communication.announcement",
         lenses: ["pribadi"],
+        place: { system: "academic", group: "child-school" },
       },
     ],
   },
@@ -2333,7 +2374,7 @@ export const sections: readonly Section[] = [
         icon: ChartBarIcon,
         route: "/subscription/overview",
         permission: "billing.subscription_status",
-        lenses: ["kelola"],
+        lenses: ["kelola", "pantau"],
       },
       {
         key: "plan",
@@ -2349,7 +2390,7 @@ export const sections: readonly Section[] = [
         icon: FileIcon,
         route: "/subscription/invoices",
         permission: "billing.subscription_invoice",
-        lenses: ["kelola"],
+        lenses: ["kelola", "pantau"],
       },
       {
         key: "usage",
@@ -2357,7 +2398,7 @@ export const sections: readonly Section[] = [
         icon: PulseIcon,
         route: "/subscription/usage",
         permission: "billing.subscription_usage",
-        lenses: ["kelola"],
+        lenses: ["kelola", "pantau"],
       },
     ],
   },

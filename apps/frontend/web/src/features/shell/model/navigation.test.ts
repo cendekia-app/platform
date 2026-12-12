@@ -32,6 +32,8 @@ const context = (over: Partial<NavigationContext> = {}): NavigationContext => ({
 });
 const routes = (nav: ReturnType<typeof navigationFor>) =>
   nav.flatMap((s) => s.groups.flatMap((g) => g.items.map((i) => i.route)));
+/** A unit with only `module` active. */
+const only = (module: string): UnitEntitlement[] => [{ module, state: "active" }];
 const moduleOf = (route: string) => findFeature(route)?.section.module;
 
 describe("navigationFor", () => {
@@ -102,6 +104,62 @@ describe("navigationFor", () => {
       "student-affairs",
       "counseling",
       "graduation",
+    ]);
+  });
+
+  it("lists a guardian's fee bills in a unit that sells fees without savings", () => {
+    const guardian: Access = {
+      roles: ["guardian"],
+      readOnly: false,
+      permissions: [
+        { key: "finance.guardian_fee_invoice.read", relation: "own" },
+        { key: "finance.passbook.read", relation: "own" },
+      ],
+    };
+    const listed = routes(
+      navigationFor(context({ access: guardian, entitlements: withFinance({ parts: ["fees"] }) })),
+    );
+    expect(listed).toEqual(["/family-fees/invoices"]);
+  });
+
+  it("gates a guardian's attendance page by attendance, not by grading", () => {
+    const guardian: Access = {
+      roles: ["guardian"],
+      readOnly: false,
+      permissions: [
+        { key: "attendance.guardian_day.read", relation: "own" },
+        { key: "grading.report_card.read", relation: "own" },
+      ],
+    };
+    const school = (module: string) =>
+      navigationFor(context({ access: guardian, entitlements: only(module) })).find(
+        (s) => s.key === "academic",
+      )?.groups;
+
+    expect(school("attendance")?.map((g) => g.items.map((i) => i.route))).toEqual([
+      ["/family-school/attendance"],
+    ]);
+    expect(school("attendance")?.[0]?.id).toBe("child-school");
+    expect(school("grading")?.flatMap((g) => g.items.map((i) => i.route))).toEqual([
+      "/family-school/report-card",
+    ]);
+  });
+
+  it("lists the subscription read pages in Pantau for a person who only reads them", () => {
+    const viewer: Access = {
+      roles: ["foundation_board"],
+      readOnly: true,
+      permissions: [
+        { key: "billing.subscription_status.read", relation: "all" },
+        { key: "billing.subscription_invoice.read", relation: "all" },
+        { key: "billing.subscription_usage.read", relation: "all" },
+      ],
+    };
+    const account = navigationFor(context({ access: viewer, entitlements: [] }));
+    expect(account.flatMap((s) => s.groups.flatMap((g) => g.items))).toEqual([
+      expect.objectContaining({ route: "/subscription/overview", lenses: ["pantau"] }),
+      expect.objectContaining({ route: "/subscription/invoices", lenses: ["pantau"] }),
+      expect.objectContaining({ route: "/subscription/usage", lenses: ["pantau"] }),
     ]);
   });
 });
