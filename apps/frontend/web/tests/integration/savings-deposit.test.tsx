@@ -45,6 +45,8 @@ function suggested() {
   );
 }
 
+const submit = () => screen.getByRole("button", { name: m.deposit_submit() });
+
 function submitDeposit(
   amount: string,
   repositories: Repositories = apiRepositories,
@@ -53,7 +55,7 @@ function submitDeposit(
   render(page(repositories));
   fireEvent.change(screen.getByLabelText(m.deposit_account()), { target: { value: account } });
   fireEvent.change(screen.getByLabelText(m.deposit_amount()), { target: { value: amount } });
-  fireEvent.click(screen.getByRole("button", { name: m.deposit_submit() }));
+  fireEvent.click(submit());
 }
 
 describe("collective deposit", () => {
@@ -106,8 +108,7 @@ describe("collective deposit", () => {
 
   it("keeps submit disabled while the previous unit's deposit is pending, and its completion leaves the new form alone", async () => {
     queryClient.clear();
-    let finish = (_: CollectiveDeposit) => {};
-    const pending = new Promise<CollectiveDeposit>((resolve) => (finish = resolve));
+    const { promise: pending, resolve: finish } = Promise.withResolvers<CollectiveDeposit>();
     const repositories: Repositories = {
       savings: {
         listAccounts: () => Promise.resolve([]),
@@ -117,7 +118,6 @@ describe("collective deposit", () => {
     const { rerender } = render(page(repositories, UNIT_A));
     fireEvent.change(screen.getByLabelText(m.deposit_account()), { target: { value: ACCOUNT } });
     fireEvent.change(screen.getByLabelText(m.deposit_amount()), { target: { value: "10000" } });
-    const submit = () => screen.getByRole("button", { name: m.deposit_submit() });
     fireEvent.click(submit());
     await waitFor(() => expect(submit()).toBeDisabled());
 
