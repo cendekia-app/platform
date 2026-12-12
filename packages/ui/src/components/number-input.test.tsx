@@ -5,11 +5,19 @@ import { describe, expect, it } from "vitest";
 import { Field } from "./field";
 import { NumberInput } from "./number-input";
 
-function Copies({ initial = 1, max }: { initial?: number; max?: number }) {
+function Copies({
+  initial = 1,
+  max,
+  readOnly,
+}: {
+  initial?: number;
+  max?: number;
+  readOnly?: boolean;
+}) {
   const [value, setValue] = useState(initial);
   return (
     <Field label="Jumlah salinan" hint="Paling banyak 5">
-      <NumberInput value={value} onValueChange={setValue} min={1} max={max} />
+      <NumberInput value={value} onValueChange={setValue} min={1} max={max} readOnly={readOnly} />
     </Field>
   );
 }
@@ -66,5 +74,14 @@ describe("NumberInput", () => {
     expect(input).not.toHaveAttribute("aria-valuemax");
     fireEvent.keyDown(input, { key: "End" });
     expect(input).toHaveValue("7");
+  });
+
+  it("cannot be changed by keys or buttons while read-only", () => {
+    render(<Copies initial={3} max={5} readOnly />);
+    const input = screen.getByRole("spinbutton", { name: "Jumlah salinan" });
+    for (const key of ["ArrowUp", "ArrowDown", "Home", "End"]) fireEvent.keyDown(input, { key });
+    expect(input).toHaveValue("3");
+    expect(screen.getByRole("button", { name: "Tambah" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Kurangi" })).toBeDisabled();
   });
 });

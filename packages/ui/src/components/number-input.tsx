@@ -27,12 +27,16 @@ export function NumberInput({
   min = 0,
   max,
   disabled,
+  readOnly,
   className,
   onKeyDown,
   ...props
 }: NumberInputProps) {
   const upper = max ?? Number.MAX_SAFE_INTEGER;
-  const set = (n: number) => onValueChange(Math.min(upper, Math.max(min, n)));
+  const locked = disabled || readOnly;
+  const set = (n: number) => {
+    if (!locked) onValueChange(Math.min(upper, Math.max(min, n)));
+  };
   const keys: Record<string, () => void> = {
     ArrowUp: () => set(value + 1),
     ArrowDown: () => set(value - 1),
@@ -59,7 +63,7 @@ export function NumberInput({
         type="button"
         tabIndex={-1}
         aria-label={m.number_decrease()}
-        disabled={disabled || value <= min}
+        disabled={locked || value <= min}
         onClick={() => set(value - 1)}
         className={stepButton}
       >
@@ -75,6 +79,7 @@ export function NumberInput({
         aria-valuemax={max}
         value={value}
         disabled={disabled}
+        readOnly={readOnly}
         onChange={(e) => {
           const n = parseWholeNumber(e.target.value);
           if (n !== null) set(n);
@@ -87,7 +92,7 @@ export function NumberInput({
         type="button"
         tabIndex={-1}
         aria-label={m.number_increase()}
-        disabled={disabled || value >= upper}
+        disabled={locked || value >= upper}
         onClick={() => set(value + 1)}
         className={stepButton}
       >
