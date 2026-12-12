@@ -15,6 +15,11 @@ export const DialogTrigger = DialogPrimitive.Trigger;
 /** Closes the surrounding Dialog or Sheet; use `asChild` with a Button in the footer. */
 export const DialogClose = DialogPrimitive.Close;
 
+/** The dimmed backdrop behind a Dialog, AlertDialog or Sheet; shared so all three dim the page alike. */
+export const dialogOverlayVariants = cva(
+  "fixed inset-0 z-40 bg-overlay data-[state=closed]:animate-out data-[state=closed]:duration-100 data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:duration-200 data-[state=open]:fade-in-0",
+);
+
 /** The dimmed backdrop behind a Dialog or Sheet. */
 export function DialogOverlay({
   className,
@@ -23,8 +28,18 @@ export function DialogOverlay({
   return (
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
+      className={cn(dialogOverlayVariants(), className)}
+      {...props}
+    />
+  );
+}
+
+/** Places a dialog window: centred on wider screens, at the bottom on phones. Shared with AlertDialog. */
+export function DialogPositioner({ className, ...props }: ComponentProps<"div">) {
+  return (
+    <div
       className={cn(
-        "fixed inset-0 z-40 bg-overlay data-[state=closed]:animate-out data-[state=closed]:duration-100 data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:duration-200 data-[state=open]:fade-in-0",
+        "pointer-events-none fixed inset-0 z-50 flex items-end justify-center p-2 sm:items-center sm:p-4",
         className,
       )}
       {...props}
@@ -32,7 +47,8 @@ export function DialogOverlay({
   );
 }
 
-const dialogContentVariants = cva(
+/** The centred window shared by Dialog and AlertDialog. */
+export const dialogContentVariants = cva(
   "pointer-events-auto flex max-h-full w-full flex-col overflow-hidden rounded-2xl bg-popover text-popover-foreground shadow-overlay ease-out-quint outline-none data-[state=closed]:animate-out data-[state=closed]:duration-100 data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-98 data-[state=open]:animate-in data-[state=open]:duration-200 data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-bottom-2 data-[state=open]:zoom-in-97",
   {
     variants: {
@@ -60,7 +76,7 @@ export function DialogContent({
   return (
     <DialogPrimitive.Portal>
       <DialogOverlay />
-      <div className="pointer-events-none fixed inset-0 z-50 flex items-end justify-center p-2 sm:items-center sm:p-4">
+      <DialogPositioner>
         <DialogPrimitive.Content
           data-slot="dialog-content"
           className={cn(dialogContentVariants({ size }), className)}
@@ -74,7 +90,7 @@ export function DialogContent({
           }}
           {...props}
         />
-      </div>
+      </DialogPositioner>
     </DialogPrimitive.Portal>
   );
 }
