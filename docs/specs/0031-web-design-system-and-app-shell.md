@@ -68,6 +68,9 @@ tables), and a reviewer can open every screen in demo mode at 1440, 1024, 768, 3
   foundations, units, school structure and people through each module's use cases.
 - FR-013: If `pnpm db:seed` runs with `APP_ENV` set to anything other than `development` or `staging`, including
   unset, then the system shall refuse before the first write and exit non-zero.
+- FR-014: If the target database's environment marker (a value written when that environment's database is
+  provisioned, never by the seeder) is missing or differs from `APP_ENV`, then `pnpm db:seed` shall refuse before the
+  first write and exit non-zero.
 
 ## Business Rules
 
@@ -126,14 +129,14 @@ flowchart LR
 
 Assets: the production database, children's records in it, and the correctness of what a role sees.
 
-| Abuse or failure                                                | Control                                                                                                                             |
-| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Seeder pointed at production writes synthetic people among real | FR-013 allow-list of `development` and `staging`, checked before the first write; AC-015, AC-018                                    |
-| Demo adapter or scenario shipped in a production bundle         | Dynamic import behind `VITE_API_MOCK=true`; AC-012 inspects production chunks                                                       |
-| Demo data mistaken for a real child                             | BR-001: generated names and identifiers that fail their real check digit                                                            |
-| Shell shows a module or action the unit or role may not use     | Navigation and actions derive only from `listUnitEntitlements` and `getMyAccess`; the API still refuses (0005, 0006); AC-006–AC-008 |
-| A refused call reveals another unit's record                    | The web app shows 404 for another unit's record, never 403 (FR-006)                                                                 |
-| Demo ledger diverges from ledger rules                          | BR-002 append-only demo ledger; AC-011, AC-017                                                                                      |
+| Abuse or failure                                                | Control                                                                                                                                                  |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Seeder pointed at production writes synthetic people among real | FR-013 allow-lists `development` and `staging`; FR-014 checks the database's own environment marker; both before the first write; AC-015, AC-018, AC-019 |
+| Demo adapter or scenario shipped in a production bundle         | Dynamic import behind `VITE_API_MOCK=true`; AC-012 inspects production chunks                                                                            |
+| Demo data mistaken for a real child                             | BR-001: generated names and identifiers that fail their real check digit                                                                                 |
+| Shell shows a module or action the unit or role may not use     | Navigation and actions derive only from `listUnitEntitlements` and `getMyAccess`; the API still refuses (0005, 0006); AC-006–AC-008                      |
+| A refused call reveals another unit's record                    | The web app shows 404 for another unit's record, never 403 (FR-006)                                                                                      |
+| Demo ledger diverges from ledger rules                          | BR-002 append-only demo ledger; AC-011, AC-017                                                                                                           |
 
 ## Acceptance Criteria
 
@@ -234,6 +237,12 @@ Covers: FR-013
 Given `APP_ENV` unset and any `DATABASE_URL`, when `pnpm db:seed` runs, then it exits non-zero before connecting
 to write and writes nothing.
 
+### AC-019: C2 validation: seeder refuses a mismatched database
+
+Covers: FR-014
+Given `APP_ENV=development` and a database whose environment marker is `production` or missing, when
+`pnpm db:seed` runs, then it exits non-zero and writes nothing.
+
 ### AC-016: C12 usability: responsive screens
 
 Covers: NFR-004, UX-001
@@ -254,7 +263,7 @@ The issues this spec becomes, in build order. There is no contract story because
 | ST-73.6  | Packages: display primitives                                                   | AC-005 (display)               | ST-73.4           | M    |
 | ST-73.7  | Tools: UI lint contract (raw values, accessibility, shadcn rules)              | AC-002, AC-003                 | ST-73.2           | M    |
 | ST-73.8  | Web: demo scenario, deterministic generator and repository port                | AC-011, AC-012, AC-013, AC-017 | —                 | L    |
-| ST-73.9  | Backend: `pnpm db:seed` from the demo scenario                                 | AC-014, AC-015, AC-018         | ST-73.8           | M    |
+| ST-73.9  | Backend: `pnpm db:seed` from the demo scenario                                 | AC-014, AC-015, AC-018, AC-019 | ST-73.8           | M    |
 | ST-73.10 | Web: module catalogue, feature flags and lenses                                | AC-006, AC-008                 | ST-73.8           | M    |
 | ST-73.11 | Web: app shell (rail, sidebar, header, workspace scope, status screens)        | AC-007, AC-009, AC-016 (shell) | ST-73.6, ST-73.10 | L    |
 | ST-73.12 | Web: page kit (page header, bento grid, data table, states, import and export) | AC-010, AC-016 (page kit)      | ST-73.5, ST-73.11 | L    |
@@ -269,6 +278,8 @@ The issues this spec becomes, in build order. There is no contract story because
 
 ## Open Questions
 
+- [NON-BLOCKING] 0. Where the database environment marker of FR-014 lives. Default assumed: a row in a kernel settings
+  table written by provisioning (OpenTofu) for the development and staging databases only, read-only to `cendekia_app`.
 - [NON-BLOCKING] 1. Initial JavaScript budget for the shell route. Default assumed: 200 KB gzipped, measured in CI
   from ST-73.11.
 - [NON-BLOCKING] 2. New dependencies for ST-73.7, ST-73.12 and ST-73.13 (ESLint with jsx-a11y and the shadcn rules,
@@ -284,3 +295,4 @@ The issues this spec becomes, in build order. There is no contract story because
 - 2026-12-12: first draft.
 - 2026-12-12: Lane 3 with a threat model (every v0.1.0 spec is Lane 3); FR-013 allow-lists environments; AC-017 and
   AC-018 added; AC-012 scoped to builds without demo mode.
+- 2026-12-12: FR-014 and AC-019: the seeder also checks the target database's environment marker.
