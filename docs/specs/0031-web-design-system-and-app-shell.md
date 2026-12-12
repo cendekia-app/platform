@@ -117,9 +117,10 @@ The environment marker of FR-014 is a database setting, not a row: `ALTER DATABA
 'development'`, run as the database owner. `cendekia_app` does not own the database, so it can read the marker but not
 change it. The seeder reads the stored value from `pg_db_role_setting` (database row, no role), not
 `current_setting()`, because a connection option such as `options=-c cendekia.environment=development` overrides the
-session value but not the catalog. ST-73.9 marks the local database in `pnpm db:up` and `pnpm db:reset`: after the `db`
-service is healthy they run the `ALTER DATABASE` statement, which is idempotent, so an existing `db-data` volume is
-marked without losing data. It also adds the one statement for staging to the provisioning runbook. The production
+session value but not the catalog. ST-73.9 adds `pnpm db:mark`, which runs that `ALTER DATABASE` statement against the local
+`db` service; it is idempotent, so an existing `db-data` volume is marked without losing data. `pnpm db:up` and
+`pnpm db:reset` run it once the service is healthy, the `compose.yaml` header names it for anyone who starts the
+database with `docker compose` directly, and the seeder's refusal message names it as the fix. It also adds the one statement for staging to the provisioning runbook. The production
 database is never marked, so the seeder can never pass FR-014 there.
 
 ## Behaviour
@@ -311,3 +312,4 @@ The issues this spec becomes, in build order. There is no contract story because
   init script, staging runbook); no new table.
 - 2026-12-12: FR-014 reads the marker from `pg_db_role_setting`, not the session; `pnpm db:up` marks existing local
   databases without a reset; AC-019 adds the session-override case.
+- 2026-12-12: `pnpm db:mark` marks the local database on every start path, including direct `docker compose`.
