@@ -33,6 +33,14 @@ describe("apiFetch", () => {
     await expect(apiFetch("/x")).rejects.toEqual(new ApiError(400, "Unit belum dipilih"));
   });
 
+  it("keeps the problem type, so a refusal can be told apart", async () => {
+    const type = "https://cendekia.app/problems/module-not-active";
+    const problem = { type, title: "Modul ini belum aktif untuk unit Anda", status: 403 };
+    const res = new Response(JSON.stringify(problem), { status: 403 });
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(res));
+    await expect(apiFetch("/x")).rejects.toMatchObject({ status: 403, type });
+  });
+
   it("tells adapters which unit the calls act on", () => {
     configureApi({ getUnitId: () => "inst-2" });
     expect(activeUnitId()).toBe("inst-2");
