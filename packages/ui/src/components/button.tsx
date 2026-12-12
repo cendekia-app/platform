@@ -48,7 +48,7 @@ type ButtonProps = ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
     /** Render as the child element (for example a Link) with button styles. */
     asChild?: boolean;
-    /** Show a spinner over the label and ignore presses until the action settles. */
+    /** Ignore presses until the action settles; a native button also shows a spinner over its label. */
     loading?: boolean;
   };
 
@@ -59,29 +59,26 @@ export function Button({
   pill,
   asChild = false,
   loading = false,
-  type = "button",
+  type,
   children,
   onClick,
   ...props
 }: ButtonProps) {
   const classes = cn(buttonVariants({ variant, size, pill }), className);
+  const press: Pick<ButtonProps, "aria-busy" | "aria-disabled" | "onClick"> = loading
+    ? { "aria-busy": true, "aria-disabled": true, onClick: cancelActivation }
+    : { onClick };
   if (asChild) {
+    // The child decides its own element, so an explicit type passes through and no default is added.
+    const childProps = { type, ...props, ...press };
     return (
-      <Slot.Root data-slot="button" className={classes} onClick={onClick} {...props}>
+      <Slot.Root data-slot="button" className={classes} {...childProps}>
         {children}
       </Slot.Root>
     );
   }
   return (
-    <button
-      data-slot="button"
-      type={type}
-      className={classes}
-      aria-busy={loading || undefined}
-      aria-disabled={loading || undefined}
-      onClick={loading ? cancelActivation : onClick}
-      {...props}
-    >
+    <button data-slot="button" type={type ?? "button"} className={classes} {...props} {...press}>
       {loading ? (
         <>
           <span className="inline-flex items-center gap-1.5 opacity-0">{children}</span>

@@ -22,6 +22,28 @@ describe("Button", () => {
     );
   });
 
+  it("forwards an explicit type to its child when asChild is set", () => {
+    render(
+      <Button asChild type="button">
+        <button>Tambah baris</button>
+      </Button>,
+    );
+    expect(screen.getByRole("button", { name: "Tambah baris" })).toHaveAttribute("type", "button");
+  });
+
+  it("ignores presses on its child while loading when asChild is set", () => {
+    const onClick = vi.fn<() => void>();
+    render(
+      <Button asChild loading onClick={onClick}>
+        <a href="/tabungan">Buka tabungan</a>
+      </Button>,
+    );
+    const link = screen.getByRole("link", { name: "Buka tabungan" });
+    expect(link).toHaveAttribute("aria-busy", "true");
+    expect(fireEvent.click(link)).toBe(false);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
   it("defaults to a plain button so it never submits a form by accident", () => {
     render(<Button>Batal</Button>);
     expect(screen.getByRole("button", { name: "Batal" })).toHaveAttribute("type", "button");
