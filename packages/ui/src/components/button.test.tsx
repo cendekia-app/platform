@@ -33,15 +33,30 @@ describe("Button", () => {
 
   it("ignores presses on its child while loading when asChild is set", () => {
     const onClick = vi.fn<() => void>();
-    render(
+    const onChildClick = vi.fn<() => void>();
+    const { rerender } = render(
       <Button asChild loading onClick={onClick}>
-        <a href="/tabungan">Buka tabungan</a>
+        <a href="/tabungan" onClick={onChildClick}>
+          Buka tabungan
+        </a>
       </Button>,
     );
     const link = screen.getByRole("link", { name: "Buka tabungan" });
     expect(link).toHaveAttribute("aria-busy", "true");
     expect(fireEvent.click(link)).toBe(false);
     expect(onClick).not.toHaveBeenCalled();
+    expect(onChildClick).not.toHaveBeenCalled();
+
+    rerender(
+      <Button asChild onClick={onClick}>
+        <a href="/tabungan" onClick={onChildClick}>
+          Buka tabungan
+        </a>
+      </Button>,
+    );
+    fireEvent.click(link);
+    expect(onChildClick).toHaveBeenCalledOnce();
+    expect(onClick).toHaveBeenCalledOnce();
   });
 
   it("defaults to a plain button so it never submits a form by accident", () => {

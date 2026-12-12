@@ -65,9 +65,10 @@ export function Button({
   ...props
 }: ButtonProps) {
   const classes = cn(buttonVariants({ variant, size, pill }), className);
-  const press: Pick<ButtonProps, "aria-busy" | "aria-disabled" | "onClick"> = loading
-    ? { "aria-busy": true, "aria-disabled": true, onClick: cancelActivation }
-    : { onClick };
+  const press: Pick<ButtonProps, "aria-busy" | "aria-disabled" | "onClick" | "onClickCapture"> =
+    loading
+      ? { "aria-busy": true, "aria-disabled": true, onClickCapture: blockActivation }
+      : { onClick };
   if (asChild) {
     // The child decides its own element, so an explicit type passes through and no default is added.
     const childProps = { type, ...props, ...press };
@@ -94,11 +95,13 @@ export function Button({
 }
 
 /**
- * Cancels a press while loading. A click, a key press and a form's implicit submission all reach the
- * button as a click, so preventing it stops a second submit without `disabled`, which would drop focus.
+ * Blocks a press while loading. A click, a key press and a form's implicit submission all reach the element as a
+ * click. Stopping it in the capture phase runs before any handler, also a slotted child's own, and cancelling it
+ * stops a submit or a navigation without `disabled`, which would drop focus.
  */
-function cancelActivation(event: MouseEvent<HTMLButtonElement>) {
+function blockActivation(event: MouseEvent<HTMLElement>) {
   event.preventDefault();
+  event.stopPropagation();
 }
 
 /** A 16 px ring in the current text colour; still under reduced motion, where the kept label carries the state. */
