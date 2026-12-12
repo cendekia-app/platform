@@ -1,7 +1,7 @@
 import { m } from "@cendekia/i18n/messages";
 import { Toaster } from "@cendekia/ui/components/toaster";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
@@ -11,7 +11,7 @@ import { SavingsPage } from "~/features/savings";
 import { RepositoriesProvider } from "~/providers/repositories";
 
 import { createDemoRepositories } from "../../mocks/demo/repositories";
-import { balanceOf } from "../../mocks/demo/savings";
+import { accountsOf, balanceOf } from "../../mocks/demo/savings";
 import { scenario } from "../../mocks/demo/scenario";
 import { createDemoStore } from "../../mocks/demo/store";
 import { server } from "../../mocks/server";
@@ -54,14 +54,20 @@ describe("collective deposit", () => {
     expect(screen.getByLabelText(m.deposit_account())).toHaveValue(ACCOUNT);
   });
 
-  it("records the deposit in the demo store in mock mode", async () => {
+  it("offers the unit's accounts and records the deposit in the demo store in mock mode", async () => {
+    queryClient.clear();
     const store = createDemoStore(scenario.tenants[0]!);
-    const account = store.read().savingsAccounts[0]!.id;
-    const before = balanceOf(store.read(), account);
+    const unit = store.read().units[0]!;
+    const accounts = accountsOf(store.read(), unit.id);
+    const before = balanceOf(store.read(), accounts[0]!.id);
 
-    submitDeposit("10000", createDemoRepositories(store), account);
+    submitDeposit("10000", createDemoRepositories(store), accounts[0]!.id);
 
     expect(await screen.findByText(m.deposit_saved({ count: 1 }))).toBeInTheDocument();
-    expect(balanceOf(store.read(), account)).toBe(before + 10_000);
+    expect(balanceOf(store.read(), accounts[0]!.id)).toBe(before + 10_000);
+    await waitFor(() => {
+      const list = screen.getByLabelText(m.deposit_account()).getAttribute("list");
+      expect(document.querySelectorAll(`[id="${list}"] option`)).toHaveLength(accounts.length);
+    });
   });
 });

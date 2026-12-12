@@ -5,8 +5,6 @@ import { scenario, type TenantScenario } from "./scenario";
 import { type DemoData, seedTenant } from "./seed";
 
 const seedAll = () => scenario.tenants.map((t) => seedTenant(t, scenario.schoolYear));
-const namesInSecondUnit = (d: DemoData) =>
-  d.students.filter((s) => s.unitId === d.units[1]!.id).map((s) => s.fullName);
 const classGroupsOf = (t: TenantScenario) =>
   t.units.flatMap((u) => u.gradeLevels.flatMap((g) => g.classGroups));
 
@@ -20,13 +18,20 @@ describe("seedTenant", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it("leaves a unit's records unchanged when another unit changes", () => {
+  it("leaves every record of the other units unchanged when a unit is added or changed", () => {
     const tenant = scenario.tenants[0]!;
     const [first, ...rest] = tenant.units;
-    const changed = { ...tenant, units: [{ ...first!, staff: first!.staff + 5 }, ...rest] };
-    expect(namesInSecondUnit(seedTenant(changed, scenario.schoolYear))).toEqual(
-      namesInSecondUnit(seedTenant(tenant, scenario.schoolYear)),
-    );
+    const added = { ...first!, key: "mi", name: "MI Bina Bangsa", level: "mi" as const };
+    const changed = {
+      ...tenant,
+      units: [added, { ...first!, staff: first!.staff + 5 }, ...rest],
+    };
+    const before = seedTenant(tenant, scenario.schoolYear);
+    const after = seedTenant(changed, scenario.schoolYear);
+    const others = new Set(before.units.slice(1).map((u) => u.id));
+    const ofOthers = (d: DemoData) => d.students.filter((s) => others.has(s.unitId));
+    expect(ofOthers(after)).toEqual(ofOthers(before));
+    expect(after.units.slice(2)).toEqual(before.units.slice(1));
   });
 
   describe.each(scenario.tenants)("$id", (tenant) => {

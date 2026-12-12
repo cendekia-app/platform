@@ -42,10 +42,10 @@ staging databases with the same tenants. Fariz decided against static fixtures i
    feature declares its port in `model/<feature>-repository.ts` and its API adapter, on `@cendekia/api-client`, in
    `hooks/`; its hooks get the port from `useRepositories()`. `main.tsx` passes the API adapters, or in mock mode the
    demo adapters (`mocks/demo/repositories.ts`), which apply real mutations to an in-memory store
-   (`mocks/demo/store.ts`: `read`, `write`, `subscribe`, `reset`). Every change to the store invalidates the app's
-   queries, so TanStack Query refetches. Demo savings follow the ledger rules (BR-002): lines are appended, a
-   correction is a reversing line, and a repeated idempotency key returns the first deposit. Nothing is stored in the
-   browser; a reload starts from the seed.
+   (`mocks/demo/store.ts`: `read`, `write`, `subscribe`, `reset`) and, like the API, act on the active unit only.
+   Every change to the store invalidates the app's queries, so TanStack Query refetches. Demo savings follow the
+   ledger rules (BR-002): lines are appended to a frozen ledger, a correction is a reversing line, and a repeated
+   idempotency key returns the first deposit. Nothing is stored in the browser; a reload starts from the seed.
 5. **Mock mode only.** The demo modules load only when `VITE_API_MOCK=true`, and the check reads
    `import.meta.env.VITE_API_MOCK` directly, which Vite writes into the build. A production build therefore contains
    neither the generator, the store, the adapters nor the scenario; the msw browser mocks get the same check.

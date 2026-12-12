@@ -6,14 +6,17 @@ import { Input } from "@cendekia/ui/components/input";
 import { Label } from "@cendekia/ui/components/label";
 import { PlusIcon } from "@phosphor-icons/react";
 import { useForm } from "@tanstack/react-form";
-import { useRef } from "react";
+import { useId, useRef } from "react";
 import { toast } from "sonner";
 
 import { useCollectiveDeposit } from "../hooks/use-collective-deposit";
+import { useSavingsAccounts } from "../hooks/use-savings-accounts";
 import { type DepositForm as DepositValues, depositFormSchema, emptyLine } from "../model/deposit";
 
 export function DepositForm() {
   const deposit = useCollectiveDeposit();
+  const accounts = useSavingsAccounts().data ?? [];
+  const accountList = useId();
   const key = useRef(crypto.randomUUID());
 
   const form = useForm({
@@ -56,6 +59,7 @@ export function DepositForm() {
                         onBlur={field.handleBlur}
                         onChange={(e) => field.handleChange(e.target.value)}
                         aria-invalid={field.state.meta.errors.length > 0}
+                        list={accounts.length > 0 ? accountList : undefined}
                       />
                     </div>
                   )}
@@ -94,6 +98,18 @@ export function DepositForm() {
           </div>
         )}
       </form.Field>
+      {/* The browser suggests the unit's accounts by student, so nobody types an account ID. */}
+      <datalist id={accountList}>
+        {accounts.map((a) => (
+          <option key={a.id} value={a.id}>
+            {m.deposit_account_option({
+              name: a.studentName,
+              classGroup: a.classGroup,
+              nis: a.nis,
+            })}
+          </option>
+        ))}
+      </datalist>
       <form.Subscribe selector={(s) => s.isSubmitting}>
         {(submitting) => (
           <Button type="submit" disabled={submitting} className="self-start">

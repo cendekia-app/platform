@@ -8,5 +8,6 @@
   "deposit_amount": "Nominal",
   "deposit_add_line": "Tambah murid",
   "deposit_submit": "Catat setoran",
-  "deposit_saved": "Setoran {count} murid tercatat"
+  "deposit_saved": "Setoran {count} murid tercatat",
+  "deposit_account_option": "{name} · {classGroup} · NIS {nis}"
 }

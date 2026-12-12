@@ -1,31 +1,60 @@
 import { ApiError } from "@cendekia/api-client";
 import type { CollectiveDeposit, CollectiveDepositRequest } from "@cendekia/api-client/finance";
 
-import type { DemoData } from "./seed";
+import type { DemoData, DemoLedgerEntry } from "./seed";
 
 /**
- * Savings in the demo, as pure functions over the records: the ledger is append-only, a balance is the sum of its
- * lines, and a correction appends a reversing line (BR-002). Refusals use the backend's problem titles, so screens
- * show what the API would say.
+ * Savings in the demo, as pure functions over the records: the ledger is append-only and frozen (BR-002, AC-017), a
+ * balance is the sum of its lines, and a correction appends a reversing line. Everything acts on one unit, as the API
+ * does with X-Unit-ID. Refusals carry the backend's problem title and reason, so screens show what the API would say.
  */
+
+/** The ledger with new lines after the old ones; neither the list nor a line can be changed afterwards. */
+export const appendToLedger = (ledger: readonly DemoLedgerEntry[], lines: DemoLedgerEntry[]) =>
+  Object.freeze([...ledger, ...lines.map((line) => Object.freeze(line))]);
 
 export const balanceOf = (data: DemoData, accountId: string) =>
   data.ledger.reduce((sum, e) => (e.accountId === accountId ? sum + e.amount : sum), 0);
 
-/** Records every line or none; a repeated idempotency key returns the first deposit unchanged. */
+/** The unit's savings accounts with their student, in roll order. */
+export function accountsOf(data: DemoData, unitId: string) {
+  const classGroups = new Map(data.classGroups.map((c) => [c.id, c.name]));
+  const classGroupOf = new Map(
+    data.enrolments.map((e) => [e.studentId, classGroups.get(e.classGroupId) ?? ""]),
+  );
+  const students = new Map(data.students.filter((s) => s.unitId === unitId).map((s) => [s.id, s]));
+  return data.savingsAccounts.flatMap((account) => {
+    const student = students.get(account.studentId);
+    if (!student) return [];
+    const classGroup = classGroupOf.get(student.id) ?? "";
+    return [{ id: account.id, studentName: student.fullName, nis: student.nis, classGroup }];
+  });
+}
+
+const refuse = (reason: string) => new ApiError(422, "Setoran belum bisa dicatat", reason);
+
+/**
+ * Records every line or none, in one unit. A repeated idempotency key returns the first deposit unchanged; a repeated
+ * account or an account outside the unit refuses the whole deposit, as the finance API does.
+ */
 export function recordCollectiveDeposit(
   data: DemoData,
+  unitId: string,
   request: CollectiveDepositRequest,
   idempotencyKey: string,
   newId: () => string,
 ): { data: DemoData; deposit: CollectiveDeposit } {
-  const earlier = data.deposits.find((d) => d.idempotencyKey === idempotencyKey);
+  const earlier = data.deposits.find(
+    (d) => d.unitId === unitId && d.idempotencyKey === idempotencyKey,
+  );
   if (earlier)
     return { data, deposit: { id: earlier.id, total: earlier.total, count: earlier.count } };
 
-  const accounts = new Set(data.savingsAccounts.map((a) => a.id));
-  if (request.lines.some((line) => !accounts.has(line.accountId)))
-    throw new ApiError(404, "Rekening tabungan tidak ditemukan");
+  const accountIds = request.lines.map((line) => line.accountId);
+  if (new Set(accountIds).size !== accountIds.length)
+    throw refuse("satu murid muncul dua kali dalam setoran");
+  const inUnit = new Set(accountsOf(data, unitId).map((a) => a.id));
+  if (accountIds.some((id) => !inUnit.has(id))) throw refuse("rekening tabungan tidak ditemukan");
 
   const deposit = {
     id: newId(),
@@ -36,8 +65,8 @@ export function recordCollectiveDeposit(
   return {
     data: {
       ...data,
-      ledger: [...data.ledger, ...lines],
-      deposits: [...data.deposits, { ...deposit, idempotencyKey }],
+      ledger: appendToLedger(data.ledger, lines),
+      deposits: [...data.deposits, { ...deposit, unitId, idempotencyKey }],
     },
     deposit,
   };
@@ -55,5 +84,5 @@ export function reverseEntry(data: DemoData, entryId: string, newId: () => strin
     amount: -entry.amount,
     reverses: entryId,
   };
-  return { ...data, ledger: [...data.ledger, reversal] };
+  return { ...data, ledger: appendToLedger(data.ledger, [reversal]) };
 }

@@ -1,5 +1,6 @@
 import { familyNames, femaleNames, maleNames } from "./names";
 import { createRandom, type Random } from "./random";
+import { appendToLedger } from "./savings";
 import type { TenantScenario, UnitScenario } from "./scenario";
 
 type Gender = "male" | "female";
@@ -36,7 +37,7 @@ type DemoStudent = {
 type DemoEnrolment = { id: string; studentId: string; classGroupId: string };
 type DemoSavingsAccount = { id: string; studentId: string };
 /** One line of a savings ledger in integer rupiah; a correction is a new line with the opposite amount. */
-type DemoLedgerEntry = {
+export type DemoLedgerEntry = {
   id: string;
   accountId: string;
   amount: number;
@@ -44,7 +45,13 @@ type DemoLedgerEntry = {
   reverses: string | null;
 };
 /** A recorded collective deposit, kept so a retry with the same key returns it instead of recording twice. */
-type DemoDeposit = { id: string; idempotencyKey: string; total: number; count: number };
+type DemoDeposit = {
+  id: string;
+  unitId: string;
+  idempotencyKey: string;
+  total: number;
+  count: number;
+};
 
 /** One tenant's records, related by id the way the backend relates them. */
 export type DemoData = {
@@ -58,7 +65,8 @@ export type DemoData = {
   students: DemoStudent[];
   enrolments: DemoEnrolment[];
   savingsAccounts: DemoSavingsAccount[];
-  ledger: DemoLedgerEntry[];
+  /** Frozen: lines are only ever appended (appendToLedger). */
+  ledger: readonly DemoLedgerEntry[];
   deposits: DemoDeposit[];
 };
 
@@ -69,6 +77,20 @@ function person(random: Random, gender: Gender, familyName = random.pick(familyN
   const given = random.pick(gender === "female" ? femaleNames : maleNames);
   return { fullName: `${given} ${familyName}`, familyName };
 }
+
+/** The level's digit in a NIS: entry year, level, then the pupil's number in the unit ("2610042"). */
+const LEVEL_DIGIT: Record<UnitScenario["level"], number> = {
+  tk: 0,
+  ra: 0,
+  sd: 1,
+  mi: 1,
+  smp: 2,
+  mts: 2,
+  sma: 3,
+  ma: 3,
+  smk: 4,
+  pesantren: 5,
+};
 
 /** Opening savings: up to three past deposits per pupil, each a multiple of Rp5.000 up to Rp100.000. */
 const OPENING_DEPOSITS = 4;
@@ -87,6 +109,7 @@ function rollSizes(students: number, classGroups: number): number[] {
 export function seedTenant(tenant: TenantScenario, schoolYear: string): DemoData {
   const random = createRandom(tenant.seed);
   const entryYear = schoolYear.slice(2, 4);
+  const ledger: DemoLedgerEntry[] = [];
   const data: DemoData = {
     tenantId: tenant.id,
     foundation: tenant.foundation,
@@ -101,7 +124,7 @@ export function seedTenant(tenant: TenantScenario, schoolYear: string): DemoData
     ledger: [],
     deposits: [],
   };
-  tenant.units.forEach((scenario, unitIndex) => {
+  for (const scenario of tenant.units) {
     const r = random.fork(scenario.key);
     const unit: DemoUnit = {
       id: r.uuid(),
@@ -158,7 +181,7 @@ export function seedTenant(tenant: TenantScenario, schoolYear: string): DemoData
         const student: DemoStudent = {
           id: r.uuid(),
           unitId: unit.id,
-          nis: `${entryYear}${unitIndex + 1}${String(++nis).padStart(4, "0")}`,
+          nis: `${entryYear}${LEVEL_DIGIT[scenario.level]}${String(++nis).padStart(4, "0")}`,
           fullName: person(r, gender, family.familyName).fullName,
           gender,
           guardianId: family.guardianId,
@@ -168,7 +191,7 @@ export function seedTenant(tenant: TenantScenario, schoolYear: string): DemoData
       }
     });
 
-    if (!scenario.modules.finance?.includes("savings")) return;
+    if (!scenario.modules.finance?.includes("savings")) continue;
     // Its own stream, so switching Tabungan on or off leaves the unit's people unchanged.
     const s = random.fork(`${scenario.key}:savings`);
     for (const student of data.students.filter((x) => x.unitId === unit.id)) {
@@ -176,10 +199,10 @@ export function seedTenant(tenant: TenantScenario, schoolYear: string): DemoData
       data.savingsAccounts.push(account);
       for (let i = s.int(OPENING_DEPOSITS); i > 0; i--) {
         const amount = (1 + s.int(20)) * DEPOSIT_STEP;
-        data.ledger.push({ id: s.uuid(), accountId: account.id, amount, reverses: null });
+        ledger.push({ id: s.uuid(), accountId: account.id, amount, reverses: null });
       }
     }
-  });
+  }
 
-  return data;
+  return { ...data, ledger: appendToLedger([], ledger) };
 }

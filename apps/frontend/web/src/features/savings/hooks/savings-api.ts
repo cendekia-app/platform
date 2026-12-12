@@ -4,6 +4,8 @@ import type { SavingsRepository } from "../model/savings-repository";
 
 /** The savings repository on the finance API. */
 export const savingsApi: SavingsRepository = {
+  // The finance API has no account list yet (spec 0001 listSavingsAccounts), so the form offers no accounts.
+  listAccounts: () => Promise.resolve([]),
   async recordCollectiveDeposit(form, idempotencyKey) {
     const res = await createCollectiveDeposit(form, {
       headers: { "Idempotency-Key": idempotencyKey },
