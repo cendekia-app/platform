@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
 
@@ -22,7 +22,7 @@ function DeleteDialog() {
         <Button>Hapus setoran</Button>
       </DialogTrigger>
       <DialogContent>
-        <DialogHeader closeLabel="Tutup">
+        <DialogHeader>
           <DialogTitle>Hapus setoran?</DialogTitle>
           <DialogDescription>Setoran Rp 50.000 dibatalkan dengan entri pembalik.</DialogDescription>
         </DialogHeader>
@@ -46,7 +46,7 @@ function EditDialog() {
       <Button onClick={() => setOpen(true)}>Ubah</Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent aria-describedby={undefined}>
-          <DialogHeader closeLabel="Tutup">
+          <DialogHeader>
             <DialogTitle>Ubah setoran</DialogTitle>
           </DialogHeader>
         </DialogContent>
@@ -73,7 +73,7 @@ function ReplacedRow({ disabledFirst = false }: { disabledFirst?: boolean }) {
         }}
       >
         <DialogContent aria-describedby={undefined}>
-          <DialogHeader closeLabel="Tutup">
+          <DialogHeader>
             <DialogTitle>Detail setoran</DialogTitle>
           </DialogHeader>
         </DialogContent>
@@ -129,17 +129,42 @@ describe("Dialog", () => {
     expect(screen.getByRole("button", { name: "Tutup" })).toHaveFocus();
   });
 
-  it("names the close button with the label the caller passes", () => {
+  it("leaves focus where the person put it when a non-modal dialog closes from outside", async () => {
     render(
-      <Dialog defaultOpen>
-        <DialogContent>
-          <DialogHeader closeLabel="Close">
-            <DialogTitle>Delete class</DialogTitle>
-          </DialogHeader>
-        </DialogContent>
-      </Dialog>,
+      <>
+        <Dialog modal={false}>
+          <DialogTrigger asChild>
+            <Button>Catatan</Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Catatan kelas</DialogTitle>
+            </DialogHeader>
+          </DialogContent>
+        </Dialog>
+        <input aria-label="Cari siswa" />
+      </>,
     );
-    expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
+    const opener = screen.getByRole("button", { name: "Catatan" });
+    opener.focus();
+    fireEvent.click(opener);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    const search = screen.getByRole("textbox", { name: "Cari siswa" });
+    fireEvent.pointerDown(search);
+    search.focus();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    // Radix hands focus back in a timeout after the content unmounts, so wait for it before checking.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(search).toHaveFocus();
+  });
+
+  it("keeps the close button 44 px for a coarse pointer", () => {
+    render(<DeleteDialog />);
+    openDialog();
+    expect(screen.getByRole("button", { name: "Tutup" })).toHaveClass(
+      "size-11",
+      "pointer-fine:size-9",
+    );
   });
 
   it("returns focus to the opener when the dialog is opened from code", async () => {

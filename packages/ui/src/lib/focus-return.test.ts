@@ -1,0 +1,46 @@
+import { renderHook } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { useFocusReturn } from "./focus-return";
+
+/** An opener button and a field outside the overlay, with the opener focused as the overlay opens. */
+function setUp() {
+  const opener = document.createElement("button");
+  const field = document.createElement("input");
+  document.body.append(opener, field);
+  opener.focus();
+  const { result } = renderHook(() => useFocusReturn());
+  result.current.onOpenAutoFocus();
+  return { focus: result.current, opener, field };
+}
+
+describe("useFocusReturn", () => {
+  afterEach(() => document.body.replaceChildren());
+
+  it("returns focus to the opener when the overlay closes", () => {
+    const { focus, opener } = setUp();
+    opener.blur();
+    const event = new Event("focusScope.autoFocusOnUnmount", { cancelable: true });
+    focus.onCloseAutoFocus(event);
+    expect(opener).toHaveFocus();
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it("still returns focus after a press outside that left nothing focused, as a modal overlay does", () => {
+    const { focus, opener } = setUp();
+    focus.onInteractOutside();
+    opener.blur();
+    focus.onCloseAutoFocus(new Event("focusScope.autoFocusOnUnmount", { cancelable: true }));
+    expect(opener).toHaveFocus();
+  });
+
+  it("leaves focus on what the person moved to outside a non-modal overlay", () => {
+    const { focus, field } = setUp();
+    focus.onInteractOutside();
+    field.focus();
+    const event = new Event("focusScope.autoFocusOnUnmount", { cancelable: true });
+    focus.onCloseAutoFocus(event);
+    expect(field).toHaveFocus();
+    expect(event.defaultPrevented).toBe(false);
+  });
+});

@@ -60,6 +60,38 @@ describe("Select", () => {
     );
   });
 
+  it("never lets the trigger's width push the popup past the space left", () => {
+    render(<ClassSelect />);
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Rombel" }), { key: "Enter" });
+    expect(screen.getByRole("listbox")).toHaveClass(
+      "min-w-[min(var(--radix-select-trigger-width),var(--radix-select-content-available-width))]",
+    );
+  });
+
+  it("gives each option a 44 px touch target and the compact height for a fine pointer", () => {
+    render(<ClassSelect />);
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Rombel" }), { key: "Enter" });
+    expect(screen.getByRole("option", { name: /Kelas 4B/ })).toHaveClass(
+      "h-11",
+      "pointer-fine:h-9",
+    );
+  });
+
+  it("passes its ARIA attributes to the combobox", () => {
+    render(
+      <>
+        <span id="class-label">Rombel tujuan</span>
+        <Select
+          aria-labelledby="class-label"
+          aria-required
+          options={[{ value: "4a", label: "Kelas 4A" }]}
+        />
+      </>,
+    );
+    const combobox = screen.getByRole("combobox", { name: "Rombel tujuan" });
+    expect(combobox).toHaveAttribute("aria-required", "true");
+  });
+
   it("closes on Escape without changing the value", () => {
     render(<ClassSelect />);
     const trigger = screen.getByRole("combobox", { name: "Rombel" });
