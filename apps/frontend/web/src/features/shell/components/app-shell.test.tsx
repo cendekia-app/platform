@@ -84,6 +84,31 @@ describe("AppShell", () => {
     expect(screen.getByRole("navigation", { name: m.shell_systems() })).toBeInTheDocument();
   });
 
+  it("puts focus on the status screen's title, so a screen reader reads why the page did not open", async () => {
+    renderApp("/no-such-page", repositories());
+    expect(await screen.findByRole("heading", { level: 1, name: m.not_found() })).toHaveFocus();
+  });
+
+  it("keeps the workspace on the status screen's way back to Beranda", async () => {
+    renderApp(`/no-such-page?unit=${sd.id}`, repositories());
+    const main = await screen.findByRole("main");
+    expect(await within(main).findByRole("link", { name: m.status_home() })).toHaveAttribute(
+      "href",
+      `/?unit=${sd.id}`,
+    );
+  });
+
+  it.each(["/Finance/Savings", "/finance/savings/"])(
+    "gives %s the same access check as the route it opens",
+    async (address) => {
+      renderApp(address, repositories({ ...depositor, permissions: [] }));
+      expect(
+        await screen.findByRole("heading", { level: 1, name: m.status_forbidden_title() }),
+      ).toBeInTheDocument();
+      expect(screen.queryByLabelText(m.deposit_account())).not.toBeInTheDocument();
+    },
+  );
+
   it("offers the lens switcher only when the person has more than one lens on the page", async () => {
     const homeroomTreasurer: Access = {
       ...depositor,
@@ -135,6 +160,20 @@ describe("AppShell", () => {
     fireEvent.click(screen.getByRole("button", { name: m.shell_open_menu() }));
     const sheet = await screen.findByRole("dialog", { name: m.shell_menu() });
     fireEvent.click(await within(sheet).findByRole("link", { name: m.nav_class_deposits() }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("closes the sheet when Beranda is followed and keeps it open when a system is picked", async () => {
+    const { router } = renderApp("/finance/savings", repositories());
+    await classDeposits();
+    fireEvent.click(screen.getByRole("button", { name: m.shell_open_menu() }));
+    const sheet = await screen.findByRole("dialog", { name: m.shell_menu() });
+
+    fireEvent.click(within(sheet).getByRole("button", { name: m.nav_savings() }));
+    expect(screen.getByRole("dialog", { name: m.shell_menu() })).toBeInTheDocument();
+
+    fireEvent.click(within(sheet).getByRole("link", { name: m.nav_home() }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/"));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 

@@ -2,6 +2,9 @@ import { m } from "@cendekia/i18n/messages";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { apiRepositories, type Repositories } from "~/api/repositories";
+import type { DepositForm } from "~/features/savings/model/deposit";
+
 import { createDemoRepositories } from "../../mocks/demo/repositories";
 import { scenario, type TenantScenario } from "../../mocks/demo/scenario";
 import { createDemoStore } from "../../mocks/demo/store";
@@ -24,6 +27,17 @@ const sdWithoutFinance: TenantScenario = {
 
 const unitId = (store: ReturnType<typeof createDemoStore>, key: string) =>
   store.read().units.find((u) => u.key === key)!.id;
+
+/** Picks unit `to` in the workspace menu, which names unit `from` now. */
+function pickUnit(from: string, to: string) {
+  fireEvent.keyDown(
+    screen.getByRole("button", { name: m.shell_pick_unit_current({ unit: from }) }),
+    {
+      key: "Enter",
+    },
+  );
+  fireEvent.click(screen.getByRole("menuitemradio", { name: to }));
+}
 
 describe("app shell", () => {
   it("AC-007: a finance route with finance not active shows the 403 module-not-active screen and no finance entry", async () => {
@@ -65,5 +79,96 @@ describe("app shell", () => {
     ).toBeInTheDocument();
     // The same document carries on: the shell was never torn down and rebuilt.
     expect(screen.getByRole("navigation", { name: m.shell_workspace() })).toBe(workspace);
+  });
+
+  it("drops the previous unit's queries on a switch and keeps the workspace", async () => {
+    const store = createDemoStore(bina);
+    const sd = unitId(store, "sd");
+    const { client } = renderApp(`/finance/savings?unit=${sd}`, createDemoRepositories(store));
+    await screen.findByLabelText(m.deposit_account());
+    expect(client.getQueryData(["savings", "accounts", sd])).toBeDefined();
+
+    fireEvent.keyDown(
+      screen.getByRole("button", { name: m.shell_pick_unit_current({ unit: "SD Bina Bangsa" }) }),
+      { key: "Enter" },
+    );
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "SMP Bina Bangsa" }));
+
+    await waitFor(() =>
+      expect(client.getQueryData(["savings", "accounts", unitId(store, "smp")])).toBeDefined(),
+    );
+    expect(client.getQueryCache().findAll({ predicate: (q) => q.queryKey.includes(sd) })).toEqual(
+      [],
+    );
+    expect(client.getQueryData(["shell", "workspace"])).toBeDefined();
+  });
+
+  it("keeps an unconfirmed deposit and its key through a switch that shows the loading screen", async () => {
+    const sent: { key: string; form: DepositForm }[] = [];
+    const units = [
+      { id: "unit-a", name: "SD Contoh" },
+      { id: "unit-b", name: "SMP Contoh" },
+    ];
+    // Unit B's navigation loads only when the test lets it, so the loading screen stays up until then.
+    const { promise: bLoaded, resolve: loadB } = Promise.withResolvers<void>();
+    const context = {
+      entitlements: [{ module: "finance", state: "active" as const }],
+      flags: [],
+      access: {
+        roles: ["treasurer" as const],
+        readOnly: false,
+        permissions: [{ key: "finance.deposit.create", relation: "all" as const }],
+      },
+    };
+    const repositories: Repositories = {
+      ...apiRepositories,
+      shell: {
+        getWorkspace: () =>
+          Promise.resolve({ foundation: "Yayasan Contoh", units, acrossUnits: true, person: null }),
+        getContext: (unit) =>
+          unit === "unit-b" ? bLoaded.then(() => context) : Promise.resolve(context),
+      },
+      savings: {
+        listAccounts: () => Promise.resolve([]),
+        recordCollectiveDeposit: (form, key) => {
+          sent.push({ key, form });
+          // The first answer is lost, as if the server committed it but the connection dropped.
+          return sent.length === 1
+            ? Promise.reject(new Error("network"))
+            : Promise.resolve({ id: "deposit-1", total: 10_000, count: 1 });
+        },
+      },
+    };
+    renderApp("/finance/savings?unit=unit-a", repositories);
+
+    fireEvent.change(await screen.findByLabelText(m.deposit_account()), {
+      target: { value: "0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69" },
+    });
+    fireEvent.change(screen.getByLabelText(m.deposit_amount()), { target: { value: "10000" } });
+    fireEvent.click(screen.getByRole("button", { name: m.deposit_submit() }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: m.deposit_submit() })).toBeEnabled(),
+    );
+
+    // The new unit's navigation is not loaded yet, so the gate shows the loading screen in place of the page.
+    pickUnit("SD Contoh", "SMP Contoh");
+    expect(
+      await within(screen.getByRole("main")).findByRole("status", { name: m.shell_nav_loading() }),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText(m.deposit_account())).not.toBeInTheDocument();
+    loadB();
+    expect(await screen.findByLabelText(m.deposit_account())).toHaveValue("");
+    pickUnit("SMP Contoh", "SD Contoh");
+
+    await waitFor(() =>
+      expect(screen.getByLabelText(m.deposit_account())).toHaveValue(
+        "0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69",
+      ),
+    );
+    expect(screen.getByLabelText(m.deposit_amount())).toHaveValue("10000");
+    fireEvent.click(screen.getByRole("button", { name: m.deposit_submit() }));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]).toEqual(sent[0]);
   });
 });

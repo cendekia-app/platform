@@ -1,7 +1,7 @@
 import { cn } from "@cendekia/ui/lib/utils";
-import { useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { useCurrentRoute } from "../hooks/use-current-route";
 import { useShell } from "../hooks/use-shell";
 import type { SystemKey } from "../model/catalogue";
 import { systemOf } from "../model/routed-navigation";
@@ -21,7 +21,7 @@ type ShellSidebarProps = {
  */
 export function ShellSidebar({ className, onNavigate }: ShellSidebarProps) {
   const { navigation } = useShell();
-  const route = useRouterState({ select: (s) => s.location.pathname });
+  const route = useCurrentRoute();
   const [picked, setPicked] = useState<{ key: SystemKey; on: string }>();
   const systems = navigation ?? [];
   // The rail marks a system only when it holds the page in view or the person picked it; on Beranda the sidebar
@@ -37,6 +37,7 @@ export function ShellSidebar({ className, onNavigate }: ShellSidebarProps) {
           systems={systems}
           selected={active?.key}
           onSelect={(key) => setPicked({ key, on: route })}
+          onNavigate={onNavigate}
         />
         <SystemPanel system={shown} onNavigate={onNavigate} />
       </div>

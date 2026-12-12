@@ -18,5 +18,5 @@ export function renderApp(url: string, repositories: Repositories) {
       </RepositoriesProvider>
     </QueryClientProvider>,
   );
-  return { router, history };
+  return { router, history, client };
 }

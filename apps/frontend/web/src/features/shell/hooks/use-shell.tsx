@@ -1,5 +1,5 @@
 import { configureApi } from "@cendekia/api-client";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type RegisteredRouter, useRouter } from "@tanstack/react-router";
 import { createContext, type ReactNode, use, useCallback, useEffect, useMemo } from "react";
 
@@ -8,6 +8,7 @@ import { useRepositories } from "~/providers/repositories";
 
 import { navigationFor } from "../model/navigation";
 import { keepRouted } from "../model/routed-navigation";
+import { heldByUnit } from "../model/unit-queries";
 import { scopeOf, unitOf } from "../model/workspace-scope";
 import { useTheme } from "./use-theme";
 
@@ -20,6 +21,7 @@ export const shellQueryKey = ["shell"] as const;
 function useShellState() {
   const { shell } = useRepositories();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const theme = useTheme();
   const [unitParam, setUnitParam] = useActiveUnit();
 
@@ -59,10 +61,19 @@ function useShellState() {
     [workspaceFailed, refetchWorkspace, refetchContext],
   );
   // Switches in place: the URL changes without a page load and every query keyed by the unit loads that unit's data
-  // (spec 0031 FR-008).
+  // (spec 0031 FR-008). The old unit's queries are cancelled and dropped first (spec 0004), so nothing of it is
+  // shown again from the cache; the workspace, which names no unit, stays.
   const switchTo = useCallback(
-    (unitId: string | null) => void setUnitParam(unitId, { history: "push" }),
-    [setUnitParam],
+    async (unitId: string | null) => {
+      if (unitId === unit) return;
+      const filter = {
+        predicate: (q: { queryKey: readonly unknown[] }) => heldByUnit(q.queryKey, unit),
+      };
+      await queryClient.cancelQueries(filter);
+      queryClient.removeQueries(filter);
+      await setUnitParam(unitId, { history: "push" });
+    },
+    [unit, queryClient, setUnitParam],
   );
   const loading = workspace.isPending || context.isPending;
   const failed = workspaceFailed || context.isError;

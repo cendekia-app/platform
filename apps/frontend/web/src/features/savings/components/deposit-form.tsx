@@ -18,7 +18,7 @@ import { type DepositForm as DepositValues, depositFormSchema, emptyLine } from 
 /**
  * The collective deposit form for one unit. The page mounts one instance per unit, so a switch starts a fresh form,
  * and a deposit still pending for the previous unit only ever resets that unmounted instance. Unconfirmed deposits
- * live in the page, so coming back to a unit shows its unconfirmed lines again, ready to retry under the same key.
+ * live above the shell, so coming back to a unit shows its unconfirmed lines again, ready to retry under the same key.
  */
 export function DepositForm({ unit, pending }: { unit: string; pending: PendingDeposits }) {
   const deposit = useCollectiveDeposit();

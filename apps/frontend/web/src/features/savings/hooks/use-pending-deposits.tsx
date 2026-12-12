@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { createContext, type ReactNode, use, useMemo, useRef } from "react";
 
 import type { DepositForm } from "../model/deposit";
 
@@ -18,14 +18,17 @@ export type PendingDeposits = {
   settle: (unit: string) => void;
 };
 
+const PendingDepositsContext = createContext<PendingDeposits | null>(null);
+
 /**
- * Holds unconfirmed deposits above the per-unit form. A switch to another unit and back brings the sent lines back
- * with their key, so a deposit the server committed but whose answer was lost is retried as the same deposit, never
- * as different lines under a key the server already used.
+ * Holds unconfirmed deposits above the shell's route gate, so they outlive the savings page. A switch to another unit
+ * and back brings the sent lines back with their key, even when the page was unmounted for a loading or refusal
+ * screen in between, so a deposit the server committed but whose answer was lost is retried as the same deposit,
+ * never as different lines under a key the server already used.
  */
-export function usePendingDeposits(): PendingDeposits {
+export function PendingDepositsProvider({ children }: { children: ReactNode }) {
   const pending = useRef(new Map<string, PendingDeposit>());
-  return useMemo(
+  const deposits = useMemo<PendingDeposits>(
     () => ({
       of: (unit) => pending.current.get(unit),
       send: (unit, lines) => {
@@ -39,4 +42,12 @@ export function usePendingDeposits(): PendingDeposits {
     }),
     [],
   );
+  return <PendingDepositsContext value={deposits}>{children}</PendingDepositsContext>;
+}
+
+/** The unconfirmed deposits of every unit, from the PendingDepositsProvider above the shell. */
+export function usePendingDeposits(): PendingDeposits {
+  const deposits = use(PendingDepositsContext);
+  if (!deposits) throw new Error("usePendingDeposits needs a PendingDepositsProvider");
+  return deposits;
 }

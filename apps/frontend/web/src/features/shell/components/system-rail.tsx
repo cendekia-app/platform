@@ -12,6 +12,8 @@ type SystemRailProps = {
   systems: readonly RoutedNavSystem<ShellRoute>[];
   selected: SystemKey | undefined;
   onSelect: (key: SystemKey) => void;
+  /** Called when the person follows the Beranda link, so the mobile sheet can close; picking a system keeps it open. */
+  onNavigate?: () => void;
 };
 
 const tile =
@@ -22,7 +24,7 @@ const activeTile = "bg-card shadow-raised hover:bg-card";
  * One icon per system, named in a tooltip and as the sidebar title: Beranda, the master data, the school's modules,
  * then administration at the bottom. The system in view sits on a raised tile with a short blue mark.
  */
-export function SystemRail({ systems, selected, onSelect }: SystemRailProps) {
+export function SystemRail({ systems, selected, onSelect, onNavigate }: SystemRailProps) {
   const zone = (z: RoutedNavSystem<ShellRoute>["zone"]) => systems.filter((s) => s.zone === z);
   const button = (system: RoutedNavSystem<ShellRoute>) => (
     <RailButton
@@ -51,6 +53,7 @@ export function SystemRail({ systems, selected, onSelect }: SystemRailProps) {
           <Link
             to="/"
             search
+            onClick={onNavigate}
             aria-label={m.nav_home()}
             className={cn(tile, "aria-[current=page]:bg-card aria-[current=page]:shadow-raised")}
           >

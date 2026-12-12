@@ -61,7 +61,7 @@ export function WorkspaceSwitcher() {
           </MenuTrigger>
           <MenuContent className="w-72">
             {foundation && <MenuLabel>{m.shell_units_of({ foundation })}</MenuLabel>}
-            <MenuRadioGroup value={current} onValueChange={(id) => switchTo(id || null)}>
+            <MenuRadioGroup value={current} onValueChange={(id) => void switchTo(id || null)}>
               {choices.map((choice) => (
                 <MenuRadioItem key={choice.id} value={choice.id}>
                   <span className="truncate">{choice.name}</span>

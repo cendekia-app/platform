@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 
 import { queryClient } from "~/api/query-client";
 import { apiRepositories, type Repositories } from "~/api/repositories";
-import { SavingsPage } from "~/features/savings";
+import { PendingDepositsProvider, SavingsPage } from "~/features/savings";
 import type { DepositForm } from "~/features/savings/model/deposit";
 import { RepositoriesProvider } from "~/providers/repositories";
 
@@ -30,7 +30,9 @@ function page(repositories: Repositories, unit: string | null = null) {
     <QueryClientProvider client={queryClient}>
       <NuqsTestingAdapter searchParams={unit ? { unit } : {}} hasMemory>
         <RepositoriesProvider repositories={repositories}>
-          <SavingsPage />
+          <PendingDepositsProvider>
+            <SavingsPage />
+          </PendingDepositsProvider>
         </RepositoriesProvider>
       </NuqsTestingAdapter>
       <Toaster />

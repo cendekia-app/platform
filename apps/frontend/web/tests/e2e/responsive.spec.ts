@@ -17,6 +17,13 @@ for (const theme of ["light", "dark"]) {
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
         expect(scrollWidth).toBeLessThanOrEqual(width);
+        // The page scrolls inside the shell's main panel, so a wide row would overflow there, not in the document.
+        const main = page.getByRole("main");
+        const [mainScroll, mainClient] = await main.evaluate((el) => [
+          el.scrollWidth,
+          el.clientWidth,
+        ]);
+        expect(mainScroll).toBeLessThanOrEqual(mainClient);
       });
     }
   }

@@ -9,9 +9,9 @@ import {
   MenuTrigger,
 } from "@cendekia/ui/components/menu";
 import { CaretUpDownIcon } from "@phosphor-icons/react";
-import { useRouterState } from "@tanstack/react-router";
 import { parseAsString, useQueryState } from "nuqs";
 
+import { useCurrentRoute } from "../hooks/use-current-route";
 import { useShell } from "../hooks/use-shell";
 import { lensLabel } from "../model/catalogue";
 import { pageLens } from "../model/page-lens";
@@ -22,7 +22,7 @@ import { pageLens } from "../model/page-lens";
  */
 export function LensSwitcher() {
   const { navigation, context } = useShell();
-  const route = useRouterState({ select: (s) => s.location.pathname });
+  const route = useCurrentRoute();
   const [requested, setRequested] = useQueryState("lens", parseAsString);
   const item = navigation
     ?.flatMap((s) => s.groups.flatMap((g) => g.items))

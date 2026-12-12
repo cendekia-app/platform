@@ -1,12 +1,12 @@
 import { m } from "@cendekia/i18n/messages";
 import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
-import { useRouterState } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import { ErrorState } from "~/components/states/error-state";
 import { ForbiddenScreen } from "~/components/states/forbidden-screen";
 import { NotFoundScreen } from "~/components/states/not-found-screen";
 
+import { useCurrentRoute } from "../hooks/use-current-route";
 import { useShell } from "../hooks/use-shell";
 import { findFeature } from "../model/catalogue";
 import { routeAccess } from "../model/route-access";
@@ -17,7 +17,7 @@ import { routeAccess } from "../model/route-access";
  */
 export function RouteGate({ children }: { children: ReactNode }) {
   const { context, failed, retry } = useShell();
-  const route = useRouterState({ select: (s) => s.location.pathname });
+  const route = useCurrentRoute();
 
   if (!findFeature(route)) return children;
   if (!context) {
