@@ -31,7 +31,8 @@ describe("EmptyState", () => {
       <EmptyState title="Tidak ada hasil untuk “Budi”" icon={searchIcon} />,
     );
     const glyph = container.querySelector("svg");
-    expect(glyph?.closest('[aria-hidden="true"]')).not.toBeNull();
+    expect(glyph).toBeInTheDocument();
+    expect(glyph?.closest('[aria-hidden="true"]')).toBeInTheDocument();
   });
 
   it("leaves out the description when there is none", () => {
