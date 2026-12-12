@@ -73,8 +73,11 @@ tables), and a reviewer can open every screen in demo mode at 1440, 1024, 768, 3
   database owner when that environment's database is provisioned, never by the seeder, and read from the
   `pg_db_role_setting` catalog row for the current database so that a session-level value cannot stand in for it) is
   missing or differs from `APP_ENV`, then `pnpm db:seed` shall refuse before the first write and exit non-zero.
-- FR-015: When `pnpm db:seed` refuses, the system shall name the failed check and its fix: a permitted `APP_ENV` for
-  FR-013, and for FR-014 `pnpm db:mark` when the local database is unmarked, or the provisioning runbook otherwise.
+- FR-015: When `pnpm db:seed` refuses, the system shall name the failed check and its fix: for FR-013, a permitted
+  `APP_ENV`; for FR-014 with a marker that differs from `APP_ENV`, pointing the connection and `APP_ENV` at the intended
+  database; for FR-014 with no marker, confirming that the connection points at the intended database, then `pnpm
+  db:mark` when `APP_ENV=local` or the provisioning runbook otherwise. No refusal shall suggest marking a database whose
+  marker differs.
 
 ## Business Rules
 
@@ -113,8 +116,11 @@ demo adapter implements the same repository ports as the API adapter.
 
 ## Data
 
-No new tables. The seeder writes existing tables only through module use cases inside `db.InTenantBatch`, one unit at a
-time, and is idempotent: a second run with the same scenario changes nothing.
+No new tables. The seeder writes existing tables only through module use cases, in two phases. First it creates the
+scenario's foundations, institutions and units through the organisation module's console use cases (spec 0004 FR-001
+to FR-003) inside `db.InConsoleBatch` on the console pool, because `cendekia_app` has no `INSERT` grant on those tables.
+Then it writes each unit's school structure and people inside `db.InTenantBatch`, one unit at a time. Both phases are
+idempotent: a second run with the same scenario changes nothing.
 
 The environment marker of FR-014 is a database setting, not a row: `ALTER DATABASE cendekia SET cendekia.environment =
 'local'` (or `development`, `staging`), run as the database owner. `cendekia_app` does not own the database, so it can read the marker but not
@@ -257,7 +263,8 @@ to write and writes nothing.
 Covers: FR-014, FR-015
 Given `APP_ENV=local` and a database whose environment marker is `production` or missing, including when the
 connection sets the session value `cendekia.environment=local`, when `pnpm db:seed` runs, then it exits non-zero,
-writes nothing and names the fix (FR-015).
+writes nothing and names the fix (FR-015): for `production`, pointing the connection and `APP_ENV` at the intended
+database, never marking it; for a missing marker, confirming the connection, then `pnpm db:mark`.
 
 ### AC-016: C12 usability: responsive screens
 
@@ -319,3 +326,5 @@ The issues this spec becomes, in build order. There is no contract story because
   databases without a reset; AC-019 adds the session-override case.
 - 2026-12-12: `pnpm db:mark` marks the local database on every start path, including direct `docker compose`.
 - 2026-12-12: FR-013 allows `local` (the backend's local environment); FR-015 names the fix for each refusal.
+- 2026-12-12: the seeder creates foundations, institutions and units on the console pool before unit-scoped writes;
+  FR-015 never suggests marking a database whose marker differs.
