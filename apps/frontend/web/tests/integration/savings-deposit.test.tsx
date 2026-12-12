@@ -205,6 +205,34 @@ describe("collective deposit", () => {
     expect(sent[1]).toEqual(sent[0]);
   });
 
+  it("keeps a deposit unconfirmed when a retry is refused after a lost answer", async () => {
+    queryClient.clear();
+    const sent: { key: string; form: DepositForm }[] = [];
+    const repositories: Repositories = {
+      savings: {
+        listAccounts: () => Promise.resolve([]),
+        recordCollectiveDeposit: (form, key) => {
+          sent.push({ key, form });
+          if (sent.length === 1) return Promise.reject(new TypeError("Failed to fetch"));
+          if (sent.length === 2) return Promise.reject(new ApiError(403, "Akses ditolak"));
+          return Promise.resolve({ id: ACCOUNT, total: 10_000, count: 1 });
+        },
+      },
+    };
+    render(page(repositories, UNIT_A));
+    fillAndSubmit();
+    fireEvent.click(await screen.findByRole("button", { name: m.deposit_retry() }));
+    await waitFor(() => expect(sent).toHaveLength(2));
+
+    // The first attempt may have been recorded, so a refusal of the retry must not free its lines or its key.
+    const retry = await screen.findByRole("button", { name: m.deposit_retry() });
+    expect(screen.getByLabelText(m.deposit_amount())).toHaveAttribute("readonly");
+    fireEvent.click(retry);
+    await waitFor(() => expect(sent).toHaveLength(3));
+    expect(sent[2]?.key).toBe(sent[0]?.key);
+    expect(sent[2]?.form).toEqual(sent[0]?.form);
+  });
+
   it("unlocks refused lines for correction and sends them under a new key", async () => {
     queryClient.clear();
     const sent: { key: string; form: DepositForm }[] = [];

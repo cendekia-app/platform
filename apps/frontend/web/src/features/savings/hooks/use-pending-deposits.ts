@@ -2,8 +2,11 @@ import { useMemo, useState } from "react";
 
 import type { DepositForm } from "../model/deposit";
 
-/** A deposit sent but not confirmed: the lines that were sent and the idempotency key they were sent under. */
-type PendingDeposit = { key: string; lines: DepositForm["lines"] };
+/**
+ * A deposit sent but not confirmed: the lines that were sent, the idempotency key they were sent under, and whether
+ * an attempt ended without an answer, after which the server may hold the deposit whatever a later attempt says.
+ */
+type PendingDeposit = { key: string; lines: DepositForm["lines"]; unanswered: boolean };
 
 /** Unconfirmed collective deposits, at most one per unit, kept until the server confirms or refuses it. */
 export type PendingDeposits = {
@@ -15,8 +18,14 @@ export type PendingDeposits = {
    * them, and other lines under the same key would be answered as saved without being recorded.
    */
   begin: (unit: string, lines: DepositForm["lines"]) => PendingDeposit;
-  /** Forgets the unit's deposit once the server confirmed or refused it, so the next deposit gets a new key. */
+  /** Forgets the unit's deposit once the server confirmed it, so the next deposit gets a new key. */
   settle: (unit: string) => void;
+  /**
+   * Records a failed attempt. A refusal frees the lines only while no attempt went unanswered: once one did, the
+   * deposit may already be recorded, and a later refusal (access revoked, say) can come before the server's
+   * idempotency check, so the deposit stays pending under its key until the server confirms it.
+   */
+  fail: (unit: string, refused: boolean) => void;
 };
 
 /**
@@ -31,7 +40,7 @@ export function usePendingDeposits(): PendingDeposits {
       begin: (unit, lines) => {
         const existing = pending.get(unit);
         if (existing) return existing;
-        const attempt = { key: crypto.randomUUID(), lines };
+        const attempt = { key: crypto.randomUUID(), lines, unanswered: false };
         setPending((current) => new Map(current).set(unit, attempt));
         return attempt;
       },
@@ -39,6 +48,16 @@ export function usePendingDeposits(): PendingDeposits {
         setPending((current) => {
           const next = new Map(current);
           next.delete(unit);
+          return next;
+        });
+      },
+      fail: (unit, refused) => {
+        setPending((current) => {
+          const attempt = current.get(unit);
+          if (!attempt) return current;
+          const next = new Map(current);
+          if (refused && !attempt.unanswered) next.delete(unit);
+          else next.set(unit, { ...attempt, unanswered: true });
           return next;
         });
       },

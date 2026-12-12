@@ -20,7 +20,8 @@ import { wasRefused } from "../model/deposit-outcome";
  * The collective deposit form for one unit. The page mounts one instance per unit, so a switch starts a fresh form,
  * and a deposit still pending for the previous unit only ever resets that unmounted instance. Unconfirmed deposits
  * live in the page. While a unit's deposit is unconfirmed its lines are locked and the only action is to send them
- * again under the same key; a refusal means nothing was recorded, so the lines unlock for correction.
+ * again under the same key; a refusal before any attempt went unanswered means nothing was recorded, so the lines
+ * unlock for correction.
  */
 export function DepositForm({ unit, pending }: { unit: string; pending: PendingDeposits }) {
   const deposit = useCollectiveDeposit();
@@ -36,11 +37,11 @@ export function DepositForm({ unit, pending }: { unit: string; pending: PendingD
     onSubmit: async ({ value }) => {
       const attempt = pending.begin(unit, value.lines);
       // On failure the query client shows the reason. Without an answer the deposit may be recorded, so it stays
-      // pending; a refusal recorded nothing, so its lines unlock and the next attempt gets a new key.
+      // pending; a refusal of a deposit that was never left unanswered recorded nothing, so its lines unlock.
       const res = await deposit
         .mutateAsync({ form: { lines: attempt.lines }, key: attempt.key })
         .catch((error: unknown) => {
-          if (wasRefused(error)) pending.settle(unit);
+          pending.fail(unit, wasRefused(error));
           return null;
         });
       if (!res) return;
