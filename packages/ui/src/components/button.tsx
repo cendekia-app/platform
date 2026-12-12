@@ -1,6 +1,6 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { Slot } from "radix-ui";
-import type { ComponentProps } from "react";
+import type { ComponentProps, MouseEvent } from "react";
 
 import { cn } from "../lib/utils";
 
@@ -48,7 +48,10 @@ type ButtonProps = ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
     /** Render as the child element (for example a Link) with button styles. */
     asChild?: boolean;
-    /** Show a spinner over the label and ignore presses until the action settles. */
+    /**
+     * Ignore presses until the action settles; a native button also shows a spinner over its label. With asChild the
+     * press is stopped before the child's onClick, but a child's own onClickCapture runs first and must guard itself.
+     */
     loading?: boolean;
   };
 
@@ -59,28 +62,27 @@ export function Button({
   pill,
   asChild = false,
   loading = false,
-  type = "button",
+  type,
   children,
   onClick,
   ...props
 }: ButtonProps) {
   const classes = cn(buttonVariants({ variant, size, pill }), className);
+  const press: Pick<ButtonProps, "aria-busy" | "aria-disabled" | "onClick" | "onClickCapture"> =
+    loading
+      ? { "aria-busy": true, "aria-disabled": true, onClickCapture: blockActivation }
+      : { onClick };
   if (asChild) {
+    // The child decides its own element, so an explicit type passes through and no default is added.
+    const childProps = { type, ...props, ...press };
     return (
-      <Slot.Root data-slot="button" className={classes} onClick={onClick} {...props}>
+      <Slot.Root data-slot="button" className={classes} {...childProps}>
         {children}
       </Slot.Root>
     );
   }
   return (
-    <button
-      data-slot="button"
-      type={type}
-      className={classes}
-      aria-busy={loading || undefined}
-      onClick={loading ? undefined : onClick}
-      {...props}
-    >
+    <button data-slot="button" type={type ?? "button"} className={classes} {...props} {...press}>
       {loading ? (
         <>
           <span className="inline-flex items-center gap-1.5 opacity-0">{children}</span>
@@ -93,6 +95,16 @@ export function Button({
       )}
     </button>
   );
+}
+
+/**
+ * Blocks a press while loading. A click, a key press and a form's implicit submission all reach the element as a
+ * click. Stopping it in the capture phase runs before any handler, also a slotted child's own, and cancelling it
+ * stops a submit or a navigation without `disabled`, which would drop focus.
+ */
+function blockActivation(event: MouseEvent<HTMLElement>) {
+  event.preventDefault();
+  event.stopPropagation();
 }
 
 /** A 16 px ring in the current text colour; still under reduced motion, where the kept label carries the state. */
