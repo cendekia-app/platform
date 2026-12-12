@@ -12,5 +12,5 @@ export const controlGroupStates = [
   "rounded-sm bg-card text-sm text-foreground shadow-control transition-shadow",
   "hover:shadow-control-hover focus-within:shadow-focus has-[input:read-only]:bg-subtle",
   "has-aria-invalid:shadow-danger-ring has-aria-invalid:hover:shadow-danger-ring has-aria-invalid:focus-within:shadow-danger-ring",
-  "has-disabled:cursor-not-allowed has-disabled:bg-subtle has-disabled:opacity-60",
+  "has-[input:disabled]:cursor-not-allowed has-[input:disabled]:bg-subtle has-[input:disabled]:opacity-60",
 ].join(" ");
