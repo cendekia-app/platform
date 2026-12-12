@@ -20,6 +20,7 @@
   },
   "dependencies": {
     "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
+    "@phosphor-icons/react": "catalog:",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "radix-ui": "^1.8.1",
@@ -46,6 +47,15 @@
     "tags": [
       "type:ui",
       "lang:ts"
-    ]
+    ],
+    "targets": {
+      "test": {
+        "inputs": [
+          "default",
+          "^production",
+          "{workspaceRoot}/DESIGN.md"
+        ]
+      }
+    }
   }
 }

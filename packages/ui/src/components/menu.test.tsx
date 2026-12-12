@@ -1,0 +1,113 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
+import { describe, expect, it, vi } from "vitest";
+
+import { Button } from "./button";
+import {
+  Menu,
+  MenuCheckboxItem,
+  MenuContent,
+  MenuGroup,
+  MenuItem,
+  MenuLabel,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuSeparator,
+  MenuTrigger,
+} from "./menu";
+
+function ExportMenu({ onExport }: { onExport: (format: string) => void }) {
+  const [paid, setPaid] = useState(true);
+  const [order, setOrder] = useState("terbaru");
+  return (
+    <Menu>
+      <MenuTrigger asChild>
+        <Button variant="secondary">Ekspor</Button>
+      </MenuTrigger>
+      <MenuContent>
+        <MenuGroup>
+          <MenuLabel>Format</MenuLabel>
+          <MenuItem onSelect={() => onExport("csv")}>CSV</MenuItem>
+          <MenuItem onSelect={() => onExport("pdf")}>PDF</MenuItem>
+        </MenuGroup>
+        <MenuSeparator />
+        <MenuCheckboxItem checked={paid} onCheckedChange={setPaid}>
+          Hanya yang lunas
+        </MenuCheckboxItem>
+        <MenuRadioGroup value={order} onValueChange={setOrder}>
+          <MenuRadioItem value="terbaru">Terbaru</MenuRadioItem>
+          <MenuRadioItem value="terlama">Terlama</MenuRadioItem>
+        </MenuRadioGroup>
+        <MenuSeparator />
+        <MenuItem tone="danger">Hapus semua</MenuItem>
+      </MenuContent>
+    </Menu>
+  );
+}
+
+function trigger() {
+  return screen.getByRole("button", { name: "Ekspor" });
+}
+
+describe("Menu", () => {
+  it("opens from the keyboard with focus on the first item", () => {
+    render(<ExportMenu onExport={vi.fn<(format: string) => void>()} />);
+    trigger().focus();
+    fireEvent.keyDown(trigger(), { key: "ArrowDown" });
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "CSV" })).toHaveFocus();
+  });
+
+  it("opens on pointer press", () => {
+    render(<ExportMenu onExport={vi.fn<(format: string) => void>()} />);
+    const button = trigger();
+    fireEvent.pointerDown(button, { button: 0, ctrlKey: false });
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    expect(button).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("runs an item, closes and returns focus to the trigger", async () => {
+    const onExport = vi.fn<(format: string) => void>();
+    render(<ExportMenu onExport={onExport} />);
+    trigger().focus();
+    fireEvent.keyDown(trigger(), { key: "Enter" });
+    fireEvent.click(screen.getByRole("menuitem", { name: "PDF" }));
+    expect(onExport).toHaveBeenCalledWith("pdf");
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    await waitFor(() => expect(trigger()).toHaveFocus());
+  });
+
+  it("closes on Escape and returns focus to the trigger", async () => {
+    render(<ExportMenu onExport={vi.fn<(format: string) => void>()} />);
+    trigger().focus();
+    fireEvent.keyDown(trigger(), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    await waitFor(() => expect(trigger()).toHaveFocus());
+  });
+
+  it("toggles a checkbox item and keeps the menu open", () => {
+    render(<ExportMenu onExport={vi.fn<(format: string) => void>()} />);
+    fireEvent.keyDown(trigger(), { key: "Enter" });
+    const paid = screen.getByRole("menuitemcheckbox", { name: "Hanya yang lunas" });
+    expect(paid).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(paid);
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    expect(paid).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("marks the chosen radio item", () => {
+    render(<ExportMenu onExport={vi.fn<(format: string) => void>()} />);
+    fireEvent.keyDown(trigger(), { key: "Enter" });
+    expect(screen.getByRole("menuitemradio", { name: "Terbaru" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Terlama" }));
+    fireEvent.keyDown(trigger(), { key: "Enter" });
+    expect(screen.getByRole("menuitemradio", { name: "Terlama" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+  });
+});

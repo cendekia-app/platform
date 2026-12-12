@@ -122,7 +122,13 @@ export function DepositForm({ unit, pending }: { unit: string; pending: PendingD
       </datalist>
       <form.Subscribe selector={(s) => s.isSubmitting}>
         {(submitting) => (
-          <Button type="submit" disabled={submitting || depositing} className="self-start">
+          <Button
+            type="submit"
+            variant="primary"
+            loading={submitting}
+            disabled={depositing}
+            className="self-start"
+          >
             {m.deposit_submit()}
           </Button>
         )}
