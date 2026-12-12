@@ -7,36 +7,39 @@ import { Label } from "@cendekia/ui/components/label";
 import { PlusIcon } from "@phosphor-icons/react";
 import { useForm } from "@tanstack/react-form";
 import { useIsMutating } from "@tanstack/react-query";
-import { useId, useRef } from "react";
+import { useId } from "react";
 import { toast } from "sonner";
 
 import { collectiveDepositKey, useCollectiveDeposit } from "../hooks/use-collective-deposit";
+import type { DepositKeys } from "../hooks/use-deposit-keys";
 import { useSavingsAccounts } from "../hooks/use-savings-accounts";
 import { type DepositForm as DepositValues, depositFormSchema, emptyLine } from "../model/deposit";
 
 /**
- * The collective deposit form for the active unit. The page mounts one instance per unit, so a switch starts a fresh
- * form, and a deposit still pending for the previous unit only ever resets that unmounted instance.
+ * The collective deposit form for one unit. The page mounts one instance per unit, so a switch starts a fresh form,
+ * and a deposit still pending for the previous unit only ever resets that unmounted instance. The idempotency keys
+ * live in the page, so an unconfirmed attempt keeps its key across a switch.
  */
-export function DepositForm() {
+export function DepositForm({ unit, keys }: { unit: string; keys: DepositKeys }) {
   const deposit = useCollectiveDeposit();
   // Any collective deposit in flight, also one sent from the previous unit's form, blocks a second submission.
   const depositing = useIsMutating({ mutationKey: collectiveDepositKey }) > 0;
   const accounts = useSavingsAccounts().data ?? [];
   const accountList = useId();
-  const key = useRef(crypto.randomUUID());
 
   const form = useForm({
     defaultValues: { lines: [emptyLine] } satisfies DepositValues,
     validators: { onSubmit: depositFormSchema },
     onSubmit: async ({ value }) => {
       // On failure the query client shows the reason; the key stays, so a retry cannot record the deposit twice.
-      const res = await deposit.mutateAsync({ form: value, key: key.current }).catch(() => null);
+      const res = await deposit
+        .mutateAsync({ form: value, key: keys.current(unit) })
+        .catch(() => null);
       if (!res) return;
       toast.success(m.deposit_saved({ count: res.count }), {
         description: formatRupiah(res.total),
       });
-      key.current = crypto.randomUUID();
+      keys.rotate(unit);
       form.reset();
     },
   });

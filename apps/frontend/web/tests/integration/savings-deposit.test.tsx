@@ -47,6 +47,13 @@ function suggested() {
 
 const submit = () => screen.getByRole("button", { name: m.deposit_submit() });
 
+/** Fills the first line with one synthetic deposit and submits it. */
+function fillAndSubmit() {
+  fireEvent.change(screen.getByLabelText(m.deposit_account()), { target: { value: ACCOUNT } });
+  fireEvent.change(screen.getByLabelText(m.deposit_amount()), { target: { value: "10000" } });
+  fireEvent.click(submit());
+}
+
 function submitDeposit(
   amount: string,
   repositories: Repositories = apiRepositories,
@@ -132,5 +139,35 @@ describe("collective deposit", () => {
     // Submit comes back once A's deposit settles; A's own reset then only touches its unmounted form.
     await waitFor(() => expect(submit()).toBeEnabled());
     expect(screen.getByLabelText(m.deposit_account())).toHaveValue(OTHER_ACCOUNT);
+  });
+
+  it("retries an unconfirmed deposit with the same key after switching units and back", async () => {
+    queryClient.clear();
+    const keys: string[] = [];
+    let attempts = 0;
+    const repositories: Repositories = {
+      savings: {
+        listAccounts: () => Promise.resolve([]),
+        recordCollectiveDeposit: (_, key) => {
+          keys.push(key);
+          attempts += 1;
+          // The first answer is lost, as if the server committed it but the connection dropped.
+          return attempts === 1
+            ? Promise.reject(new Error("network"))
+            : Promise.resolve({ id: ACCOUNT, total: 10_000, count: 1 });
+        },
+      },
+    };
+    const { rerender } = render(page(repositories, UNIT_A));
+    fillAndSubmit();
+    await waitFor(() => expect(keys).toHaveLength(1));
+    await waitFor(() => expect(submit()).toBeEnabled());
+
+    rerender(page(repositories, UNIT_B));
+    rerender(page(repositories, UNIT_A));
+    fillAndSubmit();
+
+    await waitFor(() => expect(keys).toHaveLength(2));
+    expect(keys[1]).toBe(keys[0]);
   });
 });
