@@ -64,14 +64,17 @@ tables), and a reviewer can open every screen in demo mode at 1440, 1024, 768, 3
   browser memory, applies real mutations and resets on request; when it is false, no demo module shall be in the
   production bundle.
 - FR-011: When the same scenario file and seed are used, the demo generator shall produce the same records every run.
-- FR-012: When `pnpm db:seed` runs against a development or staging database, the system shall write the scenario's
+- FR-012: When `pnpm db:seed` runs against a local, development or staging database, the system shall write the scenario's
   foundations, units, school structure and people through each module's use cases.
-- FR-013: If `pnpm db:seed` runs with `APP_ENV` set to anything other than `development` or `staging`, including
-  unset, then the system shall refuse before the first write and exit non-zero.
+- FR-013: If `pnpm db:seed` runs with `APP_ENV` set to anything other than `local`, `development` or `staging` (the
+  values `kernel/config` accepts, minus `production`), including unset, then the system shall refuse before the first
+  write and exit non-zero. The seeder reads the variable itself, so the config default of `local` does not apply.
 - FR-014: If the target database's environment marker (the database-level setting `cendekia.environment`, set by the
   database owner when that environment's database is provisioned, never by the seeder, and read from the
   `pg_db_role_setting` catalog row for the current database so that a session-level value cannot stand in for it) is
   missing or differs from `APP_ENV`, then `pnpm db:seed` shall refuse before the first write and exit non-zero.
+- FR-015: When `pnpm db:seed` refuses, the system shall name the failed check and its fix: a permitted `APP_ENV` for
+  FR-013, and for FR-014 `pnpm db:mark` when the local database is unmarked, or the provisioning runbook otherwise.
 
 ## Business Rules
 
@@ -114,13 +117,14 @@ No new tables. The seeder writes existing tables only through module use cases i
 time, and is idempotent: a second run with the same scenario changes nothing.
 
 The environment marker of FR-014 is a database setting, not a row: `ALTER DATABASE cendekia SET cendekia.environment =
-'development'`, run as the database owner. `cendekia_app` does not own the database, so it can read the marker but not
+'local'` (or `development`, `staging`), run as the database owner. `cendekia_app` does not own the database, so it can read the marker but not
 change it. The seeder reads the stored value from `pg_db_role_setting` (database row, no role), not
 `current_setting()`, because a connection option such as `options=-c cendekia.environment=development` overrides the
 session value but not the catalog. ST-73.9 adds `pnpm db:mark`, which runs that `ALTER DATABASE` statement against the local
 `db` service; it is idempotent, so an existing `db-data` volume is marked without losing data. `pnpm db:up` and
 `pnpm db:reset` run it once the service is healthy, the `compose.yaml` header names it for anyone who starts the
-database with `docker compose` directly, and the seeder's refusal message names it as the fix. It also adds the one statement for staging to the provisioning runbook. The production
+database with `docker compose` directly, and the seeder names it when the local marker is missing (FR-015). It also
+adds the statement for the development and staging databases to the provisioning runbook. The production
 database is never marked, so the seeder can never pass FR-014 there.
 
 ## Behaviour
@@ -140,14 +144,14 @@ flowchart LR
 
 Assets: the production database, children's records in it, and the correctness of what a role sees.
 
-| Abuse or failure                                                | Control                                                                                                                                                  |
-| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Seeder pointed at production writes synthetic people among real | FR-013 allow-lists `development` and `staging`; FR-014 checks the database's own environment marker; both before the first write; AC-015, AC-018, AC-019 |
-| Demo adapter or scenario shipped in a production bundle         | Dynamic import behind `VITE_API_MOCK=true`; AC-012 inspects production chunks                                                                            |
-| Demo data mistaken for a real child                             | BR-001: generated names and identifiers that fail their real check digit                                                                                 |
-| Shell shows a module or action the unit or role may not use     | Navigation and actions derive only from `listUnitEntitlements` and `getMyAccess`; the API still refuses (0005, 0006); AC-006–AC-008                      |
-| A refused call reveals another unit's record                    | The web app shows 404 for another unit's record, never 403 (FR-006)                                                                                      |
-| Demo ledger diverges from ledger rules                          | BR-002 append-only demo ledger; AC-011, AC-017                                                                                                           |
+| Abuse or failure                                                | Control                                                                                                                                                           |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Seeder pointed at production writes synthetic people among real | FR-013 allow-lists `local`, `development` and `staging`; FR-014 checks the database's own environment marker; both before the first write; AC-015, AC-018, AC-019 |
+| Demo adapter or scenario shipped in a production bundle         | Dynamic import behind `VITE_API_MOCK=true`; AC-012 inspects production chunks                                                                                     |
+| Demo data mistaken for a real child                             | BR-001: generated names and identifiers that fail their real check digit                                                                                          |
+| Shell shows a module or action the unit or role may not use     | Navigation and actions derive only from `listUnitEntitlements` and `getMyAccess`; the API still refuses (0005, 0006); AC-006–AC-008                               |
+| A refused call reveals another unit's record                    | The web app shows 404 for another unit's record, never 403 (FR-006)                                                                                               |
+| Demo ledger diverges from ledger rules                          | BR-002 append-only demo ledger; AC-011, AC-017                                                                                                                    |
 
 ## Acceptance Criteria
 
@@ -232,10 +236,10 @@ Covers: FR-011, BR-001, BR-004
 Given the scenario and seed, when the generator runs twice, then both outputs are equal, every invariant of BR-004
 holds, and every generated national identifier fails the real check.
 
-### AC-014: C1 happy path: seed a development database
+### AC-014: C1 happy path: seed a local database
 
 Covers: FR-012
-Given an empty development database, when `pnpm db:seed` runs twice, then the scenario's units and people exist once.
+Given `APP_ENV=local` and an empty, marked local database, when `pnpm db:seed` runs twice, then the scenario's units and people exist once.
 
 ### AC-015: C2 validation: seeder refuses production
 
@@ -250,10 +254,10 @@ to write and writes nothing.
 
 ### AC-019: C2 validation: seeder refuses a mismatched database
 
-Covers: FR-014
-Given `APP_ENV=development` and a database whose environment marker is `production` or missing, including when the
-connection sets the session value `cendekia.environment=development`, when `pnpm db:seed` runs, then it exits non-zero
-and writes nothing.
+Covers: FR-014, FR-015
+Given `APP_ENV=local` and a database whose environment marker is `production` or missing, including when the
+connection sets the session value `cendekia.environment=local`, when `pnpm db:seed` runs, then it exits non-zero,
+writes nothing and names the fix (FR-015).
 
 ### AC-016: C12 usability: responsive screens
 
@@ -286,12 +290,13 @@ The issues this spec becomes, in build order. There is no contract story because
 - No flag: the parts have no behaviour of their own until a module screen uses them; the shell replaces the current
   frame in one story and is reverted by redeploying the previous image.
 - Demo mode exists only in builds with `VITE_API_MOCK=true` (local work and review previews).
-- The seeder runs in development and staging only (FR-013).
+- The seeder runs in local, development and staging only (FR-013).
 
 ## Open Questions
 
-- [NON-BLOCKING] 0. Setting the staging marker is an infra step and needs Fariz's approval. Default assumed: a runbook
-  statement run once by the database owner; until then the seeder refuses staging, which fails safe.
+- [NON-BLOCKING] 0. Marking the development and staging databases is an infra step and needs Fariz's approval.
+  Default assumed: a runbook statement run once by the database owner; until then the seeder refuses those
+  databases, which fails safe.
 - [NON-BLOCKING] 1. Initial JavaScript budget for the shell route. Default assumed: 200 KB gzipped, measured in CI
   from ST-73.11.
 - [NON-BLOCKING] 2. New dependencies for ST-73.7, ST-73.12 and ST-73.13 (ESLint with jsx-a11y and the shadcn rules,
@@ -313,3 +318,4 @@ The issues this spec becomes, in build order. There is no contract story because
 - 2026-12-12: FR-014 reads the marker from `pg_db_role_setting`, not the session; `pnpm db:up` marks existing local
   databases without a reset; AC-019 adds the session-override case.
 - 2026-12-12: `pnpm db:mark` marks the local database on every start path, including direct `docker compose`.
+- 2026-12-12: FR-013 allows `local` (the backend's local environment); FR-015 names the fix for each refusal.
