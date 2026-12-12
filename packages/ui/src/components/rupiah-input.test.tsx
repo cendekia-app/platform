@@ -55,6 +55,20 @@ describe("RupiahInput", () => {
     expect(input.selectionStart).toBe(4);
   });
 
+  it("removes the digit after a grouping dot on forward Delete, so the caret can pass the dot", () => {
+    render(<Amount />);
+    const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Jumlah setoran" });
+    fireEvent.change(input, { target: { value: "1250" } });
+    input.focus();
+    // Delete with the caret at 1|.250: the browser removes the dot and shows 1|250.
+    setNativeValue(input, "1250");
+    input.setSelectionRange(1, 1);
+    fireEvent.input(input, { inputType: "deleteContentForward" });
+    expect(input).toHaveValue("150");
+    expect(input.selectionStart).toBe(1);
+    expect(screen.getByLabelText("Tersimpan")).toHaveTextContent("150");
+  });
+
   it("keeps the last amount when the typed one is too large to hold exactly", () => {
     render(<Amount />);
     const input = screen.getByRole("textbox", { name: "Jumlah setoran" });

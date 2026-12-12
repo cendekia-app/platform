@@ -7,17 +7,19 @@ import { NumberInput } from "./number-input";
 
 function Copies({
   initial = 1,
+  min = 1,
   max,
   readOnly,
 }: {
   initial?: number;
+  min?: number;
   max?: number;
   readOnly?: boolean;
 }) {
   const [value, setValue] = useState(initial);
   return (
     <Field label="Jumlah salinan" hint="Paling banyak 5">
-      <NumberInput value={value} onValueChange={setValue} min={1} max={max} readOnly={readOnly} />
+      <NumberInput value={value} onValueChange={setValue} min={min} max={max} readOnly={readOnly} />
     </Field>
   );
 }
@@ -48,13 +50,36 @@ describe("NumberInput", () => {
     expect(input).toHaveValue("1");
   });
 
-  it("keeps only the digits that are typed and clamps them", () => {
+  it("keeps only the digits that are typed and clamps them when the field is left", () => {
     render(<Copies max={5} />);
     const input = screen.getByRole("spinbutton", { name: "Jumlah salinan" });
     fireEvent.change(input, { target: { value: "3a" } });
     expect(input).toHaveValue("3");
+    expect(input).toHaveAttribute("aria-valuenow", "3");
     fireEvent.change(input, { target: { value: "40" } });
+    expect(input).toHaveValue("40");
+    fireEvent.blur(input);
     expect(input).toHaveValue("5");
+  });
+
+  it("lets a count below the lowest be typed on the way to a valid one", () => {
+    render(<Copies initial={10} min={10} max={99} />);
+    const input = screen.getByRole("spinbutton", { name: "Jumlah salinan" });
+    fireEvent.change(input, { target: { value: "2" } });
+    expect(input).toHaveValue("2");
+    expect(input).toHaveAttribute("aria-valuenow", "10");
+    fireEvent.change(input, { target: { value: "25" } });
+    expect(input).toHaveAttribute("aria-valuenow", "25");
+    fireEvent.blur(input);
+    expect(input).toHaveValue("25");
+  });
+
+  it("commits a draft below the lowest as the lowest on Enter", () => {
+    render(<Copies initial={10} min={10} max={99} />);
+    const input = screen.getByRole("spinbutton", { name: "Jumlah salinan" });
+    fireEvent.change(input, { target: { value: "2" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(input).toHaveValue("10");
   });
 
   it("offers pointer buttons outside the tab order that stop at the limits", () => {
