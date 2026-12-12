@@ -6,17 +6,22 @@ import { Input } from "@cendekia/ui/components/input";
 import { Label } from "@cendekia/ui/components/label";
 import { PlusIcon } from "@phosphor-icons/react";
 import { useForm } from "@tanstack/react-form";
-import { useEffect, useId, useRef } from "react";
+import { useIsMutating } from "@tanstack/react-query";
+import { useId, useRef } from "react";
 import { toast } from "sonner";
 
-import { useActiveUnit } from "~/hooks";
-
-import { useCollectiveDeposit } from "../hooks/use-collective-deposit";
+import { collectiveDepositKey, useCollectiveDeposit } from "../hooks/use-collective-deposit";
 import { useSavingsAccounts } from "../hooks/use-savings-accounts";
 import { type DepositForm as DepositValues, depositFormSchema, emptyLine } from "../model/deposit";
 
+/**
+ * The collective deposit form for the active unit. The page mounts one instance per unit, so a switch starts a fresh
+ * form, and a deposit still pending for the previous unit only ever resets that unmounted instance.
+ */
 export function DepositForm() {
   const deposit = useCollectiveDeposit();
+  // Any collective deposit in flight, also one sent from the previous unit's form, blocks a second submission.
+  const depositing = useIsMutating({ mutationKey: collectiveDepositKey }) > 0;
   const accounts = useSavingsAccounts().data ?? [];
   const accountList = useId();
   const key = useRef(crypto.randomUUID());
@@ -35,15 +40,6 @@ export function DepositForm() {
       form.reset();
     },
   });
-
-  // Accounts belong to one unit: switching unit clears the lines picked for the previous one.
-  const [unit] = useActiveUnit();
-  const formUnit = useRef(unit);
-  useEffect(() => {
-    if (formUnit.current === unit) return;
-    formUnit.current = unit;
-    form.reset();
-  }, [unit, form]);
 
   return (
     <form
@@ -123,7 +119,7 @@ export function DepositForm() {
       </datalist>
       <form.Subscribe selector={(s) => s.isSubmitting}>
         {(submitting) => (
-          <Button type="submit" disabled={submitting} className="self-start">
+          <Button type="submit" disabled={submitting || depositing} className="self-start">
             {m.deposit_submit()}
           </Button>
         )}

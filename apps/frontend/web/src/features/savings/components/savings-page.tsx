@@ -8,10 +8,12 @@ import {
 } from "@cendekia/ui/components/card";
 
 import { FeatureBoundary } from "~/components/states/feature-boundary";
+import { useActiveUnit } from "~/hooks";
 
 import { DepositForm } from "./deposit-form";
 
 export function SavingsPage() {
+  const [unit] = useActiveUnit();
   return (
     <FeatureBoundary>
       <div className="flex flex-col gap-6">
@@ -25,7 +27,8 @@ export function SavingsPage() {
             <CardDescription>{m.deposit_card_description()}</CardDescription>
           </CardHeader>
           <CardContent>
-            <DepositForm />
+            {/* One form per unit: accounts belong to one unit, so a switch starts with empty lines. */}
+            <DepositForm key={unit ?? ""} />
           </CardContent>
         </Card>
       </div>

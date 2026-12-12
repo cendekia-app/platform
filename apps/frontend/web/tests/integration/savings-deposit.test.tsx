@@ -1,3 +1,4 @@
+import type { CollectiveDeposit } from "@cendekia/api-client/finance";
 import { m } from "@cendekia/i18n/messages";
 import { Toaster } from "@cendekia/ui/components/toaster";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -19,6 +20,9 @@ import { server } from "../../mocks/server";
 
 // Synthetic account id; the page is rendered with the app's real query client and toaster.
 const ACCOUNT = "0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69";
+const OTHER_ACCOUNT = "0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a70";
+const UNIT_A = "0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a01";
+const UNIT_B = "0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a02";
 
 function page(repositories: Repositories, unit: string | null = null) {
   return (
@@ -98,5 +102,35 @@ describe("collective deposit", () => {
 
     await waitFor(() => expect(suggested()).toEqual(ids(sd!.id)));
     expect(screen.getByLabelText(m.deposit_account())).toHaveValue("");
+  });
+
+  it("keeps submit disabled while the previous unit's deposit is pending, and its completion leaves the new form alone", async () => {
+    queryClient.clear();
+    let finish = (_: CollectiveDeposit) => {};
+    const pending = new Promise<CollectiveDeposit>((resolve) => (finish = resolve));
+    const repositories: Repositories = {
+      savings: {
+        listAccounts: () => Promise.resolve([]),
+        recordCollectiveDeposit: () => pending,
+      },
+    };
+    const { rerender } = render(page(repositories, UNIT_A));
+    fireEvent.change(screen.getByLabelText(m.deposit_account()), { target: { value: ACCOUNT } });
+    fireEvent.change(screen.getByLabelText(m.deposit_amount()), { target: { value: "10000" } });
+    const submit = () => screen.getByRole("button", { name: m.deposit_submit() });
+    fireEvent.click(submit());
+    await waitFor(() => expect(submit()).toBeDisabled());
+
+    rerender(page(repositories, UNIT_B));
+    const field = screen.getByLabelText(m.deposit_account());
+    expect(field).toHaveValue("");
+    expect(submit()).toBeDisabled();
+    fireEvent.change(field, { target: { value: OTHER_ACCOUNT } });
+
+    finish({ id: ACCOUNT, total: 10_000, count: 1 });
+
+    // Submit comes back once A's deposit settles; A's own reset then only touches its unmounted form.
+    await waitFor(() => expect(submit()).toBeEnabled());
+    expect(screen.getByLabelText(m.deposit_account())).toHaveValue(OTHER_ACCOUNT);
   });
 });
