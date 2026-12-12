@@ -136,7 +136,7 @@ change it. The seeder reads the stored value from `pg_db_role_setting` (database
 session value but not the catalog. ST-73.9 adds `pnpm db:mark`, which runs that `ALTER DATABASE` statement against the local
 `db` service; it is idempotent, so an existing `db-data` volume is marked without losing data. `pnpm db:up` and
 `pnpm db:reset` run it once the service is healthy, the `compose.yaml` header names it for anyone who starts the
-database with `docker compose` directly, and the seeder names it when the local marker is missing (FR-015). It also
+database with `docker compose` directly, and the seeder names it when an unmarked database is the Compose `db` service (FR-015). It also
 adds the statement for the development and staging databases to the provisioning runbook. The production
 database is never marked, so the seeder can never pass FR-014 there.
 
@@ -271,7 +271,8 @@ Covers: FR-014, FR-015
 Given `APP_ENV=local` and a database whose environment marker is `production` or missing, including when the
 connection sets the session value `cendekia.environment=local`, when `pnpm db:seed` runs, then it exits non-zero,
 writes nothing and names the fix (FR-015): for `production`, pointing the connection and `APP_ENV` at the intended
-database, never marking it; for a missing marker, confirming the connection, then `pnpm db:mark`.
+database, never marking it; for a missing marker, confirming the connection, then `pnpm db:mark` when the connection
+targets the Compose `db` service, or the owner's `ALTER DATABASE` statement for any other local server.
 
 ### AC-016: C12 usability: responsive screens
 
