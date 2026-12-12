@@ -525,3 +525,13 @@
   background-image: linear-gradient(90deg, var(--muted) 25%, var(--subtle) 37%, var(--muted) 63%);
   background-size: 400% 100%;
 }
+/* The status code on a status screen, set large in place of an icon: display weight, tight tracking, tabular, and
+   scaled with the viewport so a phone and a wide screen both read it first. */
+@utility text-status-code {
+  font-size: clamp(4.5rem, 3rem + 8vw, 7.5rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+  color: var(--foreground);
+}

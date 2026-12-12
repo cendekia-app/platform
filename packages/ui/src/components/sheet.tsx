@@ -6,7 +6,10 @@ import { useFocusReturn } from "../lib/focus-return";
 import { cn } from "../lib/utils";
 import { DialogOverlay } from "./dialog";
 
-/** A panel for a record's detail or a longer form: a drawer from the bottom below 768 px, from the right on wider screens. */
+/**
+ * A panel for a record's detail, a longer form or the navigation on smaller screens: a drawer from the bottom below
+ * 768 px, from the side on wider screens.
+ */
 export const Sheet = DialogPrimitive.Root;
 
 /** The control that opens a Sheet; use `asChild` with a Button. */
@@ -23,15 +26,21 @@ export {
 
 const sheetContentVariants = cva(
   [
-    "fixed inset-x-2 bottom-2 z-50 flex max-h-11/12 flex-col overflow-hidden rounded-2xl bg-popover text-popover-foreground shadow-overlay outline-none md:inset-y-2 md:right-2 md:left-auto md:max-h-none",
+    "fixed inset-x-2 bottom-2 z-50 flex max-h-11/12 flex-col overflow-hidden rounded-2xl bg-popover text-popover-foreground shadow-overlay outline-none md:inset-y-2 md:max-h-none",
     "ease-out-quint data-[state=closed]:animate-out data-[state=closed]:duration-100 data-[state=closed]:slide-out-to-bottom data-[state=open]:animate-in data-[state=open]:duration-300 data-[state=open]:slide-in-from-bottom",
-    "md:data-[state=closed]:fade-out-0 md:data-[state=closed]:slide-out-to-bottom-0 md:data-[state=closed]:slide-out-to-right-10 md:data-[state=open]:fade-in-0 md:data-[state=open]:slide-in-from-bottom-0 md:data-[state=open]:slide-in-from-right-10",
+    "md:data-[state=closed]:fade-out-0 md:data-[state=closed]:slide-out-to-bottom-0 md:data-[state=open]:fade-in-0 md:data-[state=open]:slide-in-from-bottom-0",
   ],
   {
     variants: {
       width: { md: "md:w-106", lg: "md:w-136" },
+      /** The edge it opens from on wider screens: the right for a record, the left for the navigation. */
+      side: {
+        end: "md:right-2 md:left-auto md:data-[state=closed]:slide-out-to-right-10 md:data-[state=open]:slide-in-from-right-10",
+        start:
+          "md:right-auto md:left-2 md:data-[state=closed]:slide-out-to-left-10 md:data-[state=open]:slide-in-from-left-10",
+      },
     },
-    defaultVariants: { width: "md" },
+    defaultVariants: { width: "md", side: "end" },
   },
 );
 
@@ -42,6 +51,7 @@ type SheetContentProps = ComponentProps<typeof DialogPrimitive.Content> &
 export function SheetContent({
   className,
   width,
+  side,
   onOpenAutoFocus,
   onCloseAutoFocus,
   ...props
@@ -52,7 +62,7 @@ export function SheetContent({
       <DialogOverlay />
       <DialogPrimitive.Content
         data-slot="sheet-content"
-        className={cn(sheetContentVariants({ width }), className)}
+        className={cn(sheetContentVariants({ width, side }), className)}
         onOpenAutoFocus={(event) => {
           focusReturn.onOpenAutoFocus();
           onOpenAutoFocus?.(event);
