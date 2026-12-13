@@ -386,6 +386,43 @@ describe("collective deposit", () => {
     expect(screen.getByLabelText(m.deposit_amount())).not.toHaveAttribute("readonly");
   });
 
+  it("keeps a restored form empty after its corrected lines are confirmed, so an unedited submit sends nothing", async () => {
+    queryClient.clear();
+    const call: { refuse?: (error: Error) => void } = {};
+    const sent: DepositForm[] = [];
+    const repositories: Repositories = {
+      ...apiRepositories,
+      savings: {
+        listAccounts: () => Promise.resolve([]),
+        recordCollectiveDeposit: (form) => {
+          sent.push(form);
+          if (sent.length > 1) return Promise.resolve({ id: "deposit-1", total: 5_000, count: 1 });
+          return new Promise((_, reject) => {
+            call.refuse = reject;
+          });
+        },
+      },
+    };
+    const { rerender } = render(page(repositories, UNIT_A));
+    fillAndSubmit();
+    await waitFor(() => expect(call.refuse).toBeDefined());
+    // A new form opens on the lines in flight, then their first attempt is refused and they are corrected.
+    rerender(page(repositories, UNIT_B));
+    rerender(page(repositories, UNIT_A));
+    call.refuse?.(new ApiError(422, "Nominal terlalu besar"));
+    await screen.findByText("Nominal terlalu besar");
+    fireEvent.change(screen.getByLabelText(m.deposit_amount()), { target: { value: "5000" } });
+    fireEvent.click(submit());
+    await waitFor(() => expect(screen.getByLabelText(m.deposit_account())).toHaveValue(""));
+
+    rerender(page(repositories, UNIT_A));
+    expect(screen.getByLabelText(m.deposit_account())).toHaveValue("");
+    expect(screen.getByLabelText(m.deposit_amount())).toHaveValue("");
+    fireEvent.click(submit());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(sent).toHaveLength(2);
+  });
+
   it("releases the key of a refused deposit and sends the corrected lines under a new one", async () => {
     queryClient.clear();
     const sent: { key: string; form: DepositForm }[] = [];

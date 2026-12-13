@@ -63,12 +63,14 @@ export function DepositForm({ unit, pending }: { unit: string | null; pending: P
 
   // A confirmation since this form opened clears it when it still holds the confirmed lines, also after the person
   // touched them: sending them again would need a new key and record the deposit twice. Lines changed into another
-  // deposit are kept.
+  // deposit are kept. The form keeps its defaults through the reset, so a later render, which passes the same
+  // defaults, never puts lines back that were corrected and then recorded.
   const seen = useRef(settled);
   useEffect(() => {
     if (!settled || settled === seen.current) return;
     seen.current = settled;
-    if (sameLines(form.state.values.lines, settled.lines)) form.reset({ lines: [emptyLine] });
+    if (sameLines(form.state.values.lines, settled.lines))
+      form.reset({ lines: [emptyLine] }, { keepDefaultValues: true });
   }, [settled, form]);
 
   return (
