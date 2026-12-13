@@ -24,7 +24,7 @@ export type Workspace = {
  * A plan on trial: its name as sold ("Pembelajaran"), the system it brings, the last day of the trial (ISO date) and
  * how much of it has passed.
  */
-export type Trial = { plan: string; system: SystemKey; until: string; elapsed: number };
+type Trial = { plan: string; system: SystemKey; until: string; elapsed: number };
 
 /** What a notice is about, which picks its glyph. */
 export type NoticeKind = "money" | "alert" | "academic" | "people" | "calendar" | "message";
