@@ -1,6 +1,6 @@
 import { m } from "@cendekia/i18n/messages";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
 import { apiRepositories, type Repositories } from "~/api/repositories";
 
@@ -297,6 +297,47 @@ describe("AppShell", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: m.shell_send() }));
     expect(await screen.findByText(m.shell_assistant_unknown())).toBeInTheDocument();
+  });
+
+  it("keeps the assistant's conversation and draft when the window crosses 1280 px", async () => {
+    // A window whose width the test sets; the shell follows it through matchMedia.
+    const wide = { matches: false, listeners: new Set<() => void>() };
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      get matches() {
+        return query.includes("1280") ? wide.matches : false;
+      },
+      addEventListener: (_: string, listener: () => void) => wide.listeners.add(listener),
+      removeEventListener: (_: string, listener: () => void) => wide.listeners.delete(listener),
+    }));
+    const resize = (matches: boolean) =>
+      act(() => {
+        wide.matches = matches;
+        for (const listener of wide.listeners) listener();
+      });
+    const repos = repositories();
+    repos.shell = {
+      ...repos.shell,
+      getAssistant: () =>
+        Promise.resolve({
+          suggestions: [{ prompt: "Apa kabar sekolah?", answer: "Semua lancar." }],
+        }),
+    };
+    renderApp("/", repos);
+    fireEvent.click(await screen.findByRole("button", { name: m.shell_assistant() }));
+    fireEvent.click(await screen.findByRole("button", { name: "Apa kabar sekolah?" }));
+    fireEvent.change(await screen.findByLabelText(m.shell_assistant_message()), {
+      target: { value: "Berapa saldo kas?" },
+    });
+
+    resize(true);
+    expect(await screen.findByRole("complementary", { name: m.shell_assistant() })).toBeVisible();
+    expect(await screen.findByText("Semua lancar.")).toBeInTheDocument();
+    expect(screen.getByLabelText(m.shell_assistant_message())).toHaveValue("Berapa saldo kas?");
+
+    resize(false);
+    expect(await screen.findByText("Semua lancar.")).toBeInTheDocument();
+    expect(screen.getByLabelText(m.shell_assistant_message())).toHaveValue("Berapa saldo kas?");
+    vi.unstubAllGlobals();
   });
 
   it("shows the foundation's trial with its modules", async () => {

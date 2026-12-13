@@ -10,7 +10,13 @@ type State = { failed: boolean };
  * Each feature gets its own boundary, so an error in one feature does not take
  * down the whole app. The error is reported with its component stack.
  */
-export class FeatureBoundary extends Component<{ children: ReactNode }, State> {
+export class FeatureBoundary extends Component<
+  {
+    children: ReactNode;
+    /** Runs before the retry renders the children again, to reload what failed. */ onRetry?: () => void;
+  },
+  State
+> {
   override state: State = { failed: false };
 
   static getDerivedStateFromError(): State {
@@ -22,7 +28,15 @@ export class FeatureBoundary extends Component<{ children: ReactNode }, State> {
   }
 
   override render() {
-    if (this.state.failed) return <ErrorState onRetry={() => this.setState({ failed: false })} />;
+    if (this.state.failed)
+      return (
+        <ErrorState
+          onRetry={() => {
+            this.props.onRetry?.();
+            this.setState({ failed: false });
+          }}
+        />
+      );
     return this.props.children;
   }
 }

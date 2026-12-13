@@ -1,16 +1,14 @@
 import { m } from "@cendekia/i18n/messages";
 import { Sheet, SheetContent, SheetTitle } from "@cendekia/ui/components/sheet";
-import { lazy, type ReactNode, Suspense } from "react";
+import type { ReactNode } from "react";
 
+import { useConversation } from "../hooks/use-conversation";
 import { useMediaQuery } from "../hooks/use-media-query";
 import { ShellProvider, useShell } from "../hooks/use-shell";
+import { AssistantSlot } from "./assistant-slot";
 import { RouteGate } from "./route-gate";
 import { ShellSidebar } from "./shell-sidebar";
 import { SiteHeader } from "./site-header";
-
-const AssistantPanel = lazy(() =>
-  import("./assistant-panel").then((module) => ({ default: module.AssistantPanel })),
-);
 
 const mainId = "main-content";
 
@@ -30,11 +28,10 @@ export function AppShell({ children }: { children: ReactNode }) {
 function ShellFrame({ children }: { children: ReactNode }) {
   const { sidebar, assistantOpen, setAssistantOpen } = useShell();
   const wide = useMediaQuery("(min-width: 1280px)");
-  const close = () => setAssistantOpen(false);
+  // The conversation lives here, above both places the panel can sit, so crossing 1280 px keeps it.
+  const conversation = useConversation();
   const panel = (
-    <Suspense fallback={null}>
-      <AssistantPanel onClose={close} />
-    </Suspense>
+    <AssistantSlot onClose={() => setAssistantOpen(false)} conversation={conversation} />
   );
 
   return (

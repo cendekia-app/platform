@@ -3,39 +3,37 @@ import { Button } from "@cendekia/ui/components/button";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@cendekia/ui/components/menu";
 import { ArrowUpIcon, ChatCircleIcon, DotsThreeIcon, XIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
-import { type KeyboardEvent, type RefObject, useId, useRef, useState } from "react";
+import { type KeyboardEvent, type RefObject, useId, useRef } from "react";
 
 import { useRepositories } from "~/providers/repositories";
 
+import type { Conversation } from "../hooks/use-conversation";
 import { shellQueryKey } from "../hooks/use-shell";
 import { assistantReply } from "../model/assistant-reply";
-
-/** One exchange: the person's question and Kia's answer. */
-type Turn = { id: number; question: string; answer: string };
 
 /**
  * The assistant panel, Kia inside, as in the prototype: the title and its menu, plain suggestions to start from, the
  * person's turn in a grey bubble and Kia's answer as plain text, and the composer at the bottom. Answers come from the
- * adapter's script; a question the script cannot answer gets an honest "not yet".
+ * adapter's script; a question the script cannot answer gets an honest "not yet". The conversation is held by the
+ * shell, so it outlives this panel when the panel moves between the column and the sheet.
  */
-export function AssistantPanel({ onClose }: { onClose: () => void }) {
+export function AssistantPanel(props: { onClose: () => void; conversation: Conversation }) {
+  const { onClose, conversation } = props;
+  const { turns, draft, setDraft } = conversation;
   const { shell } = useRepositories();
   const script = useQuery({
     queryKey: [...shellQueryKey, "assistant"],
     queryFn: () => shell.getAssistant(),
   });
-  const [turns, setTurns] = useState<Turn[]>([]);
-  const [draft, setDraft] = useState("");
   const input = useRef<HTMLTextAreaElement>(null);
   const suggestions = script.data?.suggestions ?? [];
 
   const send = (question: string) => {
     const text = question.trim();
     if (!text) return;
-    setDraft("");
     const answer =
       (script.data && assistantReply(script.data, text)) ?? m.shell_assistant_unknown();
-    setTurns((t) => [...t, { id: t.length, question: text, answer }]);
+    conversation.add(text, answer);
   };
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -44,8 +42,7 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
     }
   };
   const restart = () => {
-    setTurns([]);
-    setDraft("");
+    conversation.restart();
     input.current?.focus();
   };
 
