@@ -42,7 +42,7 @@ export function useFieldControl<P extends ControlAria>(props: P): P {
   const claim = field?.claim;
   const ownId = props.id;
   useEffect(() => {
-    if (!claim || ownId === undefined) return;
+    if (!claim || ownId === undefined) return undefined;
     claim(ownId);
     return () => claim(undefined);
   }, [claim, ownId]);
