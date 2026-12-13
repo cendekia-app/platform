@@ -24,6 +24,13 @@ const pagesBeforeTheShell: NavigationContext = {
  */
 export const shellApi: ShellRepository = {
   getWorkspace: () =>
-    Promise.resolve({ foundation: null, units: [], acrossUnits: false, person: null }),
+    Promise.resolve({ foundation: null, units: [], acrossUnits: false, person: null, trial: null }),
   getContext: () => Promise.resolve(pagesBeforeTheShell),
+  // Notices and the assistant have no operation yet: the bell is empty and the assistant offers nothing to start from.
+  getNotices: () => Promise.resolve([]),
+  markNoticesRead: () => Promise.resolve(),
+  getAssistant: () => Promise.resolve({ suggestions: [] }),
+  getCounts: () => Promise.resolve({}),
+  // No operation delivers a proposal or an access request yet, so locked systems offer none.
+  requestSystem: null,
 };

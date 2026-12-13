@@ -20,3 +20,12 @@ export function scopeOf(workspace: Workspace, unitId: string | null): Scope | nu
 export function unitOf(scope: Scope): string | null {
   return scope.kind === "unit" ? scope.unit.id : null;
 }
+
+/**
+ * The foundation's name as people say it in the header: without the "Yayasan" or "Yayasan Pendidikan" prefix, so
+ * "Yayasan Pendidikan Bina Bangsa" reads "Bina Bangsa". A name that is only the prefix is kept whole.
+ */
+export function foundationShort(name: string): string {
+  const short = name.replace(/^yayasan(\s+pendidikan)?\s+/i, "").trim();
+  return short || name;
+}

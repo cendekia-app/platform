@@ -2,7 +2,7 @@ import type { Feature, Lens } from "./catalogue";
 import type { EntitlementState } from "./entitlements";
 
 /** The built-in roles (spec 0005 FR-001). */
-type RoleKey =
+export type RoleKey =
   | "operator"
   | "treasurer"
   | "teller"

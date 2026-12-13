@@ -1,7 +1,7 @@
 import { HouseIcon } from "@phosphor-icons/react";
 import { describe, expect, it } from "vitest";
 
-import { searchFeatures } from "./feature-search";
+import { matchesQuery, searchFeatures } from "./feature-search";
 import type { RoutedNavSystem } from "./routed-navigation";
 
 const item = (route: string, label: string) => ({
@@ -41,5 +41,16 @@ describe("searchFeatures", () => {
     expect(searchFeatures(nav, "peserta")).toEqual([
       { route: "/c", label: "Peserta Didik", icon: HouseIcon, system: "Data Induk" },
     ]);
+  });
+});
+
+describe("matchesQuery", () => {
+  it.each([
+    ["Asisten AI", "", true],
+    ["Asisten AI", "asis", true],
+    ["Mode gelap", "GELAP mode", true],
+    ["Mode gelap", "terang", false],
+  ])("%s for %j is %s", (text, query, matches) => {
+    expect(matchesQuery(text, query)).toBe(matches);
   });
 });

@@ -13,6 +13,15 @@ export type FeatureMatch<R extends string> = {
 const fold = (text: string) =>
   text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("id-ID").trim();
 
+/** Whether `text` holds every word of `query`, case and accents ignored; an empty query matches everything. */
+export function matchesQuery(text: string, query: string): boolean {
+  const folded = fold(text);
+  return fold(query)
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((word) => folded.includes(word));
+}
+
 /**
  * The pages a person may open whose label or system holds every word of `query`, case and accents ignored, in
  * navigation order. An empty query lists every page.
@@ -21,7 +30,6 @@ export function searchFeatures<R extends string>(
   navigation: readonly RoutedNavSystem<R>[],
   query: string,
 ): FeatureMatch<R>[] {
-  const words = fold(query).split(/\s+/).filter(Boolean);
   return navigation
     .flatMap((system) =>
       system.groups.flatMap((group) =>
@@ -33,8 +41,5 @@ export function searchFeatures<R extends string>(
         })),
       ),
     )
-    .filter((match) => {
-      const text = fold(`${match.label} ${match.system}`);
-      return words.every((word) => text.includes(word));
-    });
+    .filter((match) => matchesQuery(`${match.label} ${match.system}`, query));
 }

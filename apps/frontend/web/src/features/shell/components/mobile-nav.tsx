@@ -1,9 +1,9 @@
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@cendekia/ui/components/sheet";
-import { ListIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 
+import { Bars3Mini } from "./heroicons";
 import { ShellSidebar } from "./shell-sidebar";
 
 /** Below 1024 px the sidebar opens as a sheet from the menu button and closes when a page is picked. */
@@ -13,7 +13,7 @@ export function MobileNav() {
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
         <Button variant="ghost" size="icon" className="lg:hidden" aria-label={m.shell_open_menu()}>
-          <ListIcon aria-hidden />
+          <Bars3Mini />
         </Button>
       </SheetTrigger>
       <SheetContent

@@ -69,7 +69,10 @@ describe("app shell", () => {
     const workspace = screen.getByRole("navigation", { name: m.shell_workspace() });
 
     fireEvent.keyDown(unitMenu, { key: "Enter" });
-    fireEvent.click(screen.getByRole("menuitemradio", { name: "SD Bina Bangsa" }));
+    const sdChoice = screen.getByRole("menuitemradio", { name: "SD Bina Bangsa" });
+    // The unit names the row; its level and pupil count only describe it.
+    expect(sdChoice).toHaveAccessibleDescription(/^SD\s*\d+ murid$/);
+    fireEvent.click(sdChoice);
 
     const sd = unitId(store, "sd");
     await waitFor(() => expect(listAccounts).toHaveBeenLastCalledWith(sd));

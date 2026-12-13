@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Workspace } from "./shell-repository";
-import { scopeOf, unitOf } from "./workspace-scope";
+import { foundationShort, scopeOf, unitOf } from "./workspace-scope";
 
 const tk = { id: "unit-tk", name: "TK Contoh" };
 const sd = { id: "unit-sd", name: "SD Contoh" };
@@ -10,6 +10,7 @@ const foundationAdmin: Workspace = {
   units: [tk, sd],
   acrossUnits: true,
   person: null,
+  trial: null,
 };
 const treasurer: Workspace = { ...foundationAdmin, units: [sd], acrossUnits: false };
 const standalone: Workspace = { ...foundationAdmin, foundation: null };
@@ -32,5 +33,17 @@ describe("unitOf", () => {
   it("sends no unit for the foundation overview and the unit's id otherwise", () => {
     expect(unitOf({ kind: "foundation" })).toBeNull();
     expect(unitOf({ kind: "unit", unit: sd })).toBe("unit-sd");
+  });
+});
+
+describe("foundationShort", () => {
+  it.each([
+    ["Yayasan Pendidikan Bina Bangsa", "Bina Bangsa"],
+    ["Yayasan Al Hikmah", "Al Hikmah"],
+    ["yayasan  pendidikan  Nusantara", "Nusantara"],
+    ["Perkumpulan Sekolah Kita", "Perkumpulan Sekolah Kita"],
+    ["Yayasan", "Yayasan"],
+  ])("%s reads %s", (name, short) => {
+    expect(foundationShort(name)).toBe(short);
   });
 });

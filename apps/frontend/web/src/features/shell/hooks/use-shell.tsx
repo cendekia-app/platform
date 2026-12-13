@@ -1,15 +1,26 @@
 import { configureApi } from "@cendekia/api-client";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type RegisteredRouter, useRouter } from "@tanstack/react-router";
-import { createContext, type ReactNode, use, useCallback, useEffect, useMemo } from "react";
+import {
+  createContext,
+  type ReactNode,
+  use,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 
 import { useActiveUnit } from "~/hooks";
 import { useRepositories } from "~/providers/repositories";
 
+import type { SystemKey } from "../model/catalogue";
+import { type LockReason, lockedSystems } from "../model/locked-systems";
 import { navigationFor } from "../model/navigation";
 import { keepRouted } from "../model/routed-navigation";
 import { heldByUnit } from "../model/unit-queries";
 import { scopeOf, unitOf } from "../model/workspace-scope";
+import { useSidebarCollapsed } from "./use-sidebar-collapsed";
 import { useTheme } from "./use-theme";
 
 /** A path the router has a page for. */
@@ -23,6 +34,8 @@ function useShellState() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const theme = useTheme();
+  const sidebar = useSidebarCollapsed();
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const [unitParam, setUnitParam] = useActiveUnit();
 
   const workspace = useQuery({
@@ -48,10 +61,29 @@ function useShellState() {
     enabled: workspace.isSuccess,
   });
   const routes = useMemo(() => new Set(Object.keys(router.routesByPath) as ShellRoute[]), [router]);
-  const navigation = useMemo(
-    () => (context.data ? keepRouted(navigationFor(context.data), routes) : undefined),
-    [context.data, routes],
-  );
+  const { navigation, locked } = useMemo(() => {
+    if (!context.data) return { navigation: undefined, locked: [] };
+    const listed = navigationFor(context.data);
+    const open = keepRouted(listed, routes);
+    return { navigation: open, locked: lockedSystems(context.data.entitlements, listed, open) };
+  }, [context.data, routes]);
+
+  const notices = useQuery({
+    queryKey: [...shellQueryKey, "notices", unit],
+    queryFn: () => shell.getNotices(unit),
+    enabled: workspace.isSuccess,
+  });
+  const markRead = useMutation({
+    mutationFn: () => shell.markNoticesRead(unit),
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: [...shellQueryKey, "notices", unit] }),
+  });
+  const { mutate: markNoticesRead } = markRead;
+  const counts = useQuery({
+    queryKey: [...shellQueryKey, "counts", unit],
+    queryFn: () => shell.getCounts(unit),
+    enabled: workspace.isSuccess,
+  });
 
   const { refetch: refetchWorkspace } = workspace;
   const { refetch: refetchContext } = context;
@@ -75,6 +107,12 @@ function useShellState() {
     },
     [unit, queryClient, setUnitParam],
   );
+  const { requestSystem: deliver } = shell;
+  const requestSystem = useMemo(
+    () =>
+      deliver ? (system: SystemKey, reason: LockReason) => deliver(unit, system, reason) : null,
+    [deliver, unit],
+  );
   const loading = workspace.isPending || context.isPending;
   const failed = workspaceFailed || context.isError;
 
@@ -85,6 +123,18 @@ function useShellState() {
       scope,
       context: context.data,
       navigation,
+      /** Every catalogue system the person cannot open, shown in the rail with a lock. */
+      locked,
+      /** The notification bell's notices for the scope in use; empty until they load. */
+      notices: notices.data ?? [],
+      markNoticesRead,
+      /** The work waiting behind each sidebar page. */
+      counts: counts.data ?? {},
+      /** Sends a locked system's proposal or access request for the scope in use; null when nothing can deliver it. */
+      requestSystem,
+      sidebar,
+      assistantOpen,
+      setAssistantOpen,
       /** True while the workspace or the navigation loads; nothing module-bound renders before it settles. */
       loading,
       failed,
@@ -92,7 +142,24 @@ function useShellState() {
       /** Switches to one unit, or to the foundation overview (null). */
       switchTo,
     }),
-    [theme, workspace.data, scope, context.data, navigation, loading, failed, retry, switchTo],
+    [
+      theme,
+      workspace.data,
+      scope,
+      context.data,
+      navigation,
+      locked,
+      notices.data,
+      markNoticesRead,
+      counts.data,
+      requestSystem,
+      sidebar,
+      assistantOpen,
+      loading,
+      failed,
+      retry,
+      switchTo,
+    ],
   );
 }
 
@@ -106,7 +173,7 @@ export function ShellProvider({ children }: { children: ReactNode }) {
   return <ShellContext value={shell}>{children}</ShellContext>;
 }
 
-/** The workspace, its scope, the navigation and the theme, for the parts of the shell. */
+/** The workspace, its scope, the navigation, the notices and the shell's own state, for the parts of the shell. */
 export function useShell(): Shell {
   const shell = use(ShellContext);
   if (!shell) throw new Error("useShell needs a ShellProvider");

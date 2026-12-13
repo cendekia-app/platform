@@ -8,13 +8,13 @@ import {
   MenuRadioItem,
   MenuTrigger,
 } from "@cendekia/ui/components/menu";
-import { CaretUpDownIcon } from "@phosphor-icons/react";
 import { parseAsString, useQueryState } from "nuqs";
 
 import { useCurrentRoute } from "../hooks/use-current-route";
 import { useShell } from "../hooks/use-shell";
 import { lensLabel } from "../model/catalogue";
 import { pageLens } from "../model/page-lens";
+import { ChevronUpDownMini } from "./heroicons";
 
 /**
  * The lens switcher (spec 0031 FR-007): shown only when the person has more than one lens on the page in view
@@ -40,7 +40,7 @@ export function LensSwitcher() {
           aria-label={m.shell_lens_current({ lens: lensLabel[lens]() })}
         >
           {lensLabel[lens]()}
-          <CaretUpDownIcon aria-hidden />
+          <ChevronUpDownMini />
         </Button>
       </MenuTrigger>
       <MenuContent>

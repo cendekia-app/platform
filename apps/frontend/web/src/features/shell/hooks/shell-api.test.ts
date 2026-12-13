@@ -15,7 +15,12 @@ describe("shellApi", () => {
       units: [],
       acrossUnits: false,
       person: null,
+      trial: null,
     });
+  });
+
+  it("offers no request for a locked system, since nothing can deliver it yet", () => {
+    expect(shellApi.requestSystem).toBeNull();
   });
 
   it("opens only the pages the app had before the shell, and leaves the rest to the real context", async () => {

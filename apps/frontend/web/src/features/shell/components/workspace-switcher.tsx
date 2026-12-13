@@ -7,79 +7,213 @@ import {
   MenuRadioItem,
   MenuTrigger,
 } from "@cendekia/ui/components/menu";
-import { BankIcon, BuildingsIcon, CaretUpDownIcon, type Icon } from "@phosphor-icons/react";
+import { cn } from "@cendekia/ui/lib/utils";
+import { type ReactNode, useId } from "react";
 
 import { useShell } from "../hooks/use-shell";
+import type { WorkspaceUnit } from "../model/shell-repository";
+import { foundationShort } from "../model/workspace-scope";
+import { FactTags } from "./fact-tags";
+import {
+  AcademicCapOutline,
+  BuildingLibraryOutline,
+  CheckMini,
+  ChevronUpDownMini,
+  type Glyph,
+  Squares2X2Micro,
+} from "./heroicons";
 
 /** The radio value of the foundation overview; every unit uses its id. */
 const overview = "";
 
+const trigger =
+  "group flex h-8 min-w-0 items-center gap-2 rounded-md px-1.5 text-sm outline-none transition-colors hover:bg-canvas-hover focus-visible:outline-2 focus-visible:outline-ring data-[state=open]:bg-canvas-hover";
+
+/** Choice rows: a tile on the left and the check on the right, as in the prototype; the radio dot is not drawn. */
+const choiceRow = "h-14 gap-3 pl-2 pointer-fine:h-12 [&>span:first-child]:hidden";
+
 /**
- * The workspace scope at the top left (spec 0031 FR-008): the yayasan, then the lembaga in use. Someone who may open
- * more than one picks the foundation overview or a unit from the menu; the switch happens in place.
+ * The workspace as one line in the top bar (spec 0031 FR-008): yayasan / lembaga. Someone who acts across units
+ * opens the foundation overview from the yayasan and picks a unit from the lembaga's menu; the switch happens in
+ * place. Anyone else reads the yayasan as a plain label and sees only their own unit.
  */
 export function WorkspaceSwitcher() {
   const { workspace, scope, switchTo } = useShell();
   if (!workspace || !scope) return null;
-  const { foundation } = workspace;
-  const choices = [
-    ...(workspace.acrossUnits && foundation ? [{ id: overview, name: m.shell_all_units() }] : []),
-    ...workspace.units,
-  ];
+  const { foundation, units, acrossUnits } = workspace;
   const current = scope.kind === "unit" ? scope.unit.id : overview;
-  const name = choices.find((c) => c.id === current)?.name ?? "";
-  const label = (
+  const atOverview = current === overview;
+  const unit = scope.kind === "unit" ? scope.unit : null;
+  const pick = (id: string) => void switchTo(id || null);
+
+  const unitLabel = (
     <>
-      <Tile icon={current === overview ? BankIcon : BuildingsIcon} />
-      <span className="truncate font-medium">{name}</span>
+      <OrgTile icon={unit ? AcademicCapOutline : Squares2X2Micro} size="xs" />
+      <span className="truncate font-medium">{unit?.name ?? m.shell_all_units()}</span>
     </>
   );
 
+  if (!foundation)
+    return (
+      <nav aria-label={m.shell_workspace()} className="flex min-w-0 items-center">
+        <span className="flex h-8 min-w-0 items-center gap-2 px-1.5 text-sm">{unitLabel}</span>
+      </nav>
+    );
+
+  const short = foundationShort(foundation);
   return (
-    <nav aria-label={m.shell_workspace()} className="flex min-w-0 items-center text-sm">
-      {foundation && (
-        <span className="hidden min-w-0 items-center gap-1 text-muted-foreground md:flex">
-          <span className="max-w-60 truncate px-1.5">{foundation}</span>
-          <span aria-hidden className="text-lg font-light text-faint-foreground">
-            /
-          </span>
-        </span>
-      )}
-      {choices.length < 2 ? (
-        <span className="flex h-8 min-w-0 items-center gap-2 px-1.5">{label}</span>
+    <nav aria-label={m.shell_workspace()} className="flex min-w-0 items-center">
+      <FoundationChip
+        name={foundation}
+        short={short}
+        switchable={acrossUnits}
+        current={atOverview}
+        onOpen={() => pick(overview)}
+      />
+
+      <span
+        className="hidden px-0.5 text-lg font-light text-faint-foreground sm:block lg:hidden xl:block"
+        aria-hidden
+      >
+        /
+      </span>
+
+      {units.length + (acrossUnits ? 1 : 0) < 2 ? (
+        <span className="flex h-8 min-w-0 items-center gap-2 px-1.5 text-sm">{unitLabel}</span>
       ) : (
-        <Menu>
-          <MenuTrigger asChild>
-            <button
-              type="button"
-              aria-label={m.shell_pick_unit_current({ unit: name })}
-              className="group flex h-8 min-w-0 items-center gap-2 rounded-sm px-1.5 transition-control outline-none hover:bg-canvas-hover focus-visible:outline-2 focus-visible:outline-ring data-[state=open]:bg-canvas-hover"
-            >
-              {label}
-              <CaretUpDownIcon className="size-3.5 shrink-0 text-faint-foreground" aria-hidden />
-            </button>
-          </MenuTrigger>
-          <MenuContent className="w-72">
-            {foundation && <MenuLabel>{m.shell_units_of({ foundation })}</MenuLabel>}
-            <MenuRadioGroup value={current} onValueChange={(id) => void switchTo(id || null)}>
-              {choices.map((choice) => (
-                <MenuRadioItem key={choice.id} value={choice.id}>
-                  <span className="truncate">{choice.name}</span>
-                </MenuRadioItem>
-              ))}
-            </MenuRadioGroup>
-          </MenuContent>
-        </Menu>
+        <UnitMenu
+          label={unitLabel}
+          unitName={unit?.name ?? m.shell_all_units()}
+          short={short}
+          units={units}
+          withOverview={acrossUnits}
+          current={current}
+          onPick={pick}
+        />
       )}
     </nav>
   );
 }
 
-/** A neutral raised tile for the foundation or a unit; DESIGN.md keeps icon tiles uncoloured. */
-function Tile({ icon: Glyph }: { icon: Icon }) {
+/** The lembaga in use, opening a menu of the overview (for someone who acts across units) and every unit. */
+function UnitMenu(props: {
+  label: ReactNode;
+  unitName: string;
+  short: string;
+  units: readonly WorkspaceUnit[];
+  withOverview: boolean;
+  current: string;
+  onPick: (id: string) => void;
+}) {
+  const { label, unitName, short, units, withOverview, current, onPick } = props;
   return (
-    <span className="grid size-6 shrink-0 place-items-center rounded-xs bg-card text-foreground shadow-raised">
-      <Glyph className="size-3.5" aria-hidden />
+    <Menu>
+      <MenuTrigger asChild>
+        <button
+          type="button"
+          className={trigger}
+          aria-label={m.shell_pick_unit_current({ unit: unitName })}
+        >
+          {label}
+          <ChevronUpDownMini className="size-3.5 shrink-0 text-faint-foreground group-hover:text-muted-foreground" />
+        </button>
+      </MenuTrigger>
+      <MenuContent className="w-72">
+        <MenuLabel>{m.shell_units_of({ foundation: short })}</MenuLabel>
+        <MenuRadioGroup value={current} onValueChange={onPick}>
+          {withOverview && (
+            <MenuRadioItem value={overview} className={choiceRow}>
+              <OrgTile icon={Squares2X2Micro} size="md" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">{m.shell_all_units()}</span>
+                <span className="block truncate text-xs text-muted-foreground">
+                  {m.shell_foundation_summary()}
+                </span>
+              </span>
+              {current === overview && <CheckMini className="size-4" />}
+            </MenuRadioItem>
+          )}
+          {units.map((u) => (
+            <UnitChoice key={u.id} unit={u} chosen={u.id === current} />
+          ))}
+        </MenuRadioGroup>
+      </MenuContent>
+    </Menu>
+  );
+}
+
+/**
+ * One unit to switch to, named by the unit alone; its level and pupil count describe it, so a screen reader reads
+ * "SD Bina Bangsa" first and the facts after.
+ */
+function UnitChoice({ unit, chosen }: { unit: WorkspaceUnit; chosen: boolean }) {
+  const id = useId();
+  const students =
+    unit.students === undefined ? undefined : m.shell_student_count({ count: unit.students });
+  return (
+    <MenuRadioItem
+      value={unit.id}
+      className={choiceRow}
+      aria-labelledby={`${id}-name`}
+      aria-describedby={`${id}-facts`}
+    >
+      <OrgTile icon={AcademicCapOutline} size="md" />
+      <span className="min-w-0 flex-1">
+        <span id={`${id}-name`} className="block truncate font-medium">
+          {unit.name}
+        </span>
+        <span id={`${id}-facts`} className="block">
+          <FactTags items={[unit.level, students]} />
+        </span>
+      </span>
+      {chosen && <CheckMini className="size-4" />}
+    </MenuRadioItem>
+  );
+}
+
+/** The yayasan: a way to its overview for someone who acts across units, otherwise a plain label. */
+function FoundationChip(props: {
+  name: string;
+  short: string;
+  switchable: boolean;
+  current: boolean;
+  onOpen: () => void;
+}) {
+  const { name, short, switchable, current, onOpen } = props;
+  return switchable ? (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-current={current ? "page" : undefined}
+      aria-label={m.shell_summary_of({ foundation: name })}
+      className={cn(
+        trigger,
+        "hidden shrink-0 sm:flex lg:hidden xl:flex",
+        !current && "text-muted-foreground",
+      )}
+    >
+      <OrgTile icon={BuildingLibraryOutline} size="xs" />
+      <span className="truncate font-medium">{short}</span>
+    </button>
+  ) : (
+    <span className="hidden h-8 shrink-0 items-center gap-2 px-1.5 text-sm text-muted-foreground sm:flex">
+      <OrgTile icon={BuildingLibraryOutline} size="xs" />
+      <span className="truncate">{short}</span>
+    </span>
+  );
+}
+
+/** The foundation or unit mark until the school uploads its logo: a raised white tile with a neutral glyph. */
+function OrgTile({ icon: Glyph, size }: { icon: Glyph; size: "xs" | "md" }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "inline-grid shrink-0 place-items-center bg-card text-foreground shadow-raised",
+        size === "xs" ? "size-5 rounded-md" : "size-8 rounded-lg",
+      )}
+    >
+      <Glyph className={size === "xs" ? "size-3" : "size-4"} />
     </span>
   );
 }

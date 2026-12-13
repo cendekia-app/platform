@@ -14,6 +14,7 @@ const workspace: Workspace = {
   units: [{ id: "unit-tk", name: "TK Contoh" }, sd],
   acrossUnits: true,
   person: "Sari Lestari",
+  trial: null,
 };
 const depositor: Access = {
   roles: ["treasurer"],
@@ -29,6 +30,7 @@ function repositories(access: Access = depositor, over: Partial<Workspace> = {})
   return {
     ...apiRepositories,
     shell: {
+      ...apiRepositories.shell,
       getWorkspace: () => Promise.resolve({ ...workspace, ...over }),
       getContext: () =>
         Promise.resolve({
@@ -43,20 +45,39 @@ function repositories(access: Access = depositor, over: Partial<Workspace> = {})
 const classDeposits = () => screen.findByRole("link", { name: m.nav_class_deposits() });
 
 describe("AppShell", () => {
-  it("lists the catalogue's systems in the rail and the system's pages in the sidebar", async () => {
-    renderApp("/", repositories());
+  it("opens Beranda on its dashboard, and a system picked in the rail on its first page", async () => {
+    const { router } = renderApp("/", repositories());
     const rail = await screen.findByRole("navigation", { name: m.shell_systems() });
 
-    expect(within(rail).getByRole("link", { name: m.nav_home() })).toHaveAttribute(
+    expect(within(rail).getByRole("button", { name: m.nav_home() })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    expect(await screen.findByRole("link", { name: m.shell_dashboard() })).toHaveAttribute(
       "aria-current",
       "page",
     );
-    expect(await within(rail).findByRole("button", { name: m.nav_savings() })).toBeInTheDocument();
-    expect(await classDeposits()).toHaveAttribute("href", "/finance/savings");
+    fireEvent.click(await within(rail).findByRole("button", { name: m.nav_savings() }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/finance/savings"));
+    expect(await classDeposits()).toHaveAttribute("aria-current", "page");
+    expect(within(rail).getByRole("button", { name: m.nav_savings() })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+  });
+
+  it("keeps the systems the person cannot open in the rail, locked with the reason", async () => {
+    renderApp("/", repositories());
+    const rail = await screen.findByRole("navigation", { name: m.shell_systems() });
+    expect(
+      await within(rail).findByRole("button", {
+        name: m.shell_locked({ system: m.nav_library(), reason: m.shell_locked_unbought() }),
+      }),
+    ).toBeInTheDocument();
   });
 
   it("hides the pages the router has no route for yet", async () => {
-    renderApp("/", repositories());
+    renderApp("/finance/savings", repositories());
     await classDeposits();
     // The person may open Rekening (finance.account), but its screen is not built.
     expect(screen.queryByRole("link", { name: m.nav_accounts() })).not.toBeInTheDocument();
@@ -144,7 +165,7 @@ describe("AppShell", () => {
 
   it("opens the command palette with Ctrl+K and goes to the page picked", async () => {
     const { router } = renderApp("/", repositories());
-    await classDeposits();
+    await screen.findByRole("button", { name: m.nav_savings() });
 
     fireEvent.keyDown(document.body, { key: "k", code: "KeyK", ctrlKey: true });
     const search = await screen.findByRole("combobox", { name: m.shell_search_label() });
@@ -157,7 +178,7 @@ describe("AppShell", () => {
   });
 
   it("opens the sidebar as a sheet from the menu button", async () => {
-    renderApp("/", repositories());
+    renderApp("/finance/savings", repositories());
     await classDeposits();
     fireEvent.click(screen.getByRole("button", { name: m.shell_open_menu() }));
     const sheet = await screen.findByRole("dialog", { name: m.shell_menu() });
@@ -165,18 +186,102 @@ describe("AppShell", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
-  it("closes the sheet when Beranda is followed and keeps it open when a system is picked", async () => {
+  it("closes the sheet when a system is picked, on that system's first page", async () => {
     const { router } = renderApp("/finance/savings", repositories());
     await classDeposits();
     fireEvent.click(screen.getByRole("button", { name: m.shell_open_menu() }));
     const sheet = await screen.findByRole("dialog", { name: m.shell_menu() });
 
-    fireEvent.click(within(sheet).getByRole("button", { name: m.nav_savings() }));
-    expect(screen.getByRole("dialog", { name: m.shell_menu() })).toBeInTheDocument();
-
-    fireEvent.click(within(sheet).getByRole("link", { name: m.nav_home() }));
+    fireEvent.click(within(sheet).getByRole("button", { name: m.nav_home() }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/"));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("folds the sidebar to the rail from the header and opens it again", async () => {
+    renderApp("/finance/savings", repositories());
+    await classDeposits();
+    fireEvent.click(screen.getByRole("button", { name: m.shell_collapse_sidebar() }));
+    // Folded, the page is an icon in the rail, named by its tooltip label.
+    expect(await screen.findByRole("link", { name: m.nav_class_deposits() })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { level: 2, name: m.nav_savings() }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: m.shell_expand_sidebar() }));
+    expect(
+      await screen.findByRole("heading", { level: 2, name: m.nav_savings() }),
+    ).toBeInTheDocument();
+    localStorage.clear();
+  });
+
+  it("counts the unread notices on the bell and marks them read", async () => {
+    let unread = true;
+    const repos = repositories();
+    repos.shell = {
+      ...repos.shell,
+      getNotices: () =>
+        Promise.resolve([
+          {
+            id: "n1",
+            kind: "money",
+            title: "Setoran kelas tercatat",
+            body: "Setoran hari ini sudah masuk buku kas.",
+            at: "2026-12-12T09:15:00+07:00",
+            unread,
+          },
+        ]),
+      markNoticesRead: () => {
+        unread = false;
+        return Promise.resolve();
+      },
+    };
+    renderApp("/", repos);
+    const bell = await screen.findByRole("button", {
+      name: m.shell_notifications_unread({ count: 1 }),
+    });
+    // The badge spells the unread count out, as the prototype's bell does.
+    expect(bell).toHaveTextContent("1");
+    fireEvent.click(bell);
+    expect(await screen.findByText("Setoran kelas tercatat")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: m.shell_mark_read() }));
+    expect(await screen.findByRole("button", { name: m.shell_notifications() })).toHaveTextContent(
+      "",
+    );
+  });
+
+  it("answers a suggested question in the assistant and says so when it has no answer", async () => {
+    const repos = repositories();
+    repos.shell = {
+      ...repos.shell,
+      getAssistant: () =>
+        Promise.resolve({
+          suggestions: [{ prompt: "Apa kabar sekolah?", answer: "Semua lancar." }],
+        }),
+    };
+    renderApp("/", repos);
+    fireEvent.click(await screen.findByRole("button", { name: m.shell_assistant() }));
+    fireEvent.click(await screen.findByRole("button", { name: "Apa kabar sekolah?" }));
+    expect(await screen.findByText("Semua lancar.")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(m.shell_assistant_message()), {
+      target: { value: "Berapa saldo kas?" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: m.shell_send() }));
+    expect(await screen.findByText(m.shell_assistant_unknown())).toBeInTheDocument();
+  });
+
+  it("shows the foundation's trial with its modules", async () => {
+    renderApp(
+      "/",
+      repositories(depositor, {
+        trial: { plan: "Pembelajaran", system: "learning", until: "2026-12-21", elapsed: 80 },
+      }),
+    );
+    expect(
+      await screen.findByText(m.shell_trial_until({ date: "21 Des 2026" })),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: m.shell_see_modules() }));
+    const dialog = await screen.findByRole("dialog", { name: m.shell_modules_title() });
+    expect(within(dialog).getAllByText(m.shell_module_trial())).toHaveLength(1);
   });
 
   it("switches the theme from the user menu", async () => {

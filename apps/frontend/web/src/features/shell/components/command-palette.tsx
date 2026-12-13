@@ -1,24 +1,26 @@
 import { m } from "@cendekia/i18n/messages";
 import { Dialog } from "@cendekia/ui/components/dialog";
 import { Kbd } from "@cendekia/ui/components/kbd";
-import { MagnifyingGlassIcon } from "@phosphor-icons/react";
-import { useHotkey, useFormatForDisplay } from "@tanstack/react-hotkeys";
+import { detectPlatform, useFormatForDisplay, useHotkey } from "@tanstack/react-hotkeys";
 import { lazy, Suspense, useState } from "react";
+
+import { searchHint } from "../model/search-shortcut";
+import { MagnifyingGlassMini } from "./heroicons";
 
 const CommandSearch = lazy(() =>
   import("./command-search").then((module) => ({ default: module.CommandSearch })),
 );
 
-const shortcut = "Mod+K";
-
 /**
- * Search in the header: opens with the button or ⌘K / Ctrl+K and finds the pages the person may open, by name or
- * system, without the mouse.
+ * Search in the header: opens with the button, "/" or ⌘K / Ctrl+K, and finds the pages the person may open and the
+ * shell's commands without the mouse. The hint follows the device: ⌘K on Apple, "/" elsewhere, none on touch screens.
  */
 export function CommandPalette() {
   const [open, setOpen] = useState(false);
   const format = useFormatForDisplay();
-  useHotkey(shortcut, () => setOpen(true));
+  const hint = searchHint(detectPlatform());
+  useHotkey("Mod+K", () => setOpen(true));
+  useHotkey("/", () => setOpen(true));
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -26,12 +28,12 @@ export function CommandPalette() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label={m.shell_search()}
-        aria-keyshortcuts="Control+K Meta+K"
-        className="flex h-9 items-center gap-2 rounded-sm px-2.5 text-sm text-faint-foreground transition-control outline-none hover:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring sm:w-56 sm:bg-card sm:shadow-control xl:w-72"
+        aria-keyshortcuts={hint.aria}
+        className="mr-1.5 flex h-9 items-center gap-2 rounded-lg px-2.5 text-sm text-faint-foreground transition-colors outline-none hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring sm:w-56 sm:bg-card sm:shadow-control xl:w-72"
       >
-        <MagnifyingGlassIcon className="size-4 shrink-0" aria-hidden />
+        <MagnifyingGlassMini className="size-4 shrink-0" />
         <span className="hidden flex-1 truncate text-left sm:block">{m.shell_search()}</span>
-        <Kbd className="hidden sm:inline-flex">{format(shortcut)}</Kbd>
+        <Kbd className="hidden sm:inline-flex pointer-coarse:hidden">{format(hint.hotkey)}</Kbd>
       </button>
       {open && (
         <Suspense fallback={null}>
