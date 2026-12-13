@@ -121,6 +121,28 @@ describe("app shell", () => {
     expect(client.getQueryData(["shell", "workspace"])).toBeDefined();
   });
 
+  it("drops the unit left behind when history moves Back or Forward between units", async () => {
+    const store = createDemoStore(bina);
+    const [sd, smp] = [unitId(store, "sd"), unitId(store, "smp")];
+    const { client, router } = renderApp(
+      `/finance/savings?unit=${sd}`,
+      createDemoRepositories(store),
+    );
+    await screen.findByLabelText(m.deposit_account());
+    pickUnit("SD Bina Bangsa", "SMP Bina Bangsa");
+    await waitFor(() => expect(client.getQueryData(["savings", "accounts", smp])).toBeDefined());
+    const held = (unit: string) =>
+      client.getQueryCache().findAll({ predicate: (q) => q.queryKey.includes(unit) });
+
+    router.history.back();
+    await waitFor(() => expect(client.getQueryData(["savings", "accounts", sd])).toBeDefined());
+    await waitFor(() => expect(held(smp)).toEqual([]));
+
+    router.history.forward();
+    await waitFor(() => expect(client.getQueryData(["savings", "accounts", smp])).toBeDefined());
+    await waitFor(() => expect(held(sd)).toEqual([]));
+  });
+
   it("keeps an unconfirmed deposit and its key through a switch that shows the loading screen", async () => {
     const sent: { key: string; form: DepositForm }[] = [];
     const units = [

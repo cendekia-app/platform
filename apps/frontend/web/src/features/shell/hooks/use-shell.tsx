@@ -7,6 +7,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -42,6 +43,30 @@ function useNavigation(context: NavigationContext | undefined, unit: string | nu
       locked: lockedSystems(entitlements, listed, foundationTier),
     };
   }, [context, unit]);
+}
+
+/**
+ * Cancels and drops the queries of the unit left behind whenever the scope in use changes, whether through the
+ * switcher, Back or Forward, or a link (spec 0004), so nothing of it is shown again from the cache. The workspace,
+ * which names no unit, stays.
+ */
+function useDropUnitLeft(unit: string | null) {
+  const queryClient = useQueryClient();
+  const held = useRef(unit);
+  useEffect(() => {
+    const left = held.current;
+    held.current = unit;
+    if (left === unit) return;
+    const filter = {
+      predicate: (q: { queryKey: readonly unknown[] }) => heldByUnit(q.queryKey, left),
+    };
+    // A quick switch straight back makes the unit current again before the cancel settles; it is then kept.
+    const drop = async () => {
+      await queryClient.cancelQueries(filter);
+      if (held.current !== left) queryClient.removeQueries(filter);
+    };
+    void drop();
+  }, [unit, queryClient]);
 }
 
 function useShellState() {
@@ -102,20 +127,14 @@ function useShellState() {
     () => void (workspaceFailed ? refetchWorkspace() : refetchContext()),
     [workspaceFailed, refetchWorkspace, refetchContext],
   );
+  useDropUnitLeft(unit);
   // Switches in place: the URL changes without a page load and every query keyed by the unit loads that unit's data
-  // (spec 0031 FR-008). The old unit's queries are cancelled and dropped first (spec 0004), so nothing of it is
-  // shown again from the cache; the workspace, which names no unit, stays.
+  // (spec 0031 FR-008); useDropUnitLeft then drops the unit left behind.
   const switchTo = useCallback(
     async (unitId: string | null) => {
-      if (unitId === unit) return;
-      const filter = {
-        predicate: (q: { queryKey: readonly unknown[] }) => heldByUnit(q.queryKey, unit),
-      };
-      await queryClient.cancelQueries(filter);
-      queryClient.removeQueries(filter);
-      await setUnitParam(unitId, { history: "push" });
+      if (unitId !== unit) await setUnitParam(unitId, { history: "push" });
     },
-    [unit, queryClient, setUnitParam],
+    [unit, setUnitParam],
   );
   const { requestSystem: deliver } = shell;
   const requestSystem = useMemo(
