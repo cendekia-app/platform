@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { useState } from "react";
-import { describe, expect, it } from "vitest";
+import { type ComponentProps, useState } from "react";
+import { describe, expect, expectTypeOf, it } from "vitest";
 
 import { Field } from "./field";
 import { NumberInput } from "./number-input";
@@ -240,5 +240,11 @@ describe("NumberInput", () => {
     expect(input).toHaveValue("3");
     expect(screen.getByRole("button", { name: "Tambah" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Kurangi" })).toBeDisabled();
+  });
+
+  it("takes min and max as its only rules, without text constraints that would judge the draft", () => {
+    expectTypeOf<ComponentProps<typeof NumberInput>>().not.toHaveProperty("pattern");
+    expectTypeOf<ComponentProps<typeof NumberInput>>().not.toHaveProperty("minLength");
+    expectTypeOf<ComponentProps<typeof NumberInput>>().not.toHaveProperty("maxLength");
   });
 });

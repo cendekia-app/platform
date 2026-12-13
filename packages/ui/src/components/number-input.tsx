@@ -7,9 +7,22 @@ import { cn } from "../lib/utils";
 import { parseWholeNumber } from "../lib/whole-number";
 import { useFieldControl } from "./field";
 
+/**
+ * `min` and `max` are the only rules a counter has, so the text constraints (`pattern`, `minLength`, `maxLength`) are
+ * left out: they would judge the typed draft while the form receives the committed count.
+ */
 type NumberInputProps = Omit<
   ComponentProps<"input">,
-  "type" | "value" | "defaultValue" | "onChange" | "min" | "max" | "step"
+  | "type"
+  | "value"
+  | "defaultValue"
+  | "onChange"
+  | "min"
+  | "max"
+  | "step"
+  | "pattern"
+  | "minLength"
+  | "maxLength"
 > & {
   value: number;
   onValueChange: (value: number) => void;
