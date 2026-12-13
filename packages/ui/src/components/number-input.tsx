@@ -1,15 +1,9 @@
 import { m } from "@cendekia/i18n/messages";
 import { MinusIcon, PlusIcon } from "@phosphor-icons/react";
-import {
-  type ComponentProps,
-  type FocusEvent,
-  type KeyboardEvent,
-  type Ref,
-  useEffect,
-  useRef,
-} from "react";
+import { type ComponentProps, type FocusEvent, type KeyboardEvent, useEffect, useRef } from "react";
 
 import { controlGroupStates } from "../lib/control-states";
+import { useMergedRefs } from "../lib/merged-refs";
 import { useNumberDraft } from "../lib/number-draft";
 import { cn } from "../lib/utils";
 import { useFieldControl } from "./field";
@@ -36,12 +30,6 @@ type NumberInputProps = Omit<
   min?: number;
   max?: number;
 };
-
-/** Hands `node` to a caller's ref, whether it is a callback or an object. */
-function setRef(ref: Ref<HTMLInputElement> | undefined, node: HTMLInputElement | null) {
-  if (typeof ref === "function") ref(node);
-  else if (ref) ref.current = node;
-}
 
 /**
  * A whole-number counter for counts that move one at a time (notes in a cash drawer, copies, seats). It is a
@@ -116,10 +104,7 @@ export function NumberInput({
         </button>
         <input
           {...useFieldControl(props)}
-          ref={(node) => {
-            input.current = node;
-            setRef(ref, node);
-          }}
+          ref={useMergedRefs(input, ref)}
           role="spinbutton"
           inputMode="numeric"
           autoComplete="off"

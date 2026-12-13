@@ -1,7 +1,7 @@
 import { m } from "@cendekia/i18n/messages";
 import { describe, expect, it } from "vitest";
 
-import { outsideRange, rangeMessage } from "./number-draft";
+import { outsideRange, rangeMessage, settledCount } from "./number-draft";
 
 describe("outsideRange", () => {
   it.each([
@@ -25,5 +25,17 @@ describe("rangeMessage", () => {
     ["a draft below a lower limit only", "0", 1, undefined, m.number_at_least({ min: 1 })],
   ])("%s", (_, draft, min, max, message) => {
     expect(rangeMessage(draft, min, max)).toBe(message);
+  });
+});
+
+describe("settledCount", () => {
+  it.each([
+    ["a draft inside the limits", "5", 1, 10, 5],
+    ["a draft below the lowest count", "0", 1, 10, 1],
+    ["a draft above the highest count", "25", 1, 10, 10],
+    ["a draft with no highest count", "999", 1, undefined, 999],
+    ["an empty draft", "", 1, 10, null],
+  ])("%s", (_, draft, min, max, settled) => {
+    expect(settledCount(draft, min, max)).toBe(settled);
   });
 });

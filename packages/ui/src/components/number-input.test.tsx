@@ -112,6 +112,31 @@ function OutsideForm() {
   );
 }
 
+function Seats(rules: { min?: number; max?: number; readOnly?: boolean }) {
+  const [value, setValue] = useState(10);
+  return (
+    <Field label="Jumlah kursi">
+      <NumberInput
+        name="seats"
+        value={value}
+        onValueChange={setValue}
+        min={rules.min ?? 10}
+        max={rules.max ?? 20}
+        readOnly={rules.readOnly}
+      />
+    </Field>
+  );
+}
+
+function Unfilled({ min }: { min: number }) {
+  const [value, setValue] = useState(10);
+  return (
+    <Field label="Jumlah kursi">
+      <NumberInput value={value} onValueChange={setValue} min={min} max={20} />
+    </Field>
+  );
+}
+
 describe("NumberInput", () => {
   it("is a spinbutton named and described by its Field", () => {
     render(<Copies max={5} />);
@@ -285,6 +310,33 @@ describe("NumberInput", () => {
     expect(input).toBeValid();
     form.requestSubmit();
     expect(submitted).toBe(1);
+  });
+
+  it.each([
+    ["the lowest count is lowered", "5", { min: 1 }, "5"],
+    ["the highest count is lowered", "15", { max: 12 }, "12"],
+    ["the field becomes read-only", "5", { readOnly: true }, "10"],
+  ])(
+    "settles a typed draft when %s, so the shown and sent counts match",
+    (_, draft, change, settled) => {
+      const { rerender, container } = render(<Seats />);
+      const input = screen.getByRole("spinbutton", { name: "Jumlah kursi" });
+      fireEvent.change(input, { target: { value: draft } });
+      rerender(<Seats {...change} />);
+      expect(input).toHaveValue(settled);
+      expect(container.querySelector('input[name="seats"]')).toHaveValue(settled);
+      expect(input).toBeValid();
+    },
+  );
+
+  it("discards an empty draft when its limits change, and shows the count again", () => {
+    const { rerender } = render(<Unfilled min={10} />);
+    const input = screen.getByRole("spinbutton", { name: "Jumlah kursi" });
+    fireEvent.change(input, { target: { value: "" } });
+    expect(input).toHaveValue("");
+    rerender(<Unfilled min={1} />);
+    expect(input).toHaveValue("10");
+    expect(input).toBeValid();
   });
 
   it("keeps its own edit handlers when the caller passes its own", () => {
