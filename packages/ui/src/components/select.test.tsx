@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { useState } from "react";
-import { describe, expect, it } from "vitest";
+import { type ComponentProps, useState } from "react";
+import { describe, expect, expectTypeOf, it } from "vitest";
 
 import { Label } from "./label";
 import { Select, type SelectOption } from "./select";
@@ -90,6 +90,10 @@ describe("Select", () => {
     );
     const combobox = screen.getByRole("combobox", { name: "Rombel tujuan" });
     expect(combobox).toHaveAttribute("aria-required", "true");
+  });
+
+  it("owns its trigger's children, so it offers no asChild", () => {
+    expectTypeOf<ComponentProps<typeof Select>>().not.toHaveProperty("asChild");
   });
 
   it("closes on Escape without changing the value", () => {
