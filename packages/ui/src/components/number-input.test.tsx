@@ -343,6 +343,14 @@ describe("NumberInput", () => {
     );
   });
 
+  it("stays valid when it steps to a negative count inside negative limits", () => {
+    render(<Copies initial={0} min={-10} max={0} />);
+    const input = screen.getByRole("spinbutton", { name: "Jumlah salinan" });
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(input).toHaveValue("-1");
+    expect(input).toBeValid();
+  });
+
   it("discards an empty draft when its limits change, and shows the count again", () => {
     const { rerender } = render(<Unfilled min={10} />);
     const input = screen.getByRole("spinbutton", { name: "Jumlah kursi" });

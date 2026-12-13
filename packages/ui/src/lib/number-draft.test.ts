@@ -19,12 +19,21 @@ describe("outsideRange", () => {
 
 describe("rangeMessage", () => {
   it.each([
-    ["no draft", null, 1, 10, ""],
-    ["a draft that fits", "5", 1, 10, ""],
-    ["a draft outside both limits", "25", 1, 10, m.number_between({ min: 1, max: 10 })],
-    ["a draft below a lower limit only", "0", 1, undefined, m.number_at_least({ min: 1 })],
-  ])("%s", (_, draft, min, max, message) => {
-    expect(rangeMessage(draft, min, max)).toBe(message);
+    ["no draft and a count inside the limits", null, 5, 1, 10, ""],
+    ["no draft and a negative count inside negative limits", null, -1, -10, 0, ""],
+    [
+      "no draft and a count the limits left behind",
+      null,
+      15,
+      10,
+      12,
+      m.number_between({ min: 10, max: 12 }),
+    ],
+    ["a draft that fits", "5", 1, 1, 10, ""],
+    ["a draft outside both limits", "25", 1, 1, 10, m.number_between({ min: 1, max: 10 })],
+    ["a draft below a lower limit only", "0", 1, 1, undefined, m.number_at_least({ min: 1 })],
+  ])("%s", (_, draft, value, min, max, message) => {
+    expect(rangeMessage(draft, value, min, max)).toBe(message);
   });
 });
 

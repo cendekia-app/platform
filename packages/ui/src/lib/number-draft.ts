@@ -9,9 +9,22 @@ export function outsideRange(digits: string, min: number, max: number | undefine
   return n === null || n < min || n > (max ?? Number.MAX_SAFE_INTEGER);
 }
 
-/** What the visible input tells a validating submit about the digits it shows: the range, or nothing when they fit. */
-export function rangeMessage(draft: string | null, min: number, max: number | undefined): string {
-  if (draft === null || !outsideRange(draft, min, max)) return "";
+/**
+ * What the visible input tells a validating submit about what it shows: the range when the typed digits, or with no
+ * draft the committed count itself, fall outside the limits; nothing when they fit. Only a draft is parsed as digits,
+ * so a negative count is compared as the number it is.
+ */
+export function rangeMessage(
+  draft: string | null,
+  value: number,
+  min: number,
+  max: number | undefined,
+): string {
+  const outside =
+    draft === null
+      ? value < min || value > (max ?? Number.MAX_SAFE_INTEGER)
+      : outsideRange(draft, min, max);
+  if (!outside) return "";
   return max === undefined ? m.number_at_least({ min }) : m.number_between({ min, max });
 }
 
@@ -78,6 +91,6 @@ export function useNumberDraft(options: {
     commit,
     upper,
     // A committed count outside the current limits (they changed under it) is refused too: the caller reconciles it.
-    message: rangeMessage(draft ?? String(value), min, max),
+    message: rangeMessage(draft, value, min, max),
   };
 }
