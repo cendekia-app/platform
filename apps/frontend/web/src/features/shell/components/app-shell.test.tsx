@@ -278,6 +278,35 @@ describe("AppShell", () => {
     );
   });
 
+  it("says the notices are loading or failed instead of calling the inbox empty, and retries", async () => {
+    let fail = true;
+    let settle: (() => void) | undefined;
+    const repos = repositories();
+    repos.shell = {
+      ...repos.shell,
+      getNotices: () =>
+        fail
+          ? Promise.reject(new Error("offline"))
+          : new Promise((resolve) => {
+              settle = () => resolve([]);
+            }),
+    };
+    renderApp("/", repos);
+    fireEvent.click(await screen.findByRole("button", { name: m.shell_notifications() }));
+    const retry = await screen.findByRole("button", { name: m.shell_nav_retry() });
+    expect(screen.getByText(m.shell_notifications_failed())).toBeInTheDocument();
+    expect(screen.queryByText(m.shell_no_notifications())).not.toBeInTheDocument();
+
+    fail = false;
+    fireEvent.click(retry);
+    expect(
+      await screen.findByRole("status", { name: m.shell_notifications_loading() }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(m.shell_no_notifications())).not.toBeInTheDocument();
+    settle?.();
+    expect(await screen.findByText(m.shell_no_notifications())).toBeInTheDocument();
+  });
+
   it("answers a suggested question in the assistant and says so when it has no answer", async () => {
     const repos = repositories();
     repos.shell = {

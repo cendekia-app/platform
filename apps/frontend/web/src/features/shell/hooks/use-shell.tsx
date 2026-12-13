@@ -93,6 +93,8 @@ function useShellState() {
     enabled: workspace.isSuccess,
   });
 
+  const { status: noticesStatus, refetch: refetchNotices } = notices;
+  const retryNotices = useCallback(() => void refetchNotices(), [refetchNotices]);
   const { refetch: refetchWorkspace } = workspace;
   const { refetch: refetchContext } = context;
   const workspaceFailed = workspace.isError;
@@ -137,6 +139,9 @@ function useShellState() {
       locked,
       /** The notification bell's notices for the scope in use; empty until they load. */
       notices: notices.data ?? [],
+      /** Whether the notices are loading, failed or loaded; the bell says which instead of an empty inbox. */
+      noticesStatus,
+      retryNotices,
       markNoticesRead,
       /** The work waiting behind each sidebar page. */
       counts: counts.data ?? {},
@@ -161,6 +166,8 @@ function useShellState() {
       home,
       locked,
       notices.data,
+      noticesStatus,
+      retryNotices,
       markNoticesRead,
       counts.data,
       requestSystem,
