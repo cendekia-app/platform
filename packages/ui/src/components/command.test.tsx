@@ -55,4 +55,16 @@ describe("Command", () => {
     fireEvent.keyDown(input, { key: "Enter" });
     expect(onSelect).toHaveBeenCalledWith("rekening");
   });
+
+  it("shows what follows the search field at the end of its row", () => {
+    render(
+      <Command label="Cari halaman">
+        <CommandInput>
+          <kbd>Esc</kbd>
+        </CommandInput>
+      </Command>,
+    );
+    const row = screen.getByRole("combobox").parentElement;
+    expect(row).toHaveTextContent("Esc");
+  });
 });

@@ -24,3 +24,30 @@ type BadgeProps = ComponentProps<"span"> & VariantProps<typeof badgeVariants>;
 export function Badge({ className, tone, ...props }: BadgeProps) {
   return <span data-slot="badge" className={cn(badgeVariants({ tone, className }))} {...props} />;
 }
+
+/**
+ * A count beside a navigation item: quiet by default, the text colour on the page in view, and orange when the work
+ * is urgent.
+ */
+export function Count({
+  className,
+  active,
+  urgent,
+  ...props
+}: ComponentProps<"span"> & { active?: boolean; urgent?: boolean }) {
+  return (
+    <span
+      data-slot="count"
+      className={cn(
+        "inline-flex h-5 min-w-5 items-center justify-center rounded-full text-xs leading-none font-medium tabular-nums",
+        urgent
+          ? "bg-tone-orange px-1.5 text-white"
+          : active
+            ? "px-1 text-foreground"
+            : "px-1 text-muted-foreground",
+        className,
+      )}
+      {...props}
+    />
+  );
+}

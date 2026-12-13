@@ -123,8 +123,15 @@ describe("app shell", () => {
     const repositories: Repositories = {
       ...apiRepositories,
       shell: {
+        ...apiRepositories.shell,
         getWorkspace: () =>
-          Promise.resolve({ foundation: "Yayasan Contoh", units, acrossUnits: true, person: null }),
+          Promise.resolve({
+            foundation: "Yayasan Contoh",
+            units,
+            acrossUnits: true,
+            person: null,
+            trial: null,
+          }),
         getContext: (unit) =>
           unit === "unit-b" ? bLoaded.then(() => context) : Promise.resolve(context),
       },
@@ -195,8 +202,15 @@ describe("app shell", () => {
     const repositories: Repositories = {
       ...apiRepositories,
       shell: {
+        ...apiRepositories.shell,
         getWorkspace: () =>
-          Promise.resolve({ foundation: "Yayasan Contoh", units, acrossUnits: true, person: null }),
+          Promise.resolve({
+            foundation: "Yayasan Contoh",
+            units,
+            acrossUnits: true,
+            person: null,
+            trial: null,
+          }),
         getContext: (unit) =>
           unit === "unit-b" ? bLoaded.then(() => context) : Promise.resolve(context),
       },

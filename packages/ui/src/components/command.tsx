@@ -1,6 +1,6 @@
 import { MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { Command as CommandPrimitive } from "cmdk";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import { cn } from "../lib/utils";
 
@@ -18,22 +18,27 @@ export function Command({ className, ...props }: ComponentProps<typeof CommandPr
   );
 }
 
-/** The search field at the top, with its magnifier; the Command's `label` names it for screen readers. */
+/**
+ * The search field at the top, with its magnifier; the Command's `label` names it for screen readers. `children`
+ * follow the field at the end of its row, such as the key that closes the palette.
+ */
 export function CommandInput({
   className,
+  children,
   ...props
-}: ComponentProps<typeof CommandPrimitive.Input>) {
+}: ComponentProps<typeof CommandPrimitive.Input> & { children?: ReactNode }) {
   return (
     <div className="flex items-center gap-2.5 border-b px-4">
       <MagnifyingGlassIcon className="size-4 shrink-0 text-faint-foreground" aria-hidden />
       <CommandPrimitive.Input
         data-slot="command-input"
         className={cn(
-          "h-12 min-w-0 flex-1 bg-transparent text-md outline-none placeholder:text-faint-foreground",
+          "h-12 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-faint-foreground",
           className,
         )}
         {...props}
       />
+      {children}
     </div>
   );
 }
@@ -72,7 +77,7 @@ export function CommandGroup({
     <CommandPrimitive.Group
       data-slot="command-group"
       className={cn(
-        "[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pt-2.5 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground",
+        "[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pt-2.5 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:text-muted-foreground",
         className,
       )}
       {...props}
@@ -86,7 +91,7 @@ export function CommandItem({ className, ...props }: ComponentProps<typeof Comma
     <CommandPrimitive.Item
       data-slot="command-item"
       className={cn(
-        "flex h-9 cursor-default items-center gap-2.5 rounded-sm px-2 text-sm outline-none select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-[selected=true]:bg-muted [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground",
+        "flex h-9 cursor-default items-center gap-2.5 rounded-md px-2 text-sm outline-none select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-[selected=true]:bg-muted [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground",
         className,
       )}
       {...props}

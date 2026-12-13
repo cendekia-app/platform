@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { Badge } from "./badge";
+import { Badge, Count } from "./badge";
 
 describe("Badge", () => {
   it("carries its status as text, not colour alone", () => {
@@ -37,5 +37,16 @@ describe("Badge", () => {
       </Badge>,
     );
     expect(screen.getByText("Menunggu")).toHaveAttribute("title", "Menunggu persetujuan bendahara");
+  });
+});
+
+describe("Count", () => {
+  it.each([
+    [{}, "text-muted-foreground"],
+    [{ active: true }, "text-foreground"],
+    [{ urgent: true }, "bg-tone-orange"],
+  ])("with %j shows its number in %s", (props, cls) => {
+    render(<Count {...props}>4</Count>);
+    expect(screen.getByText("4")).toHaveClass(cls);
   });
 });

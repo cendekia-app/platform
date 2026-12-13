@@ -9,6 +9,7 @@ describe("dates", () => {
   it("are written the Indonesian way in the unit's time zone", () => {
     expect(formatDate(t)).toBe("4 Desember 2026");
     expect(formatDate(t, { weekday: true })).toBe("Jumat, 4 Desember 2026");
+    expect(formatDate(t, { month: "short" })).toBe("4 Des 2026");
     expect(formatDateTime(t)).toMatch(/^4 Des 2026,? 14\.05$/);
     expect(formatDateTime(t, { timeZone: "Asia/Jayapura" })).toMatch(/16\.05$/);
   });

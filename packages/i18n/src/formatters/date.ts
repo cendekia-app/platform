@@ -5,14 +5,14 @@
 
 export type TimeZone = "Asia/Jakarta" | "Asia/Makassar" | "Asia/Jayapura";
 
-/** "4 Desember 2026"; with weekday: "Jumat, 4 Desember 2026". */
+/** "4 Desember 2026"; with weekday: "Jumat, 4 Desember 2026"; with the short month: "4 Des 2026". */
 export function formatDate(
   date: Date,
-  opts: { weekday?: boolean; timeZone?: TimeZone } = {},
+  opts: { weekday?: boolean; month?: "long" | "short"; timeZone?: TimeZone } = {},
 ): string {
   return new Intl.DateTimeFormat("id-ID", {
     day: "numeric",
-    month: "long",
+    month: opts.month ?? "long",
     year: "numeric",
     ...(opts.weekday ? { weekday: "long" } : {}),
     timeZone: opts.timeZone ?? "Asia/Jakarta",
