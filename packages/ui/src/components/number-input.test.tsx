@@ -65,6 +65,35 @@ function Order() {
   );
 }
 
+function Superseded() {
+  const [value, setValue] = useState(10);
+  return (
+    <>
+      <Field label="Jumlah salinan">
+        <NumberInput value={value} onValueChange={setValue} min={10} max={99} />
+      </Field>
+      <button type="button" onClick={() => setValue(12)}>
+        Jadi 12
+      </button>
+      <button type="button" onClick={() => setValue(10)}>
+        Jadi 10
+      </button>
+    </>
+  );
+}
+
+function OutsideForm() {
+  const [value, setValue] = useState(10);
+  return (
+    <>
+      <form id="order" aria-label="Pesanan" />
+      <Field label="Jumlah salinan">
+        <NumberInput form="order" name="copies" value={value} onValueChange={setValue} />
+      </Field>
+    </>
+  );
+}
+
 describe("NumberInput", () => {
   it("is a spinbutton named and described by its Field", () => {
     render(<Copies max={5} />);
@@ -157,6 +186,32 @@ describe("NumberInput", () => {
     const form = screen.getByRole<HTMLFormElement>("form", { name: "Pesanan" });
     expect(new FormData(form).getAll("copies")).toEqual(["10"]);
     expect(input).not.toHaveAttribute("name");
+  });
+
+  it("forgets a draft for good once the caller set another count, even when the count comes back", () => {
+    render(<Superseded />);
+    const input = screen.getByRole("spinbutton", { name: "Jumlah salinan" });
+    fireEvent.change(input, { target: { value: "125" } });
+    fireEvent.click(screen.getByRole("button", { name: "Jadi 12" }));
+    fireEvent.click(screen.getByRole("button", { name: "Jadi 10" }));
+    expect(input).toHaveValue("10");
+    fireEvent.blur(input);
+    expect(input).toHaveValue("10");
+  });
+
+  it("belongs to the form it names, without sending the draft under its name", () => {
+    render(<OutsideForm />);
+    const input = screen.getByRole<HTMLInputElement>("spinbutton", { name: "Jumlah salinan" });
+    expect(input.form).toBe(screen.getByRole("form", { name: "Pesanan" }));
+    expect(input).not.toHaveAttribute("name");
+  });
+
+  it("keeps its hidden form field out of the control's read-only look", () => {
+    render(<OutsideForm />);
+    const control = screen
+      .getByRole("spinbutton", { name: "Jumlah salinan" })
+      .closest("[data-slot=number-input]")!;
+    expect(control.querySelector("input:read-only")).toBeNull();
   });
 
   it("offers pointer buttons outside the tab order that stop at the limits", () => {
