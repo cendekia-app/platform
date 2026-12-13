@@ -20,7 +20,8 @@ function BellGlyph() {
 
 /**
  * The header's bell button: the unread count in a red badge on its corner, and the count in its name. It takes the
- * props a popover trigger hands it.
+ * props a popover trigger hands it. The prototype's badge is 12 px with a 6.72 px number; this one keeps its round
+ * shape and its centre on the corner but grows to 16 px, so the number reads at the 12 px caption floor.
  */
 export function NotificationBell({
   unread,
@@ -39,7 +40,7 @@ export function NotificationBell({
       {unread > 0 && (
         <span
           aria-hidden
-          className="pointer-events-none absolute top-0 right-0 z-10 grid h-3 min-w-3 place-items-center rounded-full bg-destructive px-0.75 text-[6.72px] leading-none font-semibold tracking-tight text-white tabular-nums"
+          className="pointer-events-none absolute -top-0.5 -right-0.5 z-10 grid h-4 min-w-4 place-items-center rounded-full bg-destructive px-1 text-xs leading-none font-semibold tracking-tight text-white tabular-nums"
         >
           {badgeCount(unread)}
         </span>
