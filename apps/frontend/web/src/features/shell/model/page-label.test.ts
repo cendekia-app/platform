@@ -1,0 +1,23 @@
+import { describe, expect, it } from "vitest";
+
+import { pageLabel, routeOfPath } from "./page-label";
+
+describe("pageLabel", () => {
+  it.each([
+    ["a catalogue page", "/people-data/students", "Murid"],
+    ["a Beranda page", "/tasks", "Tugas"],
+    ["any other address", "/tidak-ada", undefined],
+  ])("names %s", (_, route, label) => {
+    expect(pageLabel(route)?.()).toBe(label);
+  });
+});
+
+describe("routeOfPath", () => {
+  it.each([
+    ["/People-Data/Students/", "/people-data/students"],
+    ["/", "/"],
+    ["", "/"],
+  ])("spells %s as %s", (pathname, route) => {
+    expect(routeOfPath(pathname)).toBe(route);
+  });
+});

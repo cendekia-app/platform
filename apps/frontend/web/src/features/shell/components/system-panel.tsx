@@ -2,17 +2,13 @@ import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
 
-import { type ShellRoute, useShell } from "../hooks/use-shell";
-import type { RoutedNavItem } from "../model/routed-navigation";
+import { useShell } from "../hooks/use-shell";
+import type { NavItem } from "../model/navigation";
 import { titleCase } from "../model/title-case";
 import { NavLink } from "./nav-link";
 
-/** One titled section of the panel; Beranda's single section has no title. */
-export type PanelGroup = {
-  id: string;
-  label: (() => string) | null;
-  items: readonly RoutedNavItem<ShellRoute>[];
-};
+/** One section of the panel: a system's titled group, or a section of Beranda, which may have no title. */
+type PanelGroup = { id: string; label: (() => string) | null; items: readonly NavItem[] };
 
 type SystemPanelProps = {
   title: string;

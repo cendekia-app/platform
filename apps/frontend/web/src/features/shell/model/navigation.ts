@@ -1,4 +1,4 @@
-import type { Icon } from "@phosphor-icons/react";
+import type { ComponentType } from "react";
 
 import {
   groupLabel,
@@ -22,7 +22,10 @@ export type NavigationContext = {
   access: Access;
 };
 
-export type NavItem = { route: string; label: () => string; icon: Icon; lenses: Lens[] };
+/** A page's glyph: a catalogue page's Phosphor icon, or the Heroicons outline glyph of a Beranda page. */
+export type NavGlyph = ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
+
+export type NavItem = { route: string; label: () => string; icon: NavGlyph; lenses: Lens[] };
 export type NavGroup = { id: string; label: () => string; items: NavItem[] };
 export type NavSystem = System & { groups: NavGroup[] };
 
@@ -87,4 +90,9 @@ export function navigationFor(context: NavigationContext): NavSystem[] {
       group.items.sort((a, b) => rank(byItem, a.route) - rank(byItem, b.route));
     return [{ ...system, groups: list }];
   });
+}
+
+/** The system whose sidebar lists `route`, if any. */
+export function systemOf(navigation: readonly NavSystem[], route: string): NavSystem | undefined {
+  return navigation.find((s) => s.groups.some((g) => g.items.some((i) => i.route === route)));
 }

@@ -1,5 +1,4 @@
 import { m } from "@cendekia/i18n/messages";
-import { Avatar } from "@cendekia/ui/components/avatar";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@cendekia/ui/components/menu";
 import { cn } from "@cendekia/ui/lib/utils";
 import { UserCircleIcon } from "@phosphor-icons/react";
@@ -7,6 +6,7 @@ import { UserCircleIcon } from "@phosphor-icons/react";
 import { useShell } from "../hooks/use-shell";
 import { roleLabel } from "../model/role-label";
 import { EllipsisHorizontalMini, MoonMini, SunMini } from "./heroicons";
+import { PersonAvatar } from "./person-avatar";
 
 /**
  * The signed-in person at the bottom of the sidebar: avatar, name and the role they work in, with the theme switch in
@@ -64,7 +64,7 @@ function ProfileRow(props: {
   return (
     <>
       {person ? (
-        <Avatar name={person} size="md" aria-hidden />
+        <PersonAvatar name={person} />
       ) : (
         <UserCircleIcon className="size-8 text-faint-foreground" aria-hidden />
       )}

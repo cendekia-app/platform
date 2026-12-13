@@ -1,6 +1,5 @@
 import { configureApi } from "@cendekia/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type RegisteredRouter, useRouter } from "@tanstack/react-router";
 import {
   createContext,
   type ReactNode,
@@ -15,23 +14,38 @@ import { useActiveUnit } from "~/hooks";
 import { useRepositories } from "~/providers/repositories";
 
 import type { SystemKey } from "../model/catalogue";
+import { homeGroups } from "../model/home-navigation";
 import { type LockReason, lockedSystems } from "../model/locked-systems";
-import { navigationFor } from "../model/navigation";
-import { keepRouted } from "../model/routed-navigation";
+import { type NavigationContext, navigationFor } from "../model/navigation";
 import { heldByUnit } from "../model/unit-queries";
 import { scopeOf, unitOf } from "../model/workspace-scope";
 import { useSidebarCollapsed } from "./use-sidebar-collapsed";
 import { useTheme } from "./use-theme";
 
-/** A path the router has a page for. */
-export type ShellRoute = keyof RegisteredRouter["routesByPath"];
-
 /** Every query the shell owns; invalidating it reloads the workspace and the navigation. */
 export const shellQueryKey = ["shell"] as const;
 
+/**
+ * The rail, Beranda and the panels for the loaded context. Every page the person may open is listed, built or not,
+ * as in the prototype; one not built yet opens a page that says so. The foundation overview (no unit) is the
+ * foundation tier, where Yayasan sits in the rail.
+ */
+function useNavigation(context: NavigationContext | undefined, unit: string | null) {
+  return useMemo(() => {
+    if (!context) return { navigation: undefined, home: [], locked: [] };
+    const { entitlements, access } = context;
+    const foundationTier = unit === null;
+    const listed = navigationFor(context);
+    return {
+      navigation: listed,
+      home: homeGroups(access.roles, entitlements, foundationTier),
+      locked: lockedSystems(entitlements, listed, foundationTier),
+    };
+  }, [context, unit]);
+}
+
 function useShellState() {
   const { shell } = useRepositories();
-  const router = useRouter();
   const queryClient = useQueryClient();
   const theme = useTheme();
   const sidebar = useSidebarCollapsed();
@@ -60,13 +74,7 @@ function useShellState() {
     queryFn: () => shell.getContext(unit),
     enabled: workspace.isSuccess,
   });
-  const routes = useMemo(() => new Set(Object.keys(router.routesByPath) as ShellRoute[]), [router]);
-  const { navigation, locked } = useMemo(() => {
-    if (!context.data) return { navigation: undefined, locked: [] };
-    const listed = navigationFor(context.data);
-    const open = keepRouted(listed, routes);
-    return { navigation: open, locked: lockedSystems(context.data.entitlements, listed, open) };
-  }, [context.data, routes]);
+  const { navigation, home, locked } = useNavigation(context.data, unit);
 
   const notices = useQuery({
     queryKey: [...shellQueryKey, "notices", unit],
@@ -123,6 +131,8 @@ function useShellState() {
       scope,
       context: context.data,
       navigation,
+      /** Beranda's sections: the dashboards and the shared pages; empty until the navigation loads. */
+      home,
       /** Every catalogue system the person cannot open, shown in the rail with a lock. */
       locked,
       /** The notification bell's notices for the scope in use; empty until they load. */
@@ -148,6 +158,7 @@ function useShellState() {
       scope,
       context.data,
       navigation,
+      home,
       locked,
       notices.data,
       markNoticesRead,

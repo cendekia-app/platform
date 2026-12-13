@@ -19,12 +19,16 @@ import { ArrowRightMini, MoonOutline, SparklesOutline } from "./heroicons";
 
 /** The palette's search and results; loaded on first open, so its code stays out of the first page load. */
 export function CommandSearch({ onDone }: { onDone: () => void }) {
-  const { navigation, theme, setAssistantOpen } = useShell();
+  const { navigation, home, theme, setAssistantOpen } = useShell();
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
   // Matching waits for a pause in typing, so a slow phone does not redraw the list on every key.
   const [settled] = useDebouncedValue(query, { wait: 150 });
-  const matches = searchFeatures(navigation ?? [], settled);
+  // Beranda's pages first, then every system's, as the prototype's menu lists them.
+  const matches = searchFeatures(
+    [{ label: m.nav_home, groups: home }, ...(navigation ?? [])],
+    settled,
+  );
   const dark = theme.theme === "dark";
   const commands = [
     {
@@ -64,7 +68,7 @@ export function CommandSearch({ onDone }: { onDone: () => void }) {
                     keywords={[system]}
                     onSelect={() => {
                       onDone();
-                      void navigate({ to: route, search: true });
+                      void navigate({ to: "/$", params: { _splat: route.slice(1) }, search: true });
                     }}
                   >
                     <Glyph aria-hidden />

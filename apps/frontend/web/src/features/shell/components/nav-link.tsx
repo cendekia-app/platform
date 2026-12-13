@@ -4,13 +4,12 @@ import { Tooltip } from "@cendekia/ui/components/tooltip";
 import { cn } from "@cendekia/ui/lib/utils";
 import { Link } from "@tanstack/react-router";
 
-import type { ShellRoute } from "../hooks/use-shell";
-import type { RoutedNavItem } from "../model/routed-navigation";
+import type { NavItem } from "../model/navigation";
 import type { WorkCounts } from "../model/shell-repository";
 import { titleCase } from "../model/title-case";
 
 type NavLinkProps = {
-  item: Pick<RoutedNavItem<ShellRoute>, "route" | "label" | "icon">;
+  item: Pick<NavItem, "route" | "label" | "icon">;
   /** The work waiting behind the page: a count beside the label, or a dot on the folded rail. */
   count?: WorkCounts[string];
   /** Folded to the rail: the icon alone, named in a tooltip. */
@@ -18,7 +17,10 @@ type NavLinkProps = {
   onNavigate?: () => void;
 };
 
-/** One page in the sidebar; the page in view sits on a raised card with its glyph in brand blue. */
+/**
+ * One page in the sidebar; the page in view sits on a raised card with its glyph in brand blue. The link goes through
+ * the catch-all route, so a built page opens its own route and one not built yet opens the page that says so.
+ */
 export function NavLink({ item, count, collapsed = false, onNavigate }: NavLinkProps) {
   const Glyph = item.icon;
   const label = titleCase(item.label());
@@ -26,8 +28,10 @@ export function NavLink({ item, count, collapsed = false, onNavigate }: NavLinkP
   const waitingText = waiting ? m.shell_waiting({ count: waiting.count }) : "";
   const link = (
     <Link
-      to={item.route}
+      to="/$"
+      params={{ _splat: item.route.slice(1) }}
       search
+      activeOptions={{ exact: true }}
       onClick={onNavigate}
       aria-label={collapsed ? [label, waitingText].filter(Boolean).join(", ") : undefined}
       className={cn(

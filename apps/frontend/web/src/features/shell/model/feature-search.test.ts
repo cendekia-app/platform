@@ -2,7 +2,6 @@ import { HouseIcon } from "@phosphor-icons/react";
 import { describe, expect, it } from "vitest";
 
 import { matchesQuery, searchFeatures } from "./feature-search";
-import type { RoutedNavSystem } from "./routed-navigation";
 
 const item = (route: string, label: string) => ({
   route,
@@ -10,13 +9,9 @@ const item = (route: string, label: string) => ({
   icon: HouseIcon,
   lenses: [],
 });
-const system = (label: string, items: ReturnType<typeof item>[]): RoutedNavSystem<string> => ({
-  key: "savings",
+const system = (label: string, items: ReturnType<typeof item>[]) => ({
   label: () => label,
-  short: () => label,
-  icon: HouseIcon,
-  zone: "modules",
-  groups: [{ id: "g", label: () => "Transaksi", items }],
+  groups: [{ items }],
 });
 const nav = [
   system("Tabungan", [item("/a", "Setoran Kelas"), item("/b", "Rekening")]),

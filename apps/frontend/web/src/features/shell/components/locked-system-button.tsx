@@ -14,7 +14,6 @@ import { KeyMini, LockClosedMini, SparklesMini } from "./heroicons";
 const reasonText: Record<LockReason, () => string> = {
   unbought: m.shell_locked_unbought,
   role: m.shell_locked_role,
-  soon: m.shell_locked_soon,
 };
 
 /** The most module names the card lists before it sums up the rest. */
@@ -105,7 +104,7 @@ export function LockedSystemButton({ lock }: { lock: LockedSystem }) {
               )}
             </ul>
           )}
-          {requestSystem && lock.reason !== "soon" && (
+          {requestSystem && (
             <Button
               size="sm"
               variant={unbought ? "primary" : "secondary"}

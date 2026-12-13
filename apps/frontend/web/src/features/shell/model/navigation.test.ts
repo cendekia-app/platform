@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { findFeature, sections } from "./catalogue";
 import type { UnitEntitlement } from "./entitlements";
 import type { Access } from "./lenses";
-import { type NavigationContext, navigationFor } from "./navigation";
+import { type NavigationContext, navigationFor, systemOf } from "./navigation";
 
 /** A person who may write everything over every record, so only entitlements and flags decide what shows. */
 const everything: Access = {
@@ -161,5 +161,16 @@ describe("navigationFor", () => {
       expect.objectContaining({ route: "/subscription/invoices", lenses: ["pantau"] }),
       expect.objectContaining({ route: "/subscription/usage", lenses: ["pantau"] }),
     ]);
+  });
+});
+
+describe("systemOf", () => {
+  const nav = navigationFor(context());
+  it.each([
+    ["/finance/savings", "savings"],
+    ["/people-data/students", "data"],
+    ["/", undefined],
+  ])("finds the system of %s", (route, system) => {
+    expect(systemOf(nav, route)?.key).toBe(system);
   });
 });

@@ -53,7 +53,7 @@ describe("AppShell", () => {
       "aria-current",
       "true",
     );
-    expect(await screen.findByRole("link", { name: m.shell_dashboard() })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: m.nav_summary() })).toHaveAttribute(
       "aria-current",
       "page",
     );
@@ -76,11 +76,41 @@ describe("AppShell", () => {
     ).toBeInTheDocument();
   });
 
-  it("hides the pages the router has no route for yet", async () => {
-    renderApp("/finance/savings", repositories());
+  it("lists every page the person may open, and one not built yet opens a page that says so", async () => {
+    const { router } = renderApp("/finance/savings", repositories());
     await classDeposits();
-    // The person may open Rekening (finance.account), but its screen is not built.
-    expect(screen.queryByRole("link", { name: m.nav_accounts() })).not.toBeInTheDocument();
+    // The person may open Rekening (finance.account); its screen is not built yet (Fariz: the menu is 1:1).
+    fireEvent.click(screen.getByRole("link", { name: m.nav_accounts() }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/savings/accounts"));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: m.nav_accounts() }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(m.shell_upcoming())).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: m.nav_accounts() })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
+  it("lists Beranda's dashboards and shared pages, with the work waiting behind them", async () => {
+    const counted: Repositories = {
+      ...repositories(),
+      shell: {
+        ...repositories().shell,
+        getCounts: () => Promise.resolve({ "/tasks": { count: 5 } }),
+      },
+    };
+    renderApp("/", counted);
+    const beranda = await screen.findByRole("navigation", { name: m.nav_home() });
+    const dashboards = within(beranda).getByRole("region", { name: m.nav_dashboards() });
+    expect(
+      within(dashboards)
+        .getAllByRole("link")
+        .map((l) => l.textContent),
+    ).toEqual([m.nav_summary(), m.nav_topic_finance(), m.nav_topic_savings()]);
+    const work = within(beranda).getByRole("region", { name: m.nav_work() });
+    const tasks = within(work).getByRole("link", { name: new RegExp(`^${m.nav_tasks()}`) });
+    await waitFor(() => expect(tasks).toHaveTextContent(m.shell_waiting({ count: 5 })));
   });
 
   it("marks the page in view and keeps the unit on its links", async () => {

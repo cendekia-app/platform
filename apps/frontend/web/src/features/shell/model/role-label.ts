@@ -3,6 +3,7 @@ import { m } from "@cendekia/i18n/messages";
 import type { RoleKey } from "./lenses";
 
 const roleName: Record<RoleKey, () => string> = {
+  superadmin: m.role_superadmin,
   operator: m.role_operator,
   treasurer: m.role_treasurer,
   teller: m.role_teller,

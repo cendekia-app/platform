@@ -7,6 +7,7 @@ import type { DepositForm } from "~/features/savings/model/deposit";
 
 import { createDemoRepositories } from "../../mocks/demo/repositories";
 import { scenario, type TenantScenario } from "../../mocks/demo/scenario";
+import { accessOf } from "../../mocks/demo/shell";
 import { createDemoStore } from "../../mocks/demo/store";
 import { renderApp } from "../render-app";
 
@@ -27,6 +28,20 @@ const sdWithoutFinance: TenantScenario = {
 
 const unitId = (store: ReturnType<typeof createDemoStore>, key: string) =>
   store.read().units.find((u) => u.key === key)!.id;
+
+/**
+ * The demo repositories for a person who runs savings in the yayasan view as in each unit. The demo's superadmin
+ * cannot open Tabungan at the foundation tier, as in the prototype, so the overview's savings page needs this person.
+ */
+function withSavingsEverywhere(store: ReturnType<typeof createDemoStore>): Repositories {
+  const repositories = createDemoRepositories(store);
+  const { shell } = repositories;
+  const getContext: typeof shell.getContext = async (unit) => ({
+    ...(await shell.getContext(unit)),
+    access: accessOf(unitId(store, "sd")),
+  });
+  return { ...repositories, shell: { ...shell, getContext } };
+}
 
 /** Picks unit `to` in the workspace menu, which names unit `from` now. */
 function pickUnit(from: string, to: string) {
@@ -58,7 +73,7 @@ describe("app shell", () => {
 
   it("AC-009: switching from yayasan to one lembaga reloads the page's data without a full page load", async () => {
     const store = createDemoStore(bina);
-    const repositories = createDemoRepositories(store);
+    const repositories = withSavingsEverywhere(store);
     const listAccounts = vi.spyOn(repositories.savings, "listAccounts");
     const { router } = renderApp("/finance/savings", repositories);
 

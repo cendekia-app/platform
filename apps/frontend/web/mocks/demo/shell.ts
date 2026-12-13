@@ -11,17 +11,71 @@ import type { DemoData } from "./seed";
 import type { DemoStore } from "./store";
 
 /**
- * The demo person: the foundation's administrator, who acts across every unit and may write on every page the
- * catalogue lists for staff. The prototype's synthetic demo account, so both show the same person.
+ * The demo person: the prototype's synthetic demo account, a superadmin, so both show the same person with the same
+ * menu. Inside one unit a superadmin opens every page the school runs; at the foundation tier (the overview), the
+ * foundation's own pages, every unit's people and data, quality, settings and the Cendekia account (prototype access
+ * rules, 10 Dec 2026). Family and pupil views stay the families' own.
  */
 const person = "Hana Prameswari";
-const access: Access = {
-  roles: ["operator"],
-  readOnly: false,
-  permissions: [...new Set(sections.flatMap((s) => s.features.map((f) => f.permission)))].map(
-    (resource) => ({ key: `${resource}.create`, relation: "all" }),
-  ),
-};
+const foundationTier = new Set([
+  "foundation-org",
+  "foundation-finance",
+  "subscription",
+  "relationship",
+  "quality",
+  "people-data",
+  "data-quality",
+  "access",
+  "configuration",
+  "integration",
+]);
+const foundationOnly = new Set([
+  "foundation-org",
+  "foundation-finance",
+  "subscription",
+  "relationship",
+]);
+const ownView = (id: string) => id.startsWith("family-") || id.startsWith("student-");
+
+/** What the superadmin may open in one unit, or at the foundation tier (null). */
+export function accessOf(unitId: string | null): Access {
+  const opens = (id: string) =>
+    unitId === null ? foundationTier.has(id) : !foundationOnly.has(id) && !ownView(id);
+  const resources = sections
+    .filter((s) => opens(s.id))
+    .flatMap((s) => s.features.map((f) => f.permission));
+  return {
+    roles: ["superadmin"],
+    readOnly: false,
+    permissions: [...new Set(resources)].map((resource) => ({
+      key: `${resource}.create`,
+      relation: "all",
+    })),
+  };
+}
+
+/**
+ * The work waiting behind the pages, as the prototype's demo counts it: the superadmin's tasks and approvals (an
+ * urgent count: something is blocked until someone acts) and the queues of the pages it opens.
+ */
+const waiting = {
+  "/tasks": { count: 3 },
+  "/approvals": { count: 4, urgent: true },
+  "/people-data/students": { count: 8 },
+  "/data-quality/cards": { count: 4 },
+  "/savings/handovers": { count: 3 },
+  "/savings/withdrawals": { count: 2, urgent: true },
+  "/savings/deductions": { count: 2 },
+  "/billing/receivables": { count: 14 },
+  "/attendance/leave": { count: 3 },
+  "/counseling/cases": { count: 2 },
+  "/hris/leave": { count: 4 },
+  "/administration/requests": { count: 5 },
+  "/library/circulation": { count: 6 },
+  "/cbt/monitor": { count: 2, urgent: true },
+  "/subscription/invoices": { count: 1 },
+  "/relationship/support": { count: 1 },
+} as const;
 
 /**
  * The entitlement rows of `units`, as `listUnitEntitlements` would answer for one unit; for the foundation overview
@@ -137,8 +191,16 @@ export function createDemoShell(store: DemoStore): ShellRepository {
       };
     },
     getContext: async (unitId) => {
-      const units = store.read().units.filter((u) => unitId === null || u.id === unitId);
-      return { entitlements: entitlementsOf(units), flags: [], access };
+      const data = store.read();
+      const units = data.units.filter((u) => unitId === null || u.id === unitId);
+      // The foundation runs the Yayasan module itself, so the overview has it on top of its units' modules.
+      const own: UnitEntitlement[] =
+        unitId === null && data.foundation ? [{ module: "consolidation", state: "active" }] : [];
+      return {
+        entitlements: [...entitlementsOf(units), ...own],
+        flags: [],
+        access: accessOf(unitId),
+      };
     },
     getNotices: async (unitId) =>
       noticesOf(scopeOf(store.read(), unitId)).map((n) =>
@@ -148,10 +210,11 @@ export function createDemoShell(store: DemoStore): ShellRepository {
       for (const n of noticesOf(scopeOf(store.read(), unitId))) read.add(n.id);
     },
     getAssistant: async () => assistant,
-    // Each unit has two class groups whose deposits wait to be recorded.
     // The demo has no principal or admin to receive it; the request is accepted so the flow can be tried.
     requestSystem: async () => {},
     getCounts: async (unitId) => ({
+      ...waiting,
+      // Each unit has two class groups whose deposits wait to be recorded.
       "/finance/savings": { count: unitId === null ? 2 * store.read().units.length : 2 },
     }),
   };

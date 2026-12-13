@@ -1,14 +1,15 @@
-import type { Icon } from "@phosphor-icons/react";
+import type { NavGlyph, NavItem } from "./navigation";
 
-import type { RoutedNavSystem } from "./routed-navigation";
-
-/** One page the command palette offers: its label, its icon and the system it sits in. */
-export type FeatureMatch<R extends string> = {
-  route: R;
+/** One page the command palette offers: its label, its icon and the place (Beranda or a system) it sits in. */
+type FeatureMatch = {
+  route: string;
   label: string;
-  icon: Icon;
+  icon: NavGlyph;
   system: string;
 };
+
+/** A place in the rail with its pages: Beranda, or a system. */
+type Place = { label: () => string; groups: readonly { items: readonly NavItem[] }[] };
 
 const fold = (text: string) =>
   text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("id-ID").trim();
@@ -26,11 +27,8 @@ export function matchesQuery(text: string, query: string): boolean {
  * The pages a person may open whose label or system holds every word of `query`, case and accents ignored, in
  * navigation order. An empty query lists every page.
  */
-export function searchFeatures<R extends string>(
-  navigation: readonly RoutedNavSystem<R>[],
-  query: string,
-): FeatureMatch<R>[] {
-  return navigation
+export function searchFeatures(places: readonly Place[], query: string): FeatureMatch[] {
+  return places
     .flatMap((system) =>
       system.groups.flatMap((group) =>
         group.items.map((item) => ({

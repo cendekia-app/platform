@@ -5,10 +5,10 @@ import { cn } from "@cendekia/ui/lib/utils";
 import { HouseIcon, type Icon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 
-import { type ShellRoute, useShell } from "../hooks/use-shell";
+import { useShell } from "../hooks/use-shell";
 import { type SystemKey, systems as catalogue } from "../model/catalogue";
 import type { LockedSystem } from "../model/locked-systems";
-import type { RoutedNavItem, RoutedNavSystem } from "../model/routed-navigation";
+import type { NavItem, NavSystem } from "../model/navigation";
 import { titleCase } from "../model/title-case";
 import { LockedSystemButton } from "./locked-system-button";
 import { NavLink } from "./nav-link";
@@ -17,17 +17,17 @@ import { NavLink } from "./nav-link";
 export type RailKey = SystemKey | "home";
 
 type SystemRailProps = {
-  systems: readonly RoutedNavSystem<ShellRoute>[];
+  systems: readonly NavSystem[];
   locked: readonly LockedSystem[];
   selected: RailKey;
   onSelect: (key: RailKey) => void;
   /** Folded to the rail: the systems the person may open, then the chosen system's pages as icons. */
   collapsed: boolean;
-  pages: readonly RoutedNavItem<ShellRoute>[];
+  pages: readonly NavItem[];
   onNavigate?: () => void;
 };
 
-type Zone = RoutedNavSystem<ShellRoute>["zone"];
+type Zone = NavSystem["zone"];
 
 /**
  * The system rail: one icon per system, no labels; the name shows in a tooltip and as the panel title, so the eye
