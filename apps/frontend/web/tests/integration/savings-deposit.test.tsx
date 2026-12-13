@@ -219,6 +219,58 @@ describe("collective deposit", () => {
     expect(screen.getByRole("button", { name: m.deposit_submit() })).toBeEnabled();
   });
 
+  it.each([401, 403, 404])(
+    "keeps a deposit locked when its resend gets a %i, which comes before the key is read",
+    async (status) => {
+      queryClient.clear();
+      const sent: { key: string; form: DepositForm }[] = [];
+      const repositories: Repositories = {
+        ...apiRepositories,
+        savings: {
+          listAccounts: () => Promise.resolve([]),
+          recordCollectiveDeposit: (form, key) => {
+            sent.push({ key, form });
+            // The first answer is lost; the resend is turned away before the server looks at its key.
+            return Promise.reject(
+              sent.length === 1
+                ? new TypeError("Failed to fetch")
+                : new ApiError(status, `Ditolak ${status}`),
+            );
+          },
+        },
+      };
+      render(page(repositories, UNIT_A));
+      fillAndSubmit();
+      fireEvent.click(await screen.findByRole("button", { name: m.deposit_resend() }));
+      await waitFor(() => expect(sent).toHaveLength(2));
+      expect(await screen.findByText(`Ditolak ${status}`)).toBeInTheDocument();
+
+      // The refusal says nothing about the first attempt, so the lines stay tied to their key.
+      expect(screen.getByRole("button", { name: m.deposit_resend() })).toBeInTheDocument();
+      expect(screen.getByLabelText(m.deposit_amount())).toHaveAttribute("readonly");
+    },
+  );
+
+  it.each([401, 403])(
+    "releases the key when the first attempt gets a %i, since nothing was sent under it before",
+    async (status) => {
+      queryClient.clear();
+      const repositories: Repositories = {
+        ...apiRepositories,
+        savings: {
+          listAccounts: () => Promise.resolve([]),
+          recordCollectiveDeposit: () => Promise.reject(new ApiError(status, `Ditolak ${status}`)),
+        },
+      };
+      render(page(repositories, UNIT_A));
+      fillAndSubmit();
+      expect(await screen.findByText(`Ditolak ${status}`)).toBeInTheDocument();
+
+      expect(screen.queryByRole("button", { name: m.deposit_resend() })).not.toBeInTheDocument();
+      expect(screen.getByLabelText(m.deposit_amount())).not.toHaveAttribute("readonly");
+    },
+  );
+
   it("releases the key of a refused deposit and sends the corrected lines under a new one", async () => {
     queryClient.clear();
     const sent: { key: string; form: DepositForm }[] = [];

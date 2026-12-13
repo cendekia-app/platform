@@ -44,13 +44,14 @@ export function DepositForm({ unit, pending }: { unit: string; pending: PendingD
     validators: { onSubmit: depositFormSchema },
     onSubmit: async ({ value }) => {
       // A pending deposit is resent exactly as first sent, under its key; otherwise these lines get a new key.
+      const firstAttempt = pending.of(unit) === undefined;
       const sent = pending.send(unit, value.lines);
       // On failure the query client shows the reason. A known refusal recorded nothing, so it releases the key and
       // leaves the lines to correct; any other failure keeps the deposit locked to its key until it is resent.
       const res = await deposit
         .mutateAsync({ form: { lines: sent.lines }, key: sent.key })
         .catch((error: unknown) => {
-          if (isKnownRefusal(error)) pending.release(unit);
+          if (isKnownRefusal(error, { firstAttempt })) pending.release(unit);
           return null;
         });
       if (!res) return;

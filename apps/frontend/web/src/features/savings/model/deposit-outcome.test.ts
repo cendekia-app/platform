@@ -3,29 +3,41 @@ import { describe, expect, it } from "vitest";
 
 import { isKnownRefusal } from "./deposit-outcome";
 
+const keyMismatch = new ApiError(
+  422,
+  "Kunci dipakai",
+  undefined,
+  "https://cendekia.id/problems/idempotency-key-mismatch",
+);
+
 describe("isKnownRefusal", () => {
   it.each([
-    ["a validation refusal", new ApiError(422, "Setoran belum bisa dicatat"), true],
-    ["a bad request", new ApiError(400, "Data belum sesuai"), true],
-    ["a missing account", new ApiError(404, "Rekening tidak ditemukan"), true],
-    ["a forbidden deposit", new ApiError(403, "Tidak boleh"), true],
+    ["a validation refusal", new ApiError(422, "Setoran belum bisa dicatat"), true, true],
     [
-      "a key mismatch",
-      new ApiError(
-        422,
-        "Kunci dipakai",
-        undefined,
-        "https://cendekia.id/problems/idempotency-key-mismatch",
-      ),
+      "a validation refusal of a resend",
+      new ApiError(422, "Setoran belum bisa dicatat"),
       false,
+      true,
     ],
-    ["a key conflict", new ApiError(409, "Sedang diproses"), false],
-    ["a timeout", new ApiError(408, "Waktu habis"), false],
-    ["too many requests", new ApiError(429, "Terlalu sering"), false],
-    ["a server error", new ApiError(503, "Sedang sibuk"), false],
-    ["a lost answer", new TypeError("Failed to fetch"), false],
-    ["anything else", new Error("network"), false],
-  ])("%s", (_, error, refused) => {
-    expect(isKnownRefusal(error)).toBe(refused);
+    ["a bad request", new ApiError(400, "Data belum sesuai"), true, true],
+    ["a bad request on a resend", new ApiError(400, "Data belum sesuai"), false, true],
+    ["a missing account", new ApiError(404, "Rekening tidak ditemukan"), true, true],
+    ["a 404 on a resend", new ApiError(404, "Modul tidak aktif"), false, false],
+    ["a forbidden deposit", new ApiError(403, "Tidak boleh"), true, true],
+    ["a 403 on a resend", new ApiError(403, "Tidak boleh"), false, false],
+    ["an expired session", new ApiError(401, "Sesi habis"), true, true],
+    ["a 401 on a resend", new ApiError(401, "Sesi habis"), false, false],
+    ["a key mismatch", keyMismatch, true, false],
+    ["a key mismatch on a resend", keyMismatch, false, false],
+    ["a key conflict", new ApiError(409, "Sedang diproses"), true, false],
+    ["a timeout", new ApiError(408, "Waktu habis"), true, false],
+    ["too early", new ApiError(425, "Terlalu awal"), true, false],
+    ["too many requests", new ApiError(429, "Terlalu sering"), true, false],
+    ["a gone resource", new ApiError(410, "Sudah tidak ada"), true, false],
+    ["a server error", new ApiError(503, "Sedang sibuk"), true, false],
+    ["a lost answer", new TypeError("Failed to fetch"), true, false],
+    ["anything else", new Error("network"), true, false],
+  ])("%s", (_, error, firstAttempt, refused) => {
+    expect(isKnownRefusal(error, { firstAttempt })).toBe(refused);
   });
 });
