@@ -6,8 +6,10 @@ import {
   createContext,
   type ReactNode,
   useContext,
-  useMemo,
+  useEffect,
   useId,
+  useMemo,
+  useState,
 } from "react";
 
 import { cn } from "../lib/utils";
@@ -15,6 +17,8 @@ import { Label } from "./label";
 
 type FieldContextValue = {
   controlId: string;
+  /** Makes an id the control brings the Field's control id, so the label and the hint ids follow it. */
+  claim: (id: string | undefined) => void;
   labelId: string;
   describedBy: string | undefined;
   invalid: boolean;
@@ -30,15 +34,23 @@ type ControlAria = {
 
 /**
  * Wires a control's props to the Field around it: the Field's id (so its label points here), its hint and error
- * added to the description, and `aria-invalid` while it shows an error. Outside a Field the props pass through.
+ * added to the description, and `aria-invalid` while it shows an error. A control that brings its own id keeps it,
+ * and the Field points its label at that id instead. Outside a Field the props pass through.
  */
 export function useFieldControl<P extends ControlAria>(props: P): P {
   const field = useContext(FieldContext);
+  const claim = field?.claim;
+  const ownId = props.id;
+  useEffect(() => {
+    if (!claim || ownId === undefined) return undefined;
+    claim(ownId);
+    return () => claim(undefined);
+  }, [claim, ownId]);
   if (!field) return props;
   const describedBy = [props["aria-describedby"], field.describedBy].filter(Boolean).join(" ");
   return {
     ...props,
-    id: field.controlId,
+    id: ownId ?? field.controlId,
     "aria-describedby": describedBy || undefined,
     "aria-invalid": field.invalid || props["aria-invalid"],
   };
@@ -74,14 +86,15 @@ export function Field({
   ...props
 }: FieldProps) {
   const generatedId = useId();
-  const controlId = htmlFor ?? generatedId;
+  const [claimedId, setClaimedId] = useState<string>();
+  const controlId = htmlFor ?? claimedId ?? generatedId;
   const labelId = `${controlId}-label`;
   const hintId = hint ? `${controlId}-hint` : undefined;
   const errorId = error ? `${controlId}-error` : undefined;
   const describedBy = [hintId, errorId].filter(Boolean).join(" ") || undefined;
   const invalid = Boolean(error);
   const context = useMemo(
-    () => ({ controlId, labelId, describedBy, invalid }),
+    () => ({ controlId, claim: setClaimedId, labelId, describedBy, invalid }),
     [controlId, labelId, describedBy, invalid],
   );
 
