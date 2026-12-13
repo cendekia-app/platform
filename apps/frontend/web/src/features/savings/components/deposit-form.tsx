@@ -7,18 +7,24 @@ import { Label } from "@cendekia/ui/components/label";
 import { PlusIcon } from "@phosphor-icons/react";
 import { useForm } from "@tanstack/react-form";
 import { useIsMutating } from "@tanstack/react-query";
-import { useId } from "react";
+import { useEffect, useId, useRef, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import { collectiveDepositKey, useCollectiveDeposit } from "../hooks/use-collective-deposit";
 import type { PendingDeposits } from "../hooks/use-pending-deposits";
 import { useSavingsAccounts } from "../hooks/use-savings-accounts";
-import { type DepositForm as DepositValues, depositFormSchema, emptyLine } from "../model/deposit";
+import {
+  type DepositForm as DepositValues,
+  depositFormSchema,
+  emptyLine,
+  sameLines,
+} from "../model/deposit";
 
 /**
- * The collective deposit form for one unit. The page mounts one instance per unit, so a switch starts a fresh form,
- * and a deposit still pending for the previous unit only ever resets that unmounted instance. Unconfirmed deposits
- * live above the shell, so coming back to a unit shows its unconfirmed lines again, ready to retry under the same key.
+ * The collective deposit form for one unit. The page mounts one instance per unit, so a switch starts a fresh form.
+ * Unconfirmed deposits live above the shell, so coming back to a unit shows its unconfirmed lines again, ready to
+ * retry under the same key. When a deposit of the unit is confirmed, whichever form of the unit is on screen clears
+ * its lines, also a form restored after the deposit was sent, so confirmed lines are never sent again under a new key.
  */
 export function DepositForm({ unit, pending }: { unit: string; pending: PendingDeposits }) {
   const deposit = useCollectiveDeposit();
@@ -26,6 +32,7 @@ export function DepositForm({ unit, pending }: { unit: string; pending: PendingD
   const depositing = useIsMutating({ mutationKey: collectiveDepositKey }) > 0;
   const accounts = useSavingsAccounts().data ?? [];
   const accountList = useId();
+  const settled = useSyncExternalStore(pending.subscribe, () => pending.settled(unit));
 
   const form = useForm({
     defaultValues: { lines: pending.of(unit)?.lines ?? [emptyLine] } satisfies DepositValues,
@@ -39,10 +46,20 @@ export function DepositForm({ unit, pending }: { unit: string; pending: PendingD
       toast.success(m.deposit_saved({ count: res.count }), {
         description: formatRupiah(res.total),
       });
+      // Settling clears this form, and any other form of the unit on screen holding the same lines (below).
       pending.settle(unit);
-      form.reset({ lines: [emptyLine] });
     },
   });
+
+  // A confirmation since this form opened clears it when it still holds the confirmed lines, also after the person
+  // touched them: sending them again would need a new key and record the deposit twice. Lines changed into another
+  // deposit are kept.
+  const seen = useRef(settled);
+  useEffect(() => {
+    if (!settled || settled === seen.current) return;
+    seen.current = settled;
+    if (sameLines(form.state.values.lines, settled.lines)) form.reset({ lines: [emptyLine] });
+  }, [settled, form]);
 
   return (
     <form

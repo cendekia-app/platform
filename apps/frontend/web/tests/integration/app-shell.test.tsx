@@ -171,4 +171,78 @@ describe("app shell", () => {
     await waitFor(() => expect(sent).toHaveLength(2));
     expect(sent[1]).toEqual(sent[0]);
   });
+
+  it("clears a restored deposit once the original request is confirmed, so it is never sent again under a new key", async () => {
+    const sent: { key: string; form: DepositForm }[] = [];
+    const units = [
+      { id: "unit-a", name: "SD Contoh" },
+      { id: "unit-b", name: "SMP Contoh" },
+    ];
+    const { promise: bLoaded, resolve: loadB } = Promise.withResolvers<void>();
+    // The first deposit's answer arrives only when the test lets it, after the person came back to unit A.
+    const { promise: answer, resolve: confirm } = Promise.withResolvers<{
+      id: string;
+      total: number;
+      count: number;
+    }>();
+    const context = {
+      entitlements: [{ module: "finance", state: "active" as const }],
+      flags: [],
+      access: {
+        roles: ["treasurer" as const],
+        readOnly: false,
+        permissions: [{ key: "finance.deposit.create", relation: "all" as const }],
+      },
+    };
+    const repositories: Repositories = {
+      ...apiRepositories,
+      shell: {
+        getWorkspace: () =>
+          Promise.resolve({ foundation: "Yayasan Contoh", units, acrossUnits: true, person: null }),
+        getContext: (unit) =>
+          unit === "unit-b" ? bLoaded.then(() => context) : Promise.resolve(context),
+      },
+      savings: {
+        listAccounts: () => Promise.resolve([]),
+        recordCollectiveDeposit: (form, key) => {
+          sent.push({ key, form });
+          return answer;
+        },
+      },
+    };
+    renderApp("/finance/savings?unit=unit-a", repositories);
+
+    const account = "0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69";
+    fireEvent.change(await screen.findByLabelText(m.deposit_account()), {
+      target: { value: account },
+    });
+    fireEvent.change(screen.getByLabelText(m.deposit_amount()), { target: { value: "10000" } });
+    fireEvent.click(screen.getByRole("button", { name: m.deposit_submit() }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+
+    // Away to unit B through its loading screen and back: unit A's form is a new one, restored from the pending lines.
+    pickUnit("SD Contoh", "SMP Contoh");
+    await within(screen.getByRole("main")).findByRole("status", { name: m.shell_nav_loading() });
+    loadB();
+    expect(await screen.findByLabelText(m.deposit_account())).toHaveValue("");
+    pickUnit("SMP Contoh", "SD Contoh");
+    await waitFor(() => expect(screen.getByLabelText(m.deposit_account())).toHaveValue(account));
+
+    // The person touches the restored amount, so new defaults alone would not replace it.
+    const amount = screen.getByLabelText(m.deposit_amount());
+    fireEvent.change(amount, { target: { value: "10001" } });
+    fireEvent.change(amount, { target: { value: "10000" } });
+
+    confirm({ id: "deposit-1", total: 10_000, count: 1 });
+
+    // The confirmation reaches the form on screen: the confirmed lines are cleared and cannot be sent again.
+    await waitFor(() => expect(screen.getByLabelText(m.deposit_account())).toHaveValue(""));
+    expect(screen.getByLabelText(m.deposit_amount())).toHaveValue("");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: m.deposit_submit() })).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByRole("button", { name: m.deposit_submit() }));
+    await waitFor(() => expect(screen.getByLabelText(m.deposit_account())).toBeInvalid());
+    expect(sent).toHaveLength(1);
+  });
 });
