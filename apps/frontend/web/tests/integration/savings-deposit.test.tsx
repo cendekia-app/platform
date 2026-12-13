@@ -26,13 +26,13 @@ const OTHER_ACCOUNT = "0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a70";
 const UNIT_A = "0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a01";
 const UNIT_B = "0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a02";
 
-function page(repositories: Repositories, unit: string | null = null) {
+function page(repositories: Repositories, unit: string | null = null, canDeposit = true) {
   return (
     <QueryClientProvider client={queryClient}>
       <NuqsTestingAdapter searchParams={unit ? { unit } : {}} hasMemory>
         <RepositoriesProvider repositories={repositories}>
           <PendingDepositsProvider>
-            <SavingsPage />
+            <SavingsPage canDeposit={canDeposit} />
           </PendingDepositsProvider>
         </RepositoriesProvider>
       </NuqsTestingAdapter>
@@ -70,6 +70,11 @@ function submitDeposit(
 }
 
 describe("collective deposit", () => {
+  it("shows a reader the page without the deposit form", () => {
+    render(page(apiRepositories, null, false));
+    expect(screen.queryByRole("button", { name: m.deposit_submit() })).not.toBeInTheDocument();
+  });
+
   it("confirms a saved deposit with its count", async () => {
     submitDeposit("10000");
     expect(await screen.findByText(m.deposit_saved({ count: 1 }))).toBeInTheDocument();

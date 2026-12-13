@@ -103,10 +103,10 @@ export function Notifications() {
   const { notices, markNoticesRead } = useShell();
   const items = notices.slice(0, shown);
   const unread = items.filter((n) => n.unread).length;
-  // The moment the bell first drew; times older than today read as dates.
-  const [now] = useState(() => new Date());
+  // Taken each time the panel opens, so a tab left open past midnight reads yesterday's notices as dates.
+  const [now, setNow] = useState(() => new Date());
   return (
-    <Popover>
+    <Popover onOpenChange={(open) => open && setNow(new Date())}>
       <PopoverTrigger asChild>
         <NotificationBell unread={unread} />
       </PopoverTrigger>
