@@ -37,4 +37,11 @@ describe("lockedSystems", () => {
     expect(bought?.modules.length).toBeLessThan(none?.modules.length ?? 0);
     expect(bought?.modules.length).toBeGreaterThan(0);
   });
+
+  it("never locks a system it has no module to name for, so no card opens empty", () => {
+    for (const tier of [true, false])
+      for (const entitlements of [[], finance])
+        for (const lock of lockedSystems(entitlements, [], tier))
+          expect(lock.modules.length).toBeGreaterThan(0);
+  });
 });
