@@ -43,4 +43,29 @@ describe("useFocusReturn", () => {
     expect(field).toHaveFocus();
     expect(event.defaultPrevented).toBe(false);
   });
+
+  it("goes to the opener's row when a list update gave the opener's node to another record", () => {
+    const row = document.createElement("div");
+    row.dataset.focusKey = "deposit-a";
+    const opener = document.createElement("button");
+    row.append(opener);
+    document.body.append(row);
+    opener.focus();
+    const { result } = renderHook(() => useFocusReturn());
+    result.current.onOpenAutoFocus();
+
+    // The list re-rendered: the same nodes now show deposit B, and deposit A moved to a new row.
+    row.dataset.focusKey = "deposit-b";
+    const moved = document.createElement("div");
+    moved.dataset.focusKey = "deposit-a";
+    const movedButton = document.createElement("button");
+    moved.append(movedButton);
+    document.body.append(moved);
+    opener.blur();
+
+    result.current.onCloseAutoFocus(
+      new Event("focusScope.autoFocusOnUnmount", { cancelable: true }),
+    );
+    expect(movedButton).toHaveFocus();
+  });
 });

@@ -8,7 +8,8 @@ type Opener = { element: HTMLElement; key: string | null };
  * Sends focus back to where it was when an overlay closes. Radix returns focus to its own trigger, but a dialog opened
  * from code has no trigger, and after an action the opener is often gone (a row leaves a filtered list). The overlay
  * remembers the element that had focus as it opened; on close it focuses that element or, when it was removed, the
- * element that now carries the same `data-focus-key` as the opener's row or card. When the person closed a non-modal
+ * element that now carries the same `data-focus-key` as the opener's row or card, also when a list update gave the
+ * opener's node to another record. When the person closed a non-modal
  * overlay by moving to something outside it, focus stays where they put it.
  *
  * Returns the Radix focus and outside-interaction handlers to compose into the overlay's content.
@@ -63,7 +64,11 @@ export function useFocusReturn() {
 /** The opener while it is still on the page, otherwise the focusable controls of the row with the same key. */
 function returnCandidates(opener: Opener | null): HTMLElement[] {
   if (!opener) return [];
-  if (opener.element.isConnected) return [opener.element];
+  // A list update can hand the opener's node to another record; only a node still in the opener's row counts.
+  const sameRow =
+    (opener.element.closest("[data-focus-key]")?.getAttribute("data-focus-key") ?? null) ===
+    opener.key;
+  if (opener.element.isConnected && sameRow) return [opener.element];
   if (!opener.key) return [];
   const keyed = document.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(opener.key)}"]`);
   if (!keyed) return [];
