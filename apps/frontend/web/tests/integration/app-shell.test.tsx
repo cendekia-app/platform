@@ -147,9 +147,7 @@ describe("app shell", () => {
     fireEvent.change(screen.getByLabelText(m.deposit_amount()), { target: { value: "10000" } });
     fireEvent.click(screen.getByRole("button", { name: m.deposit_submit() }));
     await waitFor(() => expect(sent).toHaveLength(1));
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: m.deposit_submit() })).toBeEnabled(),
-    );
+    await screen.findByRole("button", { name: m.deposit_resend() });
 
     // The new unit's navigation is not loaded yet, so the gate shows the loading screen in place of the page.
     pickUnit("SD Contoh", "SMP Contoh");
@@ -167,7 +165,7 @@ describe("app shell", () => {
       ),
     );
     expect(screen.getByLabelText(m.deposit_amount())).toHaveValue("10000");
-    fireEvent.click(screen.getByRole("button", { name: m.deposit_submit() }));
+    fireEvent.click(screen.getByRole("button", { name: m.deposit_resend() }));
     await waitFor(() => expect(sent).toHaveLength(2));
     expect(sent[1]).toEqual(sent[0]);
   });

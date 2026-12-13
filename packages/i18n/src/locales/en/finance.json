@@ -9,5 +9,7 @@
   "deposit_add_line": "Add student",
   "deposit_submit": "Record deposit",
   "deposit_saved": "Deposit for {count} students recorded",
-  "deposit_account_option": "{name} · {classGroup} · NIS {nis}"
+  "deposit_account_option": "{name} · {classGroup} · NIS {nis}",
+  "deposit_resend": "Send again",
+  "deposit_unknown": "The server's answer did not arrive, so this deposit may already be recorded. Send the same deposit again; it will not be recorded twice."
 }

@@ -19,6 +19,8 @@ import {
   emptyLine,
   sameLines,
 } from "../model/deposit";
+import { isKnownRefusal } from "../model/deposit-outcome";
+import type { SavingsAccountOption } from "../model/savings-repository";
 
 /**
  * The collective deposit form for one unit. The page mounts one instance per unit, so a switch starts a fresh form.
@@ -33,15 +35,24 @@ export function DepositForm({ unit, pending }: { unit: string; pending: PendingD
   const accounts = useSavingsAccounts().data ?? [];
   const accountList = useId();
   const settled = useSyncExternalStore(pending.subscribe, () => pending.settled(unit));
+  // A deposit whose outcome is not known yet locks the form on the lines sent under its key.
+  const held = useSyncExternalStore(pending.subscribe, () => pending.of(unit));
+  const locked = held !== undefined;
 
   const form = useForm({
     defaultValues: { lines: pending.of(unit)?.lines ?? [emptyLine] } satisfies DepositValues,
     validators: { onSubmit: depositFormSchema },
     onSubmit: async ({ value }) => {
-      // On failure the query client shows the reason; the deposit stays pending, so a retry reuses its key.
+      // A pending deposit is resent exactly as first sent, under its key; otherwise these lines get a new key.
+      const sent = pending.send(unit, value.lines);
+      // On failure the query client shows the reason. A known refusal recorded nothing, so it releases the key and
+      // leaves the lines to correct; any other failure keeps the deposit locked to its key until it is resent.
       const res = await deposit
-        .mutateAsync({ form: value, key: pending.send(unit, value.lines) })
-        .catch(() => null);
+        .mutateAsync({ form: { lines: sent.lines }, key: sent.key })
+        .catch((error: unknown) => {
+          if (isKnownRefusal(error)) pending.release(unit);
+          return null;
+        });
       if (!res) return;
       toast.success(m.deposit_saved({ count: res.count }), {
         description: formatRupiah(res.total),
@@ -83,8 +94,11 @@ export function DepositForm({ unit, pending }: { unit: string; pending: PendingD
                       <Input
                         id={field.name}
                         value={field.state.value}
+                        readOnly={locked}
                         onBlur={field.handleBlur}
-                        onChange={(e) => field.handleChange(e.target.value)}
+                        onChange={(e) => {
+                          if (!locked) field.handleChange(e.target.value);
+                        }}
                         aria-invalid={field.state.meta.errors.length > 0}
                         list={accounts.length > 0 ? accountList : undefined}
                       />
@@ -100,10 +114,12 @@ export function DepositForm({ unit, pending }: { unit: string; pending: PendingD
                         inputMode="numeric"
                         data-numeric
                         value={field.state.value || ""}
+                        readOnly={locked}
                         onBlur={field.handleBlur}
-                        onChange={(e) =>
-                          field.handleChange(Number(e.target.value.replace(/\D/g, "")))
-                        }
+                        onChange={(e) => {
+                          if (!locked)
+                            field.handleChange(Number(e.target.value.replace(/\D/g, "")));
+                        }}
                         aria-invalid={field.state.meta.errors.length > 0}
                       />
                     </div>
@@ -111,7 +127,7 @@ export function DepositForm({ unit, pending }: { unit: string; pending: PendingD
                 </form.Field>
               </div>
             ))}
-            {lines.state.value.length < createCollectiveDepositBodyLinesMax && (
+            {!locked && lines.state.value.length < createCollectiveDepositBodyLinesMax && (
               <Button
                 type="button"
                 variant="ghost"
@@ -125,31 +141,57 @@ export function DepositForm({ unit, pending }: { unit: string; pending: PendingD
           </div>
         )}
       </form.Field>
-      {/* The browser suggests the unit's accounts by student, so nobody types an account ID. */}
-      <datalist id={accountList}>
-        {accounts.map((a) => (
-          <option key={a.id} value={a.id}>
-            {m.deposit_account_option({
-              name: a.studentName,
-              classGroup: a.classGroup,
-              nis: a.nis,
-            })}
-          </option>
-        ))}
-      </datalist>
+      <AccountOptions id={accountList} accounts={accounts} />
       <form.Subscribe selector={(s) => s.isSubmitting}>
         {(submitting) => (
-          <Button
-            type="submit"
-            variant="primary"
-            loading={submitting}
+          <SubmitRow
+            unknown={locked && !depositing}
+            submitting={submitting}
             disabled={depositing}
-            className="self-start"
-          >
-            {m.deposit_submit()}
-          </Button>
+          />
         )}
       </form.Subscribe>
     </form>
+  );
+}
+
+/** The browser suggests the unit's accounts by student, so nobody types an account ID. */
+function AccountOptions({
+  id,
+  accounts,
+}: {
+  id: string;
+  accounts: readonly SavingsAccountOption[];
+}) {
+  return (
+    <datalist id={id}>
+      {accounts.map((a) => (
+        <option key={a.id} value={a.id}>
+          {m.deposit_account_option({ name: a.studentName, classGroup: a.classGroup, nis: a.nis })}
+        </option>
+      ))}
+    </datalist>
+  );
+}
+
+/**
+ * The submit button. While a deposit's outcome is unknown it resends that deposit, and a note says why the lines are
+ * locked and that resending never records it twice.
+ */
+function SubmitRow(props: { unknown: boolean; submitting: boolean; disabled: boolean }) {
+  const { unknown, submitting, disabled } = props;
+  return (
+    <>
+      {unknown && <output className="text-sm text-muted-foreground">{m.deposit_unknown()}</output>}
+      <Button
+        type="submit"
+        variant="primary"
+        loading={submitting}
+        disabled={disabled}
+        className="self-start"
+      >
+        {unknown ? m.deposit_resend() : m.deposit_submit()}
+      </Button>
+    </>
   );
 }

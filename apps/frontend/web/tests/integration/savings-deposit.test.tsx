@@ -1,3 +1,4 @@
+import { ApiError } from "@cendekia/api-client";
 import type { CollectiveDeposit } from "@cendekia/api-client/finance";
 import { m } from "@cendekia/i18n/messages";
 import { Toaster } from "@cendekia/ui/components/toaster";
@@ -164,19 +165,92 @@ describe("collective deposit", () => {
     const { rerender } = render(page(repositories, UNIT_A));
     fillAndSubmit();
     await waitFor(() => expect(sent).toHaveLength(1));
-    await waitFor(() => expect(submit()).toBeEnabled());
+    await screen.findByRole("button", { name: m.deposit_resend() });
 
     rerender(page(repositories, UNIT_B));
     expect(screen.getByLabelText(m.deposit_account())).toHaveValue("");
     rerender(page(repositories, UNIT_A));
-    // The sent lines are back, so the retry is the same deposit and not new lines under a used key.
+    // The sent lines are back, locked, so the retry is the same deposit and not new lines under a used key.
     expect(screen.getByLabelText(m.deposit_account())).toHaveValue(ACCOUNT);
     expect(screen.getByLabelText(m.deposit_amount())).toHaveValue("10000");
-    fireEvent.click(submit());
+    fireEvent.click(screen.getByRole("button", { name: m.deposit_resend() }));
 
     await waitFor(() => expect(sent).toHaveLength(2));
     expect(sent[1]).toEqual(sent[0]);
     // Once confirmed, the form empties and the next deposit gets a new key.
     await waitFor(() => expect(screen.getByLabelText(m.deposit_account())).toHaveValue(""));
+  });
+
+  it("locks a deposit whose answer was lost and resends exactly the sent lines under the same key", async () => {
+    queryClient.clear();
+    const sent: { key: string; form: DepositForm }[] = [];
+    const repositories: Repositories = {
+      ...apiRepositories,
+      savings: {
+        listAccounts: () => Promise.resolve([]),
+        recordCollectiveDeposit: (form, key) => {
+          sent.push({ key, form });
+          // The server committed the first attempt, but its answer was lost on the way back.
+          return sent.length === 1
+            ? Promise.reject(new TypeError("Failed to fetch"))
+            : Promise.resolve({ id: "deposit-1", total: 10_000, count: 1 });
+        },
+      },
+    };
+    render(page(repositories, UNIT_A));
+    fillAndSubmit();
+    const resend = await screen.findByRole("button", { name: m.deposit_resend() });
+
+    // The outcome is unknown, so the sent lines are locked: they cannot be edited into another deposit.
+    const amount = screen.getByLabelText(m.deposit_amount());
+    expect(amount).toHaveAttribute("readonly");
+    expect(screen.getByLabelText(m.deposit_account())).toHaveAttribute("readonly");
+    fireEvent.change(amount, { target: { value: "20000" } });
+    expect(amount).toHaveValue("10000");
+    expect(screen.queryByRole("button", { name: m.deposit_submit() })).not.toBeInTheDocument();
+
+    fireEvent.click(resend);
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]).toEqual(sent[0]);
+    expect(sent[1]!.form.lines).toEqual([{ accountId: ACCOUNT, amount: 10_000 }]);
+    // Confirmed: the recorded lines leave the form, which unlocks for the next deposit under a new key.
+    await waitFor(() => expect(screen.getByLabelText(m.deposit_account())).toHaveValue(""));
+    expect(screen.getByLabelText(m.deposit_amount())).not.toHaveAttribute("readonly");
+    expect(screen.getByRole("button", { name: m.deposit_submit() })).toBeEnabled();
+  });
+
+  it("releases the key of a refused deposit and sends the corrected lines under a new one", async () => {
+    queryClient.clear();
+    const sent: { key: string; form: DepositForm }[] = [];
+    const repositories: Repositories = {
+      ...apiRepositories,
+      savings: {
+        listAccounts: () => Promise.resolve([]),
+        recordCollectiveDeposit: (form, key) => {
+          sent.push({ key, form });
+          // The first attempt is refused, so the server recorded nothing under its key.
+          return sent.length === 1
+            ? Promise.reject(
+                new ApiError(422, "Setoran belum bisa dicatat", "nominal terlalu besar"),
+              )
+            : Promise.resolve({ id: "deposit-1", total: 5_000, count: 1 });
+        },
+      },
+    };
+    render(page(repositories, UNIT_A));
+    fillAndSubmit();
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(await screen.findByText("Setoran belum bisa dicatat")).toBeInTheDocument();
+
+    // The person's lines stay, unlocked, so they can correct them.
+    const amount = screen.getByLabelText(m.deposit_amount());
+    await waitFor(() => expect(amount).not.toHaveAttribute("readonly"));
+    expect(amount).toHaveValue("10000");
+    fireEvent.change(amount, { target: { value: "5000" } });
+    fireEvent.click(screen.getByRole("button", { name: m.deposit_submit() }));
+
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]!.form.lines).toEqual([{ accountId: ACCOUNT, amount: 5_000 }]);
+    expect(sent[1]!.key).not.toBe(sent[0]!.key);
   });
 });

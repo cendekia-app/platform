@@ -3,7 +3,7 @@ import type { CollectiveDeposit } from "@cendekia/api-client/finance";
 import type { DepositForm } from "./deposit";
 
 /** A savings account the deposit form can offer, with the student it belongs to. */
-type SavingsAccountOption = {
+export type SavingsAccountOption = {
   id: string;
   studentName: string;
   nis: string;
