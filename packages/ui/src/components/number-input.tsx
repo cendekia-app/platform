@@ -7,12 +7,11 @@ import {
   type Ref,
   useEffect,
   useRef,
-  useState,
 } from "react";
 
 import { controlGroupStates } from "../lib/control-states";
+import { useNumberDraft } from "../lib/number-draft";
 import { cn } from "../lib/utils";
-import { parseWholeNumber } from "../lib/whole-number";
 import { useFieldControl } from "./field";
 
 /**
@@ -66,31 +65,18 @@ export function NumberInput({
   ref,
   ...props
 }: NumberInputProps) {
-  const upper = max ?? Number.MAX_SAFE_INTEGER;
   const locked = disabled || readOnly;
-  // The digits being typed and the count they were typed over. They show in place of `value` until committed; a count
-  // the caller sets drops them for good, so they never come back when the count returns.
-  const [typed, setTyped] = useState<{ text: string; over: number } | null>(null);
-  if (typed && typed.over !== value) setTyped(null);
-  const draft = typed?.over === value ? typed.text : null;
-  const set = (n: number) => {
-    setTyped(null);
-    if (!locked) onValueChange(Math.min(upper, Math.max(min, n)));
-  };
+  const { draft, set, type, commit, upper, message } = useNumberDraft({
+    value,
+    onValueChange,
+    min,
+    max,
+    locked: Boolean(locked),
+  });
   // A draft outside the limits makes the visible input invalid, so a validating submit stops on what is shown instead
   // of sending the committed count; the message clears once the draft fits or is committed.
-  const parsed = draft === null ? null : parseWholeNumber(draft);
-  const outside = draft !== null && (parsed === null || parsed < min || parsed > upper);
-  const rangeMessage = outside
-    ? max === undefined
-      ? m.number_at_least({ min })
-      : m.number_between({ min, max })
-    : "";
   const input = useRef<HTMLInputElement | null>(null);
-  useEffect(() => input.current?.setCustomValidity(rangeMessage), [rangeMessage]);
-  const commit = () => {
-    if (draft !== null) set(parseWholeNumber(draft) ?? value);
-  };
+  useEffect(() => input.current?.setCustomValidity(message), [message]);
   const keys: Record<string, () => void> = {
     ArrowUp: () => set(value + 1),
     ArrowDown: () => set(value - 1),
@@ -145,14 +131,7 @@ export function NumberInput({
           disabled={disabled}
           readOnly={readOnly}
           form={form}
-          onChange={(e) => {
-            const digits = e.target.value.replace(/\D/g, "");
-            const n = parseWholeNumber(digits);
-            // A count already within the limits counts at once; any other waits for the commit.
-            const counts = n !== null && n >= min && n <= upper && digits !== "";
-            setTyped({ text: digits, over: counts ? n : value });
-            if (counts) onValueChange(n);
-          }}
+          onChange={(e) => type(e.target.value)}
           onKeyDown={handleKeyDown}
           onBlur={(e: FocusEvent<HTMLInputElement>) => {
             commit();
