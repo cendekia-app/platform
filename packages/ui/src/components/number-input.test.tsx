@@ -329,6 +329,20 @@ describe("NumberInput", () => {
     },
   );
 
+  it("blocks a validating submit when new limits leave the committed count outside them", () => {
+    const { rerender } = render(<Seats />);
+    const input = screen.getByRole("spinbutton", { name: "Jumlah kursi" });
+    fireEvent.change(input, { target: { value: "15" } });
+    fireEvent.blur(input);
+    expect(input).toBeValid();
+    rerender(<Seats max={12} />);
+    expect(input).toHaveValue("15");
+    expect(input).toBeInvalid();
+    expect((input as HTMLInputElement).validationMessage).toBe(
+      m.number_between({ min: 10, max: 12 }),
+    );
+  });
+
   it("discards an empty draft when its limits change, and shows the count again", () => {
     const { rerender } = render(<Unfilled min={10} />);
     const input = screen.getByRole("spinbutton", { name: "Jumlah kursi" });

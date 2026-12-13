@@ -122,4 +122,16 @@ describe("RupiahInput", () => {
     expect(input).toHaveValue("5.000");
     expect(screen.getByLabelText("Tersimpan")).toHaveTextContent("5000");
   });
+
+  it("stays a numeric text field when a prop bag carries another type or input mode", () => {
+    const stray = { type: "number", inputMode: "none" } as object;
+    render(
+      <Field label="Jumlah setoran">
+        <RupiahInput value={0} onValueChange={() => {}} {...stray} />
+      </Field>,
+    );
+    const input = screen.getByRole("textbox", { name: "Jumlah setoran" });
+    expect(input).toHaveAttribute("type", "text");
+    expect(input).toHaveAttribute("inputmode", "numeric");
+  });
 });

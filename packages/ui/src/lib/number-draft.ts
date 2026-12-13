@@ -9,7 +9,7 @@ export function outsideRange(digits: string, min: number, max: number | undefine
   return n === null || n < min || n > (max ?? Number.MAX_SAFE_INTEGER);
 }
 
-/** What the visible input tells a validating submit about a draft: the range, or nothing when the draft fits. */
+/** What the visible input tells a validating submit about the digits it shows: the range, or nothing when they fit. */
 export function rangeMessage(draft: string | null, min: number, max: number | undefined): string {
   if (draft === null || !outsideRange(draft, min, max)) return "";
   return max === undefined ? m.number_at_least({ min }) : m.number_between({ min, max });
@@ -71,5 +71,13 @@ export function useNumberDraft(options: {
   useEffect(() => {
     if (stale) settle(stale.text);
   }, [stale]);
-  return { draft, set, type, commit, upper, message: rangeMessage(draft, min, max) };
+  return {
+    draft,
+    set,
+    type,
+    commit,
+    upper,
+    // A committed count outside the current limits (they changed under it) is refused too: the caller reconciles it.
+    message: rangeMessage(draft ?? String(value), min, max),
+  };
 }

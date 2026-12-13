@@ -44,6 +44,7 @@ export function RupiahInput({ value, onValueChange, className, ref, ...props }: 
       <input
         {...useFieldControl(props)}
         ref={useMergedRefs(inputRef, ref)}
+        type="text"
         inputMode="numeric"
         autoComplete="off"
         placeholder="0"
