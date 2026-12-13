@@ -29,10 +29,11 @@ type RootOnly =
 
 /**
  * The choice and its form state go to the Radix root; everything else (id, ref, className, every `aria-*` and
- * `data-*`) goes to the trigger, the element a person and assistive technology meet.
+ * `data-*`) goes to the trigger, the element a person and assistive technology meet. The trigger always renders the
+ * value and the caret, so it has no `asChild`.
  */
 type SelectProps = Pick<RootProps, RootOnly> &
-  Omit<ComponentProps<typeof SelectPrimitive.Trigger>, RootOnly | "children"> & {
+  Omit<ComponentProps<typeof SelectPrimitive.Trigger>, RootOnly | "children" | "asChild"> & {
     options: SelectOption[];
     placeholder?: string;
     /** Draws the danger ring and sets `aria-invalid`, like Input. */
