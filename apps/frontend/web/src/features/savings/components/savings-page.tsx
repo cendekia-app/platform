@@ -30,7 +30,7 @@ export function SavingsPage() {
           </CardHeader>
           <CardContent>
             {/* One form per unit: accounts belong to one unit, so a switch starts with that unit's own lines. */}
-            <DepositForm key={unit ?? ""} unit={unit ?? ""} pending={pending} />
+            <DepositForm key={unit ?? ""} unit={unit} pending={pending} />
           </CardContent>
         </Card>
       </div>

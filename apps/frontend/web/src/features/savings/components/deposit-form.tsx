@@ -7,7 +7,7 @@ import { Label } from "@cendekia/ui/components/label";
 import { PlusIcon } from "@phosphor-icons/react";
 import { useForm } from "@tanstack/react-form";
 import { useIsMutating } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import { collectiveDepositKey, useCollectiveDeposit } from "../hooks/use-collective-deposit";
@@ -28,7 +28,7 @@ import type { SavingsAccountOption } from "../model/savings-repository";
  * retry under the same key. When a deposit of the unit is confirmed, whichever form of the unit is on screen clears
  * its lines, also a form restored after the deposit was sent, so confirmed lines are never sent again under a new key.
  */
-export function DepositForm({ unit, pending }: { unit: string; pending: PendingDeposits }) {
+export function DepositForm({ unit, pending }: { unit: string | null; pending: PendingDeposits }) {
   const deposit = useCollectiveDeposit();
   // Any collective deposit in flight, also one sent from the previous unit's form, blocks a second submission.
   const depositing = useIsMutating({ mutationKey: collectiveDepositKey }) > 0;
@@ -39,19 +39,24 @@ export function DepositForm({ unit, pending }: { unit: string; pending: PendingD
   const held = useSyncExternalStore(pending.subscribe, () => pending.of(unit));
   const locked = held !== undefined;
 
+  // The lines this form opened with, fixed for its life: a released key must not reset restored lines to an empty one.
+  const [defaultValues] = useState<DepositValues>(() => ({
+    lines: pending.of(unit)?.lines ?? [emptyLine],
+  }));
   const form = useForm({
-    defaultValues: { lines: pending.of(unit)?.lines ?? [emptyLine] } satisfies DepositValues,
+    defaultValues,
     validators: { onSubmit: depositFormSchema },
     onSubmit: async ({ value }) => {
-      // A pending deposit is resent exactly as first sent, under its key; otherwise these lines get a new key.
+      // A pending deposit is resent exactly as first sent, under its key and to its unit; otherwise these lines get a
+      // new key.
       const firstAttempt = pending.of(unit) === undefined;
       const sent = pending.send(unit, value.lines);
       // On failure the query client shows the reason. A known refusal recorded nothing, so it releases the key and
       // leaves the lines to correct; any other failure keeps the deposit locked to its key until it is resent.
       const res = await deposit
-        .mutateAsync({ form: { lines: sent.lines }, key: sent.key })
+        .mutateAsync({ form: { lines: sent.lines }, key: sent.key, unit: sent.unit })
         .catch((error: unknown) => {
-          if (isKnownRefusal(error, { firstAttempt })) pending.release(unit);
+          if (isKnownRefusal(error, { firstAttempt })) pending.release(sent.unit);
           return null;
         });
       if (!res) return;
@@ -59,7 +64,7 @@ export function DepositForm({ unit, pending }: { unit: string; pending: PendingD
         description: formatRupiah(res.total),
       });
       // Settling clears this form, and any other form of the unit on screen holding the same lines (below).
-      pending.settle(unit);
+      pending.settle(sent.unit);
     },
   });
 

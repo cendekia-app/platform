@@ -44,8 +44,9 @@ export async function apiFetch<T>(url: string, init: RequestInit = {}): Promise<
   const headers = new Headers(init.headers);
   const token = await context.getToken();
   if (token) headers.set("Authorization", `Bearer ${token}`);
+  // A caller that names its unit keeps it: a write made for one unit must not follow the shell to another.
   const unit = context.getUnitId();
-  if (unit) headers.set("X-Unit-ID", unit);
+  if (unit && !headers.has("X-Unit-ID")) headers.set("X-Unit-ID", unit);
 
   const res = await fetch(`${context.baseUrl}${url}`, { ...init, headers });
   const body: unknown = res.status === 204 ? undefined : await res.json().catch(() => undefined);

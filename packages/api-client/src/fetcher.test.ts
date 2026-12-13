@@ -26,6 +26,19 @@ describe("apiFetch", () => {
     expect(headers.get("X-Unit-ID")).toBe("inst-1");
   });
 
+  it("keeps a unit the caller names, so a write goes to the unit it was made for", async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    configureApi({ getUnitId: () => "inst-2" });
+
+    await apiFetch("/x", { headers: { "X-Unit-ID": "inst-1" } });
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(new Headers(init.headers).get("X-Unit-ID")).toBe("inst-1");
+  });
+
   it("turns problem+json into ApiError", async () => {
     const problem = { title: "Unit belum dipilih", status: 400 };
     const res = new Response(JSON.stringify(problem), { status: 400 });

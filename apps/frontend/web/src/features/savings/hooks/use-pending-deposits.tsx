@@ -3,10 +3,14 @@ import { createContext, type ReactNode, use, useMemo, useRef } from "react";
 import type { DepositForm } from "../model/deposit";
 
 /**
- * A deposit sent but not confirmed: its idempotency key and the exact lines first sent under it. The key is bound to
- * those lines for good: the server may already have recorded them, so nothing else is ever sent under it.
+ * A deposit sent but not confirmed: its idempotency key, the exact lines first sent under it and the unit it went to.
+ * The key is bound to those lines and that unit for good: the server may already have recorded them, so nothing else
+ * is ever sent under it, and never to another unit.
  */
-type PendingDeposit = { key: string; lines: DepositForm["lines"] };
+type PendingDeposit = { key: string; lines: DepositForm["lines"]; unit: Unit };
+
+/** A unit's ID, or null for the active unit before the shell has chosen one. */
+type Unit = string | null;
 
 /** A deposit the server confirmed: the lines stored with its key, which are the lines it recorded. */
 type ConfirmedDeposit = { lines: DepositForm["lines"] };
@@ -14,21 +18,21 @@ type ConfirmedDeposit = { lines: DepositForm["lines"] };
 /** Unconfirmed collective deposits, at most one per unit, each tied to its key until the outcome is known. */
 export type PendingDeposits = {
   /** The unit's unconfirmed deposit; while there is one, its form is locked on these lines. */
-  of: (unit: string) => PendingDeposit | undefined;
+  of: (unit: Unit) => PendingDeposit | undefined;
   /**
    * The deposit to send for the unit: the pending one when there is one, unchanged, otherwise `lines` under a new key.
    * A pending payload is never replaced.
    */
-  send: (unit: string, lines: DepositForm["lines"]) => PendingDeposit;
+  send: (unit: Unit, lines: DepositForm["lines"]) => PendingDeposit;
   /** Releases the unit's key after a refusal: the server recorded nothing under it, so the lines can be corrected. */
-  release: (unit: string) => void;
+  release: (unit: Unit) => void;
   /**
    * Confirms the unit's deposit: publishes the lines stored with its key (never a form's values), then forgets it, so
    * the next deposit gets a new key. Every form of the unit holding those lines clears them.
    */
-  settle: (unit: string) => void;
+  settle: (unit: Unit) => void;
   /** The unit's last confirmed deposit, a new object on every confirmation; undefined before the first. */
-  settled: (unit: string) => ConfirmedDeposit | undefined;
+  settled: (unit: Unit) => ConfirmedDeposit | undefined;
   /** Calls `listener` after every change; returns the unsubscribe. */
   subscribe: (listener: () => void) => () => void;
 };
@@ -42,8 +46,8 @@ const PendingDepositsContext = createContext<PendingDeposits | null>(null);
  * never as different lines under a key the server already used.
  */
 export function PendingDepositsProvider({ children }: { children: ReactNode }) {
-  const pending = useRef(new Map<string, PendingDeposit>());
-  const confirmed = useRef(new Map<string, ConfirmedDeposit>());
+  const pending = useRef(new Map<Unit, PendingDeposit>());
+  const confirmed = useRef(new Map<Unit, ConfirmedDeposit>());
   const listeners = useRef(new Set<() => void>());
   const deposits = useMemo<PendingDeposits>(() => {
     const changed = () => {
@@ -54,7 +58,7 @@ export function PendingDepositsProvider({ children }: { children: ReactNode }) {
       send: (unit, lines) => {
         const held = pending.current.get(unit);
         if (held) return held;
-        const deposit = { key: crypto.randomUUID(), lines };
+        const deposit = { key: crypto.randomUUID(), lines, unit };
         pending.current.set(unit, deposit);
         changed();
         return deposit;

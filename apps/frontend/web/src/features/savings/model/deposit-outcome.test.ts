@@ -17,10 +17,10 @@ describe("isKnownRefusal", () => {
       "a validation refusal of a resend",
       new ApiError(422, "Setoran belum bisa dicatat"),
       false,
-      true,
+      false,
     ],
     ["a bad request", new ApiError(400, "Data belum sesuai"), true, true],
-    ["a bad request on a resend", new ApiError(400, "Data belum sesuai"), false, true],
+    ["a bad request on a resend", new ApiError(400, "Data belum sesuai"), false, false],
     ["a missing account", new ApiError(404, "Rekening tidak ditemukan"), true, true],
     ["a 404 on a resend", new ApiError(404, "Modul tidak aktif"), false, false],
     ["a forbidden deposit", new ApiError(403, "Tidak boleh"), true, true],
@@ -36,6 +36,7 @@ describe("isKnownRefusal", () => {
     ["a gone resource", new ApiError(410, "Sudah tidak ada"), true, false],
     ["a server error", new ApiError(503, "Sedang sibuk"), true, false],
     ["a lost answer", new TypeError("Failed to fetch"), true, false],
+    ["a server error on a resend", new ApiError(503, "Sedang sibuk"), false, false],
     ["anything else", new Error("network"), true, false],
   ])("%s", (_, error, firstAttempt, refused) => {
     expect(isKnownRefusal(error, { firstAttempt })).toBe(refused);

@@ -1,4 +1,4 @@
-import { ApiError } from "@cendekia/api-client";
+import { ApiError, configureApi } from "@cendekia/api-client";
 import type { CollectiveDeposit } from "@cendekia/api-client/finance";
 import { m } from "@cendekia/i18n/messages";
 import { Toaster } from "@cendekia/ui/components/toaster";
@@ -270,6 +270,89 @@ describe("collective deposit", () => {
       expect(screen.getByLabelText(m.deposit_amount())).not.toHaveAttribute("readonly");
     },
   );
+
+  it("keeps a deposit locked when its resend is refused with a 422, since the first attempt may have counted", async () => {
+    queryClient.clear();
+    const sent: string[] = [];
+    const repositories: Repositories = {
+      ...apiRepositories,
+      savings: {
+        listAccounts: () => Promise.resolve([]),
+        recordCollectiveDeposit: (_, key) => {
+          sent.push(key);
+          // The first answer is lost; by the resend the account was closed, so validation refuses it.
+          return Promise.reject(
+            sent.length === 1
+              ? new TypeError("Failed to fetch")
+              : new ApiError(422, "Rekening sudah ditutup"),
+          );
+        },
+      },
+    };
+    render(page(repositories, UNIT_A));
+    fillAndSubmit();
+    fireEvent.click(await screen.findByRole("button", { name: m.deposit_resend() }));
+    expect(await screen.findByText("Rekening sudah ditutup")).toBeInTheDocument();
+
+    expect(sent).toEqual([sent[0], sent[0]]);
+    expect(screen.getByRole("button", { name: m.deposit_resend() })).toBeInTheDocument();
+    expect(screen.getByLabelText(m.deposit_amount())).toHaveAttribute("readonly");
+  });
+
+  it("resends a held deposit to the unit it was made for, even after the active unit moved", async () => {
+    queryClient.clear();
+    const units: (string | null)[] = [];
+    server.use(
+      http.post("*/savings/deposits/collective", ({ request }) => {
+        units.push(request.headers.get("X-Unit-ID"));
+        return units.length === 1
+          ? HttpResponse.error()
+          : HttpResponse.json({ id: "deposit-1", total: 10_000, count: 1 }, { status: 201 });
+      }),
+    );
+    configureApi({ getUnitId: () => UNIT_A });
+    render(page(apiRepositories, UNIT_A));
+    fillAndSubmit();
+    const resend = await screen.findByRole("button", { name: m.deposit_resend() });
+
+    // The shell has already moved the API to another unit when the resend goes out.
+    configureApi({ getUnitId: () => UNIT_B });
+    fireEvent.click(resend);
+
+    await waitFor(() => expect(units).toEqual([UNIT_A, UNIT_A]));
+    // Confirmed in its own unit, the form unlocks for the next deposit.
+    await waitFor(() => expect(screen.getByLabelText(m.deposit_account())).toHaveValue(""));
+    configureApi({ getUnitId: () => null });
+  });
+
+  it("keeps restored lines to correct when their first attempt is refused after a switch back", async () => {
+    queryClient.clear();
+    const call: { refuse?: (error: Error) => void } = {};
+    const repositories: Repositories = {
+      ...apiRepositories,
+      savings: {
+        listAccounts: () => Promise.resolve([]),
+        recordCollectiveDeposit: () =>
+          new Promise((_, reject) => {
+            call.refuse = reject;
+          }),
+      },
+    };
+    const { rerender } = render(page(repositories, UNIT_A));
+    fillAndSubmit();
+    await waitFor(() => expect(call.refuse).toBeDefined());
+    rerender(page(repositories, UNIT_B));
+    rerender(page(repositories, UNIT_A));
+    expect(screen.getByLabelText(m.deposit_account())).toHaveValue(ACCOUNT);
+
+    call.refuse?.(new ApiError(422, "Nominal terlalu besar"));
+    expect(await screen.findByText("Nominal terlalu besar")).toBeInTheDocument();
+
+    // The key is released, and the restored lines stay on the untouched form to be corrected.
+    expect(screen.getByLabelText(m.deposit_account())).toHaveValue(ACCOUNT);
+    expect(screen.getByLabelText(m.deposit_amount())).toHaveValue("10000");
+    expect(screen.getByLabelText(m.deposit_amount())).not.toHaveAttribute("readonly");
+  });
 
   it("releases the key of a refused deposit and sends the corrected lines under a new one", async () => {
     queryClient.clear();
