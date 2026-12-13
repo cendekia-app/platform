@@ -73,8 +73,8 @@ export function LockedSystemButton({ lock }: { lock: LockedSystem }) {
           </button>
         </PopoverTrigger>
       </Tooltip>
-      <PopoverContent side="right" align="start" className="p-0">
-        <div className="flex w-72 flex-col gap-3 p-4">
+      <PopoverContent side="right" align="start" className="w-72 p-0">
+        <div className="flex w-full flex-col gap-3 p-4">
           <div className="flex items-center gap-3">
             <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-subtle text-muted-foreground">
               <Glyph weight="duotone" className="size-5" aria-hidden />

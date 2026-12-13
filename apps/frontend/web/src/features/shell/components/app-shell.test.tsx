@@ -76,6 +76,21 @@ describe("AppShell", () => {
     ).toBeInTheDocument();
   });
 
+  it("sizes a locked system's card on the popover, so the card shrinks with it on a 320 px screen", async () => {
+    renderApp("/", repositories());
+    const rail = await screen.findByRole("navigation", { name: m.shell_systems() });
+    fireEvent.click(
+      await within(rail).findByRole("button", {
+        name: m.shell_locked({ system: m.nav_library(), reason: m.shell_locked_unbought() }),
+      }),
+    );
+    const card = await screen.findByRole("dialog");
+    // The popover caps its own width at the space available; a fixed-width child would overflow it.
+    expect(card).toHaveClass("w-72");
+    expect(card.firstElementChild).toHaveClass("w-full");
+    expect(card.firstElementChild).not.toHaveClass("w-72");
+  });
+
   it("lists every page the person may open, and one not built yet opens a page that says so", async () => {
     const { router } = renderApp("/finance/savings", repositories());
     await classDeposits();
