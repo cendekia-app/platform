@@ -86,7 +86,9 @@ describe("AppShell", () => {
 
   it("puts focus on the status screen's title, so a screen reader reads why the page did not open", async () => {
     renderApp("/no-such-page", repositories());
-    expect(await screen.findByRole("heading", { level: 1, name: m.not_found() })).toHaveFocus();
+    const title = await screen.findByRole("heading", { level: 1, name: m.not_found() });
+    expect(title).toHaveFocus();
+    expect(title).toHaveAccessibleDescription(m.status_not_found_description());
   });
 
   it("keeps the workspace on the status screen's way back to Beranda", async () => {
