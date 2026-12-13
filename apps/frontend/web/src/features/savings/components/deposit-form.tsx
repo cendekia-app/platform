@@ -7,18 +7,14 @@ import { Label } from "@cendekia/ui/components/label";
 import { PlusIcon } from "@phosphor-icons/react";
 import { useForm } from "@tanstack/react-form";
 import { useIsMutating } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import { collectiveDepositKey, useCollectiveDeposit } from "../hooks/use-collective-deposit";
+import { useDepositDefaults } from "../hooks/use-deposit-defaults";
 import type { PendingDeposits } from "../hooks/use-pending-deposits";
 import { useSavingsAccounts } from "../hooks/use-savings-accounts";
-import {
-  type DepositForm as DepositValues,
-  depositFormSchema,
-  emptyLine,
-  sameLines,
-} from "../model/deposit";
+import { depositFormSchema, emptyLine, sameLines } from "../model/deposit";
 import { isKnownRefusal } from "../model/deposit-outcome";
 import type { SavingsAccountOption } from "../model/savings-repository";
 
@@ -39,10 +35,7 @@ export function DepositForm({ unit, pending }: { unit: string | null; pending: P
   const held = useSyncExternalStore(pending.subscribe, () => pending.of(unit));
   const locked = held !== undefined;
 
-  // The lines this form opened with, fixed for its life: a released key must not reset restored lines to an empty one.
-  const [defaultValues] = useState<DepositValues>(() => ({
-    lines: pending.of(unit)?.lines ?? [emptyLine],
-  }));
+  const defaultValues = useDepositDefaults(pending, unit, settled);
   const form = useForm({
     defaultValues,
     validators: { onSubmit: depositFormSchema },

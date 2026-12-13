@@ -181,6 +181,38 @@ describe("collective deposit", () => {
     await waitFor(() => expect(screen.getByLabelText(m.deposit_account())).toHaveValue(""));
   });
 
+  it("keeps a restored form empty after its resend is confirmed, so an unedited submit sends nothing", async () => {
+    queryClient.clear();
+    const sent: { key: string; form: DepositForm }[] = [];
+    const repositories: Repositories = {
+      ...apiRepositories,
+      savings: {
+        listAccounts: () => Promise.resolve([]),
+        recordCollectiveDeposit: (form, key) => {
+          sent.push({ key, form });
+          return sent.length === 1
+            ? Promise.reject(new TypeError("Failed to fetch"))
+            : Promise.resolve({ id: "deposit-1", total: 10_000, count: 1 });
+        },
+      },
+    };
+    const { rerender } = render(page(repositories, UNIT_A));
+    fillAndSubmit();
+    await screen.findByRole("button", { name: m.deposit_resend() });
+    // A new form opens on the held lines, as after a switch to another unit and back.
+    rerender(page(repositories, UNIT_B));
+    rerender(page(repositories, UNIT_A));
+    fireEvent.click(screen.getByRole("button", { name: m.deposit_resend() }));
+    await waitFor(() => expect(screen.getByLabelText(m.deposit_account())).toHaveValue(""));
+
+    rerender(page(repositories, UNIT_A));
+    expect(screen.getByLabelText(m.deposit_account())).toHaveValue("");
+    expect(screen.getByLabelText(m.deposit_amount())).toHaveValue("");
+    fireEvent.click(submit());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(sent).toHaveLength(2);
+  });
+
   it("locks a deposit whose answer was lost and resends exactly the sent lines under the same key", async () => {
     queryClient.clear();
     const sent: { key: string; form: DepositForm }[] = [];
