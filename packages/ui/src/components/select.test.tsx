@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { type ComponentProps, useState } from "react";
 import { describe, expect, expectTypeOf, it } from "vitest";
 
+import { Field } from "./field";
 import { Label } from "./label";
 import { Select, type SelectOption } from "./select";
 
@@ -94,6 +95,15 @@ describe("Select", () => {
 
   it("owns its trigger's children, so it offers no asChild", () => {
     expectTypeOf<ComponentProps<typeof Select>>().not.toHaveProperty("asChild");
+  });
+
+  it("keeps an id it is given inside a Field and is still named by the Field's label", () => {
+    render(
+      <Field label="Rombel tujuan">
+        <Select id="rombel" options={[{ value: "4a", label: "Kelas 4A" }]} />
+      </Field>,
+    );
+    expect(screen.getByRole("combobox", { name: "Rombel tujuan" })).toHaveAttribute("id", "rombel");
   });
 
   it("closes on Escape without changing the value", () => {

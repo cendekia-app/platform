@@ -39,9 +39,10 @@ export function NumberInput({
 }: NumberInputProps) {
   const upper = max ?? Number.MAX_SAFE_INTEGER;
   const locked = disabled || readOnly;
-  // The digits being typed and the count they were typed over. They show in place of `value` until committed, and
-  // only while `value` is still that count: a count the caller sets replaces them.
+  // The digits being typed and the count they were typed over. They show in place of `value` until committed; a count
+  // the caller sets drops them for good, so they never come back when the count returns.
   const [typed, setTyped] = useState<{ text: string; over: number } | null>(null);
+  if (typed && typed.over !== value) setTyped(null);
   const draft = typed?.over === value ? typed.text : null;
   const set = (n: number) => {
     setTyped(null);
@@ -71,61 +72,65 @@ export function NumberInput({
     "grid size-8 shrink-0 place-items-center rounded-xs text-muted-foreground transition-colors outline-none enabled:hover:bg-muted enabled:hover:text-foreground enabled:active:translate-y-px disabled:opacity-40";
 
   return (
-    <div
-      data-slot="number-input"
-      className={cn("inline-flex h-9 w-fit items-center p-0.5", controlGroupStates, className)}
-    >
-      {/* The input steps by keyboard, so the buttons are for pointers and stay out of the tab order. */}
-      <button
-        type="button"
-        tabIndex={-1}
-        aria-label={m.number_decrease()}
-        disabled={locked || value <= min}
-        onClick={() => set(value - 1)}
-        className={stepButton}
+    <>
+      <div
+        data-slot="number-input"
+        className={cn("inline-flex h-9 w-fit items-center p-0.5", controlGroupStates, className)}
       >
-        <MinusIcon className="size-4" aria-hidden />
-      </button>
-      <input
-        role="spinbutton"
-        inputMode="numeric"
-        autoComplete="off"
-        data-numeric
-        aria-valuenow={value}
-        aria-valuemin={min}
-        aria-valuemax={max}
-        value={draft ?? value}
-        disabled={disabled}
-        readOnly={readOnly}
-        onChange={(e) => {
-          const digits = e.target.value.replace(/\D/g, "");
-          const n = parseWholeNumber(digits);
-          // A count already within the limits counts at once; any other waits for the commit.
-          const counts = n !== null && n >= min && n <= upper && digits !== "";
-          setTyped({ text: digits, over: counts ? n : value });
-          if (counts) onValueChange(n);
-        }}
-        onKeyDown={handleKeyDown}
-        onBlur={(e: FocusEvent<HTMLInputElement>) => {
-          commit();
-          onBlur?.(e);
-        }}
-        className="h-full w-12 min-w-0 bg-transparent text-center font-medium outline-none disabled:cursor-not-allowed"
-        {...useFieldControl(props)}
-      />
-      <button
-        type="button"
-        tabIndex={-1}
-        aria-label={m.number_increase()}
-        disabled={locked || value >= upper}
-        onClick={() => set(value + 1)}
-        className={stepButton}
-      >
-        <PlusIcon className="size-4" aria-hidden />
-      </button>
+        {/* The input steps by keyboard, so the buttons are for pointers and stay out of the tab order. */}
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label={m.number_decrease()}
+          disabled={locked || value <= min}
+          onClick={() => set(value - 1)}
+          className={stepButton}
+        >
+          <MinusIcon className="size-4" aria-hidden />
+        </button>
+        <input
+          role="spinbutton"
+          inputMode="numeric"
+          autoComplete="off"
+          data-numeric
+          aria-valuenow={value}
+          aria-valuemin={min}
+          aria-valuemax={max}
+          value={draft ?? value}
+          disabled={disabled}
+          readOnly={readOnly}
+          form={form}
+          onChange={(e) => {
+            const digits = e.target.value.replace(/\D/g, "");
+            const n = parseWholeNumber(digits);
+            // A count already within the limits counts at once; any other waits for the commit.
+            const counts = n !== null && n >= min && n <= upper && digits !== "";
+            setTyped({ text: digits, over: counts ? n : value });
+            if (counts) onValueChange(n);
+          }}
+          onKeyDown={handleKeyDown}
+          onBlur={(e: FocusEvent<HTMLInputElement>) => {
+            commit();
+            onBlur?.(e);
+          }}
+          className="h-full w-12 min-w-0 bg-transparent text-center font-medium outline-none disabled:cursor-not-allowed"
+          {...useFieldControl(props)}
+        />
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label={m.number_increase()}
+          disabled={locked || value >= upper}
+          onClick={() => set(value + 1)}
+          className={stepButton}
+        >
+          <PlusIcon className="size-4" aria-hidden />
+        </button>
+      </div>
+      {/* Outside the control, so its read-only look follows the visible input alone. */}
       {name !== undefined && (
         <input type="hidden" name={name} form={form} value={value} disabled={disabled} />
       )}
-    </div>
+    </>
   );
 }

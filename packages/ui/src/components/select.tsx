@@ -3,7 +3,7 @@ import { Select as SelectPrimitive } from "radix-ui";
 import type { ComponentProps, ReactNode } from "react";
 
 import { cn } from "../lib/utils";
-import { useFieldControl } from "./field";
+import { useFieldControl, useFieldLabelId } from "./field";
 
 /** One choice in a Select; `hint` is a quiet note on the right, such as a count. */
 export type SelectOption = {
@@ -78,11 +78,21 @@ export function Select({
     required,
     form,
   };
-  // The surrounding Field adds the control's id, its hint and error, and marks it invalid.
-  const trigger = useFieldControl({
+  // The surrounding Field adds its hint and error and marks the trigger invalid. It also gives its own id, so its
+  // label points here; an id the caller gave is kept instead, and the label then names the trigger by reference.
+  const field = useFieldControl({
     ...triggerProps,
     "aria-invalid": invalid || triggerProps["aria-invalid"] || undefined,
   });
+  const labelId = useFieldLabelId();
+  const ownId = triggerProps.id !== undefined && labelId !== undefined;
+  const trigger = ownId
+    ? {
+        ...field,
+        id: triggerProps.id,
+        "aria-labelledby": [labelId, triggerProps["aria-labelledby"]].filter(Boolean).join(" "),
+      }
+    : field;
   return (
     <SelectPrimitive.Root {...rootProps}>
       <SelectPrimitive.Trigger
