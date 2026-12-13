@@ -104,6 +104,8 @@ describe("Select", () => {
       </Field>,
     );
     expect(screen.getByRole("combobox", { name: "Rombel tujuan" })).toHaveAttribute("id", "rombel");
+    fireEvent.click(screen.getByText("Rombel tujuan"));
+    expect(screen.getByRole("listbox")).toBeInTheDocument();
   });
 
   it("closes on Escape without changing the value", () => {

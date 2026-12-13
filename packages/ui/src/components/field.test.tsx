@@ -79,4 +79,15 @@ describe("Field", () => {
     expect(trigger).toHaveAttribute("aria-invalid", "true");
     expect(trigger).toHaveAccessibleDescription("Pilih rombel dulu.");
   });
+
+  it("points its label at an id the control brings", () => {
+    render(
+      <Field label="Nama rombel" hint="Contoh: 4A">
+        <Input id="class-name" />
+      </Field>,
+    );
+    const input = screen.getByLabelText("Nama rombel");
+    expect(input).toHaveAttribute("id", "class-name");
+    expect(input).toHaveAccessibleDescription("Contoh: 4A");
+  });
 });
