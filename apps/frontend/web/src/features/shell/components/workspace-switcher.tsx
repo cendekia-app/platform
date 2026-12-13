@@ -30,7 +30,7 @@ const trigger =
   "group flex h-8 min-w-0 items-center gap-2 rounded-md px-1.5 text-sm outline-none transition-colors hover:bg-canvas-hover focus-visible:outline-2 focus-visible:outline-ring data-[state=open]:bg-canvas-hover";
 
 /** Choice rows: a tile on the left and the check on the right, as in the prototype; the radio dot is not drawn. */
-const choiceRow = "h-14 gap-3 pl-2 pointer-fine:h-12 [&>span:first-child]:hidden";
+const choiceRow = "h-auto gap-2 py-1.5 pl-2 pointer-fine:h-auto [&>span:first-child]:hidden";
 
 /**
  * The workspace as one line in the top bar (spec 0031 FR-008): yayasan / lembaga. Someone who acts across units
