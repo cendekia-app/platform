@@ -6,5 +6,7 @@
   "nav_savings": "المدخرات",
   "field_optional": "اختياري",
   "number_decrease": "إنقاص",
-  "number_increase": "زيادة"
+  "number_increase": "زيادة",
+  "number_between": "أدخل رقمًا من {min} إلى {max}.",
+  "number_at_least": "أدخل رقمًا لا يقل عن {min}."
 }

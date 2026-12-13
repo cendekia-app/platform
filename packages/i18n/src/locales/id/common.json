@@ -8,5 +8,7 @@
   "home_description": "Pilih menu di samping untuk mulai bekerja.",
   "field_optional": "Opsional",
   "number_decrease": "Kurangi",
-  "number_increase": "Tambah"
+  "number_increase": "Tambah",
+  "number_between": "Isi angka {min} sampai {max}.",
+  "number_at_least": "Isi angka paling sedikit {min}."
 }

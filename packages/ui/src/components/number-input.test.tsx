@@ -1,6 +1,7 @@
+import { m } from "@cendekia/i18n/messages";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { type ComponentProps, useState } from "react";
-import { describe, expect, expectTypeOf, it } from "vitest";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
 
 import { Field } from "./field";
 import { NumberInput } from "./number-input";
@@ -21,6 +22,23 @@ function Copies({
     <Field label="Jumlah salinan" hint="Paling banyak 5">
       <NumberInput value={value} onValueChange={setValue} min={min} max={max} readOnly={readOnly} />
     </Field>
+  );
+}
+
+function Booking({ onSubmit }: { onSubmit: () => void }) {
+  const [value, setValue] = useState(2);
+  return (
+    <form
+      aria-label="Pesan kursi"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSubmit();
+      }}
+    >
+      <Field label="Kursi">
+        <NumberInput value={value} onValueChange={setValue} min={1} max={10} name="seats" />
+      </Field>
+    </form>
   );
 }
 
@@ -246,5 +264,45 @@ describe("NumberInput", () => {
     expectTypeOf<ComponentProps<typeof NumberInput>>().not.toHaveProperty("pattern");
     expectTypeOf<ComponentProps<typeof NumberInput>>().not.toHaveProperty("minLength");
     expectTypeOf<ComponentProps<typeof NumberInput>>().not.toHaveProperty("maxLength");
+  });
+
+  it("blocks a validating submit while the shown draft is outside the limits, and clears once it is committed", () => {
+    let submitted = 0;
+    render(<Booking onSubmit={() => (submitted += 1)} />);
+    const input = screen.getByRole("spinbutton", { name: "Kursi" });
+    const form = screen.getByRole<HTMLFormElement>("form", { name: "Pesan kursi" });
+
+    fireEvent.change(input, { target: { value: "25" } });
+    expect(input).toBeInvalid();
+    expect((input as HTMLInputElement).validationMessage).toBe(
+      m.number_between({ min: 1, max: 10 }),
+    );
+    form.requestSubmit();
+    expect(submitted).toBe(0);
+
+    fireEvent.blur(input);
+    expect(input).toHaveValue("10");
+    expect(input).toBeValid();
+    form.requestSubmit();
+    expect(submitted).toBe(1);
+  });
+
+  it("keeps its own edit handlers when the caller passes its own", () => {
+    const onKeyDown = vi.fn<() => void>();
+    function Counted() {
+      const [value, setValue] = useState(3);
+      return (
+        <Field label="Salinan">
+          <NumberInput value={value} onValueChange={setValue} onKeyDown={onKeyDown} />
+        </Field>
+      );
+    }
+    render(<Counted />);
+    const input = screen.getByRole("spinbutton", { name: "Salinan" });
+    fireEvent.keyDown(input, { key: "ArrowUp" });
+    expect(onKeyDown).toHaveBeenCalled();
+    expect(input).toHaveValue("4");
+    fireEvent.change(input, { target: { value: "7" } });
+    expect(input).toHaveValue("7");
   });
 });

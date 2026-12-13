@@ -8,5 +8,7 @@
   "home_description": "Pick a menu on the side to start working.",
   "field_optional": "Optional",
   "number_decrease": "Decrease",
-  "number_increase": "Increase"
+  "number_increase": "Increase",
+  "number_between": "Enter a number from {min} to {max}.",
+  "number_at_least": "Enter a number of at least {min}."
 }

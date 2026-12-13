@@ -1,6 +1,14 @@
 import { m } from "@cendekia/i18n/messages";
 import { MinusIcon, PlusIcon } from "@phosphor-icons/react";
-import { type ComponentProps, type FocusEvent, type KeyboardEvent, useState } from "react";
+import {
+  type ComponentProps,
+  type FocusEvent,
+  type KeyboardEvent,
+  type Ref,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { controlGroupStates } from "../lib/control-states";
 import { cn } from "../lib/utils";
@@ -30,11 +38,18 @@ type NumberInputProps = Omit<
   max?: number;
 };
 
+/** Hands `node` to a caller's ref, whether it is a callback or an object. */
+function setRef(ref: Ref<HTMLInputElement> | undefined, node: HTMLInputElement | null) {
+  if (typeof ref === "function") ref(node);
+  else if (ref) ref.current = node;
+}
+
 /**
  * A whole-number counter for counts that move one at a time (notes in a cash drawer, copies, seats). It is a
  * spinbutton: arrow keys step by one, Home and End jump to `min` and `max`, and typing keeps only the digits. A typed
  * count is held as a draft until the field is left or Enter is pressed, then kept within the limits, so "25" can be
- * typed over "10" when the lowest count is 10. A form receives the committed count from a hidden field, never a draft.
+ * typed over "10" when the lowest count is 10. A form receives the committed count from a hidden field, never a draft;
+ * the caller's handlers run alongside the control's own and never replace them.
  */
 export function NumberInput({
   value,
@@ -48,6 +63,7 @@ export function NumberInput({
   onBlur,
   name,
   form,
+  ref,
   ...props
 }: NumberInputProps) {
   const upper = max ?? Number.MAX_SAFE_INTEGER;
@@ -61,6 +77,17 @@ export function NumberInput({
     setTyped(null);
     if (!locked) onValueChange(Math.min(upper, Math.max(min, n)));
   };
+  // A draft outside the limits makes the visible input invalid, so a validating submit stops on what is shown instead
+  // of sending the committed count; the message clears once the draft fits or is committed.
+  const parsed = draft === null ? null : parseWholeNumber(draft);
+  const outside = draft !== null && (parsed === null || parsed < min || parsed > upper);
+  const rangeMessage = outside
+    ? max === undefined
+      ? m.number_at_least({ min })
+      : m.number_between({ min, max })
+    : "";
+  const input = useRef<HTMLInputElement | null>(null);
+  useEffect(() => input.current?.setCustomValidity(rangeMessage), [rangeMessage]);
   const commit = () => {
     if (draft !== null) set(parseWholeNumber(draft) ?? value);
   };
@@ -102,6 +129,11 @@ export function NumberInput({
           <MinusIcon className="size-4" aria-hidden />
         </button>
         <input
+          {...useFieldControl(props)}
+          ref={(node) => {
+            input.current = node;
+            setRef(ref, node);
+          }}
           role="spinbutton"
           inputMode="numeric"
           autoComplete="off"
@@ -127,7 +159,6 @@ export function NumberInput({
             onBlur?.(e);
           }}
           className="h-full w-12 min-w-0 bg-transparent text-center font-medium outline-none disabled:cursor-not-allowed"
-          {...useFieldControl(props)}
         />
         <button
           type="button"
