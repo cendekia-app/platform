@@ -27,7 +27,7 @@ export function Badge({ className, tone, ...props }: BadgeProps) {
 
 /**
  * A count beside a navigation item: quiet by default, the text colour on the page in view, and orange when the work
- * is urgent.
+ * is urgent. The urgent number is dark ink, not white, so it reads at 4.5:1 on the orange in both themes.
  */
 export function Count({
   className,
@@ -41,7 +41,7 @@ export function Count({
       className={cn(
         "inline-flex h-5 min-w-5 items-center justify-center rounded-full text-xs leading-none font-medium tabular-nums",
         urgent
-          ? "bg-tone-orange px-1.5 text-white"
+          ? "bg-tone-orange px-1.5 text-ink"
           : active
             ? "px-1 text-foreground"
             : "px-1 text-muted-foreground",

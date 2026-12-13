@@ -49,4 +49,10 @@ describe("Count", () => {
     render(<Count {...props}>4</Count>);
     expect(screen.getByText("4")).toHaveClass(cls);
   });
+
+  it("writes an urgent number in dark ink on the orange fill, which reads at 4.5:1 in both themes", () => {
+    render(<Count urgent>4</Count>);
+    expect(screen.getByText("4")).toHaveClass("bg-tone-orange", "text-ink");
+    expect(screen.getByText("4")).not.toHaveClass("text-white");
+  });
 });
