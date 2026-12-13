@@ -31,3 +31,21 @@ export function formatDateTime(date: Date, opts: { timeZone?: TimeZone } = {}): 
     timeZone: opts.timeZone ?? "Asia/Jakarta",
   }).format(date);
 }
+
+const zoneLabel: Record<TimeZone, string> = {
+  "Asia/Jakarta": "WIB",
+  "Asia/Makassar": "WITA",
+  "Asia/Jayapura": "WIT",
+};
+
+/** "14.05 WIB": the 24-hour time of day with its zone, so nobody reads it as their own local time. */
+export function formatTime(date: Date, opts: { timeZone?: TimeZone } = {}): string {
+  const timeZone = opts.timeZone ?? "Asia/Jakarta";
+  const clock = new Intl.DateTimeFormat("id-ID", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone,
+  }).format(date);
+  return `${clock} ${zoneLabel[timeZone]}`;
+}

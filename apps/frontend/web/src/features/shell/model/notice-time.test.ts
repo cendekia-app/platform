@@ -6,7 +6,7 @@ const now = new Date("2026-12-12T13:00:00+07:00");
 
 describe("noticeTime", () => {
   it.each([
-    ["earlier today", "2026-12-12T09:15:00+07:00", "09.15"],
+    ["earlier today", "2026-12-12T09:15:00+07:00", "09.15 WIB"],
     ["yesterday", "2026-12-11T15:40:00+07:00", "11 Des"],
     ["late last night", "2026-12-11T23:30:00+07:00", "11 Des"],
   ])("%s", (_, at, shown) => {
