@@ -1,6 +1,7 @@
 # 0031. Web design system and app shell
 
-Status: Draft
+Status: Approved by Fariz, 2026-12-13
+Approval scope: #492, #503, #507 and #508. Dependency approvals and seeder decisions remain open.
 Owner: Fariz
 Lane: 3
 Release: v0.1.0
@@ -8,7 +9,7 @@ Epics: EP-73 (#498)
 Modules: packages/ui, packages/i18n, apps/frontend/web, tools; apps/backend `cmd/job` (seed only)
 Depends on: 0004 (units and the unit switcher), 0005 (permissions behind each action), 0006 (entitlement, feature
 flags and the refused-call states), 0007 (the school structure the demo scenario seeds)
-Updated: 2026-12-12
+Updated: 2026-12-13
 
 ## Objective
 
@@ -23,12 +24,25 @@ tables), and a reviewer can open every screen in demo mode at 1440, 1024, 768, 3
 
 - Evidence: the prototype's screens were reviewed and declared stable by Fariz on 2026-12-12.
 - Evidence: the prototype's tokens and UI rules are written up as [DESIGN.md](../../DESIGN.md); ST-73.2 adds it to
-  this repository, and AC-001 keeps it in step with `packages/ui/src/styles/globals.css`.
+  this repository, and AC-001 keeps it in step with `packages/ui/src/styles/globals.css`. Use the pinned
+  [ST-73.2 candidate](https://github.com/cendekia-app/platform/blob/4be4c35e145d09dd00beafcf666661fec041b4a7/DESIGN.md)
+  when reviewing this draft.
 - Evidence: the backend serves three operations today (finance two, org one), so most screens have no API yet.
 - Assumption: the module epics' specs keep their own web stories (for example 0007 ST-06.14 student list). If wrong:
   this epic grows a story per screen and the module specs lose their web stories.
 - Assumption: one scenario file can describe the demo foundations for both the web demo adapter and the Go seeder. If
   wrong: two sources drift and demo screens disagree with seeded staging data.
+
+- Decision: on 2026-12-13 Fariz selected the proposed shell direction for this draft, including the preview's
+  layout, a header theme control, a left navigation drawer on mobile, hidden inactive modules in work navigation,
+  and separate demo and API acceptance. Fariz confirmed Apple Human Interface Guidelines (HIG) as the requested
+  design reference. This draft remains subject to review and approval.
+- Design references: [preview DESIGN.md](https://github.com/frzxw/cendekia-web-preview/blob/3b6dd2e19d4ab093669221c5f84429597fdbdd76/DESIGN.md)
+  and [PAGES.md](https://github.com/frzxw/cendekia-web-preview/blob/3b6dd2e19d4ab093669221c5f84429597fdbdd76/PAGES.md)
+  define the visual source. Apple HIG informs consistent controls, layout adaptation and perceivable states.
+  [HIG Layout](https://developer.apple.com/design/human-interface-guidelines/layout) ·
+  [HIG Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility) ·
+  [HIG Navigation and search](https://developer.apple.com/design/human-interface-guidelines/navigation-and-search).
 
 ## Non-Goals
 
@@ -37,6 +51,7 @@ tables), and a reviewer can open every screen in demo mode at 1440, 1024, 768, 3
   nothing on its own.
 - The internal console (`apps/frontend/admin`) look; it adopts the tokens later in its own stories.
 - Marketing site and print templates.
+- A catalogue of locked modules. Work navigation shows the modules available to the current workspace and role.
 
 ## Requirements
 
@@ -49,15 +64,24 @@ tables), and a reviewer can open every screen in demo mode at 1440, 1024, 768, 3
 - FR-004: `packages/ui` shall provide accessible overlay, form and display primitives (dialog, sheet, popover, menu,
   tooltip, toast; field, input, select, combobox, checkbox, radio, switch, date and number inputs; badge, avatar, tabs,
   skeleton, empty state, progress), each keyboard operable with a visible focus ring.
-- FR-005: When the unit's entitlements load, the shell shall list only active and read-only modules in the rail and
-  sidebar and drop blocks of inactive modules from dashboards and cross-module links.
-- FR-006: When a route of a module that is not active is opened, the web app shall show the 403 status screen with the
-  `module-not-active` problem title (0006 UX-003); a role without the permission gets the 403 `forbidden` screen; a
-  record of another unit gets the 404 screen.
+- FR-005: Filter rail, sidebar, page search, dashboard cards and cross-module links by the current workspace's
+  entitlements, applicable feature flags, and permissions. Show only available modules in state `active` or
+  `read_only` and features permitted in that context. While the context loads, show a skeleton without old
+  module entries. On failure, keep entries hidden and offer **Coba lagi** for the current context (0006 UX-001).
+- FR-006: A known route of an inactive module shows 403 using the `module-not-active` problem title. Keep 403 for
+  refused workspace membership or permission according to the operation's contract (0004, 0005). Use 404 for an
+  unknown route, a feature treated as unreleased, or an unavailable record where specified by its operation.
+  Do not disclose whether an unavailable record exists. A `read_only` screen shows the banner specified in
+  0006 UX-002, keeps authorised reads and downloads available, and hides write actions. For 403
+  `module-not-active` or `module-read-only`, show the server's problem title, refresh current entitlements and
+  redraw the navigation (0006 UX-003).
 - FR-007: When a signed-in person has more than one lens for a feature (Kelola, Pantau, Kelas, Pribadi), the shell
   shall show the lens switcher, and a lens that only reads shall render the page without write actions.
 - FR-008: When a person may act for the foundation and its units, the shell shall show the workspace scope (yayasan or
-  one lembaga) and switch it without a full reload.
+  one lembaga) and switch it without a full reload. It clears prior-scope data immediately, ignores stale responses
+  and keeps the current route when available in the new unit. Otherwise it opens the new unit's Beranda (0004 UX-002).
+  Keep any existing feature drafts and retry state bound to their originating unit. The server remains the authority
+  for workspace membership, entitlements and permissions.
 - FR-009: The page kit shall provide the page header, bento grid, data table (sort, filter, column visibility, row
   selection, virtual rows past 100 rows, import and export actions) and the loading, empty, error and success states.
 - FR-010: When `VITE_API_MOCK=true`, the web app shall serve every feature from a demo adapter that keeps seeded data in
@@ -80,6 +104,26 @@ tables), and a reviewer can open every screen in demo mode at 1440, 1024, 768, 3
   statement (Data) for any other local server, and the provisioning runbook otherwise. No refusal shall suggest marking
   a database whose marker differs.
 
+- FR-016: Keep the preview's rail, sidebar and header hierarchy. Keep desktop navigation visible at 1024 CSS px and
+  wider. Below 1024 px, open the modal navigation drawer from the left. Put theme and page search in the header.
+  Give the drawer a name and a keyboard-reachable **Tutup menu** control. Move visible focus into the modal and
+  cycle Tab and Shift+Tab within it. Escape closes the topmost interactive layer. Dismissing the drawer returns
+  focus to its trigger. Following a link moves focus to the destination heading once it is available. When resizing
+  to desktop removes the open drawer, focus the corresponding sidebar control or the main heading. When resizing to
+  mobile removes the focused sidebar control, focus **Buka menu**. In page search, provide a named clear action and
+  keep Escape available to dismiss the dialog and restore focus.
+- FR-017: The document shell shall give people a readable recovery action if a required application asset fails
+  before the main UI renders. The recovery action shall reload the current page. Once the application renders,
+  route and context failures use their appropriate status view and retry action.
+- FR-018: Use shared page-kit primitives for system, module and feature layouts. Order system cards by the active
+  role's tasks, module cards by summary, workspace and period before workflow, and feature content by the main task
+  and its required context. Filter by authorised context before arranging cards. Preserve the resulting source order
+  in the DOM, visual layout and keyboard sequence at every width. When the next card does not fit, close the row and
+  expand the cards already there. A lone card takes the row, and cards stack as space narrows. If a focused card is
+  removed, move focus to the next authorised control in order, or to the section heading if none follows.
+  Distinguish loading, an empty period, no filter matches, completed work, failure and denied access. Provide the
+  next valid action when applicable. Space at the end of a short page can remain open.
+
 ## Business Rules
 
 - BR-001: Demo and seed data are synthetic: generated names, national identifiers that fail their real check digit or
@@ -93,8 +137,11 @@ tables), and a reviewer can open every screen in demo mode at 1440, 1024, 768, 3
 
 ## Quality Requirements
 
-- NFR-001: Text and icon contrast meets WCAG 2.2 AA (4.5:1 body, 3:1 large text and controls) in both themes (set by:
-  roadmap track "Accessibility and language").
+- NFR-001: Full pages and complete processes shall meet the applicable Level A and AA criteria of
+  [WCAG 2.2](https://www.w3.org/TR/WCAG22/#conformance-reqs). In both themes verify at least 4.5:1 for ordinary text
+  and 3:1 for WCAG large text and applicable non-text contrast, including focus indicators as applicable.
+  For each tested route or process, record criterion, context, result, evidence and reason where it does not apply.
+  Record AAA coverage separately. Automated scans and Lighthouse supplement keyboard, screen-reader and visual checks.
 - NFR-002: Initial JavaScript of the shell route: threshold: unset (open question 1).
 - NFR-003: Lighthouse accessibility score 100 on the shell and page-kit demo routes (set by: Fariz, DESIGN.md
   definition of done).
@@ -107,8 +154,14 @@ tables), and a reviewer can open every screen in demo mode at 1440, 1024, 768, 3
 - UX-002: Copy is plain Indonesian, follows the UX writing guide and never says "pilot" (use "uji coba").
 - UX-003: Loading shows skeletons in the final layout; empty states say what is missing and offer one action; errors
   keep the person's input and offer a retry.
-- UX-004: The status screen sets the code large in place of an icon, a title, one sentence and at most two actions.
-- UX-005: Every icon is from Phosphor; no emoji, 3D icons or piggy-bank icons.
+- UX-004: The status screen uses the preview's decorative dot pattern, a large code in place of an icon, a title,
+  one sentence and at most two actions. Keep the visual and keyboard order of those actions consistent.
+- UX-005: Every icon is from Phosphor. The UI excludes emoji, 3D icons and piggy-bank icons. Use a label or another
+  perceivable cue for information communicated by colour.
+  Mark decorative visual patterns so they stay out of the accessibility tree.
+- UX-006: Keep predictable navigation, clear labels, content hierarchy and spacing across device widths. Support
+  larger text, an equivalent keyboard path and reduced motion. Apply these web-relevant Apple HIG principles
+  through existing web controls and Cendekia's shared tokens.
 
 ## Contract
 
@@ -171,8 +224,8 @@ Assets: the production database, children's records in it, and the correctness o
 ### AC-001: C12 usability: tokens match DESIGN.md
 
 Covers: FR-001, FR-002
-Given `DESIGN.md` and `globals.css`, when one colour, radius, type size or duration changes in only one of them, then
-`pnpm nx run ui:test` fails.
+Given token values shared by `DESIGN.md`, `globals.css` and `tokens.ts`, when a colour, radius, type size or duration
+changes in only one source that declares it, then `pnpm nx run ui:test` fails and identifies the inconsistent token.
 
 ### AC-002: C12 usability: no raw values
 
@@ -183,7 +236,9 @@ Given a component with a hex colour or an arbitrary Tailwind value, when lint ru
 
 Covers: NFR-001, UX-001
 Given every foreground and background token pair used for text, when the contrast test runs in both themes, then each
-pair meets its WCAG 2.2 AA ratio.
+pair meets its WCAG 2.2 AA ratio. For controls rendered over gradients or blended surfaces, verify minimum contrast
+through the actual text region, including normal, hover, keyboard focus, pressed and selected states where applicable.
+Verify visual cues and focus against the adjacent surfaces. Include a failing fixture that detects an insufficient ratio.
 
 ### AC-004: C1 happy path: compact figures
 
@@ -194,31 +249,46 @@ non-breaking space.
 ### AC-005: C12 usability: primitives by keyboard
 
 Covers: FR-004
-Given each overlay, form and display primitive, when operated with the keyboard only, then it opens, moves focus,
-closes with Escape where it applies and returns focus, and axe reports no violation.
+Given each overlay, form and display primitive, when operated with the keyboard only, then focus is visible and
+follows a meaningful order. For a modal, focus enters and remains in the modal while it is open, Escape closes it
+where applicable, and focus returns to the trigger or a meaningful fallback. A configured axe scan reports no
+violation in the tested states. Manual checks verify focus and operation independently.
 
 ### AC-006: C9 entitlement: inactive module hidden
 
 Covers: FR-005
-Given a unit with `finance` not active, when the shell renders, then no finance entry is in the rail or sidebar and no
-finance block is on the dashboard.
+Given a unit with `finance` not active, when loading, direct navigation, refresh or retry runs, then finance is absent
+from the rail, sidebar and page search, with no finance card or cross-module shortcut. No prior-context module item
+appears while loading or after an error. Check **Coba lagi** on the failed load. In an active module, repeat with an
+unavailable feature flag and with a role without access to the feature. Other authorised cards retain their order.
 
 ### AC-007: C9 entitlement: deep link to an inactive module
 
 Covers: FR-006
-Given a unit with `finance` not active, when a person opens a finance route, then the 403 screen shows the
-`module-not-active` title and the navigation has no finance entry.
+Given a unit with `finance` not active, when a person opens a known finance route, then the 403 screen shows the
+`module-not-active` title and navigation has no finance entry. Given an authorised reader in a read-only module,
+every module page shows the 0006 UX-002 banner and offers authorised reads and downloads while hiding create,
+edit and approve actions. In API mode, verify authorised GET/HEAD succeeds and a write receives 403
+`module-read-only`. On each module refusal, assert that the problem title appears, entitlements refresh and
+navigation updates. Separately test 403 for refused membership or role permission, and 404 for an unknown route
+or unavailable record according to its operation.
 
 ### AC-008: C3 permission: read-only lens
 
 Covers: FR-007
 Given a person whose only lens for a feature is Pantau, when the page renders, then it shows no write action.
+Given multiple allowed lenses, verify that a switch changes available actions according to the selected lens and
+that a direct link requesting an unauthorised lens does not make its actions available.
 
 ### AC-009: C1 happy path: workspace scope
 
 Covers: FR-008
-Given a foundation administrator, when they switch from yayasan to one lembaga, then the page reloads its data for
-that unit without a full page load.
+Given a foundation administrator, when they switch from yayasan to one lembaga, then the page loads data for
+the new scope without a full reload, removes prior-scope content and ignores a late response from the old scope.
+Keep the route when the new unit supports it. Otherwise show the new unit's Beranda. Repeat from unit A to B,
+including a late A response and any existing draft or retry state. In API mode, verify that the server refuses a
+request to a second unit from a synthetic account with membership in just the first unit, and returns no data from
+the other unit.
 
 ### AC-010: C12 usability: data table
 
@@ -280,6 +350,48 @@ Covers: NFR-004, UX-001
 Given each shell and page-kit demo route, when rendered at 1440, 1024, 768, 390 and 320 px in both themes, then no
 page scrolls horizontally.
 
+### AC-020: C12 usability: mobile navigation and theme
+
+Covers: FR-016, NFR-001, UX-006
+Given the same authorised navigation, compare the preview and candidate at 320, 390, 767, 768, 1023, 1024 and 1440
+CSS px in both themes. Below 1024 px assert a left drawer, named close control, visible focus inside, and Tab and
+Shift+Tab cycling. Escape closes the topmost layer and restores focus when dismissing a dialog. Verify a route
+selection focuses its heading, resizing across 1023/1024 moves focus to the relevant control or heading, and page
+search has a separate clear action. Theme remains in the header. Verify the reduced-motion preference and the
+visible desktop sidebar at 1024 px and above. Compare the status screen and action order on equivalent routes.
+
+### AC-021: C10 weak network: initial load and route recovery
+
+Covers: FR-017, UX-003
+Given a cold load, when a required startup asset is unavailable, then the page offers a readable retry reachable
+by keyboard before the app renders. When the asset becomes available, retry opens the same URL. Test an asset
+failure after startup and a context-loading failure separately. Verify the 500 recovery action for the route
+failure, retry of the current context for the context failure, and no stale recovery message on a normal load.
+
+### AC-022: C12 usability: bento adapting to available cards
+
+Covers: FR-005, FR-009, FR-018, NFR-004, UX-006
+Given system, module and feature examples with authorised tiles, when the viewport narrows or an unauthorised tile
+is removed, then remaining cards fill the useful space while preserving their declared source order in the DOM,
+visual layout and Tab sequence. With cards A, B and C in that order and widths of 8, 8 and 4 in a 12-column layout,
+the result is A on the first row and B/C on the second. Repeat with A or B removed, one card, and zero cards,
+in both themes and with enlarged text. If a focused card is removed, verify the fallback focus. With no cards,
+verify a suitable empty or access state. In a class-review list, distinguish completed work from a period with
+no records. Provide **Tampilkan semua** when a filter hides completed items, announce the result, and keep focus
+on the filter.
+
+### AC-023: C12 usability: accessibility evidence in demo and API mode
+
+Covers: FR-008, NFR-001, NFR-003, NFR-004, UX-006
+For each pinned candidate and mode, all applicable WCAG 2.2 Level A and AA criteria must pass for the full pages
+and complete processes in scope. Record results and evidence by role, unit, route, and state. A failed or untested
+applicable criterion holds acceptance. Record reasons where criteria do not apply and track Level AAA separately.
+On the demo routes, verify Lighthouse accessibility 100 per NFR-003. In each applicable mode, verify keyboard,
+screen reader, 200% text resize, reflow at a width equivalent to 320 CSS px, visible and unobscured focus, target
+size and status announcements. API acceptance requires a separate run through the applicable complete processes
+on synthetic accounts with server evidence for workspace membership, flags, entitlements, authorised reads and
+downloads, refusal of writes, isolation, and recovery (AC-006–009 and AC-021).
+
 ## Stories
 
 The issues this spec becomes, in build order. There is no contract story because the spec adds no operation.
@@ -296,9 +408,16 @@ The issues this spec becomes, in build order. There is no contract story because
 | ST-73.8  | Web: demo scenario, deterministic generator and repository port                | AC-011, AC-012, AC-013, AC-017 | —                 | L    |
 | ST-73.9  | Backend: `pnpm db:seed` from the demo scenario                                 | AC-014, AC-015, AC-018, AC-019 | ST-73.8           | M    |
 | ST-73.10 | Web: module catalogue, feature flags and lenses                                | AC-006, AC-008                 | ST-73.8           | M    |
-| ST-73.11 | Web: app shell (rail, sidebar, header, workspace scope, status screens)        | AC-007, AC-009, AC-016 (shell) | ST-73.6, ST-73.10 | L    |
-| ST-73.12 | Web: page kit (page header, bento grid, data table, states, import and export) | AC-010, AC-016 (page kit)      | ST-73.5, ST-73.11 | L    |
+| ST-73.11 | Web: app shell (rail, sidebar, header, workspace scope, status screens)        | AC-007, AC-009, AC-016 (shell), AC-020, AC-021, AC-023 (shell) | ST-73.6, ST-73.10 | L    |
+| ST-73.12 | Web: page kit (page header, bento grid, data table, states, import and export) | AC-010, AC-016 (page kit), AC-022, AC-023 (page kit)      | ST-73.5, ST-73.11 | L    |
 | ST-73.13 | Web: chart kit                                                                 | UX-001 (charts)                | ST-73.12          | M    |
+
+| Issue | Acceptance evidence to carry into the issue and PR |
+| --- | --- |
+| [#492](https://github.com/cendekia-app/platform/issues/492) / ST-73.2 | AC-001, including independent type-size and duration changes in `DESIGN.md`. Use the pinned #494 design candidate for comparison. |
+| [#503](https://github.com/cendekia-app/platform/issues/503) / ST-73.7 | AC-002 and AC-003, with rendered contrast by theme and interaction state. |
+| [#507](https://github.com/cendekia-app/platform/issues/507) / ST-73.11 | AC-007, AC-009, AC-016 shell, AC-020, AC-021 and AC-023 shell. Use [#506](https://github.com/cendekia-app/platform/issues/506) for AC-006 and AC-008. Confirm AC-005 for the shared controls exercised by the shell. |
+| [#508](https://github.com/cendekia-app/platform/issues/508) / ST-73.12 | AC-010, AC-016 page kit, AC-022 and AC-023 page kit. |
 
 ## Rollout
 
@@ -320,12 +439,15 @@ The issues this spec becomes, in build order. There is no contract story because
   with the contrast test.
 - [NON-BLOCKING] 4. Rupiah with or without a space after "Rp" (`formatRupiah` writes none, DESIGN.md writes one).
   Default assumed: with a non-breaking space everywhere, changed in `@cendekia/i18n` in ST-73.3.
-- [NON-BLOCKING] 5. Do modules a school has not bought show locked in the rail? Default assumed: hidden (FR-005).
 - [NON-BLOCKING] 6. May the seeder's system actor hold the console scope without the `console_staff` check that spec
   0006 puts in the HTTP authorizer? Default assumed: yes, in `cmd/job` only and only after FR-013 and FR-014 pass.
 
 ## Changes
 
+- 2026-12-13: record Fariz's shell direction and Apple HIG reference. Propose bento layout, focus and recovery
+  criteria, contrast coverage on rendered controls and evidence for complete demo and API processes.
+- 2026-12-13: clarify the entitlement and unit fallback cases, enforce source order in bento, make keyboard and
+  recovery outcomes explicit, require all applicable A/AA criteria to pass, and map new evidence to existing issues.
 - 2026-12-12: first draft.
 - 2026-12-12: Lane 3 with a threat model (every v0.1.0 spec is Lane 3); FR-013 allow-lists environments; AC-017 and
   AC-018 added; AC-012 scoped to builds without demo mode.
