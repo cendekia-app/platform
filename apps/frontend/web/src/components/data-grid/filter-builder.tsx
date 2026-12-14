@@ -34,9 +34,8 @@ function toRules(fields: FilterField[], draft: Draft): FilterRule[] {
 }
 
 /**
- * Filter: a compact panel with one control per field, stacked under its label, applied with one button (Fariz,
- * 10 Dec 2026: the condition builder was too wide). Every filled field must hold. Each active filter also shows as a
- * chip beside the button that clears in one tap.
+ * The compact filter panel stacks one control below each field label and applies all filled fields with one button.
+ * An active filter appears beside the button as a chip that clears with one tap.
  */
 export function FilterBuilder({
   fields,
