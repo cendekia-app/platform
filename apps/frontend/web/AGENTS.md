@@ -1,6 +1,7 @@
 # AGENTS.md: web app (`web`)
 
-The web app for every role. Root rules in [../../../AGENTS.md](../../../AGENTS.md) apply; this adds detail.
+The web app for every role. Root rules in [../../../AGENTS.md](../../../AGENTS.md) apply; this adds detail. Every screen follows
+[DESIGN.md](../../../DESIGN.md): its tokens, components, copy rules and the code rules under "Building UI in code".
 
 ## Commands
 

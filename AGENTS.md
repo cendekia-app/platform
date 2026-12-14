@@ -51,7 +51,7 @@ pnpm new:adr "Use Valkey for sessions"              # also new:spec and new:runb
 Nx projects: `backend`, `web`, `admin`, `ui`, `api-client`, `contracts`, `i18n`, `core`, `observability`, `config`, `tools`, tagged by type (`app`, `ui`, `data-access`, `util`, `config`, `tool`). Tool versions are pinned in `.tool-versions`. New apps and packages come only from the registry in
 [ADR 0018](docs/adrs/0018-name-packages-for-what-they-hold-and-add-them-on-a-second-consumer.md), the v1.0.0 layout.
 
-Context lives in [PRD.md](PRD.md) (what and why), [GLOSSARY.md](GLOSSARY.md) (terms), [ROADMAP.md](docs/ROADMAP.md) (what ships when), [docs/specs](docs/specs/README.md) (feature requirements and API contracts, written to
+Context lives in [PRD.md](PRD.md) (what and why), [DESIGN.md](DESIGN.md) (how every screen looks, reads and is built; read it before any UI work), [GLOSSARY.md](GLOSSARY.md) (terms), [ROADMAP.md](docs/ROADMAP.md) (what ships when), [docs/specs](docs/specs/README.md) (feature requirements and API contracts, written to
 [conventions](docs/specs/conventions.md)),
 [docs/architecture](docs/architecture/system-design.md) (system design, [data model](docs/architecture/data-model.md), [external systems](docs/architecture/external-systems.md)), [docs/adrs](docs/adrs/README.md) (decisions) and [docs/runbooks](docs/runbooks/README.md) (operations).
 

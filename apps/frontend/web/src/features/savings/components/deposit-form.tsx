@@ -96,7 +96,7 @@ export function DepositForm() {
       </form.Field>
       <form.Subscribe selector={(s) => s.isSubmitting}>
         {(submitting) => (
-          <Button type="submit" disabled={submitting} className="self-start">
+          <Button type="submit" variant="primary" loading={submitting} className="self-start">
             {m.deposit_submit()}
           </Button>
         )}
