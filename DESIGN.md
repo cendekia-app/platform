@@ -346,7 +346,7 @@ Plus Jakarta Sans Variable for every UI text; the wordmark (Sora SemiBold, lower
   badge text, table column headers and page buttons (Fariz, 14 Dec 2026: tables stay 1:1 with the prototype).
 
 Rules: weights 400, 600 and 700 only, with 500 for nav labels and badges. Negative tracking from 16 px up, none
-below. 12 px is the floor and only for captions; anything a parent must read is 14 px or larger. Figures use
+below. 12 px is the floor and only for the `label-sm` uses above; anything a parent must read is 14 px or larger. Figures use
 `tabular-nums`, never a monospace face. Titles use `text-wrap: balance`. No uppercase tracked labels.
 
 ## Layout
