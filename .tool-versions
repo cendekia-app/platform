@@ -1,5 +1,5 @@
 nodejs 24.22.3
-golang 1.27.4
+golang 1.27.5
 air 1.67.4
 opentofu 1.13.9
 golangci-lint 2.15.0
