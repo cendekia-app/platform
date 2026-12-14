@@ -31,6 +31,7 @@ type levelsOutput struct {
 func Register(api huma.API) {
 	huma.Register(api, huma.Operation{
 		OperationID: "listUnitLevels", Method: nethttp.MethodGet, Path: "/levels",
+		Extensions: map[string]any{"x-permission": "org.level.read", "x-scope": "account"}, Metadata: map[string]any{"permission": "org.level.read"},
 		Tags: []string{"org"}, Summary: "Unit levels Cendekia supports",
 		Description: "The levels a unit can be created with, in display order.",
 		Errors:      []int{nethttp.StatusUnauthorized},

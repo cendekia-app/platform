@@ -19,16 +19,15 @@ const Name = "org"
 //go:embed migrations/*.sql
 var migrations embed.FS
 
-// Module is the org module. Its levels list is the same for every unit, so its
-// routes need no tenant.
-var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation},
+// Module exposes global levels and scoped organisation contracts.
+var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires: []string{"access"}},
 	app.ProvideRoutes(func() app.Routes {
 		return app.Routes{
 			Module: Name, Title: "Cendekia Organisation API",
 			Description: "The organisation tree: a foundation (yayasan) runs institutions, and each institution runs units " +
 				"(TK, MI, MTs and so on). A unit is the tenant every other module's data belongs to.",
 			Tags:     []*huma.Tag{{Name: "org", Description: "Foundations, institutions and units"}},
-			Register: http.Register,
+			Register: http.Register, Contracts: http.RegisterContracts,
 		}
 	}),
 	app.ProvideMigrations(Name, migrations),

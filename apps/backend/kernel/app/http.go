@@ -47,7 +47,7 @@ func NewHandler(in HandlerIn) (http.Handler, error) {
 		Unit: "api", Version: in.Config.Version, Timeout: in.Config.ReqTimeout,
 		CORSOrigins: in.Config.CORSOrigins, Log: in.Log, APIMiddleware: in.APIMiddleware,
 	})
-	if in.Resolver == nil && slices.ContainsFunc(in.Routes, func(r Routes) bool { return r.Tenant }) {
+	if in.Resolver == nil && slices.ContainsFunc(in.Routes, func(r Routes) bool { return r.Tenant || r.Contracts != nil }) {
 		return nil, errors.New("a module has tenant routes but no module provides tenancy.Resolver (add access)")
 	}
 	cfg := humaConfig("Cendekia API", "")
@@ -133,28 +133,37 @@ func mountAll(api huma.API, routes []Routes, mw tenantMiddleware) error {
 	routes = slices.Clone(routes)
 	slices.SortFunc(routes, func(a, b Routes) int { return strings.Compare(a.Module, b.Module) })
 	for i, r := range routes {
-		if r.Module == "" || r.Register == nil {
-			return fmt.Errorf("routes %d: Module and Register are required", i)
+		if r.Module == "" || (r.Register == nil && r.Contracts == nil) {
+			return fmt.Errorf("routes %d: module and route registration are required", i)
 		}
 		if i > 0 && routes[i-1].Module == r.Module {
 			return fmt.Errorf("routes: module %q registered twice", r.Module)
 		}
-		var grp *huma.Group
-		if mw != nil {
-			grp = huma.NewGroup(api, "/api/v1/"+r.Module)
-		} else {
-			grp = huma.NewGroup(api)
-		}
-		grp.UseSimpleModifier(func(o *huma.Operation) {
-			o.Security = []map[string][]string{{"clerk": {}}}
-		})
-		if r.Tenant {
-			grp.UseSimpleModifier(documentTenant)
+		group := func(unit bool) *huma.Group {
+			var grp *huma.Group
 			if mw != nil {
-				grp.UseMiddleware(mw(api))
+				grp = huma.NewGroup(api, "/api/v1/"+r.Module)
+			} else {
+				grp = huma.NewGroup(api)
 			}
+			grp.UseSimpleModifier(func(o *huma.Operation) {
+				o.Security = []map[string][]string{{"clerk": {}}}
+			})
+			if unit {
+				grp.UseSimpleModifier(documentTenant)
+				if mw != nil {
+					grp.UseMiddleware(mw(api))
+				}
+			}
+			return grp
 		}
-		r.Register(grp)
+		if r.Register != nil {
+			r.Register(group(r.Tenant))
+		}
+		if r.Contracts != nil {
+			// No production authorizer yet. Never turn membership alone into a grant.
+			r.Contracts(Contracts{Global: group(false), Unit: group(true)})
+		}
 	}
 	return nil
 }

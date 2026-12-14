@@ -39,7 +39,14 @@ export async function apiFetch<T>(url: string, init: RequestInit = {}): Promise<
   if (unit) headers.set("X-Unit-ID", unit);
 
   const res = await fetch(`${context.baseUrl}${url}`, { ...init, headers });
-  const body: unknown = res.status === 204 ? undefined : await res.json().catch(() => undefined);
+  const mediaType = res.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
+  let body: unknown;
+  if (res.status !== 204) {
+    body =
+      res.ok && mediaType === "application/pdf"
+        ? await res.blob()
+        : await res.json().catch(() => undefined);
+  }
   if (!res.ok) {
     const p = (body ?? {}) as { title?: string; detail?: string };
     throw new ApiError(res.status, p.title ?? "Terjadi kesalahan", p.detail);

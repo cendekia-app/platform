@@ -64,6 +64,7 @@ var titles = map[int]string{
 	http.StatusUnauthorized:          "Silakan masuk terlebih dahulu",
 	http.StatusForbidden:             "Anda tidak punya akses",
 	http.StatusNotFound:              "Data tidak ditemukan",
+	http.StatusPreconditionRequired:  "Versi data diperlukan",
 	http.StatusConflict:              "Data sudah berubah, muat ulang halaman",
 	http.StatusRequestEntityTooLarge: "Data terlalu besar",
 	http.StatusUnprocessableEntity:   "Data belum sesuai",

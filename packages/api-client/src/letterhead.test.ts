@@ -1,0 +1,28 @@
+import { afterEach, expect, it, vi } from "vitest";
+
+import { ApiError } from "./fetcher";
+import { getLetterheadPreview } from "./gen/org/org";
+
+afterEach(() => vi.unstubAllGlobals());
+
+it("keeps PDF bytes intact through the generated client", async () => {
+  const bytes = new Uint8Array([37, 80, 68, 70, 45, 0, 255]);
+  const pdf = new Response(bytes, { headers: { "Content-Type": "application/pdf; version=1.7" } });
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(pdf));
+  const result = await getLetterheadPreview();
+  expect(result.status).toBe(200);
+  expect(result.data).toBeInstanceOf(Blob);
+  expect(new Uint8Array(await (result.data as Blob).arrayBuffer())).toEqual(bytes);
+});
+
+it("keeps problem details for failed PDF requests", async () => {
+  const problem = { status: 501, title: "Belum tersedia", detail: "Dokumen belum tersedia" };
+  const error = Response.json(problem, {
+    status: 501,
+    headers: { "Content-Type": "application/problem+json" },
+  });
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(error));
+  const result = getLetterheadPreview();
+  await expect(result).rejects.toBeInstanceOf(ApiError);
+  await expect(result).rejects.toMatchObject(problem);
+});
