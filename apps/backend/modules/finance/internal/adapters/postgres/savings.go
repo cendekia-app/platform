@@ -50,6 +50,25 @@ func (r *SavingsRepository) Account(ctx context.Context, id value.ID) (domain.Ac
 	return domain.Account{ID: row.ID, StudentID: row.StudentID, Balance: value.Rupiah(row.Balance)}, nil
 }
 
+// EnsureAccounts implements application.SavingsRepository in one round trip.
+func (r *SavingsRepository) EnsureAccounts(ctx context.Context, accounts []domain.Account) (int, error) {
+	ids := make([]value.ID, len(accounts))
+	studentIDs := make([]value.ID, len(accounts))
+	for i, a := range accounts {
+		ids[i], studentIDs[i] = a.ID, a.StudentID
+	}
+	var created int64
+	err := db.InTenantBatch(ctx, r.pool, func(b *pgx.Batch) {
+		b.Queue(ensureAccounts, ids, studentIDs).QueryRow(func(r pgx.Row) error {
+			return r.Scan(&created)
+		})
+	})
+	if err != nil {
+		return 0, fmt.Errorf("ensure accounts: %w", err)
+	}
+	return int(created), nil
+}
+
 // RecordDeposit implements application.SavingsRepository. The whole deposit (balances,
 // entries, idempotency key and the domain.DepositCreated outbox event) is one
 // statement, so its cost does not grow with the number of lines.

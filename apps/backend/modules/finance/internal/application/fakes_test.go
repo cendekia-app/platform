@@ -29,6 +29,29 @@ func (s *memStore) Account(_ context.Context, id value.ID) (domain.Account, erro
 	return *a, nil
 }
 
+func (s *memStore) EnsureAccounts(_ context.Context, accounts []domain.Account) (int, error) {
+	created := 0
+	for _, a := range accounts {
+		if _, ok := s.accounts[a.ID]; ok {
+			continue
+		}
+		dup := false
+		for _, existing := range s.accounts {
+			if existing.StudentID == a.StudentID {
+				dup = true
+				break
+			}
+		}
+		if dup {
+			continue
+		}
+		copyAcc := a
+		s.accounts[a.ID] = &copyAcc
+		created++
+	}
+	return created, nil
+}
+
 func (s *memStore) RecordDeposit(_ context.Context, d domain.CollectiveDeposit) (value.ID, bool, error) {
 	if b, ok := s.keys[d.Key]; ok {
 		return b, true, nil

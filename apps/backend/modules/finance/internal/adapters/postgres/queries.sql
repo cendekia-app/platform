@@ -6,6 +6,18 @@ SELECT id, student_id, balance
 FROM savings_account
 WHERE id = $1;
 
+-- name: EnsureAccounts :one
+WITH input AS (
+    SELECT unnest(@ids::uuid[]) AS id, unnest(@student_ids::uuid[]) AS student_id
+),
+ins AS (
+    INSERT INTO savings_account (id, student_id)
+    SELECT i.id, i.student_id FROM input i
+    ON CONFLICT DO NOTHING
+    RETURNING id
+)
+SELECT count(*)::bigint AS created FROM ins;
+
 -- RecordDeposit records a whole collective deposit in one statement: every CTE sees the same snapshot, and nothing is
 -- written unless every account is visible to this unit (ok) and the idempotency key is new. A replayed key returns the
 -- earlier batch and writes nothing.

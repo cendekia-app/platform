@@ -1,0 +1,77 @@
+// Package postgres is org's PostgreSQL adapter: it runs console tree writes
+// inside db.InConsoleBatch.
+package postgres
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/db"
+	"github.com/cendekia-app/platform/apps/backend/modules/org/internal/application"
+	"github.com/cendekia-app/platform/apps/backend/modules/org/internal/domain"
+)
+
+// ConsoleRepository is the PostgreSQL application.ConsoleRepository.
+type ConsoleRepository struct {
+	pool *pgxpool.Pool
+}
+
+var _ application.ConsoleRepository = (*ConsoleRepository)(nil)
+
+// NewConsoleRepository returns a ConsoleRepository backed by org's pool.
+func NewConsoleRepository(pool *pgxpool.Pool) *ConsoleRepository {
+	return &ConsoleRepository{pool: pool}
+}
+
+// EnsureFoundation implements application.ConsoleRepository.
+func (r *ConsoleRepository) EnsureFoundation(ctx context.Context, f domain.Foundation) (domain.Foundation, bool, error) {
+	var row EnsureFoundationRow
+	err := db.InConsoleBatch(ctx, r.pool, func(b *pgx.Batch) {
+		b.Queue(ensureFoundation, f.ID, f.Name).QueryRow(func(r pgx.Row) error {
+			return r.Scan(&row.ID, &row.Name, &row.Created)
+		})
+	})
+	if err != nil {
+		return domain.Foundation{}, false, fmt.Errorf("ensure foundation: %w", err)
+	}
+	return domain.Foundation{ID: row.ID, Name: row.Name}, row.Created, nil
+}
+
+// EnsureInstitution implements application.ConsoleRepository.
+func (r *ConsoleRepository) EnsureInstitution(ctx context.Context, inst domain.Institution) (domain.Institution, bool, error) {
+	var row EnsureInstitutionRow
+	err := db.InConsoleBatch(ctx, r.pool, func(b *pgx.Batch) {
+		b.Queue(ensureInstitution, inst.ID, inst.FoundationID, inst.Name).QueryRow(func(r pgx.Row) error {
+			return r.Scan(&row.ID, &row.FoundationID, &row.Name, &row.Created)
+		})
+	})
+	if err != nil {
+		return domain.Institution{}, false, fmt.Errorf("ensure institution: %w", err)
+	}
+	return domain.Institution{ID: row.ID, FoundationID: row.FoundationID, Name: row.Name}, row.Created, nil
+}
+
+// EnsureUnit implements application.ConsoleRepository.
+func (r *ConsoleRepository) EnsureUnit(ctx context.Context, u domain.Unit) (domain.Unit, bool, error) {
+	var row EnsureUnitRow
+	npsn := pgtype.Text{String: u.NPSN, Valid: u.NPSN != ""}
+	err := db.InConsoleBatch(ctx, r.pool, func(b *pgx.Batch) {
+		b.Queue(ensureUnit, u.ID, u.InstitutionID, u.Name, u.Level, npsn).QueryRow(func(r pgx.Row) error {
+			return r.Scan(&row.ID, &row.InstitutionID, &row.Name, &row.Level, &row.Npsn, &row.Created)
+		})
+	})
+	if err != nil {
+		return domain.Unit{}, false, fmt.Errorf("ensure unit: %w", err)
+	}
+	return domain.Unit{
+		ID:            row.ID,
+		InstitutionID: row.InstitutionID,
+		Name:          row.Name,
+		Level:         row.Level,
+		NPSN:          row.Npsn.String,
+	}, row.Created, nil
+}

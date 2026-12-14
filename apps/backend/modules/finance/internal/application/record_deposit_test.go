@@ -80,3 +80,24 @@ func TestDepositValidation(t *testing.T) {
 		})
 	}
 }
+
+func TestEnsureAccountsIsIdempotent(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	svc := application.NewSavings(newMemStore())
+	accs := []domain.Account{
+		{ID: value.NewID(), StudentID: value.NewID()},
+		{ID: value.NewID(), StudentID: value.NewID()},
+	}
+	created, err := svc.EnsureAccounts(ctx, accs)
+	if err != nil || created != 2 {
+		t.Fatalf("first EnsureAccounts: created=%d err=%v, want 2/nil", created, err)
+	}
+	created, err = svc.EnsureAccounts(ctx, accs)
+	if err != nil || created != 0 {
+		t.Fatalf("second EnsureAccounts: created=%d err=%v, want 0/nil", created, err)
+	}
+	if _, err := svc.EnsureAccounts(ctx, []domain.Account{{}}); !errors.Is(err, application.ErrInvalidAccount) {
+		t.Fatalf("nil id: got %v, want ErrInvalidAccount", err)
+	}
+}

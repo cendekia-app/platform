@@ -12,6 +12,31 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const ensureAccounts = `-- name: EnsureAccounts :one
+WITH input AS (
+    SELECT unnest($1::uuid[]) AS id, unnest($2::uuid[]) AS student_id
+),
+ins AS (
+    INSERT INTO savings_account (id, student_id)
+    SELECT i.id, i.student_id FROM input i
+    ON CONFLICT DO NOTHING
+    RETURNING id
+)
+SELECT count(*)::bigint AS created FROM ins
+`
+
+type EnsureAccountsParams struct {
+	Ids        []uuid.UUID
+	StudentIds []uuid.UUID
+}
+
+func (q *Queries) EnsureAccounts(ctx context.Context, arg EnsureAccountsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, ensureAccounts, arg.Ids, arg.StudentIds)
+	var created int64
+	err := row.Scan(&created)
+	return created, err
+}
+
 const getAccount = `-- name: GetAccount :one
 
 SELECT id, student_id, balance
