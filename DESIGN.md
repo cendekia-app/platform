@@ -70,7 +70,7 @@ colors:
     ring: "#7b9cff"
     ink: "#26262c"
     ink-foreground: "#ffffff"
-    primary: "#5b82f5"
+    primary: "#3a68f2"
     primary-foreground: "#ffffff"
     primary-soft: "#18223f"
     primary-ink: "#a9beff"
@@ -314,7 +314,7 @@ calm, institutional, clean and premium, like a well-kept passbook rather than a 
 
 The palette is cool neutrals around one brand blue, with three status colours that always come with a word.
 
-- **Brand blue (`primary`, #2453E6; #5B82F5 in dark):** buttons, links, the selected item, today in a calendar, the
+- **Brand blue (`primary`, #2453E6; #3A68F2 in dark):** buttons, links, the selected item, today in a calendar, the
   focus ring and the current value in a chart. One primary button per view.
 - **Canvas (`canvas`, #F3F5FA):** the tray behind the sidebar, header and page panel.
 - **Page (`page`, #F8F9FC):** the surface of the page panel, under the cards.
@@ -591,15 +591,12 @@ These are applied as written above until Fariz decides otherwise.
 | Rupiah with or without a space after "Rp"                   | With a space ("Rp 1.250.000")          |
 | Rail system names (chosen 10 Dec 2026)                      | As in the web prototype catalogue      |
 
-### Contrast to fix
+### Contrast
 
-The official linter (`npx @google/design.md lint DESIGN.md`) and a manual check found one pair below the 4.5:1 that
-14 px button text needs. It comes from the prototype and is kept as built until a fix is approved. The danger button
-avoids the white-on-`danger` pairs by setting `danger-ink` text on the card surface.
-
-| Pair                              | Ratio  | Proposed fix                                   |
-| --------------------------------- | ------ | ---------------------------------------------- |
-| White on `primary` #5B82F5 (dark) | 3.53:1 | A deeper dark-mode primary, or dark text on it |
+Every button pair meets the 4.5:1 that 14 px text needs (checked with `npx @google/design.md lint DESIGN.md` and by
+hand). The prototype's dark primary #5B82F5 gave white text only 3.53:1; Fariz chose a deeper dark primary on
+14 Dec 2026, #3A68F2, which gives 4.73:1. The danger button avoids the white-on-`danger` pairs by setting `danger-ink`
+text on the card surface.
 
 The linter's other warnings are expected: palette tokens such as `scale-*` and `chart-*` are used by charts, not by
 the component tokens above, so it reports them as unreferenced.
