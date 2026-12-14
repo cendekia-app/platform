@@ -57,7 +57,9 @@ describe("AppShell", () => {
       "aria-current",
       "page",
     );
-    fireEvent.click(await within(rail).findByRole("button", { name: m.nav_savings() }));
+    const savings = await within(rail).findByRole("button", { name: m.nav_savings() });
+    expect(savings.querySelector("svg")).toHaveAttribute("viewBox", "0 0 24 24");
+    fireEvent.click(savings);
     await waitFor(() => expect(router.state.location.pathname).toBe("/finance/savings"));
     expect(await classDeposits()).toHaveAttribute("aria-current", "page");
     expect(within(rail).getByRole("button", { name: m.nav_savings() })).toHaveAttribute(
@@ -237,6 +239,8 @@ describe("AppShell", () => {
     fireEvent.click(screen.getByRole("button", { name: m.shell_open_menu() }));
     const sheet = await screen.findByRole("dialog", { name: m.shell_menu() });
 
+    const savings = within(sheet).getByRole("button", { name: m.nav_savings() });
+    expect(savings.querySelector("svg")).toHaveAttribute("viewBox", "0 0 24 24");
     fireEvent.click(within(sheet).getByRole("button", { name: m.nav_home() }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/"));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
