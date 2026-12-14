@@ -1,0 +1,74 @@
+import { m } from "@cendekia/i18n/messages";
+import { buttonVariants } from "@cendekia/ui/components/button";
+import { CheckBadgeIcon } from "@heroicons/react/20/solid";
+import { BuildingOffice2Icon } from "@heroicons/react/24/outline";
+
+import { RouteLink } from "~/components/dashboard/route-link";
+import { ExportMenu } from "~/components/data-transfer/export-menu";
+import { Page } from "~/components/page/page";
+
+import { useFoundationOverview, useSchoolOverview } from "../hooks/use-overview";
+import type { FoundationOverview } from "../model/dashboard-repository";
+import { foundationTable } from "../model/overview-figures";
+import type { IsOn } from "../model/school-blocks";
+import { DashboardHeader } from "./dashboard-header";
+import { FoundationDashboard, INSTITUTIONS_ROUTE } from "./foundation-dashboard";
+import { OverviewState } from "./overview-state";
+import { PrincipalDashboard } from "./principal-dashboard";
+
+/** The principal's Ringkasan for the unit in view. */
+export function SchoolHome({ person, isOn }: { person: string | null; isOn: IsOn }) {
+  const overview = useSchoolOverview();
+  return (
+    <Page>
+      <DashboardHeader person={person}>
+        <RouteLink route="/approvals" className={buttonVariants({ variant: "primary" })}>
+          <CheckBadgeIcon />
+          {m.nav_approvals()}
+        </RouteLink>
+      </DashboardHeader>
+      <OverviewState query={overview}>
+        {(data) => <PrincipalDashboard overview={data} isOn={isOn} />}
+      </OverviewState>
+    </Page>
+  );
+}
+
+const summaryHeader = () => [
+  m.dashboard_col_institution(),
+  m.dashboard_students(),
+  m.dashboard_savings_held(),
+  m.dashboard_billing_paid(),
+  m.dashboard_report_cards_ready(),
+  m.dashboard_receivables_60(),
+];
+
+function FoundationExport({ overview }: { overview: FoundationOverview }) {
+  return (
+    <ExportMenu
+      kind="document"
+      subject={m.dashboard_export_subject()}
+      label={m.dashboard_download()}
+      table={() => foundationTable(overview, summaryHeader())}
+    />
+  );
+}
+
+/** The foundation's Ringkasan, at the foundation tier. */
+export function FoundationHome({ person }: { person: string | null }) {
+  const overview = useFoundationOverview();
+  return (
+    <Page>
+      <DashboardHeader person={person}>
+        {overview.data && <FoundationExport overview={overview.data} />}
+        <RouteLink route={INSTITUTIONS_ROUTE} className={buttonVariants({ variant: "primary" })}>
+          <BuildingOffice2Icon />
+          {m.dashboard_institutions_title()}
+        </RouteLink>
+      </DashboardHeader>
+      <OverviewState query={overview}>
+        {(data) => <FoundationDashboard overview={data} />}
+      </OverviewState>
+    </Page>
+  );
+}
