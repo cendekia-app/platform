@@ -217,14 +217,18 @@ func TestIsComposeDatabaseURL(t *testing.T) {
 	}
 }
 
-func TestResolveDatabaseURLRejectsMultiHost(t *testing.T) {
+func TestResolveDatabaseURLSingleAndMultiHost(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
-		name string
-		url  string
+		name    string
+		url     string
+		wantErr bool
 	}{
-		{"comma hosts", "postgres://cendekia:cendekia@host1:5432,host2:5432/cendekia?sslmode=disable"},
-		{"query hosts", "postgres://cendekia:cendekia@localhost:5432/cendekia?host=host1,host2"},
+		{"single host sslmode=prefer allowed", "postgres://cendekia:cendekia@localhost:5432/cendekia?sslmode=prefer", false},
+		{"single host sslmode=require allowed", "postgres://cendekia:cendekia@db.example:5432/cendekia?sslmode=require", false},
+		{"comma hosts refused", "postgres://cendekia:cendekia@host1:5432,host2:5432/cendekia?sslmode=disable", true},
+		{"different port fallback refused", "postgres://cendekia:cendekia@localhost:5432,localhost:5433/cendekia?sslmode=disable", true},
+		{"query hosts refused", "postgres://cendekia:cendekia@localhost:5432/cendekia?host=host1,host2", true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -235,8 +239,15 @@ func TestResolveDatabaseURLRejectsMultiHost(t *testing.T) {
 				}
 				return "", false
 			}
-			if _, err := ResolveDatabaseURL("local", lookup); err == nil || !strings.Contains(err.Error(), "multi-host") {
-				t.Fatalf("expected multi-host refusal, got %v", err)
+			got, err := ResolveDatabaseURL("local", lookup)
+			if tc.wantErr {
+				if err == nil || !strings.Contains(err.Error(), "multi-host") {
+					t.Fatalf("expected multi-host refusal, got (%q, %v)", got, err)
+				}
+				return
+			}
+			if err != nil || got != tc.url {
+				t.Fatalf("expected (%q, nil), got (%q, %v)", tc.url, got, err)
 			}
 		})
 	}

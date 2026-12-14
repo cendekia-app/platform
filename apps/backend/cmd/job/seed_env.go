@@ -54,8 +54,10 @@ func validateSingleHostURL(rawURL string) error {
 	if err != nil {
 		return fmt.Errorf("seed refused: check DATABASE_URL failed (invalid DATABASE_URL): %w", err)
 	}
-	if len(cfg.Fallbacks) > 0 {
-		return errors.New("seed refused: check DATABASE_URL failed (multi-host DATABASE_URL is not permitted); fix: point DATABASE_URL at a single target host")
+	for _, fb := range cfg.Fallbacks {
+		if fb.Host != cfg.Host || fb.Port != cfg.Port {
+			return errors.New("seed refused: check DATABASE_URL failed (multi-host DATABASE_URL is not permitted); fix: point DATABASE_URL at a single target host")
+		}
 	}
 	return nil
 }
