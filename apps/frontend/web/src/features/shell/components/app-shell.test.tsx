@@ -96,7 +96,7 @@ describe("AppShell", () => {
   it("lists every page the person may open, and one not built yet opens a page that says so", async () => {
     const { router } = renderApp("/finance/savings", repositories());
     await classDeposits();
-    // The person may open Rekening (finance.account); its screen is not built yet (Fariz: the menu is 1:1).
+    // Keep Rekening (finance.account) in the menu for permitted users, with a placeholder until its screen is built.
     fireEvent.click(screen.getByRole("link", { name: m.nav_accounts() }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/savings/accounts"));
     expect(

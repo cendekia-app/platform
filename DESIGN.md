@@ -594,8 +594,8 @@ These are applied as written above until Fariz decides otherwise.
 ### Contrast
 
 Every button pair meets the 4.5:1 that 14 px text needs (checked with `npx @google/design.md lint DESIGN.md` and by
-hand). The prototype's dark primary #5B82F5 gave white text only 3.53:1; Fariz chose a deeper dark primary on
-14 Dec 2026, #3A68F2, which gives 4.73:1. The primary button's gradient never lightens past that: in light mode
+hand). White text on the prototype's dark primary #5B82F5 had a contrast ratio of 3.53:1. The approved dark primary
+#3A68F2 raises it to 4.73:1. The primary button's gradient never lightens past that: in light mode
 its top stop mixes 10% white (4.85:1), and in dark mode it starts at #3A68F2 and darkens toward the bottom. The
 danger button avoids the white-on-`danger` pairs by setting `danger-ink` text on the card surface.
 

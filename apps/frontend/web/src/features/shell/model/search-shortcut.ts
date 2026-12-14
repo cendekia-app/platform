@@ -1,8 +1,8 @@
 import type { HotkeyPlatform } from "@tanstack/react-hotkeys";
 
 /**
- * The search shortcut the header shows (Fariz, prototype): "/" on Windows, Linux and Android, where most schools work
- * and "/" is the familiar jump to search, and ⌘K on Apple devices. Ctrl+K and ⌘K open search everywhere.
+ * The header shows "/" on Windows, Linux, and Android, and ⌘K on Apple devices.
+ * Ctrl+K and ⌘K open search on every platform.
  */
 export function searchHint(platform: HotkeyPlatform): { hotkey: "Mod+K" | "/"; aria: string } {
   return platform === "mac"

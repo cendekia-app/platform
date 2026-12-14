@@ -23,7 +23,7 @@ import { isEntitled, type ModuleRef, type UnitEntitlement } from "./entitlements
 import type { RoleKey } from "./lenses";
 import type { NavGlyph, NavItem } from "./navigation";
 
-/** A topic dashboard in Beranda: one concern a role answers for (Fariz, 9 Dec 2026: Beranda is more than one Dasbor). */
+/** A topic dashboard in Beranda covers one area of responsibility for a role. */
 type TopicKey =
   | "academic"
   | "attendance"
@@ -103,7 +103,7 @@ const topics: Record<TopicKey, HomePage & { modules: readonly ModuleRef[] }> = {
   },
 };
 
-/** A clipboard list for Tugas and a seal for Persetujuan, so the two never read as the same item (Fariz, 11 Dec 2026). */
+/** Use a clipboard for Tugas and a seal for Persetujuan to distinguish the two destinations. */
 const work: Record<WorkKey, HomePage> = {
   tasks: { label: m.nav_tasks, icon: ClipboardDocumentListOutline },
   approvals: { label: m.nav_approvals, icon: CheckBadgeOutline },
