@@ -18,7 +18,7 @@ type ArrowRowProps = {
 function Lead({ lead }: Pick<ArrowRowProps, "lead">) {
   if ("org" in lead) return <OrgAvatar name={lead.org} size="xl" />;
   return (
-    <span className="tabular grid size-11 shrink-0 place-items-center rounded-md bg-card text-sm font-semibold text-foreground shadow-raised">
+    <span className="grid size-11 shrink-0 place-items-center rounded-md bg-card text-sm font-semibold text-foreground tabular shadow-raised">
       {lead.code}
     </span>
   );
@@ -57,7 +57,7 @@ export function ArrowRow({
             {valueLabel && (
               <span className="block text-xs text-faint-foreground">{valueLabel}</span>
             )}
-            <span className="tabular block font-semibold">{value}</span>
+            <span className="block font-semibold tabular">{value}</span>
           </span>
         )}
         <span className="grid size-8 shrink-0 place-items-center rounded-sm text-faint-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">

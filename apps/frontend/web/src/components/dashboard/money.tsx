@@ -25,7 +25,7 @@ export function Money({
 }) {
   const abs = Math.abs(Math.round(value));
   const sign = value < 0 ? "−" : "";
-  const cls = cn("tabular inline-flex items-baseline font-semibold", SIZE[size].num);
+  const cls = cn("inline-flex items-baseline font-semibold tabular", SIZE[size].num);
   if (compact && abs >= COMPACT_FROM) {
     const full = formatRupiah(Math.round(value));
     const [number, unit] = compactParts(abs).figure.split("\u00a0");
