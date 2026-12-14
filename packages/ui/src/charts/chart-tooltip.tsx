@@ -24,7 +24,7 @@ export function ChartTooltip({ active, payload, label, format, names }: ChartToo
           <span className="flex-1 text-muted-foreground">
             {names?.[String(p.dataKey)] ?? p.name}
           </span>
-          <span className="tabular pl-3 font-semibold">{format(Number(p.value))}</span>
+          <span className="pl-3 font-semibold tabular">{format(Number(p.value))}</span>
         </div>
       ))}
     </div>

@@ -81,7 +81,7 @@ function Day({
         onKeyDown={onKeyDown}
         onClick={onPick}
         className={cn(
-          "tabular grid size-9 place-items-center rounded-md text-sm transition-colors outline-none focus-visible:shadow-focus disabled:pointer-events-none disabled:opacity-30",
+          "grid size-9 place-items-center rounded-md text-sm tabular transition-colors outline-none focus-visible:shadow-focus disabled:pointer-events-none disabled:opacity-30",
           picked
             ? "bg-primary font-semibold text-primary-foreground shadow-control"
             : "hover:bg-subtle",
