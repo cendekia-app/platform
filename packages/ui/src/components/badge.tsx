@@ -3,26 +3,50 @@ import type { ComponentProps } from "react";
 
 import { cn } from "../lib/utils";
 
+/**
+ * Status chip. Semantic rule for the whole app (prototype, 8 Dec 2026):
+ * - settled states (success = posted, done; info = new, in progress; neutral = draft, inactive) are a calm outlined
+ *   pill where colour lives only in the dot;
+ * - states that ask someone to act (warning = waiting for a decision or due soon; danger = blocked, mismatch, failed)
+ *   get a soft fill and ink text, so the one row that needs a person stands out even in black and white.
+ */
 const badgeVariants = cva(
-  "inline-flex h-6 shrink-0 items-center gap-1 rounded-full px-2.5 text-xs font-medium whitespace-nowrap tabular-nums [&_svg]:pointer-events-none [&_svg]:size-3.5",
+  "tabular inline-flex h-5.5 shrink-0 items-center gap-1.5 rounded-full bg-card px-2 text-xs leading-none font-medium whitespace-nowrap text-foreground ring-hairline [&_svg]:pointer-events-none [&_svg]:size-3",
   {
     variants: {
       tone: {
-        neutral: "bg-muted text-foreground",
-        success: "bg-success-soft text-success-ink",
-        warning: "bg-warning-soft text-warning-ink",
-        danger: "bg-destructive-soft text-destructive-ink",
+        neutral: "text-muted-foreground",
+        info: "",
+        success: "",
+        warning: "bg-warning-soft text-warning-ink ring-0",
+        danger: "bg-destructive-soft text-destructive-ink ring-0",
       },
     },
     defaultVariants: { tone: "neutral" },
   },
 );
 
+export type BadgeTone = NonNullable<VariantProps<typeof badgeVariants>["tone"]>;
+
+const DOT: Record<BadgeTone, string> = {
+  neutral: "bg-faint-foreground",
+  info: "bg-primary",
+  success: "bg-success",
+  warning: "bg-warning",
+  danger: "bg-destructive",
+};
+
 type BadgeProps = ComponentProps<"span"> & VariantProps<typeof badgeVariants>;
 
-/** A status chip: the soft fill and ink text of its tone, always with a word, never a button. */
-export function Badge({ className, tone, ...props }: BadgeProps) {
-  return <span data-slot="badge" className={cn(badgeVariants({ tone, className }))} {...props} />;
+/** A status chip with a word, never a button; every tone but neutral carries its dot. */
+export function Badge({ className, tone = "neutral", children, ...props }: BadgeProps) {
+  const t = tone ?? "neutral";
+  return (
+    <span data-slot="badge" className={cn(badgeVariants({ tone: t, className }))} {...props}>
+      {t !== "neutral" && <span aria-hidden className={cn("size-1.5 rounded-full", DOT[t])} />}
+      {children}
+    </span>
+  );
 }
 
 /**

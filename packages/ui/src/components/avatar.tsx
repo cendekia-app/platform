@@ -1,3 +1,4 @@
+import { AcademicCapIcon, BuildingLibraryIcon } from "@heroicons/react/24/outline";
 import { cva, type VariantProps } from "class-variance-authority";
 import type { ComponentProps } from "react";
 
@@ -45,6 +46,41 @@ export function Avatar({ name, size, className, ...props }: AvatarProps) {
     <span data-slot="avatar" className={cn(avatarVariants({ size, className }))} {...props}>
       <span aria-hidden="true">{initialsOf(name)}</span>
       <span className="sr-only">{name}</span>
+    </span>
+  );
+}
+
+const orgSizes = {
+  sm: "size-6 rounded-md [&_svg]:size-3.5",
+  md: "size-8 rounded-lg [&_svg]:size-4",
+  xl: "size-12 rounded-xl [&_svg]:size-6",
+} as const;
+
+/**
+ * Foundation or institution mark until the school uploads its own logo: a raised white tile with a neutral outline
+ * glyph (a library building for a foundation, a cap for a school), never a two-letter monogram (Fariz, 7 Dec 2026).
+ * Decorative: the name is always written beside it.
+ */
+export function OrgAvatar({
+  name,
+  size = "sm",
+  className,
+}: {
+  name: string;
+  size?: keyof typeof orgSizes;
+  className?: string;
+}) {
+  const Glyph = /^yayasan/i.test(name) ? BuildingLibraryIcon : AcademicCapIcon;
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "inline-grid shrink-0 place-items-center bg-card text-foreground shadow-raised",
+        orgSizes[size],
+        className,
+      )}
+    >
+      <Glyph />
     </span>
   );
 }
