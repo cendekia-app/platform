@@ -396,28 +396,28 @@ downloads, refusal of writes, isolation, and recovery (AC-006–009 and AC-021).
 
 The issues this spec becomes, in build order. There is no contract story because the spec adds no operation.
 
-| Story    | Title                                                                          | Delivers                       | Depends on        | Size |
-| -------- | ------------------------------------------------------------------------------ | ------------------------------ | ----------------- | ---- |
-| ST-73.1  | Docs: spec 0031 and its roadmap entry                                          | Spec                           | —                 | S    |
-| ST-73.2  | Packages: design tokens and DESIGN.md from the stable prototype                | AC-001                         | —                 | M    |
-| ST-73.3  | Packages: compact Indonesian number and rupiah formatting                      | AC-004                         | —                 | S    |
-| ST-73.4  | Packages: overlay primitives                                                   | AC-005 (overlays)              | ST-73.2           | M    |
-| ST-73.5  | Packages: form primitives                                                      | AC-005 (forms)                 | ST-73.4           | M    |
-| ST-73.6  | Packages: display primitives                                                   | AC-005 (display)               | ST-73.4           | M    |
-| ST-73.7  | Tools: UI lint contract (raw values, accessibility, shadcn rules)              | AC-002, AC-003                 | ST-73.2           | M    |
-| ST-73.8  | Web: demo scenario, deterministic generator and repository port                | AC-011, AC-012, AC-013, AC-017 | —                 | L    |
-| ST-73.9  | Backend: `pnpm db:seed` from the demo scenario                                 | AC-014, AC-015, AC-018, AC-019 | ST-73.8           | M    |
-| ST-73.10 | Web: module catalogue, feature flags and lenses                                | AC-006, AC-008                 | ST-73.8           | M    |
+| Story    | Title                                                                          | Delivers                                                       | Depends on        | Size |
+| -------- | ------------------------------------------------------------------------------ | -------------------------------------------------------------- | ----------------- | ---- |
+| ST-73.1  | Docs: spec 0031 and its roadmap entry                                          | Spec                                                           | —                 | S    |
+| ST-73.2  | Packages: design tokens and DESIGN.md from the stable prototype                | AC-001                                                         | —                 | M    |
+| ST-73.3  | Packages: compact Indonesian number and rupiah formatting                      | AC-004                                                         | —                 | S    |
+| ST-73.4  | Packages: overlay primitives                                                   | AC-005 (overlays)                                              | ST-73.2           | M    |
+| ST-73.5  | Packages: form primitives                                                      | AC-005 (forms)                                                 | ST-73.4           | M    |
+| ST-73.6  | Packages: display primitives                                                   | AC-005 (display)                                               | ST-73.4           | M    |
+| ST-73.7  | Tools: UI lint contract (raw values, accessibility, shadcn rules)              | AC-002, AC-003                                                 | ST-73.2           | M    |
+| ST-73.8  | Web: demo scenario, deterministic generator and repository port                | AC-011, AC-012, AC-013, AC-017                                 | —                 | L    |
+| ST-73.9  | Backend: `pnpm db:seed` from the demo scenario                                 | AC-014, AC-015, AC-018, AC-019                                 | ST-73.8           | M    |
+| ST-73.10 | Web: module catalogue, feature flags and lenses                                | AC-006, AC-008                                                 | ST-73.8           | M    |
 | ST-73.11 | Web: app shell (rail, sidebar, header, workspace scope, status screens)        | AC-007, AC-009, AC-016 (shell), AC-020, AC-021, AC-023 (shell) | ST-73.6, ST-73.10 | L    |
-| ST-73.12 | Web: page kit (page header, bento grid, data table, states, import and export) | AC-010, AC-016 (page kit), AC-022, AC-023 (page kit)      | ST-73.5, ST-73.11 | L    |
-| ST-73.13 | Web: chart kit                                                                 | UX-001 (charts)                | ST-73.12          | M    |
+| ST-73.12 | Web: page kit (page header, bento grid, data table, states, import and export) | AC-010, AC-016 (page kit), AC-022, AC-023 (page kit)           | ST-73.5, ST-73.11 | L    |
+| ST-73.13 | Web: chart kit                                                                 | UX-001 (charts)                                                | ST-73.12          | M    |
 
-| Issue | Acceptance evidence to carry into the issue and PR |
-| --- | --- |
-| [#492](https://github.com/cendekia-app/platform/issues/492) / ST-73.2 | AC-001, including independent type-size and duration changes in `DESIGN.md`. Use the pinned #494 design candidate for comparison. |
-| [#503](https://github.com/cendekia-app/platform/issues/503) / ST-73.7 | AC-002 and AC-003, with rendered contrast by theme and interaction state. |
+| Issue                                                                  | Acceptance evidence to carry into the issue and PR                                                                                                                                                                   |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [#492](https://github.com/cendekia-app/platform/issues/492) / ST-73.2  | AC-001, including independent type-size and duration changes in `DESIGN.md`. Use the pinned #494 design candidate for comparison.                                                                                    |
+| [#503](https://github.com/cendekia-app/platform/issues/503) / ST-73.7  | AC-002 and AC-003, with rendered contrast by theme and interaction state.                                                                                                                                            |
 | [#507](https://github.com/cendekia-app/platform/issues/507) / ST-73.11 | AC-007, AC-009, AC-016 shell, AC-020, AC-021 and AC-023 shell. Use [#506](https://github.com/cendekia-app/platform/issues/506) for AC-006 and AC-008. Confirm AC-005 for the shared controls exercised by the shell. |
-| [#508](https://github.com/cendekia-app/platform/issues/508) / ST-73.12 | AC-010, AC-016 page kit, AC-022 and AC-023 page kit. |
+| [#508](https://github.com/cendekia-app/platform/issues/508) / ST-73.12 | AC-010, AC-016 page kit, AC-022 and AC-023 page kit.                                                                                                                                                                 |
 
 ## Rollout
 
