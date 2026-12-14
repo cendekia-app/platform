@@ -16,7 +16,7 @@ export type SegmentRingProps = {
 
 /**
  * Segmented ring: a closed ring (the slices always add up to 100%) split by hairlines in the card colour, the total
- * in the middle. No angular gaps, so it never reads as a missing share (Fariz, 8 Dec 2026).
+ * in the middle. The ring has no angular gaps, so it does not suggest a missing share.
  */
 export function SegmentRing({ data, center, height = 220, format }: SegmentRingProps) {
   const c = useChartColors();

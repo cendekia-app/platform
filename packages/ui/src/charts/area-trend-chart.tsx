@@ -27,7 +27,7 @@ export type AreaTrendProps = {
 
 /**
  * Line comparison. The last series leads: a solid line over a soft wash that fades downwards. A comparison series is
- * a dashed line without a fill in the warm tone (Fariz, 10 Dec 2026), so the chart still reads in black and white.
+ * a dashed line without a fill in the warm tone, so the chart still reads in black and white.
  */
 export function AreaTrend({
   data,

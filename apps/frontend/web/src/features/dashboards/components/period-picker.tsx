@@ -50,8 +50,8 @@ function CustomRange({
 }
 
 /**
- * Period for a dashboard (Fariz, 9 Dec 2026: figures are never fixed to one range). One compact button on every screen
- * size; the panel lists the presets, a custom range, and whether to compare with the period before.
+ * Dashboard period selector. A compact button on every screen size opens the presets, a custom range, and an option
+ * to compare with the previous period.
  */
 export function PeriodPicker({ today }: { today: string }) {
   const period = usePeriod();
