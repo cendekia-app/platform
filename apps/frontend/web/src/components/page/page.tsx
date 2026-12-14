@@ -2,8 +2,11 @@ import { m } from "@cendekia/i18n/messages";
 import { rise, stagger } from "@cendekia/ui/lib/motion";
 import { cn } from "@cendekia/ui/lib/utils";
 import { ArrowPathIcon, CalendarDaysIcon, ClockIcon } from "@heroicons/react/24/outline";
+import { useReducedMotion } from "motion/react";
 import * as motion from "motion/react-m";
 import { Children, useEffect, type ComponentProps, type ReactNode } from "react";
+
+import { motionReady } from "~/lib/motion-features";
 
 /**
  * The app's first page paints without its entrance, so the largest text is visible in the first frame (LCP);
@@ -17,7 +20,9 @@ let firstPage = true;
  * speak about, never as a closing full-width row (Fariz, 10 Dec 2026).
  */
 export function Page({ children, className }: { children: ReactNode; className?: string }) {
-  const enter = !firstPage;
+  // Pages start hidden only when the engine can reveal them, and never for people who ask for reduced motion.
+  const reduced = useReducedMotion();
+  const enter = !firstPage && motionReady() && !reduced;
   useEffect(() => {
     firstPage = false;
   }, []);

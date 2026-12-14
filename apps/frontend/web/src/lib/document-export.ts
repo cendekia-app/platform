@@ -1,3 +1,4 @@
+import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 
 import { saveFile, type ExportTable } from "~/lib/spreadsheet";
@@ -62,11 +63,7 @@ export function downloadPdf(title: string, t: ExportTable, base: string) {
   add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
   add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
   const kids: number[] = [];
-  const date = new Date().toLocaleDateString("id-ID", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  const date = formatDate(new Date());
   pages.forEach((page, p) => {
     const head =
       p === 0

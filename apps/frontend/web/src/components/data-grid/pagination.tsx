@@ -19,7 +19,7 @@ export function Pagination({
   total: number;
   className?: string;
 }) {
-  const list = pages <= 5 ? Array.from({ length: pages }, (_, i) => i + 1) : [1, 2, 3, 0, pages];
+  const list = pageWindow(page, pages);
   return (
     <div
       className={cn(
@@ -42,8 +42,8 @@ export function Pagination({
           <ChevronLeftIcon />
         </Button>
         {list.map((p) =>
-          p === 0 ? (
-            <span key="gap" className="px-1 text-faint-foreground">
+          p < 0 ? (
+            <span key={p} className="px-1 text-faint-foreground">
               …
             </span>
           ) : (
@@ -76,4 +76,15 @@ export function Pagination({
       </div>
     </div>
   );
+}
+
+/**
+ * Up to five page buttons that always include the current page: every page when there are five or fewer, else the
+ * first, the last and the current page's neighbours, with -1 and -2 marking the gaps ("1 2 3 … 7", "1 … 4 … 7", "1 … 5 6 7").
+ */
+export function pageWindow(page: number, pages: number): number[] {
+  if (pages <= 5) return Array.from({ length: pages }, (_, i) => i + 1);
+  if (page <= 3) return [1, 2, 3, -2, pages];
+  if (page >= pages - 2) return [1, -1, pages - 2, pages - 1, pages];
+  return [1, -1, page, -2, pages];
 }

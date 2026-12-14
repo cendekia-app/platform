@@ -1,3 +1,4 @@
+import { formatIsoDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import {
@@ -79,7 +80,7 @@ export function ExportMenu({
   };
   const run = (f: Format, shown: boolean) => {
     const t = table ? table(shown) : scrapeTable(origin.current);
-    download(f, t, subject, `${cap(subject)} ${new Date().toISOString().slice(0, 10)}`);
+    download(f, t, subject, `${cap(subject)} ${formatIsoDate(new Date())}`);
   };
   const items = (shown: boolean) =>
     FORMATS[kind].map((f) => (

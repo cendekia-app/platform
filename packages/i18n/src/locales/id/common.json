@@ -153,5 +153,7 @@
   "savings_accounts_nis": "NIS",
   "savings_accounts_class": "Rombel",
   "savings_accounts_empty": "Belum ada rekening",
-  "savings_accounts_empty_hint": "Rekening murid muncul di sini setelah dibuka."
+  "savings_accounts_empty_hint": "Rekening murid muncul di sini setelah dibuka.",
+  "savings_accounts_unavailable": "Daftar rekening belum tersedia",
+  "savings_accounts_unavailable_hint": "Setoran tetap bisa dicatat dengan ID rekening murid."
 }

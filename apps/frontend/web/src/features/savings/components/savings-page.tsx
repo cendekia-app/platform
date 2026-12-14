@@ -50,6 +50,7 @@ export function SavingsPage({ canDeposit }: { canDeposit: boolean }) {
         <Block>
           <AccountsCard
             accounts={accounts.data ?? []}
+            unavailable={accounts.data === null}
             loading={accounts.isPending}
             error={accounts.isError}
             onRetry={() => void accounts.refetch()}

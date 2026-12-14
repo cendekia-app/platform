@@ -8,12 +8,11 @@ import { type ReactNode, useEffect } from "react";
 import { queryClient } from "~/api/query-client";
 import { apiRepositories, type Repositories } from "~/api/repositories";
 import { env } from "~/lib/env";
+import { loadMotion } from "~/lib/motion-features";
 
 import { RepositoriesProvider } from "./repositories";
 
 configureApi({ baseUrl: env.VITE_API_URL });
-
-const loadMotion = () => import("~/lib/motion-features").then((m) => m.default);
 
 /** Connects the Clerk session token to the API client. */
 function ClerkApiBridge() {

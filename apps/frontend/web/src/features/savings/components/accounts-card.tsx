@@ -14,11 +14,14 @@ import type { SavingsAccountOption } from "../model/savings-repository";
 /** The active unit's savings accounts as a work list: search, a class filter, columns and export. */
 export function AccountsCard({
   accounts,
+  unavailable,
   loading,
   error,
   onRetry,
 }: {
   accounts: SavingsAccountOption[];
+  /** The data source cannot list accounts yet: say so rather than show an empty unit. */
+  unavailable: boolean;
   loading: boolean;
   error: boolean;
   onRetry: () => void;
@@ -60,11 +63,13 @@ export function AccountsCard({
   const empty = useMemo(
     () => (
       <EmptyState
-        title={m.savings_accounts_empty()}
-        description={m.savings_accounts_empty_hint()}
+        title={unavailable ? m.savings_accounts_unavailable() : m.savings_accounts_empty()}
+        description={
+          unavailable ? m.savings_accounts_unavailable_hint() : m.savings_accounts_empty_hint()
+        }
       />
     ),
-    [],
+    [unavailable],
   );
   return (
     <Card>
