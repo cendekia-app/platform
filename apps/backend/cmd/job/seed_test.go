@@ -217,6 +217,31 @@ func TestIsComposeDatabaseURL(t *testing.T) {
 	}
 }
 
+func TestResolveDatabaseURLRejectsMultiHost(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		url  string
+	}{
+		{"comma hosts", "postgres://cendekia:cendekia@host1:5432,host2:5432/cendekia?sslmode=disable"},
+		{"query hosts", "postgres://cendekia:cendekia@localhost:5432/cendekia?host=host1,host2"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			lookup := func(k string) (string, bool) {
+				if k == "DATABASE_URL" {
+					return tc.url, true
+				}
+				return "", false
+			}
+			if _, err := ResolveDatabaseURL("local", lookup); err == nil || !strings.Contains(err.Error(), "multi-host") {
+				t.Fatalf("expected multi-host refusal, got %v", err)
+			}
+		})
+	}
+}
+
 func TestBuildSeedPlanDeterministic(t *testing.T) {
 	t.Parallel()
 	s, err := LoadScenario()

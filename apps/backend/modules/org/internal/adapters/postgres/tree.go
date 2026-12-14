@@ -4,6 +4,7 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
@@ -27,12 +28,26 @@ func NewConsoleRepository(pool *pgxpool.Pool) *ConsoleRepository {
 	return &ConsoleRepository{pool: pool}
 }
 
+// retryOnNoRows re-runs the scoped batch with a fresh statement snapshot if a
+// concurrent INSERT ... ON CONFLICT DO NOTHING lost a race before commit.
+func retryOnNoRows(fn func() error) error {
+	for range 3 {
+		err := fn()
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+	}
+	return fn()
+}
+
 // EnsureFoundation implements application.ConsoleRepository.
 func (r *ConsoleRepository) EnsureFoundation(ctx context.Context, f domain.Foundation) (domain.Foundation, bool, error) {
 	var row EnsureFoundationRow
-	err := db.InConsoleBatch(ctx, r.pool, func(b *pgx.Batch) {
-		b.Queue(ensureFoundation, f.ID, f.Name).QueryRow(func(r pgx.Row) error {
-			return r.Scan(&row.ID, &row.Name, &row.Created)
+	err := retryOnNoRows(func() error {
+		return db.InConsoleBatch(ctx, r.pool, func(b *pgx.Batch) {
+			b.Queue(ensureFoundation, f.ID, f.Name).QueryRow(func(r pgx.Row) error {
+				return r.Scan(&row.ID, &row.Name, &row.Created)
+			})
 		})
 	})
 	if err != nil {
@@ -44,9 +59,11 @@ func (r *ConsoleRepository) EnsureFoundation(ctx context.Context, f domain.Found
 // EnsureInstitution implements application.ConsoleRepository.
 func (r *ConsoleRepository) EnsureInstitution(ctx context.Context, inst domain.Institution) (domain.Institution, bool, error) {
 	var row EnsureInstitutionRow
-	err := db.InConsoleBatch(ctx, r.pool, func(b *pgx.Batch) {
-		b.Queue(ensureInstitution, inst.ID, inst.FoundationID, inst.Name).QueryRow(func(r pgx.Row) error {
-			return r.Scan(&row.ID, &row.FoundationID, &row.Name, &row.Created)
+	err := retryOnNoRows(func() error {
+		return db.InConsoleBatch(ctx, r.pool, func(b *pgx.Batch) {
+			b.Queue(ensureInstitution, inst.ID, inst.FoundationID, inst.Name).QueryRow(func(r pgx.Row) error {
+				return r.Scan(&row.ID, &row.FoundationID, &row.Name, &row.Created)
+			})
 		})
 	})
 	if err != nil {
@@ -59,9 +76,11 @@ func (r *ConsoleRepository) EnsureInstitution(ctx context.Context, inst domain.I
 func (r *ConsoleRepository) EnsureUnit(ctx context.Context, u domain.Unit) (domain.Unit, bool, error) {
 	var row EnsureUnitRow
 	npsn := pgtype.Text{String: u.NPSN, Valid: u.NPSN != ""}
-	err := db.InConsoleBatch(ctx, r.pool, func(b *pgx.Batch) {
-		b.Queue(ensureUnit, u.ID, u.InstitutionID, u.Name, u.Level, npsn).QueryRow(func(r pgx.Row) error {
-			return r.Scan(&row.ID, &row.InstitutionID, &row.Name, &row.Level, &row.Npsn, &row.Created)
+	err := retryOnNoRows(func() error {
+		return db.InConsoleBatch(ctx, r.pool, func(b *pgx.Batch) {
+			b.Queue(ensureUnit, u.ID, u.InstitutionID, u.Name, u.Level, npsn).QueryRow(func(r pgx.Row) error {
+				return r.Scan(&row.ID, &row.InstitutionID, &row.Name, &row.Level, &row.Npsn, &row.Created)
+			})
 		})
 	})
 	if err != nil {

@@ -96,15 +96,17 @@ func (r *SavingsRepository) RecordDeposit(ctx context.Context, d domain.Collecti
 	var row RecordDepositRow
 	err = db.InTenantBatch(ctx, r.pool, func(b *pgx.Batch) {
 		b.Queue(recordDeposit,
-			p.EntryIds, p.AccountIds, p.Amounts, p.Key, p.BatchID, p.Note,
+			p.EntryIds, p.AccountIds, p.Amounts, p.Key, p.Note, p.BatchID,
 			p.EventID, p.EventName, p.OccurredAt, p.Payload,
 		).QueryRow(func(r pgx.Row) error {
-			return r.Scan(&row.Ok, &row.BatchID, &row.Replayed, &row.Updated, &row.Written, &row.Events)
+			return r.Scan(&row.Ok, &row.BatchID, &row.Replayed, &row.BodyMatches, &row.Updated, &row.Written, &row.Events)
 		})
 	})
 	switch {
 	case err != nil:
 		return value.ID{}, false, fmt.Errorf("record deposit: %w", err)
+	case row.Replayed && !row.BodyMatches:
+		return value.ID{}, false, domain.ErrIdempotencyKeyReused
 	case row.Replayed:
 		return row.BatchID, true, nil
 	case !row.Ok:

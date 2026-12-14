@@ -4,7 +4,7 @@
 - When to use: Once when provisioning a new `development` or `staging` Neon database (never on `production`).
 - Environments: development | staging
 - Owner: Fariz
-- Last tested: not yet run against Neon
+- Last tested: not yet tested against Neon staging (local Postgres catalog verification covered by e2e tests; requires owner approval before staging execution)
 
 ## Impact
 
@@ -18,7 +18,9 @@ Metadata update only (`ALTER DATABASE`). No table locks, no downtime, and existi
 
 ## Steps
 
-1. Set `cendekia.environment` to match the target environment (`development` or `staging`):
+1. For `staging`, obtain explicit owner approval from Fariz before modifying the database (required by Spec 0031 and #505). Skip this step for `development`.
+
+2. Set `cendekia.environment` to match the target environment (`development` or `staging`):
 
    ```sh
    psql "<OWNER_DATABASE_URL>" -v ON_ERROR_STOP=1 -c "ALTER DATABASE cendekia SET cendekia.environment = '<development|staging>';"
@@ -34,7 +36,12 @@ Query the database catalog setting directly (matching the check in `apps/backend
 psql "<OWNER_DATABASE_URL>" -c "SELECT d.datname, s.setconfig FROM pg_db_role_setting s JOIN pg_database d ON d.oid = s.setdatabase WHERE d.datname = current_database() AND s.setrole = 0;"
 ```
 
-Confirm `setconfig` contains `cendekia.environment=development` or `cendekia.environment=staging`.
+Confirm `setconfig` contains an exact match for the intended target environment:
+
+- `cendekia.environment=development` for `development`
+- `cendekia.environment=staging` for `staging`
+
+Do not proceed if the displayed marker belongs to another environment.
 
 ## Roll back
 

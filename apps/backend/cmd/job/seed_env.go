@@ -33,16 +33,31 @@ func ValidateAppEnv(lookup func(string) (string, bool)) (string, error) {
 	}
 }
 
-// ResolveDatabaseURL returns the target database URL for appEnv, falling back
-// to the local Compose URL only when appEnv is local.
+// ResolveDatabaseURL returns the target single-host database URL for appEnv,
+// falling back to the local Compose URL only when appEnv is local.
 func ResolveDatabaseURL(appEnv string, lookup func(string) (string, bool)) (string, error) {
-	if url, ok := lookup("DATABASE_URL"); ok && url != "" {
-		return url, nil
+	rawURL, ok := lookup("DATABASE_URL")
+	if !ok || rawURL == "" {
+		if appEnv != config.Local {
+			return "", fmt.Errorf("seed refused: check DATABASE_URL failed (DATABASE_URL is required when APP_ENV=%s); fix: set DATABASE_URL to the %s database connection string", appEnv, appEnv)
+		}
+		rawURL = config.LocalDatabaseURL
 	}
-	if appEnv == config.Local {
-		return config.LocalDatabaseURL, nil
+	if err := validateSingleHostURL(rawURL); err != nil {
+		return "", err
 	}
-	return "", fmt.Errorf("seed refused: check DATABASE_URL failed (DATABASE_URL is required when APP_ENV=%s); fix: set DATABASE_URL to the %s database connection string", appEnv, appEnv)
+	return rawURL, nil
+}
+
+func validateSingleHostURL(rawURL string) error {
+	cfg, err := pgx.ParseConfig(rawURL)
+	if err != nil {
+		return fmt.Errorf("seed refused: check DATABASE_URL failed (invalid DATABASE_URL): %w", err)
+	}
+	if len(cfg.Fallbacks) > 0 {
+		return errors.New("seed refused: check DATABASE_URL failed (multi-host DATABASE_URL is not permitted); fix: point DATABASE_URL at a single target host")
+	}
+	return nil
 }
 
 // IsComposeDatabaseURL reports whether rawURL targets the local Compose db service.

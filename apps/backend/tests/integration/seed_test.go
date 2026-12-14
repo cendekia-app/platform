@@ -3,9 +3,11 @@
 package integration
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/fx"
@@ -34,7 +36,13 @@ func TestOrgConsoleAndRLS(t *testing.T) {
 	if err := fxApp.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = fxApp.Stop(t.Context()) })
+	t.Cleanup(func() {
+		stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		if err := fxApp.Stop(stopCtx); err != nil {
+			t.Errorf("stop org fx app: %v", err)
+		}
+	})
 
 	fID, iID, uID := value.NewID(), value.NewID(), value.NewID()
 
@@ -100,7 +108,13 @@ func TestFinanceSeedMethodsIdempotent(t *testing.T) {
 	if err := fxApp.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = fxApp.Stop(t.Context()) })
+	t.Cleanup(func() {
+		stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		if err := fxApp.Stop(stopCtx); err != nil {
+			t.Errorf("stop finance fx app: %v", err)
+		}
+	})
 
 	unitID := value.NewID()
 	tCtx := tenancy.With(ctx, tenancy.Scope{Subject: "seeder", Unit: unitID, Write: true})
@@ -118,6 +132,13 @@ func TestFinanceSeedMethodsIdempotent(t *testing.T) {
 		t.Fatalf("second EnsureSavingsAccounts: created=%d err=%v, want 0/nil", created, err)
 	}
 
+	if _, err := svc.RecordCollectiveDeposit(tCtx, finance.CollectiveDepositInput{
+		Key:   "seed:too-large",
+		Lines: []finance.DepositLineInput{{AccountID: accs[0].AccountID, Amount: 100_000_001}},
+	}); err == nil {
+		t.Fatal("expected BR-004 refusal for amount > Rp100,000,000")
+	}
+
 	dep := finance.CollectiveDepositInput{
 		Key:  "seed:test:r0:c0",
 		Note: "Setoran awal demo",
@@ -133,6 +154,17 @@ func TestFinanceSeedMethodsIdempotent(t *testing.T) {
 	rc2, err := svc.RecordCollectiveDeposit(tCtx, dep)
 	if err != nil || rc2.BatchID != rc1.BatchID {
 		t.Fatalf("second deposit: %+v err=%v, want same batch %s", rc2, err, rc1.BatchID)
+	}
+
+	if _, err := svc.RecordCollectiveDeposit(tCtx, finance.CollectiveDepositInput{
+		Key:  dep.Key,
+		Note: dep.Note,
+		Lines: []finance.DepositLineInput{
+			{AccountID: accs[0].AccountID, Amount: 20000},
+			{AccountID: accs[1].AccountID, Amount: 25000},
+		},
+	}); err == nil {
+		t.Fatal("expected FR-013 refusal when reusing key with different body")
 	}
 
 	bal, err := svc.SavingsBalance(tCtx, accs[0].AccountID)
