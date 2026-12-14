@@ -342,8 +342,8 @@ Plus Jakarta Sans Variable for every UI text; the wordmark (Sora SemiBold, lower
 - **Titles** (`title-lg` 20, `title-md` 18, `title-sm` 16) name cards, dialogs and sections.
 - **Body** is 15 px (`body-md`) in the app, 16 px (`body-lg`) for paragraphs and guardian screens, 14 px (`body-sm`)
   for table cells and card descriptions.
-- **Labels** are 14 px at 600 (`label-md`) for buttons and form labels, 12 px at 500 (`label-sm`) for captions, axes
-  and badge text.
+- **Labels** are 14 px at 600 (`label-md`) for buttons and form labels, 12 px at 500 (`label-sm`) for captions, axes,
+  badge text, table column headers and page buttons (Fariz, 14 Dec 2026: tables stay 1:1 with the prototype).
 
 Rules: weights 400, 600 and 700 only, with 500 for nav labels and badges. Negative tracking from 16 px up, none
 below. 12 px is the floor and only for captions; anything a parent must read is 14 px or larger. Figures use
