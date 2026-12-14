@@ -2,6 +2,7 @@ import { configureApi } from "@cendekia/api-client";
 import { Toaster } from "@cendekia/ui/components/toaster";
 import { ClerkProvider, useAuth } from "@clerk/react";
 import { QueryClientProvider } from "@tanstack/react-query";
+import { LazyMotion, MotionConfig } from "motion/react";
 import { type ReactNode, useEffect } from "react";
 
 import { queryClient } from "~/api/query-client";
@@ -11,6 +12,8 @@ import { env } from "~/lib/env";
 import { RepositoriesProvider } from "./repositories";
 
 configureApi({ baseUrl: env.VITE_API_URL });
+
+const loadMotion = () => import("~/lib/motion-features").then((m) => m.default);
 
 /** Connects the Clerk session token to the API client. */
 function ClerkApiBridge() {
@@ -33,7 +36,11 @@ export function Providers({
 }) {
   const content = (
     <QueryClientProvider client={queryClient}>
-      <RepositoriesProvider repositories={repositories}>{children}</RepositoriesProvider>
+      <LazyMotion features={loadMotion} strict>
+        <MotionConfig reducedMotion="user">
+          <RepositoriesProvider repositories={repositories}>{children}</RepositoriesProvider>
+        </MotionConfig>
+      </LazyMotion>
       <Toaster position="top-center" />
     </QueryClientProvider>
   );
