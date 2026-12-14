@@ -5,10 +5,36 @@
 package http
 
 import (
+	nethttp "net/http"
+
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 )
+
+type result[T any] struct{ Body T }
+
+type pdfOutput struct {
+	Body func(huma.Context)
+}
+
+func pdfResponse() map[string]*huma.Response {
+	return map[string]*huma.Response{
+		"200": {
+			Description: "PDF document",
+			Content: map[string]*huma.MediaType{
+				"application/pdf": {
+					Schema: &huma.Schema{Type: "string", Format: "binary", MaxLength: new(10485760)},
+				},
+			},
+		},
+	}
+}
+
+func ifMatchErrors() []int {
+	return []int{nethttp.StatusConflict, nethttp.StatusPreconditionFailed, nethttp.StatusPreconditionRequired}
+}
 
 // Savings serves the savings operations.
 type Savings struct {
@@ -22,4 +48,11 @@ func NewSavings(savings *application.Savings) *Savings { return &Savings{savings
 func (h *Savings) Register(api huma.API) {
 	h.registerAccounts(api)
 	h.registerDeposits(api)
+}
+
+// RegisterContracts registers finance's contract stubs without enabling them.
+func RegisterContracts(c app.Contracts) {
+	registerReconciliationContracts(c)
+	registerAccountContracts(c)
+	registerCardContracts(c)
 }

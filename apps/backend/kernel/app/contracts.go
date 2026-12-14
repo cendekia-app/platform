@@ -23,8 +23,10 @@ func Stub[I, O any](c Contracts, scope, permission string, op huma.Operation) {
 	if scope == "unit" {
 		api = c.Unit
 	}
-	tag, _, _ := strings.Cut(permission, ".")
-	op.Tags = []string{tag}
+	if len(op.Tags) == 0 {
+		tag, _, _ := strings.Cut(permission, ".")
+		op.Tags = []string{tag}
+	}
 	op.Metadata = map[string]any{"permission": permission}
 	op.Extensions = map[string]any{"x-permission": permission, "x-scope": scope}
 	op.Errors = append(op.Errors, 400, 401, 403, 404, 422, 429, 501, 503)

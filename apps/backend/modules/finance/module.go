@@ -10,6 +10,7 @@ package finance
 import (
 	"context"
 	"embed"
+	"errors"
 
 	"github.com/danielgtaylor/huma/v2"
 	"go.uber.org/fx"
@@ -57,10 +58,16 @@ type service struct{ savings *application.Savings }
 
 func newService(s *application.Savings) *service { return &service{savings: s} }
 
+var errNotImplemented = errors.New("finance: not implemented")
+
 func (s *service) SavingsBalance(ctx context.Context, account value.ID) (Balance, error) {
 	acc, err := s.savings.Account(ctx, account)
 	if err != nil {
 		return Balance{}, err
 	}
 	return Balance{AccountID: acc.ID, StudentID: acc.StudentID, Amount: acc.Balance}, nil
+}
+
+func (s *service) SavingsAccountOf(context.Context, value.ID) (SavingsAccountInfo, error) {
+	return SavingsAccountInfo{}, errNotImplemented
 }
