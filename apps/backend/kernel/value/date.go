@@ -28,6 +28,28 @@ type Date struct {
 	day   int
 }
 
+const (
+	minYear        = 1
+	maxYear        = 9999
+	maxDaySpan int = 3_652_059 // days from 0001-01-01 to 9999-12-31 + 1
+)
+
+var (
+	minDate = Date{year: minYear, month: time.January, day: 1}
+	maxDate = Date{year: maxYear, month: time.December, day: 31}
+)
+
+func clampDate(t time.Time) Date {
+	switch {
+	case t.Year() < minYear:
+		return minDate
+	case t.Year() > maxYear:
+		return maxDate
+	default:
+		return Date{year: t.Year(), month: t.Month(), day: t.Day()}
+	}
+}
+
 // ParseDate parses a canonical YYYY-MM-DD calendar date.
 func ParseDate(s string) (Date, error) {
 	if len(s) != len(time.DateOnly) {
@@ -37,31 +59,36 @@ func ParseDate(s string) (Date, error) {
 	if err != nil {
 		return Date{}, fmt.Errorf("value: parse date: %w", err)
 	}
-	if t.Year() < 1 {
-		return Date{}, fmt.Errorf("value: parse date %q: year must be >= 1", s)
+	if t.Year() < minYear || t.Year() > maxYear {
+		return Date{}, fmt.Errorf("value: parse date %q: year must be between %d and %d", s, minYear, maxYear)
 	}
 	return Date{year: t.Year(), month: t.Month(), day: t.Day()}, nil
 }
 
-// Today returns the current calendar day in Asia/Jakarta.
+// Today returns the current calendar day in Asia/Jakarta, clamped to [0001-01-01, 9999-12-31].
 func Today(c Clock) Date {
 	if c == nil {
 		c = SystemClock{}
 	}
-	t := c.Now().In(jakartaLoc)
-	return Date{year: t.Year(), month: t.Month(), day: t.Day()}
+	return clampDate(c.Now().In(jakartaLoc))
 }
 
 // IsZero reports whether d is the zero Date.
 func (d Date) IsZero() bool { return d == Date{} }
 
-// AddDays returns the calendar day n days after d (or before, if n < 0).
+// AddDays returns the calendar day n days after d (or before, if n < 0),
+// clamped to [0001-01-01, 9999-12-31].
 func (d Date) AddDays(n int) Date {
 	if d.IsZero() {
 		return Date{}
 	}
-	t := time.Date(d.year, d.month, d.day+n, 0, 0, 0, 0, time.UTC)
-	return Date{year: t.Year(), month: t.Month(), day: t.Day()}
+	if n >= maxDaySpan {
+		return maxDate
+	}
+	if n <= -maxDaySpan {
+		return minDate
+	}
+	return clampDate(time.Date(d.year, d.month, d.day+n, 0, 0, 0, 0, time.UTC))
 }
 
 // Before reports whether d is strictly earlier than o.
@@ -101,6 +128,10 @@ func (d Date) MarshalText() ([]byte, error) {
 
 // UnmarshalText implements encoding.TextUnmarshaler.
 func (d *Date) UnmarshalText(b []byte) error {
+	if len(b) == 0 {
+		*d = Date{}
+		return nil
+	}
 	parsed, err := ParseDate(string(b))
 	if err != nil {
 		return err
@@ -143,6 +174,9 @@ func (d *Date) ScanDate(v pgtype.Date) error {
 	}
 	if v.InfinityModifier != pgtype.Finite {
 		return errors.New("value: infinite date is not supported")
+	}
+	if v.Time.Year() < minYear || v.Time.Year() > maxYear {
+		return fmt.Errorf("value: scan date: year %d out of range [%d, %d]", v.Time.Year(), minYear, maxYear)
 	}
 	*d = Date{year: v.Time.Year(), month: v.Time.Month(), day: v.Time.Day()}
 	return nil

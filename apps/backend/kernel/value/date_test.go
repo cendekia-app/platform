@@ -2,6 +2,7 @@ package value_test
 
 import (
 	"encoding/json"
+	"math"
 	"testing"
 	"time"
 
@@ -69,6 +70,12 @@ func TestTodayAsiaJakarta(t *testing.T) {
 	if got := value.Today(nil); got.IsZero() {
 		t.Fatal("Today(nil) returned zero date")
 	}
+	if got := value.Today(value.FixedClock{T: time.Date(0, 12, 31, 0, 0, 0, 0, time.UTC)}); got != mustDate(t, "0001-01-01") {
+		t.Fatalf("Today(year 0) = %s, want 0001-01-01", got)
+	}
+	if got := value.Today(value.FixedClock{T: time.Date(10000, 1, 1, 0, 0, 0, 0, time.UTC)}); got != mustDate(t, "9999-12-31") {
+		t.Fatalf("Today(year 10000) = %s, want 9999-12-31", got)
+	}
 }
 
 func TestDateOperations(t *testing.T) {
@@ -88,6 +95,18 @@ func TestDateOperations(t *testing.T) {
 	}
 	if got := (value.Date{}).String(); got != "" {
 		t.Fatalf("zero.String() = %q, want empty", got)
+	}
+	if got := mustDate(t, "9999-12-31").AddDays(1); got != mustDate(t, "9999-12-31") {
+		t.Fatalf("9999-12-31 + 1 = %s, want clamped 9999-12-31", got)
+	}
+	if got := mustDate(t, "0001-01-01").AddDays(-1); got != mustDate(t, "0001-01-01") {
+		t.Fatalf("0001-01-01 - 1 = %s, want clamped 0001-01-01", got)
+	}
+	if got := mustDate(t, "2027-01-11").AddDays(math.MaxInt); got != mustDate(t, "9999-12-31") {
+		t.Fatalf("AddDays(MaxInt) = %s, want 9999-12-31", got)
+	}
+	if got := mustDate(t, "2027-01-11").AddDays(math.MinInt); got != mustDate(t, "0001-01-01") {
+		t.Fatalf("AddDays(MinInt) = %s, want 0001-01-01", got)
 	}
 
 	a, b := mustDate(t, "2027-01-11"), mustDate(t, "2027-01-12")
@@ -133,6 +152,17 @@ func TestDateJSONAndPgtype(t *testing.T) {
 	if err := fromText.UnmarshalText(txt); err != nil || fromText != d {
 		t.Fatalf("UnmarshalText = %v, %v", fromText, err)
 	}
+	// Zero MarshalText -> UnmarshalText round-trips and clears non-zero receiver.
+	zeroTxt, err := (value.Date{}).MarshalText()
+	if err != nil || len(zeroTxt) != 0 {
+		t.Fatalf("zero MarshalText = %q, %v", zeroTxt, err)
+	}
+	if err := fromText.UnmarshalText(zeroTxt); err != nil || !fromText.IsZero() {
+		t.Fatalf("UnmarshalText(empty) = %v, %v (want zero)", fromText, err)
+	}
+	if err := fromText.UnmarshalText([]byte("invalid")); err == nil {
+		t.Fatal("UnmarshalText accepted invalid text")
+	}
 
 	// pgtype DateValuer / DateScanner + sql.Scanner / driver.Valuer
 	pv, err := d.DateValue()
@@ -145,6 +175,12 @@ func TestDateJSONAndPgtype(t *testing.T) {
 	}
 	if err := scanned.ScanDate(pgtype.Date{Valid: true, InfinityModifier: pgtype.Infinity}); err == nil {
 		t.Fatal("ScanDate accepted infinity")
+	}
+	if err := scanned.ScanDate(pgtype.Date{Valid: true, Time: time.Date(0, 12, 31, 0, 0, 0, 0, time.UTC)}); err == nil {
+		t.Fatal("ScanDate accepted year 0")
+	}
+	if err := scanned.ScanDate(pgtype.Date{Valid: true, Time: time.Date(10000, 1, 1, 0, 0, 0, 0, time.UTC)}); err == nil {
+		t.Fatal("ScanDate accepted year 10000")
 	}
 	if err := scanned.ScanDate(pgtype.Date{Valid: false}); err != nil || !scanned.IsZero() {
 		t.Fatalf("ScanDate(NULL) = %v, %v", scanned, err)
@@ -190,6 +226,33 @@ func TestDateProperties(t *testing.T) {
 		var unmarshaled value.Date
 		if err := json.Unmarshal(raw, &unmarshaled); err != nil || unmarshaled != a {
 			t.Fatalf("JSON round-trip %s: %v (%v)", raw, unmarshaled, err)
+		}
+
+		// Text round-trips (including clearing a non-zero receiver on zero Date).
+		txt, err := a.MarshalText()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var fromText value.Date
+		if err := fromText.UnmarshalText(txt); err != nil || fromText != a {
+			t.Fatalf("Text round-trip %q: %v (%v)", txt, fromText, err)
+		}
+		zeroTxt, err := (value.Date{}).MarshalText()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := fromText.UnmarshalText(zeroTxt); err != nil || !fromText.IsZero() {
+			t.Fatalf("zero Text round-trip: %v (%v)", fromText, err)
+		}
+
+		// Any AddDays delta (even extreme) stays within 1..9999 and round-trips through String/ParseDate.
+		extremeDelta := rapid.OneOf(
+			rapid.IntRange(-4_000_000, 4_000_000),
+			rapid.SampledFrom([]int{math.MinInt, math.MaxInt}),
+		).Draw(t, "extremeDelta")
+		clamped := a.AddDays(extremeDelta)
+		if reparsed, err := value.ParseDate(clamped.String()); err != nil || reparsed != clamped {
+			t.Fatalf("clamped AddDays(%d) -> %q failed ParseDate: %v", extremeDelta, clamped.String(), err)
 		}
 
 		// pgtype round-trips.
