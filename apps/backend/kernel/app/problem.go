@@ -83,6 +83,9 @@ func init() {
 			title = http.StatusText(status)
 		}
 		p := &ProblemDetails{Type: "about:blank", Status: status, Title: title, Detail: msg}
+		if status == http.StatusPreconditionRequired {
+			p.Type = "https://cendekia.app/problems/precondition-required"
+		}
 		for _, err := range errs {
 			var d huma.ErrorDetailer
 			switch {

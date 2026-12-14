@@ -46,8 +46,11 @@ test("an explicit null clears the address", () => {
   assert.deepEqual(UpdateUnitProfileBody.parse({ address: null }), { address: null });
 });
 
-test("foundation search accepts one letter", () => {
-  assert.equal(ListFoundationsQueryParams.parse({ q: "A" }).q, "A");
+test("foundation search is optional and requires at least two characters", () => {
+  assert.equal(ListFoundationsQueryParams.parse({}).q, undefined);
+  assert.equal(ListFoundationsQueryParams.safeParse({ q: "" }).success, false);
+  assert.equal(ListFoundationsQueryParams.safeParse({ q: "A" }).success, false);
+  assert.equal(ListFoundationsQueryParams.parse({ q: "AB" }).q, "AB");
 });
 
 test("upload metadata is closed to unknown properties", () => {

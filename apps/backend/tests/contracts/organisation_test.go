@@ -115,7 +115,7 @@ func TestContracts(t *testing.T) {
 		{"operator", "PATCH", "org/officials/" + unit, "org.official.update", name},
 		{"operator", "POST", "org/officials/" + unit + "/cancel", "org.official.cancel", ""},
 		{"board", "GET", "org/foundation/units", "org.foundation_unit.read", ""},
-		{"console", "GET", "org/console/foundations?q=A", "org.foundation.read", ""},
+		{"console", "GET", "org/console/foundations?q=AB", "org.foundation.read", ""},
 		{"console", "POST", "org/console/foundations", "org.foundation.create", name},
 		{"console", "GET", "org/console/foundations/" + foundation, "org.foundation.read", ""},
 		{"console", "PATCH", "org/console/foundations/" + foundation, "org.foundation.update", name},
@@ -199,21 +199,64 @@ func TestInvalidBodies(t *testing.T) {
 	}
 }
 
+func TestFoundationSearch(t *testing.T) {
+	h := router(t, allow)
+	for _, tc := range []struct {
+		query  string
+		status int
+	}{
+		{"", 501},
+		{"?q", 422},
+		{"?q=", 422},
+		{"?q=A", 422},
+		{"?q=AB", 501},
+		{"?q=true", 501},
+		{"?q=" + strings.Repeat("a", 100), 501},
+		{"?q=" + strings.Repeat("a", 101), 422},
+	} {
+		w := call(t, h, "console", "GET", "org/console/foundations"+tc.query, "", "", "")
+		if w.Code != tc.status {
+			t.Fatalf("search %q: got %d, want %d", tc.query, w.Code, tc.status)
+		}
+		if tc.status == 422 {
+			var problem app.ProblemDetails
+			if err := json.Unmarshal(w.Body.Bytes(), &problem); err != nil {
+				t.Fatal(err)
+			}
+			if len(problem.Errors) == 0 || problem.Errors[0].Location != "query.q" {
+				t.Errorf("search %q: expected error at query.q, got %+v", tc.query, problem.Errors)
+			}
+		}
+	}
+}
+
 func TestRequiredHeaders(t *testing.T) {
 	h := router(t, allow)
 	for _, tc := range []struct {
-		method, path, body string
-		status             int
+		subject, method, path, body, unitID string
+		status                              int
 	}{
-		{"PATCH", "org/console/foundations/" + foundation, `{"name":"Contoh"}`, 428},
-		{"POST", "org/console/foundations", `{"name":"Contoh"}`, 422},
+		{"console", "PATCH", "org/console/foundations/" + foundation, `{"name":"Contoh"}`, "", 428},
+		{"console", "POST", "org/console/units/" + unit + "/move", `{"institutionId":"` + unit + `"}`, "", 428},
+		{"operator", "PATCH", "org/unit", `{"phone":null}`, unit, 428},
+		{"operator", "POST", "org/officials/" + unit + "/cancel", "", unit, 428},
+		{"console", "POST", "org/console/foundations", `{"name":"Contoh"}`, "", 422},
 	} {
-		req := httptest.NewRequestWithContext(tenancy.WithSubject(t.Context(), "console"), tc.method, "/api/v1/"+tc.path, strings.NewReader(tc.body))
+		req := httptest.NewRequestWithContext(tenancy.WithSubject(t.Context(), tc.subject), tc.method, "/api/v1/"+tc.path, strings.NewReader(tc.body))
 		req.Header.Set("Content-Type", "application/json")
+		if tc.unitID != "" {
+			req.Header.Set(tenancy.Header, tc.unitID)
+		}
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, req)
 		if w.Code != tc.status {
 			t.Errorf("%s: %d want %d: %s", tc.path, w.Code, tc.status, w.Body)
+		}
+		if tc.status == http.StatusPreconditionRequired {
+			var problem app.ProblemDetails
+			if json.Unmarshal(w.Body.Bytes(), &problem) != nil || problem.Status != tc.status || problem.Type != "https://cendekia.app/problems/precondition-required" {
+				t.Errorf("%s: expected precondition-required, got %s", tc.path, w.Body)
+			}
 		}
 	}
 }

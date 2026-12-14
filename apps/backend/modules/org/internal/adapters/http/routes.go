@@ -73,7 +73,17 @@ type listFoundationUnitsInput struct {
 
 type listFoundationsInput struct {
 	PageParams
-	Q string `query:"q" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$" doc:"Search for a foundation by name."`
+	Q string `query:"q" minLength:"2" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$" doc:"Search for a foundation by name."`
+}
+
+// Resolve checks the URL because Huma skips ?q= and reads bare ?q as "true".
+func (*listFoundationsInput) Resolve(ctx huma.Context) []error {
+	u := ctx.URL()
+	query := u.Query()
+	if query.Has("q") && query.Get("q") == "" {
+		return []error{&huma.ErrorDetail{Location: "query.q", Message: "Masukkan minimal dua karakter"}}
+	}
+	return nil
 }
 
 type createFoundationInput struct {
