@@ -595,8 +595,9 @@ These are applied as written above until Fariz decides otherwise.
 
 Every button pair meets the 4.5:1 that 14 px text needs (checked with `npx @google/design.md lint DESIGN.md` and by
 hand). The prototype's dark primary #5B82F5 gave white text only 3.53:1; Fariz chose a deeper dark primary on
-14 Dec 2026, #3A68F2, which gives 4.73:1. The danger button avoids the white-on-`danger` pairs by setting `danger-ink`
-text on the card surface.
+14 Dec 2026, #3A68F2, which gives 4.73:1. The primary button's gradient never lightens past that: in light mode
+its top stop mixes 10% white (4.85:1), and in dark mode it starts at #3A68F2 and darkens toward the bottom. The
+danger button avoids the white-on-`danger` pairs by setting `danger-ink` text on the card surface.
 
 The linter's other warnings are expected: palette tokens such as `scale-*` and `chart-*` are used by charts, not by
 the component tokens above, so it reports them as unreferenced.
