@@ -44,28 +44,30 @@ export function StackColumns({
           ))}
         </ul>
       )}
-      <table className="sr-only">
-        <thead>
-          <tr>
-            <th scope="col">{m.chart_period()}</th>
-            {series.map((s) => (
-              <th key={s.key} scope="col">
-                {s.name}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {(data as Record<string, unknown>[]).map((row) => (
-            <tr key={String(row.label)}>
-              <th scope="row">{String(row.label)}</th>
+      <div className="sr-only">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">{m.chart_period()}</th>
               {series.map((s) => (
-                <td key={s.key}>{format(Number(row[s.key] ?? 0))}</td>
+                <th key={s.key} scope="col">
+                  {s.name}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {(data as Record<string, unknown>[]).map((row) => (
+              <tr key={String(row.label)}>
+                <th scope="row">{String(row.label)}</th>
+                {series.map((s) => (
+                  <td key={s.key}>{format(Number(row[s.key] ?? 0))}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <ChartFrame height={height}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart
