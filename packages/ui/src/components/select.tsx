@@ -107,7 +107,7 @@ export function Select({
                 key={option.value}
                 value={option.value}
                 disabled={option.disabled}
-                className="flex h-11 cursor-default items-center gap-2 rounded-sm px-2 text-sm text-foreground outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-muted data-[state=checked]:font-semibold pointer-fine:h-9"
+                className="flex h-11 cursor-default items-center gap-2 rounded-sm px-2 text-sm text-foreground outline-none select-none focus-visible:shadow-focus data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-muted data-[state=checked]:font-semibold pointer-fine:h-9"
               >
                 <span className="min-w-0 flex-1 truncate">
                   <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>

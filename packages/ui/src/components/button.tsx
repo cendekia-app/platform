@@ -17,7 +17,7 @@ import { cn } from "../lib/utils";
  * and shows `loading` as a spinner over the kept label so the width never jumps.
  */
 const buttonVariants = cva(
-  "relative inline-flex shrink-0 items-center justify-center gap-1.5 font-medium whitespace-nowrap transition-control outline-none select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-busy:pointer-events-none aria-pressed:bg-primary-soft aria-pressed:text-primary-ink aria-pressed:shadow-ring pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:top-1/2 pointer-coarse:after:h-10 pointer-coarse:after:-translate-y-1/2 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "relative inline-flex shrink-0 items-center justify-center gap-1.5 font-medium whitespace-nowrap transition-control select-none active:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-busy:pointer-events-none aria-pressed:bg-primary-soft aria-pressed:text-primary-ink aria-pressed:shadow-ring pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:top-1/2 pointer-coarse:after:h-10 pointer-coarse:after:-translate-y-1/2 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {

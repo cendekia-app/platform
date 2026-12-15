@@ -35,3 +35,4 @@ See the [release briefs](briefs/README.md) for later releases and the [roadmap](
 | 0028   | [Year rollover](0028-year-rollover.md)                                                         | v0.5.0         | EP-35                      | Draft  |
 | 0029   | [Savings payout](0029-savings-payout.md)                                                       | v0.5.0         | EP-36                      | Draft  |
 | 0030   | [Scale to 1,000 students and Help centre](0030-scale-and-help-centre.md)                       | v0.5.0         | EP-37, EP-23               | Draft  |
+| 0031   | [Web design system and app shell](0031-web-design-system-and-app-shell.md)                     | v0.1.0         | EP-73                      | Draft  |

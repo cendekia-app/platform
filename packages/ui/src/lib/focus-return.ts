@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useLayoutEffect, useState } from "react";
 
 const focusable = "button, a[href], input, select, textarea, [tabindex]";
 
@@ -12,16 +12,27 @@ type Opener = { element: HTMLElement; key: string | null };
  * opener's node to another record. When the person closed a non-modal
  * overlay by moving to something outside it, focus stays where they put it.
  *
- * Returns the Radix focus and outside-interaction handlers to compose into the overlay's content.
+ * Returns the Radix focus and outside-interaction handlers to compose into the overlay's content. Render
+ * `<FocusOpener focusReturn={...} />` as the content's first child too, so a child's `autoFocus` cannot hide the opener.
  */
 export function useFocusReturn() {
-  const opener = useRef<Opener | null>(null);
-  const leftByOutside = useRef(false);
+  // Plain state behind stable functions, so `FocusOpener` runs its effect once per opening.
+  const [focusReturn] = useState(createFocusReturn);
+  return focusReturn;
+}
 
-  function onOpenAutoFocus() {
-    leftByOutside.current = false;
+function createFocusReturn() {
+  let opener: Opener | null = null;
+  let captured = false;
+  let leftByOutside = false;
+
+  /** Records what had focus as the overlay opened, once per opening. */
+  function capture() {
+    if (captured) return;
+    captured = true;
+    leftByOutside = false;
     const element = document.activeElement;
-    opener.current =
+    opener =
       element instanceof HTMLElement && element !== document.body
         ? {
             element,
@@ -30,9 +41,19 @@ export function useFocusReturn() {
         : null;
   }
 
+  /** The content unmounted: the next opening records its own opener. */
+  function release() {
+    captured = false;
+  }
+
+  /** Radix skips this when a child took focus first (`autoFocus`), which is why `FocusOpener` captures earlier. */
+  function onOpenAutoFocus() {
+    capture();
+  }
+
   /** Notes a press or focus outside the overlay, which closes a non-modal one. */
   function onInteractOutside() {
-    leftByOutside.current = true;
+    leftByOutside = true;
   }
 
   function onCloseAutoFocus(event: Event) {
@@ -40,38 +61,56 @@ export function useFocusReturn() {
     // leaves nothing outside focusable, so focus is on the body and still goes back to the opener.
     const moved =
       document.activeElement instanceof HTMLElement && document.activeElement !== document.body;
-    const outside = leftByOutside.current;
-    leftByOutside.current = false;
-    if (outside && moved) {
-      opener.current = null;
-      return;
-    }
-    const candidates = returnCandidates(opener.current);
-    opener.current = null;
+    const outside = leftByOutside;
+    leftByOutside = false;
+    captured = false;
+    const recorded = opener;
+    opener = null;
+    if (outside && moved) return;
+    const { candidates, stale } = returnCandidates(recorded);
     // A disabled or hidden control ignores focus(), so try each until one takes it.
     const target = candidates.find((candidate) => {
       candidate.focus({ preventScroll: true });
       return document.activeElement === candidate;
     });
-    if (!target) return;
+    // Radix would focus its trigger, which may now be the node of another record; nowhere is better than that.
+    if (!target) {
+      if (stale) event.preventDefault();
+      return;
+    }
     event.preventDefault();
     target.scrollIntoView({ block: "nearest" });
   }
 
-  return { onOpenAutoFocus, onInteractOutside, onCloseAutoFocus };
+  return { capture, release, onOpenAutoFocus, onInteractOutside, onCloseAutoFocus };
 }
 
-/** The opener while it is still on the page, otherwise the focusable controls of the row with the same key. */
-function returnCandidates(opener: Opener | null): HTMLElement[] {
-  if (!opener) return [];
+/**
+ * Render first inside an overlay's content: its layout effect runs before a later child's `autoFocus` moves focus, so
+ * the opener is recorded even when Radix then skips `onOpenAutoFocus`.
+ */
+export function FocusOpener({ focusReturn }: { focusReturn: ReturnType<typeof useFocusReturn> }) {
+  useLayoutEffect(() => {
+    focusReturn.capture();
+    return focusReturn.release;
+  }, [focusReturn]);
+  return null;
+}
+
+/**
+ * The opener while it is still on the page, otherwise the focusable controls of the row with the same key. `stale`
+ * says the recorded opener no longer stands for its record (removed, or its node now shows another one).
+ */
+function returnCandidates(opener: Opener | null): { candidates: HTMLElement[]; stale: boolean } {
+  if (!opener) return { candidates: [], stale: false };
   // A list update can hand the opener's node to another record; only a node still in the opener's row counts.
   const sameRow =
     (opener.element.closest("[data-focus-key]")?.getAttribute("data-focus-key") ?? null) ===
     opener.key;
-  if (opener.element.isConnected && sameRow) return [opener.element];
-  if (!opener.key) return [];
+  if (opener.element.isConnected && sameRow) return { candidates: [opener.element], stale: false };
+  if (!opener.key) return { candidates: [], stale: true };
   const keyed = document.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(opener.key)}"]`);
-  if (!keyed) return [];
+  if (!keyed) return { candidates: [], stale: true };
   const inside = [...keyed.querySelectorAll<HTMLElement>(focusable)];
-  return keyed.matches(focusable) ? [keyed, ...inside] : inside;
+  return { candidates: keyed.matches(focusable) ? [keyed, ...inside] : inside, stale: true };
 }
