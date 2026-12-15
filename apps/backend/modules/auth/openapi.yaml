@@ -56,6 +56,7 @@ components:
           type: string
         version:
           format: int32
+          maximum: 2147483647
           minimum: 1
           type: integer
       required:
@@ -67,6 +68,7 @@ components:
       type: object
     CreateInvitationRequest:
       additionalProperties: false
+      description: The staff record, email address and roles of a new invitation.
       properties:
         email:
           description: Stored lowercased and trimmed. Never echoed in errors.
@@ -162,6 +164,7 @@ components:
           type: string
         version:
           format: int32
+          maximum: 2147483647
           minimum: 1
           type: integer
       required:
@@ -201,6 +204,7 @@ components:
           type: string
         foundationName:
           maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
           type: string
         kind:
           enum:
@@ -234,6 +238,7 @@ components:
         unitName:
           description: Present for staff invitations.
           maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
           type: string
       required:
         - kind
@@ -244,6 +249,7 @@ components:
       type: object
     InvitationToken:
       additionalProperties: false
+      description: The single-use token from an invitation link.
       properties:
         token:
           description: The token from the email link, base64url without padding (32 bytes).
@@ -256,6 +262,7 @@ components:
       type: object
     MFAState:
       additionalProperties: false
+      description: Whether the account needs a second factor and whether this session has one.
       properties:
         required:
           description: The account holds a role that needs a second factor (spec 0005 BR-009).

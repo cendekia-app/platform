@@ -23,7 +23,7 @@ type Account struct {
 	MFAEnrolled   *bool      `json:"mfaEnrolled,omitempty" nullable:"false" doc:"Whether the Clerk user has a second factor; only in getAccount and listAccounts."`
 	DeactivatedAt *time.Time `json:"deactivatedAt,omitempty" nullable:"false"`
 	CreatedAt     time.Time  `json:"createdAt"`
-	Version       int32      `json:"version" minimum:"1"`
+	Version       int32      `json:"version" minimum:"1" maximum:"2147483647"`
 }
 
 // SchemaDescription describes Account in the OpenAPI document.
@@ -57,7 +57,7 @@ type Invitation struct {
 	InvitedBy   value.ID   `json:"invitedBy" format:"uuid" maxLength:"36" doc:"AccountID of the operator or principal who sent it."`
 	AcceptedAt  *time.Time `json:"acceptedAt,omitempty" nullable:"false"`
 	CreatedAt   time.Time  `json:"createdAt"`
-	Version     int32      `json:"version" minimum:"1"`
+	Version     int32      `json:"version" minimum:"1" maximum:"2147483647"`
 }
 
 // SchemaDescription describes Invitation in the OpenAPI document.
@@ -94,8 +94,8 @@ type InvitationToken struct {
 type InvitationPreview struct {
 	Kind           string    `json:"kind" enum:"staff,board"`
 	Status         string    `json:"status" enum:"pending,accepted,revoked,expired"`
-	UnitName       *string   `json:"unitName,omitempty" maxLength:"200" nullable:"false" doc:"Present for staff invitations."`
-	FoundationName *string   `json:"foundationName,omitempty" maxLength:"200" nullable:"false"`
+	UnitName       *string   `json:"unitName,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" nullable:"false" doc:"Present for staff invitations."`
+	FoundationName *string   `json:"foundationName,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" nullable:"false"`
 	MaskedEmail    string    `json:"maskedEmail" maxLength:"254" pattern:"^[^\\x00-\\x1f]*$"`
 	Roles          []string  `json:"roles" maxItems:"7" enum:"operator,treasurer,teller,homeroom_teacher,principal,foundation_board,console_staff"`
 	ExpiresAt      time.Time `json:"expiresAt"`
@@ -115,4 +115,19 @@ type AcceptedInvitation struct {
 // SchemaDescription describes AcceptedInvitation in the OpenAPI document.
 func (AcceptedInvitation) SchemaDescription() string {
 	return "The caller's account after accepting, and the unit to open first."
+}
+
+// SchemaDescription describes MFAState in the OpenAPI document.
+func (MFAState) SchemaDescription() string {
+	return "Whether the account needs a second factor and whether this session has one."
+}
+
+// SchemaDescription describes CreateInvitationRequest in the OpenAPI document.
+func (CreateInvitationRequest) SchemaDescription() string {
+	return "The staff record, email address and roles of a new invitation."
+}
+
+// SchemaDescription describes InvitationToken in the OpenAPI document.
+func (InvitationToken) SchemaDescription() string {
+	return "The single-use token from an invitation link."
 }
