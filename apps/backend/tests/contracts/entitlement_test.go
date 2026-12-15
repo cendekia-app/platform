@@ -36,7 +36,7 @@ func entitlementRouter(t *testing.T, grant func(huma.Context, string) bool) http
 }
 
 const (
-	agreement  = `{"foundationId":"` + foundation + `","reference":"PKS/CDK/2026/001","studentQuota":300,"startsOn":"2027-01-01","endsOn":"2027-12-31"}`
+	agreement  = `{"foundationId":"` + foundation + `","reference":"PKS/CDK/2026/001","planCode":"pilot","studentQuota":300,"startsOn":"2027-01-01","endsOn":"2027-12-31"}`
 	activation = `{"unitId":"` + unit + `","module":"finance","startsOn":"2027-01-01","endsOn":"2027-06-30"}`
 	flagValue  = `{"key":"finance.teller_deposit","unitId":"` + unit + `","enabled":true,"reason":"Uji coba setoran teller"}`
 )
@@ -48,6 +48,7 @@ func TestEntitlementContracts(t *testing.T) {
 	for _, tc := range []struct{ subject, method, path, permission, body string }{
 		{"operator", "GET", "entitlement/entitlements", "entitlement.module.read", ""},
 		{"operator", "GET", "entitlement/student-quota", "entitlement.quota.read", ""},
+		{"operator", "GET", "entitlement/agreement", "entitlement.agreement.read", ""},
 		{"operator", "GET", "entitlement/flags?limit=50", "entitlement.unit_flag.read", ""},
 		{"console", "GET", "entitlement/console/modules", "entitlement.agreement.read", ""},
 		{"console", "GET", "entitlement/console/agreements?foundationId=" + foundation + "&activeOn=2027-03-01", "entitlement.agreement.read", ""},
@@ -57,6 +58,7 @@ func TestEntitlementContracts(t *testing.T) {
 		{"console", "GET", ag, "entitlement.agreement.read", ""},
 		{"console", "PATCH", ag, "entitlement.agreement.update", `{"studentQuota":350}`},
 		{"console", "PATCH", ag, "entitlement.agreement.update", `{"endsOn":"2028-06-30","note":"Diperpanjang"}`},
+		{"console", "PATCH", ag, "entitlement.agreement.update", `{"planCode":"standard_2027"}`},
 		{"console", "GET", ag + "/activations?unitId=" + unit + "&module=finance", "entitlement.activation.read", ""},
 		{"console", "POST", ag + "/activations", "entitlement.activation.create", activation},
 		{"console", "PATCH", "entitlement/console/activations/" + unit, "entitlement.activation.update", `{"endsOn":"2027-12-31"}`},
@@ -103,8 +105,14 @@ func TestEntitlementScopesAndValidation(t *testing.T) {
 		{"console", "POST", "entitlement/console/agreements", strings.Replace(agreement, "300", "0", 1), "", http.StatusUnprocessableEntity},
 		{"console", "POST", "entitlement/console/agreements", strings.Replace(agreement, `"reference":"PKS/CDK/2026/001"`, `"reference":""`, 1), "", http.StatusUnprocessableEntity},
 		{"console", "POST", "entitlement/console/agreements", strings.Replace(agreement, `"endsOn":"2027-12-31"`, `"endsOn":"2027-12-31","note":null`, 1), "", http.StatusUnprocessableEntity},
+		{"console", "POST", "entitlement/console/agreements", strings.Replace(agreement, `"planCode":"pilot",`, "", 1), "", http.StatusUnprocessableEntity},
+		{"console", "POST", "entitlement/console/agreements", strings.Replace(agreement, `"pilot"`, `"paket-a"`, 1), "", http.StatusUnprocessableEntity},
+		{"board", "GET", "entitlement/agreement", "", unit, http.StatusForbidden},
+		{"operator", "GET", "entitlement/agreement", "", "", http.StatusBadRequest},
 		{"console", "PATCH", ag, `{}`, "", http.StatusUnprocessableEntity},
 		{"console", "PATCH", ag, `{"note":null}`, "", http.StatusUnprocessableEntity},
+		{"console", "PATCH", ag, `{"planCode":null}`, "", http.StatusUnprocessableEntity},
+		{"console", "PATCH", ag, `{"planCode":"Pilot"}`, "", http.StatusUnprocessableEntity},
 		{"console", "PATCH", ag, `{"foundationId":"` + foundation + `"}`, "", http.StatusUnprocessableEntity},
 		{"console", "GET", ag + "/activations?module=Finance", "", "", http.StatusUnprocessableEntity},
 		{"console", "POST", ag + "/activations", strings.Replace(activation, "finance", "Keuangan", 1), "", http.StatusUnprocessableEntity},

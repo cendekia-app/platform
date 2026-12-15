@@ -44,6 +44,21 @@ func (StudentQuota) SchemaDescription() string {
 	return "The foundation's student quota under its agreement."
 }
 
+// CurrentAgreement is the agreement covering today as the unit sees it (spec 0032, Settings > Langganan).
+type CurrentAgreement struct {
+	Reference    string     `json:"reference" minLength:"1" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$" example:"PKS/CDK/2026/001"`
+	PlanCode     string     `json:"planCode" minLength:"2" maxLength:"40" pattern:"^[a-z0-9_]{2,40}$" example:"pilot" doc:"Plan.code; read the plan with billing's lookupPlan."`
+	StartsOn     value.Date `json:"startsOn" format:"date" maxLength:"10"`
+	EndsOn       value.Date `json:"endsOn" format:"date" maxLength:"10"`
+	StudentQuota int32      `json:"studentQuota" minimum:"1" maximum:"1000000"`
+	ActiveCount  int32      `json:"activeCount" minimum:"0" maximum:"1000000" doc:"Foundation-wide active students at the unit's most recent quota check; 0 with no countedAt before the first."`
+	CountedAt    *time.Time `json:"countedAt,omitempty" nullable:"false" format:"date-time" maxLength:"35"`
+}
+
+func (CurrentAgreement) SchemaDescription() string {
+	return "The foundation's agreement covering today, with its quota and latest active count."
+}
+
 type UnitFlag struct {
 	Key     string `json:"key" maxLength:"80" pattern:"^[a-z][a-z0-9]*\\.[a-z][a-z0-9_]*$" example:"finance.teller_deposit"`
 	Enabled bool   `json:"enabled"`
@@ -78,6 +93,7 @@ type Agreement struct {
 	ID           value.ID   `json:"id" format:"uuid" maxLength:"36"`
 	FoundationID value.ID   `json:"foundationId" format:"uuid" maxLength:"36"`
 	Reference    string     `json:"reference" minLength:"1" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$" example:"PKS/CDK/2026/001"`
+	PlanCode     string     `json:"planCode" minLength:"2" maxLength:"40" pattern:"^[a-z0-9_]{2,40}$" example:"pilot" doc:"Plan.code in billing (0032); unknown codes answer 422 unknown-plan."`
 	StudentQuota int32      `json:"studentQuota" minimum:"1" maximum:"1000000"`
 	StartsOn     value.Date `json:"startsOn" format:"date" maxLength:"10"`
 	EndsOn       value.Date `json:"endsOn" format:"date" maxLength:"10"`
@@ -99,6 +115,7 @@ func (AgreementList) SchemaDescription() string { return "Agreements, latest sta
 type AgreementCreate struct {
 	FoundationID value.ID           `json:"foundationId" format:"uuid" maxLength:"36"`
 	Reference    string             `json:"reference" minLength:"1" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
+	PlanCode     string             `json:"planCode" minLength:"2" maxLength:"40" pattern:"^[a-z0-9_]{2,40}$" example:"pilot" doc:"Plan.code in billing (0032); unknown codes answer 422 unknown-plan."`
 	StudentQuota int32              `json:"studentQuota" minimum:"1" maximum:"1000000"`
 	StartsOn     value.Date         `json:"startsOn" format:"date" maxLength:"10"`
 	EndsOn       value.Date         `json:"endsOn" format:"date" maxLength:"10" doc:"Inclusive. Must be on or after startsOn."`
@@ -109,6 +126,7 @@ func (AgreementCreate) SchemaDescription() string { return "A new service agreem
 
 type AgreementUpdate struct {
 	Reference    patchValue[string]     `json:"reference,omitzero" minLength:"1" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
+	PlanCode     patchValue[string]     `json:"planCode,omitzero" minLength:"2" maxLength:"40" pattern:"^[a-z0-9_]{2,40}$"`
 	StudentQuota patchValue[int32]      `json:"studentQuota,omitzero" minimum:"1" maximum:"1000000"`
 	StartsOn     patchValue[value.Date] `json:"startsOn,omitzero" format:"date" maxLength:"10" doc:"Only while the current startsOn is in the future."`
 	EndsOn       patchValue[value.Date] `json:"endsOn,omitzero" format:"date" maxLength:"10"`

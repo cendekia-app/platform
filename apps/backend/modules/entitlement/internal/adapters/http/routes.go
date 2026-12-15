@@ -135,6 +135,12 @@ func registerUnit(c app.Contracts) {
 		Summary: "Get student quota", Description: "The foundation's quota under today's agreement. Problems: no-agreement.",
 		Errors: []int{404},
 	})
+	app.Stub[struct{}, result[CurrentAgreement]](c, "unit", "entitlement.agreement.read", huma.Operation{
+		OperationID: "getCurrentAgreement", Method: "GET", Path: "/agreement",
+		Summary:     "Get current agreement",
+		Description: "The foundation's agreement covering today with its quota and latest active count. Problems: no-agreement.",
+		Errors:      []int{404},
+	})
 	app.Stub[Page100, result[UnitFlagList]](c, "unit", "entitlement.unit_flag.read", huma.Operation{
 		OperationID: "listUnitFlags", Method: "GET", Path: "/flags",
 		Summary: "List unit flags", Description: "Client flags with their value for the unit, ordered by key.",
@@ -153,7 +159,7 @@ func registerAgreements(c app.Contracts) {
 	app.Stub[createAgreementInput, result[Agreement]](c, "console", "entitlement.agreement.create", huma.Operation{
 		OperationID: "createAgreement", Method: "POST", Path: "/console/agreements",
 		Summary: "Create agreement", DefaultStatus: 201,
-		Description: "Problems: invalid-date-range, agreement-overlap, foundation-not-found.",
+		Description: "Problems: invalid-date-range, agreement-overlap, foundation-not-found, unknown-plan.",
 		RequestBody: &huma.RequestBody{Description: "The agreement's terms."},
 	})
 	app.Stub[AgreementPath, result[Agreement]](c, "console", "entitlement.agreement.read", huma.Operation{
@@ -164,7 +170,7 @@ func registerAgreements(c app.Contracts) {
 		OperationID: "updateAgreement", Method: "PATCH", Path: "/console/agreements/{agreementId}",
 		Summary: "Update agreement", Errors: []int{412, 428},
 		Description: "Problems: invalid-date-range, end-date-in-past, start-date-passed, agreement-overlap, " +
-			"activation-outside-agreement.",
+			"activation-outside-agreement, unknown-plan.",
 		RequestBody: &huma.RequestBody{Description: "The changed fields."},
 	})
 	app.Stub[listActivationsInput, result[ActivationList]](c, "console", "entitlement.activation.read", huma.Operation{

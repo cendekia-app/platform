@@ -90,6 +90,11 @@ the date-boundary tests pass at 00:00 WIB, and every flag change after ST-05.3 s
   refuse with `ErrModuleNotActive` or `ErrModuleReadOnly` matching the state.
 - FR-015: When a unit member asks for the student quota, the system shall return the quota of the agreement covering
   today and the most recent active count the unit's quota checks recorded, with its time.
+- FR-015a: When a unit member asks for the current agreement, the system shall return the reference, plan code, dates
+  and quota of the agreement covering today with the most recent active count and its time, or `no-agreement`. (0032
+  UX-001, Settings > Langganan; ST-05.5)
+- FR-015b: When console staff create or change an agreement, the system shall check its `planCode` through billing's
+  `Plans.Plan` and refuse an unknown code with `unknown-plan`. (0032 FR-005; ST-05.1)
 
 ### Notices and audit
 
@@ -169,10 +174,12 @@ header and run in the console scope and dedicated pool owned by 0002/ST-10.8 (se
 | ---------------------- | -------------------- | ---------------------------- | ----------- | ------- | -------------- | ---------------------- |
 | `listUnitEntitlements` | `GET /entitlements`  | `entitlement.module.read`    | —           | 200     | —              | FR-008, FR-012, UX-001 |
 | `getStudentQuota`      | `GET /student-quota` | `entitlement.quota.read`     | —           | 200     | `no-agreement` | FR-015                 |
+| `getCurrentAgreement`  | `GET /agreement`     | `entitlement.agreement.read` | —           | 200     | `no-agreement` | FR-015a                |
 | `listUnitFlags`        | `GET /flags`         | `entitlement.unit_flag.read` | —           | 200     | —              | FR-022                 |
 
 Every school role (operator, treasurer, teller, homeroom teacher, principal, foundation board) holds the three read
-permissions: the web app needs them to draw the menu. `listUnitEntitlements` orders by `module` (unique per response) and pages with default 100, maximum 200 (the catalogue holds 34 keys).
+permissions: the web app needs them to draw the menu. `entitlement.agreement.read` is held at unit scope by `operator`,
+`principal` and `foundation_board` for `getCurrentAgreement` only (0032). `listUnitEntitlements` orders by `module` (unique per response) and pages with default 100, maximum 200 (the catalogue holds 34 keys).
 `listUnitFlags` orders by `key`, default 100, maximum 200.
 
 ### Operations (`entitlement`, console)
@@ -285,6 +292,23 @@ components:
           description: Foundation-wide active students at the unit's most recent quota check; absent before the first.
         countedAt: { type: string, format: date-time }
         agreementEndsOn: { type: string, format: date }
+    CurrentAgreement:
+      type: object
+      additionalProperties: false
+      required: [reference, planCode, startsOn, endsOn, studentQuota, activeCount]
+      properties:
+        reference: { type: string, minLength: 1, maxLength: 100, pattern: '^[^\x00-\x1f]*$' }
+        planCode: { type: string, minLength: 2, maxLength: 40, pattern: "^[a-z0-9_]{2,40}$" } # billing Plan.code (0032)
+        startsOn: { type: string, format: date }
+        endsOn: { type: string, format: date }
+        studentQuota: { type: integer, format: int32, minimum: 1, maximum: 1000000 }
+        activeCount:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 1000000
+          description: Active students at the unit's most recent quota check; 0 with no countedAt before the first.
+        countedAt: { type: string, format: date-time }
     UnitFlag:
       type: object
       additionalProperties: false
@@ -325,7 +349,18 @@ components:
       type: object
       additionalProperties: false
       required:
-        [id, foundationId, reference, studentQuota, startsOn, endsOn, version, createdAt, updatedAt]
+        [
+          id,
+          foundationId,
+          reference,
+          planCode,
+          studentQuota,
+          startsOn,
+          endsOn,
+          version,
+          createdAt,
+          updatedAt,
+        ]
       properties:
         id: { type: string, format: uuid, maxLength: 36 }
         foundationId: { type: string, format: uuid, maxLength: 36 }
@@ -337,6 +372,7 @@ components:
             pattern: '^[^\x00-\x1f]*$',
             examples: [PKS/CDK/2026/001],
           }
+        planCode: { type: string, minLength: 2, maxLength: 40, pattern: "^[a-z0-9_]{2,40}$" } # billing Plan.code (0032)
         studentQuota: { type: integer, format: int32, minimum: 1, maximum: 1000000 }
         startsOn: { type: string, format: date }
         endsOn: { type: string, format: date }
@@ -354,10 +390,11 @@ components:
     AgreementCreate:
       type: object
       additionalProperties: false
-      required: [foundationId, reference, studentQuota, startsOn, endsOn]
+      required: [foundationId, reference, planCode, studentQuota, startsOn, endsOn]
       properties:
         foundationId: { type: string, format: uuid, maxLength: 36 }
         reference: { type: string, minLength: 1, maxLength: 100, pattern: '^[^\x00-\x1f]*$' }
+        planCode: { type: string, minLength: 2, maxLength: 40, pattern: "^[a-z0-9_]{2,40}$" } # billing Plan.code (0032)
         studentQuota: { type: integer, format: int32, minimum: 1, maximum: 1000000 }
         startsOn: { type: string, format: date }
         endsOn:
@@ -369,6 +406,7 @@ components:
       minProperties: 1
       properties:
         reference: { type: string, minLength: 1, maxLength: 100, pattern: '^[^\x00-\x1f]*$' }
+        planCode: { type: string, minLength: 2, maxLength: 40, pattern: "^[a-z0-9_]{2,40}$" } # billing Plan.code (0032)
         studentQuota: { type: integer, format: int32, minimum: 1, maximum: 1000000 }
         startsOn:
           {
@@ -543,7 +581,8 @@ berakhir; data hanya bisa dilihat".
 | Code                             | Status | Title (shown to users)                                        | When                                                                                     |
 | -------------------------------- | ------ | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | `student-quota-exceeded`         | 422    | Kuota siswa yayasan sudah penuh                               | Returned by `people` operations when `CheckStudentQuota` refuses (FR-013)                |
-| `no-agreement`                   | 404    | Belum ada perjanjian layanan yang berlaku                     | `getStudentQuota` with no agreement covering today                                       |
+| `no-agreement`                   | 404    | Belum ada perjanjian layanan yang berlaku                     | `getStudentQuota` or `getCurrentAgreement` with no agreement covering today              |
+| `unknown-plan`                   | 422    | Paket layanan tidak dikenal                                   | `createAgreement` or `updateAgreement` with a `planCode` billing does not know (FR-015b) |
 | `invalid-date-range`             | 422    | Tanggal berakhir harus sama dengan atau sesudah tanggal mulai | endsOn before startsOn                                                                   |
 | `end-date-in-past`               | 422    | Tanggal berakhir tidak boleh sebelum kemarin                  | A changed endsOn before yesterday (Asia/Jakarta)                                         |
 | `start-date-passed`              | 422    | Tanggal mulai yang sudah lewat tidak bisa diubah              | A change to a startsOn that is today or earlier                                          |
@@ -735,6 +774,7 @@ CREATE TABLE agreement (
     id            uuid PRIMARY KEY,
     foundation_id uuid NOT NULL,
     reference     text NOT NULL CHECK (length(reference) BETWEEN 1 AND 100),
+    plan_code     text NOT NULL CHECK (plan_code ~ '^[a-z0-9_]{2,40}$'), -- billing Plan.code (0032), checked through Plans.Plan
     student_quota integer NOT NULL CHECK (student_quota BETWEEN 1 AND 1000000),
     starts_on     date NOT NULL,
     ends_on       date NOT NULL CHECK (ends_on >= starts_on),
@@ -1075,17 +1115,17 @@ declared flag with default, global value and overrides, refuses a save without a
 
 ## Stories
 
-| Story   | Title                                                                                                 | Delivers                                      | Depends on                          | Size |
-| ------- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------- | ----------------------------------- | ---- |
-| ST-05.0 | Contract: entitlement tenant and console operations, flag operations (501 stubs), regenerated clients | Contract                                      | —                                   | S    |
-| ST-05.1 | Backend: agreements and activations in the console, with validation, guards and audit                 | AC-001, AC-004–AC-008, AC-016, AC-017         | ST-05.0, 0002 ST-10.8, 0009 ST-08.1 | L    |
-| ST-05.4 | Backend: entitlement guard in kernel/app, state derivation, cache, unit entitlements                  | AC-002, AC-003, AC-009–AC-012, AC-022, AC-023 | ST-05.0                             | L    |
-| ST-05.5 | Backend: student quota check and quota reads                                                          | AC-013 (backend part), AC-014                 | ST-05.0                             | M    |
-| ST-05.6 | Backend: daily notices job for activation and lapse                                                   | AC-015                                        | ST-05.1                             | S    |
-| ST-05.2 | Web: menus follow entitlement; read-only banner; refused-call handling                                | AC-012 (web part), AC-024, AC-025             | ST-05.0                             | M    |
-| ST-05.3 | Backend: audited feature flags (history trigger, catalogue, console operations)                       | AC-018–AC-021                                 | ST-05.0, 0002 ST-10.8               | M    |
-| ST-05.7 | Web: console agreement and activation screens (apps/frontend/admin)                                   | AC-026 (agreements)                           | ST-05.0                             | M    |
-| ST-05.8 | Web: console flag screens (apps/frontend/admin)                                                       | AC-026 (flags)                                | ST-05.0                             | S    |
+| Story   | Title                                                                                                 | Delivers                                      | Depends on                                        | Size |
+| ------- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------- | ---- |
+| ST-05.0 | Contract: entitlement tenant and console operations, flag operations (501 stubs), regenerated clients | Contract                                      | —                                                 | S    |
+| ST-05.1 | Backend: agreements and activations in the console, with validation, guards and audit                 | AC-001, AC-004–AC-008, AC-016, AC-017         | ST-05.0, 0002 ST-10.8, 0009 ST-08.1, 0032 ST-75.3 | L    |
+| ST-05.4 | Backend: entitlement guard in kernel/app, state derivation, cache, unit entitlements                  | AC-002, AC-003, AC-009–AC-012, AC-022, AC-023 | ST-05.0                                           | L    |
+| ST-05.5 | Backend: student quota check and quota reads (incl. `getCurrentAgreement`)                            | AC-013 (backend part), AC-014                 | ST-05.0                                           | M    |
+| ST-05.6 | Backend: daily notices job for activation and lapse                                                   | AC-015                                        | ST-05.1                                           | S    |
+| ST-05.2 | Web: menus follow entitlement; read-only banner; refused-call handling                                | AC-012 (web part), AC-024, AC-025             | ST-05.0                                           | M    |
+| ST-05.3 | Backend: audited feature flags (history trigger, catalogue, console operations)                       | AC-018–AC-021                                 | ST-05.0, 0002 ST-10.8                             | M    |
+| ST-05.7 | Web: console agreement and activation screens (apps/frontend/admin)                                   | AC-026 (agreements)                           | ST-05.0                                           | M    |
+| ST-05.8 | Web: console flag screens (apps/frontend/admin)                                                       | AC-026 (flags)                                | ST-05.0                                           | S    |
 
 ## Rollout
 
