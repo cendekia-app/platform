@@ -479,6 +479,11 @@ components:
       description: Clerk session token, a JWT verified against Clerk's JWKS following RFC8725.
       scheme: bearer
       type: http
+    invitationToken:
+      description: The single-use token from an invitation link, base64url without padding (32 bytes). Only inspectInvitation takes it.
+      in: header
+      name: X-Invitation-Token
+      type: apiKey
 info:
   description: Sign-in, invitations and accounts. Staff get into Cendekia from an emailed invitation; operators invite, deactivate and reset accounts of their unit.
   title: Cendekia Auth API
@@ -1720,15 +1725,19 @@ paths:
       x-scope: global
   /invitations/inspect:
     post:
-      description: "Shows what an invitation link offers, without a session. The token travels in the body so request logs never hold it. Problems: invitation-not-found."
+      description: "Shows what an invitation link offers, without a session. The token travels in the X-Invitation-Token header, never in the path or query, so request logs never hold it. Problems: invitation-not-found."
       operationId: inspectInvitation
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/InvitationToken"
-        description: The token from the invitation link.
-        required: true
+      parameters:
+        - description: The token from the invitation link, base64url without padding (32 bytes).
+          in: header
+          name: X-Invitation-Token
+          required: true
+          schema:
+            description: The token from the invitation link, base64url without padding (32 bytes).
+            maxLength: 43
+            minLength: 43
+            pattern: ^[A-Za-z0-9_-]{43}$
+            type: string
       responses:
         "200":
           content:
@@ -1808,6 +1817,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetails"
           description: Service Unavailable
+      security:
+        - invitationToken: []
       summary: Lihat undangan
       tags:
         - auth

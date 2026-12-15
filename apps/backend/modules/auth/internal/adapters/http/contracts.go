@@ -34,7 +34,7 @@ type InvitationPath struct {
 }
 
 type inspectInvitationInput struct {
-	Body InvitationToken
+	Token string `header:"X-Invitation-Token" required:"true" minLength:"43" maxLength:"43" pattern:"^[A-Za-z0-9_-]{43}$" doc:"The token from the invitation link, base64url without padding (32 bytes)."`
 }
 
 type acceptInvitationInput struct {
@@ -109,6 +109,7 @@ func RegisterContracts(c app.Contracts) {
 // registerSelf registers the operations a Clerk user may call before they
 // have an account.
 func registerSelf(c app.Contracts) {
+	declareInvitationToken(c.Global)
 	app.Stub[struct{}, result[MyAccount]](c, globalScope, "auth.me.read", huma.Operation{
 		OperationID: "getMyAccount", Method: nethttp.MethodGet, Path: "/me",
 		Summary:     "Akun saya",
@@ -118,8 +119,8 @@ func registerSelf(c app.Contracts) {
 	app.Stub[inspectInvitationInput, result[InvitationPreview]](c, globalScope, "auth.invitation.inspect", huma.Operation{
 		OperationID: "inspectInvitation", Method: nethttp.MethodPost, Path: "/invitations/inspect",
 		Summary:     "Lihat undangan",
-		Description: "Shows what an invitation link offers, without a session. The token travels in the body so request logs never hold it. Problems: invitation-not-found.",
-		RequestBody: &huma.RequestBody{Description: "The token from the invitation link."},
+		Description: "Shows what an invitation link offers, without a session. The token travels in the X-Invitation-Token header, never in the path or query, so request logs never hold it. Problems: invitation-not-found.",
+		Security:    []map[string][]string{{invitationTokenScheme: {}}},
 		Metadata:    map[string]any{app.Public: true},
 		Errors:      bodyErrors,
 	})
@@ -214,4 +215,21 @@ func registerBoardInvitations(c app.Contracts) {
 		Description: "Cancels a pending board invitation; its link stops working. Problems: invitation-not-pending.",
 		Errors:      []int{nethttp.StatusConflict},
 	})
+}
+
+// invitationTokenScheme names the security scheme of inspectInvitation: the
+// holder of an invitation link proves it with the link's token instead of a
+// Clerk session.
+const invitationTokenScheme = "invitationToken"
+
+// declareInvitationToken adds the invitation token scheme to api's document.
+func declareInvitationToken(api huma.API) {
+	components := api.OpenAPI().Components
+	if components.SecuritySchemes == nil {
+		components.SecuritySchemes = map[string]*huma.SecurityScheme{}
+	}
+	components.SecuritySchemes[invitationTokenScheme] = &huma.SecurityScheme{
+		Type: "apiKey", In: "header", Name: "X-Invitation-Token",
+		Description: "The single-use token from an invitation link, base64url without padding (32 bytes). Only inspectInvitation takes it.",
+	}
 }

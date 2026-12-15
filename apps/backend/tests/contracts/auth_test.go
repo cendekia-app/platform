@@ -30,7 +30,7 @@ func allowAuth(ctx huma.Context, p string) bool { return implicitAuth[p] || allo
 // authCalls is one valid request for every auth operation of spec 0003.
 var authCalls = []accessCall{
 	{op: "getMyAccount", method: http.MethodGet, path: "me", permission: "auth.me.read"},
-	{op: "inspectInvitation", method: http.MethodPost, path: "invitations/inspect", body: `{"token":"` + testToken + `"}`, permission: "auth.invitation.inspect"},
+	{op: "inspectInvitation", method: http.MethodPost, path: "invitations/inspect", headers: tokenHeader(testToken), permission: "auth.invitation.inspect"},
 	{op: "acceptInvitation", method: http.MethodPost, path: "invitations/accept", body: `{"token":"` + testToken + `"}`, headers: idem, permission: "auth.invitation.accept"},
 	{op: "listInvitations", method: http.MethodGet, path: "invitations?status=pending&staffId=" + testStaff + "&limit=20", unit: testUnit, permission: "auth.invitation.read"},
 	{
@@ -140,6 +140,9 @@ func TestAuthWithoutSession(t *testing.T) {
 func TestAuthValidation(t *testing.T) {
 	t.Parallel()
 	h := moduleRouter(t, auth.Module, allowAuth)
+	inspect := func(headers map[string]string) accessCall {
+		return accessCall{module: auth.Name, method: http.MethodPost, path: "invitations/inspect", headers: headers}
+	}
 	invite := func(body string) accessCall {
 		return accessCall{module: auth.Name, method: http.MethodPost, path: "invitations", unit: testUnit, body: body, headers: idem}
 	}
@@ -148,9 +151,10 @@ func TestAuthValidation(t *testing.T) {
 		call accessCall
 		want int
 	}{
-		{"short token", accessCall{module: auth.Name, method: http.MethodPost, path: "invitations/inspect", body: `{"token":"abc"}`}, http.StatusUnprocessableEntity},
-		{"token with padding", accessCall{module: auth.Name, method: http.MethodPost, path: "invitations/inspect", body: `{"token":"` + testToken[:42] + `="}`}, http.StatusUnprocessableEntity},
-		{"token in query is ignored", accessCall{module: auth.Name, method: http.MethodPost, path: "invitations/inspect?token=" + testToken, body: `{}`}, http.StatusUnprocessableEntity},
+		{"short token", inspect(tokenHeader("abc")), http.StatusUnprocessableEntity},
+		{"token with padding", inspect(tokenHeader(testToken[:42] + "=")), http.StatusUnprocessableEntity},
+		{"token in query is ignored", accessCall{module: auth.Name, method: http.MethodPost, path: "invitations/inspect?token=" + testToken}, http.StatusUnprocessableEntity},
+		{"token in body is ignored", accessCall{module: auth.Name, method: http.MethodPost, path: "invitations/inspect", body: `{"token":"` + testToken + `"}`}, http.StatusUnprocessableEntity},
 		{"accept without idempotency key", accessCall{module: auth.Name, method: http.MethodPost, path: "invitations/accept", body: `{"token":"` + testToken + `"}`}, http.StatusUnprocessableEntity},
 		{"board role is not invitable", invite(`{"staffId":"` + testStaff + `","email":"guru@example.test","roles":["foundation_board"]}`), http.StatusUnprocessableEntity},
 		{"no roles", invite(`{"staffId":"` + testStaff + `","email":"guru@example.test","roles":[]}`), http.StatusUnprocessableEntity},
@@ -182,5 +186,39 @@ func TestAuthNeverEchoesTheEmail(t *testing.T) {
 	w := c.do(t, h, "treasurer")
 	if w.Code != http.StatusUnprocessableEntity || strings.Contains(w.Body.String(), email) {
 		t.Fatalf("got %d with body %s; want 422 without the address", w.Code, w.Body.String())
+	}
+}
+
+// tokenHeader carries an invitation token the way the invitation page sends it.
+func tokenHeader(token string) map[string]string {
+	return map[string]string{"X-Invitation-Token": token}
+}
+
+// TestInspectInvitationDeclaresItsToken shows that the one public operation is
+// secured by the invitation token header rather than left without security.
+// Every other operation declares none of its own, so the kernel gives it the
+// Clerk session (kernel/app public_test).
+func TestInspectInvitationDeclaresItsToken(t *testing.T) {
+	t.Parallel()
+	doc := moduleDoc(t, auth.Module, auth.Name).OpenAPI()
+	scheme := doc.Components.SecuritySchemes["invitationToken"]
+	if scheme == nil || scheme.Type != "apiKey" || scheme.In != "header" || scheme.Name != "X-Invitation-Token" {
+		t.Fatalf("invitationToken scheme = %+v, want an apiKey in the X-Invitation-Token header", scheme)
+	}
+	for path, item := range doc.Paths {
+		for _, op := range []*huma.Operation{item.Get, item.Post, item.Put, item.Patch, item.Delete} {
+			if op == nil {
+				continue
+			}
+			if op.OperationID != "inspectInvitation" {
+				if len(op.Security) != 0 {
+					t.Errorf("%s %s declares its own security %v", path, op.OperationID, op.Security)
+				}
+				continue
+			}
+			if len(op.Security) != 1 || op.Security[0]["invitationToken"] == nil {
+				t.Errorf("%s inspectInvitation: security %v, want only invitationToken", path, op.Security)
+			}
+		}
 	}
 }

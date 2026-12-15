@@ -57,7 +57,10 @@ func NewRouter(o Options) *Router {
 	c := cors.New(cors.Options{
 		AllowedOrigins: o.CORSOrigins,
 		AllowedMethods: []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
-		AllowedHeaders: []string{"Authorization", "Content-Type", tenancy.Header, "Idempotency-Key", "If-Match"},
+		AllowedHeaders: []string{
+			"Authorization", "Content-Type", tenancy.Header, "Idempotency-Key", "If-Match", "X-Foundation-ID",
+			"X-Invitation-Token",
+		},
 		// Idempotent-Replayed tells the web app a create was answered from an
 		// earlier request with the same Idempotency-Key.
 		ExposedHeaders:   []string{"Idempotent-Replayed"},
