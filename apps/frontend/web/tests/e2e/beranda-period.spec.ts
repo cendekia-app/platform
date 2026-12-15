@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-async function moveFocus(page: Page, target: Locator, key: "Tab" | "ArrowDown", limit = 14) {
+async function moveFocus(page: Page, target: Locator, key: "Tab", limit = 14) {
   await expect(target).toBeVisible();
   async function advance(remaining: number): Promise<void> {
     if (await target.evaluate((element) => element === document.activeElement)) return;
@@ -14,12 +14,36 @@ async function moveFocus(page: Page, target: Locator, key: "Tab" | "ArrowDown", 
   await advance(limit);
 }
 
-async function chooseWorkspace(page: Page, current: string, next: string | RegExp) {
-  const workspace = page.getByRole("button", { name: `Pilih lembaga, sekarang ${current}` });
-  await workspace.press("Enter");
-  const item = page.getByRole("menuitemradio", { name: next });
-  await moveFocus(page, item, "ArrowDown");
+async function chooseWorkspace(
+  page: Page,
+  current: string,
+  next: string,
+  itemName: string | RegExp = next,
+) {
+  const workspace = (unit: string) =>
+    page.getByRole("button", { name: `Pilih lembaga, sekarang ${unit}`, exact: true });
+  await workspace(current).press("Enter");
+  const menu = page.getByRole("menu");
+  const choices = menu.getByRole("menuitemradio");
+  const item = menu.getByRole("menuitemradio", { name: itemName });
+  await expect(item).toBeVisible();
+  // Roving focus changes asynchronously; do not send a second arrow until the first takes effect.
+  const count = await choices.count();
+  async function advance(index: number): Promise<void> {
+    await expect(choices.nth(index)).toBeFocused();
+    if (
+      index + 1 === count ||
+      (await item.evaluate((element) => element === document.activeElement))
+    ) {
+      return;
+    }
+    await page.keyboard.press("ArrowDown");
+    await advance(index + 1);
+  }
+  await advance(0);
+  await expect(item).toBeFocused();
   await page.keyboard.press("Enter");
+  await expect(workspace(next)).toBeVisible();
   await expect(item).toHaveCount(0);
 }
 
@@ -141,7 +165,7 @@ for (const theme of ["light", "dark"]) {
     await expect(picker).toHaveAccessibleName(/10 Des – 12 Des 2026$/);
     await expect(attendanceTicks(page)).toHaveText(["10 Des", "11 Des", "12 Des"]);
 
-    await chooseWorkspace(page, "SMP Bina Bangsa", /^Semua lembaga/);
+    await chooseWorkspace(page, "SMP Bina Bangsa", "Semua lembaga", /^Semua lembaga/);
     await expect(sourceDate).toBeVisible();
     await expect(reportTerm).toBeVisible();
     await expect(picker).toHaveCount(0);
