@@ -1,5 +1,6 @@
 import { formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
+import { cn } from "@cendekia/ui/lib/utils";
 import {
   BanknotesIcon,
   DocumentTextIcon,
@@ -103,12 +104,21 @@ const CARDS: Record<StatBlock, (o: SchoolOverview) => ReactNode> = {
   ),
 };
 
+/** Columns per visible card count, so the row closes the gap a missing module leaves; an odd third card on a phone
+ * takes the whole second row. */
+const COLUMNS: Record<number, string> = {
+  1: "grid-cols-1",
+  2: "grid-cols-2",
+  3: "grid-cols-2 *:last:col-span-2 @5xl:grid-cols-3 @5xl:*:last:col-span-1",
+  4: "grid-cols-2 @5xl:grid-cols-4",
+};
+
 /** The principal's KPI row: up to four cards from the modules the school has bought. */
 export function SchoolStats({ overview, isOn }: { overview: SchoolOverview; isOn: IsOn }) {
   const shown = shownStats(isOn);
   if (shown.length === 0) return null;
   return (
-    <Block className="grid grid-cols-2 gap-3 @5xl:grid-cols-4">
+    <Block className={cn("grid gap-3", COLUMNS[shown.length])}>
       {shown.map((b) => (
         <Fragment key={b}>{CARDS[b](overview)}</Fragment>
       ))}

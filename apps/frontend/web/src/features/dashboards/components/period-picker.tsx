@@ -73,7 +73,7 @@ export function PeriodPicker({ today }: { today: string }) {
           <ChevronDownIcon className="-mr-1 text-faint-foreground" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-80 max-w-screen p-1.5">
+      <PopoverContent className="max-h-(--radix-popover-content-available-height) w-80 max-w-screen overflow-y-auto overscroll-contain p-1.5">
         <ul aria-label={m.period_title()} className="flex flex-col">
           {PERIODS.map((p) => {
             const on = custom ? p.key === "custom" : period.key === p.key;
