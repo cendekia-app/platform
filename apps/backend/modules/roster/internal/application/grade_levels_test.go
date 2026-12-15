@@ -107,6 +107,13 @@ type unitLevel string
 
 func (u unitLevel) Level(context.Context) (string, error) { return string(u), nil }
 
+// failingUnits stands for an organisation lookup that is down.
+type failingUnits struct{}
+
+func (failingUnits) Level(context.Context) (string, error) {
+	return "", errors.New("unit lookup failed")
+}
+
 func gradeSetup(level string) (*application.GradeLevels, *fakeGrades) {
 	store := &fakeGrades{keys: map[string]gradeKey{}, inUse: map[value.ID]bool{}}
 	return application.NewGradeLevels(store, unitLevel(level)), store
@@ -147,6 +154,26 @@ func TestSeedGradeLevelsUseCase(t *testing.T) {
 	list, err := uc.List(ctx, false)
 	if err != nil || len(list) != 3 {
 		t.Errorf("list: got %d, %v, want 3 grade levels", len(list), err)
+	}
+}
+
+// A retried seed returns the saved result even while the unit lookup fails.
+func TestSeedReplayNeedsNoUnitLookup(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	uc, store := gradeSetup("mi")
+	seeded, err := uc.Seed(ctx, "k1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	down := application.NewGradeLevels(store, failingUnits{})
+	again, err := down.Seed(ctx, "k1")
+	if err != nil || !slices.Equal(again, seeded) {
+		t.Errorf("replay with the unit lookup down: got %v, %v, want the first response", names(again), err)
+	}
+	_, fresh := gradeSetup("mi")
+	if _, err := application.NewGradeLevels(fresh, failingUnits{}).Seed(ctx, "k1"); err == nil {
+		t.Error("a new seed needs the unit's level, so it must fail while the lookup is down")
 	}
 }
 
