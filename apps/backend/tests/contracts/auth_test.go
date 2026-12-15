@@ -175,17 +175,26 @@ func TestAuthValidation(t *testing.T) {
 	}
 }
 
-// TestAuthNeverEchoesTheEmail checks that a refused invitation does not
-// repeat the address it was given (spec 0003, CreateInvitationRequest).
+// TestAuthNeverEchoesTheEmail checks that a refused address is not repeated in
+// the error, on every operation that takes one (spec 0003). The second address
+// makes Go's mail parser quote part of the input in its own error.
 func TestAuthNeverEchoesTheEmail(t *testing.T) {
 	t.Parallel()
 	h := moduleRouter(t, auth.Module, allowAuth)
-	const email = "bukan-email-guru.example.test"
-	c := accessCall{module: auth.Name, method: http.MethodPost, path: "invitations", unit: testUnit, headers: idem,
-		body: `{"staffId":"` + testStaff + `","email":"` + email + `","roles":["teller"]}`}
-	w := c.do(t, h, "treasurer")
-	if w.Code != http.StatusUnprocessableEntity || strings.Contains(w.Body.String(), email) {
-		t.Fatalf("got %d with body %s; want 422 without the address", w.Code, w.Body.String())
+	const hidden = "private@example.test"
+	for _, email := range []string{"bukan-email-guru.example.test", "ok@example.test," + hidden} {
+		for _, c := range []accessCall{
+			{method: http.MethodPost, path: "invitations", unit: testUnit, body: `{"staffId":"` + testStaff + `","email":"` + email + `","roles":["teller"]}`},
+			{method: http.MethodPost, path: "accounts/" + testAccount + "/reset-sign-in", unit: testUnit, body: `{"newEmail":"` + email + `"}`},
+			{method: http.MethodPost, path: "console/board-invitations", body: `{"foundationId":"` + testFoundation + `","email":"` + email + `"}`},
+		} {
+			c.module, c.headers = auth.Name, idem
+			w := c.do(t, h, subjectFor(c))
+			body := w.Body.String()
+			if w.Code != http.StatusUnprocessableEntity || strings.Contains(body, email) || strings.Contains(body, hidden) {
+				t.Errorf("%s with %q: got %d with body %s; want 422 without the address", c.path, email, w.Code, body)
+			}
+		}
 	}
 }
 
