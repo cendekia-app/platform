@@ -9,7 +9,7 @@ import { PeriodPicker } from "./period-picker";
 
 /**
  * Dashboard header: the greeting with today's date beside it, the period every figure on the page follows, and up to
- * two actions (`children`) on the right, all in the slim page bar. No banner (Fariz, 7 Dec 2026).
+ * two actions (`children`) on the right, all in the slim page bar. No banner.
  */
 export function DashboardHeader({
   person,

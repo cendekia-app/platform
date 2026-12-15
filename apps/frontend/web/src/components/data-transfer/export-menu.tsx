@@ -19,7 +19,7 @@ import { downloadTable, type ExportTable } from "~/lib/spreadsheet";
 export type ExportKind = "data" | "document";
 type Format = { key: "csv" | "xlsx" | "pdf" | "doc"; label: string; ext: string };
 
-/** Fariz, 9 Dec 2026: data always exports as CSV, Excel or PDF; a document as Word or PDF. */
+/** Data exports support CSV, Excel, and PDF. Document exports support Word and PDF. */
 const FORMATS: Record<ExportKind, readonly Format[]> = {
   data: [
     { key: "csv", label: "CSV", ext: ".csv" },

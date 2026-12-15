@@ -19,7 +19,7 @@ export function PillBars({ rows, max = 100 }: { rows: PillRow[]; max?: number })
               className={cn(
                 "flex h-full w-(--w) min-w-28 items-center gap-2 rounded-full pr-3 pl-1.5",
                 i === 0
-                  ? "bg-primary-layered text-white shadow-primary"
+                  ? "bg-primary-layered text-primary-foreground shadow-primary"
                   : "bg-primary-soft text-primary-ink",
               )}
               style={{ "--w": `${(r.value / max) * 100}%` } as CSSProperties}

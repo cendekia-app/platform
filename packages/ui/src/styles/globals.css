@@ -287,6 +287,9 @@
 
   --primary: #2453e6;
   --primary-foreground: #ffffff;
+  /* The primary button's gradient stops; the lighter stop keeps white text at 4.5:1 or more. */
+  --primary-top: color-mix(in oklab, var(--primary) 90%, white);
+  --primary-bottom: var(--primary);
   --primary-soft: #eef2fe;
   --primary-ink: #1d44bf;
 
@@ -386,7 +389,10 @@
   --ink: #26262c;
   --ink-foreground: #ffffff;
 
-  --primary: #5b82f5;
+  --primary: #3a68f2;
+  /* Dark primary has no headroom above 4.5:1, so its gradient darkens toward the bottom instead. */
+  --primary-top: var(--primary);
+  --primary-bottom: color-mix(in oklab, var(--primary) 86%, black);
   --primary-foreground: #ffffff;
   --primary-soft: #18223f;
   --primary-ink: #a9beff;
@@ -545,13 +551,9 @@
   transition-timing-function: var(--ease-out-quint);
   transition-duration: var(--duration-fast);
 }
-/* The primary button's surface: brand blue lit from the top edge. */
+/* The primary button's surface: brand blue lit from the top edge, its stops set per theme for text contrast. */
 @utility bg-primary-layered {
-  background-image: linear-gradient(
-    180deg,
-    color-mix(in oklab, var(--primary) 84%, white) 0%,
-    var(--primary) 100%
-  );
+  background-image: linear-gradient(180deg, var(--primary-top) 0%, var(--primary-bottom) 100%);
 }
 /* Skeleton fill: a lighter band that `animate-shimmer` sweeps across; under reduced motion it rests as a flat tint. */
 @utility bg-shimmer {
@@ -628,18 +630,6 @@
 }
 
 /* ---- Dashboards and charts (ported from the prototype) ---- */
-/* KPI tile: brand-blue gradient square with a top light and a white glyph; the only coloured tile on a dashboard. */
-@utility bg-kpi-tile {
-  background-image: linear-gradient(
-    180deg,
-    color-mix(in oklab, var(--primary) 70%, white) 0%,
-    var(--primary) 100%
-  );
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.35),
-    0 0 0 1px color-mix(in oklab, var(--primary) 80%, black),
-    0 6px 14px -6px color-mix(in oklab, var(--primary) 70%, transparent);
-}
 /* A hairline drawn inside the box, for popovers and avatars that sit on any surface. */
 @utility ring-hairline {
   box-shadow: inset 0 0 0 1px var(--border);

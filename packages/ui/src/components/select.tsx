@@ -7,6 +7,7 @@ import { useFieldControl } from "./field";
 
 /** One choice in a Select; `hint` is a quiet note on the right, such as a count. */
 export type SelectOption = {
+  /** Never empty: Radix Select reserves "" for no selection, so show "none" through the placeholder instead. */
   value: string;
   label: ReactNode;
   hint?: ReactNode;
@@ -108,15 +109,15 @@ export function Select({
           position="popper"
           sideOffset={6}
           collisionPadding={8}
-          className="z-50 max-h-[min(18rem,var(--radix-select-content-available-height))] max-w-(--radix-select-content-available-width) min-w-[min(var(--radix-select-trigger-width),var(--radix-select-content-available-width))] origin-(--radix-select-content-transform-origin) overflow-hidden rounded-md bg-popover p-1 text-popover-foreground shadow-pop ease-out-quint data-[state=closed]:animate-out data-[state=closed]:duration-100 data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:duration-200 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
+          className="z-50 max-h-[min(18rem,var(--radix-select-content-available-height))] max-w-(--radix-select-content-available-width) min-w-[min(var(--radix-select-trigger-width),var(--radix-select-content-available-width))] origin-(--radix-select-content-transform-origin) overflow-hidden rounded-md bg-popover text-popover-foreground shadow-pop ease-out-quint data-[state=closed]:animate-out data-[state=closed]:duration-100 data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:duration-200 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
         >
-          <SelectPrimitive.Viewport>
+          <SelectPrimitive.Viewport className="p-1">
             {options.map((option) => (
               <SelectPrimitive.Item
                 key={option.value}
                 value={option.value}
                 disabled={option.disabled}
-                className="flex h-11 cursor-default items-center gap-2 rounded-sm px-2 text-sm text-foreground outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-muted data-[state=checked]:font-semibold pointer-fine:h-9"
+                className="flex h-11 cursor-default scroll-my-1 items-center gap-2 rounded-sm px-2 text-sm text-foreground outline-none select-none focus-visible:shadow-focus data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-muted data-[state=checked]:font-semibold pointer-fine:h-9"
               >
                 <span className="min-w-0 flex-1 truncate">
                   <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>

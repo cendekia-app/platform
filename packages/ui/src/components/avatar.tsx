@@ -58,7 +58,7 @@ const orgSizes = {
 
 /**
  * Foundation or institution mark until the school uploads its own logo: a raised white tile with a neutral outline
- * glyph (a library building for a foundation, a cap for a school), never a two-letter monogram (Fariz, 7 Dec 2026).
+ * glyph: a library building for a foundation or a cap for a school. The fallback uses the glyph in place of initials.
  * Decorative: the name is always written beside it.
  */
 export function OrgAvatar({

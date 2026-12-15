@@ -29,7 +29,7 @@ export function Toolbar({
   className?: string;
 }) {
   // The tools that narrow the list sit on the right, every control 36 px. Below @lg the search box fills a row of its
-  // own; filters and actions always wrap rather than push the card wider (Fariz, 11 Dec 2026: no toolbar overflow).
+  // own; filters and actions wrap to keep the card within its available width.
   return (
     <div className={cn("@container", inset && "px-4 pb-3 first:pt-4", className)}>
       <div className="flex flex-col gap-2 @3xl:flex-row @3xl:flex-wrap @3xl:items-center">

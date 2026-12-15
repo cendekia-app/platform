@@ -7,11 +7,12 @@ const SIZE = {
   xl: { num: "text-3xl tracking-display", rp: "text-lg" },
 } as const;
 
-const COMPACT_FROM = 1_000_000;
+/** Below this there is no unit to shorten to, so the amount shows in full. */
+const COMPACT_FROM = 1_000;
 
 /**
- * Rupiah figure: a smaller "Rp", tabular digits. `compact` shortens amounts from 1 jt up ("Rp 186,9 jt") for tiles and
- * headlines; the full amount stays in the tooltip and is what screen readers hear. Leave it off wherever the amount is
+ * Rupiah figure: a smaller "Rp", tabular digits. `compact` shortens amounts from 1 rb up ("Rp 750 rb", "Rp 186,9 jt") for
+ * tiles and headlines, as `formatRupiahCompact` does; the full amount stays in the tooltip and is what screen readers hear. Leave it off wherever the amount is
  * checked or reconciled.
  */
 export function Money({

@@ -17,7 +17,7 @@ let firstPage = true;
 /**
  * Page frame: the page spans the surface edge to edge (no max width, no inset card); the shell pads it. Blocks keep their natural height;
  * a `fill` block (a board, a calendar) takes the rest. Tips, help and offers sit in the gaps beside the feature they
- * speak about, never as a closing full-width row (Fariz, 10 Dec 2026).
+ * speak about, never as a closing full-width row.
  */
 export function Page({ children, className }: { children: ReactNode; className?: string }) {
   // Pages start hidden only when the engine can reveal them, and never for people who ask for reduced motion.
@@ -60,10 +60,10 @@ export function Block({
 
 /**
  * Page bar: a slim full-bleed row under the site header, never a hero title. The title is 20 to 24px so it holds its own
- * against the 36px controls beside it (Fariz, 10 Dec 2026), its facts sit beside
- * it as chips, and the page's own actions sit on the right. `children` (tabs, a switch) get a second row. There is no
+ * against the 36px controls beside it. Facts appear as chips beside the title, and page actions sit on the right.
+ * `children` (tabs, a switch) get a second row. There is no
  * lead sentence: a page explains itself through its components. A role that only reads gets the same page without
- * write actions and no label (Fariz, 9 Dec 2026), so the page passes only the actions the role may take.
+ * write actions and no label, so the page passes only the actions the role may take.
  */
 export function PageHeader({
   title,
@@ -97,7 +97,7 @@ export function PageHeader({
   );
 }
 
-/** Meta line: each fact its own quiet chip, never "a · b · c" (Fariz, 9 Dec 2026). Strings with " · " split into chips. */
+/** Each fact gets its own quiet chip. Strings separated by " · " split into individual chips. */
 function Meta({ items }: { items: ReactNode[] }) {
   const flat = items.flatMap((item) =>
     typeof item === "string" ? item.split(" · ").filter(Boolean) : [item],
@@ -116,7 +116,7 @@ function Meta({ items }: { items: ReactNode[] }) {
 }
 
 /**
- * What a chip beside the title may say (Fariz, 10 Dec 2026): when the data was last refreshed, the period it covers,
+ * A chip beside the title may show when the data was last refreshed, the period it covers,
  * a deadline, or a rule the page does not show elsewhere. Counts and names the page already shows never go here.
  */
 export const updatedAt = (time: string) => m.page_updated_at({ time });

@@ -93,8 +93,8 @@ export type FoundationOverview = {
 };
 
 /**
- * The dashboards' repository port (spec 0031 BR-003). Each read resolves to null while its source cannot deliver the
- * figures yet: the API has no dashboard endpoints, so only the demo adapter fills these (Fariz, 14 Dec 2026).
+ * Dashboard repository port (Spec 0031 BR-003). A read resolves to null when its source has no figures.
+ * The demo adapter serves synthetic data. The API adapter returns null until dashboard endpoints are available.
  */
 export interface DashboardRepository {
   /** The unit's overview; `unitId` null reads the active unit. */

@@ -50,8 +50,8 @@ function CustomRange({
 }
 
 /**
- * Period for a dashboard (Fariz, 9 Dec 2026: figures are never fixed to one range). One compact button on every screen
- * size; the panel lists the presets, a custom range, and whether to compare with the period before.
+ * Dashboard period selector. A compact button on every screen size opens the presets, a custom range, and an option
+ * to compare with the previous period.
  */
 export function PeriodPicker({ today }: { today: string }) {
   const period = usePeriod();
@@ -73,7 +73,7 @@ export function PeriodPicker({ today }: { today: string }) {
           <ChevronDownIcon className="-mr-1 text-faint-foreground" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-80 max-w-screen p-1.5">
+      <PopoverContent className="max-h-(--radix-popover-content-available-height) w-80 max-w-screen overflow-y-auto overscroll-contain p-1.5">
         <ul aria-label={m.period_title()} className="flex flex-col">
           {PERIODS.map((p) => {
             const on = custom ? p.key === "custom" : period.key === p.key;

@@ -1,6 +1,7 @@
+import { m } from "@cendekia/i18n/messages";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { useState } from "react";
-import { describe, expect, it } from "vitest";
+import { type ComponentProps, useState } from "react";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
 
 import { Field } from "./field";
 import { NumberInput } from "./number-input";
@@ -21,6 +22,23 @@ function Copies({
     <Field label="Jumlah salinan" hint="Paling banyak 5">
       <NumberInput value={value} onValueChange={setValue} min={min} max={max} readOnly={readOnly} />
     </Field>
+  );
+}
+
+function Booking({ onSubmit }: { onSubmit: () => void }) {
+  const [value, setValue] = useState(2);
+  return (
+    <form
+      aria-label="Pesan kursi"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSubmit();
+      }}
+    >
+      <Field label="Kursi">
+        <NumberInput value={value} onValueChange={setValue} min={1} max={10} name="seats" />
+      </Field>
+    </form>
   );
 }
 
@@ -91,6 +109,31 @@ function OutsideForm() {
         <NumberInput form="order" name="copies" value={value} onValueChange={setValue} />
       </Field>
     </>
+  );
+}
+
+function Seats(rules: { min?: number; max?: number; readOnly?: boolean }) {
+  const [value, setValue] = useState(10);
+  return (
+    <Field label="Jumlah kursi">
+      <NumberInput
+        name="seats"
+        value={value}
+        onValueChange={setValue}
+        min={rules.min ?? 10}
+        max={rules.max ?? 20}
+        readOnly={rules.readOnly}
+      />
+    </Field>
+  );
+}
+
+function Unfilled({ min }: { min: number }) {
+  const [value, setValue] = useState(10);
+  return (
+    <Field label="Jumlah kursi">
+      <NumberInput value={value} onValueChange={setValue} min={min} max={20} />
+    </Field>
   );
 }
 
@@ -240,5 +283,100 @@ describe("NumberInput", () => {
     expect(input).toHaveValue("3");
     expect(screen.getByRole("button", { name: "Tambah" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Kurangi" })).toBeDisabled();
+  });
+
+  it("takes min and max as its only rules, without text constraints that would judge the draft", () => {
+    expectTypeOf<ComponentProps<typeof NumberInput>>().not.toHaveProperty("pattern");
+    expectTypeOf<ComponentProps<typeof NumberInput>>().not.toHaveProperty("minLength");
+    expectTypeOf<ComponentProps<typeof NumberInput>>().not.toHaveProperty("maxLength");
+  });
+
+  it("blocks a validating submit while the shown draft is outside the limits, and clears once it is committed", () => {
+    let submitted = 0;
+    render(<Booking onSubmit={() => (submitted += 1)} />);
+    const input = screen.getByRole("spinbutton", { name: "Kursi" });
+    const form = screen.getByRole<HTMLFormElement>("form", { name: "Pesan kursi" });
+
+    fireEvent.change(input, { target: { value: "25" } });
+    expect(input).toBeInvalid();
+    expect((input as HTMLInputElement).validationMessage).toBe(
+      m.number_between({ min: 1, max: 10 }),
+    );
+    form.requestSubmit();
+    expect(submitted).toBe(0);
+
+    fireEvent.blur(input);
+    expect(input).toHaveValue("10");
+    expect(input).toBeValid();
+    form.requestSubmit();
+    expect(submitted).toBe(1);
+  });
+
+  it.each([
+    ["the lowest count is lowered", "5", { min: 1 }, "5"],
+    ["the highest count is lowered", "15", { max: 12 }, "12"],
+    ["the field becomes read-only", "5", { readOnly: true }, "10"],
+  ])(
+    "settles a typed draft when %s, so the shown and sent counts match",
+    (_, draft, change, settled) => {
+      const { rerender, container } = render(<Seats />);
+      const input = screen.getByRole("spinbutton", { name: "Jumlah kursi" });
+      fireEvent.change(input, { target: { value: draft } });
+      rerender(<Seats {...change} />);
+      expect(input).toHaveValue(settled);
+      expect(container.querySelector('input[name="seats"]')).toHaveValue(settled);
+      expect(input).toBeValid();
+    },
+  );
+
+  it("blocks a validating submit when new limits leave the committed count outside them", () => {
+    const { rerender } = render(<Seats />);
+    const input = screen.getByRole("spinbutton", { name: "Jumlah kursi" });
+    fireEvent.change(input, { target: { value: "15" } });
+    fireEvent.blur(input);
+    expect(input).toBeValid();
+    rerender(<Seats max={12} />);
+    expect(input).toHaveValue("15");
+    expect(input).toBeInvalid();
+    expect((input as HTMLInputElement).validationMessage).toBe(
+      m.number_between({ min: 10, max: 12 }),
+    );
+  });
+
+  it("stays valid when it steps to a negative count inside negative limits", () => {
+    render(<Copies initial={0} min={-10} max={0} />);
+    const input = screen.getByRole("spinbutton", { name: "Jumlah salinan" });
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(input).toHaveValue("-1");
+    expect(input).toBeValid();
+  });
+
+  it("discards an empty draft when its limits change, and shows the count again", () => {
+    const { rerender } = render(<Unfilled min={10} />);
+    const input = screen.getByRole("spinbutton", { name: "Jumlah kursi" });
+    fireEvent.change(input, { target: { value: "" } });
+    expect(input).toHaveValue("");
+    rerender(<Unfilled min={1} />);
+    expect(input).toHaveValue("10");
+    expect(input).toBeValid();
+  });
+
+  it("keeps its own edit handlers when the caller passes its own", () => {
+    const onKeyDown = vi.fn<() => void>();
+    function Counted() {
+      const [value, setValue] = useState(3);
+      return (
+        <Field label="Salinan">
+          <NumberInput value={value} onValueChange={setValue} onKeyDown={onKeyDown} />
+        </Field>
+      );
+    }
+    render(<Counted />);
+    const input = screen.getByRole("spinbutton", { name: "Salinan" });
+    fireEvent.keyDown(input, { key: "ArrowUp" });
+    expect(onKeyDown).toHaveBeenCalled();
+    expect(input).toHaveValue("4");
+    fireEvent.change(input, { target: { value: "7" } });
+    expect(input).toHaveValue("7");
   });
 });
