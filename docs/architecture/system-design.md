@@ -629,7 +629,7 @@ flowchart TB
         U2[Console staff browsers]
     end
     subgraph CF[Cloudflare]
-        P1[app.cendekia.app: web static assets]
+        P1[cendekia.app: web app, static assets]
         P2[console.cendekia.app: console, behind Access]
         API[api.cendekia.app: api, Cloud Run domain mapping]
         WAF[WAF, Turnstile, DNS]
@@ -670,8 +670,9 @@ flowchart TB
     GH --> DEV
 ```
 
-Browsers call the API at `api.cendekia.app` from `https://app.cendekia.app` and `https://console.cendekia.app`, the
-origins the api allows through `CORS_ORIGINS`.
+The web app is served at the apex `cendekia.app` (signed-in users work there; there is no `app.` subdomain). Browsers
+call the API at `api.cendekia.app` from `https://cendekia.app` and `https://console.cendekia.app`, the origins the api
+allows through `CORS_ORIGINS`.
 
 The deploy path: a merge to `main` builds one image, deploys it to staging, runs migrations as a job, and waits for a
 manual run by an approver before production (spec 0002).
