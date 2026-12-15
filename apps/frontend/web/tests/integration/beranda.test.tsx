@@ -27,6 +27,8 @@ const sdWithout = (module: string): TenantScenario => ({
 const sdOf = (store: ReturnType<typeof createDemoStore>) =>
   store.read().units.find((u) => u.key === "sd")!.id;
 
+const cardOf = (title: string) => screen.getByText(title).closest("[class*='col-span']");
+
 describe("Beranda", () => {
   it("shows the principal's overview for a unit, with a block from every bought module", async () => {
     const store = createDemoStore(bina);
@@ -52,7 +54,6 @@ describe("Beranda", () => {
     const store = createDemoStore(sdWithout("grading"));
     renderApp(`/?unit=${sdOf(store)}`, createDemoRepositories(store));
 
-    const cardOf = (title: string) => screen.getByText(title).closest("[class*='col-span']");
     await screen.findByText(m.dashboard_waiting_decision());
     const heat = cardOf(m.dashboard_attendance_by_rombel());
     const money = cardOf(m.dashboard_school_money());
