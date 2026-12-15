@@ -35,6 +35,12 @@ staging.
 - Evidence: the web app keeps the active unit in the URL (`?unit=`), so a shared link opens the same unit.
 - Assumption: every Pilot unit has an NPSN, and the MI and MTs also have an NSM. If wrong: a unit is still created
   with whichever number it has (BR-003).
+- Exemption: until ST-03.1 adds the `nsm` column and the NPSN-or-NSM check, the console seed path (`job seed`) skips
+  the NPSN-or-NSM rule, because demo units carry no real school numbers (0031 BR-001). From ST-03.1, FR-004 applies to
+  every unit, the seed included (AC-002), and the seed supplies synthetic NPSNs that pass the format but belong to no
+  real school. The ST-03.1 migration validates the check over existing rows and the seed never updates a unit it
+  already created, so dev and staging databases seeded before ST-03.1 are reset and reseeded before it runs;
+  production holds no seeded units.
 - Assumption: Pilot documents are signed by the principal and, for money documents, the treasurer. If wrong: a new
   position value is added to the enum without a contract break (clients treat unknown values as "other").
 

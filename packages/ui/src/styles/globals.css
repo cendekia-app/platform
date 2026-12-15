@@ -143,6 +143,7 @@
   --color-brand-to: var(--brand-gradient-to);
 
   /* Radius: 8 controls, 12 menus and rows, 16 cards, 20 dialogs and the page panel, full for chips. */
+  --radius-chip: 0.3125rem;
   --radius-xs: 0.375rem;
   --radius-sm: 0.5rem;
   --radius-md: 0.75rem;
@@ -254,6 +255,9 @@
 
   --primary: #2453e6;
   --primary-foreground: #ffffff;
+  /* The primary button's gradient stops; the lighter stop keeps white text at 4.5:1 or more. */
+  --primary-top: color-mix(in oklab, var(--primary) 90%, white);
+  --primary-bottom: var(--primary);
   --primary-soft: #eef2fe;
   --primary-ink: #1d44bf;
 
@@ -353,7 +357,10 @@
   --ink: #26262c;
   --ink-foreground: #ffffff;
 
-  --primary: #5b82f5;
+  --primary: #3a68f2;
+  /* Dark primary has no headroom above 4.5:1, so its gradient darkens toward the bottom instead. */
+  --primary-top: var(--primary);
+  --primary-bottom: color-mix(in oklab, var(--primary) 86%, black);
   --primary-foreground: #ffffff;
   --primary-soft: #18223f;
   --primary-ink: #a9beff;
@@ -512,16 +519,80 @@
   transition-timing-function: var(--ease-out-quint);
   transition-duration: var(--duration-fast);
 }
-/* The primary button's surface: brand blue lit from the top edge. */
+/* The primary button's surface: brand blue lit from the top edge, its stops set per theme for text contrast. */
 @utility bg-primary-layered {
-  background-image: linear-gradient(
-    180deg,
-    color-mix(in oklab, var(--primary) 84%, white) 0%,
-    var(--primary) 100%
-  );
+  background-image: linear-gradient(180deg, var(--primary-top) 0%, var(--primary-bottom) 100%);
 }
 /* Skeleton fill: a lighter band that `animate-shimmer` sweeps across; under reduced motion it rests as a flat tint. */
 @utility bg-shimmer {
   background-image: linear-gradient(90deg, var(--muted) 25%, var(--subtle) 37%, var(--muted) 63%);
   background-size: 400% 100%;
+}
+/* The status code on a status screen, set large in place of an icon: display weight, tight tracking, tabular, and
+   scaled with the viewport so a phone and a wide screen both read it first. */
+@utility text-status-code {
+  font-size: clamp(4.5rem, 3rem + 8vw, 7.5rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+  color: var(--foreground);
+}
+
+/* The assistant entry (ported from the prototype): a hairline of the Cendekia gradient (navy, brand blue, light blue,
+   teal) around a card-coloured pill. The ring drifts slowly on hover; no glow. */
+@utility ai-ring {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--card), var(--card)) padding-box,
+    linear-gradient(110deg, var(--ai-1), var(--ai-2) 35%, var(--ai-3) 65%, var(--ai-4), var(--ai-1))
+      border-box;
+  background-size:
+    100% 100%,
+    220% 100%;
+  background-position:
+    0 0,
+    0% 0;
+  transition:
+    background-position 1.2s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.2s;
+  &:hover {
+    background-position:
+      0 0,
+      100% 0;
+  }
+}
+/* The assistant's round mark: the Cendekia gradient with a soft top light. */
+@utility bg-ai-orb {
+  background-image:
+    radial-gradient(120% 90% at 30% 0%, rgb(255 255 255 / 0.28), transparent 60%),
+    linear-gradient(140deg, var(--ai-1), var(--ai-2) 55%, var(--ai-4));
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18);
+}
+/* A sparkle filled with the same gradient (the <linearGradient id="ai-spark"> lives in the site header). */
+@utility ai-spark {
+  & path {
+    fill: url(#ai-spark);
+  }
+}
+:root {
+  --ai-1: #17255c;
+  --ai-2: #2453e6;
+  --ai-3: #6d9bff;
+  --ai-4: #13a39e;
+}
+.dark {
+  --ai-1: #6d90f7;
+  --ai-2: #8fb0ff;
+  --ai-3: #c9d5ff;
+  --ai-4: #2cc2bc;
+}
+@utility stop-ai-1 {
+  stop-color: var(--ai-1);
+}
+@utility stop-ai-2 {
+  stop-color: var(--ai-2);
+}
+@utility stop-ai-4 {
+  stop-color: var(--ai-4);
 }

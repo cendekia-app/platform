@@ -1,14 +1,24 @@
 import { m } from "@cendekia/i18n/messages";
-import { Link } from "@tanstack/react-router";
+import { Button } from "@cendekia/ui/components/button";
+import { ArrowLeftIcon } from "@phosphor-icons/react";
+import { useRouter } from "@tanstack/react-router";
 
-/** An address that matches no screen, with the way back home. */
+import { HomeButton } from "./home-button";
+import { StatusScreen } from "./status-screen";
+
+/**
+ * 404: an address that matches no screen, a flow not released for the unit, or another unit's record, so a record's
+ * existence is never revealed (spec 0031 FR-006).
+ */
 export function NotFoundScreen() {
+  const router = useRouter();
   return (
-    <div className="flex flex-col items-start gap-3">
-      <p>{m.not_found()}</p>
-      <Link to="/" className="text-sm font-medium underline underline-offset-4">
-        {m.nav_home()}
-      </Link>
-    </div>
+    <StatusScreen code="404" title={m.not_found()} description={m.status_not_found_description()}>
+      <Button onClick={() => router.history.back()}>
+        <ArrowLeftIcon aria-hidden />
+        {m.status_back()}
+      </Button>
+      <HomeButton />
+    </StatusScreen>
   );
 }
