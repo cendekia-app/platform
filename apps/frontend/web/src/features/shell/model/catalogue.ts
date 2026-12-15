@@ -1180,7 +1180,7 @@ export const sections: readonly Section[] = [
         icon: ClockIcon,
         route: "/teller-desk/mine",
         permission: "finance.custody",
-        lenses: ["kelola"],
+        lenses: ["kelola", "kelas"],
         place: { system: "savings", group: "reports" },
       },
       {
@@ -1189,7 +1189,7 @@ export const sections: readonly Section[] = [
         icon: ArrowsLeftRightIcon,
         route: "/teller-desk/handover",
         permission: "finance.handover",
-        lenses: ["kelola"],
+        lenses: ["kelola", "kelas"],
         place: { system: "savings", group: "cash" },
       },
     ],
