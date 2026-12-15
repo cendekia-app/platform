@@ -16,16 +16,26 @@ import { FoundationDashboard, INSTITUTIONS_ROUTE } from "./foundation-dashboard"
 import { OverviewState } from "./overview-state";
 import { PrincipalDashboard } from "./principal-dashboard";
 
-/** The principal's Ringkasan for the unit in view. */
-export function SchoolHome({ person, isOn }: { person: string | null; isOn: IsOn }) {
+/** The Ringkasan for the unit in view; show the approvals shortcut only if its page is listed. */
+export function SchoolHome({
+  person,
+  isOn,
+  approvalsRoute,
+}: {
+  person: string | null;
+  isOn: IsOn;
+  approvalsRoute: string | null;
+}) {
   const overview = useSchoolOverview();
   return (
     <Page>
       <DashboardHeader person={person} showAttendancePeriod={isOn(SCHOOL_BLOCKS.attendance)}>
-        <RouteLink route="/approvals" className={buttonVariants({ variant: "primary" })}>
-          <CheckBadgeIcon />
-          {m.nav_approvals()}
-        </RouteLink>
+        {approvalsRoute && (
+          <RouteLink route={approvalsRoute} className={buttonVariants({ variant: "primary" })}>
+            <CheckBadgeIcon />
+            {m.nav_approvals()}
+          </RouteLink>
+        )}
       </DashboardHeader>
       <OverviewState query={overview}>
         {(data) => <PrincipalDashboard overview={data} isOn={isOn} />}

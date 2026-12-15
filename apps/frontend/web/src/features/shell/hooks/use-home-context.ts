@@ -13,10 +13,11 @@ const OVERVIEW_ROLES: ReadonlySet<RoleKey> = new Set([
 
 /**
  * What Beranda needs from the shell: whose page it is, whether it shows the foundation tier, whether the person leads
- * (and so gets the overview), and the entitlement check its blocks pass through. Null until the scope loads.
+ * (and so gets the overview), the listed approvals destination, and the entitlement check its blocks pass through.
+ * Null until the scope loads.
  */
 export function useHomeContext() {
-  const { workspace, scope, context } = useShell();
+  const { workspace, scope, context, home } = useShell();
   const entitlements = context?.entitlements;
   const isOn = useCallback(
     (ref: { module: string; part?: string }) => !!entitlements && isEntitled(entitlements, ref),
@@ -28,7 +29,10 @@ export function useHomeContext() {
       person: workspace.person,
       foundationTier: scope.kind === "foundation",
       leads: context.access.roles.some((r) => OVERVIEW_ROLES.has(r)),
+      approvalsRoute:
+        home.flatMap((group) => group.items).find((item) => item.route === "/approvals")?.route ??
+        null,
       isOn,
     };
-  }, [workspace, scope, context, isOn]);
+  }, [workspace, scope, context, home, isOn]);
 }

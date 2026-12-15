@@ -22,5 +22,5 @@ function Home() {
   const home = useHomeContext();
   if (!home?.leads) return <Welcome />;
   if (home.foundationTier) return <FoundationHome person={home.person} />;
-  return <SchoolHome person={home.person} isOn={home.isOn} />;
+  return <SchoolHome person={home.person} isOn={home.isOn} approvalsRoute={home.approvalsRoute} />;
 }
