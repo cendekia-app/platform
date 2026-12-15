@@ -60,6 +60,7 @@ func TestPrivacyContracts(t *testing.T) {
 		{"operator", "POST", "privacy/consent-decisions", "privacy.consent.record", decision},
 		{"operator", "GET", "privacy/data-subject-requests?status=received", "privacy.request.read", ""},
 		{"operator", "POST", "privacy/data-subject-requests", "privacy.request.create", dsr},
+		{"operator", "POST", "privacy/data-subject-requests", "privacy.request.create", withField(dsr, `"description":"Minta salinan data nilai"`)},
 		{"operator", "GET", "privacy/data-subject-requests/" + unit, "privacy.request.read", ""},
 		{"operator", "POST", "privacy/data-subject-requests/" + unit + "/start", "privacy.request.update", ""},
 		{"operator", "POST", "privacy/data-subject-requests/" + unit + "/complete", "privacy.request.update", note},
@@ -70,6 +71,7 @@ func TestPrivacyContracts(t *testing.T) {
 		{"console", "POST", "privacy/console/consent-purposes/" + unit + "/deactivate", "privacy.purpose.manage", ""},
 		{"console", "GET", "privacy/console/incidents?status=open", "privacy.incident.manage", ""},
 		{"console", "POST", "privacy/console/incidents", "privacy.incident.manage", incident},
+		{"console", "POST", "privacy/console/incidents", "privacy.incident.manage", withField(incident, `"publicNoticeRequired":false,"affectedSubjectCount":0`)},
 		{"console", "PATCH", "privacy/console/incidents/" + unit, "privacy.incident.manage", `{"status":"contained"}`},
 		{"console", "PATCH", "privacy/console/incidents/" + unit, "privacy.incident.manage", `{"publicNoticeRequired":false,"affectedSubjectCount":0}`},
 		{"console", "POST", "privacy/console/incidents/" + unit + "/notices", "privacy.incident.manage", `{"recipient":"public"}`},
@@ -107,6 +109,12 @@ func TestPrivacyScopesAndValidation(t *testing.T) {
 		{"operator", "POST", "privacy/data-subject-requests/" + unit + "/refuse", `{"note":"x"}`, unit, http.StatusUnprocessableEntity},
 		{"console", "POST", "privacy/console/incidents", strings.Replace(incident, `["`+unit+`"]`, `[]`, 1), "", http.StatusUnprocessableEntity},
 		{"console", "POST", "privacy/console/incidents", strings.Replace(incident, unit, "nope", 1), "", http.StatusUnprocessableEntity},
+		{"operator", "POST", "privacy/consent-decisions", withField(decision, `"uploadId":null`), unit, http.StatusUnprocessableEntity},
+		{"operator", "POST", "privacy/data-subject-requests", withField(dsr, `"description":null`), unit, http.StatusUnprocessableEntity},
+		{"console", "POST", "privacy/console/incidents", withField(incident, `"processorAwareAt":null`), "", http.StatusUnprocessableEntity},
+		{"console", "POST", "privacy/console/incidents", withField(incident, `"controllerAwareAt":null`), "", http.StatusUnprocessableEntity},
+		{"console", "POST", "privacy/console/incidents", withField(incident, `"publicNoticeRequired":null`), "", http.StatusUnprocessableEntity},
+		{"console", "POST", "privacy/console/incidents", withField(incident, `"affectedSubjectCount":null`), "", http.StatusUnprocessableEntity},
 		{"console", "PATCH", "privacy/console/incidents/" + unit, `{}`, "", http.StatusUnprocessableEntity},
 		{"console", "PATCH", "privacy/console/incidents/" + unit, `{"status":"open"}`, "", http.StatusUnprocessableEntity},
 		{"console", "PATCH", "privacy/console/incidents/" + unit, `{"publicNoticeRequired":null}`, "", http.StatusUnprocessableEntity},
@@ -117,4 +125,9 @@ func TestPrivacyScopesAndValidation(t *testing.T) {
 			t.Errorf("%s %s: %d want %d: %s", tc.method, tc.path, w.Code, tc.status, w.Body)
 		}
 	}
+}
+
+// withField adds one member to a JSON object body.
+func withField(body, member string) string {
+	return strings.TrimSuffix(body, "}") + "," + member + "}"
 }
