@@ -670,6 +670,9 @@ flowchart TB
     GH --> DEV
 ```
 
+Browsers call the API at `api.cendekia.app` from `https://app.cendekia.app` and `https://console.cendekia.app`, the
+origins the api allows through `CORS_ORIGINS`.
+
 The deploy path: a merge to `main` builds one image, deploys it to staging, runs migrations as a job, and waits for a
 manual run by an approver before production (spec 0002).
 
