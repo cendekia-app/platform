@@ -12,12 +12,14 @@ export type SavingsAccountOption = {
 
 export type OfflineDepositIntent = { key: string; form: Pick<DepositForm, "lines"> };
 
+export type OfflineDepositClaim = OfflineDepositIntent & { claimId: string };
+
 export interface OfflineDepositIntents {
   inspect(): "empty" | "queued" | "dispatching" | "blocked" | "unavailable";
   queue(key: string, form: OfflineDepositIntent["form"]): boolean;
   queued(): OfflineDepositIntent | null;
-  claim(): OfflineDepositIntent | null;
-  settle(key: string): boolean;
+  claim(): OfflineDepositClaim | null;
+  settle(receipt: Pick<OfflineDepositClaim, "key" | "claimId">): boolean;
 }
 
 /**

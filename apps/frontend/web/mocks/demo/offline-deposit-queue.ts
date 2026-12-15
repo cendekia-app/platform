@@ -1,7 +1,10 @@
 import { z } from "zod";
 
 import { type DepositForm, depositFormSchema } from "~/features/savings/model/deposit";
-import type { OfflineDepositIntent } from "~/features/savings/model/savings-repository";
+import type {
+  OfflineDepositClaim,
+  OfflineDepositIntent,
+} from "~/features/savings/model/savings-repository";
 
 const scopeSchema = z.strictObject({
   scenario: z.string().min(1),
@@ -9,13 +12,17 @@ const scopeSchema = z.strictObject({
   unit: z.string().min(1),
 });
 
-const entrySchema = z.strictObject({
+const entryFields = {
   scope: scopeSchema,
   key: z.uuid(),
   form: z.strictObject({ lines: depositFormSchema.shape.lines }),
-  phase: z.enum(["queued", "dispatching"]),
   savedAt: z.int().nonnegative(),
-});
+};
+const entrySchema = z.discriminatedUnion("phase", [
+  z.strictObject({ ...entryFields, phase: z.literal("queued") }),
+  // An old dispatch marker without a receipt stays blocked from replay or settlement.
+  z.strictObject({ ...entryFields, phase: z.literal("dispatching"), claimId: z.uuid().optional() }),
+]);
 
 // Bound the prototype to a short-lived tab intent, not a persisted ledger or mutation cache.
 const maxAgeMs = 60 * 60 * 1000;
@@ -133,24 +140,27 @@ export function createDemoOfflineDepositQueue({
     return entry ? intentOf(entry) : null;
   };
 
-  const claim = (): OfflineDepositIntent | null => {
+  const claim = (): OfflineDepositClaim | null => {
     const entry = readEligibleQueued();
     if (!entry) return null;
     try {
-      storage.setItem(entryKey, JSON.stringify({ ...entry, phase: "dispatching" }));
-      return intentOf(entry);
+      const claimId = crypto.randomUUID();
+      storage.setItem(entryKey, JSON.stringify({ ...entry, phase: "dispatching", claimId }));
+      return { ...intentOf(entry), claimId };
     } catch {
       return null;
     }
   };
 
-  const settle = (key: string): boolean => {
-    // Freshness/accounts gate sending, not cleanup of an already acknowledged key in this scope.
+  const settle = ({ key, claimId }: Pick<OfflineDepositClaim, "key" | "claimId">): boolean => {
+    // Freshness/accounts gate sending, not cleanup of a specific acknowledged claim in this scope.
     const result = readScoped();
     if (
       result.state !== "entry" ||
       result.entry.phase !== "dispatching" ||
-      key !== result.entry.key
+      key !== result.entry.key ||
+      !result.entry.claimId ||
+      claimId !== result.entry.claimId
     )
       return false;
     try {
