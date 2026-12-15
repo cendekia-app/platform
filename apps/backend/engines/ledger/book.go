@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
@@ -54,16 +55,22 @@ const lockBudget = 5 * time.Second
 // wait, lock_timeout is set to what is left. It measures elapsed time, not
 // business time, so it reads the monotonic clock and not the Book's value.Clock.
 type locks struct {
-	deadline time.Time
-	prior    string
+	deadline       time.Time
+	prior          string // the caller's lock_timeout
+	priorStatement string // the caller's statement_timeout
 }
+
+// restoreTimeout bounds the restore of the caller's settings once Post is done,
+// so a stalled connection cannot hold the caller after its context is canceled.
+const restoreTimeout = 2 * time.Second
 
 // startLocks remembers the caller's lock_timeout and gives the first wait the
 // whole budget.
 func startLocks(ctx context.Context, tx pgx.Tx) (*locks, error) {
 	l := &locks{deadline: time.Now().Add(lockBudget)}
-	err := tx.QueryRow(ctx, `SELECT current_setting('lock_timeout'), set_config('lock_timeout', $1, true)`,
-		strconv.FormatInt(lockBudget.Milliseconds(), 10)+"ms").Scan(&l.prior, new(string))
+	err := tx.QueryRow(ctx, `SELECT current_setting('lock_timeout'), current_setting('statement_timeout'),
+		set_config('lock_timeout', $1, true)`,
+		strconv.FormatInt(lockBudget.Milliseconds(), 10)+"ms").Scan(&l.prior, &l.priorStatement, new(string))
 	if err != nil {
 		return nil, mapErr("lock budget", err)
 	}
@@ -82,13 +89,33 @@ func (l *locks) next(ctx context.Context, tx pgx.Tx) error {
 	return nil
 }
 
-// done restores the caller's lock_timeout for the rest of its transaction and
-// returns err, or the restore's own error when err is nil. The restore ignores
-// ctx's cancellation (it only sets a local value), so a canceled call still
-// hands the transaction back with the caller's setting. After a failed
-// statement the transaction is aborted and the restore fails too; err wins.
+// last bounds the final write, the journal insert included, by the time left in
+// the budget. lock_timeout applies to each lock wait separately, and an insert
+// can wait on one uncommitted first post of its source ref and then on another,
+// so statement_timeout caps the whole statement as well.
+func (l *locks) last(ctx context.Context, tx pgx.Tx) error {
+	left := time.Until(l.deadline).Milliseconds()
+	if left <= 0 {
+		return ErrBusy
+	}
+	ms := strconv.FormatInt(left, 10) + "ms"
+	if _, err := tx.Exec(ctx, `SELECT set_config('lock_timeout', $1, true), set_config('statement_timeout', $1, true)`, ms); err != nil {
+		return mapErr("lock budget", err)
+	}
+	return nil
+}
+
+// done restores the caller's lock_timeout and statement_timeout for the rest
+// of its transaction and returns err, or the restore's own error when err is
+// nil. The restore ignores ctx's cancellation (it only sets local values), so
+// a canceled call still hands the transaction back with the caller's settings,
+// but it has its own short deadline. After a failed statement the transaction
+// is aborted and the restore fails too; err wins.
 func (l *locks) done(ctx context.Context, tx pgx.Tx, err error) error {
-	_, rerr := tx.Exec(context.WithoutCancel(ctx), `SELECT set_config('lock_timeout', $1, true)`, l.prior)
+	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), restoreTimeout)
+	defer cancel()
+	_, rerr := tx.Exec(rctx, `SELECT set_config('lock_timeout', $1, true), set_config('statement_timeout', $2, true)`,
+		l.prior, l.priorStatement)
 	if err == nil && rerr != nil {
 		return mapErr("lock budget", rerr)
 	}
@@ -188,6 +215,10 @@ func (b *Book) Post(ctx context.Context, tx pgx.Tx, j Journal) (JournalID, error
 	}
 	id, err := b.post(ctx, tx, j, l)
 	if err = l.done(ctx, tx, err); err != nil {
+		// A canceled statement reads as a timeout; the caller's cancellation wins.
+		if errors.Is(err, ErrBusy) && ctx.Err() != nil {
+			return JournalID{}, ctx.Err()
+		}
 		return JournalID{}, err
 	}
 	return id, nil
@@ -222,11 +253,11 @@ func (b *Book) post(ctx context.Context, tx pgx.Tx, j Journal, l *locks) (Journa
 	if err != nil {
 		return JournalID{}, err
 	}
-	// The journal insert can wait on a concurrent first post of the same source ref.
-	if err := l.next(ctx, tx); err != nil {
+	// The journal insert can wait on concurrent first posts of the same source ref.
+	if err := l.last(ctx, tx); err != nil {
 		return JournalID{}, err
 	}
-	return write(ctx, tx, j, after)
+	return write(ctx, tx, j, states, after)
 }
 
 // sharePeriod ensures the unit's period row and reads it FOR SHARE, so a daily
@@ -343,9 +374,9 @@ func lockAccounts(ctx context.Context, tx pgx.Tx, l *locks, ps []Posting) (map[A
 			balance int64
 		)
 		err := tx.QueryRow(ctx, `
-			SELECT id, kind, status, balance FROM ledger_account
+			SELECT id, kind, status, balance, last_posting_id FROM ledger_account
 			WHERE unit_id = tenancy.current_unit() AND id = $1
-			FOR NO KEY UPDATE`, id).Scan(&s.ID, &kind, &status, &balance)
+			FOR NO KEY UPDATE`, id).Scan(&s.ID, &kind, &status, &balance, &s.Last)
 		if errors.Is(err, pgx.ErrNoRows) {
 			continue
 		}
@@ -359,7 +390,7 @@ func lockAccounts(ctx context.Context, tx pgx.Tx, l *locks, ps []Posting) (map[A
 }
 
 // write inserts the journal, its postings and the new balances as one batch.
-func write(ctx context.Context, tx pgx.Tx, j Journal, after []value.Rupiah) (JournalID, error) {
+func write(ctx context.Context, tx pgx.Tx, j Journal, states map[AccountID]accountState, after []value.Rupiah) (JournalID, error) {
 	id := value.NewID()
 	n := len(j.Postings)
 	pids := make([]value.ID, n)
@@ -367,8 +398,10 @@ func write(ctx context.Context, tx pgx.Tx, j Journal, after []value.Rupiah) (Jou
 	accs := make([]AccountID, n)
 	amts := make([]int64, n)
 	bals := make([]int64, n)
+	prevs := make([]pgtype.UUID, n)
 	for i, p := range j.Postings {
 		pids[i], lines[i], accs[i], amts[i], bals[i] = value.NewID(), int32(i+1), p.Account, int64(p.Amount), int64(after[i])
+		prevs[i] = states[p.Account].Last
 	}
 	batch := &pgx.Batch{}
 	batch.Queue(`
@@ -376,11 +409,11 @@ func write(ctx context.Context, tx pgx.Tx, j Journal, after []value.Rupiah) (Jou
 		VALUES ($1, $2, $3, $4, NULLIF($5, ''), $6)`,
 		id, string(j.Source), j.SourceRef, j.On, j.Memo, j.RecordedBy)
 	batch.Queue(`
-		INSERT INTO ledger_posting (id, journal_id, line, account_id, amount, posted_on, balance_after)
-		SELECT u.id, $2, u.line, u.account_id, u.amount, $3, u.balance_after
-		FROM unnest($1::uuid[], $4::smallint[], $5::uuid[], $6::bigint[], $7::bigint[])
-			AS u(id, line, account_id, amount, balance_after)`,
-		pids, id, j.On, lines, accs, amts, bals)
+		INSERT INTO ledger_posting (id, journal_id, line, account_id, amount, posted_on, balance_after, prev_posting_id)
+		SELECT u.id, $2, u.line, u.account_id, u.amount, $3, u.balance_after, u.prev_posting_id
+		FROM unnest($1::uuid[], $4::smallint[], $5::uuid[], $6::bigint[], $7::bigint[], $8::uuid[])
+			AS u(id, line, account_id, amount, balance_after, prev_posting_id)`,
+		pids, id, j.On, lines, accs, amts, bals, prevs)
 	batch.Queue(`
 		UPDATE ledger_account a SET balance = u.balance, last_posting_id = u.posting_id
 		FROM unnest($1::uuid[], $2::bigint[], $3::uuid[]) AS u(id, balance, posting_id)
@@ -567,7 +600,7 @@ func mapErr(op string, err error) error {
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) {
 		switch pg.Code {
-		case "55P03", "40001", "40P01":
+		case "55P03", "57014", "40001", "40P01": // 57014: the budget's statement_timeout
 			return ErrBusy
 		}
 	}

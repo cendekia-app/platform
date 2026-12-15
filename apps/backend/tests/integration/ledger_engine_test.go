@@ -26,6 +26,7 @@ type ledgerDB struct {
 	pool  *pgxpool.Pool
 	owner *pgxpool.Pool
 	book  *ledger.Book
+	clock value.Clock
 	today value.Date
 }
 
@@ -40,7 +41,7 @@ func newLedgerDB(t *testing.T) *ledgerDB {
 	t.Cleanup(pool.Close)
 	now := time.Date(2027, 1, 12, 3, 0, 0, 0, time.UTC) // 10:00 in Jakarta
 	clock := value.FixedClock{T: now}
-	return &ledgerDB{pool: pool, owner: d.Owner, book: ledger.NewBook(pool, clock), today: value.Today(clock)}
+	return &ledgerDB{pool: pool, owner: d.Owner, book: ledger.NewBook(pool, clock), clock: clock, today: value.Today(clock)}
 }
 
 // in runs fn in a transaction scoped to write to unit, committing when fn
@@ -499,6 +500,54 @@ func TestLedgerCommittedJournalTakesNoPostings(t *testing.T) {
 	}
 }
 
+// A direct writer cannot leave a journal that Book would not have written:
+// postings dated off their journal's day, postings that never reached the
+// account balances, or a day no reader can decode.
+func TestLedgerDirectWritesMatchTheEngine(t *testing.T) {
+	t.Parallel()
+	l := newLedgerDB(t)
+	unit := value.NewID()
+	cash, student := accounts(t, l, unit)
+	write := func(day, postingDay string, apply bool) error {
+		return l.in(t, unit, func(ctx context.Context, tx pgx.Tx) error {
+			journal, debit, credit := value.NewID(), value.NewID(), value.NewID()
+			if _, err := tx.Exec(ctx, `INSERT INTO ledger_journal (id, source, source_ref, posted_on, recorded_by)
+				VALUES ($1, 'finance.teller_deposit', $2, $3::date, $4)`, journal, value.NewID(), day, value.NewID()); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, `INSERT INTO ledger_posting (id, journal_id, line, account_id, amount, posted_on, balance_after)
+				VALUES ($1, $2, 1, $3, 1000, $4::date, 1000), ($5, $2, 2, $6, -1000, $4::date, 1000)`,
+				debit, journal, cash, postingDay, credit, student); err != nil {
+				return err
+			}
+			if !apply {
+				return nil
+			}
+			_, err := tx.Exec(ctx, `UPDATE ledger_account a SET balance = 1000, last_posting_id = u.p
+				FROM (VALUES ($1::uuid, $2::uuid), ($3::uuid, $4::uuid)) AS u(a, p) WHERE a.id = u.a`,
+				cash, debit, student, credit)
+			return err
+		})
+	}
+	today, yesterday := l.today.String(), l.today.AddDays(-1).String()
+	var pg *pgconn.PgError
+	if err := write(today, yesterday, true); !errors.As(err, &pg) || pg.Code != "23503" {
+		t.Errorf("postings dated off their journal's day: err = %v, want foreign_key_violation (23503)", err)
+	}
+	if err := write(today, today, false); !errors.As(err, &pg) || pg.Code != "23514" {
+		t.Errorf("postings not applied to the balances: err = %v, want check_violation (23514)", err)
+	}
+	if err := write("10000-01-01", "10000-01-01", true); !errors.As(err, &pg) || pg.Code != "23514" {
+		t.Errorf("a day past 9999-12-31: err = %v, want check_violation (23514)", err)
+	}
+	if n := l.count(t, "ledger_journal"); n != 0 {
+		t.Errorf("journals after the refused writes = %d, want 0", n)
+	}
+	if err := write(today, today, true); err != nil {
+		t.Errorf("a direct write that matches the engine: %v", err)
+	}
+}
+
 // refused reports whether err is Postgres refusing the statement (42501).
 func refused(err error) bool {
 	var pgErr *pgconn.PgError
@@ -565,20 +614,21 @@ func TestLedgerPostRestoresLockTimeout(t *testing.T) {
 	l := newLedgerDB(t)
 	unit := value.NewID()
 	cash, student := accounts(t, l, unit)
-	var after string
+	var after, statement string
 	if err := l.in(t, unit, func(ctx context.Context, tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `SET LOCAL lock_timeout = '7s'`); err != nil {
+		if _, err := tx.Exec(ctx, `SET LOCAL lock_timeout = '7s'; SET LOCAL statement_timeout = '9s'`); err != nil {
 			return err
 		}
 		if _, err := l.book.Post(ctx, tx, l.deposit(cash, student, 1_000)); err != nil {
 			return err
 		}
-		return tx.QueryRow(ctx, `SELECT current_setting('lock_timeout')`).Scan(&after)
+		return tx.QueryRow(ctx, `SELECT current_setting('lock_timeout'), current_setting('statement_timeout')`).
+			Scan(&after, &statement)
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if after != "7s" {
-		t.Errorf("lock_timeout after Post = %q, want 7s", after)
+	if after != "7s" || statement != "9s" {
+		t.Errorf("lock_timeout, statement_timeout after Post = %q, %q; want 7s, 9s", after, statement)
 	}
 }
 
@@ -628,6 +678,63 @@ func TestLedgerPostLockBudgetSpansAllAccounts(t *testing.T) {
 		t.Fatalf("Post error = %v, want ErrBusy", err)
 	}
 	if elapsed < 4*time.Second || elapsed > 6*time.Second {
+		t.Errorf("Post gave up after %s, want about 5s", elapsed.Round(time.Millisecond))
+	}
+}
+
+// FR-013: the budget also covers a statement that waits more than once. The
+// journal insert can wait on one uncommitted first post of its source ref and
+// then on another; a trigger stands in for that with two advisory locks held
+// for 3s and 7s, and Post still gives up at about 5s in all, not 3s + 5s.
+func TestLedgerPostLockBudgetSpansOneStatement(t *testing.T) {
+	t.Parallel()
+	l := newLedgerDB(t)
+	unit := value.NewID()
+	cash, student := accounts(t, l, unit)
+	ctx := context.Background()
+	if _, err := l.owner.Exec(ctx, `
+		CREATE FUNCTION finance.test_wait_twice() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN
+			IF current_setting('test.wait', true) = 'on' THEN
+				PERFORM pg_advisory_xact_lock(4242);
+				PERFORM pg_advisory_xact_lock(4243);
+			END IF;
+			RETURN NEW;
+		END $$;
+		CREATE TRIGGER test_wait_twice BEFORE INSERT ON finance.ledger_journal
+			FOR EACH ROW EXECUTE FUNCTION finance.test_wait_twice();`); err != nil {
+		t.Fatal(err)
+	}
+	conn, err := l.owner.Acquire(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Release()
+	if _, err := conn.Exec(ctx, `SELECT pg_advisory_lock(4242), pg_advisory_lock(4243)`); err != nil {
+		t.Fatal(err)
+	}
+	released := make(chan struct{})
+	time.AfterFunc(3*time.Second, func() {
+		_, _ = conn.Exec(ctx, `SELECT pg_advisory_unlock(4242)`)
+		close(released)
+	})
+	defer func() {
+		<-released
+		_, _ = conn.Exec(ctx, `SELECT pg_advisory_unlock_all()`)
+	}()
+	start := time.Now()
+	err = l.in(t, unit, func(ctx context.Context, tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT set_config('test.wait', 'on', true)`); err != nil {
+			return err
+		}
+		_, err := l.book.Post(ctx, tx, l.deposit(cash, student, 1_000))
+		return err
+	})
+	elapsed := time.Since(start)
+	if !errors.Is(err, ledger.ErrBusy) {
+		t.Fatalf("Post error = %v, want ErrBusy", err)
+	}
+	if elapsed < 4*time.Second || elapsed > 6500*time.Millisecond {
 		t.Errorf("Post gave up after %s, want about 5s", elapsed.Round(time.Millisecond))
 	}
 }
@@ -712,7 +819,7 @@ func TestLedgerPostRestoresLockTimeoutWhenCanceled(t *testing.T) {
 	unit := value.NewID()
 	cash, student := accounts(t, l, unit)
 	l.lockThrough(t, unit, l.today)
-	book := ledger.NewBook(l.pool, value.SystemClock{})
+	book := ledger.NewBook(l.pool, l.clock)
 	var cancel context.CancelFunc
 	book.SetNextPostingDay(func(ctx context.Context, _ value.Date) (value.Date, error) {
 		cancel()
