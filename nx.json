@@ -17,7 +17,12 @@
       "!{projectRoot}/vitest.config.ts",
       "!{projectRoot}/**/*.md"
     ],
-    "go": ["{projectRoot}/**/*.go", "{workspaceRoot}/go.mod", "{workspaceRoot}/go.sum"]
+    "go": [
+      "{projectRoot}/**/*.go",
+      "{workspaceRoot}/apps/backend/cmd/job/scenario.json",
+      "{workspaceRoot}/go.mod",
+      "{workspaceRoot}/go.sum"
+    ]
   },
   "targetDefaults": {
     "build": {
