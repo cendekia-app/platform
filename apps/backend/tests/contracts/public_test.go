@@ -71,3 +71,27 @@ func TestPublicOperations(t *testing.T) {
 		t.Fatalf("document has %d paths, want 2", len(doc.Paths))
 	}
 }
+
+// TestPublicOperationOnAUnitStopsTheServer checks that a tenant group refuses
+// a public operation even when the module registers it with huma directly,
+// so the mistake fails at startup instead of answering 401 later.
+func TestPublicOperationOnAUnitStopsTheServer(t *testing.T) {
+	t.Parallel()
+	probe := app.Routes{Module: "probe", Tenant: true, Register: func(api huma.API) {
+		huma.Get(api, "/invitations/{token}", func(context.Context, *struct {
+			Token string `path:"token"`
+		}) (*struct{}, error) {
+			return &struct{}{}, nil
+		}, func(o *huma.Operation) {
+			o.OperationID = "inspectProbeUnitInvitation"
+			o.Metadata = map[string]any{"permission": "auth.me.read", app.Public: true}
+		})
+	}}
+	_, cat := allModules(t)
+	defer func() {
+		if recover() == nil {
+			t.Fatal("a public operation on a unit group registered without a panic")
+		}
+	}()
+	_, _ = handlerWith([]app.Routes{probe}, authz.Func(func(context.Context, string) error { return nil }), cat)
+}

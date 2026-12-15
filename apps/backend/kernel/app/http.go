@@ -169,6 +169,7 @@ func moduleGroup(api huma.API, module string, unit bool, mw *serving) *huma.Grou
 		}
 	})
 	if unit {
+		grp.UseSimpleModifier(rejectPublic)
 		grp.UseSimpleModifier(documentTenant)
 		if mw != nil {
 			grp.UseMiddleware(mw.tenant(api))
@@ -211,6 +212,16 @@ func mountAll(api huma.API, routes []Routes, mw *serving) error {
 	return nil
 }
 
+// rejectPublic stops the server from starting when a unit group registers a
+// public operation: tenant would answer 401 to every unsigned request, so the
+// operation could never be public. It covers raw registrations as well as
+// Handle, which rejects the same mistake before it registers.
+func rejectPublic(o *huma.Operation) {
+	if hasFlag(o, Public) {
+		panic(o.OperationID + ": a public operation cannot act on a unit")
+	}
+}
+
 // documentTenant adds the unit header to an operation's document.
 // Huma may run a group's modifiers more than once per operation, so it adds
 // the header only once.
@@ -234,14 +245,16 @@ func documentTenant(o *huma.Operation) {
 func tenant(r tenancy.Resolver, log *slog.Logger) groupMiddleware {
 	return func(api huma.API) func(huma.Context, func(huma.Context)) {
 		return func(ctx huma.Context, next func(huma.Context)) {
-			unit, err := value.ParseID(ctx.Header(tenancy.Header))
-			if err != nil {
-				_ = huma.WriteErr(api, ctx, http.StatusBadRequest, "Unit belum dipilih")
-				return
-			}
+			// A missing session comes first: an unsigned request is 401
+			// whether or not it names a unit.
 			subject, ok := tenancy.SubjectFrom(ctx.Context())
 			if !ok {
 				_ = huma.WriteErr(api, ctx, http.StatusUnauthorized, "Silakan masuk terlebih dahulu")
+				return
+			}
+			unit, err := value.ParseID(ctx.Header(tenancy.Header))
+			if err != nil {
+				_ = huma.WriteErr(api, ctx, http.StatusBadRequest, "Unit belum dipilih")
 				return
 			}
 			rctx := ctx.Context()
