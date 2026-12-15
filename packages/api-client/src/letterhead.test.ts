@@ -10,7 +10,7 @@ it("keeps PDF bytes intact through the generated client", async () => {
   const pdf = new Response(bytes, { headers: { "Content-Type": "application/pdf; version=1.7" } });
   const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(pdf);
   vi.stubGlobal("fetch", fetchMock);
-  const result = await getLetterheadPreview({ Accept: "application/pdf" });
+  const result = await getLetterheadPreview({ headers: { Accept: "application/pdf" } });
   expect(new Headers(fetchMock.mock.calls[0]?.[1]?.headers).get("Accept")).toBe("application/pdf");
   expect(result.status).toBe(200);
   expect(result.data).toBeInstanceOf(Blob);
@@ -24,7 +24,7 @@ it("keeps problem details for failed PDF requests", async () => {
     headers: { "Content-Type": "application/problem+json" },
   });
   vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(error));
-  const result = getLetterheadPreview({ Accept: "application/pdf" });
+  const result = getLetterheadPreview({ headers: { Accept: "application/pdf" } });
   await expect(result).rejects.toBeInstanceOf(ApiError);
   await expect(result).rejects.toMatchObject(problem);
 });
