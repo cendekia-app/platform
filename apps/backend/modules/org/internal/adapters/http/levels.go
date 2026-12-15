@@ -48,18 +48,30 @@ type listUnitLevelsInput struct {
 	Cursor string `query:"cursor" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" doc:"Opaque token returned by the previous page."`
 }
 
-// levelPage returns the levels after cursor, at most limit of them. The
-// cursor is the position of the next level.
-func levelPage(limit int32, cursor string) (UnitLevelPage, error) {
-	start := 0
-	if cursor != "" {
-		n, err := strconv.Atoi(cursor)
-		if err != nil || n < 1 || n >= len(domain.LevelInfos) {
-			return UnitLevelPage{}, huma.Error422UnprocessableEntity("Cursor tidak valid",
-				&huma.ErrorDetail{Location: "query.cursor", Message: "Cursor tidak valid"})
-		}
-		start = n
+// Resolve refuses a cursor that does not name a level after the first.
+func (in *listUnitLevelsInput) Resolve(huma.Context) []error {
+	if _, ok := levelStart(in.Cursor); !ok {
+		return []error{&huma.ErrorDetail{Location: "query.cursor", Message: "Cursor tidak valid"}}
 	}
+	return nil
+}
+
+// levelStart returns the position cursor names: 0 for no cursor, otherwise a
+// level after the first.
+func levelStart(cursor string) (int, bool) {
+	if cursor == "" {
+		return 0, true
+	}
+	n, err := strconv.Atoi(cursor)
+	if err != nil || n < 1 || n >= len(domain.LevelInfos) {
+		return 0, false
+	}
+	return n, true
+}
+
+// levelPage returns at most limit levels from start. The next cursor is the
+// position of the next level.
+func levelPage(limit int32, start int) UnitLevelPage {
 	end := min(start+int(limit), len(domain.LevelInfos))
 	page := UnitLevelPage{Items: make([]UnitLevelInfo, 0, end-start)}
 	for _, l := range domain.LevelInfos[start:end] {
@@ -69,7 +81,7 @@ func levelPage(limit int32, cursor string) (UnitLevelPage, error) {
 		next := strconv.Itoa(end)
 		page.NextCursor = &next
 	}
-	return page, nil
+	return page
 }
 
 type levelsOutput struct {
@@ -85,10 +97,7 @@ func Register(api huma.API) {
 		Description: "The levels a unit can be created with, in display order, with label and ministry.",
 		Errors:      []int{nethttp.StatusUnauthorized, nethttp.StatusUnprocessableEntity},
 	}, func(_ context.Context, in *listUnitLevelsInput) (*levelsOutput, error) {
-		page, err := levelPage(in.Limit, in.Cursor)
-		if err != nil {
-			return nil, err
-		}
-		return &levelsOutput{Body: page}, nil
+		start, _ := levelStart(in.Cursor) // Resolve refused a bad cursor
+		return &levelsOutput{Body: levelPage(in.Limit, start)}, nil
 	})
 }
