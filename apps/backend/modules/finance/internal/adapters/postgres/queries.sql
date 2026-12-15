@@ -6,6 +6,18 @@ SELECT id, student_id, balance
 FROM savings_account
 WHERE id = $1;
 
+-- name: EnsureAccounts :one
+WITH input AS (
+    SELECT unnest(@ids::uuid[]) AS id, unnest(@student_ids::uuid[]) AS student_id
+),
+ins AS (
+    INSERT INTO savings_account (id, student_id)
+    SELECT i.id, i.student_id FROM input i
+    ON CONFLICT DO NOTHING
+    RETURNING id
+)
+SELECT count(*)::bigint AS created FROM ins;
+
 -- RecordDeposit records a whole collective deposit in one statement: every CTE sees the same snapshot, and nothing is
 -- written unless every account is visible to this unit (ok) and the idempotency key is new. A replayed key returns the
 -- earlier batch and writes nothing.
@@ -22,6 +34,26 @@ valid AS (
 ),
 prev AS (
     SELECT i.batch_id FROM idempotency i WHERE i.key = @key
+),
+prev_match AS (
+    SELECT
+        EXISTS (SELECT 1 FROM prev)
+        AND NOT EXISTS (
+            SELECT e.account_id, e.amount, COALESCE(e.note, '')
+            FROM savings_entry e
+            WHERE e.batch_id = (SELECT batch_id FROM prev)
+            EXCEPT ALL
+            SELECT l.account_id, l.amount, COALESCE(sqlc.narg(note)::text, '')
+            FROM lines l
+        )
+        AND NOT EXISTS (
+            SELECT l.account_id, l.amount, COALESCE(sqlc.narg(note)::text, '')
+            FROM lines l
+            EXCEPT ALL
+            SELECT e.account_id, e.amount, COALESCE(e.note, '')
+            FROM savings_entry e
+            WHERE e.batch_id = (SELECT batch_id FROM prev)
+        ) AS body_matches
 ),
 claim AS (
     INSERT INTO idempotency (key, batch_id)
@@ -54,6 +86,7 @@ SELECT
     (SELECT ok FROM valid)::bool AS ok,
     COALESCE((SELECT batch_id FROM claim), (SELECT batch_id FROM prev))::uuid AS batch_id,
     (SELECT count(*) FROM prev) > 0 AS replayed,
+    (SELECT body_matches FROM prev_match)::bool AS body_matches,
     (SELECT count(*) FROM balances) AS updated,
     (SELECT count(*) FROM entries) AS written,
     (SELECT count(*) FROM event) AS events;

@@ -17,3 +17,11 @@ func TestInTenantBatchRequiresScope(t *testing.T) {
 		t.Fatalf("want ErrNoUnit, got %v", err)
 	}
 }
+
+func TestInConsoleBatchRequiresScope(t *testing.T) {
+	t.Parallel()
+	err := db.InConsoleBatch(context.Background(), nil, func(*pgx.Batch) {})
+	if !errors.Is(err, db.ErrNoConsole) {
+		t.Fatalf("want ErrNoConsole, got %v", err)
+	}
+}

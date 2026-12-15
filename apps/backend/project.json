@@ -46,6 +46,14 @@
         "command": "go run ./cmd/job migrate"
       }
     },
+    "seed": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "apps/backend",
+        "command": "go run ./cmd/job seed"
+      }
+    },
     "test": {
       "executor": "nx:run-commands",
       "inputs": ["go"],

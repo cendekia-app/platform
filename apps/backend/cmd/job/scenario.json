@@ -1,0 +1,249 @@
+{
+  "schoolYear": "2026/2027",
+  "tenants": [
+    {
+      "id": "bina-bangsa",
+      "seed": 1001,
+      "foundation": "Yayasan Pendidikan Bina Bangsa",
+      "agreement": "paid",
+      "units": [
+        {
+          "key": "tk",
+          "name": "TK Bina Bangsa",
+          "level": "tk",
+          "students": 96,
+          "staff": 8,
+          "modules": {
+            "core": [],
+            "academic": [],
+            "attendance": [],
+            "grading": [],
+            "learning": [],
+            "exam": [],
+            "finance": ["fees", "savings"],
+            "communication": [],
+            "affairs": [],
+            "administration": [],
+            "library": [],
+            "admission": [],
+            "quality": [],
+            "hr": [],
+            "payroll": [],
+            "accounting": [],
+            "canteen": [],
+            "coop": [],
+            "preschool": []
+          },
+          "gradeLevels": [
+            { "name": "TK A", "classGroups": ["TK A1", "TK A2"] },
+            { "name": "TK B", "classGroups": ["TK B1", "TK B2"] }
+          ]
+        },
+        {
+          "key": "sd",
+          "name": "SD Bina Bangsa",
+          "level": "sd",
+          "students": 641,
+          "staff": 31,
+          "modules": {
+            "core": [],
+            "academic": [],
+            "attendance": [],
+            "grading": [],
+            "learning": [],
+            "exam": [],
+            "finance": ["fees", "savings"],
+            "communication": [],
+            "affairs": [],
+            "administration": [],
+            "library": [],
+            "admission": [],
+            "quality": [],
+            "hr": [],
+            "payroll": [],
+            "accounting": [],
+            "canteen": [],
+            "coop": []
+          },
+          "gradeLevels": [
+            { "name": "Kelas 1", "classGroups": ["1A", "1B", "1C", "1D"] },
+            { "name": "Kelas 2", "classGroups": ["2A", "2B", "2C", "2D"] },
+            { "name": "Kelas 3", "classGroups": ["3A", "3B", "3C", "3D"] },
+            { "name": "Kelas 4", "classGroups": ["4A", "4B", "4C", "4D"] },
+            { "name": "Kelas 5", "classGroups": ["5A", "5B", "5C"] },
+            { "name": "Kelas 6", "classGroups": ["6A", "6B", "6C"] }
+          ]
+        },
+        {
+          "key": "smp",
+          "name": "SMP Bina Bangsa",
+          "level": "smp",
+          "students": 412,
+          "staff": 22,
+          "modules": {
+            "core": [],
+            "academic": [],
+            "attendance": [],
+            "grading": [],
+            "learning": [],
+            "exam": [],
+            "finance": ["fees", "savings"],
+            "communication": [],
+            "affairs": [],
+            "administration": [],
+            "library": [],
+            "admission": [],
+            "quality": [],
+            "hr": [],
+            "payroll": [],
+            "accounting": [],
+            "canteen": [],
+            "coop": []
+          },
+          "gradeLevels": [
+            { "name": "Kelas 7", "classGroups": ["7A", "7B", "7C", "7D", "7E"] },
+            { "name": "Kelas 8", "classGroups": ["8A", "8B", "8C", "8D", "8E"] },
+            { "name": "Kelas 9", "classGroups": ["9A", "9B", "9C", "9D"] }
+          ]
+        },
+        {
+          "key": "sma",
+          "name": "SMA Bina Bangsa",
+          "level": "sma",
+          "students": 358,
+          "staff": 27,
+          "modules": {
+            "core": [],
+            "academic": [],
+            "attendance": [],
+            "grading": [],
+            "learning": [],
+            "exam": [],
+            "finance": ["fees", "savings"],
+            "communication": [],
+            "affairs": [],
+            "administration": [],
+            "library": [],
+            "admission": [],
+            "quality": [],
+            "hr": [],
+            "payroll": [],
+            "accounting": [],
+            "canteen": [],
+            "coop": []
+          },
+          "gradeLevels": [
+            { "name": "Kelas 10", "classGroups": ["10A", "10B", "10C", "10D"] },
+            { "name": "Kelas 11", "classGroups": ["11A", "11B", "11C", "11D"] },
+            { "name": "Kelas 12", "classGroups": ["12A", "12B", "12C", "12D"] }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "darul-hikam",
+      "seed": 2002,
+      "foundation": "Yayasan Daru'l Hikam",
+      "agreement": "trial",
+      "units": [
+        {
+          "key": "tk",
+          "name": "TK Daru'l Hikam",
+          "level": "tk",
+          "students": 88,
+          "staff": 7,
+          "modules": {
+            "core": [],
+            "attendance": [],
+            "grading": [],
+            "finance": ["fees", "savings"],
+            "communication": []
+          },
+          "gradeLevels": [
+            { "name": "TK A", "classGroups": ["TK A1", "TK A2"] },
+            { "name": "TK B", "classGroups": ["TK B1", "TK B2"] }
+          ]
+        },
+        {
+          "key": "mi",
+          "name": "MI Daru'l Hikam",
+          "level": "mi",
+          "students": 412,
+          "staff": 24,
+          "modules": {
+            "core": [],
+            "attendance": [],
+            "grading": [],
+            "finance": ["fees", "savings"],
+            "communication": []
+          },
+          "gradeLevels": [
+            { "name": "Kelas 1", "classGroups": ["1A", "1B", "1C"] },
+            { "name": "Kelas 2", "classGroups": ["2A", "2B", "2C"] },
+            { "name": "Kelas 3", "classGroups": ["3A", "3B", "3C"] },
+            { "name": "Kelas 4", "classGroups": ["4A", "4B", "4C"] },
+            { "name": "Kelas 5", "classGroups": ["5A", "5B", "5C"] },
+            { "name": "Kelas 6", "classGroups": ["6A", "6B", "6C"] }
+          ]
+        },
+        {
+          "key": "mts",
+          "name": "MTs Daru'l Hikam",
+          "level": "mts",
+          "students": 338,
+          "staff": 21,
+          "modules": {
+            "core": [],
+            "attendance": [],
+            "grading": [],
+            "finance": ["fees", "savings"],
+            "communication": []
+          },
+          "gradeLevels": [
+            { "name": "Kelas 7", "classGroups": ["7A", "7B", "7C", "7D"] },
+            { "name": "Kelas 8", "classGroups": ["8A", "8B", "8C", "8D"] },
+            { "name": "Kelas 9", "classGroups": ["9A", "9B", "9C", "9D"] }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "harapan-mandiri",
+      "seed": 3003,
+      "foundation": null,
+      "agreement": "paid",
+      "units": [
+        {
+          "key": "smp",
+          "name": "SMP Harapan Mandiri",
+          "level": "smp",
+          "students": 486,
+          "staff": 34,
+          "modules": {
+            "core": [],
+            "academic": [],
+            "attendance": [],
+            "grading": [],
+            "learning": [],
+            "exam": [],
+            "finance": ["fees"],
+            "communication": [],
+            "affairs": [],
+            "administration": [],
+            "library": [],
+            "admission": [],
+            "quality": [],
+            "hr": [],
+            "payroll": [],
+            "accounting": []
+          },
+          "gradeLevels": [
+            { "name": "Kelas 7", "classGroups": ["7A", "7B", "7C", "7D", "7E"] },
+            { "name": "Kelas 8", "classGroups": ["8A", "8B", "8C", "8D", "8E"] },
+            { "name": "Kelas 9", "classGroups": ["9A", "9B", "9C", "9D", "9E"] }
+          ]
+        }
+      ]
+    }
+  ]
+}

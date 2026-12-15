@@ -16,6 +16,9 @@ import (
 // in-memory fake.
 type SavingsRepository interface {
 	Account(ctx context.Context, id value.ID) (domain.Account, error)
+	// EnsureAccounts creates any missing savings accounts in the current unit
+	// and returns the number of rows created.
+	EnsureAccounts(ctx context.Context, accounts []domain.Account) (int, error)
 	// RecordDeposit writes all lines and the domain.DepositCreated event
 	// atomically and returns the batch ID. If the idempotency key was seen
 	// before it returns the earlier batch ID and replayed = true without

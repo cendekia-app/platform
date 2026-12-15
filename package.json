@@ -28,9 +28,11 @@
     "new:adr": "nx g @cendekia/tools:adr",
     "new:spec": "nx g @cendekia/tools:spec",
     "new:runbook": "nx g @cendekia/tools:runbook",
-    "db:up": "docker compose up -d --wait db",
+    "db:up": "docker compose up -d --wait db && pnpm db:mark",
+    "db:mark": "docker compose exec -T db psql -v ON_ERROR_STOP=1 -U cendekia -d cendekia -c \"ALTER DATABASE cendekia SET cendekia.environment = 'local';\"",
     "db:migrate": "nx run backend:migrate",
-    "db:reset": "docker compose down -v && docker compose up -d --wait db && nx run backend:migrate",
+    "db:seed": "nx run backend:seed",
+    "db:reset": "docker compose down -v && docker compose up -d --wait db && pnpm db:mark && nx run backend:migrate",
     "db:psql": "docker compose exec db psql -U cendekia -d cendekia",
     "check": "oxfmt --check && nx affected -t lint typecheck test build"
   },

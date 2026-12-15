@@ -128,6 +128,12 @@ func TestOneRoundTripPerCall(t *testing.T) {
 				t.Errorf("replay took %d round trips, want 1", got)
 			}
 
+			different := deposit("k1", accounts)
+			different.Lines[0].Amount += 1000
+			if _, _, err := store.RecordDeposit(ctx, different); !errors.Is(err, domain.ErrIdempotencyKeyReused) {
+				t.Fatalf("reused key with different body: got %v, want ErrIdempotencyKeyReused", err)
+			}
+
 			rt.n.Store(0)
 			acc, err := store.Account(ctx, accounts[0])
 			if err != nil || acc.Balance != 5000 {

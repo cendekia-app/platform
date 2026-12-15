@@ -20,4 +20,20 @@ func TestScopeInContext(t *testing.T) {
 	if _, ok := tenancy.SubjectFrom(tenancy.WithSubject(context.Background(), "")); ok {
 		t.Fatal("an empty subject counts as signed in")
 	}
+	if tenancy.IsConsole(context.Background()) {
+		t.Fatal("empty context has console scope")
+	}
+	if !tenancy.IsConsole(tenancy.WithConsole(context.Background())) {
+		t.Fatal("WithConsole did not set console scope")
+	}
+	if _, ok := tenancy.ActorFrom(context.Background()); ok {
+		t.Fatal("empty context has an actor")
+	}
+	if _, ok := tenancy.ActorFrom(tenancy.WithActor(context.Background(), tenancy.Actor{Kind: tenancy.ActorSystem})); ok {
+		t.Fatal("actor without subject counts as valid")
+	}
+	wantActor := tenancy.Actor{Kind: tenancy.ActorSystem, Subject: "seeder"}
+	if got, ok := tenancy.ActorFrom(tenancy.WithActor(context.Background(), wantActor)); !ok || got != wantActor {
+		t.Fatalf("got actor (%+v, %t), want (%+v, true)", got, ok, wantActor)
+	}
 }
