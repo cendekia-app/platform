@@ -43,8 +43,11 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []st
 			Description: "Student finance. Savings (Tabungan) is a balance per student for school costs such as the canteen, " +
 				"uniforms and books, topped up by collective deposits and debited directly. The money stays in the school's " +
 				"own account; this module only records it.",
-			Tags:   []*huma.Tag{{Name: "savings", Description: "Tabungan murid"}},
-			Tenant: true, Register: h.Register}
+			Tags: []*huma.Tag{
+				{Name: "savings", Description: "Tabungan murid"},
+				{Name: Name, Description: "Keuangan dan rekonsiliasi buku besar"},
+			},
+			Tenant: true, Register: h.Register, Contracts: http.RegisterContracts}
 	}),
 	app.ProvideMigrations(Name, migrations),
 	app.ProvideOutbox(Name),
