@@ -48,6 +48,21 @@ describe("Beranda", () => {
     expect(screen.queryByText("Keringanan biaya")).not.toBeInTheDocument();
   });
 
+  it("closes the gap a missing module leaves, keeping the cards in reading order", async () => {
+    const store = createDemoStore(sdWithout("grading"));
+    renderApp(`/?unit=${sdOf(store)}`, createDemoRepositories(store));
+
+    const cardOf = (title: string) => screen.getByText(title).closest("[class*='col-span']");
+    await screen.findByText(m.dashboard_waiting_decision());
+    const heat = cardOf(m.dashboard_attendance_by_rombel());
+    const money = cardOf(m.dashboard_school_money());
+
+    expect(screen.queryByText(m.dashboard_grade_by_level())).not.toBeInTheDocument();
+    expect(heat).toHaveClass("@5xl:col-span-6");
+    expect(money).toHaveClass("@5xl:col-span-6");
+    expect(heat!.compareDocumentPosition(money!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("shows every institution side by side at the foundation tier", async () => {
     const store = createDemoStore(bina);
     renderApp("/", createDemoRepositories(store));
