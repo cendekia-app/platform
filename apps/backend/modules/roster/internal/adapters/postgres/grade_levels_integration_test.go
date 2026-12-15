@@ -5,10 +5,14 @@ package postgres_test
 import (
 	"context"
 	"errors"
+	"os"
+	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -158,5 +162,45 @@ func TestGradeLevelIsolation(t *testing.T) {
 	}
 	if _, err := grades.Seed(b, "k"); err != nil {
 		t.Errorf("unit B seeds its own with the same key: %v", err)
+	}
+}
+
+// TestDownDropsGradeReplays: rolling 0002 back forgets the grade level
+// replays and keeps the school year ones.
+func TestDownDropsGradeReplays(t *testing.T) {
+	t.Parallel()
+	grades, years, owner := gradeSetup(t)
+	unit := value.NewID()
+	ctx := scope(unit, true)
+	if _, err := years.Create(ctx, y2026(t, "year-1")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := grades.Seed(ctx, "seed-1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := grades.Create(ctx, application.CreateGradeLevel{Key: "create-1", Code: "tahfiz", Name: "Tahfiz", Position: 10}); err != nil {
+		t.Fatal(err)
+	}
+	migration, err := os.ReadFile("../../../migrations/0002_class_structure.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, down, ok := strings.Cut(string(migration), "-- +goose Down")
+	if !ok {
+		t.Fatal("0002 has no Down section")
+	}
+	if _, err := owner.Exec(t.Context(), "SET search_path TO roster;\n"+down); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := owner.Query(t.Context(), "SELECT key FROM roster.idempotency WHERE unit_id = $1 ORDER BY key", unit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(keys, []string{"year-1"}) {
+		t.Errorf("replays after Down: %v, want only the school year", keys)
 	}
 }

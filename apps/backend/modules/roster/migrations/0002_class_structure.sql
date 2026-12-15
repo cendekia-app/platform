@@ -98,6 +98,17 @@ GRANT SELECT, UPDATE (published_at) ON outbox TO cendekia_relay;
 CREATE POLICY outbox_relay ON outbox TO cendekia_relay USING (true) WITH CHECK (true);
 
 -- +goose Down
+-- Grade levels go, so their replay records go too: a retried seed or create
+-- must not return grades that no longer exist. School year records stay. The
+-- owner lifts FORCE for the delete because no unit is in scope here.
+ALTER TABLE idempotency NO FORCE ROW LEVEL SECURITY;
+DELETE FROM idempotency AS i
+WHERE EXISTS (
+    SELECT 1
+    FROM jsonb_array_elements(CASE WHEN jsonb_typeof(i.response) = 'array' THEN i.response ELSE '[]'::jsonb END) AS e (grade)
+    JOIN grade_level AS g ON g.unit_id = i.unit_id AND g.id::text = e.grade ->> 'id'
+);
+ALTER TABLE idempotency FORCE ROW LEVEL SECURITY;
 REVOKE SELECT, UPDATE (published_at) ON outbox FROM cendekia_relay;
 REVOKE USAGE ON SCHEMA roster FROM cendekia_relay;
 DROP TABLE outbox;
