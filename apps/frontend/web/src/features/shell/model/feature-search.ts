@@ -6,10 +6,15 @@ type FeatureMatch = {
   label: string;
   icon: NavGlyph;
   system: string;
+  /** The catalogue group gives pages with the same label distinct names in the palette. */
+  group?: string;
 };
 
 /** A place in the rail with its pages: Beranda, or a system. */
-type Place = { label: () => string; groups: readonly { items: readonly NavItem[] }[] };
+type Place = {
+  label: () => string;
+  groups: readonly { label?: (() => string) | null; items: readonly NavItem[] }[];
+};
 
 const fold = (text: string) =>
   text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("id-ID").trim();
@@ -24,20 +29,35 @@ export function matchesQuery(text: string, query: string): boolean {
 }
 
 /**
- * The pages a person may open whose label or system holds every word of `query`, case and accents ignored, in
- * navigation order. An empty query lists every page.
+ * Find pages in navigation order, matching by their title or system. When titles collide, include the group in
+ * both display and matching, even if the query narrows the results to just one of those pages.
  */
 export function searchFeatures(places: readonly Place[], query: string): FeatureMatch[] {
-  return places
-    .flatMap((system) =>
-      system.groups.flatMap((group) =>
-        group.items.map((item) => ({
-          route: item.route,
-          label: item.label(),
-          icon: item.icon,
-          system: system.label(),
-        })),
-      ),
-    )
-    .filter((match) => matchesQuery(`${match.label} ${match.system}`, query));
+  const candidates = places.flatMap((place) => {
+    const system = place.label();
+    return place.groups.flatMap((section) => {
+      const group = section.label?.();
+      return section.items.map((item) => ({
+        route: item.route,
+        label: item.label(),
+        icon: item.icon,
+        system,
+        group,
+      }));
+    });
+  });
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
+  for (const { label } of candidates) {
+    const key = fold(label);
+    if (seen.has(key)) repeated.add(key);
+    seen.add(key);
+  }
+  const matches: FeatureMatch[] = [];
+  for (const candidate of candidates) {
+    const { label, system } = candidate;
+    if (!repeated.has(fold(label))) candidate.group = undefined;
+    if (matchesQuery(`${label} ${system} ${candidate.group ?? ""}`, query)) matches.push(candidate);
+  }
+  return matches;
 }
