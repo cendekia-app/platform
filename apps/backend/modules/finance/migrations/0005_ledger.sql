@@ -39,7 +39,8 @@ CREATE TABLE ledger_journal (
     unit_id       uuid NOT NULL DEFAULT tenancy.current_unit(),
     source        text NOT NULL CHECK (source ~ '^[a-z]+\.[a-z_]+$' AND length(source) <= 64),
     source_ref    uuid NOT NULL,
-    posted_on     date NOT NULL,
+    -- The range a value.Date can hold, so every journal stays readable.
+    posted_on     date NOT NULL CHECK (posted_on BETWEEN '0001-01-01' AND '9999-12-31'),
     memo          text CHECK (length(memo) <= 200 AND memo !~ '[\x01-\x1f\x7f]'),
     recorded_by   uuid NOT NULL,
     recorded_at   timestamptz NOT NULL DEFAULT now(),
@@ -51,6 +52,7 @@ CREATE TABLE ledger_journal (
     -- The top-level transaction that recorded the journal: postings may be added only in that transaction (BR-001).
     created_xact  xid8 NOT NULL DEFAULT pg_current_xact_id(),
     UNIQUE (unit_id, id),
+    UNIQUE (unit_id, id, posted_on),
     UNIQUE (unit_id, source, source_ref),
     UNIQUE (unit_id, reversal_of),
     FOREIGN KEY (unit_id, reversal_of) REFERENCES ledger_journal (unit_id, id),
@@ -69,14 +71,21 @@ CREATE TABLE ledger_posting (
     amount        bigint NOT NULL CHECK (amount <> 0 AND amount BETWEEN -1000000000000000000 AND 1000000000000000000),
     posted_on     date NOT NULL,
     balance_after bigint NOT NULL,
-    -- clock_timestamp(), not now(): the row is written after the account locks are held, so (created_at, id) is the
-    -- order postings changed the balance in, which the balance_after chain check reads.
+    -- The previous posting on the account, read from ledger_account.last_posting_id under the account lock, so the
+    -- balance_after chain follows these links rather than timestamps. NULL only for an account's first posting.
+    prev_posting_id uuid UNIQUE,
     created_at    timestamptz NOT NULL DEFAULT clock_timestamp(),
     UNIQUE (journal_id, line),
     UNIQUE (journal_id, account_id),
-    FOREIGN KEY (unit_id, journal_id) REFERENCES ledger_journal (unit_id, id),
-    FOREIGN KEY (unit_id, account_id) REFERENCES ledger_account (unit_id, id)
+    UNIQUE (account_id, id),
+    -- A posting carries the day of its journal, so every reader puts a movement in the same period.
+    FOREIGN KEY (unit_id, journal_id, posted_on) REFERENCES ledger_journal (unit_id, id, posted_on),
+    FOREIGN KEY (unit_id, account_id) REFERENCES ledger_account (unit_id, id),
+    -- The predecessor is a posting on the same account.
+    FOREIGN KEY (account_id, prev_posting_id) REFERENCES ledger_posting (account_id, id)
 );
+-- An account's chain has one first posting.
+CREATE UNIQUE INDEX ledger_posting_first_idx ON ledger_posting (account_id) WHERE prev_posting_id IS NULL;
 CREATE INDEX ledger_posting_account_idx ON ledger_posting (account_id, posted_on DESC, created_at DESC, id DESC);
 CREATE INDEX ledger_journal_unit_day_idx ON ledger_journal (unit_id, posted_on);
 
@@ -173,6 +182,42 @@ CREATE CONSTRAINT TRIGGER ledger_journal_balanced AFTER INSERT ON ledger_posting
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION ledger_check_journal_balanced();
 CREATE CONSTRAINT TRIGGER ledger_journal_has_postings AFTER INSERT ON ledger_journal
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION ledger_check_journal_balanced();
+
+-- Applied at commit: each posting's balance_after is its predecessor's plus its change, and the account carries it,
+-- either as its latest posting (last_posting_id and balance) or through a later posting that follows it. So a journal
+-- cannot commit without moving the balances it records, whoever wrote it.
+-- +goose StatementBegin
+CREATE FUNCTION ledger_check_posting_applied() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path = finance, pg_temp
+    AS $$
+DECLARE
+    side     text;
+    last_id  uuid;
+    balance  bigint;
+    previous bigint := 0;
+BEGIN
+    SELECT a.normal_side, a.last_posting_id, a.balance INTO side, last_id, balance
+    FROM finance.ledger_account a WHERE a.id = NEW.account_id;
+    IF NEW.prev_posting_id IS NOT NULL THEN
+        SELECT p.balance_after INTO previous FROM finance.ledger_posting p WHERE p.id = NEW.prev_posting_id;
+    END IF;
+    IF side = 'credit' THEN
+        previous := previous - NEW.amount;
+    ELSE
+        previous := previous + NEW.amount;
+    END IF;
+    IF NEW.balance_after <> previous
+        OR NOT ((last_id = NEW.id AND balance = NEW.balance_after)
+            OR EXISTS (SELECT 1 FROM finance.ledger_posting n WHERE n.prev_posting_id = NEW.id)) THEN
+        RAISE EXCEPTION 'ledger posting % is not applied to its account', NEW.id USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END
+$$;
+-- +goose StatementEnd
+CREATE CONSTRAINT TRIGGER ledger_posting_applied AFTER INSERT ON ledger_posting
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION ledger_check_posting_applied();
 
 -- A committed journal is final: a later transaction cannot add postings to it, even balanced ones (BR-001).
 -- +goose StatementBegin
@@ -280,6 +325,7 @@ DROP TABLE ledger_posting;
 DROP TABLE ledger_journal;
 DROP TABLE ledger_period;
 DROP TABLE ledger_account;
+DROP FUNCTION ledger_check_posting_applied();
 DROP FUNCTION ledger_check_journal_open();
 DROP FUNCTION ledger_check_journal_day();
 DROP FUNCTION ledger_check_journal_balanced();

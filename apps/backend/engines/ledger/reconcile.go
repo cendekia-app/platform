@@ -74,9 +74,9 @@ func Reconcile(ctx context.Context, tx pgx.Tx, unit value.ID) (Report, error) {
 // differencesSQL lists every difference of unit $1, the first $2 of them in a
 // fixed order, each row carrying the total count.
 //
-// balance_chain_broken compares each posting with the one before it on the same
-// account, in (created_at, id) order: created_at is clock_timestamp() taken
-// after the account locks, so that order is the order the balance changed in.
+// balance_chain_broken compares each posting with its predecessor on the same
+// account, found by prev_posting_id: the engine reads it under the account
+// lock, so the links follow the order the balance changed in.
 // The last balance_after differing from the account's balance needs no row of
 // its own: an unbroken chain ends at the sum of the postings, so that case is
 // a balance_mismatch.
@@ -89,16 +89,16 @@ WITH journal_sums AS (
     GROUP BY j.id
 ),
 changes AS (
-    SELECT p.id, p.account_id, p.balance_after, p.created_at,
+    SELECT p.id, p.account_id, p.balance_after, p.prev_posting_id,
            CASE a.normal_side WHEN 'debit' THEN p.amount ELSE -p.amount END AS change
     FROM ledger_posting p
     JOIN ledger_account a ON a.unit_id = p.unit_id AND a.id = p.account_id
     WHERE p.unit_id = $1
 ),
 chain AS (
-    SELECT id, account_id, balance_after, change,
-           lag(balance_after, 1, 0::bigint) OVER (PARTITION BY account_id ORDER BY created_at, id) AS before
-    FROM changes
+    SELECT c.id, c.account_id, c.balance_after, c.change, COALESCE(prev.balance_after, 0) AS before
+    FROM changes c
+    LEFT JOIN ledger_posting prev ON prev.unit_id = $1 AND prev.id = c.prev_posting_id
 ),
 reversals AS (
     SELECT id AS reversal, reversal_of AS original
