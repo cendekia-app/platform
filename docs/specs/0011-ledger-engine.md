@@ -807,9 +807,11 @@ whose money was already spent leaves the student short, and the caller must say 
 - **Checks** (`Reconcile`, set-based SQL per unit): `journal_unbalanced` (sum of postings is not 0),
   `journal_too_few_postings` (fewer than 2), `balance_mismatch` (account `balance` is not the normal-side sum of its
   postings), `negative_balance` (protected account below 0), `balance_chain_broken` (a posting's `balance_after` is
-  not the previous `balance_after` plus its change, ordered by `created_at, id`, or the last one differs from the
-  account's balance; `created_at` is `clock_timestamp()` read after the account locks are held, so this order is the
-  order the balance changed in, which transaction-start `now()` is not under concurrent writers), `reversal_mismatch` (a reversal's postings are not the exact negation of its original's).
+  not the previous `balance_after` plus its change, ordered by `created_at, id`), `reversal_mismatch` (a reversal's
+  postings are not the exact negation of its original's). `created_at` is `clock_timestamp()` read after the account
+  locks are held, so that order is the order the balance changed in, which transaction-start `now()` is not under
+  concurrent writers. An unbroken chain ends at the sum of the postings, so a last `balance_after` that differs from
+  the account's balance is reported once, as `balance_mismatch`.
 - **Alert.** For each unit not `ok`, the job logs one event at level `ERROR` with message
   `ledger reconciliation not ok` and fields `unit_id`, `schema`, `run_id`, `status`, `difference_count` (no names, no
   amounts). At the end it logs `ledger reconciliation finished` at `INFO` with counts. An alert rule
@@ -1113,3 +1115,5 @@ ST-11.7 changes infrastructure and a database role; Fariz approves and applies i
 - 6 December 2026: declared contracts requested by later specs (0019, 0020).
 
 - 15 December 2026: `ledger_posting.created_at` defaults to `clock_timestamp()`, so the `balance_chain_broken` check reads postings in the order they changed the balance (found by the sixteen-writer test).
+
+- 15 December 2026: a last `balance_after` that differs from the account's balance is one `balance_mismatch`, not also a broken chain, so AC-016 reports one difference.

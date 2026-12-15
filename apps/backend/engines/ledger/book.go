@@ -535,12 +535,6 @@ func (b *Book) LockThrough(ctx context.Context, tx pgx.Tx, day value.Date) error
 	return nil
 }
 
-// Reconcile runs every FR-014 check for one unit inside tx, which the job opens
-// as REPEATABLE READ READ ONLY with that unit's read scope.
-func Reconcile(context.Context, pgx.Tx, value.ID) (Report, error) {
-	return Report{}, errNotImplemented
-}
-
 func nullID(id value.ID) any {
 	if id == (value.ID{}) {
 		return nil

@@ -125,6 +125,6 @@ func TestBookRefusesBeforeIO(t *testing.T) {
 		t.Error("Balance read without a tenant scope")
 	}
 	if _, err := ledger.Reconcile(ctx, nil, id); err == nil {
-		t.Error("Reconcile stub returned nil error")
+		t.Error("Reconcile ran without a transaction")
 	}
 }

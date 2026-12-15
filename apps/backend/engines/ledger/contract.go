@@ -288,8 +288,6 @@ var (
 	ErrBusy = errors.New("ledger: accounts are locked by another transaction; retry")
 )
 
-var errNotImplemented = errors.New("ledger: not implemented")
-
 // InsufficientBalanceError is returned (wrapped) when a posting would make a
 // protected account negative. errors.As finds it.
 type InsufficientBalanceError struct {
