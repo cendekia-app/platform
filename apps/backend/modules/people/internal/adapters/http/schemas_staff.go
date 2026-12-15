@@ -34,15 +34,15 @@ func (FirstAssignment) SchemaDescription() string {
 }
 
 type CreateStaffRequest struct {
-	IdentifierChecks []StaffIdentifierCheck `json:"identifierChecks,omitempty" maxItems:"2"`
-	FullName         string                 `json:"fullName" minLength:"1" maxLength:"150" pattern:"^[^\\x00-\\x1f\\x7f]+$"`
-	Gender           Gender                 `json:"gender"`
-	NIK              patchValue[string]     `json:"nik,omitzero" maxLength:"16" pattern:"^[0-9]{16}$"`
-	NIP              patchValue[string]     `json:"nip,omitzero" maxLength:"18" pattern:"^[0-9]{18}$"`
-	NUPTK            patchValue[string]     `json:"nuptk,omitzero" maxLength:"16" pattern:"^[0-9]{16}$"`
-	Email            patchValue[string]     `json:"email,omitzero" format:"email" maxLength:"254"`
-	Phone            patchValue[string]     `json:"phone,omitzero" maxLength:"15" pattern:"^\\+62[1-9][0-9]{7,11}$"`
-	Assignment       FirstAssignment        `json:"assignment"`
+	IdentifierChecks patchValue[[]StaffIdentifierCheck] `json:"identifierChecks,omitzero" maxItems:"2"`
+	FullName         string                             `json:"fullName" minLength:"1" maxLength:"150" pattern:"^[^\\x00-\\x1f\\x7f]+$"`
+	Gender           Gender                             `json:"gender"`
+	NIK              patchValue[string]                 `json:"nik,omitzero" maxLength:"16" pattern:"^[0-9]{16}$"`
+	NIP              patchValue[string]                 `json:"nip,omitzero" maxLength:"18" pattern:"^[0-9]{18}$"`
+	NUPTK            patchValue[string]                 `json:"nuptk,omitzero" maxLength:"16" pattern:"^[0-9]{16}$"`
+	Email            patchValue[string]                 `json:"email,omitzero" format:"email" maxLength:"254"`
+	Phone            patchValue[string]                 `json:"phone,omitzero" maxLength:"15" pattern:"^\\+62[1-9][0-9]{7,11}$"`
+	Assignment       FirstAssignment                    `json:"assignment"`
 }
 
 func (CreateStaffRequest) SchemaDescription() string {
