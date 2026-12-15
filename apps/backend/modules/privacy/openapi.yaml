@@ -948,7 +948,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: List consent decisions
+      summary: Daftar keputusan persetujuan
       tags:
         - privacy
       x-permission: privacy.consent.read
@@ -1046,7 +1046,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Record consent decision
+      summary: Catat keputusan persetujuan
       tags:
         - privacy
       x-permission: privacy.consent.record
@@ -1155,7 +1155,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: List consent purposes
+      summary: Daftar tujuan persetujuan
       tags:
         - privacy
       x-permission: privacy.consent.read
@@ -1243,7 +1243,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Deactivate consent purpose
+      summary: Nonaktifkan tujuan persetujuan
       tags:
         - privacy
       x-permission: privacy.purpose.manage
@@ -1348,7 +1348,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Create consent purpose
+      summary: Buat tujuan persetujuan
       tags:
         - privacy
       x-permission: privacy.purpose.manage
@@ -1450,7 +1450,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: List privacy notices
+      summary: Daftar pemberitahuan privasi
       tags:
         - privacy
       x-permission: privacy.notice.manage
@@ -1548,7 +1548,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Publish privacy notice
+      summary: Terbitkan pemberitahuan privasi
       tags:
         - privacy
       x-permission: privacy.notice.manage
@@ -1643,7 +1643,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Record incident notice sent
+      summary: Catat pemberitahuan insiden terkirim
       tags:
         - privacy
       x-permission: privacy.incident.manage
@@ -1747,7 +1747,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: List incidents
+      summary: Daftar insiden data
       tags:
         - privacy
       x-permission: privacy.incident.manage
@@ -1836,7 +1836,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Record incident
+      summary: Catat insiden data
       tags:
         - privacy
       x-permission: privacy.incident.manage
@@ -1952,7 +1952,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Update incident
+      summary: Ubah insiden data
       tags:
         - privacy
       x-permission: privacy.incident.manage
@@ -2051,7 +2051,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Add incident notice
+      summary: Tambah pemberitahuan insiden
       tags:
         - privacy
       x-permission: privacy.incident.manage
@@ -2174,7 +2174,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: List data subject requests
+      summary: Daftar permintaan subjek data
       tags:
         - privacy
       x-permission: privacy.request.read
@@ -2272,7 +2272,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Record data subject request
+      summary: Catat permintaan subjek data
       tags:
         - privacy
       x-permission: privacy.request.create
@@ -2363,7 +2363,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Get data subject request
+      summary: Detail permintaan subjek data
       tags:
         - privacy
       x-permission: privacy.request.read
@@ -2467,7 +2467,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Complete data subject request
+      summary: Selesaikan permintaan subjek data
       tags:
         - privacy
       x-permission: privacy.request.update
@@ -2571,7 +2571,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Refuse data subject request
+      summary: Tolak permintaan subjek data
       tags:
         - privacy
       x-permission: privacy.request.refuse
@@ -2668,7 +2668,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Start data subject request
+      summary: Mulai proses permintaan subjek data
       tags:
         - privacy
       x-permission: privacy.request.update
@@ -2755,7 +2755,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Get current privacy notice
+      summary: Pemberitahuan privasi yang berlaku
       tags:
         - privacy
       x-permission: privacy.notice.read

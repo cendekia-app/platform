@@ -11,8 +11,8 @@ const RequestDueSoon = "privacy.request_due_soon"
 
 // RequestDueSoonV1 is the payload of RequestDueSoon. Consumers: notify (principal and operator).
 type RequestDueSoonV1 struct {
-	UnitID    value.ID  `json:"unitId"`
-	RequestID value.ID  `json:"requestId"`
-	DueAt     time.Time `json:"dueAt"`
+	UnitID    value.ID  `json:"unit_id"`
+	RequestID value.ID  `json:"request_id"`
+	DueAt     time.Time `json:"due_at"`
 	Overdue   bool      `json:"overdue"`
 }

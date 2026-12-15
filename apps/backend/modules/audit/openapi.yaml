@@ -506,7 +506,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Get audit chain status
+      summary: Status rantai audit
       tags:
         - audit
       x-permission: audit.entry.read
@@ -615,7 +615,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: List chain breaks
+      summary: Daftar kerusakan rantai audit
       tags:
         - audit
       x-permission: audit.platform_entry.read
@@ -753,7 +753,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: List platform audit entries
+      summary: Daftar catatan audit platform
       tags:
         - audit
       x-permission: audit.platform_entry.read
@@ -909,7 +909,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: List audit entries
+      summary: Daftar catatan audit
       tags:
         - audit
       x-permission: audit.entry.read
@@ -1000,7 +1000,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Get audit entry
+      summary: Detail catatan audit
       tags:
         - audit
       x-permission: audit.entry.read
@@ -1099,7 +1099,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Create audit export
+      summary: Buat ekspor audit
       tags:
         - audit
       x-permission: audit.entry.export
@@ -1190,7 +1190,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Get audit export
+      summary: Status ekspor audit
       tags:
         - audit
       x-permission: audit.entry.export
@@ -1328,7 +1328,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: List sensitive reads
+      summary: Daftar akses data sensitif
       tags:
         - audit
       x-permission: audit.sensitive_read.read
