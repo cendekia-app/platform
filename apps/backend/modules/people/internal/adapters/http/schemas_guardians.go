@@ -198,8 +198,14 @@ func (UpdateGuardianLinkRequest) SchemaDescription() string {
 	return "Changes to a link. Authority and its revocation are mutually exclusive."
 }
 
+// TransformSchema publishes the exclusion as three closed branches (grant,
+// revoke, neither) rather than not, which client generators drop.
 func (*UpdateGuardianLinkRequest) TransformSchema(_ huma.Registry, s *huma.Schema) *huma.Schema {
-	s.Not = requires("authority", "revokeAuthority")
+	s.OneOf = []*huma.Schema{
+		selector(s, "authority", "revokeAuthority"),
+		selector(s, "revokeAuthority", "authority"),
+		without(s, "authority", "revokeAuthority"),
+	}
 	return atLeastOne(s)
 }
 
