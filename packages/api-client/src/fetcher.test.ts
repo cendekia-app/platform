@@ -19,11 +19,25 @@ describe("apiFetch", () => {
     const res = await apiFetch<{ data: unknown; status: number }>("/api/v1/finance/x");
 
     expect(res.status).toBe(200);
+    expect(res.data).toEqual({ ok: true });
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("https://api.test/api/v1/finance/x");
     const headers = new Headers(init.headers);
     expect(headers.get("Authorization")).toBe("Bearer tok");
     expect(headers.get("X-Unit-ID")).toBe("inst-1");
+  });
+
+  it("keeps a unit the caller names, so a write goes to the unit it was made for", async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    configureApi({ getUnitId: () => "inst-2" });
+
+    await apiFetch("/x", { headers: { "X-Unit-ID": "inst-1" } });
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(new Headers(init.headers).get("X-Unit-ID")).toBe("inst-1");
   });
 
   it("turns problem+json into ApiError", async () => {
@@ -33,8 +47,24 @@ describe("apiFetch", () => {
     await expect(apiFetch("/x")).rejects.toEqual(new ApiError(400, "Unit belum dipilih"));
   });
 
+  it("keeps the problem type, so a refusal can be told apart", async () => {
+    const type = "https://cendekia.app/problems/module-not-active";
+    const problem = { type, title: "Modul ini belum aktif untuk unit Anda", status: 403 };
+    const res = new Response(JSON.stringify(problem), { status: 403 });
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(res));
+    await expect(apiFetch("/x")).rejects.toMatchObject({ status: 403, type });
+  });
+
   it("tells adapters which unit the calls act on", () => {
     configureApi({ getUnitId: () => "inst-2" });
     expect(activeUnitId()).toBe("inst-2");
   });
+});
+
+it("returns no data on 204", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 204 })),
+  );
+  await expect(apiFetch("/empty")).resolves.toMatchObject({ status: 204, data: undefined });
 });

@@ -1,54 +1,81 @@
-import { configureApi } from "@cendekia/api-client";
 import { m } from "@cendekia/i18n/messages";
-import { HouseIcon, PiggyBankIcon } from "@phosphor-icons/react";
-import { Link } from "@tanstack/react-router";
-import { type ReactNode, useEffect } from "react";
+import { Sheet, SheetContent, SheetTitle } from "@cendekia/ui/components/sheet";
+import type { ReactNode } from "react";
 
-import { useActiveUnit } from "~/hooks";
+import { useConversation } from "../hooks/use-conversation";
+import { useMediaQuery } from "../hooks/use-media-query";
+import { ShellProvider, useShell } from "../hooks/use-shell";
+import { AssistantSlot } from "./assistant-slot";
+import { RouteGate } from "./route-gate";
+import { ShellSidebar } from "./shell-sidebar";
+import { SiteHeader } from "./site-header";
 
-const nav = [
-  { to: "/", label: () => m.nav_home(), icon: HouseIcon },
-  { to: "/finance/savings", label: () => m.nav_savings(), icon: PiggyBankIcon },
-] as const;
+const mainId = "main-content";
 
 /**
- * App frame: a sidebar on wide screens and a bottom bar on phones.
- * Later the menu is built from active modules (license) and role permissions (access).
+ * The tray shell (DESIGN.md "Layout"): the rail and the active system's sidebar sit flat on the canvas from 1024 px
+ * (a sheet below it, folded to the rail on request), the header above, and the page in one rounded panel that
+ * scrolls on its own. The assistant takes a column beside the page from 1280 px and floats over it below.
  */
 export function AppShell({ children }: { children: ReactNode }) {
-  const [unit] = useActiveUnit();
-  useEffect(() => configureApi({ getUnitId: () => unit }), [unit]);
-
   return (
-    <div className="min-h-dvh md:grid md:grid-cols-[240px_1fr]">
-      <aside className="hidden border-r bg-card p-4 md:block">
-        <p className="mb-6 px-2 text-lg font-semibold">{m.app_name()}</p>
-        <NavLinks />
-      </aside>
-      <main className="mx-auto w-full max-w-5xl p-4 pb-24 md:p-8">{children}</main>
-      <nav className="fixed inset-x-0 bottom-0 border-t bg-card p-2 md:hidden">
-        <NavLinks horizontal />
-      </nav>
-    </div>
+    <ShellProvider>
+      <ShellFrame>{children}</ShellFrame>
+    </ShellProvider>
   );
 }
 
-function NavLinks({ horizontal = false }: { horizontal?: boolean }) {
+function ShellFrame({ children }: { children: ReactNode }) {
+  const { sidebar, assistantOpen, setAssistantOpen } = useShell();
+  const wide = useMediaQuery("(min-width: 1280px)");
+  // The conversation lives here, above both places the panel can sit, so crossing 1280 px keeps it.
+  const conversation = useConversation();
+  const panel = (
+    <AssistantSlot onClose={() => setAssistantOpen(false)} conversation={conversation} />
+  );
+
   return (
-    <ul className={horizontal ? "flex justify-around" : "flex flex-col gap-1"}>
-      {nav.map(({ to, label, icon: Icon }) => (
-        <li key={to}>
-          <Link
-            to={to}
-            className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            activeProps={{ className: "bg-muted text-foreground font-medium" }}
-            activeOptions={{ exact: to === "/" }}
-          >
-            <Icon className="size-5" aria-hidden />
-            {label()}
-          </Link>
-        </li>
-      ))}
-    </ul>
+    <div className="relative flex h-dvh overflow-hidden bg-canvas text-foreground">
+      <button
+        type="button"
+        onClick={() => document.getElementById(mainId)?.focus()}
+        className="sr-only z-50 rounded-md bg-card px-3 py-2 text-sm font-medium shadow-pop focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+      >
+        {m.shell_skip_to_content()}
+      </button>
+      <ShellSidebar className="hidden lg:flex" collapsed={sidebar.collapsed} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <SiteHeader />
+        <div className="flex min-h-0 flex-1 gap-2 sm:pr-2 sm:pb-2">
+          {/* The shadow sits on the wrapper because the rounded clip on the scroller would cut it off. */}
+          <div className="flex min-w-0 flex-1 bg-page shadow-panel sm:rounded-2xl">
+            <main
+              id={mainId}
+              tabIndex={-1}
+              className="relative flex min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain bg-page outline-none sm:rounded-2xl sm:[clip-path:inset(0_round_var(--radius-2xl))]"
+            >
+              <div className="flex flex-1 flex-col p-4 sm:p-6">
+                <RouteGate>{children}</RouteGate>
+              </div>
+            </main>
+          </div>
+          {assistantOpen && wide && (
+            <aside
+              aria-label={m.shell_assistant()}
+              className="w-assistant shrink-0 overflow-hidden rounded-2xl bg-page shadow-panel"
+            >
+              {panel}
+            </aside>
+          )}
+        </div>
+      </div>
+      {/* Below 1280 px the assistant floats over the page instead of taking a column. */}
+      <Sheet open={assistantOpen && !wide} onOpenChange={setAssistantOpen}>
+        <SheetContent aria-describedby={undefined} className="bg-canvas md:w-assistant">
+          <SheetTitle className="sr-only">{m.shell_assistant()}</SheetTitle>
+          {panel}
+        </SheetContent>
+      </Sheet>
+    </div>
   );
 }

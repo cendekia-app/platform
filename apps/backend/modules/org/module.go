@@ -25,9 +25,9 @@ const Name = "org"
 //go:embed migrations/*.sql
 var migrations embed.FS
 
-// Module is the org module. Its levels list is the same for every unit, so its
-// routes need no tenant.
-var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation},
+// Module exposes global levels, scoped organisation contracts and the console
+// interface trusted internal callers use.
+var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires: []string{"access"}},
 	fx.Provide(
 		fx.Private,
 		fx.Annotate(postgres.NewConsoleRepository, fx.As(new(application.ConsoleRepository))),
@@ -40,7 +40,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation},
 			Description: "The organisation tree: a foundation (yayasan) runs institutions, and each institution runs units " +
 				"(TK, MI, MTs and so on). A unit is the tenant every other module's data belongs to.",
 			Tags:     []*huma.Tag{{Name: "org", Description: "Foundations, institutions and units"}},
-			Register: http.Register,
+			Register: http.Register, Contracts: http.RegisterContracts,
 		}
 	}),
 	app.ProvideMigrations(Name, migrations),

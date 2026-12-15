@@ -13,8 +13,10 @@ export default defineConfig({
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
     { name: "mobile", use: { ...devices["Pixel 7"] } },
   ],
+  // The demo build (VITE_API_MOCK=true): the shell shows only what the API vouches for, and no API runs here.
   webServer: {
-    command: `pnpm vite preview --port ${port} --strictPort`,
+    command: `pnpm vite build --outDir dist/e2e && pnpm vite preview --outDir dist/e2e --port ${port} --strictPort`,
+    env: { VITE_API_MOCK: "true" },
     port,
     reuseExistingServer: !process.env.CI,
   },
