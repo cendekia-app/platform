@@ -12,6 +12,10 @@
     "./globals.css": "./src/styles/globals.css",
     "./tokens": "./src/styles/tokens.ts",
     "./lib/utils": "./src/lib/utils.ts",
+    "./lib/motion": "./src/lib/motion.ts",
+    "./lib/calendar": "./src/lib/calendar.ts",
+    "./charts/use-chart-colors": "./src/charts/use-chart-colors.ts",
+    "./charts/*": "./src/charts/*.tsx",
     "./components/*": "./src/components/*.tsx"
   },
   "scripts": {
@@ -21,13 +25,16 @@
   "dependencies": {
     "@cendekia/i18n": "workspace:*",
     "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
+    "@heroicons/react": "catalog:",
     "@phosphor-icons/react": "catalog:",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
+    "motion": "catalog:",
     "radix-ui": "^1.8.1",
     "react": "catalog:",
     "react-dom": "catalog:",
+    "recharts": "^3.11.3",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.1",
     "tailwindcss": "catalog:",

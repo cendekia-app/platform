@@ -1,6 +1,8 @@
 package http
 
 import (
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -24,7 +26,41 @@ type CreateSchoolYearRequest struct {
 }
 
 func (CreateSchoolYearRequest) SchemaDescription() string {
-	return "A school year with both semesters inside its dates."
+	return "A school year with both semesters inside its dates. The name spans two consecutive years, such as 2026/2027."
+}
+
+// TransformSchema publishes that the two semesters are numbered 1 and 2:
+// exactly one of the two items is semester 1, so the other is semester 2.
+func (*CreateSchoolYearRequest) TransformSchema(_ huma.Registry, s *huma.Schema) *huma.Schema {
+	semesters := s.Properties["semesters"]
+	if semesters.Extensions == nil {
+		semesters.Extensions = map[string]any{}
+	}
+	// The items are SemesterInput already; the branch lists the same three
+	// properties so it stays closed like every request object.
+	semesters.Extensions["contains"] = map[string]any{
+		"type": "object", "required": []string{"number"}, "additionalProperties": false,
+		"properties": map[string]any{"number": map[string]any{"const": 1}, "startsOn": map[string]any{}, "endsOn": map[string]any{}},
+	}
+	semesters.Extensions["maxContains"] = 1
+	return s
+}
+
+// Resolve checks what the schema cannot carry to the decoder: consecutive
+// years and one semester of each number.
+func (r *CreateSchoolYearRequest) Resolve(_ huma.Context, path *huma.PathBuffer) []error {
+	var errs []error
+	if first, second, ok := strings.Cut(r.Name, "/"); ok {
+		a, errA := strconv.Atoi(first)
+		b, errB := strconv.Atoi(second)
+		if errA == nil && errB == nil && b != a+1 {
+			errs = append(errs, &huma.ErrorDetail{Location: path.With("name"), Message: "Tahun ajaran harus dua tahun berurutan, misalnya 2026/2027", Value: r.Name})
+		}
+	}
+	if len(r.Semesters) == 2 && r.Semesters[0].Number == r.Semesters[1].Number {
+		errs = append(errs, &huma.ErrorDetail{Location: path.With("semesters"), Message: "Isi semester 1 dan semester 2"})
+	}
+	return errs
 }
 
 type UpdateSchoolYearRequest struct {
