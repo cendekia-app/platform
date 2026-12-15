@@ -107,23 +107,30 @@ func TestLedgerSixteenWritersAgreeWithPostings(t *testing.T) {
 		t.Errorf("%d journals do not balance", unbalanced)
 	}
 
-	// The stored balance_after chain follows (created_at, id), the order the
-	// nightly check reads it in: each posting's balance_after is the one before
-	// plus its change, even when writers overlapped.
+	// The stored balance_after chain follows each posting's predecessor link,
+	// the order the nightly check reads it in: each posting's balance_after is
+	// the one before plus its change, even when writers overlapped, and every
+	// account's chain is one line from its first posting to last_posting_id.
 	var broken int
 	if err := l.owner.QueryRow(context.Background(), `
-		SELECT count(*) FROM (
-			SELECT p.balance_after,
-			       lag(p.balance_after, 1, 0::bigint) OVER w
-			         + CASE a.normal_side WHEN 'debit' THEN p.amount ELSE -p.amount END AS want
-			FROM finance.ledger_posting p
-			JOIN finance.ledger_account a ON a.id = p.account_id
-			WHERE p.unit_id = $1
-			WINDOW w AS (PARTITION BY p.account_id ORDER BY p.created_at, p.id)
-		) c WHERE balance_after <> want`, unit).Scan(&broken); err != nil {
+		SELECT
+		  (SELECT count(*) FROM finance.ledger_posting p
+		   JOIN finance.ledger_account a ON a.id = p.account_id
+		   LEFT JOIN finance.ledger_posting prev ON prev.id = p.prev_posting_id
+		   WHERE p.unit_id = $1
+		     AND ((p.prev_posting_id IS NOT NULL AND prev.account_id <> p.account_id)
+		          OR p.balance_after <> coalesce(prev.balance_after, 0)
+		               + CASE a.normal_side WHEN 'debit' THEN p.amount ELSE -p.amount END))
+		+ (SELECT count(*) FROM (SELECT account_id FROM finance.ledger_posting
+		                         WHERE unit_id = $1 AND prev_posting_id IS NULL
+		                         GROUP BY account_id HAVING count(*) <> 1) f)
+		+ (SELECT count(*) FROM finance.ledger_account a
+		   WHERE a.unit_id = $1 AND a.last_posting_id IS NOT NULL
+		     AND EXISTS (SELECT 1 FROM finance.ledger_posting n WHERE n.prev_posting_id = a.last_posting_id))`,
+		unit).Scan(&broken); err != nil {
 		t.Fatal(err)
 	}
 	if broken != 0 {
-		t.Errorf("%d postings break the balance_after chain in (created_at, id) order", broken)
+		t.Errorf("%d breaks in the balance_after chain", broken)
 	}
 }
