@@ -25,7 +25,23 @@
       <main class="mx-auto max-w-lg space-y-3 p-6">
         <h1 class="text-xl font-semibold">Cendekia belum terbuka</h1>
         <p>Jika halaman tetap tidak terbuka, muat ulang untuk mencoba lagi.</p>
-        <p><a class="underline underline-offset-4" href="">Muat ulang</a></p>
+        <p>
+          <a class="inline-block underline underline-offset-4" href="" aria-label="Muat ulang">
+            <!-- SVG keeps the entire target tappable when inline and external styles are unavailable. -->
+            <svg width="120" height="44" aria-hidden="true" focusable="false">
+              <rect width="100%" height="100%" fill="transparent" pointer-events="all" />
+              <text
+                x="0"
+                y="50%"
+                dominant-baseline="middle"
+                fill="currentColor"
+                text-decoration="underline"
+              >
+                Muat ulang
+              </text>
+            </svg>
+          </a>
+        </p>
       </main>
     </div>
     <script type="module" src="/src/main.tsx"></script>
