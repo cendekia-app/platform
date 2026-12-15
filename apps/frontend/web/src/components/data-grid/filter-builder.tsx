@@ -5,7 +5,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@cendekia/ui/components
 import { Select } from "@cendekia/ui/components/select";
 import { FilterChip } from "@cendekia/ui/components/toolbar";
 import { FunnelIcon } from "@heroicons/react/20/solid";
-import { useState } from "react";
+import { type Ref, useRef, useState } from "react";
 
 import { describeRule, type FilterField, type FilterRule } from "./data-grid-model";
 
@@ -46,6 +46,7 @@ export function FilterBuilder({
   rules: FilterRule[];
   onChange: (rules: FilterRule[]) => void;
 }) {
+  const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Draft>({});
   const active = rules.filter((r) => r.value !== "" || r.value2);
@@ -65,13 +66,7 @@ export function FilterBuilder({
           if (o) setDraft(toDraft(fields, rules));
         }}
       >
-        <PopoverTrigger asChild>
-          <Button aria-pressed={active.length > 0 || undefined}>
-            <FunnelIcon />
-            {m.kit_filter()}
-            {active.length > 0 && <span className="tabular">· {active.length}</span>}
-          </Button>
-        </PopoverTrigger>
+        <FilterTrigger ref={trigger} count={active.length} />
         <PopoverContent
           align="end"
           className="w-80 max-w-(--radix-popover-content-available-width)"
@@ -151,10 +146,26 @@ export function FilterBuilder({
             key={r.id}
             label={f.label}
             value={describeRule(r, f)}
-            onClear={() => onChange(rules.filter((x) => x.id !== r.id))}
+            onClear={(event) => {
+              onChange(rules.filter((x) => x.id !== r.id));
+              // The chip disappears. Restore keyboard and assistive-tech focus, not pointer focus.
+              if (event.detail === 0) trigger.current?.focus();
+            }}
           />
         );
       })}
     </>
+  );
+}
+
+function FilterTrigger({ count, ref }: { count: number; ref: Ref<HTMLButtonElement> }) {
+  return (
+    <PopoverTrigger asChild>
+      <Button ref={ref} className="@max-xs:aria-pressed:px-2" aria-pressed={count > 0 || undefined}>
+        <FunnelIcon />
+        {m.kit_filter()}
+        {count > 0 && <span className="tabular">· {count}</span>}
+      </Button>
+    </PopoverTrigger>
   );
 }
