@@ -217,3 +217,9 @@ export function useShell(): Shell {
   if (!shell) throw new Error("useShell needs a ShellProvider");
   return shell;
 }
+
+/** The unit whose workspace and access context have resolved, never an unchecked URL parameter. */
+export function useResolvedUnitId(): string | null {
+  const { scope, loading, failed, context } = useShell();
+  return !loading && !failed && context && scope?.kind === "unit" ? unitOf(scope) : null;
+}

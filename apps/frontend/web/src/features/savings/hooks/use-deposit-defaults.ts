@@ -12,9 +12,10 @@ export function useDepositDefaults(
   pending: PendingDeposits,
   unit: string | null,
   settled: ReturnType<PendingDeposits["settled"]>,
+  restored?: DepositForm["lines"],
 ): DepositForm {
   const [defaults, setDefaults] = useState<DepositForm>(() => ({
-    lines: pending.of(unit)?.lines ?? [emptyLine],
+    lines: pending.of(unit)?.lines ?? restored ?? [emptyLine],
   }));
   const [seen, setSeen] = useState(settled);
   if (settled !== seen) {

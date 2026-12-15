@@ -1,0 +1,98 @@
+import type { CollectiveDeposit } from "@cendekia/api-client/finance";
+import { formatRupiah } from "@cendekia/i18n";
+import { m } from "@cendekia/i18n/messages";
+import { onlineManager } from "@tanstack/react-query";
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
+import { toast } from "sonner";
+
+import type { DepositForm } from "../model/deposit";
+import type { OfflineDepositIntents } from "../model/savings-repository";
+import type { PendingDeposits } from "./use-pending-deposits";
+
+type SendDeposit = (input: {
+  form: DepositForm;
+  key: string;
+  unit: string;
+}) => Promise<CollectiveDeposit>;
+
+/** Only an opted-in local demo offers this capability. A missing port leaves normal form submission untouched. */
+export function useDemoOfflineDeposit(
+  offline: OfflineDepositIntents | null | undefined,
+  unit: string | null,
+  pending: PendingDeposits,
+  sendDeposit: SendDeposit,
+) {
+  const [, refresh] = useReducer((value: number) => value + 1, 0);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const active = useRef<OfflineDepositIntents | null>(null);
+  useLayoutEffect(() => {
+    active.current = offline ?? null;
+    return () => {
+      active.current = null;
+    };
+  }, [offline]);
+
+  useEffect(() => {
+    if (!offline || !unit) return undefined;
+    const reconnect = (online: boolean) => {
+      if (!online || active.current !== offline) return;
+
+      const original = offline.claim();
+      if (!original) return;
+      refresh();
+      const dispatch = async () => {
+        try {
+          const result = await sendDeposit({ form: original.form, key: original.key, unit });
+          if (!offline.settle(original.key)) return;
+          toast.success(m.deposit_saved({ count: result.count }), {
+            description: formatRupiah(result.total),
+          });
+          pending.rememberConfirmation(unit, original.form.lines);
+        } catch {
+          // It started dispatch. Do not automatically replay it, even after remounting.
+        } finally {
+          if (active.current === offline) refresh();
+        }
+      };
+      void dispatch();
+    };
+    const unsubscribe = onlineManager.subscribe(reconnect);
+    reconnect(onlineManager.isOnline());
+    return unsubscribe;
+  }, [offline, unit, pending, sendDeposit]);
+
+  const handlesSubmit = (form: DepositForm, alreadyPending: boolean) => {
+    if (!offline || !unit) return false;
+    if (offline.inspect() !== "empty") return true;
+    if (onlineManager.isOnline()) {
+      if (saveFailed) setSaveFailed(false);
+      return false;
+    }
+    const saved = !alreadyPending && offline.queue(crypto.randomUUID(), { lines: form.lines });
+    setSaveFailed(!saved);
+    if (saved) refresh();
+    return true;
+  };
+
+  // Re-read after this form changes storage or a scope-matched confirmation rerenders it.
+  const state = offline?.inspect();
+  const queued = state === "queued" ? (offline?.queued() ?? null) : null;
+  const locked = state === "queued" || state === "dispatching" || state === "blocked";
+  return {
+    queued,
+    locked,
+    disabled: locked || state === "unavailable",
+    handlesSubmit,
+    notice: noticeOf(state, saveFailed),
+  };
+}
+
+function noticeOf(
+  state: ReturnType<OfflineDepositIntents["inspect"]> | undefined,
+  saveFailed: boolean,
+) {
+  if (state === "queued") return m.deposit_demo_offline_saved();
+  if (state === "dispatching" || state === "blocked") return m.deposit_demo_offline_blocked();
+  if (state === "unavailable") return m.deposit_demo_offline_unavailable();
+  return saveFailed ? m.deposit_demo_offline_not_saved() : "";
+}
