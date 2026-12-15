@@ -570,8 +570,12 @@ func (b *Book) reverse(ctx context.Context, tx pgx.Tx, id JournalID, reason stri
 	if on != open {
 		return JournalID{}, ErrDateOutOfRange
 	}
-	var reversalOf *value.ID
-	err = tx.QueryRow(ctx, `SELECT reversal_of FROM ledger_journal WHERE unit_id = tenancy.current_unit() AND id = $1`, id).Scan(&reversalOf)
+	var (
+		reversalOf *value.ID
+		postedOn   value.Date
+	)
+	err = tx.QueryRow(ctx, `SELECT reversal_of, posted_on FROM ledger_journal WHERE unit_id = tenancy.current_unit() AND id = $1`,
+		id).Scan(&reversalOf, &postedOn)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return JournalID{}, ErrJournalNotFound
 	}
@@ -581,15 +585,17 @@ func (b *Book) reverse(ctx context.Context, tx pgx.Tx, id JournalID, reason stri
 	if reversalOf != nil {
 		return JournalID{}, ErrReversalOfReversal
 	}
+	// A reversal never lands before its original, so no as-of balance shows the
+	// subtraction without the posting it undoes.
+	if on.Before(postedOn) {
+		return JournalID{}, ErrDateOutOfRange
+	}
 	original, err := postingsOf(ctx, tx, id)
 	if err != nil {
 		return JournalID{}, err
 	}
 	postings := negate(original)
-	if err := l.next(ctx, tx); err != nil {
-		return JournalID{}, err
-	}
-	states, err := lockAccounts(ctx, tx, postings)
+	states, err := lockAccounts(ctx, tx, l, postings)
 	if err != nil {
 		return JournalID{}, err
 	}
@@ -625,10 +631,10 @@ func (b *Book) LockThrough(ctx context.Context, tx pgx.Tx, day value.Date) error
 	if err != nil {
 		return err
 	}
-	return l.done(ctx, tx, lockThrough(ctx, tx, day, l))
+	return l.done(ctx, tx, lockThrough(ctx, tx, day, b.clock.Now(), l))
 }
 
-func lockThrough(ctx context.Context, tx pgx.Tx, day value.Date, l *locks) error {
+func lockThrough(ctx context.Context, tx pgx.Tx, day value.Date, now time.Time, l *locks) error {
 	if _, err := tx.Exec(ctx, `INSERT INTO ledger_period DEFAULT VALUES ON CONFLICT (unit_id) DO NOTHING`); err != nil {
 		return mapErr("lock through", err)
 	}
@@ -646,8 +652,8 @@ func lockThrough(ctx context.Context, tx pgx.Tx, day value.Date, l *locks) error
 		return nil
 	}
 	if _, err := tx.Exec(ctx, `
-		UPDATE ledger_period SET locked_through = $1, updated_at = now()
-		WHERE unit_id = tenancy.current_unit()`, day); err != nil {
+		UPDATE ledger_period SET locked_through = $1, updated_at = $2
+		WHERE unit_id = tenancy.current_unit()`, day, now); err != nil {
 		return mapErr("lock through", err)
 	}
 	return nil

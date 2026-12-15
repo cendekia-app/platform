@@ -632,24 +632,14 @@ func TestLedgerPostLockBudgetSpansAllAccounts(t *testing.T) {
 	}
 }
 
-// lockThrough locks unit's ledger through day, as a daily close does.
-func (l *ledgerDB) lockThrough(t *testing.T, unit value.ID, day value.Date) {
-	t.Helper()
-	if err := l.in(t, unit, func(ctx context.Context, tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `INSERT INTO ledger_period (locked_through) VALUES ($1)
-			ON CONFLICT (unit_id) DO UPDATE SET locked_through = EXCLUDED.locked_through`, day)
-		return err
-	}); err != nil {
-		t.Fatal(err)
-	}
-}
-
 // BR-007: a journal written straight to the table cannot land on a locked day either.
 func TestLedgerJournalRefusedOnLockedDay(t *testing.T) {
 	t.Parallel()
 	l := newLedgerDB(t)
 	unit := value.NewID()
-	l.lockThrough(t, unit, l.today)
+	if err := l.lockThrough(t, unit, l.today); err != nil {
+		t.Fatal(err)
+	}
 	err := l.in(t, unit, func(ctx context.Context, tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `INSERT INTO ledger_journal (id, source, source_ref, posted_on, recorded_by)
 			VALUES ($1, 'finance.teller_deposit', $2, $3, $4)`, value.NewID(), value.NewID(), l.today, value.NewID())
@@ -672,7 +662,9 @@ func TestLedgerPostReplaysAfterDayLock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	l.lockThrough(t, unit, l.today)
+	if err := l.lockThrough(t, unit, l.today); err != nil {
+		t.Fatal(err)
+	}
 	again, err := l.post(t, unit, j)
 	if err != nil {
 		t.Fatalf("replay after the lock: %v", err)

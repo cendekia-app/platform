@@ -79,7 +79,8 @@ code path outside the engine writes a ledger row.
 - FR-007: The engine shall refuse, writing nothing, a reversal of a journal that is already reversed
   (`ErrAlreadyReversed`) or that is itself a reversal (`ErrReversalOfReversal`).
 - FR-008: The engine shall refuse a journal dated on or before the unit's locked-through day (`ErrDayLocked`) or
-  after the unit's open day (`ErrDateOutOfRange`), and a reversal dated on any day other than the open day.
+  after the unit's open day (`ErrDateOutOfRange`), and a reversal dated on any day other than the open day or
+  before its original's day (`ErrDateOutOfRange`).
 - FR-009: When 0012's daily close calls `LockThrough` for a day, the engine shall wait for postings in flight to commit,
   record the day as locked, and refuse any later attempt to lock an earlier day with `ErrDateOutOfRange`.
 - FR-010: When a caller asks for an account's balance on a day, the engine shall return the sum of the account's
@@ -1086,6 +1087,9 @@ ST-11.7 changes infrastructure and a database role; Fariz approves and applies i
 - Roll back: the code switch (step 3 of the migration plan) is reverted by redeploying the previous image, which still
   reads `savings_account.balance`; migrations 0005 and 0006 only add, so they stay. After step 4 there is no rollback
   to the legacy tables.
+- A locked day stays locked whatever a flag does. Turning off the daily close (0012) stops new closes only; every
+  caller keeps taking its posting date from `OpenDay`, never from today's date, so postings resume on the next open
+  day without reopening a closed one.
 
 ## Open Questions
 
