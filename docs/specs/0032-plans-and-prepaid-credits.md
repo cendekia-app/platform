@@ -118,9 +118,10 @@ is refused, and the property test proves the balance always equals the sum of it
   append one `topup` entry with source `console.topup` and the funding record's id as source reference.
 - FR-018a: Every top-up, verified request or direct, first inserts one `credit_funding` record holding the foundation,
   bank reference, amount received and arrival day. Every top-up is paid into Cendekia's one receiving account, so its
-  bank reference identifies the transfer; the record is unique on the bank reference across all foundations, and the
-  same transfer never funds any foundation twice on either path; the second writer gets 409 `bank-reference-used` and
-  nothing is recorded.
+  bank reference identifies the transfer. The contract refuses a reference with leading, trailing or repeated spaces,
+  and the system stores it upper-cased, so `abc123` and `ABC123` name the same transfer. The record is unique on the
+  stored reference across all foundations, and the same transfer never funds any foundation twice on either path;
+  the second writer gets 409 `bank-reference-used` and nothing is recorded.
 - FR-019: When console staff correct a balance, the system shall append one `adjustment` entry, positive or negative,
   with a reason of 10 to 500 characters.
 - FR-020: When the available balance falls below the foundation's alert threshold after an entry, the system shall
@@ -201,7 +202,9 @@ under `/console/...`, need `console_staff`, take no unit header and run in the c
 
 ### Dependencies on 0006 (entitlement, lane D)
 
-Spec 0006 as merged does not yet define these; they land with 0006 ST-05.0 (#155), which ST-75.6 depends on.
+Spec 0006 as merged does not yet define these. 0006 ST-05.0 (#155) lands their contract only; unit entitlements are
+served by 0006 ST-05.4 (#157) and the agreement read, with its quota and active count, by 0006 ST-05.5 (#158).
+ST-75.6 depends on all three.
 `entitlement` validates `agreement.planCode` through `Plans.Plan` and maps `ErrPlanNotFound` to 422 `unknown-plan`;
 `billing` never imports `entitlement`.
 
@@ -395,7 +398,12 @@ components:
       properties:
         receivedAmount: { type: integer, format: int64, minimum: 1, maximum: 1000000000 }
         bankReference:
-          { type: string, minLength: 3, maxLength: 100, pattern: "^[A-Za-z0-9 ./_-]+$" }
+          {
+            type: string,
+            minLength: 3,
+            maxLength: 100,
+            pattern: "^[A-Za-z0-9./_-]+( [A-Za-z0-9./_-]+)*$",
+          }
         receivedOn: { type: string, format: date }
     CreateCreditAdjustment:
       type: object
@@ -609,8 +617,9 @@ outside the repository):
     The trigger also refuses a `consume` whose quantity exceeds its reservation's and a terminal entry whose unit,
     feature or tariff differ from its reservation's.
 - `credit_funding` (id, foundation_id, bank_reference, received_amount bigint > 0, received_on date, topup_request_id
-  NULL, recorded_by, recorded_at; UNIQUE (bank_reference)); append-only; one per `topup` entry, whose
-  `source_ref` is the funding id. Both funding paths insert here first (FR-018a).
+  NULL, recorded_by, recorded_at; CHECK (bank_reference = upper(bank_reference)), UNIQUE (bank_reference));
+  append-only; one per `topup` entry, whose `source_ref` is the funding id. Both funding paths insert here first
+  (FR-018a).
 - `topup_request` (id, foundation_id, unit_id, reference UNIQUE, amount, status, requested_by, requested_at,
   decided_by, decided_at, funding_id UNIQUE NULL, reject_reason, version); a verified request names its funding
   record, which holds the bank reference.
@@ -762,17 +771,17 @@ no entry, `unitId`, `sourceRef` or reservation of B returns, in the API and by d
 
 ## Stories
 
-| Story   | Title                                                                              | Delivers                                                   | Depends on                                           | Size |
-| ------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------- | ---- |
-| ST-75.1 | Docs: spec 0032 and its roadmap entry                                              | Spec                                                       | —                                                    | S    |
-| ST-75.0 | Contract: billing tenant and console operations (501 stubs), generated clients     | Contract                                                   | ST-75.1                                              | S    |
-| ST-75.2 | Backend: billing schema, wallet trigger and credit consumption contract            | AC-004, AC-016 (SQL), AC-005–AC-007, AC-008 (reservations) | ST-75.0, ST-75.2a (#569)                             | L    |
-| ST-75.3 | Backend: plans and tariffs in the console, `Plans` contract                        | AC-009, AC-011 (plans, tariffs)                            | ST-75.2, 0002 ST-10.8                                | M    |
-| ST-75.4 | Backend: top-up requests, console verification, top-ups and adjustments            | AC-001, AC-002, AC-003, AC-008 (top-ups), AC-010, AC-011   | ST-75.2, 0002 ST-10.8, 0009 ST-08.1                  | L    |
-| ST-75.5 | Backend: tenant credit reads (balance, entries, usage, tariffs, plan)              | AC-004, AC-012, AC-016                                     | ST-75.2                                              | M    |
-| ST-75.6 | Web: Settings > Langganan                                                          | AC-013                                                     | ST-75.0, ST-75.5, 0006 ST-05.0 (#155), 0031 ST-73.12 | M    |
-| ST-75.7 | Web: Settings > Kredit layanan with top-up requests                                | AC-014                                                     | ST-75.0, ST-75.4, ST-75.5, 0031 ST-73.12             | M    |
-| ST-75.8 | Console: plans, tariffs, top-up verification and adjustments (apps/frontend/admin) | AC-015                                                     | ST-75.0, ST-75.3, ST-75.4                            | M    |
+| Story   | Title                                                                              | Delivers                                                   | Depends on                                                                           | Size |
+| ------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---- |
+| ST-75.1 | Docs: spec 0032 and its roadmap entry                                              | Spec                                                       | —                                                                                    | S    |
+| ST-75.0 | Contract: billing tenant and console operations (501 stubs), generated clients     | Contract                                                   | ST-75.1                                                                              | S    |
+| ST-75.2 | Backend: billing schema, wallet trigger and credit consumption contract            | AC-004, AC-016 (SQL), AC-005–AC-007, AC-008 (reservations) | ST-75.0, ST-75.2a (#569)                                                             | L    |
+| ST-75.3 | Backend: plans and tariffs in the console, `Plans` contract                        | AC-009, AC-011 (plans, tariffs)                            | ST-75.2, 0002 ST-10.8                                                                | M    |
+| ST-75.4 | Backend: top-up requests, console verification, top-ups and adjustments            | AC-001, AC-002, AC-003, AC-008 (top-ups), AC-010, AC-011   | ST-75.2, 0002 ST-10.8, 0009 ST-08.1                                                  | L    |
+| ST-75.5 | Backend: tenant credit reads (balance, entries, usage, tariffs, plan)              | AC-004, AC-012, AC-016                                     | ST-75.2                                                                              | M    |
+| ST-75.6 | Web: Settings > Langganan                                                          | AC-013                                                     | ST-75.0, ST-75.5, 0006 ST-05.0 (#155), ST-05.4 (#157), ST-05.5 (#158), 0031 ST-73.12 | M    |
+| ST-75.7 | Web: Settings > Kredit layanan with top-up requests                                | AC-014                                                     | ST-75.0, ST-75.4, ST-75.5, 0031 ST-73.12                                             | M    |
+| ST-75.8 | Console: plans, tariffs, top-up verification and adjustments (apps/frontend/admin) | AC-015                                                     | ST-75.0, ST-75.3, ST-75.4                                                            | M    |
 
 ## Rollout
 
@@ -802,3 +811,6 @@ no entry, `unitId`, `sourceRef` or reservation of B returns, in the API and by d
 - 2026-12-15: approved by Fariz. Second review fixes: reservation replay scoped to the unit, bank reference unique
   across foundations, funding entries name no unit, closed request schemas, snake_case event payloads, UI stories
   depend on their backend stories.
+- 2026-12-15: third review fixes: bank references refuse edge and repeated spaces and are stored upper-cased before the
+  uniqueness check; ST-75.6 also depends on the 0006 backend stories that serve unit entitlements and the agreement
+  read.
