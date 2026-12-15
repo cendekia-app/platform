@@ -72,3 +72,27 @@ func TestAPIMiddlewareWrapsOnlyAPI(t *testing.T) {
 		}
 	}
 }
+
+// TestCORSPreflightAllowsRequestHeaders checks that a browser on an allowed
+// origin may send every request header the API contracts declare, including
+// If-Match on membership updates.
+func TestCORSPreflightAllowsRequestHeaders(t *testing.T) {
+	t.Parallel()
+	h := server.NewRouter(server.Options{
+		Unit:        "api",
+		Timeout:     time.Second,
+		CORSOrigins: []string{"https://app.example.test"},
+		Log:         slog.New(slog.DiscardHandler),
+	})
+	for _, header := range []string{"Authorization", "Content-Type", "X-Unit-ID", "Idempotency-Key", "If-Match"} {
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodOptions, "/api/v1/access/memberships/x", nil)
+		req.Header.Set("Origin", "https://app.example.test")
+		req.Header.Set("Access-Control-Request-Method", http.MethodPatch)
+		req.Header.Set("Access-Control-Request-Headers", header)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Header().Get("Access-Control-Allow-Origin") != "https://app.example.test" {
+			t.Errorf("%s: preflight refused (status %d, headers %v)", header, rec.Code, rec.Header())
+		}
+	}
+}

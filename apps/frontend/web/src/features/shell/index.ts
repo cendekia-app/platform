@@ -1,2 +1,27 @@
-// The app frame: navigation, and the unit in use passed to every API call.
+// The app frame: rail, sidebar, header with the workspace scope and the lens, and the unit passed to every API call.
 export { AppShell } from "./components/app-shell";
+export { UpcomingPage } from "./components/upcoming-page";
+export { isListedPath } from "./model/page-label";
+export { shellApi } from "./hooks/shell-api";
+export { useCanAct } from "./hooks/use-can-act";
+export { shellQueryKey } from "./hooks/use-shell";
+export type { ShellRepository } from "./model/shell-repository";
+
+// The module catalogue and the rules that read it: what a unit may use and which lens a person has on each page.
+export { findFeature, lensLabel, type Lens } from "./model/catalogue";
+export {
+  isEntitled,
+  keepEntitled,
+  moduleState,
+  type ModuleRef,
+  type UnitEntitlement,
+} from "./model/entitlements";
+export type { UnitFlag } from "./model/flags";
+export { type Access, canAct, defaultLens, lensesFor } from "./model/lenses";
+export {
+  type NavGroup,
+  navigationFor,
+  type NavigationContext,
+  type NavItem,
+  type NavSystem,
+} from "./model/navigation";
