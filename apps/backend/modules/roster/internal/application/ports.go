@@ -7,7 +7,6 @@ package application
 import (
 	"context"
 
-	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster/internal/domain"
 )
 
@@ -35,10 +34,10 @@ type SchoolYearWriter interface {
 	// UpdateSemester stores one semester's dates and version, if the stored
 	// version is still previous.
 	UpdateSemester(ctx context.Context, s domain.Semester, previous int32) error
-	// Replay returns the school year an earlier request with key created. found
-	// is false for a new key; ErrIdempotencyKeyReused means the key belongs to a
-	// different request.
-	Replay(ctx context.Context, key string, request []byte) (id value.ID, found bool, err error)
-	// Remember records that key created school year id.
-	Remember(ctx context.Context, key string, request []byte, id value.ID) error
+	// Replay returns the school year an earlier request with key created, as
+	// that request returned it, not as it stands now. found is false for a new
+	// key; ErrIdempotencyKeyReused means the key belongs to a different request.
+	Replay(ctx context.Context, key string, request []byte) (created domain.SchoolYear, found bool, err error)
+	// Remember records that key created y, keeping y as the response to replay.
+	Remember(ctx context.Context, key string, request []byte, y domain.SchoolYear) error
 }
