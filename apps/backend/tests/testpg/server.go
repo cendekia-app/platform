@@ -37,6 +37,11 @@ const (
 	WorkerRole     = "worker_rw"
 	RelayRole      = "cendekia_relay"
 	workerPassword = "worker_rw"
+	// ConsoleRole is the console login: a member of cendekia_console only,
+	// without BYPASSRLS or membership in cendekia_app.
+	ConsoleRole      = "console_rw"
+	ConsoleGroupRole = "cendekia_console"
+	consolePassword  = "console_rw"
 )
 
 // Server is one running PostgreSQL container.
@@ -81,8 +86,9 @@ func Main(m *testing.M, out **Server) int {
 	defer s.admin.Close()
 	// As in production: the migrations grant to the cendekia_app group role, and
 	// the api logs in as a member of it that owns nothing.
-	if _, err := s.admin.Exec(ctx, "CREATE ROLE "+GroupRole+" NOLOGIN; CREATE ROLE "+RelayRole+" NOLOGIN; "+
+	if _, err := s.admin.Exec(ctx, "CREATE ROLE "+GroupRole+" NOLOGIN; CREATE ROLE "+RelayRole+" NOLOGIN; CREATE ROLE "+ConsoleGroupRole+" NOLOGIN; "+
 		"CREATE ROLE "+AppRole+" LOGIN PASSWORD '"+appPassword+"' IN ROLE "+GroupRole+"; "+
+		"CREATE ROLE "+ConsoleRole+" LOGIN PASSWORD '"+consolePassword+"' IN ROLE "+ConsoleGroupRole+"; "+
 		"CREATE ROLE "+WorkerRole+" LOGIN PASSWORD '"+workerPassword+"' IN ROLE "+GroupRole+", "+RelayRole); err != nil {
 		fmt.Fprintln(os.Stderr, "testpg: create role:", err)
 		return 1
@@ -97,12 +103,16 @@ func (s *Server) url(user, password, db string) string {
 
 // Database is one fresh database inside the shared server.
 type Database struct {
+	// Name is the PostgreSQL database name.
+	Name string
 	// OwnerURL connects as the superuser that runs migrations and seeds data.
 	OwnerURL string
 	// AppURL connects as AppRole, which row-level security applies to.
 	AppURL string
 	// WorkerURL connects as WorkerRole, the worker's relay login.
 	WorkerURL string
+	// ConsoleURL connects as ConsoleRole, the console pool login.
+	ConsoleURL string
 	// Owner is a pool on OwnerURL, closed when the test ends.
 	Owner *pgxpool.Pool
 }
@@ -116,9 +126,11 @@ func (s *Server) NewDatabase(t testing.TB) *Database {
 		t.Fatal(err)
 	}
 	d := &Database{
-		OwnerURL:  s.url("owner", "owner", name),
-		AppURL:    s.url(AppRole, appPassword, name),
-		WorkerURL: s.url(WorkerRole, workerPassword, name),
+		Name:       name,
+		OwnerURL:   s.url("owner", "owner", name),
+		AppURL:     s.url(AppRole, appPassword, name),
+		WorkerURL:  s.url(WorkerRole, workerPassword, name),
+		ConsoleURL: s.url(ConsoleRole, consolePassword, name),
 	}
 	owner, err := pgxpool.New(ctx, d.OwnerURL)
 	if err != nil {
