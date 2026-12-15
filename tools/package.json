@@ -5,6 +5,9 @@
   "description": "Nx generators and repo tools for Cendekia.",
   "license": "UNLICENSED",
   "type": "commonjs",
+  "scripts": {
+    "test:pr-label-plan": "node --test ../.github/scripts/pr-label-plan.test.mjs"
+  },
   "devDependencies": {
     "@nx/devkit": "24.1.0",
     "jsdom": "^31.0.1",
@@ -22,6 +25,7 @@
         "options": {
           "commands": [
             "node --test generators/scaffolding.test.cjs",
+            "pnpm run test:pr-label-plan",
             "cd modcheck && go test ./..."
           ],
           "cwd": "tools",
@@ -30,6 +34,9 @@
         "inputs": [
           "{projectRoot}/modcheck/**/*.go",
           "{projectRoot}/generators/**/*",
+          "{workspaceRoot}/.github/labeler.yml",
+          "{workspaceRoot}/.github/scripts/pr-label-plan*.mjs",
+          "{workspaceRoot}/.github/scripts/fixtures/pr-label-rules.json",
           "{workspaceRoot}/apps/backend/modules/catalog.go",
           "{workspaceRoot}/packages/i18n/project.inlang/settings.json",
           "{workspaceRoot}/docs/*/template.md",

@@ -1,0 +1,42 @@
+{
+  "source": "../../labeler.yml",
+  "sourceGitBlob": "19a447c4e98c0810bce1be30bf6f6cfc8c15556c",
+  "oracleCommit": "bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13",
+  "rules": [
+    ["area:backend", "files", ["apps/backend/**"]],
+    ["area:web", "files", ["apps/frontend/web/**"]],
+    ["area:admin", "files", ["apps/frontend/admin/**"]],
+    ["area:packages", "files", ["packages/**"]],
+    ["area:infra", "files", ["infra/**"]],
+    [
+      "area:ci",
+      "files",
+      [
+        ".github/**",
+        "lefthook.yml",
+        ".tool-versions",
+        ".gitleaks.toml",
+        "_typos.toml",
+        ".hadolint.yaml"
+      ]
+    ],
+    ["area:docs", "files", ["docs/**", "**/*.md"]],
+    ["area:tools", "files", ["tools/**"]],
+    [
+      "safety",
+      "files",
+      [
+        "apps/backend/**/migrations/**",
+        "apps/backend/engines/ledger/**",
+        "apps/backend/modules/auth/**",
+        "apps/backend/modules/access/**",
+        "apps/backend/kernel/db/**",
+        "apps/backend/kernel/tenancy/**"
+      ]
+    ],
+    ["feature", "head", ["^feat/"]],
+    ["bug", "head", ["^fix/"]],
+    ["security", "head", ["^sec/", "^security/"]],
+    ["debt", "head", ["^debt/"]]
+  ]
+}
