@@ -3,6 +3,7 @@ import { Select as SelectPrimitive } from "radix-ui";
 import type { ComponentProps, ReactNode } from "react";
 
 import { cn } from "../lib/utils";
+import { useFieldControl } from "./field";
 
 /** One choice in a Select; `hint` is a quiet note on the right, such as a count. */
 export type SelectOption = {
@@ -41,7 +42,10 @@ type SelectProps = Pick<RootProps, RootOnly> &
     invalid?: boolean;
   };
 
-/** A single choice from a short list, on a 36 px control; the list opens on a popover surface under the trigger. */
+/**
+ * A single choice from a short list, on a 36 px control; the list opens on a popover surface under the trigger.
+ * Inside a Field it takes its label, hint and error from there.
+ */
 export function Select({
   options,
   placeholder,
@@ -75,12 +79,17 @@ export function Select({
     required,
     form,
   };
+  // The surrounding Field adds the control's id (or points its label at the one given), its hint and error, and
+  // marks it invalid.
+  const trigger = useFieldControl({
+    ...triggerProps,
+    "aria-invalid": invalid || triggerProps["aria-invalid"] || undefined,
+  });
   return (
     <SelectPrimitive.Root {...rootProps}>
       <SelectPrimitive.Trigger
         data-slot="select-trigger"
-        {...triggerProps}
-        aria-invalid={invalid || triggerProps["aria-invalid"] || undefined}
+        {...trigger}
         className={cn(
           "flex h-9 w-full items-center gap-2 rounded-sm bg-card px-3 text-left text-sm text-foreground shadow-control transition-shadow outline-none hover:shadow-control-hover focus-visible:shadow-focus disabled:cursor-not-allowed disabled:bg-subtle disabled:opacity-60 data-[placeholder]:text-faint-foreground data-[state=open]:shadow-focus",
           "aria-invalid:shadow-danger-ring aria-invalid:hover:shadow-danger-ring aria-invalid:focus-visible:shadow-danger-ring",
