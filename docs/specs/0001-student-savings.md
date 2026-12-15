@@ -110,8 +110,8 @@ Accounts (EP-12)
   the unit on the open day, refusing others with `422 student-not-registered` and a duplicate with `409 account-exists`.
 - FR-003: The system shall let a treasurer or principal freeze, a principal unfreeze and a treasurer close an
   account by the state machine under Behaviour, refusing other transitions with `409 invalid-status`, a close with a
-  non-zero balance with `409 account-not-empty`, and a close while the account has `pending` deposit lines with `409
-  deposit-pending` (their credit would reach a closed account).
+  non-zero balance with `409 account-not-empty`, and a close while the account has `pending` deposit lines with
+  `409 deposit-pending` (their credit would reach a closed account).
 - FR-004: When a permitted user opens an account, the system shall show its balance from the ledger, its pending
   amount (BR-011) with its `pending` lines, and its movements newest first, each with day,
   kind, channel, staff member, signed amount, balance after and receipt number.
@@ -151,8 +151,8 @@ Collection (EP-13)
   record a `pending` correction with a reason of 10–500 characters and an optional corrected amount.
 - FR-019: When a principal other than the requester approves a pending correction, the system shall apply FR-026 to a
   `pending` line or FR-027 to a `credited` line on the open day and issue a correction receipt for the net change.
-- FR-020: The system shall refuse an approval with `403 self-approval` if the approver is the requester, `409
-  already-reversed` if the line is `voided` or `corrected`, `409 line-in-handover` while the line is attached to an
+- FR-020: The system shall refuse an approval with `403 self-approval` if the approver is the requester,
+  `409 already-reversed` if the line is `voided` or `corrected`, `409 line-in-handover` while the line is attached to an
   `open` or `disputed` handover (0012 FR-011 corrects it there; the request stays pending until the handover closes or
   is cancelled), and, for a `credited` line, `422 insufficient-balance` if the student or `422 insufficient-cash` if the
   safe would go negative (0012 BR-005).
@@ -165,8 +165,8 @@ Compliance guardrails (EP-18)
 
 - FR-023: If the latest regional check is missing, unresolved, prohibited, overdue for review, or no longer covers the jurisdiction, activity or effective rules, then the system shall refuse new savings writes with `409 savings-not-cleared` and refuse activating `finance` (0006). A rule, authority, jurisdiction or activity change triggers a new check. Read access and evidence retention follow entitlement. No Pilot approval authorises a fee, committee levy, donation collection, interest, loan or payment service.
 
-- FR-024: If the unit's `finance` entitlement is off, then every savings operation shall return `403
-  module-not-active`; if it lapsed, then reads shall work and writes shall return `403 module-read-only`.
+- FR-024: If the unit's `finance` entitlement is off, then every savings operation shall return
+  `403 module-not-active`; if it lapsed, then reads shall work and writes shall return `403 module-read-only`.
 
 Crediting after the count (EP-13, F5)
 
@@ -854,7 +854,10 @@ components:
           description: Sum of the lines' effective amounts (BR-011).
         balance_after: { type: integer, format: int64, minimum: 0 }
         line_ids:
-          { type: array, minItems: 1, maxItems: 200, items: { type: string, format: uuid } }
+          type: array
+          minItems: 1
+          maxItems: 200
+          items: { type: string, format: uuid }
     DepositCorrectionRequestedV1:
       type: object
       required: [schema_version, correction_id, unit_id, deposit_line_id, account_id, requested_by]
@@ -920,8 +923,8 @@ true; 0006 defines the gate type (`entitlement.ActivationGuard`) and calls every
 
 Consumed:
 
-- `access.Can` and `access.ClassGroupsOf` (0005); the actor's StaffID from 0005's request actor (`access.CurrentStaff(ctx)
-  (StaffID, error)`).
+- `access.Can` and `access.ClassGroupsOf` (0005); the actor's StaffID from 0005's request actor
+  (`access.CurrentStaff(ctx) (StaffID, error)`).
 - `people.Student`, and a batch `people.StudentsByIDs(ctx, []StudentID) ([]StudentInfo, error)` (for
   lists of up to 200); `people.Staff` for the recorder's name on receipts (0007).
 - `roster.ClassGroupOf`, `roster.StudentsIn` (returning students in name order, then ID), `roster.CurrentSemester`
