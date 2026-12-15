@@ -105,6 +105,7 @@
   "kit_export": "Ekspor",
   "kit_export_all": "Semua data",
   "kit_export_view": "Tampilan ini",
+  "kit_export_scoped_format": "{format}, {scope}",
   "kit_export_column": "Kolom {n}",
   "kit_export_content": "Isi",
   "kit_export_data_formats": "Format data",
