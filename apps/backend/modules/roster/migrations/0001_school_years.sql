@@ -35,6 +35,7 @@ CREATE TABLE semester (
 );
 
 -- A replayed Idempotency-Key returns the first response; the same key with another request is refused.
+-- A key lives seven days; after that it reads as new and its row is taken over.
 CREATE TABLE idempotency (
     unit_id      uuid NOT NULL DEFAULT tenancy.current_unit(),
     key          text NOT NULL CHECK (key ~ '^[A-Za-z0-9_-]{1,64}$'),
@@ -67,6 +68,8 @@ CREATE POLICY idempotency_tenant ON idempotency
 GRANT USAGE ON SCHEMA roster TO cendekia_app;
 GRANT SELECT, INSERT, UPDATE ON school_year, semester TO cendekia_app;
 GRANT SELECT, INSERT ON idempotency TO cendekia_app;
+-- UPDATE only to take over a key older than seven days; the app never deletes.
+GRANT UPDATE (request_hash, status_code, response, created_at) ON idempotency TO cendekia_app;
 
 -- +goose Down
 DROP TABLE idempotency;

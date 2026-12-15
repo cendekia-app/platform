@@ -34,8 +34,16 @@ UPDATE semester
 SET starts_on = @starts_on, ends_on = @ends_on, version = @version, updated_at = now()
 WHERE id = @id AND version = @previous;
 
--- name: FindKey :one
-SELECT request_hash, response FROM idempotency WHERE key = @key;
+-- Idempotency keys last 7 days (spec 0002): an older key reads as
+-- new and its row is replaced, whether or not the cleanup job has run yet.
 
--- name: SaveKey :exec
-INSERT INTO idempotency (key, request_hash, status_code, response) VALUES (@key, @request_hash, @status_code, @response);
+-- name: FindKey :one
+SELECT request_hash, response FROM idempotency
+WHERE key = @key AND created_at > now() - interval '7 days';
+
+-- name: SaveKey :execrows
+INSERT INTO idempotency (key, request_hash, status_code, response) VALUES (@key, @request_hash, @status_code, @response)
+ON CONFLICT (unit_id, key) DO UPDATE
+SET request_hash = excluded.request_hash, status_code = excluded.status_code,
+    response = excluded.response, created_at = now()
+WHERE idempotency.created_at <= now() - interval '7 days';

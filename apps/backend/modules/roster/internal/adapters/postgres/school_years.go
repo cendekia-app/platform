@@ -134,38 +134,97 @@ func (w *writer) UpdateSemester(ctx context.Context, sem domain.Semester, previo
 	return nil
 }
 
-// created is the stored response of a create request.
+// created is the stored response of a create request: the year as that
+// request returned it, so a replay answers the same even after the year has
+// changed.
 type created struct {
-	SchoolYearID value.ID `json:"schoolYearId"`
+	ID        value.ID        `json:"id"`
+	Name      string          `json:"name"`
+	Status    string          `json:"status"`
+	Version   int32           `json:"version"`
+	StartsOn  value.Date      `json:"startsOn"`
+	EndsOn    value.Date      `json:"endsOn"`
+	Semesters [2]semesterJSON `json:"semesters"`
 }
 
-func (w *writer) Replay(ctx context.Context, key string, request []byte) (value.ID, bool, error) {
+type semesterJSON struct {
+	ID       value.ID   `json:"id"`
+	Number   int32      `json:"number"`
+	Version  int32      `json:"version"`
+	StartsOn value.Date `json:"startsOn"`
+	EndsOn   value.Date `json:"endsOn"`
+}
+
+func snapshot(y domain.SchoolYear) created {
+	c := created{ID: y.ID, Name: y.Name, Status: string(y.Status), Version: y.Version,
+		StartsOn: y.Period.Start.Value(), EndsOn: y.Period.End.Value()}
+	for i, s := range y.Semesters {
+		c.Semesters[i] = semesterJSON{ID: s.ID, Number: s.Number, Version: s.Version,
+			StartsOn: s.Period.Start.Value(), EndsOn: s.Period.End.Value()}
+	}
+	return c
+}
+
+func (c created) year() (domain.SchoolYear, error) {
+	period := func(start, end value.Date) (domain.Period, error) {
+		s, err := domain.ParseDay(start, "startsOn")
+		if err != nil {
+			return domain.Period{}, err
+		}
+		e, err := domain.ParseDay(end, "endsOn")
+		return domain.Period{Start: s, End: e}, err
+	}
+	y := domain.SchoolYear{ID: c.ID, Name: c.Name, Status: domain.Status(c.Status), Version: c.Version}
+	var err error
+	if y.Period, err = period(c.StartsOn, c.EndsOn); err != nil {
+		return domain.SchoolYear{}, err
+	}
+	for i, s := range c.Semesters {
+		y.Semesters[i] = domain.Semester{ID: s.ID, Number: s.Number, Version: s.Version}
+		if y.Semesters[i].Period, err = period(s.StartsOn, s.EndsOn); err != nil {
+			return domain.SchoolYear{}, err
+		}
+	}
+	return y, nil
+}
+
+func (w *writer) Replay(ctx context.Context, key string, request []byte) (domain.SchoolYear, bool, error) {
 	row, err := w.q.FindKey(ctx, key)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return value.ID{}, false, nil
+		return domain.SchoolYear{}, false, nil
 	}
 	if err != nil {
-		return value.ID{}, false, fmt.Errorf("find idempotency key: %w", err)
+		return domain.SchoolYear{}, false, fmt.Errorf("find idempotency key: %w", err)
 	}
 	hash := sha256.Sum256(request)
 	if !bytes.Equal(row.RequestHash, hash[:]) {
-		return value.ID{}, false, domain.ErrIdempotencyKeyReused
+		return domain.SchoolYear{}, false, domain.ErrIdempotencyKeyReused
 	}
 	var c created
 	if err := json.Unmarshal(row.Response, &c); err != nil {
-		return value.ID{}, false, fmt.Errorf("read idempotency response: %w", err)
+		return domain.SchoolYear{}, false, fmt.Errorf("read idempotency response: %w", err)
 	}
-	return c.SchoolYearID, true, nil
+	y, err := c.year()
+	if err != nil {
+		return domain.SchoolYear{}, false, fmt.Errorf("read idempotency response: %w", err)
+	}
+	return y, true, nil
 }
 
-func (w *writer) Remember(ctx context.Context, key string, request []byte, id value.ID) error {
+func (w *writer) Remember(ctx context.Context, key string, request []byte, y domain.SchoolYear) error {
 	hash := sha256.Sum256(request)
-	response, err := json.Marshal(created{SchoolYearID: id})
+	response, err := json.Marshal(snapshot(y))
 	if err != nil {
 		return fmt.Errorf("idempotency response: %w", err)
 	}
-	if err := w.q.SaveKey(ctx, SaveKeyParams{Key: key, RequestHash: hash[:], StatusCode: 201, Response: response}); err != nil {
+	n, err := w.q.SaveKey(ctx, SaveKeyParams{Key: key, RequestHash: hash[:], StatusCode: 201, Response: response})
+	if err != nil {
 		return fmt.Errorf("save idempotency key: %w", err)
+	}
+	if n == 0 {
+		// Replay found no live row under the same lock, so a live one here
+		// means another writer got past the lock.
+		return errors.New("save idempotency key: key is still live")
 	}
 	return nil
 }

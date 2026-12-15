@@ -13,7 +13,9 @@ import (
 )
 
 const findKey = `-- name: FindKey :one
-SELECT request_hash, response FROM idempotency WHERE key = $1
+
+SELECT request_hash, response FROM idempotency
+WHERE key = $1 AND created_at > now() - interval '7 days'
 `
 
 type FindKeyRow struct {
@@ -21,6 +23,8 @@ type FindKeyRow struct {
 	Response    []byte
 }
 
+// Idempotency keys last 7 days (spec 0002): an older key reads as
+// new and its row is replaced, whether or not the cleanup job has run yet.
 func (q *Queries) FindKey(ctx context.Context, key string) (FindKeyRow, error) {
 	row := q.db.QueryRow(ctx, findKey, key)
 	var i FindKeyRow
@@ -95,8 +99,12 @@ func (q *Queries) LockSchoolYears(ctx context.Context, lockKey string) error {
 	return err
 }
 
-const saveKey = `-- name: SaveKey :exec
+const saveKey = `-- name: SaveKey :execrows
 INSERT INTO idempotency (key, request_hash, status_code, response) VALUES ($1, $2, $3, $4)
+ON CONFLICT (unit_id, key) DO UPDATE
+SET request_hash = excluded.request_hash, status_code = excluded.status_code,
+    response = excluded.response, created_at = now()
+WHERE idempotency.created_at <= now() - interval '7 days'
 `
 
 type SaveKeyParams struct {
@@ -106,14 +114,17 @@ type SaveKeyParams struct {
 	Response    []byte
 }
 
-func (q *Queries) SaveKey(ctx context.Context, arg SaveKeyParams) error {
-	_, err := q.db.Exec(ctx, saveKey,
+func (q *Queries) SaveKey(ctx context.Context, arg SaveKeyParams) (int64, error) {
+	result, err := q.db.Exec(ctx, saveKey,
 		arg.Key,
 		arg.RequestHash,
 		arg.StatusCode,
 		arg.Response,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const schoolYears = `-- name: SchoolYears :many

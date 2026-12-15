@@ -152,6 +152,36 @@ func TestSchoolYearLifecycle(t *testing.T) {
 	if got, _ := uc.Get(ctx, created.ID); got.Semesters[1].Period.Start != start || got.Period.End != day(t, "2027-06-30") {
 		t.Errorf("stored year %+v", got)
 	}
+	replay, err := uc.Create(ctx, y2026(t, "k1"))
+	if err != nil || replay.ID != created.ID || replay.Status != domain.Planned || replay.Version != 1 ||
+		replay.Semesters[1].Version != 1 || replay.Semesters[1].Period.Start.Value() != created.Semesters[1].Period.Start.Value() {
+		t.Errorf("replay after changes must return the first response: %+v, %v", replay, err)
+	}
+}
+
+// TestExpiredKey checks the seven-day key lifetime: an older key is free
+// again, though no cleanup job has removed its row.
+func TestExpiredKey(t *testing.T) {
+	t.Parallel()
+	uc, owner := setup(t)
+	ctx := scope(value.NewID(), true)
+	first, err := uc.Create(ctx, y2026(t, "k1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := owner.Exec(t.Context(), `UPDATE roster.idempotency SET created_at = now() - interval '7 days 1 minute'`); err != nil {
+		t.Fatal(err)
+	}
+	second, err := uc.Create(ctx, y2027(t, "k1", "2027-07-01"))
+	if err != nil || second.ID == first.ID {
+		t.Fatalf("expired key must read as new: %+v, %v", second, err)
+	}
+	if again, err := uc.Create(ctx, y2027(t, "k1", "2027-07-01")); err != nil || again.ID != second.ID {
+		t.Errorf("replay of the reused key: %+v, %v", again, err)
+	}
+	if _, err := uc.Create(ctx, y2026(t, "k1")); !errors.Is(err, domain.ErrIdempotencyKeyReused) {
+		t.Errorf("the old request no longer owns the key: err = %v", err)
+	}
 }
 
 // TestConcurrentOverlappingCreates is AC-003's race: of many operators creating
