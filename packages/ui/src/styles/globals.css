@@ -12,6 +12,7 @@
 @import "@fontsource-variable/plus-jakarta-sans";
 
 @source "../components";
+@source "../lib";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
