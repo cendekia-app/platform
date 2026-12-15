@@ -130,7 +130,7 @@ type Student struct {
 	BirthPlace            *string         `json:"birthPlace,omitempty" maxLength:"100" pattern:"^[^\\x00-\\x1f\\x7f]*$" nullable:"false"`
 	NIKMasked             *string         `json:"nikMasked,omitempty" maxLength:"16" pattern:"^\\*{12}[0-9]{4}$" nullable:"false"`
 	IdentityStatus        *IdentityStatus `json:"identityStatus,omitempty" nullable:"false"`
-	Address               *string         `json:"address,omitempty" maxLength:"500" pattern:"^[^\\x00-\\x1f\\x7f]*$" nullable:"false"`
+	Address               *string         `json:"address,omitempty" maxLength:"500" pattern:"^[^\\x00-\\x08\\x0b-\\x1f\\x7f]*$" nullable:"false"`
 	StatusSince           value.Date      `json:"statusSince" format:"date" maxLength:"10"`
 	OriginSchoolName      *string         `json:"originSchoolName,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f\\x7f]*$" nullable:"false"`
 	OriginNPSN            *string         `json:"originNpsn,omitempty" maxLength:"8" pattern:"^[0-9A-Z]{8}$" nullable:"false"`
@@ -175,8 +175,8 @@ func (StatusEntryPage) SchemaDescription() string {
 
 type TransferDestination struct {
 	Kind       string               `json:"kind" enum:"within_foundation,other_school"`
-	UnitID     patchValue[value.ID] `json:"unitId,omitzero" format:"uuid" maxLength:"36" doc:"Required for within_foundation."`
-	SchoolName patchValue[string]   `json:"schoolName,omitzero" minLength:"1" maxLength:"150" pattern:"^[^\\x00-\\x1f\\x7f]+$" doc:"Required for other_school."`
+	UnitID     patchValue[value.ID] `json:"unitId,omitzero" format:"uuid" maxLength:"36"`
+	SchoolName patchValue[string]   `json:"schoolName,omitzero" minLength:"1" maxLength:"150" pattern:"^[^\\x00-\\x1f\\x7f]+$"`
 	NPSN       patchValue[string]   `json:"npsn,omitzero" maxLength:"8" pattern:"^[0-9A-Z]{8}$"`
 }
 
@@ -184,17 +184,26 @@ func (TransferDestination) SchemaDescription() string {
 	return "Another unit of the same foundation, or a school outside it."
 }
 
+// TransformSchema publishes the destination as a oneOf of two closed
+// objects, one per kind, so client validators reject fields of the other kind.
 func (*TransferDestination) TransformSchema(_ huma.Registry, s *huma.Schema) *huma.Schema {
-	s.OneOf = []*huma.Schema{
-		destination("within_foundation", "unitId"),
-		destination("other_school", "schoolName"),
-	}
-	return s
+	return &huma.Schema{Type: huma.TypeObject, OneOf: []*huma.Schema{
+		destination(s, "within_foundation", []string{"unitId"}),
+		destination(s, "other_school", []string{"schoolName"}, "npsn"),
+	}}
 }
 
-func destination(kind, field string) *huma.Schema {
-	s := requires("kind", field)
-	s.Properties["kind"] = &huma.Schema{Enum: []any{kind}}
+// destination is one kind's closed branch, built from the parent's property
+// schemas: the kind, its required fields and its optional ones.
+func destination(parent *huma.Schema, kind string, required []string, optional ...string) *huma.Schema {
+	s := &huma.Schema{
+		Type: huma.TypeObject, AdditionalProperties: false,
+		Properties: map[string]*huma.Schema{"kind": {Type: huma.TypeString, Enum: []any{kind}}},
+		Required:   append([]string{"kind"}, required...),
+	}
+	for _, name := range append(required, optional...) {
+		s.Properties[name] = parent.Properties[name]
+	}
 	return s
 }
 

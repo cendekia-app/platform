@@ -72,13 +72,19 @@ components:
       additionalProperties: false
       description: A position for staff visible in this unit, or one found by a match token.
       oneOf:
-        - properties:
+        - additionalProperties: false
+          properties:
+            position: {}
             staffId: {}
+            startsOn: {}
           required:
             - staffId
           type: object
-        - properties:
+        - additionalProperties: false
+          properties:
             matchToken: {}
+            position: {}
+            startsOn: {}
           required:
             - matchToken
           type: object
@@ -642,13 +648,19 @@ components:
       additionalProperties: false
       description: A guardian visible in this unit, or one found by a match token.
       oneOf:
-        - properties:
+        - additionalProperties: false
+          properties:
             guardianId: {}
+            isPrimary: {}
+            relationship: {}
           required:
             - guardianId
           type: object
-        - properties:
+        - additionalProperties: false
+          properties:
+            isPrimary: {}
             matchToken: {}
+            relationship: {}
           required:
             - matchToken
           type: object
@@ -696,6 +708,42 @@ components:
       required:
         - guardianId
         - pinStatus
+      type: object
+    PossibleDuplicateProblem:
+      additionalProperties: false
+      description: An RFC 9457 problem naming up to five students who may be the same person.
+      properties:
+        candidateIds:
+          items:
+            format: uuid
+            maxLength: 36
+            type: string
+          maxItems: 5
+          minItems: 1
+          type: array
+        detail:
+          maxLength: 2000
+          pattern: ^[^\x00-\x08\x0e-\x1f]*$
+          type: string
+        status:
+          format: int32
+          maximum: 422
+          minimum: 422
+          type: integer
+        title:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        type:
+          enum:
+            - https://cendekia.app/problems/possible-duplicate
+          maxLength: 200
+          type: string
+      required:
+        - type
+        - title
+        - status
+        - candidateIds
       type: object
     ProblemDetail:
       additionalProperties: false
@@ -1181,7 +1229,7 @@ components:
       properties:
         address:
           maxLength: 500
-          pattern: ^[^\x00-\x1f\x7f]*$
+          pattern: ^[^\x00-\x08\x0b-\x1f\x7f]*$
           type: string
         birthDate:
           format: date
@@ -1367,50 +1415,41 @@ components:
         - items
       type: object
     TransferDestination:
-      additionalProperties: false
       description: Another unit of the same foundation, or a school outside it.
       oneOf:
-        - properties:
+        - additionalProperties: false
+          properties:
             kind:
               enum:
                 - within_foundation
-            unitId: {}
+              type: string
+            unitId:
+              format: uuid
+              maxLength: 36
+              type: string
           required:
             - kind
             - unitId
           type: object
-        - properties:
+        - additionalProperties: false
+          properties:
             kind:
               enum:
                 - other_school
-            schoolName: {}
+              type: string
+            npsn:
+              maxLength: 8
+              pattern: ^[0-9A-Z]{8}$
+              type: string
+            schoolName:
+              maxLength: 150
+              minLength: 1
+              pattern: ^[^\x00-\x1f\x7f]+$
+              type: string
           required:
             - kind
             - schoolName
           type: object
-      properties:
-        kind:
-          enum:
-            - within_foundation
-            - other_school
-          type: string
-        npsn:
-          maxLength: 8
-          pattern: ^[0-9A-Z]{8}$
-          type: string
-        schoolName:
-          description: Required for other_school.
-          maxLength: 150
-          minLength: 1
-          pattern: ^[^\x00-\x1f\x7f]+$
-          type: string
-        unitId:
-          description: Required for within_foundation.
-          format: uuid
-          maxLength: 36
-          type: string
-      required:
-        - kind
       type: object
     TransferOutRequest:
       additionalProperties: false
@@ -2206,6 +2245,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetails"
           description: Too Many Requests
+          headers:
+            Retry-After:
+              description: Seconds to wait before matching again.
+              required: true
+              schema:
+                format: int32
+                maximum: 3600
+                minimum: 1
+                type: integer
         "500":
           content:
             application/problem+json:
@@ -3781,6 +3829,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetails"
           description: Too Many Requests
+          headers:
+            Retry-After:
+              description: Seconds to wait before matching again.
+              required: true
+              schema:
+                format: int32
+                maximum: 3600
+                minimum: 1
+                type: integer
         "500":
           content:
             application/problem+json:
@@ -4217,7 +4274,9 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: "#/components/schemas/ProblemDetails"
+                oneOf:
+                  - $ref: "#/components/schemas/ProblemDetails"
+                  - $ref: "#/components/schemas/PossibleDuplicateProblem"
           description: Unprocessable Entity
         "429":
           content:

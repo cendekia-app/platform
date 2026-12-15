@@ -210,6 +210,8 @@ func TestSchoolInvalidBodies(t *testing.T) {
 		{"PATCH", "people/students/" + id, `{"fullName":null}`, ifMatch},
 		{"POST", "people/students/" + id + "/transfer-out", `{"effectiveOn":` + isoDate + `,"destination":{"kind":"within_foundation"}}`, ifMatch},
 		{"POST", "people/students/" + id + "/transfer-out", `{"effectiveOn":` + isoDate + `,"destination":{"kind":"other_school","unitId":"` + id + `","schoolName":"Sekolah"}}`, ifMatch},
+		{"POST", "people/students/" + id + "/transfer-out", `{"effectiveOn":` + isoDate + `,"destination":{"kind":"within_foundation","unitId":"` + id + `","schoolName":"Sekolah"}}`, ifMatch},
+		{"POST", "people/students/" + id + "/transfer-out", `{"effectiveOn":` + isoDate + `,"destination":{"kind":"within_foundation","unitId":"` + id + `","npsn":"20100001"}}`, ifMatch},
 		{"POST", "people/students/" + id + "/reinstate", `{"reason":"Pendek"}`, ifMatch},
 		{"POST", "people/guardians/match", `{}`, none},
 		{"POST", "people/guardians/match", `{"nik":"3201010101010001","phone":"+628111111111"}`, none},
@@ -221,6 +223,7 @@ func TestSchoolInvalidBodies(t *testing.T) {
 		{"POST", "people/guardians/" + id + "/pin/reset", `{"pin":"482916","pinConfirmation":"482916"}`, key},
 		{"POST", "people/staff/match", `{"nik":"3201010101010001","email":"guru@example.test"}`, none},
 		{"POST", "people/staff-assignments", `{"position":"teacher","startsOn":` + isoDate + `}`, key},
+		{"POST", "people/staff-assignments", `{"staffId":"` + id + `","matchToken":"` + token + `","position":"teacher","startsOn":` + isoDate + `}`, key},
 		{"POST", "roster/school-years", `{"name":"2026","startsOn":"2026-07-13","endsOn":"2027-06-30","semesters":[]}`, key},
 		{"PATCH", "roster/grade-levels/" + id, `{"name":null}`, ifMatch},
 		{"POST", "people/students", `{"fullName":"Siswa","gender":"female","birthDate":"2014-05-01","admission":{"kind":"new"},"nis":null}`, key},
@@ -232,6 +235,24 @@ func TestSchoolInvalidBodies(t *testing.T) {
 	} {
 		if w := probe(t, h, "operator", tc.method, tc.path, tc.body, unit, tc.headers); w.Code != 422 {
 			t.Errorf("%s %s %s: %d, want validation error", tc.method, tc.path, tc.body, w.Code)
+		}
+	}
+}
+
+// Each selector branch accepts its own fields and the shared ones.
+func TestSchoolSelectorBodies(t *testing.T) {
+	h := schoolRouter(t, allow)
+	for _, tc := range []struct {
+		path, body string
+		headers    int
+	}{
+		{"people/students/" + id + "/transfer-out", `{"effectiveOn":` + isoDate + `,"destination":{"kind":"within_foundation","unitId":"` + id + `"}}`, ifMatch},
+		{"people/students/" + id + "/transfer-out", `{"effectiveOn":` + isoDate + `,"destination":{"kind":"other_school","schoolName":"Sekolah","npsn":"20100001"}}`, ifMatch},
+		{"people/students/" + id + "/guardians", `{"guardianId":"` + id + `","relationship":"father","isPrimary":false}`, key},
+		{"people/staff-assignments", `{"matchToken":"` + token + `","position":"teacher","startsOn":` + isoDate + `}`, key},
+	} {
+		if w := probe(t, h, "operator", "POST", tc.path, tc.body, unit, tc.headers); w.Code != 501 {
+			t.Errorf("POST %s %s: %d, want 501 stub", tc.path, tc.body, w.Code)
 		}
 	}
 }

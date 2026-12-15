@@ -164,7 +164,7 @@ func (CreateStaffAssignmentRequest) SchemaDescription() string {
 }
 
 func (*CreateStaffAssignmentRequest) TransformSchema(_ huma.Registry, s *huma.Schema) *huma.Schema {
-	s.OneOf = []*huma.Schema{requires("staffId"), requires("matchToken")}
+	s.OneOf = []*huma.Schema{selector(s, "staffId", "matchToken"), selector(s, "matchToken", "staffId")}
 	return s
 }
 

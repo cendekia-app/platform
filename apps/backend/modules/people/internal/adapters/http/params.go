@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"slices"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -127,6 +128,20 @@ func (c *clearable[T]) UnmarshalJSON(data []byte) error {
 // atLeastOne marks a PATCH body that must change something.
 func atLeastOne(s *huma.Schema) *huma.Schema {
 	s.MinProperties = new(1)
+	return s
+}
+
+// selector is a oneOf branch that requires pick and allows only the parent's
+// properties outside excluded, so a body naming two selectors matches no
+// branch. Generated client validators then agree with Resolve.
+func selector(parent *huma.Schema, pick string, excluded ...string) *huma.Schema {
+	s := requires(pick)
+	for name := range parent.Properties {
+		if name != pick && !slices.Contains(excluded, name) {
+			s.Properties[name] = &huma.Schema{}
+		}
+	}
+	s.AdditionalProperties = false
 	return s
 }
 

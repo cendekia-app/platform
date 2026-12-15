@@ -178,6 +178,7 @@ func RegisterContracts(c app.Contracts) {
 	registerTransfers(c)
 	registerGuardians(c)
 	registerStaff(c)
+	documentProblems(c.Unit)
 }
 
 func registerStudents(c app.Contracts) {

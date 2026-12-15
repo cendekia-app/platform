@@ -164,7 +164,7 @@ func (LinkGuardianRequest) SchemaDescription() string {
 }
 
 func (*LinkGuardianRequest) TransformSchema(_ huma.Registry, s *huma.Schema) *huma.Schema {
-	s.OneOf = []*huma.Schema{requires("guardianId"), requires("matchToken")}
+	s.OneOf = []*huma.Schema{selector(s, "guardianId", "matchToken"), selector(s, "matchToken", "guardianId")}
 	return s
 }
 
