@@ -17,6 +17,10 @@ import (
 // (BR-005).
 var ErrNotFound = errors.New("access: not found")
 
+// ErrSamePerson is a check of a record the caller requested, recorded, holds
+// or is. Callers answer it as 422 same-person-refused (FR-014, FR-024).
+var ErrSamePerson = errors.New("access: same person refused")
+
 // StaffDirectory finds a signed-in account's staff record in the scoped unit
 // (people). Board accounts have none.
 type StaffDirectory interface {
@@ -40,6 +44,7 @@ type Target struct {
 	StudentID    *value.ID
 	ClassGroupID *value.ID
 	HolderStaff  *value.ID  // custody holder or record creator
+	Maker        *value.ID  // account that requested, recorded or holds the record (FR-024)
 	On           value.Date // zero means today in Asia/Jakarta
 }
 
@@ -101,12 +106,17 @@ func NewRelations(az *Authorizer, staff StaffDirectory, roster RosterRelations, 
 }
 
 // Can returns nil when the caller may act on t under permission, an error
-// wrapping authz.ErrForbidden when no role holds it, and ErrNotFound when the
-// record is outside every relation the caller holds it with.
+// wrapping authz.ErrForbidden when no role holds it, ErrSamePerson when the
+// permission excludes the record's maker and the caller is that maker, and
+// ErrNotFound when the record is outside every relation the caller holds it
+// with.
 func (r *Relations) Can(ctx context.Context, permission string, t Target) error {
 	h, err := r.authz.hold(ctx, permission)
 	if err != nil {
 		return err
+	}
+	if isMaker(ctx, permission, t) {
+		return fmt.Errorf("%w: %s on the caller's own record", ErrSamePerson, permission)
 	}
 	if h.all {
 		return nil
@@ -242,6 +252,17 @@ func (r *Relations) callerStaff(ctx context.Context) (value.ID, bool, error) {
 	}
 	r.staffOf.put(k, staffEntry{id, ok})
 	return id, ok, nil
+}
+
+// isMaker reports whether permission excludes t's maker and the caller is
+// that maker. The maker is checked per record, so holding both roles is
+// allowed (BR-004).
+func isMaker(ctx context.Context, permission string, t Target) bool {
+	if t.Maker == nil || !domain.ExcludesMaker(permission) {
+		return false
+	}
+	subject, ok := tenancy.SubjectFrom(ctx)
+	return ok && subject == t.Maker.String()
 }
 
 func (r *Relations) day(on value.Date) value.Date {
