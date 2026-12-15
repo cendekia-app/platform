@@ -33,6 +33,22 @@ func (SavingsAccount) SchemaDescription() string {
 	return "One student's savings account and its balance in rupiah."
 }
 
+// SavingsAccountStatus is an account after a status change: freeze, unfreeze
+// or close always answer with the new status and the version for the next
+// If-Match.
+type SavingsAccountStatus struct {
+	ID           value.ID    `json:"id" format:"uuid" maxLength:"36" example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69"`
+	Status       string      `json:"status" enum:"active,frozen,closed" example:"frozen"`
+	FrozenReason *string     `json:"frozenReason,omitempty" minLength:"10" maxLength:"500" pattern:"^[^\\x00-\\x1f]*$" nullable:"false" doc:"Present while the account is frozen." example:"Kartu hilang dan diminta dibekukan sementara"`
+	ClosedOn     *value.Date `json:"closedOn,omitempty" format:"date" maxLength:"10" nullable:"false" doc:"Present once the account is closed." example:"2027-06-30"`
+	Version      int32       `json:"version" format:"int32" minimum:"1" maximum:"2147483647" example:"2"`
+}
+
+// SchemaDescription describes SavingsAccountStatus in the OpenAPI document.
+func (SavingsAccountStatus) SchemaDescription() string {
+	return "A savings account's status and version after a freeze, unfreeze or close."
+}
+
 // SavingsAccountList is a cursor-paginated page of savings accounts.
 type SavingsAccountList struct {
 	Items      []SavingsAccount `json:"items" maxItems:"200"`
@@ -118,13 +134,13 @@ type createSavingsAccountInput struct {
 
 type freezeSavingsAccountInput struct {
 	AccountID value.ID `path:"accountId" format:"uuid" maxLength:"36" doc:"ID of the savings account." example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69"`
-	IfMatch   string   `header:"If-Match" required:"true" minLength:"3" maxLength:"12" pattern:"^\"[1-9][0-9]{0,9}\"$" doc:"Expected account version ETag, for example \"1\"."`
+	IfMatch   string   `header:"If-Match" minLength:"3" maxLength:"12" pattern:"^\"[1-9][0-9]{0,9}\"$" doc:"Expected account version ETag, for example \"1\". Required: without it the request answers 428 precondition-required."`
 	Body      FreezeSavingsAccountRequest
 }
 
 type accountVersionInput struct {
 	AccountID value.ID `path:"accountId" format:"uuid" maxLength:"36" doc:"ID of the savings account." example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69"`
-	IfMatch   string   `header:"If-Match" required:"true" minLength:"3" maxLength:"12" pattern:"^\"[1-9][0-9]{0,9}\"$" doc:"Expected account version ETag, for example \"1\"."`
+	IfMatch   string   `header:"If-Match" minLength:"3" maxLength:"12" pattern:"^\"[1-9][0-9]{0,9}\"$" doc:"Expected account version ETag, for example \"1\". Required: without it the request answers 428 precondition-required."`
 }
 
 type listSavingsMovementsInput struct {
@@ -175,22 +191,22 @@ func registerAccountContracts(c app.Contracts) {
 		DefaultStatus: nethttp.StatusCreated,
 		Errors:        []int{nethttp.StatusConflict},
 	})
-	app.Stub[freezeSavingsAccountInput, result[SavingsAccount]](c, "unit", "finance.account.update_status", huma.Operation{
+	app.Stub[freezeSavingsAccountInput, result[SavingsAccountStatus]](c, "unit", "finance.account.update_status", huma.Operation{
 		OperationID: "freezeSavingsAccount", Method: nethttp.MethodPost, Path: "/savings/accounts/{accountId}/freeze",
 		Tags: []string{"savings"}, Summary: "Bekukan rekening tabungan",
-		Description: "Freezes an active savings account with a reason; outgoing movements are blocked while deposits remain allowed. Problems: invalid-status.",
+		Description: "Freezes an active savings account with a reason; outgoing movements are blocked while deposits remain allowed. A treasurer or a principal may freeze. Problems: invalid-status.",
 		Errors:      ifMatchErrors(),
 	})
-	app.Stub[accountVersionInput, result[SavingsAccount]](c, "unit", "finance.account.update_status", huma.Operation{
+	app.Stub[accountVersionInput, result[SavingsAccountStatus]](c, "unit", "finance.account.update_status", huma.Operation{
 		OperationID: "unfreezeSavingsAccount", Method: nethttp.MethodPost, Path: "/savings/accounts/{accountId}/unfreeze",
 		Tags: []string{"savings"}, Summary: "Aktifkan kembali rekening tabungan",
-		Description: "Unfreezes a frozen savings account back to active status. Problems: invalid-status.",
+		Description: "Unfreezes a frozen savings account back to active status. Only a principal may unfreeze: any other holder of the permission gets 403 forbidden. Problems: invalid-status.",
 		Errors:      ifMatchErrors(),
 	})
-	app.Stub[accountVersionInput, result[SavingsAccount]](c, "unit", "finance.account.update_status", huma.Operation{
+	app.Stub[accountVersionInput, result[SavingsAccountStatus]](c, "unit", "finance.account.update_status", huma.Operation{
 		OperationID: "closeSavingsAccount", Method: nethttp.MethodPost, Path: "/savings/accounts/{accountId}/close",
 		Tags: []string{"savings"}, Summary: "Tutup rekening tabungan",
-		Description: "Closes a zero-balance savings account and blocks any active card. Problems: invalid-status, account-not-empty.",
+		Description: "Closes a zero-balance savings account and blocks any active card. Only a treasurer may close: any other holder of the permission gets 403 forbidden. Problems: invalid-status, account-not-empty.",
 		Errors:      ifMatchErrors(),
 	})
 	app.Stub[listSavingsMovementsInput, result[SavingsMovementList]](c, "unit", "finance.account.read", huma.Operation{
@@ -205,3 +221,9 @@ func registerAccountContracts(c app.Contracts) {
 		Responses:   pdfResponse(),
 	})
 }
+
+// Resolve answers 428 when If-Match is missing.
+func (in *freezeSavingsAccountInput) Resolve(huma.Context) []error { return requireIfMatch(in.IfMatch) }
+
+// Resolve answers 428 when If-Match is missing.
+func (in *accountVersionInput) Resolve(huma.Context) []error { return requireIfMatch(in.IfMatch) }

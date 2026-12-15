@@ -111,6 +111,9 @@ func TestSavingsAccountAndCardContractsReturn501Problem(t *testing.T) {
 			permission: "finance.account.update_status",
 		},
 		{
+			// The stub checks only the shared update_status grant. FR-003's
+			// principal-only unfreeze and treasurer-only close are enforced by
+			// the use cases, with their own tests, when the handlers land.
 			name:       "unfreezeSavingsAccount",
 			subject:    "treasurer",
 			method:     http.MethodPost,
@@ -225,10 +228,10 @@ func TestSavingsAccountAndCardScopeAndValidation(t *testing.T) {
 		{"create invalid studentId", "treasurer", http.MethodPost, "finance/savings/accounts", testUnit, map[string]string{"Idempotency-Key": testIdempHeader}, `{"studentId":"not-a-uuid"}`, http.StatusUnprocessableEntity},
 
 		// freeze/unfreeze/close validation
-		{"freeze missing If-Match", "treasurer", http.MethodPost, "finance/savings/accounts/" + testAccountID + "/freeze", testUnit, nil, `{"reason":"Kartu hilang dan diminta dibekukan sementara"}`, http.StatusUnprocessableEntity},
+		{"freeze missing If-Match", "treasurer", http.MethodPost, "finance/savings/accounts/" + testAccountID + "/freeze", testUnit, nil, `{"reason":"Kartu hilang dan diminta dibekukan sementara"}`, http.StatusPreconditionRequired},
 		{"freeze invalid If-Match", "treasurer", http.MethodPost, "finance/savings/accounts/" + testAccountID + "/freeze", testUnit, map[string]string{"If-Match": `1`}, `{"reason":"Kartu hilang dan diminta dibekukan sementara"}`, http.StatusUnprocessableEntity},
 		{"freeze reason too short", "treasurer", http.MethodPost, "finance/savings/accounts/" + testAccountID + "/freeze", testUnit, map[string]string{"If-Match": `"1"`}, `{"reason":"pendek"}`, http.StatusUnprocessableEntity},
-		{"unfreeze missing If-Match", "treasurer", http.MethodPost, "finance/savings/accounts/" + testAccountID + "/unfreeze", testUnit, nil, "", http.StatusUnprocessableEntity},
+		{"unfreeze missing If-Match", "treasurer", http.MethodPost, "finance/savings/accounts/" + testAccountID + "/unfreeze", testUnit, nil, "", http.StatusPreconditionRequired},
 		{"close invalid accountId", "treasurer", http.MethodPost, "finance/savings/accounts/not-a-uuid/close", testUnit, map[string]string{"If-Match": `"1"`}, "", http.StatusUnprocessableEntity},
 
 		// listSavingsMovements validation
@@ -243,7 +246,7 @@ func TestSavingsAccountAndCardScopeAndValidation(t *testing.T) {
 
 		// card validation
 		{"issue card missing idempotency key", "treasurer", http.MethodPost, "finance/savings/accounts/" + testAccountID + "/cards", testUnit, nil, "", http.StatusUnprocessableEntity},
-		{"block card missing If-Match", "treasurer", http.MethodPost, "finance/savings/cards/" + testCardID + "/block", testUnit, nil, `{"reason":"lost"}`, http.StatusUnprocessableEntity},
+		{"block card missing If-Match", "treasurer", http.MethodPost, "finance/savings/cards/" + testCardID + "/block", testUnit, nil, `{"reason":"lost"}`, http.StatusPreconditionRequired},
 		{"block card invalid reason", "treasurer", http.MethodPost, "finance/savings/cards/" + testCardID + "/block", testUnit, map[string]string{"If-Match": `"1"`}, `{"reason":"stolen"}`, http.StatusUnprocessableEntity},
 		{"card sheet missing classGroupId", "treasurer", http.MethodGet, "finance/savings/cards/sheet", testUnit, map[string]string{"Accept": "application/pdf"}, "", http.StatusUnprocessableEntity},
 		{"card sheet invalid classGroupId", "treasurer", http.MethodGet, "finance/savings/cards/sheet?classGroupId=bad", testUnit, map[string]string{"Accept": "application/pdf"}, "", http.StatusUnprocessableEntity},
@@ -266,6 +269,19 @@ func TestSavingsAccountAndCardScopeAndValidation(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestSavingsMissingIfMatchProblem(t *testing.T) {
+	t.Parallel()
+	h := financeRouter(t, allowFinance)
+
+	w := callFinanceReq(t, h, "treasurer", http.MethodPost, "finance/savings/accounts/"+testAccountID+"/close", testUnit, nil, "")
+	var problem app.ProblemDetails
+	if w.Code != http.StatusPreconditionRequired || json.Unmarshal(w.Body.Bytes(), &problem) != nil ||
+		problem.Type != "https://cendekia.app/problems/precondition-required" {
+		t.Fatalf("missing If-Match: got %d %s, want 428 precondition-required", w.Code, w.Body.String())
+	}
+
 }
 
 func parseID(t *testing.T, s string) value.ID {

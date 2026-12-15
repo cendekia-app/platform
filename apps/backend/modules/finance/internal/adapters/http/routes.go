@@ -32,6 +32,21 @@ func pdfResponse() map[string]*huma.Response {
 	}
 }
 
+// requireIfMatch answers 428 precondition-required when an update carries no
+// If-Match header. The header is optional in the schema so that its absence is
+// not a 422 validation error; a present but malformed value still is.
+func requireIfMatch(ifMatch string) []error {
+	if ifMatch != "" {
+		return nil
+	}
+	return []error{&app.ProblemDetails{
+		Type:   "https://cendekia.app/problems/precondition-required",
+		Title:  "Muat ulang halaman, lalu coba lagi",
+		Status: nethttp.StatusPreconditionRequired,
+		Detail: "If-Match header is required",
+	}}
+}
+
 func ifMatchErrors() []int {
 	return []int{nethttp.StatusConflict, nethttp.StatusPreconditionFailed, nethttp.StatusPreconditionRequired}
 }
