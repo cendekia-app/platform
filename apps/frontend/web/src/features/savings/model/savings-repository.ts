@@ -16,8 +16,11 @@ export type SavingsAccountOption = {
  * unit it was made for, so it never follows the shell to another unit while it is under way.
  */
 export interface SavingsRepository {
-  /** A unit's savings accounts (null: the active unit), for picking one instead of typing its ID. */
-  listAccounts(unitId: string | null): Promise<SavingsAccountOption[]>;
+  /**
+   * A unit's savings accounts (`unitId` null: the active unit), for picking one instead of typing its ID. Resolves to
+   * null when the source cannot list accounts yet, which is not the same as a unit without accounts.
+   */
+  listAccounts(unitId: string | null): Promise<SavingsAccountOption[] | null>;
   /**
    * Records every line or none in `unitId` (null: the active unit); a retry with the same key never records the
    * deposit twice.
