@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -13,9 +14,10 @@ var Jakarta = time.FixedZone("WIB", 7*60*60)
 // Day is a calendar date at midnight UTC. It never carries a time of day.
 type Day struct{ t time.Time }
 
-// ParseDay reads a YYYY-MM-DD date. location names the field in an error.
+// ParseDay reads a wire date; the zero date is missing. location names the
+// field in an error.
 func ParseDay(d value.Date, location string) (Day, *FieldError) {
-	t, err := time.Parse(time.DateOnly, string(d))
+	t, err := time.Parse(time.DateOnly, d.String())
 	if err != nil {
 		return Day{}, &FieldError{Location: location, Message: "Tanggal harus berformat TTTT-BB-HH"}
 	}
@@ -31,8 +33,18 @@ func DayOf(t time.Time) Day {
 // Time is the day at midnight UTC.
 func (d Day) Time() time.Time { return d.t }
 
-// Value is the day on the wire.
-func (d Day) Value() value.Date { return value.Date(d.t.Format(time.DateOnly)) }
+// Value is the day on the wire, or the zero date for a zero Day. A set Day
+// always lies within value.Date's range.
+func (d Day) Value() value.Date {
+	if d.IsZero() {
+		return value.Date{}
+	}
+	v, err := value.ParseDate(d.t.Format(time.DateOnly))
+	if err != nil {
+		panic(fmt.Sprintf("people: day %s outside the date range: %v", d.t.Format(time.DateOnly), err))
+	}
+	return v
+}
 
 // IsZero reports whether d was never set.
 func (d Day) IsZero() bool { return d.t.IsZero() }
@@ -46,4 +58,4 @@ func (d Day) After(o Day) bool { return d.t.After(o.t) }
 // AddYears moves d by n calendar years; 29 February lands on 1 March.
 func (d Day) AddYears(n int) Day { return Day{t: d.t.AddDate(n, 0, 0)} }
 
-func (d Day) String() string { return string(d.Value()) }
+func (d Day) String() string { return d.t.Format(time.DateOnly) }
