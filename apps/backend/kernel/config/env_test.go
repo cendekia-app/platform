@@ -19,11 +19,11 @@ func TestLoad(t *testing.T) {
 		{"deployed without settings", map[string]string{"APP_ENV": "staging"}, "DATABASE_URL is required"},
 		{"deployed without clerk", map[string]string{"APP_ENV": "development", "DATABASE_URL": neon, "CORS_ORIGINS": "https://dev.cendekia.app"}, "CLERK_SECRET_KEY is required"},
 		{"deployed at localhost", map[string]string{"APP_ENV": "staging", "DATABASE_URL": "postgres://u:p@localhost:5432/db", "CLERK_SECRET_KEY": "sk_test_x", "CORS_ORIGINS": "https://staging.cendekia.app"}, "points at localhost"},
-		{"test key in production", map[string]string{"APP_ENV": "production", "DATABASE_URL": neon, "CLERK_SECRET_KEY": "sk_test_x", "CORS_ORIGINS": "https://portal.cendekia.app"}, "test key in production"},
+		{"test key in production", map[string]string{"APP_ENV": "production", "DATABASE_URL": neon, "CLERK_SECRET_KEY": "sk_test_x", "CORS_ORIGINS": "https://cendekia.app"}, "test key in production"},
 		{"live key in staging", map[string]string{"APP_ENV": "staging", "DATABASE_URL": neon, "CLERK_SECRET_KEY": "sk_live_x", "CORS_ORIGINS": "https://staging.cendekia.app"}, "live (production) key"},
-		{"http origin in production", map[string]string{"APP_ENV": "production", "DATABASE_URL": neon, "CLERK_SECRET_KEY": "sk_live_x", "CORS_ORIGINS": "http://portal.cendekia.app"}, "not https"},
+		{"http origin in production", map[string]string{"APP_ENV": "production", "DATABASE_URL": neon, "CLERK_SECRET_KEY": "sk_live_x", "CORS_ORIGINS": "http://cendekia.app"}, "not https"},
 		{"valid staging", map[string]string{"APP_ENV": "staging", "DATABASE_URL": neon, "CLERK_SECRET_KEY": "sk_test_x", "CORS_ORIGINS": "https://staging.cendekia.app"}, ""},
-		{"valid production", map[string]string{"APP_ENV": "production", "DATABASE_URL": neon, "CLERK_SECRET_KEY": "sk_live_x", "CORS_ORIGINS": "https://portal.cendekia.app,https://admin.cendekia.app"}, ""},
+		{"valid production", map[string]string{"APP_ENV": "production", "DATABASE_URL": neon, "CLERK_SECRET_KEY": "sk_live_x", "CORS_ORIGINS": "https://cendekia.app,https://console.cendekia.app"}, ""},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
