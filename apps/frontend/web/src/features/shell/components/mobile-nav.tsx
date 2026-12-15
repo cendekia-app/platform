@@ -16,7 +16,8 @@ import { ShellSidebar } from "./shell-sidebar";
 // Navigation opens left even on phones; other sheets keep their usual bottom entry.
 const drawerClass = [
   "inset-y-0 right-auto left-0 max-h-none w-sidebar max-w-full rounded-none bg-canvas shadow-pop",
-  "data-[state=closed]:slide-out-to-bottom-0 data-[state=closed]:slide-out-to-left-full data-[state=open]:slide-in-from-bottom-0 data-[state=open]:slide-in-from-left-full",
+  // Sheet still emits its full bottom slide below md; zero its Y offset in this drawer only.
+  "data-[state=closed]:slide-out-to-bottom-0! data-[state=closed]:slide-out-to-left-full data-[state=open]:slide-in-from-bottom-0! data-[state=open]:slide-in-from-left-full",
   "md:inset-y-0 md:left-0 md:w-sidebar md:data-[state=closed]:slide-out-to-left-full md:data-[state=open]:slide-in-from-left-full",
 ].join(" ");
 
