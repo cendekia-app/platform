@@ -2,15 +2,16 @@ import { ApiError, configureApi } from "@cendekia/api-client";
 import type { CollectiveDeposit } from "@cendekia/api-client/finance";
 import { m } from "@cendekia/i18n/messages";
 import { Toaster } from "@cendekia/ui/components/toaster";
-import { QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { onlineManager, QueryClientProvider } from "@tanstack/react-query";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { queryClient } from "~/api/query-client";
 import { apiRepositories, type Repositories } from "~/api/repositories";
 import { PendingDepositsProvider, SavingsPage } from "~/features/savings";
+import { collectiveDepositKey } from "~/features/savings/hooks/use-collective-deposit";
 import type { DepositForm } from "~/features/savings/model/deposit";
 import { RepositoriesProvider } from "~/providers/repositories";
 
@@ -70,6 +71,82 @@ function submitDeposit(
 }
 
 describe("collective deposit", () => {
+  it("shows only the paused unit's offline submission and sends it once when this tab reconnects", async () => {
+    queryClient.clear();
+    const store = createDemoStore(scenario.tenants[0]!);
+    const initial = store.read();
+    const [a, b] = initial.units;
+    const unit = a!.id;
+    const otherUnit = b!.id;
+    const [first, second] = accountsOf(initial, unit);
+    const form = {
+      lines: [
+        { accountId: first!.id, amount: 5_000 },
+        { accountId: second!.id, amount: 7_000 },
+      ],
+    };
+    const demo = createDemoRepositories(store);
+    const record = vi.fn<Repositories["savings"]["recordCollectiveDeposit"]>((...args) =>
+      demo.savings.recordCollectiveDeposit(...args),
+    );
+    const repositories = { ...demo, savings: { ...demo.savings, recordCollectiveDeposit: record } };
+    const { rerender } = render(page(repositories, unit));
+    const notice = "Pengiriman dijeda sampai koneksi kembali. Jangan tutup tab ini.";
+    const wasOnline = onlineManager.isOnline();
+    act(() => onlineManager.setOnline(false));
+    try {
+      fireEvent.click(screen.getByRole("button", { name: m.deposit_add_line() }));
+      for (const [index, line] of form.lines.entries()) {
+        fireEvent.change(screen.getByLabelText(m.deposit_account_row({ row: index + 1 })), {
+          target: { value: line.accountId },
+        });
+        fireEvent.change(screen.getByLabelText(m.deposit_amount_row({ row: index + 1 })), {
+          target: { value: String(line.amount) },
+        });
+      }
+      fireEvent.click(submit());
+
+      expect(await screen.findByText(notice)).toHaveRole("status");
+      const queued = queryClient.getMutationCache().find({ mutationKey: collectiveDepositKey });
+      const variables = queued?.state.variables;
+      expect(queued?.state.isPaused).toBe(true);
+      expect(variables).toEqual({ form, key: expect.stringMatching(/^[0-9a-f-]{36}$/), unit });
+      expect(submit()).toBeDisabled();
+      for (const [index, line] of form.lines.entries()) {
+        expect(screen.getByLabelText(m.deposit_account_row({ row: index + 1 }))).toHaveAttribute(
+          "readonly",
+        );
+        const amount = screen.getByLabelText(m.deposit_amount_row({ row: index + 1 }));
+        expect(amount).toHaveAttribute("readonly");
+        expect(amount).toHaveValue(String(line.amount));
+      }
+      expect(record).not.toHaveBeenCalled();
+      expect(store.read()).toBe(initial);
+
+      rerender(page(repositories, otherUnit));
+      expect(screen.queryByText(notice)).not.toBeInTheDocument();
+      expect(screen.getByLabelText(m.deposit_amount())).not.toHaveAttribute("readonly");
+      rerender(page(repositories, unit));
+      expect(await screen.findByText(notice)).toHaveRole("status");
+      rerender(page(repositories, otherUnit));
+
+      act(() => onlineManager.setOnline(true));
+      expect(await screen.findByText(m.deposit_saved({ count: 2 }))).toBeInTheDocument();
+      expect(record).toHaveBeenCalledTimes(1);
+      const [sentForm, sentKey, sentUnit] = record.mock.calls[0]!;
+      expect({ form: sentForm, key: sentKey, unit: sentUnit }).toEqual(variables);
+      expect(store.read().deposits).toHaveLength(1);
+      expect(store.read().ledger).toHaveLength(initial.ledger.length + 2);
+      expect(screen.queryByText(notice)).not.toBeInTheDocument();
+
+      rerender(page(repositories, unit));
+      expect(screen.getByLabelText(m.deposit_amount())).toHaveValue("");
+      expect(screen.getByLabelText(m.deposit_amount())).not.toHaveAttribute("readonly");
+    } finally {
+      act(() => onlineManager.setOnline(wasOnline));
+    }
+  });
+
   it("shows a reader the page without the deposit form", () => {
     render(page(apiRepositories, null, false));
     expect(screen.queryByRole("button", { name: m.deposit_submit() })).not.toBeInTheDocument();
