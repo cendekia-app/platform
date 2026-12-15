@@ -32,6 +32,8 @@ func documentProblems(api huma.API) {
 		for _, media := range op.Responses["422"].Content {
 			media.Schema = &huma.Schema{OneOf: []*huma.Schema{media.Schema, dup}}
 		}
+		op.Responses["422"].Description = "The request is invalid, or a business rule refused it: " +
+			"possible-duplicate (PossibleDuplicateProblem, with candidateIds) or student-quota-exceeded (ProblemDetails)."
 	}
 	for _, id := range []string{"matchGuardians", "matchStaff"} {
 		if op := operation(doc, id); op != nil {
