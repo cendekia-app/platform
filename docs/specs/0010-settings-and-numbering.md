@@ -157,6 +157,10 @@ Roles: `setting.policy.read` and `setting.custom_field.read` every school role (
 operator; `setting.numbering.read` operator, treasurer, principal; `setting.numbering.update` operator.
 `withdrawPolicyChange` by anyone but the proposer is 403 `forbidden`.
 
+`approvePolicyChange` takes `PolicyDecision` (optional note) and `rejectPolicyChange` takes `PolicyRejection` (note
+required, 422 without it). `createPolicyChange` accepts a body of at most 8 KiB (413 above it): the largest valid
+proposal is well under that, and the cap bounds the `uniqueItems` check on policy value arrays.
+
 | List                | Filters                                 | Order                | Default / max |
 | ------------------- | --------------------------------------- | -------------------- | ------------- |
 | `listPolicies`      | `module`, `key`                         | `key`                | 100 / 200     |
@@ -386,13 +390,19 @@ components:
       type: object
       additionalProperties: false
       properties:
+        note: { type: string, minLength: 3, maxLength: 500, pattern: '^[^\x00-\x1f]*$' }
+    PolicyRejection:
+      type: object
+      additionalProperties: false
+      required: [note]
+      properties:
         note:
           {
             type: string,
             minLength: 3,
             maxLength: 500,
             pattern: '^[^\x00-\x1f]*$',
-            description: Required to reject.,
+            description: Why it is rejected.,
           }
 
     CustomFieldEntity: { type: string, enum: [student, guardian, staff] }

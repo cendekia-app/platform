@@ -9,6 +9,9 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
+// policyChangeMaxBytes caps a policy proposal body.
+const policyChangeMaxBytes = 8 << 10
+
 type result[T any] struct{ Body T }
 
 type CreationHeaders struct {
@@ -53,6 +56,11 @@ type createChangeInput struct {
 type decideChangeInput struct {
 	ChangePath
 	Body PolicyDecision
+}
+
+type rejectChangeInput struct {
+	ChangePath
+	Body PolicyRejection
 }
 
 type listFieldsInput struct {
@@ -121,10 +129,13 @@ func registerPolicies(c app.Contracts) {
 	})
 	app.Stub[createChangeInput, result[PolicyChange]](c, "unit", "setting.policy.propose", huma.Operation{
 		OperationID: "createPolicyChange", Method: "POST", Path: "/policy-changes",
-		Summary: "Propose policy change", DefaultStatus: 201, Errors: []int{409},
-		Description: "A money policy waits for approval; any other applies as approved. " +
+		Summary: "Propose policy change", DefaultStatus: 201, Errors: []int{409, 413},
+		Description: "A money policy waits for approval; any other applies as approved. The body is at most 8 KiB. " +
 			"Problems: unknown-policy, invalid-policy-value, effective-date-passed, change-pending.",
-		RequestBody: &huma.RequestBody{Description: "The key, its new value and when it applies."},
+		// The largest valid value (50 denominations and a 500-character reason) is under 8 KiB. The cap also bounds
+		// Huma's uniqueItems pass, which runs before maxItems stops an oversized array.
+		MaxBodyBytes: policyChangeMaxBytes,
+		RequestBody:  &huma.RequestBody{Description: "The key, its new value and when it applies."},
 	})
 	app.Stub[decideChangeInput, result[PolicyChange]](c, "unit", "setting.policy.approve", huma.Operation{
 		OperationID: "approvePolicyChange", Method: "POST", Path: "/policy-changes/{changeId}/approve",
@@ -132,7 +143,7 @@ func registerPolicies(c app.Contracts) {
 		Description: "Problems: same-person, effective-date-passed, already-decided.",
 		RequestBody: &huma.RequestBody{Description: "An optional note."},
 	})
-	app.Stub[decideChangeInput, result[PolicyChange]](c, "unit", "setting.policy.approve", huma.Operation{
+	app.Stub[rejectChangeInput, result[PolicyChange]](c, "unit", "setting.policy.approve", huma.Operation{
 		OperationID: "rejectPolicyChange", Method: "POST", Path: "/policy-changes/{changeId}/reject",
 		Summary: "Reject policy change", Description: "A note is required. Problems: already-decided.", Errors: []int{409},
 		RequestBody: &huma.RequestBody{Description: "Why it is rejected."},
