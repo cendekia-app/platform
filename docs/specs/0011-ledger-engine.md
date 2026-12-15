@@ -294,14 +294,14 @@ components:
 The HTTP codes below are defined here and reused by every spec whose operation calls the engine, so that the web app
 switches on one code per engine error.
 
-| Code                   | Status | Title (shown to users)                       | When                                                                    |
-| ---------------------- | ------ | -------------------------------------------- | ----------------------------------------------------------------------- |
+| Code                   | Status | Title (shown to users)                       | When                                                                             |
+| ---------------------- | ------ | -------------------------------------------- | -------------------------------------------------------------------------------- |
 | `invalid-cursor`       | 400    | Halaman data tidak valid. Muat ulang daftar. | `cursor` was not issued by this list or its filters changed (`ErrInvalidCursor`) |
-| `insufficient-balance` | 422    | Saldo tidak cukup                            | A caller's `Post` or `Reverse` returned `*InsufficientBalanceError`     |
-| `account-closed`       | 422    | Rekening sudah ditutup                       | `ErrAccountClosed`                                                      |
-| `day-locked`           | 409    | Kas hari itu sudah ditutup                   | `ErrDayLocked` (the caller should have used the open day; a stale form) |
-| `already-reversed`     | 409    | Transaksi ini sudah dikoreksi                | `ErrAlreadyReversed` or `ErrReversalOfReversal`                         |
-| `ledger-busy`          | 503    | Sistem sedang sibuk. Coba lagi sebentar.     | `ErrBusy`; the response carries `Retry-After: 2`                        |
+| `insufficient-balance` | 422    | Saldo tidak cukup                            | A caller's `Post` or `Reverse` returned `*InsufficientBalanceError`              |
+| `account-closed`       | 422    | Rekening sudah ditutup                       | `ErrAccountClosed`                                                               |
+| `day-locked`           | 409    | Kas hari itu sudah ditutup                   | `ErrDayLocked` (the caller should have used the open day; a stale form)          |
+| `already-reversed`     | 409    | Transaksi ini sudah dikoreksi                | `ErrAlreadyReversed` or `ErrReversalOfReversal`                                  |
+| `ledger-busy`          | 503    | Sistem sedang sibuk. Coba lagi sebentar.     | `ErrBusy`; the response carries `Retry-After: 2`                                 |
 
 Every other engine error (`ErrUnbalanced`, `ErrSourceConflict`, `ErrInvalidAccount`, ...) is a programming error in
 the caller and becomes `500` with no detail; the caller's tests must make them unreachable from input.
