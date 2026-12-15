@@ -1,3 +1,5 @@
+import { formatNumber, formatRupiah } from "@cendekia/i18n";
+
 import type { FoundationOverview, SchoolOverview } from "./dashboard-repository";
 
 /** a as a share of b, in percent with one decimal; 0 when b is 0. */
@@ -71,17 +73,20 @@ export const weekdayName = (isoDate: string) =>
 /** 12 for "2026-11-12". */
 export const dayOfMonth = (isoDate: string) => Number(isoDate.slice(8, 10));
 
-/** The foundation summary as a document table: one row per institution, the figures the page shows. */
+/**
+ * The foundation summary as a document table: one row per institution, the figures the page shows, written the way
+ * the page writes them ("1.284", "Rp1.250.000", "96,4%"), since Word and PDF print each cell as it is given.
+ */
 export function foundationTable(o: FoundationOverview, header: string[]) {
   return {
     header,
     rows: o.institutions.map((i) => [
       i.name,
-      i.students,
-      i.balance,
-      `${i.billingPaid}%`,
+      formatNumber(i.students),
+      formatRupiah(i.balance),
+      formatPct(i.billingPaid),
       `${i.reportCards.ready}/${i.reportCards.classes}`,
-      i.overdue60,
+      formatRupiah(i.overdue60),
     ]),
   };
 }

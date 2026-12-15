@@ -19,3 +19,22 @@ export function heatScale(series: HeatmapRow[]) {
 /** Row height that fits every row in `height` (less the axis and legend), between 28 and 44 px. */
 export const heatRowHeight = (height: number, rows: number) =>
   Math.max(28, Math.min(44, Math.floor((height - 56) / Math.max(1, rows))));
+
+/**
+ * The columns every row is drawn against: the widest row's periods, with any period only a shorter row has inserted
+ * after the period it follows there. A row then places each value under its own period, never by position.
+ */
+export function heatColumns(series: HeatmapRow[]): string[] {
+  const widest = series.reduce<HeatmapRow["data"]>(
+    (w, row) => (row.data.length > w.length ? row.data : w),
+    [],
+  );
+  const columns = widest.map((d) => d.x);
+  for (const row of series)
+    row.data.forEach((d, i) => {
+      if (columns.includes(d.x)) return;
+      const before = row.data[i - 1]?.x;
+      columns.splice(before === undefined ? 0 : columns.indexOf(before) + 1, 0, d.x);
+    });
+  return columns;
+}

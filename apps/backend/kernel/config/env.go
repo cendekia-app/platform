@@ -23,7 +23,8 @@ const (
 // Defaults that only make sense on a developer machine. A deployed
 // environment must set these variables itself.
 const (
-	localDatabaseURL = "postgres://cendekia:cendekia@localhost:5432/cendekia?sslmode=disable" //nolint:gosec // compose.yaml's throwaway local database, never deployed.
+	// LocalDatabaseURL is compose.yaml's local PostgreSQL URL.
+	LocalDatabaseURL = "postgres://cendekia:cendekia@localhost:5432/cendekia?sslmode=disable" //nolint:gosec // compose.yaml's throwaway local database, never deployed.
 	localCORSOrigin  = "http://localhost:5173"
 )
 
@@ -54,7 +55,7 @@ func Load() (Config, error) {
 	}
 	if c.IsLocal() {
 		if c.DatabaseURL == "" {
-			c.DatabaseURL = localDatabaseURL
+			c.DatabaseURL = LocalDatabaseURL
 		}
 		if len(c.CORSOrigins) == 0 {
 			c.CORSOrigins = []string{localCORSOrigin}

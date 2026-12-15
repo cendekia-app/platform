@@ -117,15 +117,21 @@ export function Calendar({
   const ref = useRef<HTMLDivElement>(null);
   const moved = useRef(false);
   useEffect(() => {
-    if (moved.current)
-      ref.current?.querySelector<HTMLButtonElement>(`[data-date="${focus}"]`)?.focus();
+    if (!moved.current) return;
+    // Only a key move takes focus; a later month click leaves it on the button that was pressed.
+    moved.current = false;
+    ref.current?.querySelector<HTMLButtonElement>(`[data-date="${focus}"]`)?.focus();
   }, [focus]);
   const onKey = (e: KeyboardEvent) => {
     const by = keyMove(e.key, focus);
     if (!by) return;
     e.preventDefault();
+    // Keep the roving focus on a day that can be picked: a disabled button cannot take focus.
+    const next = shift(focus, by);
+    const kept = min && next < min ? min : max && next > max ? max : next;
+    if (kept === focus) return;
     moved.current = true;
-    setFocus(shift(focus, by));
+    setFocus(kept);
   };
   const both = range && value && end;
   const lo = both ? (value < end ? value : end) : undefined;

@@ -1,3 +1,4 @@
+import { useReducedMotion } from "motion/react";
 import * as motion from "motion/react-m";
 import { type CSSProperties, useId } from "react";
 
@@ -24,6 +25,7 @@ export function RadialGoal({
   label?: string;
 }) {
   const c = useChartColors();
+  const reduced = useReducedMotion();
   const id = `goal-${useId().replaceAll(":", "")}`;
   const v = Math.max(0, Math.min(100, value));
   const shown = Math.round(v);
@@ -52,7 +54,7 @@ export function RadialGoal({
           strokeWidth={18}
           strokeLinecap="round"
           strokeDasharray={LENGTH}
-          initial={{ strokeDashoffset: LENGTH }}
+          initial={reduced ? false : { strokeDashoffset: LENGTH }}
           animate={{ strokeDashoffset: LENGTH * (1 - v / 100) }}
           transition={{ duration: 0.9, ease: EASE }}
         />

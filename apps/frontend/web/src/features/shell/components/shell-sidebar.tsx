@@ -44,7 +44,7 @@ export function ShellSidebar({ className, collapsed = false, onNavigate }: Shell
   return (
     <aside
       className={cn(
-        "flex h-full shrink-0 flex-col pb-3 transition-all duration-300 ease-out-quint",
+        "flex h-full shrink-0 flex-col pb-3",
         collapsed ? "w-rail" : "w-sidebar",
         className,
       )}

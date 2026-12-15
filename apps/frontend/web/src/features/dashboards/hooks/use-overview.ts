@@ -13,11 +13,12 @@ export function useSchoolOverview() {
   });
 }
 
-/** The foundation's overview across its institutions. */
+/** The foundation's overview across its institutions. Its key ends in null, the foundation scope, so leaving the
+ * foundation cancels and drops it like any unit's queries. */
 export function useFoundationOverview() {
   const { dashboards } = useRepositories();
   return useQuery({
-    queryKey: ["dashboards", "foundation"],
+    queryKey: ["dashboards", "foundation", null],
     queryFn: () => dashboards.getFoundationOverview(),
   });
 }

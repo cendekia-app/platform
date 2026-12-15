@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { heatRowHeight, heatScale, STEPS } from "./heatmap-model";
+import { heatColumns, heatRowHeight, heatScale, STEPS } from "./heatmap-model";
 
 const row = (name: string, ys: number[]) => ({
   name,
@@ -27,5 +27,22 @@ describe("heatRowHeight", () => {
     expect(heatRowHeight(250, 6)).toBe(32);
     expect(heatRowHeight(250, 1)).toBe(44);
     expect(heatRowHeight(250, 20)).toBe(28);
+  });
+});
+
+const rowOf = (name: string, xs: string[]) => ({ name, data: xs.map((x) => ({ x, y: 1 })) });
+
+describe("heatColumns", () => {
+  it("keeps the widest row's periods and slots in one only a shorter row has", () => {
+    expect(heatColumns([rowOf("A", ["Jan", "Feb", "Apr"]), rowOf("B", ["Feb", "Mar"])])).toEqual([
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+    ]);
+  });
+
+  it("returns nothing for no rows", () => {
+    expect(heatColumns([])).toEqual([]);
   });
 });

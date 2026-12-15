@@ -26,6 +26,6 @@ export function unitOf(scope: Scope): string | null {
  * "Yayasan Pendidikan Bina Bangsa" reads "Bina Bangsa". A name that is only the prefix is kept whole.
  */
 export function foundationShort(name: string): string {
-  const short = name.replace(/^yayasan(\s+pendidikan)?\s+/i, "").trim();
+  const short = name.replace(/^yayasan(\s+pendidikan)?(\s+|$)/i, "").trim();
   return short || name;
 }

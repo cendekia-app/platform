@@ -1,4 +1,4 @@
-import { formatNumber, formatRupiah, formatRupiahCompact } from "@cendekia/i18n";
+import { formatCompact, formatNumber, formatRupiah, formatRupiahCompact } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { RadialGoal } from "@cendekia/ui/charts/radial-goal";
 import { SegmentRing } from "@cendekia/ui/charts/segment-ring";
@@ -27,8 +27,6 @@ import { formatPct, foundationTotals, monthName, pct } from "../model/overview-f
 
 /** The foundation's institutions page, where each card and row leads. */
 export const INSTITUTIONS_ROUTE = "/foundation-org/institutions";
-
-const millions = (v: number) => (v ? `${formatNumber(v / 1_000_000, 0)} jt` : "0");
 
 function FoundationStats({ overview: o }: { overview: FoundationOverview }) {
   const t = foundationTotals(o);
@@ -107,7 +105,7 @@ function BalanceCharts({ overview: o }: { overview: FoundationOverview }) {
           data={o.monthly}
           series={series}
           format={formatRupiah}
-          yFormat={millions}
+          yFormat={formatCompact}
           height={250}
           legend={false}
         />
@@ -174,7 +172,6 @@ function Institutions({ overview: o }: { overview: FoundationOverview }) {
         className="@5xl:col-span-4"
         icon={ChartBarSquareIcon}
         title={m.dashboard_report_cards_ready()}
-        word={m.dashboard_semester_odd()}
       >
         <MeterList
           rows={o.institutions.map((i) => ({

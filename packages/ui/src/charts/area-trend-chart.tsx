@@ -1,4 +1,5 @@
 import { formatCompact } from "@cendekia/i18n";
+import { useId } from "react";
 import {
   Area,
   AreaChart,
@@ -38,6 +39,8 @@ export function AreaTrend({
   fromZero = true,
 }: AreaTrendProps) {
   const c = useChartColors();
+  // Two charts on one page must not share gradient ids, or the second paints with the first one's wash.
+  const fade = `fade-${useId().replaceAll(":", "")}`;
   const lead = series.at(-1)?.key;
   const toneOf = (s: AreaSeries): ChartTone => (s.key === lead ? s.tone : "warm");
   const names = Object.fromEntries(series.map((s) => [s.key, s.name]));
@@ -47,7 +50,7 @@ export function AreaTrend({
         <AreaChart data={data} margin={{ top: 12, right: 16, left: 0, bottom: 0 }}>
           <defs>
             {series.map((s) => (
-              <linearGradient key={s.key} id={`fade-${s.key}`} x1="0" y1="0" x2="0" y2="1">
+              <linearGradient key={s.key} id={`${fade}-${s.key}`} x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor={c[toneOf(s)]} stopOpacity={0.2} />
                 <stop offset="100%" stopColor={c[toneOf(s)]} stopOpacity={0} />
               </linearGradient>
@@ -92,7 +95,7 @@ export function AreaTrend({
                 stroke={c[toneOf(s)]}
                 strokeWidth={isLead ? 2.5 : 1.75}
                 strokeDasharray={isLead ? undefined : "5 4"}
-                fill={isLead ? `url(#fade-${s.key})` : "none"}
+                fill={isLead ? `url(#${fade}-${s.key})` : "none"}
                 animationDuration={600}
                 activeDot={{ r: 5, strokeWidth: 2.5, stroke: c[toneOf(s)], fill: c.card }}
               />
