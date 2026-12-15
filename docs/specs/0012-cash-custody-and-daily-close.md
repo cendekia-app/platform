@@ -58,7 +58,7 @@ Custody accounts
 
 Handover with a blind count
 
-- FR-005: When a homeroom teacher or teller (for their own custody account) or a treasurer (for any staff custody account) creates a handover, the system shall record the holder's custody balance at that moment as the handover's expected amount, attach the holder's `pending` deposit lines that are in no handover yet (0001 F5), and set the handover to `open` and publish `finance.handover_submitted` (was 0001/R5).
+- FR-005: When a homeroom teacher or teller (for their own custody account) or a treasurer (for any staff custody account) creates a handover, the system shall, in one transaction, first lock the holder's custody ledger account row (the row lock a deposit takes before it posts, 0011 FR-012), then record the holder's custody balance as the handover's expected amount, attach the holder's `pending` deposit lines that are in no handover yet (0001 F5), set the handover to `open` and publish `finance.handover_submitted` (was 0001/R5). Each statement after the lock reads committed data, so the balance and the lines come from one point in time: a deposit that commits before the lock is in both, and one that commits after waits and joins the next handover.
 - FR-006: If the custody balance is zero, or the account already has a handover in `open` or `disputed`, then the system shall refuse the new handover with `nothing-to-hand-over` or `handover-already-open`.
 - FR-007: While a handover is `open`, the system shall omit `expectedAmount` and `differenceAmount` from every response that contains the handover, for every role (was 0001/R5).
 - FR-008: When a treasurer submits a count for an `open` handover and the counted amount equals the expected amount, the system shall post a journal moving the expected amount from the holder's custody account to the safe, credit the handover's pending lines to the students (0001 FR-025), set the handover to `closed`, and return it with the expected amount (was 0001/R5).
@@ -849,16 +849,17 @@ consecutive failures.
 | Handover `closed` (FR-008)            | safe `custody_cash`                            | holder `custody_cash`             | expected                    |
 | Handover `closed_short` (FR-013)      | safe `custody_cash`; holder `staff_receivable` | holder `custody_cash`             | counted; shortage; expected |
 | Handover `closed_over` (FR-013)       | safe `custody_cash`                            | holder `custody_cash`; `suspense` | counted; expected; surplus  |
-| Deposit correction, upward (FR-011)   | holder `custody_cash`                          | student `student_savings`         | new − old                   |
-| Deposit correction, downward (FR-011) | student `student_savings`                      | holder `custody_cash`             | old − new                   |
+| Deposit correction, upward (FR-011)   | holder `custody_cash`                          | `deposit_clearing`                | new − old                   |
+| Deposit correction, downward (FR-011) | `deposit_clearing`                             | holder `custody_cash`             | old − new                   |
 | Shortage settlement (FR-015)          | safe `custody_cash`                            | holder `staff_receivable`         | amount                      |
 | Transfer safe → bank (FR-017)         | `bank`                                         | safe `custody_cash`               | amount                      |
 | Transfer bank → safe (FR-017)         | safe `custody_cash`                            | `bank`                            | amount                      |
 | Day close shortage at lock (FR-023)   | locking treasurer `staff_receivable`           | safe `custody_cash`               | expected − counted          |
 | Day close surplus at lock (FR-023)    | safe `custody_cash`                            | `suspense`                        | counted − expected          |
 
-A downward correction is refused with `insufficient-balance` (spec 0001's code) when it would make the student's
-balance negative, and with `insufficient-cash` when it would make the holder's custody balance negative.
+The corrected line is still `pending`, so a correction never changes the student's balance (0001 FR-025 credits the
+corrected amount at close). A downward correction is refused with `insufficient-cash` when it would make the holder's
+custody balance negative; `deposit_clearing` always holds the line's recorded amount, so it cannot go negative.
 
 ### Handover state machine
 
@@ -1231,11 +1232,13 @@ Given a property test over random sequences of deposits, handovers, counts, corr
 locks, when they run against the use cases with in-memory fakes, then no custody balance is ever negative, every
 journal sums to 0, and the sum of all account balances of the unit is 0.
 
-### AC-043: C6 money: a downward correction cannot overdraw
+### AC-043: C6 money: a downward correction leaves the student's balance alone
 
 Covers: FR-011, BR-005
-Given student S's balance is Rp3.000 after a later debit, when T corrects S's Rp15.000 line to Rp5.000, then the
-response is `422 insufficient-balance` and no journal is posted.
+Given S's balance is Rp3.000 and S's `pending` Rp15.000 line is in T's `disputed` handover, when T corrects it to
+Rp5.000, then one journal debits `deposit_clearing` and credits T's custody by Rp10.000, the handover expects Rp10.000
+less, S's balance stays Rp3.000, and the line is credited at Rp5.000 when the handover closes. A correction that would
+make T's custody balance negative returns `422 insufficient-cash` and posts no journal.
 
 ### AC-044: C10 weak network: a failed count is kept and replayed once
 
