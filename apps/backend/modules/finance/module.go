@@ -19,6 +19,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/http"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 )
 
 // Name is the module's name: its schema, URL segment and fx module name.
@@ -42,8 +43,11 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []st
 			Description: "Student finance. Savings (Tabungan) is a balance per student for school costs such as the canteen, " +
 				"uniforms and books, topped up by collective deposits and debited directly. The money stays in the school's " +
 				"own account; this module only records it.",
-			Tags:   []*huma.Tag{{Name: "savings", Description: "Tabungan murid"}},
-			Tenant: true, Register: h.Register}
+			Tags: []*huma.Tag{
+				{Name: "savings", Description: "Tabungan murid"},
+				{Name: Name, Description: "Keuangan dan rekonsiliasi buku besar"},
+			},
+			Tenant: true, Register: h.Register, Contracts: http.RegisterContracts}
 	}),
 	app.ProvideMigrations(Name, migrations),
 	app.ProvideOutbox(Name),
@@ -60,4 +64,28 @@ func (s *service) SavingsBalance(ctx context.Context, account value.ID) (Balance
 		return Balance{}, err
 	}
 	return Balance{AccountID: acc.ID, StudentID: acc.StudentID, Amount: acc.Balance}, nil
+}
+
+func (s *service) EnsureSavingsAccounts(ctx context.Context, accounts []EnsureSavingsAccountInput) (int, error) {
+	in := make([]domain.Account, len(accounts))
+	for i, a := range accounts {
+		in[i] = domain.Account{ID: a.AccountID, StudentID: a.StudentID}
+	}
+	return s.savings.EnsureAccounts(ctx, in)
+}
+
+func (s *service) RecordCollectiveDeposit(ctx context.Context, in CollectiveDepositInput) (DepositReceipt, error) {
+	lines := make([]domain.DepositLine, len(in.Lines))
+	for i, l := range in.Lines {
+		lines[i] = domain.DepositLine{AccountID: l.AccountID, Amount: l.Amount}
+	}
+	rc, err := s.savings.Deposit(ctx, domain.CollectiveDeposit{
+		Key:   in.Key,
+		Note:  in.Note,
+		Lines: lines,
+	})
+	if err != nil {
+		return DepositReceipt{}, err
+	}
+	return DepositReceipt{BatchID: rc.BatchID, Total: rc.Total, Count: rc.Count}, nil
 }
