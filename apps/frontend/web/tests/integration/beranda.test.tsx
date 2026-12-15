@@ -27,6 +27,8 @@ const sdWithout = (module: string): TenantScenario => ({
 const sdOf = (store: ReturnType<typeof createDemoStore>) =>
   store.read().units.find((u) => u.key === "sd")!.id;
 
+const cardOf = (title: string) => screen.getByText(title).closest("[class*='col-span']");
+
 describe("Beranda", () => {
   it("shows the principal's overview for a unit, with a block from every bought module", async () => {
     const store = createDemoStore(bina);
@@ -46,6 +48,20 @@ describe("Beranda", () => {
     expect(screen.queryByText(m.dashboard_billing_paid())).not.toBeInTheDocument();
     expect(screen.queryByText(m.dashboard_savings_held())).not.toBeInTheDocument();
     expect(screen.queryByText("Keringanan biaya")).not.toBeInTheDocument();
+  });
+
+  it("closes the gap a missing module leaves, keeping the cards in reading order", async () => {
+    const store = createDemoStore(sdWithout("grading"));
+    renderApp(`/?unit=${sdOf(store)}`, createDemoRepositories(store));
+
+    await screen.findByText(m.dashboard_waiting_decision());
+    const heat = cardOf(m.dashboard_attendance_by_rombel());
+    const money = cardOf(m.dashboard_school_money());
+
+    expect(screen.queryByText(m.dashboard_grade_by_level())).not.toBeInTheDocument();
+    expect(heat).toHaveClass("@5xl:col-span-6");
+    expect(money).toHaveClass("@5xl:col-span-6");
+    expect(heat!.compareDocumentPosition(money!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("shows every institution side by side at the foundation tier", async () => {
