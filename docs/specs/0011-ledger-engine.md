@@ -754,15 +754,20 @@ construct one unit’s evidence.
 ### Posting algorithm (one call, inside the caller's transaction)
 
 1. `Validate(j)` (FR-001, FR-002) and journal fields (`ErrInvalidJournal`). No I/O yet.
-2. `SET LOCAL lock_timeout = '5s'`.
+2. Start the lock budget: 5 seconds for every lock wait of the call together (FR-013). Before each wait,
+   `lock_timeout` is set to what is left; the caller's setting is restored afterwards.
 3. Ensure the unit's `ledger_period` row exists (`INSERT ... ON CONFLICT DO NOTHING`), then read it `FOR SHARE`. A
    daily close holds it `FOR UPDATE` in `LockThrough`, so a posting and a close never interleave (FR-009).
-4. Check the date (FR-008, BR-007) against `locked_through` and `OpenDay`.
-5. If `(source, source_ref)` exists, compare postings and return per FR-004.
-6. `SELECT ... FROM ledger_account WHERE id = ANY($1) ORDER BY id FOR NO KEY UPDATE`. Missing rows return
+4. If `(source, source_ref)` exists, compare postings and return per FR-004. A replay is answered before the date
+   check, so a retry after its day is locked still returns the first journal.
+5. Check the date (FR-008, BR-007) against `locked_through` and `OpenDay`. A trigger on `ledger_journal` refuses a
+   journal on a locked day for any writer, not only the engine.
+6. Lock each account row with `SELECT ... FROM ledger_account WHERE id = $1 FOR NO KEY UPDATE`, one statement per
+   account in ascending `id` order, each wait bounded by what is left of the budget. Missing rows return
    `ErrAccountNotFound`; closed rows `ErrAccountClosed`. `FOR NO KEY UPDATE` covers the balance update and leaves the
    key-share locks that foreign keys to an account take unblocked, so a row that references an account (a posting, a
-   savings account) never waits on it or deadlocks with it.
+   savings account) never waits on it or deadlocks with it. Then check `(source, source_ref)` again, since a
+   concurrent first post may have committed during the wait.
 7. Compute each account's new normal-side balance; any protected account below zero returns
    `*InsufficientBalanceError` (FR-003).
 8. Insert the journal, its postings (with `balance_after`) and update each account's `balance` and
