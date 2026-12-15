@@ -14,5 +14,6 @@
   "deposit_saved": "Deposit for {count} students recorded",
   "deposit_account_option": "{name} · {classGroup} · NIS {nis}",
   "deposit_resend": "Send again",
+  "deposit_paused": "Sending is paused until the connection returns. Keep this tab open.",
   "deposit_unknown": "The server's answer did not arrive, so this deposit may already be recorded. Send the same deposit again; it will not be recorded twice."
 }

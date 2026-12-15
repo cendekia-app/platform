@@ -14,5 +14,6 @@
   "deposit_saved": "Setoran {count} murid tercatat",
   "deposit_account_option": "{name} · {classGroup} · NIS {nis}",
   "deposit_resend": "Kirim ulang",
+  "deposit_paused": "Pengiriman dijeda sampai koneksi kembali. Jangan tutup tab ini.",
   "deposit_unknown": "Jawaban server belum diterima, jadi setoran ini mungkin sudah tercatat. Kirim ulang setoran yang sama; setoran tidak akan tercatat dua kali."
 }

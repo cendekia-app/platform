@@ -10,7 +10,7 @@ import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 import { PlusIcon } from "@phosphor-icons/react";
 import { useForm } from "@tanstack/react-form";
-import { useIsMutating } from "@tanstack/react-query";
+import { useMutationState } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
@@ -26,6 +26,29 @@ import type { SavingsAccountOption } from "../model/savings-repository";
 const actionClass =
   "h-auto min-h-9 max-w-full self-start py-1.5 whitespace-normal [&>span]:min-w-0";
 
+// Read the cache, not the current observer: the form may remount during a unit switch.
+function useDepositSubmission(unit: string | null, heldKey: string | undefined) {
+  const submissions = useMutationState({
+    filters: { mutationKey: collectiveDepositKey, status: "pending" },
+    select: (mutation) => mutation.state,
+  });
+  const paused =
+    heldKey !== undefined &&
+    submissions.some(
+      ({ isPaused, variables }) =>
+        isPaused &&
+        typeof variables === "object" &&
+        variables !== null &&
+        "key" in variables &&
+        variables.key === heldKey &&
+        "unit" in variables &&
+        variables.unit === unit,
+    );
+
+  // Any submission blocks a second send, but only its own unit displays the paused status.
+  return { depositing: submissions.length > 0, paused };
+}
+
 /**
  * The collective deposit form for one unit. The page mounts one instance per unit, so a switch starts a fresh form.
  * Unconfirmed deposits live above the shell, so coming back to a unit shows its unconfirmed lines again, ready to
@@ -34,14 +57,13 @@ const actionClass =
  */
 export function DepositForm({ unit, pending }: { unit: string | null; pending: PendingDeposits }) {
   const deposit = useCollectiveDeposit();
-  // Any collective deposit in flight, also one sent from the previous unit's form, blocks a second submission.
-  const depositing = useIsMutating({ mutationKey: collectiveDepositKey }) > 0;
   const accounts = useSavingsAccounts().data ?? [];
   const accountList = useId();
   const settled = useSyncExternalStore(pending.subscribe, () => pending.settled(unit));
   // A deposit whose outcome is not known yet locks the form on the lines sent under its key.
   const held = useSyncExternalStore(pending.subscribe, () => pending.of(unit));
   const locked = held !== undefined;
+  const { depositing, paused } = useDepositSubmission(unit, held?.key);
 
   const defaultValues = useDepositDefaults(pending, unit, settled);
   const form = useForm({
@@ -158,6 +180,7 @@ export function DepositForm({ unit, pending }: { unit: string | null; pending: P
       <form.Subscribe selector={(s) => s.isSubmitting}>
         {(submitting) => (
           <SubmitRow
+            paused={paused}
             unknown={locked && !depositing}
             submitting={submitting}
             disabled={depositing}
@@ -205,15 +228,21 @@ function AccountOptions({
  * The submit button. While a deposit's outcome is unknown it resends that deposit, and a note says why the lines are
  * locked and that resending never records it twice.
  */
-function SubmitRow(props: { unknown: boolean; submitting: boolean; disabled: boolean }) {
-  const { unknown, submitting, disabled } = props;
+function SubmitRow(props: {
+  paused: boolean;
+  unknown: boolean;
+  submitting: boolean;
+  disabled: boolean;
+}) {
+  const { paused, unknown, submitting, disabled } = props;
+  const notice = paused ? m.deposit_paused() : unknown ? m.deposit_unknown() : "";
   return (
     <>
-      {unknown && <output className="text-sm text-muted-foreground">{m.deposit_unknown()}</output>}
+      <output className="text-sm text-muted-foreground empty:absolute">{notice}</output>
       <Button
         type="submit"
         variant="primary"
-        loading={submitting}
+        loading={submitting && !paused}
         disabled={disabled}
         className={actionClass}
       >
