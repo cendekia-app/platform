@@ -24,12 +24,16 @@ export function activeUnitId(): string | null {
   return context.getUnitId();
 }
 
-/** Problem detail (RFC 9457) from the backend. `title` is already in Indonesian for users. */
+/**
+ * Problem detail (RFC 9457) from the backend. `title` is already in Indonesian for users; `type` names the problem
+ * (`https://cendekia.app/problems/<code>`, spec conventions "Errors") so the app can tell refusals apart.
+ */
 export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly title: string,
     readonly detail?: string,
+    readonly type?: string,
   ) {
     super(detail ?? title);
     this.name = "ApiError";
@@ -40,14 +44,15 @@ export async function apiFetch<T>(url: string, init: RequestInit = {}): Promise<
   const headers = new Headers(init.headers);
   const token = await context.getToken();
   if (token) headers.set("Authorization", `Bearer ${token}`);
+  // A caller that names its unit keeps it: a write made for one unit must not follow the shell to another.
   const unit = context.getUnitId();
-  if (unit) headers.set("X-Unit-ID", unit);
+  if (unit && !headers.has("X-Unit-ID")) headers.set("X-Unit-ID", unit);
 
   const res = await fetch(`${context.baseUrl}${url}`, { ...init, headers });
   const body: unknown = res.status === 204 ? undefined : await res.json().catch(() => undefined);
   if (!res.ok) {
-    const p = (body ?? {}) as { title?: string; detail?: string };
-    throw new ApiError(res.status, p.title ?? "Terjadi kesalahan", p.detail);
+    const p = (body ?? {}) as { title?: string; detail?: string; type?: string };
+    throw new ApiError(res.status, p.title ?? "Terjadi kesalahan", p.detail, p.type);
   }
   return { data: body, status: res.status, headers: res.headers } as T;
 }
