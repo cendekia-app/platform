@@ -12,6 +12,7 @@
 @import "@fontsource-variable/plus-jakarta-sans";
 
 @source "../components";
+@source "../lib";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -518,4 +519,9 @@
     color-mix(in oklab, var(--primary) 84%, white) 0%,
     var(--primary) 100%
   );
+}
+/* Skeleton fill: a lighter band that `animate-shimmer` sweeps across; under reduced motion it rests as a flat tint. */
+@utility bg-shimmer {
+  background-image: linear-gradient(90deg, var(--muted) 25%, var(--subtle) 37%, var(--muted) 63%);
+  background-size: 400% 100%;
 }

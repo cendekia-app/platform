@@ -19,6 +19,10 @@ import (
 // context.
 var ErrNoUnit = errors.New("db: no unit in context")
 
+// ErrNoConsole is returned when console work starts without console scope in
+// the context.
+var ErrNoConsole = errors.New("db: no console scope in context")
+
 // OpenPool opens a pool for one module. The pool's search_path is the module's
 // schema, and maxConns bounds how much of the database one module can take,
 // so a busy module cannot starve the others (bulkhead). It opens no connection
@@ -88,6 +92,24 @@ func ScopeTx(ctx context.Context, tx pgx.Tx) error {
 	}
 	if _, err := tx.Exec(ctx, setScope, write, s.Unit.String()); err != nil {
 		return fmt.Errorf("db: scope transaction: %w", err)
+	}
+	return nil
+}
+
+const setConsoleScope = "SELECT set_config('app.console', 'on', true), set_config('app.unit_id', '', true), set_config('app.unit_ids', '', true)"
+
+// InConsoleBatch sends the console scope and every statement fn queues in one
+// network round trip. Tenant unit settings are cleared so tenant policies stay
+// closed and console policies (tenancy.console_scope()) apply.
+func InConsoleBatch(ctx context.Context, conn Batcher, fn func(b *pgx.Batch)) error {
+	if !tenancy.IsConsole(ctx) {
+		return ErrNoConsole
+	}
+	b := &pgx.Batch{}
+	b.Queue(setConsoleScope)
+	fn(b)
+	if err := conn.SendBatch(ctx, b).Close(); err != nil {
+		return fmt.Errorf("db: console batch: %w", err)
 	}
 	return nil
 }
