@@ -19,6 +19,7 @@ describe("apiFetch", () => {
     const res = await apiFetch<{ data: unknown; status: number }>("/api/v1/finance/x");
 
     expect(res.status).toBe(200);
+    expect(res.data).toEqual({ ok: true });
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("https://api.test/api/v1/finance/x");
     const headers = new Headers(init.headers);
@@ -58,4 +59,12 @@ describe("apiFetch", () => {
     configureApi({ getUnitId: () => "inst-2" });
     expect(activeUnitId()).toBe("inst-2");
   });
+});
+
+it("returns no data on 204", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 204 })),
+  );
+  await expect(apiFetch("/empty")).resolves.toMatchObject({ status: 204, data: undefined });
 });
