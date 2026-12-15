@@ -1,0 +1,125 @@
+package contracts
+
+import (
+	"log/slog"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/danielgtaylor/huma/v2"
+	"go.uber.org/fx"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/config"
+	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
+)
+
+// entitlementRouter serves only the entitlement module, with grant as its authorizer (nil: none).
+func entitlementRouter(t *testing.T, grant func(huma.Context, string) bool) http.Handler {
+	t.Helper()
+	var routes app.RoutesIn
+	a := fx.New(fx.NopLogger, entitlement.Module, fx.Populate(&routes))
+	if err := a.Err(); err != nil {
+		t.Fatal(err)
+	}
+	for i, r := range routes.All {
+		if r.Contracts != nil && grant != nil {
+			routes.All[i].Contracts = func(c app.Contracts) { c.Allow = grant; r.Contracts(c) }
+		}
+	}
+	h, err := app.NewHandler(app.HandlerIn{Log: slog.New(slog.DiscardHandler), Routes: routes.All, Resolver: memberships{}, Config: config.Config{ReqTimeout: 5 * time.Second}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return h
+}
+
+const (
+	agreement  = `{"foundationId":"` + foundation + `","reference":"PKS/CDK/2026/001","studentQuota":300,"startsOn":"2027-01-01","endsOn":"2027-12-31"}`
+	activation = `{"unitId":"` + unit + `","module":"finance","startsOn":"2027-01-01","endsOn":"2027-06-30"}`
+	flagValue  = `{"key":"finance.teller_deposit","unitId":"` + unit + `","enabled":true,"reason":"Uji coba setoran teller"}`
+)
+
+func TestEntitlementContracts(t *testing.T) {
+	closed := entitlementRouter(t, nil)
+	ag := "entitlement/console/agreements/" + unit
+	fv := "entitlement/console/flag-values/" + unit
+	for _, tc := range []struct{ subject, method, path, permission, body string }{
+		{"operator", "GET", "entitlement/entitlements", "entitlement.module.read", ""},
+		{"operator", "GET", "entitlement/student-quota", "entitlement.quota.read", ""},
+		{"operator", "GET", "entitlement/flags?limit=50", "entitlement.unit_flag.read", ""},
+		{"console", "GET", "entitlement/console/modules", "entitlement.agreement.read", ""},
+		{"console", "GET", "entitlement/console/agreements?foundationId=" + foundation + "&activeOn=2027-03-01", "entitlement.agreement.read", ""},
+		{"console", "POST", "entitlement/console/agreements", "entitlement.agreement.create", agreement},
+		{"console", "POST", "entitlement/console/agreements", "entitlement.agreement.create",
+			strings.Replace(agreement, `"endsOn":"2027-12-31"`, `"endsOn":"2027-12-31","note":"Termasuk paket tabungan"`, 1)},
+		{"console", "GET", ag, "entitlement.agreement.read", ""},
+		{"console", "PATCH", ag, "entitlement.agreement.update", `{"studentQuota":350}`},
+		{"console", "PATCH", ag, "entitlement.agreement.update", `{"endsOn":"2028-06-30","note":"Diperpanjang"}`},
+		{"console", "GET", ag + "/activations?unitId=" + unit + "&module=finance", "entitlement.activation.read", ""},
+		{"console", "POST", ag + "/activations", "entitlement.activation.create", activation},
+		{"console", "PATCH", "entitlement/console/activations/" + unit, "entitlement.activation.update", `{"endsOn":"2027-12-31"}`},
+		{"console", "GET", ag + "/quota-checks?allowed=false", "entitlement.agreement.read", ""},
+		{"console", "GET", "entitlement/console/flags", "entitlement.flag.read", ""},
+		{"console", "GET", "entitlement/console/flag-values?key=finance.teller_deposit&scope=unit", "entitlement.flag.read", ""},
+		{"console", "POST", "entitlement/console/flag-values", "entitlement.flag.update", flagValue},
+		{"console", "POST", "entitlement/console/flag-values", "entitlement.flag.update",
+			strings.Replace(flagValue, `"unitId":"`+unit+`",`, "", 1)},
+		{"console", "PATCH", fv, "entitlement.flag.update", `{"enabled":false,"reason":"Kembali ke bawaan"}`},
+		{"console", "POST", fv + "/remove", "entitlement.flag.update", `{"reason":"Uji coba selesai"}`},
+		{"console", "GET", "entitlement/console/flag-changes?unitId=" + unit, "entitlement.flag.read", ""},
+	} {
+		u := ""
+		if tc.subject == "operator" {
+			u = unit
+		}
+		t.Run(tc.method+" "+tc.path, func(t *testing.T) {
+			if w := call(t, closed, tc.subject, tc.method, tc.path, tc.body, u, ""); !isProblem(w, http.StatusForbidden) {
+				t.Fatalf("no authorizer: %d %s", w.Code, w.Body)
+			}
+			h := entitlementRouter(t, func(ctx huma.Context, p string) bool { return p == tc.permission && allow(ctx, p) })
+			if w := call(t, h, tc.subject, tc.method, tc.path, tc.body, u, ""); !notImplemented(w) {
+				t.Fatalf("expected 501 problem, got %d %s", w.Code, w.Body)
+			}
+		})
+	}
+}
+
+func TestEntitlementScopesAndValidation(t *testing.T) {
+	h := entitlementRouter(t, allow)
+	ag := "entitlement/console/agreements/" + unit
+	fv := "entitlement/console/flag-values/" + unit
+	for _, tc := range []struct {
+		subject, method, path, body, u string
+		status                         int
+	}{
+		{"", "GET", "entitlement/entitlements", "", unit, http.StatusUnauthorized},
+		{"operator", "GET", "entitlement/entitlements", "", "", http.StatusBadRequest},
+		{"board", "GET", "entitlement/student-quota", "", unit, http.StatusForbidden},
+		{"operator", "GET", "entitlement/console/agreements", "", "", http.StatusForbidden},
+		{"operator", "GET", "entitlement/flags?limit=201", "", unit, http.StatusUnprocessableEntity},
+		{"console", "GET", "entitlement/console/agreements?activeOn=2027-13-01", "", "", http.StatusUnprocessableEntity},
+		{"console", "POST", "entitlement/console/agreements", strings.Replace(agreement, "300", "0", 1), "", http.StatusUnprocessableEntity},
+		{"console", "POST", "entitlement/console/agreements", strings.Replace(agreement, `"reference":"PKS/CDK/2026/001"`, `"reference":""`, 1), "", http.StatusUnprocessableEntity},
+		{"console", "POST", "entitlement/console/agreements", strings.Replace(agreement, `"endsOn":"2027-12-31"`, `"endsOn":"2027-12-31","note":null`, 1), "", http.StatusUnprocessableEntity},
+		{"console", "PATCH", ag, `{}`, "", http.StatusUnprocessableEntity},
+		{"console", "PATCH", ag, `{"note":null}`, "", http.StatusUnprocessableEntity},
+		{"console", "PATCH", ag, `{"foundationId":"` + foundation + `"}`, "", http.StatusUnprocessableEntity},
+		{"console", "GET", ag + "/activations?module=Finance", "", "", http.StatusUnprocessableEntity},
+		{"console", "POST", ag + "/activations", strings.Replace(activation, "finance", "Keuangan", 1), "", http.StatusUnprocessableEntity},
+		{"console", "PATCH", "entitlement/console/activations/" + unit, `{}`, "", http.StatusUnprocessableEntity},
+		{"console", "PATCH", "entitlement/console/activations/" + unit, `{"module":"savings"}`, "", http.StatusUnprocessableEntity},
+		{"console", "GET", ag + "/quota-checks?allowed=maybe", "", "", http.StatusUnprocessableEntity},
+		{"console", "GET", "entitlement/console/flag-values?scope=foundation", "", "", http.StatusUnprocessableEntity},
+		{"console", "POST", "entitlement/console/flag-values", strings.Replace(flagValue, "finance.teller_deposit", "teller", 1), "", http.StatusUnprocessableEntity},
+		{"console", "POST", "entitlement/console/flag-values", strings.Replace(flagValue, `"unitId":"`+unit+`"`, `"unitId":null`, 1), "", http.StatusUnprocessableEntity},
+		{"console", "POST", "entitlement/console/flag-values", strings.Replace(flagValue, "Uji coba setoran teller", "ok", 1), "", http.StatusUnprocessableEntity},
+		{"console", "PATCH", fv, `{"enabled":true}`, "", http.StatusUnprocessableEntity},
+		{"console", "POST", fv + "/remove", `{}`, "", http.StatusUnprocessableEntity},
+	} {
+		if w := call(t, h, tc.subject, tc.method, tc.path, tc.body, tc.u, ""); !isProblem(w, tc.status) {
+			t.Errorf("%s %s %s: %d want %d: %s", tc.method, tc.path, tc.body, w.Code, tc.status, w.Body)
+		}
+	}
+}
