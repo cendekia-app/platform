@@ -46,7 +46,7 @@ export function WorkspaceSwitcher() {
   const unit = scope.kind === "unit" ? scope.unit : null;
   const pick = (id: string) => void switchTo(id || null);
 
-  const unitName = unit?.name ?? m.shell_all_units();
+  const unitName = unit ? currentUnitLabel(unit) : m.shell_all_units();
   const unitLabel = (
     <>
       <span className="flex shrink-0 max-sm:hidden">
@@ -84,6 +84,17 @@ export function WorkspaceSwitcher() {
       )}
     </nav>
   );
+}
+
+/** The adapter supplies a display label. Keep an existing level prefix rather than showing it twice. */
+function currentUnitLabel({ name, level }: WorkspaceUnit) {
+  const label = level?.trim();
+  if (!label) return name;
+  const prefix = label.toLowerCase();
+  const lowerName = name.trimStart().toLowerCase();
+  const rest = lowerName.slice(prefix.length);
+  if (lowerName.startsWith(prefix) && (!rest || /^[\s\p{P}]/u.test(rest))) return name;
+  return `${label} ${name}`;
 }
 
 /** The yayasan and the slash that leads to its lembaga. */
