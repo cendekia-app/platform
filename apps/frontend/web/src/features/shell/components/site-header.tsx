@@ -31,7 +31,8 @@ function SidebarIcon() {
 
 /**
  * The flat top bar: the menu (below 1024 px) or the sidebar fold, the workspace and the page's lens on the left;
- * search, the theme, the bell and the assistant on the right. No page name.
+ * search, the theme, the bell and the assistant on the right. No page name. The right side never shrinks; on a
+ * narrow phone the workspace and the lens give way, each down to its tile or a clipped label.
  */
 export function SiteHeader() {
   const { sidebar, theme, setAssistantOpen } = useShell();
@@ -59,7 +60,7 @@ export function SiteHeader() {
 
       <div className="flex-1" />
 
-      <div className="flex items-center gap-0.5">
+      <div className="flex shrink-0 items-center gap-0.5">
         <CommandPalette />
         <Tooltip content={dark ? m.shell_theme_light() : m.shell_theme_dark()} side="bottom">
           <Button
@@ -74,7 +75,7 @@ export function SiteHeader() {
         <Notifications />
       </div>
       <span className="mx-1.5 hidden h-5 w-px bg-border sm:block" aria-hidden />
-      <div className="flex items-center">
+      <div className="flex shrink-0 items-center">
         <AssistantButton onClick={() => setAssistantOpen(true)} />
       </div>
     </header>

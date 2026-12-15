@@ -18,6 +18,7 @@
   "shell_workspace": "Lembaga aktif",
   "shell_all_units": "Semua lembaga",
   "shell_units_of": "Lembaga di {foundation}",
+  "shell_units": "Lembaga",
   "shell_lens": "Lensa halaman",
   "shell_search": "Cari",
   "shell_search_label": "Cari halaman",

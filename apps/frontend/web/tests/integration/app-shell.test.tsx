@@ -95,6 +95,20 @@ describe("app shell", () => {
     expect(screen.queryByRole("button", { name: m.shell_see_modules() })).not.toBeInTheDocument();
   });
 
+  it("lets a person with several lembaga and no yayasan switch between them", async () => {
+    const store = createDemoStore({ ...bina, foundation: null });
+    renderApp("/", createDemoRepositories(store));
+
+    const unitMenu = await screen.findByRole("button", {
+      name: m.shell_pick_unit_current({ unit: "TK Bina Bangsa" }),
+    });
+    fireEvent.keyDown(unitMenu, { key: "Enter" });
+
+    expect(screen.getByText(m.shell_units())).toBeInTheDocument();
+    expect(screen.queryByRole("menuitemradio", { name: m.shell_all_units() })).toBeNull();
+    expect(screen.getByRole("menuitemradio", { name: "SD Bina Bangsa" })).toBeInTheDocument();
+  });
+
   it("opens the person's account settings from the user menu", async () => {
     const store = createDemoStore(bina);
     const { router } = renderApp("/", createDemoRepositories(store));

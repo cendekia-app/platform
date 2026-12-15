@@ -53,32 +53,30 @@ export function WorkspaceSwitcher() {
     </>
   );
 
-  if (!foundation)
-    return (
-      <nav aria-label={m.shell_workspace()} className="flex min-w-0 items-center">
-        <span className="flex h-8 min-w-0 items-center gap-2 px-1.5 text-sm">{unitLabel}</span>
-      </nav>
-    );
-
-  const short = foundationShort(foundation);
+  // The overview belongs to a foundation, so without one the menu lists the units alone.
+  const short = foundation ? foundationShort(foundation) : null;
+  const withOverview = !!foundation && acrossUnits;
   return (
-    <nav aria-label={m.shell_workspace()} className="flex min-w-0 items-center">
-      <FoundationChip
-        name={foundation}
-        short={short}
-        switchable={acrossUnits}
-        current={atOverview}
-        onOpen={() => pick(overview)}
-      />
+    <nav aria-label={m.shell_workspace()} className="flex min-w-8 items-center">
+      {foundation && short && (
+        <>
+          <FoundationChip
+            name={foundation}
+            short={short}
+            switchable={acrossUnits}
+            current={atOverview}
+            onOpen={() => pick(overview)}
+          />
+          <span
+            className="hidden px-0.5 text-lg font-light text-faint-foreground sm:block lg:hidden xl:block"
+            aria-hidden
+          >
+            /
+          </span>
+        </>
+      )}
 
-      <span
-        className="hidden px-0.5 text-lg font-light text-faint-foreground sm:block lg:hidden xl:block"
-        aria-hidden
-      >
-        /
-      </span>
-
-      {units.length + (acrossUnits ? 1 : 0) < 2 ? (
+      {units.length + (withOverview ? 1 : 0) < 2 ? (
         <span className="flex h-8 min-w-0 items-center gap-2 px-1.5 text-sm">{unitLabel}</span>
       ) : (
         <UnitMenu
@@ -86,7 +84,7 @@ export function WorkspaceSwitcher() {
           unitName={unit?.name ?? m.shell_all_units()}
           short={short}
           units={units}
-          withOverview={acrossUnits}
+          withOverview={withOverview}
           current={current}
           onPick={pick}
         />
@@ -99,7 +97,8 @@ export function WorkspaceSwitcher() {
 function UnitMenu(props: {
   label: ReactNode;
   unitName: string;
-  short: string;
+  /** The foundation's short name, or null when the units belong to none. */
+  short: string | null;
   units: readonly WorkspaceUnit[];
   withOverview: boolean;
   current: string;
@@ -119,7 +118,7 @@ function UnitMenu(props: {
         </button>
       </MenuTrigger>
       <MenuContent className="w-72">
-        <MenuLabel>{m.shell_units_of({ foundation: short })}</MenuLabel>
+        <MenuLabel>{short ? m.shell_units_of({ foundation: short }) : m.shell_units()}</MenuLabel>
         <MenuRadioGroup value={current} onValueChange={onPick}>
           {withOverview && (
             <MenuRadioItem value={overview} className={choiceRow}>
@@ -188,7 +187,7 @@ function FoundationChip(props: {
       aria-label={m.shell_summary_of({ foundation: name })}
       className={cn(
         trigger,
-        "hidden shrink-0 sm:flex lg:hidden xl:flex",
+        "hidden sm:flex lg:hidden xl:flex",
         !current && "text-muted-foreground",
       )}
     >
@@ -196,7 +195,7 @@ function FoundationChip(props: {
       <span className="truncate font-medium">{short}</span>
     </button>
   ) : (
-    <span className="hidden h-8 shrink-0 items-center gap-2 px-1.5 text-sm text-muted-foreground sm:flex">
+    <span className="hidden h-8 min-w-0 items-center gap-2 px-1.5 text-sm text-muted-foreground sm:flex">
       <OrgTile icon={BuildingLibraryOutline} size="xs" />
       <span className="truncate">{short}</span>
     </span>

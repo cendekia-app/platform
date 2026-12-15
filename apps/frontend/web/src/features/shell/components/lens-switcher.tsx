@@ -37,9 +37,10 @@ export function LensSwitcher() {
         <Button
           variant="ghost"
           size="sm"
+          className="min-w-0 shrink"
           aria-label={m.shell_lens_current({ lens: lensLabel[lens]() })}
         >
-          {lensLabel[lens]()}
+          <span className="truncate">{lensLabel[lens]()}</span>
           <ChevronUpDownMini />
         </Button>
       </MenuTrigger>
