@@ -1,0 +1,475 @@
+package ledger
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+)
+
+// Book is the engine bound to one module's pool (its schema) and clock. Every
+// method that takes a pgx.Tx runs inside the caller's tenant-scoped transaction
+// and leaves commit or rollback to the caller.
+type Book struct {
+	pool    *pgxpool.Pool
+	clock   value.Clock
+	nextDay NextPostingDay
+}
+
+// NewBook constructs a Book bound to pool and clock. Until SetNextPostingDay is
+// called, the day after a lock is the next calendar day.
+func NewBook(pool *pgxpool.Pool, clock value.Clock) *Book {
+	return &Book{pool: pool, clock: clock, nextDay: nextCalendarDay}
+}
+
+// SetNextPostingDay installs the caller's posting calendar (0012 school week).
+// f must return a day strictly after lockedThrough.
+func (b *Book) SetNextPostingDay(f NextPostingDay) {
+	if f == nil {
+		f = nextCalendarDay
+	}
+	b.nextDay = f
+}
+
+func nextCalendarDay(_ context.Context, lockedThrough value.Date) (value.Date, error) {
+	return lockedThrough.AddDays(1), nil
+}
+
+// setLockTimeout is FR-013's wait before ErrBusy.
+const setLockTimeout = `SET LOCAL lock_timeout = '5s'`
+
+// EnsureAccount opens or finds the account for s inside the caller's scoped transaction (FR-018, FR-019).
+func (b *Book) EnsureAccount(ctx context.Context, tx pgx.Tx, s AccountSpec) (AccountID, error) {
+	if !s.Valid() {
+		return AccountID{}, ErrInvalidAccount
+	}
+	var id AccountID
+	err := tx.QueryRow(ctx, `
+		INSERT INTO ledger_account (id, kind, holder_kind, holder_id, normal_side)
+		VALUES ($1, $2, $3, $4, $5)
+		ON CONFLICT (unit_id, kind, holder_kind, holder_id) DO NOTHING
+		RETURNING id`,
+		value.NewID(), string(s.Kind), string(s.Holder), nullID(s.HolderID), string(s.Kind.NormalSide()),
+	).Scan(&id)
+	if err == nil {
+		return id, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return AccountID{}, mapErr("ensure account", err)
+	}
+	a, err := b.AccountFor(ctx, tx, s)
+	if err != nil {
+		return AccountID{}, err
+	}
+	return a.ID, nil
+}
+
+// CloseAccount closes a zero-balance account inside the caller's scoped transaction (FR-020).
+// Closing an account that is already closed succeeds and changes nothing.
+func (b *Book) CloseAccount(ctx context.Context, tx pgx.Tx, id AccountID) error {
+	if _, err := tx.Exec(ctx, setLockTimeout); err != nil {
+		return mapErr("close account", err)
+	}
+	var (
+		status  string
+		balance int64
+	)
+	err := tx.QueryRow(ctx, `
+		SELECT status, balance FROM ledger_account
+		WHERE unit_id = tenancy.current_unit() AND id = $1
+		FOR UPDATE`, id).Scan(&status, &balance)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrAccountNotFound
+	}
+	if err != nil {
+		return mapErr("close account", err)
+	}
+	if AccountStatus(status) == AccountClosed {
+		return nil
+	}
+	if balance != 0 {
+		return ErrBalanceNotZero
+	}
+	if _, err := tx.Exec(ctx, `
+		UPDATE ledger_account SET status = 'closed', closed_at = now()
+		WHERE unit_id = tenancy.current_unit() AND id = $1`, id); err != nil {
+		return mapErr("close account", err)
+	}
+	return nil
+}
+
+// Post writes a balanced journal and updates touched account balances inside tx
+// (FR-001 to FR-004, FR-008, FR-012, FR-013). On any error it has written
+// nothing the caller's commit could keep: either no statement ran, or the
+// failed statement aborted the transaction.
+func (b *Book) Post(ctx context.Context, tx pgx.Tx, j Journal) (JournalID, error) {
+	if err := Validate(j); err != nil {
+		return JournalID{}, err
+	}
+	if !validFields(j) {
+		return JournalID{}, ErrInvalidJournal
+	}
+	if _, err := tx.Exec(ctx, setLockTimeout); err != nil {
+		return JournalID{}, mapErr("post", err)
+	}
+	lockedThrough, locked, err := b.sharePeriod(ctx, tx)
+	if err != nil {
+		return JournalID{}, err
+	}
+	open, err := b.openDay(ctx, lockedThrough, locked)
+	if err != nil {
+		return JournalID{}, err
+	}
+	if err := checkDay(j.On, lockedThrough, locked, open); err != nil {
+		return JournalID{}, err
+	}
+	if id, found, err := b.existing(ctx, tx, j); found || err != nil {
+		return id, err
+	}
+	states, err := lockAccounts(ctx, tx, j.Postings)
+	if err != nil {
+		return JournalID{}, err
+	}
+	// A concurrent first post of the same source ref may have committed while
+	// this transaction waited for the account locks; READ COMMITTED sees it now.
+	if id, found, err := b.existing(ctx, tx, j); found || err != nil {
+		return id, err
+	}
+	after, err := apply(states, j.Postings)
+	if err != nil {
+		return JournalID{}, err
+	}
+	return write(ctx, tx, j, after)
+}
+
+// sharePeriod ensures the unit's period row and reads it FOR SHARE, so a daily
+// close (FOR UPDATE) waits for this posting and the other way round (FR-009).
+func (b *Book) sharePeriod(ctx context.Context, tx pgx.Tx) (value.Date, bool, error) {
+	if _, err := tx.Exec(ctx, `INSERT INTO ledger_period DEFAULT VALUES ON CONFLICT (unit_id) DO NOTHING`); err != nil {
+		return value.Date{}, false, mapErr("period", err)
+	}
+	return readPeriod(ctx, tx, " FOR SHARE")
+}
+
+func readPeriod(ctx context.Context, tx pgx.Tx, lock string) (value.Date, bool, error) {
+	var d *value.Date
+	err := tx.QueryRow(ctx, `SELECT locked_through FROM ledger_period WHERE unit_id = tenancy.current_unit()`+lock).Scan(&d)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return value.Date{}, false, nil
+	}
+	if err != nil {
+		return value.Date{}, false, mapErr("period", err)
+	}
+	if d == nil {
+		return value.Date{}, false, nil
+	}
+	return *d, true, nil
+}
+
+func (b *Book) openDay(ctx context.Context, lockedThrough value.Date, locked bool) (value.Date, error) {
+	today := value.Today(b.clock)
+	if !locked || today.After(lockedThrough) {
+		return today, nil
+	}
+	next, err := b.nextDay(ctx, lockedThrough)
+	if err != nil {
+		return value.Date{}, fmt.Errorf("ledger: next posting day: %w", err)
+	}
+	if !next.After(lockedThrough) {
+		return value.Date{}, fmt.Errorf("ledger: next posting day %s is not after %s", next, lockedThrough)
+	}
+	return openDay(today, lockedThrough, locked, next), nil
+}
+
+// existing applies FR-004: an identical replay returns the first journal's ID.
+func (b *Book) existing(ctx context.Context, tx pgx.Tx, j Journal) (JournalID, bool, error) {
+	var id JournalID
+	err := tx.QueryRow(ctx, `
+		SELECT id FROM ledger_journal
+		WHERE unit_id = tenancy.current_unit() AND source = $1 AND source_ref = $2`,
+		string(j.Source), j.SourceRef).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return JournalID{}, false, nil
+	}
+	if err != nil {
+		return JournalID{}, false, mapErr("post", err)
+	}
+	prior, err := postingsOf(ctx, tx, id)
+	if err != nil {
+		return JournalID{}, false, err
+	}
+	if !samePostings(prior, j.Postings) {
+		return JournalID{}, true, ErrSourceConflict
+	}
+	return id, true, nil
+}
+
+func postingsOf(ctx context.Context, tx pgx.Tx, id JournalID) ([]Posting, error) {
+	rows, err := tx.Query(ctx, `SELECT account_id, amount FROM ledger_posting WHERE journal_id = $1 ORDER BY line`, id)
+	if err != nil {
+		return nil, mapErr("postings", err)
+	}
+	ps, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Posting, error) {
+		var p Posting
+		var amt int64
+		if err := r.Scan(&p.Account, &amt); err != nil {
+			return Posting{}, fmt.Errorf("scan posting: %w", err)
+		}
+		p.Amount = value.Rupiah(amt)
+		return p, nil
+	})
+	if err != nil {
+		return nil, mapErr("postings", err)
+	}
+	return ps, nil
+}
+
+// lockAccounts takes the journal's account rows FOR UPDATE in ascending ID
+// order (FR-012). Accounts of another unit are invisible and so not found.
+func lockAccounts(ctx context.Context, tx pgx.Tx, ps []Posting) (map[AccountID]accountState, error) {
+	ids := make([]AccountID, len(ps))
+	for i, p := range ps {
+		ids[i] = p.Account
+	}
+	rows, err := tx.Query(ctx, `
+		SELECT id, kind, status, balance FROM ledger_account
+		WHERE unit_id = tenancy.current_unit() AND id = ANY($1)
+		ORDER BY id
+		FOR UPDATE`, ids)
+	if err != nil {
+		return nil, mapErr("lock accounts", err)
+	}
+	states := make(map[AccountID]accountState, len(ps))
+	defer rows.Close()
+	for rows.Next() {
+		var (
+			s       accountState
+			kind    string
+			status  string
+			balance int64
+		)
+		if err := rows.Scan(&s.ID, &kind, &status, &balance); err != nil {
+			return nil, mapErr("lock accounts", err)
+		}
+		s.Kind, s.Closed, s.Balance = Kind(kind), AccountStatus(status) == AccountClosed, value.Rupiah(balance)
+		states[s.ID] = s
+	}
+	if err := rows.Err(); err != nil {
+		return nil, mapErr("lock accounts", err)
+	}
+	return states, nil
+}
+
+// write inserts the journal, its postings and the new balances as one batch.
+func write(ctx context.Context, tx pgx.Tx, j Journal, after []value.Rupiah) (JournalID, error) {
+	id := value.NewID()
+	n := len(j.Postings)
+	pids := make([]value.ID, n)
+	lines := make([]int32, n)
+	accs := make([]AccountID, n)
+	amts := make([]int64, n)
+	bals := make([]int64, n)
+	for i, p := range j.Postings {
+		pids[i], lines[i], accs[i], amts[i], bals[i] = value.NewID(), int32(i+1), p.Account, int64(p.Amount), int64(after[i])
+	}
+	batch := &pgx.Batch{}
+	batch.Queue(`
+		INSERT INTO ledger_journal (id, source, source_ref, posted_on, memo, recorded_by)
+		VALUES ($1, $2, $3, $4, NULLIF($5, ''), $6)`,
+		id, string(j.Source), j.SourceRef, j.On, j.Memo, j.RecordedBy)
+	batch.Queue(`
+		INSERT INTO ledger_posting (id, journal_id, line, account_id, amount, posted_on, balance_after)
+		SELECT u.id, $2, u.line, u.account_id, u.amount, $3, u.balance_after
+		FROM unnest($1::uuid[], $4::smallint[], $5::uuid[], $6::bigint[], $7::bigint[])
+			AS u(id, line, account_id, amount, balance_after)`,
+		pids, id, j.On, lines, accs, amts, bals)
+	batch.Queue(`
+		UPDATE ledger_account a SET balance = u.balance, last_posting_id = u.posting_id
+		FROM unnest($1::uuid[], $2::bigint[], $3::uuid[]) AS u(id, balance, posting_id)
+		WHERE a.unit_id = tenancy.current_unit() AND a.id = u.id`,
+		accs, bals, pids)
+	if err := tx.SendBatch(ctx, batch).Close(); err != nil {
+		var pg *pgconn.PgError
+		if errors.As(err, &pg) && pg.Code == "23505" && pg.ConstraintName == "ledger_journal_unit_id_source_source_ref_key" {
+			return JournalID{}, ErrSourceConflict
+		}
+		return JournalID{}, mapErr("post", err)
+	}
+	return id, nil
+}
+
+// OpenDay returns the earliest day open for posting inside tx (BR-007).
+func (b *Book) OpenDay(ctx context.Context, tx pgx.Tx) (value.Date, error) {
+	lockedThrough, locked, err := readPeriod(ctx, tx, "")
+	if err != nil {
+		return value.Date{}, err
+	}
+	return b.openDay(ctx, lockedThrough, locked)
+}
+
+// LockedThrough returns the unit's locked-through day, or false if never locked.
+func (b *Book) LockedThrough(ctx context.Context, tx pgx.Tx) (value.Date, bool, error) {
+	return readPeriod(ctx, tx, "")
+}
+
+const accountColumns = `id, kind, holder_kind, holder_id, balance, status, opened_at, closed_at`
+
+// Account returns the account identified by id inside tx.
+func (b *Book) Account(ctx context.Context, tx pgx.Tx, id AccountID) (Account, error) {
+	return scanAccount(tx.QueryRow(ctx, `SELECT `+accountColumns+` FROM ledger_account WHERE id = $1`, id))
+}
+
+// AccountFor returns the account matching s inside tx.
+func (b *Book) AccountFor(ctx context.Context, tx pgx.Tx, s AccountSpec) (Account, error) {
+	if !s.Valid() {
+		return Account{}, ErrInvalidAccount
+	}
+	return scanAccount(tx.QueryRow(ctx, `
+		SELECT `+accountColumns+` FROM ledger_account
+		WHERE unit_id = tenancy.current_unit() AND kind = $1 AND holder_kind = $2
+			AND holder_id IS NOT DISTINCT FROM $3`,
+		string(s.Kind), string(s.Holder), nullID(s.HolderID)))
+}
+
+func scanAccount(row pgx.Row) (Account, error) {
+	var (
+		a                    Account
+		kind, holder, status string
+		holderID             *value.ID
+		balance              int64
+		closedAt             *time.Time
+	)
+	err := row.Scan(&a.ID, &kind, &holder, &holderID, &balance, &status, &a.OpenedAt, &closedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Account{}, ErrAccountNotFound
+	}
+	if err != nil {
+		return Account{}, mapErr("account", err)
+	}
+	a.Kind, a.Holder, a.Status, a.Balance = Kind(kind), HolderKind(holder), AccountStatus(status), value.Rupiah(balance)
+	if holderID != nil {
+		a.HolderID = *holderID
+	}
+	if closedAt != nil {
+		a.ClosedAt = *closedAt
+	}
+	return a, nil
+}
+
+const journalColumns = `j.id, j.source, j.source_ref, j.posted_on, coalesce(j.memo, ''), j.recorded_by, j.recorded_at,
+	j.reversal_of, coalesce(j.reason, ''), j.correction_id, j.requested_by, j.approved_by,
+	(SELECT r.id FROM ledger_journal r WHERE r.unit_id = j.unit_id AND r.reversal_of = j.id)`
+
+// Journal returns the journal view for id inside tx.
+func (b *Book) Journal(ctx context.Context, tx pgx.Tx, id JournalID) (JournalView, error) {
+	return journalView(ctx, tx, tx.QueryRow(ctx, `SELECT `+journalColumns+` FROM ledger_journal j WHERE j.id = $1`, id))
+}
+
+// JournalBySource returns the journal view for (src, ref) inside tx.
+func (b *Book) JournalBySource(ctx context.Context, tx pgx.Tx, src Source, ref value.ID) (JournalView, error) {
+	return journalView(ctx, tx, tx.QueryRow(ctx, `
+		SELECT `+journalColumns+` FROM ledger_journal j
+		WHERE j.unit_id = tenancy.current_unit() AND j.source = $1 AND j.source_ref = $2`, string(src), ref))
+}
+
+func journalView(ctx context.Context, tx pgx.Tx, row pgx.Row) (JournalView, error) {
+	var (
+		v                                       JournalView
+		src                                     string
+		reversalOf, corr, req, appr, reversedBy *value.ID
+	)
+	err := row.Scan(&v.ID, &src, &v.SourceRef, &v.On, &v.Memo, &v.RecordedBy, &v.RecordedAt,
+		&reversalOf, &v.Reason, &corr, &req, &appr, &reversedBy)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return JournalView{}, ErrJournalNotFound
+	}
+	if err != nil {
+		return JournalView{}, mapErr("journal", err)
+	}
+	v.Source = Source(src)
+	v.ReversalOf, v.ReversedBy = deref(reversalOf), deref(reversedBy)
+	v.Approval = Approval{CorrectionID: deref(corr), RequestedBy: deref(req), ApprovedBy: deref(appr)}
+	rows, err := tx.Query(ctx, `
+		SELECT p.id, p.account_id, p.amount, p.balance_after, a.kind
+		FROM ledger_posting p JOIN ledger_account a ON a.unit_id = p.unit_id AND a.id = p.account_id
+		WHERE p.journal_id = $1 ORDER BY p.line`, v.ID)
+	if err != nil {
+		return JournalView{}, mapErr("journal", err)
+	}
+	v.Postings, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (Movement, error) {
+		var (
+			m        Movement
+			amt, bal int64
+			kind     string
+		)
+		if err := r.Scan(&m.PostingID, &m.Account, &amt, &bal, &kind); err != nil {
+			return Movement{}, fmt.Errorf("scan movement: %w", err)
+		}
+		m.JournalID, m.Source, m.SourceRef, m.On, m.RecordedAt, m.ReversalOf = v.ID, v.Source, v.SourceRef, v.On, v.RecordedAt, v.ReversalOf
+		m.Change, m.BalanceAfter = change(Kind(kind), value.Rupiah(amt)), value.Rupiah(bal)
+		return m, nil
+	})
+	if err != nil {
+		return JournalView{}, mapErr("journal", err)
+	}
+	return v, nil
+}
+
+// Reverse writes a reversing journal for id with approval inside tx.
+func (*Book) Reverse(context.Context, pgx.Tx, JournalID, string, value.Date, Approval) (JournalID, error) {
+	return JournalID{}, errNotImplemented
+}
+
+// LockThrough locks postings on or before day inside tx.
+func (*Book) LockThrough(context.Context, pgx.Tx, value.Date) error {
+	return errNotImplemented
+}
+
+// Movements returns cursor-paginated movements for id inside tx.
+func (*Book) Movements(context.Context, pgx.Tx, AccountID, value.Date, value.Date, Page) (MovementPage, error) {
+	return MovementPage{}, errNotImplemented
+}
+
+// Balance returns the account's normal-side balance on day using ctx's tenant scope.
+func (*Book) Balance(context.Context, AccountID, value.Date) (value.Rupiah, error) {
+	return 0, errNotImplemented
+}
+
+// Reconcile runs every FR-014 check for one unit inside tx, which the job opens
+// as REPEATABLE READ READ ONLY with that unit's read scope.
+func Reconcile(context.Context, pgx.Tx, value.ID) (Report, error) {
+	return Report{}, errNotImplemented
+}
+
+func nullID(id value.ID) any {
+	if id == (value.ID{}) {
+		return nil
+	}
+	return id
+}
+
+func deref(id *value.ID) value.ID {
+	if id == nil {
+		return value.ID{}
+	}
+	return *id
+}
+
+// mapErr turns lock waits, serialization failures and deadlocks into ErrBusy
+// (FR-013) and wraps anything else with the operation that failed.
+func mapErr(op string, err error) error {
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) {
+		switch pg.Code {
+		case "55P03", "40001", "40P01":
+			return ErrBusy
+		}
+	}
+	return fmt.Errorf("ledger: %s: %w", op, err)
+}

@@ -1,0 +1,215 @@
+-- +goose Up
+-- The double-entry ledger of spec 0011. engines/ledger is the only writer: journals and postings are append-only for
+-- everyone, the table owner included, and a mistake is fixed only with a reversing journal (ADR 0007, BR-001).
+
+-- Accounts: one row per (unit, kind, holder). Mutable only in balance, last posting and closure.
+CREATE TABLE ledger_account (
+    id              uuid PRIMARY KEY,
+    unit_id         uuid NOT NULL DEFAULT tenancy.current_unit(),
+    kind            text NOT NULL,
+    holder_kind     text NOT NULL,
+    holder_id       uuid,
+    normal_side     text NOT NULL CHECK (normal_side IN ('debit', 'credit')),
+    allow_negative  boolean NOT NULL DEFAULT false,
+    balance         bigint NOT NULL DEFAULT 0,
+    last_posting_id uuid,
+    status          text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'closed')),
+    opened_at       timestamptz NOT NULL DEFAULT now(),
+    closed_at       timestamptz,
+    CHECK ((kind, holder_kind) IN (('student_savings', 'student'), ('custody_cash', 'staff'), ('custody_cash', 'safe'),
+        ('bank', 'bank_account'), ('suspense', 'unit'), ('staff_receivable', 'staff'), ('payable_recipient', 'recipient'))),
+    CHECK ((holder_kind IN ('safe', 'unit')) = (holder_id IS NULL)),
+    CHECK (normal_side = CASE WHEN kind IN ('custody_cash', 'bank', 'staff_receivable') THEN 'debit' ELSE 'credit' END),
+    CHECK (allow_negative OR balance >= 0),
+    CHECK ((status = 'closed') = (closed_at IS NOT NULL)),
+    CHECK (status = 'open' OR balance = 0),
+    UNIQUE (unit_id, id),
+    UNIQUE NULLS NOT DISTINCT (unit_id, kind, holder_kind, holder_id)
+);
+
+-- The unit's lock: no journal may be dated on or before locked_through.
+CREATE TABLE ledger_period (
+    unit_id        uuid PRIMARY KEY DEFAULT tenancy.current_unit(),
+    locked_through date,
+    updated_at     timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE ledger_journal (
+    id            uuid PRIMARY KEY,
+    unit_id       uuid NOT NULL DEFAULT tenancy.current_unit(),
+    source        text NOT NULL CHECK (source ~ '^[a-z]+\.[a-z_]+$' AND length(source) <= 64),
+    source_ref    uuid NOT NULL,
+    posted_on     date NOT NULL,
+    memo          text CHECK (length(memo) <= 200 AND memo !~ '[\x01-\x1f\x7f]'),
+    recorded_by   uuid NOT NULL,
+    recorded_at   timestamptz NOT NULL DEFAULT now(),
+    reversal_of   uuid,
+    reason        text CHECK (length(reason) BETWEEN 10 AND 500 AND reason !~ '[\x01-\x1f\x7f]'),
+    correction_id uuid,
+    requested_by  uuid,
+    approved_by   uuid,
+    UNIQUE (unit_id, id),
+    UNIQUE (unit_id, source, source_ref),
+    UNIQUE (unit_id, reversal_of),
+    FOREIGN KEY (unit_id, reversal_of) REFERENCES ledger_journal (unit_id, id),
+    CHECK ((reversal_of IS NULL) = (source <> 'ledger.reversal')),
+    CHECK ((reversal_of IS NULL) = (reason IS NULL) AND (reason IS NULL) = (correction_id IS NULL)
+        AND (reason IS NULL) = (requested_by IS NULL) AND (reason IS NULL) = (approved_by IS NULL)),
+    CHECK (requested_by IS DISTINCT FROM approved_by OR requested_by IS NULL)
+);
+
+CREATE TABLE ledger_posting (
+    id            uuid PRIMARY KEY,
+    unit_id       uuid NOT NULL DEFAULT tenancy.current_unit(),
+    journal_id    uuid NOT NULL,
+    line          smallint NOT NULL CHECK (line BETWEEN 1 AND 9000),
+    account_id    uuid NOT NULL,
+    amount        bigint NOT NULL CHECK (amount <> 0 AND amount BETWEEN -1000000000000000000 AND 1000000000000000000),
+    posted_on     date NOT NULL,
+    balance_after bigint NOT NULL,
+    created_at    timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (journal_id, line),
+    UNIQUE (journal_id, account_id),
+    FOREIGN KEY (unit_id, journal_id) REFERENCES ledger_journal (unit_id, id),
+    FOREIGN KEY (unit_id, account_id) REFERENCES ledger_account (unit_id, id)
+);
+CREATE INDEX ledger_posting_account_idx ON ledger_posting (account_id, posted_on DESC, created_at DESC, id DESC);
+CREATE INDEX ledger_journal_unit_day_idx ON ledger_journal (unit_id, posted_on);
+
+-- Results of the nightly job, one row per unit per run. Append-only.
+CREATE TABLE ledger_reconciliation (
+    id               uuid PRIMARY KEY,
+    unit_id          uuid NOT NULL DEFAULT tenancy.current_unit(),
+    run_id           uuid NOT NULL,
+    started_at       timestamptz NOT NULL,
+    finished_at      timestamptz,
+    status           text NOT NULL CHECK (status IN ('ok', 'difference', 'failed')),
+    journals_checked integer NOT NULL CHECK (journals_checked >= 0),
+    accounts_checked integer NOT NULL CHECK (accounts_checked >= 0),
+    postings_checked integer NOT NULL CHECK (postings_checked >= 0),
+    difference_count integer NOT NULL CHECK (difference_count >= 0),
+    failure_reason   text CHECK (length(failure_reason) <= 200),
+    differences      jsonb NOT NULL DEFAULT '[]' CHECK (jsonb_array_length(differences) <= 100),
+    UNIQUE (unit_id, run_id)
+);
+CREATE INDEX ledger_reconciliation_latest_idx ON ledger_reconciliation (unit_id, started_at DESC, id DESC);
+CREATE INDEX ledger_reconciliation_console_idx ON ledger_reconciliation (started_at DESC, id DESC);
+
+-- Append-only for everyone: the application role has no UPDATE or DELETE grant, and these triggers also stop a
+-- migration or a manual session.
+-- +goose StatementBegin
+CREATE FUNCTION ledger_refuse_change() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    RAISE EXCEPTION 'ledger rows are append-only; post a reversing journal instead'
+        USING ERRCODE = 'insufficient_privilege';
+END
+$$;
+-- +goose StatementEnd
+CREATE TRIGGER ledger_journal_append_only BEFORE UPDATE OR DELETE ON ledger_journal
+    FOR EACH ROW EXECUTE FUNCTION ledger_refuse_change();
+CREATE TRIGGER ledger_journal_no_truncate BEFORE TRUNCATE ON ledger_journal
+    FOR EACH STATEMENT EXECUTE FUNCTION ledger_refuse_change();
+CREATE TRIGGER ledger_posting_append_only BEFORE UPDATE OR DELETE ON ledger_posting
+    FOR EACH ROW EXECUTE FUNCTION ledger_refuse_change();
+CREATE TRIGGER ledger_posting_no_truncate BEFORE TRUNCATE ON ledger_posting
+    FOR EACH STATEMENT EXECUTE FUNCTION ledger_refuse_change();
+CREATE TRIGGER ledger_reconciliation_append_only BEFORE UPDATE OR DELETE ON ledger_reconciliation
+    FOR EACH ROW EXECUTE FUNCTION ledger_refuse_change();
+CREATE TRIGGER ledger_reconciliation_no_truncate BEFORE TRUNCATE ON ledger_reconciliation
+    FOR EACH STATEMENT EXECUTE FUNCTION ledger_refuse_change();
+
+-- A lock only moves forward, and a unit's lock row is never removed.
+-- +goose StatementBegin
+CREATE FUNCTION ledger_period_forward_only() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        RAISE EXCEPTION 'a ledger period cannot be deleted' USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    IF OLD.locked_through IS NOT NULL AND (NEW.locked_through IS NULL OR NEW.locked_through < OLD.locked_through) THEN
+        RAISE EXCEPTION 'a ledger lock cannot move back' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END
+$$;
+-- +goose StatementEnd
+CREATE TRIGGER ledger_period_forward BEFORE UPDATE OR DELETE ON ledger_period
+    FOR EACH ROW EXECUTE FUNCTION ledger_period_forward_only();
+CREATE TRIGGER ledger_period_no_truncate BEFORE TRUNCATE ON ledger_period
+    FOR EACH STATEMENT EXECUTE FUNCTION ledger_refuse_change();
+
+-- Balanced at commit: a journal has at least two postings and they sum to zero, whoever wrote them.
+-- +goose StatementBegin
+CREATE FUNCTION ledger_check_journal_balanced() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+    j   uuid;
+    n   bigint;
+    tot bigint;
+BEGIN
+    IF TG_TABLE_NAME = 'ledger_posting' THEN
+        j := NEW.journal_id;
+    ELSE
+        j := NEW.id;
+    END IF;
+    SELECT count(*), coalesce(sum(amount), 0)::bigint INTO n, tot FROM ledger_posting WHERE journal_id = j;
+    IF n < 2 OR tot <> 0 THEN
+        RAISE EXCEPTION 'ledger journal % is not balanced', j USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END
+$$;
+-- +goose StatementEnd
+CREATE CONSTRAINT TRIGGER ledger_journal_balanced AFTER INSERT ON ledger_posting
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION ledger_check_journal_balanced();
+CREATE CONSTRAINT TRIGGER ledger_journal_has_postings AFTER INSERT ON ledger_journal
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION ledger_check_journal_balanced();
+
+ALTER TABLE ledger_account ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ledger_account FORCE ROW LEVEL SECURITY;
+CREATE POLICY ledger_account_tenant ON ledger_account
+    USING (unit_id = (SELECT tenancy.current_unit()) OR unit_id = ANY ((SELECT tenancy.readable_units())::uuid[]))
+    WITH CHECK (unit_id = (SELECT tenancy.current_unit()));
+
+ALTER TABLE ledger_period ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ledger_period FORCE ROW LEVEL SECURITY;
+CREATE POLICY ledger_period_tenant ON ledger_period
+    USING (unit_id = (SELECT tenancy.current_unit()) OR unit_id = ANY ((SELECT tenancy.readable_units())::uuid[]))
+    WITH CHECK (unit_id = (SELECT tenancy.current_unit()));
+
+ALTER TABLE ledger_journal ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ledger_journal FORCE ROW LEVEL SECURITY;
+CREATE POLICY ledger_journal_tenant ON ledger_journal
+    USING (unit_id = (SELECT tenancy.current_unit()) OR unit_id = ANY ((SELECT tenancy.readable_units())::uuid[]))
+    WITH CHECK (unit_id = (SELECT tenancy.current_unit()));
+
+ALTER TABLE ledger_posting ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ledger_posting FORCE ROW LEVEL SECURITY;
+CREATE POLICY ledger_posting_tenant ON ledger_posting
+    USING (unit_id = (SELECT tenancy.current_unit()) OR unit_id = ANY ((SELECT tenancy.readable_units())::uuid[]))
+    WITH CHECK (unit_id = (SELECT tenancy.current_unit()));
+
+ALTER TABLE ledger_reconciliation ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ledger_reconciliation FORCE ROW LEVEL SECURITY;
+CREATE POLICY ledger_reconciliation_tenant ON ledger_reconciliation
+    USING (unit_id = (SELECT tenancy.current_unit()) OR unit_id = ANY ((SELECT tenancy.readable_units())::uuid[]))
+    WITH CHECK (unit_id = (SELECT tenancy.current_unit()));
+
+GRANT SELECT, INSERT ON ledger_journal, ledger_posting TO cendekia_app;
+GRANT SELECT, INSERT, UPDATE (balance, last_posting_id, status, closed_at) ON ledger_account TO cendekia_app;
+GRANT SELECT, INSERT, UPDATE (locked_through, updated_at) ON ledger_period TO cendekia_app;
+GRANT SELECT ON ledger_reconciliation TO cendekia_app;
+
+-- +goose Down
+DROP TABLE ledger_reconciliation;
+DROP TABLE ledger_posting;
+DROP TABLE ledger_journal;
+DROP TABLE ledger_period;
+DROP TABLE ledger_account;
+DROP FUNCTION ledger_check_journal_balanced();
+DROP FUNCTION ledger_period_forward_only();
+DROP FUNCTION ledger_refuse_change();
