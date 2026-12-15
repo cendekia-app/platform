@@ -45,6 +45,9 @@ const defaultPeriod = { key: "30d", compare: true } as const;
 const pickerName = /^Periode kehadiran:/i;
 const openPicker = () => fireEvent.click(screen.getByRole("button", { name: pickerName }));
 const attendanceChart = () => screen.findByRole("list", { name: "Attendance chart points" });
+const periodOption = (name: string) => screen.getByRole("button", { name });
+const calendarDate = (day: string) => periodOption(longDate(day));
+const compareSwitch = () => screen.getByRole("switch", { name: m.period_compare() });
 const todayAttendanceCard = () =>
   screen.getByRole("link", {
     name: new RegExp(`${m.dashboard_attendance()}.*${m.dashboard_today()}`, "i"),
@@ -73,6 +76,68 @@ afterEach(() => {
 });
 
 describe("Beranda period picker", () => {
+  it("reopens the applied period after Escape discards the custom editor draft", async () => {
+    vi.setSystemTime(new Date("2026-12-14T17:30:00Z"));
+    const store = createDemoStore(scenario.tenants[0]!);
+    const unit = store.read().units.find((candidate) => candidate.key === "sd")!.id;
+    const repos = createDemoRepositories(store);
+    const read = vi.spyOn(repos.dashboards, "getSchoolOverview");
+    const preset = { ...defaultPeriod, compare: false };
+    setPeriod(preset);
+    renderApp(`/?unit=${unit}`, repos);
+
+    expect(attendanceLabels(await attendanceChart())).toHaveLength(30);
+    const picker = screen.getByRole("button", { name: pickerName });
+    const discard = async (day: string) => {
+      const selected = calendarDate(day);
+      act(() => selected.focus());
+      fireEvent.keyDown(selected, { key: "Escape", code: "Escape" });
+      await waitFor(() => expect(picker).toHaveFocus());
+      expect(screen.queryByRole("group", { name: m.period_custom() })).not.toBeInTheDocument();
+    };
+
+    openPicker();
+    expect(periodOption(m.period_30d())).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(periodOption(m.period_custom()));
+    fireEvent.click(calendarDate("2026-12-11"));
+    await discard("2026-12-11");
+
+    openPicker();
+    expect(periodOption(m.period_30d())).toHaveAttribute("aria-pressed", "true");
+    expect(periodOption(m.period_custom())).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByRole("group", { name: m.period_custom() })).not.toBeInTheDocument();
+    expect(compareSwitch()).not.toBeChecked();
+    expect(read).toHaveBeenCalledExactlyOnceWith(unit, preset);
+
+    fireEvent.click(periodOption(m.period_custom()));
+    expect(calendarDate("2026-12-11")).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(calendarDate("2026-12-10"));
+    fireEvent.click(calendarDate("2026-12-12"));
+    fireEvent.click(screen.getByRole("button", { name: m.period_apply() }));
+
+    const custom = { key: "custom", from: "2026-12-10", to: "2026-12-12", compare: false };
+    await waitFor(async () =>
+      expect(attendanceLabels(await attendanceChart())).toEqual(["10 Des", "11 Des", "12 Des"]),
+    );
+    expect(read).toHaveBeenLastCalledWith(unit, custom);
+
+    openPicker();
+    expect(periodOption(m.period_custom())).toHaveAttribute("aria-pressed", "true");
+    expect(calendarDate("2026-12-10")).toHaveAttribute("aria-pressed", "true");
+    expect(calendarDate("2026-12-12")).toHaveAttribute("aria-pressed", "true");
+    expect(compareSwitch()).not.toBeChecked();
+    fireEvent.click(calendarDate("2026-12-11"));
+    await discard("2026-12-11");
+
+    openPicker();
+    expect(calendarDate("2026-12-11")).toHaveAttribute("aria-pressed", "false");
+    expect(calendarDate("2026-12-10")).toHaveAttribute("aria-pressed", "true");
+    expect(calendarDate("2026-12-12")).toHaveAttribute("aria-pressed", "true");
+    expect(compareSwitch()).not.toBeChecked();
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(attendanceLabels(await attendanceChart())).toEqual(["10 Des", "11 Des", "12 Des"]);
+  });
+
   it("reads fresh attendance points when choosing Today and applying a custom range", async () => {
     // The UTC date is December 14, but the picker and demo use December 15 in Jakarta.
     vi.setSystemTime(new Date("2026-12-14T17:30:00Z"));

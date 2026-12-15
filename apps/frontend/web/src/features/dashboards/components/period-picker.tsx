@@ -78,6 +78,11 @@ export function PeriodPicker({ today }: { today: string }) {
   const [open, setOpen] = useState(false);
   const [custom, setCustom] = useState(period.key === "custom");
   const label = periodLabel(period);
+  const changeOpen = (nextOpen: boolean) => {
+    // The date draft is discarded on close. Reopen in the applied period's mode.
+    if (nextOpen) setCustom(period.key === "custom");
+    setOpen(nextOpen);
+  };
   const pick = (key: PeriodKey) => {
     setCustom(key === "custom");
     if (key === "custom") return;
@@ -85,7 +90,7 @@ export function PeriodPicker({ today }: { today: string }) {
     setOpen(false);
   };
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={changeOpen}>
       <PopoverTrigger asChild>
         <Button
           aria-label={m.period_button({ period: label })}
