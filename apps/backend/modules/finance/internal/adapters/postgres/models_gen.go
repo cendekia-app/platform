@@ -55,15 +55,16 @@ type LedgerPeriod struct {
 }
 
 type LedgerPosting struct {
-	ID           uuid.UUID
-	UnitID       uuid.UUID
-	JournalID    uuid.UUID
-	Line         int16
-	AccountID    uuid.UUID
-	Amount       int64
-	PostedOn     pgtype.Date
-	BalanceAfter int64
-	CreatedAt    pgtype.Timestamptz
+	ID            uuid.UUID
+	UnitID        uuid.UUID
+	JournalID     uuid.UUID
+	Line          int16
+	AccountID     uuid.UUID
+	Amount        int64
+	PostedOn      pgtype.Date
+	BalanceAfter  int64
+	PrevPostingID pgtype.UUID
+	CreatedAt     pgtype.Timestamptz
 }
 
 type LedgerReconciliation struct {
