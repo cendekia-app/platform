@@ -535,16 +535,6 @@ func (b *Book) LockThrough(ctx context.Context, tx pgx.Tx, day value.Date) error
 	return nil
 }
 
-// Movements returns cursor-paginated movements for id inside tx.
-func (*Book) Movements(context.Context, pgx.Tx, AccountID, value.Date, value.Date, Page) (MovementPage, error) {
-	return MovementPage{}, errNotImplemented
-}
-
-// Balance returns the account's normal-side balance on day using ctx's tenant scope.
-func (*Book) Balance(context.Context, AccountID, value.Date) (value.Rupiah, error) {
-	return 0, errNotImplemented
-}
-
 // Reconcile runs every FR-014 check for one unit inside tx, which the job opens
 // as REPEATABLE READ READ ONLY with that unit's read scope.
 func Reconcile(context.Context, pgx.Tx, value.ID) (Report, error) {

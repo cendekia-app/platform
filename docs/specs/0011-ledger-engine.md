@@ -296,7 +296,7 @@ switches on one code per engine error.
 
 | Code                   | Status | Title (shown to users)                       | When                                                                    |
 | ---------------------- | ------ | -------------------------------------------- | ----------------------------------------------------------------------- |
-| `invalid-cursor`       | 400    | Halaman data tidak valid. Muat ulang daftar. | `cursor` was not issued by this list or its filters changed             |
+| `invalid-cursor`       | 400    | Halaman data tidak valid. Muat ulang daftar. | `cursor` was not issued by this list or its filters changed (`ErrInvalidCursor`) |
 | `insufficient-balance` | 422    | Saldo tidak cukup                            | A caller's `Post` or `Reverse` returned `*InsufficientBalanceError`     |
 | `account-closed`       | 422    | Rekening sudah ditutup                       | `ErrAccountClosed`                                                      |
 | `day-locked`           | 409    | Kas hari itu sudah ditutup                   | `ErrDayLocked` (the caller should have used the open day; a stale form) |
@@ -448,7 +448,7 @@ type Movement struct {
 	On           value.Date
 	RecordedAt   time.Time
 	Change       value.Rupiah // signed, on the account's normal side (+ raises the balance)
-	BalanceAfter value.Rupiah // on the normal side
+	BalanceAfter value.Rupiah // on the normal side: the running balance in Movements order, all earlier postings counted
 	ReversalOf   JournalID    // zero unless this posting belongs to a reversal
 }
 
@@ -533,6 +533,7 @@ var (
 	ErrDayLocked          = errors.New("ledger: day is locked")
 	ErrDateOutOfRange     = errors.New("ledger: date is after the open day or before a locked day")
 	ErrBusy               = errors.New("ledger: accounts are locked by another transaction; retry")
+	ErrInvalidCursor      = errors.New("ledger: page cursor, limit or day range is invalid")
 )
 
 // InsufficientBalanceError is returned (wrapped) when a posting would make a

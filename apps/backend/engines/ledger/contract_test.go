@@ -87,7 +87,7 @@ func TestInsufficientBalanceError(t *testing.T) {
 	}
 }
 
-func TestBookRefusesBeforeIOAndStubsReturnError(t *testing.T) {
+func TestBookRefusesBeforeIO(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	book := ledger.NewBook(nil, value.SystemClock{})
@@ -109,11 +109,20 @@ func TestBookRefusesBeforeIOAndStubsReturnError(t *testing.T) {
 	if _, err := book.AccountFor(ctx, nil, ledger.AccountSpec{}); err == nil {
 		t.Error("AccountFor accepted an invalid spec")
 	}
-	if _, err := book.Movements(ctx, nil, id, day, day, ledger.Page{}); err == nil {
-		t.Error("Movements stub returned nil error")
+	if _, err := book.Movements(ctx, nil, id, day, day, ledger.Page{Limit: 201}); !errors.Is(err, ledger.ErrInvalidCursor) {
+		t.Errorf("Movements accepted limit 201: %v", err)
+	}
+	if _, err := book.Movements(ctx, nil, id, day, day, ledger.Page{Cursor: "not-a-cursor"}); !errors.Is(err, ledger.ErrInvalidCursor) {
+		t.Errorf("Movements accepted a foreign cursor: %v", err)
+	}
+	if _, err := book.Movements(ctx, nil, id, day.AddDays(1), day, ledger.Page{}); !errors.Is(err, ledger.ErrInvalidCursor) {
+		t.Errorf("Movements accepted a reversed day range: %v", err)
+	}
+	if _, err := book.Balance(ctx, id, value.Date{}); err == nil {
+		t.Error("Balance accepted a zero day")
 	}
 	if _, err := book.Balance(ctx, id, day); err == nil {
-		t.Error("Balance stub returned nil error")
+		t.Error("Balance read without a tenant scope")
 	}
 	if _, err := ledger.Reconcile(ctx, nil, id); err == nil {
 		t.Error("Reconcile stub returned nil error")

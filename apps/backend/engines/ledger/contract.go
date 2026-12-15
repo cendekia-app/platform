@@ -281,6 +281,9 @@ var (
 	ErrDayLocked = errors.New("ledger: day is locked")
 	// ErrDateOutOfRange means the date is after the open day or before a locked day.
 	ErrDateOutOfRange = errors.New("ledger: date is after the open day or before a locked day")
+	// ErrInvalidCursor means a movements cursor was not issued for this account and day range, or the
+	// page limit or range is invalid.
+	ErrInvalidCursor = errors.New("ledger: page cursor, limit or day range is invalid")
 	// ErrBusy means accounts are locked by another transaction and the caller should retry.
 	ErrBusy = errors.New("ledger: accounts are locked by another transaction; retry")
 )
