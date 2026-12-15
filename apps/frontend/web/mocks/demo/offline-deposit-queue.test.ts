@@ -4,6 +4,7 @@ import { createDemoOfflineDepositQueue } from "./offline-deposit-queue";
 
 const scope = { scenario: "fixture-2026", actor: "demo-staff-a", unit: "demo-unit-a" };
 const key = "10000000-0000-4000-8000-000000000001";
+const wrongId = "10000000-0000-4000-8000-000000000002";
 const form = {
   lines: Array.from({ length: 30 }, (_, index) => ({
     accountId: `20000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
@@ -53,14 +54,34 @@ describe("synthetic offline deposit intent", () => {
 
     const reload = createDemoOfflineDepositQueue({ storage, scope, accounts, now });
     expect(reload.queued()).toEqual({ key, form });
-    expect(reload.settle(key)).toBe(false);
+    expect(reload.settle({ key, claimId: wrongId })).toBe(false);
     const claimed = reload.claim();
-    expect(claimed).toEqual({ key, form });
-    if (claimed) submit(claimed);
+    expect(claimed).toMatchObject({ key, form, claimId: expect.any(String) });
+    if (claimed) submit({ key: claimed.key, form: claimed.form });
     expect(tab.claim()).toBeNull();
-    expect(reload.settle(key)).toBe(true);
+    expect(reload.settle(claimed!)).toBe(true);
     expect(reload.queued()).toBeNull();
     expect(submit).toHaveBeenCalledExactlyOnceWith({ key, form });
+  });
+
+  it("does not let an old acknowledgment clear a later claim that reused the request key", () => {
+    const { storage } = storageFixture();
+    const tab = createDemoOfflineDepositQueue({ storage, scope, accounts, now });
+    expect(tab.queue(key, form)).toBe(true);
+    const first = tab.claim();
+    expect(first).not.toBeNull();
+    const acknowledgeFirst = () => tab.settle(first!);
+    expect(acknowledgeFirst()).toBe(true);
+
+    const nextForm = { lines: form.lines.map((line) => ({ ...line, amount: line.amount + 1 })) };
+    expect(tab.queue(key, nextForm)).toBe(true);
+    const second = tab.claim();
+    expect(second).toMatchObject({ key, form: nextForm });
+
+    expect(acknowledgeFirst()).toBe(false);
+    expect(tab.inspect()).toBe("dispatching");
+    expect(tab.settle(second!)).toBe(true);
+    expect(tab.inspect()).toBe("empty");
   });
 
   it("reports storage that cannot be read without pretending the queue is empty", () => {
@@ -84,7 +105,7 @@ describe("synthetic offline deposit intent", () => {
     const { storage } = storageFixture();
     const tab = createDemoOfflineDepositQueue({ storage, scope, accounts, now });
     expect(tab.queue(key, form)).toBe(true);
-    expect(tab.claim()).toEqual({ key, form });
+    expect(tab.claim()).toMatchObject({ key, form, claimId: expect.any(String) });
     const reload = createDemoOfflineDepositQueue({ storage, scope, accounts, now });
     expect(reload.inspect()).toBe("dispatching");
     expect(reload.queued()).toBeNull();
@@ -92,11 +113,28 @@ describe("synthetic offline deposit intent", () => {
     expect(reload.queue(key, form)).toBe(false);
   });
 
+  it("never replays or removes a dispatch marker written before receipts existed", () => {
+    const { storage, values } = storageFixture();
+    const tab = createDemoOfflineDepositQueue({ storage, scope, accounts, now });
+    expect(tab.queue(key, form)).toBe(true);
+    const recordKey = [...values.keys()][0]!;
+    storage.setItem(
+      recordKey,
+      JSON.stringify({ scope, key, form, savedAt: now(), phase: "dispatching" }),
+    );
+    const reload = createDemoOfflineDepositQueue({ storage, scope, accounts, now });
+    expect(reload.inspect()).toBe("dispatching");
+    expect(reload.claim()).toBeNull();
+    expect(reload.settle({ key, claimId: wrongId })).toBe(false);
+    expect(reload.queue(key, form)).toBe(false);
+  });
+
   it("clears only the exact known confirmation even after expiry or an account change", () => {
     const { storage } = storageFixture();
     const tab = createDemoOfflineDepositQueue({ storage, scope, accounts, now });
     expect(tab.queue(key, form)).toBe(true);
-    expect(tab.claim()).toEqual({ key, form });
+    const claim = tab.claim();
+    expect(claim).toMatchObject({ key, form, claimId: expect.any(String) });
 
     const later = createDemoOfflineDepositQueue({
       storage,
@@ -111,9 +149,9 @@ describe("synthetic offline deposit intent", () => {
       now,
     });
     expect(later.claim()).toBeNull();
-    expect(unrelated.settle(key)).toBe(false);
-    expect(later.settle("10000000-0000-4000-8000-000000000002")).toBe(false);
-    expect(later.settle(key)).toBe(true);
+    expect(unrelated.settle(claim!)).toBe(false);
+    expect(later.settle({ ...claim!, key: wrongId })).toBe(false);
+    expect(later.settle(claim!)).toBe(true);
     expect(tab.queue(key, form)).toBe(true);
   });
 
@@ -134,7 +172,8 @@ describe("synthetic offline deposit intent", () => {
     });
     expect(blocked.claim()).toBeNull();
     expect(tab.queued()).toEqual({ key, form });
-    expect(tab.claim()).toEqual({ key, form });
+    const claim = tab.claim();
+    expect(claim).toMatchObject({ key, form, claimId: expect.any(String) });
     const cannotRemove = createDemoOfflineDepositQueue({
       storage: {
         ...storage,
@@ -146,7 +185,7 @@ describe("synthetic offline deposit intent", () => {
       accounts,
       now,
     });
-    expect(cannotRemove.settle(key)).toBe(false);
+    expect(cannotRemove.settle(claim!)).toBe(false);
     expect(tab.claim()).toBeNull();
     expect(tab.queue(key, form)).toBe(false);
   });

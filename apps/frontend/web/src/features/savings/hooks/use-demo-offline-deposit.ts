@@ -43,7 +43,7 @@ export function useDemoOfflineDeposit(
       const dispatch = async () => {
         try {
           const result = await sendDeposit({ form: original.form, key: original.key, unit });
-          if (!offline.settle(original.key)) return;
+          if (!offline.settle(original)) return;
           toast.success(m.deposit_saved({ count: result.count }), {
             description: formatRupiah(result.total),
           });
