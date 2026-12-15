@@ -101,10 +101,10 @@ func TestBookRefusesBeforeIOAndStubsReturnError(t *testing.T) {
 		t.Error("Post accepted an empty journal")
 	}
 	if _, err := book.Reverse(ctx, nil, id, "reason", day, ledger.Approval{}); err == nil {
-		t.Error("Reverse stub returned nil error")
+		t.Error("Reverse accepted an invalid approval")
 	}
-	if err := book.LockThrough(ctx, nil, day); err == nil {
-		t.Error("LockThrough stub returned nil error")
+	if err := book.LockThrough(ctx, nil, value.Date{}); err == nil {
+		t.Error("LockThrough accepted a zero day")
 	}
 	if _, err := book.AccountFor(ctx, nil, ledger.AccountSpec{}); err == nil {
 		t.Error("AccountFor accepted an invalid spec")

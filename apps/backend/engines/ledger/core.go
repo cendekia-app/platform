@@ -75,6 +75,25 @@ func hasControl(s string) bool {
 	return false
 }
 
+// validReversal checks the reason and approval of a reversal (FR-006).
+func validReversal(reason string, a Approval) bool {
+	n := utf8.RuneCountInString(reason)
+	if n < 10 || n > 500 || hasControl(reason) {
+		return false
+	}
+	zero := value.ID{}
+	return a.CorrectionID != zero && a.RequestedBy != zero && a.ApprovedBy != zero && a.RequestedBy != a.ApprovedBy
+}
+
+// negate returns the postings that undo ps, posting for posting (FR-005).
+func negate(ps []Posting) []Posting {
+	out := make([]Posting, len(ps))
+	for i, p := range ps {
+		out[i] = Posting{Account: p.Account, Amount: -p.Amount}
+	}
+	return out
+}
+
 // samePostings reports whether two journals move the same amounts on the same
 // accounts, whatever their order (FR-004).
 func samePostings(a, b []Posting) bool {

@@ -145,7 +145,7 @@ func (b *Book) Post(ctx context.Context, tx pgx.Tx, j Journal) (JournalID, error
 	if err != nil {
 		return JournalID{}, err
 	}
-	return write(ctx, tx, j, after)
+	return write(ctx, tx, j, after, nil)
 }
 
 // sharePeriod ensures the unit's period row and reads it FOR SHARE, so a daily
@@ -266,8 +266,15 @@ func lockAccounts(ctx context.Context, tx pgx.Tx, ps []Posting) (map[AccountID]a
 	return states, nil
 }
 
+// reversal is what a reversing journal records beyond a journal (FR-005).
+type reversal struct {
+	of       JournalID
+	reason   string
+	approval Approval
+}
+
 // write inserts the journal, its postings and the new balances as one batch.
-func write(ctx context.Context, tx pgx.Tx, j Journal, after []value.Rupiah) (JournalID, error) {
+func write(ctx context.Context, tx pgx.Tx, j Journal, after []value.Rupiah, rev *reversal) (JournalID, error) {
 	id := value.NewID()
 	n := len(j.Postings)
 	pids := make([]value.ID, n)
@@ -279,10 +286,17 @@ func write(ctx context.Context, tx pgx.Tx, j Journal, after []value.Rupiah) (Jou
 		pids[i], lines[i], accs[i], amts[i], bals[i] = value.NewID(), int32(i+1), p.Account, int64(p.Amount), int64(after[i])
 	}
 	batch := &pgx.Batch{}
+	var revOf, corr, req, appr any
+	var reason any
+	if rev != nil {
+		revOf, reason = rev.of, rev.reason
+		corr, req, appr = rev.approval.CorrectionID, rev.approval.RequestedBy, rev.approval.ApprovedBy
+	}
 	batch.Queue(`
-		INSERT INTO ledger_journal (id, source, source_ref, posted_on, memo, recorded_by)
-		VALUES ($1, $2, $3, $4, NULLIF($5, ''), $6)`,
-		id, string(j.Source), j.SourceRef, j.On, j.Memo, j.RecordedBy)
+		INSERT INTO ledger_journal (id, source, source_ref, posted_on, memo, recorded_by,
+			reversal_of, reason, correction_id, requested_by, approved_by)
+		VALUES ($1, $2, $3, $4, NULLIF($5, ''), $6, $7, $8, $9, $10, $11)`,
+		id, string(j.Source), j.SourceRef, j.On, j.Memo, j.RecordedBy, revOf, reason, corr, req, appr)
 	batch.Queue(`
 		INSERT INTO ledger_posting (id, journal_id, line, account_id, amount, posted_on, balance_after)
 		SELECT u.id, $2, u.line, u.account_id, u.amount, $3, u.balance_after
@@ -296,8 +310,13 @@ func write(ctx context.Context, tx pgx.Tx, j Journal, after []value.Rupiah) (Jou
 		accs, bals, pids)
 	if err := tx.SendBatch(ctx, batch).Close(); err != nil {
 		var pg *pgconn.PgError
-		if errors.As(err, &pg) && pg.Code == "23505" && pg.ConstraintName == "ledger_journal_unit_id_source_source_ref_key" {
-			return JournalID{}, ErrSourceConflict
+		if errors.As(err, &pg) && pg.Code == "23505" {
+			switch {
+			case rev != nil:
+				return JournalID{}, ErrAlreadyReversed
+			case pg.ConstraintName == "ledger_journal_unit_id_source_source_ref_key":
+				return JournalID{}, ErrSourceConflict
+			}
 		}
 		return JournalID{}, mapErr("post", err)
 	}
@@ -421,14 +440,97 @@ func journalView(ctx context.Context, tx pgx.Tx, row pgx.Row) (JournalView, erro
 	return v, nil
 }
 
-// Reverse writes a reversing journal for id with approval inside tx.
-func (*Book) Reverse(context.Context, pgx.Tx, JournalID, string, value.Date, Approval) (JournalID, error) {
-	return JournalID{}, errNotImplemented
+// Reverse writes a journal that negates id posting for posting, dated on the
+// unit's open day, with the reason and approval (FR-005 to FR-008, BR-006).
+// The requester is recorded as the journal's recorder.
+func (b *Book) Reverse(ctx context.Context, tx pgx.Tx, id JournalID, reason string, on value.Date, a Approval) (JournalID, error) {
+	if !validReversal(reason, a) {
+		return JournalID{}, ErrInvalidApproval
+	}
+	if _, err := tx.Exec(ctx, setLockTimeout); err != nil {
+		return JournalID{}, mapErr("reverse", err)
+	}
+	lockedThrough, locked, err := b.sharePeriod(ctx, tx)
+	if err != nil {
+		return JournalID{}, err
+	}
+	open, err := b.openDay(ctx, lockedThrough, locked)
+	if err != nil {
+		return JournalID{}, err
+	}
+	if err := checkDay(on, lockedThrough, locked, open); err != nil {
+		return JournalID{}, err
+	}
+	if on != open {
+		return JournalID{}, ErrDateOutOfRange
+	}
+	var reversalOf *value.ID
+	err = tx.QueryRow(ctx, `SELECT reversal_of FROM ledger_journal WHERE unit_id = tenancy.current_unit() AND id = $1`, id).Scan(&reversalOf)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return JournalID{}, ErrJournalNotFound
+	}
+	if err != nil {
+		return JournalID{}, mapErr("reverse", err)
+	}
+	if reversalOf != nil {
+		return JournalID{}, ErrReversalOfReversal
+	}
+	original, err := postingsOf(ctx, tx, id)
+	if err != nil {
+		return JournalID{}, err
+	}
+	postings := negate(original)
+	states, err := lockAccounts(ctx, tx, postings)
+	if err != nil {
+		return JournalID{}, err
+	}
+	// Checked under the account locks, so two reversals of one journal serialise.
+	var prior JournalID
+	err = tx.QueryRow(ctx, `SELECT id FROM ledger_journal WHERE unit_id = tenancy.current_unit() AND reversal_of = $1`, id).Scan(&prior)
+	if err == nil {
+		return JournalID{}, ErrAlreadyReversed
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return JournalID{}, mapErr("reverse", err)
+	}
+	after, err := apply(states, postings)
+	if err != nil {
+		return JournalID{}, err
+	}
+	j := Journal{Source: SourceReversal, SourceRef: id, On: on, RecordedBy: a.RequestedBy, Postings: postings}
+	return write(ctx, tx, j, after, &reversal{of: id, reason: reason, approval: a})
 }
 
-// LockThrough locks postings on or before day inside tx.
-func (*Book) LockThrough(context.Context, pgx.Tx, value.Date) error {
-	return errNotImplemented
+// LockThrough locks postings on or before day (FR-009). It waits for postings
+// in flight, which hold the period row FOR SHARE, and refuses a day before the
+// current lock or after today with ErrDateOutOfRange. Locking the same day
+// again changes nothing.
+func (b *Book) LockThrough(ctx context.Context, tx pgx.Tx, day value.Date) error {
+	if day.IsZero() || day.After(value.Today(b.clock)) {
+		return ErrDateOutOfRange
+	}
+	if _, err := tx.Exec(ctx, setLockTimeout); err != nil {
+		return mapErr("lock through", err)
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO ledger_period DEFAULT VALUES ON CONFLICT (unit_id) DO NOTHING`); err != nil {
+		return mapErr("lock through", err)
+	}
+	lockedThrough, locked, err := readPeriod(ctx, tx, " FOR UPDATE")
+	if err != nil {
+		return err
+	}
+	if locked && day.Before(lockedThrough) {
+		return ErrDateOutOfRange
+	}
+	if locked && day == lockedThrough {
+		return nil
+	}
+	if _, err := tx.Exec(ctx, `
+		UPDATE ledger_period SET locked_through = $1, updated_at = now()
+		WHERE unit_id = tenancy.current_unit()`, day); err != nil {
+		return mapErr("lock through", err)
+	}
+	return nil
 }
 
 // Movements returns cursor-paginated movements for id inside tx.
