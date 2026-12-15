@@ -159,6 +159,9 @@ func TestSchoolContracts(t *testing.T) {
 			if w.Code != 501 || json.Unmarshal(w.Body.Bytes(), &problem) != nil || problem.Type != "https://cendekia.app/problems/not-implemented" {
 				t.Fatalf("expected 501 problem, got %d %s", w.Code, w.Body)
 			}
+			if got := w.Header().Get("Content-Type"); got != "application/problem+json" {
+				t.Fatalf("501 Content-Type %q, want application/problem+json", got)
+			}
 		})
 	}
 }
@@ -189,6 +192,8 @@ func TestSchoolScope(t *testing.T) {
 		{"operator", "people/guardians?q=", unit, 422},
 		{"operator", "people/guardians?q=%ZZ", unit, 422},
 		{"operator", "roster/class-groups?q=%ZZ", unit, 422},
+		{"operator", "people/guardians?q=%FF%FE", unit, 422},
+		{"operator", "roster/class-groups?q=%C3%28ab", unit, 422},
 		{"operator", "roster/semesters/current?on=2027-13-01", unit, 422},
 	} {
 		if w := probe(t, h, tc.subject, "GET", tc.path, "", tc.u, none); w.Code != tc.status {
@@ -225,11 +230,18 @@ func TestSchoolInvalidBodies(t *testing.T) {
 		{"POST", "people/staff-assignments", `{"position":"teacher","startsOn":` + isoDate + `}`, key},
 		{"POST", "people/staff-assignments", `{"staffId":"` + id + `","matchToken":"` + token + `","position":"teacher","startsOn":` + isoDate + `}`, key},
 		{"POST", "roster/school-years", `{"name":"2026","startsOn":"2026-07-13","endsOn":"2027-06-30","semesters":[]}`, key},
+		{"POST", "roster/school-years", `{"name":"2026/2028","startsOn":"2026-07-13","endsOn":"2027-06-30","semesters":[{"number":1,"startsOn":"2026-07-13","endsOn":"2026-12-19"},{"number":2,"startsOn":"2027-01-04","endsOn":"2027-06-30"}]}`, key},
+		{"POST", "roster/school-years", `{"name":"2026/2027","startsOn":"2026-07-13","endsOn":"2027-06-30","semesters":[{"number":1,"startsOn":"2026-07-13","endsOn":"2026-12-19"},{"number":1,"startsOn":"2027-01-04","endsOn":"2027-06-30"}]}`, key},
+		{"POST", "roster/school-years", `{"name":"2026/2027","startsOn":"2026-07-13","endsOn":"2027-06-30","semesters":[{"number":2,"startsOn":"2026-07-13","endsOn":"2026-12-19"},{"number":2,"startsOn":"2027-01-04","endsOn":"2027-06-30"}]}`, key},
 		{"PATCH", "roster/grade-levels/" + id, `{"name":null}`, ifMatch},
 		{"POST", "people/students", `{"fullName":"Siswa","gender":"female","birthDate":"2014-05-01","admission":{"kind":"new"},"nis":null}`, key},
 		{"POST", "people/guardians", `{"fullName":"Wali","email":null,"link":{"studentId":"` + id + `","relationship":"mother","isPrimary":true}}`, key},
 		{"POST", "people/students/" + id + "/guardians", `{"guardianId":null,"matchToken":"` + token + `","relationship":"father","isPrimary":false}`, key},
 		{"POST", "roster/class-groups", `{"schoolYearId":"` + id + `","gradeLevelId":"` + id + `","name":"7A","homeroomStaffId":"` + id + `","capacity":null}`, key},
+		{"POST", "people/students", `{"fullName":"Siswa","gender":"female","birthDate":"2014-05-01","admission":{"kind":"new"},"acknowledgePossibleDuplicate":null}`, key},
+		{"POST", "people/students", `{"fullName":"Siswa","gender":"female","birthDate":"2014-05-01","admission":{"kind":"new"},"identityChecks":null}`, key},
+		{"POST", "people/guardians", `{"fullName":"Wali","acknowledgePossibleDuplicate":null,"link":{"studentId":"` + id + `","relationship":"mother","isPrimary":true}}`, key},
+		{"POST", "people/staff", `{"fullName":"Guru Contoh","gender":"male","identifierChecks":null,"assignment":{"position":"teacher","startsOn":` + isoDate + `}}`, key},
 		{"PATCH", "roster/class-groups/" + id, `{}`, ifMatch},
 		{"POST", "roster/enrolments/" + id + "/cancel", `{"note":"x"}`, ifMatch},
 	} {
@@ -250,6 +262,10 @@ func TestSchoolSelectorBodies(t *testing.T) {
 		{"people/students/" + id + "/transfer-out", `{"effectiveOn":` + isoDate + `,"destination":{"kind":"other_school","schoolName":"Sekolah","npsn":"20100001"}}`, ifMatch},
 		{"people/students/" + id + "/guardians", `{"guardianId":"` + id + `","relationship":"father","isPrimary":false}`, key},
 		{"people/staff-assignments", `{"matchToken":"` + token + `","position":"teacher","startsOn":` + isoDate + `}`, key},
+		{"people/students", `{"fullName":"Siswa","gender":"female","birthDate":"2014-05-01","admission":{"kind":"new"},"acknowledgePossibleDuplicate":true,"identityChecks":[{"kind":"nisn","source":"nisn_reference","checkedOn":` + isoDate + `,"result":"confirmed"}]}`, key},
+		{"people/guardians", `{"fullName":"Wali","acknowledgePossibleDuplicate":false,"link":{"studentId":"` + id + `","relationship":"mother","isPrimary":true}}`, key},
+		{"roster/school-years", `{"name":"2026/2027","startsOn":"2026-07-13","endsOn":"2027-06-30","semesters":[{"number":2,"startsOn":"2027-01-04","endsOn":"2027-06-30"},{"number":1,"startsOn":"2026-07-13","endsOn":"2026-12-19"}]}`, key},
+		{"people/staff", `{"fullName":"Guru Contoh","gender":"male","identifierChecks":[],"assignment":{"position":"teacher","startsOn":` + isoDate + `}}`, key},
 	} {
 		if w := probe(t, h, "operator", "POST", tc.path, tc.body, unit, tc.headers); w.Code != 501 {
 			t.Errorf("POST %s %s: %d, want 501 stub", tc.path, tc.body, w.Code)
