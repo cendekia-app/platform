@@ -32,6 +32,99 @@ func (q *Queries) FindKey(ctx context.Context, key string) (FindKeyRow, error) {
 	return i, err
 }
 
+const gradeLevelInUse = `-- name: GradeLevelInUse :one
+SELECT EXISTS (
+    SELECT 1 FROM class_group c
+    JOIN school_year y ON y.unit_id = c.unit_id AND y.id = c.school_year_id
+    WHERE c.unit_id = $1 AND c.grade_level_id = $2 AND c.archived_at IS NULL
+        AND y.status IN ('planned', 'active')
+)
+`
+
+type GradeLevelInUseParams struct {
+	UnitID       uuid.UUID
+	GradeLevelID uuid.UUID
+}
+
+// GradeLevelInUse is FR-007's archive check: a class group that is not archived, of a planned or active year.
+func (q *Queries) GradeLevelInUse(ctx context.Context, arg GradeLevelInUseParams) (bool, error) {
+	row := q.db.QueryRow(ctx, gradeLevelInUse, arg.UnitID, arg.GradeLevelID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const gradeLevels = `-- name: GradeLevels :many
+SELECT id, code, name, position, (archived_at IS NOT NULL)::boolean AS archived, version
+FROM grade_level
+WHERE unit_id = $1 AND ($2::boolean OR archived_at IS NULL)
+ORDER BY position, id
+`
+
+type GradeLevelsParams struct {
+	UnitID          uuid.UUID
+	IncludeArchived bool
+}
+
+type GradeLevelsRow struct {
+	ID       uuid.UUID
+	Code     string
+	Name     string
+	Position int16
+	Archived bool
+	Version  int32
+}
+
+func (q *Queries) GradeLevels(ctx context.Context, arg GradeLevelsParams) ([]GradeLevelsRow, error) {
+	rows, err := q.db.Query(ctx, gradeLevels, arg.UnitID, arg.IncludeArchived)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GradeLevelsRow{}
+	for rows.Next() {
+		var i GradeLevelsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.Name,
+			&i.Position,
+			&i.Archived,
+			&i.Version,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const insertGradeLevel = `-- name: InsertGradeLevel :exec
+INSERT INTO grade_level (id, code, name, position, version) VALUES ($1, $2, $3, $4, $5)
+`
+
+type InsertGradeLevelParams struct {
+	ID       uuid.UUID
+	Code     string
+	Name     string
+	Position int16
+	Version  int32
+}
+
+func (q *Queries) InsertGradeLevel(ctx context.Context, arg InsertGradeLevelParams) error {
+	_, err := q.db.Exec(ctx, insertGradeLevel,
+		arg.ID,
+		arg.Code,
+		arg.Name,
+		arg.Position,
+		arg.Version,
+	)
+	return err
+}
+
 const insertSchoolYear = `-- name: InsertSchoolYear :exec
 INSERT INTO school_year (id, name, starts_on, ends_on, status, version)
 VALUES ($1, $2, $3, $4, $5, $6)
@@ -81,6 +174,17 @@ func (q *Queries) InsertSemester(ctx context.Context, arg InsertSemesterParams) 
 		arg.EndsOn,
 		arg.Version,
 	)
+	return err
+}
+
+const lockGradeLevels = `-- name: LockGradeLevels :exec
+SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))
+`
+
+// LockGradeLevels serialises every grade-level write of one unit until the transaction ends, so seeding, name and
+// in-use checks read what the previous writer committed.
+func (q *Queries) LockGradeLevels(ctx context.Context, lockKey string) error {
+	_, err := q.db.Exec(ctx, lockGradeLevels, lockKey)
 	return err
 }
 
@@ -181,6 +285,37 @@ func (q *Queries) SchoolYears(ctx context.Context, unitID uuid.UUID) ([]SchoolYe
 		return nil, err
 	}
 	return items, nil
+}
+
+const updateGradeLevel = `-- name: UpdateGradeLevel :execrows
+UPDATE grade_level
+SET name = $1, position = $2, version = $3, updated_at = now(),
+    archived_at = CASE WHEN $4::boolean THEN coalesce(archived_at, now()) END
+WHERE id = $5 AND version = $6
+`
+
+type UpdateGradeLevelParams struct {
+	Name     string
+	Position int16
+	Version  int32
+	Archived bool
+	ID       uuid.UUID
+	Previous int32
+}
+
+func (q *Queries) UpdateGradeLevel(ctx context.Context, arg UpdateGradeLevelParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateGradeLevel,
+		arg.Name,
+		arg.Position,
+		arg.Version,
+		arg.Archived,
+		arg.ID,
+		arg.Previous,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updateSchoolYear = `-- name: UpdateSchoolYear :execrows
