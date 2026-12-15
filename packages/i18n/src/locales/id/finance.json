@@ -1,7 +1,6 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "savings_title": "Tabungan",
-  "savings_description": "Catat setoran kolektif untuk satu kelas sekaligus.",
   "deposit_card_title": "Setoran kolektif",
   "deposit_card_description": "Maksimal satu kelas per setoran.",
   "deposit_account": "ID rekening murid",
