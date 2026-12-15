@@ -1,9 +1,9 @@
 import { configureApi } from "@cendekia/api-client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { apiRepositories } from "~/api/repositories";
 
-import { createDemoRepositories } from "./repositories";
+import { createDemoRepositories, startDemo } from "./repositories";
 import { accountsOf, balanceOf } from "./savings";
 import { scenario } from "./scenario";
 import { createDemoStore } from "./store";
@@ -45,6 +45,23 @@ describe("demo repositories", () => {
     expect(otherActor.savings.offlineIntentsFor?.(unit.id)?.queued()).toBeNull();
     expect(fresh.read().deposits).toHaveLength(0);
   });
+  it("keeps demo unavailability explicit when the tab storage accessor denies access", async () => {
+    const getter = vi.spyOn(window, "sessionStorage", "get").mockImplementation(() => {
+      throw new Error("storage denied");
+    });
+    try {
+      const adapter = startDemo(() => {});
+      const workspace = await adapter.shell.getWorkspace();
+      const statuses = workspace.units.map((unit) =>
+        adapter.savings.offlineIntentsFor?.(unit.id)?.inspect(),
+      );
+      expect(statuses).toContain("unavailable");
+      expect("offlineIntentsFor" in apiRepositories.savings).toBe(false);
+    } finally {
+      getter.mockRestore();
+    }
+  });
+
   it("records a deposit in the unit it was made for, whatever unit is active when it runs", async () => {
     const store = createDemoStore(scenario.tenants[0]!);
     const [tk, sd] = store.read().units;

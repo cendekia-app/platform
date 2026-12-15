@@ -31,6 +31,8 @@ export type PendingDeposits = {
    * the next deposit gets a new key. Every form of the unit holding those lines clears them.
    */
   settle: (unit: Unit) => void;
+  /** Notifies forms of a confirmed submission held by a separate demo intent, without dropping any pending key. */
+  rememberConfirmation: (unit: Unit, lines: DepositForm["lines"]) => void;
   /** The unit's last confirmed deposit, a new object on every confirmation; undefined before the first. */
   settled: (unit: Unit) => ConfirmedDeposit | undefined;
   /** Calls `listener` after every change; returns the unsubscribe. */
@@ -53,6 +55,10 @@ export function PendingDepositsProvider({ children }: { children: ReactNode }) {
     const changed = () => {
       for (const listener of listeners.current) listener();
     };
+    const rememberConfirmation: PendingDeposits["rememberConfirmation"] = (unit, lines) => {
+      confirmed.current.set(unit, { lines });
+      changed();
+    };
     return {
       of: (unit) => pending.current.get(unit),
       send: (unit, lines) => {
@@ -70,9 +76,9 @@ export function PendingDepositsProvider({ children }: { children: ReactNode }) {
         const held = pending.current.get(unit);
         if (!held) return;
         pending.current.delete(unit);
-        confirmed.current.set(unit, { lines: held.lines });
-        changed();
+        rememberConfirmation(unit, held.lines);
       },
+      rememberConfirmation,
       settled: (unit) => confirmed.current.get(unit),
       subscribe: (listener) => {
         listeners.current.add(listener);

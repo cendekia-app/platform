@@ -15,12 +15,13 @@ import { useEffect, useId, useRef, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import { collectiveDepositKey, useCollectiveDeposit } from "../hooks/use-collective-deposit";
+import { useDemoOfflineDeposit } from "../hooks/use-demo-offline-deposit";
 import { useDepositDefaults } from "../hooks/use-deposit-defaults";
 import type { PendingDeposits } from "../hooks/use-pending-deposits";
 import { useSavingsAccounts } from "../hooks/use-savings-accounts";
 import { depositFormSchema, emptyLine, sameLines } from "../model/deposit";
 import { isKnownRefusal } from "../model/deposit-outcome";
-import type { SavingsAccountOption } from "../model/savings-repository";
+import type { OfflineDepositIntents, SavingsAccountOption } from "../model/savings-repository";
 
 // At larger text sizes the form can be narrower than either action's single-line label.
 const actionClass =
@@ -55,33 +56,42 @@ function useDepositSubmission(unit: string | null, heldKey: string | undefined) 
  * retry under the same key. When a deposit of the unit is confirmed, whichever form of the unit is on screen clears
  * its lines, also a form restored after the deposit was sent, so confirmed lines are never sent again under a new key.
  */
-export function DepositForm({ unit, pending }: { unit: string | null; pending: PendingDeposits }) {
-  const deposit = useCollectiveDeposit();
+type DepositFormProps = {
+  unit: string | null;
+  pending: PendingDeposits;
+  offline?: OfflineDepositIntents | null;
+};
+
+function useDepositForm({ unit, pending, offline }: DepositFormProps) {
+  const { mutateAsync: sendDeposit } = useCollectiveDeposit();
   const accounts = useSavingsAccounts().data ?? [];
-  const accountList = useId();
   const settled = useSyncExternalStore(pending.subscribe, () => pending.settled(unit));
   // A deposit whose outcome is not known yet locks the form on the lines sent under its key.
   const held = useSyncExternalStore(pending.subscribe, () => pending.of(unit));
-  const locked = held !== undefined;
+  const demo = useDemoOfflineDeposit(offline, unit, pending, sendDeposit);
+  const locked = held !== undefined || demo.locked;
   const { depositing, paused } = useDepositSubmission(unit, held?.key);
 
-  const defaultValues = useDepositDefaults(pending, unit, settled);
+  const defaultValues = useDepositDefaults(pending, unit, settled, demo.queued?.form.lines);
   const form = useForm({
     defaultValues,
     validators: { onSubmit: depositFormSchema },
     onSubmit: async ({ value }) => {
+      if (demo.handlesSubmit(value, held !== undefined)) return;
       // A pending deposit is resent exactly as first sent, under its key and to its unit; otherwise these lines get a
       // new key.
       const firstAttempt = pending.of(unit) === undefined;
       const sent = pending.send(unit, value.lines);
       // On failure the query client shows the reason. A known refusal recorded nothing, so it releases the key and
       // leaves the lines to correct; any other failure keeps the deposit locked to its key until it is resent.
-      const res = await deposit
-        .mutateAsync({ form: { lines: sent.lines }, key: sent.key, unit: sent.unit })
-        .catch((error: unknown) => {
-          if (isKnownRefusal(error, { firstAttempt })) pending.release(sent.unit);
-          return null;
-        });
+      const res = await sendDeposit({
+        form: { lines: sent.lines },
+        key: sent.key,
+        unit: sent.unit,
+      }).catch((error: unknown) => {
+        if (isKnownRefusal(error, { firstAttempt })) pending.release(sent.unit);
+        return null;
+      });
       if (!res) return;
       toast.success(m.deposit_saved({ count: res.count }), {
         description: formatRupiah(res.total),
@@ -90,6 +100,17 @@ export function DepositForm({ unit, pending }: { unit: string | null; pending: P
       pending.settle(sent.unit);
     },
   });
+
+  const restoredKey = demo.queued?.key;
+  useEffect(() => {
+    const queued = offline?.queued();
+    if (
+      queued?.key === restoredKey &&
+      queued &&
+      !sameLines(form.state.values.lines, queued.form.lines)
+    )
+      form.reset(queued.form);
+  }, [offline, restoredKey, form]);
 
   // A confirmation since this form opened clears it when it still holds the confirmed lines, also after the person
   // touched them: sending them again would need a new key and record the deposit twice. Lines changed into another
@@ -103,6 +124,12 @@ export function DepositForm({ unit, pending }: { unit: string | null; pending: P
       form.reset({ lines: [emptyLine] }, { keepDefaultValues: true });
   }, [settled, form]);
 
+  return { form, accounts, locked, paused, depositing, demo };
+}
+
+export function DepositForm(props: DepositFormProps) {
+  const { form, accounts, locked, paused, depositing, demo } = useDepositForm(props);
+  const accountList = useId();
   return (
     <form
       className="flex flex-col gap-4"
@@ -181,9 +208,10 @@ export function DepositForm({ unit, pending }: { unit: string | null; pending: P
         {(submitting) => (
           <SubmitRow
             paused={paused}
-            unknown={locked && !depositing}
+            unknown={locked && !depositing && !demo.locked}
+            offlineNotice={demo.notice}
             submitting={submitting}
-            disabled={depositing}
+            disabled={depositing || demo.disabled}
           />
         )}
       </form.Subscribe>
@@ -231,11 +259,13 @@ function AccountOptions({
 function SubmitRow(props: {
   paused: boolean;
   unknown: boolean;
+  offlineNotice: string;
   submitting: boolean;
   disabled: boolean;
 }) {
-  const { paused, unknown, submitting, disabled } = props;
-  const notice = paused ? m.deposit_paused() : unknown ? m.deposit_unknown() : "";
+  const { paused, unknown, offlineNotice, submitting, disabled } = props;
+  const notice =
+    offlineNotice || (paused ? m.deposit_paused() : unknown ? m.deposit_unknown() : "");
   return (
     <>
       <output className="text-sm text-muted-foreground empty:absolute">{notice}</output>

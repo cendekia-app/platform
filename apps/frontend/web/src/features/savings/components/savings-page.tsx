@@ -7,10 +7,12 @@ import {
   CardHeader,
   CardTitle,
 } from "@cendekia/ui/components/card";
+import { useMemo } from "react";
 
 import { Block, Page, PageHeader, updatedAt } from "~/components/page/page";
 import { FeatureBoundary } from "~/components/states/feature-boundary";
 import { useActiveUnit } from "~/hooks";
+import { useRepositories } from "~/providers/repositories";
 
 import { usePendingDeposits } from "../hooks/use-pending-deposits";
 import { useSavingsAccounts } from "../hooks/use-savings-accounts";
@@ -18,10 +20,24 @@ import { AccountsCard } from "./accounts-card";
 import { DepositForm } from "./deposit-form";
 
 /** `canDeposit` comes from the shell: readers get the page without the form (spec 0006 UX-002, spec 0031 FR-007). */
-export function SavingsPage({ canDeposit }: { canDeposit: boolean }) {
+export function SavingsPage({
+  canDeposit,
+  offlineUnit,
+}: {
+  canDeposit: boolean;
+  offlineUnit?: string | null;
+}) {
   const [unit] = useActiveUnit();
   const pending = usePendingDeposits();
   const accounts = useSavingsAccounts();
+  const { savings } = useRepositories();
+  const offline = useMemo(
+    () =>
+      canDeposit && offlineUnit && offlineUnit === unit
+        ? savings.offlineIntentsFor?.(offlineUnit)
+        : null,
+    [canDeposit, offlineUnit, savings, unit],
+  );
   return (
     <FeatureBoundary>
       <Page>
@@ -42,7 +58,7 @@ export function SavingsPage({ canDeposit }: { canDeposit: boolean }) {
               </CardHeader>
               <CardContent>
                 {/* One form per unit: accounts belong to one unit, so a switch starts with that unit's own lines. */}
-                <DepositForm key={unit ?? ""} unit={unit} pending={pending} />
+                <DepositForm key={unit ?? ""} unit={unit} pending={pending} offline={offline} />
               </CardContent>
             </Card>
           </Block>

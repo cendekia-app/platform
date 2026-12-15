@@ -70,7 +70,26 @@ export function createDemoRepositories(
  * so the app refetches.
  */
 export function startDemo(onChange: () => void): Repositories {
-  const store = createDemoStore(scenario.tenants[0]!);
+  const tenant = scenario.tenants[0]!;
+  const store = createDemoStore(tenant);
   store.subscribe(onChange);
-  return createDemoRepositories(store);
+  return createDemoRepositories(store, undefined, undefined, {
+    storage: demoTabStorage(),
+    namespace: {
+      scenario: JSON.stringify([tenant.id, tenant.seed, scenario.schoolYear]),
+      actor: "demo-superadmin-v1",
+    },
+  });
+}
+
+function demoTabStorage(): DemoOfflineOptions["storage"] {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return { getItem: unavailable, setItem: unavailable, removeItem: unavailable };
+  }
+}
+
+function unavailable(): never {
+  throw new Error("Demo tab storage is unavailable");
 }

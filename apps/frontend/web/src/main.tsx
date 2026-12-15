@@ -1,3 +1,4 @@
+import { onlineManager } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -7,6 +8,8 @@ import "~/app/globals.css";
 import { queryClient } from "~/api/query-client";
 import type { Repositories } from "~/api/repositories";
 import { router } from "~/app/router";
+import { savingsAccountsQueryKey } from "~/features/savings";
+import { shellQueryKey } from "~/features/shell";
 import { reporter } from "~/lib/reporter";
 import { Providers } from "~/providers/app-providers";
 
@@ -21,6 +24,10 @@ if (import.meta.env.VITE_API_MOCK === "true") {
     import("../mocks/demo/repositories"),
   ]);
   await worker.start({ onUnhandledFrame: "bypass" });
+  onlineManager.setOnline(navigator.onLine);
+  // Mock scope and account reads never need a network. Real queries and all mutation defaults stay unchanged.
+  queryClient.setQueryDefaults(shellQueryKey, { networkMode: "always" });
+  queryClient.setQueryDefaults(savingsAccountsQueryKey, { networkMode: "always" });
   repositories = startDemo(() => void queryClient.invalidateQueries());
 }
 

@@ -5,7 +5,7 @@ export { isListedPath } from "./model/page-label";
 export { shellApi } from "./hooks/shell-api";
 export { useCanAct } from "./hooks/use-can-act";
 export { useHomeContext } from "./hooks/use-home-context";
-export { shellQueryKey } from "./hooks/use-shell";
+export { shellQueryKey, useResolvedUnitId } from "./hooks/use-shell";
 export type { ShellRepository } from "./model/shell-repository";
 
 // The module catalogue and the rules that read it: what a unit may use and which lens a person has on each page.
