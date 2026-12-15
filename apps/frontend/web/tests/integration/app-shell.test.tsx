@@ -95,6 +95,20 @@ describe("app shell", () => {
     expect(screen.queryByRole("button", { name: m.shell_see_modules() })).not.toBeInTheDocument();
   });
 
+  it("lets a person with several lembaga and no yayasan switch between them", async () => {
+    const store = createDemoStore({ ...bina, foundation: null });
+    renderApp("/", createDemoRepositories(store));
+
+    const unitMenu = await screen.findByRole("button", {
+      name: m.shell_pick_unit_current({ unit: "TK Bina Bangsa" }),
+    });
+    fireEvent.keyDown(unitMenu, { key: "Enter" });
+
+    expect(screen.getByText(m.shell_units())).toBeInTheDocument();
+    expect(screen.queryByRole("menuitemradio", { name: m.shell_all_units() })).toBeNull();
+    expect(screen.getByRole("menuitemradio", { name: "SD Bina Bangsa" })).toBeInTheDocument();
+  });
+
   it("opens the person's account settings from the user menu", async () => {
     const store = createDemoStore(bina);
     const { router } = renderApp("/", createDemoRepositories(store));
@@ -332,10 +346,9 @@ describe("app shell", () => {
     pickUnit("SMP Contoh", "SD Contoh");
     await waitFor(() => expect(screen.getByLabelText(m.deposit_account())).toHaveValue(account));
 
-    // The person touches the restored amount, so new defaults alone would not replace it.
-    const amount = screen.getByLabelText(m.deposit_amount());
-    fireEvent.change(amount, { target: { value: "10001" } });
-    fireEvent.change(amount, { target: { value: "10000" } });
+    // The person touches the restored amount (the field is locked while it waits, so only leaving it counts), so new
+    // defaults alone would not replace it.
+    fireEvent.blur(screen.getByLabelText(m.deposit_amount()));
 
     confirm({ id: "deposit-1", total: 10_000, count: 1 });
 

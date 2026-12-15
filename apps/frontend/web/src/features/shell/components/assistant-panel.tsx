@@ -181,9 +181,10 @@ function Composer(props: {
   );
 }
 
-/** Brings the newest turn into view as it is added. */
+/** Brings the newest turn into view as it is added; in one jump when the person asks for less motion. */
 function scrollIntoView(node: HTMLDivElement | null) {
-  node?.scrollIntoView?.({ block: "end", behavior: "smooth" });
+  const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  node?.scrollIntoView?.({ block: "end", behavior: still ? "instant" : "smooth" });
 }
 
 function AgentTile() {

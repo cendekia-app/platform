@@ -113,7 +113,7 @@ export function StatCard({
               <TrendPill value={change} good={good} />
               {/* The footer names the baseline; with facts in its place, the pill names it. */}
               {facts && (
-                <span className="hidden text-xs text-faint-foreground @3xs:inline">
+                <span className="text-right text-xs text-faint-foreground">
                   {m.dashboard_vs_prior()}
                 </span>
               )}

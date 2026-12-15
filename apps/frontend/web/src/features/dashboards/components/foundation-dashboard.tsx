@@ -38,7 +38,7 @@ function FoundationStats({ overview: o }: { overview: FoundationOverview }) {
         title={m.dashboard_savings_held()}
         money={t.balance}
         change={o.balanceChange}
-        facts={largest.map((i) => ({ label: i.level, value: `${t.share(i.balance)}%` }))}
+        facts={largest.map((i) => ({ label: i.name, value: `${t.share(i.balance)}%` }))}
         route={INSTITUTIONS_ROUTE}
       />
       <StatCard
@@ -48,8 +48,8 @@ function FoundationStats({ overview: o }: { overview: FoundationOverview }) {
         of={monthName(o.month)}
         change={o.billingChange}
         facts={[
-          { label: m.dashboard_highest(), value: t.highest?.level ?? "–" },
-          { label: m.dashboard_lowest(), value: t.lowest?.level ?? "–" },
+          { label: m.dashboard_highest(), value: t.highest?.name ?? "–" },
+          { label: m.dashboard_lowest(), value: t.lowest?.name ?? "–" },
         ]}
         route={INSTITUTIONS_ROUTE}
       />
@@ -68,7 +68,7 @@ function FoundationStats({ overview: o }: { overview: FoundationOverview }) {
         title={m.dashboard_day_closed()}
         value={m.dashboard_x_of_y({ done: t.closed, total: o.institutions.length })}
         facts={[
-          { label: m.dashboard_still_open(), value: t.open.map((i) => i.level).join(", ") || "–" },
+          { label: m.dashboard_still_open(), value: t.open.map((i) => i.name).join(", ") || "–" },
           { label: m.dashboard_close_by(), value: o.closeBy },
         ]}
         route={INSTITUTIONS_ROUTE}
@@ -81,7 +81,7 @@ function BalanceCharts({ overview: o }: { overview: FoundationOverview }) {
   const t = foundationTotals(o);
   const series = o.institutions.map((i) => ({
     key: i.id,
-    name: i.level,
+    name: i.name,
     tone: toneOfLevel(i.level),
   }));
   return (
@@ -118,7 +118,7 @@ function BalanceCharts({ overview: o }: { overview: FoundationOverview }) {
       >
         <SegmentRing
           data={o.institutions.map((i) => ({
-            name: i.level,
+            name: i.name,
             value: i.balance,
             tone: toneOfLevel(i.level),
           }))}
@@ -129,7 +129,7 @@ function BalanceCharts({ overview: o }: { overview: FoundationOverview }) {
         <ChipLegend
           className="mt-4"
           items={o.institutions.map((i) => ({
-            label: i.level,
+            label: i.name,
             tone: toneOfLevel(i.level),
             value: `${t.share(i.balance)}%`,
           }))}
@@ -201,10 +201,10 @@ function FoundationPeople({ overview: o }: { overview: FoundationOverview }) {
         figure={formatNumber(t.students)}
       >
         <MeterList
-          rows={o.institutions.map((i) => ({
-            label: i.level,
-            value: pct(i.students, t.students),
-            reading: formatNumber(i.students),
+          rows={studentsByLevel(o.institutions).map(([level, students]) => ({
+            label: level,
+            value: pct(students, t.students),
+            reading: formatNumber(students),
           }))}
         />
       </ChartCard>
@@ -228,7 +228,7 @@ function FoundationPeople({ overview: o }: { overview: FoundationOverview }) {
       >
         <MeterList
           rows={byOverdue.map((i, n) => ({
-            label: i.level,
+            label: i.name,
             value: pct(i.overdue60, t.overdue60),
             reading: formatRupiahCompact(i.overdue60),
             tone: n === 0 ? "warning" : undefined,
@@ -252,4 +252,11 @@ export function FoundationDashboard({ overview }: { overview: FoundationOverview
       <FoundationPeople overview={overview} />
     </>
   );
+}
+
+/** Pupils per level, with institutions of the same level added together, in the order they first appear. */
+function studentsByLevel(institutions: readonly { level: string; students: number }[]) {
+  const total = new Map<string, number>();
+  for (const i of institutions) total.set(i.level, (total.get(i.level) ?? 0) + i.students);
+  return [...total];
 }

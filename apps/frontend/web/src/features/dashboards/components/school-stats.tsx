@@ -29,7 +29,7 @@ const CARDS: Record<StatBlock, (o: SchoolOverview) => ReactNode> = {
       change={a.change}
       facts={[
         { label: m.dashboard_sick_permit(), value: formatNumber(a.today.sick + a.today.permit) },
-        { label: m.dashboard_absent(), value: a.today.absent },
+        { label: m.dashboard_unexcused(), value: a.today.absent },
       ]}
       route={SCHOOL_BLOCKS.attendance.route}
     />
@@ -65,7 +65,7 @@ const CARDS: Record<StatBlock, (o: SchoolOverview) => ReactNode> = {
   staff: ({ staff: s }) => (
     <StatCard
       icon={IdentificationIcon}
-      title={m.dashboard_teachers_present()}
+      title={m.dashboard_staff_present()}
       value={formatNumber(s.present)}
       of={m.dashboard_of({ count: s.total })}
       facts={[

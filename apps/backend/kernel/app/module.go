@@ -36,6 +36,8 @@ type Routes struct {
 	// Register adds the module's operations to api. Paths are relative to the
 	// module's base path, for example "/savings/accounts/{accountId}".
 	Register func(api huma.API)
+	// Contracts registers protected placeholders alongside live operations.
+	Contracts func(Contracts)
 }
 
 // Migration is one schema's goose migrations.

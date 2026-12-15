@@ -54,7 +54,7 @@ function NoticeItem({ notice: n, now }: { notice: Notice; now: Date }) {
             {noticeTime(n.at, now)}
           </time>
         </span>
-        <span className="mt-0.5 block text-xs leading-4 text-muted-foreground">{n.body}</span>
+        <span className="mt-0.5 block text-sm leading-5 text-muted-foreground">{n.body}</span>
       </span>
     </li>
   );

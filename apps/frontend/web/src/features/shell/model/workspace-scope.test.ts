@@ -43,6 +43,8 @@ describe("foundationShort", () => {
     ["yayasan  pendidikan  Nusantara", "Nusantara"],
     ["Perkumpulan Sekolah Kita", "Perkumpulan Sekolah Kita"],
     ["Yayasan", "Yayasan"],
+    ["Yayasan Pendidikan", "Yayasan Pendidikan"],
+    ["Yayasan Pendidikanku", "Pendidikanku"],
   ])("%s reads %s", (name, short) => {
     expect(foundationShort(name)).toBe(short);
   });

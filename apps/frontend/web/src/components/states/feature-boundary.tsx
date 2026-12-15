@@ -13,7 +13,10 @@ type State = { failed: boolean };
 export class FeatureBoundary extends Component<
   {
     children: ReactNode;
-    /** Runs before the retry renders the children again, to reload what failed. */ onRetry?: () => void;
+    /** Runs before the retry renders the children again, to reload what failed. */
+    onRetry?: () => void;
+    /** Places the error where the children would have shown, such as inside a dialog. */
+    frame?: (error: ReactNode) => ReactNode;
   },
   State
 > {
@@ -28,15 +31,15 @@ export class FeatureBoundary extends Component<
   }
 
   override render() {
-    if (this.state.failed)
-      return (
-        <ErrorState
-          onRetry={() => {
-            this.props.onRetry?.();
-            this.setState({ failed: false });
-          }}
-        />
-      );
-    return this.props.children;
+    if (!this.state.failed) return this.props.children;
+    const error = (
+      <ErrorState
+        onRetry={() => {
+          this.props.onRetry?.();
+          this.setState({ failed: false });
+        }}
+      />
+    );
+    return this.props.frame ? this.props.frame(error) : error;
   }
 }

@@ -124,13 +124,13 @@ function SystemButton(props: { label: string; icon: Icon; active: boolean; onSel
         aria-label={label}
         aria-current={active ? "true" : undefined}
         className={cn(
-          "group relative grid size-9 shrink-0 place-items-center rounded-lg transition-colors duration-200 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "group relative grid size-9 shrink-0 place-items-center rounded-lg transition-colors duration-200 outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11",
           active ? "bg-card shadow-raised" : "hover:bg-canvas-hover",
         )}
       >
         {active && (
           <span
-            className="absolute top-2.5 -left-3 h-5 w-1 rounded-r-full bg-primary"
+            className="absolute top-1/2 -left-3 h-5 w-1 -translate-y-1/2 rounded-r-full bg-primary"
             aria-hidden
           />
         )}

@@ -106,12 +106,13 @@ function useShellState() {
     queryFn: () => shell.getNotices(unit),
     enabled: workspace.isSuccess,
   });
-  const markRead = useMutation({
-    mutationFn: () => shell.markNoticesRead(unit),
-    onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: [...shellQueryKey, "notices", unit] }),
+  // The unit rides with the mutation, so a call paused offline still marks the unit it started in after a switch.
+  const { mutate: markRead } = useMutation({
+    mutationFn: (of: string | null) => shell.markNoticesRead(of),
+    onSettled: (_data, _error, of) =>
+      queryClient.invalidateQueries({ queryKey: [...shellQueryKey, "notices", of] }),
   });
-  const { mutate: markNoticesRead } = markRead;
+  const markNoticesRead = useCallback(() => markRead(unit), [markRead, unit]);
   const counts = useQuery({
     queryKey: [...shellQueryKey, "counts", unit],
     queryFn: () => shell.getCounts(unit),
