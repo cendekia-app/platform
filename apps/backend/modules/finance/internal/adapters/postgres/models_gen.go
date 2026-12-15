@@ -45,6 +45,7 @@ type LedgerJournal struct {
 	CorrectionID pgtype.UUID
 	RequestedBy  pgtype.UUID
 	ApprovedBy   pgtype.UUID
+	CreatedXact  pgtype.Uint64
 }
 
 type LedgerPeriod struct {
