@@ -2,8 +2,8 @@ import { cn } from "@cendekia/ui/lib/utils";
 import { ArrowDownRightIcon, ArrowUpRightIcon } from "@heroicons/react/16/solid";
 
 /** "+1,4" or "−2": the sign carries the direction, so the figure reads without colour. */
-export const signed = (value: number) =>
-  `${value >= 0 ? "+" : "−"}${Math.abs(value).toLocaleString("id-ID", { maximumFractionDigits: 1 })}`;
+export const signed = (value: number, locale = "id-ID") =>
+  `${value >= 0 ? "+" : "−"}${Math.abs(value).toLocaleString(locale, { maximumFractionDigits: 1 })}`;
 
 /**
  * Change against the previous period as a small pill. The arrow and the sign carry the direction, so it reads

@@ -73,6 +73,7 @@ function AttendanceTrend({
       }
       figure={formatPct(meanAttendance(daily))}
       change={trendChange}
+      changeUnit="percentage-points"
     >
       <AreaTrend
         data={daily}

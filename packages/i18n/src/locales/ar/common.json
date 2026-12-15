@@ -1,5 +1,7 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
+  "dashboard_delta_percentage_point": "{value} نقطة مئوية",
+  "dashboard_delta_percentage_points": "{value} نقطة مئوية",
   "dashboard_report_card_even_term": "الفصل الدراسي الثاني {year}",
   "period_custom_too_long": "الحد الأقصى للنطاق المخصص {max} يومًا، بما في ذلك تاريخا البداية والنهاية.",
   "period_custom_invalid": "اختر تاريخين صالحين لا يتجاوزان اليوم، على ألا يسبق تاريخ النهاية تاريخ البداية.",

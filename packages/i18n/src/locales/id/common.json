@@ -182,6 +182,8 @@
   "dashboard_closes": "Tutup",
   "dashboard_col_institution": "Lembaga",
   "dashboard_day_closed": "Tutup buku",
+  "dashboard_delta_percentage_point": "{value} poin persentase",
+  "dashboard_delta_percentage_points": "{value} poin persentase",
   "dashboard_difference": "Selisih",
   "dashboard_download": "Unduh",
   "dashboard_duty": "Dinas luar",

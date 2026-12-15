@@ -133,6 +133,8 @@ for (const theme of ["light", "dark"]) {
     });
     const trendDelta = trend.getByText("dari periode lalu", { exact: true });
     await expect(trendDelta).toBeVisible();
+    const trendPoints = trend.getByText(/^[+−]\d+(,\d)? \p{L}+ persentase$/u);
+    await expect(trendPoints).toBeVisible();
     await expect(todayCard).not.toContainText("dibanding periode lalu");
     await expect(todayCard).toHaveText(todayValue ?? "", { useInnerText: false });
     await picker.press("Enter");
@@ -140,6 +142,7 @@ for (const theme of ["light", "dark"]) {
     await compare.press("Space");
     await expect(compare).not.toBeChecked();
     await expect(trendDelta).toHaveCount(0);
+    await expect(trendPoints).toHaveCount(0);
     await expect(todayCard).toHaveText(todayValue ?? "", { useInnerText: false });
     await expect(todayDate).toBeVisible();
     await compare.press("Space");
@@ -202,6 +205,7 @@ test("a 367-day draft stays uncommitted and announces the date-range limit", asy
 
   const error = range.getByRole("alert");
   await expect(error).toContainText("maksimal 366 hari");
+  await expect(error).toHaveCSS("font-size", "14px");
   await expect(range).toHaveAccessibleDescription(/maksimal 366 hari/);
   await expect(range).toHaveAttribute("aria-invalid", "true");
   await expect(range.getByRole("button", { name: "Terapkan", exact: true })).toBeDisabled();

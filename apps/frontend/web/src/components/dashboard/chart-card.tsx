@@ -1,4 +1,5 @@
 import { m } from "@cendekia/i18n/messages";
+import { getLocale } from "@cendekia/i18n/runtime";
 import { buttonVariants } from "@cendekia/ui/components/button";
 import { cn } from "@cendekia/ui/lib/utils";
 import type { ReactNode } from "react";
@@ -8,8 +9,18 @@ import { Money } from "./money";
 import { RouteLink } from "./route-link";
 import { signed } from "./trend-pill";
 
+type ChangeUnit = "percent" | "percentage-points";
+
+function changeLabel(value: number, unit: ChangeUnit) {
+  if (unit === "percent") return `${signed(value)}%`;
+  const change = signed(value, getLocale());
+  return Math.abs(value) === 1
+    ? m.dashboard_delta_percentage_point({ value: change })
+    : m.dashboard_delta_percentage_points({ value: change });
+}
+
 /** Change against the previous period as a phrase: signed number in success or danger ink, the period in muted. */
-function Delta({ value }: { value: number }) {
+function Delta({ value, unit }: { value: number; unit: ChangeUnit }) {
   return (
     <span className="text-sm">
       <span
@@ -18,7 +29,7 @@ function Delta({ value }: { value: number }) {
           value >= 0 ? "text-success-ink" : "text-destructive-ink",
         )}
       >
-        {signed(value)}%
+        {changeLabel(value, unit)}
       </span>
       <span className="ml-1.5 text-faint-foreground">{m.dashboard_from_prior()}</span>
     </span>
@@ -39,6 +50,8 @@ type ChartCardProps = Headline & {
   icon?: Icon;
   title: string;
   change?: number | null;
+  /** Percent for a relative change, percentage points for the difference between rates. */
+  changeUnit?: ChangeUnit;
   /** The full list behind the card, opened by "Semua"; a card with it runs its list to the edges. */
   all?: string;
   children: ReactNode;
@@ -53,6 +66,7 @@ export function ChartCard({
   icon: Glyph,
   title,
   change,
+  changeUnit = "percent",
   all,
   children,
   className,
@@ -87,7 +101,7 @@ export function ChartCard({
           {shown && (
             <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
               <HeadlineValue {...headline} />
-              {hasChange && <Delta value={change} />}
+              {hasChange && <Delta value={change} unit={changeUnit} />}
             </div>
           )}
         </div>
