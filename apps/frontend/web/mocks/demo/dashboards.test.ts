@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+import * as periodRange from "~/features/dashboards/model/period-range";
 
 import { foundationOverviewOf, schoolOverviewOf } from "./dashboards";
 import { scenario } from "./scenario";
@@ -12,11 +14,13 @@ const period = { key: "30d", compare: true } as const;
 describe("demo school overview", () => {
   it("counts pupils, rombel and staff from the seeded records", () => {
     const o = schoolOverviewOf(data, unit.id, now, period);
-    expect(o.attendance.today.total).toBe(data.students.filter((s) => s.unitId === unit.id).length);
+    expect(o.attendance?.today.total).toBe(
+      data.students.filter((s) => s.unitId === unit.id).length,
+    );
     expect(o.reportCards.classes).toBe(data.classGroups.filter((c) => c.unitId === unit.id).length);
-    expect(o.attendance.byClass.flatMap((g) => g.rombels)).toHaveLength(o.reportCards.classes);
+    expect(o.attendance?.byClass.flatMap((g) => g.rombels)).toHaveLength(o.reportCards.classes);
     expect(o.month).toBe("2026-12");
-    expect(o.attendance.daily).toHaveLength(30);
+    expect(o.attendance?.daily).toHaveLength(30);
   });
 
   it("draws the same figures on every load", () => {
@@ -34,23 +38,93 @@ describe("demo school overview", () => {
       to: "2026-12-15",
       compare: false,
     }).attendance;
-    expect(today.daily).toEqual([
-      { label: "15 Des", value: dates.daily[1]?.value, prior: dates.daily[0]?.value },
+    expect(today?.daily).toEqual([
+      { label: "15 Des", value: dates?.daily?.[1]?.value, prior: dates?.daily?.[0]?.value },
     ]);
-    expect(dates.daily.map((point) => point.prior)).toEqual([null, null]);
-    expect(dates.trendChange).toBeNull();
+    expect(dates?.daily?.map((point) => point.prior)).toEqual([null, null]);
+    expect(dates?.trendChange).toBeNull();
   });
 
-  it("keeps every date when a custom span crosses years and exceeds 366 days", () => {
+  it("keeps every date in an allowed leap-year custom range", () => {
     const o = schoolOverviewOf(data, unit.id, new Date("2026-12-14T17:30:00Z"), {
       key: "custom",
-      from: "2025-11-01",
-      to: "2026-12-15",
+      from: "2024-01-01",
+      to: "2024-12-31",
       compare: false,
     });
-    expect(o.attendance.daily).toHaveLength(410);
-    expect(o.attendance.daily[0]?.label).toBe("1 Nov 2025");
-    expect(o.attendance.daily.at(-1)?.label).toBe("15 Des 2026");
+    expect(o.attendance?.daily).toHaveLength(366);
+    expect(o.attendance?.daily?.[0]?.label).toBe("1 Jan");
+    expect(o.attendance?.daily?.at(-1)?.label).toBe("31 Des");
+  });
+
+  it.each([[[]], [["summary"]]])(
+    "skips range work entirely for a school without attendance (enabled parts: %j)",
+    (parts) => {
+      const historic = {
+        key: "custom",
+        from: "2024-01-01",
+        to: "2024-12-31",
+        compare: false,
+      } as const;
+      const time = new Date("2026-12-14T17:30:00Z");
+      const withAttendance = {
+        ...data,
+        units: data.units.map((u) =>
+          u.id === unit.id ? { ...u, modules: { ...u.modules, attendance: parts } } : u,
+        ),
+      };
+      const withoutAttendance = {
+        ...withAttendance,
+        units: withAttendance.units.map((u) =>
+          u.id === unit.id
+            ? {
+                ...u,
+                modules: Object.fromEntries(
+                  Object.entries(u.modules).filter(([k]) => k !== "attendance"),
+                ),
+              }
+            : u,
+        ),
+      };
+      const resolve = vi.spyOn(periodRange, "resolvePeriodRange");
+      try {
+        const available = schoolOverviewOf(withAttendance, unit.id, time, historic);
+        expect(resolve).toHaveBeenCalledOnce();
+        expect(available.attendance?.daily).toHaveLength(366);
+        expect(available.attendance?.daily?.at(-1)?.label).toBe("31 Des");
+        resolve.mockClear();
+
+        const unavailable = schoolOverviewOf(withoutAttendance, unit.id, time, historic);
+        expect(resolve).not.toHaveBeenCalled();
+        expect(unavailable).toEqual({ ...available, attendance: null });
+      } finally {
+        resolve.mockRestore();
+      }
+    },
+  );
+
+  it("does not truncate a short civil range across year 99", () => {
+    const range = { key: "custom", from: "0099-12-30", to: "0100-01-01", compare: true } as const;
+    const overview = schoolOverviewOf(data, unit.id, now, range);
+    expect(overview.attendance?.daily?.map((point) => point.label)).toEqual([
+      "30 Des 0099",
+      "31 Des 0099",
+      "1 Jan 0100",
+    ]);
+  });
+
+  it("keeps the real school snapshot and omits a rejected custom trend instead of returning fallback points", () => {
+    const time = new Date("2025-01-02T04:00:00Z");
+    const valid = { key: "custom", from: "2024-01-01", to: "2024-12-31", compare: true } as const;
+    const selected = schoolOverviewOf(data, unit.id, time, valid);
+    expect(selected.attendance?.daily).toHaveLength(366);
+    expect(selected.attendance?.daily?.[0]?.prior).toBeTypeOf("number");
+    const unavailable = schoolOverviewOf(data, unit.id, time, { ...valid, to: "2025-01-01" });
+    expect(unavailable).toEqual({
+      ...selected,
+      attendance: { ...selected.attendance, period: null, trendChange: null, daily: null },
+    });
+    expect(unavailable.attendance?.today.total).toBeGreaterThan(0);
   });
 
   it("uses supplied semester dates and does not infer a term during the holiday gap", () => {
@@ -65,17 +139,17 @@ describe("demo school overview", () => {
     const semester = { key: "semester", compare: true } as const;
     const gap = new Date("2026-12-22T02:00:00Z");
     const { attendance } = schoolOverviewOf(data, unit.id, gap, semester, calendar);
-    expect(attendance.period).toBeNull();
-    expect(attendance.daily).toHaveLength(20);
-    expect(attendance.trendChange).toBeNull();
+    expect(attendance?.period).toBeNull();
+    expect(attendance?.daily).toHaveLength(20);
+    expect(attendance?.trendChange).toBeNull();
 
     const year = schoolOverviewOf(data, unit.id, gap, { key: "year", compare: false }, calendar);
-    expect(year.attendance.daily[0]?.label).toBe("1 Jul");
-    expect(year.attendance.daily.at(-1)?.label).toBe("22 Des");
+    expect(year.attendance?.daily?.[0]?.label).toBe("1 Jul");
+    expect(year.attendance?.daily?.at(-1)?.label).toBe("22 Des");
 
     const inTerm = new Date("2027-01-06T02:00:00Z");
     const o = schoolOverviewOf(data, unit.id, inTerm, semester, calendar);
-    expect(o.attendance.daily.map((d) => d.label)).toEqual(["5 Jan", "6 Jan"]);
+    expect(o.attendance?.daily?.map((d) => d.label)).toEqual(["5 Jan", "6 Jan"]);
   });
 
   it("keeps the money in whole rupiah", () => {

@@ -177,6 +177,8 @@
   "period_apply": "Apply",
   "period_button": "Attendance period: {period}",
   "period_compare": "Compare with last period",
+  "period_custom_too_long": "A custom range can span up to {max} days, including the start and end dates.",
+  "period_custom_invalid": "Choose valid dates no later than today, with the end on or after the start.",
   "period_custom": "Custom range",
   "period_month": "This month",
   "period_pick_start": "Pick a start date",

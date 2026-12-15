@@ -7,10 +7,11 @@ import { longDate } from "@cendekia/ui/lib/calendar";
 import { cn } from "@cendekia/ui/lib/utils";
 import { CheckIcon, ChevronDownIcon } from "@heroicons/react/20/solid";
 import { CalendarDaysIcon } from "@heroicons/react/24/outline";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { setPeriod, usePeriod } from "../hooks/use-period";
-import { type PeriodKey, PERIODS, periodLabel, pickRangeDay, validRange } from "../model/period";
+import { type PeriodKey, PERIODS, periodLabel, pickRangeDay } from "../model/period";
+import { MAX_CUSTOM_PERIOD_DAYS, validateCustomRange } from "../model/period-range";
 
 function CustomRange({
   today,
@@ -22,8 +23,21 @@ function CustomRange({
   const period = usePeriod();
   const [range, setRange] = useState({ from: period.from ?? "", to: period.to ?? "" });
   const { from, to } = range;
+  const validation = validateCustomRange(from, to, today);
+  const errorId = useId();
+  const message =
+    validation.error === "too-long"
+      ? m.period_custom_too_long({ max: MAX_CUSTOM_PERIOD_DAYS })
+      : validation.error === "invalid"
+        ? m.period_custom_invalid()
+        : null;
   return (
-    <div className="mt-1.5 flex flex-col gap-2 rounded-lg bg-subtle p-2.5">
+    <fieldset
+      className="mt-1.5 flex min-w-0 flex-col gap-2 rounded-lg bg-subtle p-2.5"
+      aria-invalid={message ? true : undefined}
+      aria-describedby={message ? errorId : undefined}
+    >
+      <legend className="sr-only">{m.period_custom()}</legend>
       <Calendar
         range
         value={from || undefined}
@@ -36,16 +50,23 @@ function CustomRange({
       <div className="tabular text-center text-xs text-muted-foreground">
         {from ? `${longDate(from)} – ${to ? longDate(to) : "…"}` : m.period_pick_start()}
       </div>
+      {message && (
+        <p id={errorId} role="alert" className="text-xs text-destructive-ink">
+          {message}
+        </p>
+      )}
       <Button
         variant="primary"
         size="sm"
-        disabled={!validRange(from, to)}
-        onClick={() => onApply(from, to)}
+        disabled={validation.error !== null}
+        onClick={() => {
+          if (validation.error === null) onApply(validation.current.from, validation.current.to);
+        }}
       >
         <CheckIcon />
         {m.period_apply()}
       </Button>
-    </div>
+    </fieldset>
   );
 }
 

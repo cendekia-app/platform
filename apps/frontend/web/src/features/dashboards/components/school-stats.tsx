@@ -20,19 +20,20 @@ import { type IsOn, SCHOOL_BLOCKS, type StatBlock, shownStats } from "../model/s
 
 /** One KPI card per block, each built from its own module's figures. */
 const CARDS: Record<StatBlock, (o: SchoolOverview) => ReactNode> = {
-  attendance: ({ attendance: a }) => (
-    <StatCard
-      icon={FingerPrintIcon}
-      title={m.dashboard_attendance()}
-      value={formatPct(pct(a.today.present, a.today.total))}
-      of={m.dashboard_today()}
-      facts={[
-        { label: m.dashboard_sick_permit(), value: formatNumber(a.today.sick + a.today.permit) },
-        { label: m.dashboard_unexcused(), value: a.today.absent },
-      ]}
-      route={SCHOOL_BLOCKS.attendance.route}
-    />
-  ),
+  attendance: ({ attendance: a }) =>
+    a && (
+      <StatCard
+        icon={FingerPrintIcon}
+        title={m.dashboard_attendance()}
+        value={formatPct(pct(a.today.present, a.today.total))}
+        of={m.dashboard_today()}
+        facts={[
+          { label: m.dashboard_sick_permit(), value: formatNumber(a.today.sick + a.today.permit) },
+          { label: m.dashboard_unexcused(), value: a.today.absent },
+        ]}
+        route={SCHOOL_BLOCKS.attendance.route}
+      />
+    ),
   billing: (o) => (
     <StatCard
       icon={BanknotesIcon}
@@ -114,7 +115,10 @@ const COLUMNS: Record<number, string> = {
 
 /** The principal's KPI row: up to four cards from the modules the school has bought. */
 export function SchoolStats({ overview, isOn }: { overview: SchoolOverview; isOn: IsOn }) {
-  const shown = shownStats(isOn);
+  const shown = shownStats(
+    (ref) =>
+      isOn(ref) && (ref.module !== SCHOOL_BLOCKS.attendance.module || overview.attendance !== null),
+  );
   if (shown.length === 0) return null;
   return (
     <Block className={cn("grid gap-3", COLUMNS[shown.length])}>
