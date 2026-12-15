@@ -1,0 +1,221 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { createDemoOfflineDepositQueue } from "./offline-deposit-queue";
+
+const scope = { scenario: "fixture-2026", actor: "demo-staff-a", unit: "demo-unit-a" };
+const key = "10000000-0000-4000-8000-000000000001";
+const form = {
+  lines: Array.from({ length: 30 }, (_, index) => ({
+    accountId: `20000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+    amount: 10_000 + index,
+  })),
+};
+const accounts = new Set(form.lines.map((line) => line.accountId));
+const now = () => 1_800_000_000_000;
+type StoragePort = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+
+function storageFixture() {
+  const values = new Map<string, string>();
+  const storage: StoragePort = {
+    getItem: (name) => values.get(name) ?? null,
+    setItem: (name, value) => void values.set(name, value),
+    removeItem: (name) => void values.delete(name),
+  };
+  return { storage, values };
+}
+
+describe("synthetic offline deposit intent", () => {
+  it("restores exactly 30 queued lines and the original key in the same scope, then claims it once", () => {
+    const { storage } = storageFixture();
+    const submit = vi.fn<(intent: { key: string; form: typeof form }) => void>();
+    const tab = createDemoOfflineDepositQueue({ storage, scope, accounts, now });
+    expect(tab.inspect()).toBe("empty");
+    expect(tab.queue(key, form)).toBe(true);
+    expect(tab.inspect()).toBe("queued");
+    expect(submit).not.toHaveBeenCalled();
+
+    const otherUnit = createDemoOfflineDepositQueue({
+      storage,
+      scope: { ...scope, unit: "demo-unit-b" },
+      accounts,
+      now,
+    });
+    const otherActor = createDemoOfflineDepositQueue({
+      storage,
+      scope: { ...scope, actor: "demo-staff-b" },
+      accounts,
+      now,
+    });
+    expect(otherUnit.queued()).toBeNull();
+    expect(otherActor.queued()).toBeNull();
+    expect(otherUnit.claim()).toBeNull();
+    expect(otherActor.claim()).toBeNull();
+
+    const reload = createDemoOfflineDepositQueue({ storage, scope, accounts, now });
+    expect(reload.queued()).toEqual({ key, form });
+    expect(reload.settle(key)).toBe(false);
+    const claimed = reload.claim();
+    expect(claimed).toEqual({ key, form });
+    if (claimed) submit(claimed);
+    expect(tab.claim()).toBeNull();
+    expect(reload.settle(key)).toBe(true);
+    expect(reload.queued()).toBeNull();
+    expect(submit).toHaveBeenCalledExactlyOnceWith({ key, form });
+  });
+
+  it("reports storage that cannot be read without pretending the queue is empty", () => {
+    const tab = createDemoOfflineDepositQueue({
+      storage: {
+        ...storageFixture().storage,
+        getItem: () => {
+          throw new Error("read denied");
+        },
+      },
+      scope,
+      accounts,
+      now,
+    });
+    expect(tab.inspect()).toBe("unavailable");
+    expect(tab.queue(key, form)).toBe(false);
+    expect(tab.claim()).toBeNull();
+  });
+
+  it("does not auto-replay an intent once dispatch began, even after reloading", () => {
+    const { storage } = storageFixture();
+    const tab = createDemoOfflineDepositQueue({ storage, scope, accounts, now });
+    expect(tab.queue(key, form)).toBe(true);
+    expect(tab.claim()).toEqual({ key, form });
+    const reload = createDemoOfflineDepositQueue({ storage, scope, accounts, now });
+    expect(reload.inspect()).toBe("dispatching");
+    expect(reload.queued()).toBeNull();
+    expect(reload.claim()).toBeNull();
+    expect(reload.queue(key, form)).toBe(false);
+  });
+
+  it("clears only the exact known confirmation even after expiry or an account change", () => {
+    const { storage } = storageFixture();
+    const tab = createDemoOfflineDepositQueue({ storage, scope, accounts, now });
+    expect(tab.queue(key, form)).toBe(true);
+    expect(tab.claim()).toEqual({ key, form });
+
+    const later = createDemoOfflineDepositQueue({
+      storage,
+      scope,
+      accounts: new Set(),
+      now: () => now() + 2 * 60 * 60 * 1000,
+    });
+    const unrelated = createDemoOfflineDepositQueue({
+      storage,
+      scope: { ...scope, actor: "actor-b" },
+      accounts,
+      now,
+    });
+    expect(later.claim()).toBeNull();
+    expect(unrelated.settle(key)).toBe(false);
+    expect(later.settle("10000000-0000-4000-8000-000000000002")).toBe(false);
+    expect(later.settle(key)).toBe(true);
+    expect(tab.queue(key, form)).toBe(true);
+  });
+
+  it("does not claim without writing its marker or requeue when confirming cannot clear it", () => {
+    const { storage } = storageFixture();
+    const tab = createDemoOfflineDepositQueue({ storage, scope, accounts, now });
+    expect(tab.queue(key, form)).toBe(true);
+    const blocked = createDemoOfflineDepositQueue({
+      storage: {
+        ...storage,
+        setItem: () => {
+          throw new Error("write denied");
+        },
+      },
+      scope,
+      accounts,
+      now,
+    });
+    expect(blocked.claim()).toBeNull();
+    expect(tab.queued()).toEqual({ key, form });
+    expect(tab.claim()).toEqual({ key, form });
+    const cannotRemove = createDemoOfflineDepositQueue({
+      storage: {
+        ...storage,
+        removeItem: () => {
+          throw new Error("remove denied");
+        },
+      },
+      scope,
+      accounts,
+      now,
+    });
+    expect(cannotRemove.settle(key)).toBe(false);
+    expect(tab.claim()).toBeNull();
+    expect(tab.queue(key, form)).toBe(false);
+  });
+
+  it("requires a matching stored scope and drops eligibility if the account list changed", () => {
+    const { storage, values } = storageFixture();
+    const tab = createDemoOfflineDepositQueue({ storage, scope, accounts, now });
+    expect(tab.queue(key, form)).toBe(true);
+    const reducedAccounts = new Set(form.lines.slice(1).map((line) => line.accountId));
+    const changed = createDemoOfflineDepositQueue({
+      storage,
+      scope,
+      accounts: reducedAccounts,
+      now,
+    });
+    expect(changed.queued()).toBeNull();
+    expect(changed.claim()).toBeNull();
+    expect(tab.queued()).toEqual({ key, form });
+
+    const recordKey = [...values.keys()][0]!;
+    const record: unknown = JSON.parse(values.get(recordKey)!);
+    expect(record).toMatchObject({ scope });
+    const other = { ...scope, unit: "demo-unit-b" };
+    const wrongKey = JSON.stringify([
+      "cendekia:demo-queued-deposit:v1",
+      other.scenario,
+      other.actor,
+      other.unit,
+    ]);
+    values.set(wrongKey, JSON.stringify(record));
+    const foreign = createDemoOfflineDepositQueue({ storage, scope: other, accounts, now });
+    expect(foreign.queued()).toBeNull();
+    expect(foreign.claim()).toBeNull();
+    expect(tab.queued()).toEqual({ key, form });
+  });
+
+  it("rejects unknown accounts, expired inputs, corrupt bytes and a denied write", () => {
+    const { storage, values } = storageFixture();
+    const tab = createDemoOfflineDepositQueue({ storage, scope, accounts, now });
+    const foreignForm = {
+      lines: [{ accountId: "20000000-0000-4000-8000-999999999999", amount: 10_000 }],
+    };
+    expect(tab.queue(key, foreignForm)).toBe(false);
+    expect(tab.queue(key, { ...form, note: "Synthetic note must not persist" })).toBe(false);
+    expect(tab.queue(key, form)).toBe(true);
+    const stale = createDemoOfflineDepositQueue({
+      storage,
+      scope,
+      accounts,
+      now: () => now() + 2 * 60 * 60 * 1000,
+    });
+    expect(stale.inspect()).toBe("blocked");
+    expect(stale.claim()).toBeNull();
+    for (const name of values.keys()) values.set(name, "{broken");
+    expect(tab.inspect()).toBe("blocked");
+    expect(tab.claim()).toBeNull();
+    expect(tab.queue(key, form)).toBe(false);
+    const denied = createDemoOfflineDepositQueue({
+      storage: {
+        ...storageFixture().storage,
+        setItem() {
+          throw new Error("denied");
+        },
+      },
+      scope,
+      accounts,
+      now,
+    });
+    expect(denied.queue(key, form)).toBe(false);
+    expect(denied.claim()).toBeNull();
+  });
+});
