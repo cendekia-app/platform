@@ -41,7 +41,6 @@ type SheetContentProps = ComponentProps<typeof DialogPrimitive.Content> &
 /** The sheet panel. Holds a SheetHeader, a SheetBody and an optional SheetFooter; traps focus, closes on Escape. */
 export function SheetContent({
   className,
-  children,
   width,
   onOpenAutoFocus,
   onCloseAutoFocus,
@@ -51,6 +50,7 @@ export function SheetContent({
   const focusReturn = useFocusReturn();
   return (
     <DialogPrimitive.Portal>
+      <FocusOpener focusReturn={focusReturn} />
       <DialogOverlay />
       <DialogPrimitive.Content
         data-slot="sheet-content"
@@ -68,10 +68,7 @@ export function SheetContent({
           if (!event.defaultPrevented) focusReturn.onInteractOutside();
         }}
         {...props}
-      >
-        <FocusOpener focusReturn={focusReturn} />
-        {children}
-      </DialogPrimitive.Content>
+      ></DialogPrimitive.Content>
     </DialogPrimitive.Portal>
   );
 }
