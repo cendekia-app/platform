@@ -102,6 +102,22 @@ describe("Menu", () => {
     expect(paid).toHaveAttribute("aria-checked", "false");
   });
 
+  it("shows a mixed state as a filled box with a dash, not a check", () => {
+    render(
+      <Menu open>
+        <MenuContent>
+          <MenuCheckboxItem checked="indeterminate">Semua kelas</MenuCheckboxItem>
+        </MenuContent>
+      </Menu>,
+    );
+    const item = screen.getByRole("menuitemcheckbox", { name: "Semua kelas" });
+    expect(item).toHaveAttribute("aria-checked", "mixed");
+    expect(item).toHaveAttribute("data-state", "indeterminate");
+    const [check, dash] = item.querySelectorAll("svg");
+    expect(check).toHaveClass("group-data-[state=indeterminate]:hidden");
+    expect(dash).toHaveClass("hidden", "group-data-[state=indeterminate]:block");
+  });
+
   it("marks the chosen radio item", () => {
     render(<ExportMenu onExport={vi.fn<(format: string) => void>()} />);
     fireEvent.keyDown(trigger(), { key: "Enter" });

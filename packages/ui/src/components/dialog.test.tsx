@@ -39,7 +39,7 @@ function DeleteDialog() {
 }
 
 /** A dialog opened from code, with no Radix trigger. */
-function EditDialog() {
+function EditDialog({ autoFocusField = false }: { autoFocusField?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -49,6 +49,8 @@ function EditDialog() {
           <DialogHeader>
             <DialogTitle>Ubah setoran</DialogTitle>
           </DialogHeader>
+          {/* oxlint-disable-next-line jsx-a11y/no-autofocus -- the case under test: a field that takes focus first */}
+          {autoFocusField && <input aria-label="Nominal" autoFocus />}
         </DialogContent>
       </Dialog>
     </>
@@ -172,6 +174,16 @@ describe("Dialog", () => {
     const opener = screen.getByRole("button", { name: "Ubah" });
     opener.focus();
     fireEvent.click(opener);
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    await waitFor(() => expect(opener).toHaveFocus());
+  });
+
+  it("returns focus to the opener of a code-opened dialog whose field takes focus first", async () => {
+    render(<EditDialog autoFocusField />);
+    const opener = screen.getByRole("button", { name: "Ubah" });
+    opener.focus();
+    fireEvent.click(opener);
+    await waitFor(() => expect(screen.getByLabelText("Nominal")).toHaveFocus());
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     await waitFor(() => expect(opener).toHaveFocus());
   });

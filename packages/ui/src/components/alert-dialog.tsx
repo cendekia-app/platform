@@ -1,7 +1,7 @@
 import { AlertDialog as AlertDialogPrimitive } from "radix-ui";
 import type { ComponentProps } from "react";
 
-import { useFocusReturn } from "../lib/focus-return";
+import { FocusOpener, useFocusReturn } from "../lib/focus-return";
 import { cn } from "../lib/utils";
 import { DialogPositioner, dialogContentVariants, dialogOverlayVariants } from "./dialog";
 
@@ -25,6 +25,7 @@ export { DialogFooter as AlertDialogFooter } from "./dialog";
 /** The confirmation window: narrow, centred on wider screens and at the bottom on phones. */
 export function AlertDialogContent({
   className,
+  children,
   onOpenAutoFocus,
   onCloseAutoFocus,
   ...props
@@ -49,7 +50,10 @@ export function AlertDialogContent({
             if (!event.defaultPrevented) focusReturn.onCloseAutoFocus(event);
           }}
           {...props}
-        />
+        >
+          <FocusOpener focusReturn={focusReturn} />
+          {children}
+        </AlertDialogPrimitive.Content>
       </DialogPositioner>
     </AlertDialogPrimitive.Portal>
   );

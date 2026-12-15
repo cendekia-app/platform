@@ -19,8 +19,10 @@ export function Toaster({ toastOptions, ...props }: ToasterProps) {
         unstyled: true,
         ...toastOptions,
         classNames: {
+          // unstyled drops Sonner's rule that hides a collapsed card's children, so an older, longer card would show
+          // through behind the front one.
           toast:
-            "flex w-full items-start gap-3 rounded-md bg-popover p-4 text-sm text-popover-foreground shadow-pop sm:w-sm",
+            "flex w-full items-start gap-3 rounded-md bg-popover p-4 text-sm text-popover-foreground shadow-pop sm:w-sm *:transition-opacity data-[expanded=false]:data-[front=false]:*:opacity-0",
           content: "flex min-w-0 flex-1 flex-col gap-1",
           title: "font-semibold text-foreground",
           description: "text-sm text-muted-foreground",

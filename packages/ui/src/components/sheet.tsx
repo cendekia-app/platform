@@ -2,7 +2,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import type { ComponentProps } from "react";
 
-import { useFocusReturn } from "../lib/focus-return";
+import { FocusOpener, useFocusReturn } from "../lib/focus-return";
 import { cn } from "../lib/utils";
 import { DialogOverlay } from "./dialog";
 
@@ -41,6 +41,7 @@ type SheetContentProps = ComponentProps<typeof DialogPrimitive.Content> &
 /** The sheet panel. Holds a SheetHeader, a SheetBody and an optional SheetFooter; traps focus, closes on Escape. */
 export function SheetContent({
   className,
+  children,
   width,
   onOpenAutoFocus,
   onCloseAutoFocus,
@@ -67,7 +68,10 @@ export function SheetContent({
           if (!event.defaultPrevented) focusReturn.onInteractOutside();
         }}
         {...props}
-      />
+      >
+        <FocusOpener focusReturn={focusReturn} />
+        {children}
+      </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
   );
 }
