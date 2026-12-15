@@ -39,7 +39,7 @@ func rolePage(cursor string, limit int) (RolePage, error) {
 			}
 		}
 		if start < 0 {
-			return RolePage{}, huma.Error400BadRequest("Halaman daftar peran tidak dikenal, muat ulang daftarnya")
+			return RolePage{}, app.Problem(nethttp.StatusBadRequest, "Halaman daftar peran tidak dikenal, muat ulang daftarnya", nil)
 		}
 	}
 	end := min(start+limit, len(roles))
