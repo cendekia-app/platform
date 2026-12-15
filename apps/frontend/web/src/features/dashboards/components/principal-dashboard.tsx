@@ -39,9 +39,9 @@ import { SchoolStats } from "./school-stats";
 const percent = (v: number) => `${v}%`;
 
 function AttendanceTrend({ overview, className }: { overview: SchoolOverview; className: string }) {
-  const { period, daily, change } = overview.attendance;
+  const { period, daily, trendChange } = overview.attendance;
   const series = [
-    ...(change !== null
+    ...(trendChange !== null
       ? [{ key: "prior", name: m.dashboard_prior_period(), tone: "warm" as const }]
       : []),
     { key: "value", name: m.dashboard_this_period(), tone: "blue" as const },
@@ -56,7 +56,7 @@ function AttendanceTrend({ overview, className }: { overview: SchoolOverview; cl
           : m.dashboard_attendance()
       }
       figure={formatPct(meanAttendance(overview))}
-      change={change}
+      change={trendChange}
     >
       <AreaTrend
         data={daily}

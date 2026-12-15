@@ -59,7 +59,7 @@ function attendanceOf(
   data: DemoData,
   unitId: string,
   students: number,
-  trend: Pick<SchoolOverview["attendance"], "period" | "daily" | "change">,
+  trend: Pick<SchoolOverview["attendance"], "period" | "daily" | "trendChange">,
 ) {
   const absent = r.int(4) + 1;
   const sick = r.int(6) + 2;
@@ -94,7 +94,7 @@ function attendanceTrend(
     // No active term covers this day. Keep the demo snapshot without a period label or delta.
     return {
       period: null,
-      change: null,
+      trendChange: null,
       daily: Array.from({ length: 20 }, (_, i) => ({
         label: String(i + 1),
         value: share(r, 93.8, 97.4),
@@ -118,7 +118,11 @@ function attendanceTrend(
   }
 
   const delta = daily.reduce((sum, d) => (d.prior === null ? sum : sum + d.value - d.prior), 0);
-  return { period, daily, change: prior ? Math.round((delta / daily.length) * 10) / 10 : null };
+  return {
+    period,
+    daily,
+    trendChange: prior ? Math.round((delta / daily.length) * 10) / 10 : null,
+  };
 }
 
 /** The decisions waiting for the principal, each from the module that raises it. */

@@ -26,7 +26,6 @@ const CARDS: Record<StatBlock, (o: SchoolOverview) => ReactNode> = {
       title={m.dashboard_attendance()}
       value={formatPct(pct(a.today.present, a.today.total))}
       of={m.dashboard_today()}
-      change={a.change}
       facts={[
         { label: m.dashboard_sick_permit(), value: formatNumber(a.today.sick + a.today.permit) },
         { label: m.dashboard_unexcused(), value: a.today.absent },

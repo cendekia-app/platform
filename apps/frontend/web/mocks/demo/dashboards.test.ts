@@ -38,7 +38,7 @@ describe("demo school overview", () => {
       { label: "15 Des", value: dates.daily[1]?.value, prior: dates.daily[0]?.value },
     ]);
     expect(dates.daily.map((point) => point.prior)).toEqual([null, null]);
-    expect(dates.change).toBeNull();
+    expect(dates.trendChange).toBeNull();
   });
 
   it("keeps every date when a custom span crosses years and exceeds 366 days", () => {
@@ -67,7 +67,7 @@ describe("demo school overview", () => {
     const { attendance } = schoolOverviewOf(data, unit.id, gap, semester, calendar);
     expect(attendance.period).toBeNull();
     expect(attendance.daily).toHaveLength(20);
-    expect(attendance.change).toBeNull();
+    expect(attendance.trendChange).toBeNull();
 
     const year = schoolOverviewOf(data, unit.id, gap, { key: "year", compare: false }, calendar);
     expect(year.attendance.daily[0]?.label).toBe("1 Jul");

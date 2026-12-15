@@ -71,6 +71,10 @@ for (const theme of ["light", "dark"]) {
     await expect(today).toHaveCount(0);
     await expect(picker).toBeFocused();
     await expect(attendanceTicks(page)).toHaveText(["15 Des"]);
+    const todayCard = page.getByRole("link", { name: /Kehadiran murid.*hari ini/ });
+    const todayValue = await todayCard.textContent();
+    const todayDate = page.getByText("Selasa, 15 Desember 2026", { exact: true });
+    await expect(todayDate).toBeVisible();
 
     await picker.press("Space");
     const custom = page.getByRole("button", { name: "Rentang khusus", exact: true });
@@ -99,6 +103,26 @@ for (const theme of ["light", "dark"]) {
     await expect(picker).toBeFocused();
     await expect(attendanceTicks(page)).toHaveText(["10 Des", "11 Des", "12 Des"]);
     await expectNoHorizontalOverflow(page);
+
+    const trend = page.locator("section").filter({
+      has: page.getByRole("heading", { name: /^Kehadiran murid,/i }),
+    });
+    const trendDelta = trend.getByText("dari periode lalu", { exact: true });
+    await expect(trendDelta).toBeVisible();
+    await expect(todayCard).not.toContainText("dibanding periode lalu");
+    await expect(todayCard).toHaveText(todayValue ?? "", { useInnerText: false });
+    await picker.press("Enter");
+    const compare = page.getByRole("switch", { name: "Bandingkan dengan periode lalu" });
+    await compare.press("Space");
+    await expect(compare).not.toBeChecked();
+    await expect(trendDelta).toHaveCount(0);
+    await expect(todayCard).toHaveText(todayValue ?? "", { useInnerText: false });
+    await expect(todayDate).toBeVisible();
+    await compare.press("Space");
+    await expect(compare).toBeChecked();
+    await compare.press("Escape");
+    await expect(compare).toHaveCount(0);
+    await expect(picker).toBeFocused();
 
     await picker.press("Enter");
     await moveFocus(
