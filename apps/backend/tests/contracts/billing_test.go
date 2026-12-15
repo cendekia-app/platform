@@ -123,6 +123,8 @@ func TestBillingScopesAndValidation(t *testing.T) {
 		{"console", "PATCH", "billing/console/plans/" + unit, `{}`, "", http.StatusUnprocessableEntity},
 		{"console", "POST", "billing/console/tariffs", `{"feature":"sms","unitLabel":"segment","unitPrice":0,"effectiveFrom":"2027-02-01"}`, "", http.StatusUnprocessableEntity},
 		{"console", "POST", "billing/console/top-up-requests/" + unit + "/verify", `{"receivedAmount":1,"bankReference":"a;b","receivedOn":"2027-01-15"}`, "", http.StatusUnprocessableEntity},
+		{"console", "POST", "billing/console/top-up-requests/" + unit + "/verify", `{"receivedAmount":1,"bankReference":"ABC123 ","receivedOn":"2027-01-15"}`, "", http.StatusUnprocessableEntity},
+		{"console", "POST", "billing/console/top-up-requests/" + unit + "/verify", `{"receivedAmount":1,"bankReference":"ABC  123","receivedOn":"2027-01-15"}`, "", http.StatusUnprocessableEntity},
 		{"console", "POST", "billing/console/top-up-requests/" + unit + "/reject", `{"reason":"pendek"}`, "", http.StatusUnprocessableEntity},
 		{"console", "POST", "billing/console/foundations/" + foundation + "/adjustments", `{"amount":0,"reason":"Koreksi salah catat"}`, "", http.StatusUnprocessableEntity},
 		{"console", "POST", "billing/console/foundations/" + foundation + "/adjustments", `{"amount":5000,"reason":"singkat"}`, "", http.StatusUnprocessableEntity},

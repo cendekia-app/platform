@@ -267,7 +267,7 @@ func (CreateTopUpRequest) SchemaDescription() string { return "The amount the sc
 // VerifyTopUpRequest is the transfer that arrived (FR-016, FR-018).
 type VerifyTopUpRequest struct {
 	ReceivedAmount int64  `json:"receivedAmount" minimum:"1" maximum:"1000000000" doc:"Rupiah that arrived."`
-	BankReference  string `json:"bankReference" minLength:"3" maxLength:"100" pattern:"^[A-Za-z0-9 ./_-]+$" doc:"Unique across every foundation."`
+	BankReference  string `json:"bankReference" minLength:"3" maxLength:"100" pattern:"^[A-Za-z0-9./_-]+( [A-Za-z0-9./_-]+)*$" doc:"Stored upper-cased and unique across every foundation. No leading, trailing or repeated spaces."`
 	ReceivedOn     string `json:"receivedOn" format:"date" maxLength:"10" doc:"Not after today in Asia/Jakarta."`
 }
 

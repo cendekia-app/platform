@@ -25,7 +25,7 @@ test("top-up amounts stay within Rp10.000 to Rp50.000.000", () => {
   assert.equal(CreateTopUpRequestBody.safeParse({ amount: 50000001 }).success, false);
 });
 
-test("a bank reference has only plain characters", () => {
+test("a bank reference has only plain characters and single inner spaces", () => {
   const transfer = { receivedAmount: 1, receivedOn: "2027-01-15" };
   assert.equal(
     VerifyTopUpRequestBody.safeParse({ ...transfer, bankReference: "TRF 2027/01-001" }).success,
@@ -35,6 +35,9 @@ test("a bank reference has only plain characters", () => {
     VerifyTopUpRequestBody.safeParse({ ...transfer, bankReference: "a;b" }).success,
     false,
   );
+  for (const bankReference of [" ABC123", "ABC123 ", "ABC  123"]) {
+    assert.equal(VerifyTopUpRequestBody.safeParse({ ...transfer, bankReference }).success, false);
+  }
 });
 
 test("an adjustment needs a reason of 10 characters or more", () => {

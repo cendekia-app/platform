@@ -772,10 +772,10 @@ components:
       description: The transfer that arrived in Cendekia's receiving account.
       properties:
         bankReference:
-          description: Unique across every foundation.
+          description: Stored upper-cased and unique across every foundation. No leading, trailing or repeated spaces.
           maxLength: 100
           minLength: 3
-          pattern: ^[A-Za-z0-9 ./_-]+$
+          pattern: ^[A-Za-z0-9./_-]+( [A-Za-z0-9./_-]+)*$
           type: string
         receivedAmount:
           description: Rupiah that arrived.
