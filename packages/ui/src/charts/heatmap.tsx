@@ -1,9 +1,10 @@
+import { useReducedMotion } from "motion/react";
 import * as motion from "motion/react-m";
 import type { CSSProperties } from "react";
 
 import { EASE } from "../lib/motion";
 import { cn } from "../lib/utils";
-import { heatRowHeight, heatScale, type HeatmapRow } from "./heatmap-model";
+import { heatColumns, heatRowHeight, heatScale, type HeatmapRow } from "./heatmap-model";
 
 export type { HeatmapRow } from "./heatmap-model";
 
@@ -33,10 +34,9 @@ export function Heatmap({
   unit?: string;
 }) {
   const { min, max, step } = heatScale(series);
-  // Rows may differ in length (a grade with fewer classes): label the columns from the widest row and pad the rest.
-  const columns = series
-    .reduce<HeatmapRow["data"]>((w, row) => (row.data.length > w.length ? row.data : w), [])
-    .map((d) => d.x);
+  // Rows may differ in length (a grade with fewer classes): every row is laid against the same columns by period.
+  const columns = heatColumns(series);
+  const reduced = useReducedMotion();
   return (
     <figure
       className="flex min-w-0 flex-1 flex-col gap-2"
@@ -49,18 +49,20 @@ export function Heatmap({
         {series.map((row, r) => (
           <div key={row.name} className="contents">
             <span className="flex items-center pr-2 text-xs text-muted-foreground">{row.name}</span>
-            {row.data.map((d, i) => {
+            {columns.map((x, i) => {
+              const d = row.data.find((cell) => cell.x === x);
+              if (!d) return <span key={x} aria-hidden />;
               const s = step(d.y);
               return (
                 <motion.span
-                  key={d.x}
+                  key={x}
                   title={`${row.name}, ${d.x}: ${d.y}${unit}`}
                   className={cn(
                     "tabular grid min-w-0 place-items-center rounded-lg text-xs font-medium",
                     STEP_BG[s],
                     STEP_TEXT[s],
                   )}
-                  initial={{ opacity: 0, scale: 0.92 }}
+                  initial={reduced ? false : { opacity: 0, scale: 0.92 }}
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{
                     duration: 0.35,
@@ -75,9 +77,6 @@ export function Heatmap({
                 </motion.span>
               );
             })}
-            {columns.slice(row.data.length).map((c) => (
-              <span key={c} aria-hidden />
-            ))}
           </div>
         ))}
         <span />
