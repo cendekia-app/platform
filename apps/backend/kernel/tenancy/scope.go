@@ -41,7 +41,25 @@ type Resolver interface {
 type (
 	scopeKey   struct{}
 	subjectKey struct{}
+	consoleKey struct{}
+	actorKey   struct{}
 )
+
+// ActorKind distinguishes human user sessions from system jobs.
+type ActorKind string
+
+const (
+	// ActorUser is a signed-in human user.
+	ActorUser ActorKind = "user"
+	// ActorSystem is a trusted internal process such as the demo seeder.
+	ActorSystem ActorKind = "system"
+)
+
+// Actor identifies who performs an operation for audit attribution.
+type Actor struct {
+	Kind    ActorKind
+	Subject string
+}
 
 // With returns a context carrying s.
 func With(ctx context.Context, s Scope) context.Context {
@@ -64,4 +82,26 @@ func WithSubject(ctx context.Context, subject string) context.Context {
 func SubjectFrom(ctx context.Context) (string, bool) {
 	s, ok := ctx.Value(subjectKey{}).(string)
 	return s, ok && s != ""
+}
+
+// WithConsole returns a context carrying console scope for db.InConsoleBatch.
+func WithConsole(ctx context.Context) context.Context {
+	return context.WithValue(ctx, consoleKey{}, true)
+}
+
+// IsConsole reports whether ctx carries console scope.
+func IsConsole(ctx context.Context) bool {
+	v, ok := ctx.Value(consoleKey{}).(bool)
+	return ok && v
+}
+
+// WithActor returns a context carrying a for audit attribution.
+func WithActor(ctx context.Context, a Actor) context.Context {
+	return context.WithValue(ctx, actorKey{}, a)
+}
+
+// ActorFrom returns the Actor stored by WithActor.
+func ActorFrom(ctx context.Context) (Actor, bool) {
+	a, ok := ctx.Value(actorKey{}).(Actor)
+	return a, ok && a.Kind != "" && a.Subject != ""
 }
