@@ -1,7 +1,6 @@
 package contracts
 
 import (
-	"encoding/json"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -72,6 +71,7 @@ func TestPrivacyContracts(t *testing.T) {
 		{"console", "GET", "privacy/console/incidents?status=open", "privacy.incident.manage", ""},
 		{"console", "POST", "privacy/console/incidents", "privacy.incident.manage", incident},
 		{"console", "PATCH", "privacy/console/incidents/" + unit, "privacy.incident.manage", `{"status":"contained"}`},
+		{"console", "PATCH", "privacy/console/incidents/" + unit, "privacy.incident.manage", `{"publicNoticeRequired":false,"affectedSubjectCount":0}`},
 		{"console", "POST", "privacy/console/incidents/" + unit + "/notices", "privacy.incident.manage", `{"recipient":"public"}`},
 		{"console", "POST", "privacy/console/incident-notices/" + unit + "/send", "privacy.incident.manage", sent},
 	} {
@@ -80,14 +80,11 @@ func TestPrivacyContracts(t *testing.T) {
 			if tc.subject == "operator" {
 				u = unit
 			}
-			if w := call(t, closed, tc.subject, tc.method, tc.path, tc.body, u, ""); w.Code != http.StatusForbidden {
+			if w := call(t, closed, tc.subject, tc.method, tc.path, tc.body, u, ""); !isProblem(w, http.StatusForbidden) {
 				t.Fatalf("no authorizer: %d %s", w.Code, w.Body)
 			}
 			h := privacyRouter(t, func(ctx huma.Context, p string) bool { return p == tc.permission && allow(ctx, p) })
-			w := call(t, h, tc.subject, tc.method, tc.path, tc.body, u, "")
-			var problem app.ProblemDetails
-			if w.Code != http.StatusNotImplemented || !strings.HasPrefix(w.Header().Get("Content-Type"), "application/problem+json") ||
-				json.Unmarshal(w.Body.Bytes(), &problem) != nil || problem.Type != "https://cendekia.app/problems/not-implemented" {
+			if w := call(t, h, tc.subject, tc.method, tc.path, tc.body, u, ""); !notImplemented(w) {
 				t.Fatalf("expected 501 problem, got %d %s", w.Code, w.Body)
 			}
 		})
@@ -112,9 +109,11 @@ func TestPrivacyScopesAndValidation(t *testing.T) {
 		{"console", "POST", "privacy/console/incidents", strings.Replace(incident, unit, "nope", 1), "", http.StatusUnprocessableEntity},
 		{"console", "PATCH", "privacy/console/incidents/" + unit, `{}`, "", http.StatusUnprocessableEntity},
 		{"console", "PATCH", "privacy/console/incidents/" + unit, `{"status":"open"}`, "", http.StatusUnprocessableEntity},
+		{"console", "PATCH", "privacy/console/incidents/" + unit, `{"publicNoticeRequired":null}`, "", http.StatusUnprocessableEntity},
+		{"console", "PATCH", "privacy/console/incidents/" + unit, `{"status":"closed","summary":null}`, "", http.StatusUnprocessableEntity},
 		{"console", "POST", "privacy/console/foundations/" + foundation + "/consent-purposes", `{"code":"X","title":"Surel","description":"Kirim kabar sekolah."}`, "", http.StatusUnprocessableEntity},
 	} {
-		if w := call(t, h, tc.subject, tc.method, tc.path, tc.body, tc.u, ""); w.Code != tc.status {
+		if w := call(t, h, tc.subject, tc.method, tc.path, tc.body, tc.u, ""); !isProblem(w, tc.status) {
 			t.Errorf("%s %s: %d want %d: %s", tc.method, tc.path, w.Code, tc.status, w.Body)
 		}
 	}

@@ -224,13 +224,13 @@ func (IncidentCreate) TransformSchema(_ huma.Registry, s *huma.Schema) *huma.Sch
 }
 
 type IncidentUpdate struct {
-	Severity             string     `json:"severity,omitempty" enum:"critical,major,minor"`
-	Summary              string     `json:"summary,omitempty" minLength:"10" maxLength:"2000" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"`
-	ProcessorAwareAt     *time.Time `json:"processorAwareAt,omitempty" format:"date-time" maxLength:"35" doc:"Cendekia awareness of a suspected breach."`
-	ControllerAwareAt    *time.Time `json:"controllerAwareAt,omitempty" format:"date-time" maxLength:"35" doc:"Controller awareness of a personal-data protection failure."`
-	PublicNoticeRequired *bool      `json:"publicNoticeRequired,omitempty"`
-	AffectedSubjectCount *int32     `json:"affectedSubjectCount,omitempty" minimum:"0" maximum:"10000000"`
-	Status               string     `json:"status,omitempty" enum:"contained,closed"`
+	Severity             patchValue[string]    `json:"severity,omitzero" enum:"critical,major,minor"`
+	Summary              patchValue[string]    `json:"summary,omitzero" minLength:"10" maxLength:"2000" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"`
+	ProcessorAwareAt     patchValue[time.Time] `json:"processorAwareAt,omitzero" format:"date-time" maxLength:"35" doc:"Cendekia awareness of a suspected breach."`
+	ControllerAwareAt    patchValue[time.Time] `json:"controllerAwareAt,omitzero" format:"date-time" maxLength:"35" doc:"Controller awareness of a personal-data protection failure."`
+	PublicNoticeRequired patchValue[bool]      `json:"publicNoticeRequired,omitzero"`
+	AffectedSubjectCount patchValue[int32]     `json:"affectedSubjectCount,omitzero" minimum:"0" maximum:"10000000"`
+	Status               patchValue[string]    `json:"status,omitzero" enum:"contained,closed"`
 }
 
 func (IncidentUpdate) SchemaDescription() string {
