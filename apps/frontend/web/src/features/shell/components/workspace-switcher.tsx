@@ -46,34 +46,25 @@ export function WorkspaceSwitcher() {
   const unit = scope.kind === "unit" ? scope.unit : null;
   const pick = (id: string) => void switchTo(id || null);
 
+  const unitName = unit?.name ?? m.shell_all_units();
   const unitLabel = (
     <>
       <OrgTile icon={unit ? AcademicCapOutline : Squares2X2Micro} size="xs" />
-      <span className="truncate font-medium">{unit?.name ?? m.shell_all_units()}</span>
+      <span className="truncate font-medium">{unitName}</span>
     </>
   );
 
   // The overview belongs to a foundation, so without one the menu lists the units alone.
-  const short = foundation ? foundationShort(foundation) : null;
   const withOverview = !!foundation && acrossUnits;
   return (
     <nav aria-label={m.shell_workspace()} className="flex min-w-8 items-center">
-      {foundation && short && (
-        <>
-          <FoundationChip
-            name={foundation}
-            short={short}
-            switchable={acrossUnits}
-            current={atOverview}
-            onOpen={() => pick(overview)}
-          />
-          <span
-            className="hidden px-0.5 text-lg font-light text-faint-foreground sm:block lg:hidden xl:block"
-            aria-hidden
-          >
-            /
-          </span>
-        </>
+      {foundation && (
+        <FoundationCrumb
+          name={foundation}
+          switchable={acrossUnits}
+          current={atOverview}
+          onOpen={() => pick(overview)}
+        />
       )}
 
       {units.length + (withOverview ? 1 : 0) < 2 ? (
@@ -81,8 +72,8 @@ export function WorkspaceSwitcher() {
       ) : (
         <UnitMenu
           label={unitLabel}
-          unitName={unit?.name ?? m.shell_all_units()}
-          short={short}
+          unitName={unitName}
+          short={foundation ? foundationShort(foundation) : null}
           units={units}
           withOverview={withOverview}
           current={current}
@@ -90,6 +81,26 @@ export function WorkspaceSwitcher() {
         />
       )}
     </nav>
+  );
+}
+
+/** The yayasan and the slash that leads to its lembaga. */
+function FoundationCrumb(props: {
+  name: string;
+  switchable: boolean;
+  current: boolean;
+  onOpen: () => void;
+}) {
+  return (
+    <>
+      <FoundationChip {...props} short={foundationShort(props.name)} />
+      <span
+        className="hidden px-0.5 text-lg font-light text-faint-foreground sm:block lg:hidden xl:block"
+        aria-hidden
+      >
+        /
+      </span>
+    </>
   );
 }
 
