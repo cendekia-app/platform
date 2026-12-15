@@ -69,7 +69,7 @@ export function ShellSidebar({ className, collapsed = false, onNavigate }: Shell
       </div>
       <div className={cn("flex flex-col gap-2 pt-2", collapsed ? "items-center" : "px-3")}>
         {!collapsed && <PlanCard />}
-        <UserMenu collapsed={collapsed} />
+        <UserMenu collapsed={collapsed} onNavigate={onNavigate} />
       </div>
     </aside>
   );

@@ -95,6 +95,18 @@ describe("app shell", () => {
     expect(screen.queryByRole("button", { name: m.shell_see_modules() })).not.toBeInTheDocument();
   });
 
+  it("opens the person's account settings from the user menu", async () => {
+    const store = createDemoStore(bina);
+    const { router } = renderApp("/", createDemoRepositories(store));
+    const [person] = await screen.findAllByText("Hana Prameswari");
+    fireEvent.keyDown(person!.closest("button")!, { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: m.shell_account_settings() }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/my-account/profile"));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: m.nav_profile() }),
+    ).toBeInTheDocument();
+  });
+
   it("AC-007: a finance route with finance not active shows the 403 module-not-active screen and no finance entry", async () => {
     const store = createDemoStore(sdWithoutFinance);
     renderApp(`/finance/savings?unit=${unitId(store, "sd")}`, createDemoRepositories(store));
