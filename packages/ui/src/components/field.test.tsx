@@ -90,4 +90,13 @@ describe("Field", () => {
     expect(input).toHaveAttribute("id", "class-name");
     expect(input).toHaveAccessibleDescription("Contoh: 4A");
   });
+
+  it("lets an id the control brings win over the Field's own htmlFor", () => {
+    render(
+      <Field label="Nama rombel" htmlFor="field-id">
+        <Input id="control-id" />
+      </Field>,
+    );
+    expect(screen.getByLabelText("Nama rombel")).toHaveAttribute("id", "control-id");
+  });
 });

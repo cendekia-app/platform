@@ -1,7 +1,7 @@
 import { AlertDialog as AlertDialogPrimitive } from "radix-ui";
 import type { ComponentProps } from "react";
 
-import { useFocusReturn } from "../lib/focus-return";
+import { FocusOpener, useFocusReturn } from "../lib/focus-return";
 import { cn } from "../lib/utils";
 import { DialogPositioner, dialogContentVariants, dialogOverlayVariants } from "./dialog";
 
@@ -32,6 +32,7 @@ export function AlertDialogContent({
   const focusReturn = useFocusReturn();
   return (
     <AlertDialogPrimitive.Portal>
+      <FocusOpener focusReturn={focusReturn} />
       <AlertDialogPrimitive.Overlay
         data-slot="alert-dialog-overlay"
         className={dialogOverlayVariants()}
@@ -49,7 +50,7 @@ export function AlertDialogContent({
             if (!event.defaultPrevented) focusReturn.onCloseAutoFocus(event);
           }}
           {...props}
-        />
+        ></AlertDialogPrimitive.Content>
       </DialogPositioner>
     </AlertDialogPrimitive.Portal>
   );

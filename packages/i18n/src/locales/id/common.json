@@ -9,6 +9,8 @@
   "field_optional": "Opsional",
   "number_decrease": "Kurangi",
   "number_increase": "Tambah",
+  "number_between": "Isi angka {min} sampai {max}.",
+  "number_at_least": "Isi angka paling sedikit {min}.",
   "shell_skip_to_content": "Lewati ke konten utama",
   "shell_open_menu": "Buka menu",
   "shell_menu": "Menu",

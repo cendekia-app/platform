@@ -90,6 +90,25 @@ describe("navigationFor", () => {
     ]);
   });
 
+  it("keeps a teller's own custody and handover pages (spec 0005 grants them as own)", () => {
+    const teller: Access = {
+      roles: ["teller"],
+      readOnly: false,
+      permissions: [
+        { key: "finance.custody.read", relation: "own" },
+        { key: "finance.handover.create", relation: "own" },
+        { key: "finance.handover.read", relation: "own" },
+      ],
+    };
+    const nav = navigationFor(context({ access: teller }));
+    expect(routes(nav)).toEqual(
+      expect.arrayContaining(["/teller-desk/mine", "/teller-desk/handover"]),
+    );
+    expect(
+      nav.flatMap((s) => s.groups.flatMap((g) => g.items)).every((i) => i.lenses.includes("kelas")),
+    ).toBe(true);
+  });
+
   it("lists a page two sections share once, with the lenses of both", () => {
     const listed = routes(navigationFor(context()));
     expect(listed.filter((r) => r === "/savings/withdrawals")).toHaveLength(1);

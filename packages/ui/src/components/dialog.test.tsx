@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { useState } from "react";
+import { StrictMode, useState } from "react";
 import { describe, expect, it } from "vitest";
 
 import { Button } from "./button";
@@ -39,16 +39,26 @@ function DeleteDialog() {
 }
 
 /** A dialog opened from code, with no Radix trigger. */
-function EditDialog() {
+function EditDialog({
+  autoFocusField = false,
+  asChild = false,
+}: {
+  autoFocusField?: boolean;
+  asChild?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <Button onClick={() => setOpen(true)}>Ubah</Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent aria-describedby={undefined}>
-          <DialogHeader>
-            <DialogTitle>Ubah setoran</DialogTitle>
-          </DialogHeader>
+        <DialogContent aria-describedby={undefined} asChild={asChild}>
+          <section>
+            <DialogHeader>
+              <DialogTitle>Ubah setoran</DialogTitle>
+            </DialogHeader>
+            {/* oxlint-disable-next-line jsx-a11y/no-autofocus -- the case under test: a field that takes focus first */}
+            {autoFocusField && <input aria-label="Nominal" autoFocus />}
+          </section>
         </DialogContent>
       </Dialog>
     </>
@@ -173,6 +183,42 @@ describe("Dialog", () => {
     opener.focus();
     fireEvent.click(opener);
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    await waitFor(() => expect(opener).toHaveFocus());
+  });
+
+  it("returns focus to the opener of a code-opened dialog whose field takes focus first", async () => {
+    render(<EditDialog autoFocusField />);
+    const opener = screen.getByRole("button", { name: "Ubah" });
+    opener.focus();
+    fireEvent.click(opener);
+    await waitFor(() => expect(screen.getByLabelText("Nominal")).toHaveFocus());
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    await waitFor(() => expect(opener).toHaveFocus());
+  });
+
+  it("keeps the opener when StrictMode replays the content's effects after a field took focus", async () => {
+    render(
+      <StrictMode>
+        <EditDialog autoFocusField />
+      </StrictMode>,
+    );
+    const opener = screen.getByRole("button", { name: "Ubah" });
+    opener.focus();
+    fireEvent.click(opener);
+    await waitFor(() => expect(screen.getByLabelText("Nominal")).toHaveFocus());
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    await waitFor(() => expect(opener).toHaveFocus());
+  });
+
+  it("renders its own element with asChild and still returns focus to the opener", async () => {
+    render(<EditDialog autoFocusField asChild />);
+    const opener = screen.getByRole("button", { name: "Ubah" });
+    opener.focus();
+    fireEvent.click(opener);
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.tagName).toBe("SECTION");
+    await waitFor(() => expect(screen.getByLabelText("Nominal")).toHaveFocus());
+    fireEvent.keyDown(dialog, { key: "Escape" });
     await waitFor(() => expect(opener).toHaveFocus());
   });
 

@@ -162,6 +162,7 @@ typography:
     fontWeight: 500
     lineHeight: 16px
 rounded:
+  chip: 5px
   xs: 6px
   sm: 8px
   md: 12px

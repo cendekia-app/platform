@@ -17,7 +17,7 @@ export function Switch({ className, ...props }: ComponentProps<typeof SwitchPrim
       )}
       {...useFieldControl(props)}
     >
-      <SwitchPrimitive.Thumb className="size-4 rounded-full bg-primary-foreground shadow-control transition-transform data-[state=checked]:translate-x-4" />
+      <SwitchPrimitive.Thumb className="size-4 rounded-full bg-primary-foreground shadow-control transition-transform data-[state=checked]:translate-x-4 rtl:data-[state=checked]:-translate-x-4" />
     </SwitchPrimitive.Root>
   );
 }

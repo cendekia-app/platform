@@ -7,6 +7,8 @@
   "field_optional": "اختياري",
   "number_decrease": "إنقاص",
   "number_increase": "زيادة",
+  "number_between": "أدخل رقمًا من {min} إلى {max}.",
+  "number_at_least": "أدخل رقمًا لا يقل عن {min}.",
   "shell_skip_to_content": "تخطَّ إلى المحتوى الرئيسي",
   "shell_open_menu": "افتح القائمة",
   "shell_menu": "القائمة",

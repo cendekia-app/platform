@@ -333,7 +333,7 @@ export type Feature = {
    * stays hidden.
    */
   permission: PermissionResource;
-  /** The lenses the page offers, from the prototype's lens matrix (Fariz, 10 Dec 2026). */
+  /** Lenses available on this page, from the prototype's lens matrix (ST-73.10). */
   lenses: readonly Lens[];
   /** The rollout flag that hides the page until its flow is released. */
   flag?: FlagKey;
@@ -1195,7 +1195,7 @@ export const sections: readonly Section[] = [
         icon: ClockIcon,
         route: "/teller-desk/mine",
         permission: "finance.custody",
-        lenses: ["kelola"],
+        lenses: ["kelola", "kelas"],
         place: { system: "savings", group: "reports" },
       },
       {
@@ -1204,7 +1204,7 @@ export const sections: readonly Section[] = [
         icon: ArrowsLeftRightIcon,
         route: "/teller-desk/handover",
         permission: "finance.handover",
-        lenses: ["kelola"],
+        lenses: ["kelola", "kelas"],
         place: { system: "savings", group: "cash" },
       },
     ],

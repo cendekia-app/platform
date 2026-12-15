@@ -69,7 +69,7 @@ type FieldProps = Omit<ComponentProps<"div">, "children"> & {
   error?: ReactNode;
   /** Adds "Opsional" to the label; fields are required unless marked. */
   optional?: boolean;
-  /** The control's id, for forms that name controls themselves; generated when left out. */
+  /** The control's id, for forms that name controls themselves; an id on the control itself wins, else generated. */
   htmlFor?: string;
   children: ReactNode;
 };
@@ -87,7 +87,7 @@ export function Field({
 }: FieldProps) {
   const generatedId = useId();
   const [claimedId, setClaimedId] = useState<string>();
-  const controlId = htmlFor ?? claimedId ?? generatedId;
+  const controlId = claimedId ?? htmlFor ?? generatedId;
   const labelId = `${controlId}-label`;
   const hintId = hint ? `${controlId}-hint` : undefined;
   const errorId = error ? `${controlId}-error` : undefined;

@@ -36,7 +36,7 @@ export function ChoiceItem({
       className={cn(
         "flex min-h-11 w-full items-center gap-3 rounded-md bg-card px-3 py-2.5 text-left text-sm text-foreground shadow-control transition-shadow outline-none",
         "hover:bg-subtle focus-visible:shadow-focus",
-        "data-[state=checked]:bg-primary-soft data-[state=checked]:text-primary-ink data-[state=checked]:shadow-selected",
+        "data-[state=checked]:bg-primary-soft data-[state=checked]:text-primary-ink data-[state=checked]:shadow-selected data-[state=checked]:focus-visible:shadow-focus",
         "group-aria-invalid:shadow-danger-ring",
         "disabled:cursor-not-allowed disabled:bg-subtle disabled:opacity-60",
         className,
