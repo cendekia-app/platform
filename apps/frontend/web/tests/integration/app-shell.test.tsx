@@ -332,10 +332,9 @@ describe("app shell", () => {
     pickUnit("SMP Contoh", "SD Contoh");
     await waitFor(() => expect(screen.getByLabelText(m.deposit_account())).toHaveValue(account));
 
-    // The person touches the restored amount, so new defaults alone would not replace it.
-    const amount = screen.getByLabelText(m.deposit_amount());
-    fireEvent.change(amount, { target: { value: "10001" } });
-    fireEvent.change(amount, { target: { value: "10000" } });
+    // The person touches the restored amount (the field is locked while it waits, so only leaving it counts), so new
+    // defaults alone would not replace it.
+    fireEvent.blur(screen.getByLabelText(m.deposit_amount()));
 
     confirm({ id: "deposit-1", total: 10_000, count: 1 });
 

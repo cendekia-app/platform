@@ -87,7 +87,7 @@
   "shell_assistant_unknown": "لا تستطيع كيا الإجابة عن هذا السؤال بعد. جرّب أحد الأسئلة المقترحة.",
   "shell_kia": "كيا",
   "shell_assistant_message": "رسالة إلى كيا",
-  "shell_assistant_placeholder": "اطرح سؤالًا أو اطلب مهمة…",
+  "shell_assistant_placeholder": "مثال: ما الذي ينبغي أن أراجعه اليوم؟",
   "shell_send": "إرسال",
   "shell_search_pick": "اختيار",
   "shell_search_open": "فتح",

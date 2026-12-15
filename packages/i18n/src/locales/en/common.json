@@ -89,7 +89,7 @@
   "shell_assistant_unknown": "Kia cannot answer that question yet. Try one of the suggested questions.",
   "shell_kia": "Kia",
   "shell_assistant_message": "Message to Kia",
-  "shell_assistant_placeholder": "Ask a question or ask for a task…",
+  "shell_assistant_placeholder": "For example: What should I check today?",
   "shell_send": "Send",
   "shell_search_pick": "select",
   "shell_search_open": "open",
