@@ -1,19 +1,21 @@
-import { createCollectiveDeposit } from "@cendekia/api-client/finance";
 import { useMutation } from "@tanstack/react-query";
+
+import { useRepositories } from "~/providers/repositories";
 
 import type { DepositForm } from "../model/deposit";
 
+export const collectiveDepositKey = ["savings", "collective-deposit"] as const;
+
 /**
  * Collective deposit. One Idempotency-Key per form submission, so a double
- * click or a retrying connection never records the deposit twice.
+ * click or a retrying connection never records the deposit twice, and the unit
+ * it was made for, so it never lands in the unit the shell moved to meanwhile.
  */
 export function useCollectiveDeposit() {
+  const { savings } = useRepositories();
   return useMutation({
-    mutationFn: async ({ form, key }: { form: DepositForm; key: string }) => {
-      const res = await createCollectiveDeposit(form, { headers: { "Idempotency-Key": key } });
-      // apiFetch throws ApiError for any non-2xx status, so this is always 201.
-      if (res.status !== 201) throw new Error(`Unexpected status: ${res.status}`);
-      return res.data;
-    },
+    mutationKey: collectiveDepositKey,
+    mutationFn: ({ form, key, unit }: { form: DepositForm; key: string; unit: string | null }) =>
+      savings.recordCollectiveDeposit(form, key, unit),
   });
 }
