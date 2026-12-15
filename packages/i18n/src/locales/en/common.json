@@ -21,6 +21,7 @@
   "shell_units": "Institutions",
   "shell_lens": "Page lens",
   "shell_search": "Search",
+  "toolbar_search_clear": "Clear search",
   "shell_search_label": "Search pages",
   "shell_search_placeholder": "Search pages or commands…",
   "shell_search_empty": "No page matches.",
