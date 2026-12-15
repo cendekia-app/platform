@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { UnitEntitlement } from "./entitlements";
 import type { Access } from "./lenses";
-import { routeAccess } from "./route-access";
+import { isGatedRoute, routeAccess } from "./route-access";
 
 const finance = (over: Partial<UnitEntitlement> = {}): UnitEntitlement => ({
   module: "finance",
@@ -52,7 +52,35 @@ describe("routeAccess", () => {
     ],
     ["a released flow", "/teller-desk/deposit", context([finance()]), "open"],
     ["Beranda, outside the catalogue", "/", context([], nobody), "open"],
+    [
+      "a topic dashboard whose module is bought",
+      "/dashboards/savings",
+      context([finance()]),
+      "open",
+    ],
+    [
+      "a topic dashboard whose module is off",
+      "/dashboards/savings",
+      context([finance({ state: "not_active" })]),
+      "module-not-active",
+    ],
+    [
+      "a topic dashboard the unit never bought",
+      "/dashboards/library",
+      context([]),
+      "module-not-active",
+    ],
+    ["a shared Beranda page", "/tasks", context([], nobody), "open"],
   ] as const)("%s", (_, route, ctx, access) => {
     expect(routeAccess(route, ctx)).toBe(access);
+  });
+});
+
+describe("isGatedRoute", () => {
+  it("gates catalogue pages and topic dashboards, not the dashboard or shared pages", () => {
+    expect(isGatedRoute("/finance/savings")).toBe(true);
+    expect(isGatedRoute("/dashboards/savings")).toBe(true);
+    expect(isGatedRoute("/")).toBe(false);
+    expect(isGatedRoute("/tasks")).toBe(false);
   });
 });

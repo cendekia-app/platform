@@ -1,15 +1,42 @@
 import { m } from "@cendekia/i18n/messages";
-import { Dialog } from "@cendekia/ui/components/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@cendekia/ui/components/dialog";
 import { Kbd } from "@cendekia/ui/components/kbd";
 import { detectPlatform, useFormatForDisplay, useHotkey } from "@tanstack/react-hotkeys";
-import { lazy, Suspense, useState } from "react";
+import { type ComponentType, Suspense, useState } from "react";
+
+import { FeatureBoundary } from "~/components/states/feature-boundary";
+import { useRetryableLazy } from "~/components/states/use-retryable-lazy";
 
 import { searchHint } from "../model/search-shortcut";
 import { MagnifyingGlassMini } from "./heroicons";
 
-const CommandSearch = lazy(() =>
-  import("./command-search").then((module) => ({ default: module.CommandSearch })),
-);
+type SearchProps = { onDone: () => void };
+type LoadSearch = () => Promise<{ CommandSearch: ComponentType<SearchProps> }>;
+
+const loadSearch: LoadSearch = () => import("./command-search");
+
+/**
+ * The search, loaded on first open. A load that fails shows its error inside the dialog with a retry that loads it
+ * again; it never reaches the route's boundary, so the shell and what it holds, such as unconfirmed deposits, stay.
+ */
+export function SearchSlot({ load = loadSearch, ...props }: SearchProps & { load?: LoadSearch }) {
+  const [Search, retry] = useRetryableLazy(() => load().then((module) => module.CommandSearch));
+  return (
+    <FeatureBoundary
+      onRetry={retry}
+      frame={(error) => (
+        <DialogContent aria-describedby={undefined}>
+          <DialogTitle className="sr-only">{m.shell_search_label()}</DialogTitle>
+          <div className="p-5">{error}</div>
+        </DialogContent>
+      )}
+    >
+      <Suspense fallback={null}>
+        <Search {...props} />
+      </Suspense>
+    </FeatureBoundary>
+  );
+}
 
 /**
  * Search in the header: opens with the button, "/" or ⌘K / Ctrl+K, and finds the pages the person may open and the
@@ -35,11 +62,7 @@ export function CommandPalette() {
         <span className="hidden flex-1 truncate text-left sm:block">{m.shell_search()}</span>
         <Kbd className="hidden sm:inline-flex pointer-coarse:hidden">{format(hint.hotkey)}</Kbd>
       </button>
-      {open && (
-        <Suspense fallback={null}>
-          <CommandSearch onDone={() => setOpen(false)} />
-        </Suspense>
-      )}
+      {open && <SearchSlot onDone={() => setOpen(false)} />}
     </Dialog>
   );
 }
