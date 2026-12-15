@@ -16,6 +16,70 @@ type Idempotency struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+type LedgerAccount struct {
+	ID            uuid.UUID
+	UnitID        uuid.UUID
+	Kind          string
+	HolderKind    string
+	HolderID      pgtype.UUID
+	NormalSide    string
+	AllowNegative bool
+	Balance       int64
+	LastPostingID pgtype.UUID
+	Status        string
+	OpenedAt      pgtype.Timestamptz
+	ClosedAt      pgtype.Timestamptz
+}
+
+type LedgerJournal struct {
+	ID           uuid.UUID
+	UnitID       uuid.UUID
+	Source       string
+	SourceRef    uuid.UUID
+	PostedOn     pgtype.Date
+	Memo         pgtype.Text
+	RecordedBy   uuid.UUID
+	RecordedAt   pgtype.Timestamptz
+	ReversalOf   pgtype.UUID
+	Reason       pgtype.Text
+	CorrectionID pgtype.UUID
+	RequestedBy  pgtype.UUID
+	ApprovedBy   pgtype.UUID
+}
+
+type LedgerPeriod struct {
+	UnitID        uuid.UUID
+	LockedThrough pgtype.Date
+	UpdatedAt     pgtype.Timestamptz
+}
+
+type LedgerPosting struct {
+	ID           uuid.UUID
+	UnitID       uuid.UUID
+	JournalID    uuid.UUID
+	Line         int16
+	AccountID    uuid.UUID
+	Amount       int64
+	PostedOn     pgtype.Date
+	BalanceAfter int64
+	CreatedAt    pgtype.Timestamptz
+}
+
+type LedgerReconciliation struct {
+	ID              uuid.UUID
+	UnitID          uuid.UUID
+	RunID           uuid.UUID
+	StartedAt       pgtype.Timestamptz
+	FinishedAt      pgtype.Timestamptz
+	Status          string
+	JournalsChecked int32
+	AccountsChecked int32
+	PostingsChecked int32
+	DifferenceCount int32
+	FailureReason   pgtype.Text
+	Differences     []byte
+}
+
 type Outbox struct {
 	ID          uuid.UUID
 	Name        string
