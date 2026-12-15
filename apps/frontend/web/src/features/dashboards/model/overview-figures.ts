@@ -1,4 +1,4 @@
-import { formatNumber, formatRupiah } from "@cendekia/i18n";
+import { formatMonthYear, formatNumber, formatRupiah } from "@cendekia/i18n";
 
 import type { FoundationOverview, InstitutionPulse, SchoolOverview } from "./dashboard-repository";
 
@@ -108,14 +108,9 @@ export const monthName = (isoMonth: string) =>
     new Date(`${isoMonth}-01`),
   );
 
-const monthAndYear = new Intl.DateTimeFormat("id-ID", {
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
-/** "November 2026" for an ISO month. */
-export const monthYearName = (isoMonth: string) => monthAndYear.format(new Date(`${isoMonth}-01`));
+/** "November 2026" for an ISO civil month, without changing its calendar zone. */
+export const monthYearName = (isoMonth: string) =>
+  formatMonthYear(new Date(`${isoMonth}-01T00:00:00Z`), { timeZone: "UTC" });
 
 /** "19 Des" for an ISO date. */
 export const shortDate = (isoDate: string) =>
