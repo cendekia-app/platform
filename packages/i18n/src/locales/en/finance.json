@@ -1,7 +1,6 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "savings_title": "Savings",
-  "savings_description": "Record a collective deposit for a whole class at once.",
   "deposit_card_title": "Collective deposit",
   "deposit_card_description": "One class per deposit at most.",
   "deposit_account": "Student account ID",

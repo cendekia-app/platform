@@ -49,3 +49,13 @@ export function formatTime(date: Date, opts: { timeZone?: TimeZone } = {}): stri
   }).format(date);
   return `${clock} ${zoneLabel[timeZone]}`;
 }
+
+/** "2026-12-04": the calendar date in the unit's time zone, for file names and data that sort as text. */
+export function formatIsoDate(date: Date, opts: { timeZone?: TimeZone } = {}): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    timeZone: opts.timeZone ?? "Asia/Jakarta",
+  }).format(date);
+}
