@@ -261,6 +261,20 @@ func TestLedgerReconcileKeepsFirstHundred(t *testing.T) {
 		t.Fatal(err)
 	}
 	if r.DifferenceCount != 130 || len(r.Differences) != 100 || r.JournalsChecked != 130 {
-		t.Errorf("count = %d, kept = %d, journals = %d; want 130, 100, 130", r.DifferenceCount, len(r.Differences), r.JournalsChecked)
+		t.Fatalf("count = %d, kept = %d, journals = %d; want 130, 100, 130", r.DifferenceCount, len(r.Differences), r.JournalsChecked)
+	}
+	rows, err := l.owner.Query(context.Background(),
+		`SELECT id FROM finance.ledger_journal WHERE unit_id = $1 ORDER BY id LIMIT 100`, unit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := pgx.CollectRows(rows, pgx.RowTo[value.ID])
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, d := range r.Differences {
+		if d.Journal != want[i] {
+			t.Fatalf("difference %d is journal %s, want %s: the kept differences are the first 100 by journal ID", i, d.Journal, want[i])
+		}
 	}
 }
