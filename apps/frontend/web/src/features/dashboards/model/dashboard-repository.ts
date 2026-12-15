@@ -37,7 +37,8 @@ export type SchoolOverview = {
   month: string;
   attendance: {
     today: { present: number; total: number; sick: number; permit: number; absent: number };
-    change: Change;
+    /** The range's attendance change in percentage points; it does not describe today's snapshot. */
+    trendChange: Change;
     /** The period the series covers; null for an undated demo snapshot. */
     period: Period | null;
     /** Per day of the period, aligned with the previous span when available. */

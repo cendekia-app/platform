@@ -45,6 +45,8 @@ const defaultPeriod = { key: "30d", compare: true } as const;
 const pickerName = /^Periode kehadiran:/i;
 const openPicker = () => fireEvent.click(screen.getByRole("button", { name: pickerName }));
 const attendanceChart = () => screen.findByRole("list", { name: "Attendance chart points" });
+const todayAttendanceCard = () =>
+  screen.getByText(m.dashboard_attendance(), { exact: true }).closest("a")!;
 const snapshotLabel = "Ringkasan per 1 Feb 2027";
 const findDashboard = () =>
   screen.findByRole("heading", { name: m.dashboard_balance_by_institution() });
@@ -86,6 +88,10 @@ describe("Beranda period picker", () => {
     const { client } = renderApp(`/?unit=${unit}`, repos);
 
     expect(attendanceLabels(await attendanceChart())).toHaveLength(30);
+    const todayValue = todayAttendanceCard().textContent;
+    const todayDate = "Selasa, 15 Desember 2026";
+    expect(screen.getByText(todayDate, { exact: true })).toBeVisible();
+    expect(within(todayAttendanceCard()).getByText(m.dashboard_today())).toBeVisible();
     openPicker();
     fireEvent.click(screen.getByRole("button", { name: m.period_today() }));
     expect(screen.queryByRole("list", { name: "Attendance chart points" })).not.toBeInTheDocument();
@@ -114,6 +120,13 @@ describe("Beranda period picker", () => {
       expect(attendanceLabels(await attendanceChart())).toEqual(["10 Des", "11 Des", "12 Des"]),
     );
     expect(read).toHaveBeenLastCalledWith(unit, custom);
+    const trendCard = (await attendanceChart()).closest("section")!;
+    expect(within(trendCard).getByText(m.dashboard_from_prior())).toBeVisible();
+    expect(
+      within(todayAttendanceCard()).queryByText(m.dashboard_vs_prior()),
+    ).not.toBeInTheDocument();
+    expect(todayAttendanceCard().textContent).toBe(todayValue);
+    expect(screen.getByText(todayDate, { exact: true })).toBeVisible();
     for (const period of [defaultPeriod, { key: "today", compare: true }, custom]) {
       expect(client.getQueryData(["dashboards", "school", period, unit])).toBeDefined();
     }
@@ -125,6 +138,11 @@ describe("Beranda period picker", () => {
     );
     expect(read).toHaveBeenLastCalledWith(unit, { ...custom, compare: false });
     expect((await attendanceChart()).querySelector("li")).not.toHaveAttribute("data-prior");
+    expect(
+      within((await attendanceChart()).closest("section")!).queryByText(m.dashboard_from_prior()),
+    ).not.toBeInTheDocument();
+    expect(todayAttendanceCard().textContent).toBe(todayValue);
+    expect(screen.getByText(todayDate, { exact: true })).toBeVisible();
   });
 
   it("uses the dated demo semester and school year selected in the picker", async () => {
