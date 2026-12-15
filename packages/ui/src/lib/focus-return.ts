@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 const focusable = "button, a[href], input, select, textarea, [tabindex]";
 
@@ -26,12 +26,9 @@ function createFocusReturn() {
   let opener: Opener | null = null;
   let captured = false;
   let leftByOutside = false;
-  // Counts captures and releases, so a release cancels when a capture follows it in the same task.
-  let openings = 0;
 
   /** Records what had focus as the overlay opened, once per opening. */
   function capture() {
-    openings += 1;
     if (captured) return;
     captured = true;
     leftByOutside = false;
@@ -45,15 +42,10 @@ function createFocusReturn() {
         : null;
   }
 
-  /**
-   * The content unmounted: the next opening records its own opener. Waits a microtask, because StrictMode replays the
-   * effect at once, after a child's `autoFocus` has moved focus; the replay's `capture` cancels the reset.
-   */
-  function release() {
-    const opening = ++openings;
-    queueMicrotask(() => {
-      if (opening === openings) captured = false;
-    });
+  /** A new content mounted: record its opener, whatever an earlier opening left behind. */
+  function open() {
+    captured = false;
+    capture();
   }
 
   /** Radix skips this when a child took focus first (`autoFocus`), which is why `FocusOpener` captures earlier. */
@@ -92,17 +84,20 @@ function createFocusReturn() {
     target.scrollIntoView({ block: "nearest" });
   }
 
-  return { capture, release, onOpenAutoFocus, onInteractOutside, onCloseAutoFocus };
+  return { open, onOpenAutoFocus, onInteractOutside, onCloseAutoFocus };
 }
 
 /**
- * Render first inside an overlay's content: its layout effect runs before a later child's `autoFocus` moves focus, so
- * the opener is recorded even when Radix then skips `onOpenAutoFocus`.
+ * Render as the portal's first child, before the content: its layout effect runs before a child's `autoFocus` moves
+ * focus, so the opener is recorded even when Radix then skips `onOpenAutoFocus`. It records once per mount, so
+ * StrictMode's effect replay keeps the opener while a new opening, even in the same task, records its own.
  */
 export function FocusOpener({ focusReturn }: { focusReturn: ReturnType<typeof useFocusReturn> }) {
+  const opened = useRef(false);
   useLayoutEffect(() => {
-    focusReturn.capture();
-    return focusReturn.release;
+    if (opened.current) return;
+    opened.current = true;
+    focusReturn.open();
   }, [focusReturn]);
   return null;
 }

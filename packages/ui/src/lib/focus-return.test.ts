@@ -1,7 +1,8 @@
-import { renderHook } from "@testing-library/react";
+import { render, renderHook } from "@testing-library/react";
+import { createElement } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { useFocusReturn } from "./focus-return";
+import { FocusOpener, useFocusReturn } from "./focus-return";
 
 /** An opener button and a field outside the overlay, with the opener focused as the overlay opens. */
 function setUp() {
@@ -16,6 +17,23 @@ function setUp() {
 
 describe("useFocusReturn", () => {
   afterEach(() => document.body.replaceChildren());
+
+  it("records a new opener when the content remounts before any close handler ran", () => {
+    const first = document.createElement("button");
+    const second = document.createElement("button");
+    document.body.append(first, second);
+    const { result } = renderHook(() => useFocusReturn());
+    first.focus();
+    const view = render(createElement(FocusOpener, { focusReturn: result.current }));
+    view.unmount();
+    second.focus();
+    render(createElement(FocusOpener, { focusReturn: result.current }));
+    second.blur();
+    result.current.onCloseAutoFocus(
+      new Event("focusScope.autoFocusOnUnmount", { cancelable: true }),
+    );
+    expect(second).toHaveFocus();
+  });
 
   it("returns focus to the opener when the overlay closes", () => {
     const { focus, opener } = setUp();
