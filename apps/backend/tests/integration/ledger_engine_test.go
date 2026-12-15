@@ -640,14 +640,90 @@ func TestLedgerJournalRefusedOnLockedDay(t *testing.T) {
 	if err := l.lockThrough(t, unit, l.today); err != nil {
 		t.Fatal(err)
 	}
-	err := l.in(t, unit, func(ctx context.Context, tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `INSERT INTO ledger_journal (id, source, source_ref, posted_on, recorded_by)
+	var insertErr error
+	_ = l.in(t, unit, func(ctx context.Context, tx pgx.Tx) error {
+		_, insertErr = tx.Exec(ctx, `INSERT INTO ledger_journal (id, source, source_ref, posted_on, recorded_by)
 			VALUES ($1, 'finance.teller_deposit', $2, $3, $4)`, value.NewID(), value.NewID(), l.today, value.NewID())
+		return insertErr
+	})
+	// The INSERT itself must fail: a journal without postings would also fail at
+	// commit with 23514, so the combined error would not prove the day check.
+	var pg *pgconn.PgError
+	if !errors.As(insertErr, &pg) || pg.Code != "23514" {
+		t.Errorf("insert on a locked day: error = %v, want check_violation (23514)", insertErr)
+	}
+}
+
+// BR-007: while a direct writer's journal is uncommitted, locking its day waits
+// for it, so the day cannot be locked under a journal that then commits.
+func TestLedgerDayLockWaitsForOpenJournal(t *testing.T) {
+	t.Parallel()
+	l := newLedgerDB(t)
+	unit := value.NewID()
+	// The period row already exists and is unlocked, so the day lock is a plain
+	// UPDATE that only the journal trigger's FOR SHARE can make wait.
+	if err := l.in(t, unit, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `INSERT INTO ledger_period DEFAULT VALUES`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	ctx := tenancy.With(context.Background(), tenancy.Scope{Subject: "test", Unit: unit, Write: true})
+	tx, err := l.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	if err := db.ScopeTx(ctx, tx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO ledger_journal (id, source, source_ref, posted_on, recorded_by)
+		VALUES ($1, 'finance.teller_deposit', $2, $3, $4)`, value.NewID(), value.NewID(), l.today, value.NewID()); err != nil {
+		t.Fatal(err)
+	}
+	lockErr := l.in(t, unit, func(ctx context.Context, tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SET LOCAL lock_timeout = '500ms'`); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `UPDATE ledger_period SET locked_through = $1 WHERE unit_id = $2`, l.today, unit)
 		return err
 	})
 	var pg *pgconn.PgError
-	if !errors.As(err, &pg) || pg.Code != "23514" {
-		t.Errorf("insert on a locked day: error = %v, want check_violation (23514)", err)
+	if !errors.As(lockErr, &pg) || pg.Code != "55P03" {
+		t.Errorf("lock the day under an open journal: error = %v, want lock_not_available (55P03)", lockErr)
+	}
+}
+
+// FR-013: a Post whose posting calendar is canceled still hands the transaction
+// back with the caller's lock_timeout, not the shortened lock budget.
+func TestLedgerPostRestoresLockTimeoutWhenCanceled(t *testing.T) {
+	t.Parallel()
+	l := newLedgerDB(t)
+	unit := value.NewID()
+	cash, student := accounts(t, l, unit)
+	if err := l.lockThrough(t, unit, l.today); err != nil {
+		t.Fatal(err)
+	}
+	book := ledger.NewBook(l.pool, value.SystemClock{})
+	var cancel context.CancelFunc
+	book.SetNextPostingDay(func(ctx context.Context, _ value.Date) (value.Date, error) {
+		cancel()
+		return value.Date{}, ctx.Err()
+	})
+	var after string
+	_ = l.in(t, unit, func(ctx context.Context, tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SET LOCAL lock_timeout = '1234ms'`); err != nil {
+			t.Fatal(err)
+		}
+		postCtx, c := context.WithCancel(ctx)
+		cancel = c
+		if _, err := book.Post(postCtx, tx, l.deposit(cash, student, 1_000)); !errors.Is(err, context.Canceled) {
+			t.Fatalf("Post with a canceled calendar: error = %v, want context.Canceled", err)
+		}
+		return tx.QueryRow(ctx, `SELECT current_setting('lock_timeout')`).Scan(&after)
+	})
+	if after != "1234ms" {
+		t.Errorf("lock_timeout after a canceled Post = %q, want the caller's 1234ms", after)
 	}
 }
 
