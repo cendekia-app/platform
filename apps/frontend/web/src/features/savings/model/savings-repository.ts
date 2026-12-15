@@ -10,12 +10,24 @@ export type SavingsAccountOption = {
   classGroup: string;
 };
 
+export type OfflineDepositIntent = { key: string; form: Pick<DepositForm, "lines"> };
+
+export interface OfflineDepositIntents {
+  inspect(): "empty" | "queued" | "dispatching" | "blocked" | "unavailable";
+  queue(key: string, form: OfflineDepositIntent["form"]): boolean;
+  queued(): OfflineDepositIntent | null;
+  claim(): OfflineDepositIntent | null;
+  settle(key: string): boolean;
+}
+
 /**
  * The savings feature's repository port (spec 0031, BR-003): what its hooks need from a data source. The composition
  * root plugs in the API adapter, or the demo adapter in mock mode. Reads act on the active unit; a deposit names the
  * unit it was made for, so it never follows the shell to another unit while it is under way.
  */
 export interface SavingsRepository {
+  /** Optional prototype capability, offered only by an opted-in demo adapter for an explicit unit. */
+  offlineIntentsFor?(unitId: string): OfflineDepositIntents | null;
   /**
    * A unit's savings accounts (`unitId` null: the active unit), for picking one instead of typing its ID. Resolves to
    * null when the source cannot list accounts yet, which is not the same as a unit without accounts.

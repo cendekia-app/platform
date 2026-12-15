@@ -1,6 +1,8 @@
 import type { Repositories } from "~/api/repositories";
+import type { OfflineDepositIntents } from "~/features/savings/model/savings-repository";
 
 import { foundationOverviewOf, schoolOverviewOf } from "./dashboards";
+import { createDemoOfflineDepositQueue } from "./offline-deposit-queue";
 import { accountsOf, recordCollectiveDeposit } from "./savings";
 import { scenario } from "./scenario";
 import { createDemoShell } from "./shell";
@@ -11,10 +13,16 @@ import { createDemoStore, type DemoStore } from "./store";
  * unit (the X-Unit-ID API calls would send), until the shell has chosen one the tenant's first unit with Tabungan,
  * and records a deposit in the unit it names.
  */
+type DemoOfflineOptions = {
+  storage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
+  namespace: { scenario: string; actor: string };
+};
+
 export function createDemoRepositories(
   store: DemoStore,
   newId: () => string = () => crypto.randomUUID(),
   now: () => Date = () => new Date(),
+  offline?: DemoOfflineOptions,
 ): Repositories {
   const unit = (requested: string | null) => {
     const data = store.read();
@@ -28,6 +36,19 @@ export function createDemoRepositories(
       getFoundationOverview: async () => foundationOverviewOf(store.read(), now()),
     },
     savings: {
+      ...(offline && {
+        offlineIntentsFor: (unitId: string): OfflineDepositIntents | null => {
+          const data = store.read();
+          const selected = data.units.find((item) => item.id === unitId);
+          if (!selected?.modules.finance?.includes("savings")) return null;
+          return createDemoOfflineDepositQueue({
+            storage: offline.storage,
+            scope: { ...offline.namespace, unit: selected.id },
+            accounts: new Set(accountsOf(data, selected.id).map(({ id }) => id)),
+            now: () => now().valueOf(),
+          });
+        },
+      }),
       listAccounts: async (unitId) => accountsOf(store.read(), unit(unitId)),
       async recordCollectiveDeposit(form, idempotencyKey, unitId) {
         const recorded = recordCollectiveDeposit(
