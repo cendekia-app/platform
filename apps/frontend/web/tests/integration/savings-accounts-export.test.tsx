@@ -1,4 +1,5 @@
 import { m } from "@cendekia/i18n/messages";
+import { onlineManager } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -80,6 +81,57 @@ describe("savings account export availability", () => {
     expect(await screen.findByRole("cell", { name: rows[1]!.studentName })).toBeInTheDocument();
     expect(exportButton()).toBeEnabled();
     expect(record).not.toHaveBeenCalled();
+  });
+
+  it("keeps cached rows visible but not exportable until an offline refresh settles", async () => {
+    const wasOnline = onlineManager.isOnline();
+    const { promise, resolve } = Promise.withResolvers<typeof rows>();
+    const listAccounts = vi
+      .fn<SavingsRepository["listAccounts"]>()
+      .mockResolvedValueOnce(rows)
+      .mockReturnValueOnce(promise);
+    const refreshed = [{ ...rows[0]!, studentName: "Murid Setelah Penyegaran" }];
+
+    onlineManager.setOnline(true);
+    try {
+      const { id, client, record } = renderReader(listAccounts);
+      const queryKey = ["savings", "accounts", id];
+      await screen.findByRole("cell", { name: rows[0]!.studentName });
+      expect(exportButton()).toBeEnabled();
+
+      act(() => {
+        onlineManager.setOnline(false);
+        void client.refetchQueries({ queryKey });
+      });
+      expect(client.getQueryState(queryKey)).toMatchObject({
+        status: "success",
+        fetchStatus: "paused",
+      });
+      expect(listAccounts).toHaveBeenCalledExactlyOnceWith(id);
+      expect(screen.getByRole("cell", { name: rows[0]!.studentName })).toBeVisible();
+      await waitFor(() => expect(exportButton()).not.toBeInTheDocument());
+
+      act(() => onlineManager.setOnline(true));
+      await waitFor(() => expect(listAccounts).toHaveBeenCalledTimes(2));
+      expect(client.getQueryState(queryKey)).toMatchObject({
+        status: "success",
+        fetchStatus: "fetching",
+      });
+      expect(screen.getByRole("cell", { name: rows[0]!.studentName })).toBeVisible();
+      expect(exportButton()).not.toBeInTheDocument();
+
+      resolve(refreshed);
+      expect(await screen.findByRole("cell", { name: refreshed[0]!.studentName })).toBeVisible();
+      expect(client.getQueryState(queryKey)).toMatchObject({
+        status: "success",
+        fetchStatus: "idle",
+      });
+      expect(exportButton()).toBeEnabled();
+      expect(record).not.toHaveBeenCalled();
+    } finally {
+      resolve(refreshed);
+      onlineManager.setOnline(wasOnline);
+    }
   });
 
   it("blocks a cached export while refreshing and after an error, then restores it on retry", async () => {
