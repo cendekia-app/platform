@@ -24,4 +24,19 @@ describe("niceScale", () => {
     expect(scale.intervals).toBeLessThanOrEqual(6);
     expect(scale.ticks).toHaveLength(scale.intervals + 1);
   });
+
+  it("keeps the interval limit after aligning the bounds", () => {
+    const scale = niceScale([1, 13], 6);
+    expect(scale.min).toBeLessThanOrEqual(1);
+    expect(scale.max).toBeGreaterThanOrEqual(13);
+    expect(scale.intervals).toBeLessThanOrEqual(6);
+    expect(niceScale([1, 17]).intervals).toBeLessThanOrEqual(8);
+  });
+
+  it("keeps ticks distinct when the step is below six decimal places", () => {
+    const scale = niceScale([0, 1e-7], 6);
+    expect(new Set(scale.ticks).size).toBe(scale.ticks.length);
+    expect(scale.ticks[0]).toBe(0);
+    expect(scale.ticks.at(-1)).toBeGreaterThanOrEqual(1e-7);
+  });
 });
