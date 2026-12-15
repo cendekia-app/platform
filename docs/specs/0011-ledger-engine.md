@@ -759,8 +759,10 @@ construct one unit’s evidence.
    daily close holds it `FOR UPDATE` in `LockThrough`, so a posting and a close never interleave (FR-009).
 4. Check the date (FR-008, BR-007) against `locked_through` and `OpenDay`.
 5. If `(source, source_ref)` exists, compare postings and return per FR-004.
-6. `SELECT ... FROM ledger_account WHERE id = ANY($1) ORDER BY id FOR UPDATE`. Missing rows return
-   `ErrAccountNotFound`; closed rows `ErrAccountClosed`.
+6. `SELECT ... FROM ledger_account WHERE id = ANY($1) ORDER BY id FOR NO KEY UPDATE`. Missing rows return
+   `ErrAccountNotFound`; closed rows `ErrAccountClosed`. `FOR NO KEY UPDATE` covers the balance update and leaves the
+   key-share locks that foreign keys to an account take unblocked, so a row that references an account (a posting, a
+   savings account) never waits on it or deadlocks with it.
 7. Compute each account's new normal-side balance; any protected account below zero returns
    `*InsufficientBalanceError` (FR-003).
 8. Insert the journal, its postings (with `balance_after`) and update each account's `balance` and

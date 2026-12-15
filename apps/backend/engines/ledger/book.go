@@ -83,7 +83,7 @@ func (b *Book) CloseAccount(ctx context.Context, tx pgx.Tx, id AccountID) error 
 	err := tx.QueryRow(ctx, `
 		SELECT status, balance FROM ledger_account
 		WHERE unit_id = tenancy.current_unit() AND id = $1
-		FOR UPDATE`, id).Scan(&status, &balance)
+		FOR NO KEY UPDATE`, id).Scan(&status, &balance)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrAccountNotFound
 	}
@@ -230,8 +230,10 @@ func postingsOf(ctx context.Context, tx pgx.Tx, id JournalID) ([]Posting, error)
 	return ps, nil
 }
 
-// lockAccounts takes the journal's account rows FOR UPDATE in ascending ID
-// order (FR-012). Accounts of another unit are invisible and so not found.
+// lockAccounts takes the journal's account rows FOR NO KEY UPDATE in
+// ascending ID order (FR-012). That lock is enough for the balance update and,
+// unlike FOR UPDATE, does not block the key-share locks that foreign keys to
+// an account take. Accounts of another unit are invisible and so not found.
 func lockAccounts(ctx context.Context, tx pgx.Tx, ps []Posting) (map[AccountID]accountState, error) {
 	ids := make([]AccountID, len(ps))
 	for i, p := range ps {
@@ -241,7 +243,7 @@ func lockAccounts(ctx context.Context, tx pgx.Tx, ps []Posting) (map[AccountID]a
 		SELECT id, kind, status, balance FROM ledger_account
 		WHERE unit_id = tenancy.current_unit() AND id = ANY($1)
 		ORDER BY id
-		FOR UPDATE`, ids)
+		FOR NO KEY UPDATE`, ids)
 	if err != nil {
 		return nil, mapErr("lock accounts", err)
 	}
