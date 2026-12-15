@@ -9,12 +9,14 @@ import (
 	"embed"
 	"time"
 
+	"github.com/danielgtaylor/huma/v2"
 	"go.uber.org/fx"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/access/internal/adapters/http"
 	"github.com/cendekia-app/platform/apps/backend/modules/access/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/access/internal/application"
 )
@@ -29,7 +31,8 @@ const scopeTTL = time.Minute
 //go:embed migrations/*.sql
 var migrations embed.FS
 
-// Module is the access module. It provides the kernel's tenancy.Resolver.
+// Module is the access module. It provides the kernel's tenancy.Resolver and
+// documents its operations (spec 0005) as contract stubs.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform},
 	fx.Provide(
 		fx.Private,
@@ -40,6 +43,13 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform},
 	),
 	fx.Provide(func(m *application.Memberships, clock value.Clock) tenancy.Resolver {
 		return tenancy.Cached(m, scopeTTL, clock)
+	}),
+	app.ProvideRoutes(func() app.Routes {
+		return app.Routes{Module: Name, Title: "Cendekia Access API",
+			Description: "Roles, permissions and who holds them where. A member's access in a unit drives what the web app " +
+				"shows; operators and principals grant roles; principals let Cendekia support act in their unit for a limited time.",
+			Tags:      []*huma.Tag{{Name: "access", Description: "Peran, akses pengguna dan akses dukungan"}},
+			Contracts: http.RegisterContracts}
 	}),
 	app.ProvideMigrations(Name, migrations),
 )

@@ -1,0 +1,32 @@
+// Package authz declares how the kernel asks whether the caller may perform an
+// operation. The access module implements Authorizer from its role ×
+// permission matrix (spec 0005); the kernel calls it after the tenancy scope is
+// set, with the permission each operation declares in its registration
+// metadata. Authorisation is never decided from identity-provider metadata.
+package authz
+
+import (
+	"context"
+	"errors"
+)
+
+// ErrForbidden means the caller's roles in the request's scope do not hold the
+// permission. The kernel answers it with 403 forbidden before the handler runs.
+var ErrForbidden = errors.New("authz: forbidden")
+
+// Authorizer decides whether the caller in ctx holds a permission.
+//
+// On a tenant route ctx carries the caller's tenancy.Scope; on a console route
+// it carries only the subject, and the implementation checks console
+// membership. Authorize returns nil when allowed, ErrForbidden (possibly
+// wrapped) when refused, and any other error when the decision could not be
+// made, which the kernel treats as unavailable, never as allowed.
+type Authorizer interface {
+	Authorize(ctx context.Context, permission string) error
+}
+
+// Func adapts a function to Authorizer, for tests and fakes.
+type Func func(ctx context.Context, permission string) error
+
+// Authorize calls f.
+func (f Func) Authorize(ctx context.Context, permission string) error { return f(ctx, permission) }
