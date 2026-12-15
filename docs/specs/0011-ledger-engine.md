@@ -89,7 +89,8 @@ code path outside the engine writes a ledger row.
   signed change on the account's normal side and the balance after it.
 - FR-012: When two transactions post to the same account at the same time, the engine shall serialise them by row
   locks taken in ascending account ID order, so that both commit with the correct final balance or one is refused by
-  FR-003, and neither deadlocks.
+  FR-003, and neither deadlocks. A caller that posts more than one journal in a transaction, or locks an account
+  itself first, takes all its account locks before its first `Post` in one documented order (0001 Ledger lock order).
 - FR-013: If the engine cannot take its locks within 5 seconds, then it shall roll back nothing itself, return
   `ErrBusy`, and leave the caller's transaction for the caller to roll back.
 - FR-014: When the nightly `reconcile` job runs, it shall check, for every unit with ledger rows and in one consistent

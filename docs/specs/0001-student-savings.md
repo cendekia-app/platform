@@ -113,8 +113,8 @@ Accounts (EP-12)
   non-zero balance with `409 account-not-empty`, and a close while the account has `pending` deposit lines with
   `409 deposit-pending` (their credit would reach a closed account). A close locks the account row (`FOR UPDATE`)
   before it checks the balance and the pending lines; a deposit (FR-010, FR-012) locks each of its accounts' rows
-  (`FOR SHARE`, in ascending `id` order) and checks that each is `active` before it records its lines, so a close and
-  a deposit for the same account never both commit.
+  (`FOR SHARE`, in ascending `id` order) and checks that each is `active` or `frozen` (BR-005) before it records its
+  lines, so a close and a deposit for the same account never both commit.
 - FR-004: When a permitted user opens an account, the system shall show its balance from the ledger, its pending
   amount (BR-011) with its `pending` lines, and its movements newest first, each with day,
   kind, channel, staff member, signed amount, balance after and receipt number.
@@ -177,7 +177,9 @@ Crediting after the count (EP-13, F5)
 - FR-025: When a handover that holds `pending` lines closes (0012 FR-008, FR-010, FR-013), the system shall in the same
   transaction post credit journals, each debiting the unit's `deposit_clearing` and crediting at most 1,000 students
   by the sum of their lines (the corrected amount where 0012 FR-011 corrected a line; accounts in ascending `id` order,
-  one journal per 1,000, within 0011's posting limit), set those lines `credited` with the journal that credited them,
+  one journal per 1,000, within 0011's posting limit; source `finance.deposit_credit`, `source_ref` the lowest
+  `deposit_line` ID among the journal's lines, which no other journal shares and a retried close finds again), set
+  those lines `credited` with the journal that credited them,
   and publish `finance.deposit_credited` per account with the new balance, one event per 200 of the account's lines so
   every credited line is named.
 - FR-026: When a correction of a `pending` line is approved (FR-019), the system shall reverse the line's journal
@@ -1137,8 +1139,8 @@ stateDiagram-v2
     pending --> cancelled: requester (FR-021)
 ```
 
-On approval, in one transaction, first lock the custody ledger account of the line's recorder (`FOR NO KEY UPDATE`, the
-lock a handover takes first, 0012 FR-005), then lock the line (`FOR UPDATE`), refuse it under FR-020, and resolve `on` with
+On approval, in one transaction, first take the ledger locks in the order of Ledger lock order (the recorder's custody
+account first, the lock a handover takes first, 0012 FR-005), then lock the line (`FOR UPDATE`), refuse it under FR-020, and resolve `on` with
 `PostingCalendar.PostingDate(ctx, tx)`. For a `pending` line (FR-026), call `Reverse(ctx, tx, originalJournalID,
 reason, on, ledger.Approval{CorrectionID, RequestedBy, ApprovedBy})`; if `correctedAmount` is set, record a replacement
 `pending` line and `Post` its journal (source `finance.deposit_correction`, `source_ref` = the new line ID) debiting
@@ -1159,9 +1161,20 @@ is always an amount someone deposited. Teller suggestions use the student rule a
 
 Within one transaction scoped to the unit: check entitlement, `SavingsCleared`, channel policy, permission and
 relation; claim the idempotency key; for each line check the account is `active` or `frozen` and its student enrolled
-(class group of the open day for collective); `EnsureAccount(custody_cash, staff, recorder)`; `Post` one journal per line;
+(class group of the open day for collective); `EnsureAccount(custody_cash, staff, recorder)`; take the ledger locks in
+the order below; `Post` one journal per line;
 insert deposit, lines and receipts (numbers from `setting.NextNumber`); audit each line with the suggestion; publish
 `finance.deposit_created`. Feature flag `finance.teller_deposit` hides and refuses the teller channel until it is on.
+
+### Ledger lock order
+
+Every transaction that posts between a recorder's `custody_cash` and `deposit_clearing` (a deposit, a handover count
+or resolve that credits lines, a correction of a `pending` line) takes its ledger account row locks
+(`FOR NO KEY UPDATE`) before its first `Post` or `Reverse`, in one order: the recorder's `custody_cash` first, then
+every other ledger account the transaction will post to (`deposit_clearing`, the safe, the students) in ascending
+`id` order. The engine's own locks then find the rows held (0011 FR-012). A deposit and a correction from the same
+recorder wait on the custody row and never hold `deposit_clearing` against each other, and a handover that posts
+several journals never takes a student row after `deposit_clearing` that a deposit holds before it.
 
 ## Threat model
 
@@ -1505,3 +1518,6 @@ Given a recorded no-ban decision, when its review date passes or the unit change
 - 15 December 2026: a deposit is credited only after the treasurer's count (F5, decided by Fariz): lines start
   `pending` against `deposit_clearing`, FR-025 to FR-027, BR-010, BR-011, AC-032 to AC-035, ST-13.9; pending amount on
   the account and receipt; a credited line is corrected against the safe and becomes `corrected`.
+- 15 December 2026: deposits stay allowed on a `frozen` account under the close lock (FR-003, BR-005); credit
+  journals carry source `finance.deposit_credit` and the lowest line ID of each batch (FR-025); one ledger lock order
+  for deposits, handover credits and corrections (Ledger lock order).
