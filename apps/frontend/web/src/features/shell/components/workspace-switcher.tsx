@@ -131,7 +131,13 @@ function UnitMenu(props: {
           <ChevronUpDownMini className="size-3.5 shrink-0 text-faint-foreground group-hover:text-muted-foreground" />
         </button>
       </MenuTrigger>
-      <MenuContent className="w-72">
+      <MenuContent
+        className="w-72"
+        onCloseAutoFocus={(event) => {
+          // A fast fallback can focus the new Beranda before the menu finishes closing.
+          if (document.activeElement?.closest("main")) event.preventDefault();
+        }}
+      >
         <MenuLabel>{short ? m.shell_units_of({ foundation: short }) : m.shell_units()}</MenuLabel>
         <MenuRadioGroup value={current} onValueChange={onPick}>
           {withOverview && (

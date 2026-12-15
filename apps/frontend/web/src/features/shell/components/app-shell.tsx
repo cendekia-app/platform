@@ -1,6 +1,6 @@
 import { m } from "@cendekia/i18n/messages";
 import { Sheet, SheetContent, SheetTitle } from "@cendekia/ui/components/sheet";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 
 import { useConversation } from "../hooks/use-conversation";
 import { useMediaQuery } from "../hooks/use-media-query";
@@ -26,7 +26,15 @@ export function AppShell({ children }: { children: ReactNode }) {
 }
 
 function ShellFrame({ children }: { children: ReactNode }) {
-  const { sidebar, assistantOpen, setAssistantOpen } = useShell();
+  const { sidebar, assistantOpen, setAssistantOpen, focusBeranda, finishBeranda } = useShell();
+  const main = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!focusBeranda || !main.current) return;
+    const target = main.current.querySelector("h1") ?? main.current;
+    target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+    finishBeranda();
+  }, [focusBeranda, finishBeranda]);
   const wide = useMediaQuery("(min-width: 1280px)");
   // The conversation lives here, above both places the panel can sit, so crossing 1280 px keeps it.
   const conversation = useConversation();
@@ -51,6 +59,7 @@ function ShellFrame({ children }: { children: ReactNode }) {
           <div className="flex min-w-0 flex-1 bg-page shadow-panel sm:rounded-2xl">
             <main
               id={mainId}
+              ref={main}
               tabIndex={-1}
               className="relative flex min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain bg-page outline-none sm:rounded-2xl sm:[clip-path:inset(0_round_var(--radius-2xl))]"
             >
