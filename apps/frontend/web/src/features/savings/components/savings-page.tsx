@@ -26,7 +26,7 @@ export function SavingsPage({ canDeposit }: { canDeposit: boolean }) {
     <FeatureBoundary>
       <Page>
         <PageHeader
-          title={m.savings_title()}
+          title={canDeposit ? m.nav_class_deposits() : m.savings_title()}
           meta={
             accounts.isSuccess && accounts.data !== null && accounts.dataUpdatedAt
               ? [updatedAt(formatTime(new Date(accounts.dataUpdatedAt)))]
