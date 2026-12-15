@@ -7,7 +7,7 @@ const keyMismatch = new ApiError(
   422,
   "Kunci dipakai",
   undefined,
-  "https://cendekia.id/problems/idempotency-key-mismatch",
+  "https://cendekia.app/problems/idempotency-key-mismatch",
 );
 
 describe("isKnownRefusal", () => {
