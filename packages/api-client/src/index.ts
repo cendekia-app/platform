@@ -1,1 +1,1 @@
-export { ApiError, apiFetch, configureApi, type ApiContext } from "./fetcher";
+export { activeUnitId, ApiError, apiFetch, configureApi, type ApiContext } from "./fetcher";
