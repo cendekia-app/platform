@@ -1,15 +1,29 @@
 import { m } from "@cendekia/i18n/messages";
 import { MinusIcon, PlusIcon } from "@phosphor-icons/react";
-import { type ComponentProps, type FocusEvent, type KeyboardEvent, useState } from "react";
+import { type ComponentProps, type FocusEvent, type KeyboardEvent, useEffect, useRef } from "react";
 
 import { controlGroupStates } from "../lib/control-states";
+import { useMergedRefs } from "../lib/merged-refs";
+import { useNumberDraft } from "../lib/number-draft";
 import { cn } from "../lib/utils";
-import { parseWholeNumber } from "../lib/whole-number";
 import { useFieldControl } from "./field";
 
+/**
+ * `min` and `max` are the only rules a counter has, so the text constraints (`pattern`, `minLength`, `maxLength`) are
+ * left out: they would judge the typed draft while the form receives the committed count.
+ */
 type NumberInputProps = Omit<
   ComponentProps<"input">,
-  "type" | "value" | "defaultValue" | "onChange" | "min" | "max" | "step"
+  | "type"
+  | "value"
+  | "defaultValue"
+  | "onChange"
+  | "min"
+  | "max"
+  | "step"
+  | "pattern"
+  | "minLength"
+  | "maxLength"
 > & {
   value: number;
   onValueChange: (value: number) => void;
@@ -21,7 +35,8 @@ type NumberInputProps = Omit<
  * A whole-number counter for counts that move one at a time (notes in a cash drawer, copies, seats). It is a
  * spinbutton: arrow keys step by one, Home and End jump to `min` and `max`, and typing keeps only the digits. A typed
  * count is held as a draft until the field is left or Enter is pressed, then kept within the limits, so "25" can be
- * typed over "10" when the lowest count is 10. A form receives the committed count from a hidden field, never a draft.
+ * typed over "10" when the lowest count is 10. A form receives the committed count from a hidden field, never a draft;
+ * the caller's handlers run alongside the control's own and never replace them.
  */
 export function NumberInput({
   value,
@@ -35,22 +50,21 @@ export function NumberInput({
   onBlur,
   name,
   form,
+  ref,
   ...props
 }: NumberInputProps) {
-  const upper = max ?? Number.MAX_SAFE_INTEGER;
   const locked = disabled || readOnly;
-  // The digits being typed and the count they were typed over. They show in place of `value` until committed; a count
-  // the caller sets drops them for good, so they never come back when the count returns.
-  const [typed, setTyped] = useState<{ text: string; over: number } | null>(null);
-  if (typed && typed.over !== value) setTyped(null);
-  const draft = typed?.over === value ? typed.text : null;
-  const set = (n: number) => {
-    setTyped(null);
-    if (!locked) onValueChange(Math.min(upper, Math.max(min, n)));
-  };
-  const commit = () => {
-    if (draft !== null) set(parseWholeNumber(draft) ?? value);
-  };
+  const { draft, set, type, commit, upper, message } = useNumberDraft({
+    value,
+    onValueChange,
+    min,
+    max,
+    locked: Boolean(locked),
+  });
+  // A draft outside the limits makes the visible input invalid, so a validating submit stops on what is shown instead
+  // of sending the committed count; the message clears once the draft fits or is committed.
+  const input = useRef<HTMLInputElement | null>(null);
+  useEffect(() => input.current?.setCustomValidity(message), [message]);
   const keys: Record<string, () => void> = {
     ArrowUp: () => set(value + 1),
     ArrowDown: () => set(value - 1),
@@ -89,6 +103,8 @@ export function NumberInput({
           <MinusIcon className="size-4" aria-hidden />
         </button>
         <input
+          {...useFieldControl(props)}
+          ref={useMergedRefs(input, ref)}
           role="spinbutton"
           inputMode="numeric"
           autoComplete="off"
@@ -100,21 +116,13 @@ export function NumberInput({
           disabled={disabled}
           readOnly={readOnly}
           form={form}
-          onChange={(e) => {
-            const digits = e.target.value.replace(/\D/g, "");
-            const n = parseWholeNumber(digits);
-            // A count already within the limits counts at once; any other waits for the commit.
-            const counts = n !== null && n >= min && n <= upper && digits !== "";
-            setTyped({ text: digits, over: counts ? n : value });
-            if (counts) onValueChange(n);
-          }}
+          onChange={(e) => type(e.target.value)}
           onKeyDown={handleKeyDown}
           onBlur={(e: FocusEvent<HTMLInputElement>) => {
             commit();
             onBlur?.(e);
           }}
           className="h-full w-12 min-w-0 bg-transparent text-center font-medium outline-none disabled:cursor-not-allowed"
-          {...useFieldControl(props)}
         />
         <button
           type="button"

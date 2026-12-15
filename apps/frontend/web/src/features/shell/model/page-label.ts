@@ -1,3 +1,4 @@
+import { accountPageLabel } from "./account-navigation";
 import { findFeature } from "./catalogue";
 import { homePageLabel } from "./home-navigation";
 
@@ -10,11 +11,12 @@ export function routeOfPath(pathname: string): string {
 }
 
 /**
- * The name of a page the menu lists, whether or not it is built yet: a catalogue page or a Beranda page. Undefined for
+ * The name of a page the menu lists, whether or not it is built yet: a catalogue page, a Beranda page or an account
+ * page. Undefined for
  * any other address, which is not found.
  */
 export function pageLabel(route: string): (() => string) | undefined {
-  return findFeature(route)?.feature.label ?? homePageLabel(route);
+  return findFeature(route)?.feature.label ?? homePageLabel(route) ?? accountPageLabel(route);
 }
 
 /** True when the menu lists the page at `pathname`, so the address opens rather than being not found. */

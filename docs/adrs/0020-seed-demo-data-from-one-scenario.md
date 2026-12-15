@@ -12,8 +12,8 @@ and a school with no foundation and no Tabungan (SMP Harapan Mandiri). The web p
 constants spread over many mock files, each deriving names, NIS and rombel in its own way, so a change to one tenant
 meant edits in several places and the data could disagree with itself. Screens are now being ported into the web app,
 most of them before their API exists, and a backend seeder (`pnpm db:seed`, ST-73.9) will fill development and
-staging databases with the same tenants. Fariz decided against static fixtures in favour of a seed system; spec 0031
-(FR-010, FR-011, BR-001 to BR-004) states the requirements.
+staging databases with the same tenants. The seed system replaces static fixtures. Spec 0031 (FR-010, FR-011,
+BR-001 to BR-004) states the requirements.
 
 ## Decision
 

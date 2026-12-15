@@ -1,7 +1,8 @@
 import { formatNumber } from "@cendekia/i18n";
-import { type ComponentProps, useCallback, useLayoutEffect, useReducer, useRef } from "react";
+import { type ComponentProps, useLayoutEffect, useReducer, useRef } from "react";
 
 import { controlGroupStates } from "../lib/control-states";
+import { useMergedRefs } from "../lib/merged-refs";
 import { cn } from "../lib/utils";
 import { caretAfterDigits, editDigits, parseWholeNumber } from "../lib/whole-number";
 import { useFieldControl } from "./field";
@@ -33,23 +34,17 @@ export function RupiahInput({ value, onValueChange, className, ref, ...props }: 
     input.setSelectionRange(at, at);
   });
 
-  const setRefs = useCallback(
-    (node: HTMLInputElement | null) => {
-      inputRef.current = node;
-      if (typeof ref === "function") return ref(node);
-      if (ref) ref.current = node;
-    },
-    [ref],
-  );
-
   return (
     <div
       data-slot="rupiah-input"
       className={cn("flex h-9 items-center gap-1.5 px-3", controlGroupStates, className)}
     >
       <span className="shrink-0 text-faint-foreground select-none">Rp</span>
+      {/* The caller's props come first, so the digit parsing below can never be replaced. */}
       <input
-        ref={setRefs}
+        {...useFieldControl(props)}
+        ref={useMergedRefs(inputRef, ref)}
+        type="text"
         inputMode="numeric"
         autoComplete="off"
         placeholder="0"
@@ -71,7 +66,6 @@ export function RupiahInput({ value, onValueChange, className, ref, ...props }: 
           rerender();
         }}
         className="h-full min-w-0 flex-1 bg-transparent font-medium outline-none placeholder:text-faint-foreground disabled:cursor-not-allowed"
-        {...useFieldControl(props)}
       />
     </div>
   );

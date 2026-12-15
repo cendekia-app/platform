@@ -113,13 +113,13 @@ import {
   UserPlusIcon,
   UsersIcon,
   UsersThreeIcon,
-  VaultIcon,
   VideoCameraIcon,
   WarningCircleIcon,
   WrenchIcon,
   type Icon,
 } from "@phosphor-icons/react";
 
+import { WalletRailIcon } from "../components/heroicons";
 import type { ModuleRef } from "./entitlements";
 import type { FlagKey } from "./flags";
 
@@ -215,7 +215,13 @@ export const systems: readonly System[] = [
     zone: "modules",
   },
   { key: "finance", label: m.nav_finance, short: m.nav_finance, icon: MoneyIcon, zone: "modules" },
-  { key: "savings", label: m.nav_savings, short: m.nav_savings, icon: VaultIcon, zone: "modules" },
+  {
+    key: "savings",
+    label: m.nav_savings,
+    short: m.nav_savings,
+    icon: WalletRailIcon,
+    zone: "modules",
+  },
   {
     key: "business",
     label: m.nav_school_business,
@@ -327,7 +333,7 @@ export type Feature = {
    * stays hidden.
    */
   permission: PermissionResource;
-  /** The lenses the page offers, from the prototype's lens matrix (Fariz, 10 Dec 2026). */
+  /** Lenses available on this page, from the prototype's lens matrix (ST-73.10). */
   lenses: readonly Lens[];
   /** The rollout flag that hides the page until its flow is released. */
   flag?: FlagKey;
@@ -1189,7 +1195,7 @@ export const sections: readonly Section[] = [
         icon: ClockIcon,
         route: "/teller-desk/mine",
         permission: "finance.custody",
-        lenses: ["kelola"],
+        lenses: ["kelola", "kelas"],
         place: { system: "savings", group: "reports" },
       },
       {
@@ -1198,7 +1204,7 @@ export const sections: readonly Section[] = [
         icon: ArrowsLeftRightIcon,
         route: "/teller-desk/handover",
         permission: "finance.handover",
-        lenses: ["kelola"],
+        lenses: ["kelola", "kelas"],
         place: { system: "savings", group: "cash" },
       },
     ],

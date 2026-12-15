@@ -4,7 +4,7 @@ import type { ComponentProps } from "react";
 import { cn } from "../lib/utils";
 
 const progressVariants = cva(
-  "block w-full appearance-none overflow-hidden rounded-full border-0 bg-muted [&::-moz-progress-bar]:rounded-full [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:transition-[width] [&::-webkit-progress-value]:duration-300 [&::-webkit-progress-value]:ease-out-quint",
+  "block w-full appearance-none overflow-hidden rounded-full border-0 bg-muted indeterminate:bg-[repeating-linear-gradient(-45deg,var(--color-primary)_0_4px,var(--color-muted)_4px_8px)] [&::-moz-progress-bar]:rounded-full indeterminate:[&::-moz-progress-bar]:bg-transparent [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:transition-[width] [&::-webkit-progress-value]:duration-300 [&::-webkit-progress-value]:ease-out-quint motion-reduce:[&::-webkit-progress-value]:transition-none",
   {
     variants: {
       tone: {

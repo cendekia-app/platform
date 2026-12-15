@@ -22,7 +22,7 @@ describe("shellApi", () => {
   it("opens only the pages the app had before the shell, and leaves the rest to the real context", async () => {
     const context = await shellApi.getContext(null);
     const pages = navigationFor(context).flatMap((s) =>
-      s.groups.flatMap((g) => g.items.map((i) => i.route)),
+      s.groups.filter((g) => g.id !== "my-account").flatMap((g) => g.items.map((i) => i.route)),
     );
     expect(pages).toEqual(["/finance/savings"]);
     expect(routeAccess("/finance/savings", context)).toBe("open");

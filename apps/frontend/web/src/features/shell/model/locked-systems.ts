@@ -5,7 +5,7 @@ import type { NavSystem } from "./navigation";
 /** Why a system sits in the rail without opening: the unit has not bought any of its modules, or the person's roles open none of its pages. */
 export type LockReason = "unbought" | "role";
 
-/** A rail entry that stays visible with a lock, so people see the whole platform (Fariz, 9 Dec 2026). */
+/** A locked rail entry remains visible so people can see that the destination exists. */
 export type LockedSystem = {
   key: SystemKey;
   reason: LockReason;
