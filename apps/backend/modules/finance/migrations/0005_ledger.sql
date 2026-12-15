@@ -133,7 +133,7 @@ CREATE TRIGGER ledger_reconciliation_append_only BEFORE UPDATE OR DELETE ON ledg
 CREATE TRIGGER ledger_reconciliation_no_truncate BEFORE TRUNCATE ON ledger_reconciliation
     FOR EACH STATEMENT EXECUTE FUNCTION ledger_refuse_change();
 
--- A lock only moves forward, and a unit's lock row is never removed.
+-- A lock only moves forward, never past today's horizon, and a unit's lock row is never removed.
 -- +goose StatementBegin
 CREATE FUNCTION ledger_period_forward_only() RETURNS trigger
     LANGUAGE plpgsql
@@ -142,14 +142,21 @@ BEGIN
     IF TG_OP = 'DELETE' THEN
         RAISE EXCEPTION 'a ledger period cannot be deleted' USING ERRCODE = 'insufficient_privilege';
     END IF;
-    IF OLD.locked_through IS NOT NULL AND (NEW.locked_through IS NULL OR NEW.locked_through < OLD.locked_through) THEN
+    IF TG_OP = 'UPDATE' AND OLD.locked_through IS NOT NULL
+        AND (NEW.locked_through IS NULL OR NEW.locked_through < OLD.locked_through) THEN
         RAISE EXCEPTION 'a ledger lock cannot move back' USING ERRCODE = 'check_violation';
+    END IF;
+    -- The close locks past days only. The horizon leaves a year for clock skew and dated fixtures, and keeps a
+    -- representable posting day after any lock, so a lock can never leave the unit with no day to post on.
+    IF NEW.locked_through > LEAST(DATE '9999-12-30',
+            (statement_timestamp() AT TIME ZONE 'Asia/Jakarta')::date + 366) THEN
+        RAISE EXCEPTION 'a ledger lock cannot pass today' USING ERRCODE = 'check_violation';
     END IF;
     RETURN NEW;
 END
 $$;
 -- +goose StatementEnd
-CREATE TRIGGER ledger_period_forward BEFORE UPDATE OR DELETE ON ledger_period
+CREATE TRIGGER ledger_period_forward BEFORE INSERT OR UPDATE OR DELETE ON ledger_period
     FOR EACH ROW EXECUTE FUNCTION ledger_period_forward_only();
 CREATE TRIGGER ledger_period_no_truncate BEFORE TRUNCATE ON ledger_period
     FOR EACH STATEMENT EXECUTE FUNCTION ledger_refuse_change();
@@ -183,19 +190,24 @@ CREATE CONSTRAINT TRIGGER ledger_journal_balanced AFTER INSERT ON ledger_posting
 CREATE CONSTRAINT TRIGGER ledger_journal_has_postings AFTER INSERT ON ledger_journal
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION ledger_check_journal_balanced();
 
--- Applied at commit: each posting's balance_after is its predecessor's plus its change, and the account carries it,
--- either as its latest posting (last_posting_id and balance) or through a later posting that follows it. So a journal
--- cannot commit without moving the balances it records, whoever wrote it.
+-- Applied at commit: each posting's balance_after is its predecessor's plus its change, and the chain of postings
+-- that follow it ends at the account's recorded tip (last_posting_id and balance). A cycle or a chain that stops short
+-- of the tip is refused, so a journal cannot commit without moving the balances it records, whoever wrote it.
 -- +goose StatementBegin
 CREATE FUNCTION ledger_check_posting_applied() RETURNS trigger
     LANGUAGE plpgsql
     SET search_path = finance, pg_temp
     AS $$
 DECLARE
-    side     text;
-    last_id  uuid;
-    balance  bigint;
-    previous bigint := 0;
+    side      text;
+    last_id   uuid;
+    balance   bigint;
+    previous  bigint := 0;
+    cur       uuid := NEW.id;
+    cur_after bigint := NEW.balance_after;
+    next_id   uuid;
+    next_aft  bigint;
+    seen      uuid[] := ARRAY[NEW.id];
 BEGIN
     SELECT a.normal_side, a.last_posting_id, a.balance INTO side, last_id, balance
     FROM finance.ledger_account a WHERE a.id = NEW.account_id;
@@ -207,9 +219,18 @@ BEGIN
     ELSE
         previous := previous + NEW.amount;
     END IF;
-    IF NEW.balance_after <> previous
-        OR NOT ((last_id = NEW.id AND balance = NEW.balance_after)
-            OR EXISTS (SELECT 1 FROM finance.ledger_posting n WHERE n.prev_posting_id = NEW.id)) THEN
+    LOOP
+        SELECT n.id, n.balance_after INTO next_id, next_aft
+        FROM finance.ledger_posting n WHERE n.prev_posting_id = cur;
+        EXIT WHEN NOT FOUND;
+        IF next_id = ANY (seen) THEN
+            RAISE EXCEPTION 'ledger posting % is in a cycle', NEW.id USING ERRCODE = 'check_violation';
+        END IF;
+        seen := seen || next_id;
+        cur := next_id;
+        cur_after := next_aft;
+    END LOOP;
+    IF NEW.balance_after <> previous OR last_id IS DISTINCT FROM cur OR balance IS DISTINCT FROM cur_after THEN
         RAISE EXCEPTION 'ledger posting % is not applied to its account', NEW.id USING ERRCODE = 'check_violation';
     END IF;
     RETURN NULL;
@@ -218,6 +239,35 @@ $$;
 -- +goose StatementEnd
 CREATE CONSTRAINT TRIGGER ledger_posting_applied AFTER INSERT ON ledger_posting
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION ledger_check_posting_applied();
+
+-- An account's balance moves only with its postings: at commit, the account's tip is a posting of its own with no
+-- later posting, and its balance is that posting's balance_after (0 with no posting). The row is read again at
+-- commit, so several updates in one transaction are checked once against the final state.
+-- +goose StatementBegin
+CREATE FUNCTION ledger_check_account_applied() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path = finance, pg_temp
+    AS $$
+DECLARE
+    tip     uuid;
+    balance bigint;
+BEGIN
+    SELECT a.last_posting_id, a.balance INTO tip, balance FROM finance.ledger_account a WHERE a.id = NEW.id;
+    IF tip IS NULL THEN
+        IF balance <> 0 OR EXISTS (SELECT 1 FROM finance.ledger_posting p WHERE p.account_id = NEW.id) THEN
+            RAISE EXCEPTION 'ledger account % balance does not match its postings', NEW.id USING ERRCODE = 'check_violation';
+        END IF;
+    ELSIF NOT EXISTS (SELECT 1 FROM finance.ledger_posting p
+            WHERE p.id = tip AND p.account_id = NEW.id AND p.balance_after = balance)
+        OR EXISTS (SELECT 1 FROM finance.ledger_posting n WHERE n.prev_posting_id = tip) THEN
+        RAISE EXCEPTION 'ledger account % balance does not match its postings', NEW.id USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END
+$$;
+-- +goose StatementEnd
+CREATE CONSTRAINT TRIGGER ledger_account_applied AFTER INSERT OR UPDATE OF balance, last_posting_id ON ledger_account
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION ledger_check_account_applied();
 
 -- A committed journal is final: a later transaction cannot add postings to it, even balanced ones (BR-001).
 -- +goose StatementBegin
@@ -305,6 +355,7 @@ DROP TABLE ledger_posting;
 DROP TABLE ledger_journal;
 DROP TABLE ledger_period;
 DROP TABLE ledger_account;
+DROP FUNCTION ledger_check_account_applied();
 DROP FUNCTION ledger_check_posting_applied();
 DROP FUNCTION ledger_check_journal_open();
 DROP FUNCTION ledger_check_journal_day();
