@@ -118,8 +118,9 @@ func humaConfig(title, serverURL string) huma.Config {
 			Description: "Clerk session token, a JWT verified against Clerk's JWKS following RFC8725.",
 		},
 	}
-	// IDs are UUIDs on the wire; without the alias they would be byte arrays.
+	// IDs are UUIDs and Dates are YYYY-MM-DD strings on the wire.
 	cfg.Components.Schemas.RegisterTypeAlias(reflect.TypeFor[uuid.UUID](), reflect.TypeFor[string]())
+	cfg.Components.Schemas.RegisterTypeAlias(reflect.TypeFor[value.Date](), reflect.TypeFor[string]())
 	return cfg
 }
 
