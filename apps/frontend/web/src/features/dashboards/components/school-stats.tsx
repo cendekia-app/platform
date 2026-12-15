@@ -44,7 +44,7 @@ const CARDS: Record<StatBlock, (o: SchoolOverview) => ReactNode> = {
       facts={[
         {
           label: m.dashboard_paid_off(),
-          value: m.dashboard_guardians({ count: o.billing.paidCount }),
+          value: m.dashboard_pupils({ count: o.billing.paidCount }),
         },
         { label: m.dashboard_overdue_60(), money: o.billing.overdue60 },
       ]}

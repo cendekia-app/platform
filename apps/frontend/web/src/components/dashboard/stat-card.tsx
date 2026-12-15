@@ -32,16 +32,17 @@ function Facts({ facts }: { facts: Fact[] }) {
   return (
     <span
       className={cn(
-        "mx-2 mt-auto mb-2 hidden rounded-xl bg-subtle text-sm @3xs:grid",
-        facts.length > 1 ? "grid-cols-2" : "grid-cols-1",
+        // A narrow card (two to a phone row) stacks the facts; a wider one sets them side by side.
+        "mx-2 mt-auto mb-2 grid grid-cols-1 rounded-xl bg-subtle text-xs @3xs:text-sm",
+        facts.length > 1 && "@3xs:grid-cols-2",
       )}
     >
       {facts.map((f, i) => (
         <span
           key={f.label}
           className={cn(
-            "flex min-w-0 flex-col gap-0.5 px-3 py-2",
-            i > 0 && "border-l border-border",
+            "flex min-w-0 flex-col gap-0.5 px-2.5 py-1.5 @3xs:px-3 @3xs:py-2",
+            i > 0 && "border-t border-border @3xs:border-t-0 @3xs:border-l",
           )}
         >
           <span className="truncate text-xs text-muted-foreground">{f.label}</span>
@@ -56,7 +57,7 @@ function Facts({ facts }: { facts: Fact[] }) {
 
 function Footer({ note, linked }: { note: string | undefined; linked: boolean }) {
   return (
-    <span className="mt-auto hidden min-h-11 items-center gap-2 border-t border-border/70 px-5 py-2.5 text-sm @3xs:flex">
+    <span className="mt-auto flex min-h-9 items-center gap-2 border-t border-border/70 px-4 py-2 text-xs @3xs:min-h-11 @3xs:px-5 @3xs:py-2.5 @3xs:text-sm">
       <span className="min-w-0 flex-1 truncate text-muted-foreground">{note}</span>
       {linked && (
         <ArrowRightIcon
@@ -108,11 +109,13 @@ export function StatCard({
             <Glyph aria-hidden className="size-4 @3xs:size-5" />
           </span>
           {hasChange && (
-            <span className="hidden flex-col items-end gap-1 @3xs:flex">
+            <span className="flex flex-col items-end gap-1">
               <TrendPill value={change} good={good} />
               {/* The footer names the baseline; with facts in its place, the pill names it. */}
               {facts && (
-                <span className="text-xs text-faint-foreground">{m.dashboard_vs_prior()}</span>
+                <span className="hidden text-xs text-faint-foreground @3xs:inline">
+                  {m.dashboard_vs_prior()}
+                </span>
               )}
             </span>
           )}

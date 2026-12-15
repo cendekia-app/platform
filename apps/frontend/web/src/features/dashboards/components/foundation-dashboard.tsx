@@ -172,7 +172,6 @@ function Institutions({ overview: o }: { overview: FoundationOverview }) {
         className="@5xl:col-span-4"
         icon={ChartBarSquareIcon}
         title={m.dashboard_report_cards_ready()}
-        word={m.dashboard_semester_odd()}
       >
         <MeterList
           rows={o.institutions.map((i) => ({
