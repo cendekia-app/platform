@@ -34,6 +34,14 @@ describe("Checkbox", () => {
     expect(box).not.toBeChecked();
   });
 
+  it("gives the 16 px box a 44 px hit area", () => {
+    render(<Checkbox aria-label="Setuju" />);
+    expect(screen.getByRole("checkbox", { name: "Setuju" })).toHaveClass(
+      "size-4",
+      "after:-inset-3.5",
+    );
+  });
+
   it("reports a partly picked group as mixed", () => {
     render(<Checkbox aria-label="Pilih semua" checked="indeterminate" />);
     expect(screen.getByRole("checkbox", { name: "Pilih semua" })).toHaveAttribute(
