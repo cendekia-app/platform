@@ -1,6 +1,7 @@
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Tooltip } from "@cendekia/ui/components/tooltip";
+import { cn } from "@cendekia/ui/lib/utils";
 import { useFormatForDisplay } from "@tanstack/react-hotkeys";
 
 import { useShell } from "../hooks/use-shell";
@@ -34,16 +35,23 @@ function SidebarIcon() {
  * search, the theme, the bell and the assistant on the right. No page name. The right side never shrinks; on a
  * narrow phone the workspace and the lens give way, each down to its tile or a clipped label.
  * Wrap below the densest phone row's width: 19.625rem for pads, gaps and controls (including the lens),
- * plus the assistant's 2px border. 19.75rem includes that border at standard and enlarged root sizes.
+ * plus the assistant's 2px border. When a unit is active, allow wrapping earlier so the current
+ * unit and optional lens can use their natural widths before the utility controls move to a new row.
  */
 export function SiteHeader() {
-  const { sidebar, theme, setAssistantOpen } = useShell();
+  const { scope, sidebar, theme, setAssistantOpen } = useShell();
   const format = useFormatForDisplay();
   const fold = sidebar.collapsed ? m.shell_expand_sidebar() : m.shell_collapse_sidebar();
   const dark = theme.theme === "dark";
   return (
     <div className="@container/header min-w-0 shrink-0">
-      <header className="flex h-header items-center gap-1 px-3 sm:gap-2 sm:pr-4 lg:pl-2 @max-[19.75rem]/header:h-auto @max-[19.75rem]/header:min-h-header @max-[19.75rem]/header:flex-wrap @max-[19.75rem]/header:py-1 @max-[19.75rem]/header:[&>nav]:basis-1/2">
+      <header
+        className={cn(
+          "flex h-header items-center gap-1 px-3 sm:gap-2 sm:pr-4 lg:pl-2 @max-[19.75rem]/header:h-auto @max-[19.75rem]/header:min-h-header @max-[19.75rem]/header:flex-wrap @max-[19.75rem]/header:py-1 @max-[19.75rem]/header:[&>nav]:basis-1/2",
+          scope?.kind === "unit" &&
+            "@max-[27rem]/header:h-auto @max-[27rem]/header:min-h-header @max-[27rem]/header:flex-wrap @max-[27rem]/header:py-1",
+        )}
+      >
         <MobileNav />
         <Tooltip content={fold} shortcut={format("Mod+B")} side="bottom">
           <Button
