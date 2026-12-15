@@ -5,7 +5,9 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -147,6 +149,7 @@ func subjectFor(c accessCall) string {
 func TestAccessContractsReturn501Problem(t *testing.T) {
 	t.Parallel()
 	closed := accessRouter(t, nil)
+	doc := accessDoc(t)
 	for _, c := range accessCalls {
 		t.Run(c.op, func(t *testing.T) {
 			t.Parallel()
@@ -164,9 +167,11 @@ func TestAccessContractsReturn501Problem(t *testing.T) {
 				!strings.HasPrefix(w.Header().Get("Content-Type"), "application/problem+json") ||
 				json.Unmarshal(w.Body.Bytes(), &problem) != nil ||
 				problem.Status != http.StatusNotImplemented ||
-				problem.Type != "https://cendekia.app/problems/not-implemented" {
+				problem.Type != "https://cendekia.app/problems/not-implemented" ||
+				problem.Title != "Fitur ini belum tersedia" {
 				t.Fatalf("expected 501 RFC 9457 problem, got %d %v %s", w.Code, w.Header(), w.Body.String())
 			}
+			validateResponse(t, doc, c.op, w)
 			if len(asked) != 1 || asked[0] != c.permission {
 				t.Fatalf("authorizer asked %v, want exactly [%s]", asked, c.permission)
 			}
@@ -176,30 +181,9 @@ func TestAccessContractsReturn501Problem(t *testing.T) {
 
 func TestAccessContractsDeclareEveryOperation(t *testing.T) {
 	t.Parallel()
-	var routes app.RoutesIn
-	a := fx.New(fx.NopLogger,
-		fx.Supply(config.Config{DatabaseURL: "postgres://unused:unused@127.0.0.1:1/unused", DBMaxConns: 1}),
-		fx.Provide(func() value.Clock { return value.SystemClock{} }),
-		access.Module, fx.Populate(&routes))
-	if err := a.Err(); err != nil {
-		t.Fatal(err)
-	}
 	got := map[string]string{}
-	for _, r := range routes.All {
-		if r.Module != access.Name || r.Contracts == nil {
-			continue
-		}
-		cfg := huma.DefaultConfig("t", "0")
-		cfg.OpenAPIPath, cfg.DocsPath, cfg.SchemasPath = "", "", ""
-		doc := humago.New(http.NewServeMux(), cfg)
-		r.Contracts(app.Contracts{Global: doc, Unit: doc})
-		for _, item := range doc.OpenAPI().Paths {
-			for _, op := range []*huma.Operation{item.Get, item.Post, item.Patch} {
-				if op != nil {
-					got[op.OperationID], _ = op.Metadata["permission"].(string)
-				}
-			}
-		}
+	for id, op := range accessOperations(accessDoc(t)) {
+		got[id], _ = op.Metadata["permission"].(string)
 	}
 	if len(got) != len(accessCalls) {
 		t.Fatalf("access registers %d operations, the spec lists %d: %v", len(got), len(accessCalls), got)
@@ -208,6 +192,69 @@ func TestAccessContractsDeclareEveryOperation(t *testing.T) {
 		if got[c.op] != c.permission {
 			t.Errorf("%s declares permission %q, want %q", c.op, got[c.op], c.permission)
 		}
+	}
+}
+
+// accessDoc registers the access module's operations on a bare API, so the
+// test can read the contract the module declares.
+func accessDoc(t *testing.T) huma.API {
+	t.Helper()
+	var routes app.RoutesIn
+	a := fx.New(fx.NopLogger,
+		fx.Supply(config.Config{DatabaseURL: "postgres://unused:unused@127.0.0.1:1/unused", DBMaxConns: 1}),
+		fx.Provide(func() value.Clock { return value.SystemClock{} }),
+		access.Module, fx.Populate(&routes))
+	if err := a.Err(); err != nil {
+		t.Fatal(err)
+	}
+	cfg := huma.DefaultConfig("t", "0")
+	cfg.OpenAPIPath, cfg.DocsPath, cfg.SchemasPath = "", "", ""
+	doc := humago.New(http.NewServeMux(), cfg)
+	for _, r := range routes.All {
+		if r.Module == access.Name && r.Contracts != nil {
+			r.Contracts(app.Contracts{Global: doc, Unit: doc})
+		}
+	}
+	return doc
+}
+
+func accessOperations(doc huma.API) map[string]*huma.Operation {
+	ops := map[string]*huma.Operation{}
+	for _, item := range doc.OpenAPI().Paths {
+		for _, op := range []*huma.Operation{item.Get, item.Post, item.Patch} {
+			if op != nil {
+				ops[op.OperationID] = op
+			}
+		}
+	}
+	return ops
+}
+
+// validateResponse checks a response body against the schema the operation
+// declares for its status and media type.
+func validateResponse(t *testing.T, doc huma.API, opID string, w *httptest.ResponseRecorder) {
+	t.Helper()
+	op := accessOperations(doc)[opID]
+	if op == nil {
+		t.Fatalf("%s is not declared", opID)
+	}
+	resp := op.Responses[strconv.Itoa(w.Code)]
+	if resp == nil {
+		t.Fatalf("%s declares no %d response", opID, w.Code)
+	}
+	mediaType, _, _ := strings.Cut(w.Header().Get("Content-Type"), ";")
+	content := resp.Content[mediaType]
+	if content == nil || content.Schema == nil {
+		t.Fatalf("%s declares no %s body for %d", opID, mediaType, w.Code)
+	}
+	var body any
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	res := &huma.ValidateResult{}
+	huma.Validate(doc.OpenAPI().Components.Schemas, content.Schema, huma.NewPathBuffer([]byte{}, 0), huma.ModeReadFromServer, body, res)
+	if len(res.Errors) > 0 {
+		t.Fatalf("%s %d body breaks its schema: %v: %s", opID, w.Code, res.Errors, w.Body.String())
 	}
 }
 
@@ -221,10 +268,10 @@ func TestAccessScopeAndValidation(t *testing.T) {
 		subject string
 		want    int
 	}{
+		{"largest version", accessCall{method: http.MethodPost, path: member + "/revoke", unit: testUnit, headers: map[string]string{"If-Match": `"2147483647"`}}, "treasurer", http.StatusNotImplemented},
+		{"version above int4", accessCall{method: http.MethodPost, path: member + "/revoke", unit: testUnit, headers: map[string]string{"If-Match": `"2147483648"`}}, "treasurer", http.StatusUnprocessableEntity},
 		{"unauthenticated", accessCall{method: http.MethodGet, path: "me/access", unit: testUnit}, "", http.StatusUnauthorized},
 		{"missing unit header", accessCall{method: http.MethodGet, path: "memberships"}, "treasurer", http.StatusBadRequest},
-		{"forged unit header", accessCall{method: http.MethodGet, path: "memberships", unit: otherTestUnit}, "treasurer", http.StatusForbidden},
-		{"read-only member writes", accessCall{method: http.MethodPost, path: "memberships", unit: testUnit, body: `{"accountId":"` + testAccount + `","roles":["teller"]}`, headers: idem}, "board", http.StatusForbidden},
 		{"school role on console route", accessCall{method: http.MethodGet, path: "console/foundations/" + testFoundation + "/board-members"}, "treasurer", http.StatusForbidden},
 		{"board role is never grantable", accessCall{method: http.MethodPost, path: "memberships", unit: testUnit, body: `{"accountId":"` + testAccount + `","roles":["foundation_board"]}`, headers: idem}, "treasurer", http.StatusUnprocessableEntity},
 		{"duplicate roles", accessCall{method: http.MethodPost, path: "memberships", unit: testUnit, body: `{"accountId":"` + testAccount + `","roles":["teller","teller"]}`, headers: idem}, "treasurer", http.StatusUnprocessableEntity},
@@ -244,6 +291,58 @@ func TestAccessScopeAndValidation(t *testing.T) {
 			if w := tc.call.do(t, h, tc.subject); w.Code != tc.want {
 				t.Fatalf("got %d, want %d: %s", w.Code, tc.want, w.Body.String())
 			}
+		})
+	}
+}
+
+// TestAccessUnitScopeRefusesFirst shows that the unit scope, not the
+// permission check, refuses a forged unit and a read-only member's write:
+// the permission hook allows everything and is never reached.
+func TestAccessUnitScopeRefusesFirst(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name    string
+		call    accessCall
+		subject string
+	}{
+		{"forged unit header", accessCall{method: http.MethodGet, path: "memberships", unit: otherTestUnit}, "treasurer"},
+		{"read-only member writes", accessCall{method: http.MethodPost, path: "memberships", unit: testUnit, body: `{"accountId":"` + testAccount + `","roles":["teller"]}`, headers: idem}, "board"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			var asked atomic.Int32
+			h := accessRouter(t, func(huma.Context, string) bool { asked.Add(1); return true })
+			if w := tc.call.do(t, h, tc.subject); w.Code != http.StatusForbidden {
+				t.Fatalf("got %d, want 403: %s", w.Code, w.Body.String())
+			}
+			if n := asked.Load(); n != 0 {
+				t.Fatalf("permission hook ran %d times, want 0", n)
+			}
+		})
+	}
+}
+
+func TestAccessMissingVersionIsPreconditionRequired(t *testing.T) {
+	t.Parallel()
+	h := accessRouter(t, allowAccess)
+	doc := accessDoc(t)
+	member := "memberships/" + testAccount
+	for _, c := range []accessCall{
+		{op: "updateMembership", method: http.MethodPatch, path: member, unit: testUnit, body: `{"roles":["treasurer"]}`},
+		{op: "revokeMembership", method: http.MethodPost, path: member + "/revoke", unit: testUnit},
+	} {
+		t.Run(c.op, func(t *testing.T) {
+			t.Parallel()
+			w := c.do(t, h, "treasurer")
+			var problem app.ProblemDetails
+			if w.Code != http.StatusPreconditionRequired ||
+				json.Unmarshal(w.Body.Bytes(), &problem) != nil ||
+				problem.Type != "https://cendekia.app/problems/precondition-required" ||
+				problem.Title != "Versi data diperlukan" ||
+				problem.Status != http.StatusPreconditionRequired {
+				t.Fatalf("expected 428 precondition-required, got %d %s", w.Code, w.Body.String())
+			}
+			validateResponse(t, doc, c.op, w)
 		})
 	}
 }

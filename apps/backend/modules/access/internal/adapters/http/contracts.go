@@ -1,7 +1,10 @@
 package http
 
 import (
+	"math"
 	nethttp "net/http"
+	"strconv"
+	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -24,16 +27,44 @@ type CreationHeaders struct {
 
 // VersionHeaders carry the version a change was made against.
 type VersionHeaders struct {
-	IfMatch string `header:"If-Match" required:"true" maxLength:"12" pattern:"^\"[1-9][0-9]{0,9}\"$" doc:"Quoted membership version."`
+	IfMatch string `header:"If-Match" required:"true" maxLength:"12" pattern:"^\"[1-9][0-9]{0,9}\"$" doc:"Quoted membership version, at most 2147483647."`
 }
 
-// Resolve answers a missing version with 428 instead of a validation error.
+// maxVersion is the largest membership version: the column is an int4.
+const maxVersion = math.MaxInt32
+
+// Resolve answers a missing version with 428 precondition-required instead
+// of a validation error, and refuses a version no membership can have.
 func (v *VersionHeaders) Resolve(_ huma.Context) []error {
 	if v.IfMatch == "" {
-		return []error{huma.Error428PreconditionRequired("Versi data diperlukan")}
+		return []error{&app.ProblemDetails{
+			Type:   "https://cendekia.app/problems/precondition-required",
+			Title:  "Versi data diperlukan",
+			Status: nethttp.StatusPreconditionRequired,
+			Detail: "If-Match header is required",
+		}}
+	}
+	n, err := strconv.ParseInt(strings.Trim(v.IfMatch, `"`), 10, 64)
+	if err != nil || n > maxVersion {
+		return []error{&huma.ErrorDetail{
+			Message:  "expected a quoted version from 1 to 2147483647",
+			Location: "header.If-Match",
+			Value:    v.IfMatch,
+		}}
 	}
 	return nil
 }
+
+// created is a create's response: Idempotent-Replayed is "true" when a retry
+// with the same Idempotency-Key gets the first response back.
+type created[T any] struct {
+	IdempotentReplayed string `header:"Idempotent-Replayed" enum:"true" doc:"true when this is the stored response of an earlier request with the same Idempotency-Key."`
+	Body               T
+}
+
+// bodyErrors are the statuses a request with a JSON body can also get: the
+// body arrived too slowly, was too large, or was not JSON.
+var bodyErrors = []int{nethttp.StatusRequestTimeout, nethttp.StatusRequestEntityTooLarge, nethttp.StatusUnsupportedMediaType}
 
 type listMembershipsInput struct {
 	PageParams
@@ -133,20 +164,20 @@ func registerMemberships(c app.Contracts) {
 		Summary:     "Akses satu pengguna",
 		Description: "Returns one account's membership in the unit, including a revoked one.",
 	})
-	app.Stub[createMembershipInput, result[Membership]](c, unitScope, "access.membership.create", huma.Operation{
+	app.Stub[createMembershipInput, created[Membership]](c, unitScope, "access.membership.create", huma.Operation{
 		OperationID: "createMembership", Method: nethttp.MethodPost, Path: "/memberships",
 		Summary:       "Beri akses",
 		Description:   "Grants unit roles to an existing staff account of the same foundation. Problems: role-not-grantable, membership-exists, account-in-other-foundation.",
 		RequestBody:   &huma.RequestBody{Description: "The account and the unit roles to grant it."},
 		DefaultStatus: nethttp.StatusCreated,
-		Errors:        []int{nethttp.StatusConflict},
+		Errors:        append([]int{nethttp.StatusConflict}, bodyErrors...),
 	})
 	app.Stub[updateMembershipInput, result[Membership]](c, unitScope, "access.membership.update", huma.Operation{
 		OperationID: "updateMembership", Method: nethttp.MethodPatch, Path: "/memberships/{accountId}",
 		Summary:     "Ubah peran",
 		Description: "Replaces the membership's roles at the given version. Problems: role-not-grantable, same-person-refused, last-operator, membership-revoked.",
 		RequestBody: &huma.RequestBody{Description: "The full new set of unit roles."},
-		Errors:      []int{nethttp.StatusConflict, nethttp.StatusPreconditionFailed, nethttp.StatusPreconditionRequired},
+		Errors:      append([]int{nethttp.StatusConflict, nethttp.StatusPreconditionFailed, nethttp.StatusPreconditionRequired}, bodyErrors...),
 	})
 	app.Stub[revokeMembershipInput, result[Membership]](c, unitScope, "access.membership.revoke", huma.Operation{
 		OperationID: "revokeMembership", Method: nethttp.MethodPost, Path: "/memberships/{accountId}/revoke",
@@ -162,13 +193,13 @@ func registerSupportGrants(c app.Contracts) {
 		Summary:     "Daftar akses dukungan Cendekia",
 		Description: "Lists the unit's support and onboarding grants ordered by startsAt descending, then id.",
 	})
-	app.Stub[createSupportGrantInput, result[SupportGrant]](c, unitScope, "access.support_grant.create", huma.Operation{
+	app.Stub[createSupportGrantInput, created[SupportGrant]](c, unitScope, "access.support_grant.create", huma.Operation{
 		OperationID: "createSupportGrant", Method: nethttp.MethodPost, Path: "/support-grants",
 		Summary:       "Beri akses dukungan Cendekia",
 		Description:   "Lets Cendekia support act in the unit for 1 to 72 hours at the chosen access level. Support never gets finance writes or approvals. Problems: support-grant-active.",
 		RequestBody:   &huma.RequestBody{Description: "The access level, duration and reason for the support grant."},
 		DefaultStatus: nethttp.StatusCreated,
-		Errors:        []int{nethttp.StatusConflict},
+		Errors:        append([]int{nethttp.StatusConflict}, bodyErrors...),
 	})
 	app.Stub[revokeSupportGrantInput, result[SupportGrant]](c, unitScope, "access.support_grant.revoke", huma.Operation{
 		OperationID: "revokeSupportGrant", Method: nethttp.MethodPost, Path: "/support-grants/{grantId}/revoke",
@@ -176,13 +207,13 @@ func registerSupportGrants(c app.Contracts) {
 		Description: "Ends an active support or onboarding grant now. Problems: support-grant-ended.",
 		Errors:      []int{nethttp.StatusConflict},
 	})
-	app.Stub[createOnboardingGrantInput, result[SupportGrant]](c, consoleScope, "access.onboarding_grant.create", huma.Operation{
+	app.Stub[createOnboardingGrantInput, created[SupportGrant]](c, consoleScope, "access.onboarding_grant.create", huma.Operation{
 		OperationID: "createOnboardingGrant", Method: nethttp.MethodPost, Path: "/console/units/{unitId}/onboarding-grants",
 		Summary:       "Beri akses penyiapan unit",
 		Description:   "Creates a write grant of at most 14 days for a unit that has no operator or principal membership yet. Problems: unit-has-staff, support-grant-active.",
 		RequestBody:   &huma.RequestBody{Description: "The duration and reason for the onboarding grant."},
 		DefaultStatus: nethttp.StatusCreated,
-		Errors:        []int{nethttp.StatusConflict},
+		Errors:        append([]int{nethttp.StatusConflict}, bodyErrors...),
 	})
 }
 

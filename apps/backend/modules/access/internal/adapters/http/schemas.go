@@ -53,7 +53,7 @@ func (Role) SchemaDescription() string {
 // RolePage is a page of roles in display order.
 type RolePage struct {
 	Items      []Role  `json:"items" maxItems:"50"`
-	NextCursor *string `json:"nextCursor,omitempty" maxLength:"200" pattern:"^[A-Za-z0-9_-]+$" nullable:"false"`
+	NextCursor *string `json:"nextCursor,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" nullable:"false"`
 }
 
 // SchemaDescription describes RolePage in the OpenAPI document.
@@ -83,7 +83,7 @@ func (Membership) SchemaDescription() string {
 // MembershipPage is a cursor-paginated page of memberships.
 type MembershipPage struct {
 	Items      []Membership `json:"items" maxItems:"200"`
-	NextCursor *string      `json:"nextCursor,omitempty" maxLength:"200" pattern:"^[A-Za-z0-9_-]+$" nullable:"false"`
+	NextCursor *string      `json:"nextCursor,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" nullable:"false"`
 }
 
 // SchemaDescription describes MembershipPage in the OpenAPI document.
@@ -133,7 +133,7 @@ func (SupportGrant) SchemaDescription() string {
 // SupportGrantPage is a cursor-paginated page of support grants.
 type SupportGrantPage struct {
 	Items      []SupportGrant `json:"items" maxItems:"200"`
-	NextCursor *string        `json:"nextCursor,omitempty" maxLength:"200" pattern:"^[A-Za-z0-9_-]+$" nullable:"false"`
+	NextCursor *string        `json:"nextCursor,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" nullable:"false"`
 }
 
 // SchemaDescription describes SupportGrantPage in the OpenAPI document.
@@ -179,7 +179,7 @@ func (BoardMember) SchemaDescription() string {
 // BoardMemberPage is a cursor-paginated page of board members.
 type BoardMemberPage struct {
 	Items      []BoardMember `json:"items" maxItems:"200"`
-	NextCursor *string       `json:"nextCursor,omitempty" maxLength:"200" pattern:"^[A-Za-z0-9_-]+$" nullable:"false"`
+	NextCursor *string       `json:"nextCursor,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" nullable:"false"`
 }
 
 // SchemaDescription describes BoardMemberPage in the OpenAPI document.
