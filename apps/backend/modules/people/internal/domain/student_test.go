@@ -12,15 +12,24 @@ import (
 
 func day(t *testing.T, s string) Day {
 	t.Helper()
-	d, ferr := ParseDay(value.Date(s), "test")
+	d, ferr := ParseDay(wire(s), "test")
 	if ferr != nil {
 		t.Fatal(ferr)
 	}
 	return d
 }
 
+// wire is a valid wire date for a test literal.
+func wire(s string) value.Date {
+	v, err := value.ParseDate(s)
+	if err != nil {
+		panic(err)
+	}
+	return v
+}
+
 func ahmad() StudentInput {
-	in := StudentInput{FullName: "Ahmad Fauzi", Gender: "male", BirthDate: "2016-05-12", NISN: "0161234567"}
+	in := StudentInput{FullName: "Ahmad Fauzi", Gender: "male", BirthDate: wire("2016-05-12"), NISN: "0161234567"}
 	in.Admission.Kind = "new"
 	return in
 }
@@ -69,14 +78,14 @@ func TestNewStudentReportsEveryField(t *testing.T) {
 	in.NIK = "12345"
 	in.NIS = "A B"
 	in.Admission.OriginNPSN = "2021234"
-	in.BirthDate = "2027-01-12"
+	in.BirthDate = wire("2027-01-12")
 	_, _, err := NewStudent(in, today)
 	want := []string{"body.admission.originNpsn", "body.birthDate", "body.nik", "body.nis", "body.nisn"}
 	if got := locations(err); !slices.Equal(got, want) {
 		t.Errorf("locations = %v, want %v", got, want)
 	}
 
-	in = StudentInput{FullName: "  ", Gender: "x", BirthDate: "1996-12-31"}
+	in = StudentInput{FullName: "  ", Gender: "x", BirthDate: wire("1996-12-31")}
 	_, _, err = NewStudent(in, today)
 	want = []string{"body.admission.kind", "body.birthDate", "body.fullName", "body.gender"}
 	if got := locations(err); !slices.Equal(got, want) {
@@ -109,11 +118,11 @@ func TestNewStudentReportsEveryField(t *testing.T) {
 func TestBirthDateBounds(t *testing.T) {
 	today := day(t, "2027-01-11")
 	for date, ok := range map[value.Date]bool{
-		"2027-01-11": true,  // today
-		"1997-01-11": true,  // exactly 30 years
-		"1997-01-10": false, // over 30 years
-		"2027-01-12": false, // tomorrow
-		"11-01-2027": false, // wrong format
+		wire("2027-01-11"): true,  // today
+		wire("1997-01-11"): true,  // exactly 30 years
+		wire("1997-01-10"): false, // over 30 years
+		wire("2027-01-12"): false, // tomorrow
+		{}:                 false, // missing
 	} {
 		in := ahmad()
 		in.BirthDate = date
@@ -179,14 +188,14 @@ func TestGraduateAndWithdraw(t *testing.T) {
 	s := active(t)
 	// AC-034: missing or unknown reason.
 	for _, reason := range []string{"", "pindah_kota"} {
-		if _, err := s.Withdraw("2027-02-01", reason); !slices.Equal(locations(err), []string{"body.reason"}) {
+		if _, err := s.Withdraw(wire("2027-02-01"), reason); !slices.Equal(locations(err), []string{"body.reason"}) {
 			t.Errorf("reason %q: err = %v", reason, err)
 		}
 	}
-	if _, err := s.Withdraw("2026-07-12", "moved_away"); !slices.Equal(locations(err), []string{"body.effectiveOn"}) {
+	if _, err := s.Withdraw(wire("2026-07-12"), "moved_away"); !slices.Equal(locations(err), []string{"body.effectiveOn"}) {
 		t.Errorf("date before status since: err = %v", err)
 	}
-	entry, err := s.Withdraw("2027-02-01", "moved_away")
+	entry, err := s.Withdraw(wire("2027-02-01"), "moved_away")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,7 +207,7 @@ func TestGraduateAndWithdraw(t *testing.T) {
 	}
 
 	// AC-062: a student who left is read-only.
-	if _, err := s.Graduate("2027-06-20"); !errors.Is(err, ErrStudentNotActive) {
+	if _, err := s.Graduate(wire("2027-06-20")); !errors.Is(err, ErrStudentNotActive) {
 		t.Errorf("graduate after withdrawal: err = %v", err)
 	}
 	if _, err := s.Edit(StudentPatch{Address: ptr("x")}, 2, day(t, "2027-03-01")); !errors.Is(err, ErrStudentReadOnly) {
@@ -206,7 +215,7 @@ func TestGraduateAndWithdraw(t *testing.T) {
 	}
 
 	g := active(t)
-	if entry, err := g.Graduate("2027-06-20"); err != nil || entry.Event != EventGraduated || g.Status != StudentGraduated {
+	if entry, err := g.Graduate(wire("2027-06-20")); err != nil || entry.Event != EventGraduated || g.Status != StudentGraduated {
 		t.Errorf("graduate: %+v, %v", entry, err)
 	}
 }
