@@ -52,7 +52,7 @@ type EntryFilter struct {
 }
 
 type usageInput struct {
-	Month string `query:"month" required:"true" maxLength:"7" pattern:"^[0-9]{4}-[0-9]{2}$" doc:"YYYY-MM; invalid-month when it is not a calendar month."`
+	Month string `query:"month" required:"true" maxLength:"7" pattern:"^[0-9]{4}-(0[1-9]|1[0-2])$" doc:"YYYY-MM; invalid-month when it is not a calendar month."`
 }
 
 type listTopUpsInput struct {

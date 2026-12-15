@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -42,8 +43,28 @@ func billingRouter(t *testing.T, grant func(huma.Context, string) bool) http.Han
 func billingProblem(w *httptest.ResponseRecorder, status int) (app.ProblemDetails, bool) {
 	var p app.ProblemDetails
 	ok := w.Code == status && strings.HasPrefix(w.Header().Get("Content-Type"), "application/problem+json") &&
-		json.Unmarshal(w.Body.Bytes(), &p) == nil && p.Status == status && p.Type != "" && p.Title != ""
+		problemConforms(w.Body.Bytes()) && json.Unmarshal(w.Body.Bytes(), &p) == nil &&
+		p.Status == status && p.Type != "" && p.Title != ""
 	return p, ok
+}
+
+// problemRegistry holds the ProblemDetails schema the OpenAPI documents are
+// generated from, so a response is checked against its declared constraints
+// (required fields, lengths, patterns), not only against Go types.
+var problemRegistry, problemSchema = func() (huma.Registry, *huma.Schema) {
+	r := huma.NewMapRegistry("#/components/schemas/", huma.DefaultSchemaNamer)
+	return r, r.Schema(reflect.TypeFor[app.ProblemDetails](), true, "")
+}()
+
+// problemConforms reports whether body is valid against the ProblemDetails schema.
+func problemConforms(body []byte) bool {
+	var v any
+	if json.Unmarshal(body, &v) != nil {
+		return false
+	}
+	res := &huma.ValidateResult{}
+	huma.Validate(problemRegistry, problemSchema, huma.NewPathBuffer(make([]byte, 0, 64), 0), huma.ModeReadFromServer, v, res)
+	return len(res.Errors) == 0
 }
 
 // billingStub reports whether w is the contract stub's 501 problem.
@@ -66,6 +87,7 @@ func TestBillingContracts(t *testing.T) {
 		{"operator", "GET", "billing/credits/balance", "billing.credit.read", ""},
 		{"operator", "GET", "billing/credits/entries?feature=whatsapp&kind=consume&from=2027-01-01&to=2027-01-31", "billing.credit.read", ""},
 		{"operator", "GET", "billing/credits/usage?month=2027-01", "billing.credit.read", ""},
+		{"operator", "GET", "billing/credits/usage?month=2027-12", "billing.credit.read", ""},
 		{"operator", "GET", "billing/credits/tariffs", "billing.credit.read", ""},
 		{"operator", "GET", "billing/credits/top-up-requests?status=pending", "billing.credit.read", ""},
 		{"operator", "POST", "billing/credits/top-up-requests", "billing.topup.create", `{"amount":100000}`},
@@ -114,6 +136,8 @@ func TestBillingScopesAndValidation(t *testing.T) {
 		{"operator", "GET", "billing/plans/lookup", "", unit, http.StatusUnprocessableEntity},
 		{"operator", "GET", "billing/plans/lookup?code=Tahunan", "", unit, http.StatusUnprocessableEntity},
 		{"operator", "GET", "billing/credits/usage", "", unit, http.StatusUnprocessableEntity},
+		{"operator", "GET", "billing/credits/usage?month=2027-13", "", unit, http.StatusUnprocessableEntity},
+		{"operator", "GET", "billing/credits/usage?month=2027-00", "", unit, http.StatusUnprocessableEntity},
 		{"operator", "GET", "billing/credits/entries?limit=201", "", unit, http.StatusUnprocessableEntity},
 		{"operator", "GET", "billing/credits/entries?feature=email", "", unit, http.StatusUnprocessableEntity},
 		{"operator", "POST", "billing/credits/top-up-requests", `{"amount":9999}`, unit, http.StatusUnprocessableEntity},
@@ -127,6 +151,7 @@ func TestBillingScopesAndValidation(t *testing.T) {
 		{"console", "POST", "billing/console/top-up-requests/" + unit + "/verify", `{"receivedAmount":1,"bankReference":"ABC  123","receivedOn":"2027-01-15"}`, "", http.StatusUnprocessableEntity},
 		{"console", "POST", "billing/console/top-up-requests/" + unit + "/reject", `{"reason":"pendek"}`, "", http.StatusUnprocessableEntity},
 		{"console", "POST", "billing/console/foundations/" + foundation + "/adjustments", `{"amount":0,"reason":"Koreksi salah catat"}`, "", http.StatusUnprocessableEntity},
+		{"console", "POST", "billing/console/foundations/" + foundation + "/adjustments", `{"amount":1000000001,"reason":"Koreksi salah catat"}`, "", http.StatusUnprocessableEntity},
 		{"console", "POST", "billing/console/foundations/" + foundation + "/adjustments", `{"amount":5000,"reason":"singkat"}`, "", http.StatusUnprocessableEntity},
 		{"console", "PATCH", "billing/console/foundations/" + foundation + "/credits", `{"lowBalanceAlert":-1}`, "", http.StatusUnprocessableEntity},
 	} {
@@ -158,6 +183,24 @@ func TestBillingRequiredHeaders(t *testing.T) {
 	} {
 		if w := raw(t, h, "console", tc.method, tc.path, tc.body, "", tc.ifMatch); !billingIs(w, tc.status) {
 			t.Errorf("%s %s: %d want %d: %s", tc.method, tc.path, w.Code, tc.status, w.Body)
+		}
+	}
+}
+
+// A problem missing a required field fails the schema check that every
+// assertion above applies.
+func TestBillingProblemSchema(t *testing.T) {
+	valid := `{"type":"https://cendekia.app/problems/not-implemented","title":"Fitur ini belum tersedia","status":501}`
+	if !problemConforms([]byte(valid)) {
+		t.Fatal("a complete problem should conform")
+	}
+	for _, body := range []string{
+		`{"type":"about:blank","title":"x","status":501,"errors":[{}]}`,
+		`{"type":"about:blank","status":501}`,
+		`{"type":"about:blank","title":"x","status":200}`,
+	} {
+		if problemConforms([]byte(body)) {
+			t.Errorf("%s should not conform", body)
 		}
 	}
 }

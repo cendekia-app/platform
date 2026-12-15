@@ -50,3 +50,13 @@ test("an adjustment needs a reason of 10 characters or more", () => {
     true,
   );
 });
+
+test("an adjustment amount is never zero and may be either sign", () => {
+  const reason = "Koreksi salah catat";
+  for (const amount of [-1000000000, -1, 1, 1000000000]) {
+    assert.equal(CreateCreditAdjustmentBody.safeParse({ amount, reason }).success, true);
+  }
+  for (const amount of [0, -1000000001, 1000000001, 1.5]) {
+    assert.equal(CreateCreditAdjustmentBody.safeParse({ amount, reason }).success, false);
+  }
+});

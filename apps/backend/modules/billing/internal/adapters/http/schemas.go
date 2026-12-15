@@ -42,7 +42,7 @@ type CreatePlan struct {
 	TermMultiplierBP    int32  `json:"termMultiplierBp" minimum:"1" maximum:"100000"`
 	UnitFloorMonth      int64  `json:"unitFloorMonth" minimum:"0" maximum:"1000000000"`
 	OnboardingFee       int64  `json:"onboardingFee" minimum:"0" maximum:"1000000000"`
-	Active              bool   `json:"active,omitempty" default:"true"`
+	Active              *bool  `json:"active,omitempty" nullable:"false" default:"true" doc:"Defaults to true; an explicit false creates an inactive plan."`
 }
 
 func (CreatePlan) SchemaDescription() string {
@@ -120,9 +120,9 @@ func (CreateCreditTariff) SchemaDescription() string { return "A service's next 
 
 // CreditBalance is a foundation's prepaid credit (FR-006, FR-021).
 type CreditBalance struct {
-	Balance         int64 `json:"balance" minimum:"0" maximum:"1000000000000" doc:"Funded minus consumed, rupiah."`
-	Reserved        int64 `json:"reserved" minimum:"0" maximum:"1000000000000" doc:"Held by open reservations, rupiah."`
-	Available       int64 `json:"available" minimum:"0" maximum:"1000000000000" doc:"Balance minus reserved, rupiah."`
+	Balance         int64 `json:"balance" minimum:"0" maximum:"9007199254740991" doc:"Funded minus consumed, rupiah."`
+	Reserved        int64 `json:"reserved" minimum:"0" maximum:"9007199254740991" doc:"Held by open reservations, rupiah."`
+	Available       int64 `json:"available" minimum:"0" maximum:"9007199254740991" doc:"Balance minus reserved, rupiah."`
 	LowBalanceAlert int64 `json:"lowBalanceAlert" minimum:"0" maximum:"1000000000"`
 	Low             bool  `json:"low" doc:"True when available is below lowBalanceAlert."`
 	Version         int32 `json:"version" minimum:"1" maximum:"2147483647"`
@@ -146,7 +146,7 @@ type CreditEntry struct {
 	Feature       string    `json:"feature,omitempty" enum:"ai,whatsapp,sms" doc:"Spending entries only."`
 	UnitID        *value.ID `json:"unitId,omitempty" format:"uuid" maxLength:"36" nullable:"false" doc:"Spending entries only."`
 	Quantity      *int32    `json:"quantity,omitempty" minimum:"0" maximum:"1000000" nullable:"false"`
-	Amount        int64     `json:"amount" minimum:"-1000000000000" maximum:"1000000000000" doc:"Rupiah; negative only for an adjustment."`
+	Amount        int64     `json:"amount" minimum:"-9007199254740991" maximum:"9007199254740991" doc:"Rupiah; negative only for an adjustment."`
 	ReservationID *value.ID `json:"reservationId,omitempty" format:"uuid" maxLength:"36" nullable:"false"`
 	Source        string    `json:"source" maxLength:"40" pattern:"^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$" example:"console.topup"`
 	SourceRef     string    `json:"sourceRef,omitempty" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
@@ -176,17 +176,25 @@ func (CreateCreditAdjustment) SchemaDescription() string {
 }
 
 func (*CreateCreditAdjustment) TransformSchema(_ huma.Registry, s *huma.Schema) *huma.Schema {
+	// Two ranges rather than "not 0": generated client validators drop "not",
+	// and a oneOf keeps zero out of both the server and the client check.
 	if a := s.Properties["amount"]; a != nil {
-		a.Not = &huma.Schema{Const: float64(0)} // request numbers decode as float64
+		a.Type, a.Format, a.Minimum, a.Maximum = "", "", nil, nil
+		a.OneOf = []*huma.Schema{
+			{Type: "integer", Format: "int64", Minimum: bound(-1000000000), Maximum: bound(-1)},
+			{Type: "integer", Format: "int64", Minimum: bound(1), Maximum: bound(1000000000)},
+		}
 	}
 	return s
 }
 
+func bound(f float64) *float64 { return &f }
+
 // UnitUsage is one unit's consumption of a service in a month.
 type UnitUsage struct {
 	UnitID   value.ID `json:"unitId" format:"uuid" maxLength:"36"`
-	Quantity int64    `json:"quantity" minimum:"0" maximum:"1000000000000"`
-	Amount   int64    `json:"amount" minimum:"0" maximum:"1000000000000"`
+	Quantity int64    `json:"quantity" minimum:"0" maximum:"9007199254740991"`
+	Amount   int64    `json:"amount" minimum:"0" maximum:"9007199254740991"`
 }
 
 func (UnitUsage) SchemaDescription() string { return "What one unit consumed of a service." }
@@ -194,8 +202,8 @@ func (UnitUsage) SchemaDescription() string { return "What one unit consumed of 
 // ServiceUsage is one service's consumption in a month.
 type ServiceUsage struct {
 	Feature  string      `json:"feature" enum:"ai,whatsapp,sms"`
-	Quantity int64       `json:"quantity" minimum:"0" maximum:"1000000000000"`
-	Amount   int64       `json:"amount" minimum:"0" maximum:"1000000000000"`
+	Quantity int64       `json:"quantity" minimum:"0" maximum:"9007199254740991"`
+	Amount   int64       `json:"amount" minimum:"0" maximum:"9007199254740991"`
 	Units    []UnitUsage `json:"units" maxItems:"200"`
 }
 
