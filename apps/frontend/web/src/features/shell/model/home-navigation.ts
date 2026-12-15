@@ -204,6 +204,12 @@ export function homeGroups(
   ];
 }
 
+/** The modules a Beranda topic dashboard reads, so its address closes when none is bought; undefined for any other route. */
+export function topicModules(route: string): readonly ModuleRef[] | undefined {
+  const topic = (Object.keys(topics) as TopicKey[]).find((key) => topicRoute(key) === route);
+  return topic && topics[topic].modules;
+}
+
 /** The name of a Beranda page other than the dashboard, for a page that is not built yet. */
 export function homePageLabel(route: string): (() => string) | undefined {
   const topic = (Object.keys(topics) as TopicKey[]).find((key) => topicRoute(key) === route);

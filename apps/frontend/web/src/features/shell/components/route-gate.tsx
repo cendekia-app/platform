@@ -8,18 +8,17 @@ import { NotFoundScreen } from "~/components/states/not-found-screen";
 
 import { useCurrentRoute } from "../hooks/use-current-route";
 import { useShell } from "../hooks/use-shell";
-import { findFeature } from "../model/catalogue";
-import { routeAccess } from "../model/route-access";
+import { isGatedRoute, routeAccess } from "../model/route-access";
 
 /**
  * Renders the page only when the unit and the person may open it, and the status screen otherwise (spec 0031
- * FR-006). A catalogue page waits for the navigation, so it never shows for a frame before a refusal.
+ * FR-006). A catalogue page or a Beranda topic dashboard waits for the navigation, so it never shows for a frame before a refusal.
  */
 export function RouteGate({ children }: { children: ReactNode }) {
   const { context, failed, retry } = useShell();
   const route = useCurrentRoute();
 
-  if (!findFeature(route)) return children;
+  if (!isGatedRoute(route)) return children;
   if (!context) {
     if (failed) return <ErrorState onRetry={retry} />;
     return (

@@ -36,7 +36,10 @@ export function NavLink({ item, count, collapsed = false, onNavigate }: NavLinkP
       aria-label={collapsed ? [label, waitingText].filter(Boolean).join(", ") : undefined}
       className={cn(
         "group relative flex shrink-0 items-center rounded-lg text-sm text-muted-foreground transition-colors outline-none hover:bg-canvas-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-card aria-[current=page]:font-medium aria-[current=page]:text-foreground aria-[current=page]:shadow-raised",
-        collapsed ? "h-9 w-10 justify-center" : "h-9 w-full gap-2.5 px-2.5",
+        // Parents tap these, so a coarse pointer gets a 44 px target.
+        collapsed
+          ? "h-9 w-10 justify-center pointer-coarse:size-11"
+          : "h-9 w-full gap-2.5 px-2.5 pointer-coarse:h-11",
       )}
     >
       {({ isActive }) => (
