@@ -14,11 +14,14 @@ import { collectiveDepositKey, useCollectiveDeposit } from "../hooks/use-collect
 import type { PendingDeposits } from "../hooks/use-pending-deposits";
 import { useSavingsAccounts } from "../hooks/use-savings-accounts";
 import { type DepositForm as DepositValues, depositFormSchema, emptyLine } from "../model/deposit";
+import { wasRefused } from "../model/deposit-outcome";
 
 /**
- * The collective deposit form for one unit. The page mounts one instance per unit, so a switch starts a fresh form,
- * and a deposit still pending for the previous unit only ever resets that unmounted instance. Unconfirmed deposits
- * live in the page, so coming back to a unit shows its unconfirmed lines again, ready to retry under the same key.
+ * The collective deposit form for one unit. The page mounts one instance per unit and confirmed deposit, so a switch
+ * starts a fresh form and a confirmation clears the unit's form wherever it is shown. Unconfirmed deposits live in
+ * the page. While a unit's deposit is unconfirmed its lines are locked and the only action is to send them
+ * again under the same key; a refusal before any attempt went unanswered means nothing was recorded, so the lines
+ * unlock for correction.
  */
 export function DepositForm({ unit, pending }: { unit: string; pending: PendingDeposits }) {
   const deposit = useCollectiveDeposit();
@@ -26,21 +29,27 @@ export function DepositForm({ unit, pending }: { unit: string; pending: PendingD
   const depositing = useIsMutating({ mutationKey: collectiveDepositKey }) > 0;
   const accounts = useSavingsAccounts().data ?? [];
   const accountList = useId();
+  const unconfirmed = pending.of(unit) !== undefined;
 
   const form = useForm({
     defaultValues: { lines: pending.of(unit)?.lines ?? [emptyLine] } satisfies DepositValues,
     validators: { onSubmit: depositFormSchema },
     onSubmit: async ({ value }) => {
-      // On failure the query client shows the reason; the deposit stays pending, so a retry reuses its key.
+      const attempt = pending.begin(unit, value.lines);
+      // On failure the query client shows the reason. Without an answer the deposit may be recorded, so it stays
+      // pending; a refusal of a deposit that was never left unanswered recorded nothing, so its lines unlock.
       const res = await deposit
-        .mutateAsync({ form: value, key: pending.send(unit, value.lines) })
-        .catch(() => null);
+        .mutateAsync({ form: { lines: attempt.lines }, key: attempt.key })
+        .catch((error: unknown) => {
+          pending.fail(unit, wasRefused(error));
+          return null;
+        });
       if (!res) return;
       toast.success(m.deposit_saved({ count: res.count }), {
         description: formatRupiah(res.total),
       });
+      // The page remounts the unit's form on confirmation, so whichever instance shows the unit starts empty.
       pending.settle(unit);
-      form.reset({ lines: [emptyLine] });
     },
   });
 
@@ -66,6 +75,7 @@ export function DepositForm({ unit, pending }: { unit: string; pending: PendingD
                       <Input
                         id={field.name}
                         value={field.state.value}
+                        readOnly={unconfirmed}
                         onBlur={field.handleBlur}
                         onChange={(e) => field.handleChange(e.target.value)}
                         aria-invalid={field.state.meta.errors.length > 0}
@@ -83,6 +93,7 @@ export function DepositForm({ unit, pending }: { unit: string; pending: PendingD
                         inputMode="numeric"
                         data-numeric
                         value={field.state.value || ""}
+                        readOnly={unconfirmed}
                         onBlur={field.handleBlur}
                         onChange={(e) =>
                           field.handleChange(Number(e.target.value.replace(/\D/g, "")))
@@ -94,7 +105,7 @@ export function DepositForm({ unit, pending }: { unit: string; pending: PendingD
                 </form.Field>
               </div>
             ))}
-            {lines.state.value.length < createCollectiveDepositBodyLinesMax && (
+            {!unconfirmed && lines.state.value.length < createCollectiveDepositBodyLinesMax && (
               <Button
                 type="button"
                 variant="ghost"
@@ -121,11 +132,19 @@ export function DepositForm({ unit, pending }: { unit: string; pending: PendingD
         ))}
       </datalist>
       <form.Subscribe selector={(s) => s.isSubmitting}>
-        {(submitting) => (
-          <Button type="submit" disabled={submitting || depositing} className="self-start">
-            {m.deposit_submit()}
-          </Button>
-        )}
+        {(submitting) => {
+          const sending = submitting || depositing;
+          // Once an attempt ends without an answer, the only way on is to send the same lines again.
+          const retry = unconfirmed && !sending;
+          return (
+            <>
+              {retry && <p className="text-sm text-muted-foreground">{m.deposit_unconfirmed()}</p>}
+              <Button type="submit" variant="primary" loading={sending} className="self-start">
+                {retry ? m.deposit_retry() : m.deposit_submit()}
+              </Button>
+            </>
+          );
+        }}
       </form.Subscribe>
     </form>
   );

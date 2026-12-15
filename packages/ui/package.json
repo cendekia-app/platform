@@ -46,6 +46,15 @@
     "tags": [
       "type:ui",
       "lang:ts"
-    ]
+    ],
+    "targets": {
+      "test": {
+        "inputs": [
+          "default",
+          "^production",
+          "{workspaceRoot}/DESIGN.md"
+        ]
+      }
+    }
   }
 }
