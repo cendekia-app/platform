@@ -4,6 +4,7 @@ package integration
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"testing"
 	"time"
@@ -160,5 +161,44 @@ func TestLedgerMovementsPageWithoutGaps(t *testing.T) {
 		return nil
 	}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// FR-011: a cursor the engine did not issue is refused, even with a matching
+// filter fingerprint, so a made-up position cannot skip movements.
+func TestLedgerMovementsRefuseUnissuedCursor(t *testing.T) {
+	t.Parallel()
+	l := newLedgerDB(t)
+	unit := value.NewID()
+	cash, student := accounts(t, l, unit)
+	for range 3 {
+		if _, err := l.post(t, unit, l.deposit(cash, student, 1_000)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	movements := func(c string) (ledger.MovementPage, error) {
+		var got ledger.MovementPage
+		err := l.in(t, unit, func(ctx context.Context, tx pgx.Tx) error {
+			var err error
+			got, err = l.book.Movements(ctx, tx, student, value.Date{}, value.Date{}, ledger.Page{Limit: 1, Cursor: c})
+			return err
+		})
+		return got, err
+	}
+	first, err := movements("")
+	if err != nil || first.NextCursor == "" {
+		t.Fatalf("first page: cursor %q, error %v", first.NextCursor, err)
+	}
+	if _, err := movements(first.NextCursor); err != nil {
+		t.Fatalf("issued cursor refused: %v", err)
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(first.NextCursor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw[19] ^= 0xff // the posting ID starts after the version, day and recorded time
+	forged := base64.RawURLEncoding.EncodeToString(raw)
+	if _, err := movements(forged); !errors.Is(err, ledger.ErrInvalidCursor) {
+		t.Errorf("unissued cursor: error = %v, want ErrInvalidCursor", err)
 	}
 }

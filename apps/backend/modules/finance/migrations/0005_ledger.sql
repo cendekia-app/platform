@@ -149,7 +149,7 @@ CREATE TRIGGER ledger_period_no_truncate BEFORE TRUNCATE ON ledger_period
 -- +goose StatementBegin
 CREATE FUNCTION ledger_check_journal_balanced() RETURNS trigger
     LANGUAGE plpgsql
-    SET search_path FROM CURRENT
+    SET search_path = finance, pg_temp
     AS $$
 DECLARE
     j   uuid;
@@ -161,7 +161,7 @@ BEGIN
     ELSE
         j := NEW.id;
     END IF;
-    SELECT count(*), coalesce(sum(amount), 0)::bigint INTO n, tot FROM ledger_posting WHERE journal_id = j;
+    SELECT count(*), coalesce(sum(amount), 0)::bigint INTO n, tot FROM finance.ledger_posting WHERE journal_id = j;
     IF n < 2 OR tot <> 0 THEN
         RAISE EXCEPTION 'ledger journal % is not balanced', j USING ERRCODE = 'check_violation';
     END IF;
@@ -178,10 +178,10 @@ CREATE CONSTRAINT TRIGGER ledger_journal_has_postings AFTER INSERT ON ledger_jou
 -- +goose StatementBegin
 CREATE FUNCTION ledger_check_journal_open() RETURNS trigger
     LANGUAGE plpgsql
-    SET search_path FROM CURRENT
+    SET search_path = finance, pg_temp
     AS $$
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM ledger_journal WHERE id = NEW.journal_id AND created_xact = pg_current_xact_id()) THEN
+    IF NOT EXISTS (SELECT 1 FROM finance.ledger_journal WHERE id = NEW.journal_id AND created_xact = pg_current_xact_id()) THEN
         RAISE EXCEPTION 'ledger journal % is committed; post a reversing journal instead', NEW.journal_id
             USING ERRCODE = 'insufficient_privilege';
     END IF;
@@ -191,6 +191,24 @@ $$;
 -- +goose StatementEnd
 CREATE TRIGGER ledger_posting_open_journal BEFORE INSERT ON ledger_posting
     FOR EACH ROW EXECUTE FUNCTION ledger_check_journal_open();
+
+-- No journal lands on a locked day, whoever writes it; Book also checks this before it locks accounts (BR-007).
+-- +goose StatementBegin
+CREATE FUNCTION ledger_check_journal_day() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path = finance, pg_temp
+    AS $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM finance.ledger_period
+               WHERE unit_id = NEW.unit_id AND locked_through IS NOT NULL AND NEW.posted_on <= locked_through) THEN
+        RAISE EXCEPTION 'ledger day % is locked', NEW.posted_on USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END
+$$;
+-- +goose StatementEnd
+CREATE TRIGGER ledger_journal_open_day BEFORE INSERT ON ledger_journal
+    FOR EACH ROW EXECUTE FUNCTION ledger_check_journal_day();
 
 ALTER TABLE ledger_account ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ledger_account FORCE ROW LEVEL SECURITY;
@@ -238,6 +256,7 @@ DROP TABLE ledger_journal;
 DROP TABLE ledger_period;
 DROP TABLE ledger_account;
 DROP FUNCTION ledger_check_journal_open();
+DROP FUNCTION ledger_check_journal_day();
 DROP FUNCTION ledger_check_journal_balanced();
 DROP FUNCTION ledger_period_forward_only();
 DROP FUNCTION ledger_refuse_change();
