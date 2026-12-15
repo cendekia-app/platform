@@ -75,6 +75,12 @@ describe("collective deposit", () => {
     expect(screen.queryByRole("button", { name: m.deposit_submit() })).not.toBeInTheDocument();
   });
 
+  it("says the account list is unavailable on the API instead of showing an empty unit", async () => {
+    render(page(apiRepositories));
+    expect(await screen.findByText(m.savings_accounts_unavailable())).toBeInTheDocument();
+    expect(screen.queryByText(m.savings_accounts_empty())).not.toBeInTheDocument();
+  });
+
   it("confirms a saved deposit with its count", async () => {
     submitDeposit("10000");
     expect(await screen.findByText(m.deposit_saved({ count: 1 }))).toBeInTheDocument();
