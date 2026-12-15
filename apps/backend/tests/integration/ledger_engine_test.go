@@ -674,7 +674,9 @@ func TestLedgerLockCannotPassTheHorizon(t *testing.T) {
 			t.Errorf("lock through %s on insert: err = %v, want check_violation (23514)", day, err)
 		}
 	}
-	l.lockThrough(t, unit, l.today)
+	if err := l.lockThrough(t, unit, l.today); err != nil {
+		t.Fatal(err)
+	}
 	if err := write("9999-12-31"); !checkViolation(err) {
 		t.Errorf("lock moved to 9999-12-31: err = %v, want check_violation (23514)", err)
 	}
