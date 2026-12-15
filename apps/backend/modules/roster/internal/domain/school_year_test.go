@@ -11,7 +11,11 @@ import (
 
 func day(t *testing.T, s string) domain.Day {
 	t.Helper()
-	d, err := domain.ParseDay(value.Date(s), "test")
+	v, err := value.ParseDate(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := domain.ParseDay(v, "test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -230,7 +234,7 @@ func TestDayOfUsesJakarta(t *testing.T) {
 	if got.String() != "2027-01-01" {
 		t.Errorf("DayOf = %s, want 2027-01-01", got)
 	}
-	if _, err := domain.ParseDay("2027-02-30", "body.startsOn"); err == nil {
-		t.Error("ParseDay accepted 30 February")
+	if _, err := domain.ParseDay(value.Date{}, "body.startsOn"); err == nil {
+		t.Error("ParseDay accepted a missing date")
 	}
 }

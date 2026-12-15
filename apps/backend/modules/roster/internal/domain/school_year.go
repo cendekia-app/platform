@@ -56,9 +56,10 @@ var Jakarta = time.FixedZone("WIB", 7*60*60)
 // Day is a calendar date at midnight UTC. It never carries a time of day.
 type Day struct{ t time.Time }
 
-// ParseDay reads a YYYY-MM-DD date. location names the field in an error.
+// ParseDay reads a wire date; the zero date is missing. location names the
+// field in an error.
 func ParseDay(d value.Date, location string) (Day, error) {
-	t, err := time.Parse(time.DateOnly, string(d))
+	t, err := time.Parse(time.DateOnly, d.String())
 	if err != nil {
 		return Day{}, &FieldError{Location: location, Message: "Tanggal harus berformat TTTT-BB-HH"}
 	}
@@ -80,8 +81,14 @@ func DayFromTime(t time.Time) Day {
 // Time is the day at midnight UTC.
 func (d Day) Time() time.Time { return d.t }
 
-// Value is the day on the wire.
-func (d Day) Value() value.Date { return value.Date(d.t.Format(time.DateOnly)) }
+// Value is the day on the wire. A Day always lies within value.Date's range.
+func (d Day) Value() value.Date {
+	v, err := value.ParseDate(d.t.Format(time.DateOnly))
+	if err != nil {
+		panic(fmt.Sprintf("roster: day %s outside the date range: %v", d.t.Format(time.DateOnly), err))
+	}
+	return v
+}
 
 // Before reports whether d is earlier than o.
 func (d Day) Before(o Day) bool { return d.t.Before(o.t) }
@@ -89,7 +96,7 @@ func (d Day) Before(o Day) bool { return d.t.Before(o.t) }
 // After reports whether d is later than o.
 func (d Day) After(o Day) bool { return d.t.After(o.t) }
 
-func (d Day) String() string { return string(d.Value()) }
+func (d Day) String() string { return d.t.Format(time.DateOnly) }
 
 // Period is an inclusive range of days.
 type Period struct{ Start, End Day }
