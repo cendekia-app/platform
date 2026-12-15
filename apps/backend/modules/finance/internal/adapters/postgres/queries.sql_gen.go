@@ -12,6 +12,31 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const ensureAccounts = `-- name: EnsureAccounts :one
+WITH input AS (
+    SELECT unnest($1::uuid[]) AS id, unnest($2::uuid[]) AS student_id
+),
+ins AS (
+    INSERT INTO savings_account (id, student_id)
+    SELECT i.id, i.student_id FROM input i
+    ON CONFLICT DO NOTHING
+    RETURNING id
+)
+SELECT count(*)::bigint AS created FROM ins
+`
+
+type EnsureAccountsParams struct {
+	Ids        []uuid.UUID
+	StudentIds []uuid.UUID
+}
+
+func (q *Queries) EnsureAccounts(ctx context.Context, arg EnsureAccountsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, ensureAccounts, arg.Ids, arg.StudentIds)
+	var created int64
+	err := row.Scan(&created)
+	return created, err
+}
+
 const getAccount = `-- name: GetAccount :one
 
 SELECT id, student_id, balance
@@ -48,9 +73,29 @@ valid AS (
 prev AS (
     SELECT i.batch_id FROM idempotency i WHERE i.key = $4
 ),
+prev_match AS (
+    SELECT
+        EXISTS (SELECT 1 FROM prev)
+        AND NOT EXISTS (
+            SELECT e.account_id, e.amount, COALESCE(e.note, '')
+            FROM savings_entry e
+            WHERE e.batch_id = (SELECT batch_id FROM prev)
+            EXCEPT ALL
+            SELECT l.account_id, l.amount, COALESCE($5::text, '')
+            FROM lines l
+        )
+        AND NOT EXISTS (
+            SELECT l.account_id, l.amount, COALESCE($5::text, '')
+            FROM lines l
+            EXCEPT ALL
+            SELECT e.account_id, e.amount, COALESCE(e.note, '')
+            FROM savings_entry e
+            WHERE e.batch_id = (SELECT batch_id FROM prev)
+        ) AS body_matches
+),
 claim AS (
     INSERT INTO idempotency (key, batch_id)
-    SELECT $4, $5
+    SELECT $4, $6
     WHERE (SELECT ok FROM valid) AND NOT EXISTS (SELECT 1 FROM prev)
     ON CONFLICT (unit_id, key) DO NOTHING
     RETURNING batch_id
@@ -64,7 +109,7 @@ balances AS (
 ),
 entries AS (
     INSERT INTO savings_entry (id, account_id, batch_id, kind, amount, note)
-    SELECT l.entry_id, l.account_id, $5, 'deposit', l.amount, $6
+    SELECT l.entry_id, l.account_id, $6, 'deposit', l.amount, $5
     FROM lines l
     WHERE EXISTS (SELECT 1 FROM claim)
     RETURNING id
@@ -79,6 +124,7 @@ SELECT
     (SELECT ok FROM valid)::bool AS ok,
     COALESCE((SELECT batch_id FROM claim), (SELECT batch_id FROM prev))::uuid AS batch_id,
     (SELECT count(*) FROM prev) > 0 AS replayed,
+    (SELECT body_matches FROM prev_match)::bool AS body_matches,
     (SELECT count(*) FROM balances) AS updated,
     (SELECT count(*) FROM entries) AS written,
     (SELECT count(*) FROM event) AS events
@@ -89,8 +135,8 @@ type RecordDepositParams struct {
 	AccountIds []uuid.UUID
 	Amounts    []int64
 	Key        string
-	BatchID    uuid.UUID
 	Note       pgtype.Text
+	BatchID    uuid.UUID
 	EventID    uuid.UUID
 	EventName  string
 	OccurredAt pgtype.Timestamptz
@@ -98,12 +144,13 @@ type RecordDepositParams struct {
 }
 
 type RecordDepositRow struct {
-	Ok       bool
-	BatchID  uuid.UUID
-	Replayed bool
-	Updated  int64
-	Written  int64
-	Events   int64
+	Ok          bool
+	BatchID     uuid.UUID
+	Replayed    bool
+	BodyMatches bool
+	Updated     int64
+	Written     int64
+	Events      int64
 }
 
 // RecordDeposit records a whole collective deposit in one statement: every CTE sees the same snapshot, and nothing is
@@ -115,8 +162,8 @@ func (q *Queries) RecordDeposit(ctx context.Context, arg RecordDepositParams) (R
 		arg.AccountIds,
 		arg.Amounts,
 		arg.Key,
-		arg.BatchID,
 		arg.Note,
+		arg.BatchID,
 		arg.EventID,
 		arg.EventName,
 		arg.OccurredAt,
@@ -127,6 +174,7 @@ func (q *Queries) RecordDeposit(ctx context.Context, arg RecordDepositParams) (R
 		&i.Ok,
 		&i.BatchID,
 		&i.Replayed,
+		&i.BodyMatches,
 		&i.Updated,
 		&i.Written,
 		&i.Events,

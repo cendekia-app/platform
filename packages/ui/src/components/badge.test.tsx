@@ -1,0 +1,41 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import { Badge } from "./badge";
+
+describe("Badge", () => {
+  it("carries its status as text, not colour alone", () => {
+    render(
+      <p>
+        Setoran 12 <Badge tone="danger">Selisih</Badge>
+      </p>,
+    );
+    expect(screen.getByText("Selisih")).toBeVisible();
+    expect(screen.getByRole("paragraph")).toHaveTextContent("Setoran 12 Selisih");
+  });
+
+  it.each([
+    ["neutral", "bg-muted", "text-foreground"],
+    ["success", "bg-success-soft", "text-success-ink"],
+    ["warning", "bg-warning-soft", "text-warning-ink"],
+    ["danger", "bg-destructive-soft", "text-destructive-ink"],
+  ] as const)("uses the soft fill and ink text of the %s tone", (tone, fill, ink) => {
+    render(<Badge tone={tone}>Status</Badge>);
+    expect(screen.getByText("Status")).toHaveClass(fill, ink);
+  });
+
+  it("is not focusable or pressable", () => {
+    render(<Badge tone="success">Cocok</Badge>);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.getByText("Cocok")).not.toHaveAttribute("tabindex");
+  });
+
+  it("forwards native attributes", () => {
+    render(
+      <Badge tone="warning" title="Menunggu persetujuan bendahara">
+        Menunggu
+      </Badge>,
+    );
+    expect(screen.getByText("Menunggu")).toHaveAttribute("title", "Menunggu persetujuan bendahara");
+  });
+});
