@@ -29,9 +29,9 @@ const (
 
 // header modes for a probe.
 const (
-	none = iota
-	key
-	ifMatch
+	noHeaders = iota
+	withKey
+	withIfMatch
 )
 
 func schoolRouter(t *testing.T, grant func(huma.Context, string) bool) http.Handler {
@@ -63,9 +63,9 @@ func probe(t *testing.T, h http.Handler, subject, method, path, body, unitID str
 		req.Header.Set("Content-Type", "application/json")
 	}
 	switch headers {
-	case key:
+	case withKey:
 		req.Header.Set("Idempotency-Key", "synthetic")
-	case ifMatch:
+	case withIfMatch:
 		req.Header.Set("If-Match", `"1"`)
 	}
 	w := httptest.NewRecorder()
@@ -80,67 +80,67 @@ type operation struct {
 
 var schoolOperations = []operation{
 	// roster
-	{"GET", "roster/school-years", "roster.school_year.read", "", none},
-	{"POST", "roster/school-years", "roster.school_year.create", `{"name":"2026/2027","startsOn":"2026-07-13","endsOn":"2027-06-30","semesters":[{"number":1,"startsOn":"2026-07-13","endsOn":"2026-12-19"},{"number":2,"startsOn":"2027-01-04","endsOn":"2027-06-30"}]}`, key},
-	{"GET", "roster/school-years/" + id, "roster.school_year.read", "", none},
-	{"PATCH", "roster/school-years/" + id, "roster.school_year.update", `{"endsOn":"2027-06-30"}`, ifMatch},
-	{"POST", "roster/school-years/" + id + "/activate", "roster.school_year.activate", "", ifMatch},
-	{"GET", "roster/semesters?schoolYearId=" + id, "roster.school_year.read", "", none},
-	{"GET", "roster/semesters/current?on=2027-01-04", "roster.school_year.read", "", none},
-	{"PATCH", "roster/semesters/" + id, "roster.school_year.update", `{"startsOn":` + isoDate + `}`, ifMatch},
-	{"GET", "roster/grade-levels?includeArchived=true", "roster.grade_level.read", "", none},
-	{"POST", "roster/grade-levels/seed", "roster.grade_level.create", "", key},
-	{"POST", "roster/grade-levels", "roster.grade_level.create", `{"code":"kelas_7","name":"Kelas 7","position":7}`, key},
-	{"PATCH", "roster/grade-levels/" + id, "roster.grade_level.update", `{"position":8}`, ifMatch},
-	{"POST", "roster/grade-levels/" + id + "/archive", "roster.grade_level.archive", "", ifMatch},
-	{"GET", "roster/class-groups?q=7A", "roster.class_group.read", "", none},
-	{"POST", "roster/class-groups", "roster.class_group.create", `{"schoolYearId":"` + id + `","gradeLevelId":"` + id + `","name":"7A","homeroomStaffId":"` + id + `"}`, key},
-	{"GET", "roster/class-groups/" + id, "roster.class_group.read", "", none},
-	{"PATCH", "roster/class-groups/" + id, "roster.class_group.update", `{"capacity":null}`, ifMatch},
-	{"POST", "roster/class-groups/" + id + "/homeroom", "roster.class_group.assign_homeroom", `{"staffId":"` + id + `","effectiveFrom":` + isoDate + `}`, key},
-	{"GET", "roster/class-groups/" + id + "/homeroom-history", "roster.class_group.read", "", none},
-	{"POST", "roster/class-groups/" + id + "/archive", "roster.class_group.archive", "", ifMatch},
-	{"GET", "roster/enrolments?status=active", "roster.enrolment.read", "", none},
-	{"POST", "roster/enrolments", "roster.enrolment.create", `{"studentId":"` + id + `","semesterId":"` + id + `","classGroupId":"` + id + `","effectiveFrom":` + isoDate + `}`, key},
-	{"POST", "roster/enrolments/" + id + "/move", "roster.enrolment.move", `{"classGroupId":"` + id + `","effectiveFrom":` + isoDate + `}`, ifMatch},
-	{"POST", "roster/enrolments/" + id + "/cancel", "roster.enrolment.cancel", `{"note":"Salah input"}`, ifMatch},
-	{"GET", "roster/students/" + id + "/class-history", "roster.enrolment.read", "", none},
+	{"GET", "roster/school-years", "roster.school_year.read", "", noHeaders},
+	{"POST", "roster/school-years", "roster.school_year.create", `{"name":"2026/2027","startsOn":"2026-07-13","endsOn":"2027-06-30","semesters":[{"number":1,"startsOn":"2026-07-13","endsOn":"2026-12-19"},{"number":2,"startsOn":"2027-01-04","endsOn":"2027-06-30"}]}`, withKey},
+	{"GET", "roster/school-years/" + id, "roster.school_year.read", "", noHeaders},
+	{"PATCH", "roster/school-years/" + id, "roster.school_year.update", `{"endsOn":"2027-06-30"}`, withIfMatch},
+	{"POST", "roster/school-years/" + id + "/activate", "roster.school_year.activate", "", withIfMatch},
+	{"GET", "roster/semesters?schoolYearId=" + id, "roster.school_year.read", "", noHeaders},
+	{"GET", "roster/semesters/current?on=2027-01-04", "roster.school_year.read", "", noHeaders},
+	{"PATCH", "roster/semesters/" + id, "roster.school_year.update", `{"startsOn":` + isoDate + `}`, withIfMatch},
+	{"GET", "roster/grade-levels?includeArchived=true", "roster.grade_level.read", "", noHeaders},
+	{"POST", "roster/grade-levels/seed", "roster.grade_level.create", "", withKey},
+	{"POST", "roster/grade-levels", "roster.grade_level.create", `{"code":"kelas_7","name":"Kelas 7","position":7}`, withKey},
+	{"PATCH", "roster/grade-levels/" + id, "roster.grade_level.update", `{"position":8}`, withIfMatch},
+	{"POST", "roster/grade-levels/" + id + "/archive", "roster.grade_level.archive", "", withIfMatch},
+	{"GET", "roster/class-groups?q=7A", "roster.class_group.read", "", noHeaders},
+	{"POST", "roster/class-groups", "roster.class_group.create", `{"schoolYearId":"` + id + `","gradeLevelId":"` + id + `","name":"7A","homeroomStaffId":"` + id + `"}`, withKey},
+	{"GET", "roster/class-groups/" + id, "roster.class_group.read", "", noHeaders},
+	{"PATCH", "roster/class-groups/" + id, "roster.class_group.update", `{"capacity":null}`, withIfMatch},
+	{"POST", "roster/class-groups/" + id + "/homeroom", "roster.class_group.assign_homeroom", `{"staffId":"` + id + `","effectiveFrom":` + isoDate + `}`, withKey},
+	{"GET", "roster/class-groups/" + id + "/homeroom-history", "roster.class_group.read", "", noHeaders},
+	{"POST", "roster/class-groups/" + id + "/archive", "roster.class_group.archive", "", withIfMatch},
+	{"GET", "roster/enrolments?status=active", "roster.enrolment.read", "", noHeaders},
+	{"POST", "roster/enrolments", "roster.enrolment.create", `{"studentId":"` + id + `","semesterId":"` + id + `","classGroupId":"` + id + `","effectiveFrom":` + isoDate + `}`, withKey},
+	{"POST", "roster/enrolments/" + id + "/move", "roster.enrolment.move", `{"classGroupId":"` + id + `","effectiveFrom":` + isoDate + `}`, withIfMatch},
+	{"POST", "roster/enrolments/" + id + "/cancel", "roster.enrolment.cancel", `{"note":"Salah input"}`, withIfMatch},
+	{"GET", "roster/students/" + id + "/class-history", "roster.enrolment.read", "", noHeaders},
 	// people: students and transfers
-	{"GET", "people/students?status=graduated", "people.student.list", "", none},
-	{"POST", "people/students", "people.student.create", `{"fullName":"Siswa Contoh","gender":"female","birthDate":"2014-05-01","admission":{"kind":"new"}}`, key},
-	{"GET", "people/students/" + id, "people.student.read", "", none},
-	{"GET", "people/students/" + id + "/nik", "people.student.reveal", "", none},
-	{"PATCH", "people/students/" + id, "people.student.update", `{"nisn":null}`, ifMatch},
-	{"GET", "people/students/" + id + "/status-history", "people.student.read", "", none},
-	{"POST", "people/students/" + id + "/transfer-out", "people.student.transfer", `{"effectiveOn":` + isoDate + `,"destination":{"kind":"other_school","schoolName":"Sekolah Contoh"}}`, ifMatch},
-	{"POST", "people/students/" + id + "/graduate", "people.student.graduate", `{"effectiveOn":` + isoDate + `}`, ifMatch},
-	{"POST", "people/students/" + id + "/withdraw", "people.student.withdraw", `{"effectiveOn":` + isoDate + `,"reason":"moved_away"}`, ifMatch},
-	{"POST", "people/students/" + id + "/reinstate", "people.student.reinstate", `{"reason":"Status keliru dicatat"}`, ifMatch},
-	{"GET", "people/incoming-transfers", "people.transfer.read", "", none},
-	{"GET", "people/incoming-transfers/" + id, "people.transfer.read", "", none},
-	{"POST", "people/incoming-transfers/" + id + "/accept", "people.transfer.accept", `{"effectiveOn":` + isoDate + `}`, key},
-	{"POST", "people/incoming-transfers/" + id + "/decline", "people.transfer.decline", reasonTxt, ifMatch},
+	{"GET", "people/students?status=graduated", "people.student.list", "", noHeaders},
+	{"POST", "people/students", "people.student.create", `{"fullName":"Siswa Contoh","gender":"female","birthDate":"2014-05-01","admission":{"kind":"new"}}`, withKey},
+	{"GET", "people/students/" + id, "people.student.read", "", noHeaders},
+	{"GET", "people/students/" + id + "/nik", "people.student.reveal", "", noHeaders},
+	{"PATCH", "people/students/" + id, "people.student.update", `{"nisn":null}`, withIfMatch},
+	{"GET", "people/students/" + id + "/status-history", "people.student.read", "", noHeaders},
+	{"POST", "people/students/" + id + "/transfer-out", "people.student.transfer", `{"effectiveOn":` + isoDate + `,"destination":{"kind":"other_school","schoolName":"Sekolah Contoh"}}`, withIfMatch},
+	{"POST", "people/students/" + id + "/graduate", "people.student.graduate", `{"effectiveOn":` + isoDate + `}`, withIfMatch},
+	{"POST", "people/students/" + id + "/withdraw", "people.student.withdraw", `{"effectiveOn":` + isoDate + `,"reason":"moved_away"}`, withIfMatch},
+	{"POST", "people/students/" + id + "/reinstate", "people.student.reinstate", `{"reason":"Status keliru dicatat"}`, withIfMatch},
+	{"GET", "people/incoming-transfers", "people.transfer.read", "", noHeaders},
+	{"GET", "people/incoming-transfers/" + id, "people.transfer.read", "", noHeaders},
+	{"POST", "people/incoming-transfers/" + id + "/accept", "people.transfer.accept", `{"effectiveOn":` + isoDate + `}`, withKey},
+	{"POST", "people/incoming-transfers/" + id + "/decline", "people.transfer.decline", reasonTxt, withIfMatch},
 	// people: guardians
-	{"GET", "people/guardians?q=Wali", "people.guardian.list", "", none},
-	{"POST", "people/guardians", "people.guardian.create", `{"fullName":"Wali Contoh","phone":"+628111111111","link":{"studentId":"` + id + `","relationship":"mother","isPrimary":true}}`, key},
-	{"GET", "people/guardians/" + id, "people.guardian.read", "", none},
-	{"PATCH", "people/guardians/" + id, "people.guardian.update", `{"email":null}`, ifMatch},
-	{"POST", "people/guardians/match", "people.guardian.match", `{"phone":"+628111111111"}`, none},
-	{"GET", "people/students/" + id + "/guardians?includeEnded=true", "people.guardian.read", "", none},
-	{"POST", "people/students/" + id + "/guardians", "people.guardian_link.create", `{"matchToken":"` + token + `","relationship":"father","isPrimary":false}`, key},
-	{"PATCH", "people/guardian-links/" + id, "people.guardian_link.update", `{"isPrimary":true}`, ifMatch},
-	{"POST", "people/guardian-links/" + id + "/end", "people.guardian_link.end", reasonTxt, ifMatch},
-	{"POST", "people/guardians/" + id + "/pin", "people.guardian.set_pin", `{"pin":"482916","pinConfirmation":"482916"}`, key},
-	{"POST", "people/guardians/" + id + "/pin/reset", "people.guardian.reset_pin", `{"pin":"482916","pinConfirmation":"482916","identityCheck":"ktp"}`, key},
+	{"GET", "people/guardians?q=Wali", "people.guardian.list", "", noHeaders},
+	{"POST", "people/guardians", "people.guardian.create", `{"fullName":"Wali Contoh","phone":"+628111111111","link":{"studentId":"` + id + `","relationship":"mother","isPrimary":true}}`, withKey},
+	{"GET", "people/guardians/" + id, "people.guardian.read", "", noHeaders},
+	{"PATCH", "people/guardians/" + id, "people.guardian.update", `{"email":null}`, withIfMatch},
+	{"POST", "people/guardians/match", "people.guardian.match", `{"phone":"+628111111111"}`, noHeaders},
+	{"GET", "people/students/" + id + "/guardians?includeEnded=true", "people.guardian.read", "", noHeaders},
+	{"POST", "people/students/" + id + "/guardians", "people.guardian_link.create", `{"matchToken":"` + token + `","relationship":"father","isPrimary":false}`, withKey},
+	{"PATCH", "people/guardian-links/" + id, "people.guardian_link.update", `{"isPrimary":true}`, withIfMatch},
+	{"POST", "people/guardian-links/" + id + "/end", "people.guardian_link.end", reasonTxt, withIfMatch},
+	{"POST", "people/guardians/" + id + "/pin", "people.guardian.set_pin", `{"pin":"482916","pinConfirmation":"482916"}`, withKey},
+	{"POST", "people/guardians/" + id + "/pin/reset", "people.guardian.reset_pin", `{"pin":"482916","pinConfirmation":"482916","identityCheck":"ktp"}`, withKey},
 	// people: staff
-	{"GET", "people/staff?position=teacher", "people.staff.list", "", none},
-	{"POST", "people/staff", "people.staff.create", `{"fullName":"Guru Contoh","gender":"male","assignment":{"position":"teacher","startsOn":` + isoDate + `}}`, key},
-	{"GET", "people/staff/" + id, "people.staff.read", "", none},
-	{"PATCH", "people/staff/" + id, "people.staff.update", `{"phone":null}`, ifMatch},
-	{"POST", "people/staff/match", "people.staff.match", `{"email":"guru@example.test"}`, none},
-	{"POST", "people/staff-assignments", "people.staff_assignment.create", `{"staffId":"` + id + `","position":"operator","startsOn":` + isoDate + `}`, key},
-	{"PATCH", "people/staff-assignments/" + id, "people.staff_assignment.update", `{"position":"treasurer"}`, ifMatch},
-	{"POST", "people/staff-assignments/" + id + "/end", "people.staff_assignment.end", `{"endsOn":` + isoDate + `}`, ifMatch},
+	{"GET", "people/staff?position=teacher", "people.staff.list", "", noHeaders},
+	{"POST", "people/staff", "people.staff.create", `{"fullName":"Guru Contoh","gender":"male","assignment":{"position":"teacher","startsOn":` + isoDate + `}}`, withKey},
+	{"GET", "people/staff/" + id, "people.staff.read", "", noHeaders},
+	{"PATCH", "people/staff/" + id, "people.staff.update", `{"phone":null}`, withIfMatch},
+	{"POST", "people/staff/match", "people.staff.match", `{"email":"guru@example.test"}`, noHeaders},
+	{"POST", "people/staff-assignments", "people.staff_assignment.create", `{"staffId":"` + id + `","position":"operator","startsOn":` + isoDate + `}`, withKey},
+	{"PATCH", "people/staff-assignments/" + id, "people.staff_assignment.update", `{"position":"treasurer"}`, withIfMatch},
+	{"POST", "people/staff-assignments/" + id + "/end", "people.staff_assignment.end", `{"endsOn":` + isoDate + `}`, withIfMatch},
 }
 
 func TestSchoolContracts(t *testing.T) {
@@ -196,7 +196,7 @@ func TestSchoolScope(t *testing.T) {
 		{"operator", "roster/class-groups?q=%C3%28ab", unit, 422},
 		{"operator", "roster/semesters/current?on=2027-13-01", unit, 422},
 	} {
-		if w := probe(t, h, tc.subject, "GET", tc.path, "", tc.u, none); w.Code != tc.status {
+		if w := probe(t, h, tc.subject, "GET", tc.path, "", tc.u, noHeaders); w.Code != tc.status {
 			t.Errorf("%q %s: %d want %d", tc.subject, tc.path, w.Code, tc.status)
 		}
 	}
@@ -208,42 +208,42 @@ func TestSchoolInvalidBodies(t *testing.T) {
 		method, path, body string
 		headers            int
 	}{
-		{"POST", "people/students", `{"fullName":"Siswa","gender":"female","birthDate":"2014-05-01","admission":{"kind":"transfer_in"}}`, key},
-		{"POST", "people/students", `{"fullName":"Siswa","gender":"female","birthDate":"2014-05-01","admission":{"kind":"new"},"nisn":"123"}`, key},
-		{"POST", "people/students", `{"fullName":"Siswa","gender":"female","birthDate":"2014-05-01","admission":{"kind":"new"},"unknown":1}`, key},
-		{"PATCH", "people/students/" + id, `{}`, ifMatch},
-		{"PATCH", "people/students/" + id, `{"fullName":null}`, ifMatch},
-		{"POST", "people/students/" + id + "/transfer-out", `{"effectiveOn":` + isoDate + `,"destination":{"kind":"within_foundation"}}`, ifMatch},
-		{"POST", "people/students/" + id + "/transfer-out", `{"effectiveOn":` + isoDate + `,"destination":{"kind":"other_school","unitId":"` + id + `","schoolName":"Sekolah"}}`, ifMatch},
-		{"POST", "people/students/" + id + "/transfer-out", `{"effectiveOn":` + isoDate + `,"destination":{"kind":"within_foundation","unitId":"` + id + `","schoolName":"Sekolah"}}`, ifMatch},
-		{"POST", "people/students/" + id + "/transfer-out", `{"effectiveOn":` + isoDate + `,"destination":{"kind":"within_foundation","unitId":"` + id + `","npsn":"20100001"}}`, ifMatch},
-		{"POST", "people/students/" + id + "/reinstate", `{"reason":"Pendek"}`, ifMatch},
-		{"POST", "people/guardians/match", `{}`, none},
-		{"POST", "people/guardians/match", `{"nik":"3201010101010001","phone":"+628111111111"}`, none},
-		{"POST", "people/students/" + id + "/guardians", `{"guardianId":"` + id + `","matchToken":"` + token + `","relationship":"father","isPrimary":false}`, key},
-		{"POST", "people/students/" + id + "/guardians", `{"relationship":"father","isPrimary":false}`, key},
-		{"PATCH", "people/guardian-links/" + id, `{"revokeAuthority":true,"authority":{"basis":"parental_authority","evidenceRef":"` + id + `","validFrom":` + isoDate + `}}`, ifMatch},
-		{"PATCH", "people/guardian-links/" + id, `{"revokeAuthority":false}`, ifMatch},
-		{"POST", "people/guardians/" + id + "/pin", `{"pin":"12345","pinConfirmation":"12345"}`, key},
-		{"POST", "people/guardians/" + id + "/pin/reset", `{"pin":"482916","pinConfirmation":"482916"}`, key},
-		{"POST", "people/staff/match", `{"nik":"3201010101010001","email":"guru@example.test"}`, none},
-		{"POST", "people/staff-assignments", `{"position":"teacher","startsOn":` + isoDate + `}`, key},
-		{"POST", "people/staff-assignments", `{"staffId":"` + id + `","matchToken":"` + token + `","position":"teacher","startsOn":` + isoDate + `}`, key},
-		{"POST", "roster/school-years", `{"name":"2026","startsOn":"2026-07-13","endsOn":"2027-06-30","semesters":[]}`, key},
-		{"POST", "roster/school-years", `{"name":"2026/2028","startsOn":"2026-07-13","endsOn":"2027-06-30","semesters":[{"number":1,"startsOn":"2026-07-13","endsOn":"2026-12-19"},{"number":2,"startsOn":"2027-01-04","endsOn":"2027-06-30"}]}`, key},
-		{"POST", "roster/school-years", `{"name":"2026/2027","startsOn":"2026-07-13","endsOn":"2027-06-30","semesters":[{"number":1,"startsOn":"2026-07-13","endsOn":"2026-12-19"},{"number":1,"startsOn":"2027-01-04","endsOn":"2027-06-30"}]}`, key},
-		{"POST", "roster/school-years", `{"name":"2026/2027","startsOn":"2026-07-13","endsOn":"2027-06-30","semesters":[{"number":2,"startsOn":"2026-07-13","endsOn":"2026-12-19"},{"number":2,"startsOn":"2027-01-04","endsOn":"2027-06-30"}]}`, key},
-		{"PATCH", "roster/grade-levels/" + id, `{"name":null}`, ifMatch},
-		{"POST", "people/students", `{"fullName":"Siswa","gender":"female","birthDate":"2014-05-01","admission":{"kind":"new"},"nis":null}`, key},
-		{"POST", "people/guardians", `{"fullName":"Wali","email":null,"link":{"studentId":"` + id + `","relationship":"mother","isPrimary":true}}`, key},
-		{"POST", "people/students/" + id + "/guardians", `{"guardianId":null,"matchToken":"` + token + `","relationship":"father","isPrimary":false}`, key},
-		{"POST", "roster/class-groups", `{"schoolYearId":"` + id + `","gradeLevelId":"` + id + `","name":"7A","homeroomStaffId":"` + id + `","capacity":null}`, key},
-		{"POST", "people/students", `{"fullName":"Siswa","gender":"female","birthDate":"2014-05-01","admission":{"kind":"new"},"acknowledgePossibleDuplicate":null}`, key},
-		{"POST", "people/students", `{"fullName":"Siswa","gender":"female","birthDate":"2014-05-01","admission":{"kind":"new"},"identityChecks":null}`, key},
-		{"POST", "people/guardians", `{"fullName":"Wali","acknowledgePossibleDuplicate":null,"link":{"studentId":"` + id + `","relationship":"mother","isPrimary":true}}`, key},
-		{"POST", "people/staff", `{"fullName":"Guru Contoh","gender":"male","identifierChecks":null,"assignment":{"position":"teacher","startsOn":` + isoDate + `}}`, key},
-		{"PATCH", "roster/class-groups/" + id, `{}`, ifMatch},
-		{"POST", "roster/enrolments/" + id + "/cancel", `{"note":"x"}`, ifMatch},
+		{"POST", "people/students", `{"fullName":"Siswa","gender":"female","birthDate":"2014-05-01","admission":{"kind":"transfer_in"}}`, withKey},
+		{"POST", "people/students", `{"fullName":"Siswa","gender":"female","birthDate":"2014-05-01","admission":{"kind":"new"},"nisn":"123"}`, withKey},
+		{"POST", "people/students", `{"fullName":"Siswa","gender":"female","birthDate":"2014-05-01","admission":{"kind":"new"},"unknown":1}`, withKey},
+		{"PATCH", "people/students/" + id, `{}`, withIfMatch},
+		{"PATCH", "people/students/" + id, `{"fullName":null}`, withIfMatch},
+		{"POST", "people/students/" + id + "/transfer-out", `{"effectiveOn":` + isoDate + `,"destination":{"kind":"within_foundation"}}`, withIfMatch},
+		{"POST", "people/students/" + id + "/transfer-out", `{"effectiveOn":` + isoDate + `,"destination":{"kind":"other_school","unitId":"` + id + `","schoolName":"Sekolah"}}`, withIfMatch},
+		{"POST", "people/students/" + id + "/transfer-out", `{"effectiveOn":` + isoDate + `,"destination":{"kind":"within_foundation","unitId":"` + id + `","schoolName":"Sekolah"}}`, withIfMatch},
+		{"POST", "people/students/" + id + "/transfer-out", `{"effectiveOn":` + isoDate + `,"destination":{"kind":"within_foundation","unitId":"` + id + `","npsn":"20100001"}}`, withIfMatch},
+		{"POST", "people/students/" + id + "/reinstate", `{"reason":"Pendek"}`, withIfMatch},
+		{"POST", "people/guardians/match", `{}`, noHeaders},
+		{"POST", "people/guardians/match", `{"nik":"3201010101010001","phone":"+628111111111"}`, noHeaders},
+		{"POST", "people/students/" + id + "/guardians", `{"guardianId":"` + id + `","matchToken":"` + token + `","relationship":"father","isPrimary":false}`, withKey},
+		{"POST", "people/students/" + id + "/guardians", `{"relationship":"father","isPrimary":false}`, withKey},
+		{"PATCH", "people/guardian-links/" + id, `{"revokeAuthority":true,"authority":{"basis":"parental_authority","evidenceRef":"` + id + `","validFrom":` + isoDate + `}}`, withIfMatch},
+		{"PATCH", "people/guardian-links/" + id, `{"revokeAuthority":false}`, withIfMatch},
+		{"POST", "people/guardians/" + id + "/pin", `{"pin":"12345","pinConfirmation":"12345"}`, withKey},
+		{"POST", "people/guardians/" + id + "/pin/reset", `{"pin":"482916","pinConfirmation":"482916"}`, withKey},
+		{"POST", "people/staff/match", `{"nik":"3201010101010001","email":"guru@example.test"}`, noHeaders},
+		{"POST", "people/staff-assignments", `{"position":"teacher","startsOn":` + isoDate + `}`, withKey},
+		{"POST", "people/staff-assignments", `{"staffId":"` + id + `","matchToken":"` + token + `","position":"teacher","startsOn":` + isoDate + `}`, withKey},
+		{"POST", "roster/school-years", `{"name":"2026","startsOn":"2026-07-13","endsOn":"2027-06-30","semesters":[]}`, withKey},
+		{"POST", "roster/school-years", `{"name":"2026/2028","startsOn":"2026-07-13","endsOn":"2027-06-30","semesters":[{"number":1,"startsOn":"2026-07-13","endsOn":"2026-12-19"},{"number":2,"startsOn":"2027-01-04","endsOn":"2027-06-30"}]}`, withKey},
+		{"POST", "roster/school-years", `{"name":"2026/2027","startsOn":"2026-07-13","endsOn":"2027-06-30","semesters":[{"number":1,"startsOn":"2026-07-13","endsOn":"2026-12-19"},{"number":1,"startsOn":"2027-01-04","endsOn":"2027-06-30"}]}`, withKey},
+		{"POST", "roster/school-years", `{"name":"2026/2027","startsOn":"2026-07-13","endsOn":"2027-06-30","semesters":[{"number":2,"startsOn":"2026-07-13","endsOn":"2026-12-19"},{"number":2,"startsOn":"2027-01-04","endsOn":"2027-06-30"}]}`, withKey},
+		{"PATCH", "roster/grade-levels/" + id, `{"name":null}`, withIfMatch},
+		{"POST", "people/students", `{"fullName":"Siswa","gender":"female","birthDate":"2014-05-01","admission":{"kind":"new"},"nis":null}`, withKey},
+		{"POST", "people/guardians", `{"fullName":"Wali","email":null,"link":{"studentId":"` + id + `","relationship":"mother","isPrimary":true}}`, withKey},
+		{"POST", "people/students/" + id + "/guardians", `{"guardianId":null,"matchToken":"` + token + `","relationship":"father","isPrimary":false}`, withKey},
+		{"POST", "roster/class-groups", `{"schoolYearId":"` + id + `","gradeLevelId":"` + id + `","name":"7A","homeroomStaffId":"` + id + `","capacity":null}`, withKey},
+		{"POST", "people/students", `{"fullName":"Siswa","gender":"female","birthDate":"2014-05-01","admission":{"kind":"new"},"acknowledgePossibleDuplicate":null}`, withKey},
+		{"POST", "people/students", `{"fullName":"Siswa","gender":"female","birthDate":"2014-05-01","admission":{"kind":"new"},"identityChecks":null}`, withKey},
+		{"POST", "people/guardians", `{"fullName":"Wali","acknowledgePossibleDuplicate":null,"link":{"studentId":"` + id + `","relationship":"mother","isPrimary":true}}`, withKey},
+		{"POST", "people/staff", `{"fullName":"Guru Contoh","gender":"male","identifierChecks":null,"assignment":{"position":"teacher","startsOn":` + isoDate + `}}`, withKey},
+		{"PATCH", "roster/class-groups/" + id, `{}`, withIfMatch},
+		{"POST", "roster/enrolments/" + id + "/cancel", `{"note":"x"}`, withIfMatch},
 	} {
 		if w := probe(t, h, "operator", tc.method, tc.path, tc.body, unit, tc.headers); w.Code != 422 {
 			t.Errorf("%s %s %s: %d, want validation error", tc.method, tc.path, tc.body, w.Code)
@@ -258,14 +258,14 @@ func TestSchoolSelectorBodies(t *testing.T) {
 		path, body string
 		headers    int
 	}{
-		{"people/students/" + id + "/transfer-out", `{"effectiveOn":` + isoDate + `,"destination":{"kind":"within_foundation","unitId":"` + id + `"}}`, ifMatch},
-		{"people/students/" + id + "/transfer-out", `{"effectiveOn":` + isoDate + `,"destination":{"kind":"other_school","schoolName":"Sekolah","npsn":"20100001"}}`, ifMatch},
-		{"people/students/" + id + "/guardians", `{"guardianId":"` + id + `","relationship":"father","isPrimary":false}`, key},
-		{"people/staff-assignments", `{"matchToken":"` + token + `","position":"teacher","startsOn":` + isoDate + `}`, key},
-		{"people/students", `{"fullName":"Siswa","gender":"female","birthDate":"2014-05-01","admission":{"kind":"new"},"acknowledgePossibleDuplicate":true,"identityChecks":[{"kind":"nisn","source":"nisn_reference","checkedOn":` + isoDate + `,"result":"confirmed"}]}`, key},
-		{"people/guardians", `{"fullName":"Wali","acknowledgePossibleDuplicate":false,"link":{"studentId":"` + id + `","relationship":"mother","isPrimary":true}}`, key},
-		{"roster/school-years", `{"name":"2026/2027","startsOn":"2026-07-13","endsOn":"2027-06-30","semesters":[{"number":2,"startsOn":"2027-01-04","endsOn":"2027-06-30"},{"number":1,"startsOn":"2026-07-13","endsOn":"2026-12-19"}]}`, key},
-		{"people/staff", `{"fullName":"Guru Contoh","gender":"male","identifierChecks":[],"assignment":{"position":"teacher","startsOn":` + isoDate + `}}`, key},
+		{"people/students/" + id + "/transfer-out", `{"effectiveOn":` + isoDate + `,"destination":{"kind":"within_foundation","unitId":"` + id + `"}}`, withIfMatch},
+		{"people/students/" + id + "/transfer-out", `{"effectiveOn":` + isoDate + `,"destination":{"kind":"other_school","schoolName":"Sekolah","npsn":"20100001"}}`, withIfMatch},
+		{"people/students/" + id + "/guardians", `{"guardianId":"` + id + `","relationship":"father","isPrimary":false}`, withKey},
+		{"people/staff-assignments", `{"matchToken":"` + token + `","position":"teacher","startsOn":` + isoDate + `}`, withKey},
+		{"people/students", `{"fullName":"Siswa","gender":"female","birthDate":"2014-05-01","admission":{"kind":"new"},"acknowledgePossibleDuplicate":true,"identityChecks":[{"kind":"nisn","source":"nisn_reference","checkedOn":` + isoDate + `,"result":"confirmed"}]}`, withKey},
+		{"people/guardians", `{"fullName":"Wali","acknowledgePossibleDuplicate":false,"link":{"studentId":"` + id + `","relationship":"mother","isPrimary":true}}`, withKey},
+		{"roster/school-years", `{"name":"2026/2027","startsOn":"2026-07-13","endsOn":"2027-06-30","semesters":[{"number":2,"startsOn":"2027-01-04","endsOn":"2027-06-30"},{"number":1,"startsOn":"2026-07-13","endsOn":"2026-12-19"}]}`, withKey},
+		{"people/staff", `{"fullName":"Guru Contoh","gender":"male","identifierChecks":[],"assignment":{"position":"teacher","startsOn":` + isoDate + `}}`, withKey},
 	} {
 		if w := probe(t, h, "operator", "POST", tc.path, tc.body, unit, tc.headers); w.Code != 501 {
 			t.Errorf("POST %s %s: %d, want 501 stub", tc.path, tc.body, w.Code)
@@ -276,14 +276,14 @@ func TestSchoolSelectorBodies(t *testing.T) {
 func TestSchoolRequiredHeaders(t *testing.T) {
 	h := schoolRouter(t, allow)
 	for _, op := range schoolOperations {
-		if op.headers == none {
+		if op.headers == noHeaders {
 			continue
 		}
 		want := http.StatusPreconditionRequired
-		if op.headers == key {
+		if op.headers == withKey {
 			want = http.StatusUnprocessableEntity
 		}
-		w := probe(t, h, "operator", op.method, op.path, op.body, unit, none)
+		w := probe(t, h, "operator", op.method, op.path, op.body, unit, noHeaders)
 		if w.Code != want {
 			t.Errorf("%s %s without its header: %d want %d", op.method, op.path, w.Code, want)
 			continue
@@ -347,7 +347,7 @@ func TestSchoolPatchFields(t *testing.T) {
 			t.Run(tc.path+"/"+f.key, func(t *testing.T) {
 				check := func(body string, want int) {
 					t.Helper()
-					if w := probe(t, h, "operator", "PATCH", tc.path, body, unit, ifMatch); w.Code != want {
+					if w := probe(t, h, "operator", "PATCH", tc.path, body, unit, withIfMatch); w.Code != want {
 						t.Errorf("%s: got %d, want %d: %s", body, w.Code, want, w.Body)
 					}
 				}
