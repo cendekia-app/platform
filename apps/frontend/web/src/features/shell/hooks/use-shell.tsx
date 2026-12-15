@@ -70,6 +70,17 @@ function useDropUnitLeft(unit: string | null) {
   }, [unit, queryClient]);
 }
 
+/** During a switch, successful notices alone cannot unblock the inbox before the destination context settles. */
+function noticeStatusForSwitch(
+  status: "pending" | "error" | "success",
+  switchRouteState: ReturnType<typeof useWorkspaceSwitch>["switchRouteState"],
+  contextFetching: boolean,
+) {
+  if (switchRouteState === "loading") return "pending";
+  if (switchRouteState === "error") return contextFetching ? "pending" : "error";
+  return status;
+}
+
 function useShellState() {
   const { shell } = useRepositories();
   const queryClient = useQueryClient();
@@ -118,11 +129,10 @@ function useShellState() {
     enabled: workspace.isSuccess,
   });
 
-  const { status: noticesStatus, refetch: refetchNotices } = notices;
-  const retryNotices = useCallback(() => void refetchNotices(), [refetchNotices]);
-  const { refetch: refetchWorkspace } = workspace;
+  const { refetch: refetchNotices } = notices;
+  const retryNoticeQuery = useCallback(() => void refetchNotices(), [refetchNotices]);
+  const { isError: workspaceFailed, refetch: refetchWorkspace } = workspace;
   const { refetch: refetchContext } = context;
-  const workspaceFailed = workspace.isError;
   const retry = useCallback(
     () => void (workspaceFailed ? refetchWorkspace() : refetchContext()),
     [workspaceFailed, refetchWorkspace, refetchContext],
@@ -136,6 +146,7 @@ function useShellState() {
   });
   // An explicit switch begins before the URL update commits. Hide the old module context even during that gap.
   const activeContext = switchRouteState ? undefined : context.data;
+  const noticeStatus = noticeStatusForSwitch(notices.status, switchRouteState, context.isFetching);
   const { navigation, home, locked } = useNavigation(activeContext, unit);
   const { requestSystem: deliver } = shell;
   const requestSystem = useMemo(
@@ -161,8 +172,8 @@ function useShellState() {
       /** The notification bell's notices for the scope in use; empty until they load. */
       notices: switchRouteState ? [] : (notices.data ?? []),
       /** Whether the notices are loading, failed or loaded; the bell says which instead of an empty inbox. */
-      noticesStatus: switchRouteState === "loading" ? "pending" : noticesStatus,
-      retryNotices,
+      noticesStatus: noticeStatus,
+      retryNotices: switchRouteState === "error" ? retry : retryNoticeQuery,
       markNoticesRead,
       /** The work waiting behind each sidebar page. */
       counts: switchRouteState ? {} : (counts.data ?? {}),
@@ -190,8 +201,8 @@ function useShellState() {
       home,
       locked,
       notices.data,
-      noticesStatus,
-      retryNotices,
+      noticeStatus,
+      retryNoticeQuery,
       markNoticesRead,
       counts.data,
       requestSystem,
