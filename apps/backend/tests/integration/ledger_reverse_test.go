@@ -219,6 +219,11 @@ func TestLedgerLockThroughWaitsForPostingInFlight(t *testing.T) {
 	l := newLedgerDB(t)
 	unit := value.NewID()
 	cash, student := accounts(t, l, unit)
+	// A committed posting first, so the period row exists and the close
+	// waits on the posting's row lock, not on an uncommitted insert.
+	if _, err := l.post(t, unit, l.deposit(cash, student, 500)); err != nil {
+		t.Fatal(err)
+	}
 	ctx := tenancy.With(context.Background(), tenancy.Scope{Subject: "test", Unit: unit, Write: true})
 	tx, err := l.pool.Begin(ctx)
 	if err != nil {
@@ -233,6 +238,7 @@ func TestLedgerLockThroughWaitsForPostingInFlight(t *testing.T) {
 	}
 	done := make(chan error, 1)
 	go func() { done <- l.lockThrough(t, unit, l.today) }()
+	l.waitForLockWait(t, done)
 	select {
 	case err := <-done:
 		t.Fatalf("LockThrough returned %v while a posting was in flight", err)
@@ -276,4 +282,30 @@ func TestLedgerNextPostingDayFollowsCalendar(t *testing.T) {
 	if got := l.openDay(t, unit); got != monday {
 		t.Errorf("open day = %s, want %s", got, monday)
 	}
+}
+
+// waitForLockWait returns once a backend in this database waits on a row
+// lock, failing if done fires first or no wait shows within five seconds.
+func (l *ledgerDB) waitForLockWait(t *testing.T, done <-chan error) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		select {
+		case err := <-done:
+			t.Fatalf("LockThrough returned %v before waiting on a lock", err)
+		default:
+		}
+		var waiting int
+		err := l.pool.QueryRow(context.Background(),
+			`SELECT count(*) FROM pg_stat_activity
+			 WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&waiting)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if waiting > 0 {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatal("LockThrough never waited on a lock")
 }
