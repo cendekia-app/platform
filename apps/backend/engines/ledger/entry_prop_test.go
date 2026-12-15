@@ -22,16 +22,16 @@ func amount() *rapid.Generator[value.Rupiah] {
 	})
 }
 
-// TestValidateAcceptsOnlyTrueDoubleEntries: Validate accepts an entry if and
-// only if it has two or more non-zero postings within range whose exact
-// (non-wrapping) sum is zero.
+// TestValidateAcceptsOnlyTrueDoubleEntries: Validate accepts a journal if and
+// only if it has two or more non-zero postings within range on distinct accounts
+// whose exact (non-wrapping) sum is zero.
 func TestValidateAcceptsOnlyTrueDoubleEntries(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(t *rapid.T) {
 		amounts := rapid.SliceOfN(amount(), 0, 6).Draw(t, "amounts")
-		e := ledger.Entry{}
+		j := ledger.Journal{}
 		for _, a := range amounts {
-			e.Postings = append(e.Postings, ledger.Posting{Account: value.NewID(), Amount: a})
+			j.Postings = append(j.Postings, ledger.Posting{Account: value.NewID(), Amount: a})
 		}
 
 		wellFormed := len(amounts) >= 2
@@ -48,35 +48,35 @@ func TestValidateAcceptsOnlyTrueDoubleEntries(t *testing.T) {
 		}
 		balanced := !overflow && exactSum == 0
 
-		err := ledger.Validate(e)
+		err := ledger.Validate(j)
 		if wellFormed && balanced && err != nil {
-			t.Fatalf("balanced entry rejected: %v", err)
+			t.Fatalf("balanced journal rejected: %v", err)
 		}
 		if (!wellFormed || !balanced) && err == nil {
-			t.Fatalf("invalid entry accepted: %v", amounts)
+			t.Fatalf("invalid journal accepted: %v", amounts)
 		}
 	})
 }
 
-// TestReversalIsBalanced: the reversal of any valid entry is valid, and the
+// TestReversalIsBalanced: the reversal of any valid journal is valid, and the
 // two together net every account to zero.
 func TestReversalIsBalanced(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(t *rapid.T) {
 		n := rapid.IntRange(1, 5).Draw(t, "debits")
-		e := ledger.Entry{}
+		j := ledger.Journal{}
 		var total value.Rupiah
 		for range n {
 			a := value.Rupiah(rapid.Int64Range(1, 100_000_000).Draw(t, "debit"))
 			total += a
-			e.Postings = append(e.Postings, ledger.Posting{Account: value.NewID(), Amount: a})
+			j.Postings = append(j.Postings, ledger.Posting{Account: value.NewID(), Amount: a})
 		}
-		e.Postings = append(e.Postings, ledger.Posting{Account: value.NewID(), Amount: -total})
-		if err := ledger.Validate(e); err != nil {
-			t.Fatalf("entry: %v", err)
+		j.Postings = append(j.Postings, ledger.Posting{Account: value.NewID(), Amount: -total})
+		if err := ledger.Validate(j); err != nil {
+			t.Fatalf("journal: %v", err)
 		}
-		rev := ledger.Entry{}
-		for _, p := range e.Postings {
+		rev := ledger.Journal{}
+		for _, p := range j.Postings {
 			rev.Postings = append(rev.Postings, ledger.Posting{Account: p.Account, Amount: -p.Amount})
 		}
 		if err := ledger.Validate(rev); err != nil {
@@ -88,12 +88,12 @@ func TestReversalIsBalanced(t *testing.T) {
 func TestValidateRejectsWrappingSum(t *testing.T) {
 	t.Parallel()
 	// MaxInt64 + MaxInt64 + 2 wraps to exactly zero in int64 arithmetic.
-	e := ledger.Entry{Postings: []ledger.Posting{
+	j := ledger.Journal{Postings: []ledger.Posting{
 		{Account: value.NewID(), Amount: math.MaxInt64},
 		{Account: value.NewID(), Amount: math.MaxInt64},
 		{Account: value.NewID(), Amount: 2},
 	}}
-	if err := ledger.Validate(e); !errors.Is(err, ledger.ErrAmountOutOfRange) {
+	if err := ledger.Validate(j); !errors.Is(err, ledger.ErrAmountOutOfRange) {
 		t.Fatalf("got %v, want ErrAmountOutOfRange", err)
 	}
 }

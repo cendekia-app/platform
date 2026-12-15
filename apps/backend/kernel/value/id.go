@@ -11,6 +11,9 @@ import (
 // ID is a time-ordered UUIDv7. Every primary key in Cendekia uses it.
 type ID = uuid.UUID
 
+// SystemActor is the nil UUID, the RecordedBy of jobs and migrations.
+var SystemActor ID
+
 // NewID returns a new UUIDv7. It panics only if the system random source fails.
 func NewID() ID { return uuid.Must(uuid.NewV7()) }
 
