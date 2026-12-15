@@ -28,7 +28,7 @@ export function SavingsPage({ canDeposit }: { canDeposit: boolean }) {
         <PageHeader
           title={m.savings_title()}
           meta={
-            accounts.dataUpdatedAt
+            accounts.isSuccess && accounts.data !== null && accounts.dataUpdatedAt
               ? [updatedAt(formatTime(new Date(accounts.dataUpdatedAt)))]
               : undefined
           }
