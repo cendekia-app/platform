@@ -181,8 +181,8 @@ func TestAuthValidation(t *testing.T) {
 func TestAuthNeverEchoesTheEmail(t *testing.T) {
 	t.Parallel()
 	h := moduleRouter(t, auth.Module, allowAuth)
-	const hidden = "private@example.test"
-	for _, email := range []string{"bukan-email-guru.example.test", "ok@example.test," + hidden} {
+	// The second value makes the address parser quote part of the input.
+	for _, email := range []string{"bukan-email-guru.example.test", "ok@example.test,private@example.test"} {
 		for _, c := range []accessCall{
 			{method: http.MethodPost, path: "invitations", unit: testUnit, body: `{"staffId":"` + testStaff + `","email":"` + email + `","roles":["teller"]}`},
 			{method: http.MethodPost, path: "accounts/" + testAccount + "/reset-sign-in", unit: testUnit, body: `{"newEmail":"` + email + `"}`},
@@ -191,8 +191,15 @@ func TestAuthNeverEchoesTheEmail(t *testing.T) {
 			c.module, c.headers = auth.Name, idem
 			w := c.do(t, h, subjectFor(c))
 			body := w.Body.String()
-			if w.Code != http.StatusUnprocessableEntity || strings.Contains(body, email) || strings.Contains(body, hidden) {
-				t.Errorf("%s with %q: got %d with body %s; want 422 without the address", c.path, email, w.Code, body)
+			if w.Code != http.StatusUnprocessableEntity {
+				t.Errorf("%s with %q: got %d with body %s; want 422", c.path, email, w.Code, body)
+				continue
+			}
+			// Neither the whole value nor any address inside it may come back.
+			for _, part := range append([]string{email}, strings.Split(email, ",")...) {
+				if strings.Contains(body, part) {
+					t.Errorf("%s: body %s echoes %q", c.path, body, part)
+				}
 			}
 		}
 	}
