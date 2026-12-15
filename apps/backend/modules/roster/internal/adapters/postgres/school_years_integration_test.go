@@ -58,7 +58,11 @@ func scope(unit value.ID, write bool) context.Context {
 
 func day(t *testing.T, s string) domain.Day {
 	t.Helper()
-	d, err := domain.ParseDay(value.Date(s), "test")
+	v, err := value.ParseDate(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := domain.ParseDay(v, "test")
 	if err != nil {
 		t.Fatal(err)
 	}
