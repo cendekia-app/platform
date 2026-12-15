@@ -77,16 +77,24 @@ export type InstitutionPulse = {
   closedAt: string | null;
 };
 
+/** The academic term named by a report-card readiness snapshot, not its query or comparison period. */
+export type ReportCardTerm = { schoolYear: string; semester: 1 | 2 };
+
 /** The foundation's Ringkasan (prototype "FoundationDashboard"): every institution on the same few measures. */
 export type FoundationOverview = {
+  /** Jakarta civil date of the source snapshot, ISO "YYYY-MM-DD"; null when its date is unknown. */
+  snapshotOn: string | null;
+  /** Month the billing snapshot covers, ISO "YYYY-MM". */
   month: string;
+  /** The shared term of the available report-card counts, if the source identifies it. */
+  reportCardTerm: ReportCardTerm | null;
   institutions: InstitutionPulse[];
   balanceChange: Change;
   billingChange: Change;
   studentsChange: Change;
   /** Time by which every institution closes its day. */
   closeBy: string;
-  /** Balance per institution at the end of each of the last months, in rupiah, keyed by institution id. */
+  /** Demo balance illustration keyed by institution; its newest column is the snapshot, not a closed month. */
   monthly: ({ label: string } & Record<string, number | string>)[];
   certifiedTeachers: { certified: number; total: number };
 };
@@ -98,5 +106,6 @@ export type FoundationOverview = {
 export interface DashboardRepository {
   /** The unit's overview; `unitId` null reads the active unit. */
   getSchoolOverview(unitId: string | null): Promise<SchoolOverview | null>;
+  /** Dated snapshot only; there is no foundation attendance range read or comparison yet. */
   getFoundationOverview(): Promise<FoundationOverview | null>;
 }

@@ -108,6 +108,15 @@ export const monthName = (isoMonth: string) =>
     new Date(`${isoMonth}-01`),
   );
 
+const monthAndYear = new Intl.DateTimeFormat("id-ID", {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+/** "November 2026" for an ISO month. */
+export const monthYearName = (isoMonth: string) => monthAndYear.format(new Date(`${isoMonth}-01`));
+
 /** "19 Des" for an ISO date. */
 export const shortDate = (isoDate: string) =>
   new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", timeZone: "UTC" }).format(

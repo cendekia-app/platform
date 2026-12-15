@@ -1,7 +1,11 @@
+import { formatIsoDate } from "@cendekia/i18n";
+import { shift } from "@cendekia/ui/lib/calendar";
+
 import type { FoundationOverview, SchoolOverview } from "~/features/dashboards";
 import { SCHOOL_BLOCKS } from "~/features/dashboards/model/school-blocks";
 import { isEntitled } from "~/features/shell/model/entitlements";
 
+import { demoReportCardSnapshot, type DemoReportCardSnapshot } from "./dashboard-academics";
 import { createRandom, type Random } from "./random";
 import { balanceOf } from "./savings";
 import type { DemoData } from "./seed";
@@ -185,7 +189,11 @@ export function schoolOverviewOf(data: DemoData, unitId: string, now: Date): Sch
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 
 /** The foundation's overview across its units. */
-export function foundationOverviewOf(data: DemoData, now: Date): FoundationOverview {
+export function foundationOverviewOf(
+  data: DemoData,
+  now: Date,
+  snapshot: DemoReportCardSnapshot = demoReportCardSnapshot,
+): FoundationOverview {
   const institutions = data.units.map((u, i) => {
     const r = streamOf(u.id);
     const c = unitCounts(data, u.id);
@@ -196,7 +204,9 @@ export function foundationOverviewOf(data: DemoData, now: Date): FoundationOverv
     const attendance = share(r, 93.5, 97);
     const billingPaid = Math.round(share(r, 74, 92));
     const overdue60 = Math.round(c.students * share(r, 0.04, 0.08)) * FEE;
-    const reportCards = { ready: Math.round(classes * share(r, 0.35, 1)), classes };
+    const { schoolYear, semester } = snapshot.term;
+    const readiness = r.fork(`report-cards:${schoolYear}:${semester}`);
+    const reportCards = { ready: Math.round(classes * share(readiness, 0.35, 1)), classes };
     return {
       id: u.id,
       name: u.name,
@@ -211,12 +221,14 @@ export function foundationOverviewOf(data: DemoData, now: Date): FoundationOverv
       closedAt: savings && i !== 0 ? `14.${pad(10 + i * 7)}` : null,
     };
   });
-  // Each month's balance grows towards today's, so the newest column is the balance the cards show.
+  const snapshotOn = formatIsoDate(now);
+  const month = snapshotOn.slice(0, 7);
+  // Keep the existing demo illustration. The newest column is the balance the cards show, not a closed month.
   const monthly = Array.from({ length: 6 }, (_, k) => {
-    const month = new Date(now.getFullYear(), now.getMonth() - 5 + k, 1);
+    const monthStart = shift(`${month}-01`, { months: k - 5 });
     const scale = 0.75 + (0.25 * k) / 5;
     return {
-      label: MONTHS[month.getMonth()] ?? "",
+      label: MONTHS[Number(monthStart.slice(5, 7)) - 1] ?? "",
       ...Object.fromEntries(
         institutions.flatMap((i) =>
           i.balance === null ? [] : [[i.id, Math.round(i.balance * scale)]],
@@ -225,7 +237,9 @@ export function foundationOverviewOf(data: DemoData, now: Date): FoundationOverv
     };
   });
   return {
-    month: isoMonth(now),
+    snapshotOn,
+    month,
+    reportCardTerm: institutions.some((i) => i.reportCards !== null) ? snapshot.term : null,
     institutions,
     balanceChange: institutions.every((i) => i.balance !== null) ? 1.8 : null,
     billingChange: institutions.every((i) => i.billingPaid !== null) ? 1.9 : null,

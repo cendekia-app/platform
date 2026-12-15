@@ -1,5 +1,11 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
+  "dashboard_report_card_even_term": "الفصل الدراسي الثاني {year}",
+  "dashboard_snapshot_as_of": "ملخص بتاريخ {date}",
+  "dashboard_snapshot_attendance": "الحضور في الملخص",
+  "dashboard_balance_illustration": "عرض توضيحي لستة أشهر حتى {month}.",
+  "dashboard_balance_snapshot_end": "الرصيد الأخير محسوب بتاريخ الملخص.",
+  "dashboard_report_card_odd_term": "الفصل الدراسي الأول {year}",
   "app_name": "Cendekia",
   "dialog_close": "إغلاق",
   "nav_home": "الرئيسية",

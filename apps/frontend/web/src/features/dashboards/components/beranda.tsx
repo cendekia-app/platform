@@ -21,7 +21,7 @@ export function SchoolHome({ person, isOn }: { person: string | null; isOn: IsOn
   const overview = useSchoolOverview();
   return (
     <Page>
-      <DashboardHeader person={person}>
+      <DashboardHeader person={person} showAttendancePeriod>
         <RouteLink route="/approvals" className={buttonVariants({ variant: "primary" })}>
           <CheckBadgeIcon />
           {m.nav_approvals()}
