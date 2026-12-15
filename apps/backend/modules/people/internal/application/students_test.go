@@ -23,14 +23,14 @@ func setup() (*Students, *memory, *quota) {
 
 func ahmad(key string) CreateStudent {
 	c := CreateStudent{Key: key}
-	c.Input = domain.StudentInput{FullName: "Ahmad Fauzi", Gender: "male", BirthDate: "2016-05-12", NISN: "0161234567", NIK: "3201010101010001"}
+	c.Input = domain.StudentInput{FullName: "Ahmad Fauzi", Gender: "male", BirthDate: wire("2016-05-12"), NISN: "0161234567", NIK: "3201010101010001"}
 	c.Input.Admission.Kind = "new"
 	return c
 }
 
 func siti(key string) CreateStudent {
 	c := CreateStudent{Key: key}
-	c.Input = domain.StudentInput{FullName: "Siti Aminah", Gender: "female", BirthDate: "2017-02-03"}
+	c.Input = domain.StudentInput{FullName: "Siti Aminah", Gender: "female", BirthDate: wire("2017-02-03")}
 	c.Input.Admission.Kind = "new"
 	return c
 }
@@ -193,11 +193,11 @@ func TestWithdrawStudent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := u.Withdraw(ctx, s.ID, "2027-02-01", "moved_away", 9); !errors.Is(err, domain.ErrVersionMismatch) {
+	if _, err := u.Withdraw(ctx, s.ID, wire("2027-02-01"), "moved_away", 9); !errors.Is(err, domain.ErrVersionMismatch) {
 		t.Errorf("stale version: err = %v", err)
 	}
 	// AC-034: withdrawn, an entry and one people.student_status_changed.
-	w, err := u.Withdraw(ctx, s.ID, "2027-02-01", "moved_away", 1)
+	w, err := u.Withdraw(ctx, s.ID, wire("2027-02-01"), "moved_away", 1)
 	if err != nil || w.Status != domain.StudentWithdrawn {
 		t.Fatalf("withdraw: %+v, %v", w, err)
 	}
@@ -213,7 +213,7 @@ func TestWithdrawStudent(t *testing.T) {
 	if _, err := u.Edit(ctx, s.ID, domain.StudentPatch{Address: &addr}, 2); !errors.Is(err, domain.ErrStudentReadOnly) {
 		t.Errorf("edit after withdrawal: err = %v", err)
 	}
-	if _, err := u.Graduate(ctx, s.ID, "2027-06-20", 2); !errors.Is(err, domain.ErrStudentNotActive) {
+	if _, err := u.Graduate(ctx, s.ID, wire("2027-06-20"), 2); !errors.Is(err, domain.ErrStudentNotActive) {
 		t.Errorf("graduate after withdrawal: err = %v", err)
 	}
 }
@@ -250,4 +250,13 @@ type failingEvents struct{ events }
 
 func (failingEvents) StudentCreated(context.Context, domain.Student, string, time.Time) (event.Event, error) {
 	return event.Event{}, errBoom
+}
+
+// wire is a valid wire date for a test literal.
+func wire(s string) value.Date {
+	v, err := value.ParseDate(s)
+	if err != nil {
+		panic(err)
+	}
+	return v
 }
