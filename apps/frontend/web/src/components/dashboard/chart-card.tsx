@@ -75,7 +75,7 @@ export function ChartCard({
             <Glyph aria-hidden className="size-5" />
           </span>
         )}
-        <div className="min-w-48 flex-1">
+        <div className="min-w-0 flex-1 basis-48">
           <h2
             className={cn(
               "tracking-snug",
