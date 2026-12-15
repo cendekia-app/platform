@@ -12,8 +12,9 @@ import (
 
 // SavingsCardSummary is the card summary embedded in SavingsAccount.
 type SavingsCardSummary struct {
-	ID     value.ID `json:"id" format:"uuid" maxLength:"36" example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a76"`
-	Status string   `json:"status" enum:"active,blocked" example:"active"`
+	ID      value.ID `json:"id" format:"uuid" maxLength:"36" example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a76"`
+	Status  string   `json:"status" enum:"active,blocked" example:"active"`
+	Version int32    `json:"version" format:"int32" minimum:"1" maximum:"2147483647" doc:"Card version to send in If-Match when blocking the card." example:"1"`
 }
 
 // SchemaDescription describes SavingsCardSummary in the OpenAPI document.

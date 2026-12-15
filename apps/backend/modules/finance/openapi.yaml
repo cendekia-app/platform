@@ -599,9 +599,18 @@ components:
           examples:
             - active
           type: string
+        version:
+          description: Card version to send in If-Match when blocking the card.
+          examples:
+            - 1
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
       required:
         - id
         - status
+        - version
       type: object
     SavingsMovement:
       additionalProperties: false
@@ -961,7 +970,7 @@ paths:
       x-scope: unit
   /savings/accounts:
     get:
-      description: "Lists student savings accounts in the unit ordered by student name then ID. Problems: invalid-cursor."
+      description: "Lists student savings accounts in the unit ordered by student name then ID. A homeroom teacher reads only the accounts of their own class group (BR-006): without classGroupId the list holds that class, and another class group gives an empty list. Problems: invalid-cursor."
       operationId: listSavingsAccounts
       parameters:
         - description: Filter accounts by class group ID.
@@ -1631,7 +1640,7 @@ paths:
       x-scope: unit
   /savings/accounts/{accountId}/movements:
     get:
-      description: "Lists ledger movements for a savings account newest first. Problems: invalid-cursor."
+      description: "Lists ledger movements for a savings account newest first. A homeroom teacher reads only accounts of students in their own class group (BR-006); any other account is not found. Problems: invalid-cursor."
       operationId: listSavingsMovements
       parameters:
         - description: ID of the savings account.
@@ -1762,7 +1771,7 @@ paths:
       x-scope: unit
   /savings/accounts/{accountId}/passbook:
     get:
-      description: "Renders a PDF passbook for the savings account across a date range of at most 366 days. Problems: range-too-long."
+      description: "Renders a PDF passbook for the savings account across a date range of at most 366 days. A homeroom teacher reads only accounts of students in their own class group (BR-006); any other account is not found. Problems: range-too-long."
       operationId: getSavingsPassbook
       parameters:
         - description: ID of the savings account.

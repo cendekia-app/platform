@@ -182,7 +182,7 @@ func registerAccountContracts(c app.Contracts) {
 	app.Stub[listSavingsAccountsInput, result[SavingsAccountList]](c, "unit", "finance.account.read", huma.Operation{
 		OperationID: "listSavingsAccounts", Method: nethttp.MethodGet, Path: "/savings/accounts",
 		Tags: []string{"savings"}, Summary: "Daftar rekening tabungan murid",
-		Description: "Lists student savings accounts in the unit ordered by student name then ID. Problems: invalid-cursor.",
+		Description: "Lists student savings accounts in the unit ordered by student name then ID. A homeroom teacher reads only the accounts of their own class group (BR-006): without classGroupId the list holds that class, and another class group gives an empty list. Problems: invalid-cursor.",
 	})
 	app.Stub[createSavingsAccountInput, result[SavingsAccount]](c, "unit", "finance.account.create", huma.Operation{
 		OperationID: "createSavingsAccount", Method: nethttp.MethodPost, Path: "/savings/accounts",
@@ -212,12 +212,12 @@ func registerAccountContracts(c app.Contracts) {
 	app.Stub[listSavingsMovementsInput, result[SavingsMovementList]](c, "unit", "finance.account.read", huma.Operation{
 		OperationID: "listSavingsMovements", Method: nethttp.MethodGet, Path: "/savings/accounts/{accountId}/movements",
 		Tags: []string{"savings"}, Summary: "Daftar mutasi rekening tabungan",
-		Description: "Lists ledger movements for a savings account newest first. Problems: invalid-cursor.",
+		Description: "Lists ledger movements for a savings account newest first. A homeroom teacher reads only accounts of students in their own class group (BR-006); any other account is not found. Problems: invalid-cursor.",
 	})
 	app.Stub[getSavingsPassbookInput, pdfOutput](c, "unit", "finance.passbook.read", huma.Operation{
 		OperationID: "getSavingsPassbook", Method: nethttp.MethodGet, Path: "/savings/accounts/{accountId}/passbook",
 		Tags: []string{"savings"}, Summary: "Cetak buku tabungan PDF",
-		Description: "Renders a PDF passbook for the savings account across a date range of at most 366 days. Problems: range-too-long.",
+		Description: "Renders a PDF passbook for the savings account across a date range of at most 366 days. A homeroom teacher reads only accounts of students in their own class group (BR-006); any other account is not found. Problems: range-too-long.",
 		Responses:   pdfResponse(),
 	})
 }

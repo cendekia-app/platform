@@ -283,10 +283,11 @@ components:
     SavingsCardSummary:
       type: object
       additionalProperties: false
-      required: [id, status]
+      required: [id, status, version]
       properties:
         id: { type: string, format: uuid, maxLength: 36 }
         status: { $ref: "#/components/schemas/SavingsCardStatus" }
+        version: { type: integer, format: int32, minimum: 1 }
     SavingsAccount:
       type: object
       additionalProperties: false
