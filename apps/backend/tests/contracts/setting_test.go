@@ -1,0 +1,121 @@
+package contracts
+
+import (
+	"log/slog"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/danielgtaylor/huma/v2"
+	"go.uber.org/fx"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/config"
+	"github.com/cendekia-app/platform/apps/backend/modules/setting"
+)
+
+// settingRouter serves only the setting module, with grant as its authorizer (nil: none).
+func settingRouter(t *testing.T, grant func(huma.Context, string) bool) http.Handler {
+	t.Helper()
+	var routes app.RoutesIn
+	a := fx.New(fx.NopLogger, setting.Module, fx.Populate(&routes))
+	if err := a.Err(); err != nil {
+		t.Fatal(err)
+	}
+	for i, r := range routes.All {
+		if r.Contracts != nil && grant != nil {
+			routes.All[i].Contracts = func(c app.Contracts) { c.Allow = grant; r.Contracts(c) }
+		}
+	}
+	h, err := app.NewHandler(app.HandlerIn{Log: slog.New(slog.DiscardHandler), Routes: routes.All, Resolver: memberships{}, Config: config.Config{ReqTimeout: 5 * time.Second}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return h
+}
+
+const (
+	policyChange = `{"key":"finance.withdrawal_max_amount","value":{"amount":500000},"effectiveFrom":"2027-02-01","reason":"Batas penarikan harian"}`
+	customField  = `{"entity":"student","key":"nomor_loker","label":"Nomor loker","type":"text","maxLength":10}`
+	choiceField  = `{"entity":"guardian","key":"pekerjaan","label":"Pekerjaan","type":"choice","required":true,` +
+		`"options":[{"value":"petani","label":"Petani"},{"value":"guru","label":"Guru"}],"position":2}`
+)
+
+func TestSettingContracts(t *testing.T) {
+	closed := settingRouter(t, nil)
+	c := "setting/policy-changes/" + unit
+	for _, tc := range []struct{ method, path, permission, body string }{
+		{"GET", "setting/policies?module=finance&key=finance.school_week", "setting.policy.read", ""},
+		{"GET", "setting/policy-changes?status=proposed", "setting.policy.read", ""},
+		{"GET", c, "setting.policy.read", ""},
+		{"POST", "setting/policy-changes", "setting.policy.propose", policyChange},
+		{"POST", "setting/policy-changes", "setting.policy.propose", strings.Replace(policyChange, `{"amount":500000}`, `{"noLimit":true}`, 1)},
+		{"POST", "setting/policy-changes", "setting.policy.propose",
+			strings.Replace(policyChange, `{"amount":500000}`, `{"denominations":[{"value":100000,"form":"note"},{"value":500,"form":"coin"}]}`, 1)},
+		{"POST", "setting/policy-changes", "setting.policy.propose", strings.Replace(policyChange, `{"amount":500000}`, `{"weekdays":[1,2,3,4,5,6]}`, 1)},
+		{"POST", "setting/policy-changes", "setting.policy.propose", strings.Replace(policyChange, `{"amount":500000}`, `{"timeOfDay":"13:05"}`, 1)},
+		{"POST", c + "/approve", "setting.policy.approve", `{}`},
+		{"POST", c + "/reject", "setting.policy.approve", `{"note":"Belum dibahas di rapat"}`},
+		{"POST", c + "/withdraw", "setting.policy.propose", ""},
+		{"GET", "setting/custom-fields?entity=student&active=true", "setting.custom_field.read", ""},
+		{"POST", "setting/custom-fields", "setting.custom_field.create", customField},
+		{"POST", "setting/custom-fields", "setting.custom_field.create", choiceField},
+		{"PATCH", "setting/custom-fields/" + unit, "setting.custom_field.update", `{"label":"Loker"}`},
+		{"PATCH", "setting/custom-fields/" + unit, "setting.custom_field.update", `{"required":false,"position":0}`},
+		{"POST", "setting/custom-fields/" + unit + "/archive", "setting.custom_field.update", ""},
+		{"GET", "setting/number-series", "setting.numbering.read", ""},
+		{"PATCH", "setting/number-series/" + unit, "setting.numbering.update", `{"format":"KW/{ROM}/{YYYY}/{SEQ:5}"}`},
+		{"GET", "setting/number-series/" + unit + "/issued?period=2027", "setting.numbering.read", ""},
+	} {
+		t.Run(tc.method+" "+tc.path, func(t *testing.T) {
+			if w := call(t, closed, "operator", tc.method, tc.path, tc.body, unit, ""); !isProblem(w, http.StatusForbidden) {
+				t.Fatalf("no authorizer: %d %s", w.Code, w.Body)
+			}
+			h := settingRouter(t, func(ctx huma.Context, p string) bool { return p == tc.permission && allow(ctx, p) })
+			if w := call(t, h, "operator", tc.method, tc.path, tc.body, unit, ""); !notImplemented(w) {
+				t.Fatalf("expected 501 problem, got %d %s", w.Code, w.Body)
+			}
+		})
+	}
+}
+
+func TestSettingScopesAndValidation(t *testing.T) {
+	h := settingRouter(t, allow)
+	value := func(v string) string { return strings.Replace(policyChange, `{"amount":500000}`, v, 1) }
+	for _, tc := range []struct {
+		subject, method, path, body, u string
+		status                         int
+	}{
+		{"", "GET", "setting/policies", "", unit, http.StatusUnauthorized},
+		{"operator", "GET", "setting/policies", "", "", http.StatusBadRequest},
+		{"board", "POST", "setting/policy-changes", policyChange, unit, http.StatusForbidden},
+		{"operator", "GET", "setting/policies?key=Finance", "", unit, http.StatusUnprocessableEntity},
+		{"operator", "GET", "setting/policy-changes?status=pending", "", unit, http.StatusUnprocessableEntity},
+		{"operator", "POST", "setting/policy-changes", value(`{}`), unit, http.StatusUnprocessableEntity},
+		{"operator", "POST", "setting/policy-changes", value(`{"amount":1,"noLimit":true}`), unit, http.StatusUnprocessableEntity},
+		{"operator", "POST", "setting/policy-changes", value(`{"amount":null}`), unit, http.StatusUnprocessableEntity},
+		{"operator", "POST", "setting/policy-changes", value(`{"noLimit":false}`), unit, http.StatusUnprocessableEntity},
+		{"operator", "POST", "setting/policy-changes", value(`{"amount":100000001}`), unit, http.StatusUnprocessableEntity},
+		{"operator", "POST", "setting/policy-changes", value(`{"timeOfDay":"13:07"}`), unit, http.StatusUnprocessableEntity},
+		{"operator", "POST", "setting/policy-changes", value(`{"weekdays":[1,1]}`), unit, http.StatusUnprocessableEntity},
+		{"operator", "POST", "setting/policy-changes", value(`{"weekdays":[0]}`), unit, http.StatusUnprocessableEntity},
+		{"operator", "POST", "setting/policy-changes", value(`{"denominations":[{"value":500,"form":"bill"}]}`), unit, http.StatusUnprocessableEntity},
+		{"operator", "POST", "setting/policy-changes", value(`{"integer":731}`), unit, http.StatusUnprocessableEntity},
+		{"operator", "POST", "setting/policy-changes/" + unit + "/reject", `{"note":null}`, unit, http.StatusUnprocessableEntity},
+		{"operator", "GET", "setting/custom-fields", "", unit, http.StatusUnprocessableEntity},
+		{"operator", "POST", "setting/custom-fields", strings.Replace(customField, "nomor_loker", "Loker", 1), unit, http.StatusUnprocessableEntity},
+		{"operator", "POST", "setting/custom-fields", strings.Replace(customField, `"maxLength":10`, `"maxLength":10,"position":null`, 1), unit, http.StatusUnprocessableEntity},
+		{"operator", "PATCH", "setting/custom-fields/" + unit, `{}`, unit, http.StatusUnprocessableEntity},
+		{"operator", "PATCH", "setting/custom-fields/" + unit, `{"label":null}`, unit, http.StatusUnprocessableEntity},
+		{"operator", "PATCH", "setting/custom-fields/" + unit, `{"type":"date"}`, unit, http.StatusUnprocessableEntity},
+		{"operator", "PATCH", "setting/number-series/" + unit, `{"format":"KW-{SEQ:0}"}`, unit, http.StatusUnprocessableEntity},
+		{"operator", "PATCH", "setting/number-series/" + unit, `{"resetPeriod":null}`, unit, http.StatusUnprocessableEntity},
+		{"operator", "GET", "setting/number-series/" + unit + "/issued", "", unit, http.StatusUnprocessableEntity},
+		{"operator", "GET", "setting/number-series/" + unit + "/issued?period=27", "", unit, http.StatusUnprocessableEntity},
+	} {
+		if w := call(t, h, tc.subject, tc.method, tc.path, tc.body, tc.u, ""); !isProblem(w, tc.status) {
+			t.Errorf("%s %s %s: %d want %d: %s", tc.method, tc.path, tc.body, w.Code, tc.status, w.Body)
+		}
+	}
+}
