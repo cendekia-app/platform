@@ -1,4 +1,6 @@
-// Package http is auth's HTTP adapter: middleware that verifies Clerk session tokens.
+// Package http is auth's HTTP adapter: middleware that verifies Clerk session
+// tokens, and the auth operations of spec 0003. Until the use cases land,
+// every operation is a contract stub that answers 501.
 package http
 
 import (

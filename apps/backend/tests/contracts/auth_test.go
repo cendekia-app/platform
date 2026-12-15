@@ -1,0 +1,170 @@
+package contracts
+
+import (
+	"encoding/json"
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/modules/auth"
+)
+
+const (
+	testInvitation = "0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a74"
+	testStaff      = "0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a75"
+	// testToken is a well-formed invitation token: 43 base64url characters.
+	testToken = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+)
+
+// implicitAuth are the permissions auth checks itself (spec 0005 matrix
+// legend): the access authorizer grants them to every caller.
+var implicitAuth = map[string]bool{"auth.me.read": true, "auth.invitation.inspect": true, "auth.invitation.accept": true}
+
+// allowAuth grants implicit permissions to anyone and the others as
+// allowAccess does.
+func allowAuth(ctx huma.Context, p string) bool { return implicitAuth[p] || allowAccess(ctx, p) }
+
+// authCalls is one valid request for every auth operation of spec 0003
+// registered so far.
+var authCalls = []accessCall{
+	{op: "getMyAccount", method: http.MethodGet, path: "me", permission: "auth.me.read"},
+	{op: "inspectInvitation", method: http.MethodPost, path: "invitations/inspect", body: `{"token":"` + testToken + `"}`, permission: "auth.invitation.inspect"},
+	{op: "acceptInvitation", method: http.MethodPost, path: "invitations/accept", body: `{"token":"` + testToken + `"}`, headers: idem, permission: "auth.invitation.accept"},
+	{op: "listInvitations", method: http.MethodGet, path: "invitations?status=pending&staffId=" + testStaff + "&limit=20", unit: testUnit, permission: "auth.invitation.read"},
+	{
+		op: "createInvitation", method: http.MethodPost, path: "invitations", unit: testUnit, permission: "auth.invitation.create",
+		body: `{"staffId":"` + testStaff + `","email":"guru@example.test","roles":["treasurer","teller"]}`, headers: idem,
+	},
+	{op: "resendInvitation", method: http.MethodPost, path: "invitations/" + testInvitation + "/resend", unit: testUnit, headers: idem, permission: "auth.invitation.resend"},
+	{op: "revokeInvitation", method: http.MethodPost, path: "invitations/" + testInvitation + "/revoke", unit: testUnit, permission: "auth.invitation.revoke"},
+}
+
+func init() {
+	for i := range authCalls {
+		authCalls[i].module = auth.Name
+	}
+}
+
+func authDoc(t *testing.T) huma.API {
+	t.Helper()
+	return moduleDoc(t, auth.Module, auth.Name)
+}
+
+func TestAuthContractsReturn501Problem(t *testing.T) {
+	t.Parallel()
+	doc := authDoc(t)
+	for _, c := range authCalls {
+		t.Run(c.op, func(t *testing.T) {
+			t.Parallel()
+			var asked []string
+			h := moduleRouter(t, auth.Module, func(ctx huma.Context, p string) bool {
+				asked = append(asked, p)
+				return allowAuth(ctx, p)
+			})
+			w := c.do(t, h, "treasurer")
+			var problem app.ProblemDetails
+			if w.Code != http.StatusNotImplemented ||
+				!strings.HasPrefix(w.Header().Get("Content-Type"), "application/problem+json") ||
+				json.Unmarshal(w.Body.Bytes(), &problem) != nil ||
+				problem.Type != "https://cendekia.app/problems/not-implemented" {
+				t.Fatalf("expected 501 RFC 9457 problem, got %d %s", w.Code, w.Body.String())
+			}
+			validateResponse(t, doc, c.op, w)
+			if len(asked) != 1 || asked[0] != c.permission {
+				t.Fatalf("authorizer asked %v, want exactly [%s]", asked, c.permission)
+			}
+		})
+	}
+}
+
+func TestAuthContractsDeclareEveryOperation(t *testing.T) {
+	t.Parallel()
+	ops := accessOperations(authDoc(t))
+	if len(ops) != len(authCalls) {
+		t.Fatalf("auth registers %d operations, want %d", len(ops), len(authCalls))
+	}
+	flags := map[string][2]bool{ // public, allowUnlinked
+		"getMyAccount": {false, true}, "inspectInvitation": {true, false}, "acceptInvitation": {false, true},
+	}
+	for _, c := range authCalls {
+		op := ops[c.op]
+		if op == nil {
+			t.Fatalf("%s is not declared", c.op)
+		}
+		if got, _ := op.Metadata["permission"].(string); got != c.permission {
+			t.Errorf("%s declares permission %q, want %q", c.op, got, c.permission)
+		}
+		_, public := op.Extensions["x-public"]
+		_, unlinked := op.Extensions["x-allow-unlinked"]
+		if want := flags[c.op]; public != want[0] || unlinked != want[1] {
+			t.Errorf("%s: public %v, allowUnlinked %v, want %v", c.op, public, unlinked, want)
+		}
+	}
+}
+
+// TestAuthWithoutSession shows that only inspectInvitation runs without a
+// session: the token holder has no Clerk user yet.
+func TestAuthWithoutSession(t *testing.T) {
+	t.Parallel()
+	h := moduleRouter(t, auth.Module, allowAuth)
+	for _, c := range authCalls {
+		t.Run(c.op, func(t *testing.T) {
+			t.Parallel()
+			want := http.StatusUnauthorized
+			if c.op == "inspectInvitation" {
+				want = http.StatusNotImplemented
+			}
+			if w := c.do(t, h, ""); w.Code != want {
+				t.Fatalf("got %d, want %d: %s", w.Code, want, w.Body.String())
+			}
+		})
+	}
+}
+
+func TestAuthValidation(t *testing.T) {
+	t.Parallel()
+	h := moduleRouter(t, auth.Module, allowAuth)
+	invite := func(body string) accessCall {
+		return accessCall{module: auth.Name, method: http.MethodPost, path: "invitations", unit: testUnit, body: body, headers: idem}
+	}
+	for _, tc := range []struct {
+		name string
+		call accessCall
+		want int
+	}{
+		{"short token", accessCall{module: auth.Name, method: http.MethodPost, path: "invitations/inspect", body: `{"token":"abc"}`}, http.StatusUnprocessableEntity},
+		{"token with padding", accessCall{module: auth.Name, method: http.MethodPost, path: "invitations/inspect", body: `{"token":"` + testToken[:42] + `="}`}, http.StatusUnprocessableEntity},
+		{"token in query is ignored", accessCall{module: auth.Name, method: http.MethodPost, path: "invitations/inspect?token=" + testToken, body: `{}`}, http.StatusUnprocessableEntity},
+		{"accept without idempotency key", accessCall{module: auth.Name, method: http.MethodPost, path: "invitations/accept", body: `{"token":"` + testToken + `"}`}, http.StatusUnprocessableEntity},
+		{"board role is not invitable", invite(`{"staffId":"` + testStaff + `","email":"guru@example.test","roles":["foundation_board"]}`), http.StatusUnprocessableEntity},
+		{"no roles", invite(`{"staffId":"` + testStaff + `","email":"guru@example.test","roles":[]}`), http.StatusUnprocessableEntity},
+		{"unknown field", invite(`{"staffId":"` + testStaff + `","email":"guru@example.test","roles":["teller"],"admin":true}`), http.StatusUnprocessableEntity},
+		{"missing unit header", accessCall{module: auth.Name, method: http.MethodGet, path: "invitations"}, http.StatusBadRequest},
+		{"unknown status filter", accessCall{module: auth.Name, method: http.MethodGet, path: "invitations?status=deleted", unit: testUnit}, http.StatusUnprocessableEntity},
+		{"invalid invitation id", accessCall{module: auth.Name, method: http.MethodPost, path: "invitations/not-a-uuid/revoke", unit: testUnit}, http.StatusUnprocessableEntity},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if w := tc.call.do(t, h, "treasurer"); w.Code != tc.want {
+				t.Fatalf("got %d, want %d: %s", w.Code, tc.want, w.Body.String())
+			}
+		})
+	}
+}
+
+// TestAuthNeverEchoesTheEmail checks that a refused invitation does not
+// repeat the address it was given (spec 0003, CreateInvitationRequest).
+func TestAuthNeverEchoesTheEmail(t *testing.T) {
+	t.Parallel()
+	h := moduleRouter(t, auth.Module, allowAuth)
+	const email = "bukan-email-guru.example.test"
+	c := accessCall{module: auth.Name, method: http.MethodPost, path: "invitations", unit: testUnit, headers: idem,
+		body: `{"staffId":"` + testStaff + `","email":"` + email + `","roles":["teller"]}`}
+	w := c.do(t, h, "treasurer")
+	if w.Code != http.StatusUnprocessableEntity || strings.Contains(w.Body.String(), email) {
+		t.Fatalf("got %d with body %s; want 422 without the address", w.Code, w.Body.String())
+	}
+}
