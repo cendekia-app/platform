@@ -117,11 +117,15 @@ const monthAndYear = new Intl.DateTimeFormat("id-ID", {
 /** "November 2026" for an ISO month. */
 export const monthYearName = (isoMonth: string) => monthAndYear.format(new Date(`${isoMonth}-01`));
 
+// An ISO civil day is parsed at UTC midnight. Keep UTC here after scope resolves the Jakarta day.
+const shortDay = new Intl.DateTimeFormat("id-ID", {
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+
 /** "19 Des" for an ISO date. */
-export const shortDate = (isoDate: string) =>
-  new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", timeZone: "UTC" }).format(
-    new Date(isoDate),
-  );
+export const shortDate = (isoDate: string) => shortDay.format(new Date(isoDate));
 
 /** "Kamis" for an ISO date. */
 export const weekdayName = (isoDate: string) =>

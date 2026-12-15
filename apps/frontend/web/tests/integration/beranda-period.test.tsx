@@ -1,5 +1,6 @@
 import { m } from "@cendekia/i18n/messages";
-import { act, cleanup, screen, within } from "@testing-library/react";
+import { longDate } from "@cendekia/ui/lib/calendar";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { dashboardsApi } from "~/features/dashboards";
@@ -10,6 +11,25 @@ import { createDemoRepositories } from "../../mocks/demo/repositories";
 import { scenario } from "../../mocks/demo/scenario";
 import { createDemoStore } from "../../mocks/demo/store";
 import { renderApp } from "../render-app";
+
+vi.mock("@cendekia/ui/charts/area-trend", () => ({
+  // jsdom has no chart dimensions. Record the actual points and series the page sends to Recharts.
+  AreaTrend: ({
+    data,
+    series,
+  }: {
+    data: { label: string; value: number; prior: number | null }[];
+    series: { key: string }[];
+  }) => (
+    <ol aria-label="Attendance chart points" data-series={series.map((s) => s.key).join(",")}>
+      {data.map((point) => (
+        <li key={point.label} data-value={point.value} data-prior={point.prior ?? undefined}>
+          {point.label}
+        </li>
+      ))}
+    </ol>
+  ),
+}));
 
 vi.mock("@cendekia/ui/charts/stack-columns", () => ({
   StackColumns: ({ data }: { data: { label: string }[] }) => (
@@ -22,9 +42,25 @@ vi.mock("@cendekia/ui/charts/stack-columns", () => ({
 }));
 
 const defaultPeriod = { key: "30d", compare: true } as const;
+const pickerName = /^Periode kehadiran:/i;
+const openPicker = () => fireEvent.click(screen.getByRole("button", { name: pickerName }));
+const attendanceChart = () => screen.findByRole("list", { name: "Attendance chart points" });
 const snapshotLabel = "Ringkasan per 1 Feb 2027";
 const findDashboard = () =>
   screen.findByRole("heading", { name: m.dashboard_balance_by_institution() });
+const pickUnit = async (current: string, next: string) => {
+  const trigger = await screen.findByRole("button", {
+    name: m.shell_pick_unit_current({ unit: current }),
+  });
+  fireEvent.keyDown(trigger, { key: "Enter" });
+  const name = next === m.shell_all_units() ? /^Semua lembaga/ : next;
+  fireEvent.click(screen.getByRole("menuitemradio", { name }));
+};
+
+const attendanceLabels = (chart: HTMLElement) =>
+  within(chart)
+    .getAllByRole("listitem")
+    .map((point) => point.textContent);
 
 afterEach(() => {
   cleanup();
@@ -33,6 +69,90 @@ afterEach(() => {
 });
 
 describe("Beranda period picker", () => {
+  it("reads fresh attendance points when choosing Today and applying a custom range", async () => {
+    // The UTC date is December 14, but the picker and demo use December 15 in Jakarta.
+    vi.setSystemTime(new Date("2026-12-14T17:30:00Z"));
+    const store = createDemoStore(scenario.tenants[0]!);
+    const repos = createDemoRepositories(store);
+    const fetchSchool = repos.dashboards.getSchoolOverview.bind(repos.dashboards);
+    const todayReady = Promise.withResolvers<void>();
+    const read = vi
+      .spyOn(repos.dashboards, "getSchoolOverview")
+      .mockImplementation(async (id, period) => {
+        if (period.key === "today") await todayReady.promise;
+        return fetchSchool(id, period);
+      });
+    const unit = store.read().units.find((u) => u.key === "sd")!.id;
+    const { client } = renderApp(`/?unit=${unit}`, repos);
+
+    expect(attendanceLabels(await attendanceChart())).toHaveLength(30);
+    openPicker();
+    fireEvent.click(screen.getByRole("button", { name: m.period_today() }));
+    expect(screen.queryByRole("list", { name: "Attendance chart points" })).not.toBeInTheDocument();
+    todayReady.resolve();
+
+    await waitFor(async () =>
+      expect(attendanceLabels(await attendanceChart())).toEqual(["15 Des"]),
+    );
+    expect(read).toHaveBeenLastCalledWith(unit, { key: "today", compare: true });
+    expect((await attendanceChart()).querySelector("li")).toHaveAttribute("data-prior");
+
+    openPicker();
+    fireEvent.click(screen.getByRole("button", { name: m.period_custom() }));
+    fireEvent.click(screen.getByRole("button", { name: longDate("2026-12-10") }));
+    expect(screen.getByRole("button", { name: m.period_apply() })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: longDate("2026-12-12") }));
+    fireEvent.click(screen.getByRole("button", { name: m.period_apply() }));
+
+    const custom = {
+      key: "custom",
+      from: "2026-12-10",
+      to: "2026-12-12",
+      compare: true,
+    } as const;
+    await waitFor(async () =>
+      expect(attendanceLabels(await attendanceChart())).toEqual(["10 Des", "11 Des", "12 Des"]),
+    );
+    expect(read).toHaveBeenLastCalledWith(unit, custom);
+    for (const period of [defaultPeriod, { key: "today", compare: true }, custom]) {
+      expect(client.getQueryData(["dashboards", "school", period, unit])).toBeDefined();
+    }
+
+    openPicker();
+    fireEvent.click(screen.getByRole("switch", { name: m.period_compare() }));
+    await waitFor(async () =>
+      expect(await attendanceChart()).toHaveAttribute("data-series", "value"),
+    );
+    expect(read).toHaveBeenLastCalledWith(unit, { ...custom, compare: false });
+    expect((await attendanceChart()).querySelector("li")).not.toHaveAttribute("data-prior");
+  });
+
+  it("uses the dated demo semester and school year selected in the picker", async () => {
+    vi.setSystemTime(new Date("2027-01-10T18:00:00Z"));
+    const store = createDemoStore(scenario.tenants[0]!);
+    const unit = store.read().units.find((u) => u.key === "sd")!.id;
+    renderApp(`/?unit=${unit}`, createDemoRepositories(store));
+
+    await attendanceChart();
+    openPicker();
+    fireEvent.click(screen.getByRole("button", { name: m.period_semester() }));
+    await waitFor(async () => {
+      const dates = attendanceLabels(await attendanceChart());
+      expect(dates).toHaveLength(11);
+      expect(dates[0]).toBe("1 Jan");
+      expect(dates.at(-1)).toBe("11 Jan");
+    });
+
+    openPicker();
+    fireEvent.click(screen.getByRole("button", { name: m.period_year() }));
+    await waitFor(async () => {
+      const dates = attendanceLabels(await attendanceChart());
+      expect(dates).toHaveLength(195);
+      expect(dates[0]).toBe("1 Jul 2026");
+      expect(dates.at(-1)).toBe("11 Jan 2027");
+    });
+  });
+
   it("shows only the dated foundation snapshot, with separate billing month and report term", async () => {
     vi.setSystemTime(new Date("2027-01-15T10:00:00Z"));
     // The adapter injects a distinct instant: January in UTC, already February in Jakarta.
@@ -143,6 +263,79 @@ describe("Beranda period picker", () => {
     expect(screen.queryByRole("button", { name: m.dashboard_download() })).not.toBeInTheDocument();
     expect(screen.queryByText(/Ringkasan per/)).not.toBeInTheDocument();
     await expect(dashboardsApi.getFoundationOverview()).resolves.toBeNull();
-    await expect(dashboardsApi.getSchoolOverview(null)).resolves.toBeNull();
+    await expect(dashboardsApi.getSchoolOverview(null, defaultPeriod)).resolves.toBeNull();
+  });
+
+  it("drops a pending unit's figures at a workspace change and keeps only the school range preference", async () => {
+    vi.setSystemTime(new Date("2026-12-14T17:30:00Z"));
+    const store = createDemoStore(scenario.tenants[0]!);
+    const repos = createDemoRepositories(store);
+    const sd = store.read().units.find((u) => u.key === "sd")!.id;
+    const smp = store.read().units.find((u) => u.key === "smp")!.id;
+    const fetchSchool = repos.dashboards.getSchoolOverview.bind(repos.dashboards);
+    const today = { key: "today", compare: true } as const;
+    const old = (await fetchSchool(sd, today))!.attendance.daily[0]!;
+    const next = (await fetchSchool(smp, today))!.attendance.daily[0]!;
+    expect(next.value).not.toBe(old.value);
+    expect(next.prior).not.toBe(old.prior);
+    const sdReady = Promise.withResolvers<void>();
+    const sdReturned = Promise.withResolvers<void>();
+    const smpReady = Promise.withResolvers<void>();
+    const read = vi
+      .spyOn(repos.dashboards, "getSchoolOverview")
+      .mockImplementation(async (id, period) => {
+        const aIsLate = id === sd && period.key === "today";
+        if (aIsLate) await sdReady.promise;
+        if (id === smp && period.key === "today") await smpReady.promise;
+        const result = await fetchSchool(id, period);
+        if (aIsLate) sdReturned.resolve();
+        return result;
+      });
+    const { client } = renderApp("/?lens=kelas", repos);
+    const all = m.shell_all_units();
+    await findDashboard();
+    expect(screen.queryByRole("button", { name: pickerName })).not.toBeInTheDocument();
+
+    await pickUnit(all, "SD Bina Bangsa");
+    expect(attendanceLabels(await attendanceChart())).toHaveLength(30);
+    openPicker();
+    fireEvent.click(screen.getByRole("button", { name: m.period_today() }));
+    await waitFor(() => expect(read).toHaveBeenLastCalledWith(sd, today));
+    expect(screen.queryByRole("list", { name: "Attendance chart points" })).not.toBeInTheDocument();
+
+    await pickUnit("SD Bina Bangsa", "SMP Bina Bangsa");
+    await waitFor(() => expect(read).toHaveBeenLastCalledWith(smp, today));
+    expect(
+      await screen.findByRole("button", {
+        name: m.shell_pick_unit_current({ unit: "SMP Bina Bangsa" }),
+      }),
+    ).toBeVisible();
+    await act(async () => {
+      sdReady.resolve();
+      await sdReturned.promise;
+    });
+    // B is still pending when A returns. No A point, comparison, or trend heading can appear in B.
+    expect(screen.queryByRole("heading", { name: /^Kehadiran murid,/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Attendance chart points" })).not.toBeInTheDocument();
+    await act(async () => smpReady.resolve());
+    const point = within(await attendanceChart()).getByRole("listitem");
+    expect(point).toHaveTextContent("15 Des");
+    expect(point).toHaveAttribute("data-value", String(next.value));
+    expect(point).toHaveAttribute("data-prior", String(next.prior));
+    await waitFor(() => {
+      expect(client.getQueryCache().findAll({ predicate: (q) => q.queryKey.includes(sd) })).toEqual(
+        [],
+      );
+    });
+    expect(client.getQueryData(["dashboards", "school", today, smp])).toBeDefined();
+
+    await pickUnit("SMP Bina Bangsa", all);
+    await findDashboard();
+    expect(screen.queryByRole("button", { name: pickerName })).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Attendance chart points" })).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(client.getQueryData(["dashboards", "school", today, smp])).toBeUndefined(),
+    );
+    expect(client.getQueryData(["dashboards", "foundation", null])).toBeDefined();
   });
 });

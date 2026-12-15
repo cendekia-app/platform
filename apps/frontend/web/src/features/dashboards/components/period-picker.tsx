@@ -50,8 +50,7 @@ function CustomRange({
 }
 
 /**
- * Dashboard period selector. A compact button on every screen size opens the presets, a custom range, and an option
- * to compare with the previous period.
+ * School attendance trend selector: presets, a custom range, and an option to compare with the previous range.
  */
 export function PeriodPicker({ today }: { today: string }) {
   const period = usePeriod();
@@ -67,9 +66,15 @@ export function PeriodPicker({ today }: { today: string }) {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button aria-label={m.period_button({ period: label })}>
-          <CalendarDaysIcon />
-          <span className="max-w-44 truncate">{label}</span>
+        <Button
+          aria-label={m.period_button({ period: label })}
+          className="h-auto min-h-9 min-w-0 shrink justify-start py-1.5 text-start whitespace-normal"
+        >
+          <CalendarDaysIcon aria-hidden />
+          <span className="min-w-0">
+            <span className="block text-xs text-muted-foreground">{m.period_title()}</span>
+            <span className="block text-sm">{label}</span>
+          </span>
           <ChevronDownIcon className="-mr-1 text-faint-foreground" />
         </Button>
       </PopoverTrigger>
