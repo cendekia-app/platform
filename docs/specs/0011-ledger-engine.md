@@ -722,12 +722,13 @@ Database-side guarantees added by the same migration:
 - **Grants to `cendekia_app`.** `SELECT, INSERT` on `ledger_journal`, `ledger_posting`; `SELECT, INSERT, UPDATE
   (balance, last_posting_id, status, closed_at)` on `ledger_account`; `SELECT, INSERT, UPDATE (locked_through,
   updated_at)` on `ledger_period`; `SELECT` on `ledger_reconciliation`.
-- **Reconcile role.** A tenancy migration (`kernel/tenancy/migrations/0004_reconcile_role.sql`) creates `NOLOGIN` role
-  `cendekia_reconcile`, like `cendekia_relay`. The finance migration grants it `USAGE` on the schema, `SELECT` on
-  `ledger_account`, `ledger_journal`, `ledger_posting`, `SELECT, INSERT` on `ledger_reconciliation`, and `EXECUTE` on a
-  `SECURITY DEFINER` function `ledger_reconcile_units() RETURNS SETOF uuid` (distinct `unit_id` of `ledger_account`,
-  `search_path` pinned) that is revoked from `PUBLIC`. It has no policy of its own: the tenancy policy applies, so it
-  reads and writes only the unit whose scope the job sets.
+- **Reconcile role.** A tenancy migration (`kernel/tenancy/migrations/0005_reconcile_role.sql`) creates `NOLOGIN` role
+  `cendekia_reconcile`, like `cendekia_relay`, with `USAGE` on schema `tenancy` for the scope functions. The finance
+  migration grants it `USAGE` on the schema, `SELECT` on `ledger_account`, `ledger_journal`, `ledger_posting`,
+  `SELECT, INSERT` on `ledger_reconciliation`, and `EXECUTE` on a `SECURITY DEFINER` function
+  `ledger_reconcile_units() RETURNS SETOF uuid` (distinct `unit_id` of `ledger_account`, `search_path` pinned) that is
+  revoked from `PUBLIC`. It has no policy of its own: the tenancy policy applies, so it reads and writes only the unit
+  whose scope the job sets.
 
 Migration plan for finance (expand, migrate, contract), all before production holds savings data. Spec 0001 declares the complete source and account layouts, including the legacy batch key and amount and the migration-window balance:
 

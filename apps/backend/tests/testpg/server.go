@@ -37,6 +37,11 @@ const (
 	WorkerRole     = "worker_rw"
 	RelayRole      = "cendekia_relay"
 	workerPassword = "worker_rw"
+	// ReconcileLogin is the nightly reconcile job's login: a member of
+	// cendekia_reconcile only, so it reads the ledger and appends run rows.
+	ReconcileLogin    = "reconcile_rw"
+	ReconcileRole     = "cendekia_reconcile"
+	reconcilePassword = "reconcile_rw"
 )
 
 // Server is one running PostgreSQL container.
@@ -82,6 +87,8 @@ func Main(m *testing.M, out **Server) int {
 	// As in production: the migrations grant to the cendekia_app group role, and
 	// the api logs in as a member of it that owns nothing.
 	if _, err := s.admin.Exec(ctx, "CREATE ROLE "+GroupRole+" NOLOGIN; CREATE ROLE "+RelayRole+" NOLOGIN; "+
+		"CREATE ROLE "+ReconcileRole+" NOLOGIN; "+
+		"CREATE ROLE "+ReconcileLogin+" LOGIN PASSWORD '"+reconcilePassword+"' IN ROLE "+ReconcileRole+"; "+
 		"CREATE ROLE "+AppRole+" LOGIN PASSWORD '"+appPassword+"' IN ROLE "+GroupRole+"; "+
 		"CREATE ROLE "+WorkerRole+" LOGIN PASSWORD '"+workerPassword+"' IN ROLE "+GroupRole+", "+RelayRole); err != nil {
 		fmt.Fprintln(os.Stderr, "testpg: create role:", err)
@@ -103,6 +110,8 @@ type Database struct {
 	AppURL string
 	// WorkerURL connects as WorkerRole, the worker's relay login.
 	WorkerURL string
+	// ReconcileURL connects as ReconcileLogin, the reconcile job's login.
+	ReconcileURL string
 	// Owner is a pool on OwnerURL, closed when the test ends.
 	Owner *pgxpool.Pool
 }
@@ -116,9 +125,10 @@ func (s *Server) NewDatabase(t testing.TB) *Database {
 		t.Fatal(err)
 	}
 	d := &Database{
-		OwnerURL:  s.url("owner", "owner", name),
-		AppURL:    s.url(AppRole, appPassword, name),
-		WorkerURL: s.url(WorkerRole, workerPassword, name),
+		OwnerURL:     s.url("owner", "owner", name),
+		AppURL:       s.url(AppRole, appPassword, name),
+		WorkerURL:    s.url(WorkerRole, workerPassword, name),
+		ReconcileURL: s.url(ReconcileLogin, reconcilePassword, name),
 	}
 	owner, err := pgxpool.New(ctx, d.OwnerURL)
 	if err != nil {
