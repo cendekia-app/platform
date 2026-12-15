@@ -3,13 +3,14 @@ import { Button } from "@cendekia/ui/components/button";
 import { cn } from "@cendekia/ui/lib/utils";
 import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/20/solid";
 
-/** Table footer: "Menampilkan x dari y" on the left, compact page buttons on the right. */
+/** Table footer: count and controls share a row when they fit, then wrap without panning the table. */
 export function Pagination({
   page,
   pages,
   onPage,
   shown,
   total,
+  label,
   className,
 }: {
   page: number;
@@ -17,21 +18,23 @@ export function Pagination({
   onPage: (p: number) => void;
   shown: number;
   total: number;
+  label: string;
   className?: string;
 }) {
   const list = pageWindow(page, pages);
   return (
-    <div
+    <nav
+      aria-label={label}
       className={cn(
-        "flex items-center justify-between gap-3 border-t px-4 py-2.5 text-xs text-muted-foreground",
+        "flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t px-4 py-2.5 text-xs text-muted-foreground",
         className,
       )}
     >
-      <span>
+      <span className="min-w-0 wrap-anywhere">
         {m.kit_page_showing()} <span className="tabular font-medium text-foreground">{shown}</span>{" "}
         {m.kit_page_of()} <span className="tabular">{total}</span>
       </span>
-      <div className="flex items-center gap-1">
+      <div className="flex max-w-full min-w-0 flex-wrap items-center gap-1">
         <Button
           variant="ghost"
           size="icon-sm"
@@ -74,7 +77,7 @@ export function Pagination({
           <ChevronRightIcon />
         </Button>
       </div>
-    </div>
+    </nav>
   );
 }
 
