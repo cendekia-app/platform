@@ -7,7 +7,7 @@ Release: v0.2.0
 Epics: EP-14
 Modules: finance (savings), engines/ledger, apps/frontend/web
 Depends on: 0001 (deposits, receipts), 0004 (org, letterhead), 0005 (roles), 0006 (entitlement, flags), 0007 (people), 0009 (audit), 0010 (settings, numbering), 0011 (ledger engine)
-Updated: 2026-12-05
+Updated: 2026-12-15
 
 ## Objective
 
@@ -58,16 +58,16 @@ Custody accounts
 
 Handover with a blind count
 
-- FR-005: When a homeroom teacher or teller (for their own custody account) or a treasurer (for any staff custody account) creates a handover, the system shall record the holder's custody balance at that moment as the handover's expected amount and set the handover to `open` and publish `finance.handover_submitted` (was 0001/R5).
+- FR-005: When a homeroom teacher or teller (for their own custody account) or a treasurer (for any staff custody account) creates a handover, the system shall record the holder's custody balance at that moment as the handover's expected amount, attach the holder's `pending` deposit lines that are in no handover yet (0001 F5), and set the handover to `open` and publish `finance.handover_submitted` (was 0001/R5).
 - FR-006: If the custody balance is zero, or the account already has a handover in `open` or `disputed`, then the system shall refuse the new handover with `nothing-to-hand-over` or `handover-already-open`.
 - FR-007: While a handover is `open`, the system shall omit `expectedAmount` and `differenceAmount` from every response that contains the handover, for every role (was 0001/R5).
-- FR-008: When a treasurer submits a count for an `open` handover and the counted amount equals the expected amount, the system shall post a journal moving the expected amount from the holder's custody account to the safe, set the handover to `closed`, and return it with the expected amount (was 0001/R5).
+- FR-008: When a treasurer submits a count for an `open` handover and the counted amount equals the expected amount, the system shall post a journal moving the expected amount from the holder's custody account to the safe, credit the handover's pending lines to the students (0001 FR-025), set the handover to `closed`, and return it with the expected amount (was 0001/R5).
 - FR-009: When a submitted count differs from the expected amount, the system shall record the count, set the handover to `disputed`, return the expected and difference amounts, and publish `finance.handover_disputed` (was 0001/R5).
 - FR-010: When a treasurer submits a new count for a `disputed` handover on the handover's business date, the system shall record it as another count and apply FR-008 or keep the handover `disputed` (was 0001/R5).
-- FR-011: When the holder of a `disputed` handover corrects one of their own deposit lines on the handover's business date, giving the correct amount and a reason, the system shall post a correcting journal for the difference between the recorded and correct amounts, change the handover's expected amount by the same difference, and publish `finance.deposit_corrected` with the post-correction balance so that spec 0001 sends the guardian a new receipt (was 0001/R5).
+- FR-011: When the holder of a `disputed` handover corrects one of their own deposit lines on the handover's business date, giving the correct amount and a reason, the system shall post a correcting journal for the difference between the recorded and correct amounts between the holder's custody account and the unit's `deposit_clearing` (the line is still `pending`), record the correct amount as the amount to credit, change the handover's expected amount by the same difference, and publish `finance.deposit_corrected` with the post-correction balance so that spec 0001 sends the guardian a new receipt (was 0001/R5).
 - FR-012: If a correction targets a deposit line that is not part of the handover, a handover that is not `disputed`, or a business date other than the handover's, then the system shall refuse it with `deposit-not-in-handover` or `correction-window-closed` and post nothing.
-- FR-013: When a treasurer resolves a `disputed` handover with a note, the system shall post its latest count into the safe, book a shortage to the holder's staff receivable or a surplus to suspense, record a cash difference, and set the handover to `closed_short` or `closed_over` (was 0001/R5).
-- FR-014: When the creator or the holder cancels an `open` handover, the system shall set it to `cancelled` and post nothing.
+- FR-013: When a treasurer resolves a `disputed` handover with a note, the system shall post its latest count into the safe, book a shortage to the holder's staff receivable or a surplus to suspense, credit the handover's pending lines to the students in full (0001 FR-025), record a cash difference, and set the handover to `closed_short` or `closed_over` (was 0001/R5).
+- FR-014: When the creator or the holder cancels an `open` handover, the system shall set it to `cancelled`, release its deposit lines (they stay `pending` for the next handover) and post nothing.
 
 Shortages and surpluses
 
@@ -103,7 +103,7 @@ Cross-cutting
 
 - BR-001: The person who counts a handover is never its holder; a handover holder who submits a count is refused with `same-person-refused`.
 - BR-002: A staff custody balance and a handover's expected amount are visible only to the holder and the principal, and to a treasurer only on a handover that is no longer `open`. Safe and bank balances are visible to the treasurer and the principal.
-- BR-003: A surplus is booked to the unit's suspense account and is never spread over student savings balances; no operation of this spec posts to a student savings account except a deposit correction (FR-011) on the line being corrected.
+- BR-003: A surplus is booked to the unit's suspense account and is never spread over student savings balances; no operation of this spec posts to a student savings account except the credit of a closed handover's pending lines (0001 FR-025), which always credits the recorded or corrected line amounts, never the count.
 - BR-004: A shortage stays booked as the holder's staff receivable until settlements cover it; no operation in v0.2.0 writes a shortage off.
 - BR-005: No custody account balance (staff, safe or bank) is ever negative; a transfer, settlement or outflow that would make one negative is refused with `insufficient-cash`.
 - BR-006: No journal is ever dated on a business date whose day close is locked (was 0001/R6).
@@ -1319,6 +1319,8 @@ recorded in the release notes for the threshold decision (no pass or fail until 
 - [NON-BLOCKING] Release v0.3.0, for 0020. The gateway settlement destinations contracts are built with spec 0020.
 - [NON-BLOCKING] Release v0.3.0, for 0021. The exit finance cutoff contracts are built with spec 0021.
 - [NON-BLOCKING] Release v0.4.0, for 0027. The custody and close task source contracts are built with spec 0027.
+- [NON-BLOCKING] Who counts a treasurer's own teller deposits, since BR-001 bars the holder (0001 F5)? Default assumed:
+  another treasurer or the principal counts them; a unit with one treasurer and no counter keeps them `pending`.
 
 ## Changes
 
@@ -1331,3 +1333,6 @@ recorded in the release notes for the threshold decision (no pass or fail until 
 - 5 December 2026: declared full data layouts (unit-qualified denomination count parent key).
 
 - 6 December 2026: declared contracts requested by later specs (0019, 0020, 0021, 0027).
+
+- 15 December 2026: a handover carries the holder's pending deposit lines and its close credits them (0001 F5,
+  FR-025); corrections go against `deposit_clearing`; BR-003 allows that credit.

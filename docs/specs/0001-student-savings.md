@@ -7,7 +7,7 @@ Release: v0.2.0
 Epics: EP-12, EP-13, EP-18
 Modules: finance, document, engines/ledger
 Depends on: 0004 (units, letterhead), 0005 (roles, relations), 0006 (entitlement), 0007 (students, classes), 0009 (audit), 0010 (policy, numbering), 0011 (ledger), 0012 (posting calendar, custody and corrections)
-Updated: 2026-12-05
+Updated: 2026-12-15
 
 ## Objective
 
@@ -32,6 +32,8 @@ class of 30 students takes no longer than reading the list aloud (median at most
   therefore printed slips with a number.
 - Evidence: school savings face a regulatory challenge (Banking Law Art. 46, PRD risks); the Pilot contract requires
   a regional check before go-live (was 0002/R16).
+- Decision (Fariz, 2026-12-15, F5): a deposit raises the student's balance only after the treasurer has counted the
+  cash. Until then the line is `pending`, and staff, the student and the guardian see it as pending beside the balance.
 - Assumption: a homeroom teacher is homeroom of exactly one class group per semester. If wrong: the deposit request
   must name the class group (it accepts an optional `classGroupId` for this case).
 - Assumption: each unit can print A4 pages on site. If wrong: slips need a 58 mm thermal layout (Open Questions).
@@ -109,8 +111,9 @@ Accounts (EP-12)
 - FR-003: The system shall let a treasurer or principal freeze, a principal unfreeze and a treasurer close an
   account by the state machine under Behaviour, refusing other transitions with `409 invalid-status` and a close with a
   non-zero balance with `409 account-not-empty`.
-- FR-004: When a permitted user opens an account, the system shall show its balance from the ledger and its movements
-  newest first, each with day, kind, channel, staff member, signed amount, balance after and receipt number.
+- FR-004: When a permitted user opens an account, the system shall show its balance from the ledger, its pending
+  amount (the sum of its `pending` deposit lines) with those lines, and its movements newest first, each with day,
+  kind, channel, staff member, signed amount, balance after and receipt number.
 - FR-005: When a permitted user requests a passbook for a range of at most 366 days, the system shall return a PDF with
   the unit letterhead, the student, the opening balance, every movement in the range and the closing balance.
 - FR-006: When a treasurer issues a card for an active account, the system shall create a card with a new random code,
@@ -125,11 +128,12 @@ Collection (EP-13)
 - FR-009: The system shall refuse with `422 channel-not-enabled` a deposit whose channel the unit's
   `finance.collection_channels` policy does not enable on the open day (was 0001/R1).
 - FR-010: When a homeroom teacher submits a collective deposit, the system shall record all lines or none, one ledger
-  journal per line dated on the open day, debiting the teacher's `custody_cash` and crediting each student.
+  journal per line dated on the open day, debiting the teacher's `custody_cash` and crediting the unit's
+  `deposit_clearing`, each line `pending`; the student's balance changes only when the line is credited (FR-025).
 - FR-011: When a collective deposit names a class group that is not the teacher's, the system shall refuse it with
   `403 forbidden`, and a line for a student outside that class group on the open day with `422 student-not-in-class`.
-- FR-012: When a teller or treasurer records a teller deposit, the system shall record one line for one account, dated
-  on the open day, debiting the recorder's `custody_cash` and crediting the student.
+- FR-012: When a teller or treasurer records a teller deposit, the system shall record one `pending` line for one
+  account, dated on the open day, debiting the recorder's `custody_cash` and crediting the unit's `deposit_clearing`.
 - FR-013: When a deposit is retried with the same `Idempotency-Key` and body, the system shall return the first
   response with `Idempotent-Replayed: true` and record nothing new; with a different body, `422 idempotency-key-reused`.
 - FR-014: When a deposit form loads, the system shall suggest per student the median of their last 4 non-reversed
@@ -137,7 +141,8 @@ Collection (EP-13)
 - FR-015: When a deposit is saved, the system shall save only amounts the user submitted and record in the audit entry
   of each line the server-computed suggestion and whether the saved amount equals it (was 0001/R2).
 - FR-016: When a deposit line is recorded, the system shall issue a receipt in the same transaction with a unit-unique
-  number, amount, day, channel, staff member, student, class and balance after, printable as a PDF slip (was 0001/R3).
+  number, amount, day, channel, staff member, student, class, the line's status ("Menunggu dihitung bendahara" while
+  `pending`), the balance and the pending amount at that moment, printable as a PDF slip (was 0001/R3).
 - FR-017: When a permitted user reprints a receipt, the system shall return the same number and content marked
   "SALINAN" and log the reprint as a read in the audit log.
 - FR-018: When a treasurer, teller or the line's homeroom teacher requests a deposit line correction, the system shall
@@ -145,7 +150,8 @@ Collection (EP-13)
 - FR-019: When a principal other than the requester approves a pending correction, the system shall reverse the line's
   journal on the open day, post a replacement deposit if a corrected amount was given, and issue a correction receipt.
 - FR-020: The system shall refuse an approval with `403 self-approval` if the approver is the requester, `409
-  already-reversed` if the line is reversed, and `422 insufficient-balance` if the student would go negative.
+  already-reversed` if the line is reversed, and, for a `credited` line, `422 insufficient-balance` if the student would
+  go negative.
 - FR-021: When a principal rejects, or the requester cancels, a pending correction, the system shall close it with no
   ledger change, a principal's rejection carrying a reason of 10–500 characters.
 
@@ -157,6 +163,16 @@ Compliance guardrails (EP-18)
 
 - FR-024: If the unit's `finance` entitlement is off, then every savings operation shall return `403
   module-not-active`; if it lapsed, then reads shall work and writes shall return `403 module-read-only`.
+
+Crediting after the count (EP-13, F5)
+
+- FR-025: When a handover that holds `pending` lines closes (0012 FR-008, FR-010, FR-013), the system shall in the same
+  transaction post one journal debiting the unit's `deposit_clearing` and crediting each student by the sum of their
+  lines (the corrected amount where 0012 FR-011 corrected a line), set those lines `credited` with that journal, and
+  publish `finance.deposit_credited` per account with the new balance.
+- FR-026: When a correction of a `pending` line is approved (FR-019), the system shall reverse the line's journal
+  against `deposit_clearing`, set the line `voided`, and record a replacement `pending` line if a corrected amount was
+  given; the student's balance does not change.
 
 ## Business Rules
 
@@ -178,6 +194,9 @@ Compliance guardrails (EP-18)
   holds `CDK1:` followed by the code and nothing else.
 - BR-009: Every write records an audit entry in the same transaction (0009); events carry IDs, amounts and the unit,
   never names.
+- BR-010: A deposit line changes state once, from `pending` to `credited` or `voided`. Only credited lines are in the
+  balance; withdrawals, deductions and payouts (0013, 0029) use the balance alone, and a shortage found at the count is
+  never taken from a student (0012 BR-003, BR-004).
 
 ## Quality Requirements
 
@@ -279,6 +298,7 @@ components:
       pattern: "^[^\\x00-\\x1f]*$"
     SavingsAccountStatus: { type: string, enum: [active, frozen, closed] }
     DepositChannel: { type: string, enum: [collective, teller] }
+    DepositLineStatus: { type: string, enum: [pending, credited, voided] }
     SavingsCardStatus: { type: string, enum: [active, blocked] }
     SavingsCardSummary:
       type: object
@@ -295,6 +315,12 @@ components:
         id: { type: string, format: uuid, maxLength: 36 }
         studentId: { type: string, format: uuid, maxLength: 36 }
         balance: { type: integer, format: int64, minimum: 0, maximum: 1000000000000 }
+        pendingAmount:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 1000000000000
+          description: Sum of the account's pending deposit lines, not yet in the balance (FR-004, F5).
         studentName: { type: string, maxLength: 200 }
         classGroupId:
           { type: string, format: uuid, maxLength: 36, description: Class group on the open day. }
@@ -470,6 +496,7 @@ components:
         journalId: { type: string, format: uuid, maxLength: 36 }
         receiptId: { type: string, format: uuid, maxLength: 36 }
         receiptNumber: { type: string, maxLength: 40 }
+        status: { $ref: "#/components/schemas/DepositLineStatus" }
         reversed: { type: boolean }
     CollectiveDeposit:
       description: Name kept for compatibility; also returned by createTellerDeposit, getDeposit and listDeposits.
@@ -530,7 +557,14 @@ components:
           minimum: -100000000
           maximum: 100000000
           description: Deposit amount, or for a correction the net change (corrected minus original).
-        balanceAfter: { type: integer, format: int64, minimum: 0, maximum: 1000000000000 }
+        balanceAfter:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 1000000000000
+          description: The student's balance when the receipt is issued; a pending line does not change it.
+        lineStatus: { $ref: "#/components/schemas/DepositLineStatus" }
+        pendingAmount: { type: integer, format: int64, minimum: 0, maximum: 1000000000000 }
         issuedOn: { type: string, format: date }
         channel: { $ref: "#/components/schemas/DepositChannel" }
         recordedByName: { type: string, maxLength: 200 }
@@ -714,6 +748,7 @@ Payload field names stay snake_case, matching the existing `DepositCreatedV1`.
 | `finance.savings_account_opened`         | An account is opened                   | `SavingsAccountOpenedV1`          | 0014 reports                                                     |
 | `finance.savings_account_status_changed` | Freeze, unfreeze or close              | `SavingsAccountStatusChangedV1`   | 0013 (refuses outgoing on frozen), 0014                          |
 | `finance.deposit_created` (exists)       | A collective or teller deposit commits | `DepositCreatedV1` (fields added) | none in the Pilot (receipt email deferred)                       |
+| `finance.deposit_credited`               | A handover's pending lines are credited (FR-025) | `DepositCreditedV1`: `unit_id`, `account_id`, `journal_id`, `handover_id`, `amount`, `balance_after`, `line_ids` | 0015: the guardian's credit notice; 0014 |
 | `finance.deposit_correction_requested`   | A correction is requested              | `DepositCorrectionRequestedV1`    | 0015 (principal inbox notice)                                    |
 | `finance.deposit_correction_decided`     | Approved, rejected or cancelled        | `DepositCorrectionDecidedV1`      | 0015: the requester                                              |
 | `finance.regional_check_recorded`        | A regional check is recorded           | `RegionalCheckRecordedV1`         | none in the Pilot. 0006 uses the activation guard synchronously. |
@@ -878,15 +913,17 @@ to another finance table include `unit_id`. Ledger tables are 0011's.
 | `savings_account` (alter) | add `ledger_account_id uuid NOT NULL`, `status text NOT NULL DEFAULT 'active'`, `frozen_reason text`, `opened_on date NOT NULL`, `closed_on date`, `version integer NOT NULL DEFAULT 1`; `balance` dropped in v0.2.x (0011 plan)                                                                                                                                                      | `status IN ('active','frozen','closed')`; `(status='frozen') = (frozen_reason IS NOT NULL)`; `(status='closed') = (closed_on IS NOT NULL)`; existing `UNIQUE (unit_id, student_id)`; FK `(unit_id, ledger_account_id)` → `ledger_account`                                                                           | `SELECT, INSERT, UPDATE (status, frozen_reason, closed_on, version)`                                                                      |
 | `savings_card`            | `account_id uuid NOT NULL`, `code text NOT NULL`, `status text NOT NULL DEFAULT 'active'`, `issued_at timestamptz NOT NULL`, `blocked_at timestamptz`, `blocked_reason text`, `version integer NOT NULL DEFAULT 1`                                                                                                                                                                    | `code ~ '^[A-Z2-7]{26}$'`, `UNIQUE (code)`; unique partial index `(account_id) WHERE status = 'active'`; `blocked_reason IN ('lost','damaged','misuse','replaced')`                                                                                                                                                 | `SELECT, INSERT, UPDATE (status, blocked_at, blocked_reason, version)`                                                                    |
 | `deposit`                 | `channel text NOT NULL`, `class_group_id uuid`, `recorded_by uuid NOT NULL`, `posted_on date NOT NULL`, `total bigint NOT NULL`, `line_count smallint NOT NULL`, `note text`, `created_at timestamptz NOT NULL DEFAULT now()`                                                                                                                                                         | `channel IN ('collective','teller')`; `(channel='collective') = (class_group_id IS NOT NULL)`; `total > 0`; `line_count BETWEEN 1 AND 60`; index `(unit_id, posted_on DESC, id DESC)`                                                                                                                               | `SELECT, INSERT`                                                                                                                          |
-| `deposit_line`            | `deposit_id uuid NOT NULL`, `account_id uuid NOT NULL`, `amount bigint NOT NULL`, `journal_id uuid NOT NULL`, `suggested_amount bigint`, `suggestion_basis text NOT NULL`, `correction_id uuid`                                                                                                                                                                                       | `amount BETWEEN 1 AND 100000000`; `UNIQUE (deposit_id, account_id)`; `UNIQUE (unit_id, journal_id)`; index `(account_id)`                                                                                                                                                                                           | `SELECT, INSERT`                                                                                                                          |
+| `deposit_line`            | `deposit_id uuid NOT NULL`, `account_id uuid NOT NULL`, `amount bigint NOT NULL`, `journal_id uuid NOT NULL`, `suggested_amount bigint`, `suggestion_basis text NOT NULL`, `correction_id uuid`, `status text NOT NULL DEFAULT 'pending'`, `handover_id uuid`, `credit_journal_id uuid` (F5)                                                                                                                                                                                      | `amount BETWEEN 1 AND 100000000`; `UNIQUE (deposit_id, account_id)`; `UNIQUE (unit_id, journal_id)`; index `(account_id)`; `status IN ('pending','credited','voided')`; `(status = 'credited') = (credit_journal_id IS NOT NULL)`; partial index `(account_id) WHERE status = 'pending'`; a trigger allows only `pending` to `credited` or `voided`, and `handover_id` set once                                                                                                                                                                                           | `SELECT, INSERT, UPDATE (status, handover_id, credit_journal_id)`                                                                                                                          |
 | `receipt`                 | `number text NOT NULL`, `kind text NOT NULL`, `deposit_line_id uuid NOT NULL`, `correction_id uuid`, `handover_correction_id uuid`, `account_id uuid NOT NULL`, `amount bigint NOT NULL`, `balance_after bigint NOT NULL`, `issued_on date NOT NULL`, `created_at timestamptz NOT NULL DEFAULT now()`                                                                                 | `UNIQUE (unit_id, number)`; `kind IN ('deposit','correction')`; A correction receipt references exactly one correction (deposit or handover). Other receipts reference neither. Unique partial index on `(unit_id, handover_correction_id)` for handover corrections; index `(account_id, issued_on DESC, id DESC)` | `SELECT, INSERT`                                                                                                                          |
 | `deposit_correction`      | `deposit_line_id uuid NOT NULL`, `reason text NOT NULL`, `corrected_amount bigint`, `status text NOT NULL DEFAULT 'pending'`, `requested_by uuid NOT NULL`, `requested_at timestamptz NOT NULL`, `decided_by uuid`, `decided_at timestamptz`, `decision_reason text`, `reversal_journal_id uuid`, `replacement_line_id uuid`, `receipt_id uuid`, `version integer NOT NULL DEFAULT 1` | `status IN ('pending','approved','rejected','cancelled')`; unique partial index `(deposit_line_id) WHERE status = 'pending'`; `decided_by IS DISTINCT FROM requested_by OR status = 'cancelled'`; a trigger refuses any update of a row whose status is not `pending`                                               | `SELECT, INSERT, UPDATE (status, decided_by, decided_at, decision_reason, reversal_journal_id, replacement_line_id, receipt_id, version)` |
 | `regional_check`          | `checked_on date NOT NULL`, `review_by date NOT NULL`, `region text NOT NULL`, `authority text NOT NULL`, `scope text NOT NULL`, `outcome text NOT NULL`, `sources text NOT NULL`, `evidence_upload_id uuid`, `recorded_by uuid NOT NULL`, `recorded_at timestamptz NOT NULL DEFAULT now()`                                                                                           | `outcome IN ('no_ban_found','ban_found','unresolved')` and `review_by > checked_on`; index `(unit_id, checked_on DESC, id DESC)`                                                                                                                                                                                    | `SELECT, INSERT`                                                                                                                          |
 
-`deposit`, `deposit_line`, `receipt` and `regional_check` get the append-only triggers of 0011. The existing
-`idempotency` table keeps money keys for good (conventions). Migrations: `0006_savings_on_ledger.sql` (with 0011's
-backfill: each existing account becomes `active` with `opened_on` = its `created_at` day) and `0007_collection.sql`
-for the other tables. The dedicated console role has role-bound SELECT and INSERT policies on `regional_check` only. The finance console operation validates the target unit and supplies it explicitly.
+`deposit`, `receipt` and `regional_check` get the append-only triggers of 0011. `deposit_line` gets a trigger that
+refuses DELETE and any UPDATE except `pending` to `credited` or `voided` with `credit_journal_id` and `handover_id`
+(F5); the finance role has UPDATE on those three columns only. The existing
+`idempotency` table keeps money keys for good (conventions). Migrations: `savings_on_ledger` (with 0011's
+backfill: each existing account becomes `active` with `opened_on` = its `created_at` day) and `collection` for the
+other tables, numbered at merge after `0005_ledger` and `0006_savings_entry_batch_idx`. The dedicated console role has role-bound SELECT and INSERT policies on `regional_check` only. The finance console operation validates the target unit and supplies it explicitly.
 
 Check currency. Use the latest recorded applicable decision for the unit with no fallback to an older eligible
 one after a refusal. Re-evaluate on each new savings write and for the requested activation date using the same
@@ -1276,6 +1313,24 @@ Given rows in every new table for two units, when the isolation test reads and w
 scope, then it reads none and every write is refused; `UPDATE` and `DELETE` on deposits, lines, receipts and regional
 checks fail for every role.
 
+### AC-032: C6 money: a deposit stays pending until the treasurer's count
+
+Covers: FR-010, FR-012, FR-016, FR-025, BR-010
+Given an account with balance Rp10.000, when a homeroom teacher records Rp5.000 for it, then the receipt shows
+"Menunggu dihitung bendahara", balance Rp10.000 and pending Rp5.000, the account shows balance Rp10.000 and pending
+Rp5.000, and the unit's `deposit_clearing` holds Rp5.000. When the teacher hands over and a treasurer counts Rp5.000,
+then one journal credits the student, the balance is Rp15.000, pending Rp0, the line is `credited`,
+`deposit_clearing` is back to Rp0 and `finance.deposit_credited` is published once. A withdrawal of Rp12.000 before
+the count is refused with `insufficient-balance`.
+
+### AC-033: C6 money: a short count never reduces a student
+
+Covers: FR-025, FR-026, BR-010
+Given lines of Rp5.000 and Rp3.000 in one handover, when the count is Rp7.000 and the treasurer resolves it short,
+then both students are credited in full (Rp5.000 and Rp3.000), Rp1.000 is booked to the holder's staff receivable,
+and every journal balances. Given an approved correction of a `pending` line, the line is `voided`, the student's
+balance is unchanged, and a corrected amount becomes a new `pending` line.
+
 ### AC-031: C9 entitlement: a stale or unresolved check blocks new savings
 
 Covers: FR-022, FR-023
@@ -1301,6 +1356,7 @@ Given a recorded no-ban decision, when its review date passes or the unit change
 | ST-13.6 | Web: teller screen with camera scan, receipt printing                       | AC-010, AC-015, AC-019, AC-029         | ST-13.0          | M    |
 | ST-13.7 | Backend: deposit corrections with principal approval                        | AC-020, AC-021, AC-022, AC-023         | ST-13.4, ST-11.2 | M    |
 | ST-13.8 | Web: correction request and principal inbox                                 | AC-020, AC-021, AC-023                 | ST-13.0          | M    |
+| ST-13.9 | Backend: pending lines and credit at the treasurer's count (F5)             | AC-032, AC-033                         | ST-13.2, ST-14.1 | M    |
 | ST-18.0 | Contract: regional check console stubs                                      | Contract                               | —                | S    |
 | ST-18.1 | Backend: savings rules enforced (no interest, fees, loans; registered only) | AC-027, AC-026                         | ST-12.1          | S    |
 | ST-18.2 | Backend: regional check, savings gate and activation gate                   | AC-024, AC-025, AC-031                 | ST-18.0          | S    |
@@ -1353,3 +1409,7 @@ Given a recorded no-ban decision, when its review date passes or the unit change
 - 5 December 2026: declared full data layouts (existing savings and canonical module-local outbox, inbox and replay storage).
 
 - 6 December 2026: declared contracts requested by later specs (0020, 0027).
+
+- 15 December 2026: a deposit is credited only after the treasurer's count (F5, decided by Fariz): lines start
+  `pending` against `deposit_clearing`, FR-025 and FR-026, BR-010, AC-032 and AC-033, ST-13.9; pending amount on the
+  account and receipt.
