@@ -344,18 +344,18 @@ components:
   schemas:
     EmailQueuedV1:
       type: object
-      required: [deliveryId, unitId]
+      required: [delivery_id, unit_id]
       properties:
-        deliveryId: { type: string, format: uuid }
-        unitId: { type: string, format: uuid }
+        delivery_id: { type: string, format: uuid }
+        unit_id: { type: string, format: uuid }
     EmailBouncedV1:
       type: object
-      required: [unitId, staffId, kind, occurredAt]
+      required: [unit_id, staff_id, kind, occurred_at]
       properties:
-        unitId: { type: string, format: uuid }
-        staffId: { type: string, format: uuid }
+        unit_id: { type: string, format: uuid }
+        staff_id: { type: string, format: uuid }
         kind: { type: string, enum: [hard_bounce, complaint] }
-        occurredAt: { type: string, format: date-time }
+        occurred_at: { type: string, format: date-time }
 ```
 
 ### Templates

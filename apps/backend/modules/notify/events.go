@@ -15,14 +15,14 @@ const EmailBounced = "notify.email_bounced"
 
 // EmailQueuedV1 is the payload of EmailQueued.
 type EmailQueuedV1 struct {
-	DeliveryID value.ID `json:"deliveryId"`
-	UnitID     value.ID `json:"unitId"`
+	DeliveryID value.ID `json:"delivery_id"`
+	UnitID     value.ID `json:"unit_id"`
 }
 
 // EmailBouncedV1 is the payload of EmailBounced. Kind is "hard_bounce" or "complaint".
 type EmailBouncedV1 struct {
-	UnitID     value.ID  `json:"unitId"`
-	StaffID    value.ID  `json:"staffId"`
+	UnitID     value.ID  `json:"unit_id"`
+	StaffID    value.ID  `json:"staff_id"`
 	Kind       string    `json:"kind" enum:"hard_bounce,complaint"`
-	OccurredAt time.Time `json:"occurredAt" format:"date-time"`
+	OccurredAt time.Time `json:"occurred_at" format:"date-time"`
 }

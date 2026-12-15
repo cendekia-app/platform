@@ -61,28 +61,28 @@ const providerEventsMaxBytes = 256 << 10
 func RegisterContracts(c app.Contracts) {
 	app.Stub[listNotificationsInput, result[NotificationPage]](c, "unit", "notify.notification.read", huma.Operation{
 		OperationID: "listNotifications", Method: "GET", Path: "/notifications",
-		Summary: "List own notifications", Description: "The signed-in staff member's inbox, newest first, then ID.",
+		Summary: "Daftar notifikasi saya", Description: "The signed-in staff member's inbox, newest first, then ID.",
 	})
 	app.Stub[struct{}, result[UnreadCount]](c, "unit", "notify.notification.read", huma.Operation{
 		OperationID: "countUnreadNotifications", Method: "GET", Path: "/notifications/unread-count",
-		Summary: "Count unread notifications", Description: "The bell's badge count.",
+		Summary: "Jumlah notifikasi belum dibaca", Description: "The bell's badge count.",
 	})
 	app.Stub[NotificationPath, result[Notification]](c, "unit", "notify.notification.update", huma.Operation{
 		OperationID: "readNotification", Method: "POST", Path: "/notifications/{notificationId}/read",
-		Summary: "Mark notification read", Description: "Marks one own item read; reading it again changes nothing.",
+		Summary: "Tandai notifikasi sudah dibaca", Description: "Marks one own item read; reading it again changes nothing.",
 	})
 	app.Stub[readAllInput, result[ReadAllResult]](c, "unit", "notify.notification.update", huma.Operation{
 		OperationID: "readAllNotifications", Method: "POST", Path: "/notifications/read-all",
-		Summary: "Mark all notifications read", Description: "Marks read every own item created at or before the cut-off.",
+		Summary: "Tandai semua notifikasi sudah dibaca", Description: "Marks read every own item created at or before the cut-off.",
 		RequestBody: &huma.RequestBody{Description: "The cut-off time."},
 	})
 	app.Stub[listDeliveriesInput, result[EmailDeliveryPage]](c, "unit", "notify.delivery.read", huma.Operation{
 		OperationID: "listEmailDeliveries", Method: "GET", Path: "/email-deliveries",
-		Summary: "List email deliveries", Description: "The unit's deliveries, newest queued first, then ID.",
+		Summary: "Daftar pengiriman email", Description: "The unit's deliveries, newest queued first, then ID.",
 	})
 	app.Stub[retryInput, result[EmailDelivery]](c, "unit", "notify.delivery.retry", huma.Operation{
 		OperationID: "retryEmailDelivery", Method: "POST", Path: "/email-deliveries/{deliveryId}/retry",
-		Summary: "Retry email delivery", DefaultStatus: 201, Errors: []int{409},
+		Summary: "Kirim ulang email", DefaultStatus: 201, Errors: []int{409},
 		Description: "Queues a new delivery for a failed one, at most 10 a minute per user. Problems: delivery-not-retryable.",
 	})
 	registerProviderEvents(c)
@@ -93,7 +93,7 @@ func RegisterContracts(c app.Contracts) {
 func registerProviderEvents(c app.Contracts) {
 	huma.Register(c.Global, huma.Operation{
 		OperationID: "receiveEmailProviderEvents", Method: "POST", Path: "/provider-events",
-		Summary: "Receive email provider events", Tags: []string{"notify"}, DefaultStatus: 204,
+		Summary: "Terima kabar dari penyedia email", Tags: []string{"notify"}, DefaultStatus: 204,
 		Description: "Delivery, bounce and complaint events from the email provider, at most 600 requests a minute " +
 			"per source IP. The body is the provider's own format. Problems: invalid-signature.",
 		MaxBodyBytes: providerEventsMaxBytes,
