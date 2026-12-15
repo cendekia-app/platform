@@ -74,6 +74,27 @@ func decodeCursor(s string, filter uint64) (cursor, error) {
 	return c, nil
 }
 
+// checkIssued refuses a cursor that does not mark a posting of the account.
+// Every cursor the engine issues names the last posting of a page, so this
+// accepts each of them and refuses a made-up position that would skip records
+// or end the traversal early.
+func checkIssued(ctx context.Context, tx pgx.Tx, id AccountID, c *cursor) error {
+	if c == nil {
+		return nil
+	}
+	var ok bool
+	if err := tx.QueryRow(ctx, `
+		SELECT EXISTS (SELECT 1 FROM ledger_posting
+			WHERE id = $1 AND account_id = $2 AND posted_on = $3 AND created_at = $4)`,
+		c.PostingID, id, c.On, c.RecordedAt).Scan(&ok); err != nil {
+		return mapErr("movements", err)
+	}
+	if !ok {
+		return ErrInvalidCursor
+	}
+	return nil
+}
+
 // pageLimit applies the Page default and bounds.
 func pageLimit(p Page) (int32, error) {
 	switch {
@@ -110,6 +131,9 @@ func (b *Book) Movements(ctx context.Context, tx pgx.Tx, id AccountID, from, to 
 	}
 	acct, err := b.Account(ctx, tx, id)
 	if err != nil {
+		return MovementPage{}, err
+	}
+	if err := checkIssued(ctx, tx, id, after); err != nil {
 		return MovementPage{}, err
 	}
 	var (

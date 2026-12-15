@@ -87,7 +87,8 @@ code path outside the engine writes a ledger row.
   postings dated on or before that day, on the account's normal side, in integer rupiah.
 - FR-011: When a caller asks for an account's movements, the engine shall return its postings in a fixed order
   (posted day descending, then recorded time descending, then posting ID descending), cursor-paginated, each with the
-  signed change on the account's normal side and the balance after it.
+  signed change on the account's normal side and the balance after it. A cursor that does not mark a posting of the
+  account, or was issued for other filters, is refused with `ErrInvalidCursor`.
 - FR-012: When two transactions post to the same account at the same time, the engine shall serialise them by row
   locks taken in ascending account ID order, so that both commit with the correct final balance or one is refused by
   FR-003, and neither deadlocks.
