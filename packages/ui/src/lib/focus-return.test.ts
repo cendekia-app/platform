@@ -35,6 +35,29 @@ describe("useFocusReturn", () => {
     expect(second).toHaveFocus();
   });
 
+  it("keeps a reopening's opener when the earlier close handler runs after it", () => {
+    const first = document.createElement("button");
+    const row = document.createElement("div");
+    row.dataset.focusKey = "setoran-2";
+    const second = document.createElement("button");
+    row.append(second);
+    document.body.append(first, row);
+    const { result } = renderHook(() => useFocusReturn());
+    first.focus();
+    render(createElement(FocusOpener, { focusReturn: result.current })).unmount();
+    second.focus();
+    render(createElement(FocusOpener, { focusReturn: result.current }));
+    result.current.onCloseAutoFocus(
+      new Event("focusScope.autoFocusOnUnmount", { cancelable: true }),
+    );
+    const replacement = document.createElement("button");
+    row.replaceChildren(replacement);
+    result.current.onCloseAutoFocus(
+      new Event("focusScope.autoFocusOnUnmount", { cancelable: true }),
+    );
+    expect(replacement).toHaveFocus();
+  });
+
   it("returns focus to the opener when the overlay closes", () => {
     const { focus, opener } = setUp();
     opener.blur();

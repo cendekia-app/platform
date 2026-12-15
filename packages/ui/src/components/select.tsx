@@ -6,6 +6,7 @@ import { cn } from "../lib/utils";
 
 /** One choice in a Select; `hint` is a quiet note on the right, such as a count. */
 export type SelectOption = {
+  /** Never empty: Radix Select reserves "" for no selection, so show "none" through the placeholder instead. */
   value: string;
   label: ReactNode;
   hint?: ReactNode;

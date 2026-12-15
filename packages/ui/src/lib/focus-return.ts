@@ -66,10 +66,9 @@ function createFocusReturn() {
     const outside = leftByOutside;
     leftByOutside = false;
     captured = false;
-    const recorded = opener;
-    opener = null;
+    // The record stays: Radix runs this after a timeout, when a reopening may already have recorded its own opener.
     if (outside && moved) return;
-    const { candidates, stale } = returnCandidates(recorded);
+    const { candidates, stale } = returnCandidates(opener);
     // A disabled or hidden control ignores focus(), so try each until one takes it.
     const target = candidates.find((candidate) => {
       candidate.focus({ preventScroll: true });
