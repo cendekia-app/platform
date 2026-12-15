@@ -1,0 +1,189 @@
+//go:build integration
+
+package integration
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/danielgtaylor/huma/v2/adapters/humago"
+	"go.uber.org/fx"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/config"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules"
+	"github.com/cendekia-app/platform/apps/backend/modules/access"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance"
+	"github.com/cendekia-app/platform/apps/backend/modules/org"
+)
+
+// servingModules are the modules that register operations today. The test
+// fails when another module starts to, so it is added here.
+var servingModules = map[string]fx.Option{
+	access.Name: access.Module, finance.Name: finance.Module, org.Name: org.Module,
+}
+
+// loginRoles are spec 0005's seven login roles (NFR-003); the board's
+// membership is read-only.
+var loginRoles = []string{"operator", "treasurer", "teller", "homeroom_teacher", "principal", "foundation_board", "console_staff"}
+
+// implicitPermissions belong to every signed-in account (spec 0005).
+var implicitPermissions = []string{
+	"auth.me.read", "auth.invitation.inspect", "auth.invitation.accept",
+	"org.me.read", "org.level.read", "access.me.read",
+}
+
+type matrixOperation struct {
+	module, id, method, path, permission string
+	unit                                 bool
+}
+
+// TestPermissionMatrix is spec 0005 AC-001 and AC-002 (NFR-003): every
+// registered operation is called as each login role, and the permission
+// check lets it through exactly when listRoles says the role holds the
+// operation's permission. A refused call is 403 and never reaches the
+// handler. Console permissions and console staff wait for console
+// membership (ST-04.7), so they are refused for now.
+func TestPermissionMatrix(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	d := pg.NewDatabase(t)
+	mods := make([]fx.Option, 0, len(servingModules))
+	for _, m := range servingModules {
+		mods = append(mods, m)
+	}
+	migrate(t, d.OwnerURL, mods...)
+	unit := value.NewID()
+	for _, role := range loginRoles {
+		if _, err := d.Owner.Exec(ctx, `INSERT INTO access.membership (unit_id, subject, read_only) VALUES ($1, $2, $3)`,
+			unit, role, role == "foundation_board"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := d.Owner.Exec(ctx, `INSERT INTO access.membership_role (unit_id, subject, role) VALUES ($1, $2, $2)`,
+			unit, role); err != nil {
+			t.Fatal(err)
+		}
+	}
+	router := handler(t, d.AppURL, mods...)
+	held := rolePermissions(t, router)
+	ops := matrixOperations(t)
+
+	for _, op := range ops {
+		for _, role := range loginRoles {
+			_, holds := held[role][op.permission]
+			want := slices.Contains(implicitPermissions, op.permission) ||
+				(holds && role != "console_staff" && !strings.Contains(op.path, "/console/"))
+			req := httptest.NewRequestWithContext(ctx, op.method, op.path, strings.NewReader("{}"))
+			req.Header.Set(testSubject, role)
+			req.Header.Set("Content-Type", "application/json")
+			if op.unit {
+				req.Header.Set(tenancy.Header, unit.String())
+			}
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+			if got := rec.Code != http.StatusForbidden; got != want {
+				t.Errorf("%s %s (%s) as %s: status %d, allowed = %v, want %v", op.module, op.id, op.permission, role, rec.Code, got, want)
+			}
+		}
+	}
+	if n := len(ops) * len(loginRoles); n < 100 {
+		t.Errorf("only %d operation × role calls; expected every operation of the build", n)
+	}
+}
+
+// rolePermissions reads listRoles: each role's permissions.
+func rolePermissions(t *testing.T, router http.Handler) map[string]map[string]string {
+	t.Helper()
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/v1/access/roles?limit=200", nil)
+	req.Header.Set(testSubject, "operator")
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	var page struct {
+		Items []struct {
+			Key         string `json:"key"`
+			Permissions []struct {
+				Key      string `json:"key"`
+				Relation string `json:"relation"`
+			} `json:"permissions"`
+		} `json:"items"`
+	}
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &page) != nil {
+		t.Fatalf("listRoles: %d %s", rec.Code, rec.Body)
+	}
+	held := map[string]map[string]string{}
+	for _, r := range page.Items {
+		held[r.Key] = map[string]string{}
+		for _, p := range r.Permissions {
+			held[r.Key][p.Key] = p.Relation
+		}
+	}
+	return held
+}
+
+var pathParam = regexp.MustCompile(`\{[^}]+\}`)
+
+// matrixOperations registers every module's operations on bare APIs and
+// returns one callable request per operation.
+func matrixOperations(t *testing.T) []matrixOperation {
+	t.Helper()
+	var routes app.RoutesIn
+	a := fx.New(fx.NopLogger,
+		fx.Supply(config.Config{DatabaseURL: "postgres://unused:unused@127.0.0.1:1/unused", DBMaxConns: 1}),
+		fx.Provide(func() value.Clock { return value.SystemClock{} }, func() context.Context { return t.Context() }),
+		modules.All, fx.Populate(&routes))
+	if err := a.Err(); err != nil {
+		t.Fatal(err)
+	}
+	bare := func() huma.API {
+		cfg := huma.DefaultConfig("t", "0")
+		cfg.OpenAPIPath, cfg.DocsPath, cfg.SchemasPath = "", "", ""
+		return humago.New(http.NewServeMux(), cfg)
+	}
+	var ops []matrixOperation
+	for _, r := range routes.All {
+		if r.Register == nil && r.Contracts == nil {
+			continue
+		}
+		if _, ok := servingModules[r.Module]; !ok {
+			t.Fatalf("module %s registers operations; add it to servingModules", r.Module)
+		}
+		unitAPI, globalAPI := bare(), bare()
+		if r.Register != nil {
+			if r.Tenant {
+				r.Register(unitAPI)
+			} else {
+				r.Register(globalAPI)
+			}
+		}
+		if r.Contracts != nil {
+			r.Contracts(app.Contracts{Global: globalAPI, Unit: unitAPI})
+		}
+		for _, api := range []huma.API{unitAPI, globalAPI} {
+			for path, item := range api.OpenAPI().Paths {
+				for method, op := range map[string]*huma.Operation{
+					http.MethodGet: item.Get, http.MethodPut: item.Put, http.MethodPost: item.Post,
+					http.MethodPatch: item.Patch, http.MethodDelete: item.Delete,
+				} {
+					if op == nil {
+						continue
+					}
+					perm, _ := op.Metadata["permission"].(string)
+					ops = append(ops, matrixOperation{
+						module: r.Module, id: op.OperationID, method: method, permission: perm, unit: api == unitAPI,
+						path: "/api/v1/" + r.Module + pathParam.ReplaceAllStringFunc(path, func(string) string { return value.NewID().String() }),
+					})
+				}
+			}
+		}
+	}
+	return ops
+}

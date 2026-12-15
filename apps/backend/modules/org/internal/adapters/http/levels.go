@@ -34,6 +34,7 @@ func Register(api huma.API) {
 		Tags: []string{"org"}, Summary: "Unit levels Cendekia supports",
 		Description: "The levels a unit can be created with, in display order.",
 		Errors:      []int{nethttp.StatusUnauthorized},
+		Metadata:    map[string]any{"permission": "org.level.read"},
 	}, func(context.Context, *struct{}) (*levelsOutput, error) {
 		out := make([]UnitLevel, len(domain.Levels))
 		for i, l := range domain.Levels {
