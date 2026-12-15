@@ -130,11 +130,57 @@ describe("AppShell", () => {
     await waitFor(() => expect(tasks).toHaveTextContent(m.shell_waiting({ count: 5 })));
   });
 
-  it("marks the page in view and keeps the unit on its links", async () => {
-    renderApp(`/finance/savings?unit=${sd.id}`, repositories());
-    const link = await classDeposits();
-    expect(link).toHaveAttribute("aria-current", "page");
-    expect(link).toHaveAttribute("href", `/finance/savings?unit=${sd.id}`);
+  it.each(["/finance/savings", "/Finance/Savings", "/finance/savings/"])(
+    "marks the matched sidebar page exactly once for %s",
+    async (address) => {
+      const { router } = renderApp(
+        `${address}?unit=${sd.id}&lens=kelola#account-list`,
+        repositories(),
+      );
+      expect(await screen.findByLabelText(m.deposit_account())).toBeInTheDocument();
+      const link = await classDeposits();
+      expect(screen.getAllByRole("link", { current: "page" })).toEqual([link]);
+      const url = new URL(link.getAttribute("href")!, "http://localhost");
+      expect(url.pathname).toBe("/finance/savings");
+      expect(url.searchParams.get("unit")).toBe(sd.id);
+      expect(url.searchParams.get("lens")).toBe("kelola");
+      expect(router.state.location.hash).toBe("account-list");
+      expect(router.state.location.pathname.replace(/\/$/, "")).toBe(address.replace(/\/$/, ""));
+    },
+  );
+
+  it("keeps exactly the page still on screen current while a sibling page loads", async () => {
+    const { router } = renderApp("/Finance/Savings", repositories());
+    const current = await classDeposits();
+    const sidebar = within(screen.getByRole("complementary"));
+    const target = sidebar.getByRole("link", { name: m.nav_accounts() });
+    const gate = Promise.withResolvers<void>();
+    const started = Promise.withResolvers<void>();
+    // The test router shares the generated route definitions. Restore both options after this fixture.
+    const options = router.routesById["/$"].options;
+    const previous = { loader: Reflect.get(options, "loader"), pendingMs: options.pendingMs };
+    Object.assign(options, {
+      loader: async () => {
+        started.resolve();
+        await gate.promise;
+      },
+      pendingMs: 60_000,
+    });
+
+    try {
+      fireEvent.click(target);
+      await started.promise;
+      expect(screen.getByLabelText(m.deposit_account())).toBeInTheDocument();
+      expect(sidebar.getAllByRole("link", { current: "page" })).toEqual([current]);
+      gate.resolve();
+      expect(
+        await screen.findByRole("heading", { level: 1, name: m.nav_accounts() }),
+      ).toBeInTheDocument();
+      expect(sidebar.getAllByRole("link", { current: "page" })).toEqual([target]);
+    } finally {
+      gate.resolve();
+      Object.assign(options, previous);
+    }
   });
 
   it("shows the 403 forbidden screen on a page the person has no lens on", async () => {
