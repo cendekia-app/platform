@@ -67,7 +67,9 @@ CREATE TABLE ledger_posting (
     amount        bigint NOT NULL CHECK (amount <> 0 AND amount BETWEEN -1000000000000000000 AND 1000000000000000000),
     posted_on     date NOT NULL,
     balance_after bigint NOT NULL,
-    created_at    timestamptz NOT NULL DEFAULT now(),
+    -- clock_timestamp(), not now(): the row is written after the account locks are held, so (created_at, id) is the
+    -- order postings changed the balance in, which the balance_after chain check reads.
+    created_at    timestamptz NOT NULL DEFAULT clock_timestamp(),
     UNIQUE (journal_id, line),
     UNIQUE (journal_id, account_id),
     FOREIGN KEY (unit_id, journal_id) REFERENCES ledger_journal (unit_id, id),

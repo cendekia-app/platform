@@ -678,7 +678,7 @@ CREATE TABLE ledger_posting (
     amount        bigint NOT NULL CHECK (amount <> 0 AND amount BETWEEN -1000000000000000000 AND 1000000000000000000),
     posted_on     date NOT NULL,
     balance_after bigint NOT NULL,
-    created_at    timestamptz NOT NULL DEFAULT now(),
+    created_at    timestamptz NOT NULL DEFAULT clock_timestamp(), -- taken after the account locks: the chain order
     UNIQUE (journal_id, line),
     UNIQUE (journal_id, account_id),
     FOREIGN KEY (unit_id, journal_id) REFERENCES ledger_journal (unit_id, id),
@@ -808,7 +808,8 @@ whose money was already spent leaves the student short, and the caller must say 
   `journal_too_few_postings` (fewer than 2), `balance_mismatch` (account `balance` is not the normal-side sum of its
   postings), `negative_balance` (protected account below 0), `balance_chain_broken` (a posting's `balance_after` is
   not the previous `balance_after` plus its change, ordered by `created_at, id`, or the last one differs from the
-  account's balance), `reversal_mismatch` (a reversal's postings are not the exact negation of its original's).
+  account's balance; `created_at` is `clock_timestamp()` read after the account locks are held, so this order is the
+  order the balance changed in, which transaction-start `now()` is not under concurrent writers), `reversal_mismatch` (a reversal's postings are not the exact negation of its original's).
 - **Alert.** For each unit not `ok`, the job logs one event at level `ERROR` with message
   `ledger reconciliation not ok` and fields `unit_id`, `schema`, `run_id`, `status`, `difference_count` (no names, no
   amounts). At the end it logs `ledger reconciliation finished` at `INFO` with counts. An alert rule
@@ -1110,3 +1111,5 @@ ST-11.7 changes infrastructure and a database role; Fariz approves and applies i
 - 5 December 2026: declared full data layouts (legacy source and account ownership for the ledger backfill).
 
 - 6 December 2026: declared contracts requested by later specs (0019, 0020).
+
+- 15 December 2026: `ledger_posting.created_at` defaults to `clock_timestamp()`, so the `balance_chain_broken` check reads postings in the order they changed the balance (found by the sixteen-writer test).

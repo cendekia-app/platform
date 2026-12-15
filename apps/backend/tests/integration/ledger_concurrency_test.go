@@ -106,4 +106,24 @@ func TestLedgerSixteenWritersAgreeWithPostings(t *testing.T) {
 	if unbalanced != 0 {
 		t.Errorf("%d journals do not balance", unbalanced)
 	}
+
+	// The stored balance_after chain follows (created_at, id), the order the
+	// nightly check reads it in: each posting's balance_after is the one before
+	// plus its change, even when writers overlapped.
+	var broken int
+	if err := l.owner.QueryRow(context.Background(), `
+		SELECT count(*) FROM (
+			SELECT p.balance_after,
+			       lag(p.balance_after, 1, 0::bigint) OVER w
+			         + CASE a.normal_side WHEN 'debit' THEN p.amount ELSE -p.amount END AS want
+			FROM finance.ledger_posting p
+			JOIN finance.ledger_account a ON a.id = p.account_id
+			WHERE p.unit_id = $1
+			WINDOW w AS (PARTITION BY p.account_id ORDER BY p.created_at, p.id)
+		) c WHERE balance_after <> want`, unit).Scan(&broken); err != nil {
+		t.Fatal(err)
+	}
+	if broken != 0 {
+		t.Errorf("%d postings break the balance_after chain in (created_at, id) order", broken)
+	}
 }
