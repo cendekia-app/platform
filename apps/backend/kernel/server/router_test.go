@@ -96,3 +96,20 @@ func TestCORSPreflightAllowsRequestHeaders(t *testing.T) {
 		}
 	}
 }
+
+func TestCORSExposesTheReplayMarker(t *testing.T) {
+	t.Parallel()
+	h := server.NewRouter(server.Options{
+		Unit:        "api",
+		Timeout:     time.Second,
+		CORSOrigins: []string{"https://app.example.test"},
+		Log:         slog.New(slog.DiscardHandler),
+	})
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/access/memberships", nil)
+	req.Header.Set("Origin", "https://app.example.test")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if got := rec.Header().Get("Access-Control-Expose-Headers"); got != "Idempotent-Replayed" {
+		t.Fatalf("Access-Control-Expose-Headers = %q, want Idempotent-Replayed", got)
+	}
+}
