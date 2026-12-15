@@ -33,6 +33,7 @@ it("keeps the new unit in place and offers recovery on Beranda when navigation f
   );
   fireEvent.click(screen.getByRole("menuitemradio", { name: sd.name }));
   await waitFor(() => expect(reads).toBe(1));
+  expect(await main.findByRole("status", { name: "Memuat Beranda" })).toBeVisible();
   expect(main.queryByRole("heading", { name: m.home_title() })).not.toBeInTheDocument();
   expect(main.queryByText(m.dashboard_balance_by_institution())).not.toBeInTheDocument();
 

@@ -29,6 +29,7 @@
   "shell_account_settings": "Pengaturan akun",
   "shell_theme_dark": "Mode gelap",
   "shell_theme_light": "Mode terang",
+  "home_loading": "Memuat Beranda",
   "shell_nav_loading": "Memuat menu",
   "shell_nav_failed": "Menu belum bisa dimuat. Periksa koneksi lalu coba lagi.",
   "shell_nav_retry": "Coba lagi",

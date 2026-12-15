@@ -1,6 +1,6 @@
 import { m } from "@cendekia/i18n/messages";
 import { ListError } from "@cendekia/ui/components/list-state";
-import { Skeleton } from "@cendekia/ui/components/skeleton";
+import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { FoundationHome, SchoolHome } from "~/features/dashboards";
@@ -25,10 +25,10 @@ function Home() {
   if (failed && !home) return <ListError message={m.error_title()} onRetry={retry} />;
   if (loading) {
     return (
-      <div aria-busy="true" className="flex flex-col gap-4">
+      <SkeletonGroup label={m.home_loading()} className="flex flex-col gap-4">
         <Skeleton className="h-7 w-48" />
         <Skeleton className="h-44 w-full rounded-xl" />
-      </div>
+      </SkeletonGroup>
     );
   }
   if (!home?.leads) return <Welcome />;
