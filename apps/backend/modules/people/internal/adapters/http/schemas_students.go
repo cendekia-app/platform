@@ -1,0 +1,281 @@
+package http
+
+import (
+	"time"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+)
+
+// StudentStatus is where a student stands in the unit.
+type StudentStatus string
+
+func (StudentStatus) Schema(huma.Registry) *huma.Schema {
+	return &huma.Schema{Type: "string", Enum: []any{"active", "transferred_out", "graduated", "withdrawn"},
+		Description: "Only active students can change (BR-003)."}
+}
+
+type Gender string
+
+func (Gender) Schema(huma.Registry) *huma.Schema {
+	return &huma.Schema{Type: "string", Enum: []any{"male", "female"}}
+}
+
+type WithdrawalReason string
+
+func (WithdrawalReason) Schema(huma.Registry) *huma.Schema {
+	return &huma.Schema{Type: "string", Enum: []any{"moved_away", "dropped_out", "deceased", "other"}}
+}
+
+type StudentIdentityCheck struct {
+	Kind      string     `json:"kind" enum:"nisn,nik,origin_npsn"`
+	Source    string     `json:"source" enum:"nisn_reference,verval_pd,dukcapil_civil_record,education_registry"`
+	CheckedOn value.Date `json:"checkedOn" format:"date" maxLength:"10"`
+	Result    string     `json:"result" enum:"confirmed,conflict"`
+}
+
+func (StudentIdentityCheck) SchemaDescription() string {
+	return "An operator's independent check of one identifier against its official source (FR-071)."
+}
+
+type IdentityStatus struct {
+	NISN string `json:"nisn" enum:"pending,verified"`
+	NIK  string `json:"nik" enum:"pending,verified"`
+}
+
+func (IdentityStatus) SchemaDescription() string {
+	return "Whether each national identifier has been verified. Shown to authorised operators only."
+}
+
+type Admission struct {
+	Kind             string             `json:"kind" enum:"new,transfer_in"`
+	OriginSchoolName patchValue[string] `json:"originSchoolName,omitzero" maxLength:"200" pattern:"^[^\\x00-\\x1f\\x7f]*$" doc:"Required for transfer_in."`
+	OriginNPSN       patchValue[string] `json:"originNpsn,omitzero" maxLength:"8" pattern:"^[0-9A-Z]{8}$"`
+}
+
+func (Admission) SchemaDescription() string { return "How the student joined the unit." }
+
+// Resolve mirrors the conditional requirement the schema cannot express.
+func (a *Admission) Resolve(_ huma.Context, path *huma.PathBuffer) []error {
+	if a.Kind == "transfer_in" && (a.OriginSchoolName.Value == nil || *a.OriginSchoolName.Value == "") {
+		return []error{&huma.ErrorDetail{Location: path.With("originSchoolName"), Message: "Isi nama sekolah asal"}}
+	}
+	return nil
+}
+
+type CreateStudentRequest struct {
+	FullName                     string                 `json:"fullName" minLength:"1" maxLength:"150" pattern:"^[^\\x00-\\x1f\\x7f]+$"`
+	Gender                       Gender                 `json:"gender"`
+	BirthDate                    value.Date             `json:"birthDate" format:"date" maxLength:"10"`
+	BirthPlace                   patchValue[string]     `json:"birthPlace,omitzero" maxLength:"100" pattern:"^[^\\x00-\\x1f\\x7f]*$"`
+	NIS                          patchValue[string]     `json:"nis,omitzero" minLength:"1" maxLength:"20" pattern:"^[0-9A-Za-z./-]+$"`
+	NISN                         patchValue[string]     `json:"nisn,omitzero" maxLength:"10" pattern:"^[0-9]{10}$"`
+	NIK                          patchValue[string]     `json:"nik,omitzero" maxLength:"16" pattern:"^[0-9]{16}$"`
+	IdentityChecks               []StudentIdentityCheck `json:"identityChecks,omitempty" maxItems:"3"`
+	Address                      patchValue[string]     `json:"address,omitzero" maxLength:"500" pattern:"^[^\\x00-\\x08\\x0b-\\x1f\\x7f]*$"`
+	Admission                    Admission              `json:"admission"`
+	AcknowledgePossibleDuplicate bool                   `json:"acknowledgePossibleDuplicate,omitempty" default:"false"`
+}
+
+func (CreateStudentRequest) SchemaDescription() string {
+	return "A new active student. NIS is numbered by the unit when omitted and auto-numbering is on."
+}
+
+// UpdateStudentRequest changes an active student. A null optional field clears it.
+type UpdateStudentRequest struct {
+	FullName       patchValue[string]                 `json:"fullName,omitzero" minLength:"1" maxLength:"150" pattern:"^[^\\x00-\\x1f\\x7f]+$"`
+	Gender         patchValue[Gender]                 `json:"gender,omitzero"`
+	BirthDate      patchValue[value.Date]             `json:"birthDate,omitzero" format:"date" maxLength:"10"`
+	BirthPlace     clearable[string]                  `json:"birthPlace,omitzero" maxLength:"100" pattern:"^[^\\x00-\\x1f\\x7f]*$"`
+	NIS            clearable[string]                  `json:"nis,omitzero" minLength:"1" maxLength:"20" pattern:"^[0-9A-Za-z./-]+$"`
+	NISN           clearable[string]                  `json:"nisn,omitzero" maxLength:"10" pattern:"^[0-9]{10}$"`
+	NIK            clearable[string]                  `json:"nik,omitzero" maxLength:"16" pattern:"^[0-9]{16}$"`
+	IdentityChecks patchValue[[]StudentIdentityCheck] `json:"identityChecks,omitzero" maxItems:"3"`
+	Address        clearable[string]                  `json:"address,omitzero" maxLength:"500" pattern:"^[^\\x00-\\x08\\x0b-\\x1f\\x7f]*$"`
+}
+
+func (UpdateStudentRequest) SchemaDescription() string {
+	return "Changes to an active student. A null optional field clears it."
+}
+
+func (*UpdateStudentRequest) TransformSchema(_ huma.Registry, s *huma.Schema) *huma.Schema {
+	return atLeastOne(s)
+}
+
+type StudentSummary struct {
+	ID       value.ID      `json:"id" format:"uuid" maxLength:"36"`
+	FullName string        `json:"fullName" minLength:"1" maxLength:"150" pattern:"^[^\\x00-\\x1f\\x7f]+$"`
+	Gender   Gender        `json:"gender"`
+	NIS      *string       `json:"nis,omitempty" maxLength:"20" pattern:"^[0-9A-Za-z./-]+$" nullable:"false"`
+	NISN     *string       `json:"nisn,omitempty" maxLength:"10" pattern:"^[0-9]{10}$" nullable:"false"`
+	Status   StudentStatus `json:"status"`
+	Version  int32         `json:"version" format:"int32" minimum:"1" maximum:"2147483647"`
+}
+
+func (StudentSummary) SchemaDescription() string { return "A student as listed." }
+
+type StudentSummaryPage struct {
+	Items      []StudentSummary `json:"items" maxItems:"200"`
+	NextCursor *string          `json:"nextCursor,omitempty" maxLength:"200" nullable:"false" pattern:"^[^\\x00-\\x1f]*$"`
+}
+
+func (StudentSummaryPage) SchemaDescription() string {
+	return "Students of the unit ordered by normalized name and ID."
+}
+
+type Student struct {
+	StudentSummary
+	BirthDate             value.Date      `json:"birthDate" format:"date" maxLength:"10"`
+	BirthPlace            *string         `json:"birthPlace,omitempty" maxLength:"100" pattern:"^[^\\x00-\\x1f\\x7f]*$" nullable:"false"`
+	NIKMasked             *string         `json:"nikMasked,omitempty" maxLength:"16" pattern:"^\\*{12}[0-9]{4}$" nullable:"false"`
+	IdentityStatus        *IdentityStatus `json:"identityStatus,omitempty" nullable:"false"`
+	Address               *string         `json:"address,omitempty" maxLength:"500" pattern:"^[^\\x00-\\x1f\\x7f]*$" nullable:"false"`
+	StatusSince           value.Date      `json:"statusSince" format:"date" maxLength:"10"`
+	OriginSchoolName      *string         `json:"originSchoolName,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f\\x7f]*$" nullable:"false"`
+	OriginNPSN            *string         `json:"originNpsn,omitempty" maxLength:"8" pattern:"^[0-9A-Z]{8}$" nullable:"false"`
+	TransferredFromUnitID *value.ID       `json:"transferredFromUnitId,omitempty" format:"uuid" maxLength:"36" nullable:"false"`
+	CreatedAt             time.Time       `json:"createdAt" format:"date-time"`
+}
+
+func (Student) SchemaDescription() string {
+	return "A student's detail. Reading it is a sensitive read (FR-057); the NIK is masked."
+}
+
+type StudentNIK struct {
+	NIK string `json:"nik" maxLength:"16" pattern:"^[0-9]{16}$"`
+}
+
+func (StudentNIK) SchemaDescription() string { return "The full NIK. Each reveal is audited." }
+
+type StatusEntry struct {
+	ID                    value.ID          `json:"id" format:"uuid" maxLength:"36"`
+	Event                 string            `json:"event" enum:"registered,transferred_in,transferred_out,graduated,withdrawn,reinstated"`
+	FromStatus            *StudentStatus    `json:"fromStatus,omitempty" nullable:"false"`
+	ToStatus              StudentStatus     `json:"toStatus"`
+	EffectiveOn           value.Date        `json:"effectiveOn" format:"date" maxLength:"10"`
+	WithdrawalReason      *WithdrawalReason `json:"withdrawalReason,omitempty" nullable:"false"`
+	DestinationUnitID     *value.ID         `json:"destinationUnitId,omitempty" format:"uuid" maxLength:"36" nullable:"false"`
+	DestinationSchoolName *string           `json:"destinationSchoolName,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f\\x7f]*$" nullable:"false"`
+	Note                  *string           `json:"note,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f\\x7f]*$" nullable:"false"`
+	ReversesEntryID       *value.ID         `json:"reversesEntryId,omitempty" format:"uuid" maxLength:"36" nullable:"false"`
+	CreatedAt             time.Time         `json:"createdAt" format:"date-time"`
+}
+
+func (StatusEntry) SchemaDescription() string { return "One append-only change of a student's status." }
+
+type StatusEntryPage struct {
+	Items      []StatusEntry `json:"items" maxItems:"200"`
+	NextCursor *string       `json:"nextCursor,omitempty" maxLength:"200" nullable:"false" pattern:"^[^\\x00-\\x1f]*$"`
+}
+
+func (StatusEntryPage) SchemaDescription() string {
+	return "Status history, newest effective date first, then newest entry."
+}
+
+type TransferDestination struct {
+	Kind       string               `json:"kind" enum:"within_foundation,other_school"`
+	UnitID     patchValue[value.ID] `json:"unitId,omitzero" format:"uuid" maxLength:"36" doc:"Required for within_foundation."`
+	SchoolName patchValue[string]   `json:"schoolName,omitzero" minLength:"1" maxLength:"150" pattern:"^[^\\x00-\\x1f\\x7f]+$" doc:"Required for other_school."`
+	NPSN       patchValue[string]   `json:"npsn,omitzero" maxLength:"8" pattern:"^[0-9A-Z]{8}$"`
+}
+
+func (TransferDestination) SchemaDescription() string {
+	return "Another unit of the same foundation, or a school outside it."
+}
+
+func (*TransferDestination) TransformSchema(_ huma.Registry, s *huma.Schema) *huma.Schema {
+	s.OneOf = []*huma.Schema{
+		destination("within_foundation", "unitId"),
+		destination("other_school", "schoolName"),
+	}
+	return s
+}
+
+func destination(kind, field string) *huma.Schema {
+	s := requires("kind", field)
+	s.Properties["kind"] = &huma.Schema{Enum: []any{kind}}
+	return s
+}
+
+// Resolve mirrors oneOf for the request decoder.
+func (d *TransferDestination) Resolve(_ huma.Context, path *huma.PathBuffer) []error {
+	switch {
+	case d.Kind == "within_foundation" && (d.UnitID.Value == nil || d.SchoolName.Value != nil || d.NPSN.Value != nil):
+		return []error{&huma.ErrorDetail{Location: path.String(), Message: "Pilih unit tujuan di yayasan ini"}}
+	case d.Kind == "other_school" && (d.SchoolName.Value == nil || d.UnitID.Value != nil):
+		return []error{&huma.ErrorDetail{Location: path.String(), Message: "Isi nama sekolah tujuan"}}
+	}
+	return nil
+}
+
+type TransferOutRequest struct {
+	EffectiveOn value.Date          `json:"effectiveOn" format:"date" maxLength:"10"`
+	Destination TransferDestination `json:"destination"`
+	Note        patchValue[string]  `json:"note,omitzero" maxLength:"200" pattern:"^[^\\x00-\\x1f\\x7f]*$"`
+}
+
+func (TransferOutRequest) SchemaDescription() string { return "Where and when the student leaves." }
+
+type GraduateRequest struct {
+	EffectiveOn value.Date `json:"effectiveOn" format:"date" maxLength:"10"`
+}
+
+func (GraduateRequest) SchemaDescription() string { return "Graduation date." }
+
+type WithdrawRequest struct {
+	EffectiveOn value.Date         `json:"effectiveOn" format:"date" maxLength:"10"`
+	Reason      WithdrawalReason   `json:"reason"`
+	Note        patchValue[string] `json:"note,omitzero" maxLength:"200" pattern:"^[^\\x00-\\x1f\\x7f]*$"`
+}
+
+func (WithdrawRequest) SchemaDescription() string { return "Withdrawal date and reason." }
+
+type ReinstateRequest struct {
+	Reason string `json:"reason" minLength:"10" maxLength:"200" pattern:"^[^\\x00-\\x1f\\x7f]+$"`
+}
+
+func (ReinstateRequest) SchemaDescription() string {
+	return "Why the principal reverses the last status change."
+}
+
+type IncomingTransfer struct {
+	ID                value.ID   `json:"id" format:"uuid" maxLength:"36"`
+	SourceUnitID      value.ID   `json:"sourceUnitId" format:"uuid" maxLength:"36"`
+	Status            string     `json:"status" enum:"pending,accepted,declined,expired,cancelled"`
+	EffectiveOn       value.Date `json:"effectiveOn" format:"date" maxLength:"10"`
+	StudentName       *string    `json:"studentName,omitempty" maxLength:"150" pattern:"^[^\\x00-\\x1f\\x7f]*$" nullable:"false" doc:"Present while pending."`
+	StudentNISN       *string    `json:"studentNisn,omitempty" maxLength:"10" pattern:"^[0-9]{10}$" nullable:"false"`
+	StudentBirthDate  *string    `json:"studentBirthDate,omitempty" format:"date" maxLength:"10" nullable:"false" doc:"getIncomingTransfer only."`
+	GuardianCount     *int32     `json:"guardianCount,omitempty" format:"int32" minimum:"0" maximum:"20" nullable:"false"`
+	AcceptedStudentID *value.ID  `json:"acceptedStudentId,omitempty" format:"uuid" maxLength:"36" nullable:"false"`
+	ExpiresAt         time.Time  `json:"expiresAt" format:"date-time"`
+	CreatedAt         time.Time  `json:"createdAt" format:"date-time"`
+	Version           int32      `json:"version" format:"int32" minimum:"1" maximum:"2147483647"`
+}
+
+func (IncomingTransfer) SchemaDescription() string {
+	return "A transfer offer from another unit of the foundation. The snapshot is deleted once decided."
+}
+
+type IncomingTransferPage struct {
+	Items      []IncomingTransfer `json:"items" maxItems:"200"`
+	NextCursor *string            `json:"nextCursor,omitempty" maxLength:"200" nullable:"false" pattern:"^[^\\x00-\\x1f]*$"`
+}
+
+func (IncomingTransferPage) SchemaDescription() string { return "Transfer offers, newest first." }
+
+type AcceptTransferRequest struct {
+	EffectiveOn value.Date         `json:"effectiveOn" format:"date" maxLength:"10"`
+	NIS         patchValue[string] `json:"nis,omitzero" minLength:"1" maxLength:"20" pattern:"^[0-9A-Za-z./-]+$"`
+}
+
+func (AcceptTransferRequest) SchemaDescription() string {
+	return "Arrival date and optional NIS in this unit."
+}
+
+type ReasonRequest struct {
+	Reason string `json:"reason" minLength:"3" maxLength:"200" pattern:"^[^\\x00-\\x1f\\x7f]+$"`
+}
+
+func (ReasonRequest) SchemaDescription() string { return "Why the record is declined or ended." }

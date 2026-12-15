@@ -1,0 +1,5406 @@
+# Generated from the Go code by `api openapi`. Do not edit.
+components:
+  schemas:
+    AcceptTransferRequest:
+      additionalProperties: false
+      description: Arrival date and optional NIS in this unit.
+      properties:
+        effectiveOn:
+          format: date
+          maxLength: 10
+          type: string
+        nis:
+          maxLength: 20
+          minLength: 1
+          pattern: ^[0-9A-Za-z./-]+$
+          type: string
+      required:
+        - effectiveOn
+      type: object
+    Admission:
+      additionalProperties: false
+      description: How the student joined the unit.
+      properties:
+        kind:
+          enum:
+            - new
+            - transfer_in
+          type: string
+        originNpsn:
+          maxLength: 8
+          pattern: ^[0-9A-Z]{8}$
+          type: string
+        originSchoolName:
+          description: Required for transfer_in.
+          maxLength: 200
+          pattern: ^[^\x00-\x1f\x7f]*$
+          type: string
+      required:
+        - kind
+      type: object
+    CreateGuardianRequest:
+      additionalProperties: false
+      description: A guardian of the foundation and their first link in this unit.
+      properties:
+        acknowledgePossibleDuplicate:
+          default: false
+          type: boolean
+        email:
+          format: email
+          maxLength: 254
+          type: string
+        fullName:
+          maxLength: 150
+          minLength: 1
+          pattern: ^[^\x00-\x1f\x7f]+$
+          type: string
+        link:
+          $ref: "#/components/schemas/FirstLink"
+        nik:
+          maxLength: 16
+          pattern: ^[0-9]{16}$
+          type: string
+        phone:
+          maxLength: 15
+          pattern: ^\+62[1-9][0-9]{7,11}$
+          type: string
+      required:
+        - fullName
+        - link
+      type: object
+    CreateStaffAssignmentRequest:
+      additionalProperties: false
+      description: A position for staff visible in this unit, or one found by a match token.
+      oneOf:
+        - properties:
+            staffId: {}
+          required:
+            - staffId
+          type: object
+        - properties:
+            matchToken: {}
+          required:
+            - matchToken
+          type: object
+      properties:
+        matchToken:
+          maxLength: 512
+          minLength: 20
+          pattern: ^[A-Za-z0-9_.-]+$
+          type: string
+        position:
+          enum:
+            - principal
+            - vice_principal
+            - teacher
+            - treasurer
+            - administration
+            - operator
+            - counselor
+            - librarian
+            - support
+            - other
+          type: string
+        staffId:
+          format: uuid
+          maxLength: 36
+          type: string
+        startsOn:
+          format: date
+          maxLength: 10
+          type: string
+      required:
+        - position
+        - startsOn
+      type: object
+    CreateStaffRequest:
+      additionalProperties: false
+      description: A staff member of the foundation and their first assignment in this unit.
+      properties:
+        assignment:
+          $ref: "#/components/schemas/FirstAssignment"
+        email:
+          format: email
+          maxLength: 254
+          type: string
+        fullName:
+          maxLength: 150
+          minLength: 1
+          pattern: ^[^\x00-\x1f\x7f]+$
+          type: string
+        gender:
+          enum:
+            - male
+            - female
+          type: string
+        identifierChecks:
+          items:
+            $ref: "#/components/schemas/StaffIdentifierCheck"
+          maxItems: 2
+          type: array
+        nik:
+          maxLength: 16
+          pattern: ^[0-9]{16}$
+          type: string
+        nip:
+          maxLength: 18
+          pattern: ^[0-9]{18}$
+          type: string
+        nuptk:
+          maxLength: 16
+          pattern: ^[0-9]{16}$
+          type: string
+        phone:
+          maxLength: 15
+          pattern: ^\+62[1-9][0-9]{7,11}$
+          type: string
+      required:
+        - fullName
+        - gender
+        - assignment
+      type: object
+    CreateStudentRequest:
+      additionalProperties: false
+      description: A new active student. NIS is numbered by the unit when omitted and auto-numbering is on.
+      properties:
+        acknowledgePossibleDuplicate:
+          default: false
+          type: boolean
+        address:
+          maxLength: 500
+          pattern: ^[^\x00-\x08\x0b-\x1f\x7f]*$
+          type: string
+        admission:
+          $ref: "#/components/schemas/Admission"
+        birthDate:
+          format: date
+          maxLength: 10
+          type: string
+        birthPlace:
+          maxLength: 100
+          pattern: ^[^\x00-\x1f\x7f]*$
+          type: string
+        fullName:
+          maxLength: 150
+          minLength: 1
+          pattern: ^[^\x00-\x1f\x7f]+$
+          type: string
+        gender:
+          enum:
+            - male
+            - female
+          type: string
+        identityChecks:
+          items:
+            $ref: "#/components/schemas/StudentIdentityCheck"
+          maxItems: 3
+          type: array
+        nik:
+          maxLength: 16
+          pattern: ^[0-9]{16}$
+          type: string
+        nis:
+          maxLength: 20
+          minLength: 1
+          pattern: ^[0-9A-Za-z./-]+$
+          type: string
+        nisn:
+          maxLength: 10
+          pattern: ^[0-9]{10}$
+          type: string
+      required:
+        - fullName
+        - gender
+        - birthDate
+        - admission
+      type: object
+    EndStaffAssignmentRequest:
+      additionalProperties: false
+      description: The last day of the assignment.
+      properties:
+        endsOn:
+          format: date
+          maxLength: 10
+          type: string
+      required:
+        - endsOn
+      type: object
+    FirstAssignment:
+      additionalProperties: false
+      description: The staff member's first position in this unit.
+      properties:
+        position:
+          enum:
+            - principal
+            - vice_principal
+            - teacher
+            - treasurer
+            - administration
+            - operator
+            - counselor
+            - librarian
+            - support
+            - other
+          type: string
+        startsOn:
+          format: date
+          maxLength: 10
+          type: string
+      required:
+        - position
+        - startsOn
+      type: object
+    FirstLink:
+      additionalProperties: false
+      description: The student the new guardian is linked to.
+      properties:
+        isPrimary:
+          type: boolean
+        relationship:
+          description: A label only. It proves no legal authority (FR-072).
+          enum:
+            - father
+            - mother
+            - guardian
+            - other
+          type: string
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - studentId
+        - relationship
+        - isPrimary
+      type: object
+    GraduateRequest:
+      additionalProperties: false
+      description: Graduation date.
+      properties:
+        effectiveOn:
+          format: date
+          maxLength: 10
+          type: string
+      required:
+        - effectiveOn
+      type: object
+    Guardian:
+      additionalProperties: false
+      description: A guardian's detail. Reading contact data is a sensitive read (FR-057).
+      properties:
+        email:
+          format: email
+          maxLength: 254
+          type: string
+        fullName:
+          maxLength: 150
+          minLength: 1
+          pattern: ^[^\x00-\x1f\x7f]+$
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        identityStatus:
+          $ref: "#/components/schemas/IdentityStatus"
+        linkedStudentCount:
+          description: Active links in this unit.
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
+        links:
+          description: Links to students of this unit only (BR-006).
+          items:
+            $ref: "#/components/schemas/GuardianLink"
+          maxItems: 20
+          type: array
+        nikMasked:
+          maxLength: 16
+          pattern: ^\*{12}[0-9]{4}$
+          type: string
+        phone:
+          maxLength: 15
+          pattern: ^\+62[1-9][0-9]{7,11}$
+          type: string
+        pinLockedUntil:
+          format: date-time
+          type: string
+        pinStatus:
+          enum:
+            - not_set
+            - active
+            - locked
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - links
+        - id
+        - fullName
+        - linkedStudentCount
+        - pinStatus
+        - version
+      type: object
+    GuardianLink:
+      additionalProperties: false
+      description: A guardian's link to a student of this unit.
+      properties:
+        authorityId:
+          description: Authorised operators only.
+          format: uuid
+          maxLength: 36
+          type: string
+        authorityStatus:
+          description: Authorised operators only.
+          enum:
+            - unverified
+            - verified
+            - expired
+            - revoked
+          type: string
+        endedAt:
+          format: date-time
+          type: string
+        guardianId:
+          format: uuid
+          maxLength: 36
+          type: string
+        guardianName:
+          maxLength: 150
+          pattern: ^[^\x00-\x1f\x7f]*$
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        isPrimary:
+          type: boolean
+        relationship:
+          description: A label only. It proves no legal authority (FR-072).
+          enum:
+            - father
+            - mother
+            - guardian
+            - other
+          type: string
+        startedAt:
+          format: date-time
+          type: string
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+        studentName:
+          maxLength: 150
+          pattern: ^[^\x00-\x1f\x7f]*$
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - guardianId
+        - studentId
+        - relationship
+        - isPrimary
+        - startedAt
+        - version
+      type: object
+    GuardianLinkPage:
+      additionalProperties: false
+      description: A student's guardian links, primary first, then oldest first.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/GuardianLink"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - items
+      type: object
+    GuardianMatch:
+      additionalProperties: false
+      description: One guardian of the foundation, masked.
+      properties:
+        guardianId:
+          description: Only when linkedInThisUnit.
+          format: uuid
+          maxLength: 36
+          type: string
+        linkedInThisUnit:
+          type: boolean
+        maskedName:
+          examples:
+            - S***i W*****o
+          maxLength: 150
+          pattern: ^[^\x00-\x1f\x7f]*$
+          type: string
+        matchToken:
+          description: Valid 15 minutes for this subject, unit and guardian.
+          maxLength: 512
+          minLength: 20
+          pattern: ^[A-Za-z0-9_.-]+$
+          type: string
+      required:
+        - matchToken
+        - maskedName
+        - linkedInThisUnit
+      type: object
+    GuardianMatchList:
+      additionalProperties: false
+      description: Up to five matching guardians.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/GuardianMatch"
+          maxItems: 5
+          minItems: 1
+          type: array
+      required:
+        - items
+      type: object
+    GuardianMatchRequest:
+      additionalProperties: false
+      description: Exactly one exact identifier.
+      maxProperties: 1
+      minProperties: 1
+      properties:
+        nik:
+          maxLength: 16
+          pattern: ^[0-9]{16}$
+          type: string
+        phone:
+          maxLength: 15
+          pattern: ^\+62[1-9][0-9]{7,11}$
+          type: string
+      type: object
+    GuardianSummary:
+      additionalProperties: false
+      description: A guardian as listed.
+      properties:
+        fullName:
+          maxLength: 150
+          minLength: 1
+          pattern: ^[^\x00-\x1f\x7f]+$
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        linkedStudentCount:
+          description: Active links in this unit.
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
+        pinStatus:
+          enum:
+            - not_set
+            - active
+            - locked
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - fullName
+        - linkedStudentCount
+        - pinStatus
+        - version
+      type: object
+    GuardianSummaryPage:
+      additionalProperties: false
+      description: Guardians with an active link in the unit, ordered by normalized name and ID.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/GuardianSummary"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - items
+      type: object
+    IdentityStatus:
+      additionalProperties: false
+      description: Whether each national identifier has been verified. Shown to authorised operators only.
+      properties:
+        nik:
+          enum:
+            - pending
+            - verified
+          type: string
+        nisn:
+          enum:
+            - pending
+            - verified
+          type: string
+      required:
+        - nisn
+        - nik
+      type: object
+    IncomingTransfer:
+      additionalProperties: false
+      description: A transfer offer from another unit of the foundation. The snapshot is deleted once decided.
+      properties:
+        acceptedStudentId:
+          format: uuid
+          maxLength: 36
+          type: string
+        createdAt:
+          format: date-time
+          type: string
+        effectiveOn:
+          format: date
+          maxLength: 10
+          type: string
+        expiresAt:
+          format: date-time
+          type: string
+        guardianCount:
+          format: int32
+          maximum: 20
+          minimum: 0
+          type: integer
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        sourceUnitId:
+          format: uuid
+          maxLength: 36
+          type: string
+        status:
+          enum:
+            - pending
+            - accepted
+            - declined
+            - expired
+            - cancelled
+          type: string
+        studentBirthDate:
+          description: getIncomingTransfer only.
+          format: date
+          maxLength: 10
+          type: string
+        studentName:
+          description: Present while pending.
+          maxLength: 150
+          pattern: ^[^\x00-\x1f\x7f]*$
+          type: string
+        studentNisn:
+          maxLength: 10
+          pattern: ^[0-9]{10}$
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - sourceUnitId
+        - status
+        - effectiveOn
+        - expiresAt
+        - createdAt
+        - version
+      type: object
+    IncomingTransferPage:
+      additionalProperties: false
+      description: Transfer offers, newest first.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/IncomingTransfer"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - items
+      type: object
+    LinkGuardianRequest:
+      additionalProperties: false
+      description: A guardian visible in this unit, or one found by a match token.
+      oneOf:
+        - properties:
+            guardianId: {}
+          required:
+            - guardianId
+          type: object
+        - properties:
+            matchToken: {}
+          required:
+            - matchToken
+          type: object
+      properties:
+        guardianId:
+          format: uuid
+          maxLength: 36
+          type: string
+        isPrimary:
+          type: boolean
+        matchToken:
+          maxLength: 512
+          minLength: 20
+          pattern: ^[A-Za-z0-9_.-]+$
+          type: string
+        relationship:
+          description: A label only. It proves no legal authority (FR-072).
+          enum:
+            - father
+            - mother
+            - guardian
+            - other
+          type: string
+      required:
+        - relationship
+        - isPrimary
+      type: object
+    PINState:
+      additionalProperties: false
+      description: Whether a guardian has a PIN. Never the PIN.
+      properties:
+        guardianId:
+          format: uuid
+          maxLength: 36
+          type: string
+        pinStatus:
+          enum:
+            - not_set
+            - active
+            - locked
+          type: string
+        setAt:
+          format: date-time
+          type: string
+      required:
+        - guardianId
+        - pinStatus
+      type: object
+    ProblemDetail:
+      additionalProperties: false
+      description: Why one request field was rejected, and where it is.
+      properties:
+        location:
+          examples:
+            - body.lines[0].amount
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        message:
+          examples:
+            - expected number >= 1
+          maxLength: 500
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - message
+      type: object
+    ProblemDetails:
+      additionalProperties: false
+      description: "An RFC 9457 problem: what went wrong, for the user (title) and for the developer (detail)."
+      properties:
+        detail:
+          examples:
+            - "finance: account not found"
+          maxLength: 2000
+          pattern: ^[^\x00-\x08\x0e-\x1f]*$
+          type: string
+        errors:
+          description: One entry per invalid field.
+          items:
+            $ref: "#/components/schemas/ProblemDetail"
+          maxItems: 100
+          type: array
+        status:
+          examples:
+            - 404
+          format: int64
+          maximum: 599
+          minimum: 400
+          type: integer
+        title:
+          description: Shown to the user.
+          examples:
+            - Data tidak ditemukan
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        type:
+          examples:
+            - about:blank
+          format: uri-reference
+          maxLength: 200
+          type: string
+      required:
+        - type
+        - title
+        - status
+      type: object
+    ReasonRequest:
+      additionalProperties: false
+      description: Why the record is declined or ended.
+      properties:
+        reason:
+          maxLength: 200
+          minLength: 3
+          pattern: ^[^\x00-\x1f\x7f]+$
+          type: string
+      required:
+        - reason
+      type: object
+    ReinstateRequest:
+      additionalProperties: false
+      description: Why the principal reverses the last status change.
+      properties:
+        reason:
+          maxLength: 200
+          minLength: 10
+          pattern: ^[^\x00-\x1f\x7f]+$
+          type: string
+      required:
+        - reason
+      type: object
+    ResetPINRequest:
+      additionalProperties: false
+      description: A new PIN after the operator checks the guardian's identity in person.
+      properties:
+        identityCheck:
+          enum:
+            - ktp
+            - kk
+            - known_in_person
+          type: string
+        pin:
+          maxLength: 6
+          pattern: ^[0-9]{6}$
+          type: string
+          writeOnly: true
+        pinConfirmation:
+          maxLength: 6
+          pattern: ^[0-9]{6}$
+          type: string
+          writeOnly: true
+      required:
+        - identityCheck
+        - pin
+        - pinConfirmation
+      type: object
+    SetPINRequest:
+      additionalProperties: false
+      description: The guardian types the same six digits twice. Staff never see it (BR-007).
+      properties:
+        pin:
+          maxLength: 6
+          pattern: ^[0-9]{6}$
+          type: string
+          writeOnly: true
+        pinConfirmation:
+          maxLength: 6
+          pattern: ^[0-9]{6}$
+          type: string
+          writeOnly: true
+      required:
+        - pin
+        - pinConfirmation
+      type: object
+    Staff:
+      additionalProperties: false
+      description: A staff member's detail. Reading contact data is a sensitive read (FR-057).
+      properties:
+        assignments:
+          description: Assignments in this unit only (BR-006).
+          items:
+            $ref: "#/components/schemas/StaffAssignment"
+          maxItems: 50
+          type: array
+        email:
+          format: email
+          maxLength: 254
+          type: string
+        fullName:
+          maxLength: 150
+          minLength: 1
+          pattern: ^[^\x00-\x1f\x7f]+$
+          type: string
+        gender:
+          enum:
+            - male
+            - female
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        identityStatus:
+          $ref: "#/components/schemas/IdentityStatus"
+        nikMasked:
+          maxLength: 16
+          pattern: ^\*{12}[0-9]{4}$
+          type: string
+        nip:
+          maxLength: 18
+          pattern: ^[0-9]{18}$
+          type: string
+        nuptk:
+          maxLength: 16
+          pattern: ^[0-9]{16}$
+          type: string
+        phone:
+          maxLength: 15
+          pattern: ^\+62[1-9][0-9]{7,11}$
+          type: string
+        positions:
+          description: Active positions in this unit.
+          items:
+            enum:
+              - principal
+              - vice_principal
+              - teacher
+              - treasurer
+              - administration
+              - operator
+              - counselor
+              - librarian
+              - support
+              - other
+            type: string
+          maxItems: 10
+          type: array
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - assignments
+        - id
+        - fullName
+        - gender
+        - positions
+        - version
+      type: object
+    StaffAssignment:
+      additionalProperties: false
+      description: One position of a staff member in this unit.
+      properties:
+        endsOn:
+          format: date
+          maxLength: 10
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        position:
+          enum:
+            - principal
+            - vice_principal
+            - teacher
+            - treasurer
+            - administration
+            - operator
+            - counselor
+            - librarian
+            - support
+            - other
+          type: string
+        staffId:
+          format: uuid
+          maxLength: 36
+          type: string
+        startsOn:
+          format: date
+          maxLength: 10
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - staffId
+        - position
+        - startsOn
+        - version
+      type: object
+    StaffIdentifierCheck:
+      additionalProperties: false
+      description: An operator's check of a staff identifier against its issuing authority.
+      properties:
+        checkedOn:
+          format: date
+          maxLength: 10
+          type: string
+        kind:
+          enum:
+            - nip
+            - nuptk
+          type: string
+        result:
+          enum:
+            - confirmed
+            - conflict
+          type: string
+        source:
+          enum:
+            - bkn
+            - education_authority
+          type: string
+      required:
+        - kind
+        - source
+        - checkedOn
+        - result
+      type: object
+    StaffMatch:
+      additionalProperties: false
+      description: One staff member of the foundation, masked.
+      properties:
+        assignedInThisUnit:
+          type: boolean
+        maskedName:
+          maxLength: 150
+          pattern: ^[^\x00-\x1f\x7f]*$
+          type: string
+        matchToken:
+          description: Valid 15 minutes for this subject and unit.
+          maxLength: 512
+          minLength: 20
+          pattern: ^[A-Za-z0-9_.-]+$
+          type: string
+      required:
+        - matchToken
+        - maskedName
+        - assignedInThisUnit
+      type: object
+    StaffMatchRequest:
+      additionalProperties: false
+      description: Exactly one exact identifier.
+      maxProperties: 1
+      minProperties: 1
+      properties:
+        email:
+          format: email
+          maxLength: 254
+          type: string
+        nik:
+          maxLength: 16
+          pattern: ^[0-9]{16}$
+          type: string
+        nip:
+          maxLength: 18
+          pattern: ^[0-9]{18}$
+          type: string
+        nuptk:
+          maxLength: 16
+          pattern: ^[0-9]{16}$
+          type: string
+      type: object
+    StaffSummary:
+      additionalProperties: false
+      description: A staff member as listed.
+      properties:
+        fullName:
+          maxLength: 150
+          minLength: 1
+          pattern: ^[^\x00-\x1f\x7f]+$
+          type: string
+        gender:
+          enum:
+            - male
+            - female
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        nip:
+          maxLength: 18
+          pattern: ^[0-9]{18}$
+          type: string
+        nuptk:
+          maxLength: 16
+          pattern: ^[0-9]{16}$
+          type: string
+        positions:
+          description: Active positions in this unit.
+          items:
+            enum:
+              - principal
+              - vice_principal
+              - teacher
+              - treasurer
+              - administration
+              - operator
+              - counselor
+              - librarian
+              - support
+              - other
+            type: string
+          maxItems: 10
+          type: array
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - fullName
+        - gender
+        - positions
+        - version
+      type: object
+    StaffSummaryPage:
+      additionalProperties: false
+      description: Staff with an assignment in the unit, ordered by normalized name and ID.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/StaffSummary"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - items
+      type: object
+    StatusEntry:
+      additionalProperties: false
+      description: One append-only change of a student's status.
+      properties:
+        createdAt:
+          format: date-time
+          type: string
+        destinationSchoolName:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f\x7f]*$
+          type: string
+        destinationUnitId:
+          format: uuid
+          maxLength: 36
+          type: string
+        effectiveOn:
+          format: date
+          maxLength: 10
+          type: string
+        event:
+          enum:
+            - registered
+            - transferred_in
+            - transferred_out
+            - graduated
+            - withdrawn
+            - reinstated
+          type: string
+        fromStatus:
+          description: Only active students can change (BR-003).
+          enum:
+            - active
+            - transferred_out
+            - graduated
+            - withdrawn
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        note:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f\x7f]*$
+          type: string
+        reversesEntryId:
+          format: uuid
+          maxLength: 36
+          type: string
+        toStatus:
+          description: Only active students can change (BR-003).
+          enum:
+            - active
+            - transferred_out
+            - graduated
+            - withdrawn
+          type: string
+        withdrawalReason:
+          enum:
+            - moved_away
+            - dropped_out
+            - deceased
+            - other
+          type: string
+      required:
+        - id
+        - event
+        - toStatus
+        - effectiveOn
+        - createdAt
+      type: object
+    StatusEntryPage:
+      additionalProperties: false
+      description: Status history, newest effective date first, then newest entry.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/StatusEntry"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - items
+      type: object
+    Student:
+      additionalProperties: false
+      description: A student's detail. Reading it is a sensitive read (FR-057); the NIK is masked.
+      properties:
+        address:
+          maxLength: 500
+          pattern: ^[^\x00-\x1f\x7f]*$
+          type: string
+        birthDate:
+          format: date
+          maxLength: 10
+          type: string
+        birthPlace:
+          maxLength: 100
+          pattern: ^[^\x00-\x1f\x7f]*$
+          type: string
+        createdAt:
+          format: date-time
+          type: string
+        fullName:
+          maxLength: 150
+          minLength: 1
+          pattern: ^[^\x00-\x1f\x7f]+$
+          type: string
+        gender:
+          enum:
+            - male
+            - female
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        identityStatus:
+          $ref: "#/components/schemas/IdentityStatus"
+        nikMasked:
+          maxLength: 16
+          pattern: ^\*{12}[0-9]{4}$
+          type: string
+        nis:
+          maxLength: 20
+          pattern: ^[0-9A-Za-z./-]+$
+          type: string
+        nisn:
+          maxLength: 10
+          pattern: ^[0-9]{10}$
+          type: string
+        originNpsn:
+          maxLength: 8
+          pattern: ^[0-9A-Z]{8}$
+          type: string
+        originSchoolName:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f\x7f]*$
+          type: string
+        status:
+          description: Only active students can change (BR-003).
+          enum:
+            - active
+            - transferred_out
+            - graduated
+            - withdrawn
+          type: string
+        statusSince:
+          format: date
+          maxLength: 10
+          type: string
+        transferredFromUnitId:
+          format: uuid
+          maxLength: 36
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - birthDate
+        - statusSince
+        - createdAt
+        - id
+        - fullName
+        - gender
+        - status
+        - version
+      type: object
+    StudentIdentityCheck:
+      additionalProperties: false
+      description: An operator's independent check of one identifier against its official source (FR-071).
+      properties:
+        checkedOn:
+          format: date
+          maxLength: 10
+          type: string
+        kind:
+          enum:
+            - nisn
+            - nik
+            - origin_npsn
+          type: string
+        result:
+          enum:
+            - confirmed
+            - conflict
+          type: string
+        source:
+          enum:
+            - nisn_reference
+            - verval_pd
+            - dukcapil_civil_record
+            - education_registry
+          type: string
+      required:
+        - kind
+        - source
+        - checkedOn
+        - result
+      type: object
+    StudentNIK:
+      additionalProperties: false
+      description: The full NIK. Each reveal is audited.
+      properties:
+        nik:
+          maxLength: 16
+          pattern: ^[0-9]{16}$
+          type: string
+      required:
+        - nik
+      type: object
+    StudentSummary:
+      additionalProperties: false
+      description: A student as listed.
+      properties:
+        fullName:
+          maxLength: 150
+          minLength: 1
+          pattern: ^[^\x00-\x1f\x7f]+$
+          type: string
+        gender:
+          enum:
+            - male
+            - female
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        nis:
+          maxLength: 20
+          pattern: ^[0-9A-Za-z./-]+$
+          type: string
+        nisn:
+          maxLength: 10
+          pattern: ^[0-9]{10}$
+          type: string
+        status:
+          description: Only active students can change (BR-003).
+          enum:
+            - active
+            - transferred_out
+            - graduated
+            - withdrawn
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - fullName
+        - gender
+        - status
+        - version
+      type: object
+    StudentSummaryPage:
+      additionalProperties: false
+      description: Students of the unit ordered by normalized name and ID.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/StudentSummary"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - items
+      type: object
+    TransferDestination:
+      additionalProperties: false
+      description: Another unit of the same foundation, or a school outside it.
+      oneOf:
+        - properties:
+            kind:
+              enum:
+                - within_foundation
+            unitId: {}
+          required:
+            - kind
+            - unitId
+          type: object
+        - properties:
+            kind:
+              enum:
+                - other_school
+            schoolName: {}
+          required:
+            - kind
+            - schoolName
+          type: object
+      properties:
+        kind:
+          enum:
+            - within_foundation
+            - other_school
+          type: string
+        npsn:
+          maxLength: 8
+          pattern: ^[0-9A-Z]{8}$
+          type: string
+        schoolName:
+          description: Required for other_school.
+          maxLength: 150
+          minLength: 1
+          pattern: ^[^\x00-\x1f\x7f]+$
+          type: string
+        unitId:
+          description: Required for within_foundation.
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - kind
+      type: object
+    TransferOutRequest:
+      additionalProperties: false
+      description: Where and when the student leaves.
+      properties:
+        destination:
+          $ref: "#/components/schemas/TransferDestination"
+        effectiveOn:
+          format: date
+          maxLength: 10
+          type: string
+        note:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f\x7f]*$
+          type: string
+      required:
+        - effectiveOn
+        - destination
+      type: object
+    UpdateGuardianLinkRequest:
+      additionalProperties: false
+      description: Changes to a link. Authority and its revocation are mutually exclusive.
+      minProperties: 1
+      not:
+        properties:
+          authority: {}
+          revokeAuthority: {}
+        required:
+          - authority
+          - revokeAuthority
+        type: object
+      properties:
+        authority:
+          additionalProperties: false
+          description: A verified basis for a guardian's legal authority over the child (FR-072).
+          properties:
+            basis:
+              enum:
+                - parental_authority
+                - legal_guardianship
+              type: string
+            evidenceRef:
+              description: Restricted reference to unit-held evidence.
+              format: uuid
+              maxLength: 36
+              type: string
+            validFrom:
+              format: date
+              maxLength: 10
+              type: string
+            validUntil:
+              description: Exclusive end date.
+              format: date
+              maxLength: 10
+              type: string
+          required:
+            - basis
+            - evidenceRef
+            - validFrom
+          type: object
+        isPrimary:
+          type: boolean
+        relationship:
+          description: A label only. It proves no legal authority (FR-072).
+          enum:
+            - father
+            - mother
+            - guardian
+            - other
+          type: string
+        revokeAuthority:
+          enum:
+            - true
+          type: boolean
+      type: object
+    UpdateGuardianRequest:
+      additionalProperties: false
+      description: Changes to a guardian, saved once for every unit.
+      minProperties: 1
+      properties:
+        email:
+          format: email
+          maxLength: 254
+          type:
+            - string
+            - "null"
+        fullName:
+          maxLength: 150
+          minLength: 1
+          pattern: ^[^\x00-\x1f\x7f]+$
+          type: string
+        nik:
+          maxLength: 16
+          pattern: ^[0-9]{16}$
+          type:
+            - string
+            - "null"
+        phone:
+          maxLength: 15
+          pattern: ^\+62[1-9][0-9]{7,11}$
+          type:
+            - string
+            - "null"
+      type: object
+    UpdateStaffAssignmentRequest:
+      additionalProperties: false
+      description: A new position for the assignment.
+      minProperties: 1
+      properties:
+        position:
+          enum:
+            - principal
+            - vice_principal
+            - teacher
+            - treasurer
+            - administration
+            - operator
+            - counselor
+            - librarian
+            - support
+            - other
+          type: string
+      type: object
+    UpdateStaffRequest:
+      additionalProperties: false
+      description: Changes to a staff member. Assignments change through their own operations.
+      minProperties: 1
+      properties:
+        email:
+          format: email
+          maxLength: 254
+          type:
+            - string
+            - "null"
+        fullName:
+          maxLength: 150
+          minLength: 1
+          pattern: ^[^\x00-\x1f\x7f]+$
+          type: string
+        gender:
+          enum:
+            - male
+            - female
+          type: string
+        identifierChecks:
+          items:
+            $ref: "#/components/schemas/StaffIdentifierCheck"
+          maxItems: 2
+          type: array
+        nik:
+          maxLength: 16
+          pattern: ^[0-9]{16}$
+          type:
+            - string
+            - "null"
+        nip:
+          maxLength: 18
+          pattern: ^[0-9]{18}$
+          type:
+            - string
+            - "null"
+        nuptk:
+          maxLength: 16
+          pattern: ^[0-9]{16}$
+          type:
+            - string
+            - "null"
+        phone:
+          maxLength: 15
+          pattern: ^\+62[1-9][0-9]{7,11}$
+          type:
+            - string
+            - "null"
+      type: object
+    UpdateStudentRequest:
+      additionalProperties: false
+      description: Changes to an active student. A null optional field clears it.
+      minProperties: 1
+      properties:
+        address:
+          maxLength: 500
+          pattern: ^[^\x00-\x08\x0b-\x1f\x7f]*$
+          type:
+            - string
+            - "null"
+        birthDate:
+          format: date
+          maxLength: 10
+          type: string
+        birthPlace:
+          maxLength: 100
+          pattern: ^[^\x00-\x1f\x7f]*$
+          type:
+            - string
+            - "null"
+        fullName:
+          maxLength: 150
+          minLength: 1
+          pattern: ^[^\x00-\x1f\x7f]+$
+          type: string
+        gender:
+          enum:
+            - male
+            - female
+          type: string
+        identityChecks:
+          items:
+            $ref: "#/components/schemas/StudentIdentityCheck"
+          maxItems: 3
+          type: array
+        nik:
+          maxLength: 16
+          pattern: ^[0-9]{16}$
+          type:
+            - string
+            - "null"
+        nis:
+          maxLength: 20
+          minLength: 1
+          pattern: ^[0-9A-Za-z./-]+$
+          type:
+            - string
+            - "null"
+        nisn:
+          maxLength: 10
+          pattern: ^[0-9]{10}$
+          type:
+            - string
+            - "null"
+      type: object
+    WithdrawRequest:
+      additionalProperties: false
+      description: Withdrawal date and reason.
+      properties:
+        effectiveOn:
+          format: date
+          maxLength: 10
+          type: string
+        note:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f\x7f]*$
+          type: string
+        reason:
+          enum:
+            - moved_away
+            - dropped_out
+            - deceased
+            - other
+          type: string
+      required:
+        - effectiveOn
+        - reason
+      type: object
+  securitySchemes:
+    clerk:
+      bearerFormat: JWT
+      description: Clerk session token, a JWT verified against Clerk's JWKS following RFC8725.
+      scheme: bearer
+      type: http
+info:
+  description: Students, guardians and staff of a unit. A person belongs to the foundation, and each unit sees only its own students, links and assignments.
+  title: Cendekia People API
+  version: 0.1.0
+openapi: 3.1.0
+paths:
+  /guardian-links/{linkId}:
+    patch:
+      description: "Update guardian link. Problems: link-ended, student-read-only."
+      operationId: updateGuardianLink
+      parameters:
+        - description: Guardian link ID.
+          in: path
+          name: linkId
+          required: true
+          schema:
+            description: Guardian link ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version, 1 to 2147483647.
+          in: header
+          name: If-Match
+          required: true
+          schema:
+            description: Quoted record version, 1 to 2147483647.
+            maxLength: 12
+            pattern: ^"([1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateGuardianLinkRequest"
+        description: Update guardian link.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuardianLink"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Update guardian link
+      tags:
+        - people
+      x-permission: people.guardian_link.update
+      x-scope: unit
+  /guardian-links/{linkId}/end:
+    post:
+      description: "End guardian link. Problems: link-ended."
+      operationId: endGuardianLink
+      parameters:
+        - description: Guardian link ID.
+          in: path
+          name: linkId
+          required: true
+          schema:
+            description: Guardian link ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version, 1 to 2147483647.
+          in: header
+          name: If-Match
+          required: true
+          schema:
+            description: Quoted record version, 1 to 2147483647.
+            maxLength: 12
+            pattern: ^"([1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReasonRequest"
+        description: End guardian link.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuardianLink"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: End guardian link
+      tags:
+        - people
+      x-permission: people.guardian_link.end
+      x-scope: unit
+  /guardians:
+    get:
+      description: Guardians with an active link in the unit, ordered by normalized name and ID.
+      operationId: listGuardians
+      parameters:
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token returned by the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token returned by the previous page.
+            maxLength: 200
+            pattern: ^[^\x00-\x1f]*$
+            type: string
+        - description: Search by name or identifier.
+          explode: false
+          in: query
+          name: q
+          schema:
+            description: Search by name or identifier.
+            maxLength: 100
+            minLength: 2
+            pattern: ^[^\x00-\x1f]*$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuardianSummaryPage"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List guardians
+      tags:
+        - people
+      x-permission: people.guardian.list
+      x-scope: unit
+    post:
+      description: "Create guardian. Problems: guardian-exists, possible-duplicate-guardian, student-read-only."
+      operationId: createGuardian
+      parameters:
+        - description: One unique key per submission. Reuse it for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One unique key per submission. Reuse it for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateGuardianRequest"
+        description: Create guardian.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Guardian"
+          description: Created
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Create guardian
+      tags:
+        - people
+      x-permission: people.guardian.create
+      x-scope: unit
+  /guardians/match:
+    post:
+      description: "POST keeps identifiers out of URLs. Rate-limited. Problems: no-guardian-match, rate-limited."
+      operationId: matchGuardians
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GuardianMatchRequest"
+        description: Match guardians.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuardianMatchList"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Match guardians
+      tags:
+        - people
+      x-permission: people.guardian.match
+      x-scope: unit
+  /guardians/{guardianId}:
+    get:
+      description: "A sensitive read, audited before it returns. Problems: audit-unavailable."
+      operationId: getGuardian
+      parameters:
+        - description: Guardian ID.
+          in: path
+          name: guardianId
+          required: true
+          schema:
+            description: Guardian ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Guardian"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Get guardian
+      tags:
+        - people
+      x-permission: people.guardian.read
+      x-scope: unit
+    patch:
+      description: "Update guardian for every unit. Problems: guardian-exists."
+      operationId: updateGuardian
+      parameters:
+        - description: Guardian ID.
+          in: path
+          name: guardianId
+          required: true
+          schema:
+            description: Guardian ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version, 1 to 2147483647.
+          in: header
+          name: If-Match
+          required: true
+          schema:
+            description: Quoted record version, 1 to 2147483647.
+            maxLength: 12
+            pattern: ^"([1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateGuardianRequest"
+        description: Update guardian.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Guardian"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Update guardian
+      tags:
+        - people
+      x-permission: people.guardian.update
+      x-scope: unit
+  /guardians/{guardianId}/pin:
+    post:
+      description: "Set guardian PIN. Problems: pin-already-set, pin-mismatch, pin-too-simple."
+      operationId: setGuardianPin
+      parameters:
+        - description: Guardian ID.
+          in: path
+          name: guardianId
+          required: true
+          schema:
+            description: Guardian ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: One unique key per submission. Reuse it for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One unique key per submission. Reuse it for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetPINRequest"
+        description: Set guardian PIN.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PINState"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Set guardian PIN
+      tags:
+        - people
+      x-permission: people.guardian.set_pin
+      x-scope: unit
+  /guardians/{guardianId}/pin/reset:
+    post:
+      description: "Reset guardian PIN. Problems: pin-not-set, pin-mismatch, pin-too-simple."
+      operationId: resetGuardianPin
+      parameters:
+        - description: Guardian ID.
+          in: path
+          name: guardianId
+          required: true
+          schema:
+            description: Guardian ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: One unique key per submission. Reuse it for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One unique key per submission. Reuse it for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetPINRequest"
+        description: Reset guardian PIN.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PINState"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Reset guardian PIN
+      tags:
+        - people
+      x-permission: people.guardian.reset_pin
+      x-scope: unit
+  /incoming-transfers:
+    get:
+      description: Pending offers by default, newest first, then ID.
+      operationId: listIncomingTransfers
+      parameters:
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token returned by the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token returned by the previous page.
+            maxLength: 200
+            pattern: ^[^\x00-\x1f]*$
+            type: string
+        - description: Only offers with this status.
+          explode: false
+          in: query
+          name: status
+          schema:
+            default: pending
+            description: Only offers with this status.
+            enum:
+              - pending
+              - accepted
+              - declined
+              - expired
+              - cancelled
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IncomingTransferPage"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List incoming transfers
+      tags:
+        - people
+      x-permission: people.transfer.read
+      x-scope: unit
+  /incoming-transfers/{transferId}:
+    get:
+      description: "A sensitive read, audited before it returns. Problems: audit-unavailable."
+      operationId: getIncomingTransfer
+      parameters:
+        - description: Incoming transfer ID.
+          in: path
+          name: transferId
+          required: true
+          schema:
+            description: Incoming transfer ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IncomingTransfer"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Get incoming transfer
+      tags:
+        - people
+      x-permission: people.transfer.read
+      x-scope: unit
+  /incoming-transfers/{transferId}/accept:
+    post:
+      description: "Accept incoming transfer. Problems: transfer-not-pending, duplicate-nisn, duplicate-nis, student-quota-exceeded."
+      operationId: acceptIncomingTransfer
+      parameters:
+        - description: Incoming transfer ID.
+          in: path
+          name: transferId
+          required: true
+          schema:
+            description: Incoming transfer ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: One unique key per submission. Reuse it for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One unique key per submission. Reuse it for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AcceptTransferRequest"
+        description: Accept incoming transfer.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Student"
+          description: Created
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Accept incoming transfer
+      tags:
+        - people
+      x-permission: people.transfer.accept
+      x-scope: unit
+  /incoming-transfers/{transferId}/decline:
+    post:
+      description: "Decline incoming transfer. Problems: transfer-not-pending."
+      operationId: declineIncomingTransfer
+      parameters:
+        - description: Incoming transfer ID.
+          in: path
+          name: transferId
+          required: true
+          schema:
+            description: Incoming transfer ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version, 1 to 2147483647.
+          in: header
+          name: If-Match
+          required: true
+          schema:
+            description: Quoted record version, 1 to 2147483647.
+            maxLength: 12
+            pattern: ^"([1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReasonRequest"
+        description: Decline incoming transfer.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IncomingTransfer"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Decline incoming transfer
+      tags:
+        - people
+      x-permission: people.transfer.decline
+      x-scope: unit
+  /staff:
+    get:
+      description: Staff with an active assignment by default, ordered by normalized name and ID.
+      operationId: listStaff
+      parameters:
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token returned by the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token returned by the previous page.
+            maxLength: 200
+            pattern: ^[^\x00-\x1f]*$
+            type: string
+        - description: Search by name or identifier.
+          explode: false
+          in: query
+          name: q
+          schema:
+            description: Search by name or identifier.
+            maxLength: 100
+            minLength: 2
+            pattern: ^[^\x00-\x1f]*$
+            type: string
+        - description: Only staff with this active position.
+          explode: false
+          in: query
+          name: position
+          schema:
+            description: Only staff with this active position.
+            enum:
+              - principal
+              - vice_principal
+              - teacher
+              - treasurer
+              - administration
+              - operator
+              - counselor
+              - librarian
+              - support
+              - other
+            type: string
+        - description: Include staff whose assignments all ended.
+          explode: false
+          in: query
+          name: includeEnded
+          schema:
+            default: false
+            description: Include staff whose assignments all ended.
+            type: boolean
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffSummaryPage"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List staff
+      tags:
+        - people
+      x-permission: people.staff.list
+      x-scope: unit
+    post:
+      description: "Create staff. Problems: staff-exists."
+      operationId: createStaff
+      parameters:
+        - description: One unique key per submission. Reuse it for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One unique key per submission. Reuse it for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateStaffRequest"
+        description: Create staff.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Staff"
+          description: Created
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Create staff
+      tags:
+        - people
+      x-permission: people.staff.create
+      x-scope: unit
+  /staff-assignments:
+    post:
+      description: "Create staff assignment. Problems: assignment-exists, match-token-invalid."
+      operationId: createStaffAssignment
+      parameters:
+        - description: One unique key per submission. Reuse it for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One unique key per submission. Reuse it for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateStaffAssignmentRequest"
+        description: Create staff assignment.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffAssignment"
+          description: Created
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Create staff assignment
+      tags:
+        - people
+      x-permission: people.staff_assignment.create
+      x-scope: unit
+  /staff-assignments/{assignmentId}:
+    patch:
+      description: "Update staff assignment. Problems: assignment-exists, assignment-ended."
+      operationId: updateStaffAssignment
+      parameters:
+        - description: Staff assignment ID.
+          in: path
+          name: assignmentId
+          required: true
+          schema:
+            description: Staff assignment ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version, 1 to 2147483647.
+          in: header
+          name: If-Match
+          required: true
+          schema:
+            description: Quoted record version, 1 to 2147483647.
+            maxLength: 12
+            pattern: ^"([1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateStaffAssignmentRequest"
+        description: Update staff assignment.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffAssignment"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Update staff assignment
+      tags:
+        - people
+      x-permission: people.staff_assignment.update
+      x-scope: unit
+  /staff-assignments/{assignmentId}/end:
+    post:
+      description: "End staff assignment. Problems: assignment-ended."
+      operationId: endStaffAssignment
+      parameters:
+        - description: Staff assignment ID.
+          in: path
+          name: assignmentId
+          required: true
+          schema:
+            description: Staff assignment ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version, 1 to 2147483647.
+          in: header
+          name: If-Match
+          required: true
+          schema:
+            description: Quoted record version, 1 to 2147483647.
+            maxLength: 12
+            pattern: ^"([1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EndStaffAssignmentRequest"
+        description: End staff assignment.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffAssignment"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: End staff assignment
+      tags:
+        - people
+      x-permission: people.staff_assignment.end
+      x-scope: unit
+  /staff/match:
+    post:
+      description: "POST keeps identifiers out of URLs. Rate-limited. Problems: no-staff-match, rate-limited."
+      operationId: matchStaff
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StaffMatchRequest"
+        description: Match staff.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffMatch"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Match staff
+      tags:
+        - people
+      x-permission: people.staff.match
+      x-scope: unit
+  /staff/{staffId}:
+    get:
+      description: "A sensitive read, audited before it returns. Problems: audit-unavailable."
+      operationId: getStaff
+      parameters:
+        - description: Staff ID.
+          in: path
+          name: staffId
+          required: true
+          schema:
+            description: Staff ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Staff"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Get staff
+      tags:
+        - people
+      x-permission: people.staff.read
+      x-scope: unit
+    patch:
+      description: "Update staff. Problems: staff-exists."
+      operationId: updateStaff
+      parameters:
+        - description: Staff ID.
+          in: path
+          name: staffId
+          required: true
+          schema:
+            description: Staff ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version, 1 to 2147483647.
+          in: header
+          name: If-Match
+          required: true
+          schema:
+            description: Quoted record version, 1 to 2147483647.
+            maxLength: 12
+            pattern: ^"([1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateStaffRequest"
+        description: Update staff.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Staff"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Update staff
+      tags:
+        - people
+      x-permission: people.staff.update
+      x-scope: unit
+  /students:
+    get:
+      description: Active students by default, ordered by normalized name and ID.
+      operationId: listStudents
+      parameters:
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token returned by the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token returned by the previous page.
+            maxLength: 200
+            pattern: ^[^\x00-\x1f]*$
+            type: string
+        - description: Search by name or identifier.
+          explode: false
+          in: query
+          name: q
+          schema:
+            description: Search by name or identifier.
+            maxLength: 100
+            minLength: 2
+            pattern: ^[^\x00-\x1f]*$
+            type: string
+        - description: Only students with this status.
+          explode: false
+          in: query
+          name: status
+          schema:
+            default: active
+            description: Only students with this status.
+            enum:
+              - active
+              - transferred_out
+              - graduated
+              - withdrawn
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentSummaryPage"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List students
+      tags:
+        - people
+      x-permission: people.student.list
+      x-scope: unit
+    post:
+      description: "Create student. Problems: duplicate-nisn, duplicate-nis, possible-duplicate, student-quota-exceeded."
+      operationId: createStudent
+      parameters:
+        - description: One unique key per submission. Reuse it for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One unique key per submission. Reuse it for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateStudentRequest"
+        description: Create student.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Student"
+          description: Created
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Create student
+      tags:
+        - people
+      x-permission: people.student.create
+      x-scope: unit
+  /students/{studentId}:
+    get:
+      description: "A sensitive read, audited before it returns. Problems: audit-unavailable."
+      operationId: getStudent
+      parameters:
+        - description: Student ID.
+          in: path
+          name: studentId
+          required: true
+          schema:
+            description: Student ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Student"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Get student
+      tags:
+        - people
+      x-permission: people.student.read
+      x-scope: unit
+    patch:
+      description: "Update student. Problems: student-read-only, duplicate-nisn, duplicate-nis."
+      operationId: updateStudent
+      parameters:
+        - description: Student ID.
+          in: path
+          name: studentId
+          required: true
+          schema:
+            description: Student ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version, 1 to 2147483647.
+          in: header
+          name: If-Match
+          required: true
+          schema:
+            description: Quoted record version, 1 to 2147483647.
+            maxLength: 12
+            pattern: ^"([1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateStudentRequest"
+        description: Update student.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Student"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Update student
+      tags:
+        - people
+      x-permission: people.student.update
+      x-scope: unit
+  /students/{studentId}/graduate:
+    post:
+      description: "Graduate student. Problems: student-read-only."
+      operationId: graduateStudent
+      parameters:
+        - description: Student ID.
+          in: path
+          name: studentId
+          required: true
+          schema:
+            description: Student ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version, 1 to 2147483647.
+          in: header
+          name: If-Match
+          required: true
+          schema:
+            description: Quoted record version, 1 to 2147483647.
+            maxLength: 12
+            pattern: ^"([1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GraduateRequest"
+        description: Graduate student.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Student"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Graduate student
+      tags:
+        - people
+      x-permission: people.student.graduate
+      x-scope: unit
+  /students/{studentId}/guardians:
+    get:
+      description: Primary first, then oldest link, then ID.
+      operationId: listStudentGuardians
+      parameters:
+        - description: Student ID.
+          in: path
+          name: studentId
+          required: true
+          schema:
+            description: Student ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token returned by the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token returned by the previous page.
+            maxLength: 200
+            pattern: ^[^\x00-\x1f]*$
+            type: string
+        - description: Include ended links.
+          explode: false
+          in: query
+          name: includeEnded
+          schema:
+            default: false
+            description: Include ended links.
+            type: boolean
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuardianLinkPage"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List student guardians
+      tags:
+        - people
+      x-permission: people.guardian.read
+      x-scope: unit
+    post:
+      description: "Link guardian. Problems: guardian-already-linked, match-token-invalid, student-read-only."
+      operationId: linkGuardian
+      parameters:
+        - description: Student ID.
+          in: path
+          name: studentId
+          required: true
+          schema:
+            description: Student ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: One unique key per submission. Reuse it for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One unique key per submission. Reuse it for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LinkGuardianRequest"
+        description: Link guardian.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuardianLink"
+          description: Created
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Link guardian
+      tags:
+        - people
+      x-permission: people.guardian_link.create
+      x-scope: unit
+  /students/{studentId}/nik:
+    get:
+      description: "Audited before it returns. Problems: audit-unavailable."
+      operationId: revealStudentNik
+      parameters:
+        - description: Student ID.
+          in: path
+          name: studentId
+          required: true
+          schema:
+            description: Student ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentNIK"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Reveal student NIK
+      tags:
+        - people
+      x-permission: people.student.reveal
+      x-scope: unit
+  /students/{studentId}/reinstate:
+    post:
+      description: "Reinstate student. Problems: student-not-reinstatable, transfer-already-accepted, student-quota-exceeded."
+      operationId: reinstateStudent
+      parameters:
+        - description: Student ID.
+          in: path
+          name: studentId
+          required: true
+          schema:
+            description: Student ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version, 1 to 2147483647.
+          in: header
+          name: If-Match
+          required: true
+          schema:
+            description: Quoted record version, 1 to 2147483647.
+            maxLength: 12
+            pattern: ^"([1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReinstateRequest"
+        description: Reinstate student.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Student"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Reinstate student
+      tags:
+        - people
+      x-permission: people.student.reinstate
+      x-scope: unit
+  /students/{studentId}/status-history:
+    get:
+      description: Newest effective date first, then newest entry, then ID.
+      operationId: listStudentStatusHistory
+      parameters:
+        - description: Student ID.
+          in: path
+          name: studentId
+          required: true
+          schema:
+            description: Student ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token returned by the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token returned by the previous page.
+            maxLength: 200
+            pattern: ^[^\x00-\x1f]*$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusEntryPage"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List student status history
+      tags:
+        - people
+      x-permission: people.student.read
+      x-scope: unit
+  /students/{studentId}/transfer-out:
+    post:
+      description: "Transfer student out. Problems: student-read-only, destination-unit-invalid."
+      operationId: transferStudentOut
+      parameters:
+        - description: Student ID.
+          in: path
+          name: studentId
+          required: true
+          schema:
+            description: Student ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version, 1 to 2147483647.
+          in: header
+          name: If-Match
+          required: true
+          schema:
+            description: Quoted record version, 1 to 2147483647.
+            maxLength: 12
+            pattern: ^"([1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransferOutRequest"
+        description: Transfer student out.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Student"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Transfer student out
+      tags:
+        - people
+      x-permission: people.student.transfer
+      x-scope: unit
+  /students/{studentId}/withdraw:
+    post:
+      description: "Withdraw student. Problems: student-read-only."
+      operationId: withdrawStudent
+      parameters:
+        - description: Student ID.
+          in: path
+          name: studentId
+          required: true
+          schema:
+            description: Student ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version, 1 to 2147483647.
+          in: header
+          name: If-Match
+          required: true
+          schema:
+            description: Quoted record version, 1 to 2147483647.
+            maxLength: 12
+            pattern: ^"([1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WithdrawRequest"
+        description: Withdraw student.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Student"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Withdraw student
+      tags:
+        - people
+      x-permission: people.student.withdraw
+      x-scope: unit
+servers:
+  - url: /api/v1/people
+tags:
+  - description: Students, guardians and staff
+    name: people
