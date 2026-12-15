@@ -68,7 +68,6 @@ type DialogContentProps = ComponentProps<typeof DialogPrimitive.Content> &
  */
 export function DialogContent({
   className,
-  children,
   size,
   onOpenAutoFocus,
   onCloseAutoFocus,
@@ -78,6 +77,7 @@ export function DialogContent({
   const focusReturn = useFocusReturn();
   return (
     <DialogPrimitive.Portal>
+      <FocusOpener focusReturn={focusReturn} />
       <DialogOverlay />
       <DialogPositioner>
         <DialogPrimitive.Content
@@ -96,10 +96,7 @@ export function DialogContent({
             if (!event.defaultPrevented) focusReturn.onInteractOutside();
           }}
           {...props}
-        >
-          <FocusOpener focusReturn={focusReturn} />
-          {children}
-        </DialogPrimitive.Content>
+        ></DialogPrimitive.Content>
       </DialogPositioner>
     </DialogPrimitive.Portal>
   );

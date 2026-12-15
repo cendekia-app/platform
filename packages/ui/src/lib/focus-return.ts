@@ -13,7 +13,8 @@ type Opener = { element: HTMLElement; key: string | null };
  * overlay by moving to something outside it, focus stays where they put it.
  *
  * Returns the Radix focus and outside-interaction handlers to compose into the overlay's content. Render
- * `<FocusOpener focusReturn={...} />` as the content's first child too, so a child's `autoFocus` cannot hide the opener.
+ * `<FocusOpener focusReturn={...} />` as the portal's first child too, before the content, so a child's `autoFocus`
+ * cannot hide the opener and the content keeps a single child for `asChild`.
  */
 export function useFocusReturn() {
   // Plain state behind stable functions, so `FocusOpener` runs its effect once per opening.
@@ -25,9 +26,12 @@ function createFocusReturn() {
   let opener: Opener | null = null;
   let captured = false;
   let leftByOutside = false;
+  // Counts captures and releases, so a release cancels when a capture follows it in the same task.
+  let openings = 0;
 
   /** Records what had focus as the overlay opened, once per opening. */
   function capture() {
+    openings += 1;
     if (captured) return;
     captured = true;
     leftByOutside = false;
@@ -41,9 +45,15 @@ function createFocusReturn() {
         : null;
   }
 
-  /** The content unmounted: the next opening records its own opener. */
+  /**
+   * The content unmounted: the next opening records its own opener. Waits a microtask, because StrictMode replays the
+   * effect at once, after a child's `autoFocus` has moved focus; the replay's `capture` cancels the reset.
+   */
   function release() {
-    captured = false;
+    const opening = ++openings;
+    queueMicrotask(() => {
+      if (opening === openings) captured = false;
+    });
   }
 
   /** Radix skips this when a child took focus first (`autoFocus`), which is why `FocusOpener` captures earlier. */
