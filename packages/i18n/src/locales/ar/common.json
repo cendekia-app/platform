@@ -11,6 +11,7 @@
   "number_at_least": "أدخل رقمًا لا يقل عن {min}.",
   "shell_skip_to_content": "تخطَّ إلى المحتوى الرئيسي",
   "shell_open_menu": "افتح القائمة",
+  "shell_close_menu": "أغلق القائمة",
   "shell_menu": "القائمة",
   "shell_systems": "الأنظمة",
   "shell_workspace": "المؤسسة النشطة",
