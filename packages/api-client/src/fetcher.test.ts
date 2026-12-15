@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ApiError, apiFetch, configureApi } from "./fetcher";
+import { activeUnitId, ApiError, apiFetch, configureApi } from "./fetcher";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -32,6 +32,11 @@ describe("apiFetch", () => {
     const res = new Response(JSON.stringify(problem), { status: 400 });
     vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(res));
     await expect(apiFetch("/x")).rejects.toEqual(new ApiError(400, "Unit belum dipilih"));
+  });
+
+  it("tells adapters which unit the calls act on", () => {
+    configureApi({ getUnitId: () => "inst-2" });
+    expect(activeUnitId()).toBe("inst-2");
   });
 });
 

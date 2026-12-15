@@ -19,6 +19,11 @@ export function configureApi(next: Partial<ApiContext>): void {
   context = { ...context, ...next };
 }
 
+/** The unit API calls act on now (the X-Unit-ID they send), for adapters that answer without a request. */
+export function activeUnitId(): string | null {
+  return context.getUnitId();
+}
+
 /** Problem detail (RFC 9457) from the backend. `title` is already in Indonesian for users. */
 export class ApiError extends Error {
   constructor(

@@ -8,10 +8,14 @@ import {
 } from "@cendekia/ui/components/card";
 
 import { FeatureBoundary } from "~/components/states/feature-boundary";
+import { useActiveUnit } from "~/hooks";
 
+import { usePendingDeposits } from "../hooks/use-pending-deposits";
 import { DepositForm } from "./deposit-form";
 
 export function SavingsPage() {
+  const [unit] = useActiveUnit();
+  const pending = usePendingDeposits();
   return (
     <FeatureBoundary>
       <div className="flex flex-col gap-6">
@@ -25,7 +29,13 @@ export function SavingsPage() {
             <CardDescription>{m.deposit_card_description()}</CardDescription>
           </CardHeader>
           <CardContent>
-            <DepositForm />
+            {/* One form per unit and confirmed deposit: accounts belong to one unit, so a switch starts with that
+                unit's own lines, and a confirmation starts the unit's next deposit empty. */}
+            <DepositForm
+              key={`${unit ?? ""}:${pending.confirmed(unit ?? "")}`}
+              unit={unit ?? ""}
+              pending={pending}
+            />
           </CardContent>
         </Card>
       </div>
