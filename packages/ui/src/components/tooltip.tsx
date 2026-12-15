@@ -6,6 +6,8 @@ import { cn } from "../lib/utils";
 type TooltipProps = {
   /** The short label; it becomes the trigger's accessible description. */
   content: ReactNode;
+  /** A quieter second line under the label, such as why a control is locked. */
+  detail?: string;
   /** A key hint shown after the label, such as "/" or "Ctrl K". */
   shortcut?: string;
   side?: "top" | "right" | "bottom" | "left";
@@ -15,7 +17,14 @@ type TooltipProps = {
 };
 
 /** A short label on hover and keyboard focus; Escape hides it. Never the only place information appears. */
-export function Tooltip({ content, shortcut, side = "top", children, className }: TooltipProps) {
+export function Tooltip({
+  content,
+  detail,
+  shortcut,
+  side = "top",
+  children,
+  className,
+}: TooltipProps) {
   return (
     <TooltipPrimitive.Provider delayDuration={250}>
       <TooltipPrimitive.Root>
@@ -31,7 +40,14 @@ export function Tooltip({ content, shortcut, side = "top", children, className }
               className,
             )}
           >
-            {content}
+            {detail ? (
+              <span className="flex flex-col">
+                <span>{content}</span>
+                <span className="font-normal text-ink-foreground/70">{detail}</span>
+              </span>
+            ) : (
+              content
+            )}
             {shortcut && (
               <kbd className="rounded-xs bg-ink-foreground/15 px-1 font-sans text-ink-foreground">
                 {shortcut}
