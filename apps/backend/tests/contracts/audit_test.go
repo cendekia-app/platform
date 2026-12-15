@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -37,13 +38,25 @@ func auditRouter(t *testing.T, grant func(huma.Context, string) bool) http.Handl
 	return h
 }
 
+// problemSchemas holds the ProblemDetails schema that every module's
+// openapi.yaml publishes, generated from the same type.
+var problemSchemas = huma.NewMapRegistry("#/components/schemas/", huma.DefaultSchemaNamer)
+
+var problemSchema = problemSchemas.Schema(reflect.TypeFor[app.ProblemDetails](), false, "")
+
 // problemOf decodes w as a problem response with the given status and reports
-// whether it carries the media type and every field the problem schema requires.
+// whether it carries the media type and matches the published problem schema,
+// field limits included.
 func problemOf(w *httptest.ResponseRecorder, status int) (app.ProblemDetails, bool) {
 	var p app.ProblemDetails
-	ok := w.Code == status && strings.HasPrefix(w.Header().Get("Content-Type"), "application/problem+json") &&
-		json.Unmarshal(w.Body.Bytes(), &p) == nil && p.Status == status && p.Type != "" && p.Title != ""
-	return p, ok
+	var body any
+	if w.Code != status || !strings.HasPrefix(w.Header().Get("Content-Type"), "application/problem+json") ||
+		json.Unmarshal(w.Body.Bytes(), &body) != nil || json.Unmarshal(w.Body.Bytes(), &p) != nil {
+		return p, false
+	}
+	res := huma.ValidateResult{}
+	huma.Validate(problemSchemas, problemSchema, huma.NewPathBuffer(make([]byte, 0, 64), 0), huma.ModeReadFromServer, body, &res)
+	return p, len(res.Errors) == 0 && p.Status == status
 }
 
 func isProblem(w *httptest.ResponseRecorder, status int) bool {
@@ -107,5 +120,29 @@ func TestAuditScopesAndValidation(t *testing.T) {
 		if w := call(t, h, tc.subject, tc.method, tc.path, tc.body, tc.u, ""); !isProblem(w, tc.status) {
 			t.Errorf("%s %s: %d want %d: %s", tc.method, tc.path, w.Code, tc.status, w.Body)
 		}
+	}
+}
+
+// TestProblemOfChecksSchema keeps the helper strict: a problem that breaks the
+// published schema fails every contract test that uses it.
+func TestProblemOfChecksSchema(t *testing.T) {
+	for name, tc := range map[string]struct {
+		body string
+		want bool
+	}{
+		"valid":         {`{"type":"about:blank","title":"Data tidak ditemukan","status":404}`, true},
+		"long detail":   {`{"type":"about:blank","title":"x","status":404,"detail":"` + strings.Repeat("a", 2001) + `"}`, false},
+		"unknown field": {`{"type":"about:blank","title":"x","status":404,"extra":1}`, false},
+		"no title":      {`{"type":"about:blank","status":404}`, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := httptest.NewRecorder()
+			w.Header().Set("Content-Type", "application/problem+json")
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.WriteString(tc.body)
+			if _, ok := problemOf(w, http.StatusNotFound); ok != tc.want {
+				t.Fatalf("problemOf = %v, want %v", ok, tc.want)
+			}
+		})
 	}
 }
