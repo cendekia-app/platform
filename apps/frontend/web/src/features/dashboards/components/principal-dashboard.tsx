@@ -17,7 +17,7 @@ import { ChartCard } from "~/components/dashboard/chart-card";
 import { MeterList, type MeterRow } from "~/components/dashboard/meter-list";
 import { toneOf } from "~/components/dashboard/status-tone";
 import { Timeline } from "~/components/dashboard/timeline";
-import { Block } from "~/components/page/page";
+import { Bento, type BentoItem } from "~/components/page/bento";
 
 import { usePeriod } from "../hooks/use-period";
 import type { BlockModule, SchoolOverview } from "../model/dashboard-repository";
@@ -39,7 +39,7 @@ import { SchoolStats } from "./school-stats";
 
 const percent = (v: number) => `${v}%`;
 
-function AttendanceTrend({ overview, wide }: { overview: SchoolOverview; wide: boolean }) {
+function AttendanceTrend({ overview, className }: { overview: SchoolOverview; className: string }) {
   const period = usePeriod();
   const series = [
     ...(period.compare
@@ -49,7 +49,7 @@ function AttendanceTrend({ overview, wide }: { overview: SchoolOverview; wide: b
   ];
   return (
     <ChartCard
-      className={wide ? "@5xl:col-span-12" : "@5xl:col-span-8"}
+      className={className}
       icon={PresentationChartLineIcon}
       title={m.dashboard_attendance_over({ period: periodLabel(period).toLowerCase() })}
       figure={formatPct(meanAttendance(overview))}
@@ -68,19 +68,15 @@ function AttendanceTrend({ overview, wide }: { overview: SchoolOverview; wide: b
 }
 
 function DecisionQueue({
-  overview,
-  isOn,
-  wide,
+  queue,
+  className,
 }: {
-  overview: SchoolOverview;
-  isOn: IsOn;
-  wide: boolean;
+  queue: SchoolOverview["queue"];
+  className: string;
 }) {
-  const queue = overview.queue.filter((q) => isOn(q));
-  if (queue.length === 0) return null;
   return (
     <ChartCard
-      className={wide ? "@5xl:col-span-12" : "@5xl:col-span-4"}
+      className={className}
       icon={CheckBadgeOutline}
       title={m.dashboard_waiting_decision()}
       figure={waitingCount(queue)}
@@ -124,66 +120,79 @@ function moneyRows(o: SchoolOverview, isOn: IsOn): MeterRow[] {
   return rows.filter((r) => isOn(r.ref));
 }
 
-function SchoolResults({ overview, isOn }: { overview: SchoolOverview; isOn: IsOn }) {
+/** The school's results cards, each from its own module, as bento cards. */
+function resultCards(overview: SchoolOverview, isOn: IsOn): BentoItem[] {
   const money = moneyRows(overview, isOn);
-  return (
-    <Block className="grid gap-3 @3xl:grid-cols-2 @5xl:grid-cols-12">
-      {isOn(SCHOOL_BLOCKS.reportCards) && (
+  const cards: (BentoItem | false)[] = [
+    isOn(SCHOOL_BLOCKS.reportCards) && {
+      key: "grades",
+      size: "narrow",
+      render: (className) => (
         <ChartCard
-          className="@5xl:col-span-4"
+          key="grades"
+          className={className}
           icon={AcademicCapIcon}
           title={m.dashboard_grade_by_level()}
           figure={schoolAverage(overview)}
         >
           <PillBars rows={overview.grades.map((g) => ({ ...g, tag: String(g.value) }))} />
         </ChartCard>
-      )}
-      {isOn(SCHOOL_BLOCKS.attendance) && (
+      ),
+    },
+    isOn(SCHOOL_BLOCKS.attendance) && {
+      key: "attendance-heat",
+      size: "narrow",
+      render: (className) => (
         <ChartCard
-          className="@5xl:col-span-4"
+          key="attendance-heat"
+          className={className}
           icon={TableCellsIcon}
           title={m.dashboard_attendance_by_rombel()}
           word={m.dashboard_rombels({ count: formatNumber(rombelCount(overview)) })}
         >
           <Heatmap series={attendanceHeat(overview)} height={250} unit="%" />
         </ChartCard>
-      )}
-      {money.length > 0 && (
+      ),
+    },
+    money.length > 0 && {
+      key: "money",
+      size: "narrow",
+      render: (className) => (
         <ChartCard
-          className="@3xl:col-span-2 @5xl:col-span-4"
+          key="money"
+          className={className}
           icon={WalletIcon}
           title={m.dashboard_school_money()}
           word={monthName(overview.month)}
         >
           <MeterList rows={money} />
         </ChartCard>
-      )}
-    </Block>
-  );
+      ),
+    },
+  ];
+  return cards.filter((c) => c !== false);
 }
 
-function Agenda({ overview }: { overview: SchoolOverview }) {
+function Agenda({ overview, className }: { overview: SchoolOverview; className: string }) {
   return (
-    <Block className="grid gap-3 @5xl:grid-cols-12">
-      <ChartCard
-        className="@5xl:col-span-12"
-        icon={CalendarDaysIcon}
-        title={m.dashboard_agenda()}
-        all="/calendar"
-      >
-        {overview.agenda.map((a) => (
-          <ArrowRow
-            key={a.id}
-            route="/calendar"
-            lead={{ code: dayOfMonth(a.date) }}
-            eyebrow={`${weekdayName(a.date)}, ${a.time}`}
-            title={a.title}
-            status={{ label: a.status, tone: toneOf(a.status) }}
-            value={a.place}
-          />
-        ))}
-      </ChartCard>
-    </Block>
+    <ChartCard
+      className={className}
+      icon={CalendarDaysIcon}
+      title={m.dashboard_agenda()}
+      all="/calendar"
+    >
+      {overview.agenda.map((a) => (
+        <ArrowRow
+          key={a.id}
+          route="/calendar"
+          lead={{ code: dayOfMonth(a.date) }}
+          eyebrow={`${weekdayName(a.date)}, ${a.time}`}
+          title={a.title}
+          status={{ label: a.status, tone: toneOf(a.status) }}
+          value={a.place}
+        />
+      ))}
+    </ChartCard>
   );
 }
 
@@ -193,19 +202,31 @@ function Agenda({ overview }: { overview: SchoolOverview }) {
  * savings page with gaps.
  */
 export function PrincipalDashboard({ overview, isOn }: { overview: SchoolOverview; isOn: IsOn }) {
-  const attendance = isOn(SCHOOL_BLOCKS.attendance);
-  const queued = overview.queue.some((q) => isOn(q));
+  const queue = overview.queue.filter((q) => isOn(q));
+  const cards: (BentoItem | false)[] = [
+    isOn(SCHOOL_BLOCKS.attendance) && {
+      key: "attendance",
+      size: "wide",
+      render: (className) => (
+        <AttendanceTrend key="attendance" overview={overview} className={className} />
+      ),
+    },
+    queue.length > 0 && {
+      key: "queue",
+      size: "narrow",
+      render: (className) => <DecisionQueue key="queue" queue={queue} className={className} />,
+    },
+    ...resultCards(overview, isOn),
+    overview.agenda.length > 0 && {
+      key: "agenda",
+      size: "wide",
+      render: (className) => <Agenda key="agenda" overview={overview} className={className} />,
+    },
+  ];
   return (
     <>
       <SchoolStats overview={overview} isOn={isOn} />
-      {(attendance || queued) && (
-        <Block className="grid gap-3 @5xl:grid-cols-12">
-          {attendance && <AttendanceTrend overview={overview} wide={!queued} />}
-          <DecisionQueue overview={overview} isOn={isOn} wide={!attendance} />
-        </Block>
-      )}
-      <SchoolResults overview={overview} isOn={isOn} />
-      {overview.agenda.length > 0 && <Agenda overview={overview} />}
+      <Bento items={cards.filter((c) => c !== false)} />
     </>
   );
 }
