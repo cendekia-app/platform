@@ -1,6 +1,7 @@
 // Command job runs one task to completion and exits (Cloud Run Jobs).
 //
 //	job migrate         apply every module's migrations (before each deploy)
+//	job seed            seed local, development or staging from the demo scenario
 //	job <name>          run a scheduled job: backup, reconcile, restore-drill
 //	job version         print the build version
 package main
@@ -20,7 +21,7 @@ import (
 // version is set at build time with -ldflags "-X main.version=...".
 var version = "dev"
 
-const usage = "usage: job <migrate|backup|reconcile|restore-drill|version>"
+const usage = "usage: job <migrate|seed|backup|reconcile|restore-drill|version>"
 
 func main() {
 	if err := run(context.Background(), os.Args[1:]); err != nil {
@@ -32,6 +33,9 @@ func main() {
 func run(ctx context.Context, args []string) error {
 	if len(args) != 1 {
 		return errors.New(usage)
+	}
+	if args[0] == "seed" {
+		return runSeed(ctx, version, os.LookupEnv)
 	}
 	cfg, log, err := app.Boot(version)
 	if err != nil {
