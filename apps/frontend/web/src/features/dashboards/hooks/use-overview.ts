@@ -13,8 +13,7 @@ export function useSchoolOverview() {
   });
 }
 
-/** The foundation's overview across its institutions. Its key ends in null, the foundation scope, so leaving the
- * foundation cancels and drops it like any unit's queries. */
+/** The foundation snapshot ignores the school attendance range. The null scope makes it drop on workspace exit. */
 export function useFoundationOverview() {
   const { dashboards } = useRepositories();
   return useQuery({
