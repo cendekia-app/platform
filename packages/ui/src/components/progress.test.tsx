@@ -23,8 +23,9 @@ describe("Progress", () => {
 
   it("reads as busy with no value while the amount is unknown", () => {
     render(<Progress aria-label="Mengunggah berkas" />);
-    expect(screen.getByRole("progressbar", { name: "Mengunggah berkas" })).not.toHaveAttribute(
-      "value",
-    );
+    const bar = screen.getByRole("progressbar", { name: "Mengunggah berkas" });
+    expect(bar).not.toHaveAttribute("value");
+    // A still stripe, not a 0% track, so the busy state shows without motion too.
+    expect(bar.className).toMatch(/indeterminate:bg-\[repeating-linear-gradient/);
   });
 });
