@@ -8,7 +8,8 @@
       "./src/locales/{locale}/common.json",
       "./src/locales/{locale}/errors.json",
       "./src/locales/{locale}/admin.json",
-      "./src/locales/{locale}/finance.json"
+      "./src/locales/{locale}/finance.json",
+      "./src/locales/{locale}/nav.json"
     ]
   }
 }
