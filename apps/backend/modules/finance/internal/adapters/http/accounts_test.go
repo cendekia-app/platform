@@ -34,6 +34,17 @@ func (f *fakeSavingsRepo) Account(_ context.Context, id value.ID) (domain.Accoun
 	return acc, nil
 }
 
+func (f *fakeSavingsRepo) EnsureAccounts(_ context.Context, accounts []domain.Account) (int, error) {
+	created := 0
+	for _, a := range accounts {
+		if _, ok := f.accounts[a.ID]; !ok {
+			f.accounts[a.ID] = a
+			created++
+		}
+	}
+	return created, nil
+}
+
 func (f *fakeSavingsRepo) RecordDeposit(_ context.Context, d domain.CollectiveDeposit) (value.ID, bool, error) {
 	if id, ok := f.batches[d.Key]; ok {
 		return id, true, nil

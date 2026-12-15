@@ -20,6 +20,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/http"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 )
 
 // Name is the module's name: its schema, URL segment and fx module name.
@@ -70,4 +71,28 @@ func (s *service) SavingsBalance(ctx context.Context, account value.ID) (Balance
 
 func (s *service) SavingsAccountOf(context.Context, value.ID) (SavingsAccountInfo, error) {
 	return SavingsAccountInfo{}, errNotImplemented
+}
+
+func (s *service) EnsureSavingsAccounts(ctx context.Context, accounts []EnsureSavingsAccountInput) (int, error) {
+	in := make([]domain.Account, len(accounts))
+	for i, a := range accounts {
+		in[i] = domain.Account{ID: a.AccountID, StudentID: a.StudentID}
+	}
+	return s.savings.EnsureAccounts(ctx, in)
+}
+
+func (s *service) RecordCollectiveDeposit(ctx context.Context, in CollectiveDepositInput) (DepositReceipt, error) {
+	lines := make([]domain.DepositLine, len(in.Lines))
+	for i, l := range in.Lines {
+		lines[i] = domain.DepositLine{AccountID: l.AccountID, Amount: l.Amount}
+	}
+	rc, err := s.savings.Deposit(ctx, domain.CollectiveDeposit{
+		Key:   in.Key,
+		Note:  in.Note,
+		Lines: lines,
+	})
+	if err != nil {
+		return DepositReceipt{}, err
+	}
+	return DepositReceipt{BatchID: rc.BatchID, Total: rc.Total, Count: rc.Count}, nil
 }

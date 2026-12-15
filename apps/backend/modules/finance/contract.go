@@ -15,6 +15,8 @@ var ErrNoSavingsAccount = errors.New("murid belum memiliki rekening tabungan")
 type Service interface {
 	SavingsBalance(ctx context.Context, account value.ID) (Balance, error)
 	SavingsAccountOf(ctx context.Context, student value.ID) (SavingsAccountInfo, error)
+	EnsureSavingsAccounts(ctx context.Context, accounts []EnsureSavingsAccountInput) (int, error)
+	RecordCollectiveDeposit(ctx context.Context, in CollectiveDepositInput) (DepositReceipt, error)
 }
 
 // Balance is the public view of a savings balance.
@@ -31,4 +33,30 @@ type SavingsAccountInfo struct {
 	LedgerAccountID value.ID
 	Status          string
 	Balance         value.Rupiah
+}
+
+// EnsureSavingsAccountInput identifies a savings account to create if absent.
+type EnsureSavingsAccountInput struct {
+	AccountID value.ID
+	StudentID value.ID
+}
+
+// DepositLineInput is one student's deposit line in a collective deposit.
+type DepositLineInput struct {
+	AccountID value.ID
+	Amount    value.Rupiah
+}
+
+// CollectiveDepositInput describes an idempotent collective deposit.
+type CollectiveDepositInput struct {
+	Key   string
+	Note  string
+	Lines []DepositLineInput
+}
+
+// DepositReceipt summarises a recorded or replayed collective deposit.
+type DepositReceipt struct {
+	BatchID value.ID
+	Total   value.Rupiah
+	Count   int
 }

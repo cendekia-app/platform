@@ -1,0 +1,90 @@
+import type { Icon } from "@phosphor-icons/react";
+
+import {
+  groupLabel,
+  groupOrder,
+  itemOrder,
+  type Lens,
+  lensOrder,
+  sections,
+  type System,
+  systems,
+  type SystemKey,
+} from "./catalogue";
+import { isEntitled, type UnitEntitlement } from "./entitlements";
+import { isReleased, type UnitFlag } from "./flags";
+import { type Access, lensesFor } from "./lenses";
+
+/** Everything the navigation is read from: `listUnitEntitlements`, `listUnitFlags` and `getMyAccess`. */
+export type NavigationContext = {
+  entitlements: readonly UnitEntitlement[];
+  flags: readonly UnitFlag[];
+  access: Access;
+};
+
+export type NavItem = { route: string; label: () => string; icon: Icon; lenses: Lens[] };
+export type NavGroup = { id: string; label: () => string; items: NavItem[] };
+export type NavSystem = System & { groups: NavGroup[] };
+
+const rank = (order: readonly string[] | undefined, value: string) => {
+  const i = order?.indexOf(value) ?? -1;
+  return i < 0 ? Number.MAX_SAFE_INTEGER : i;
+};
+
+/**
+ * The rail and sidebars a person sees: only features of entitled modules, released flows and pages the person has a
+ * lens on. A system with nothing left drops out of the rail. A page two sections share is listed once, in the first
+ * section that offers it, with the lenses of both.
+ */
+export function navigationFor(context: NavigationContext): NavSystem[] {
+  const groups = new Map<SystemKey, NavGroup[]>();
+  const placed = new Map<string, NavItem>();
+
+  for (const section of sections) {
+    if (!isEntitled(context.entitlements, section)) continue;
+    for (const feature of section.features) {
+      if (!isReleased(context.flags, feature.flag)) continue;
+      const lenses = lensesFor(feature, context.access);
+      if (lenses.length === 0) continue;
+
+      const shared = placed.get(feature.route);
+      if (shared) {
+        shared.lenses = lensOrder.filter((l) => shared.lenses.includes(l) || lenses.includes(l));
+        continue;
+      }
+      const item: NavItem = {
+        route: feature.route,
+        label: feature.label,
+        icon: feature.icon,
+        lenses,
+      };
+      placed.set(feature.route, item);
+
+      const system = feature.place?.system ?? section.system;
+      const id = feature.place?.group ?? section.id;
+      const list = groups.get(system) ?? [];
+      groups.set(system, list);
+      let group = list.find((g) => g.id === id);
+      if (!group) {
+        group = {
+          id,
+          label: feature.place ? groupLabel[feature.place.group] : section.label,
+          items: [],
+        };
+        list.push(group);
+      }
+      group.items.push(item);
+    }
+  }
+
+  return systems.flatMap((system) => {
+    const list = groups.get(system.key);
+    if (!list) return [];
+    const byGroup = groupOrder[system.key];
+    const byItem = itemOrder[system.key];
+    list.sort((a, b) => rank(byGroup, a.id) - rank(byGroup, b.id));
+    for (const group of list)
+      group.items.sort((a, b) => rank(byItem, a.route) - rank(byItem, b.route));
+    return [{ ...system, groups: list }];
+  });
+}
