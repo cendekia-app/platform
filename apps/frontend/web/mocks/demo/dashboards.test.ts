@@ -7,23 +7,79 @@ import { seedTenant } from "./seed";
 const data = seedTenant(scenario.tenants[0]!, scenario.schoolYear);
 const now = new Date(2026, 11, 14, 9, 0);
 const unit = data.units[1]!;
+const period = { key: "30d", compare: true } as const;
 
 describe("demo school overview", () => {
   it("counts pupils, rombel and staff from the seeded records", () => {
-    const o = schoolOverviewOf(data, unit.id, now);
+    const o = schoolOverviewOf(data, unit.id, now, period);
     expect(o.attendance.today.total).toBe(data.students.filter((s) => s.unitId === unit.id).length);
     expect(o.reportCards.classes).toBe(data.classGroups.filter((c) => c.unitId === unit.id).length);
     expect(o.attendance.byClass.flatMap((g) => g.rombels)).toHaveLength(o.reportCards.classes);
     expect(o.month).toBe("2026-12");
-    expect(o.attendance.daily).toHaveLength(20);
+    expect(o.attendance.daily).toHaveLength(30);
   });
 
   it("draws the same figures on every load", () => {
-    expect(schoolOverviewOf(data, unit.id, now)).toEqual(schoolOverviewOf(data, unit.id, now));
+    expect(schoolOverviewOf(data, unit.id, now, period)).toEqual(
+      schoolOverviewOf(data, unit.id, now, period),
+    );
+  });
+
+  it("uses the same observations when changing window or comparing their dates", () => {
+    const d = new Date("2026-12-14T17:30:00Z");
+    const today = schoolOverviewOf(data, unit.id, d, { key: "today", compare: true }).attendance;
+    const dates = schoolOverviewOf(data, unit.id, d, {
+      key: "custom",
+      from: "2026-12-14",
+      to: "2026-12-15",
+      compare: false,
+    }).attendance;
+    expect(today.daily).toEqual([
+      { label: "15 Des", value: dates.daily[1]?.value, prior: dates.daily[0]?.value },
+    ]);
+    expect(dates.daily.map((point) => point.prior)).toEqual([null, null]);
+    expect(dates.change).toBeNull();
+  });
+
+  it("keeps every date when a custom span crosses years and exceeds 366 days", () => {
+    const o = schoolOverviewOf(data, unit.id, new Date("2026-12-14T17:30:00Z"), {
+      key: "custom",
+      from: "2025-11-01",
+      to: "2026-12-15",
+      compare: false,
+    });
+    expect(o.attendance.daily).toHaveLength(410);
+    expect(o.attendance.daily[0]?.label).toBe("1 Nov 2025");
+    expect(o.attendance.daily.at(-1)?.label).toBe("15 Des 2026");
+  });
+
+  it("uses supplied semester dates and does not infer a term during the holiday gap", () => {
+    // The parity prototype's synthetic terms leave a gap after 19 December and start term 2 on 5 January.
+    const calendar = {
+      year: { name: "2026/2027", from: "2026-07-01", to: "2027-06-30" },
+      semesters: [
+        { number: 1, from: "2026-07-13", to: "2026-12-19" },
+        { number: 2, from: "2027-01-05", to: "2027-06-26" },
+      ],
+    } as const;
+    const semester = { key: "semester", compare: true } as const;
+    const gap = new Date("2026-12-22T02:00:00Z");
+    const { attendance } = schoolOverviewOf(data, unit.id, gap, semester, calendar);
+    expect(attendance.period).toBeNull();
+    expect(attendance.daily).toHaveLength(20);
+    expect(attendance.change).toBeNull();
+
+    const year = schoolOverviewOf(data, unit.id, gap, { key: "year", compare: false }, calendar);
+    expect(year.attendance.daily[0]?.label).toBe("1 Jul");
+    expect(year.attendance.daily.at(-1)?.label).toBe("22 Des");
+
+    const inTerm = new Date("2027-01-06T02:00:00Z");
+    const o = schoolOverviewOf(data, unit.id, inTerm, semester, calendar);
+    expect(o.attendance.daily.map((d) => d.label)).toEqual(["5 Jan", "6 Jan"]);
   });
 
   it("keeps the money in whole rupiah", () => {
-    const { billing, bos, savings } = schoolOverviewOf(data, unit.id, now);
+    const { billing, bos, savings } = schoolOverviewOf(data, unit.id, now, period);
     for (const v of [billing.billed, billing.paid, billing.overdue60, bos.spent, savings.balance])
       expect(Number.isSafeInteger(v)).toBe(true);
   });

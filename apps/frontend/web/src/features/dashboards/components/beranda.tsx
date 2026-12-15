@@ -10,7 +10,7 @@ import { Page } from "~/components/page/page";
 import { useFoundationOverview, useSchoolOverview } from "../hooks/use-overview";
 import type { FoundationOverview } from "../model/dashboard-repository";
 import { foundationTable } from "../model/overview-figures";
-import type { IsOn } from "../model/school-blocks";
+import { SCHOOL_BLOCKS, type IsOn } from "../model/school-blocks";
 import { DashboardHeader } from "./dashboard-header";
 import { FoundationDashboard, INSTITUTIONS_ROUTE } from "./foundation-dashboard";
 import { OverviewState } from "./overview-state";
@@ -21,7 +21,7 @@ export function SchoolHome({ person, isOn }: { person: string | null; isOn: IsOn
   const overview = useSchoolOverview();
   return (
     <Page>
-      <DashboardHeader person={person} showAttendancePeriod>
+      <DashboardHeader person={person} showAttendancePeriod={isOn(SCHOOL_BLOCKS.attendance)}>
         <RouteLink route="/approvals" className={buttonVariants({ variant: "primary" })}>
           <CheckBadgeIcon />
           {m.nav_approvals()}

@@ -112,11 +112,15 @@ export const monthName = (isoMonth: string) =>
 export const monthYearName = (isoMonth: string) =>
   formatMonthYear(new Date(`${isoMonth}-01T00:00:00Z`), { timeZone: "UTC" });
 
+// An ISO civil day is parsed at UTC midnight. Keep UTC here after scope resolves the Jakarta day.
+const shortDay = new Intl.DateTimeFormat("id-ID", {
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+
 /** "19 Des" for an ISO date. */
-export const shortDate = (isoDate: string) =>
-  new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", timeZone: "UTC" }).format(
-    new Date(isoDate),
-  );
+export const shortDate = (isoDate: string) => shortDay.format(new Date(isoDate));
 
 /** "Kamis" for an ISO date. */
 export const weekdayName = (isoDate: string) =>

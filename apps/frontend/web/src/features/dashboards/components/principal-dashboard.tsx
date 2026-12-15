@@ -19,7 +19,6 @@ import { toneOf } from "~/components/dashboard/status-tone";
 import { Timeline } from "~/components/dashboard/timeline";
 import { Bento, type BentoItem } from "~/components/page/bento";
 
-import { usePeriod } from "../hooks/use-period";
 import type { BlockModule, SchoolOverview } from "../model/dashboard-repository";
 import {
   attendanceHeat,
@@ -40,9 +39,9 @@ import { SchoolStats } from "./school-stats";
 const percent = (v: number) => `${v}%`;
 
 function AttendanceTrend({ overview, className }: { overview: SchoolOverview; className: string }) {
-  const period = usePeriod();
+  const { period, daily, change } = overview.attendance;
   const series = [
-    ...(period.compare
+    ...(change !== null
       ? [{ key: "prior", name: m.dashboard_prior_period(), tone: "warm" as const }]
       : []),
     { key: "value", name: m.dashboard_this_period(), tone: "blue" as const },
@@ -51,12 +50,16 @@ function AttendanceTrend({ overview, className }: { overview: SchoolOverview; cl
     <ChartCard
       className={className}
       icon={PresentationChartLineIcon}
-      title={m.dashboard_attendance_over({ period: periodLabel(period).toLowerCase() })}
+      title={
+        period
+          ? m.dashboard_attendance_over({ period: periodLabel(period).toLowerCase() })
+          : m.dashboard_attendance()
+      }
       figure={formatPct(meanAttendance(overview))}
-      change={period.compare ? overview.attendance.change : null}
+      change={change}
     >
       <AreaTrend
-        data={overview.attendance.daily}
+        data={daily}
         series={series}
         format={formatPct}
         yFormat={percent}

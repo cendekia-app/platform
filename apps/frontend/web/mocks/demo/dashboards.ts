@@ -2,10 +2,19 @@ import { formatIsoDate } from "@cendekia/i18n";
 import { shift } from "@cendekia/ui/lib/calendar";
 
 import type { FoundationOverview, SchoolOverview } from "~/features/dashboards";
+import { shortDate } from "~/features/dashboards/model/overview-figures";
+import type { Period } from "~/features/dashboards/model/period";
+import { resolvePeriodRange } from "~/features/dashboards/model/period-range";
 import { SCHOOL_BLOCKS } from "~/features/dashboards/model/school-blocks";
 import { isEntitled } from "~/features/shell/model/entitlements";
 
-import { demoReportCardSnapshot, type DemoReportCardSnapshot } from "./dashboard-academics";
+import {
+  academicRangesOn,
+  demoAcademicCalendar,
+  demoReportCardSnapshot,
+  type DemoAcademicCalendar,
+  type DemoReportCardSnapshot,
+} from "./dashboard-academics";
 import { createRandom, type Random } from "./random";
 import { balanceOf } from "./savings";
 import type { DemoData } from "./seed";
@@ -45,7 +54,13 @@ function unitCounts(data: DemoData, unitId: string) {
   };
 }
 
-function attendanceOf(r: Random, data: DemoData, unitId: string, students: number) {
+function attendanceOf(
+  r: Random,
+  data: DemoData,
+  unitId: string,
+  students: number,
+  trend: Pick<SchoolOverview["attendance"], "period" | "daily" | "change">,
+) {
   const absent = r.int(4) + 1;
   const sick = r.int(6) + 2;
   const permit = r.int(4) + 1;
@@ -55,12 +70,7 @@ function attendanceOf(r: Random, data: DemoData, unitId: string, students: numbe
   );
   return {
     today: { present: students - absent - sick - permit, total: students, sick, permit, absent },
-    change: 1.1,
-    daily: Array.from({ length: 20 }, (_, i) => ({
-      label: String(i + 1),
-      value: share(r, 93.8, 97.4),
-      prior: share(r, 92.7, 96.1),
-    })),
+    ...trend,
     byClass: [...groups].map(([grade, rombels]) => ({
       grade,
       rombels: rombels.map((c) => ({
@@ -69,6 +79,46 @@ function attendanceOf(r: Random, data: DemoData, unitId: string, students: numbe
       })),
     })),
   };
+}
+
+/** Demo observations are deterministic by unit and civil date, not by the selected window. */
+function attendanceTrend(
+  unitId: string,
+  period: Period,
+  today: string,
+  calendar: DemoAcademicCalendar,
+) {
+  const r = streamOf(unitId).fork("daily-attendance");
+  const dates = resolvePeriodRange(period, today, academicRangesOn(calendar, today));
+  if (!dates) {
+    // No active term covers this day. Keep the demo snapshot without a period label or delta.
+    return {
+      period: null,
+      change: null,
+      daily: Array.from({ length: 20 }, (_, i) => ({
+        label: String(i + 1),
+        value: share(r, 93.8, 97.4),
+        prior: null,
+      })),
+    };
+  }
+
+  const valueOn = (day: string) => share(r.fork(day), 93.8, 97.4);
+  const { current, prior } = dates;
+  const acrossYears = current.from.slice(0, 4) !== current.to.slice(0, 4);
+  const daily: SchoolOverview["attendance"]["daily"] = [];
+  let priorDay = prior?.from;
+  for (let day = current.from; day <= current.to; day = shift(day, { days: 1 })) {
+    daily.push({
+      label: acrossYears ? `${shortDate(day)} ${day.slice(0, 4)}` : shortDate(day),
+      value: valueOn(day),
+      prior: priorDay ? valueOn(priorDay) : null,
+    });
+    if (priorDay) priorDay = shift(priorDay, { days: 1 });
+  }
+
+  const delta = daily.reduce((sum, d) => (d.prior === null ? sum : sum + d.value - d.prior), 0);
+  return { period, daily, change: prior ? Math.round((delta / daily.length) * 10) / 10 : null };
 }
 
 /** The decisions waiting for the principal, each from the module that raises it. */
@@ -123,7 +173,13 @@ const QUEUE: SchoolOverview["queue"] = [
 ];
 
 /** One unit's overview for the principal's Ringkasan. */
-export function schoolOverviewOf(data: DemoData, unitId: string, now: Date): SchoolOverview {
+export function schoolOverviewOf(
+  data: DemoData,
+  unitId: string,
+  now: Date,
+  period: Period,
+  calendar = demoAcademicCalendar,
+): SchoolOverview {
   const r = streamOf(unitId);
   const c = unitCounts(data, unitId);
   const billed = c.students * FEE;
@@ -132,7 +188,13 @@ export function schoolOverviewOf(data: DemoData, unitId: string, now: Date): Sch
   const ceiling = c.students * 900_000;
   return {
     month: isoMonth(now),
-    attendance: attendanceOf(r, data, unitId, c.students),
+    attendance: attendanceOf(
+      r,
+      data,
+      unitId,
+      c.students,
+      attendanceTrend(unitId, period, formatIsoDate(now), calendar),
+    ),
     billing: {
       billed,
       paid: (c.students - owing) * FEE,

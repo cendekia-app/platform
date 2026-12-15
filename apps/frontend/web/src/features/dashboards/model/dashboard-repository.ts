@@ -1,3 +1,5 @@
+import type { Period } from "./period";
+
 /** What a dashboard block depends on: a module key, and optionally one part of it sold on its own. */
 export type BlockModule = { module: string; part?: string };
 
@@ -36,8 +38,10 @@ export type SchoolOverview = {
   attendance: {
     today: { present: number; total: number; sick: number; permit: number; absent: number };
     change: Change;
-    /** Per school day of the period, against the same day of the period before. */
-    daily: { label: string; value: number; prior: number }[];
+    /** The period the series covers; null for an undated demo snapshot. */
+    period: Period | null;
+    /** Per day of the period, aligned with the previous span when available. */
+    daily: { label: string; value: number; prior: number | null }[];
     /** This month's rate per rombel, by tingkat. */
     byClass: { grade: string; rombels: { mark: string; value: number }[] }[];
   };
@@ -105,7 +109,7 @@ export type FoundationOverview = {
  */
 export interface DashboardRepository {
   /** The unit's overview; `unitId` null reads the active unit. */
-  getSchoolOverview(unitId: string | null): Promise<SchoolOverview | null>;
+  getSchoolOverview(unitId: string | null, period: Period): Promise<SchoolOverview | null>;
   /** Dated snapshot only; there is no foundation attendance range read or comparison yet. */
   getFoundationOverview(): Promise<FoundationOverview | null>;
 }
