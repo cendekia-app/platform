@@ -115,6 +115,8 @@
   "dashboard_closes": "Closes",
   "dashboard_col_institution": "Institution",
   "dashboard_day_closed": "Day closed",
+  "dashboard_delta_percentage_point": "{value} percentage point",
+  "dashboard_delta_percentage_points": "{value} percentage points",
   "dashboard_difference": "Difference",
   "dashboard_download": "Download",
   "dashboard_duty": "Off-site duty",

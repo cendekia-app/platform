@@ -51,7 +51,7 @@ function CustomRange({
         {from ? `${longDate(from)} – ${to ? longDate(to) : "…"}` : m.period_pick_start()}
       </div>
       {message && (
-        <p id={errorId} role="alert" className="text-xs text-destructive-ink">
+        <p id={errorId} role="alert" className="text-sm text-destructive-ink">
           {message}
         </p>
       )}
