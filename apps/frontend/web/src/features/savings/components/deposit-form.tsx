@@ -22,6 +22,10 @@ import { depositFormSchema, emptyLine, sameLines } from "../model/deposit";
 import { isKnownRefusal } from "../model/deposit-outcome";
 import type { SavingsAccountOption } from "../model/savings-repository";
 
+// At larger text sizes the form can be narrower than either action's single-line label.
+const actionClass =
+  "h-auto min-h-9 max-w-full self-start py-1.5 whitespace-normal [&>span]:min-w-0";
+
 /**
  * The collective deposit form for one unit. The page mounts one instance per unit, so a switch starts a fresh form.
  * Unconfirmed deposits live above the shell, so coming back to a unit shows its unconfirmed lines again, ready to
@@ -140,11 +144,11 @@ export function DepositForm({ unit, pending }: { unit: string | null; pending: P
               <Button
                 type="button"
                 variant="ghost"
-                className="self-start"
+                className={`${actionClass} flex-wrap`}
                 onClick={() => lines.pushValue(emptyLine)}
               >
                 <PlusIcon aria-hidden />
-                {m.deposit_add_line()}
+                <span className="min-w-0 wrap-anywhere">{m.deposit_add_line()}</span>
               </Button>
             )}
           </div>
@@ -204,9 +208,11 @@ function SubmitRow(props: { unknown: boolean; submitting: boolean; disabled: boo
         variant="primary"
         loading={submitting}
         disabled={disabled}
-        className="self-start"
+        className={actionClass}
       >
-        {unknown ? m.deposit_resend() : m.deposit_submit()}
+        <span className="min-w-0 wrap-anywhere">
+          {unknown ? m.deposit_resend() : m.deposit_submit()}
+        </span>
       </Button>
     </>
   );
