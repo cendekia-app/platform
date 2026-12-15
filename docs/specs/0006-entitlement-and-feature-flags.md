@@ -613,24 +613,24 @@ components:
     ModuleActivatedV1:
       type: object
       additionalProperties: false
-      required: [unitId, foundationId, activationId, module, startsOn, endsOn]
+      required: [unit_id, foundation_id, activation_id, module, starts_on, ends_on]
       properties:
-        unitId: { type: string, format: uuid }
-        foundationId: { type: string, format: uuid }
-        activationId: { type: string, format: uuid }
+        unit_id: { type: string, format: uuid }
+        foundation_id: { type: string, format: uuid }
+        activation_id: { type: string, format: uuid }
         module: { type: string, maxLength: 31 }
-        startsOn: { type: string, format: date }
-        endsOn: { type: string, format: date }
+        starts_on: { type: string, format: date }
+        ends_on: { type: string, format: date }
     ModuleLapsedV1:
       type: object
       additionalProperties: false
-      required: [unitId, foundationId, activationId, module, endedOn]
+      required: [unit_id, foundation_id, activation_id, module, ended_on]
       properties:
-        unitId: { type: string, format: uuid }
-        foundationId: { type: string, format: uuid }
-        activationId: { type: string, format: uuid }
+        unit_id: { type: string, format: uuid }
+        foundation_id: { type: string, format: uuid }
+        activation_id: { type: string, format: uuid }
         module: { type: string, maxLength: 31 }
-        endedOn: { type: string, format: date }
+        ended_on: { type: string, format: date }
 ```
 
 ### Module contracts
@@ -1113,14 +1113,28 @@ Given a console staff member, when they open the Pilot agreement, then they see 
 time and every activation with its state; a stale save shows the UX-005 message and reloads; the flag screen lists each
 declared flag with default, global value and overrides, refuses a save without a reason, and links to the history.
 
+### AC-027: C2 validation: no current agreement answers `no-agreement`
+
+Covers: FR-015a
+Given a unit whose foundation's only agreement ended yesterday, when an operator calls `getCurrentAgreement`, then the
+response is 404 `no-agreement` and holds no reference, plan code or quota; once an agreement covering today exists,
+the same call returns its reference, plan code, dates, quota and the latest active count with its time.
+
+### AC-028: C2 validation: an unknown plan code is refused
+
+Covers: FR-015b
+Given billing knows the plan codes `dasar` and `lengkap`, when console staff call `createAgreement` or
+`updateAgreement` with the well-formed code `premium_x`, then the response is 422 `unknown-plan`, no agreement is
+created or changed and no audit entry is written; the same calls with `dasar` succeed.
+
 ## Stories
 
 | Story   | Title                                                                                                 | Delivers                                      | Depends on                                        | Size |
 | ------- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------- | ---- |
 | ST-05.0 | Contract: entitlement tenant and console operations, flag operations (501 stubs), regenerated clients | Contract                                      | —                                                 | S    |
-| ST-05.1 | Backend: agreements and activations in the console, with validation, guards and audit                 | AC-001, AC-004–AC-008, AC-016, AC-017         | ST-05.0, 0002 ST-10.8, 0009 ST-08.1, 0032 ST-75.3 | L    |
+| ST-05.1 | Backend: agreements and activations in the console, with validation, guards and audit                 | AC-001, AC-004–AC-008, AC-016, AC-017, AC-028 | ST-05.0, 0002 ST-10.8, 0009 ST-08.1, 0032 ST-75.3 | L    |
 | ST-05.4 | Backend: entitlement guard in kernel/app, state derivation, cache, unit entitlements                  | AC-002, AC-003, AC-009–AC-012, AC-022, AC-023 | ST-05.0                                           | L    |
-| ST-05.5 | Backend: student quota check and quota reads (incl. `getCurrentAgreement`)                            | AC-013 (backend part), AC-014                 | ST-05.0                                           | M    |
+| ST-05.5 | Backend: student quota check and quota reads (incl. `getCurrentAgreement`)                            | AC-013 (backend part), AC-014, AC-027         | ST-05.0                                           | M    |
 | ST-05.6 | Backend: daily notices job for activation and lapse                                                   | AC-015                                        | ST-05.1                                           | S    |
 | ST-05.2 | Web: menus follow entitlement; read-only banner; refused-call handling                                | AC-012 (web part), AC-024, AC-025             | ST-05.0                                           | M    |
 | ST-05.3 | Backend: audited feature flags (history trigger, catalogue, console operations)                       | AC-018–AC-021                                 | ST-05.0, 0002 ST-10.8                             | M    |

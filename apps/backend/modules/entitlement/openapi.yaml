@@ -909,7 +909,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Get current agreement
+      summary: Perjanjian layanan yang berlaku
       tags:
         - entitlement
       x-permission: entitlement.agreement.read
@@ -1019,7 +1019,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Update activation
+      summary: Ubah aktivasi modul
       tags:
         - entitlement
       x-permission: entitlement.activation.update
@@ -1130,7 +1130,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: List agreements
+      summary: Daftar perjanjian layanan
       tags:
         - entitlement
       x-permission: entitlement.agreement.read
@@ -1219,7 +1219,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Create agreement
+      summary: Buat perjanjian layanan
       tags:
         - entitlement
       x-permission: entitlement.agreement.create
@@ -1301,7 +1301,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Get agreement
+      summary: Detail perjanjian layanan
       tags:
         - entitlement
       x-permission: entitlement.agreement.read
@@ -1410,7 +1410,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Update agreement
+      summary: Ubah perjanjian layanan
       tags:
         - entitlement
       x-permission: entitlement.agreement.update
@@ -1530,7 +1530,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: List activations
+      summary: Daftar aktivasi modul
       tags:
         - entitlement
       x-permission: entitlement.activation.read
@@ -1634,7 +1634,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Activate module
+      summary: Aktifkan modul
       tags:
         - entitlement
       x-permission: entitlement.activation.create
@@ -1743,7 +1743,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: List quota checks
+      summary: Daftar pemeriksaan kuota
       tags:
         - entitlement
       x-permission: entitlement.agreement.read
@@ -1854,7 +1854,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: List feature flag changes
+      summary: Riwayat pengaturan fitur
       tags:
         - entitlement
       x-permission: entitlement.flag.read
@@ -1975,7 +1975,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: List feature flag values
+      summary: Daftar pengaturan fitur
       tags:
         - entitlement
       x-permission: entitlement.flag.read
@@ -2070,7 +2070,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Create feature flag value
+      summary: Buat pengaturan fitur
       tags:
         - entitlement
       x-permission: entitlement.flag.update
@@ -2180,7 +2180,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Update feature flag value
+      summary: Ubah pengaturan fitur
       tags:
         - entitlement
       x-permission: entitlement.flag.update
@@ -2275,7 +2275,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Remove feature flag value
+      summary: Hapus pengaturan fitur
       tags:
         - entitlement
       x-permission: entitlement.flag.update
@@ -2368,7 +2368,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: List feature flags
+      summary: Daftar fitur yang dapat diatur
       tags:
         - entitlement
       x-permission: entitlement.flag.read
@@ -2461,7 +2461,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: List module catalogue
+      summary: Katalog modul
       tags:
         - entitlement
       x-permission: entitlement.agreement.read
@@ -2563,7 +2563,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: List unit entitlements
+      summary: Daftar hak modul unit
       tags:
         - entitlement
       x-permission: entitlement.module.read
@@ -2665,7 +2665,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: List unit flags
+      summary: Daftar fitur unit
       tags:
         - entitlement
       x-permission: entitlement.unit_flag.read
@@ -2747,7 +2747,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Get student quota
+      summary: Kuota siswa
       tags:
         - entitlement
       x-permission: entitlement.quota.read

@@ -128,104 +128,104 @@ func RegisterContracts(c app.Contracts) {
 func registerUnit(c app.Contracts) {
 	app.Stub[Page100, result[UnitEntitlementList]](c, "unit", "entitlement.module.read", huma.Operation{
 		OperationID: "listUnitEntitlements", Method: "GET", Path: "/entitlements",
-		Summary: "List unit entitlements", Description: "Every catalogue module with its state today, ordered by module.",
+		Summary: "Daftar hak modul unit", Description: "Every catalogue module with its state today, ordered by module.",
 	})
 	app.Stub[struct{}, result[StudentQuota]](c, "unit", "entitlement.quota.read", huma.Operation{
 		OperationID: "getStudentQuota", Method: "GET", Path: "/student-quota",
-		Summary: "Get student quota", Description: "The foundation's quota under today's agreement. Problems: no-agreement.",
+		Summary: "Kuota siswa", Description: "The foundation's quota under today's agreement. Problems: no-agreement.",
 		Errors: []int{404},
 	})
 	app.Stub[struct{}, result[CurrentAgreement]](c, "unit", "entitlement.agreement.read", huma.Operation{
 		OperationID: "getCurrentAgreement", Method: "GET", Path: "/agreement",
-		Summary:     "Get current agreement",
+		Summary:     "Perjanjian layanan yang berlaku",
 		Description: "The foundation's agreement covering today with its quota and latest active count. Problems: no-agreement.",
 		Errors:      []int{404},
 	})
 	app.Stub[Page100, result[UnitFlagList]](c, "unit", "entitlement.unit_flag.read", huma.Operation{
 		OperationID: "listUnitFlags", Method: "GET", Path: "/flags",
-		Summary: "List unit flags", Description: "Client flags with their value for the unit, ordered by key.",
+		Summary: "Daftar fitur unit", Description: "Client flags with their value for the unit, ordered by key.",
 	})
 }
 
 func registerAgreements(c app.Contracts) {
 	app.Stub[Page100, result[ModuleCatalogueList]](c, "console", "entitlement.agreement.read", huma.Operation{
 		OperationID: "listModuleCatalogue", Method: "GET", Path: "/console/modules",
-		Summary: "List module catalogue", Description: "Ordered by key.",
+		Summary: "Katalog modul", Description: "Ordered by key.",
 	})
 	app.Stub[listAgreementsInput, result[AgreementList]](c, "console", "entitlement.agreement.read", huma.Operation{
 		OperationID: "listAgreements", Method: "GET", Path: "/console/agreements",
-		Summary: "List agreements", Description: "Latest start first, then ID.",
+		Summary: "Daftar perjanjian layanan", Description: "Latest start first, then ID.",
 	})
 	app.Stub[createAgreementInput, result[Agreement]](c, "console", "entitlement.agreement.create", huma.Operation{
 		OperationID: "createAgreement", Method: "POST", Path: "/console/agreements",
-		Summary: "Create agreement", DefaultStatus: 201,
+		Summary: "Buat perjanjian layanan", DefaultStatus: 201,
 		Description: "Problems: invalid-date-range, agreement-overlap, foundation-not-found, unknown-plan.",
 		RequestBody: &huma.RequestBody{Description: "The agreement's terms."},
 	})
 	app.Stub[AgreementPath, result[Agreement]](c, "console", "entitlement.agreement.read", huma.Operation{
 		OperationID: "getAgreement", Method: "GET", Path: "/console/agreements/{agreementId}",
-		Summary: "Get agreement", Description: "One agreement.",
+		Summary: "Detail perjanjian layanan", Description: "One agreement.",
 	})
 	app.Stub[updateAgreementInput, result[Agreement]](c, "console", "entitlement.agreement.update", huma.Operation{
 		OperationID: "updateAgreement", Method: "PATCH", Path: "/console/agreements/{agreementId}",
-		Summary: "Update agreement", Errors: []int{412, 428},
+		Summary: "Ubah perjanjian layanan", Errors: []int{412, 428},
 		Description: "Problems: invalid-date-range, end-date-in-past, start-date-passed, agreement-overlap, " +
 			"activation-outside-agreement, unknown-plan.",
 		RequestBody: &huma.RequestBody{Description: "The changed fields."},
 	})
 	app.Stub[listActivationsInput, result[ActivationList]](c, "console", "entitlement.activation.read", huma.Operation{
 		OperationID: "listActivations", Method: "GET", Path: "/console/agreements/{agreementId}/activations",
-		Summary: "List activations", Description: "Ordered by unit, module, start, then ID.",
+		Summary: "Daftar aktivasi modul", Description: "Ordered by unit, module, start, then ID.",
 	})
 	app.Stub[createActivationInput, result[Activation]](c, "console", "entitlement.activation.create", huma.Operation{
 		OperationID: "createActivation", Method: "POST", Path: "/console/agreements/{agreementId}/activations",
-		Summary: "Activate module", DefaultStatus: 201, Errors: []int{409},
+		Summary: "Aktifkan modul", DefaultStatus: 201, Errors: []int{409},
 		Description: "Problems: unit-not-in-foundation, unknown-module, invalid-date-range, dates-outside-agreement, " +
 			"activation-overlap, core-required, activation-precondition-failed.",
 		RequestBody: &huma.RequestBody{Description: "The unit, module and dates."},
 	})
 	app.Stub[updateActivationInput, result[Activation]](c, "console", "entitlement.activation.update", huma.Operation{
 		OperationID: "updateActivation", Method: "PATCH", Path: "/console/activations/{activationId}",
-		Summary: "Update activation", Errors: []int{412, 428},
+		Summary: "Ubah aktivasi modul", Errors: []int{412, 428},
 		Description: "Problems: invalid-date-range, end-date-in-past, start-date-passed, dates-outside-agreement, " +
 			"activation-overlap, core-required.",
 		RequestBody: &huma.RequestBody{Description: "The changed dates."},
 	})
 	app.Stub[listQuotaChecksInput, result[QuotaCheckList]](c, "console", "entitlement.agreement.read", huma.Operation{
 		OperationID: "listQuotaChecks", Method: "GET", Path: "/console/agreements/{agreementId}/quota-checks",
-		Summary: "List quota checks", Description: "Newest first, then ID.",
+		Summary: "Daftar pemeriksaan kuota", Description: "Newest first, then ID.",
 	})
 }
 
 func registerFlags(c app.Contracts) {
 	app.Stub[Page100, result[FeatureFlagList]](c, "console", "entitlement.flag.read", huma.Operation{
 		OperationID: "listFeatureFlags", Method: "GET", Path: "/console/flags",
-		Summary: "List feature flags", Description: "Declared flags by key.",
+		Summary: "Daftar fitur yang dapat diatur", Description: "Declared flags by key.",
 	})
 	app.Stub[listFlagValuesInput, result[FeatureFlagValueList]](c, "console", "entitlement.flag.read", huma.Operation{
 		OperationID: "listFeatureFlagValues", Method: "GET", Path: "/console/flag-values",
-		Summary: "List feature flag values", Description: "Ordered by key, global first, then unit and ID.",
+		Summary: "Daftar pengaturan fitur", Description: "Ordered by key, global first, then unit and ID.",
 	})
 	app.Stub[createFlagValueInput, result[FeatureFlagValue]](c, "console", "entitlement.flag.update", huma.Operation{
 		OperationID: "createFeatureFlagValue", Method: "POST", Path: "/console/flag-values",
-		Summary: "Create feature flag value", DefaultStatus: 201, Errors: []int{409},
+		Summary: "Buat pengaturan fitur", DefaultStatus: 201, Errors: []int{409},
 		Description: "Records the change with its reason. Problems: unknown-flag, flag-value-exists, unit-not-found.",
 		RequestBody: &huma.RequestBody{Description: "The flag, its scope and value, and why."},
 	})
 	app.Stub[updateFlagValueInput, result[FeatureFlagValue]](c, "console", "entitlement.flag.update", huma.Operation{
 		OperationID: "updateFeatureFlagValue", Method: "PATCH", Path: "/console/flag-values/{flagValueId}",
-		Summary: "Update feature flag value", Description: "Records the change with its reason.", Errors: []int{412, 428},
+		Summary: "Ubah pengaturan fitur", Description: "Records the change with its reason.", Errors: []int{412, 428},
 		RequestBody: &huma.RequestBody{Description: "The new value and why."},
 	})
 	app.Stub[removeFlagValueInput, result[FeatureFlagChange]](c, "console", "entitlement.flag.update", huma.Operation{
 		OperationID: "removeFeatureFlagValue", Method: "POST", Path: "/console/flag-values/{flagValueId}/remove",
-		Summary: "Remove feature flag value", Errors: []int{409},
+		Summary: "Hapus pengaturan fitur", Errors: []int{409},
 		Description: "The key falls back to the global value or the default; returns the recorded change. " +
 			"Problems: already-removed.",
 		RequestBody: &huma.RequestBody{Description: "Why the value is removed."},
 	})
 	app.Stub[listFlagChangesInput, result[FeatureFlagChangeList]](c, "console", "entitlement.flag.read", huma.Operation{
 		OperationID: "listFeatureFlagChanges", Method: "GET", Path: "/console/flag-changes",
-		Summary: "List feature flag changes", Description: "Newest first, then ID.",
+		Summary: "Riwayat pengaturan fitur", Description: "Newest first, then ID.",
 	})
 }

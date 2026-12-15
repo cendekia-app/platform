@@ -11,19 +11,19 @@ const ModuleLapsed = "entitlement.module_lapsed"
 
 // ModuleActivatedV1 is the payload of ModuleActivated. Consumers: finance, notify, billing.
 type ModuleActivatedV1 struct {
-	UnitID       value.ID   `json:"unitId"`
-	FoundationID value.ID   `json:"foundationId"`
-	ActivationID value.ID   `json:"activationId"`
+	UnitID       value.ID   `json:"unit_id"`
+	FoundationID value.ID   `json:"foundation_id"`
+	ActivationID value.ID   `json:"activation_id"`
 	Module       string     `json:"module" maxLength:"31"`
-	StartsOn     value.Date `json:"startsOn" format:"date"`
-	EndsOn       value.Date `json:"endsOn" format:"date"`
+	StartsOn     value.Date `json:"starts_on" format:"date"`
+	EndsOn       value.Date `json:"ends_on" format:"date"`
 }
 
 // ModuleLapsedV1 is the payload of ModuleLapsed. Consumers: notify, billing.
 type ModuleLapsedV1 struct {
-	UnitID       value.ID   `json:"unitId"`
-	FoundationID value.ID   `json:"foundationId"`
-	ActivationID value.ID   `json:"activationId"`
+	UnitID       value.ID   `json:"unit_id"`
+	FoundationID value.ID   `json:"foundation_id"`
+	ActivationID value.ID   `json:"activation_id"`
 	Module       string     `json:"module" maxLength:"31"`
-	EndedOn      value.Date `json:"endedOn" format:"date"`
+	EndedOn      value.Date `json:"ended_on" format:"date"`
 }
