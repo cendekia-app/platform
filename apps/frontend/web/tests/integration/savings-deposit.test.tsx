@@ -49,6 +49,9 @@ function suggested() {
 
 const submit = () => screen.getByRole("button", { name: m.deposit_submit() });
 
+// A busy button keeps focus, so it is blocked with aria-disabled rather than the disabled attribute.
+const isBlocked = (button: HTMLElement) => button.getAttribute("aria-disabled") === "true";
+
 /** Fills the first line with one synthetic deposit and submits it. */
 function fillAndSubmit() {
   fireEvent.change(screen.getByLabelText(m.deposit_account()), { target: { value: ACCOUNT } });
@@ -118,28 +121,35 @@ describe("collective deposit", () => {
   it("keeps submit disabled while the previous unit's deposit is pending, and its completion leaves the new form alone", async () => {
     queryClient.clear();
     const { promise: pending, resolve: finish } = Promise.withResolvers<CollectiveDeposit>();
+    let sends = 0;
     const repositories: Repositories = {
       savings: {
         listAccounts: () => Promise.resolve([]),
-        recordCollectiveDeposit: () => pending,
+        recordCollectiveDeposit: () => {
+          sends += 1;
+          return pending;
+        },
       },
     };
     const { rerender } = render(page(repositories, UNIT_A));
     fireEvent.change(screen.getByLabelText(m.deposit_account()), { target: { value: ACCOUNT } });
     fireEvent.change(screen.getByLabelText(m.deposit_amount()), { target: { value: "10000" } });
     fireEvent.click(submit());
-    await waitFor(() => expect(submit()).toBeDisabled());
+    await waitFor(() => expect(isBlocked(submit())).toBe(true));
 
     rerender(page(repositories, UNIT_B));
     const field = screen.getByLabelText(m.deposit_account());
     expect(field).toHaveValue("");
-    expect(submit()).toBeDisabled();
+    expect(isBlocked(submit())).toBe(true);
     fireEvent.change(field, { target: { value: OTHER_ACCOUNT } });
+    // A press while blocked sends nothing.
+    fireEvent.click(submit());
+    expect(sends).toBe(1);
 
     finish({ id: ACCOUNT, total: 10_000, count: 1 });
 
     // Submit comes back once A's deposit settles; A's own reset then only touches its unmounted form.
-    await waitFor(() => expect(submit()).toBeEnabled());
+    await waitFor(() => expect(isBlocked(submit())).toBe(false));
     expect(screen.getByLabelText(m.deposit_account())).toHaveValue(OTHER_ACCOUNT);
   });
 
@@ -188,7 +198,7 @@ describe("collective deposit", () => {
     };
     const { rerender } = render(page(repositories, UNIT_A));
     fillAndSubmit();
-    await waitFor(() => expect(submit()).toBeDisabled());
+    await waitFor(() => expect(isBlocked(submit())).toBe(true));
 
     rerender(page(repositories, UNIT_B));
     rerender(page(repositories, UNIT_A));
@@ -272,7 +282,7 @@ describe("collective deposit", () => {
     render(page(repositories, UNIT_A));
     fillAndSubmit();
     await waitFor(() => expect(sent).toHaveLength(1));
-    await waitFor(() => expect(submit()).toBeEnabled());
+    await waitFor(() => expect(isBlocked(submit())).toBe(false));
 
     const amount = screen.getByLabelText(m.deposit_amount());
     expect(amount).not.toHaveAttribute("readonly");
