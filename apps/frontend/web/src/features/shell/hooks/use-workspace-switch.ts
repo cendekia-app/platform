@@ -1,39 +1,17 @@
 import { useLocation, useRouter, useRouterState } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 
-import type { NavigationContext } from "../model/navigation";
 import { routeOfPath } from "../model/page-label";
 import { isGatedRoute, routeAccess } from "../model/route-access";
 import type { WorkspaceUnit } from "../model/shell-repository";
-
-type SwitchIntent = { route: string; unit: string; phase: "check" | "home" };
+import { nextIntent, type SwitchContext, type SwitchIntent } from "../model/workspace-switch";
 
 type WorkspaceSwitchOptions = {
   unit: string | null;
   units: readonly WorkspaceUnit[] | undefined;
-  context: {
-    data: NavigationContext | undefined;
-    isError: boolean;
-    fetchStatus: "fetching" | "paused" | "idle";
-    isSuccess: boolean;
-  };
+  context: SwitchContext & { isError: boolean };
   pushUnit: (unit: string | null, options: { history: "push" }) => Promise<unknown>;
 };
-
-function nextIntent(
-  intent: SwitchIntent | null,
-  route: string,
-  destinationReady: boolean,
-  { unit, units, context }: Omit<WorkspaceSwitchOptions, "pushUnit">,
-): SwitchIntent | null {
-  if (!intent || !units?.some((entry) => entry.id === intent.unit)) return null;
-  if (intent.phase === "home")
-    return intent.route === route || (route === "/" && unit === intent.unit) ? intent : null;
-  if (intent.route !== route) return null;
-  if (!destinationReady || !context.isSuccess || context.fetchStatus !== "idle" || !context.data)
-    return intent;
-  return routeAccess(route, context.data) === "open" ? null : { ...intent, phase: "home" };
-}
 
 /** Reuse the shell's per-unit read; only an explicit switch away from an open route may fall back to Beranda. */
 export function useWorkspaceSwitch({ unit, units, context, pushUnit }: WorkspaceSwitchOptions) {
