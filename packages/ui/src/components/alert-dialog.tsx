@@ -25,7 +25,6 @@ export { DialogFooter as AlertDialogFooter } from "./dialog";
 /** The confirmation window: narrow, centred on wider screens and at the bottom on phones. */
 export function AlertDialogContent({
   className,
-  children,
   onOpenAutoFocus,
   onCloseAutoFocus,
   ...props
@@ -33,6 +32,7 @@ export function AlertDialogContent({
   const focusReturn = useFocusReturn();
   return (
     <AlertDialogPrimitive.Portal>
+      <FocusOpener focusReturn={focusReturn} />
       <AlertDialogPrimitive.Overlay
         data-slot="alert-dialog-overlay"
         className={dialogOverlayVariants()}
@@ -50,10 +50,7 @@ export function AlertDialogContent({
             if (!event.defaultPrevented) focusReturn.onCloseAutoFocus(event);
           }}
           {...props}
-        >
-          <FocusOpener focusReturn={focusReturn} />
-          {children}
-        </AlertDialogPrimitive.Content>
+        ></AlertDialogPrimitive.Content>
       </DialogPositioner>
     </AlertDialogPrimitive.Portal>
   );
