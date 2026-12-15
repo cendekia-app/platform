@@ -1,15 +1,14 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "savings_title": "Savings",
-  "savings_description": "Record a collective deposit for a whole class at once.",
   "deposit_card_title": "Collective deposit",
   "deposit_card_description": "One class per deposit at most.",
   "deposit_account": "Student account ID",
   "deposit_amount": "Amount",
   "deposit_add_line": "Add student",
   "deposit_submit": "Record deposit",
-  "deposit_retry": "Send again",
-  "deposit_unconfirmed": "This deposit is not confirmed yet. Send the same lines again so it is not recorded twice.",
   "deposit_saved": "Deposit for {count} students recorded",
-  "deposit_account_option": "{name} · {classGroup} · NIS {nis}"
+  "deposit_account_option": "{name} · {classGroup} · NIS {nis}",
+  "deposit_resend": "Send again",
+  "deposit_unknown": "The server's answer did not arrive, so this deposit may already be recorded. Send the same deposit again; it will not be recorded twice."
 }
