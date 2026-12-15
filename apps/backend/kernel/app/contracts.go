@@ -23,6 +23,23 @@ const (
 	AllowUnlinked = "allowUnlinked"
 )
 
+// flagExtensions names the OpenAPI extension that documents each flag.
+var flagExtensions = []struct{ name, ext string }{{Public, "x-public"}, {AllowUnlinked, "x-allow-unlinked"}}
+
+// documentFlags adds the extension of every flag an operation sets, so an
+// operation registered with huma directly is documented as Handle documents it.
+func documentFlags(o *huma.Operation) {
+	for _, f := range flagExtensions {
+		if !hasFlag(o, f.name) {
+			continue
+		}
+		if o.Extensions == nil {
+			o.Extensions = map[string]any{}
+		}
+		o.Extensions[f.ext] = true
+	}
+}
+
 // hasFlag reports whether op sets the Metadata flag name.
 func hasFlag(op *huma.Operation, name string) bool {
 	v, _ := op.Metadata[name].(bool)
@@ -59,7 +76,7 @@ func Handle[I, O any](c Contracts, scope, permission string, op huma.Operation, 
 	op.Tags = []string{tag}
 	metadata := map[string]any{"permission": permission}
 	op.Extensions = map[string]any{"x-permission": permission, "x-scope": scope}
-	for _, f := range []struct{ name, ext string }{{Public, "x-public"}, {AllowUnlinked, "x-allow-unlinked"}} {
+	for _, f := range flagExtensions {
 		if hasFlag(&op, f.name) {
 			metadata[f.name], op.Extensions[f.ext] = true, true
 		}

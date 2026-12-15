@@ -164,6 +164,7 @@ func moduleGroup(api huma.API, module string, unit bool, mw *serving) *huma.Grou
 		grp = huma.NewGroup(api)
 	}
 	grp.UseSimpleModifier(func(o *huma.Operation) {
+		documentFlags(o)
 		if !hasFlag(o, Public) {
 			o.Security = []map[string][]string{{"clerk": {}}}
 		}
