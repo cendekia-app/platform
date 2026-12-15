@@ -169,6 +169,7 @@ func moduleGroup(api huma.API, module string, unit bool, mw *serving) *huma.Grou
 		}
 	})
 	if unit {
+		grp.UseSimpleModifier(rejectPublic)
 		grp.UseSimpleModifier(documentTenant)
 		if mw != nil {
 			grp.UseMiddleware(mw.tenant(api))
@@ -209,6 +210,16 @@ func mountAll(api huma.API, routes []Routes, mw *serving) error {
 		}
 	}
 	return nil
+}
+
+// rejectPublic stops the server from starting when a unit group registers a
+// public operation: tenant would answer 401 to every unsigned request, so the
+// operation could never be public. It covers raw registrations as well as
+// Handle, which rejects the same mistake before it registers.
+func rejectPublic(o *huma.Operation) {
+	if hasFlag(o, Public) {
+		panic(o.OperationID + ": a public operation cannot act on a unit")
+	}
 }
 
 // documentTenant adds the unit header to an operation's document.
