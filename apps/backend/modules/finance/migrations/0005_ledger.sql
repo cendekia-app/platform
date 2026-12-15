@@ -48,6 +48,8 @@ CREATE TABLE ledger_journal (
     correction_id uuid,
     requested_by  uuid,
     approved_by   uuid,
+    -- The top-level transaction that recorded the journal: postings may be added only in that transaction (BR-001).
+    created_xact  xid8 NOT NULL DEFAULT pg_current_xact_id(),
     UNIQUE (unit_id, id),
     UNIQUE (unit_id, source, source_ref),
     UNIQUE (unit_id, reversal_of),
@@ -147,6 +149,7 @@ CREATE TRIGGER ledger_period_no_truncate BEFORE TRUNCATE ON ledger_period
 -- +goose StatementBegin
 CREATE FUNCTION ledger_check_journal_balanced() RETURNS trigger
     LANGUAGE plpgsql
+    SET search_path FROM CURRENT
     AS $$
 DECLARE
     j   uuid;
@@ -170,6 +173,24 @@ CREATE CONSTRAINT TRIGGER ledger_journal_balanced AFTER INSERT ON ledger_posting
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION ledger_check_journal_balanced();
 CREATE CONSTRAINT TRIGGER ledger_journal_has_postings AFTER INSERT ON ledger_journal
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION ledger_check_journal_balanced();
+
+-- A committed journal is final: a later transaction cannot add postings to it, even balanced ones (BR-001).
+-- +goose StatementBegin
+CREATE FUNCTION ledger_check_journal_open() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path FROM CURRENT
+    AS $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM ledger_journal WHERE id = NEW.journal_id AND created_xact = pg_current_xact_id()) THEN
+        RAISE EXCEPTION 'ledger journal % is committed; post a reversing journal instead', NEW.journal_id
+            USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    RETURN NEW;
+END
+$$;
+-- +goose StatementEnd
+CREATE TRIGGER ledger_posting_open_journal BEFORE INSERT ON ledger_posting
+    FOR EACH ROW EXECUTE FUNCTION ledger_check_journal_open();
 
 ALTER TABLE ledger_account ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ledger_account FORCE ROW LEVEL SECURITY;
@@ -201,7 +222,11 @@ CREATE POLICY ledger_reconciliation_tenant ON ledger_reconciliation
     USING (unit_id = (SELECT tenancy.current_unit()) OR unit_id = ANY ((SELECT tenancy.readable_units())::uuid[]))
     WITH CHECK (unit_id = (SELECT tenancy.current_unit()));
 
-GRANT SELECT, INSERT ON ledger_journal, ledger_posting TO cendekia_app;
+-- created_xact is left out of the insert grant, so the application cannot date a journal to another transaction.
+GRANT SELECT ON ledger_journal, ledger_posting TO cendekia_app;
+GRANT INSERT (id, unit_id, source, source_ref, posted_on, memo, recorded_by, recorded_at, reversal_of, reason,
+    correction_id, requested_by, approved_by) ON ledger_journal TO cendekia_app;
+GRANT INSERT ON ledger_posting TO cendekia_app;
 GRANT SELECT, INSERT, UPDATE (balance, last_posting_id, status, closed_at) ON ledger_account TO cendekia_app;
 GRANT SELECT, INSERT, UPDATE (locked_through, updated_at) ON ledger_period TO cendekia_app;
 GRANT SELECT ON ledger_reconciliation TO cendekia_app;
@@ -212,6 +237,7 @@ DROP TABLE ledger_posting;
 DROP TABLE ledger_journal;
 DROP TABLE ledger_period;
 DROP TABLE ledger_account;
+DROP FUNCTION ledger_check_journal_open();
 DROP FUNCTION ledger_check_journal_balanced();
 DROP FUNCTION ledger_period_forward_only();
 DROP FUNCTION ledger_refuse_change();
