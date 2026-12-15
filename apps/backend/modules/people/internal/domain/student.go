@@ -129,7 +129,7 @@ func NewStudent(in StudentInput, today Day) (Student, StatusEntry, error) {
 	case AdmissionNew:
 	case AdmissionTransferIn:
 		event = EventTransferredIn
-		if in.Admission.OriginSchoolName == "" {
+		if strings.TrimSpace(in.Admission.OriginSchoolName) == "" {
 			f.add(&FieldError{Location: "body.admission.originSchoolName", Message: "Isi nama sekolah asal untuk siswa pindahan"})
 		}
 	default:

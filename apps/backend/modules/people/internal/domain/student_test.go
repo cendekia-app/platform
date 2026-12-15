@@ -89,6 +89,15 @@ func TestNewStudentReportsEveryField(t *testing.T) {
 	if got := locations(err); !slices.Equal(got, []string{"body.admission.originSchoolName"}) {
 		t.Errorf("transfer in without origin: %v", got)
 	}
+	in.Admission.OriginSchoolName = " \t "
+	_, _, err = NewStudent(in, today)
+	if got := locations(err); !slices.Equal(got, []string{"body.admission.originSchoolName"}) {
+		t.Errorf("transfer in with a blank origin: %v", got)
+	}
+	in.Admission.OriginSchoolName = "SD Contoh"
+	if _, _, err := NewStudent(in, today); err != nil {
+		t.Errorf("transfer in with an origin: %v", err)
+	}
 
 	in = ahmad()
 	in.NIS, in.NIK = "   ", ""
