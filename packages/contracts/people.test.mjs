@@ -39,6 +39,15 @@ test("a transfer admission needs a nonblank origin school", () => {
   assert.equal(accepts({ kind: "transfer_in" }), false);
   assert.equal(accepts({ kind: "transfer_in", originSchoolName: "" }), false);
   assert.equal(accepts({ kind: "transfer_in", originSchoolName: "   " }), false);
+  for (const blank of ["\u0085", "\u00a0", "\u3000", " \u2028 "]) {
+    assert.equal(
+      accepts({ kind: "transfer_in", originSchoolName: blank }),
+      false,
+      JSON.stringify(blank),
+    );
+  }
+  assert.equal(accepts({ kind: "transfer_in", originSchoolName: "MI Al-Ma\u2019arif" }), true);
+  assert.equal(accepts({ kind: "transfer_in", originSchoolName: "\u3000SD Contoh" }), true);
 });
 
 const acceptsLinkEdit = (body) => UpdateGuardianLinkBody.safeParse(body).success;

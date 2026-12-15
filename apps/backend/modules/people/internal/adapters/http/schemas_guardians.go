@@ -35,7 +35,7 @@ type CreateGuardianRequest struct {
 	Phone                        patchValue[string] `json:"phone,omitzero" maxLength:"15" pattern:"^\\+62[1-9][0-9]{7,11}$"`
 	Email                        patchValue[string] `json:"email,omitzero" format:"email" maxLength:"254"`
 	Link                         FirstLink          `json:"link"`
-	AcknowledgePossibleDuplicate bool               `json:"acknowledgePossibleDuplicate,omitempty" default:"false"`
+	AcknowledgePossibleDuplicate patchValue[bool]   `json:"acknowledgePossibleDuplicate,omitzero" doc:"Create the record although it may duplicate an existing one. Omitted means false."`
 }
 
 func (CreateGuardianRequest) SchemaDescription() string {

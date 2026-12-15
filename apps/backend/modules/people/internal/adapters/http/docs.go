@@ -8,6 +8,9 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
+// possibleDuplicate is the problem type of FR-025's duplicate warning.
+const possibleDuplicate = "https://cendekia.app/problems/possible-duplicate"
+
 // PossibleDuplicateProblem is the 422 a student create returns when another
 // student of the unit has the same normalized name and birth date (FR-025).
 type PossibleDuplicateProblem struct {
@@ -46,7 +49,7 @@ func documentProblems(api huma.API) {
 	if op := operation(doc, "createStudent"); op != nil {
 		dup := doc.Components.Schemas.Schema(reflect.TypeFor[PossibleDuplicateProblem](), true, "")
 		for _, media := range op.Responses["422"].Content {
-			media.Schema = &huma.Schema{OneOf: []*huma.Schema{media.Schema, dup}}
+			media.Schema = &huma.Schema{OneOf: []*huma.Schema{notPossibleDuplicate(media.Schema), dup}}
 		}
 		op.Responses["422"].Description = "The request is invalid, or a business rule refused it: " +
 			"possible-duplicate (PossibleDuplicateProblem, with candidateIds) or student-quota-exceeded (ProblemDetails)."
@@ -60,6 +63,19 @@ func documentProblems(api huma.API) {
 			}}
 		}
 	}
+}
+
+// notPossibleDuplicate is the generic problem minus the possible-duplicate
+// type, so a possible duplicate validates only as PossibleDuplicateProblem and
+// therefore always carries candidateIds.
+func notPossibleDuplicate(generic *huma.Schema) *huma.Schema {
+	typeIsDuplicate := &huma.Schema{
+		Type:       huma.TypeObject,
+		Required:   []string{"type"},
+		Properties: map[string]*huma.Schema{"type": {Type: huma.TypeString, Enum: []any{possibleDuplicate}}},
+	}
+	typeIsDuplicate.PrecomputeMessages()
+	return &huma.Schema{AllOf: []*huma.Schema{generic, {Not: typeIsDuplicate}}}
 }
 
 // documentConventions publishes the write conventions (docs/specs/conventions.md)

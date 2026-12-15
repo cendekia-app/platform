@@ -1,0 +1,231 @@
+import type { FoundationOverview, SchoolOverview } from "~/features/dashboards";
+
+import { createRandom, type Random } from "./random";
+import { balanceOf } from "./savings";
+import type { DemoData } from "./seed";
+
+/**
+ * The dashboards in the demo: counts (pupils, rombel, staff, savings balances) come from the seeded records, and the
+ * figures no demo module records yet (attendance, fees, grades, admissions, BOS) are drawn from a stream seeded by the
+ * unit, so every load shows the same synthetic school. Dates follow the clock passed in.
+ */
+
+const FEE = 350_000;
+const pad = (n: number) => String(n).padStart(2, "0");
+const isoDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const isoMonth = (d: Date) => isoDay(d).slice(0, 7);
+const addDays = (d: Date, days: number) =>
+  new Date(d.getFullYear(), d.getMonth(), d.getDate() + days);
+/** A share in percent with one decimal, drawn between lo and hi. */
+const share = (r: Random, lo: number, hi: number) =>
+  Math.round((lo + r.next() * (hi - lo)) * 10) / 10;
+
+const streamOf = (unitId: string) => createRandom(1001).fork(unitId);
+
+function unitCounts(data: DemoData, unitId: string) {
+  const students = data.students.filter((s) => s.unitId === unitId);
+  const ids = new Set(students.map((s) => s.id));
+  const accounts = data.savingsAccounts.filter((a) => ids.has(a.studentId));
+  const balances = accounts.map((a) => balanceOf(data, a.id));
+  return {
+    students: students.length,
+    staff: data.staff.filter((s) => s.unitId === unitId).length,
+    classGroups: data.classGroups.filter((c) => c.unitId === unitId),
+    balance: balances.reduce((t, b) => t + b, 0),
+    saving: accounts.length
+      ? Math.round((balances.filter((b) => b > 0).length / accounts.length) * 100)
+      : 0,
+  };
+}
+
+function attendanceOf(r: Random, data: DemoData, unitId: string, students: number) {
+  const absent = r.int(4) + 1;
+  const sick = r.int(6) + 2;
+  const permit = r.int(4) + 1;
+  const groups = Map.groupBy(
+    data.classGroups.filter((c) => c.unitId === unitId),
+    (c) => c.gradeLevel,
+  );
+  return {
+    today: { present: students - absent - sick - permit, total: students, sick, permit, absent },
+    change: 1.1,
+    daily: Array.from({ length: 20 }, (_, i) => ({
+      label: String(i + 1),
+      value: share(r, 93.8, 97.4),
+      prior: share(r, 92.7, 96.1),
+    })),
+    byClass: [...groups].map(([grade, rombels]) => ({
+      grade,
+      rombels: rombels.map((c) => ({
+        mark: c.name.slice(-1),
+        value: Math.round(share(r, 90, 99)),
+      })),
+    })),
+  };
+}
+
+/** The decisions waiting for the principal, each from the module that raises it. */
+const QUEUE: SchoolOverview["queue"] = [
+  {
+    id: "relief",
+    time: "08.40",
+    title: "Keringanan biaya",
+    meta: "Diteruskan bendahara",
+    module: "finance",
+    part: "fees",
+    route: "/billing/relief",
+    count: 3,
+  },
+  {
+    id: "leave",
+    time: "09.05",
+    title: "Cuti guru",
+    meta: "Diajukan Kepegawaian",
+    module: "hr",
+    route: "/hris/leave",
+    count: 1,
+  },
+  {
+    id: "report-cards",
+    time: "09.30",
+    title: "Pengesahan rapor",
+    meta: "Dari wali kelas",
+    module: "grading",
+    route: "/assessment/report-cards",
+    count: 5,
+  },
+  {
+    id: "letters",
+    time: "10.10",
+    title: "Surat keluar",
+    meta: "Menunggu tanda tangan",
+    module: "administration",
+    route: "/administration/letters",
+    count: 2,
+  },
+  {
+    id: "purpose",
+    time: "11.00",
+    title: "Pembayaran study tour",
+    meta: "Diajukan bendahara",
+    module: "finance",
+    part: "savings",
+    route: "/approvals",
+    count: 1,
+  },
+];
+
+/** One unit's overview for the principal's Ringkasan. */
+export function schoolOverviewOf(data: DemoData, unitId: string, now: Date): SchoolOverview {
+  const r = streamOf(unitId);
+  const c = unitCounts(data, unitId);
+  const billed = c.students * FEE;
+  const owing = Math.round(c.students * share(r, 0.12, 0.2));
+  const gradeLevels = [...new Set(c.classGroups.map((g) => g.gradeLevel))];
+  const ceiling = c.students * 900_000;
+  return {
+    month: isoMonth(now),
+    attendance: attendanceOf(r, data, unitId, c.students),
+    billing: {
+      billed,
+      paid: (c.students - owing) * FEE,
+      overdue60: Math.round(owing * 0.4) * FEE,
+      paidCount: c.students - owing,
+      change: 2.4,
+    },
+    reportCards: {
+      ready: Math.round(c.classGroups.length * 0.4),
+      classes: c.classGroups.length,
+      publish: isoDay(addDays(now, 10)),
+    },
+    staff: { present: c.staff - 2, total: c.staff, leave: 1, duty: 1 },
+    admissions: {
+      applicants: Math.round(c.students / 5),
+      quota: Math.round(c.students / 6),
+      verified: Math.round(c.students / 7),
+      closes: isoDay(addDays(now, 45)),
+      change: 8.5,
+    },
+    savings: { balance: c.balance, participation: c.saving, difference: 0, change: 1.4 },
+    bos: { ceiling, spent: Math.round(ceiling * share(r, 0.55, 0.7)) },
+    grades: gradeLevels.map((label) => ({ label, value: Math.round(share(r, 76, 88)) })),
+    queue: QUEUE,
+    agenda: [
+      {
+        id: "supervision",
+        date: isoDay(addDays(now, 1)),
+        time: "08.00",
+        title: "Supervisi kelas",
+        status: "Terjadwal",
+        place: "Ruang kelas",
+      },
+      {
+        id: "staff-meeting",
+        date: isoDay(addDays(now, 2)),
+        time: "13.00",
+        title: "Rapat dewan guru",
+        status: "Terjadwal",
+        place: "Ruang guru",
+      },
+      {
+        id: "contest",
+        date: isoDay(addDays(now, 3)),
+        time: "07.30",
+        title: "Lomba mewarnai antarkelas",
+        status: "Baru",
+        place: "Aula",
+      },
+    ],
+  };
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+
+/** The foundation's overview across its units. */
+export function foundationOverviewOf(data: DemoData, now: Date): FoundationOverview {
+  const institutions = data.units.map((u, i) => {
+    const r = streamOf(u.id);
+    const c = unitCounts(data, u.id);
+    const classes = c.classGroups.length;
+    return {
+      id: u.id,
+      name: u.name,
+      level: u.level.toUpperCase(),
+      students: c.students,
+      staff: c.staff,
+      balance: c.balance,
+      attendance: share(r, 93.5, 97),
+      billingPaid: Math.round(share(r, 74, 92)),
+      overdue60: Math.round(c.students * share(r, 0.04, 0.08)) * FEE,
+      reportCards: { ready: Math.round(classes * share(r, 0.35, 1)), classes },
+      closedAt: i === 0 ? null : `14.${pad(10 + i * 7)}`,
+    };
+  });
+  // Each month's balance grows towards today's, so the newest column is the balance the cards show.
+  const monthly = Array.from({ length: 6 }, (_, k) => {
+    const month = new Date(now.getFullYear(), now.getMonth() - 5 + k, 1);
+    const scale = 0.75 + (0.25 * k) / 5;
+    return {
+      label: MONTHS[month.getMonth()] ?? "",
+      ...Object.fromEntries(institutions.map((i) => [i.id, Math.round(i.balance * scale)])),
+    };
+  });
+  const students = institutions.reduce((t, i) => t + i.students, 0);
+  return {
+    month: isoMonth(now),
+    institutions,
+    balanceChange: 1.8,
+    billingPaid: Math.round(
+      institutions.reduce((t, i) => t + i.billingPaid * i.students, 0) / Math.max(1, students),
+    ),
+    billingChange: 1.9,
+    studentsChange: 1.2,
+    attendanceToday: 95.8,
+    closeBy: "15.00",
+    monthly,
+    certifiedTeachers: {
+      certified: Math.round(institutions.reduce((t, i) => t + i.staff, 0) * 0.71),
+      total: institutions.reduce((t, i) => t + i.staff, 0),
+    },
+  };
+}

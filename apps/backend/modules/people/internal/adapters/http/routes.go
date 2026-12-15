@@ -2,6 +2,7 @@ package http
 
 import (
 	"net/url"
+	"unicode/utf8"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -38,6 +39,9 @@ func (*SearchQuery) Resolve(ctx huma.Context) []error {
 	}
 	if query.Has("q") && query.Get("q") == "" {
 		return []error{&huma.ErrorDetail{Location: "query.q", Message: "Masukkan minimal dua karakter"}}
+	}
+	if !utf8.ValidString(query.Get("q")) {
+		return []error{&huma.ErrorDetail{Location: "query.q", Message: "Kata kunci pencarian tidak valid"}}
 	}
 	return nil
 }
