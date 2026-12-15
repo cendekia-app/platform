@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 
-import { defineConfig } from "orval";
+import { defineConfig, type OpenApiSchemaObject } from "orval";
 
 /**
  * One zod module per backend module whose openapi.yaml has operations, found under
@@ -13,11 +13,46 @@ const specs = readdirSync(modules)
   .map((m) => ({ m, input: `${modules}/${m}/openapi.yaml` }))
   .filter(({ input }) => existsSync(input) && /^paths:/m.test(readFileSync(input, "utf-8")));
 
+// Orval handles individual properties but omits object size bounds.
+// Count only keys that survive JSON serialization, including explicit nulls.
+type Schema = Exclude<OpenApiSchemaObject, boolean>;
+const contractValidation = {
+  zod: {
+    strict: { body: true, response: true },
+    schemaExtension: [
+      {
+        type: "object" as const,
+        format: "",
+        validatorsGenerator({ minProperties, maxProperties }: Schema) {
+          if (minProperties === undefined && maxProperties === undefined) return null;
+          const min = minProperties ?? 0;
+          const max = maxProperties ?? Number.MAX_SAFE_INTEGER;
+          return {
+            callable: (value: object) => {
+              const count = Object.values(value).filter((item) => item !== undefined).length;
+              return count >= min && count <= max;
+            },
+            bindings: { min, max },
+          };
+        },
+      },
+    ],
+  },
+};
+
 export default defineConfig(
   Object.fromEntries(
     specs.map(({ m, input }) => [
       m,
-      { input, output: { mode: "single", target: `src/gen/${m}.ts`, client: "zod" } },
+      {
+        input,
+        output: {
+          mode: "single",
+          target: `src/gen/${m}.ts`,
+          client: "zod",
+          override: m === "org" || m === "document" ? contractValidation : {},
+        },
+      },
     ]),
   ),
 );
