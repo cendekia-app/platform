@@ -4,6 +4,8 @@ import (
 	"regexp"
 	"unicode/utf8"
 
+	"github.com/jackc/pgx/v5/pgtype"
+
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
@@ -13,6 +15,7 @@ type accountState struct {
 	Kind    Kind
 	Closed  bool
 	Balance value.Rupiah // on the normal side
+	Last    pgtype.UUID  // the account's latest posting, the next posting's predecessor
 }
 
 // change returns the signed change a posting amount makes to an account's

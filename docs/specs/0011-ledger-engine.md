@@ -650,7 +650,7 @@ CREATE TABLE ledger_journal (
     unit_id      uuid NOT NULL DEFAULT tenancy.current_unit(),
     source       text NOT NULL CHECK (source ~ '^[a-z]+\.[a-z_]+$' AND length(source) <= 64),
     source_ref   uuid NOT NULL,
-    posted_on    date NOT NULL,
+    posted_on    date NOT NULL CHECK (posted_on BETWEEN '0001-01-01' AND '9999-12-31'), -- what value.Date holds
     memo         text CHECK (length(memo) <= 200 AND memo !~ '[\x00-\x1f]'),
     recorded_by  uuid NOT NULL,
     recorded_at  timestamptz NOT NULL DEFAULT now(),
@@ -660,6 +660,7 @@ CREATE TABLE ledger_journal (
     requested_by uuid,
     approved_by  uuid,
     UNIQUE (unit_id, id),
+    UNIQUE (unit_id, id, posted_on),
     UNIQUE (unit_id, source, source_ref),
     UNIQUE (unit_id, reversal_of),
     FOREIGN KEY (unit_id, reversal_of) REFERENCES ledger_journal (unit_id, id),
@@ -678,12 +679,16 @@ CREATE TABLE ledger_posting (
     amount        bigint NOT NULL CHECK (amount <> 0 AND amount BETWEEN -1000000000000000000 AND 1000000000000000000),
     posted_on     date NOT NULL,
     balance_after bigint NOT NULL,
-    created_at    timestamptz NOT NULL DEFAULT clock_timestamp(), -- taken after the account locks: the chain order
+    prev_posting_id uuid UNIQUE, -- the account's previous posting; NULL for its first
+    created_at    timestamptz NOT NULL DEFAULT clock_timestamp(),
     UNIQUE (journal_id, line),
     UNIQUE (journal_id, account_id),
-    FOREIGN KEY (unit_id, journal_id) REFERENCES ledger_journal (unit_id, id),
-    FOREIGN KEY (unit_id, account_id) REFERENCES ledger_account (unit_id, id)
+    UNIQUE (account_id, id),
+    FOREIGN KEY (unit_id, journal_id, posted_on) REFERENCES ledger_journal (unit_id, id, posted_on), -- the journal's day
+    FOREIGN KEY (unit_id, account_id) REFERENCES ledger_account (unit_id, id),
+    FOREIGN KEY (account_id, prev_posting_id) REFERENCES ledger_posting (account_id, id) -- on the same account
 );
+CREATE UNIQUE INDEX ledger_posting_first_idx ON ledger_posting (account_id) WHERE prev_posting_id IS NULL;
 CREATE INDEX ledger_posting_account_idx ON ledger_posting (account_id, posted_on DESC, created_at DESC, id DESC);
 CREATE INDEX ledger_journal_unit_day_idx ON ledger_journal (unit_id, posted_on);
 
@@ -716,6 +721,13 @@ Database-side guarantees added by the same migration:
 - **Balanced at commit.** A `CONSTRAINT TRIGGER ledger_journal_balanced AFTER INSERT ON ledger_posting DEFERRABLE
   INITIALLY DEFERRED FOR EACH ROW` raises `check_violation` unless the postings of `NEW.journal_id` number at least 2
   and sum to 0; a twin on `ledger_journal` refuses a journal that has fewer than 2 postings at commit.
+- **Applied at commit.** A `CONSTRAINT TRIGGER ledger_posting_applied AFTER INSERT ON ledger_posting DEFERRABLE
+  INITIALLY DEFERRED FOR EACH ROW` raises `check_violation` unless the posting's `balance_after` is its predecessor's
+  (0 for an account's first posting) plus its normal-side change, and the account carries it: either the account's
+  `last_posting_id` is the posting and its `balance` equals `balance_after`, or a later posting names it as
+  `prev_posting_id`. With one first posting per account, a same-account predecessor and no two postings sharing one,
+  a journal cannot commit, by any writer, without the balance updates it records, and a replay never acknowledges a
+  journal whose effect is missing.
 - **Row-level security.** `ENABLE` and `FORCE ROW LEVEL SECURITY` on all five tables, each with the tenancy policy
   used by finance today: `USING (unit_id = (SELECT tenancy.current_unit()) OR unit_id = ANY ((SELECT
   tenancy.readable_units())::uuid[])) WITH CHECK (unit_id = (SELECT tenancy.current_unit()))`.
@@ -756,8 +768,9 @@ construct one unit’s evidence.
 
 1. `Validate(j)` (FR-001, FR-002) and journal fields (`ErrInvalidJournal`). No I/O yet.
 2. Start the lock budget: 5 seconds for every lock wait of the call together (FR-013). Before each wait,
-   `lock_timeout` is set to what is left; the caller's setting is restored afterwards, even when the call's context
-   was canceled.
+   `lock_timeout` is set to what is left; before the final write (step 8), which can wait more than once in one
+   statement, `statement_timeout` is set to what is left as well. The caller's settings are restored afterwards,
+   within a short bound of their own, even when the call's context was canceled.
 3. Ensure the unit's `ledger_period` row exists (`INSERT ... ON CONFLICT DO NOTHING`), then read it `FOR SHARE`. A
    daily close holds it `FOR UPDATE` in `LockThrough`, so a posting and a close never interleave (FR-009).
 4. If `(source, source_ref)` exists, compare postings and return per FR-004. A replay is answered before the date
@@ -773,10 +786,12 @@ construct one unit’s evidence.
    concurrent first post may have committed during the wait.
 7. Compute each account's new normal-side balance; any protected account below zero returns
    `*InsufficientBalanceError` (FR-003).
-8. Insert the journal, its postings (with `balance_after`) and update each account's `balance` and
-   `last_posting_id`, all as one pipelined batch.
-9. A lock timeout (SQLSTATE `55P03`) or a serialization failure maps to `ErrBusy` (FR-013); a deadlock (`40P01`)
-   cannot happen by the lock order, and is reported as `ErrBusy` if it does.
+8. Insert the journal, its postings (with `balance_after`, and `prev_posting_id` set to the account's
+   `last_posting_id` read under the lock in step 6) and update each account's `balance` and `last_posting_id`, all as
+   one pipelined batch.
+9. A lock timeout (SQLSTATE `55P03`), the budget's statement timeout (`57014`) or a serialization failure maps to
+   `ErrBusy` (FR-013), unless the call's context was canceled, which returns the context's error; a deadlock
+   (`40P01`) cannot happen by the lock order, and is reported as `ErrBusy` if it does.
 
 **Concurrency rule (FR-012).** The engine runs at `READ COMMITTED` and serialises by row locks: the period row in
 share mode first, then the journal's accounts in exclusive mode in ascending `id` order. Every engine write takes its
@@ -814,9 +829,10 @@ whose money was already spent leaves the student short, and the caller must say 
 - **Checks** (`Reconcile`, set-based SQL per unit): `journal_unbalanced` (sum of postings is not 0),
   `journal_too_few_postings` (fewer than 2), `balance_mismatch` (account `balance` is not the normal-side sum of its
   postings), `negative_balance` (protected account below 0), `balance_chain_broken` (a posting's `balance_after` is
-  not the previous `balance_after` plus its change, ordered by `created_at, id`, or the last one differs from the
-  account's balance; `created_at` is `clock_timestamp()` read after the account locks are held, so this order is the
-  order the balance changed in, which transaction-start `now()` is not under concurrent writers), `reversal_mismatch` (a reversal's postings are not the exact negation of its original's).
+  not its predecessor's `balance_after`, found by `prev_posting_id`, plus its change; a predecessor on another account;
+  an account with more than one posting without a predecessor; or the account's `last_posting_id` not the end of its
+  chain or not carrying the account's balance. The predecessor is read under the account lock, so the chain is the
+  order the balance changed in, which no timestamp guarantees under concurrent writers), `reversal_mismatch` (a reversal's postings are not the exact negation of its original's).
 - **Alert.** For each unit not `ok`, the job logs one event at level `ERROR` with message
   `ledger reconciliation not ok` and fields `unit_id`, `schema`, `run_id`, `status`, `difference_count` (no names, no
   amounts). At the end it logs `ledger reconciliation finished` at `INFO` with counts. An alert rule
@@ -1123,3 +1139,5 @@ ST-11.7 changes infrastructure and a database role; Fariz approves and applies i
 - 6 December 2026: declared contracts requested by later specs (0019, 0020).
 
 - 15 December 2026: `ledger_posting.created_at` defaults to `clock_timestamp()`, so the `balance_chain_broken` check reads postings in the order they changed the balance (found by the sixteen-writer test).
+
+- 15 December 2026: `ledger_posting.prev_posting_id` links each posting to the account's previous one under the account lock, and `balance_chain_broken` follows those links instead of `created_at` order; the final write is bounded by `statement_timeout` too, so a journal insert that waits twice stays within the 5-second budget; the restore of the caller's settings has its own short deadline. Direct writers are held to what Book writes: a posting carries its journal's day (foreign key), a journal day stays within what `value.Date` reads, and `ledger_posting_applied` refuses at commit a journal whose postings did not move the account balances.
