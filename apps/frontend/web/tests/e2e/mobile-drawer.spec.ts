@@ -190,3 +190,83 @@ test("AC-020: a named menu close is reachable and returns focus to the opener", 
   await expect(open).toBeFocused();
   await expect(page).toHaveURL(url);
 });
+
+test("AC-020: resizing to desktop moves focus out of the open drawer", async ({ page }) => {
+  await page.setViewportSize({ width: 1023, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/tasks");
+  const origin = await page.evaluate(() => ({ url: location.href, history: history.length }));
+  const opener = page.getByRole("button", { name: "Buka menu" });
+  await opener.press("Enter");
+  const drawer = page.getByRole("dialog", { name: "Menu" });
+  const mobileTask = drawer.getByRole("link", { name: /^Tugas\b/ });
+  await mobileTask.focus();
+  await expect(mobileTask).toBeFocused();
+
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await expect(drawer).toHaveCount(0);
+  const desktopTask = page.getByRole("complementary").getByRole("link", { name: /^Tugas\b/ });
+  await expect(desktopTask).toBeFocused();
+
+  await page.setViewportSize({ width: 1023, height: 900 });
+  await expect(opener).toBeFocused();
+  await expect(drawer).toHaveCount(0);
+  expect(await page.evaluate(() => ({ url: location.href, history: history.length }))).toEqual(
+    origin,
+  );
+});
+
+test("AC-020: resizing does not steal focus from main content", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await page.goto("/tasks");
+  const main = page.getByRole("main");
+  await main.focus();
+  await expect(main).toBeFocused();
+  await page.setViewportSize({ width: 1023, height: 900 });
+  await expect(page.getByRole("button", { name: "Buka menu" })).toBeVisible();
+  await expect(main).toBeFocused();
+  await expect(page.getByRole("dialog", { name: "Menu" })).toHaveCount(0);
+});
+
+test("AC-020: resizing to desktop uses the page heading when the drawer close has focus", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1023, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/tasks");
+  const main = page.getByRole("main");
+  const heading = main.getByRole("heading", { level: 1 });
+  await expect(heading).toBeVisible();
+  await main.evaluate((scroller) => {
+    const spacer = document.createElement("div");
+    spacer.style.cssText = "height: 1600px; flex-shrink: 0";
+    spacer.setAttribute("aria-hidden", "true");
+    scroller.firstElementChild?.append(spacer);
+    scroller.scrollTop = scroller.scrollHeight;
+  });
+  await expect(heading).not.toBeInViewport();
+  await page.getByRole("button", { name: "Buka menu" }).press("Enter");
+  const drawer = page.getByRole("dialog", { name: "Menu" });
+  await expect(drawer.getByRole("button", { name: "Tutup menu" })).toBeFocused();
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await expect(drawer).toHaveCount(0);
+  await expect(heading).toBeFocused();
+  await expect(heading).toBeInViewport();
+});
+
+test("AC-020: a quick desktop resize does not leave or reopen a drawer", async ({ page }) => {
+  await page.setViewportSize({ width: 1023, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/tasks");
+  const opener = page.getByRole("button", { name: "Buka menu" });
+  const drawer = page.getByRole("dialog", { name: "Menu" });
+  await opener.press("Enter");
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await expect(drawer).toHaveCount(0);
+  await page.setViewportSize({ width: 1023, height: 900 });
+  await expect(opener).toBeVisible();
+  await expect(drawer).toHaveCount(0);
+  await opener.press("Enter");
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByRole("button", { name: "Tutup menu" })).toBeFocused();
+});
