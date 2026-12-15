@@ -12,7 +12,7 @@ import { type ReactNode, useId } from "react";
 
 import { useShell } from "../hooks/use-shell";
 import type { WorkspaceUnit } from "../model/shell-repository";
-import { foundationShort } from "../model/workspace-scope";
+import { currentUnitLabel, foundationShort } from "../model/workspace-scope";
 import { FactTags } from "./fact-tags";
 import {
   AcademicCapOutline,
@@ -84,17 +84,6 @@ export function WorkspaceSwitcher() {
       )}
     </nav>
   );
-}
-
-/** The adapter supplies a display label. Keep an existing level prefix rather than showing it twice. */
-function currentUnitLabel({ name, level }: WorkspaceUnit) {
-  const label = level?.trim();
-  if (!label) return name;
-  const prefix = label.toLowerCase();
-  const lowerName = name.trimStart().toLowerCase();
-  const rest = lowerName.slice(prefix.length);
-  if (lowerName.startsWith(prefix) && (!rest || /^[\s\p{P}]/u.test(rest))) return name;
-  return `${label} ${name}`;
 }
 
 /** The yayasan and the slash that leads to its lembaga. */
