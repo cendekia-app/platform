@@ -81,3 +81,27 @@ func TestPermissionIsCheckedBeforeTheMaker(t *testing.T) {
 		t.Fatalf("Can = %v, want forbidden only", err)
 	}
 }
+
+// A subject that is not an AccountID (an identity-provider user ID, before
+// auth sets the account) cannot be compared with the maker, so the maker
+// check refuses rather than allows. Checks without a maker still run.
+func TestMakerCheckNeedsAnAccountSubject(t *testing.T) {
+	t.Parallel()
+	unit := value.NewID()
+	const providerID = "user_2pQx7Hn4KZ"
+	memberships := &fakeMemberships{access: map[string]application.Access{
+		providerID: member(false, domain.Principal),
+	}}
+	az := application.NewAuthorizer(memberships, nil, time.Minute, testClock, false)
+	r := application.NewRelations(az, fakeStaff{}, &fakeRoster{}, time.Minute, testClock)
+	ctx := inUnit(providerID, unit, true)
+	maker := value.NewID()
+
+	err := r.Can(ctx, "finance.correction.approve", application.Target{Maker: &maker})
+	if !errors.Is(err, application.ErrSubjectNotAccount) {
+		t.Fatalf("Can with a provider subject = %v, want ErrSubjectNotAccount", err)
+	}
+	if err := r.Can(ctx, "finance.correction.approve", application.Target{}); err != nil {
+		t.Fatalf("Can without a maker = %v, want allowed", err)
+	}
+}

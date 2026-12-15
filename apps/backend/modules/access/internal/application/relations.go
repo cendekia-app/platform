@@ -17,6 +17,10 @@ import (
 // (BR-005).
 var ErrNotFound = errors.New("access: not found")
 
+// ErrSubjectNotAccount is a maker check whose request subject is not an
+// AccountID. Callers answer it as 500: the request is refused, never allowed.
+var ErrSubjectNotAccount = errors.New("access: request subject is not an account ID")
+
 // ErrSamePerson is a check of a record the caller requested, recorded, holds
 // or is. Callers answer it as 422 same-person-refused (FR-014, FR-024).
 var ErrSamePerson = errors.New("access: same person refused")
@@ -115,7 +119,11 @@ func (r *Relations) Can(ctx context.Context, permission string, t Target) error 
 	if err != nil {
 		return err
 	}
-	if isMaker(ctx, permission, t) {
+	maker, err := isMaker(ctx, permission, t)
+	if err != nil {
+		return err
+	}
+	if maker {
 		return fmt.Errorf("%w: %s on the caller's own record", ErrSamePerson, permission)
 	}
 	if h.all {
@@ -256,13 +264,20 @@ func (r *Relations) callerStaff(ctx context.Context) (value.ID, bool, error) {
 
 // isMaker reports whether permission excludes t's maker and the caller is
 // that maker. The maker is checked per record, so holding both roles is
-// allowed (BR-004).
-func isMaker(ctx context.Context, permission string, t Target) bool {
+// allowed (BR-004). The request subject is the caller's AccountID (spec 0003,
+// ST-02.3); a subject that is not one cannot be compared with the maker, so
+// the check fails closed with ErrSubjectNotAccount instead of letting the
+// maker approve their own record.
+func isMaker(ctx context.Context, permission string, t Target) (bool, error) {
 	if t.Maker == nil || !domain.ExcludesMaker(permission) {
-		return false
+		return false, nil
 	}
-	subject, ok := tenancy.SubjectFrom(ctx)
-	return ok && subject == t.Maker.String()
+	subject, _ := tenancy.SubjectFrom(ctx)
+	caller, err := value.ParseID(subject)
+	if err != nil {
+		return false, fmt.Errorf("%w: %s needs the maker check", ErrSubjectNotAccount, permission)
+	}
+	return caller == *t.Maker, nil
 }
 
 func (r *Relations) day(on value.Date) value.Date {
