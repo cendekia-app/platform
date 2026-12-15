@@ -3,6 +3,8 @@
 package audit
 
 import (
+	"embed"
+
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
@@ -11,6 +13,9 @@ import (
 
 // Name is the module's name: its database schema, URL segment and log field.
 const Name = "audit"
+
+//go:embed migrations/*.sql
+var migrations embed.FS
 
 // Module is the audit module. Its operations are contract stubs until ST-08.1 and ST-08.6 land.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: []string{"access", "org"}},
@@ -23,4 +28,5 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: [
 			Contracts: http.RegisterContracts,
 		}
 	}),
+	app.ProvideMigrations(Name, migrations),
 )
