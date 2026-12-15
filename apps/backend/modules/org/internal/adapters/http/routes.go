@@ -1,6 +1,8 @@
 package http
 
 import (
+	"net/url"
+
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
@@ -13,7 +15,7 @@ type PageParams struct {
 }
 
 type VersionHeaders struct {
-	IfMatch string `header:"If-Match" required:"true" maxLength:"12" pattern:"^\"[1-9][0-9]{0,9}\"$" doc:"Quoted record version."`
+	IfMatch string `header:"If-Match" required:"true" maxLength:"12" pattern:"^\"([1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])\"$" doc:"Quoted record version, 1 to 2147483647."`
 }
 
 // Resolve distinguishes an absent version from an invalid version.
@@ -22,6 +24,10 @@ func (v *VersionHeaders) Resolve(_ huma.Context) []error {
 		return []error{huma.Error428PreconditionRequired("Versi data diperlukan")}
 	}
 	return nil
+}
+
+type letterheadInput struct {
+	Accept string `header:"Accept" required:"true" enum:"application/pdf" doc:"The preview is only available as a PDF."`
 }
 
 type previewOutput struct {
@@ -76,10 +82,14 @@ type listFoundationsInput struct {
 	Q string `query:"q" minLength:"2" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$" doc:"Search for a foundation by name."`
 }
 
-// Resolve checks the URL because Huma skips ?q= and reads bare ?q as "true".
+// Resolve checks the URL because Huma skips ?q=, reads bare ?q as "true" and
+// drops a malformed pair such as ?q=%ZZ.
 func (*listFoundationsInput) Resolve(ctx huma.Context) []error {
 	u := ctx.URL()
-	query := u.Query()
+	query, err := url.ParseQuery(u.RawQuery)
+	if err != nil {
+		return []error{&huma.ErrorDetail{Location: "query.q", Message: "Kata kunci pencarian tidak valid"}}
+	}
 	if query.Has("q") && query.Get("q") == "" {
 		return []error{&huma.ErrorDetail{Location: "query.q", Message: "Masukkan minimal dua karakter"}}
 	}
@@ -156,7 +166,7 @@ func RegisterContracts(c app.Contracts) {
 		Errors:      []int{412, 428},
 		RequestBody: &huma.RequestBody{Description: "Update unit profile."},
 	})
-	app.Stub[struct{}, previewOutput](c, "unit", "org.unit.read", huma.Operation{
+	app.Stub[letterheadInput, previewOutput](c, "unit", "org.unit.read", huma.Operation{
 		OperationID: "getLetterheadPreview", Method: "GET", Path: "/unit/letterhead",
 		Summary: "Get letterhead preview", Description: "Request a PDF with Accept: application/pdf.",
 		Responses: map[string]*huma.Response{"200": {Description: "Letterhead preview", Content: map[string]*huma.MediaType{"application/pdf": {Schema: &huma.Schema{Type: "string", Format: "binary"}}}}},

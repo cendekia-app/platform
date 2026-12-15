@@ -126,9 +126,9 @@ type CreateUnitRequest struct {
 	InstitutionID    value.ID              `json:"institutionId" format:"uuid" maxLength:"36"`
 	Name             string                `json:"name" pattern:"^[^\\x00-\\x1f]*$" minLength:"1" maxLength:"200"`
 	Level            UnitLevel             `json:"level"`
-	NPSN             *string               `json:"npsn,omitempty" pattern:"^[0-9A-Z]{8}$" minLength:"8" maxLength:"8" nullable:"false"`
-	NSM              *string               `json:"nsm,omitempty" pattern:"^[0-9]{12}$" minLength:"12" maxLength:"12" nullable:"false"`
-	TimeZone         *string               `json:"timeZone,omitempty" default:"Asia/Jakarta" enum:"Asia/Jakarta,Asia/Makassar,Asia/Jayapura" doc:"WIB, WITA, WIT. Used to display instants." nullable:"false"`
+	NPSN             patchValue[string]    `json:"npsn,omitzero" pattern:"^[0-9A-Z]{8}$" minLength:"8" maxLength:"8"`
+	NSM              patchValue[string]    `json:"nsm,omitzero" pattern:"^[0-9]{12}$" minLength:"12" maxLength:"12"`
+	TimeZone         patchValue[string]    `json:"timeZone,omitzero" enum:"Asia/Jakarta,Asia/Makassar,Asia/Jayapura" doc:"WIB, WITA, WIT. Used to display instants. Asia/Jakarta when omitted."`
 }
 
 func (CreateUnitRequest) SchemaDescription() string {
@@ -137,6 +137,7 @@ func (CreateUnitRequest) SchemaDescription() string {
 
 func (*CreateUnitRequest) TransformSchema(_ huma.Registry, s *huma.Schema) *huma.Schema {
 	s.AnyOf = []*huma.Schema{{Required: []string{"npsn"}}, {Required: []string{"nsm"}}}
+	s.Properties["timeZone"].Default = "Asia/Jakarta"
 	return s
 }
 
@@ -144,8 +145,8 @@ func (*CreateUnitRequest) TransformSchema(_ huma.Registry, s *huma.Schema) *huma
 type UpdateUnitIdentityRequest struct {
 	IdentifierChecks patchValue[[]UnitIdentifierCheck] `json:"identifierChecks,omitzero" minItems:"1" maxItems:"2"`
 	Name             patchValue[string]                `json:"name,omitzero" pattern:"^[^\\x00-\\x1f]*$" minLength:"1" maxLength:"200"`
-	NPSN             *string                           `json:"npsn,omitempty" pattern:"^[0-9A-Z]{8}$" minLength:"8" maxLength:"8" nullable:"true"`
-	NSM              *string                           `json:"nsm,omitempty" pattern:"^[0-9]{12}$" minLength:"12" maxLength:"12" nullable:"true"`
+	NPSN             clearable[string]                 `json:"npsn,omitzero" pattern:"^[0-9A-Z]{8}$" minLength:"8" maxLength:"8"`
+	NSM              clearable[string]                 `json:"nsm,omitzero" pattern:"^[0-9]{12}$" minLength:"12" maxLength:"12"`
 }
 
 func (UpdateUnitIdentityRequest) SchemaDescription() string {
@@ -205,13 +206,13 @@ func (UnitProfile) SchemaDescription() string {
 
 // UpdateUnitProfileRequest Fields set to null are cleared.
 type UpdateUnitProfileRequest struct {
-	Address           *Address           `json:"address,omitempty"`
-	Phone             *string            `json:"phone,omitempty" pattern:"^\\+62[1-9][0-9]{7,11}$" maxLength:"15" doc:"Stored in international form." nullable:"true"`
-	Email             *string            `json:"email,omitempty" format:"email" maxLength:"254" nullable:"true"`
-	Website           *website           `json:"website,omitempty" nullable:"true"`
-	LetterheadTagline *string            `json:"letterheadTagline,omitempty" pattern:"^[^\\x00-\\x1f]*$" maxLength:"200" nullable:"true"`
-	LogoUploadID      *value.ID          `json:"logoUploadId,omitempty" format:"uuid" maxLength:"36" nullable:"true"`
-	TimeZone          patchValue[string] `json:"timeZone,omitzero" enum:"Asia/Jakarta,Asia/Makassar,Asia/Jayapura" doc:"WIB, WITA, WIT. Used to display instants."`
+	Address           clearable[Address]  `json:"address,omitzero"`
+	Phone             clearable[string]   `json:"phone,omitzero" pattern:"^\\+62[1-9][0-9]{7,11}$" maxLength:"15" doc:"Stored in international form."`
+	Email             clearable[string]   `json:"email,omitzero" format:"email" maxLength:"254"`
+	Website           clearable[website]  `json:"website,omitzero"`
+	LetterheadTagline clearable[string]   `json:"letterheadTagline,omitzero" pattern:"^[^\\x00-\\x1f]*$" maxLength:"200"`
+	LogoUploadID      clearable[value.ID] `json:"logoUploadId,omitzero" format:"uuid" maxLength:"36"`
+	TimeZone          patchValue[string]  `json:"timeZone,omitzero" enum:"Asia/Jakarta,Asia/Makassar,Asia/Jayapura" doc:"WIB, WITA, WIT. Used to display instants."`
 }
 
 func (UpdateUnitProfileRequest) SchemaDescription() string {
@@ -220,7 +221,6 @@ func (UpdateUnitProfileRequest) SchemaDescription() string {
 
 func (*UpdateUnitProfileRequest) TransformSchema(_ huma.Registry, s *huma.Schema) *huma.Schema {
 	s.MinProperties = new(1)
-	s.Properties["address"] = &huma.Schema{OneOf: []*huma.Schema{s.Properties["address"], {Type: "null"}}}
 	return s
 }
 
@@ -260,23 +260,30 @@ func (OfficialAppointmentPage) SchemaDescription() string {
 }
 
 type CreateOfficialAppointmentRequest struct {
-	IdentifierEvidenceRef *value.ID           `json:"identifierEvidenceRef,omitempty" format:"uuid" maxLength:"36" nullable:"false"`
-	Position              string              `json:"position" enum:"principal,treasurer"`
-	Name                  string              `json:"name" pattern:"^[^\\x00-\\x1f]*$" minLength:"1" maxLength:"200"`
-	StaffID               *value.ID           `json:"staffId,omitempty" format:"uuid" maxLength:"36" doc:"A staff record of the current unit (spec 0007)." nullable:"false"`
-	Identifier            *OfficialIdentifier `json:"identifier,omitempty"`
-	EffectiveFrom         value.Date          `json:"effectiveFrom" format:"date" maxLength:"10"`
+	IdentifierEvidenceRef patchValue[value.ID]           `json:"identifierEvidenceRef,omitzero" format:"uuid" maxLength:"36"`
+	Position              string                         `json:"position" enum:"principal,treasurer"`
+	Name                  string                         `json:"name" pattern:"^[^\\x00-\\x1f]*$" minLength:"1" maxLength:"200"`
+	StaffID               patchValue[value.ID]           `json:"staffId,omitzero" format:"uuid" maxLength:"36" doc:"A staff record of the current unit (spec 0007)."`
+	Identifier            patchValue[OfficialIdentifier] `json:"identifier,omitzero"`
+	EffectiveFrom         value.Date                     `json:"effectiveFrom" format:"date" maxLength:"10"`
 }
 
 func (CreateOfficialAppointmentRequest) SchemaDescription() string {
 	return "A new appointment and its effective date."
 }
 
+// TransformSchema keeps the identifier a reference, as in the response; the
+// patchValue wrapper would otherwise inline it.
+func (*CreateOfficialAppointmentRequest) TransformSchema(_ huma.Registry, s *huma.Schema) *huma.Schema {
+	s.Properties["identifier"] = &huma.Schema{Ref: "#/components/schemas/OfficialIdentifier"}
+	return s
+}
+
 type UpdateOfficialAppointmentRequest struct {
-	IdentifierEvidenceRef patchValue[value.ID]   `json:"identifierEvidenceRef,omitzero" format:"uuid" maxLength:"36"`
-	Name                  patchValue[string]     `json:"name,omitzero" pattern:"^[^\\x00-\\x1f]*$" minLength:"1" maxLength:"200"`
-	Identifier            *OfficialIdentifier    `json:"identifier,omitempty"`
-	EffectiveFrom         patchValue[value.Date] `json:"effectiveFrom,omitzero" format:"date" maxLength:"10" doc:"Accepted only while the appointment is in the future."`
+	IdentifierEvidenceRef patchValue[value.ID]          `json:"identifierEvidenceRef,omitzero" format:"uuid" maxLength:"36"`
+	Name                  patchValue[string]            `json:"name,omitzero" pattern:"^[^\\x00-\\x1f]*$" minLength:"1" maxLength:"200"`
+	Identifier            clearable[OfficialIdentifier] `json:"identifier,omitzero"`
+	EffectiveFrom         patchValue[value.Date]        `json:"effectiveFrom,omitzero" format:"date" maxLength:"10" doc:"Accepted only while the appointment is in the future."`
 }
 
 func (UpdateOfficialAppointmentRequest) SchemaDescription() string {
@@ -285,14 +292,13 @@ func (UpdateOfficialAppointmentRequest) SchemaDescription() string {
 
 func (*UpdateOfficialAppointmentRequest) TransformSchema(_ huma.Registry, s *huma.Schema) *huma.Schema {
 	s.MinProperties = new(1)
-	s.Properties["identifier"] = &huma.Schema{OneOf: []*huma.Schema{s.Properties["identifier"], {Type: "null"}}}
 	return s
 }
 
 // Resolve mirrors anyOf for the request decoder, which does not enforce
 // required-only subschemas. A school can supply both identifiers.
 func (r *CreateUnitRequest) Resolve(_ huma.Context) []error {
-	if r.NPSN == nil && r.NSM == nil {
+	if r.NPSN.Value == nil && r.NSM.Value == nil {
 		return []error{&huma.ErrorDetail{Location: "body", Message: "Isi NPSN atau NSM"}}
 	}
 	return nil

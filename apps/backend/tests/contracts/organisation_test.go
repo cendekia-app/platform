@@ -153,7 +153,7 @@ func TestContracts(t *testing.T) {
 	}
 }
 
-func TestScopeAndLegacyLevels(t *testing.T) {
+func TestScopes(t *testing.T) {
 	h := router(t, allow)
 	for _, tc := range []struct {
 		subject, method, path, u, f string
@@ -172,10 +172,52 @@ func TestScopeAndLegacyLevels(t *testing.T) {
 			t.Errorf("%s: %d want %d", tc.path, w.Code, tc.status)
 		}
 	}
-	w := call(t, router(t, nil), "operator", "GET", "org/levels", "", "", "")
-	var levels []string
-	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &levels) != nil || !slices.Equal(levels, []string{"tk", "ra", "sd", "mi", "smp", "mts", "sma", "ma", "smk", "pesantren"}) {
-		t.Fatalf("legacy levels: %d %s", w.Code, w.Body)
+}
+
+type levelPage struct {
+	Items []struct {
+		Code, Label, Ministry string
+	}
+	NextCursor *string
+}
+
+func levels(t *testing.T, query string) (int, levelPage) {
+	t.Helper()
+	w := call(t, router(t, nil), "operator", "GET", "org/levels"+query, "", "", "")
+	var page levelPage
+	if w.Code == 200 {
+		if err := json.Unmarshal(w.Body.Bytes(), &page); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return w.Code, page
+}
+
+// AC-020: levels come from org with label and ministry.
+func TestUnitLevels(t *testing.T) {
+	code, page := levels(t, "")
+	codes := make([]string, 0, len(page.Items))
+	for _, l := range page.Items {
+		codes = append(codes, l.Code)
+	}
+	if code != 200 || page.NextCursor != nil || !slices.Equal(codes, []string{"tk", "ra", "sd", "mi", "smp", "mts", "sma", "ma", "smk", "pesantren"}) {
+		t.Fatalf("levels: %d %+v", code, page)
+	}
+	if m := page.Items[5]; m.Label != "MTs" || m.Ministry != "kemenag" {
+		t.Errorf("mts = %+v, want MTs under kemenag", m)
+	}
+	code, first := levels(t, "?limit=4")
+	if code != 200 || len(first.Items) != 4 || first.NextCursor == nil {
+		t.Fatalf("first page: %d %+v", code, first)
+	}
+	code, rest := levels(t, "?limit=50&cursor="+*first.NextCursor)
+	if code != 200 || len(rest.Items) != 6 || rest.Items[0].Code != "smp" || rest.NextCursor != nil {
+		t.Fatalf("second page: %d %+v", code, rest)
+	}
+	for _, q := range []string{"?limit=51", "?cursor=x", "?cursor=0", "?cursor=10"} {
+		if code, _ := levels(t, q); code != 422 {
+			t.Errorf("%s: %d, want 422", q, code)
+		}
 	}
 }
 
@@ -210,6 +252,8 @@ func TestFoundationSearch(t *testing.T) {
 		{"?q=", 422},
 		{"?q=A", 422},
 		{"?q=AB", 501},
+		{"?q=%ZZ", 422},
+		{"?q=AB&q=%ZZ", 422},
 		{"?q=true", 501},
 		{"?q=" + strings.Repeat("a", 100), 501},
 		{"?q=" + strings.Repeat("a", 101), 422},
@@ -242,13 +286,7 @@ func TestRequiredHeaders(t *testing.T) {
 		{"operator", "POST", "org/officials/" + unit + "/cancel", "", unit, 428},
 		{"console", "POST", "org/console/foundations", `{"name":"Contoh"}`, "", 422},
 	} {
-		req := httptest.NewRequestWithContext(tenancy.WithSubject(t.Context(), tc.subject), tc.method, "/api/v1/"+tc.path, strings.NewReader(tc.body))
-		req.Header.Set("Content-Type", "application/json")
-		if tc.unitID != "" {
-			req.Header.Set(tenancy.Header, tc.unitID)
-		}
-		w := httptest.NewRecorder()
-		h.ServeHTTP(w, req)
+		w := raw(t, h, tc.subject, tc.method, tc.path, tc.body, tc.unitID, "")
 		if w.Code != tc.status {
 			t.Errorf("%s: %d want %d: %s", tc.path, w.Code, tc.status, w.Body)
 		}
@@ -257,6 +295,60 @@ func TestRequiredHeaders(t *testing.T) {
 			if json.Unmarshal(w.Body.Bytes(), &problem) != nil || problem.Status != tc.status || problem.Type != "https://cendekia.app/problems/precondition-required" {
 				t.Errorf("%s: expected precondition-required, got %s", tc.path, w.Body)
 			}
+		}
+	}
+}
+
+// raw sends a request with only the headers given, unlike call.
+func raw(t *testing.T, h http.Handler, subject, method, path, body, unitID, ifMatch string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequestWithContext(tenancy.WithSubject(t.Context(), subject), method, "/api/v1/"+path, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	if unitID != "" {
+		req.Header.Set(tenancy.Header, unitID)
+	}
+	if ifMatch != "" {
+		req.Header.Set("If-Match", ifMatch)
+	}
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, req)
+	return w
+}
+
+// Versions are positive int32 values.
+func TestVersionRange(t *testing.T) {
+	h := router(t, allow)
+	for _, tc := range []struct {
+		version string
+		status  int
+	}{
+		{`"1"`, 501}, {`"2147483647"`, 501}, {`"2147483648"`, 422}, {`"9999999999"`, 422}, {`"0"`, 422},
+	} {
+		if w := raw(t, h, "console", "PATCH", "org/console/foundations/"+foundation, `{"name":"Contoh"}`, "", tc.version); w.Code != tc.status {
+			t.Errorf("If-Match %s: %d, want %d: %s", tc.version, w.Code, tc.status, w.Body)
+		}
+	}
+}
+
+// Optional create fields may be omitted but not sent as null.
+func TestCreateRefusesExplicitNull(t *testing.T) {
+	h := router(t, allow)
+	unitBody := `{"institutionId":"` + unit + `","name":"Unit","level":"mi","nsm":"001234567890"`
+	official := `{"position":"principal","name":"Kepala","effectiveFrom":"2028-02-29"`
+	for _, tc := range []struct {
+		subject, path, body, u string
+		status                 int
+	}{
+		{"console", "org/console/units", unitBody + `}`, "", 501},
+		{"console", "org/console/units", unitBody + `,"npsn":null}`, "", 422},
+		{"console", "org/console/units", unitBody + `,"timeZone":null}`, "", 422},
+		{"operator", "org/officials", official + `}`, unit, 501},
+		{"operator", "org/officials", official + `,"staffId":null}`, unit, 422},
+		{"operator", "org/officials", official + `,"identifier":null}`, unit, 422},
+		{"operator", "org/officials", official + `,"identifierEvidenceRef":null}`, unit, 422},
+	} {
+		if w := call(t, h, tc.subject, "POST", tc.path, tc.body, tc.u, ""); w.Code != tc.status {
+			t.Errorf("%s: %d, want %d: %s", tc.body, w.Code, tc.status, w.Body)
 		}
 	}
 }
