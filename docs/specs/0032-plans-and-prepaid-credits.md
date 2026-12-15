@@ -1,6 +1,6 @@
 # 0032. Plans and prepaid credits
 
-Status: Draft
+Status: Approved by Fariz, 2026-12-15
 Owner: Fariz
 Lane: 3
 Release: v0.2.0
@@ -82,8 +82,9 @@ is refused, and the property test proves the balance always equals the sum of it
   record nothing (`ErrInsufficientCredit` for a reservation, 422 `adjustment-exceeds-available` for an adjustment).
 - FR-009: When a module reserves credit for a service with a source, a source reference and a quantity of 1 to
   1.000.000, the system shall price the quantity at the current tariff, append a `reserve` entry for the requesting
-  unit and return the reservation; a second call with the same source and reference shall return the first
-  reservation without a new entry. If the quantity is below 1 or above 1.000.000, then the system shall refuse with
+  unit and return the reservation; a second call from the same unit with the same source and reference shall return
+  the first reservation without a new entry, while another unit of the foundation with that source and reference gets
+  its own reservation. If the quantity is below 1 or above 1.000.000, then the system shall refuse with
   `ErrInvalidQuantity` and record nothing.
 - FR-010: When a module consumes a reservation with the quantity used (0 to the reserved quantity) and an evidence
   reference (the provider's message or request id), the system shall append one `consume` entry priced at the
@@ -116,9 +117,10 @@ is refused, and the property test proves the balance always equals the sum of it
   require the bank reference and the arrival day and, in one transaction, record one funding record (FR-018a) and
   append one `topup` entry with source `console.topup` and the funding record's id as source reference.
 - FR-018a: Every top-up, verified request or direct, first inserts one `credit_funding` record holding the foundation,
-  bank reference, amount received and arrival day. The record is unique on (foundation, bank reference), so the same
-  bank reference never funds the same foundation twice on either path; the second writer gets 409
-  `bank-reference-used` and nothing is recorded.
+  bank reference, amount received and arrival day. Every top-up is paid into Cendekia's one receiving account, so its
+  bank reference identifies the transfer; the record is unique on the bank reference across all foundations, and the
+  same transfer never funds any foundation twice on either path; the second writer gets 409 `bank-reference-used` and
+  nothing is recorded.
 - FR-019: When console staff correct a balance, the system shall append one `adjustment` entry, positive or negative,
   with a reason of 10 to 500 characters.
 - FR-020: When the available balance falls below the foundation's alert threshold after an entry, the system shall
@@ -382,11 +384,13 @@ components:
         version: { type: integer, format: int32, minimum: 1 }
     CreateTopUpRequest:
       type: object
+      additionalProperties: false
       required: [amount]
       properties:
         amount: { type: integer, format: int64, minimum: 10000, maximum: 50000000 }
     VerifyTopUpRequest:
       type: object
+      additionalProperties: false
       required: [receivedAmount, bankReference, receivedOn]
       properties:
         receivedAmount: { type: integer, format: int64, minimum: 1, maximum: 1000000000 }
@@ -395,6 +399,7 @@ components:
         receivedOn: { type: string, format: date }
     CreateCreditAdjustment:
       type: object
+      additionalProperties: false
       required: [amount, reason]
       properties:
         amount:
@@ -456,19 +461,19 @@ components:
     CreditToppedUpV1:
       type: object
       additionalProperties: false
-      required: [foundationId, entryId, fundingId, amount, balanceAfter]
+      required: [foundation_id, entry_id, funding_id, amount, balance_after]
       properties:
-        foundationId: { type: string, format: uuid }
-        entryId: { type: string, format: uuid }
-        fundingId: { type: string, format: uuid }
+        foundation_id: { type: string, format: uuid }
+        entry_id: { type: string, format: uuid }
+        funding_id: { type: string, format: uuid }
         amount: { type: integer, format: int64, minimum: 1 }
-        balanceAfter: { type: integer, format: int64, minimum: 0 }
+        balance_after: { type: integer, format: int64, minimum: 0 }
     CreditLowV1:
       type: object
       additionalProperties: false
-      required: [foundationId, available, threshold]
+      required: [foundation_id, available, threshold]
       properties:
-        foundationId: { type: string, format: uuid }
+        foundation_id: { type: string, format: uuid }
         available: { type: integer, format: int64, minimum: 0 }
         threshold: { type: integer, format: int64, minimum: 0 }
 ```
@@ -587,20 +592,24 @@ outside the repository):
 - `credit_wallet` (id, foundation_id UNIQUE, balance, reserved, low_balance_alert, low_alerted bool, version;
   CHECK reserved ≥ 0 AND balance ≥ reserved); balance and reserved written only by the trigger (BR-002).
 - `credit_entry` (id, foundation_id, wallet_id, unit_id, kind, feature, tariff_id, quantity, amount, reservation_id,
-  source, source_ref, evidence_ref, reason, created_by, created_at; UNIQUE (wallet_id, kind, source, source_ref);
+  source, source_ref, evidence_ref, reason, created_by, created_at; UNIQUE NULLS NOT DISTINCT (wallet_id, kind, unit_id, source,
+  source_ref), so a reservation replays only within its unit;
   UNIQUE (reservation_id) WHERE kind IN ('consume', 'release'), one terminal entry per reservation); append-only;
   statement trigger `apply_credit_entries` owned by NOLOGIN `cendekia_wallet`. Column checks: `quantity >= 0`;
   `source ~ '^[a-z]+\.[a-z_]+$'`; `source_ref` and `evidence_ref` 1 to 100 characters; `reason` 10 to 500 characters.
   Kind-specific CHECK:
-  - `topup`: `amount > 0`, `unit_id`, `feature`, `reservation_id` null.
-  - `adjustment`: `amount <> 0`, `reason` not null, `unit_id`, `feature`, `reservation_id` null.
+  - `topup`: `amount > 0 AND unit_id IS NULL AND feature IS NULL AND reservation_id IS NULL`.
+  - `adjustment`: `amount <> 0 AND reason IS NOT NULL AND unit_id IS NULL AND feature IS NULL AND reservation_id IS
+    NULL`.
+    Funding entries name no unit: console top-ups and adjustments are foundation-wide, and FR-022 shows them to every
+    member who may read the foundation's credit.
   - `reserve`: `amount > 0`, `quantity >= 1`, `unit_id`, `feature`, `tariff_id` not null, `reservation_id` null.
   - `consume`: `amount >= 0`, `quantity` not null, `reservation_id`, `unit_id`, `evidence_ref` not null.
   - `release`: `amount = 0`, `reservation_id`, `unit_id`, `evidence_ref` not null.
     The trigger also refuses a `consume` whose quantity exceeds its reservation's and a terminal entry whose unit,
     feature or tariff differ from its reservation's.
 - `credit_funding` (id, foundation_id, bank_reference, received_amount bigint > 0, received_on date, topup_request_id
-  NULL, recorded_by, recorded_at; UNIQUE (foundation_id, bank_reference)); append-only; one per `topup` entry, whose
+  NULL, recorded_by, recorded_at; UNIQUE (bank_reference)); append-only; one per `topup` entry, whose
   `source_ref` is the funding id. Both funding paths insert here first (FR-018a).
 - `topup_request` (id, foundation_id, unit_id, reference UNIQUE, amount, status, requested_by, requested_at,
   decided_by, decided_at, funding_id UNIQUE NULL, reject_reason, version); a verified request names its funding
@@ -634,7 +643,7 @@ inside the same transaction from `low_alerted` and written to the outbox.
 | --- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | T1  | A school raises its own balance through the API or SQL               | BR-002, BR-003: app role cannot insert `topup`/`adjustment` nor update balances; RLS + grants test                                          |
 | T2  | Someone sends the school fake bank details to steal a top-up payment | No bank details in the app; instructions only through Cendekia's official channel; UX-003 copy                                              |
-| T3  | One transfer is credited twice (double click, two staff, two paths)  | Idempotency key; `credit_funding` unique on (foundation, bank reference) for both paths; request state machine with version                 |
+| T3  | One transfer is credited twice (double click, two staff, two paths)  | Idempotency key; `credit_funding` unique on bank reference across foundations and paths; request state machine with version                 |
 | T4  | Concurrent sends overspend the balance                               | Wallet row lock in the trigger and CHECK; NFR-002 concurrency test                                                                          |
 | T5  | A unit reads another foundation's balance or usage                   | RLS on `current_foundation()`; tenancy isolation test                                                                                       |
 | T6  | A consumer charges more than it reserved                             | `ErrOverConsume`; trigger refuses consume above its reservation                                                                             |
@@ -695,7 +704,9 @@ Covers: FR-009, FR-016, FR-018
 Given a reservation with source `notify.whatsapp` and reference R, when it is called again with R, then the same
 reservation returns and one entry exists; when two console staff verify one request at once, then one succeeds and
 the other gets 409 `topup-already-decided`; a second top-up with the same bank reference is 409 `bank-reference-used`,
-also when one is a verified request and the other a direct top-up recorded at the same time (one succeeds).
+also when one is a verified request and the other a direct top-up recorded at the same time (one succeeds), and when
+the second top-up is for another foundation; units A and B of one foundation reserving with the same source and
+reference each get their own reservation.
 
 ### AC-009: C2 validation: plans and tariffs
 
@@ -751,17 +762,17 @@ no entry, `unitId`, `sourceRef` or reservation of B returns, in the API and by d
 
 ## Stories
 
-| Story   | Title                                                                              | Delivers                                                   | Depends on                                  | Size |
-| ------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------- | ---- |
-| ST-75.1 | Docs: spec 0032 and its roadmap entry                                              | Spec                                                       | —                                           | S    |
-| ST-75.0 | Contract: billing tenant and console operations (501 stubs), generated clients     | Contract                                                   | ST-75.1                                     | S    |
-| ST-75.2 | Backend: billing schema, wallet trigger and credit consumption contract            | AC-004, AC-016 (SQL), AC-005–AC-007, AC-008 (reservations) | ST-75.0, ST-75.2a (#569)                    | L    |
-| ST-75.3 | Backend: plans and tariffs in the console, `Plans` contract                        | AC-009, AC-011 (plans, tariffs)                            | ST-75.2, 0002 ST-10.8                       | M    |
-| ST-75.4 | Backend: top-up requests, console verification, top-ups and adjustments            | AC-001, AC-002, AC-003, AC-008 (top-ups), AC-010, AC-011   | ST-75.2, 0002 ST-10.8, 0009 ST-08.1         | L    |
-| ST-75.5 | Backend: tenant credit reads (balance, entries, usage, tariffs, plan)              | AC-004, AC-012, AC-016                                     | ST-75.2                                     | M    |
-| ST-75.6 | Web: Settings > Langganan                                                          | AC-013                                                     | ST-75.0, 0006 ST-05.0 (#155), 0031 ST-73.12 | M    |
-| ST-75.7 | Web: Settings > Kredit layanan with top-up requests                                | AC-014                                                     | ST-75.0, 0031 ST-73.12                      | M    |
-| ST-75.8 | Console: plans, tariffs, top-up verification and adjustments (apps/frontend/admin) | AC-015                                                     | ST-75.0                                     | M    |
+| Story   | Title                                                                              | Delivers                                                   | Depends on                                           | Size |
+| ------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------- | ---- |
+| ST-75.1 | Docs: spec 0032 and its roadmap entry                                              | Spec                                                       | —                                                    | S    |
+| ST-75.0 | Contract: billing tenant and console operations (501 stubs), generated clients     | Contract                                                   | ST-75.1                                              | S    |
+| ST-75.2 | Backend: billing schema, wallet trigger and credit consumption contract            | AC-004, AC-016 (SQL), AC-005–AC-007, AC-008 (reservations) | ST-75.0, ST-75.2a (#569)                             | L    |
+| ST-75.3 | Backend: plans and tariffs in the console, `Plans` contract                        | AC-009, AC-011 (plans, tariffs)                            | ST-75.2, 0002 ST-10.8                                | M    |
+| ST-75.4 | Backend: top-up requests, console verification, top-ups and adjustments            | AC-001, AC-002, AC-003, AC-008 (top-ups), AC-010, AC-011   | ST-75.2, 0002 ST-10.8, 0009 ST-08.1                  | L    |
+| ST-75.5 | Backend: tenant credit reads (balance, entries, usage, tariffs, plan)              | AC-004, AC-012, AC-016                                     | ST-75.2                                              | M    |
+| ST-75.6 | Web: Settings > Langganan                                                          | AC-013                                                     | ST-75.0, ST-75.5, 0006 ST-05.0 (#155), 0031 ST-73.12 | M    |
+| ST-75.7 | Web: Settings > Kredit layanan with top-up requests                                | AC-014                                                     | ST-75.0, ST-75.4, ST-75.5, 0031 ST-73.12             | M    |
+| ST-75.8 | Console: plans, tariffs, top-up verification and adjustments (apps/frontend/admin) | AC-015                                                     | ST-75.0, ST-75.3, ST-75.4                            | M    |
 
 ## Rollout
 
@@ -788,3 +799,6 @@ no entry, `unitId`, `sourceRef` or reservation of B returns, in the API and by d
 - 2026-12-15: review fixes: quantity ranges and replayable settlements (FR-009–FR-011a), entries limited to readable
   units (FR-022, AC-016), plan ids in paths with `lookupPlan`, shared funding record (FR-018a), request and event
   schemas, 0006 dependency stated, credit entry checks inlined.
+- 2026-12-15: approved by Fariz. Second review fixes: reservation replay scoped to the unit, bank reference unique
+  across foundations, funding entries name no unit, closed request schemas, snake_case event payloads, UI stories
+  depend on their backend stories.
