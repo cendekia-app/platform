@@ -47,6 +47,7 @@ const overrides: Partial<Record<string, OverrideOutput>> = {
   org: contractValidation,
   document: contractValidation,
   people: { zod: { ...contractValidation.zod, generateXor: true } },
+  roster: contractValidation,
 };
 
 export default defineConfig(

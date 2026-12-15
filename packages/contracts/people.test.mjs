@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { CreateStaffAssignmentBody, LinkGuardianBody } from "./src/gen/people.ts";
+import {
+  CreateStaffAssignmentBody,
+  CreateStudentBody,
+  LinkGuardianBody,
+  UpdateGuardianLinkBody,
+} from "./src/gen/people.ts";
 
 // Synthetic values only.
 const id = "0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69";
@@ -24,4 +29,27 @@ test("guardian link accepts exactly one selector", () => {
   assert.equal(LinkGuardianBody.safeParse({ ...rest, matchToken }).success, true);
   assert.equal(LinkGuardianBody.safeParse({ ...rest, guardianId: id, matchToken }).success, false);
   assert.equal(LinkGuardianBody.safeParse(rest).success, false);
+});
+
+test("a transfer admission needs a nonblank origin school", () => {
+  const student = { fullName: "Siswa Contoh", gender: "female", birthDate: "2015-03-02" };
+  const accepts = (admission) => CreateStudentBody.safeParse({ ...student, admission }).success;
+  assert.equal(accepts({ kind: "new" }), true);
+  assert.equal(accepts({ kind: "transfer_in", originSchoolName: "SD Contoh" }), true);
+  assert.equal(accepts({ kind: "transfer_in" }), false);
+  assert.equal(accepts({ kind: "transfer_in", originSchoolName: "" }), false);
+  assert.equal(accepts({ kind: "transfer_in", originSchoolName: "   " }), false);
+});
+
+const acceptsLinkEdit = (body) => UpdateGuardianLinkBody.safeParse(body).success;
+
+test("a guardian link edit grants or revokes authority, not both", () => {
+  const authority = { basis: "parental_authority", evidenceRef: id, validFrom: "2027-07-12" };
+  const accepts = acceptsLinkEdit;
+  assert.equal(accepts({ authority }), true);
+  assert.equal(accepts({ revokeAuthority: true }), true);
+  assert.equal(accepts({ relationship: "father" }), true);
+  assert.equal(accepts({ authority, relationship: "father" }), true);
+  assert.equal(accepts({ authority, revokeAuthority: true }), false);
+  assert.equal(accepts({}), false);
 });

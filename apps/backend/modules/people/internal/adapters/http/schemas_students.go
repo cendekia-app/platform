@@ -1,6 +1,7 @@
 package http
 
 import (
+	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -56,9 +57,23 @@ type Admission struct {
 
 func (Admission) SchemaDescription() string { return "How the student joined the unit." }
 
-// Resolve mirrors the conditional requirement the schema cannot express.
+// TransformSchema publishes the conditional requirement as one closed branch
+// per kind: a transfer names a nonblank origin school.
+func (*Admission) TransformSchema(_ huma.Registry, s *huma.Schema) *huma.Schema {
+	fresh := without(s)
+	fresh.Properties["kind"] = &huma.Schema{Type: huma.TypeString, Enum: []any{"new"}}
+	fresh.Required = []string{"kind"}
+	transfer := without(s)
+	transfer.Properties["kind"] = &huma.Schema{Type: huma.TypeString, Enum: []any{"transfer_in"}}
+	transfer.Properties["originSchoolName"] = &huma.Schema{Type: huma.TypeString, MinLength: new(1), MaxLength: new(200), Pattern: `\S`}
+	transfer.Required = []string{"kind", "originSchoolName"}
+	s.OneOf = []*huma.Schema{fresh, transfer}
+	return s
+}
+
+// Resolve mirrors the conditional requirement for the request decoder.
 func (a *Admission) Resolve(_ huma.Context, path *huma.PathBuffer) []error {
-	if a.Kind == "transfer_in" && (a.OriginSchoolName.Value == nil || *a.OriginSchoolName.Value == "") {
+	if a.Kind == "transfer_in" && (a.OriginSchoolName.Value == nil || strings.TrimSpace(*a.OriginSchoolName.Value) == "") {
 		return []error{&huma.ErrorDetail{Location: path.With("originSchoolName"), Message: "Isi nama sekolah asal"}}
 	}
 	return nil

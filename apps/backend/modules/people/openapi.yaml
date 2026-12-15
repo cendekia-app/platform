@@ -20,6 +20,34 @@ components:
     Admission:
       additionalProperties: false
       description: How the student joined the unit.
+      oneOf:
+        - additionalProperties: false
+          properties:
+            kind:
+              enum:
+                - new
+              type: string
+            originNpsn: {}
+            originSchoolName: {}
+          required:
+            - kind
+          type: object
+        - additionalProperties: false
+          properties:
+            kind:
+              enum:
+                - transfer_in
+              type: string
+            originNpsn: {}
+            originSchoolName:
+              maxLength: 200
+              minLength: 1
+              pattern: \S
+              type: string
+          required:
+            - kind
+            - originSchoolName
+          type: object
       properties:
         kind:
           enum:
@@ -1473,14 +1501,28 @@ components:
       additionalProperties: false
       description: Changes to a link. Authority and its revocation are mutually exclusive.
       minProperties: 1
-      not:
-        properties:
-          authority: {}
-          revokeAuthority: {}
-        required:
-          - authority
-          - revokeAuthority
-        type: object
+      oneOf:
+        - additionalProperties: false
+          properties:
+            authority: {}
+            isPrimary: {}
+            relationship: {}
+          required:
+            - authority
+          type: object
+        - additionalProperties: false
+          properties:
+            isPrimary: {}
+            relationship: {}
+            revokeAuthority: {}
+          required:
+            - revokeAuthority
+          type: object
+        - additionalProperties: false
+          properties:
+            isPrimary: {}
+            relationship: {}
+          type: object
       properties:
         authority:
           additionalProperties: false
@@ -1680,6 +1722,39 @@ components:
             - string
             - "null"
       type: object
+    VersionConflictProblem:
+      additionalProperties: false
+      description: An RFC 9457 version-conflict problem with the version now saved.
+      properties:
+        currentVersion:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+        detail:
+          maxLength: 2000
+          pattern: ^[^\x00-\x08\x0e-\x1f]*$
+          type: string
+        status:
+          format: int32
+          maximum: 412
+          minimum: 412
+          type: integer
+        title:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        type:
+          enum:
+            - https://cendekia.app/problems/version-conflict
+          maxLength: 200
+          type: string
+      required:
+        - type
+        - title
+        - status
+        - currentVersion
+      type: object
     WithdrawRequest:
       additionalProperties: false
       description: Withdrawal date and reason.
@@ -1795,8 +1870,8 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: "#/components/schemas/ProblemDetails"
-          description: Precondition Failed
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
         "422":
           content:
             application/problem+json:
@@ -1920,8 +1995,8 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: "#/components/schemas/ProblemDetails"
-          description: Precondition Failed
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
         "422":
           content:
             application/problem+json:
@@ -2114,6 +2189,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/Guardian"
           description: Created
+          headers:
+            Idempotent-Replayed:
+              description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
+              schema:
+                enum:
+                  - true
+                type: boolean
         "400":
           content:
             application/problem+json:
@@ -2449,8 +2531,8 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: "#/components/schemas/ProblemDetails"
-          description: Precondition Failed
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
         "422":
           content:
             application/problem+json:
@@ -2541,6 +2623,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/PINState"
           description: OK
+          headers:
+            Idempotent-Replayed:
+              description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
+              schema:
+                enum:
+                  - true
+                type: boolean
         "400":
           content:
             application/problem+json:
@@ -2655,6 +2744,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/PINState"
           description: OK
+          headers:
+            Idempotent-Replayed:
+              description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
+              schema:
+                enum:
+                  - true
+                type: boolean
         "400":
           content:
             application/problem+json:
@@ -2976,6 +3072,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/Student"
           description: Created
+          headers:
+            Idempotent-Replayed:
+              description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
+              schema:
+                enum:
+                  - true
+                type: boolean
         "400":
           content:
             application/problem+json:
@@ -3123,8 +3226,8 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: "#/components/schemas/ProblemDetails"
-          description: Precondition Failed
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
         "422":
           content:
             application/problem+json:
@@ -3343,6 +3446,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/Staff"
           description: Created
+          headers:
+            Idempotent-Replayed:
+              description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
+              schema:
+                enum:
+                  - true
+                type: boolean
         "400":
           content:
             application/problem+json:
@@ -3448,6 +3558,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/StaffAssignment"
           description: Created
+          headers:
+            Idempotent-Replayed:
+              description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
+              schema:
+                enum:
+                  - true
+                type: boolean
         "400":
           content:
             application/problem+json:
@@ -3595,8 +3712,8 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: "#/components/schemas/ProblemDetails"
-          description: Precondition Failed
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
         "422":
           content:
             application/problem+json:
@@ -3720,8 +3837,8 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: "#/components/schemas/ProblemDetails"
-          description: Precondition Failed
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
         "422":
           content:
             application/problem+json:
@@ -4033,8 +4150,8 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: "#/components/schemas/ProblemDetails"
-          description: Precondition Failed
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
         "422":
           content:
             application/problem+json:
@@ -4240,6 +4357,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/Student"
           description: Created
+          headers:
+            Idempotent-Replayed:
+              description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
+              schema:
+                enum:
+                  - true
+                type: boolean
         "400":
           content:
             application/problem+json:
@@ -4479,8 +4603,8 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: "#/components/schemas/ProblemDetails"
-          description: Precondition Failed
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
         "422":
           content:
             application/problem+json:
@@ -4604,8 +4728,8 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: "#/components/schemas/ProblemDetails"
-          description: Precondition Failed
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
         "422":
           content:
             application/problem+json:
@@ -4814,6 +4938,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/GuardianLink"
           description: Created
+          headers:
+            Idempotent-Replayed:
+              description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
+              schema:
+                enum:
+                  - true
+                type: boolean
         "400":
           content:
             application/problem+json:
@@ -5052,8 +5183,8 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: "#/components/schemas/ProblemDetails"
-          description: Precondition Failed
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
         "422":
           content:
             application/problem+json:
@@ -5288,8 +5419,8 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: "#/components/schemas/ProblemDetails"
-          description: Precondition Failed
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
         "422":
           content:
             application/problem+json:
@@ -5413,8 +5544,8 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: "#/components/schemas/ProblemDetails"
-          description: Precondition Failed
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
         "422":
           content:
             application/problem+json:
