@@ -1,7 +1,7 @@
 package http
 
 import (
-	"strings"
+	"regexp"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -57,6 +57,16 @@ type Admission struct {
 
 func (Admission) SchemaDescription() string { return "How the student joined the unit." }
 
+// schoolNamePattern accepts a name with no control character and at least one
+// character that is not Unicode white space (the set strings.TrimSpace
+// removes, U+0085 and U+3000 included). The ASCII and Latin-1 code points use
+// \xHH escapes and the rest are literal characters, so Go and ECMAScript read
+// the pattern the same way.
+const schoolNamePattern = `^[^\x00-\x1f\x7f]*[^\x00-\x20\x7f\x85\xa0` +
+	"\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000" + `][^\x00-\x1f\x7f]*$`
+
+var schoolName = regexp.MustCompile(schoolNamePattern)
+
 // TransformSchema publishes the conditional requirement as one closed branch
 // per kind: a transfer names a nonblank origin school.
 func (*Admission) TransformSchema(_ huma.Registry, s *huma.Schema) *huma.Schema {
@@ -65,7 +75,7 @@ func (*Admission) TransformSchema(_ huma.Registry, s *huma.Schema) *huma.Schema 
 	fresh.Required = []string{"kind"}
 	transfer := without(s)
 	transfer.Properties["kind"] = &huma.Schema{Type: huma.TypeString, Enum: []any{"transfer_in"}}
-	transfer.Properties["originSchoolName"] = &huma.Schema{Type: huma.TypeString, MinLength: new(1), MaxLength: new(200), Pattern: `\S`}
+	transfer.Properties["originSchoolName"] = &huma.Schema{Type: huma.TypeString, MinLength: new(1), MaxLength: new(200), Pattern: schoolNamePattern}
 	transfer.Required = []string{"kind", "originSchoolName"}
 	s.OneOf = []*huma.Schema{fresh, transfer}
 	return s
@@ -73,24 +83,24 @@ func (*Admission) TransformSchema(_ huma.Registry, s *huma.Schema) *huma.Schema 
 
 // Resolve mirrors the conditional requirement for the request decoder.
 func (a *Admission) Resolve(_ huma.Context, path *huma.PathBuffer) []error {
-	if a.Kind == "transfer_in" && (a.OriginSchoolName.Value == nil || strings.TrimSpace(*a.OriginSchoolName.Value) == "") {
+	if a.Kind == "transfer_in" && (a.OriginSchoolName.Value == nil || !schoolName.MatchString(*a.OriginSchoolName.Value)) {
 		return []error{&huma.ErrorDetail{Location: path.With("originSchoolName"), Message: "Isi nama sekolah asal"}}
 	}
 	return nil
 }
 
 type CreateStudentRequest struct {
-	FullName                     string                 `json:"fullName" minLength:"1" maxLength:"150" pattern:"^[^\\x00-\\x1f\\x7f]+$"`
-	Gender                       Gender                 `json:"gender"`
-	BirthDate                    value.Date             `json:"birthDate" format:"date" maxLength:"10"`
-	BirthPlace                   patchValue[string]     `json:"birthPlace,omitzero" maxLength:"100" pattern:"^[^\\x00-\\x1f\\x7f]*$"`
-	NIS                          patchValue[string]     `json:"nis,omitzero" minLength:"1" maxLength:"20" pattern:"^[0-9A-Za-z./-]+$"`
-	NISN                         patchValue[string]     `json:"nisn,omitzero" maxLength:"10" pattern:"^[0-9]{10}$"`
-	NIK                          patchValue[string]     `json:"nik,omitzero" maxLength:"16" pattern:"^[0-9]{16}$"`
-	IdentityChecks               []StudentIdentityCheck `json:"identityChecks,omitempty" maxItems:"3"`
-	Address                      patchValue[string]     `json:"address,omitzero" maxLength:"500" pattern:"^[^\\x00-\\x08\\x0b-\\x1f\\x7f]*$"`
-	Admission                    Admission              `json:"admission"`
-	AcknowledgePossibleDuplicate bool                   `json:"acknowledgePossibleDuplicate,omitempty" default:"false"`
+	FullName                     string                             `json:"fullName" minLength:"1" maxLength:"150" pattern:"^[^\\x00-\\x1f\\x7f]+$"`
+	Gender                       Gender                             `json:"gender"`
+	BirthDate                    value.Date                         `json:"birthDate" format:"date" maxLength:"10"`
+	BirthPlace                   patchValue[string]                 `json:"birthPlace,omitzero" maxLength:"100" pattern:"^[^\\x00-\\x1f\\x7f]*$"`
+	NIS                          patchValue[string]                 `json:"nis,omitzero" minLength:"1" maxLength:"20" pattern:"^[0-9A-Za-z./-]+$"`
+	NISN                         patchValue[string]                 `json:"nisn,omitzero" maxLength:"10" pattern:"^[0-9]{10}$"`
+	NIK                          patchValue[string]                 `json:"nik,omitzero" maxLength:"16" pattern:"^[0-9]{16}$"`
+	IdentityChecks               patchValue[[]StudentIdentityCheck] `json:"identityChecks,omitzero" maxItems:"3"`
+	Address                      patchValue[string]                 `json:"address,omitzero" maxLength:"500" pattern:"^[^\\x00-\\x08\\x0b-\\x1f\\x7f]*$"`
+	Admission                    Admission                          `json:"admission"`
+	AcknowledgePossibleDuplicate patchValue[bool]                   `json:"acknowledgePossibleDuplicate,omitzero" doc:"Create the record although it may duplicate an existing one. Omitted means false."`
 }
 
 func (CreateStudentRequest) SchemaDescription() string {
@@ -263,14 +273,15 @@ func (ReinstateRequest) SchemaDescription() string {
 	return "Why the principal reverses the last status change."
 }
 
-type IncomingTransfer struct {
+// IncomingTransferSummary is a transfer offer as the list shows it, without
+// the student's birth date.
+type IncomingTransferSummary struct {
 	ID                value.ID   `json:"id" format:"uuid" maxLength:"36"`
 	SourceUnitID      value.ID   `json:"sourceUnitId" format:"uuid" maxLength:"36"`
 	Status            string     `json:"status" enum:"pending,accepted,declined,expired,cancelled"`
 	EffectiveOn       value.Date `json:"effectiveOn" format:"date" maxLength:"10"`
 	StudentName       *string    `json:"studentName,omitempty" maxLength:"150" pattern:"^[^\\x00-\\x1f\\x7f]*$" nullable:"false" doc:"Present while pending."`
 	StudentNISN       *string    `json:"studentNisn,omitempty" maxLength:"10" pattern:"^[0-9]{10}$" nullable:"false"`
-	StudentBirthDate  *string    `json:"studentBirthDate,omitempty" format:"date" maxLength:"10" nullable:"false" doc:"getIncomingTransfer only."`
 	GuardianCount     *int32     `json:"guardianCount,omitempty" format:"int32" minimum:"0" maximum:"20" nullable:"false"`
 	AcceptedStudentID *value.ID  `json:"acceptedStudentId,omitempty" format:"uuid" maxLength:"36" nullable:"false"`
 	ExpiresAt         time.Time  `json:"expiresAt" format:"date-time"`
@@ -278,13 +289,23 @@ type IncomingTransfer struct {
 	Version           int32      `json:"version" format:"int32" minimum:"1" maximum:"2147483647"`
 }
 
+func (IncomingTransferSummary) SchemaDescription() string {
+	return "A transfer offer in the list. Open the offer to see the student's birth date."
+}
+
+// IncomingTransfer is one offer with the full snapshot.
+type IncomingTransfer struct {
+	IncomingTransferSummary
+	StudentBirthDate *string `json:"studentBirthDate,omitempty" format:"date" maxLength:"10" nullable:"false" doc:"Present while pending."`
+}
+
 func (IncomingTransfer) SchemaDescription() string {
 	return "A transfer offer from another unit of the foundation. The snapshot is deleted once decided."
 }
 
 type IncomingTransferPage struct {
-	Items      []IncomingTransfer `json:"items" maxItems:"200"`
-	NextCursor *string            `json:"nextCursor,omitempty" maxLength:"200" nullable:"false" pattern:"^[^\\x00-\\x1f]*$"`
+	Items      []IncomingTransferSummary `json:"items" maxItems:"200"`
+	NextCursor *string                   `json:"nextCursor,omitempty" maxLength:"200" nullable:"false" pattern:"^[^\\x00-\\x1f]*$"`
 }
 
 func (IncomingTransferPage) SchemaDescription() string { return "Transfer offers, newest first." }

@@ -42,7 +42,7 @@ components:
             originSchoolName:
               maxLength: 200
               minLength: 1
-              pattern: \S
+              pattern: "^[^\\x00-\\x1f\\x7f]*[^\\x00-\\x20\\x7f\\x85\\xa0  - \u2028\u2029  　][^\\x00-\\x1f\\x7f]*$"
               type: string
           required:
             - kind
@@ -71,7 +71,7 @@ components:
       description: A guardian of the foundation and their first link in this unit.
       properties:
         acknowledgePossibleDuplicate:
-          default: false
+          description: Create the record although it may duplicate an existing one. Omitted means false.
           type: boolean
         email:
           format: email
@@ -198,7 +198,7 @@ components:
       description: A new active student. NIS is numbered by the unit when omitted and auto-numbering is on.
       properties:
         acknowledgePossibleDuplicate:
-          default: false
+          description: Create the record although it may duplicate an existing one. Omitted means false.
           type: boolean
         address:
           maxLength: 500
@@ -629,7 +629,7 @@ components:
             - cancelled
           type: string
         studentBirthDate:
-          description: getIncomingTransfer only.
+          description: Present while pending.
           format: date
           maxLength: 10
           type: string
@@ -662,7 +662,7 @@ components:
       properties:
         items:
           items:
-            $ref: "#/components/schemas/IncomingTransfer"
+            $ref: "#/components/schemas/IncomingTransferSummary"
           maxItems: 200
           type: array
         nextCursor:
@@ -671,6 +671,68 @@ components:
           type: string
       required:
         - items
+      type: object
+    IncomingTransferSummary:
+      additionalProperties: false
+      description: A transfer offer in the list. Open the offer to see the student's birth date.
+      properties:
+        acceptedStudentId:
+          format: uuid
+          maxLength: 36
+          type: string
+        createdAt:
+          format: date-time
+          type: string
+        effectiveOn:
+          format: date
+          maxLength: 10
+          type: string
+        expiresAt:
+          format: date-time
+          type: string
+        guardianCount:
+          format: int32
+          maximum: 20
+          minimum: 0
+          type: integer
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        sourceUnitId:
+          format: uuid
+          maxLength: 36
+          type: string
+        status:
+          enum:
+            - pending
+            - accepted
+            - declined
+            - expired
+            - cancelled
+          type: string
+        studentName:
+          description: Present while pending.
+          maxLength: 150
+          pattern: ^[^\x00-\x1f\x7f]*$
+          type: string
+        studentNisn:
+          maxLength: 10
+          pattern: ^[0-9]{10}$
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - sourceUnitId
+        - status
+        - effectiveOn
+        - expiresAt
+        - createdAt
+        - version
       type: object
     LinkGuardianRequest:
       additionalProperties: false
@@ -4399,7 +4461,17 @@ paths:
             application/problem+json:
               schema:
                 oneOf:
-                  - $ref: "#/components/schemas/ProblemDetails"
+                  - allOf:
+                      - $ref: "#/components/schemas/ProblemDetails"
+                      - not:
+                          properties:
+                            type:
+                              enum:
+                                - https://cendekia.app/problems/possible-duplicate
+                              type: string
+                          required:
+                            - type
+                          type: object
                   - $ref: "#/components/schemas/PossibleDuplicateProblem"
           description: "The request is invalid, or a business rule refused it: possible-duplicate (PossibleDuplicateProblem, with candidateIds) or student-quota-exceeded (ProblemDetails)."
         "429":
