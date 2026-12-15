@@ -1,6 +1,6 @@
 import { m } from "@cendekia/i18n/messages";
 import { MagnifyingGlassIcon, XMarkIcon } from "@heroicons/react/20/solid";
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, useId, useRef } from "react";
 
 import { cn } from "../lib/utils";
 import { Input } from "./input";
@@ -28,6 +28,7 @@ export function Toolbar({
   inset?: boolean;
   className?: string;
 }) {
+  const searchId = useId();
   const searchInput = useRef<HTMLInputElement>(null);
   // The tools that narrow the list sit on the right, every control 36 px. Below @lg the search box fills a row of its
   // own; filters and actions wrap to keep the card within its available width.
@@ -36,33 +37,44 @@ export function Toolbar({
       <div className="flex flex-col gap-2 @3xl:flex-row @3xl:flex-wrap @3xl:items-center">
         <div className="order-1 flex min-w-0 flex-wrap items-center gap-2 @3xl:order-none @3xl:ml-auto @3xl:justify-end">
           {onSearch && (
-            <div className="relative min-w-0 basis-full @lg:flex-1 @lg:basis-48 @3xl:w-64 @3xl:flex-none @3xl:basis-auto">
-              <MagnifyingGlassIcon
-                aria-hidden
-                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint-foreground"
-              />
-              <Input
-                ref={searchInput}
-                aria-label={placeholder}
-                placeholder={placeholder}
-                value={search ?? ""}
-                onChange={(e) => onSearch(e.target.value)}
-                className="pr-9 pl-9"
-              />
-              {search ? (
-                <button
-                  type="button"
-                  aria-label={m.toolbar_search_clear()}
-                  onClick={(event) => {
-                    onSearch("");
-                    // Keyboard/AT activation removes this focused button. Do not reopen touch input.
-                    if (event.detail === 0) searchInput.current?.focus({ preventScroll: true });
-                  }}
-                  className="absolute top-1/2 right-2.5 -translate-y-1/2 text-faint-foreground hover:text-foreground [&_svg]:size-4"
-                >
-                  <XMarkIcon />
-                </button>
-              ) : null}
+            <div className="min-w-0 basis-full @lg:flex-1 @lg:basis-48 @3xl:w-64 @3xl:flex-none @3xl:basis-auto">
+              <label
+                htmlFor={searchId}
+                className="sr-only text-sm font-medium wrap-anywhere text-foreground @max-xs:not-sr-only @max-xs:mb-1.5 @max-xs:block"
+              >
+                {placeholder}
+              </label>
+              <div className="relative">
+                <MagnifyingGlassIcon
+                  aria-hidden
+                  className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-faint-foreground @max-xs:hidden"
+                />
+                <Input
+                  id={searchId}
+                  ref={searchInput}
+                  placeholder={placeholder}
+                  value={search ?? ""}
+                  onChange={(e) => onSearch(e.target.value)}
+                  className={cn(
+                    "ps-9 pe-9 @max-xs:ps-3 @max-xs:placeholder:text-transparent",
+                    !search && "@max-xs:pe-3",
+                  )}
+                />
+                {search ? (
+                  <button
+                    type="button"
+                    aria-label={m.toolbar_search_clear()}
+                    onClick={(event) => {
+                      onSearch("");
+                      // Keyboard/AT activation removes this focused button. Do not reopen touch input.
+                      if (event.detail === 0) searchInput.current?.focus({ preventScroll: true });
+                    }}
+                    className="absolute end-2.5 top-1/2 -translate-y-1/2 text-faint-foreground hover:text-foreground [&_svg]:size-4"
+                  >
+                    <XMarkIcon />
+                  </button>
+                ) : null}
+              </div>
             </div>
           )}
           {filters && (
