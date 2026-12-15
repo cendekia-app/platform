@@ -27,8 +27,7 @@ var implicitAuth = map[string]bool{"auth.me.read": true, "auth.invitation.inspec
 // allowAccess does.
 func allowAuth(ctx huma.Context, p string) bool { return implicitAuth[p] || allowAccess(ctx, p) }
 
-// authCalls is one valid request for every auth operation of spec 0003
-// registered so far.
+// authCalls is one valid request for every auth operation of spec 0003.
 var authCalls = []accessCall{
 	{op: "getMyAccount", method: http.MethodGet, path: "me", permission: "auth.me.read"},
 	{op: "inspectInvitation", method: http.MethodPost, path: "invitations/inspect", body: `{"token":"` + testToken + `"}`, permission: "auth.invitation.inspect"},
@@ -40,6 +39,20 @@ var authCalls = []accessCall{
 	},
 	{op: "resendInvitation", method: http.MethodPost, path: "invitations/" + testInvitation + "/resend", unit: testUnit, headers: idem, permission: "auth.invitation.resend"},
 	{op: "revokeInvitation", method: http.MethodPost, path: "invitations/" + testInvitation + "/revoke", unit: testUnit, permission: "auth.invitation.revoke"},
+	{op: "listAccounts", method: http.MethodGet, path: "accounts?status=deactivated&limit=20", unit: testUnit, permission: "auth.account.read"},
+	{op: "getAccount", method: http.MethodGet, path: "accounts/" + testAccount, unit: testUnit, permission: "auth.account.read"},
+	{op: "deactivateAccount", method: http.MethodPost, path: "accounts/" + testAccount + "/deactivate", unit: testUnit, permission: "auth.account.deactivate"},
+	{op: "reactivateAccount", method: http.MethodPost, path: "accounts/" + testAccount + "/reactivate", unit: testUnit, permission: "auth.account.reactivate"},
+	{
+		op: "resetAccountSignIn", method: http.MethodPost, path: "accounts/" + testAccount + "/reset-sign-in", unit: testUnit, permission: "auth.account.reset",
+		body: `{"newEmail":"guru.baru@example.test"}`, headers: idem,
+	},
+	{op: "listBoardInvitations", method: http.MethodGet, path: "console/board-invitations?foundationId=" + testFoundation + "&status=pending", permission: "auth.board_invitation.read"},
+	{
+		op: "createBoardInvitation", method: http.MethodPost, path: "console/board-invitations", permission: "auth.board_invitation.create",
+		body: `{"foundationId":"` + testFoundation + `","email":"pengurus@example.test"}`, headers: idem,
+	},
+	{op: "revokeBoardInvitation", method: http.MethodPost, path: "console/board-invitations/" + testInvitation + "/revoke", permission: "auth.board_invitation.revoke"},
 }
 
 func init() {
@@ -64,7 +77,7 @@ func TestAuthContractsReturn501Problem(t *testing.T) {
 				asked = append(asked, p)
 				return allowAuth(ctx, p)
 			})
-			w := c.do(t, h, "treasurer")
+			w := c.do(t, h, subjectFor(c))
 			var problem app.ProblemDetails
 			if w.Code != http.StatusNotImplemented ||
 				!strings.HasPrefix(w.Header().Get("Content-Type"), "application/problem+json") ||
@@ -144,11 +157,14 @@ func TestAuthValidation(t *testing.T) {
 		{"unknown field", invite(`{"staffId":"` + testStaff + `","email":"guru@example.test","roles":["teller"],"admin":true}`), http.StatusUnprocessableEntity},
 		{"missing unit header", accessCall{module: auth.Name, method: http.MethodGet, path: "invitations"}, http.StatusBadRequest},
 		{"unknown status filter", accessCall{module: auth.Name, method: http.MethodGet, path: "invitations?status=deleted", unit: testUnit}, http.StatusUnprocessableEntity},
+		{"reset without idempotency key", accessCall{module: auth.Name, method: http.MethodPost, path: "accounts/" + testAccount + "/reset-sign-in", unit: testUnit, body: `{}`}, http.StatusUnprocessableEntity},
+		{"board invitations need a foundation", accessCall{module: auth.Name, method: http.MethodGet, path: "console/board-invitations"}, http.StatusUnprocessableEntity},
+		{"unknown account status", accessCall{module: auth.Name, method: http.MethodGet, path: "accounts?status=deleted", unit: testUnit}, http.StatusUnprocessableEntity},
 		{"invalid invitation id", accessCall{module: auth.Name, method: http.MethodPost, path: "invitations/not-a-uuid/revoke", unit: testUnit}, http.StatusUnprocessableEntity},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			if w := tc.call.do(t, h, "treasurer"); w.Code != tc.want {
+			if w := tc.call.do(t, h, subjectFor(tc.call)); w.Code != tc.want {
 				t.Fatalf("got %d, want %d: %s", w.Code, tc.want, w.Body.String())
 			}
 		})
