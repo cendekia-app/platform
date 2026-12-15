@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { Avatar } from "./avatar";
+import { Avatar, OrgAvatar } from "./avatar";
 
 describe("Avatar", () => {
   it("reads the full name to screen readers in place of the initials", () => {
@@ -39,5 +39,13 @@ describe("Avatar", () => {
       </button>,
     );
     expect(screen.getByRole("button", { name: "Sri Wahyuni" })).toBeInTheDocument();
+  });
+});
+
+describe("OrgAvatar", () => {
+  it("is decorative, since the name is written beside it", () => {
+    const { container } = render(<OrgAvatar name="SD Bina Bangsa" />);
+    expect(container.firstElementChild).toHaveAttribute("aria-hidden", "true");
+    expect(container.textContent).toBe("");
   });
 });
