@@ -4,12 +4,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/db"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
@@ -41,8 +44,62 @@ func nextCalendarDay(_ context.Context, lockedThrough value.Date) (value.Date, e
 	return lockedThrough.AddDays(1), nil
 }
 
-// setLockTimeout is FR-013's wait before ErrBusy.
-const setLockTimeout = `SET LOCAL lock_timeout = '5s'`
+// lockBudget is FR-013's limit: one call waits at most this long for all of its
+// locks together, then returns ErrBusy.
+const lockBudget = 5 * time.Second
+
+// locks spends one lockBudget across every lock wait of a call: before each
+// wait, lock_timeout is set to what is left. It measures elapsed time, not
+// business time, so it reads the monotonic clock and not the Book's value.Clock.
+type locks struct {
+	deadline time.Time
+	prior    string
+}
+
+// startLocks remembers the caller's lock_timeout and gives the first wait the
+// whole budget.
+func startLocks(ctx context.Context, tx pgx.Tx) (*locks, error) {
+	l := &locks{deadline: time.Now().Add(lockBudget)}
+	err := tx.QueryRow(ctx, `SELECT current_setting('lock_timeout'), set_config('lock_timeout', $1, true)`,
+		strconv.FormatInt(lockBudget.Milliseconds(), 10)+"ms").Scan(&l.prior, new(string))
+	if err != nil {
+		return nil, mapErr("lock budget", err)
+	}
+	return l, nil
+}
+
+// next gives the coming lock wait only the time left in the budget.
+func (l *locks) next(ctx context.Context, tx pgx.Tx) error {
+	left := time.Until(l.deadline).Milliseconds()
+	if left <= 0 {
+		return ErrBusy
+	}
+	if _, err := tx.Exec(ctx, `SELECT set_config('lock_timeout', $1, true)`, strconv.FormatInt(left, 10)+"ms"); err != nil {
+		return mapErr("lock budget", err)
+	}
+	return nil
+}
+
+// done restores the caller's lock_timeout for the rest of its transaction and
+// returns err, or the restore's own error when err is nil. After a failed
+// statement the transaction is aborted and the restore fails too; err wins.
+func (l *locks) done(ctx context.Context, tx pgx.Tx, err error) error {
+	if _, rerr := tx.Exec(ctx, `SELECT set_config('lock_timeout', $1, true)`, l.prior); err == nil && rerr != nil {
+		return mapErr("lock budget", rerr)
+	}
+	return err
+}
+
+// unitOf returns the unit the caller's scope acts on. Reads bind it as a
+// parameter because a read-only scope leaves tenancy.current_unit() NULL;
+// row-level security still applies.
+func unitOf(ctx context.Context) (value.ID, error) {
+	s, ok := tenancy.From(ctx)
+	if !ok {
+		return value.ID{}, fmt.Errorf("ledger: %w", db.ErrNoUnit)
+	}
+	return s.Unit, nil
+}
 
 // EnsureAccount opens or finds the account for s inside the caller's scoped transaction (FR-018, FR-019).
 func (b *Book) EnsureAccount(ctx context.Context, tx pgx.Tx, s AccountSpec) (AccountID, error) {
@@ -73,9 +130,14 @@ func (b *Book) EnsureAccount(ctx context.Context, tx pgx.Tx, s AccountSpec) (Acc
 // CloseAccount closes a zero-balance account inside the caller's scoped transaction (FR-020).
 // Closing an account that is already closed succeeds and changes nothing.
 func (b *Book) CloseAccount(ctx context.Context, tx pgx.Tx, id AccountID) error {
-	if _, err := tx.Exec(ctx, setLockTimeout); err != nil {
-		return mapErr("close account", err)
+	l, err := startLocks(ctx, tx)
+	if err != nil {
+		return err
 	}
+	return l.done(ctx, tx, b.closeAccount(ctx, tx, id))
+}
+
+func (b *Book) closeAccount(ctx context.Context, tx pgx.Tx, id AccountID) error {
 	var (
 		status  string
 		balance int64
@@ -97,8 +159,8 @@ func (b *Book) CloseAccount(ctx context.Context, tx pgx.Tx, id AccountID) error 
 		return ErrBalanceNotZero
 	}
 	if _, err := tx.Exec(ctx, `
-		UPDATE ledger_account SET status = 'closed', closed_at = now()
-		WHERE unit_id = tenancy.current_unit() AND id = $1`, id); err != nil {
+		UPDATE ledger_account SET status = 'closed', closed_at = $2
+		WHERE unit_id = tenancy.current_unit() AND id = $1`, id, b.clock.Now()); err != nil {
 		return mapErr("close account", err)
 	}
 	return nil
@@ -115,10 +177,19 @@ func (b *Book) Post(ctx context.Context, tx pgx.Tx, j Journal) (JournalID, error
 	if !validFields(j) {
 		return JournalID{}, ErrInvalidJournal
 	}
-	if _, err := tx.Exec(ctx, setLockTimeout); err != nil {
-		return JournalID{}, mapErr("post", err)
+	l, err := startLocks(ctx, tx)
+	if err != nil {
+		return JournalID{}, err
 	}
-	lockedThrough, locked, err := b.sharePeriod(ctx, tx)
+	id, err := b.post(ctx, tx, j, l)
+	if err = l.done(ctx, tx, err); err != nil {
+		return JournalID{}, err
+	}
+	return id, nil
+}
+
+func (b *Book) post(ctx context.Context, tx pgx.Tx, j Journal, l *locks) (JournalID, error) {
+	lockedThrough, locked, err := b.sharePeriod(ctx, tx, l)
 	if err != nil {
 		return JournalID{}, err
 	}
@@ -131,6 +202,9 @@ func (b *Book) Post(ctx context.Context, tx pgx.Tx, j Journal) (JournalID, error
 	}
 	if id, found, err := b.existing(ctx, tx, j); found || err != nil {
 		return id, err
+	}
+	if err := l.next(ctx, tx); err != nil {
+		return JournalID{}, err
 	}
 	states, err := lockAccounts(ctx, tx, j.Postings)
 	if err != nil {
@@ -145,21 +219,32 @@ func (b *Book) Post(ctx context.Context, tx pgx.Tx, j Journal) (JournalID, error
 	if err != nil {
 		return JournalID{}, err
 	}
+	// The journal insert can wait on a concurrent first post of the same source ref.
+	if err := l.next(ctx, tx); err != nil {
+		return JournalID{}, err
+	}
 	return write(ctx, tx, j, after)
 }
 
 // sharePeriod ensures the unit's period row and reads it FOR SHARE, so a daily
 // close (FOR UPDATE) waits for this posting and the other way round (FR-009).
-func (b *Book) sharePeriod(ctx context.Context, tx pgx.Tx) (value.Date, bool, error) {
+func (b *Book) sharePeriod(ctx context.Context, tx pgx.Tx, l *locks) (value.Date, bool, error) {
 	if _, err := tx.Exec(ctx, `INSERT INTO ledger_period DEFAULT VALUES ON CONFLICT (unit_id) DO NOTHING`); err != nil {
 		return value.Date{}, false, mapErr("period", err)
+	}
+	if err := l.next(ctx, tx); err != nil {
+		return value.Date{}, false, err
 	}
 	return readPeriod(ctx, tx, " FOR SHARE")
 }
 
 func readPeriod(ctx context.Context, tx pgx.Tx, lock string) (value.Date, bool, error) {
+	unit, err := unitOf(ctx)
+	if err != nil {
+		return value.Date{}, false, err
+	}
 	var d *value.Date
-	err := tx.QueryRow(ctx, `SELECT locked_through FROM ledger_period WHERE unit_id = tenancy.current_unit()`+lock).Scan(&d)
+	err = tx.QueryRow(ctx, `SELECT locked_through FROM ledger_period WHERE unit_id = $1`+lock, unit).Scan(&d)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return value.Date{}, false, nil
 	}
@@ -332,11 +417,15 @@ func (b *Book) AccountFor(ctx context.Context, tx pgx.Tx, s AccountSpec) (Accoun
 	if !s.Valid() {
 		return Account{}, ErrInvalidAccount
 	}
+	unit, err := unitOf(ctx)
+	if err != nil {
+		return Account{}, err
+	}
 	return scanAccount(tx.QueryRow(ctx, `
 		SELECT `+accountColumns+` FROM ledger_account
-		WHERE unit_id = tenancy.current_unit() AND kind = $1 AND holder_kind = $2
+		WHERE unit_id = $4 AND kind = $1 AND holder_kind = $2
 			AND holder_id IS NOT DISTINCT FROM $3`,
-		string(s.Kind), string(s.Holder), nullID(s.HolderID)))
+		string(s.Kind), string(s.Holder), nullID(s.HolderID), unit))
 }
 
 func scanAccount(row pgx.Row) (Account, error) {
@@ -375,9 +464,13 @@ func (b *Book) Journal(ctx context.Context, tx pgx.Tx, id JournalID) (JournalVie
 
 // JournalBySource returns the journal view for (src, ref) inside tx.
 func (b *Book) JournalBySource(ctx context.Context, tx pgx.Tx, src Source, ref value.ID) (JournalView, error) {
+	unit, err := unitOf(ctx)
+	if err != nil {
+		return JournalView{}, err
+	}
 	return journalView(ctx, tx, tx.QueryRow(ctx, `
 		SELECT `+journalColumns+` FROM ledger_journal j
-		WHERE j.unit_id = tenancy.current_unit() AND j.source = $1 AND j.source_ref = $2`, string(src), ref))
+		WHERE j.unit_id = $3 AND j.source = $1 AND j.source_ref = $2`, string(src), ref, unit))
 }
 
 func journalView(ctx context.Context, tx pgx.Tx, row pgx.Row) (JournalView, error) {

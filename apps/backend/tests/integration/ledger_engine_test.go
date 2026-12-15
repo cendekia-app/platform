@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
@@ -433,5 +434,144 @@ func TestLedgerTablesAreAppendOnlyAndBalanced(t *testing.T) {
 	})
 	if err == nil {
 		t.Error("a journal with one posting committed")
+	}
+}
+
+// BR-001: postings that sum to something other than zero never commit, even
+// when a journal has more than one of them.
+func TestLedgerJournalMustSumToZero(t *testing.T) {
+	t.Parallel()
+	l := newLedgerDB(t)
+	unit := value.NewID()
+	cash, student := accounts(t, l, unit)
+	err := l.in(t, unit, func(ctx context.Context, tx pgx.Tx) error {
+		journal := value.NewID()
+		if _, err := tx.Exec(ctx, `INSERT INTO ledger_journal (id, source, source_ref, posted_on, recorded_by)
+			VALUES ($1, 'finance.teller_deposit', $2, $3, $4)`, journal, value.NewID(), l.today, value.NewID()); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `INSERT INTO ledger_posting (id, journal_id, line, account_id, amount, posted_on, balance_after)
+			VALUES ($1, $2, 1, $3, 1000, $4, 1000), ($5, $2, 2, $6, -500, $4, 500)`,
+			value.NewID(), journal, cash, l.today, value.NewID(), student)
+		return err
+	})
+	if err == nil {
+		t.Error("a journal whose postings sum to 500 committed")
+	}
+	if n := l.count(t, "ledger_journal"); n != 0 {
+		t.Errorf("journals after the refused commit = %d, want 0", n)
+	}
+}
+
+// BR-001: a committed journal is final; a later transaction cannot add
+// postings to it, even a pair that balances.
+func TestLedgerCommittedJournalTakesNoPostings(t *testing.T) {
+	t.Parallel()
+	l := newLedgerDB(t)
+	unit := value.NewID()
+	cash, student := accounts(t, l, unit)
+	id, err := l.post(t, unit, l.deposit(cash, student, 1_000))
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = l.in(t, unit, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `INSERT INTO ledger_posting (id, journal_id, line, account_id, amount, posted_on, balance_after)
+			VALUES ($1, $2, 3, $3, 500, $4, 1500), ($5, $2, 4, $6, -500, $4, 1500)`,
+			value.NewID(), id, cash, l.today, value.NewID(), student)
+		return err
+	})
+	if !refused(err) {
+		t.Errorf("adding a balanced pair to a committed journal: err = %v, want insufficient_privilege", err)
+	}
+	err = l.in(t, unit, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `INSERT INTO ledger_journal (id, source, source_ref, posted_on, recorded_by, created_xact)
+			VALUES ($1, 'finance.teller_deposit', $2, $3, $4, '1')`, value.NewID(), value.NewID(), l.today, value.NewID())
+		return err
+	})
+	if !refused(err) {
+		t.Errorf("setting created_xact: err = %v, want insufficient_privilege", err)
+	}
+}
+
+// refused reports whether err is Postgres refusing the statement (42501).
+func refused(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "42501"
+}
+
+// AC-024: the closing time comes from the book's clock.
+func TestLedgerCloseAccountUsesTheClock(t *testing.T) {
+	t.Parallel()
+	l := newLedgerDB(t)
+	unit := value.NewID()
+	_, student := accounts(t, l, unit)
+	if err := l.in(t, unit, func(ctx context.Context, tx pgx.Tx) error {
+		return l.book.CloseAccount(ctx, tx, student)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	want := time.Date(2027, 1, 12, 3, 0, 0, 0, time.UTC)
+	if got := l.account(t, unit, student).ClosedAt; !got.Equal(want) {
+		t.Errorf("closed at %s, want %s", got, want)
+	}
+}
+
+// Reads work in a read-only scope, where tenancy.current_unit() is NULL.
+func TestLedgerReadsWorkInAReadScope(t *testing.T) {
+	t.Parallel()
+	l := newLedgerDB(t)
+	unit := value.NewID()
+	holder := value.NewID()
+	cash := l.ensure(t, unit, ledger.AccountSpec{Kind: ledger.KindCustodyCash, Holder: ledger.HolderStaff, HolderID: value.NewID()})
+	spec := ledger.AccountSpec{Kind: ledger.KindStudentSavings, Holder: ledger.HolderStudent, HolderID: holder}
+	student := l.ensure(t, unit, spec)
+	j := l.deposit(cash, student, 3_000)
+	id, err := l.post(t, unit, j)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := tenancy.With(context.Background(), tenancy.Scope{Subject: "test", Unit: unit})
+	tx, err := l.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	if err := db.ScopeTx(ctx, tx); err != nil {
+		t.Fatal(err)
+	}
+	if open, err := l.book.OpenDay(ctx, tx); err != nil || open != l.today {
+		t.Errorf("OpenDay = %s, %v; want %s", open, err, l.today)
+	}
+	if _, locked, err := l.book.LockedThrough(ctx, tx); err != nil || locked {
+		t.Errorf("LockedThrough: locked = %v, err = %v; want false, nil", locked, err)
+	}
+	if a, err := l.book.AccountFor(ctx, tx, spec); err != nil || a.ID != student {
+		t.Errorf("AccountFor = %v, %v; want %v", a.ID, err, student)
+	}
+	if v, err := l.book.JournalBySource(ctx, tx, j.Source, j.SourceRef); err != nil || v.ID != id {
+		t.Errorf("JournalBySource = %v, %v; want %v", v.ID, err, id)
+	}
+}
+
+// FR-013: Post spends one lock budget and hands the caller's lock_timeout back.
+func TestLedgerPostRestoresLockTimeout(t *testing.T) {
+	t.Parallel()
+	l := newLedgerDB(t)
+	unit := value.NewID()
+	cash, student := accounts(t, l, unit)
+	var after string
+	if err := l.in(t, unit, func(ctx context.Context, tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SET LOCAL lock_timeout = '7s'`); err != nil {
+			return err
+		}
+		if _, err := l.book.Post(ctx, tx, l.deposit(cash, student, 1_000)); err != nil {
+			return err
+		}
+		return tx.QueryRow(ctx, `SELECT current_setting('lock_timeout')`).Scan(&after)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if after != "7s" {
+		t.Errorf("lock_timeout after Post = %q, want 7s", after)
 	}
 }
