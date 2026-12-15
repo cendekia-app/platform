@@ -10,6 +10,23 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 )
 
+// Flags a module may set in an operation's Metadata before Handle or Stub.
+const (
+	// Public marks an operation that needs no session: its document has no
+	// security, the kernel lets it through without a subject, and it must
+	// declare a permission every caller holds (spec 0003, inspectInvitation).
+	Public = "public"
+	// AllowUnlinked marks an operation a signed-in Clerk user may call before
+	// their Cendekia account exists (spec 0003 FR-014).
+	AllowUnlinked = "allowUnlinked"
+)
+
+// hasFlag reports whether op sets the Metadata flag name.
+func hasFlag(op *huma.Operation, name string) bool {
+	v, _ := op.Metadata[name].(bool)
+	return v
+}
+
 // Contracts shares the module prefix and document across both route groups.
 // Allow is absent on the running server. Contract tests supply a scoped fake.
 type Contracts struct {
@@ -32,13 +49,23 @@ func Handle[I, O any](c Contracts, scope, permission string, op huma.Operation, 
 	if scope == "unit" {
 		api = c.Unit
 	}
+	public := hasFlag(&op, Public)
+	if public && scope == "unit" {
+		panic(op.OperationID + ": a public operation cannot act on a unit")
+	}
 	tag, _, _ := strings.Cut(permission, ".")
 	op.Tags = []string{tag}
-	op.Metadata = map[string]any{"permission": permission}
+	metadata := map[string]any{"permission": permission}
 	op.Extensions = map[string]any{"x-permission": permission, "x-scope": scope}
+	for _, f := range []struct{ name, ext string }{{Public, "x-public"}, {AllowUnlinked, "x-allow-unlinked"}} {
+		if hasFlag(&op, f.name) {
+			metadata[f.name], op.Extensions[f.ext] = true, true
+		}
+	}
+	op.Metadata = metadata
 	op.Errors = append(op.Errors, 400, 401, 403, 404, 422, 429, 501, 503)
 	op.Middlewares = huma.Middlewares{func(ctx huma.Context, next func(huma.Context)) {
-		if _, ok := tenancy.SubjectFrom(ctx.Context()); !ok {
+		if _, ok := tenancy.SubjectFrom(ctx.Context()); !ok && !public {
 			_ = huma.WriteErr(api, ctx, http.StatusUnauthorized, "Silakan masuk terlebih dahulu")
 			return
 		}

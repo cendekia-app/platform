@@ -164,7 +164,9 @@ func moduleGroup(api huma.API, module string, unit bool, mw *serving) *huma.Grou
 		grp = huma.NewGroup(api)
 	}
 	grp.UseSimpleModifier(func(o *huma.Operation) {
-		o.Security = []map[string][]string{{"clerk": {}}}
+		if !hasFlag(o, Public) {
+			o.Security = []map[string][]string{{"clerk": {}}}
+		}
 	})
 	if unit {
 		grp.UseSimpleModifier(documentTenant)
@@ -273,7 +275,7 @@ func permit(az authz.Authorizer, log *slog.Logger) groupMiddleware {
 	return func(api huma.API) func(huma.Context, func(huma.Context)) {
 		return func(ctx huma.Context, next func(huma.Context)) {
 			permission, _ := ctx.Operation().Metadata["permission"].(string)
-			if _, ok := tenancy.SubjectFrom(ctx.Context()); !ok {
+			if _, ok := tenancy.SubjectFrom(ctx.Context()); !ok && !hasFlag(ctx.Operation(), Public) {
 				_ = huma.WriteErr(api, ctx, http.StatusUnauthorized, "Silakan masuk terlebih dahulu")
 				return
 			}
