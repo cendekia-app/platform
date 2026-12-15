@@ -117,19 +117,19 @@ func RegisterContracts(c app.Contracts) {
 func registerPolicies(c app.Contracts) {
 	app.Stub[listPoliciesInput, result[PolicyList]](c, "unit", "setting.policy.read", huma.Operation{
 		OperationID: "listPolicies", Method: "GET", Path: "/policies",
-		Summary: "List policies", Description: "Every registered key with the value in force today, ordered by key.",
+		Summary: "Daftar kebijakan", Description: "Every registered key with the value in force today, ordered by key.",
 	})
 	app.Stub[listChangesInput, result[PolicyChangeList]](c, "unit", "setting.policy.read", huma.Operation{
 		OperationID: "listPolicyChanges", Method: "GET", Path: "/policy-changes",
-		Summary: "List policy changes", Description: "Newest first, then ID.",
+		Summary: "Daftar usulan perubahan kebijakan", Description: "Newest first, then ID.",
 	})
 	app.Stub[ChangePath, result[PolicyChange]](c, "unit", "setting.policy.read", huma.Operation{
 		OperationID: "getPolicyChange", Method: "GET", Path: "/policy-changes/{changeId}",
-		Summary: "Get policy change", Description: "One change with its decision.",
+		Summary: "Detail usulan perubahan kebijakan", Description: "One change with its decision.",
 	})
 	app.Stub[createChangeInput, result[PolicyChange]](c, "unit", "setting.policy.propose", huma.Operation{
 		OperationID: "createPolicyChange", Method: "POST", Path: "/policy-changes",
-		Summary: "Propose policy change", DefaultStatus: 201, Errors: []int{409, 413},
+		Summary: "Usulkan perubahan kebijakan", DefaultStatus: 201, Errors: []int{409, 413},
 		Description: "A money policy waits for approval; any other applies as approved. The body is at most 8 KiB. " +
 			"Problems: unknown-policy, invalid-policy-value, effective-date-passed, change-pending.",
 		// The largest valid value (50 denominations and a 500-character reason) is under 8 KiB. The cap also bounds
@@ -139,56 +139,56 @@ func registerPolicies(c app.Contracts) {
 	})
 	app.Stub[decideChangeInput, result[PolicyChange]](c, "unit", "setting.policy.approve", huma.Operation{
 		OperationID: "approvePolicyChange", Method: "POST", Path: "/policy-changes/{changeId}/approve",
-		Summary: "Approve policy change", Errors: []int{409},
+		Summary: "Setujui perubahan kebijakan", Errors: []int{409},
 		Description: "Problems: same-person, effective-date-passed, already-decided.",
 		RequestBody: &huma.RequestBody{Description: "An optional note."},
 	})
 	app.Stub[rejectChangeInput, result[PolicyChange]](c, "unit", "setting.policy.approve", huma.Operation{
 		OperationID: "rejectPolicyChange", Method: "POST", Path: "/policy-changes/{changeId}/reject",
-		Summary: "Reject policy change", Description: "A note is required. Problems: already-decided.", Errors: []int{409},
+		Summary: "Tolak perubahan kebijakan", Description: "A note is required. Problems: already-decided.", Errors: []int{409},
 		RequestBody: &huma.RequestBody{Description: "Why it is rejected."},
 	})
 	app.Stub[ChangePath, result[PolicyChange]](c, "unit", "setting.policy.propose", huma.Operation{
 		OperationID: "withdrawPolicyChange", Method: "POST", Path: "/policy-changes/{changeId}/withdraw",
-		Summary: "Withdraw policy change", Description: "The proposer only. Problems: already-decided.", Errors: []int{409},
+		Summary: "Tarik usulan perubahan kebijakan", Description: "The proposer only. Problems: already-decided.", Errors: []int{409},
 	})
 }
 
 func registerCustomFields(c app.Contracts) {
 	app.Stub[listFieldsInput, result[CustomFieldList]](c, "unit", "setting.custom_field.read", huma.Operation{
 		OperationID: "listCustomFields", Method: "GET", Path: "/custom-fields",
-		Summary: "List custom fields", Description: "Ordered by position, then ID.",
+		Summary: "Daftar kolom tambahan", Description: "Ordered by position, then ID.",
 	})
 	app.Stub[createFieldInput, result[CustomField]](c, "unit", "setting.custom_field.create", huma.Operation{
 		OperationID: "createCustomField", Method: "POST", Path: "/custom-fields",
-		Summary: "Create custom field", Description: "Problems: field-key-taken, field-limit-reached.",
+		Summary: "Buat kolom tambahan", Description: "Problems: field-key-taken, field-limit-reached.",
 		DefaultStatus: 201, Errors: []int{409},
 		RequestBody: &huma.RequestBody{Description: "The new field."},
 	})
 	app.Stub[updateFieldInput, result[CustomField]](c, "unit", "setting.custom_field.update", huma.Operation{
 		OperationID: "updateCustomField", Method: "PATCH", Path: "/custom-fields/{fieldId}",
-		Summary: "Update custom field", Description: "Problems: field-change-not-allowed.", Errors: []int{412, 428},
+		Summary: "Ubah kolom tambahan", Description: "Problems: field-change-not-allowed.", Errors: []int{412, 428},
 		RequestBody: &huma.RequestBody{Description: "The changed fields."},
 	})
 	app.Stub[FieldPath, result[CustomField]](c, "unit", "setting.custom_field.update", huma.Operation{
 		OperationID: "archiveCustomField", Method: "POST", Path: "/custom-fields/{fieldId}/archive",
-		Summary: "Archive custom field", Description: "Stored values stay. Problems: already-archived.", Errors: []int{409},
+		Summary: "Arsipkan kolom tambahan", Description: "Stored values stay. Problems: already-archived.", Errors: []int{409},
 	})
 }
 
 func registerNumberSeries(c app.Contracts) {
 	app.Stub[listSeriesInput, result[NumberSeriesList]](c, "unit", "setting.numbering.read", huma.Operation{
 		OperationID: "listNumberSeries", Method: "GET", Path: "/number-series",
-		Summary: "List number series", Description: "Ordered by code.",
+		Summary: "Daftar seri penomoran", Description: "Ordered by code.",
 	})
 	app.Stub[updateSeriesInput, result[NumberSeries]](c, "unit", "setting.numbering.update", huma.Operation{
 		OperationID: "updateNumberSeries", Method: "PATCH", Path: "/number-series/{seriesId}",
-		Summary: "Update number series", Description: "Problems: invalid-number-format, series-in-use.",
+		Summary: "Ubah seri penomoran", Description: "Problems: invalid-number-format, series-in-use.",
 		Errors:      []int{409, 412, 428},
 		RequestBody: &huma.RequestBody{Description: "The changed fields."},
 	})
 	app.Stub[listIssuedInput, result[IssuedNumberList]](c, "unit", "setting.numbering.read", huma.Operation{
 		OperationID: "listIssuedNumbers", Method: "GET", Path: "/number-series/{seriesId}/issued",
-		Summary: "List issued numbers", Description: "Ordered by sequence.",
+		Summary: "Daftar nomor yang terbit", Description: "Ordered by sequence.",
 	})
 }

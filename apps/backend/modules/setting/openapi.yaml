@@ -868,7 +868,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: List custom fields
+      summary: Daftar kolom tambahan
       tags:
         - setting
       x-permission: setting.custom_field.read
@@ -972,7 +972,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Create custom field
+      summary: Buat kolom tambahan
       tags:
         - setting
       x-permission: setting.custom_field.create
@@ -1091,7 +1091,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Update custom field
+      summary: Ubah kolom tambahan
       tags:
         - setting
       x-permission: setting.custom_field.update
@@ -1188,7 +1188,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Archive custom field
+      summary: Arsipkan kolom tambahan
       tags:
         - setting
       x-permission: setting.custom_field.update
@@ -1290,7 +1290,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: List number series
+      summary: Daftar seri penomoran
       tags:
         - setting
       x-permission: setting.numbering.read
@@ -1415,7 +1415,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Update number series
+      summary: Ubah seri penomoran
       tags:
         - setting
       x-permission: setting.numbering.update
@@ -1536,7 +1536,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: List issued numbers
+      summary: Daftar nomor yang terbit
       tags:
         - setting
       x-permission: setting.numbering.read
@@ -1656,7 +1656,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: List policies
+      summary: Daftar kebijakan
       tags:
         - setting
       x-permission: setting.policy.read
@@ -1780,7 +1780,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: List policy changes
+      summary: Daftar usulan perubahan kebijakan
       tags:
         - setting
       x-permission: setting.policy.read
@@ -1890,7 +1890,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Propose policy change
+      summary: Usulkan perubahan kebijakan
       tags:
         - setting
       x-permission: setting.policy.propose
@@ -1981,7 +1981,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Get policy change
+      summary: Detail usulan perubahan kebijakan
       tags:
         - setting
       x-permission: setting.policy.read
@@ -2085,7 +2085,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Approve policy change
+      summary: Setujui perubahan kebijakan
       tags:
         - setting
       x-permission: setting.policy.approve
@@ -2189,7 +2189,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Reject policy change
+      summary: Tolak perubahan kebijakan
       tags:
         - setting
       x-permission: setting.policy.approve
@@ -2286,7 +2286,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Withdraw policy change
+      summary: Tarik usulan perubahan kebijakan
       tags:
         - setting
       x-permission: setting.policy.propose

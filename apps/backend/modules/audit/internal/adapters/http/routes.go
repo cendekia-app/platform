@@ -69,36 +69,36 @@ type listChainBreaksInput struct {
 func RegisterContracts(c app.Contracts) {
 	app.Stub[listEntriesInput, result[AuditEntryList]](c, "unit", "audit.entry.read", huma.Operation{
 		OperationID: "listAuditEntries", Method: "GET", Path: "/entries",
-		Summary: "List audit entries", Description: "Newest sequence first. Problems: invalid-date-range.",
+		Summary: "Daftar catatan audit", Description: "Newest sequence first. Problems: invalid-date-range.",
 	})
 	app.Stub[getEntryInput, result[AuditEntry]](c, "unit", "audit.entry.read", huma.Operation{
 		OperationID: "getAuditEntry", Method: "GET", Path: "/entries/{entryId}",
-		Summary: "Get audit entry", Description: "One entry of the unit's chain with its changes.",
+		Summary: "Detail catatan audit", Description: "One entry of the unit's chain with its changes.",
 	})
 	app.Stub[listReadsInput, result[SensitiveReadList]](c, "unit", "audit.sensitive_read.read", huma.Operation{
 		OperationID: "listSensitiveReads", Method: "GET", Path: "/reads",
-		Summary: "List sensitive reads", Description: "Newest first, then ID. Problems: invalid-date-range.",
+		Summary: "Daftar akses data sensitif", Description: "Newest first, then ID. Problems: invalid-date-range.",
 	})
 	app.Stub[createExportInput, result[AuditExport]](c, "unit", "audit.entry.export", huma.Operation{
 		OperationID: "createAuditExport", Method: "POST", Path: "/exports",
-		Summary: "Create audit export", Description: "Queue an export of a period. Problems: period-too-long.",
+		Summary: "Buat ekspor audit", Description: "Queue an export of a period. Problems: period-too-long.",
 		DefaultStatus: 202,
 		RequestBody:   &huma.RequestBody{Description: "The period and filters to export."},
 	})
 	app.Stub[getExportInput, result[AuditExport]](c, "unit", "audit.entry.export", huma.Operation{
 		OperationID: "getAuditExport", Method: "GET", Path: "/exports/{exportId}",
-		Summary: "Get audit export", Description: "Progress and, when done, a download link that expires after 15 minutes.",
+		Summary: "Status ekspor audit", Description: "Progress and, when done, a download link that expires after 15 minutes.",
 	})
 	app.Stub[struct{}, result[ChainStatus]](c, "unit", "audit.entry.read", huma.Operation{
 		OperationID: "getAuditChainStatus", Method: "GET", Path: "/chain-status",
-		Summary: "Get audit chain status", Description: "Entry count, last verification and unresolved breaks.",
+		Summary: "Status rantai audit", Description: "Entry count, last verification and unresolved breaks.",
 	})
 	app.Stub[listPlatformEntriesInput, result[AuditEntryList]](c, "console", "audit.platform_entry.read", huma.Operation{
 		OperationID: "listPlatformAuditEntries", Method: "GET", Path: "/console/entries",
-		Summary: "List platform audit entries", Description: "Newest sequence first. Problems: invalid-date-range.",
+		Summary: "Daftar catatan audit platform", Description: "Newest sequence first. Problems: invalid-date-range.",
 	})
 	app.Stub[listChainBreaksInput, result[ChainBreakList]](c, "console", "audit.platform_entry.read", huma.Operation{
 		OperationID: "listChainBreaks", Method: "GET", Path: "/console/chain-breaks",
-		Summary: "List chain breaks", Description: "Newest first, then ID.",
+		Summary: "Daftar kerusakan rantai audit", Description: "Newest first, then ID.",
 	})
 }

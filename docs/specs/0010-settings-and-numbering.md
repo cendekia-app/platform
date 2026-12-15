@@ -599,22 +599,22 @@ components:
   schemas:
     PolicyChangeProposedV1:
       type: object
-      required: [proposed_by, unitId, changeId, key, effectiveFrom]
+      required: [proposed_by, unit_id, change_id, key, effective_from]
       properties:
         proposed_by: { type: string, format: uuid }
-        unitId: { type: string, format: uuid }
-        changeId: { type: string, format: uuid }
+        unit_id: { type: string, format: uuid }
+        change_id: { type: string, format: uuid }
         key: { type: string, maxLength: 80 }
-        effectiveFrom: { type: string, format: date }
+        effective_from: { type: string, format: date }
     PolicyChangedV1:
       type: object
-      required: [proposed_by, unitId, changeId, key, effectiveFrom]
+      required: [proposed_by, unit_id, change_id, key, effective_from]
       properties:
         proposed_by: { type: string, format: uuid }
-        unitId: { type: string, format: uuid }
-        changeId: { type: string, format: uuid }
+        unit_id: { type: string, format: uuid }
+        change_id: { type: string, format: uuid }
         key: { type: string, maxLength: 80 }
-        effectiveFrom: { type: string, format: date }
+        effective_from: { type: string, format: date }
 ```
 
 ### Module contracts
