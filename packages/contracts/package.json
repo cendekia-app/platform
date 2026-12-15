@@ -38,6 +38,20 @@
         "outputs": [
           "{projectRoot}/src/gen"
         ]
+      },
+      "test": {
+        "inputs": [
+          "default",
+          "^production",
+          "{workspaceRoot}/apps/backend/**/openapi.yaml"
+        ]
+      },
+      "typecheck": {
+        "inputs": [
+          "default",
+          "^production",
+          "{workspaceRoot}/apps/backend/**/openapi.yaml"
+        ]
       }
     }
   }
