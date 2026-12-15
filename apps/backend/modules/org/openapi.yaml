@@ -1,6 +1,415 @@
 # Generated from the Go code by `api openapi`. Do not edit.
 components:
   schemas:
+    Address:
+      additionalProperties: false
+      description: Postal address used on the unit letterhead.
+      properties:
+        district:
+          description: Kecamatan.
+          maxLength: 100
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        postalCode:
+          maxLength: 5
+          pattern: ^[0-9]{5}$
+          type: string
+        province:
+          maxLength: 100
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        regency:
+          description: Kabupaten or kota.
+          maxLength: 100
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        street:
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        village:
+          description: Desa or kelurahan.
+          maxLength: 100
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - street
+        - village
+        - district
+        - regency
+        - province
+        - postalCode
+      type: object
+    CreateFoundationRequest:
+      additionalProperties: false
+      description: Name of the new foundation.
+      properties:
+        name:
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - name
+      type: object
+    CreateInstitutionRequest:
+      additionalProperties: false
+      description: A new institution and its parent foundation.
+      properties:
+        foundationId:
+          format: uuid
+          maxLength: 36
+          type: string
+        name:
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - foundationId
+        - name
+      type: object
+    CreateOfficialAppointmentRequest:
+      additionalProperties: false
+      description: A new appointment and its effective date.
+      properties:
+        effectiveFrom:
+          format: date
+          maxLength: 10
+          type: string
+        identifier:
+          $ref: "#/components/schemas/OfficialIdentifier"
+        identifierEvidenceRef:
+          format: uuid
+          maxLength: 36
+          type: string
+        name:
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        position:
+          enum:
+            - principal
+            - treasurer
+          type: string
+        staffId:
+          description: A staff record of the current unit (spec 0007).
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - position
+        - name
+        - effectiveFrom
+      type: object
+    CreateUnitRequest:
+      additionalProperties: false
+      anyOf:
+        - required:
+            - npsn
+        - required:
+            - nsm
+      description: A unit with at least one national school number.
+      properties:
+        identifierChecks:
+          items:
+            $ref: "#/components/schemas/UnitIdentifierCheck"
+          maxItems: 2
+          minItems: 1
+          type: array
+        institutionId:
+          format: uuid
+          maxLength: 36
+          type: string
+        level:
+          description: A level of education, such as tk, mi or mts.
+          enum:
+            - tk
+            - ra
+            - sd
+            - mi
+            - smp
+            - mts
+            - sma
+            - ma
+            - smk
+            - pesantren
+          type: string
+        name:
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        npsn:
+          maxLength: 8
+          minLength: 8
+          pattern: ^[0-9A-Z]{8}$
+          type: string
+        nsm:
+          maxLength: 12
+          minLength: 12
+          pattern: ^[0-9]{12}$
+          type: string
+        timeZone:
+          default: Asia/Jakarta
+          description: WIB, WITA, WIT. Used to display instants. Asia/Jakarta when omitted.
+          enum:
+            - Asia/Jakarta
+            - Asia/Makassar
+            - Asia/Jayapura
+          type: string
+      required:
+        - institutionId
+        - name
+        - level
+      type: object
+    Foundation:
+      additionalProperties: false
+      description: Foundation managed by console staff.
+      properties:
+        createdAt:
+          format: date-time
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        name:
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - name
+        - createdAt
+        - version
+      type: object
+    FoundationPage:
+      additionalProperties: false
+      description: Foundations ordered by name and ID.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/Foundation"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - items
+      type: object
+    Institution:
+      additionalProperties: false
+      description: An institution belonging to a foundation.
+      properties:
+        createdAt:
+          format: date-time
+          type: string
+        foundationId:
+          format: uuid
+          maxLength: 36
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        name:
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - foundationId
+        - name
+        - createdAt
+        - version
+      type: object
+    InstitutionPage:
+      additionalProperties: false
+      description: Institutions of one foundation ordered by name and ID.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/Institution"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - items
+      type: object
+    MoveUnitRequest:
+      additionalProperties: false
+      description: Destination institution within the same foundation.
+      properties:
+        institutionId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - institutionId
+      type: object
+    MyUnit:
+      additionalProperties: false
+      description: A unit available to the signed-in account and its granted roles.
+      properties:
+        foundationName:
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        readOnly:
+          type: boolean
+        roles:
+          items:
+            enum:
+              - operator
+              - treasurer
+              - teller
+              - homeroom_teacher
+              - principal
+              - foundation_board
+              - console_staff
+            type: string
+          maxItems: 8
+          minItems: 1
+          type: array
+        unit:
+          $ref: "#/components/schemas/UnitSummary"
+      required:
+        - unit
+        - foundationName
+        - roles
+        - readOnly
+      type: object
+    MyUnitPage:
+      additionalProperties: false
+      description: Memberships ordered by foundation, level, unit name and ID.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/MyUnit"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - items
+      type: object
+    OfficialAppointment:
+      additionalProperties: false
+      description: An appointment with its effective period and cancellation status.
+      properties:
+        createdAt:
+          format: date-time
+          type: string
+        effectiveFrom:
+          format: date
+          maxLength: 10
+          type: string
+        effectiveTo:
+          description: Derived; the day before the next appointment of the same position. Absent while open.
+          format: date
+          maxLength: 10
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        identifier:
+          $ref: "#/components/schemas/OfficialIdentifier"
+        name:
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        position:
+          enum:
+            - principal
+            - treasurer
+          type: string
+        staffId:
+          format: uuid
+          maxLength: 36
+          type: string
+        status:
+          enum:
+            - active
+            - cancelled
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - position
+        - name
+        - effectiveFrom
+        - status
+        - createdAt
+        - version
+      type: object
+    OfficialAppointmentPage:
+      additionalProperties: false
+      description: Appointments by position, descending effective date and ID.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/OfficialAppointment"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - items
+      type: object
+    OfficialIdentifier:
+      additionalProperties: false
+      description: Restricted signatory identifier, omitted from routine documents.
+      properties:
+        kind:
+          enum:
+            - nip
+            - nuptk
+            - niy
+          type: string
+        value:
+          maxLength: 30
+          minLength: 1
+          pattern: ^[0-9A-Za-z.-]+$
+          type: string
+      required:
+        - kind
+        - value
+      type: object
     ProblemDetail:
       additionalProperties: false
       description: Why one request field was rejected, and where it is.
@@ -61,6 +470,336 @@ components:
         - title
         - status
       type: object
+    UnitIdentifierCheck:
+      additionalProperties: false
+      description: Evidence of a national school number check against its issuing registry.
+      properties:
+        checkedOn:
+          format: date
+          maxLength: 10
+          type: string
+        evidenceRef:
+          format: uuid
+          maxLength: 36
+          type: string
+        namespace:
+          enum:
+            - npsn
+            - nsm
+          type: string
+        registryUnitType:
+          maxLength: 40
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - namespace
+        - evidenceRef
+        - checkedOn
+        - registryUnitType
+      type: object
+    UnitLevelInfo:
+      additionalProperties: false
+      description: A unit level with its label and the ministry that oversees it.
+      properties:
+        code:
+          description: A level of education, such as tk, mi or mts.
+          enum:
+            - tk
+            - ra
+            - sd
+            - mi
+            - smp
+            - mts
+            - sma
+            - ma
+            - smk
+            - pesantren
+          type: string
+        label:
+          description: Short name schools use, e.g. MTs.
+          maxLength: 20
+          minLength: 1
+          pattern: ^[A-Za-z]+$
+          type: string
+        ministry:
+          enum:
+            - kemendikdasmen
+            - kemenag
+          type: string
+      required:
+        - code
+        - label
+        - ministry
+      type: object
+    UnitLevelPage:
+      additionalProperties: false
+      description: Unit levels in display order.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/UnitLevelInfo"
+          maxItems: 50
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - items
+      type: object
+    UnitProfile:
+      additionalProperties: false
+      description: Current profile and letterhead settings for the selected unit.
+      properties:
+        address:
+          $ref: "#/components/schemas/Address"
+        email:
+          format: email
+          maxLength: 254
+          type: string
+        foundationName:
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        letterheadTagline:
+          description: One optional line under the unit name, e.g. accreditation.
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        logoUrl:
+          description: Presigned download URL, valid 15 minutes.
+          format: uri
+          maxLength: 2000
+          type: string
+        phone:
+          description: Stored in international form.
+          maxLength: 15
+          pattern: ^\+62[1-9][0-9]{7,11}$
+          type: string
+        timeZone:
+          description: WIB, WITA, WIT. Used to display instants.
+          enum:
+            - Asia/Jakarta
+            - Asia/Makassar
+            - Asia/Jayapura
+          type: string
+        unit:
+          $ref: "#/components/schemas/UnitSummary"
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+        website:
+          format: uri
+          maxLength: 200
+          pattern: ^https://([^/?#@\s]+@)?(\[[0-9A-Fa-f:.]+\]|[^/?#@:\s\[\]\\]+)(:[0-9]+)?([/?#]|$)
+          type: string
+      required:
+        - unit
+        - foundationName
+        - timeZone
+        - version
+      type: object
+    UnitSummary:
+      additionalProperties: false
+      description: Unit identity, parent IDs, display time zone and version.
+      properties:
+        foundationId:
+          format: uuid
+          maxLength: 36
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        institutionId:
+          format: uuid
+          maxLength: 36
+          type: string
+        level:
+          description: A level of education, such as tk, mi or mts.
+          enum:
+            - tk
+            - ra
+            - sd
+            - mi
+            - smp
+            - mts
+            - sma
+            - ma
+            - smk
+            - pesantren
+          type: string
+        name:
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        npsn:
+          maxLength: 8
+          minLength: 8
+          pattern: ^[0-9A-Z]{8}$
+          type: string
+        nsm:
+          maxLength: 12
+          minLength: 12
+          pattern: ^[0-9]{12}$
+          type: string
+        timeZone:
+          description: WIB, WITA, WIT. Used to display instants.
+          enum:
+            - Asia/Jakarta
+            - Asia/Makassar
+            - Asia/Jayapura
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - institutionId
+        - foundationId
+        - name
+        - level
+        - timeZone
+        - version
+      type: object
+    UnitSummaryPage:
+      additionalProperties: false
+      description: Visible units by level order, name and ID.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/UnitSummary"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - items
+      type: object
+    UpdateNameRequest:
+      additionalProperties: false
+      description: New name for an existing foundation or institution.
+      minProperties: 1
+      properties:
+        name:
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      type: object
+    UpdateOfficialAppointmentRequest:
+      additionalProperties: false
+      description: Changes to an appointment. Only future appointments may change date.
+      minProperties: 1
+      properties:
+        effectiveFrom:
+          description: Accepted only while the appointment is in the future.
+          format: date
+          maxLength: 10
+          type: string
+        identifier:
+          oneOf:
+            - $ref: "#/components/schemas/OfficialIdentifier"
+            - type: "null"
+        identifierEvidenceRef:
+          format: uuid
+          maxLength: 36
+          type: string
+        name:
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      type: object
+    UpdateUnitIdentityRequest:
+      additionalProperties: false
+      description: Identity changes exclude level. A null number clears that identifier.
+      minProperties: 1
+      properties:
+        identifierChecks:
+          items:
+            $ref: "#/components/schemas/UnitIdentifierCheck"
+          maxItems: 2
+          minItems: 1
+          type: array
+        name:
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        npsn:
+          maxLength: 8
+          minLength: 8
+          pattern: ^[0-9A-Z]{8}$
+          type:
+            - string
+            - "null"
+        nsm:
+          maxLength: 12
+          minLength: 12
+          pattern: ^[0-9]{12}$
+          type:
+            - string
+            - "null"
+      type: object
+    UpdateUnitProfileRequest:
+      additionalProperties: false
+      description: Profile changes only. Null clears an optional field.
+      minProperties: 1
+      properties:
+        address:
+          oneOf:
+            - $ref: "#/components/schemas/Address"
+            - type: "null"
+        email:
+          format: email
+          maxLength: 254
+          type:
+            - string
+            - "null"
+        letterheadTagline:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type:
+            - string
+            - "null"
+        logoUploadId:
+          format: uuid
+          maxLength: 36
+          type:
+            - string
+            - "null"
+        phone:
+          description: Stored in international form.
+          maxLength: 15
+          pattern: ^\+62[1-9][0-9]{7,11}$
+          type:
+            - string
+            - "null"
+        timeZone:
+          description: WIB, WITA, WIT. Used to display instants.
+          enum:
+            - Asia/Jakarta
+            - Asia/Makassar
+            - Asia/Jayapura
+          type: string
+        website:
+          format: uri
+          maxLength: 200
+          pattern: ^https://([^/?#@\s]+@)?(\[[0-9A-Fa-f:.]+\]|[^/?#@:\s\[\]\\]+)(:[0-9]+)?([/?#]|$)
+          type:
+            - string
+            - "null"
+      type: object
   securitySchemes:
     clerk:
       bearerFormat: JWT
@@ -73,32 +812,1257 @@ info:
   version: 0.1.0
 openapi: 3.1.0
 paths:
-  /levels:
+  /console/foundations:
     get:
-      description: The levels a unit can be created with, in display order.
-      operationId: listUnitLevels
+      description: Ordered by name and ID.
+      operationId: listFoundations
+      parameters:
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token returned by the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token returned by the previous page.
+            maxLength: 200
+            pattern: ^[^\x00-\x1f]*$
+            type: string
+        - description: Search for a foundation by name.
+          explode: false
+          in: query
+          name: q
+          schema:
+            description: Search for a foundation by name.
+            maxLength: 100
+            minLength: 2
+            pattern: ^[^\x00-\x1f]*$
+            type: string
       responses:
         "200":
           content:
             application/json:
               schema:
-                description: Unit levels Cendekia supports.
-                items:
-                  description: A level of education, such as tk, mi or mts.
-                  enum:
-                    - tk
-                    - ra
-                    - sd
-                    - mi
-                    - smp
-                    - mts
-                    - sma
-                    - ma
-                    - smk
-                    - pesantren
-                  type: string
-                maxItems: 50
-                type: array
+                $ref: "#/components/schemas/FoundationPage"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List foundations
+      tags:
+        - org
+      x-permission: org.foundation.read
+      x-scope: console
+    post:
+      description: Create foundation.
+      operationId: createFoundation
+      parameters:
+        - description: One unique key per submission. Reuse it for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One unique key per submission. Reuse it for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateFoundationRequest"
+        description: Create foundation.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Foundation"
+          description: Created
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Create foundation
+      tags:
+        - org
+      x-permission: org.foundation.create
+      x-scope: console
+  /console/foundations/{foundationId}:
+    get:
+      description: Get foundation.
+      operationId: getFoundation
+      parameters:
+        - description: Foundation ID.
+          in: path
+          name: foundationId
+          required: true
+          schema:
+            description: Foundation ID.
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Foundation"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Get foundation
+      tags:
+        - org
+      x-permission: org.foundation.read
+      x-scope: console
+    patch:
+      description: Update foundation.
+      operationId: updateFoundation
+      parameters:
+        - description: Foundation ID.
+          in: path
+          name: foundationId
+          required: true
+          schema:
+            description: Foundation ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version, 1 to 2147483647.
+          in: header
+          name: If-Match
+          required: true
+          schema:
+            description: Quoted record version, 1 to 2147483647.
+            maxLength: 12
+            pattern: ^"([1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])"$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateNameRequest"
+        description: Update foundation.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Foundation"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Update foundation
+      tags:
+        - org
+      x-permission: org.foundation.update
+      x-scope: console
+  /console/institutions:
+    get:
+      description: Ordered by name and ID.
+      operationId: listInstitutions
+      parameters:
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token returned by the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token returned by the previous page.
+            maxLength: 200
+            pattern: ^[^\x00-\x1f]*$
+            type: string
+        - description: Foundation ID.
+          explode: false
+          in: query
+          name: foundationId
+          required: true
+          schema:
+            description: Foundation ID.
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstitutionPage"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List institutions
+      tags:
+        - org
+      x-permission: org.institution.read
+      x-scope: console
+    post:
+      description: Create institution.
+      operationId: createInstitution
+      parameters:
+        - description: One unique key per submission. Reuse it for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One unique key per submission. Reuse it for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInstitutionRequest"
+        description: Create institution.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Institution"
+          description: Created
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Create institution
+      tags:
+        - org
+      x-permission: org.institution.create
+      x-scope: console
+  /console/institutions/{institutionId}:
+    patch:
+      description: Update institution.
+      operationId: updateInstitution
+      parameters:
+        - description: Institution ID.
+          in: path
+          name: institutionId
+          required: true
+          schema:
+            description: Institution ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version, 1 to 2147483647.
+          in: header
+          name: If-Match
+          required: true
+          schema:
+            description: Quoted record version, 1 to 2147483647.
+            maxLength: 12
+            pattern: ^"([1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])"$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateNameRequest"
+        description: Update institution.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Institution"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Update institution
+      tags:
+        - org
+      x-permission: org.institution.update
+      x-scope: console
+  /console/units:
+    get:
+      description: Ordered by level order, name and ID.
+      operationId: listConsoleUnits
+      parameters:
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token returned by the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token returned by the previous page.
+            maxLength: 200
+            pattern: ^[^\x00-\x1f]*$
+            type: string
+        - description: Foundation ID.
+          explode: false
+          in: query
+          name: foundationId
+          required: true
+          schema:
+            description: Foundation ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Institution ID.
+          explode: false
+          in: query
+          name: institutionId
+          schema:
+            description: Institution ID.
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitSummaryPage"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List console units
+      tags:
+        - org
+      x-permission: org.unit.list
+      x-scope: console
+    post:
+      description: "Create unit. Problems: school-number-taken."
+      operationId: createUnit
+      parameters:
+        - description: One unique key per submission. Reuse it for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One unique key per submission. Reuse it for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUnitRequest"
+        description: Create unit.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitSummary"
+          description: Created
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Create unit
+      tags:
+        - org
+      x-permission: org.unit.create
+      x-scope: console
+  /console/units/{unitId}:
+    patch:
+      description: "Update unit identity. Problems: school-number-taken."
+      operationId: updateUnitIdentity
+      parameters:
+        - description: Unit ID.
+          in: path
+          name: unitId
+          required: true
+          schema:
+            description: Unit ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version, 1 to 2147483647.
+          in: header
+          name: If-Match
+          required: true
+          schema:
+            description: Quoted record version, 1 to 2147483647.
+            maxLength: 12
+            pattern: ^"([1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])"$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUnitIdentityRequest"
+        description: Update unit identity.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitSummary"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Update unit identity
+      tags:
+        - org
+      x-permission: org.unit_identity.update
+      x-scope: console
+  /console/units/{unitId}/move:
+    post:
+      description: "Move unit. Problems: unit-move-across-foundation."
+      operationId: moveUnit
+      parameters:
+        - description: Unit ID.
+          in: path
+          name: unitId
+          required: true
+          schema:
+            description: Unit ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version, 1 to 2147483647.
+          in: header
+          name: If-Match
+          required: true
+          schema:
+            description: Quoted record version, 1 to 2147483647.
+            maxLength: 12
+            pattern: ^"([1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])"$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MoveUnitRequest"
+        description: Move unit.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitSummary"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Move unit
+      tags:
+        - org
+      x-permission: org.unit.move
+      x-scope: console
+  /foundation/units:
+    get:
+      description: Read-only member units by level order, name and ID.
+      operationId: listFoundationUnits
+      parameters:
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token returned by the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token returned by the previous page.
+            maxLength: 200
+            pattern: ^[^\x00-\x1f]*$
+            type: string
+        - description: Foundation whose member units are listed.
+          in: header
+          name: X-Foundation-ID
+          required: true
+          schema:
+            description: Foundation whose member units are listed.
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitSummaryPage"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List foundation units
+      tags:
+        - org
+      x-permission: org.foundation_unit.read
+      x-scope: foundation
+  /levels:
+    get:
+      description: The levels a unit can be created with, in display order, with label and ministry.
+      operationId: listUnitLevels
+      parameters:
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Maximum records per page.
+            format: int32
+            maximum: 50
+            minimum: 1
+            type: integer
+        - description: Opaque token returned by the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token returned by the previous page.
+            maxLength: 200
+            pattern: ^[^\x00-\x1f]*$
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitLevelPage"
           description: OK
         "401":
           content:
@@ -106,6 +2070,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetails"
           description: Unauthorized
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
         "500":
           content:
             application/problem+json:
@@ -117,6 +2087,855 @@ paths:
       summary: Unit levels Cendekia supports
       tags:
         - org
+      x-permission: org.level.read
+      x-scope: account
+  /me/units:
+    get:
+      description: Ordered by foundation name, level order, unit name and ID.
+      operationId: listMyUnits
+      parameters:
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 200
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token returned by the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token returned by the previous page.
+            maxLength: 200
+            pattern: ^[^\x00-\x1f]*$
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyUnitPage"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List my units
+      tags:
+        - org
+      x-permission: org.me.read
+      x-scope: account
+  /officials:
+    get:
+      description: Ordered by position, newest effective date first, then ID.
+      operationId: listOfficialAppointments
+      parameters:
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token returned by the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token returned by the previous page.
+            maxLength: 200
+            pattern: ^[^\x00-\x1f]*$
+            type: string
+        - description: Only appointments for this position.
+          explode: false
+          in: query
+          name: position
+          schema:
+            description: Only appointments for this position.
+            enum:
+              - principal
+              - treasurer
+            type: string
+        - description: Appointments in effect on this school date.
+          explode: false
+          in: query
+          name: "on"
+          schema:
+            description: Appointments in effect on this school date.
+            format: date
+            maxLength: 10
+            type: string
+        - description: Include cancelled appointments.
+          explode: false
+          in: query
+          name: includeCancelled
+          schema:
+            default: false
+            description: Include cancelled appointments.
+            type: boolean
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OfficialAppointmentPage"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List official appointments
+      tags:
+        - org
+      x-permission: org.official.read
+      x-scope: unit
+    post:
+      description: "Create official appointment. Problems: appointment-out-of-order."
+      operationId: createOfficialAppointment
+      parameters:
+        - description: One unique key per submission. Reuse it for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One unique key per submission. Reuse it for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateOfficialAppointmentRequest"
+        description: Create official appointment.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OfficialAppointment"
+          description: Created
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Create official appointment
+      tags:
+        - org
+      x-permission: org.official.create
+      x-scope: unit
+  /officials/{appointmentId}:
+    patch:
+      description: "Update official appointment. Problems: appointment-in-effect, appointment-cancelled."
+      operationId: updateOfficialAppointment
+      parameters:
+        - description: Appointment to change.
+          in: path
+          name: appointmentId
+          required: true
+          schema:
+            description: Appointment to change.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version, 1 to 2147483647.
+          in: header
+          name: If-Match
+          required: true
+          schema:
+            description: Quoted record version, 1 to 2147483647.
+            maxLength: 12
+            pattern: ^"([1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateOfficialAppointmentRequest"
+        description: Update official appointment.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OfficialAppointment"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Update official appointment
+      tags:
+        - org
+      x-permission: org.official.update
+      x-scope: unit
+  /officials/{appointmentId}/cancel:
+    post:
+      description: "Cancel official appointment. Problems: appointment-in-effect, appointment-cancelled."
+      operationId: cancelOfficialAppointment
+      parameters:
+        - description: Appointment to change.
+          in: path
+          name: appointmentId
+          required: true
+          schema:
+            description: Appointment to change.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version, 1 to 2147483647.
+          in: header
+          name: If-Match
+          required: true
+          schema:
+            description: Quoted record version, 1 to 2147483647.
+            maxLength: 12
+            pattern: ^"([1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OfficialAppointment"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Cancel official appointment
+      tags:
+        - org
+      x-permission: org.official.cancel
+      x-scope: unit
+  /unit:
+    get:
+      description: Get unit profile.
+      operationId: getUnitProfile
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitProfile"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Get unit profile
+      tags:
+        - org
+      x-permission: org.unit.read
+      x-scope: unit
+    patch:
+      description: "Update unit profile. Problems: logo-invalid."
+      operationId: updateUnitProfile
+      parameters:
+        - description: Quoted record version, 1 to 2147483647.
+          in: header
+          name: If-Match
+          required: true
+          schema:
+            description: Quoted record version, 1 to 2147483647.
+            maxLength: 12
+            pattern: ^"([1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUnitProfileRequest"
+        description: Update unit profile.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitProfile"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Update unit profile
+      tags:
+        - org
+      x-permission: org.unit.update
+      x-scope: unit
+  /unit/letterhead:
+    get:
+      description: "Request a PDF with Accept: application/pdf."
+      operationId: getLetterheadPreview
+      parameters:
+        - description: The preview is only available as a PDF.
+          in: header
+          name: Accept
+          required: true
+          schema:
+            description: The preview is only available as a PDF.
+            enum:
+              - application/pdf
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/pdf:
+              schema:
+                contentMediaType: application/octet-stream
+                format: binary
+                type: string
+          description: Letterhead preview
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Get letterhead preview
+      tags:
+        - org
+      x-permission: org.unit.read
+      x-scope: unit
 servers:
   - url: /api/v1/org
 tags:

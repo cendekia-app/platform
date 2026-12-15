@@ -1,7 +1,10 @@
-import { ListUnitLevelsResponseItem as UnitLevel } from "@cendekia/contracts/org";
+import { ListUnitLevelsResponse } from "@cendekia/contracts/org";
 import { z } from "zod";
 
 import scenarioFile from "./scenario.json";
+
+/** A unit level code, as the levels endpoint lists it (spec 0004). */
+const UnitLevel = ListUnitLevelsResponse.shape.items.element.shape.code;
 
 /** An entitlement key (spec 0006): a module's manifest name, or core for the foundation-kind modules. */
 const ModuleKey = z.string().regex(/^[a-z][a-z0-9]{1,30}$/);

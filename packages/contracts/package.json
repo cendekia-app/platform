@@ -11,6 +11,7 @@
   },
   "scripts": {
     "gen": "orval --config orval.config.ts",
+    "test": "node --test org.test.mjs",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
