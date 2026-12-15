@@ -1,8 +1,12 @@
 import type { Feature, Lens } from "./catalogue";
 import type { EntitlementState } from "./entitlements";
 
-/** The built-in roles (spec 0005 FR-001). */
-type RoleKey =
+/**
+ * The built-in roles (spec 0005 FR-001), with the prototype's superadmin: the one role that opens everything the school
+ * runs and, at the foundation tier, the foundation's own pages (prototype, 10 Dec 2026).
+ */
+export type RoleKey =
+  | "superadmin"
   | "operator"
   | "treasurer"
   | "teller"
