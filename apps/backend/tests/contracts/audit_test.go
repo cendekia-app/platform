@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -36,6 +37,26 @@ func auditRouter(t *testing.T, grant func(huma.Context, string) bool) http.Handl
 	return h
 }
 
+// problemOf decodes w as a problem response with the given status and reports
+// whether it carries the media type and every field the problem schema requires.
+func problemOf(w *httptest.ResponseRecorder, status int) (app.ProblemDetails, bool) {
+	var p app.ProblemDetails
+	ok := w.Code == status && strings.HasPrefix(w.Header().Get("Content-Type"), "application/problem+json") &&
+		json.Unmarshal(w.Body.Bytes(), &p) == nil && p.Status == status && p.Type != "" && p.Title != ""
+	return p, ok
+}
+
+func isProblem(w *httptest.ResponseRecorder, status int) bool {
+	_, ok := problemOf(w, status)
+	return ok
+}
+
+// notImplemented reports whether w is the contract stub's 501 problem.
+func notImplemented(w *httptest.ResponseRecorder) bool {
+	p, ok := problemOf(w, http.StatusNotImplemented)
+	return ok && p.Type == "https://cendekia.app/problems/not-implemented" && p.Title == "Fitur ini belum tersedia"
+}
+
 func TestAuditContracts(t *testing.T) {
 	closed := auditRouter(t, nil)
 	for _, tc := range []struct{ subject, method, path, permission, body string }{
@@ -53,14 +74,11 @@ func TestAuditContracts(t *testing.T) {
 			if tc.subject == "operator" {
 				u = unit
 			}
-			if w := call(t, closed, tc.subject, tc.method, tc.path, tc.body, u, ""); w.Code != http.StatusForbidden {
+			if w := call(t, closed, tc.subject, tc.method, tc.path, tc.body, u, ""); !isProblem(w, http.StatusForbidden) {
 				t.Fatalf("no authorizer: %d %s", w.Code, w.Body)
 			}
 			h := auditRouter(t, func(ctx huma.Context, p string) bool { return p == tc.permission && allow(ctx, p) })
-			w := call(t, h, tc.subject, tc.method, tc.path, tc.body, u, "")
-			var problem app.ProblemDetails
-			if w.Code != http.StatusNotImplemented || !strings.HasPrefix(w.Header().Get("Content-Type"), "application/problem+json") ||
-				json.Unmarshal(w.Body.Bytes(), &problem) != nil || problem.Type != "https://cendekia.app/problems/not-implemented" {
+			if w := call(t, h, tc.subject, tc.method, tc.path, tc.body, u, ""); !notImplemented(w) {
 				t.Fatalf("expected 501 problem, got %d %s", w.Code, w.Body)
 			}
 		})
@@ -86,7 +104,7 @@ func TestAuditScopesAndValidation(t *testing.T) {
 		{"operator", "POST", "audit/exports", `{"from":"2027-01-01","to":"2027-01-31","extra":1}`, unit, http.StatusUnprocessableEntity},
 		{"console", "GET", "audit/console/chain-breaks?resolved=maybe", "", "", http.StatusUnprocessableEntity},
 	} {
-		if w := call(t, h, tc.subject, tc.method, tc.path, tc.body, tc.u, ""); w.Code != tc.status {
+		if w := call(t, h, tc.subject, tc.method, tc.path, tc.body, tc.u, ""); !isProblem(w, tc.status) {
 			t.Errorf("%s %s: %d want %d: %s", tc.method, tc.path, w.Code, tc.status, w.Body)
 		}
 	}
