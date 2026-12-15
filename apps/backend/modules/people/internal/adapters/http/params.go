@@ -135,22 +135,19 @@ func atLeastOne(s *huma.Schema) *huma.Schema {
 // properties outside excluded, so a body naming two selectors matches no
 // branch. Generated client validators then agree with Resolve.
 func selector(parent *huma.Schema, pick string, excluded ...string) *huma.Schema {
-	s := requires(pick)
-	for name := range parent.Properties {
-		if name != pick && !slices.Contains(excluded, name) {
-			s.Properties[name] = &huma.Schema{}
-		}
-	}
-	s.AdditionalProperties = false
+	s := without(parent, excluded...)
+	s.Required = []string{pick}
 	return s
 }
 
-// requires is an object schema needing the named properties. Huma checks
-// required only for listed properties, so each is listed with an open schema.
-func requires(names ...string) *huma.Schema {
-	s := &huma.Schema{Type: huma.TypeObject, Properties: map[string]*huma.Schema{}, Required: names}
-	for _, n := range names {
-		s.Properties[n] = &huma.Schema{}
+// without is a closed oneOf branch allowing the parent's properties outside
+// excluded, each with an open schema, so the parent still checks the values.
+func without(parent *huma.Schema, excluded ...string) *huma.Schema {
+	s := &huma.Schema{Type: huma.TypeObject, Properties: map[string]*huma.Schema{}, AdditionalProperties: false}
+	for name := range parent.Properties {
+		if !slices.Contains(excluded, name) {
+			s.Properties[name] = &huma.Schema{}
+		}
 	}
 	return s
 }
