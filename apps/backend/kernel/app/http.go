@@ -234,14 +234,16 @@ func documentTenant(o *huma.Operation) {
 func tenant(r tenancy.Resolver, log *slog.Logger) groupMiddleware {
 	return func(api huma.API) func(huma.Context, func(huma.Context)) {
 		return func(ctx huma.Context, next func(huma.Context)) {
-			unit, err := value.ParseID(ctx.Header(tenancy.Header))
-			if err != nil {
-				_ = huma.WriteErr(api, ctx, http.StatusBadRequest, "Unit belum dipilih")
-				return
-			}
+			// A missing session comes first: an unsigned request is 401
+			// whether or not it names a unit.
 			subject, ok := tenancy.SubjectFrom(ctx.Context())
 			if !ok {
 				_ = huma.WriteErr(api, ctx, http.StatusUnauthorized, "Silakan masuk terlebih dahulu")
+				return
+			}
+			unit, err := value.ParseID(ctx.Header(tenancy.Header))
+			if err != nil {
+				_ = huma.WriteErr(api, ctx, http.StatusBadRequest, "Unit belum dipilih")
 				return
 			}
 			rctx := ctx.Context()

@@ -276,6 +276,7 @@ func TestAccessScopeAndValidation(t *testing.T) {
 		{"largest version", accessCall{method: http.MethodPost, path: member + "/revoke", unit: testUnit, headers: map[string]string{"If-Match": `"2147483647"`}}, "treasurer", http.StatusNotImplemented},
 		{"version above int4", accessCall{method: http.MethodPost, path: member + "/revoke", unit: testUnit, headers: map[string]string{"If-Match": `"2147483648"`}}, "treasurer", http.StatusUnprocessableEntity},
 		{"unauthenticated", accessCall{method: http.MethodGet, path: "me/access", unit: testUnit}, "", http.StatusUnauthorized},
+		{"unauthenticated without a unit header", accessCall{method: http.MethodGet, path: "memberships"}, "", http.StatusUnauthorized},
 		{"missing unit header", accessCall{method: http.MethodGet, path: "memberships"}, "treasurer", http.StatusBadRequest},
 		{"school role on console route", accessCall{method: http.MethodGet, path: "console/foundations/" + testFoundation + "/board-members"}, "treasurer", http.StatusForbidden},
 		{"board role is never grantable", accessCall{method: http.MethodPost, path: "memberships", unit: testUnit, body: `{"accountId":"` + testAccount + `","roles":["foundation_board"]}`, headers: idem}, "treasurer", http.StatusUnprocessableEntity},
