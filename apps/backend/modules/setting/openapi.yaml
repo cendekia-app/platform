@@ -97,7 +97,7 @@ components:
           pattern: ^[^\x00-\x1f]*$
           type: string
         maxLength:
-          default: 100
+          description: Defaults to 100.
           format: int32
           maximum: 500
           minimum: 1
@@ -114,7 +114,7 @@ components:
           minimum: 0
           type: integer
         required:
-          default: false
+          description: Defaults to false.
           type: boolean
         type:
           enum:
@@ -577,10 +577,9 @@ components:
       type: object
     PolicyDecision:
       additionalProperties: false
-      description: A decision on a proposed change.
+      description: An approval, with an optional note.
       properties:
         note:
-          description: Required to reject.
           maxLength: 500
           minLength: 3
           pattern: ^[^\x00-\x1f]*$
@@ -601,6 +600,19 @@ components:
           type: string
       required:
         - items
+      type: object
+    PolicyRejection:
+      additionalProperties: false
+      description: A rejection and its reason.
+      properties:
+        note:
+          description: Why it is rejected.
+          maxLength: 500
+          minLength: 3
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - note
       type: object
     PolicyValue:
       additionalProperties: false
@@ -1774,7 +1786,7 @@ paths:
       x-permission: setting.policy.read
       x-scope: unit
     post:
-      description: "A money policy waits for approval; any other applies as approved. Problems: unknown-policy, invalid-policy-value, effective-date-passed, change-pending."
+      description: "A money policy waits for approval; any other applies as approved. The body is at most 8 KiB. Problems: unknown-policy, invalid-policy-value, effective-date-passed, change-pending."
       operationId: createPolicyChange
       parameters:
         - description: One unique key per submission. Reuse it for retries.
@@ -1840,6 +1852,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetails"
           description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Request Entity Too Large
         "422":
           content:
             application/problem+json:
@@ -2099,7 +2117,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/PolicyDecision"
+              $ref: "#/components/schemas/PolicyRejection"
         description: Why it is rejected.
         required: true
       responses:
