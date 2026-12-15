@@ -126,8 +126,8 @@ func TestDayOfUsesJakarta(t *testing.T) {
 	if got.String() != "2027-01-01" {
 		t.Errorf("DayOf = %s, want 2027-01-01", got)
 	}
-	d, ferr := ParseDay("2027-02-29", "body.birthDate")
+	d, ferr := ParseDay(value.Date{}, "body.birthDate")
 	if ferr == nil {
-		t.Errorf("2027-02-29 parsed as %s", d)
+		t.Errorf("a missing date parsed as %s", d)
 	}
 }

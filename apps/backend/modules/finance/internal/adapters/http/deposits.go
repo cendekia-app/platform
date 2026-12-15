@@ -85,5 +85,6 @@ func (h *Savings) deposit(ctx context.Context, in *depositInput) (*depositOutput
 func isValidation(err error) bool {
 	return errors.Is(err, domain.ErrEmptyDeposit) || errors.Is(err, domain.ErrTooManyLines) ||
 		errors.Is(err, domain.ErrDuplicateAccount) || errors.Is(err, domain.ErrAccountNotFound) ||
+		errors.Is(err, domain.ErrAmountTooLarge) || errors.Is(err, domain.ErrIdempotencyKeyReused) ||
 		errors.Is(err, value.ErrNegativeAmount)
 }
