@@ -13,8 +13,15 @@ const schema = z
     VITE_CLERK_PUBLISHABLE_KEY: z.string().startsWith("pk_").optional(),
     /** Release tag of this build (vX.Y.Z), set by the deploy workflow; shown in error reports. */
     VITE_APP_VERSION: z.string().default("dev"),
-    /** Local only: answer API calls in the browser with the generated mocks (mocks/browser.ts), no backend needed. */
-    VITE_API_MOCK: z.stringbool().default(false),
+    /**
+     * Local only: answer API calls in the browser with the generated mocks (mocks/browser.ts), no backend needed.
+     * Code that loads mocks checks import.meta.env.VITE_API_MOCK === "true" itself: Vite writes that value into the
+     * build, so a production build drops the mocks instead of shipping them unused.
+     */
+    VITE_API_MOCK: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((v) => v === "true"),
     MODE: z.string(),
   })
   .superRefine((env, ctx) => {

@@ -1,8 +1,14 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "app_name": "Cendekia",
+  "dialog_close": "Close",
   "nav_home": "Home",
   "nav_savings": "Savings",
   "home_title": "Welcome",
-  "home_description": "Pick a menu on the side to start working."
+  "home_description": "Pick a menu on the side to start working.",
+  "field_optional": "Optional",
+  "number_decrease": "Decrease",
+  "number_increase": "Increase",
+  "number_between": "Enter a number from {min} to {max}.",
+  "number_at_least": "Enter a number of at least {min}."
 }

@@ -284,6 +284,37 @@ func TestLedgerNextPostingDayFollowsCalendar(t *testing.T) {
 	}
 }
 
+// FR-008: a reversal never lands before its original. A calendar can date a
+// journal to Monday after a Friday close; a reversal on Saturday is refused.
+func TestLedgerReverseNeverBeforeOriginal(t *testing.T) {
+	t.Parallel()
+	l := newLedgerDB(t)
+	unit := value.NewID()
+	cash, student := accounts(t, l, unit)
+	monday := l.today.AddDays(3)
+	l.book.SetNextPostingDay(func(context.Context, value.Date) (value.Date, error) { return monday, nil })
+	if err := l.lockThrough(t, unit, l.today); err != nil {
+		t.Fatal(err)
+	}
+	j := l.deposit(cash, student, 50_000)
+	j.On = monday
+	id, err := l.post(t, unit, j)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l.book.SetNextPostingDay(nil)
+	saturday := l.openDay(t, unit)
+	if !saturday.Before(monday) {
+		t.Fatalf("open day = %s, want a day before %s", saturday, monday)
+	}
+	if _, err := l.reverse(t, unit, id, reason, saturday, approval()); !errors.Is(err, ledger.ErrDateOutOfRange) {
+		t.Errorf("reversal dated before its original: error = %v, want ErrDateOutOfRange", err)
+	}
+	if n := l.count(t, "ledger_journal"); n != 1 {
+		t.Errorf("journals = %d, want 1", n)
+	}
+}
+
 // waitForLockWait returns once a backend in this database waits on a row
 // lock, failing if done fires first or no wait shows within five seconds.
 func (l *ledgerDB) waitForLockWait(t *testing.T, done <-chan error) {

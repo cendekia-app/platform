@@ -1,9 +1,11 @@
 package ledger
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"time"
 
@@ -193,6 +195,10 @@ func (b *Book) post(ctx context.Context, tx pgx.Tx, j Journal, l *locks) (Journa
 	if err != nil {
 		return JournalID{}, err
 	}
+	// A replay returns the journal it first posted even once its day is locked.
+	if id, found, err := b.existing(ctx, tx, j); found || err != nil {
+		return id, err
+	}
 	open, err := b.openDay(ctx, lockedThrough, locked)
 	if err != nil {
 		return JournalID{}, err
@@ -200,13 +206,7 @@ func (b *Book) post(ctx context.Context, tx pgx.Tx, j Journal, l *locks) (Journa
 	if err := checkDay(j.On, lockedThrough, locked, open); err != nil {
 		return JournalID{}, err
 	}
-	if id, found, err := b.existing(ctx, tx, j); found || err != nil {
-		return id, err
-	}
-	if err := l.next(ctx, tx); err != nil {
-		return JournalID{}, err
-	}
-	states, err := lockAccounts(ctx, tx, j.Postings)
+	states, err := lockAccounts(ctx, tx, l, j.Postings)
 	if err != nil {
 		return JournalID{}, err
 	}
@@ -315,40 +315,42 @@ func postingsOf(ctx context.Context, tx pgx.Tx, id JournalID) ([]Posting, error)
 	return ps, nil
 }
 
-// lockAccounts takes the journal's account rows FOR NO KEY UPDATE in
-// ascending ID order (FR-012). That lock is enough for the balance update and,
-// unlike FOR UPDATE, does not block the key-share locks that foreign keys to
-// an account take. Accounts of another unit are invisible and so not found.
-func lockAccounts(ctx context.Context, tx pgx.Tx, ps []Posting) (map[AccountID]accountState, error) {
-	ids := make([]AccountID, len(ps))
-	for i, p := range ps {
-		ids[i] = p.Account
+// lockAccounts takes the journal's account rows FOR NO KEY UPDATE one at a
+// time in ascending id order, so two posts never wait on each other in a cycle,
+// and gives each row wait only what is left of the call's lock budget (FR-013).
+// FOR NO KEY UPDATE, unlike FOR UPDATE, does not block the key-share locks that
+// foreign keys to an account take. Accounts of another unit are invisible and so
+// not found.
+func lockAccounts(ctx context.Context, tx pgx.Tx, l *locks, ps []Posting) (map[AccountID]accountState, error) {
+	ids := make([]AccountID, 0, len(ps))
+	for _, p := range ps {
+		ids = append(ids, p.Account)
 	}
-	rows, err := tx.Query(ctx, `
-		SELECT id, kind, status, balance FROM ledger_account
-		WHERE unit_id = tenancy.current_unit() AND id = ANY($1)
-		ORDER BY id
-		FOR NO KEY UPDATE`, ids)
-	if err != nil {
-		return nil, mapErr("lock accounts", err)
-	}
-	states := make(map[AccountID]accountState, len(ps))
-	defer rows.Close()
-	for rows.Next() {
+	slices.SortFunc(ids, func(a, b AccountID) int { return bytes.Compare(a[:], b[:]) })
+	ids = slices.Compact(ids)
+	states := make(map[AccountID]accountState, len(ids))
+	for _, id := range ids {
+		if err := l.next(ctx, tx); err != nil {
+			return nil, err
+		}
 		var (
 			s       accountState
 			kind    string
 			status  string
 			balance int64
 		)
-		if err := rows.Scan(&s.ID, &kind, &status, &balance); err != nil {
+		err := tx.QueryRow(ctx, `
+			SELECT id, kind, status, balance FROM ledger_account
+			WHERE unit_id = tenancy.current_unit() AND id = $1
+			FOR NO KEY UPDATE`, id).Scan(&s.ID, &kind, &status, &balance)
+		if errors.Is(err, pgx.ErrNoRows) {
+			continue
+		}
+		if err != nil {
 			return nil, mapErr("lock accounts", err)
 		}
 		s.Kind, s.Closed, s.Balance = Kind(kind), AccountStatus(status) == AccountClosed, value.Rupiah(balance)
 		states[s.ID] = s
-	}
-	if err := rows.Err(); err != nil {
-		return nil, mapErr("lock accounts", err)
 	}
 	return states, nil
 }
@@ -568,8 +570,12 @@ func (b *Book) reverse(ctx context.Context, tx pgx.Tx, id JournalID, reason stri
 	if on != open {
 		return JournalID{}, ErrDateOutOfRange
 	}
-	var reversalOf *value.ID
-	err = tx.QueryRow(ctx, `SELECT reversal_of FROM ledger_journal WHERE unit_id = tenancy.current_unit() AND id = $1`, id).Scan(&reversalOf)
+	var (
+		reversalOf *value.ID
+		postedOn   value.Date
+	)
+	err = tx.QueryRow(ctx, `SELECT reversal_of, posted_on FROM ledger_journal WHERE unit_id = tenancy.current_unit() AND id = $1`,
+		id).Scan(&reversalOf, &postedOn)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return JournalID{}, ErrJournalNotFound
 	}
@@ -579,15 +585,17 @@ func (b *Book) reverse(ctx context.Context, tx pgx.Tx, id JournalID, reason stri
 	if reversalOf != nil {
 		return JournalID{}, ErrReversalOfReversal
 	}
+	// A reversal never lands before its original, so no as-of balance shows the
+	// subtraction without the posting it undoes.
+	if on.Before(postedOn) {
+		return JournalID{}, ErrDateOutOfRange
+	}
 	original, err := postingsOf(ctx, tx, id)
 	if err != nil {
 		return JournalID{}, err
 	}
 	postings := negate(original)
-	if err := l.next(ctx, tx); err != nil {
-		return JournalID{}, err
-	}
-	states, err := lockAccounts(ctx, tx, postings)
+	states, err := lockAccounts(ctx, tx, l, postings)
 	if err != nil {
 		return JournalID{}, err
 	}
@@ -623,10 +631,10 @@ func (b *Book) LockThrough(ctx context.Context, tx pgx.Tx, day value.Date) error
 	if err != nil {
 		return err
 	}
-	return l.done(ctx, tx, lockThrough(ctx, tx, day, l))
+	return l.done(ctx, tx, lockThrough(ctx, tx, day, b.clock.Now(), l))
 }
 
-func lockThrough(ctx context.Context, tx pgx.Tx, day value.Date, l *locks) error {
+func lockThrough(ctx context.Context, tx pgx.Tx, day value.Date, now time.Time, l *locks) error {
 	if _, err := tx.Exec(ctx, `INSERT INTO ledger_period DEFAULT VALUES ON CONFLICT (unit_id) DO NOTHING`); err != nil {
 		return mapErr("lock through", err)
 	}
@@ -644,8 +652,8 @@ func lockThrough(ctx context.Context, tx pgx.Tx, day value.Date, l *locks) error
 		return nil
 	}
 	if _, err := tx.Exec(ctx, `
-		UPDATE ledger_period SET locked_through = $1, updated_at = now()
-		WHERE unit_id = tenancy.current_unit()`, day); err != nil {
+		UPDATE ledger_period SET locked_through = $1, updated_at = $2
+		WHERE unit_id = tenancy.current_unit()`, day, now); err != nil {
 		return mapErr("lock through", err)
 	}
 	return nil

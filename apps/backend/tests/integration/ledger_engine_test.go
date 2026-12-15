@@ -3,6 +3,7 @@
 package integration
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"sync"
@@ -450,19 +451,24 @@ func TestLedgerJournalMustSumToZero(t *testing.T) {
 	l := newLedgerDB(t)
 	unit := value.NewID()
 	cash, student := accounts(t, l, unit)
+	var insertErr error
 	err := l.in(t, unit, func(ctx context.Context, tx pgx.Tx) error {
 		journal := value.NewID()
-		if _, err := tx.Exec(ctx, `INSERT INTO ledger_journal (id, source, source_ref, posted_on, recorded_by)
-			VALUES ($1, 'finance.teller_deposit', $2, $3, $4)`, journal, value.NewID(), l.today, value.NewID()); err != nil {
-			return err
+		if _, insertErr = tx.Exec(ctx, `INSERT INTO ledger_journal (id, source, source_ref, posted_on, recorded_by)
+			VALUES ($1, 'finance.teller_deposit', $2, $3, $4)`, journal, value.NewID(), l.today, value.NewID()); insertErr != nil {
+			return insertErr
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO ledger_posting (id, journal_id, line, account_id, amount, posted_on, balance_after)
+		_, insertErr = tx.Exec(ctx, `INSERT INTO ledger_posting (id, journal_id, line, account_id, amount, posted_on, balance_after)
 			VALUES ($1, $2, 1, $3, 1000, $4, 1000), ($5, $2, 2, $6, -500, $4, 500)`,
 			value.NewID(), journal, cash, l.today, value.NewID(), student)
-		return err
+		return insertErr
 	})
-	if err == nil {
-		t.Error("a journal whose postings sum to 500 committed")
+	if insertErr != nil {
+		t.Fatalf("the inserts failed before commit: %v", insertErr)
+	}
+	var pg *pgconn.PgError
+	if !errors.As(err, &pg) || pg.Code != "23514" {
+		t.Errorf("commit error = %v, want check_violation (23514)", err)
 	}
 	if n := l.count(t, "ledger_journal"); n != 0 {
 		t.Errorf("journals after the refused commit = %d, want 0", n)
@@ -579,5 +585,97 @@ func TestLedgerPostRestoresLockTimeout(t *testing.T) {
 	}
 	if after != "7s" {
 		t.Errorf("lock_timeout after Post = %q, want 7s", after)
+	}
+}
+
+// hold locks one account row FOR NO KEY UPDATE in its own transaction until
+// release is closed. It returns once the lock is held.
+func (l *ledgerDB) hold(t *testing.T, unit value.ID, id ledger.AccountID, release <-chan struct{}, wg *sync.WaitGroup) {
+	t.Helper()
+	ctx := tenancy.With(context.Background(), tenancy.Scope{Subject: "test", Unit: unit, Write: true})
+	tx, err := l.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.ScopeTx(ctx, tx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, `SELECT 1 FROM ledger_account WHERE id = $1 FOR NO KEY UPDATE`, id); err != nil {
+		t.Fatal(err)
+	}
+	wg.Go(func() {
+		<-release
+		_ = tx.Rollback(context.Background())
+	})
+}
+
+// FR-013: the lock budget covers every row wait of one call together. Two
+// accounts held one after the other for 3s and 7s make Post give up at about
+// 5s in all, not 5s per row.
+func TestLedgerPostLockBudgetSpansAllAccounts(t *testing.T) {
+	t.Parallel()
+	l := newLedgerDB(t)
+	unit := value.NewID()
+	cash, student := accounts(t, l, unit)
+	first, second := cash, student
+	if bytes.Compare(second[:], first[:]) < 0 {
+		first, second = second, first
+	}
+	var wg sync.WaitGroup
+	releaseFirst, releaseSecond := make(chan struct{}), make(chan struct{})
+	l.hold(t, unit, first, releaseFirst, &wg)
+	l.hold(t, unit, second, releaseSecond, &wg)
+	start := time.Now()
+	time.AfterFunc(3*time.Second, func() { close(releaseFirst) })
+	defer func() { close(releaseSecond); wg.Wait() }()
+	_, err := l.post(t, unit, l.deposit(cash, student, 1_000))
+	elapsed := time.Since(start)
+	if !errors.Is(err, ledger.ErrBusy) {
+		t.Fatalf("Post error = %v, want ErrBusy", err)
+	}
+	if elapsed < 4*time.Second || elapsed > 6*time.Second {
+		t.Errorf("Post gave up after %s, want about 5s", elapsed.Round(time.Millisecond))
+	}
+}
+
+// BR-007: a journal written straight to the table cannot land on a locked day either.
+func TestLedgerJournalRefusedOnLockedDay(t *testing.T) {
+	t.Parallel()
+	l := newLedgerDB(t)
+	unit := value.NewID()
+	if err := l.lockThrough(t, unit, l.today); err != nil {
+		t.Fatal(err)
+	}
+	err := l.in(t, unit, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `INSERT INTO ledger_journal (id, source, source_ref, posted_on, recorded_by)
+			VALUES ($1, 'finance.teller_deposit', $2, $3, $4)`, value.NewID(), value.NewID(), l.today, value.NewID())
+		return err
+	})
+	var pg *pgconn.PgError
+	if !errors.As(err, &pg) || pg.Code != "23514" {
+		t.Errorf("insert on a locked day: error = %v, want check_violation (23514)", err)
+	}
+}
+
+// FR-004: a retried Post returns its first journal even after the day is locked.
+func TestLedgerPostReplaysAfterDayLock(t *testing.T) {
+	t.Parallel()
+	l := newLedgerDB(t)
+	unit := value.NewID()
+	cash, student := accounts(t, l, unit)
+	j := l.deposit(cash, student, 1_000)
+	first, err := l.post(t, unit, j)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := l.lockThrough(t, unit, l.today); err != nil {
+		t.Fatal(err)
+	}
+	again, err := l.post(t, unit, j)
+	if err != nil {
+		t.Fatalf("replay after the lock: %v", err)
+	}
+	if again != first {
+		t.Errorf("replay returned journal %v, want %v", again, first)
 	}
 }
