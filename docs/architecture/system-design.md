@@ -631,6 +631,7 @@ flowchart TB
     subgraph CF[Cloudflare]
         P1[app.cendekia.app: web static assets]
         P2[console.cendekia.app: console, behind Access]
+        API[api.cendekia.app: api, Cloud Run domain mapping]
         WAF[WAF, Turnstile, DNS]
     end
     subgraph PROD[GCP project cendekia-prod, asia-southeast1]
@@ -653,7 +654,7 @@ flowchart TB
 
     U1 --> WAF --> P1
     U2 --> WAF --> P2
-    P1 & P2 -->|/api| RUN1
+    U1 & U2 --> WAF --> API --> RUN1
     RUN1 --> NEONP
     RUN2 --> NEONP
     RJ --> NEONP
