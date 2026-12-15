@@ -170,8 +170,14 @@ func TestAuthNeverEchoesTheEmail(t *testing.T) {
 			body: `{"staffId":"` + testStaff + `","email":"` + email + `","roles":["teller"]}`}
 		w := c.do(t, h, "treasurer")
 		body := w.Body.String()
-		if w.Code != http.StatusUnprocessableEntity || strings.Contains(body, email) || strings.Contains(body, "private@example.test") {
-			t.Fatalf("got %d with body %s; want 422 without the address", w.Code, body)
+		if w.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("got %d with body %s; want 422", w.Code, body)
+		}
+		// Neither the whole value nor any address inside it may come back.
+		for _, part := range append([]string{email}, strings.Split(email, ",")...) {
+			if strings.Contains(body, part) {
+				t.Fatalf("body %s echoes %q", body, part)
+			}
 		}
 	}
 }
