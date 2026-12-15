@@ -46,6 +46,7 @@
   "shell_no_notifications": "لا توجد إشعارات بعد.",
   "shell_notifications_loading": "جارٍ تحميل الإشعارات",
   "shell_notifications_failed": "تعذّر تحميل الإشعارات.",
+  "shell_notifications_stale": "عرض آخر البيانات المتاحة",
   "shell_assistant": "المساعد الذكي",
   "shell_assistant_empty": "المساعد غير متاح لهذه المؤسسة بعد.",
   "shell_locked": "{system}، مقفل: {reason}",

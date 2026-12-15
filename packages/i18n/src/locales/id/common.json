@@ -48,6 +48,7 @@
   "shell_no_notifications": "Belum ada notifikasi.",
   "shell_notifications_loading": "Memuat notifikasi",
   "shell_notifications_failed": "Notifikasi belum bisa dimuat.",
+  "shell_notifications_stale": "Menampilkan data terakhir",
   "shell_assistant": "Asisten AI",
   "shell_assistant_empty": "Asisten belum tersedia untuk lembaga ini.",
   "shell_locked": "{system}, terkunci: {reason}",

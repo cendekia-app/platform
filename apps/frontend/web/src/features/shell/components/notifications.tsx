@@ -83,24 +83,34 @@ function NoticeBody({ items, now }: { items: readonly Notice[]; now: Date }) {
         </Button>
       </div>
     );
-  if (items.length === 0)
-    return (
-      <p className="px-4 py-8 text-center text-sm text-muted-foreground">
-        {m.shell_no_notifications()}
-      </p>
-    );
   return (
-    <ul className="max-h-96 overflow-y-auto p-1.5">
-      {items.map((n) => (
-        <NoticeItem key={n.id} notice={n} now={now} />
-      ))}
-    </ul>
+    <>
+      {noticesStatus === "stale" && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
+          <output className="text-sm text-muted-foreground">{m.shell_notifications_stale()}</output>
+          <Button variant="secondary" size="sm" onClick={retryNotices}>
+            {m.shell_nav_retry()}
+          </Button>
+        </div>
+      )}
+      {items.length === 0 ? (
+        <p className="px-4 py-8 text-center text-sm text-muted-foreground">
+          {m.shell_no_notifications()}
+        </p>
+      ) : (
+        <ul className="max-h-96 overflow-y-auto p-1.5">
+          {items.map((n) => (
+            <NoticeItem key={n.id} notice={n} now={now} />
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
 
 /** The bell in the header: the unread count on its badge, and the scope's notices in a popover. */
 export function Notifications() {
-  const { notices, markNoticesRead } = useShell();
+  const { notices, noticesStatus, markNoticesRead } = useShell();
   const items = notices.slice(0, shown);
   const unread = items.filter((n) => n.unread).length;
   // Taken each time the panel opens, so a tab left open past midnight reads yesterday's notices as dates.
@@ -113,7 +123,7 @@ export function Notifications() {
       <PopoverContent className="w-88 p-0">
         <div className="flex items-center justify-between border-b px-4 py-3">
           <h2 className="text-sm font-medium">{m.shell_notifications()}</h2>
-          {unread > 0 && (
+          {noticesStatus === "success" && unread > 0 && (
             <Button variant="ghost" size="xs" onClick={() => markNoticesRead()}>
               {m.shell_mark_read()}
             </Button>

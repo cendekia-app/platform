@@ -1,5 +1,5 @@
 import { configureApi } from "@cendekia/api-client";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { onlineManager, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createContext,
   type ReactNode,
@@ -9,8 +9,10 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 
+import { isClientError, isNetworkError } from "~/api/errors";
 import { useActiveUnit } from "~/hooks";
 import { useRepositories } from "~/providers/repositories";
 
@@ -18,6 +20,7 @@ import type { SystemKey } from "../model/catalogue";
 import { homeGroups, isFamilyOnly } from "../model/home-navigation";
 import { type LockReason, lockedSystems } from "../model/locked-systems";
 import { type NavigationContext, navigationFor } from "../model/navigation";
+import type { Notice } from "../model/shell-repository";
 import { heldByUnit } from "../model/unit-queries";
 import { scopeOf, unitOf } from "../model/workspace-scope";
 import { useSidebarCollapsed } from "./use-sidebar-collapsed";
@@ -70,9 +73,17 @@ function useDropUnitLeft(unit: string | null) {
   }, [unit, queryClient]);
 }
 
+type NoticeStatus = "pending" | "error" | "success" | "stale";
+type NoticeSnapshot = { kind: "available"; items: Notice[] } | { kind: "refused" };
+
+class OfflineNoticeRead extends TypeError {}
+
+const subscribeOnline = (listener: () => void) => onlineManager.subscribe(listener);
+const readOnline = () => onlineManager.isOnline();
+
 /** During a switch, successful notices alone cannot unblock the inbox before the destination context settles. */
 function noticeStatusForSwitch(
-  status: "pending" | "error" | "success",
+  status: NoticeStatus,
   switchRouteState: ReturnType<typeof useWorkspaceSwitch>["switchRouteState"],
   contextFetching: boolean,
 ) {
@@ -81,9 +92,79 @@ function noticeStatusForSwitch(
   return status;
 }
 
-function useShellState() {
+type InboxContext = {
+  unit: string | null;
+  workspaceReady: boolean;
+  authorized: boolean;
+  scopeIsUnit: boolean;
+  contextFailed: boolean;
+  contextFetching: boolean;
+  switchRouteState: ReturnType<typeof useWorkspaceSwitch>["switchRouteState"];
+  retry: () => void;
+};
+
+function useInbox({
+  unit,
+  workspaceReady,
+  authorized,
+  scopeIsUnit,
+  contextFailed,
+  contextFetching,
+  switchRouteState,
+  retry,
+}: InboxContext) {
   const { shell } = useRepositories();
   const queryClient = useQueryClient();
+  const online = useSyncExternalStore(subscribeOnline, readOnline);
+  const notices = useQuery({
+    queryKey: [...shellQueryKey, "notices", unit],
+    queryFn: async (): Promise<NoticeSnapshot> => {
+      try {
+        return { kind: "available", items: await shell.getNotices(unit) };
+      } catch (error) {
+        // A refusal invalidates the last snapshot. A later transport failure must not restore it.
+        if (isClientError(error) && (error.status === 401 || error.status === 403))
+          return { kind: "refused" };
+        if (!onlineManager.isOnline() && isNetworkError(error))
+          throw new OfflineNoticeRead(undefined, { cause: error });
+        throw error;
+      }
+    },
+    enabled: workspaceReady,
+  });
+  // The unit rides with the mutation, so a call paused offline still marks the unit it started in after a switch.
+  const { mutate: markRead } = useMutation({
+    mutationFn: (of: string | null) => shell.markNoticesRead(of),
+    onSettled: (_data, _error, of) =>
+      queryClient.invalidateQueries({ queryKey: [...shellQueryKey, "notices", of] }),
+  });
+  const markNoticesRead = useCallback(() => markRead(unit), [markRead, unit]);
+  const canRetain = scopeIsUnit && notices.data?.kind === "available";
+  let status: NoticeStatus = notices.status;
+  if (!authorized) status = contextFailed ? "error" : "pending";
+  else if (notices.data?.kind === "refused") status = "error";
+  else if (notices.isError) {
+    if (canRetain && notices.error instanceof OfflineNoticeRead) status = "stale";
+  } else if (canRetain && !online) status = "stale";
+  const noticeStatus = noticeStatusForSwitch(status, switchRouteState, contextFetching);
+  const { data, refetch } = notices;
+  const retryContext = contextFailed || switchRouteState === "error";
+  return useMemo(
+    () => ({
+      notices:
+        (noticeStatus === "success" || noticeStatus === "stale") && data?.kind === "available"
+          ? data.items
+          : [],
+      noticesStatus: noticeStatus,
+      retryNotices: retryContext ? retry : () => void refetch(),
+      markNoticesRead,
+    }),
+    [data, markNoticesRead, noticeStatus, refetch, retry, retryContext],
+  );
+}
+
+function useShellState() {
+  const { shell } = useRepositories();
   const theme = useTheme();
   const sidebar = useSidebarCollapsed();
   const [assistantOpen, setAssistantOpen] = useState(false);
@@ -111,26 +192,12 @@ function useShellState() {
     queryFn: () => shell.getContext(unit),
     enabled: workspace.isSuccess,
   });
-  const notices = useQuery({
-    queryKey: [...shellQueryKey, "notices", unit],
-    queryFn: () => shell.getNotices(unit),
-    enabled: workspace.isSuccess,
-  });
-  // The unit rides with the mutation, so a call paused offline still marks the unit it started in after a switch.
-  const { mutate: markRead } = useMutation({
-    mutationFn: (of: string | null) => shell.markNoticesRead(of),
-    onSettled: (_data, _error, of) =>
-      queryClient.invalidateQueries({ queryKey: [...shellQueryKey, "notices", of] }),
-  });
-  const markNoticesRead = useCallback(() => markRead(unit), [markRead, unit]);
   const counts = useQuery({
     queryKey: [...shellQueryKey, "counts", unit],
     queryFn: () => shell.getCounts(unit),
     enabled: workspace.isSuccess,
   });
 
-  const { refetch: refetchNotices } = notices;
-  const retryNoticeQuery = useCallback(() => void refetchNotices(), [refetchNotices]);
   const { isError: workspaceFailed, refetch: refetchWorkspace } = workspace;
   const { refetch: refetchContext } = context;
   const retry = useCallback(
@@ -146,7 +213,16 @@ function useShellState() {
   });
   // An explicit switch begins before the URL update commits. Hide the old module context even during that gap.
   const activeContext = switchRouteState ? undefined : context.data;
-  const noticeStatus = noticeStatusForSwitch(notices.status, switchRouteState, context.isFetching);
+  const inbox = useInbox({
+    unit,
+    workspaceReady: workspace.isSuccess,
+    authorized: workspace.isSuccess && context.isSuccess,
+    scopeIsUnit: scope?.kind === "unit",
+    contextFailed: workspaceFailed || context.isError,
+    contextFetching: context.isFetching,
+    switchRouteState,
+    retry,
+  });
   const { navigation, home, locked } = useNavigation(activeContext, unit);
   const { requestSystem: deliver } = shell;
   const requestSystem = useMemo(
@@ -169,12 +245,7 @@ function useShellState() {
       home,
       /** Every catalogue system the person cannot open, shown in the rail with a lock. */
       locked,
-      /** The notification bell's notices for the scope in use; empty until they load. */
-      notices: switchRouteState ? [] : (notices.data ?? []),
-      /** Whether the notices are loading, failed or loaded; the bell says which instead of an empty inbox. */
-      noticesStatus: noticeStatus,
-      retryNotices: switchRouteState === "error" ? retry : retryNoticeQuery,
-      markNoticesRead,
+      ...inbox,
       /** The work waiting behind each sidebar page. */
       counts: switchRouteState ? {} : (counts.data ?? {}),
       /** Sends a locked system's proposal or access request for the scope in use; null when nothing can deliver it. */
@@ -200,10 +271,7 @@ function useShellState() {
       navigation,
       home,
       locked,
-      notices.data,
-      noticeStatus,
-      retryNoticeQuery,
-      markNoticesRead,
+      inbox,
       counts.data,
       requestSystem,
       sidebar,

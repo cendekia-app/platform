@@ -48,6 +48,7 @@
   "shell_no_notifications": "No notifications yet.",
   "shell_notifications_loading": "Loading notifications",
   "shell_notifications_failed": "Notifications could not load.",
+  "shell_notifications_stale": "Showing the last available data",
   "shell_assistant": "AI assistant",
   "shell_assistant_empty": "The assistant is not available for this unit yet.",
   "shell_locked": "{system}, locked: {reason}",
