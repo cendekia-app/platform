@@ -165,6 +165,19 @@ func (w *writer) Get(ctx context.Context, id value.ID) (domain.Student, error) {
 	return getStudent(ctx, w.q, w.unit, id)
 }
 
+// NIKDigest reads the stored NIK's digest for an edit's equality check; the
+// NIK itself stays sealed.
+func (w *writer) NIKDigest(ctx context.Context, id value.ID) ([]byte, error) {
+	digest, err := w.q.StudentNIKDigest(ctx, StudentNIKDigestParams{UnitID: w.unit, ID: id})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, domain.ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read NIK digest: %w", err)
+	}
+	return digest, nil
+}
+
 func (w *writer) DuplicateCandidates(ctx context.Context, nameKey string, birthDate domain.Day) ([]value.ID, error) {
 	ids, err := w.q.DuplicateCandidates(ctx, DuplicateCandidatesParams{
 		UnitID: w.unit, NameKey: nameKey, BirthDate: date(birthDate),

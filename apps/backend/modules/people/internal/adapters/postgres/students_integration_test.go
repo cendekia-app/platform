@@ -86,6 +86,11 @@ func (f *fakes) Seal(nik string) (application.SealedNIK, error) {
 	return application.SealedNIK{Ciphertext: c, KeyVersion: 1, Digest: d[:], LastFour: nik[12:]}, nil
 }
 
+func (f *fakes) Digest(nik string) ([]byte, error) {
+	d := sha256.Sum256([]byte(nik))
+	return d[:], nil
+}
+
 func (f *fakes) Admit(context.Context, int32, domain.Day) error { return nil }
 
 func (f *fakes) StudentCreated(ctx context.Context, s domain.Student, admission string, at time.Time) (event.Event, error) {
