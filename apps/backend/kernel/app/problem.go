@@ -64,6 +64,7 @@ var titles = map[int]string{
 	http.StatusUnauthorized:          "Silakan masuk terlebih dahulu",
 	http.StatusForbidden:             "Anda tidak punya akses",
 	http.StatusNotFound:              "Data tidak ditemukan",
+	http.StatusPreconditionRequired:  "Versi data diperlukan",
 	http.StatusConflict:              "Data sudah berubah, muat ulang halaman",
 	http.StatusRequestEntityTooLarge: "Data terlalu besar",
 	http.StatusUnprocessableEntity:   "Data belum sesuai",
@@ -85,6 +86,8 @@ func init() {
 		named := namedProblem(status, errs)
 		if named != nil {
 			p.Type, p.Title, p.Detail = named.Type, named.Title, named.Detail
+		} else if status == http.StatusPreconditionRequired {
+			p.Type = "https://cendekia.app/problems/precondition-required"
 		}
 		for _, err := range errs {
 			var d huma.ErrorDetailer
