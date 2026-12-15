@@ -110,3 +110,21 @@ test("AC-020: larger text keeps every mobile header control inside the viewport"
   ]);
   expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
 });
+
+test("AC-020: a phone header can wrap before its controls clip at 17px text", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.goto("/finance/savings");
+  const header = page.getByRole("banner");
+  const assistant = header.getByRole("button", { name: "Asisten AI" });
+
+  await expect(assistant).toBeInViewport({ ratio: 1 });
+  await expect(header).toHaveCSS("flex-wrap", "nowrap");
+
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "17px";
+    return document.fonts.ready;
+  });
+  // Keep the same space budget for pages that add a lens control to this header.
+  await expect(header).toHaveCSS("flex-wrap", "wrap");
+  await expect(assistant).toBeInViewport({ ratio: 1 });
+});
