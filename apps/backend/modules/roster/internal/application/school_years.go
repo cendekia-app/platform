@@ -49,7 +49,8 @@ func (c CreateSchoolYear) request() ([]byte, error) {
 }
 
 // Create records a planned school year with both semesters (FR-001, FR-002).
-// Retrying with the same key returns the year the first request created.
+// Retrying with the same key returns the year exactly as the first request
+// returned it, even after the year has since been activated or changed.
 func (s *SchoolYears) Create(ctx context.Context, c CreateSchoolYear) (domain.SchoolYear, error) {
 	y, err := domain.NewSchoolYear(c.Name, c.Period, c.Semesters)
 	if err != nil {
@@ -61,16 +62,16 @@ func (s *SchoolYears) Create(ctx context.Context, c CreateSchoolYear) (domain.Sc
 	}
 	var out domain.SchoolYear
 	err = s.store.Write(ctx, func(w SchoolYearWriter) error {
-		years, err := w.Years(ctx)
-		if err != nil {
-			return err
-		}
-		id, found, err := w.Replay(ctx, c.Key, req)
+		created, found, err := w.Replay(ctx, c.Key, req)
 		if err != nil {
 			return err
 		}
 		if found {
-			out, err = find(years, id)
+			out = created
+			return nil
+		}
+		years, err := w.Years(ctx)
+		if err != nil {
 			return err
 		}
 		if err := domain.CheckNoOverlap(y, years); err != nil {
@@ -80,7 +81,7 @@ func (s *SchoolYears) Create(ctx context.Context, c CreateSchoolYear) (domain.Sc
 			return err
 		}
 		out = y
-		return w.Remember(ctx, c.Key, req, y.ID)
+		return w.Remember(ctx, c.Key, req, y)
 	})
 	if err != nil {
 		return domain.SchoolYear{}, fmt.Errorf("create school year: %w", err)

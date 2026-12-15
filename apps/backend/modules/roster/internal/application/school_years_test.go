@@ -24,7 +24,7 @@ type fakeStore struct {
 
 type key struct {
 	request []byte
-	id      value.ID
+	created domain.SchoolYear
 }
 
 func (f *fakeStore) Years(context.Context) ([]domain.SchoolYear, error) {
@@ -89,19 +89,19 @@ func (w *fakeWriter) UpdateSemester(_ context.Context, s domain.Semester, previo
 	return domain.ErrNotFound
 }
 
-func (w *fakeWriter) Replay(_ context.Context, k string, request []byte) (value.ID, bool, error) {
+func (w *fakeWriter) Replay(_ context.Context, k string, request []byte) (domain.SchoolYear, bool, error) {
 	v, ok := w.keys[k]
 	switch {
 	case !ok:
-		return value.ID{}, false, nil
+		return domain.SchoolYear{}, false, nil
 	case !bytes.Equal(v.request, request):
-		return value.ID{}, false, domain.ErrIdempotencyKeyReused
+		return domain.SchoolYear{}, false, domain.ErrIdempotencyKeyReused
 	}
-	return v.id, true, nil
+	return v.created, true, nil
 }
 
-func (w *fakeWriter) Remember(_ context.Context, k string, request []byte, id value.ID) error {
-	w.keys[k] = key{request, id}
+func (w *fakeWriter) Remember(_ context.Context, k string, request []byte, y domain.SchoolYear) error {
+	w.keys[k] = key{request, y}
 	return nil
 }
 
@@ -147,6 +147,18 @@ func TestCreateSchoolYear(t *testing.T) {
 	again, err := uc.Create(ctx, ac001(t, "k1"))
 	if err != nil || again.ID != y.ID || len(store.years) != 1 {
 		t.Fatalf("replay: %v, id %s want %s, %d years", err, again.ID, y.ID, len(store.years))
+	}
+	if _, err := uc.Activate(ctx, y.ID, 1); err != nil {
+		t.Fatal(err)
+	}
+	end := day(t, "2027-06-29")
+	if _, _, err := uc.ChangeSemesterDates(ctx, y.Semesters[1].ID, 1, nil, &end); err != nil {
+		t.Fatal(err)
+	}
+	later, err := uc.Create(ctx, ac001(t, "k1"))
+	if err != nil || later.Status != domain.Planned || later.Version != 1 || later.Period != y.Period ||
+		later.Semesters != y.Semesters {
+		t.Errorf("replay after changes must return the first response: %+v, %v", later, err)
 	}
 	other := create(t, "k1", "2030/2031", "2030-07-01", "2031-06-30", "2030-07-01", "2030-12-31", "2031-01-01", "2031-06-30")
 	if _, err := uc.Create(ctx, other); !errors.Is(err, domain.ErrIdempotencyKeyReused) {
