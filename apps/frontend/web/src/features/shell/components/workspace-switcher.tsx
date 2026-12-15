@@ -49,7 +49,9 @@ export function WorkspaceSwitcher() {
   const unitName = unit?.name ?? m.shell_all_units();
   const unitLabel = (
     <>
-      <OrgTile icon={unit ? AcademicCapOutline : Squares2X2Micro} size="xs" />
+      <span className="flex shrink-0 max-sm:hidden">
+        <OrgTile icon={unit ? AcademicCapOutline : Squares2X2Micro} size="xs" />
+      </span>
       <span className="truncate font-medium">{unitName}</span>
     </>
   );
@@ -91,8 +93,9 @@ function FoundationCrumb(props: {
   current: boolean;
   onOpen: () => void;
 }) {
+  // A phone shows the lembaga alone; the yayasan overview stays in the lembaga menu.
   return (
-    <>
+    <span className="flex min-w-0 items-center max-sm:hidden">
       <FoundationChip {...props} short={foundationShort(props.name)} />
       <span
         className="hidden px-0.5 text-lg font-light text-faint-foreground sm:block lg:hidden xl:block"
@@ -100,7 +103,7 @@ function FoundationCrumb(props: {
       >
         /
       </span>
-    </>
+    </span>
   );
 }
 

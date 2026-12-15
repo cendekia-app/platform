@@ -40,7 +40,7 @@ export function SiteHeader() {
   const fold = sidebar.collapsed ? m.shell_expand_sidebar() : m.shell_collapse_sidebar();
   const dark = theme.theme === "dark";
   return (
-    <header className="flex h-header shrink-0 items-center gap-2 px-3 sm:pr-4 lg:pl-2">
+    <header className="flex h-header shrink-0 items-center gap-1 px-3 sm:gap-2 sm:pr-4 lg:pl-2">
       <MobileNav />
       <Tooltip content={fold} shortcut={format("Mod+B")} side="bottom">
         <Button
@@ -66,6 +66,8 @@ export function SiteHeader() {
           <Button
             variant="ghost"
             size="icon"
+            // On phones the switch lives in the drawer's account menu, which leaves the header room for the workspace.
+            className="hidden sm:inline-flex"
             onClick={theme.toggle}
             aria-label={dark ? m.shell_to_light() : m.shell_to_dark()}
           >

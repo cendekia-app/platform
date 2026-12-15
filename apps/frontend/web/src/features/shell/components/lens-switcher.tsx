@@ -8,6 +8,7 @@ import {
   MenuRadioItem,
   MenuTrigger,
 } from "@cendekia/ui/components/menu";
+import { EyeIcon } from "@phosphor-icons/react";
 import { parseAsString, useQueryState } from "nuqs";
 
 import { useCurrentRoute } from "../hooks/use-current-route";
@@ -37,11 +38,13 @@ export function LensSwitcher() {
         <Button
           variant="ghost"
           size="sm"
-          className="min-w-0 shrink"
+          // A phone has no room for the label beside the workspace, so the lens shows as an eye there.
+          className="min-w-0 shrink max-sm:shrink-0 max-sm:px-2.5"
           aria-label={m.shell_lens_current({ lens: lensLabel[lens]() })}
         >
-          <span className="truncate">{lensLabel[lens]()}</span>
-          <ChevronUpDownMini />
+          <EyeIcon aria-hidden className="size-4 sm:hidden" />
+          <span className="truncate max-sm:sr-only">{lensLabel[lens]()}</span>
+          <ChevronUpDownMini className="max-sm:hidden" />
         </Button>
       </MenuTrigger>
       <MenuContent>
