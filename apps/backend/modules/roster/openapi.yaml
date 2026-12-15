@@ -228,7 +228,7 @@ components:
       type: object
     CreateSchoolYearRequest:
       additionalProperties: false
-      description: A school year with both semesters inside its dates.
+      description: A school year with both semesters inside its dates. The name spans two consecutive years, such as 2026/2027.
       properties:
         endsOn:
           format: date
@@ -241,8 +241,19 @@ components:
           pattern: ^[0-9]{4}/[0-9]{4}$
           type: string
         semesters:
+          contains:
+            additionalProperties: false
+            properties:
+              endsOn: {}
+              number:
+                const: 1
+              startsOn: {}
+            required:
+              - number
+            type: object
           items:
             $ref: "#/components/schemas/SemesterInput"
+          maxContains: 1
           maxItems: 2
           minItems: 2
           type: array
