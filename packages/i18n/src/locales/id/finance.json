@@ -1,5 +1,6 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
+  "savings_module_expired": "Masa aktif modul ini sudah berakhir. Setoran baru tidak dapat dicatat.",
   "savings_title": "Tabungan",
   "deposit_card_title": "Setoran kolektif",
   "deposit_card_description": "Maksimal satu kelas per setoran.",

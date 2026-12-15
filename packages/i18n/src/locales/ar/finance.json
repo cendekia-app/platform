@@ -1,5 +1,6 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
+  "savings_module_expired": "انتهت مدة تفعيل هذه الوحدة. لا يمكن تسجيل إيداعات جديدة.",
   "deposit_resend": "إعادة الإرسال",
   "deposit_unknown": "لم يصل رد الخادم، لذا قد يكون هذا الإيداع مسجلًا بالفعل. أعد إرسال الإيداع نفسه؛ لن يُسجَّل مرتين."
 }

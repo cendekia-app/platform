@@ -1,5 +1,6 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
+  "savings_module_expired": "This module has expired. New deposits can’t be recorded.",
   "savings_title": "Savings",
   "deposit_card_title": "Collective deposit",
   "deposit_card_description": "One class per deposit at most.",

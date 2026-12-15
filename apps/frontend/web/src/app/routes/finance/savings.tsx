@@ -1,10 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { SavingsPage } from "~/features/savings";
-import { useCanAct } from "~/features/shell";
+import { useCanAct, useFeatureEntitlementState } from "~/features/shell";
 
 function SavingsRoute() {
-  return <SavingsPage canDeposit={useCanAct("/finance/savings", "finance.deposit.create")} />;
+  const path = "/finance/savings";
+  const canDeposit = useCanAct(path, "finance.deposit.create");
+  const isModuleLapsed = useFeatureEntitlementState(path) === "read_only";
+  return <SavingsPage canDeposit={canDeposit} isModuleLapsed={isModuleLapsed} />;
 }
 
 export const Route = createFileRoute("/finance/savings")({

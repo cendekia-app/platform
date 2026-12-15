@@ -24,3 +24,10 @@ export function useCanAct(route: string, permission: string): boolean {
     state: moduleState(context.entitlements, section),
   });
 }
+
+/** Entitlement of the current feature, absent until its workspace context is resolved. */
+export function useFeatureEntitlementState(route: string) {
+  const { context } = useShell();
+  const feature = findFeature(route);
+  return context && feature ? moduleState(context.entitlements, feature.section) : undefined;
+}

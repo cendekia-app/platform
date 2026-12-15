@@ -7,6 +7,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@cendekia/ui/components/card";
+import { WarningIcon } from "@phosphor-icons/react";
 
 import { Block, Page, PageHeader, updatedAt } from "~/components/page/page";
 import { FeatureBoundary } from "~/components/states/feature-boundary";
@@ -18,7 +19,13 @@ import { AccountsCard } from "./accounts-card";
 import { DepositForm } from "./deposit-form";
 
 /** `canDeposit` comes from the shell: readers get the page without the form (spec 0006 UX-002, spec 0031 FR-007). */
-export function SavingsPage({ canDeposit }: { canDeposit: boolean }) {
+export function SavingsPage({
+  canDeposit,
+  isModuleLapsed = false,
+}: {
+  canDeposit: boolean;
+  isModuleLapsed?: boolean;
+}) {
   const [unit] = useActiveUnit();
   const pending = usePendingDeposits();
   const accounts = useSavingsAccounts();
@@ -33,6 +40,14 @@ export function SavingsPage({ canDeposit }: { canDeposit: boolean }) {
               : undefined
           }
         />
+        {isModuleLapsed && (
+          <Block>
+            <output className="flex items-start gap-2 rounded-lg bg-warning-soft p-3 text-sm text-foreground">
+              <WarningIcon aria-hidden className="mt-0.5 size-5 shrink-0 text-warning" />
+              <span className="min-w-0">{m.savings_module_expired()}</span>
+            </output>
+          </Block>
+        )}
         {canDeposit && (
           <Block>
             <Card>
