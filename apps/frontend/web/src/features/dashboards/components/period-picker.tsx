@@ -1,0 +1,118 @@
+import { m } from "@cendekia/i18n/messages";
+import { Button } from "@cendekia/ui/components/button";
+import { Calendar } from "@cendekia/ui/components/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@cendekia/ui/components/popover";
+import { Switch } from "@cendekia/ui/components/switch";
+import { longDate } from "@cendekia/ui/lib/calendar";
+import { cn } from "@cendekia/ui/lib/utils";
+import { CheckIcon, ChevronDownIcon } from "@heroicons/react/20/solid";
+import { CalendarDaysIcon } from "@heroicons/react/24/outline";
+import { useState } from "react";
+
+import { setPeriod, usePeriod } from "../hooks/use-period";
+import { type PeriodKey, PERIODS, periodLabel, pickRangeDay, validRange } from "../model/period";
+
+function CustomRange({
+  today,
+  onApply,
+}: {
+  today: string;
+  onApply: (from: string, to: string) => void;
+}) {
+  const period = usePeriod();
+  const [range, setRange] = useState({ from: period.from ?? "", to: period.to ?? "" });
+  const { from, to } = range;
+  return (
+    <div className="mt-1.5 flex flex-col gap-2 rounded-lg bg-subtle p-2.5">
+      <Calendar
+        range
+        value={from || undefined}
+        end={to || undefined}
+        today={today}
+        max={today}
+        className="mx-auto"
+        onSelect={(d) => setRange(pickRangeDay(from, to, d))}
+      />
+      <div className="tabular text-center text-xs text-muted-foreground">
+        {from ? `${longDate(from)} – ${to ? longDate(to) : "…"}` : m.period_pick_start()}
+      </div>
+      <Button
+        variant="primary"
+        size="sm"
+        disabled={!validRange(from, to)}
+        onClick={() => onApply(from, to)}
+      >
+        <CheckIcon />
+        {m.period_apply()}
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * Dashboard period selector. A compact button on every screen size opens the presets, a custom range, and an option
+ * to compare with the previous period.
+ */
+export function PeriodPicker({ today }: { today: string }) {
+  const period = usePeriod();
+  const [open, setOpen] = useState(false);
+  const [custom, setCustom] = useState(period.key === "custom");
+  const label = periodLabel(period);
+  const pick = (key: PeriodKey) => {
+    setCustom(key === "custom");
+    if (key === "custom") return;
+    setPeriod({ key, compare: period.compare });
+    setOpen(false);
+  };
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button aria-label={m.period_button({ period: label })}>
+          <CalendarDaysIcon />
+          <span className="max-w-44 truncate">{label}</span>
+          <ChevronDownIcon className="-mr-1 text-faint-foreground" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="max-h-(--radix-popover-content-available-height) w-80 max-w-screen overflow-y-auto overscroll-contain p-1.5">
+        <ul aria-label={m.period_title()} className="flex flex-col">
+          {PERIODS.map((p) => {
+            const on = custom ? p.key === "custom" : period.key === p.key;
+            return (
+              <li key={p.key}>
+                <button
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => pick(p.key)}
+                  className={cn(
+                    "flex h-9 w-full items-center gap-2 rounded-md px-2.5 text-left text-sm transition-colors outline-none focus-visible:shadow-focus",
+                    on ? "bg-primary-soft text-primary-ink" : "hover:bg-subtle",
+                  )}
+                >
+                  <span className="flex-1">{p.label()}</span>
+                  {on && <CheckIcon aria-hidden className="size-4" />}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        {custom && (
+          <CustomRange
+            today={today}
+            onApply={(from, to) => {
+              setPeriod({ key: "custom", from, to, compare: period.compare });
+              setOpen(false);
+            }}
+          />
+        )}
+        <div className="mt-1.5 flex h-10 items-center justify-between gap-3 border-t border-border px-2.5 pt-1.5 text-sm">
+          <span>{m.period_compare()}</span>
+          <Switch
+            checked={period.compare}
+            onCheckedChange={(compare) => setPeriod({ ...period, compare })}
+            aria-label={m.period_compare()}
+          />
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}

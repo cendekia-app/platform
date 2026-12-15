@@ -152,7 +152,7 @@ function MetaChip({
 }) {
   const cls = cn(
     "inline-flex h-6 items-center gap-1.5 rounded-full px-2 text-xs [&_svg]:size-3.5 [&_svg]:shrink-0",
-    warn ? "bg-warning-soft text-warning-ink" : "ring-hairline bg-card text-muted-foreground",
+    warn ? "bg-warning-soft text-warning-ink" : "bg-card text-muted-foreground ring-hairline",
     onClick && "transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
     onClick && !warn && "hover:text-foreground",
   );

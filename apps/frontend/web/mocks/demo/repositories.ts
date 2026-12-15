@@ -1,5 +1,6 @@
 import type { Repositories } from "~/api/repositories";
 
+import { foundationOverviewOf, schoolOverviewOf } from "./dashboards";
 import { accountsOf, recordCollectiveDeposit } from "./savings";
 import { scenario } from "./scenario";
 import { createDemoShell } from "./shell";
@@ -13,6 +14,7 @@ import { createDemoStore, type DemoStore } from "./store";
 export function createDemoRepositories(
   store: DemoStore,
   newId: () => string = () => crypto.randomUUID(),
+  now: () => Date = () => new Date(),
 ): Repositories {
   const unit = (requested: string | null) => {
     const data = store.read();
@@ -21,6 +23,10 @@ export function createDemoRepositories(
   };
   return {
     shell: createDemoShell(store),
+    dashboards: {
+      getSchoolOverview: async (unitId) => schoolOverviewOf(store.read(), unit(unitId), now()),
+      getFoundationOverview: async () => foundationOverviewOf(store.read(), now()),
+    },
     savings: {
       listAccounts: async (unitId) => accountsOf(store.read(), unit(unitId)),
       async recordCollectiveDeposit(form, idempotencyKey, unitId) {

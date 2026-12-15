@@ -42,13 +42,16 @@ export type UnitEntitlement = {
  */
 export type ModuleRef = { module: ModuleKey | null; part?: string };
 
+/** A module and part to look up, as a caller outside the catalogue names them; an unknown key is never entitled. */
+type ModuleLookup = { module: string | null; part?: string };
+
 /**
  * The state of what `ref` depends on. A module the unit has no row for, or a part it did not buy, is `not_active`, so
  * anything unknown stays hidden.
  */
 export function moduleState(
   entitlements: readonly UnitEntitlement[],
-  ref: ModuleRef,
+  ref: ModuleLookup,
 ): EntitlementState {
   if (ref.module === null) return "active";
   const row = entitlements.find((e) => e.module === ref.module);
@@ -58,7 +61,7 @@ export function moduleState(
 }
 
 /** True when what `ref` depends on may appear: active, or lapsed to read-only (spec 0006 UX-001). */
-export function isEntitled(entitlements: readonly UnitEntitlement[], ref: ModuleRef): boolean {
+export function isEntitled(entitlements: readonly UnitEntitlement[], ref: ModuleLookup): boolean {
   return moduleState(entitlements, ref) !== "not_active";
 }
 
