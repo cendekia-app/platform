@@ -7,8 +7,6 @@ import (
 	"net/netip"
 	"unicode/utf8"
 
-	"github.com/jackc/pgx/v5"
-
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
@@ -32,9 +30,10 @@ type Append struct {
 	Note       string
 }
 
-// Chain appends entries to the hash chain in the caller's transaction.
+// Chain appends entries to the hash chain. The adapter binds it to the caller's
+// transaction, so a rollback removes the entry with the write it records.
 type Chain interface {
-	Append(ctx context.Context, tx pgx.Tx, a Append) error
+	Append(ctx context.Context, a Append) error
 }
 
 // ErrInvalid wraps an entry a module built wrongly; the module's write must fail.
@@ -45,14 +44,13 @@ var kinds = map[string]bool{"staff": true, "console": true, "system": true, "gua
 // Recorder validates, redacts and chains one write.
 type Recorder struct {
 	policy *Policy
-	chain  Chain
 }
 
-// NewRecorder returns a Recorder over the allowlist and the chain.
-func NewRecorder(p *Policy, c Chain) *Recorder { return &Recorder{policy: p, chain: c} }
+// NewRecorder returns a Recorder over the allowlist.
+func NewRecorder(p *Policy) *Recorder { return &Recorder{policy: p} }
 
-// Record appends one entry for a write in tx.
-func (r *Recorder) Record(ctx context.Context, tx pgx.Tx, actor Actor, unit *value.ID, action, targetType string,
+// Record appends one entry to chain, which is bound to the write's transaction.
+func (r *Recorder) Record(ctx context.Context, chain Chain, actor Actor, unit *value.ID, action, targetType string,
 	target value.ID, changes []Change, note string,
 ) error {
 	switch {
@@ -70,7 +68,7 @@ func (r *Recorder) Record(ctx context.Context, tx pgx.Tx, actor Actor, unit *val
 	actor.Subject = clip(actor.Subject, 100)
 	actor.Role = clip(actor.Role, 80)
 	actor.UserAgent = clip(actor.UserAgent, 300)
-	return r.chain.Append(ctx, tx, Append{
+	return chain.Append(ctx, Append{
 		Actor: actor, Unit: unit, Action: action, TargetType: targetType, TargetID: target,
 		Changes: r.policy.Redact(action, changes), Note: note,
 	})
