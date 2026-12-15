@@ -12,9 +12,11 @@ import (
 
 // Flags a module may set in an operation's Metadata before Handle or Stub.
 const (
-	// Public marks an operation that needs no session: its document has no
-	// security, the kernel lets it through without a subject, and it must
-	// declare a permission every caller holds (spec 0003, inspectInvitation).
+	// Public marks an operation that needs no session: its document gets no
+	// Clerk security (the module may declare its own scheme, as
+	// inspectInvitation does with its token header), the kernel lets it
+	// through without a subject, and it must declare a permission every
+	// caller holds (spec 0003).
 	Public = "public"
 	// AllowUnlinked marks an operation a signed-in Clerk user may call before
 	// their Cendekia account exists (spec 0003 FR-014).
