@@ -17,4 +17,11 @@ describe("niceScale", () => {
     expect(Number.isFinite(scale.step)).toBe(true);
     expect(scale.ticks.length).toBeGreaterThanOrEqual(2);
   });
+
+  it("stays bounded when the span is below what the magnitude can represent", () => {
+    const scale = niceScale([1e7, 1e7 + 2e-9], 4);
+    expect(scale.min + scale.step).toBeGreaterThan(scale.min);
+    expect(scale.intervals).toBeLessThanOrEqual(6);
+    expect(scale.ticks).toHaveLength(scale.intervals + 1);
+  });
 });
