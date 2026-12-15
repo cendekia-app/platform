@@ -2,58 +2,66 @@ import { expect, test, type Page } from "@playwright/test";
 
 type State = "open" | "closed";
 type Frames = { duration: number; positions: [number, number][] };
-type MotionWindow = Window & { drawerFrameProof?: Promise<Frames> };
+type MotionWindow = Window & { drawerFrameProof?: Promise<Frames>; heldDrawerExit?: Animation };
 
 /** Observe the native CSS animation before Playwright's hit testing can wait for it to settle. */
-async function recordMotion(page: Page, targetState: State) {
-  await page.evaluate((state) => {
-    const proofWindow = window as MotionWindow;
-    proofWindow.drawerFrameProof = new Promise<Frames>((resolve, reject) => {
-      const observer = new MutationObserver(capture);
-      const timeout = window.setTimeout(() => {
-        observer.disconnect();
-        reject(new Error(`The drawer never started its ${state} animation`));
-      }, 2000);
+async function recordMotion(page: Page, targetState: State, holdExit = false) {
+  await page.evaluate(
+    ({ state, hold }) => {
+      const proofWindow = window as MotionWindow;
+      proofWindow.drawerFrameProof = new Promise<Frames>((resolve, reject) => {
+        const observer = new MutationObserver(capture);
+        const timeout = window.setTimeout(() => {
+          observer.disconnect();
+          reject(new Error(`The drawer never started its ${state} animation`));
+        }, 2000);
 
-      function capture() {
-        const panel = document.querySelector<HTMLElement>(
-          `[data-slot="sheet-content"][data-state="${state}"]`,
-        );
-        const expected = state === "open" ? "enter" : "exit";
-        const animation = panel
-          ?.getAnimations()
-          .find(
-            (candidate) =>
-              candidate instanceof CSSAnimation && candidate.animationName === expected,
+        function capture() {
+          const panel = document.querySelector<HTMLElement>(
+            `[data-slot="sheet-content"][data-state="${state}"]`,
           );
-        if (!panel || !animation) return;
-        observer.disconnect();
-        window.clearTimeout(timeout);
-        const duration = animation.effect?.getComputedTiming().duration;
-        if (typeof duration !== "number") {
-          reject(new Error(`The drawer's ${state} animation has no measurable duration`));
-          return;
+          const expected = state === "open" ? "enter" : "exit";
+          const animation = panel
+            ?.getAnimations()
+            .find(
+              (candidate) =>
+                candidate instanceof CSSAnimation && candidate.animationName === expected,
+            );
+          if (!panel || !animation) return;
+          observer.disconnect();
+          window.clearTimeout(timeout);
+          const duration = animation.effect?.getComputedTiming().duration;
+          if (typeof duration !== "number") {
+            reject(new Error(`The drawer's ${state} animation has no measurable duration`));
+            return;
+          }
+          // Seek the compiled CSS timeline, not a substitute animation. Each seek computes actual geometry.
+          animation.pause();
+          const positions: [number, number][] = [0, 0.1, 0.4, 0.85].map((fraction) => {
+            animation.currentTime = duration * fraction;
+            const { left, top } = panel.getBoundingClientRect();
+            return [Math.round(left), Math.round(top)];
+          });
+          if (hold) {
+            animation.currentTime = duration * 0.5;
+            proofWindow.heldDrawerExit = animation;
+          } else {
+            animation.finish();
+          }
+          resolve({ duration, positions });
         }
-        // Seek the compiled CSS timeline, not a substitute animation. Each seek computes actual geometry.
-        animation.pause();
-        const positions: [number, number][] = [0, 0.1, 0.4, 0.85].map((fraction) => {
-          animation.currentTime = duration * fraction;
-          const { left, top } = panel.getBoundingClientRect();
-          return [Math.round(left), Math.round(top)];
-        });
-        animation.finish();
-        resolve({ duration, positions });
-      }
 
-      observer.observe(document.body, {
-        childList: true,
-        subtree: true,
-        attributes: true,
-        attributeFilter: ["data-state"],
+        observer.observe(document.body, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ["data-state"],
+        });
+        capture();
       });
-      capture();
-    });
-  }, targetState);
+    },
+    { state: targetState, hold: holdExit },
+  );
 }
 
 async function capturedMotion(page: Page): Promise<Frames> {
@@ -254,18 +262,33 @@ test("AC-020: resizing to desktop uses the page heading when the drawer close ha
   await expect(heading).toBeInViewport();
 });
 
-test("AC-020: a quick desktop resize does not leave or reopen a drawer", async ({ page }) => {
+test("AC-020: returning to mobile during drawer exit restores focus without reopening it", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1023, height: 900 });
-  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/tasks");
   const opener = page.getByRole("button", { name: "Buka menu" });
   const drawer = page.getByRole("dialog", { name: "Menu" });
   await opener.press("Enter");
+  await expect(drawer.getByRole("button", { name: "Tutup menu" })).toBeFocused();
+
+  await recordMotion(page, "closed", true);
   await page.setViewportSize({ width: 1024, height: 900 });
-  await expect(drawer).toHaveCount(0);
+  expect((await capturedMotion(page)).duration).toBeGreaterThan(1);
+  const exiting = page.locator('[data-slot="sheet-content"][data-state="closed"]');
+  await expect(exiting).toBeAttached();
+
   await page.setViewportSize({ width: 1023, height: 900 });
-  await expect(opener).toBeVisible();
+  await expect(exiting).toBeAttached();
+  await page.evaluate(() => {
+    const animation = (window as MotionWindow).heldDrawerExit;
+    if (!animation) throw new Error("The exit never reached a held frame");
+    animation.finish();
+  });
+
   await expect(drawer).toHaveCount(0);
+  await expect(opener).toBeFocused();
   await opener.press("Enter");
   await expect(drawer).toBeVisible();
   await expect(drawer.getByRole("button", { name: "Tutup menu" })).toBeFocused();
