@@ -63,8 +63,13 @@ func TestPublicOperations(t *testing.T) {
 			continue
 		}
 		secured := len(item.Get.Security) > 0
-		if want := item.Get.OperationID != "inspectProbeInvitation"; secured != want {
-			t.Errorf("%s: secured %v, want %v", path, secured, want)
+		public := item.Get.OperationID == "inspectProbeInvitation"
+		if secured == public {
+			t.Errorf("%s: secured %v, want %v", path, secured, !public)
+		}
+		// A raw registration documents the flag just as Handle does.
+		if flagged, _ := item.Get.Extensions["x-public"].(bool); flagged != public {
+			t.Errorf("%s: x-public %v, want %v", path, flagged, public)
 		}
 	}
 	if len(doc.Paths) != 2 {
