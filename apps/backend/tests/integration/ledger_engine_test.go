@@ -548,6 +548,135 @@ func TestLedgerDirectWritesMatchTheEngine(t *testing.T) {
 	}
 }
 
+// checkViolation reports whether err is Postgres refusing a write at commit
+// or by a CHECK (23514).
+func checkViolation(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23514"
+}
+
+// A chain of postings has to end at the account's tip: postings that only
+// point at each other, with the tip and balance left alone, cannot commit.
+func TestLedgerPostingCycleRefused(t *testing.T) {
+	t.Parallel()
+	l := newLedgerDB(t)
+	unit := value.NewID()
+	cash, student := accounts(t, l, unit)
+	if _, err := l.post(t, unit, l.deposit(cash, student, 5_000)); err != nil {
+		t.Fatal(err)
+	}
+	err := l.in(t, unit, func(ctx context.Context, tx pgx.Tx) error {
+		j1, j2 := value.NewID(), value.NewID()
+		if _, err := tx.Exec(ctx, `INSERT INTO ledger_journal (id, source, source_ref, posted_on, recorded_by)
+			VALUES ($1, 'finance.teller_deposit', $2, $3, $4), ($5, 'finance.teller_deposit', $6, $3, $4)`,
+			j1, value.NewID(), l.today, value.NewID(), j2, value.NewID()); err != nil {
+			return err
+		}
+		c1, c2, s1, s2 := value.NewID(), value.NewID(), value.NewID(), value.NewID()
+		_, err := tx.Exec(ctx, `INSERT INTO ledger_posting
+				(id, journal_id, line, account_id, amount, posted_on, balance_after, prev_posting_id)
+			VALUES ($1, $5, 1, $7, 1000, $9, 6000, $2), ($3, $5, 2, $8, -1000, $9, 6000, $4),
+				($2, $6, 1, $7, -1000, $9, 5000, $1), ($4, $6, 2, $8, 1000, $9, 5000, $3)`,
+			c1, c2, s1, s2, j1, j2, cash, student, l.today)
+		return err
+	})
+	if !checkViolation(err) {
+		t.Errorf("postings in a cycle: err = %v, want check_violation (23514)", err)
+	}
+	if got := l.account(t, unit, student).Balance; got != 5_000 {
+		t.Errorf("student balance after the refused cycle = %d, want 5000", got)
+	}
+}
+
+// An account's balance and tip move only with its postings, whoever writes them.
+func TestLedgerBalanceMovesOnlyWithPostings(t *testing.T) {
+	t.Parallel()
+	l := newLedgerDB(t)
+	unit := value.NewID()
+	cash, student := accounts(t, l, unit)
+	fresh := l.ensure(t, unit, ledger.AccountSpec{Kind: ledger.KindStudentSavings, Holder: ledger.HolderStudent, HolderID: value.NewID()})
+	if _, err := l.post(t, unit, l.deposit(cash, student, 5_000)); err != nil {
+		t.Fatal(err)
+	}
+	update := func(query string, args ...any) error {
+		return l.in(t, unit, func(ctx context.Context, tx pgx.Tx) error {
+			_, err := tx.Exec(ctx, query, args...)
+			return err
+		})
+	}
+	cases := []struct {
+		name  string
+		query string
+		args  []any
+	}{
+		{"balance raised without a journal", `UPDATE ledger_account SET balance = balance + 500 WHERE id = $1`, []any{student}},
+		{"tip cleared on an account with postings", `UPDATE ledger_account SET balance = 0, last_posting_id = NULL WHERE id = $1`, []any{student}},
+		{"balance set on an account with no posting", `UPDATE ledger_account SET balance = 100 WHERE id = $1`, []any{fresh}},
+		{"tip moved to another account's posting", `UPDATE ledger_account a SET last_posting_id = c.last_posting_id
+			FROM ledger_account c WHERE a.id = $1 AND c.id = $2`, []any{fresh, cash}},
+	}
+	for _, c := range cases {
+		if err := update(c.query, c.args...); !checkViolation(err) {
+			t.Errorf("%s: err = %v, want check_violation (23514)", c.name, err)
+		}
+	}
+	if got := l.account(t, unit, student).Balance; got != 5_000 {
+		t.Errorf("student balance after the refused updates = %d, want 5000", got)
+	}
+}
+
+// A first posting must become the account's tip: raising the balance while
+// leaving last_posting_id empty is refused.
+func TestLedgerFirstPostingNeedsTheTip(t *testing.T) {
+	t.Parallel()
+	l := newLedgerDB(t)
+	unit := value.NewID()
+	cash, student := accounts(t, l, unit)
+	err := l.in(t, unit, func(ctx context.Context, tx pgx.Tx) error {
+		journal := value.NewID()
+		if _, err := tx.Exec(ctx, `INSERT INTO ledger_journal (id, source, source_ref, posted_on, recorded_by)
+			VALUES ($1, 'finance.teller_deposit', $2, $3, $4)`, journal, value.NewID(), l.today, value.NewID()); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO ledger_posting (id, journal_id, line, account_id, amount, posted_on, balance_after)
+			VALUES ($1, $2, 1, $3, 1000, $4, 1000), ($5, $2, 2, $6, -1000, $4, 1000)`,
+			value.NewID(), journal, cash, l.today, value.NewID(), student); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `UPDATE ledger_account SET balance = 1000 WHERE id IN ($1, $2)`, cash, student)
+		return err
+	})
+	if !checkViolation(err) {
+		t.Errorf("first postings with no tip: err = %v, want check_violation (23514)", err)
+	}
+}
+
+// A lock can never shut posting for good: it cannot pass today's horizon.
+func TestLedgerLockCannotPassTheHorizon(t *testing.T) {
+	t.Parallel()
+	l := newLedgerDB(t)
+	unit := value.NewID()
+	write := func(day string) error {
+		return l.in(t, unit, func(ctx context.Context, tx pgx.Tx) error {
+			_, err := tx.Exec(ctx, `INSERT INTO ledger_period (locked_through) VALUES ($1::date)
+				ON CONFLICT (unit_id) DO UPDATE SET locked_through = EXCLUDED.locked_through`, day)
+			return err
+		})
+	}
+	for _, day := range []string{"9999-12-31", "9999-12-30", "3000-01-01"} {
+		if err := write(day); !checkViolation(err) {
+			t.Errorf("lock through %s on insert: err = %v, want check_violation (23514)", day, err)
+		}
+	}
+	l.lockThrough(t, unit, l.today)
+	if err := write("9999-12-31"); !checkViolation(err) {
+		t.Errorf("lock moved to 9999-12-31: err = %v, want check_violation (23514)", err)
+	}
+	if err := write(l.today.AddDays(1).String()); err != nil {
+		t.Errorf("lock moved forward one day: %v", err)
+	}
+}
+
 // refused reports whether err is Postgres refusing the statement (42501).
 func refused(err error) bool {
 	var pgErr *pgconn.PgError

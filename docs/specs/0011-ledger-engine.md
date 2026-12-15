@@ -715,18 +715,22 @@ Database-side guarantees added by the same migration:
 
 - **Append-only.** A function `ledger_refuse_change()` raises `insufficient_privilege`; `BEFORE UPDATE OR DELETE ...
   FOR EACH ROW` and `BEFORE TRUNCATE ... FOR EACH STATEMENT` triggers call it on `ledger_journal`, `ledger_posting` and
-  `ledger_reconciliation`. `ledger_period` has a `BEFORE UPDATE` trigger that refuses a smaller `locked_through` and
-  any `DELETE`.
+  `ledger_reconciliation`. `ledger_period` has a `BEFORE INSERT OR UPDATE OR DELETE` trigger that refuses a smaller
+  `locked_through`, a `locked_through` more than 366 days after today in Asia/Jakarta (and never past `9999-12-30`, so
+  a lock cannot shut posting for good), and any `DELETE`.
 - **Balanced at commit.** A `CONSTRAINT TRIGGER ledger_journal_balanced AFTER INSERT ON ledger_posting DEFERRABLE
   INITIALLY DEFERRED FOR EACH ROW` raises `check_violation` unless the postings of `NEW.journal_id` number at least 2
   and sum to 0; a twin on `ledger_journal` refuses a journal that has fewer than 2 postings at commit.
 - **Applied at commit.** A `CONSTRAINT TRIGGER ledger_posting_applied AFTER INSERT ON ledger_posting DEFERRABLE
   INITIALLY DEFERRED FOR EACH ROW` raises `check_violation` unless the posting's `balance_after` is its predecessor's
-  (0 for an account's first posting) plus its normal-side change, and the account carries it: either the account's
-  `last_posting_id` is the posting and its `balance` equals `balance_after`, or a later posting names it as
-  `prev_posting_id`. With one first posting per account, a same-account predecessor and no two postings sharing one,
-  a journal cannot commit, by any writer, without the balance updates it records, and a replay never acknowledges a
-  journal whose effect is missing.
+  (0 for an account's first posting) plus its normal-side change, and the account carries it: following
+  `prev_posting_id` forward from the posting reaches the account's `last_posting_id` without a cycle, and the
+  account's `balance` equals that tip's `balance_after`. A twin, `ledger_account_applied`, runs `AFTER INSERT OR
+  UPDATE OF balance, last_posting_id` on `ledger_account` and re-reads the account at commit: with no tip the balance
+  is 0 and the account has no postings; otherwise the tip is one of the account's own postings, has no successor, and its
+  `balance_after` equals `balance`. With one first posting per account, a same-account predecessor and no two
+  postings sharing one, neither a journal nor a balance change can commit, by any writer, without the other, and a
+  replay never acknowledges a journal whose effect is missing.
 - **Row-level security.** `ENABLE` and `FORCE ROW LEVEL SECURITY` on all five tables, each with the tenancy policy
   used by finance today: `USING (unit_id = (SELECT tenancy.current_unit()) OR unit_id = ANY ((SELECT
   tenancy.readable_units())::uuid[])) WITH CHECK (unit_id = (SELECT tenancy.current_unit()))`.
