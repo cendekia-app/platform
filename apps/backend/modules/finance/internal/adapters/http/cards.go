@@ -54,7 +54,7 @@ type issueSavingsCardInput struct {
 
 type blockSavingsCardInput struct {
 	CardID  value.ID `path:"cardId" format:"uuid" maxLength:"36" doc:"ID of the savings card." example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a76"`
-	IfMatch string   `header:"If-Match" minLength:"3" maxLength:"12" pattern:"^\"[1-9][0-9]{0,9}\"$" doc:"Expected card version ETag, for example \"1\". Required: without it the request answers 428 precondition-required."`
+	IfMatch string   `header:"If-Match" minLength:"3" maxLength:"12" pattern:"^\"[1-9][0-9]{0,9}\"$" doc:"Expected card version ETag, for example \"1\". Without it the request answers 428 precondition-required."`
 	Body    BlockSavingsCardRequest
 }
 

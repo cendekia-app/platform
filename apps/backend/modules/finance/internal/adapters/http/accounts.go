@@ -134,13 +134,13 @@ type createSavingsAccountInput struct {
 
 type freezeSavingsAccountInput struct {
 	AccountID value.ID `path:"accountId" format:"uuid" maxLength:"36" doc:"ID of the savings account." example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69"`
-	IfMatch   string   `header:"If-Match" minLength:"3" maxLength:"12" pattern:"^\"[1-9][0-9]{0,9}\"$" doc:"Expected account version ETag, for example \"1\". Required: without it the request answers 428 precondition-required."`
+	IfMatch   string   `header:"If-Match" minLength:"3" maxLength:"12" pattern:"^\"[1-9][0-9]{0,9}\"$" doc:"Expected account version ETag, for example \"1\". Without it the request answers 428 precondition-required."`
 	Body      FreezeSavingsAccountRequest
 }
 
 type accountVersionInput struct {
 	AccountID value.ID `path:"accountId" format:"uuid" maxLength:"36" doc:"ID of the savings account." example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69"`
-	IfMatch   string   `header:"If-Match" minLength:"3" maxLength:"12" pattern:"^\"[1-9][0-9]{0,9}\"$" doc:"Expected account version ETag, for example \"1\". Required: without it the request answers 428 precondition-required."`
+	IfMatch   string   `header:"If-Match" minLength:"3" maxLength:"12" pattern:"^\"[1-9][0-9]{0,9}\"$" doc:"Expected account version ETag, for example \"1\". Without it the request answers 428 precondition-required."`
 }
 
 type listSavingsMovementsInput struct {
