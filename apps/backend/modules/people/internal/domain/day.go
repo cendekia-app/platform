@@ -30,6 +30,13 @@ func DayOf(t time.Time) Day {
 	return Day{t: time.Date(y, m, d, 0, 0, 0, 0, time.UTC)}
 }
 
+// DayFromTime is the calendar date of t as stored: a database date arrives at
+// midnight UTC, and any time of day is dropped.
+func DayFromTime(t time.Time) Day {
+	y, m, d := t.UTC().Date()
+	return Day{t: time.Date(y, m, d, 0, 0, 0, 0, time.UTC)}
+}
+
 // Time is the day at midnight UTC.
 func (d Day) Time() time.Time { return d.t }
 
