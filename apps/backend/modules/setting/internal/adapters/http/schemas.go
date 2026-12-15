@@ -117,10 +117,16 @@ type PolicyChangeCreate struct {
 func (PolicyChangeCreate) SchemaDescription() string { return "A proposed change to one policy." }
 
 type PolicyDecision struct {
-	Note patchValue[string] `json:"note,omitzero" minLength:"3" maxLength:"500" pattern:"^[^\\x00-\\x1f]*$" doc:"Required to reject."`
+	Note patchValue[string] `json:"note,omitzero" minLength:"3" maxLength:"500" pattern:"^[^\\x00-\\x1f]*$"`
 }
 
-func (PolicyDecision) SchemaDescription() string { return "A decision on a proposed change." }
+func (PolicyDecision) SchemaDescription() string { return "An approval, with an optional note." }
+
+type PolicyRejection struct {
+	Note string `json:"note" minLength:"3" maxLength:"500" pattern:"^[^\\x00-\\x1f]*$" doc:"Why it is rejected."`
+}
+
+func (PolicyRejection) SchemaDescription() string { return "A rejection and its reason." }
 
 type CustomFieldOption struct {
 	Value string `json:"value" maxLength:"40" pattern:"^[a-z0-9][a-z0-9_]*$"`
@@ -160,8 +166,8 @@ type CustomFieldCreate struct {
 	Label       string                          `json:"label" minLength:"1" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
 	Description patchValue[string]              `json:"description,omitzero" maxLength:"300" pattern:"^[^\\x00-\\x1f]*$"`
 	Type        string                          `json:"type" enum:"text,integer,date,choice,boolean"`
-	Required    bool                            `json:"required,omitempty" default:"false"`
-	MaxLength   int32                           `json:"maxLength,omitempty" minimum:"1" maximum:"500" default:"100"`
+	Required    patchValue[bool]                `json:"required,omitzero" doc:"Defaults to false."`
+	MaxLength   patchValue[int32]               `json:"maxLength,omitzero" minimum:"1" maximum:"500" doc:"Defaults to 100."`
 	Options     patchValue[[]CustomFieldOption] `json:"options,omitzero" minItems:"1" maxItems:"50"`
 	Position    patchValue[int32]               `json:"position,omitzero" minimum:"0" maximum:"1000"`
 }
