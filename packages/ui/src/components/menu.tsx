@@ -1,4 +1,4 @@
-import { CheckIcon } from "@phosphor-icons/react";
+import { CheckIcon, MinusIcon } from "@phosphor-icons/react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { DropdownMenu as MenuPrimitive } from "radix-ui";
 import type { ComponentProps } from "react";
@@ -114,9 +114,16 @@ export function MenuCheckboxItem({
       className={cn("group pr-2 pl-8", rowBase, className)}
       {...props}
     >
-      <span className="absolute left-2 grid size-4 place-items-center rounded-xs shadow-control group-data-[state=checked]:bg-primary group-data-[state=checked]:shadow-none">
+      <span className="absolute left-2 grid size-4 place-items-center rounded-xs shadow-control group-data-[state=checked]:bg-primary group-data-[state=checked]:shadow-none group-data-[state=indeterminate]:bg-primary group-data-[state=indeterminate]:shadow-none">
         <MenuPrimitive.ItemIndicator>
-          <CheckIcon className="size-3 text-primary-foreground" aria-hidden />
+          <CheckIcon
+            className="size-3 text-primary-foreground group-data-[state=indeterminate]:hidden"
+            aria-hidden
+          />
+          <MinusIcon
+            className="hidden size-3 text-primary-foreground group-data-[state=indeterminate]:block"
+            aria-hidden
+          />
         </MenuPrimitive.ItemIndicator>
       </span>
       {children}

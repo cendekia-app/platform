@@ -68,4 +68,24 @@ describe("useFocusReturn", () => {
     );
     expect(movedButton).toHaveFocus();
   });
+
+  it("keeps Radix from focusing the opener's node once it belongs to another record and the row is gone", () => {
+    const row = document.createElement("div");
+    row.dataset.focusKey = "deposit-a";
+    const opener = document.createElement("button");
+    row.append(opener);
+    document.body.append(row);
+    opener.focus();
+    const { result } = renderHook(() => useFocusReturn());
+    result.current.onOpenAutoFocus();
+
+    // The same node now shows deposit B, and deposit A left the list.
+    row.dataset.focusKey = "deposit-b";
+    opener.blur();
+
+    const event = new Event("focusScope.autoFocusOnUnmount", { cancelable: true });
+    result.current.onCloseAutoFocus(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(opener).not.toHaveFocus();
+  });
 });

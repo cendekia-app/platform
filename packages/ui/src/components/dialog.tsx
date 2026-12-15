@@ -4,7 +4,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import type { ComponentProps } from "react";
 
-import { useFocusReturn } from "../lib/focus-return";
+import { FocusOpener, useFocusReturn } from "../lib/focus-return";
 import { cn } from "../lib/utils";
 
 /** A modal window for short forms and confirmations; traps focus, closes on Escape. */
@@ -68,6 +68,7 @@ type DialogContentProps = ComponentProps<typeof DialogPrimitive.Content> &
  */
 export function DialogContent({
   className,
+  children,
   size,
   onOpenAutoFocus,
   onCloseAutoFocus,
@@ -95,7 +96,10 @@ export function DialogContent({
             if (!event.defaultPrevented) focusReturn.onInteractOutside();
           }}
           {...props}
-        />
+        >
+          <FocusOpener focusReturn={focusReturn} />
+          {children}
+        </DialogPrimitive.Content>
       </DialogPositioner>
     </DialogPrimitive.Portal>
   );
