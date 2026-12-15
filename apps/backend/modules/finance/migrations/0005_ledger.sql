@@ -193,14 +193,19 @@ CREATE TRIGGER ledger_posting_open_journal BEFORE INSERT ON ledger_posting
     FOR EACH ROW EXECUTE FUNCTION ledger_check_journal_open();
 
 -- No journal lands on a locked day, whoever writes it; Book also checks this before it locks accounts (BR-007).
+-- The period row is created if missing and read FOR SHARE, so a concurrent lock of the day waits for this journal's
+-- transaction instead of committing under it.
 -- +goose StatementBegin
 CREATE FUNCTION ledger_check_journal_day() RETURNS trigger
     LANGUAGE plpgsql
     SET search_path = finance, pg_temp
     AS $$
+DECLARE
+    locked date;
 BEGIN
-    IF EXISTS (SELECT 1 FROM finance.ledger_period
-               WHERE unit_id = NEW.unit_id AND locked_through IS NOT NULL AND NEW.posted_on <= locked_through) THEN
+    INSERT INTO finance.ledger_period (unit_id) VALUES (NEW.unit_id) ON CONFLICT (unit_id) DO NOTHING;
+    SELECT locked_through INTO locked FROM finance.ledger_period WHERE unit_id = NEW.unit_id FOR SHARE;
+    IF locked IS NOT NULL AND NEW.posted_on <= locked THEN
         RAISE EXCEPTION 'ledger day % is locked', NEW.posted_on USING ERRCODE = 'check_violation';
     END IF;
     RETURN NEW;
