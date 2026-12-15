@@ -1,0 +1,249 @@
+package contracts
+
+import (
+	"encoding/json"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/danielgtaylor/huma/v2/adapters/humago"
+	"go.uber.org/fx"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/config"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/access"
+)
+
+const (
+	testAccount    = "0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a71"
+	testGrant      = "0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a73"
+	testFoundation = "0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a60"
+)
+
+// accessRouter serves the access module's routes with the test memberships.
+// grant stands in for the authorizer; nil keeps every stub closed, as on the
+// running server until ST-04.1 wires the real one.
+func accessRouter(t *testing.T, grant func(huma.Context, string) bool) http.Handler {
+	t.Helper()
+	var routes app.RoutesIn
+	a := fx.New(
+		fx.NopLogger,
+		fx.Supply(config.Config{DatabaseURL: "postgres://unused:unused@127.0.0.1:1/unused", DBMaxConns: 1}),
+		fx.Provide(func() value.Clock { return value.SystemClock{} }),
+		access.Module,
+		fx.Populate(&routes),
+	)
+	if err := a.Err(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = a.Stop(t.Context()) })
+	for i, r := range routes.All {
+		if r.Contracts != nil && grant != nil {
+			orig := r.Contracts
+			routes.All[i].Contracts = func(c app.Contracts) { c.Allow = grant; orig(c) }
+		}
+	}
+	h, err := app.NewHandler(app.HandlerIn{
+		Log:      slog.New(slog.DiscardHandler),
+		Routes:   routes.All,
+		Resolver: testMemberships{},
+		Config:   config.Config{ReqTimeout: 5 * time.Second},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return h
+}
+
+// allowAccess grants a permission the way spec 0005's matrix places it: unit
+// operations to the treasurer subject in the test unit (the stand-in for an
+// operator), console operations to the console subject.
+func allowAccess(ctx huma.Context, _ string) bool {
+	subject, _ := tenancy.SubjectFrom(ctx.Context())
+	switch ctx.Operation().Extensions["x-scope"] {
+	case "console":
+		return subject == "console"
+	case "unit":
+		scope, ok := tenancy.From(ctx.Context())
+		return ok && scope.Unit.String() == testUnit && subject == "treasurer"
+	default:
+		return subject != ""
+	}
+}
+
+type accessCall struct {
+	op, method, path, unit, body, permission string
+	headers                                  map[string]string
+}
+
+func (c accessCall) do(t *testing.T, h http.Handler, subject string) *httptest.ResponseRecorder {
+	t.Helper()
+	ctx := t.Context()
+	if subject != "" {
+		ctx = tenancy.WithSubject(ctx, subject)
+	}
+	req := httptest.NewRequestWithContext(ctx, c.method, "/api/v1/access/"+c.path, strings.NewReader(c.body))
+	if c.body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if c.unit != "" {
+		req.Header.Set(tenancy.Header, c.unit)
+	}
+	for k, v := range c.headers {
+		req.Header.Set(k, v)
+	}
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, req)
+	return w
+}
+
+var (
+	idem    = map[string]string{"Idempotency-Key": "form-1"}
+	ifMatch = map[string]string{"If-Match": `"1"`}
+)
+
+// accessCalls is one valid request for every operation of spec 0005.
+var accessCalls = []accessCall{
+	{op: "getMyAccess", method: http.MethodGet, path: "me/access", unit: testUnit, permission: "access.me.read"},
+	{op: "listRoles", method: http.MethodGet, path: "roles", permission: "access.role.read"},
+	{op: "listMemberships", method: http.MethodGet, path: "memberships?role=teller&status=revoked&limit=20", unit: testUnit, permission: "access.membership.read"},
+	{op: "getMembership", method: http.MethodGet, path: "memberships/" + testAccount, unit: testUnit, permission: "access.membership.read"},
+	{
+		op: "createMembership", method: http.MethodPost, path: "memberships", unit: testUnit, permission: "access.membership.create",
+		body: `{"accountId":"` + testAccount + `","roles":["teller","homeroom_teacher"]}`, headers: idem,
+	},
+	{
+		op: "updateMembership", method: http.MethodPatch, path: "memberships/" + testAccount, unit: testUnit, permission: "access.membership.update",
+		body: `{"roles":["treasurer"]}`, headers: ifMatch,
+	},
+	{op: "revokeMembership", method: http.MethodPost, path: "memberships/" + testAccount + "/revoke", unit: testUnit, permission: "access.membership.revoke", headers: ifMatch},
+	{op: "listSupportGrants", method: http.MethodGet, path: "support-grants", unit: testUnit, permission: "access.support_grant.read"},
+	{
+		op: "createSupportGrant", method: http.MethodPost, path: "support-grants", unit: testUnit, permission: "access.support_grant.create",
+		body: `{"access":"read","hours":24,"reason":"Memeriksa laporan setoran"}`, headers: idem,
+	},
+	{op: "revokeSupportGrant", method: http.MethodPost, path: "support-grants/" + testGrant + "/revoke", unit: testUnit, permission: "access.support_grant.revoke"},
+	{
+		op: "createOnboardingGrant", method: http.MethodPost, path: "console/units/" + testUnit + "/onboarding-grants", permission: "access.onboarding_grant.create",
+		body: `{"days":7,"reason":"Menyiapkan data awal unit baru"}`, headers: idem,
+	},
+	{op: "listBoardMembers", method: http.MethodGet, path: "console/foundations/" + testFoundation + "/board-members", permission: "access.board_member.read"},
+	{op: "revokeBoardMember", method: http.MethodPost, path: "console/foundations/" + testFoundation + "/board-members/" + testAccount + "/revoke", permission: "access.board_member.revoke"},
+}
+
+func subjectFor(c accessCall) string {
+	if strings.HasPrefix(c.path, "console/") {
+		return "console"
+	}
+	return "treasurer"
+}
+
+func TestAccessContractsReturn501Problem(t *testing.T) {
+	t.Parallel()
+	closed := accessRouter(t, nil)
+	for _, c := range accessCalls {
+		t.Run(c.op, func(t *testing.T) {
+			t.Parallel()
+			if w := c.do(t, closed, subjectFor(c)); w.Code != http.StatusForbidden {
+				t.Fatalf("without authorizer: got %d, want 403: %s", w.Code, w.Body.String())
+			}
+			var asked []string
+			h := accessRouter(t, func(ctx huma.Context, p string) bool {
+				asked = append(asked, p)
+				return allowAccess(ctx, p)
+			})
+			w := c.do(t, h, subjectFor(c))
+			var problem app.ProblemDetails
+			if w.Code != http.StatusNotImplemented ||
+				!strings.HasPrefix(w.Header().Get("Content-Type"), "application/problem+json") ||
+				json.Unmarshal(w.Body.Bytes(), &problem) != nil ||
+				problem.Status != http.StatusNotImplemented ||
+				problem.Type != "https://cendekia.app/problems/not-implemented" {
+				t.Fatalf("expected 501 RFC 9457 problem, got %d %v %s", w.Code, w.Header(), w.Body.String())
+			}
+			if len(asked) != 1 || asked[0] != c.permission {
+				t.Fatalf("authorizer asked %v, want exactly [%s]", asked, c.permission)
+			}
+		})
+	}
+}
+
+func TestAccessContractsDeclareEveryOperation(t *testing.T) {
+	t.Parallel()
+	var routes app.RoutesIn
+	a := fx.New(fx.NopLogger,
+		fx.Supply(config.Config{DatabaseURL: "postgres://unused:unused@127.0.0.1:1/unused", DBMaxConns: 1}),
+		fx.Provide(func() value.Clock { return value.SystemClock{} }),
+		access.Module, fx.Populate(&routes))
+	if err := a.Err(); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, r := range routes.All {
+		if r.Module != access.Name || r.Contracts == nil {
+			continue
+		}
+		cfg := huma.DefaultConfig("t", "0")
+		cfg.OpenAPIPath, cfg.DocsPath, cfg.SchemasPath = "", "", ""
+		doc := humago.New(http.NewServeMux(), cfg)
+		r.Contracts(app.Contracts{Global: doc, Unit: doc})
+		for _, item := range doc.OpenAPI().Paths {
+			for _, op := range []*huma.Operation{item.Get, item.Post, item.Patch} {
+				if op != nil {
+					got[op.OperationID], _ = op.Metadata["permission"].(string)
+				}
+			}
+		}
+	}
+	if len(got) != len(accessCalls) {
+		t.Fatalf("access registers %d operations, the spec lists %d: %v", len(got), len(accessCalls), got)
+	}
+	for _, c := range accessCalls {
+		if got[c.op] != c.permission {
+			t.Errorf("%s declares permission %q, want %q", c.op, got[c.op], c.permission)
+		}
+	}
+}
+
+func TestAccessScopeAndValidation(t *testing.T) {
+	t.Parallel()
+	h := accessRouter(t, allowAccess)
+	member := "memberships/" + testAccount
+	for _, tc := range []struct {
+		name    string
+		call    accessCall
+		subject string
+		want    int
+	}{
+		{"unauthenticated", accessCall{method: http.MethodGet, path: "me/access", unit: testUnit}, "", http.StatusUnauthorized},
+		{"missing unit header", accessCall{method: http.MethodGet, path: "memberships"}, "treasurer", http.StatusBadRequest},
+		{"forged unit header", accessCall{method: http.MethodGet, path: "memberships", unit: otherTestUnit}, "treasurer", http.StatusForbidden},
+		{"read-only member writes", accessCall{method: http.MethodPost, path: "memberships", unit: testUnit, body: `{"accountId":"` + testAccount + `","roles":["teller"]}`, headers: idem}, "board", http.StatusForbidden},
+		{"school role on console route", accessCall{method: http.MethodGet, path: "console/foundations/" + testFoundation + "/board-members"}, "treasurer", http.StatusForbidden},
+		{"board role is never grantable", accessCall{method: http.MethodPost, path: "memberships", unit: testUnit, body: `{"accountId":"` + testAccount + `","roles":["foundation_board"]}`, headers: idem}, "treasurer", http.StatusUnprocessableEntity},
+		{"duplicate roles", accessCall{method: http.MethodPost, path: "memberships", unit: testUnit, body: `{"accountId":"` + testAccount + `","roles":["teller","teller"]}`, headers: idem}, "treasurer", http.StatusUnprocessableEntity},
+		{"no roles", accessCall{method: http.MethodPatch, path: member, unit: testUnit, body: `{"roles":[]}`, headers: ifMatch}, "treasurer", http.StatusUnprocessableEntity},
+		{"missing idempotency key", accessCall{method: http.MethodPost, path: "memberships", unit: testUnit, body: `{"accountId":"` + testAccount + `","roles":["teller"]}`}, "treasurer", http.StatusUnprocessableEntity},
+		{"missing If-Match", accessCall{method: http.MethodPost, path: member + "/revoke", unit: testUnit}, "treasurer", http.StatusPreconditionRequired},
+		{"malformed If-Match", accessCall{method: http.MethodPost, path: member + "/revoke", unit: testUnit, headers: map[string]string{"If-Match": "1"}}, "treasurer", http.StatusUnprocessableEntity},
+		{"support grant over 72 hours", accessCall{method: http.MethodPost, path: "support-grants", unit: testUnit, body: `{"access":"read","hours":73,"reason":"Memeriksa laporan"}`, headers: idem}, "treasurer", http.StatusUnprocessableEntity},
+		{"support reason with control character", accessCall{method: http.MethodPost, path: "support-grants", unit: testUnit, body: `{"access":"write","hours":2,"reason":"baris\nbaru"}`, headers: idem}, "treasurer", http.StatusUnprocessableEntity},
+		{"onboarding grant over 14 days", accessCall{method: http.MethodPost, path: "console/units/" + testUnit + "/onboarding-grants", body: `{"days":15,"reason":"Menyiapkan unit"}`, headers: idem}, "console", http.StatusUnprocessableEntity},
+		{"unknown status filter", accessCall{method: http.MethodGet, path: "memberships?status=deleted", unit: testUnit}, "treasurer", http.StatusUnprocessableEntity},
+		{"limit above max", accessCall{method: http.MethodGet, path: "support-grants?limit=201", unit: testUnit}, "treasurer", http.StatusUnprocessableEntity},
+		{"invalid account id", accessCall{method: http.MethodGet, path: "memberships/not-a-uuid", unit: testUnit}, "treasurer", http.StatusUnprocessableEntity},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if w := tc.call.do(t, h, tc.subject); w.Code != tc.want {
+				t.Fatalf("got %d, want %d: %s", w.Code, tc.want, w.Body.String())
+			}
+		})
+	}
+}
