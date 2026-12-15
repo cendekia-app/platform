@@ -57,7 +57,7 @@ func NewRouter(o Options) *Router {
 	c := cors.New(cors.Options{
 		AllowedOrigins:   o.CORSOrigins,
 		AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
-		AllowedHeaders:   []string{"Authorization", "Content-Type", tenancy.Header, "Idempotency-Key"},
+		AllowedHeaders:   []string{"Authorization", "Content-Type", tenancy.Header, "Idempotency-Key", "If-Match"},
 		AllowCredentials: true,
 		MaxAge:           300,
 	})
