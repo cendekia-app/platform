@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { PeriodKey } from "./period";
-import { resolvePeriodRange } from "./period-range";
+import { resolvePeriodRange, validateCustomRange } from "./period-range";
 
 describe("resolvePeriodRange", () => {
   it.each([
@@ -47,6 +47,40 @@ describe("resolvePeriodRange", () => {
     ["2026-1-03", "2026-12-01"],
   ])("rejects an incomplete, reversed, future or invalid custom date (%s to %s)", (from, to) => {
     expect(resolvePeriodRange({ key: "custom", from, to, compare: true }, "2026-12-02")).toBeNull();
+  });
+
+  it("accepts one day and exactly 366 inclusive leap-year days but rejects 367 before comparison", () => {
+    const one = { key: "custom", from: "2024-01-01", to: "2024-01-01", compare: true } as const;
+    expect(resolvePeriodRange(one, "2025-01-02")).toEqual({
+      current: { from: "2024-01-01", to: "2024-01-01" },
+      prior: { from: "2023-12-31", to: "2023-12-31" },
+    });
+    const leap = { ...one, to: "2024-12-31" };
+    expect(resolvePeriodRange(leap, "2025-01-02")).toEqual({
+      current: { from: "2024-01-01", to: "2024-12-31" },
+      prior: { from: "2022-12-31", to: "2023-12-31" },
+    });
+    const tooLong = { ...one, to: "2025-01-01" };
+    expect(resolvePeriodRange(tooLong, "2025-01-02")).toBeNull();
+    expect(resolvePeriodRange({ ...tooLong, compare: false }, "2025-01-02")).toBeNull();
+  });
+
+  it("keeps civil dates in years 0–99 rather than comparing with the twentieth century", () => {
+    const range = { key: "custom", from: "0099-12-30", to: "0100-01-01", compare: true } as const;
+    expect(resolvePeriodRange(range, "2025-01-02")).toEqual({
+      current: { from: "0099-12-30", to: "0100-01-01" },
+      prior: { from: "0099-12-27", to: "0099-12-29" },
+    });
+  });
+
+  it("distinguishes incomplete, malformed, and too-long drafts", () => {
+    expect(validateCustomRange("2024-01-01", undefined, "2025-01-02").error).toBe("incomplete");
+    expect(validateCustomRange("2024-02-30", "2024-03-01", "2025-01-02").error).toBe("invalid");
+    expect(validateCustomRange("2024-01-01", "2025-01-01", "2025-01-02").error).toBe("too-long");
+    expect(validateCustomRange("2024-01-01", "2024-12-31", "2025-01-02")).toMatchObject({
+      error: null,
+      days: 366,
+    });
   });
 
   it("rejects an invalid clock date instead of silently shifting it", () => {

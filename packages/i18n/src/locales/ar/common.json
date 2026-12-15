@@ -1,6 +1,8 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "dashboard_report_card_even_term": "الفصل الدراسي الثاني {year}",
+  "period_custom_too_long": "الحد الأقصى للنطاق المخصص {max} يومًا، بما في ذلك تاريخا البداية والنهاية.",
+  "period_custom_invalid": "اختر تاريخين صالحين لا يتجاوزان اليوم، على ألا يسبق تاريخ النهاية تاريخ البداية.",
   "period_title": "فترة الحضور",
   "period_button": "فترة الحضور: {period}",
   "dashboard_snapshot_as_of": "ملخص بتاريخ {date}",

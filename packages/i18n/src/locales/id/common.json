@@ -244,6 +244,8 @@
   "period_apply": "Terapkan",
   "period_button": "Periode kehadiran: {period}",
   "period_compare": "Bandingkan dengan periode lalu",
+  "period_custom_too_long": "Rentang khusus maksimal {max} hari, termasuk tanggal awal dan akhir.",
+  "period_custom_invalid": "Pilih tanggal yang sah hingga hari ini, dengan tanggal akhir yang tidak mendahului tanggal awal.",
   "period_custom": "Rentang khusus",
   "period_month": "Bulan ini",
   "period_pick_start": "Pilih tanggal awal",

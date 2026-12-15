@@ -28,6 +28,18 @@ type AgendaItem = {
   place: string;
 };
 
+export type SchoolAttendance = {
+  today: { present: number; total: number; sick: number; permit: number; absent: number };
+  /** The range's attendance change in percentage points; it does not describe today's snapshot. */
+  trendChange: Change;
+  /** The period the series covers; null for an undated demo snapshot. */
+  period: Period | null;
+  /** Per day of the period. Null when the requested trend cannot be produced. */
+  daily: { label: string; value: number; prior: number | null }[] | null;
+  /** This month's rate per rombel, by tingkat. */
+  byClass: { grade: string; rombels: { mark: string; value: number }[] }[];
+};
+
 /**
  * One unit's whole-school picture for the principal's Ringkasan (prototype "PrincipalDashboard"): every block names
  * the module its figures come from, so a school that has not bought it does not see it.
@@ -35,17 +47,8 @@ type AgendaItem = {
 export type SchoolOverview = {
   /** Month the money figures cover, ISO "YYYY-MM". */
   month: string;
-  attendance: {
-    today: { present: number; total: number; sick: number; permit: number; absent: number };
-    /** The range's attendance change in percentage points; it does not describe today's snapshot. */
-    trendChange: Change;
-    /** The period the series covers; null for an undated demo snapshot. */
-    period: Period | null;
-    /** Per day of the period, aligned with the previous span when available. */
-    daily: { label: string; value: number; prior: number | null }[];
-    /** This month's rate per rombel, by tingkat. */
-    byClass: { grade: string; rombels: { mark: string; value: number }[] }[];
-  };
+  /** Null when the unit has no attendance entitlement; it is not an available zero. */
+  attendance: SchoolAttendance | null;
   billing: { billed: number; paid: number; overdue60: number; paidCount: number; change: Change };
   reportCards: { ready: number; classes: number; publish: string };
   staff: { present: number; total: number; leave: number; duty: number };

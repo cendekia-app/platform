@@ -2,9 +2,10 @@ import { formatIsoDate } from "@cendekia/i18n";
 import { shift } from "@cendekia/ui/lib/calendar";
 
 import type { FoundationOverview, SchoolOverview } from "~/features/dashboards";
+import type { SchoolAttendance } from "~/features/dashboards/model/dashboard-repository";
 import { shortDate } from "~/features/dashboards/model/overview-figures";
 import type { Period } from "~/features/dashboards/model/period";
-import { resolvePeriodRange } from "~/features/dashboards/model/period-range";
+import { resolvePeriodRange, shiftCivilDay } from "~/features/dashboards/model/period-range";
 import { SCHOOL_BLOCKS } from "~/features/dashboards/model/school-blocks";
 import { isEntitled } from "~/features/shell/model/entitlements";
 
@@ -59,7 +60,7 @@ function attendanceOf(
   data: DemoData,
   unitId: string,
   students: number,
-  trend: Pick<SchoolOverview["attendance"], "period" | "daily" | "trendChange">,
+  trend: Pick<SchoolAttendance, "period" | "daily" | "trendChange">,
 ) {
   const absent = r.int(4) + 1;
   const sick = r.int(6) + 2;
@@ -91,6 +92,7 @@ function attendanceTrend(
   const r = streamOf(unitId).fork("daily-attendance");
   const dates = resolvePeriodRange(period, today, academicRangesOn(calendar, today));
   if (!dates) {
+    if (period.key === "custom") return { period: null, trendChange: null, daily: null };
     // No active term covers this day. Keep the demo snapshot without a period label or delta.
     return {
       period: null,
@@ -106,15 +108,16 @@ function attendanceTrend(
   const valueOn = (day: string) => share(r.fork(day), 93.8, 97.4);
   const { current, prior } = dates;
   const acrossYears = current.from.slice(0, 4) !== current.to.slice(0, 4);
-  const daily: SchoolOverview["attendance"]["daily"] = [];
+  const daily: NonNullable<SchoolAttendance["daily"]> = [];
   let priorDay = prior?.from;
-  for (let day = current.from; day <= current.to; day = shift(day, { days: 1 })) {
+  for (let day = current.from; ; day = shiftCivilDay(day, 1)) {
     daily.push({
       label: acrossYears ? `${shortDate(day)} ${day.slice(0, 4)}` : shortDate(day),
       value: valueOn(day),
       prior: priorDay ? valueOn(priorDay) : null,
     });
-    if (priorDay) priorDay = shift(priorDay, { days: 1 });
+    if (day === current.to) break;
+    if (priorDay) priorDay = shiftCivilDay(priorDay, 1);
   }
 
   const delta = daily.reduce((sum, d) => (d.prior === null ? sum : sum + d.value - d.prior), 0);
@@ -190,15 +193,24 @@ export function schoolOverviewOf(
   const owing = Math.round(c.students * share(r, 0.12, 0.2));
   const gradeLevels = [...new Set(c.classGroups.map((g) => g.gradeLevel))];
   const ceiling = c.students * 900_000;
+  const bought = entitlementsOf(data.units.filter((u) => u.id === unitId));
+  const attendance = isEntitled(bought, SCHOOL_BLOCKS.attendance)
+    ? attendanceOf(
+        r,
+        data,
+        unitId,
+        c.students,
+        attendanceTrend(unitId, period, formatIsoDate(now), calendar),
+      )
+    : null;
+  if (!attendance) {
+    // The Today counts take three draws and the heatmap one per rombel. Keep the later
+    // BOS and grade figures stable without generating attendance or evaluating its range.
+    for (let i = 0; i < 3 + c.classGroups.length; i++) r.next();
+  }
   return {
     month: isoMonth(now),
-    attendance: attendanceOf(
-      r,
-      data,
-      unitId,
-      c.students,
-      attendanceTrend(unitId, period, formatIsoDate(now), calendar),
-    ),
+    attendance,
     billing: {
       billed,
       paid: (c.students - owing) * FEE,

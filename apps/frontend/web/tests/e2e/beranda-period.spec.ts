@@ -151,3 +151,39 @@ for (const theme of ["light", "dark"]) {
     await expectNoHorizontalOverflow(page);
   });
 }
+
+test("a 367-day draft stays uncommitted and announces the date-range limit", async ({
+  page,
+  isMobile,
+}) => {
+  if (isMobile) await page.setViewportSize({ width: 320, height: 704 });
+  await page.clock.setFixedTime(new Date("2025-01-02T04:00:00Z"));
+  await page.goto("/");
+  await chooseWorkspace(page, "Semua lembaga", "SD Bina Bangsa");
+
+  const picker = page.getByRole("button", { name: /^Periode kehadiran:/i });
+  await expect(picker).toHaveAccessibleName(/30 hari terakhir$/);
+  await picker.press("Enter");
+  await page.getByRole("button", { name: "Rentang khusus", exact: true }).press("Enter");
+  const range = page.getByRole("group", { name: "Rentang khusus", exact: true });
+  await expect(page.getByRole("switch", { name: "Bandingkan dengan periode lalu" })).toBeChecked();
+  await range.getByRole("button", { name: "1 Januari 2025", exact: true }).click();
+  async function stepBack(months: number): Promise<void> {
+    if (months === 0) return;
+    await range.getByRole("button", { name: "Bulan sebelumnya" }).click();
+    await stepBack(months - 1);
+  }
+  await stepBack(12);
+  await range.getByRole("button", { name: "1 Januari 2024", exact: true }).click();
+
+  const error = range.getByRole("alert");
+  await expect(error).toContainText("maksimal 366 hari");
+  await expect(range).toHaveAccessibleDescription(/maksimal 366 hari/);
+  await expect(range).toHaveAttribute("aria-invalid", "true");
+  await expect(range.getByRole("button", { name: "Terapkan", exact: true })).toBeDisabled();
+  await expect(picker).toHaveAccessibleName(/30 hari terakhir$/);
+  await range.getByRole("button", { name: "1 Januari 2024", exact: true }).press("Escape");
+  await expect(range).toHaveCount(0);
+  await expect(picker).toBeFocused();
+  await expect(picker).toHaveAccessibleName(/30 hari terakhir$/);
+});
