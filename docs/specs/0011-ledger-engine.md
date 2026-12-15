@@ -79,7 +79,8 @@ code path outside the engine writes a ledger row.
 - FR-007: The engine shall refuse, writing nothing, a reversal of a journal that is already reversed
   (`ErrAlreadyReversed`) or that is itself a reversal (`ErrReversalOfReversal`).
 - FR-008: The engine shall refuse a journal dated on or before the unit's locked-through day (`ErrDayLocked`) or
-  after the unit's open day (`ErrDateOutOfRange`), and a reversal dated on any day other than the open day.
+  after the unit's open day (`ErrDateOutOfRange`), and a reversal dated on any day other than the open day or
+  before its original's day (`ErrDateOutOfRange`).
 - FR-009: When 0012's daily close calls `LockThrough` for a day, the engine shall wait for postings in flight to commit,
   record the day as locked, and refuse any later attempt to lock an earlier day with `ErrDateOutOfRange`.
 - FR-010: When a caller asks for an account's balance on a day, the engine shall return the sum of the account's
@@ -755,15 +756,20 @@ construct one unit’s evidence.
 ### Posting algorithm (one call, inside the caller's transaction)
 
 1. `Validate(j)` (FR-001, FR-002) and journal fields (`ErrInvalidJournal`). No I/O yet.
-2. `SET LOCAL lock_timeout = '5s'`.
+2. Start the lock budget: 5 seconds for every lock wait of the call together (FR-013). Before each wait,
+   `lock_timeout` is set to what is left; the caller's setting is restored afterwards.
 3. Ensure the unit's `ledger_period` row exists (`INSERT ... ON CONFLICT DO NOTHING`), then read it `FOR SHARE`. A
    daily close holds it `FOR UPDATE` in `LockThrough`, so a posting and a close never interleave (FR-009).
-4. Check the date (FR-008, BR-007) against `locked_through` and `OpenDay`.
-5. If `(source, source_ref)` exists, compare postings and return per FR-004.
-6. `SELECT ... FROM ledger_account WHERE id = ANY($1) ORDER BY id FOR NO KEY UPDATE`. Missing rows return
+4. If `(source, source_ref)` exists, compare postings and return per FR-004. A replay is answered before the date
+   check, so a retry after its day is locked still returns the first journal.
+5. Check the date (FR-008, BR-007) against `locked_through` and `OpenDay`. A trigger on `ledger_journal` refuses a
+   journal on a locked day for any writer, not only the engine.
+6. Lock each account row with `SELECT ... FROM ledger_account WHERE id = $1 FOR NO KEY UPDATE`, one statement per
+   account in ascending `id` order, each wait bounded by what is left of the budget. Missing rows return
    `ErrAccountNotFound`; closed rows `ErrAccountClosed`. `FOR NO KEY UPDATE` covers the balance update and leaves the
    key-share locks that foreign keys to an account take unblocked, so a row that references an account (a posting, a
-   savings account) never waits on it or deadlocks with it.
+   savings account) never waits on it or deadlocks with it. Then check `(source, source_ref)` again, since a
+   concurrent first post may have committed during the wait.
 7. Compute each account's new normal-side balance; any protected account below zero returns
    `*InsufficientBalanceError` (FR-003).
 8. Insert the journal, its postings (with `balance_after`) and update each account's `balance` and
@@ -1082,6 +1088,9 @@ ST-11.7 changes infrastructure and a database role; Fariz approves and applies i
 - Roll back: the code switch (step 3 of the migration plan) is reverted by redeploying the previous image, which still
   reads `savings_account.balance`; migrations 0005 and 0006 only add, so they stay. After step 4 there is no rollback
   to the legacy tables.
+- A locked day stays locked whatever a flag does. Turning off the daily close (0012) stops new closes only; every
+  caller keeps taking its posting date from `OpenDay`, never from today's date, so postings resume on the next open
+  day without reopening a closed one.
 
 ## Open Questions
 
