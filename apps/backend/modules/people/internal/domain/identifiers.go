@@ -19,12 +19,21 @@ var (
 	npsnPattern  = regexp.MustCompile(`^[0-9A-Z]{8}$`)
 )
 
-var separators = strings.NewReplacer(" ", "", "\t", "", ".", "", "-", "")
+// stripSeparators removes what core's /[\s.-]/g removes: JavaScript's \s is
+// Unicode white space (non-breaking spaces included) plus the byte order mark.
+func stripSeparators(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsSpace(r) || r == '\ufeff' || r == '.' || r == '-' {
+			return -1
+		}
+		return r
+	}, s)
+}
 
 // digitsField checks a typed national number against its pattern after
 // stripping separators. The message names the rule, never the value.
 func digitsField(raw, location, label string, n int, pattern *regexp.Regexp) (string, *FieldError) {
-	v := separators.Replace(strings.TrimSpace(raw))
+	v := stripSeparators(raw)
 	if !pattern.MatchString(v) {
 		return "", &FieldError{Location: location, Message: label + " harus " + strconv.Itoa(n) + " digit angka"}
 	}
