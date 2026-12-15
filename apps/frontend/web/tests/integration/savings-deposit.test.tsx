@@ -131,6 +131,58 @@ describe("collective deposit", () => {
     expect(amount).not.toHaveAccessibleDescription();
   });
 
+  it("names repeated fields by row and links only the rejected amount", async () => {
+    const sent: { unit: string | null; key: string | null; form: unknown }[] = [];
+    server.use(
+      http.post("*/savings/deposits/collective", async ({ request }) => {
+        sent.push({
+          unit: request.headers.get("X-Unit-ID"),
+          key: request.headers.get("Idempotency-Key"),
+          form: await request.json(),
+        });
+        return HttpResponse.json({ id: "deposit-two", total: 30_000, count: 2 }, { status: 201 });
+      }),
+    );
+    render(page(apiRepositories, UNIT_A));
+    fireEvent.change(screen.getByLabelText(m.deposit_account()), { target: { value: ACCOUNT } });
+    fireEvent.change(screen.getByLabelText(m.deposit_amount()), { target: { value: "10000" } });
+    fireEvent.click(screen.getByRole("button", { name: m.deposit_add_line() }));
+
+    const firstAccount = screen.getByLabelText("ID rekening murid, baris 1");
+    const firstAmount = screen.getByLabelText("Nominal, baris 1");
+    const secondAccount = screen.getByLabelText("ID rekening murid, baris 2");
+    const secondAmount = screen.getByLabelText("Nominal, baris 2");
+    expect(firstAccount).toHaveValue(ACCOUNT);
+    expect(firstAmount).toHaveValue("10000");
+    fireEvent.change(secondAccount, { target: { value: OTHER_ACCOUNT } });
+    fireEvent.click(submit());
+
+    await waitFor(() => expect(secondAmount).toHaveAccessibleDescription(/Masukkan nominal/));
+    expect(secondAmount).toHaveAttribute("aria-invalid", "true");
+    expect(secondAccount).not.toHaveAccessibleDescription();
+    expect(firstAccount).not.toHaveAccessibleDescription();
+    expect(firstAmount).not.toHaveAccessibleDescription();
+    expect(sent).toEqual([]);
+
+    fireEvent.change(secondAmount, { target: { value: "20000" } });
+    fireEvent.click(submit());
+    expect(await screen.findByText(m.deposit_saved({ count: 2 }))).toBeInTheDocument();
+    expect(sent).toEqual([
+      {
+        unit: UNIT_A,
+        key: expect.stringMatching(/.+/),
+        form: {
+          lines: [
+            { accountId: ACCOUNT, amount: 10_000 },
+            { accountId: OTHER_ACCOUNT, amount: 20_000 },
+          ],
+        },
+      },
+    ]);
+    await waitFor(() => expect(screen.getByLabelText(m.deposit_account())).toHaveValue(""));
+    expect(screen.getByLabelText(m.deposit_amount())).toHaveValue("");
+  });
+
   it("shows the server's reason when the deposit is refused, and keeps the form", async () => {
     server.use(
       http.post("*/savings/deposits/collective", () =>

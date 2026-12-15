@@ -92,15 +92,50 @@ test("UX-006: class deposit actions keep their touch and keyboard order at 200%"
   if (isMobile) await add.tap();
   else await page.keyboard.press("Space");
 
-  await expect(account).toHaveCount(2);
+  const firstAccount = page.getByLabel("ID rekening murid, baris 1", { exact: true });
+  const firstAmount = page.getByLabel("Nominal, baris 1", { exact: true });
+  const secondAccount = page.getByLabel("ID rekening murid, baris 2", { exact: true });
+  const secondAmount = page.getByLabel("Nominal, baris 2", { exact: true });
+  await Promise.all(
+    [firstAccount, firstAmount, secondAccount, secondAmount].map(async (field) => {
+      await expect(field).toHaveCount(1);
+      const labelFits = await field.evaluate((input: HTMLInputElement) => {
+        const label = input.labels?.[0];
+        const form = input.closest("form");
+        if (!form || !label) return false;
+        const formBox = form.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(label);
+        const rects = Array.from(range.getClientRects());
+        return (
+          rects.length > 0 &&
+          rects.every((rect) => rect.left >= formBox.left - 1 && rect.right <= formBox.right + 1)
+        );
+      });
+      expect(labelFits).toBe(true);
+    }),
+  );
+  await expect(account).toHaveCount(0);
+  await expect(amount).toHaveCount(0);
+  await Promise.all([assertActionFits(add), assertActionFits(submit)]);
+  await expect(add).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(secondAmount).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(secondAccount).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(firstAmount).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(secondAccount).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(secondAmount).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(add).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(submit).toBeFocused();
   await expect(submit).toBeInViewport({ ratio: 1 });
   // The blank rows fail validation. Keep #636's linked explanation without making a deposit.
   await page.keyboard.press("Enter");
-  await expect(account.first()).toHaveAccessibleDescription(
-    "Masukkan ID rekening murid yang valid.",
-  );
+  await expect(firstAccount).toHaveAccessibleDescription("Masukkan ID rekening murid yang valid.");
   await expect(page).toHaveURL(url);
 });
