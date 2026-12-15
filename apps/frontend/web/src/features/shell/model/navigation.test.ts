@@ -30,8 +30,11 @@ const context = (over: Partial<NavigationContext> = {}): NavigationContext => ({
   access: everything,
   ...over,
 });
+/** The catalogue pages listed, leaving out the person's own account pages every navigation carries. */
+const catalogueGroups = (nav: ReturnType<typeof navigationFor>) =>
+  nav.flatMap((s) => s.groups.filter((g) => g.id !== "my-account"));
 const routes = (nav: ReturnType<typeof navigationFor>) =>
-  nav.flatMap((s) => s.groups.flatMap((g) => g.items.map((i) => i.route)));
+  catalogueGroups(nav).flatMap((g) => g.items.map((i) => i.route));
 /** A unit with only `module` active. */
 const only = (module: string): UnitEntitlement[] => [{ module, state: "active" }];
 const moduleOf = (route: string) => findFeature(route)?.section.module;
@@ -81,7 +84,8 @@ describe("navigationFor", () => {
       ],
     };
     const nav = navigationFor(context({ access: teller }));
-    expect(nav.map((s) => s.key)).toEqual(["savings"]);
+    // Pengaturan stays for the teller's own account pages.
+    expect(nav.map((s) => s.key)).toEqual(["savings", "settings"]);
     expect(nav[0]?.groups.map((g) => g.id)).toEqual(["transactions"]);
     expect(routes(nav)).toEqual([
       "/finance/savings",
@@ -105,7 +109,9 @@ describe("navigationFor", () => {
       expect.arrayContaining(["/teller-desk/mine", "/teller-desk/handover"]),
     );
     expect(
-      nav.flatMap((s) => s.groups.flatMap((g) => g.items)).every((i) => i.lenses.includes("kelas")),
+      catalogueGroups(nav)
+        .flatMap((g) => g.items)
+        .every((i) => i.lenses.includes("kelas")),
     ).toBe(true);
   });
 
@@ -175,11 +181,40 @@ describe("navigationFor", () => {
       ],
     };
     const account = navigationFor(context({ access: viewer, entitlements: [] }));
-    expect(account.flatMap((s) => s.groups.flatMap((g) => g.items))).toEqual([
+    expect(catalogueGroups(account).flatMap((g) => g.items)).toEqual([
       expect.objectContaining({ route: "/subscription/overview", lenses: ["pantau"] }),
       expect.objectContaining({ route: "/subscription/invoices", lenses: ["pantau"] }),
       expect.objectContaining({ route: "/subscription/usage", lenses: ["pantau"] }),
     ]);
+  });
+});
+
+describe("the person's own account", () => {
+  const guardian: Access = {
+    roles: ["guardian"],
+    readOnly: false,
+    permissions: [{ key: "finance.passbook.read", relation: "own" }],
+  };
+
+  it.each([
+    ["a guardian", guardian],
+    ["a person with every permission", everything],
+  ])("opens Pengaturan with Akun first for %s", (_, access) => {
+    const settings = navigationFor(context({ access })).find((s) => s.key === "settings");
+    expect(settings?.groups[0]?.id).toBe("my-account");
+    expect(settings?.groups[0]?.items.map((i) => i.route)).toEqual([
+      "/my-account/profile",
+      "/my-account/security",
+      "/my-account/notifications",
+      "/my-account/appearance",
+    ]);
+  });
+
+  it("keeps Akun out of the module lists and never lists it twice", () => {
+    const nav = navigationFor(context({ access: guardian }));
+    const owners = nav.filter((s) => s.groups.some((g) => g.id === "my-account"));
+    expect(owners.map((s) => s.key)).toEqual(["settings"]);
+    expect(systemOf(nav, "/my-account/security")?.key).toBe("settings");
   });
 });
 

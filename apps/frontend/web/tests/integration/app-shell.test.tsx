@@ -55,6 +55,37 @@ function pickUnit(from: string, to: string) {
 }
 
 describe("app shell", () => {
+  it("keeps a guardian's own account under Pengaturan, never as a loose sidebar entry", async () => {
+    const store = createDemoStore(bina);
+    const repositories = createDemoRepositories(store);
+    const { shell } = repositories;
+    const getContext: typeof shell.getContext = async (unit) => ({
+      ...(await shell.getContext(unit)),
+      access: {
+        roles: ["guardian" as const],
+        readOnly: false,
+        permissions: [{ key: "finance.passbook.read", relation: "own" as const }],
+      },
+    });
+    renderApp(`/my-account/security?unit=${unitId(store, "sd")}`, {
+      ...repositories,
+      shell: { ...shell, getContext },
+    });
+
+    const panel = await screen.findByRole("navigation", { name: m.nav_settings() });
+    const account = within(panel).getByRole("region", { name: m.nav_account() });
+    expect(
+      within(account)
+        .getAllByRole("link")
+        .map((l) => l.textContent),
+    ).toEqual([m.nav_profile(), m.nav_security(), m.nav_my_notifications(), m.nav_appearance()]);
+    expect(
+      within(screen.getByRole("navigation", { name: m.shell_systems() })).getByRole("button", {
+        name: m.nav_settings(),
+      }),
+    ).toHaveAttribute("aria-current", "true");
+  });
+
   it("AC-007: a finance route with finance not active shows the 403 module-not-active screen and no finance entry", async () => {
     const store = createDemoStore(sdWithoutFinance);
     renderApp(`/finance/savings?unit=${unitId(store, "sd")}`, createDemoRepositories(store));
