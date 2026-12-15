@@ -83,10 +83,13 @@ func (l *locks) next(ctx context.Context, tx pgx.Tx) error {
 }
 
 // done restores the caller's lock_timeout for the rest of its transaction and
-// returns err, or the restore's own error when err is nil. After a failed
+// returns err, or the restore's own error when err is nil. The restore ignores
+// ctx's cancellation (it only sets a local value), so a canceled call still
+// hands the transaction back with the caller's setting. After a failed
 // statement the transaction is aborted and the restore fails too; err wins.
 func (l *locks) done(ctx context.Context, tx pgx.Tx, err error) error {
-	if _, rerr := tx.Exec(ctx, `SELECT set_config('lock_timeout', $1, true)`, l.prior); err == nil && rerr != nil {
+	_, rerr := tx.Exec(context.WithoutCancel(ctx), `SELECT set_config('lock_timeout', $1, true)`, l.prior)
+	if err == nil && rerr != nil {
 		return mapErr("lock budget", rerr)
 	}
 	return err
