@@ -187,7 +187,10 @@ export function GridViewMenu<T>({ grid }: { grid: Grid<T> }) {
           <span className="@max-lg:sr-only">{m.kit_grid_view()}</span>
         </Button>
       </MenuTrigger>
-      <MenuContent align="end" className="w-60">
+      <MenuContent
+        align="end"
+        className="w-60 max-w-(--radix-dropdown-menu-content-available-width) min-w-0"
+      >
         <MenuLabel>{m.kit_grid_columns()}</MenuLabel>
         {grid.columns
           .filter((c) => !c.main)
