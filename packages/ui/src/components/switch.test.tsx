@@ -23,6 +23,13 @@ describe("Switch", () => {
     expect(toggle).toBeChecked();
   });
 
+  it("moves the thumb toward the start edge when on in a right-to-left page", () => {
+    const { container } = render(<Switch aria-label="Notifikasi" dir="rtl" defaultChecked />);
+    const thumb = container.querySelector("[data-slot=switch] > span");
+    expect(thumb).toHaveAttribute("data-state", "checked");
+    expect(thumb).toHaveClass("rtl:data-[state=checked]:-translate-x-4");
+  });
+
   it("cannot be toggled while disabled", () => {
     const onCheckedChange = vi.fn<(checked: boolean) => void>();
     render(<Switch aria-label="Mode ujian" disabled onCheckedChange={onCheckedChange} />);

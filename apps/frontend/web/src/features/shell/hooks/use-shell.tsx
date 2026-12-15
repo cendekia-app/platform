@@ -15,7 +15,7 @@ import { useActiveUnit } from "~/hooks";
 import { useRepositories } from "~/providers/repositories";
 
 import type { SystemKey } from "../model/catalogue";
-import { homeGroups } from "../model/home-navigation";
+import { homeGroups, isFamilyOnly } from "../model/home-navigation";
 import { type LockReason, lockedSystems } from "../model/locked-systems";
 import { type NavigationContext, navigationFor } from "../model/navigation";
 import { heldByUnit } from "../model/unit-queries";
@@ -40,7 +40,7 @@ function useNavigation(context: NavigationContext | undefined, unit: string | nu
     return {
       navigation: listed,
       home: homeGroups(access.roles, entitlements, foundationTier),
-      locked: lockedSystems(entitlements, listed, foundationTier),
+      locked: isFamilyOnly(access.roles) ? [] : lockedSystems(entitlements, listed, foundationTier),
     };
   }, [context, unit]);
 }

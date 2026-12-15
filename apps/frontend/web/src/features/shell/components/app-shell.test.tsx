@@ -57,7 +57,9 @@ describe("AppShell", () => {
       "aria-current",
       "page",
     );
-    fireEvent.click(await within(rail).findByRole("button", { name: m.nav_savings() }));
+    const savings = await within(rail).findByRole("button", { name: m.nav_savings() });
+    expect(savings.querySelector("svg")).toHaveAttribute("viewBox", "0 0 24 24");
+    fireEvent.click(savings);
     await waitFor(() => expect(router.state.location.pathname).toBe("/finance/savings"));
     expect(await classDeposits()).toHaveAttribute("aria-current", "page");
     expect(within(rail).getByRole("button", { name: m.nav_savings() })).toHaveAttribute(
@@ -94,7 +96,7 @@ describe("AppShell", () => {
   it("lists every page the person may open, and one not built yet opens a page that says so", async () => {
     const { router } = renderApp("/finance/savings", repositories());
     await classDeposits();
-    // The person may open Rekening (finance.account); its screen is not built yet (Fariz: the menu is 1:1).
+    // Keep Rekening (finance.account) in the menu for permitted users, with a placeholder until its screen is built.
     fireEvent.click(screen.getByRole("link", { name: m.nav_accounts() }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/savings/accounts"));
     expect(
@@ -237,6 +239,8 @@ describe("AppShell", () => {
     fireEvent.click(screen.getByRole("button", { name: m.shell_open_menu() }));
     const sheet = await screen.findByRole("dialog", { name: m.shell_menu() });
 
+    const savings = within(sheet).getByRole("button", { name: m.nav_savings() });
+    expect(savings.querySelector("svg")).toHaveAttribute("viewBox", "0 0 24 24");
     fireEvent.click(within(sheet).getByRole("button", { name: m.nav_home() }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/"));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());

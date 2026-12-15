@@ -102,4 +102,36 @@ describe("RupiahInput", () => {
     expect(input).toHaveAccessibleDescription("Kurang Rp 10.000.");
     expect(screen.getByRole("alert")).toHaveTextContent("Kurang Rp 10.000.");
   });
+
+  it("keeps its own digit handling when a prop bag carries an onChange", () => {
+    const stray = { onChange: () => {} } as object;
+    function Stray() {
+      const [value, setValue] = useState(0);
+      return (
+        <>
+          <Field label="Jumlah setoran">
+            <RupiahInput value={value} onValueChange={setValue} {...stray} />
+          </Field>
+          <output aria-label="Tersimpan">{value}</output>
+        </>
+      );
+    }
+    render(<Stray />);
+    const input = screen.getByRole("textbox", { name: "Jumlah setoran" });
+    fireEvent.change(input, { target: { value: "5000" } });
+    expect(input).toHaveValue("5.000");
+    expect(screen.getByLabelText("Tersimpan")).toHaveTextContent("5000");
+  });
+
+  it("stays a numeric text field when a prop bag carries another type or input mode", () => {
+    const stray = { type: "number", inputMode: "none" } as object;
+    render(
+      <Field label="Jumlah setoran">
+        <RupiahInput value={0} onValueChange={() => {}} {...stray} />
+      </Field>,
+    );
+    const input = screen.getByRole("textbox", { name: "Jumlah setoran" });
+    expect(input).toHaveAttribute("type", "text");
+    expect(input).toHaveAttribute("inputmode", "numeric");
+  });
 });

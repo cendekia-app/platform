@@ -16,6 +16,7 @@ import { useId } from "react";
 
 import { useShell } from "../hooks/use-shell";
 import { systems } from "../model/catalogue";
+import { isFamilyOnly } from "../model/home-navigation";
 import { moduleOverview, type ModuleStanding } from "../model/module-overview";
 import { titleCase } from "../model/title-case";
 import { ArrowRightMini, BuildingLibraryOutline } from "./heroicons";
@@ -28,14 +29,15 @@ const standingLabel: Record<ModuleStanding, () => string> = {
 
 /**
  * The foundation's trial above the person, as in the prototype: the module on trial, its last day, how far along it
- * is, and "Lihat modul", which lists every module with where it stands for the unit. Hidden when nothing is on trial.
+ * is, and "Lihat modul", which lists every module with where it stands for the unit. Hidden when nothing is on trial,
+ * and from guardians, who never buy modules.
  */
 export function PlanCard() {
   const { workspace, context } = useShell();
   const titleId = useId();
   const trial = workspace?.trial;
   const system = systems.find((s) => s.key === trial?.system);
-  if (!trial || !system) return null;
+  if (!trial || !system || isFamilyOnly(context?.access.roles ?? [])) return null;
   const until = new Date(`${trial.until}T00:00:00+07:00`);
   const rows = moduleOverview(context?.entitlements ?? [], trial.system);
 

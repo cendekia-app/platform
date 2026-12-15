@@ -1,7 +1,8 @@
-import { renderHook } from "@testing-library/react";
+import { render, renderHook } from "@testing-library/react";
+import { createElement } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { useFocusReturn } from "./focus-return";
+import { FocusOpener, useFocusReturn } from "./focus-return";
 
 /** An opener button and a field outside the overlay, with the opener focused as the overlay opens. */
 function setUp() {
@@ -16,6 +17,46 @@ function setUp() {
 
 describe("useFocusReturn", () => {
   afterEach(() => document.body.replaceChildren());
+
+  it("records a new opener when the content remounts before any close handler ran", () => {
+    const first = document.createElement("button");
+    const second = document.createElement("button");
+    document.body.append(first, second);
+    const { result } = renderHook(() => useFocusReturn());
+    first.focus();
+    const view = render(createElement(FocusOpener, { focusReturn: result.current }));
+    view.unmount();
+    second.focus();
+    render(createElement(FocusOpener, { focusReturn: result.current }));
+    second.blur();
+    result.current.onCloseAutoFocus(
+      new Event("focusScope.autoFocusOnUnmount", { cancelable: true }),
+    );
+    expect(second).toHaveFocus();
+  });
+
+  it("keeps a reopening's opener when the earlier close handler runs after it", () => {
+    const first = document.createElement("button");
+    const row = document.createElement("div");
+    row.dataset.focusKey = "setoran-2";
+    const second = document.createElement("button");
+    row.append(second);
+    document.body.append(first, row);
+    const { result } = renderHook(() => useFocusReturn());
+    first.focus();
+    render(createElement(FocusOpener, { focusReturn: result.current })).unmount();
+    second.focus();
+    render(createElement(FocusOpener, { focusReturn: result.current }));
+    result.current.onCloseAutoFocus(
+      new Event("focusScope.autoFocusOnUnmount", { cancelable: true }),
+    );
+    const replacement = document.createElement("button");
+    row.replaceChildren(replacement);
+    result.current.onCloseAutoFocus(
+      new Event("focusScope.autoFocusOnUnmount", { cancelable: true }),
+    );
+    expect(replacement).toHaveFocus();
+  });
 
   it("returns focus to the opener when the overlay closes", () => {
     const { focus, opener } = setUp();
@@ -67,5 +108,25 @@ describe("useFocusReturn", () => {
       new Event("focusScope.autoFocusOnUnmount", { cancelable: true }),
     );
     expect(movedButton).toHaveFocus();
+  });
+
+  it("keeps Radix from focusing the opener's node once it belongs to another record and the row is gone", () => {
+    const row = document.createElement("div");
+    row.dataset.focusKey = "deposit-a";
+    const opener = document.createElement("button");
+    row.append(opener);
+    document.body.append(row);
+    opener.focus();
+    const { result } = renderHook(() => useFocusReturn());
+    result.current.onOpenAutoFocus();
+
+    // The same node now shows deposit B, and deposit A left the list.
+    row.dataset.focusKey = "deposit-b";
+    opener.blur();
+
+    const event = new Event("focusScope.autoFocusOnUnmount", { cancelable: true });
+    result.current.onCloseAutoFocus(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(opener).not.toHaveFocus();
   });
 });

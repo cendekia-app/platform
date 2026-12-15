@@ -11,7 +11,7 @@ export function Checkbox({ className, ...props }: ComponentProps<typeof Checkbox
     <CheckboxPrimitive.Root
       data-slot="checkbox"
       className={cn(
-        "peer relative grid size-4 shrink-0 place-items-center rounded-xs bg-card text-primary-foreground shadow-control transition-shadow outline-none after:absolute after:-inset-3",
+        "peer relative grid size-4 shrink-0 place-items-center rounded-xs bg-card text-primary-foreground shadow-control transition-shadow outline-none after:absolute after:-inset-3.5",
         "hover:shadow-control-hover focus-visible:shadow-focus",
         "data-[state=checked]:bg-primary data-[state=indeterminate]:bg-primary",
         "aria-invalid:shadow-danger-ring aria-invalid:focus-visible:shadow-danger-ring",
