@@ -31,4 +31,18 @@ describe("Tooltip", () => {
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
   });
+
+  it("adds a quieter second line under the label", () => {
+    render(
+      <Tooltip content="Perpustakaan" detail="Belum diaktifkan sekolah">
+        <Button size="icon" aria-label="Perpustakaan, terkunci">
+          P
+        </Button>
+      </Tooltip>,
+    );
+    const trigger = screen.getByRole("button", { name: "Perpustakaan, terkunci" });
+    act(() => trigger.focus());
+    expect(screen.getByRole("tooltip")).toHaveTextContent("PerpustakaanBelum diaktifkan sekolah");
+    expect(trigger).toHaveAccessibleDescription(/Belum diaktifkan sekolah/);
+  });
 });

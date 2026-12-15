@@ -1,0 +1,221 @@
+import { sections } from "~/features/shell/model/catalogue";
+import type { UnitEntitlement } from "~/features/shell/model/entitlements";
+import type { Access } from "~/features/shell/model/lenses";
+import type {
+  AssistantScript,
+  Notice,
+  ShellRepository,
+} from "~/features/shell/model/shell-repository";
+
+import type { DemoData } from "./seed";
+import type { DemoStore } from "./store";
+
+/**
+ * The demo person: the prototype's synthetic demo account, a superadmin, so both show the same person with the same
+ * menu. Inside one unit a superadmin opens every page the school runs; at the foundation tier (the overview), the
+ * foundation's own pages, every unit's people and data, quality, settings and the Cendekia account (prototype access
+ * rules, 10 Dec 2026). Family and pupil views stay the families' own.
+ */
+const person = "Hana Prameswari";
+const foundationTier = new Set([
+  "foundation-org",
+  "foundation-finance",
+  "subscription",
+  "relationship",
+  "quality",
+  "people-data",
+  "data-quality",
+  "access",
+  "configuration",
+  "integration",
+]);
+const foundationOnly = new Set([
+  "foundation-org",
+  "foundation-finance",
+  "subscription",
+  "relationship",
+]);
+const ownView = (id: string) => id.startsWith("family-") || id.startsWith("student-");
+
+/** What the superadmin may open in one unit, or at the foundation tier (null). */
+export function accessOf(unitId: string | null): Access {
+  const opens = (id: string) =>
+    unitId === null ? foundationTier.has(id) : !foundationOnly.has(id) && !ownView(id);
+  const resources = sections
+    .filter((s) => opens(s.id))
+    .flatMap((s) => s.features.map((f) => f.permission));
+  return {
+    roles: ["superadmin"],
+    readOnly: false,
+    permissions: [...new Set(resources)].map((resource) => ({
+      key: `${resource}.create`,
+      relation: "all",
+    })),
+  };
+}
+
+/**
+ * The work waiting behind the pages, as the prototype's demo counts it: the superadmin's tasks and approvals (an
+ * urgent count: something is blocked until someone acts) and the queues of the pages it opens.
+ */
+const waiting = {
+  "/tasks": { count: 3 },
+  "/approvals": { count: 4, urgent: true },
+  "/people-data/students": { count: 8 },
+  "/data-quality/cards": { count: 4 },
+  "/savings/handovers": { count: 3 },
+  "/savings/withdrawals": { count: 2, urgent: true },
+  "/savings/deductions": { count: 2 },
+  "/billing/receivables": { count: 14 },
+  "/attendance/leave": { count: 3 },
+  "/counseling/cases": { count: 2 },
+  "/hris/leave": { count: 4 },
+  "/administration/requests": { count: 5 },
+  "/library/circulation": { count: 6 },
+  "/cbt/monitor": { count: 2, urgent: true },
+  "/subscription/invoices": { count: 1 },
+  "/relationship/support": { count: 1 },
+} as const;
+
+/**
+ * The entitlement rows of `units`, as `listUnitEntitlements` would answer for one unit; for the foundation overview
+ * the modules any unit has. A module with no parts listed counts every part as bought.
+ */
+export function entitlementsOf(units: DemoData["units"]): UnitEntitlement[] {
+  const parts = new Map<string, Set<string> | null>();
+  for (const unit of units) {
+    for (const [module, own] of Object.entries(unit.modules)) {
+      const seen = parts.get(module);
+      if (own.length === 0 || seen === null) parts.set(module, null);
+      else parts.set(module, new Set([...(seen ?? []), ...own]));
+    }
+  }
+  return [...parts].map(([module, bought]): UnitEntitlement =>
+    bought ? { module, state: "active", parts: [...bought] } : { module, state: "active" },
+  );
+}
+
+/** The trial the demo foundation is running: Pembelajaran, ending on 21 December 2026, four fifths through. */
+const trial = {
+  plan: "Pembelajaran",
+  system: "learning" as const,
+  until: "2026-12-21",
+  elapsed: 80,
+};
+
+/**
+ * Synthetic notices for one scope (a unit, or the foundation overview), newest first; ids carry the scope so each
+ * keeps its own read state. The overview has its own list, as in the prototype, rather than every unit's at once.
+ */
+function noticesOf(unit: { id: string; name: string }): Notice[] {
+  return [
+    {
+      id: `${unit.id}:deposits`,
+      kind: "money",
+      title: "Setoran kelas tercatat",
+      body: `Setoran tabungan ${unit.name} hari ini sudah masuk buku kas.`,
+      at: "2026-12-12T09:15:00+07:00",
+      unread: true,
+    },
+    {
+      id: `${unit.id}:attendance`,
+      kind: "alert",
+      title: "Presensi belum lengkap",
+      body: "Dua rombel belum mengisi presensi pagi.",
+      at: "2026-12-12T08:05:00+07:00",
+      unread: true,
+    },
+    {
+      id: `${unit.id}:report`,
+      kind: "academic",
+      title: "Rapor siap diperiksa",
+      body: "Wali kelas mengirim rapor semester ganjil untuk diperiksa.",
+      at: "2026-12-11T15:40:00+07:00",
+      unread: true,
+    },
+    {
+      id: `${unit.id}:meeting`,
+      kind: "calendar",
+      title: "Rapat orang tua",
+      body: "Rapat orang tua murid dijadwalkan Sabtu pukul 09.00.",
+      at: "2026-12-10T10:00:00+07:00",
+      unread: false,
+    },
+  ];
+}
+
+/** What the demo assistant offers: questions about the demo school, each with a short answer from the seed. */
+const assistant: AssistantScript = {
+  suggestions: [
+    {
+      prompt: "Ringkas setoran tabungan minggu ini",
+      answer:
+        "Setoran minggu ini tercatat di setiap rombel. Buka Setoran Kelas untuk melihat rinciannya per murid.",
+    },
+    {
+      prompt: "Rombel mana yang belum mengisi presensi?",
+      answer: "Dua rombel belum mengisi presensi pagi ini. Wali kelasnya sudah menerima pengingat.",
+    },
+    {
+      prompt: "Apa yang perlu saya periksa hari ini?",
+      answer:
+        "Ada rapor semester ganjil yang menunggu diperiksa dan satu rapat orang tua pada hari Sabtu.",
+    },
+  ],
+};
+
+/** The scope notices belong to: the unit, or for the overview the foundation itself. */
+function scopeOf(data: DemoData, unitId: string | null): { id: string; name: string } {
+  const unit = data.units.find((u) => u.id === unitId);
+  return unit ?? { id: "foundation", name: data.foundation ?? "" };
+}
+
+/** The shell's demo adapter: the tenant's foundation and units, and each unit's entitlements. */
+export function createDemoShell(store: DemoStore): ShellRepository {
+  // The notices the person has read in this visit.
+  const read = new Set<string>();
+  return {
+    getWorkspace: async () => {
+      const data = store.read();
+      return {
+        foundation: data.foundation,
+        units: data.units.map((u) => ({
+          id: u.id,
+          name: u.name,
+          level: u.level.toUpperCase(),
+          students: data.students.filter((s) => s.unitId === u.id).length,
+        })),
+        acrossUnits: true,
+        person,
+        trial,
+      };
+    },
+    getContext: async (unitId) => {
+      const data = store.read();
+      const units = data.units.filter((u) => unitId === null || u.id === unitId);
+      // The foundation runs the Yayasan module itself, so the overview has it on top of its units' modules.
+      const own: UnitEntitlement[] =
+        unitId === null && data.foundation ? [{ module: "consolidation", state: "active" }] : [];
+      return {
+        entitlements: [...entitlementsOf(units), ...own],
+        flags: [],
+        access: accessOf(unitId),
+      };
+    },
+    getNotices: async (unitId) =>
+      noticesOf(scopeOf(store.read(), unitId)).map((n) =>
+        read.has(n.id) ? Object.assign(n, { unread: false }) : n,
+      ),
+    markNoticesRead: async (unitId) => {
+      for (const n of noticesOf(scopeOf(store.read(), unitId))) read.add(n.id);
+    },
+    getAssistant: async () => assistant,
+    // The demo has no principal or admin to receive it; the request is accepted so the flow can be tried.
+    requestSystem: async () => {},
+    getCounts: async (unitId) => ({
+      ...waiting,
+      // Each unit has two class groups whose deposits wait to be recorded.
+      "/finance/savings": { count: unitId === null ? 2 * store.read().units.length : 2 },
+    }),
+  };
+}

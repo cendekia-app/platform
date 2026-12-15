@@ -1,14 +1,14 @@
-import { activeUnitId } from "@cendekia/api-client";
-
 import type { Repositories } from "~/api/repositories";
 
 import { accountsOf, recordCollectiveDeposit } from "./savings";
 import { scenario } from "./scenario";
+import { createDemoShell } from "./shell";
 import { createDemoStore, type DemoStore } from "./store";
 
 /**
- * The demo adapter of every repository port, reading and writing the demo store. Like the API, it acts on the active
- * unit (the X-Unit-ID API calls would send); until the shell has chosen one, on the tenant's first unit with Tabungan.
+ * The demo adapter of every repository port, reading and writing the demo store. Like the API, it reads the active
+ * unit (the X-Unit-ID API calls would send), until the shell has chosen one the tenant's first unit with Tabungan,
+ * and records a deposit in the unit it names.
  */
 export function createDemoRepositories(
   store: DemoStore,
@@ -20,12 +20,13 @@ export function createDemoRepositories(
     return requested ?? home.id;
   };
   return {
+    shell: createDemoShell(store),
     savings: {
       listAccounts: async (unitId) => accountsOf(store.read(), unit(unitId)),
-      async recordCollectiveDeposit(form, idempotencyKey) {
+      async recordCollectiveDeposit(form, idempotencyKey, unitId) {
         const recorded = recordCollectiveDeposit(
           store.read(),
-          unit(activeUnitId()),
+          unit(unitId),
           form,
           idempotencyKey,
           newId,

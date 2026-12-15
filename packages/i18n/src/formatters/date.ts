@@ -5,14 +5,14 @@
 
 export type TimeZone = "Asia/Jakarta" | "Asia/Makassar" | "Asia/Jayapura";
 
-/** "4 Desember 2026"; with weekday: "Jumat, 4 Desember 2026". */
+/** "4 Desember 2026"; with weekday: "Jumat, 4 Desember 2026"; with the short month: "4 Des 2026". */
 export function formatDate(
   date: Date,
-  opts: { weekday?: boolean; timeZone?: TimeZone } = {},
+  opts: { weekday?: boolean; month?: "long" | "short"; timeZone?: TimeZone } = {},
 ): string {
   return new Intl.DateTimeFormat("id-ID", {
     day: "numeric",
-    month: "long",
+    month: opts.month ?? "long",
     year: "numeric",
     ...(opts.weekday ? { weekday: "long" } : {}),
     timeZone: opts.timeZone ?? "Asia/Jakarta",
@@ -30,4 +30,22 @@ export function formatDateTime(date: Date, opts: { timeZone?: TimeZone } = {}): 
     hourCycle: "h23",
     timeZone: opts.timeZone ?? "Asia/Jakarta",
   }).format(date);
+}
+
+const zoneLabel: Record<TimeZone, string> = {
+  "Asia/Jakarta": "WIB",
+  "Asia/Makassar": "WITA",
+  "Asia/Jayapura": "WIT",
+};
+
+/** "14.05 WIB": the 24-hour time of day with its zone, so nobody reads it as their own local time. */
+export function formatTime(date: Date, opts: { timeZone?: TimeZone } = {}): string {
+  const timeZone = opts.timeZone ?? "Asia/Jakarta";
+  const clock = new Intl.DateTimeFormat("id-ID", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone,
+  }).format(date);
+  return `${clock} ${zoneLabel[timeZone]}`;
 }

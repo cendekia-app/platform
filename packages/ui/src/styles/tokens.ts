@@ -27,7 +27,7 @@ export const color = {
     foreground: "#F4F4F5",
     mutedForeground: "#A1A1AA",
     border: "#26262B",
-    primary: "#5B82F5",
+    primary: "#3A68F2",
     primarySoft: "#18223F",
     success: "#2FBF71",
     warning: "#F5A524",

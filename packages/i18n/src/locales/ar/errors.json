@@ -1,3 +1,14 @@
 {
-  "$schema": "https://inlang.com/schema/inlang-message-format"
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "error_title": "تعذّر تحميل هذه الصفحة",
+  "error_retry": "أعد التحميل",
+  "not_found": "الصفحة غير موجودة",
+  "status_not_found_description": "هذا الرابط غير موجود أو تغيّر. تحقّق من العنوان، أو ابدأ من جديد من الرئيسية.",
+  "status_forbidden_title": "هذه الصفحة خارج صلاحياتك",
+  "status_forbidden_description": "منصبك لا يفتح هذه الصفحة. اطلب الصلاحية من مسؤول المدرسة عند الحاجة.",
+  "status_module_not_active_title": "هذه الوحدة غير مفعّلة لوحدتك",
+  "status_module_not_active_description": "يمكن لمدير المدرسة تفعيل هذه الوحدة عبر فريق Cendekia.",
+  "status_crash_description": "حدث خطأ أثناء فتح هذه الصفحة. أعد التحميل أو ارجع إلى الرئيسية.",
+  "status_back": "رجوع",
+  "status_home": "إلى الرئيسية"
 }

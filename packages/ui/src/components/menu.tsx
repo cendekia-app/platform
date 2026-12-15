@@ -78,7 +78,7 @@ export function MenuLabel({ className, ...props }: ComponentProps<typeof MenuPri
   return (
     <MenuPrimitive.Label
       data-slot="menu-label"
-      className={cn("px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground", className)}
+      className={cn("px-2 pt-1.5 pb-1 text-xs text-muted-foreground", className)}
       {...props}
     />
   );

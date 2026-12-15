@@ -8,8 +8,8 @@
   "deposit_amount": "Nominal",
   "deposit_add_line": "Tambah murid",
   "deposit_submit": "Catat setoran",
-  "deposit_retry": "Kirim ulang",
-  "deposit_unconfirmed": "Setoran ini belum terkonfirmasi. Kirim ulang baris yang sama agar tidak tercatat dua kali.",
   "deposit_saved": "Setoran {count} murid tercatat",
-  "deposit_account_option": "{name} · {classGroup} · NIS {nis}"
+  "deposit_account_option": "{name} · {classGroup} · NIS {nis}",
+  "deposit_resend": "Kirim ulang",
+  "deposit_unknown": "Jawaban server belum diterima, jadi setoran ini mungkin sudah tercatat. Kirim ulang setoran yang sama; setoran tidak akan tercatat dua kali."
 }

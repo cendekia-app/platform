@@ -18,7 +18,7 @@ export const DialogClose = DialogPrimitive.Close;
 
 /** The dimmed backdrop behind a Dialog, AlertDialog or Sheet; shared so all three dim the page alike. */
 export const dialogOverlayVariants = cva(
-  "fixed inset-0 z-40 bg-overlay data-[state=closed]:animate-out data-[state=closed]:duration-100 data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:duration-200 data-[state=open]:fade-in-0",
+  "fixed inset-0 z-40 bg-overlay backdrop-blur-xs data-[state=closed]:animate-out data-[state=closed]:duration-100 data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:duration-200 data-[state=open]:fade-in-0",
 );
 
 /** The dimmed backdrop behind a Dialog or Sheet. */

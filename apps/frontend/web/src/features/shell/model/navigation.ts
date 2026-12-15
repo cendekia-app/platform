@@ -1,5 +1,6 @@
-import type { Icon } from "@phosphor-icons/react";
+import type { ComponentType } from "react";
 
+import { accountGroup } from "./account-navigation";
 import {
   groupLabel,
   groupOrder,
@@ -22,7 +23,10 @@ export type NavigationContext = {
   access: Access;
 };
 
-export type NavItem = { route: string; label: () => string; icon: Icon; lenses: Lens[] };
+/** A page's glyph: a catalogue page's Phosphor icon, or the Heroicons outline glyph of a Beranda page. */
+export type NavGlyph = ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
+
+export type NavItem = { route: string; label: () => string; icon: NavGlyph; lenses: Lens[] };
 export type NavGroup = { id: string; label: () => string; items: NavItem[] };
 export type NavSystem = System & { groups: NavGroup[] };
 
@@ -33,8 +37,9 @@ const rank = (order: readonly string[] | undefined, value: string) => {
 
 /**
  * The rail and sidebars a person sees: only features of entitled modules, released flows and pages the person has a
- * lens on. A system with nothing left drops out of the rail. A page two sections share is listed once, in the first
- * section that offers it, with the lenses of both.
+ * lens on. A system with nothing left drops out of the rail, except Pengaturan: everyone's own account opens it, so
+ * every role keeps its settings in that one place. A page two sections share is listed once, in the first section that
+ * offers it, with the lenses of both.
  */
 export function navigationFor(context: NavigationContext): NavSystem[] {
   const groups = new Map<SystemKey, NavGroup[]>();
@@ -77,6 +82,9 @@ export function navigationFor(context: NavigationContext): NavSystem[] {
     }
   }
 
+  const settings = groups.get("settings") ?? [];
+  groups.set("settings", settings);
+
   return systems.flatMap((system) => {
     const list = groups.get(system.key);
     if (!list) return [];
@@ -85,6 +93,12 @@ export function navigationFor(context: NavigationContext): NavSystem[] {
     list.sort((a, b) => rank(byGroup, a.id) - rank(byGroup, b.id));
     for (const group of list)
       group.items.sort((a, b) => rank(byItem, a.route) - rank(byItem, b.route));
+    if (system.key === "settings") list.unshift(accountGroup());
     return [{ ...system, groups: list }];
   });
+}
+
+/** The system whose sidebar lists `route`, if any. */
+export function systemOf(navigation: readonly NavSystem[], route: string): NavSystem | undefined {
+  return navigation.find((s) => s.groups.some((g) => g.items.some((i) => i.route === route)));
 }

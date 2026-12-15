@@ -12,13 +12,13 @@ import {
   SheetTrigger,
 } from "./sheet";
 
-function DetailSheet() {
+function DetailSheet({ side }: { side?: "start" | "end" }) {
   return (
     <Sheet>
       <SheetTrigger asChild>
         <Button>Lihat detail</Button>
       </SheetTrigger>
-      <SheetContent>
+      <SheetContent side={side}>
         <SheetHeader>
           <SheetTitle>Siti Aminah</SheetTitle>
           <SheetDescription>Kelas 4A</SheetDescription>
@@ -56,5 +56,15 @@ describe("Sheet", () => {
     screen.getByRole("button", { name: "Catat setoran" }).focus();
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Tab" });
     expect(screen.getByRole("button", { name: "Tutup" })).toHaveFocus();
+  });
+
+  it.each([
+    [undefined, "md:right-2"],
+    ["end" as const, "md:right-2"],
+    ["start" as const, "md:left-2"],
+  ])("opens from the %s edge on wider screens", (side, edge) => {
+    render(<DetailSheet side={side} />);
+    fireEvent.click(screen.getByRole("button", { name: "Lihat detail" }));
+    expect(screen.getByRole("dialog")).toHaveClass(edge);
   });
 });
