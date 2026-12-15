@@ -15,13 +15,26 @@ describe("Badge", () => {
   });
 
   it.each([
-    ["neutral", "bg-muted", "text-foreground"],
-    ["success", "bg-success-soft", "text-success-ink"],
     ["warning", "bg-warning-soft", "text-warning-ink"],
     ["danger", "bg-destructive-soft", "text-destructive-ink"],
-  ] as const)("uses the soft fill and ink text of the %s tone", (tone, fill, ink) => {
+  ] as const)("fills the %s tone, which asks someone to act", (tone, fill, ink) => {
     render(<Badge tone={tone}>Status</Badge>);
     expect(screen.getByText("Status")).toHaveClass(fill, ink);
+  });
+
+  it.each([
+    ["info", "bg-primary"],
+    ["success", "bg-success"],
+  ] as const)("keeps the settled %s tone outlined, with colour only in its dot", (tone, dot) => {
+    render(<Badge tone={tone}>Status</Badge>);
+    const badge = screen.getByText("Status");
+    expect(badge).toHaveClass("bg-card", "ring-hairline");
+    expect(badge.querySelector("[aria-hidden]")).toHaveClass(dot);
+  });
+
+  it("draws no dot on a neutral badge", () => {
+    render(<Badge>Draf</Badge>);
+    expect(screen.getByText("Draf").querySelector("[aria-hidden]")).toBeNull();
   });
 
   it("is not focusable or pressable", () => {
