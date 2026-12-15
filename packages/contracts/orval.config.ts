@@ -50,7 +50,9 @@ export default defineConfig(
           mode: "single",
           target: `src/gen/${m}.ts`,
           client: "zod",
-          override: ["org", "document", "privacy", "setting"].includes(m) ? contractValidation : {},
+          override: ["org", "document", "privacy", "setting", "entitlement"].includes(m)
+            ? contractValidation
+            : {},
         },
       },
     ]),
