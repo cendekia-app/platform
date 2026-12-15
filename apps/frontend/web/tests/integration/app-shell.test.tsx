@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { apiRepositories, type Repositories } from "~/api/repositories";
 import type { DepositForm } from "~/features/savings/model/deposit";
+import { titleCase } from "~/features/shell/model/title-case";
 
 import { createDemoRepositories } from "../../mocks/demo/repositories";
 import { scenario, type TenantScenario } from "../../mocks/demo/scenario";
@@ -84,6 +85,14 @@ describe("app shell", () => {
         name: m.nav_settings(),
       }),
     ).toHaveAttribute("aria-current", "true");
+    // A guardian buys nothing, so the rail lists only what opens and no trial card shows.
+    const rail = screen.getByRole("navigation", { name: m.shell_systems() });
+    expect(
+      within(rail)
+        .getAllByRole("button")
+        .map((b) => b.getAttribute("aria-label")),
+    ).toEqual([m.nav_home(), titleCase(m.nav_savings()), titleCase(m.nav_settings())]);
+    expect(screen.queryByRole("button", { name: m.shell_see_modules() })).not.toBeInTheDocument();
   });
 
   it("AC-007: a finance route with finance not active shows the 403 module-not-active screen and no finance entry", async () => {

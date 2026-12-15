@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { homeGroups, homePageLabel } from "./home-navigation";
+import { homeGroups, homePageLabel, isFamilyOnly } from "./home-navigation";
 import type { RoleKey } from "./lenses";
 
 /** Every module the topics read from, bought. */
@@ -95,5 +95,16 @@ describe("homePageLabel", () => {
     ["/dashboards/unknown", undefined],
   ])("names %s", (route, label) => {
     expect(homePageLabel(route)?.()).toBe(label);
+  });
+});
+
+describe("isFamilyOnly", () => {
+  it.each([
+    [["guardian"], true],
+    [["guardian", "homeroom_teacher"], false],
+    [["treasurer"], false],
+    [[], false],
+  ] as const)("reads %j as %s", (roles, want) => {
+    expect(isFamilyOnly(roles)).toBe(want);
   });
 });
