@@ -1,6 +1,6 @@
 # Local environment: Postgres + the api service.
-#   docker compose up -d db        # database only; run the backend with `pnpm nx dev backend`
-#   docker compose --profile app up # database + migrations + api in containers
+#   docker compose up -d --wait db && pnpm db:mark   # database only; run the backend with `pnpm nx dev backend`
+#   docker compose --profile app up                  # database + migrations + api in containers
 name: cendekia
 
 services:
