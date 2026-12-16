@@ -150,3 +150,52 @@ it("unlocks only the original unit after a confirmation that completes during a 
     act(() => onlineManager.setOnline(originalOnline));
   }
 });
+
+it("reports a confirmed demo deposit even when clearing its tab marker fails", async () => {
+  const store = createDemoStore(scenario.tenants[0]!);
+  const initial = store.read();
+  const unit = initial.units.find((candidate) => candidate.modules.finance?.includes("savings"))!;
+  const account = accountsOf(initial, unit.id)[0]!.id;
+  const queued = { lines: [{ accountId: account, amount: 10_000 }] };
+  const key = "10000000-0000-4000-8000-000000000003";
+  const entries = new Map<string, string>();
+  const repositories = createDemoRepositories(store, undefined, undefined, {
+    storage: {
+      getItem: (name) => entries.get(name) ?? null,
+      setItem: (name, bytes) => void entries.set(name, bytes),
+      removeItem: () => {
+        throw new Error("Synthetic cleanup denied");
+      },
+    },
+    namespace: { scenario: "cleanup-denied", actor: "demo-staff-a" },
+  });
+  const intents = repositories.savings.offlineIntentsFor?.(unit.id);
+  expect(intents?.queue(key, queued)).toBe(true);
+  const record = vi.spyOn(repositories.savings, "recordCollectiveDeposit");
+  const originalOnline = onlineManager.isOnline();
+  try {
+    act(() => onlineManager.setOnline(false));
+    mount(unit.id, repositories);
+    const amount = await screen.findByLabelText(m.deposit_amount());
+    await waitFor(() => expect(amount).toHaveValue("10000"));
+
+    act(() => onlineManager.setOnline(true));
+    await waitFor(() =>
+      expect(balanceOf(store.read(), account)).toBe(balanceOf(initial, account) + 10_000),
+    );
+    await waitFor(() => expect(amount).toHaveValue(""));
+    expect(await screen.findByText(m.deposit_demo_offline_confirmed_cleanup())).toHaveRole(
+      "status",
+    );
+    expect(intents?.inspect()).toBe("dispatching");
+    expect(screen.getByRole("button", { name: m.deposit_submit() })).toBeDisabled();
+
+    act(() => {
+      onlineManager.setOnline(false);
+      onlineManager.setOnline(true);
+    });
+    expect(record).toHaveBeenCalledExactlyOnceWith(queued, key, unit.id);
+  } finally {
+    act(() => onlineManager.setOnline(originalOnline));
+  }
+});

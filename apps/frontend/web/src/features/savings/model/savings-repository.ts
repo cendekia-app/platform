@@ -14,12 +14,15 @@ export type OfflineDepositIntent = { key: string; form: Pick<DepositForm, "lines
 
 export type OfflineDepositClaim = OfflineDepositIntent & { claimId: string };
 
+export type OfflineDepositReceipt = Pick<OfflineDepositClaim, "key" | "claimId">;
+
 export interface OfflineDepositIntents {
   inspect(): "empty" | "queued" | "dispatching" | "blocked" | "unavailable";
   queue(key: string, form: OfflineDepositIntent["form"]): boolean;
   queued(): OfflineDepositIntent | null;
   claim(): OfflineDepositClaim | null;
-  settle(receipt: Pick<OfflineDepositClaim, "key" | "claimId">): boolean;
+  hasClaim(receipt: OfflineDepositReceipt): boolean;
+  settle(receipt: OfflineDepositReceipt): boolean;
 }
 
 /**

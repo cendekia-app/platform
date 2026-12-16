@@ -1,6 +1,7 @@
 import { createContext, type ReactNode, use, useMemo, useRef } from "react";
 
 import type { DepositForm } from "../model/deposit";
+import type { OfflineDepositReceipt } from "../model/savings-repository";
 
 /**
  * A deposit sent but not confirmed: its idempotency key, the exact lines first sent under it and the unit it went to.
@@ -13,7 +14,10 @@ type PendingDeposit = { key: string; lines: DepositForm["lines"]; unit: Unit };
 type Unit = string | null;
 
 /** A deposit the server confirmed: the lines stored with its key, which are the lines it recorded. */
-type ConfirmedDeposit = { lines: DepositForm["lines"] };
+type ConfirmedDeposit = {
+  lines: DepositForm["lines"];
+  unclearedDemoReceipt?: OfflineDepositReceipt;
+};
 
 /** Unconfirmed collective deposits, at most one per unit, each tied to its key until the outcome is known. */
 export type PendingDeposits = {
@@ -32,7 +36,11 @@ export type PendingDeposits = {
    */
   settle: (unit: Unit) => void;
   /** Notifies forms of a confirmed submission held by a separate demo intent, without dropping any pending key. */
-  rememberConfirmation: (unit: Unit, lines: DepositForm["lines"]) => void;
+  rememberConfirmation: (
+    unit: Unit,
+    lines: DepositForm["lines"],
+    unclearedDemoReceipt?: OfflineDepositReceipt,
+  ) => void;
   /** The unit's last confirmed deposit, a new object on every confirmation; undefined before the first. */
   settled: (unit: Unit) => ConfirmedDeposit | undefined;
   /** Calls `listener` after every change; returns the unsubscribe. */
@@ -55,8 +63,12 @@ export function PendingDepositsProvider({ children }: { children: ReactNode }) {
     const changed = () => {
       for (const listener of listeners.current) listener();
     };
-    const rememberConfirmation: PendingDeposits["rememberConfirmation"] = (unit, lines) => {
-      confirmed.current.set(unit, { lines });
+    const rememberConfirmation: PendingDeposits["rememberConfirmation"] = (
+      unit,
+      lines,
+      unclearedDemoReceipt,
+    ) => {
+      confirmed.current.set(unit, { lines, unclearedDemoReceipt });
       changed();
     };
     return {

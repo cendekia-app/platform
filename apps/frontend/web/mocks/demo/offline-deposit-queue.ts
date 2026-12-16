@@ -4,6 +4,7 @@ import { type DepositForm, depositFormSchema } from "~/features/savings/model/de
 import type {
   OfflineDepositClaim,
   OfflineDepositIntent,
+  OfflineDepositReceipt,
 } from "~/features/savings/model/savings-repository";
 
 const scopeSchema = z.strictObject({
@@ -152,17 +153,20 @@ export function createDemoOfflineDepositQueue({
     }
   };
 
-  const settle = ({ key, claimId }: Pick<OfflineDepositClaim, "key" | "claimId">): boolean => {
-    // Freshness/accounts gate sending, not cleanup of a specific acknowledged claim in this scope.
+  const hasClaim = ({ key, claimId }: OfflineDepositReceipt) => {
     const result = readScoped();
-    if (
-      result.state !== "entry" ||
-      result.entry.phase !== "dispatching" ||
-      key !== result.entry.key ||
-      !result.entry.claimId ||
-      claimId !== result.entry.claimId
-    )
-      return false;
+    return (
+      result.state === "entry" &&
+      result.entry.phase === "dispatching" &&
+      key === result.entry.key &&
+      !!result.entry.claimId &&
+      claimId === result.entry.claimId
+    );
+  };
+
+  const settle = (receipt: OfflineDepositReceipt): boolean => {
+    // Freshness/accounts gate sending, not cleanup of a specific acknowledged claim in this scope.
+    if (!hasClaim(receipt)) return false;
     try {
       storage.removeItem(entryKey);
       return true;
@@ -171,5 +175,5 @@ export function createDemoOfflineDepositQueue({
     }
   };
 
-  return { inspect, queue, queued, claim, settle };
+  return { inspect, queue, queued, claim, hasClaim, settle };
 }
