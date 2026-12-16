@@ -1,5 +1,12 @@
 import { configureApi } from "@cendekia/api-client";
-import { onlineManager, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  onlineManager,
+  type RefetchOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type UseQueryResult,
+} from "@tanstack/react-query";
 import {
   createContext,
   type ReactNode,
@@ -81,6 +88,70 @@ class OfflineNoticeRead extends TypeError {}
 const subscribeOnline = (listener: () => void) => onlineManager.subscribe(listener);
 const readOnline = () => onlineManager.isOnline();
 
+/**
+ * A reconnect can reuse a fresh cache without a new read. Hold the exact cached generation read-only
+ * and join or start one current-unit refresh. A refused response still takes precedence.
+ */
+function useInboxRecovery({
+  unit,
+  eligible,
+  online,
+  refetch,
+}: {
+  unit: string | null;
+  eligible: boolean;
+  online: boolean;
+  refetch: (options?: RefetchOptions) => Promise<unknown>;
+}) {
+  const queryClient = useQueryClient();
+  const key = useMemo(() => [...shellQueryKey, "notices", unit] as const, [unit]);
+  const cache = queryClient.getQueryCache();
+  const query = cache.find<NoticeSnapshot>({ queryKey: key, exact: true });
+  const observeReads = useCallback(
+    (listener: () => void) =>
+      cache.subscribe((event) => {
+        if (event.type === "updated" && event.query === query) listener();
+      }),
+    [cache, query],
+  );
+  const reads = useSyncExternalStore(observeReads, () => query?.state.dataUpdateCount ?? 0);
+  const [held, setHeld] = useState<{ query: object; reads: number } | null>(null);
+  const attempted = useRef<typeof held>(null);
+  const recovering = eligible && held !== null && held.query === query && held.reads === reads;
+
+  useEffect(() => {
+    if (!eligible) return undefined;
+    const retain = (connected: boolean) => {
+      if (connected) return;
+      const active = cache.find<NoticeSnapshot>({ queryKey: key, exact: true });
+      if (active?.state.data?.kind === "available")
+        setHeld({ query: active, reads: active.state.dataUpdateCount });
+    };
+    const unsubscribe = onlineManager.subscribe(retain);
+    retain(onlineManager.isOnline());
+    return unsubscribe;
+  }, [cache, eligible, key]);
+
+  useEffect(() => {
+    if (!online || !onlineManager.isOnline() || !recovering || attempted.current === held) return;
+    attempted.current = held;
+    void refetch({ cancelRefetch: false });
+  }, [held, online, recovering, refetch]);
+
+  return recovering;
+}
+
+function noticeReadStatus(
+  notices: UseQueryResult<NoticeSnapshot>,
+  canRetain: boolean,
+  awaitingRefresh: boolean,
+): NoticeStatus {
+  if (notices.data?.kind === "refused") return "error";
+  if (notices.isError)
+    return canRetain && notices.error instanceof OfflineNoticeRead ? "stale" : "error";
+  return canRetain && awaitingRefresh ? "stale" : notices.status;
+}
+
 /** During a switch, successful notices alone cannot unblock the inbox before the destination context settles. */
 function noticeStatusForSwitch(
   status: NoticeStatus,
@@ -140,12 +211,17 @@ function useInbox({
   });
   const markNoticesRead = useCallback(() => markRead(unit), [markRead, unit]);
   const canRetain = scopeIsUnit && notices.data?.kind === "available";
-  let status: NoticeStatus = notices.status;
-  if (!authorized) status = contextFailed ? "error" : "pending";
-  else if (notices.data?.kind === "refused") status = "error";
-  else if (notices.isError) {
-    if (canRetain && notices.error instanceof OfflineNoticeRead) status = "stale";
-  } else if (canRetain && !online) status = "stale";
+  const recovering = useInboxRecovery({
+    unit,
+    eligible: authorized && !switchRouteState && canRetain,
+    online,
+    refetch: notices.refetch,
+  });
+  const status = authorized
+    ? noticeReadStatus(notices, canRetain, !online || recovering)
+    : contextFailed
+      ? "error"
+      : "pending";
   const noticeStatus = noticeStatusForSwitch(status, switchRouteState, contextFetching);
   const { data, refetch } = notices;
   const retryContext = contextFailed || switchRouteState === "error";

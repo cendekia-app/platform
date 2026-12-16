@@ -1,6 +1,6 @@
 import { ApiError } from "@cendekia/api-client";
 import { m } from "@cendekia/i18n/messages";
-import { onlineManager } from "@tanstack/react-query";
+import { onlineManager, type QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -22,13 +22,13 @@ const syntheticNotice = (title: string): Notice => ({
 
 const unavailable = () => new ApiError(403, "Unit tidak dapat dibuka");
 
-async function openWarmInbox() {
+async function openWarmInbox(configureClient?: (client: QueryClient) => void) {
   const store = createDemoStore(scenario.tenants[0]!);
   const unit = store.read().units.find((u) => u.key === "smp")!.id;
   const repos = createDemoRepositories(store);
   const notice = syntheticNotice("Synthetic same-unit notice");
   const getNotices = vi.spyOn(repos.shell, "getNotices").mockResolvedValue([notice]);
-  const { client } = renderApp(`/finance/savings?unit=${unit}`, repos);
+  const { client } = renderApp(`/finance/savings?unit=${unit}`, repos, configureClient);
   await screen.findByLabelText(m.deposit_account());
   fireEvent.click(
     await screen.findByRole("button", { name: m.shell_notifications_unread({ count: 1 }) }),
@@ -72,21 +72,58 @@ describe("shell notifications", () => {
     }
   });
 
-  it("labels the authorized cached list while the offline refetch is paused", async () => {
+  it("keeps stale notices read-only after reconnect until the fresh same-unit result arrives", async () => {
     const wasOnline = onlineManager.isOnline();
-    const { client, inbox, unit, notice } = await openWarmInbox();
+    const reply = Promise.withResolvers<Notice[]>();
+    const { client, getNotices, inbox, unit, notice } = await openWarmInbox();
     const key = ["shell", "notices", unit] as const;
     try {
+      getNotices.mockReturnValueOnce(reply.promise);
       act(() => onlineManager.setOnline(false));
       const refresh = client.invalidateQueries({ queryKey: key, exact: true });
       await waitFor(() => expect(client.getQueryState(key)?.fetchStatus).toBe("paused"));
       expect(await inbox.findByRole("status")).toHaveTextContent(m.shell_notifications_stale());
       expect(inbox.getByText(notice.title)).toBeVisible();
       expect(inbox.queryByRole("button", { name: m.shell_mark_read() })).not.toBeInTheDocument();
+
       act(() => onlineManager.setOnline(true));
+      await waitFor(() => expect(getNotices).toHaveBeenCalledTimes(2));
+      expect(inbox.getByRole("status")).toHaveTextContent(m.shell_notifications_stale());
+      expect(inbox.getByText(notice.title)).toBeVisible();
+      expect(inbox.queryByRole("button", { name: m.shell_mark_read() })).not.toBeInTheDocument();
+
+      const next = syntheticNotice("Fresh same-unit result");
+      reply.resolve([next]);
       await refresh;
-      await waitFor(() => expect(inbox.queryByRole("status")).not.toBeInTheDocument());
+      expect(await inbox.findByText(next.title)).toBeVisible();
+      expect(inbox.queryByRole("status")).not.toBeInTheDocument();
+      expect(inbox.getByRole("button", { name: m.shell_mark_read() })).toBeVisible();
     } finally {
+      reply.resolve([notice]);
+      act(() => onlineManager.setOnline(wasOnline));
+    }
+  });
+
+  it("refreshes a fresh cache on reconnect and accepts an identical new response", async () => {
+    const wasOnline = onlineManager.isOnline();
+    const reply = Promise.withResolvers<Notice[]>();
+    const { getNotices, inbox, unit, notice } = await openWarmInbox((client) =>
+      client.setQueryDefaults(["shell", "notices"], { staleTime: Infinity }),
+    );
+    try {
+      getNotices.mockReturnValueOnce(reply.promise);
+      act(() => onlineManager.setOnline(false));
+      expect(await inbox.findByRole("status")).toHaveTextContent(m.shell_notifications_stale());
+      act(() => onlineManager.setOnline(true));
+      await waitFor(() => expect(getNotices.mock.calls).toEqual([[unit], [unit]]));
+      expect(inbox.getByRole("status")).toHaveTextContent(m.shell_notifications_stale());
+      const identical = [{ ...notice }];
+      reply.resolve(identical);
+      expect(await inbox.findByRole("button", { name: m.shell_mark_read() })).toBeVisible();
+      expect(inbox.queryByRole("status")).not.toBeInTheDocument();
+      expect(getNotices).toHaveBeenCalledTimes(2);
+    } finally {
+      reply.resolve([notice]);
       act(() => onlineManager.setOnline(wasOnline));
     }
   });
