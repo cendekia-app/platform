@@ -293,3 +293,24 @@ test("AC-020: returning to mobile during drawer exit restores focus without reop
   await expect(drawer).toBeVisible();
   await expect(drawer.getByRole("button", { name: "Tutup menu" })).toBeFocused();
 });
+
+test("AC-020: resizing to mobile moves focus from the desktop sidebar toggle", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/tasks");
+  const url = page.url();
+  const fold = page.getByRole("button", { name: "Ciutkan sidebar" });
+  await fold.focus();
+  await expect(fold).toBeFocused();
+
+  await page.setViewportSize({ width: 1023, height: 900 });
+  const opener = page.getByRole("button", { name: "Buka menu" });
+  const drawer = page.getByRole("dialog", { name: "Menu" });
+  await expect(fold).toBeHidden();
+  await expect(opener).toBeFocused();
+  await expect(drawer).toHaveCount(0);
+  await expect(page).toHaveURL(url);
+
+  await page.keyboard.press("Enter");
+  await expect(drawer.getByRole("button", { name: "Tutup menu" })).toBeFocused();
+});
