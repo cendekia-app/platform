@@ -4,6 +4,7 @@ import { Input } from "@cendekia/ui/components/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@cendekia/ui/components/popover";
 import { Select } from "@cendekia/ui/components/select";
 import { FilterChip } from "@cendekia/ui/components/toolbar";
+import { cn } from "@cendekia/ui/lib/utils";
 import { FunnelIcon } from "@heroicons/react/20/solid";
 import { type Ref, useRef, useState } from "react";
 
@@ -33,6 +34,45 @@ function toRules(fields: FilterField[], draft: Draft): FilterRule[] {
   });
 }
 
+function RangeField({
+  field,
+  value,
+  onChange,
+}: {
+  field: FilterField;
+  value: Draft[string];
+  onChange: (patch: Partial<Draft[string]>) => void;
+}) {
+  const date = field.kind === "date";
+  const type = date ? "date" : "number";
+  const inputClass = date ? "@max-[13rem]:px-1.5" : undefined;
+  return (
+    <fieldset className="min-w-0">
+      <legend className="mb-1.5 text-sm font-medium text-foreground">{field.label}</legend>
+      <div
+        className={cn("grid gap-2", date ? "grid-cols-1 @min-[22rem]:grid-cols-2" : "grid-cols-2")}
+      >
+        <Input
+          aria-label={m.kit_filter_from_of({ field: field.label })}
+          type={type}
+          value={value.a}
+          placeholder={m.kit_filter_from()}
+          className={inputClass}
+          onChange={(e) => onChange({ a: e.target.value })}
+        />
+        <Input
+          aria-label={m.kit_filter_to_of({ field: field.label })}
+          type={type}
+          value={value.b}
+          placeholder={m.kit_filter_to()}
+          className={inputClass}
+          onChange={(e) => onChange({ b: e.target.value })}
+        />
+      </div>
+    </fieldset>
+  );
+}
+
 /**
  * The compact filter panel stacks one control below each field label and applies all filled fields with one button.
  * An active filter appears beside the button as a chip that clears with one tap.
@@ -46,6 +86,7 @@ export function FilterBuilder({
   rules: FilterRule[];
   onChange: (rules: FilterRule[]) => void;
 }) {
+  const hasDates = fields.some((field) => field.kind === "date");
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Draft>({});
@@ -69,7 +110,10 @@ export function FilterBuilder({
         <FilterTrigger ref={trigger} count={active.length} />
         <PopoverContent
           align="end"
-          className="w-80 max-w-(--radix-popover-content-available-width)"
+          className={cn(
+            "w-80 max-w-(--radix-popover-content-available-width)",
+            hasDates && "@container w-96 p-0",
+          )}
         >
           <form
             onSubmit={(e) => {
@@ -77,10 +121,18 @@ export function FilterBuilder({
               apply();
             }}
           >
-            <div className="flex max-h-96 flex-col gap-4 overflow-y-auto p-4">
+            <div className="flex max-h-96 flex-col gap-4 overflow-y-auto p-4 @max-[13rem]:px-1.5">
               {fields.map((f) => {
                 const v = draft[f.id] ?? { a: "", b: "" };
-                const type = f.kind === "number" ? "number" : f.kind === "date" ? "date" : "text";
+                if (f.kind === "date" || f.kind === "number")
+                  return (
+                    <RangeField
+                      key={f.id}
+                      field={f}
+                      value={v}
+                      onChange={(patch) => set(f.id, patch)}
+                    />
+                  );
                 return (
                   <label key={f.id} className="flex flex-col gap-1.5">
                     <span className="text-sm font-medium text-foreground">{f.label}</span>
@@ -91,30 +143,13 @@ export function FilterBuilder({
                         onValueChange={(x) => set(f.id, { a: x === ALL ? "" : x })}
                         options={[{ value: ALL, label: m.kit_filter_any() }, ...(f.options ?? [])]}
                       />
-                    ) : f.kind === "text" ? (
+                    ) : (
                       <Input
                         aria-label={f.label}
                         value={v.a}
                         placeholder={m.kit_filter_contains()}
                         onChange={(e) => set(f.id, { a: e.target.value })}
                       />
-                    ) : (
-                      <span className="grid grid-cols-2 gap-2">
-                        <Input
-                          aria-label={m.kit_filter_from_of({ field: f.label })}
-                          type={type}
-                          value={v.a}
-                          placeholder={m.kit_filter_from()}
-                          onChange={(e) => set(f.id, { a: e.target.value })}
-                        />
-                        <Input
-                          aria-label={m.kit_filter_to_of({ field: f.label })}
-                          type={type}
-                          value={v.b}
-                          placeholder={m.kit_filter_to()}
-                          onChange={(e) => set(f.id, { b: e.target.value })}
-                        />
-                      </span>
                     )}
                   </label>
                 );
