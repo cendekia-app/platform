@@ -22,6 +22,8 @@ export function Pagination({
   className?: string;
 }) {
   const list = pageWindow(page, pages);
+  const atStart = page <= 1;
+  const atEnd = page >= pages;
   return (
     <nav
       aria-label={label}
@@ -39,8 +41,12 @@ export function Pagination({
           variant="ghost"
           size="icon-sm"
           aria-label={m.kit_page_previous()}
-          disabled={page <= 1}
-          onClick={() => onPage(page - 1)}
+          aria-disabled={atStart}
+          tabIndex={atStart ? -1 : undefined}
+          className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
+          onClick={() => {
+            if (!atStart) onPage(page - 1);
+          }}
         >
           <ChevronLeftIcon />
         </Button>
@@ -71,8 +77,12 @@ export function Pagination({
           variant="ghost"
           size="icon-sm"
           aria-label={m.kit_page_next()}
-          disabled={page >= pages}
-          onClick={() => onPage(page + 1)}
+          aria-disabled={atEnd}
+          tabIndex={atEnd ? -1 : undefined}
+          className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
+          onClick={() => {
+            if (!atEnd) onPage(page + 1);
+          }}
         >
           <ChevronRightIcon />
         </Button>
