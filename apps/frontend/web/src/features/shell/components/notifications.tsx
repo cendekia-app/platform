@@ -2,7 +2,7 @@ import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@cendekia/ui/components/popover";
 import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { useShell } from "../hooks/use-shell";
 import { noticeTime } from "../model/notice-time";
@@ -101,6 +101,7 @@ function NoticeBody({ items, now }: { items: readonly Notice[]; now: Date }) {
 /** The bell in the header: the unread count on its badge, and the scope's notices in a popover. */
 export function Notifications() {
   const { notices, markNoticesRead } = useShell();
+  const titleId = useId();
   const items = notices.slice(0, shown);
   const unread = items.filter((n) => n.unread).length;
   // Taken each time the panel opens, so a tab left open past midnight reads yesterday's notices as dates.
@@ -110,9 +111,11 @@ export function Notifications() {
       <PopoverTrigger asChild>
         <NotificationBell unread={unread} />
       </PopoverTrigger>
-      <PopoverContent className="w-88 p-0">
+      <PopoverContent aria-labelledby={titleId} className="w-88 p-0">
         <div className="flex items-center justify-between border-b px-4 py-3">
-          <h2 className="text-sm font-medium">{m.shell_notifications()}</h2>
+          <h2 id={titleId} className="text-sm font-medium">
+            {m.shell_notifications()}
+          </h2>
           {unread > 0 && (
             <Button variant="ghost" size="xs" onClick={() => markNoticesRead()}>
               {m.shell_mark_read()}
