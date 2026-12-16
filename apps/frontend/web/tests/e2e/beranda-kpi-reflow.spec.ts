@@ -34,6 +34,8 @@ for (const { width, fontSize, theme } of cases) {
       card.getByText(/^[0-9,.]+%$/),
       card.getByText("hari ini", { exact: true }),
       card.getByText("Sakit, izin", { exact: true }),
+      card.getByText(/^[+−][0-9,.]+%$/),
+      card.getByText("dibanding periode lalu", { exact: true }),
     ];
     for (const field of fields) {
       // Read the rendered ranges: invisible ellipsized characters still remain in the DOM/accessibility tree.
@@ -54,6 +56,47 @@ for (const { width, fontSize, theme } of cases) {
         };
       });
       expect(visibleText.fits, visibleText.text ?? "KPI text").toBe(true);
+    }
+
+    const positions = await card.evaluate((tile) => {
+      const snippets = Array.from(tile.querySelectorAll("span")).filter(
+        (node) => !node.childElementCount,
+      );
+      const change = snippets.find((node) => /^[+−][0-9,.]+%$/.test(node.textContent ?? ""));
+      const caption = snippets.find((node) => node.textContent === "dibanding periode lalu");
+      const label = snippets.find((node) => node.textContent === "Kehadiran murid");
+      const arrow = change?.parentElement?.querySelector("svg");
+      if (!change || !caption || !label || !arrow) return null;
+      const delta = document.createRange();
+      delta.selectNodeContents(change);
+      const changeLines = Array.from(delta.getClientRects()).filter((rect) => rect.width > 0);
+      const frame = tile.getBoundingClientRect();
+      const icon = arrow.getBoundingClientRect();
+      const changeBeforeCaption =
+        (change.compareDocumentPosition(caption) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+      const captionBeforeTitle =
+        (caption.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+      return {
+        changeLineCount: new Set(changeLines.map((rect) => Math.round(rect.top))).size,
+        arrowFits: icon.width > 0 && icon.left >= frame.left - 1 && icon.right <= frame.right + 1,
+        domOrder: changeBeforeCaption && captionBeforeTitle,
+        visualOrder:
+          change.getBoundingClientRect().bottom <= caption.getBoundingClientRect().top + 1 &&
+          caption.getBoundingClientRect().bottom <= label.getBoundingClientRect().top + 1,
+      };
+    });
+    expect(positions).toEqual({
+      changeLineCount: 1,
+      arrowFits: true,
+      domOrder: true,
+      visualOrder: true,
+    });
+    if (width === 390) {
+      const main = await page.getByRole("main").evaluate((element) => ({
+        client: element.clientWidth,
+        scroll: element.scrollWidth,
+      }));
+      expect(main.scroll).toBe(main.client);
     }
   });
 }

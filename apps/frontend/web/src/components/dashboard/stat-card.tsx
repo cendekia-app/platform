@@ -111,12 +111,18 @@ export function StatCard({
   const body = (
     <>
       <span className="flex flex-col gap-3 p-4 @3xs:gap-4 @3xs:p-5 @3xs:pb-4">
-        <span className="flex items-start justify-between gap-3">
+        <span className="flex min-w-0 flex-wrap items-start justify-between gap-x-3 gap-y-2">
           <span className="grid size-8 shrink-0 place-items-center rounded-md bg-card text-foreground shadow-control @3xs:size-10">
             <Glyph aria-hidden className="size-4 @3xs:size-5" />
           </span>
           {hasChange && (
-            <span className="flex flex-col items-end gap-1">
+            <span
+              className={cn(
+                "ml-auto flex max-w-full min-w-0 flex-col items-end gap-1 wrap-anywhere",
+                // The existing trend pill can wrap its arrow and value when its usual inline layout won't fit.
+                "[&>span:first-child]:h-auto [&>span:first-child]:min-h-6 [&>span:first-child]:max-w-full [&>span:first-child]:flex-wrap [&>span:first-child]:justify-end @max-[6rem]:[&>span:first-child]:px-1",
+              )}
+            >
               <TrendPill value={change} good={good} />
               {/* The footer names the baseline; with facts in its place, the pill names it. */}
               {facts && (
