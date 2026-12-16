@@ -1,4 +1,8 @@
-export type DemoDispatchRuntime = { id: string; mayRetire: () => boolean };
+export type DemoDispatchRuntime = {
+  id: string;
+  mayRetire: () => boolean;
+  subscribe?: (listener: () => void) => () => void;
+};
 
 /** One synthetic ledger owner per top-level document, installed before asynchronous demo startup. */
 export function getDemoDispatchRuntime(
@@ -15,18 +19,37 @@ export function getDemoDispatchRuntime(
     | undefined;
   let shownAfterReload = false;
   let revoked = false;
-  const runtime = { id: crypto.randomUUID(), mayRetire: () => shownAfterReload && !revoked };
+  const listeners = new Set<() => void>();
+  const mayRetire = () => shownAfterReload && !revoked;
+  const runtime: DemoDispatchRuntime = {
+    id: crypto.randomUUID(),
+    mayRetire,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+  const update = (change: () => void) => {
+    const previous = mayRetire();
+    change();
+    if (mayRetire() !== previous) for (const listener of listeners) listener();
+  };
   host.addEventListener(
     "pagehide",
-    () => {
-      revoked = true;
-    },
+    () =>
+      update(() => {
+        revoked = true;
+      }),
     { once: true },
   );
-  host.addEventListener("pageshow", (event) => {
-    if (event.persisted) revoked = true;
-    else shownAfterReload = navigation?.type === "reload";
-  });
+  host.addEventListener("pageshow", (event) =>
+    update(() => {
+      if (event.persisted) revoked = true;
+      else shownAfterReload = navigation?.type === "reload";
+    }),
+  );
   host[documentRun] = runtime;
   return runtime;
 }

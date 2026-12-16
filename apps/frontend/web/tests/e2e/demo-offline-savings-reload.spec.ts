@@ -254,7 +254,6 @@ test("only a fresh demo document can retire an older unknown dispatch marker", a
   await page.evaluate(() =>
     window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })),
   );
-  await retire.click();
   await expect(retire).toHaveCount(0);
   await expect(send).toBeDisabled();
 
