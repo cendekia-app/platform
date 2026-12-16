@@ -12,7 +12,7 @@ for (const [scope, theme] of [
     const width = info.project.name === "mobile" ? 390 : 320;
     await page.setViewportSize({ width, height: 850 });
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.clock.setFixedTime(new Date("2026-12-14T12:00:00"));
+    await page.clock.setFixedTime(new Date("2026-12-14T12:00:00+07:00"));
     await page.addInitScript((value) => localStorage.setItem("cendekia-theme", value), theme);
     await page.goto("/");
     if (scope === "school") {
