@@ -13,12 +13,15 @@ import { shellQueryKey } from "~/features/shell";
 import { reporter } from "~/lib/reporter";
 import { Providers } from "~/providers/app-providers";
 
+import { getDemoDispatchRuntime } from "../mocks/demo/offline-dispatch-runtime";
+
 reporter.install(window);
 
 // The composition root: the API adapters, or in mock mode the fake API and the demo adapters on seeded data. The
 // check reads the build-time value, so a real build leaves the mocks out (see VITE_API_MOCK in lib/env.ts).
 let repositories: Repositories | undefined;
 if (import.meta.env.VITE_API_MOCK === "true") {
+  const demoRuntime = getDemoDispatchRuntime();
   const [{ worker }, { startDemo }] = await Promise.all([
     import("../mocks/browser"),
     import("../mocks/demo/repositories"),
@@ -28,7 +31,7 @@ if (import.meta.env.VITE_API_MOCK === "true") {
   // Mock scope and account reads never need a network. Real queries and all mutation defaults stay unchanged.
   queryClient.setQueryDefaults(shellQueryKey, { networkMode: "always" });
   queryClient.setQueryDefaults(savingsAccountsQueryKey, { networkMode: "always" });
-  repositories = startDemo(() => void queryClient.invalidateQueries());
+  repositories = startDemo(() => void queryClient.invalidateQueries(), demoRuntime);
 }
 
 const root = document.getElementById("root");
