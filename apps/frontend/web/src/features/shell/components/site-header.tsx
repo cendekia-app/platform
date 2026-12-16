@@ -47,6 +47,7 @@ export function SiteHeader() {
           variant="ghost"
           size="icon"
           className="hidden lg:inline-flex"
+          data-desktop-sidebar-toggle=""
           onClick={sidebar.toggle}
           aria-label={fold}
           aria-keyshortcuts="Control+B Meta+B"

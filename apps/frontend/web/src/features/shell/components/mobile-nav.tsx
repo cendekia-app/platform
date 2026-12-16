@@ -23,6 +23,7 @@ const drawerClass = [
 
 const desktopQuery = "(min-width: 1024px)";
 const desktopSidebar = "[data-desktop-sidebar]";
+const desktopNavigation = `${desktopSidebar}, [data-desktop-sidebar-toggle]`;
 
 function focusDesktopDestination(href: string | null) {
   const links = document.querySelectorAll<HTMLAnchorElement>(`${desktopSidebar} a[href]`);
@@ -66,16 +67,17 @@ export function MobileNav() {
 
   useEffect(() => {
     const media = window.matchMedia?.(desktopQuery);
-    if (!media) return;
+    if (!media) return undefined;
     const trackFocus = (event: FocusEvent) => {
       lastDesktopFocus.current =
-        event.target instanceof Element && event.target.closest(desktopSidebar) !== null;
+        event.target instanceof Element && event.target.closest(desktopNavigation) !== null;
     };
     const clearFocus = () => {
       lastDesktopFocus.current = false;
     };
     const clearOnOutsidePress = (event: PointerEvent) => {
-      if (!(event.target instanceof Element && event.target.closest(desktopSidebar))) clearFocus();
+      if (!(event.target instanceof Element && event.target.closest(desktopNavigation)))
+        clearFocus();
     };
     let desktop = media.matches;
     const resize = () => {
@@ -92,7 +94,7 @@ export function MobileNav() {
       } else {
         // CSS can already have moved focus to the body when the desktop rail becomes hidden.
         if (
-          active?.closest(desktopSidebar) ||
+          active?.closest(desktopNavigation) ||
           (active === document.body && lastDesktopFocus.current)
         ) {
           openerRef.current?.focus({ preventScroll: true });
