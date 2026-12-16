@@ -19,6 +19,11 @@ import { useShell } from "../hooks/use-shell";
 import { matchesQuery, searchFeatures } from "../model/feature-search";
 import { ArrowRightMini, MoonOutline, SparklesOutline } from "./heroicons";
 
+function MatchStatus({ query, filter, count }: { query: string; filter: string; count: number }) {
+  const noMatches = query.trim() !== "" && query === filter && count === 0;
+  return <output className="sr-only">{noMatches ? m.shell_search_empty() : null}</output>;
+}
+
 /** The palette's search and results; loaded on first open, so its code stays out of the first page load. */
 export function CommandSearch({ onDone }: { onDone: () => void }) {
   const { navigation, home, theme, setAssistantOpen } = useShell();
@@ -83,7 +88,7 @@ export function CommandSearch({ onDone }: { onDone: () => void }) {
             <Kbd>Esc</Kbd>
           </CommandInput>
           <CommandList>
-            <CommandEmpty>{m.shell_search_empty()}</CommandEmpty>
+            <CommandEmpty aria-hidden>{m.shell_search_empty()}</CommandEmpty>
             {matches.length > 0 && (
               <CommandGroup heading={m.shell_search_pages()}>
                 {matches.map(({ route, label, system, group, icon: Glyph }) => (
@@ -130,6 +135,7 @@ export function CommandSearch({ onDone }: { onDone: () => void }) {
               </CommandGroup>
             )}
           </CommandList>
+          <MatchStatus query={query} filter={filter} count={matches.length + commands.length} />
           <div className="flex items-center gap-3 border-t bg-subtle px-4 py-2 text-xs text-muted-foreground">
             <span className="flex items-center gap-1">
               <Kbd>↑</Kbd>

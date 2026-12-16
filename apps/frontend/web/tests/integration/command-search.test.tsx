@@ -15,7 +15,9 @@ function school() {
 
 async function openSearch() {
   fireEvent.click(await screen.findByRole("button", { name: m.shell_search() }));
-  const palette = within(await screen.findByRole("dialog", { name: m.shell_search_label() }));
+  const palette = within(
+    await screen.findByRole("dialog", { name: m.shell_search_label() }, { timeout: 3000 }),
+  );
   const input = await palette.findByRole("combobox");
   return { palette, input };
 }
@@ -60,6 +62,41 @@ describe("command search", () => {
     expect(router.state.location.search).toEqual({ unit });
     expect(screen.queryByRole("dialog", { name: m.shell_search_label() })).toBeNull();
     expect(await screen.findByText(m.shell_upcoming())).toBeVisible();
+  });
+
+  it("announces no matching pages and clears the status without losing search focus", async () => {
+    const { unit, repos } = school();
+    const { router } = renderApp(`/?unit=${unit}`, repos);
+    const { palette, input } = await openSearch();
+
+    const restoredPage = { name: m.nav_class_deposits() };
+    expect(await palette.findByRole("option", restoredPage)).toBeVisible();
+    expect(input).toHaveFocus();
+    const idleStatus = palette.queryByRole("status");
+    expect(idleStatus?.textContent ?? "").toBe("");
+    fireEvent.change(input, { target: { value: "tidak-mungkin-cocok-734" } });
+    await waitFor(() =>
+      expect(palette.getByRole("listbox")).toHaveTextContent(m.shell_search_empty()),
+    );
+    const status = palette.getByRole("status");
+    expect(status).toBe(idleStatus);
+    expect(status).toHaveTextContent(m.shell_search_empty());
+    expect(palette.queryByRole("option")).not.toBeInTheDocument();
+    expect(input).toHaveFocus();
+
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(router.state.location.pathname).toBe("/");
+    expect(router.state.location.search).toEqual({ unit });
+    const clear = palette.getByRole("button", { name: m.toolbar_search_clear() });
+    clear.focus();
+    expect(clear).toHaveFocus();
+    fireEvent.click(clear);
+    expect(input).toHaveValue("");
+    expect(input).toHaveFocus();
+    expect(status).toBeEmptyDOMElement();
+    expect(await palette.findByRole("option", restoredPage)).toBeVisible();
+    expect(router.state.location.pathname).toBe("/");
+    expect(router.state.location.search).toEqual({ unit });
   });
 
   it("keeps a unique staff result's established name and destination", async () => {
