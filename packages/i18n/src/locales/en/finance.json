@@ -16,6 +16,7 @@
   "deposit_resend": "Send again",
   "deposit_paused": "Sending is paused until the connection returns. Keep this tab open.",
   "deposit_demo_offline_saved": "Not sent. Saved in this demo tab.",
+  "deposit_demo_offline_confirmed_cleanup": "The demo deposit was recorded. The tab queue couldn’t be cleared. Do not submit a new deposit.",
   "deposit_demo_offline_blocked": "The demo send status is uncertain. Do not submit a new deposit.",
   "deposit_demo_offline_unavailable": "Demo tab storage cannot be checked. Sending is blocked.",
   "deposit_demo_offline_not_saved": "The demo deposit was not saved. Check tab storage before trying again.",

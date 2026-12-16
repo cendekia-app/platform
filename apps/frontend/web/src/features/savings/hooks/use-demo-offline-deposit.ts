@@ -43,11 +43,16 @@ export function useDemoOfflineDeposit(
       const dispatch = async () => {
         try {
           const result = await sendDeposit({ form: original.form, key: original.key, unit });
-          if (!offline.settle(original)) return;
+          const cleared = offline.settle(original);
           toast.success(m.deposit_saved({ count: result.count }), {
             description: formatRupiah(result.total),
           });
-          pending.rememberConfirmation(unit, original.form.lines);
+          const { key, claimId } = original;
+          pending.rememberConfirmation(
+            unit,
+            original.form.lines,
+            cleared ? undefined : { key, claimId },
+          );
         } catch {
           // It started dispatch. Do not automatically replay it, even after remounting.
         } finally {
@@ -76,6 +81,8 @@ export function useDemoOfflineDeposit(
 
   // Re-read after this form changes storage or a scope-matched confirmation rerenders it.
   const state = offline?.inspect();
+  const receipt = pending.settled(unit)?.unclearedDemoReceipt;
+  const confirmedAndBlocked = state === "dispatching" && receipt && offline?.hasClaim(receipt);
   const queued = state === "queued" ? (offline?.queued() ?? null) : null;
   const locked = state === "queued" || state === "dispatching" || state === "blocked";
   return {
@@ -83,7 +90,9 @@ export function useDemoOfflineDeposit(
     locked,
     disabled: locked || state === "unavailable",
     handlesSubmit,
-    notice: noticeOf(state, saveFailed),
+    notice: confirmedAndBlocked
+      ? m.deposit_demo_offline_confirmed_cleanup()
+      : noticeOf(state, saveFailed),
   };
 }
 

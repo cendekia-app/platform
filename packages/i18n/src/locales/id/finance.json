@@ -16,6 +16,7 @@
   "deposit_resend": "Kirim ulang",
   "deposit_paused": "Pengiriman dijeda sampai koneksi kembali. Jangan tutup tab ini.",
   "deposit_demo_offline_saved": "Belum terkirim, tersimpan di tab demo ini.",
+  "deposit_demo_offline_confirmed_cleanup": "Setoran demo tercatat. Antrean di tab belum bisa dibersihkan. Jangan kirim setoran baru.",
   "deposit_demo_offline_blocked": "Status pengiriman demo belum pasti. Jangan kirim setoran baru.",
   "deposit_demo_offline_unavailable": "Penyimpanan tab demo tidak dapat diperiksa. Pengiriman diblokir.",
   "deposit_demo_offline_not_saved": "Setoran demo belum tersimpan. Periksa penyimpanan tab sebelum mencoba lagi.",

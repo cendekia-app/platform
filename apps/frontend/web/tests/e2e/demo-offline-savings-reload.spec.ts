@@ -1,4 +1,17 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
+
+async function openDemoSavings(page: Page) {
+  await page.goto("/");
+  await page
+    .getByRole("button", { name: /Semua lembaga/ })
+    .filter({ visible: true })
+    .first()
+    .click();
+  await page.getByRole("menuitemradio", { name: "SD Bina Bangsa" }).click();
+  await expect(page).toHaveURL(/unit=/);
+  const unit = new URL(page.url()).searchParams.get("unit")!;
+  await page.goto(`/finance/savings?unit=${encodeURIComponent(unit)}`);
+}
 
 test("demo reload restores a deposit without sending until the simulated connection returns", async ({
   page,
@@ -11,16 +24,7 @@ test("demo reload restores a deposit without sending until the simulated connect
       get: () => sessionStorage.getItem("e2e-demo-simulate-offline") !== "1",
     });
   });
-  await page.goto("/");
-  await page
-    .getByRole("button", { name: /Semua lembaga/ })
-    .filter({ visible: true })
-    .first()
-    .click();
-  await page.getByRole("menuitemradio", { name: "SD Bina Bangsa" }).click();
-  await expect(page).toHaveURL(/unit=/);
-  const unit = new URL(page.url()).searchParams.get("unit")!;
-  await page.goto(`/finance/savings?unit=${encodeURIComponent(unit)}`);
+  await openDemoSavings(page);
   const account = page.getByLabel("ID rekening murid", { exact: true });
   const amount = page.getByLabel("Nominal", { exact: true });
   await expect(amount).toBeVisible();
@@ -35,7 +39,10 @@ test("demo reload restores a deposit without sending until the simulated connect
   // oxlint-disable-next-line eslint/no-await-in-loop
   for (let index = 1; index < accountIds.length; index++) await add.click();
   for (const [index, accountId] of accountIds.entries()) {
+    // Keep browser input focus sequential across the field pairs.
+    // oxlint-disable-next-line eslint/no-await-in-loop
     await page.getByLabel(`ID rekening murid, baris ${index + 1}`, { exact: true }).fill(accountId);
+    // oxlint-disable-next-line eslint/no-await-in-loop
     await page
       .getByLabel(`Nominal, baris ${index + 1}`, { exact: true })
       .fill(String(10_000 + index));
@@ -80,16 +87,7 @@ test("blocked demo tab storage never offers an ordinary offline send", async ({ 
       },
     });
   });
-  await page.goto("/");
-  await page
-    .getByRole("button", { name: /Semua lembaga/ })
-    .filter({ visible: true })
-    .first()
-    .click();
-  await page.getByRole("menuitemradio", { name: "SD Bina Bangsa" }).click();
-  await expect(page).toHaveURL(/unit=/);
-  const unit = new URL(page.url()).searchParams.get("unit")!;
-  await page.goto(`/finance/savings?unit=${encodeURIComponent(unit)}`);
+  await openDemoSavings(page);
   await expect(
     page.getByText("Penyimpanan tab demo tidak dapat diperiksa. Pengiriman diblokir.", {
       exact: true,
@@ -98,4 +96,56 @@ test("blocked demo tab storage never offers an ordinary offline send", async ({ 
   await expect(page.getByRole("button", { name: "Catat setoran", exact: true })).toBeDisabled();
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect(page.getByText(/^Setoran 1 murid tercatat$/i)).toHaveCount(0);
+});
+
+test("a confirmed demo deposit stays confirmed when its queue marker cannot be removed", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "onLine", {
+      configurable: true,
+      get: () => sessionStorage.getItem("e2e-demo-simulate-offline") !== "1",
+    });
+    const removeItem = Object.getOwnPropertyDescriptor(Storage.prototype, "removeItem")?.value as (
+      this: Storage,
+      key: string,
+    ) => void;
+    Storage.prototype.removeItem = function (key) {
+      if (this === sessionStorage && key.includes("cendekia:demo-queued-deposit:v1")) {
+        throw new DOMException("Fixture denies removal of the demo queue slot", "SecurityError");
+      }
+      return removeItem.call(this, key);
+    };
+  });
+  await openDemoSavings(page);
+  const account = page.getByLabel("ID rekening murid", { exact: true });
+  const amount = page.getByLabel("Nominal", { exact: true });
+  const submit = page.getByRole("button", { name: "Catat setoran", exact: true });
+  await expect(amount).toBeVisible();
+  const accountId = await account.evaluate((input) => {
+    const list = input.getAttribute("list");
+    const accountList = list ? document.getElementById(list) : null;
+    return accountList?.querySelector("option")?.value;
+  });
+  expect(accountId).toBeDefined();
+  await page.evaluate(() => {
+    sessionStorage.setItem("e2e-demo-simulate-offline", "1");
+    window.dispatchEvent(new Event("offline"));
+  });
+  await account.fill(accountId!);
+  await amount.fill("10000");
+  await submit.click();
+  await expect(page.getByText("Belum terkirim, tersimpan di tab demo ini.")).toBeVisible();
+
+  await page.evaluate(() => {
+    sessionStorage.removeItem("e2e-demo-simulate-offline");
+    window.dispatchEvent(new Event("online"));
+    window.dispatchEvent(new Event("online"));
+  });
+  await expect(page.getByText(/^Setoran 1 murid tercatat$/i)).toHaveCount(1);
+  await expect(
+    page.getByText(/Setoran demo tercatat\. Antrean di tab belum bisa dibersihkan/),
+  ).toHaveRole("status");
+  await expect(amount).toHaveValue("");
+  await expect(submit).toBeDisabled();
 });
