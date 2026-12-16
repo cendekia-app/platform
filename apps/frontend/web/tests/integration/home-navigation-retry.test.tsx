@@ -57,3 +57,35 @@ it("preserves the settled welcome when the API compatibility shell supplies no w
   expect(main.queryByRole("alert")).not.toBeInTheDocument();
   expect(main.queryByText(m.dashboard_balance_by_institution())).not.toBeInTheDocument();
 });
+
+it("AC-021: retries the same unit when the first Beranda context fails", async () => {
+  const store = createDemoStore(scenario.tenants[0]!);
+  const repos = createDemoRepositories(store);
+  const { shell } = repos;
+  const sd = store.read().units.find((unit) => unit.key === "sd")!;
+  const initial = Promise.withResolvers<Awaited<ReturnType<Repositories["shell"]["getContext"]>>>();
+  const attempts: (string | null)[] = [];
+  const { router } = renderApp(`/?unit=${sd.id}`, {
+    ...repos,
+    shell: {
+      ...shell,
+      getContext: (unit) => {
+        attempts.push(unit);
+        return attempts.length === 1 ? initial.promise : shell.getContext(unit);
+      },
+    },
+  });
+  const main = within(await screen.findByRole("main"));
+  await waitFor(() => expect(attempts).toEqual([sd.id]));
+  expect(main.queryByText(m.dashboard_waiting_decision())).not.toBeInTheDocument();
+
+  initial.reject(new Error("Synthetic initial context failure"));
+  expect(await main.findByRole("alert")).toHaveTextContent(m.error_title());
+  expect(router.state.location.href).toBe(`/?unit=${sd.id}`);
+  fireEvent.click(main.getByRole("button", { name: m.list_retry() }));
+
+  expect(await main.findByText(m.dashboard_waiting_decision())).toBeVisible();
+  expect(attempts).toEqual([sd.id, sd.id]);
+  expect(router.state.location.href).toBe(`/?unit=${sd.id}`);
+  expect(main.queryByRole("alert")).not.toBeInTheDocument();
+});
