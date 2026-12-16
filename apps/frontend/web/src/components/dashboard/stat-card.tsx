@@ -45,7 +45,7 @@ function Facts({ facts }: { facts: Fact[] }) {
             i > 0 && "border-t border-border @3xs:border-t-0 @3xs:border-l",
           )}
         >
-          <span className="truncate text-xs text-muted-foreground">{f.label}</span>
+          <span className="text-xs wrap-anywhere text-muted-foreground">{f.label}</span>
           <span className="tabular truncate font-semibold">
             {"money" in f ? <Money value={f.money} compact /> : f.value}
           </span>
@@ -71,12 +71,19 @@ function Footer({ note, linked }: { note: string | undefined; linked: boolean })
 
 function Figure({ value, money, of }: Pick<StatCardProps, "value" | "money" | "of">) {
   return (
-    <span className="flex min-w-0 items-baseline gap-1.5">
-      <span className="tabular truncate text-lg leading-none font-semibold tracking-tight @3xs:text-3xl">
+    <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-1">
+      <span
+        className={cn(
+          "tabular max-w-full text-lg leading-none font-semibold tracking-tight @3xs:text-3xl",
+          money === undefined ? "wrap-anywhere" : "truncate",
+        )}
+      >
         {money === undefined ? value : <Money value={money} size="lg" compact />}
       </span>
       {of && (
-        <span className="tabular truncate text-xs text-faint-foreground @3xs:text-sm">{of}</span>
+        <span className="tabular min-w-0 text-xs wrap-anywhere text-faint-foreground @3xs:text-sm">
+          {of}
+        </span>
       )}
     </span>
   );
@@ -121,7 +128,7 @@ export function StatCard({
           )}
         </span>
         <span className="flex min-w-0 flex-col gap-1.5">
-          <span className="truncate text-sm text-muted-foreground">{title}</span>
+          <span className="text-sm wrap-anywhere text-muted-foreground">{title}</span>
           <Figure value={value} money={money} of={of} />
         </span>
         {meter !== undefined && <Progress value={meter} aria-label={title} />}
