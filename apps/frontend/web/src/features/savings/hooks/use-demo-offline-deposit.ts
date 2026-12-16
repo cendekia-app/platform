@@ -24,6 +24,7 @@ export function useDemoOfflineDeposit(
 ) {
   const [, refresh] = useReducer((value: number) => value + 1, 0);
   const [saveFailed, setSaveFailed] = useState(false);
+
   const active = useRef<OfflineDepositIntents | null>(null);
   useLayoutEffect(() => {
     active.current = offline ?? null;
@@ -38,8 +39,8 @@ export function useDemoOfflineDeposit(
       if (!online || active.current !== offline) return;
 
       const original = offline.claim();
-      if (!original) return;
       refresh();
+      if (!original) return;
       const dispatch = async () => {
         try {
           const result = await sendDeposit({ form: original.form, key: original.key, unit });
@@ -84,23 +85,52 @@ export function useDemoOfflineDeposit(
   const receipt = pending.settled(unit)?.unclearedDemoReceipt;
   const confirmedAndBlocked = state === "dispatching" && receipt && offline?.hasClaim(receipt);
   const queued = state === "queued" ? (offline?.queued() ?? null) : null;
-  const locked = state === "queued" || state === "dispatching" || state === "blocked";
+  const { discardExpired, discardFailed } = useDemoDraftDiscard(offline, state, refresh);
+  const locked = locksDemoForm(state);
   return {
     queued,
     locked,
     disabled: locked || state === "unavailable",
     handlesSubmit,
+    discardExpired,
     notice: confirmedAndBlocked
       ? m.deposit_demo_offline_confirmed_cleanup()
-      : noticeOf(state, saveFailed),
+      : noticeOf(state, saveFailed, discardFailed),
   };
 }
 
-function noticeOf(
-  state: ReturnType<OfflineDepositIntents["inspect"]> | undefined,
-  saveFailed: boolean,
+type OfflineState = ReturnType<OfflineDepositIntents["inspect"]> | undefined;
+
+function locksDemoForm(state: OfflineState) {
+  return (
+    state === "queued" || state === "dispatching" || state === "blocked" || state === "expired"
+  );
+}
+
+function useDemoDraftDiscard(
+  offline: OfflineDepositIntents | null | undefined,
+  state: OfflineState,
+  refresh: () => void,
 ) {
+  const [discardFailed, setDiscardFailed] = useState(false);
+  const retire = state === "expired" ? offline?.expiredDraft() : null;
+  const discardExpired = retire
+    ? () => {
+        const discarded = retire();
+        setDiscardFailed(!discarded);
+        refresh();
+        return discarded;
+      }
+    : null;
+  return { discardExpired, discardFailed };
+}
+
+function noticeOf(state: OfflineState, saveFailed: boolean, discardFailed: boolean) {
   if (state === "queued") return m.deposit_demo_offline_saved();
+  if (state === "expired")
+    return discardFailed
+      ? m.deposit_demo_offline_discard_failed()
+      : m.deposit_demo_offline_expired();
   if (state === "dispatching" || state === "blocked") return m.deposit_demo_offline_blocked();
   if (state === "unavailable") return m.deposit_demo_offline_unavailable();
   return saveFailed ? m.deposit_demo_offline_not_saved() : "";

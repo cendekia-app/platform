@@ -17,9 +17,10 @@ export type OfflineDepositClaim = OfflineDepositIntent & { claimId: string };
 export type OfflineDepositReceipt = Pick<OfflineDepositClaim, "key" | "claimId">;
 
 export interface OfflineDepositIntents {
-  inspect(): "empty" | "queued" | "dispatching" | "blocked" | "unavailable";
+  inspect(): "empty" | "queued" | "expired" | "dispatching" | "blocked" | "unavailable";
   queue(key: string, form: OfflineDepositIntent["form"]): boolean;
   queued(): OfflineDepositIntent | null;
+  expiredDraft(): (() => OfflineDepositIntent | null) | null;
   claim(): OfflineDepositClaim | null;
   hasClaim(receipt: OfflineDepositReceipt): boolean;
   settle(receipt: OfflineDepositReceipt): boolean;

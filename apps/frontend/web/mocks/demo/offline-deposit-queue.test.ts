@@ -113,6 +113,49 @@ describe("synthetic offline deposit intent", () => {
     expect(reload.queue(key, form)).toBe(false);
   });
 
+  it("retires only the shown expired generation, not a later draft that reused the same key", () => {
+    const { storage } = storageFixture();
+    const start = now();
+    const hour = 60 * 60 * 1000;
+    let current = start;
+    const tab = createDemoOfflineDepositQueue({ storage, scope, accounts, now: () => current });
+    expect(tab.queue(key, form)).toBe(true);
+    current += hour;
+    expect(tab.inspect()).toBe("queued");
+    expect(tab.expiredDraft()).toBeNull();
+    current += 1;
+    expect(tab.inspect()).toBe("expired");
+    expect(tab.claim()).toBeNull();
+    const discard = tab.expiredDraft();
+    expect(discard?.()).toEqual({ key, form });
+    expect(tab.inspect()).toBe("empty");
+
+    current = start;
+    expect(tab.queue(key, form)).toBe(true);
+    current += hour + 1;
+    expect(discard?.()).toBeNull();
+    expect(tab.inspect()).toBe("expired");
+    expect(tab.expiredDraft()?.()).toEqual({ key, form });
+  });
+
+  it("keeps the marker intact when expired draft cleanup is denied", () => {
+    const fixture = storageFixture();
+    const storage = {
+      ...fixture.storage,
+      removeItem: () => {
+        throw new Error("fixture denies cleanup");
+      },
+    };
+    let current = now();
+    const tab = createDemoOfflineDepositQueue({ storage, scope, accounts, now: () => current });
+    expect(tab.queue(key, form)).toBe(true);
+    current += 60 * 60 * 1000 + 1;
+    expect(tab.expiredDraft()?.()).toBeNull();
+    expect(tab.inspect()).toBe("expired");
+    expect(tab.claim()).toBeNull();
+    expect(tab.queue(key, form)).toBe(false);
+  });
+
   it("never replays or removes a dispatch marker written before receipts existed", () => {
     const { storage, values } = storageFixture();
     const tab = createDemoOfflineDepositQueue({ storage, scope, accounts, now });
@@ -124,6 +167,7 @@ describe("synthetic offline deposit intent", () => {
     );
     const reload = createDemoOfflineDepositQueue({ storage, scope, accounts, now });
     expect(reload.inspect()).toBe("dispatching");
+    expect(reload.expiredDraft()).toBeNull();
     expect(reload.claim()).toBeNull();
     expect(reload.settle({ key, claimId: wrongId })).toBe(false);
     expect(reload.queue(key, form)).toBe(false);
@@ -237,7 +281,7 @@ describe("synthetic offline deposit intent", () => {
       accounts,
       now: () => now() + 2 * 60 * 60 * 1000,
     });
-    expect(stale.inspect()).toBe("blocked");
+    expect(stale.inspect()).toBe("expired");
     expect(stale.claim()).toBeNull();
     for (const name of values.keys()) values.set(name, "{broken");
     expect(tab.inspect()).toBe("blocked");
