@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 async function openDemoSavings(page: Page) {
   await page.goto("/");
@@ -11,6 +11,21 @@ async function openDemoSavings(page: Page) {
   await expect(page).toHaveURL(/unit=/);
   const unit = new URL(page.url()).searchParams.get("unit")!;
   await page.goto(`/finance/savings?unit=${encodeURIComponent(unit)}`);
+}
+
+async function waitForDemoAccountIds(account: Locator, count: number) {
+  let ids: string[] = [];
+  await expect
+    .poll(async () => {
+      ids = await account.evaluate((input) => {
+        const id = input.getAttribute("list");
+        const list = id ? document.getElementById(id) : null;
+        return Array.from(list?.querySelectorAll("option") ?? [], ({ value }) => value);
+      });
+      return ids.length;
+    })
+    .toBeGreaterThanOrEqual(count);
+  return ids.slice(0, count);
 }
 
 test("demo reload restores a deposit without sending until the simulated connection returns", async ({
@@ -28,12 +43,7 @@ test("demo reload restores a deposit without sending until the simulated connect
   const account = page.getByLabel("ID rekening murid", { exact: true });
   const amount = page.getByLabel("Nominal", { exact: true });
   await expect(amount).toBeVisible();
-  const accountIds = await account.evaluate((input) => {
-    const id = input.getAttribute("list");
-    const list = id ? document.getElementById(id) : null;
-    return Array.from(list?.querySelectorAll("option") ?? [], ({ value }) => value).slice(0, 30);
-  });
-  expect(accountIds).toHaveLength(30);
+  const accountIds = await waitForDemoAccountIds(account, 30);
   const add = page.getByRole("button", { name: "Tambah murid", exact: true });
   // Each click adds the next form row before Playwright can fill it.
   // oxlint-disable-next-line eslint/no-await-in-loop
@@ -122,12 +132,7 @@ test("a confirmed demo deposit stays confirmed when its queue marker cannot be r
   const amount = page.getByLabel("Nominal", { exact: true });
   const submit = page.getByRole("button", { name: "Catat setoran", exact: true });
   await expect(amount).toBeVisible();
-  const accountId = await account.evaluate((input) => {
-    const list = input.getAttribute("list");
-    const accountList = list ? document.getElementById(list) : null;
-    return accountList?.querySelector("option")?.value;
-  });
-  expect(accountId).toBeDefined();
+  const [accountId] = await waitForDemoAccountIds(account, 1);
   await page.evaluate(() => {
     sessionStorage.setItem("e2e-demo-simulate-offline", "1");
     window.dispatchEvent(new Event("offline"));
@@ -162,11 +167,7 @@ test("an expired unsent demo draft can be discarded without dispatch", async ({ 
   const amount = page.getByLabel("Nominal", { exact: true });
   const submit = page.getByRole("button", { name: "Catat setoran", exact: true });
   await expect(amount).toBeVisible();
-  const accountId = await account.evaluate((input) => {
-    const list = input.getAttribute("list");
-    return (list ? document.getElementById(list) : null)?.querySelector("option")?.value;
-  });
-  expect(accountId).toBeDefined();
+  const [accountId] = await waitForDemoAccountIds(account, 1);
   await page.evaluate(() => {
     sessionStorage.setItem("e2e-demo-simulate-offline", "1");
     window.dispatchEvent(new Event("offline"));
@@ -226,11 +227,7 @@ test("only a fresh demo document can retire an older unknown dispatch marker", a
   const send = page.getByRole("button", { name: "Catat setoran", exact: true });
   const retire = page.getByRole("button", { name: "Bersihkan Penanda Demo", exact: true });
   await expect(amount).toBeVisible();
-  const accountId = await account.evaluate((input) => {
-    const list = input.getAttribute("list");
-    return (list ? document.getElementById(list) : null)?.querySelector("option")?.value;
-  });
-  expect(accountId).toBeDefined();
+  const [accountId] = await waitForDemoAccountIds(account, 1);
   await page.evaluate(() => {
     sessionStorage.setItem("e2e-demo-simulate-offline", "1");
     window.dispatchEvent(new Event("offline"));

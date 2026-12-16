@@ -113,6 +113,66 @@ describe("synthetic offline deposit intent", () => {
     expect(reload.queue(key, form)).toBe(false);
   });
 
+  it("keeps queued and claimed v1 entries readable by a reverted adapter", () => {
+    const { storage, values } = storageFixture();
+    const tab = createDemoOfflineDepositQueue({
+      storage,
+      scope,
+      accounts,
+      now,
+      runtime: { id: "30000000-0000-4000-8000-000000000001", mayRetire: () => false },
+    });
+    expect(tab.queue(key, form)).toBe(true);
+    const marker = [...values.keys()].find((name) =>
+      name.includes("cendekia:demo-queued-deposit:v1"),
+    )!;
+    const v1 = { scope, key, form, phase: "queued", savedAt: now() };
+    expect(JSON.parse(values.get(marker)!)).toEqual(v1);
+
+    const claim = tab.claim();
+    expect(claim).not.toBeNull();
+    expect(JSON.parse(values.get(marker)!)).toEqual({
+      ...v1,
+      phase: "dispatching",
+      claimId: claim?.claimId,
+    });
+    expect(tab.claim()).toBeNull();
+  });
+
+  it("does not dispatch when writing either companion or v1 marker fails", () => {
+    const fixture = storageFixture();
+    let deny: "companion" | "entry" | null = "companion";
+    const tab = createDemoOfflineDepositQueue({
+      storage: {
+        ...fixture.storage,
+        setItem(name, value) {
+          const part = name.includes("demo-queued-deposit-metadata") ? "companion" : "entry";
+          if (part === deny) throw new Error("test write denied");
+          fixture.storage.setItem(name, value);
+        },
+      },
+      scope,
+      accounts,
+      now,
+      runtime: { id: "30000000-0000-4000-8000-000000000001", mayRetire: () => false },
+    });
+    expect(tab.queue(key, form)).toBe(false);
+    expect(tab.inspect()).toBe("empty");
+    deny = null;
+    expect(tab.queue(key, form)).toBe(true);
+
+    deny = "entry";
+    expect(tab.claim()).toBeNull();
+    expect(tab.inspect()).toBe("queued");
+    expect(tab.queued()).toEqual({ key, form });
+    expect(tab.retireOrphaned()).toBeNull();
+
+    deny = null;
+    expect(tab.claim()).toMatchObject({ key, form });
+    expect(tab.inspect()).toBe("dispatching");
+    expect(tab.claim()).toBeNull();
+  });
+
   it("retires only the shown expired generation, not a later draft that reused the same key", () => {
     const { storage } = storageFixture();
     const start = now();
@@ -190,15 +250,28 @@ describe("synthetic offline deposit intent", () => {
 
     freshReload = true;
     const oldAction = reopened.retireOrphaned();
-    const markerKey = [...values.keys()][0]!;
+    const markerKey = [...values.keys()].find((name) =>
+      name.includes("cendekia:demo-queued-deposit:v1"),
+    )!;
     const marker = JSON.parse(values.get(markerKey)!) as { claimId: string; ownerRun?: string };
-    values.set(markerKey, JSON.stringify({ ...marker, ownerRun: undefined }));
+    const sideKey = [...values.keys()].find((name) =>
+      name.includes("cendekia:demo-queued-deposit-metadata:v1"),
+    )!;
+    const sidecar = values.get(sideKey)!;
+    values.delete(sideKey);
     expect(reopened.inspect()).toBe("dispatching");
     expect(reopened.retireOrphaned()).toBeNull();
     expect(oldAction?.()).toBe(false);
 
+    values.set(sideKey, sidecar);
     values.set(markerKey, JSON.stringify({ ...marker, claimId: wrongId }));
     expect(oldAction?.()).toBe(false);
+    expect(reopened.retireOrphaned()).toBeNull();
+    const restoredCompanion = JSON.parse(sidecar) as { claim: { id: string } };
+    values.set(
+      sideKey,
+      JSON.stringify({ ...restoredCompanion, claim: { ...restoredCompanion.claim, id: wrongId } }),
+    );
     expect(reopened.retireOrphaned()?.()).toBe(true);
     expect(reopened.inspect()).toBe("empty");
     expect(reopened.claim()).toBeNull();
@@ -208,7 +281,9 @@ describe("synthetic offline deposit intent", () => {
     const { storage, values } = storageFixture();
     const tab = createDemoOfflineDepositQueue({ storage, scope, accounts, now });
     expect(tab.queue(key, form)).toBe(true);
-    const recordKey = [...values.keys()][0]!;
+    const recordKey = [...values.keys()].find((name) =>
+      name.includes("cendekia:demo-queued-deposit:v1"),
+    )!;
     storage.setItem(
       recordKey,
       JSON.stringify({ scope, key, form, savedAt: now(), phase: "dispatching" }),
@@ -297,7 +372,9 @@ describe("synthetic offline deposit intent", () => {
     expect(changed.claim()).toBeNull();
     expect(tab.queued()).toEqual({ key, form });
 
-    const recordKey = [...values.keys()][0]!;
+    const recordKey = [...values.keys()].find((name) =>
+      name.includes("cendekia:demo-queued-deposit:v1"),
+    )!;
     const record: unknown = JSON.parse(values.get(recordKey)!);
     expect(record).toMatchObject({ scope });
     const other = { ...scope, unit: "demo-unit-b" };
