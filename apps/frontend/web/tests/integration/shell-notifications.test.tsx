@@ -128,6 +128,54 @@ describe("shell notifications", () => {
     }
   });
 
+  it("refreshes a snapshot if the connection dropped before unit context was ready", async () => {
+    const wasOnline = onlineManager.isOnline();
+    const store = createDemoStore(scenario.tenants[0]!);
+    const unit = store.read().units.find((u) => u.key === "smp")!.id;
+    const repos = createDemoRepositories(store);
+    const originalGetContext = repos.shell.getContext.bind(repos.shell);
+    const context = Promise.withResolvers<void>();
+    const freshRead = Promise.withResolvers<Notice[]>();
+    vi.spyOn(repos.shell, "getContext").mockImplementation(async (selected) => {
+      if (selected === unit) await context.promise;
+      return originalGetContext(selected);
+    });
+    const old = syntheticNotice("Old synthetic notice before context");
+    const next = syntheticNotice("Fresh synthetic notice after context");
+    const getNotices = vi
+      .spyOn(repos.shell, "getNotices")
+      .mockResolvedValueOnce([old])
+      .mockReturnValue(freshRead.promise);
+    const { client } = renderApp(`/finance/savings?unit=${unit}`, repos, (queryClient) =>
+      queryClient.setQueryDefaults(["shell", "notices"], { staleTime: Infinity }),
+    );
+    const key = ["shell", "notices", unit] as const;
+    try {
+      await waitFor(() => expect(client.getQueryState(key)?.status).toBe("success"));
+      act(() => onlineManager.setOnline(false));
+      act(() => onlineManager.setOnline(true));
+      expect(getNotices).toHaveBeenCalledExactlyOnceWith(unit);
+
+      context.resolve();
+      await screen.findByLabelText(m.deposit_account());
+      fireEvent.click(
+        await screen.findByRole("button", { name: m.shell_notifications_unread({ count: 1 }) }),
+      );
+      const inbox = within(await screen.findByRole("dialog"));
+      expect(await inbox.findByRole("status")).toHaveTextContent(m.shell_notifications_stale());
+      expect(inbox.queryByRole("button", { name: m.shell_mark_read() })).not.toBeInTheDocument();
+      await waitFor(() => expect(getNotices.mock.calls).toEqual([[unit], [unit]]));
+
+      freshRead.resolve([next]);
+      expect(await inbox.findByText(next.title)).toBeVisible();
+      expect(inbox.getByRole("button", { name: m.shell_mark_read() })).toBeVisible();
+    } finally {
+      context.resolve();
+      freshRead.resolve([next]);
+      act(() => onlineManager.setOnline(wasOnline));
+    }
+  });
+
   it("does not treat an online TypeError as a reason to show cached rows", async () => {
     const { client, getNotices, inbox, unit, notice } = await openWarmInbox();
     getNotices.mockRejectedValue(new TypeError("fixture programming error"));

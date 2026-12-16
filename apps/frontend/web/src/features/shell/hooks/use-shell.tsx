@@ -95,11 +95,13 @@ const readOnline = () => onlineManager.isOnline();
 function useInboxRecovery({
   unit,
   eligible,
+  track,
   online,
   refetch,
 }: {
   unit: string | null;
   eligible: boolean;
+  track: boolean;
   online: boolean;
   refetch: (options?: RefetchOptions) => Promise<unknown>;
 }) {
@@ -120,7 +122,9 @@ function useInboxRecovery({
   const recovering = eligible && held !== null && held.query === query && held.reads === reads;
 
   useEffect(() => {
-    if (!eligible) return undefined;
+    // Keep only query identity and read generation even while the unit context is pending.
+    // Authorization still decides whether anything may be displayed or refreshed.
+    if (!track) return undefined;
     const retain = (connected: boolean) => {
       if (connected) return;
       const active = cache.find<NoticeSnapshot>({ queryKey: key, exact: true });
@@ -128,9 +132,20 @@ function useInboxRecovery({
         setHeld({ query: active, reads: active.state.dataUpdateCount });
     };
     const unsubscribe = onlineManager.subscribe(retain);
+    const observeCachedRead = cache.subscribe((event) => {
+      if (
+        event.type === "updated" &&
+        event.action.type === "success" &&
+        event.query === cache.find({ queryKey: key, exact: true })
+      )
+        retain(onlineManager.isOnline());
+    });
     retain(onlineManager.isOnline());
-    return unsubscribe;
-  }, [cache, eligible, key]);
+    return () => {
+      unsubscribe();
+      observeCachedRead();
+    };
+  }, [cache, track, key]);
 
   useEffect(() => {
     if (!online || !onlineManager.isOnline() || !recovering || attempted.current === held) return;
@@ -214,6 +229,7 @@ function useInbox({
   const recovering = useInboxRecovery({
     unit,
     eligible: authorized && !switchRouteState && canRetain,
+    track: workspaceReady && scopeIsUnit,
     online,
     refetch: notices.refetch,
   });
