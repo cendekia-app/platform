@@ -33,10 +33,11 @@ function useBreakpointDismissal(desktop?: boolean) {
   const restoreBreakpointFocus = (event: Event) => {
     if (!breakpointClose.current) return;
     breakpointClose.current = false;
-    if (window.matchMedia?.(desktopSidebarQuery).matches) return;
-    // A portaled desktop menu stays modal when only its trigger is hidden. Restore after Radix releases it.
+    const focusLost = document.activeElement === document.body;
+    // Allow Radix to restore the profile trigger only if it is visible and focus was lost.
+    if (focusLost && window.matchMedia?.(desktopSidebarQuery).matches) return;
     event.preventDefault();
-    if (document.activeElement === document.body) focusMobileMenuOpener(document);
+    if (focusLost) focusMobileMenuOpener(document);
   };
 
   return { open, setOpen, restoreBreakpointFocus };
