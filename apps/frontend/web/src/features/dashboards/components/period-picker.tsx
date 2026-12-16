@@ -30,7 +30,8 @@ function CustomRange({
         end={to || undefined}
         today={today}
         max={today}
-        className="mx-auto"
+        fitWidth
+        className="mx-auto max-sm:-mx-2 max-sm:w-auto max-sm:max-w-none"
         onSelect={(d) => setRange(pickRangeDay(from, to, d))}
       />
       <div className="tabular text-center text-xs text-muted-foreground">
@@ -73,7 +74,7 @@ export function PeriodPicker({ today }: { today: string }) {
           <ChevronDownIcon className="-mr-1 text-faint-foreground" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="max-h-(--radix-popover-content-available-height) w-80 max-w-screen overflow-y-auto overscroll-contain p-1.5">
+      <PopoverContent className="w-80 overscroll-contain p-1.5">
         <ul aria-label={m.period_title()} className="flex flex-col">
           {PERIODS.map((p) => {
             const on = custom ? p.key === "custom" : period.key === p.key;
@@ -104,7 +105,7 @@ export function PeriodPicker({ today }: { today: string }) {
             }}
           />
         )}
-        <div className="mt-1.5 flex h-10 items-center justify-between gap-3 border-t border-border px-2.5 pt-1.5 text-sm">
+        <div className="mt-1.5 flex min-h-10 items-center justify-between gap-3 border-t border-border px-2.5 pt-1.5 text-sm">
           <span>{m.period_compare()}</span>
           <Switch
             checked={period.compare}

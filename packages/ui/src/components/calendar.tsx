@@ -15,6 +15,8 @@ export type CalendarProps = {
   max?: string;
   today: string;
   className?: string;
+  /** Let a constrained parent narrow the columns without reducing the date buttons' height. */
+  fitWidth?: boolean;
 };
 
 const KEY_MOVES: Record<string, { days?: number; months?: number }> = {
@@ -56,6 +58,7 @@ function Day({
   today,
   disabled,
   band,
+  fitWidth,
   onKeyDown,
   onPick,
 }: {
@@ -66,11 +69,12 @@ function Day({
   today: boolean;
   disabled: boolean;
   band: Band;
+  fitWidth: boolean;
   onKeyDown: (e: KeyboardEvent) => void;
   onPick: () => void;
 }) {
   return (
-    <div className={cn("flex justify-center", band && BAND[band])}>
+    <div className={cn("flex justify-center", fitWidth && "min-w-0", band && BAND[band])}>
       <button
         type="button"
         data-date={date}
@@ -82,6 +86,7 @@ function Day({
         onClick={onPick}
         className={cn(
           "tabular grid size-9 place-items-center rounded-md text-sm transition-colors outline-none focus-visible:shadow-focus disabled:pointer-events-none disabled:opacity-30",
+          fitWidth && "max-w-full",
           picked
             ? "bg-primary font-semibold text-primary-foreground shadow-control"
             : "hover:bg-subtle",
@@ -111,6 +116,7 @@ export function Calendar({
   max,
   today,
   className,
+  fitWidth = false,
 }: CalendarProps) {
   const [focus, setFocus] = useState(value ?? today);
   const { y, m: month } = parts(focus);
@@ -138,7 +144,7 @@ export function Calendar({
   const hi = both ? (value < end ? end : value) : undefined;
   const title = `${MONTHS[month]} ${y}`;
   return (
-    <div ref={ref} className={cn("w-72 select-none", className)}>
+    <div ref={ref} className={cn("w-72 select-none", fitWidth && "max-w-full", className)}>
       <div className="flex items-center justify-between pb-2">
         <button
           type="button"
@@ -160,13 +166,16 @@ export function Calendar({
           <ChevronRightIcon />
         </button>
       </div>
-      <fieldset className="grid grid-cols-7 gap-y-0.5">
+      <fieldset className={cn("grid grid-cols-7 gap-y-0.5", fitWidth && "min-w-0")}>
         <legend className="sr-only">{title}</legend>
         {WEEKDAYS.map((w) => (
           <div
             key={w}
             aria-hidden
-            className="pb-1 text-center text-xs font-medium text-faint-foreground"
+            className={cn(
+              "pb-1 text-center text-xs font-medium text-faint-foreground",
+              fitWidth && "self-end leading-tight wrap-anywhere",
+            )}
           >
             {w}
           </div>
@@ -181,6 +190,7 @@ export function Calendar({
             today={date === today}
             disabled={(!!min && date < min) || (!!max && date > max)}
             band={bandOf(date, lo, hi)}
+            fitWidth={fitWidth}
             onKeyDown={onKey}
             onPick={() => {
               setFocus(date);
