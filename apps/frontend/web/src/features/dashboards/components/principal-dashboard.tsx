@@ -150,7 +150,12 @@ function resultCards(overview: SchoolOverview, isOn: IsOn): BentoItem[] {
           title={m.dashboard_attendance_by_rombel()}
           word={m.dashboard_rombels({ count: formatNumber(rombelCount(overview)) })}
         >
-          <Heatmap series={attendanceHeat(overview)} height={250} unit="%" />
+          <Heatmap
+            label={m.dashboard_attendance_by_rombel()}
+            series={attendanceHeat(overview)}
+            height={250}
+            unit="%"
+          />
         </ChartCard>
       ),
     },
