@@ -149,3 +149,53 @@ test("a confirmed demo deposit stays confirmed when its queue marker cannot be r
   await expect(amount).toHaveValue("");
   await expect(submit).toBeDisabled();
 });
+
+test("an expired unsent demo draft can be discarded without dispatch", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "onLine", {
+      configurable: true,
+      get: () => sessionStorage.getItem("e2e-demo-simulate-offline") !== "1",
+    });
+  });
+  await openDemoSavings(page);
+  const account = page.getByLabel("ID rekening murid", { exact: true });
+  const amount = page.getByLabel("Nominal", { exact: true });
+  const submit = page.getByRole("button", { name: "Catat setoran", exact: true });
+  await expect(amount).toBeVisible();
+  const accountId = await account.evaluate((input) => {
+    const list = input.getAttribute("list");
+    return (list ? document.getElementById(list) : null)?.querySelector("option")?.value;
+  });
+  expect(accountId).toBeDefined();
+  await page.evaluate(() => {
+    sessionStorage.setItem("e2e-demo-simulate-offline", "1");
+    window.dispatchEvent(new Event("offline"));
+  });
+  await account.fill(accountId!);
+  await amount.fill("10000");
+  await submit.click();
+  await expect(page.getByText("Belum terkirim, tersimpan di tab demo ini.")).toBeVisible();
+
+  // Age only this test-owned, never-dispatched demo slot before a reload.
+  await page.evaluate(() => {
+    const slot = Object.keys(sessionStorage).find((name) =>
+      name.includes("cendekia:demo-queued-deposit:v1"),
+    );
+    if (!slot) throw new Error("Missing synthetic queue marker");
+    const value = JSON.parse(sessionStorage.getItem(slot)!) as { phase: string; savedAt: number };
+    if (value.phase !== "queued") throw new Error("Fixture must not have dispatched");
+    sessionStorage.setItem(slot, JSON.stringify({ ...value, savedAt: Date.now() - 3_600_001 }));
+    sessionStorage.removeItem("e2e-demo-simulate-offline");
+  });
+  await page.reload();
+  await expect(page.getByText("Draf demo belum terkirim dan sudah kedaluwarsa.")).toHaveRole(
+    "status",
+  );
+  await expect(submit).toBeDisabled();
+  await expect(page.getByText(/^Setoran 1 murid tercatat$/i)).toHaveCount(0);
+  await page.getByRole("button", { name: "Hapus draf demo", exact: true }).click();
+  await expect(account).toBeFocused();
+  await expect(account).not.toHaveAttribute("readonly");
+  await expect(amount).toHaveValue("");
+  await expect(page.getByText(/^Setoran 1 murid tercatat$/i)).toHaveCount(0);
+});

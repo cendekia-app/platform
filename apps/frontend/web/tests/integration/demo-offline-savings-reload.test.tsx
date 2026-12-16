@@ -199,3 +199,57 @@ it("reports a confirmed demo deposit even when clearing its tab marker fails", a
     act(() => onlineManager.setOnline(originalOnline));
   }
 });
+
+it("retires an expired unsent demo draft without dispatching it or touching another unit", async () => {
+  const store = createDemoStore(scenario.tenants[0]!);
+  const [primary, secondary] = store
+    .read()
+    .units.filter((unit) => unit.modules.finance?.includes("savings"));
+  const account = accountsOf(store.read(), primary!.id)[0]!.id;
+  const another = accountsOf(store.read(), secondary!.id)[0]!.id;
+  const staleForm = { lines: [{ accountId: account, amount: 10_000 }] };
+  const freshForm = { lines: [{ accountId: another, amount: 12_000 }] };
+  const key = "10000000-0000-4000-8000-000000000004";
+  const otherKey = "10000000-0000-4000-8000-000000000005";
+  let now = 1_800_000_000_000;
+  const entries = new Map<string, string>();
+  const repositories = createDemoRepositories(store, undefined, () => new Date(now), {
+    storage: {
+      getItem: (name) => entries.get(name) ?? null,
+      setItem: (name, bytes) => void entries.set(name, bytes),
+      removeItem: (name) => void entries.delete(name),
+    },
+    namespace: { scenario: "expiry", actor: "demo-staff-a" },
+  });
+  const expired = repositories.savings.offlineIntentsFor?.(primary!.id);
+  const unaffected = repositories.savings.offlineIntentsFor?.(secondary!.id);
+  expect(expired?.queue(key, staleForm)).toBe(true);
+  now += 60 * 60 * 1000 + 1;
+  expect(unaffected?.queue(otherKey, freshForm)).toBe(true);
+  const record = vi.spyOn(repositories.savings, "recordCollectiveDeposit");
+  const originalOnline = onlineManager.isOnline();
+  try {
+    act(() => onlineManager.setOnline(true));
+    mount(primary!.id, repositories);
+    const amount = await screen.findByLabelText(m.deposit_amount());
+    expect(await screen.findByText("Draf demo belum terkirim dan sudah kedaluwarsa.")).toHaveRole(
+      "status",
+    );
+    expect(amount).toHaveValue("");
+    expect(record).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Hapus draf demo" }));
+    await waitFor(() => expect(amount).not.toHaveAttribute("readonly"));
+    expect(record).not.toHaveBeenCalled();
+    expect(expired?.inspect()).toBe("empty");
+    expect(unaffected?.queued()).toEqual({ key: otherKey, form: freshForm });
+    act(() => onlineManager.setOnline(false));
+    fireEvent.change(screen.getByLabelText(m.deposit_account()), { target: { value: account } });
+    fireEvent.change(amount, { target: { value: "11000" } });
+    fireEvent.click(screen.getByRole("button", { name: m.deposit_submit() }));
+    await screen.findByText(m.deposit_demo_offline_saved());
+    expect(expired?.queued()?.key).not.toBe(key);
+    expect(record).not.toHaveBeenCalled();
+  } finally {
+    act(() => onlineManager.setOnline(originalOnline));
+  }
+});

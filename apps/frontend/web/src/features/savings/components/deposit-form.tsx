@@ -130,6 +130,7 @@ function useDepositForm({ unit, pending, offline }: DepositFormProps) {
 export function DepositForm(props: DepositFormProps) {
   const { form, accounts, locked, paused, depositing, demo } = useDepositForm(props);
   const accountList = useId();
+  const firstAccount = useRef<HTMLInputElement>(null);
   return (
     <form
       className="flex flex-col gap-4"
@@ -155,6 +156,7 @@ export function DepositForm(props: DepositFormProps) {
                       }
                     >
                       <Input
+                        ref={i === 0 ? firstAccount : undefined}
                         value={field.state.value}
                         readOnly={locked}
                         onBlur={field.handleBlur}
@@ -204,6 +206,22 @@ export function DepositForm(props: DepositFormProps) {
         )}
       </form.Field>
       <AccountOptions id={accountList} accounts={accounts} />
+      {demo.discardExpired && (
+        <Button
+          type="button"
+          variant="secondary"
+          className={actionClass}
+          onClick={() => {
+            const discarded = demo.discardExpired?.();
+            if (!discarded) return;
+            if (sameLines(form.state.values.lines, discarded.form.lines))
+              form.reset({ lines: [emptyLine] }, { keepDefaultValues: true });
+            firstAccount.current?.focus();
+          }}
+        >
+          <span className="min-w-0 wrap-anywhere">{m.deposit_demo_offline_discard()}</span>
+        </Button>
+      )}
       <form.Subscribe selector={(s) => s.isSubmitting}>
         {(submitting) => (
           <SubmitRow
