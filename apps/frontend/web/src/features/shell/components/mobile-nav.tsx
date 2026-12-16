@@ -10,6 +10,7 @@ import {
 import { XIcon } from "@phosphor-icons/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { desktopSidebarQuery } from "../model/sidebar-presentation";
 import { Bars3Mini } from "./heroicons";
 import { ShellSidebar } from "./shell-sidebar";
 
@@ -21,7 +22,6 @@ const drawerClass = [
   "md:inset-y-0 md:left-0 md:w-sidebar md:data-[state=closed]:slide-out-to-left-full md:data-[state=open]:slide-in-from-left-full",
 ].join(" ");
 
-const desktopQuery = "(min-width: 1024px)";
 const desktopSidebar = "[data-desktop-sidebar]";
 const desktopNavigation = `${desktopSidebar}, [data-desktop-sidebar-toggle]`;
 
@@ -66,7 +66,7 @@ export function MobileNav() {
   const breakpointClose = useRef<{ href: string | null } | null>(null);
 
   useEffect(() => {
-    const media = window.matchMedia?.(desktopQuery);
+    const media = window.matchMedia?.(desktopSidebarQuery);
     if (!media) return undefined;
     const trackFocus = (event: FocusEvent) => {
       lastDesktopFocus.current =
@@ -121,7 +121,7 @@ export function MobileNav() {
     event.preventDefault();
     // Radix runs this after removing the trap. Never override focus the reader already moved.
     if (document.activeElement !== document.body) return;
-    if (window.matchMedia?.(desktopQuery).matches) focusDesktopDestination(target.href);
+    if (window.matchMedia?.(desktopSidebarQuery).matches) focusDesktopDestination(target.href);
     else openerRef.current?.focus({ preventScroll: true });
   };
 
@@ -129,7 +129,7 @@ export function MobileNav() {
     <Sheet
       open={open}
       onOpenChange={(next) => {
-        if (!next || !window.matchMedia?.(desktopQuery).matches) setDrawerOpen(next);
+        if (!next || !window.matchMedia?.(desktopSidebarQuery).matches) setDrawerOpen(next);
       }}
     >
       <SheetTrigger asChild>
@@ -138,6 +138,7 @@ export function MobileNav() {
           variant="ghost"
           size="icon"
           className="lg:hidden"
+          data-mobile-nav-opener=""
           aria-label={m.shell_open_menu()}
         >
           <Bars3Mini />
