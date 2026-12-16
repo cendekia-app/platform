@@ -3,6 +3,7 @@ import type { OfflineDepositIntents } from "~/features/savings/model/savings-rep
 
 import { foundationOverviewOf, schoolOverviewOf } from "./dashboards";
 import { createDemoOfflineDepositQueue } from "./offline-deposit-queue";
+import type { DemoDispatchRuntime } from "./offline-dispatch-runtime";
 import { accountsOf, recordCollectiveDeposit } from "./savings";
 import { scenario } from "./scenario";
 import { createDemoShell } from "./shell";
@@ -16,6 +17,7 @@ import { createDemoStore, type DemoStore } from "./store";
 type DemoOfflineOptions = {
   storage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
   namespace: { scenario: string; actor: string };
+  runtime?: DemoDispatchRuntime;
 };
 
 export function createDemoRepositories(
@@ -46,6 +48,7 @@ export function createDemoRepositories(
             scope: { ...offline.namespace, unit: selected.id },
             accounts: new Set(accountsOf(data, selected.id).map(({ id }) => id)),
             now: () => now().valueOf(),
+            runtime: offline.runtime,
           });
         },
       }),
@@ -69,12 +72,13 @@ export function createDemoRepositories(
  * Starts the demo for the app on the scenario's first tenant: its adapters, with onChange called after every change
  * so the app refetches.
  */
-export function startDemo(onChange: () => void): Repositories {
+export function startDemo(onChange: () => void, runtime?: DemoDispatchRuntime): Repositories {
   const tenant = scenario.tenants[0]!;
   const store = createDemoStore(tenant);
   store.subscribe(onChange);
   return createDemoRepositories(store, undefined, undefined, {
     storage: demoTabStorage(),
+    runtime,
     namespace: {
       scenario: JSON.stringify([tenant.id, tenant.seed, scenario.schoolYear]),
       actor: "demo-superadmin-v1",

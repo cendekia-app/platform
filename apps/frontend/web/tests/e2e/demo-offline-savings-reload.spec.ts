@@ -199,3 +199,72 @@ test("an expired unsent demo draft can be discarded without dispatch", async ({ 
   await expect(amount).toHaveValue("");
   await expect(page.getByText(/^Setoran 1 murid tercatat$/i)).toHaveCount(0);
 });
+
+test("only a fresh demo document can retire an older unknown dispatch marker", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "onLine", {
+      configurable: true,
+      get: () => sessionStorage.getItem("e2e-demo-simulate-offline") !== "1",
+    });
+    const removeItem = Object.getOwnPropertyDescriptor(Storage.prototype, "removeItem")?.value as (
+      this: Storage,
+      key: string,
+    ) => void;
+    Storage.prototype.removeItem = function (key) {
+      if (
+        this === sessionStorage &&
+        key.includes("cendekia:demo-queued-deposit:v1") &&
+        sessionStorage.getItem("e2e-demo-allow-marker-removal") !== "1"
+      )
+        throw new DOMException("Fixture leaves a guarded marker", "SecurityError");
+      return removeItem.call(this, key);
+    };
+  });
+  await openDemoSavings(page);
+  const account = page.getByLabel("ID rekening murid", { exact: true });
+  const amount = page.getByLabel("Nominal", { exact: true });
+  const send = page.getByRole("button", { name: "Catat setoran", exact: true });
+  const retire = page.getByRole("button", { name: "Bersihkan Penanda Demo", exact: true });
+  await expect(amount).toBeVisible();
+  const accountId = await account.evaluate((input) => {
+    const list = input.getAttribute("list");
+    return (list ? document.getElementById(list) : null)?.querySelector("option")?.value;
+  });
+  expect(accountId).toBeDefined();
+  await page.evaluate(() => {
+    sessionStorage.setItem("e2e-demo-simulate-offline", "1");
+    window.dispatchEvent(new Event("offline"));
+  });
+  await account.fill(accountId!);
+  await amount.fill("10000");
+  await send.click();
+  await expect(page.getByText("Belum terkirim, tersimpan di tab demo ini.")).toBeVisible();
+  await page.evaluate(() => {
+    sessionStorage.removeItem("e2e-demo-simulate-offline");
+    window.dispatchEvent(new Event("online"));
+  });
+  await expect(page.getByText(/^Setoran 1 murid tercatat$/i)).toHaveCount(1);
+  await expect(retire).toHaveCount(0);
+
+  await page.evaluate(() => sessionStorage.setItem("e2e-demo-allow-marker-removal", "1"));
+  await page.reload();
+  await expect(retire).toBeVisible();
+  await expect(send).toBeDisabled();
+  await expect(amount).toHaveValue("");
+  await expect(page.getByText(/^Setoran 1 murid tercatat$/i)).toHaveCount(0);
+
+  // A BFCache restore revokes the displayed action even if the stored marker has not changed.
+  await page.evaluate(() =>
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })),
+  );
+  await retire.click();
+  await expect(retire).toHaveCount(0);
+  await expect(send).toBeDisabled();
+
+  await page.reload();
+  await retire.click();
+  await expect(account).toBeFocused();
+  await expect(account).not.toHaveAttribute("readonly");
+  await expect(amount).toHaveValue("");
+  await expect(page.getByText(/^Setoran 1 murid tercatat$/i)).toHaveCount(0);
+});

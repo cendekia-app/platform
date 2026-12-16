@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react"
 import { toast } from "sonner";
 
 import type { DepositForm } from "../model/deposit";
-import type { OfflineDepositIntents } from "../model/savings-repository";
+import type { OfflineDepositIntent, OfflineDepositIntents } from "../model/savings-repository";
 import type { PendingDeposits } from "./use-pending-deposits";
 
 type SendDeposit = (input: {
@@ -85,17 +85,17 @@ export function useDemoOfflineDeposit(
   const receipt = pending.settled(unit)?.unclearedDemoReceipt;
   const confirmedAndBlocked = state === "dispatching" && receipt && offline?.hasClaim(receipt);
   const queued = state === "queued" ? (offline?.queued() ?? null) : null;
-  const { discardExpired, discardFailed } = useDemoDraftDiscard(offline, state, refresh);
+  const { cleanup, cleanupFailed } = useDemoDraftCleanup(offline, state, refresh);
   const locked = locksDemoForm(state);
   return {
     queued,
     locked,
     disabled: locked || state === "unavailable",
     handlesSubmit,
-    discardExpired,
+    cleanup,
     notice: confirmedAndBlocked
       ? m.deposit_demo_offline_confirmed_cleanup()
-      : noticeOf(state, saveFailed, discardFailed),
+      : noticeOf(state, saveFailed, cleanupFailed),
   };
 }
 
@@ -103,26 +103,56 @@ type OfflineState = ReturnType<OfflineDepositIntents["inspect"]> | undefined;
 
 function locksDemoForm(state: OfflineState) {
   return (
-    state === "queued" || state === "dispatching" || state === "blocked" || state === "expired"
+    state === "queued" ||
+    state === "dispatching" ||
+    state === "blocked" ||
+    state === "expired" ||
+    state === "orphaned"
   );
 }
 
-function useDemoDraftDiscard(
+type CleanupResult = { kind: "expired"; intent: OfflineDepositIntent } | { kind: "orphaned" };
+
+function getCleanup(offline: OfflineDepositIntents | null | undefined, state: OfflineState) {
+  if (state === "expired") {
+    const discard = offline?.expiredDraft();
+    if (discard)
+      return {
+        label: m.deposit_demo_offline_discard(),
+        run: (): CleanupResult | null => {
+          const intent = discard();
+          return intent ? { kind: "expired", intent } : null;
+        },
+      };
+  }
+  if (state === "orphaned") {
+    const retire = offline?.retireOrphaned();
+    if (retire)
+      return {
+        label: m.deposit_demo_offline_retire(),
+        run: (): CleanupResult | null => (retire() ? { kind: "orphaned" } : null),
+      };
+  }
+  return null;
+}
+
+function useDemoDraftCleanup(
   offline: OfflineDepositIntents | null | undefined,
   state: OfflineState,
   refresh: () => void,
 ) {
-  const [discardFailed, setDiscardFailed] = useState(false);
-  const retire = state === "expired" ? offline?.expiredDraft() : null;
-  const discardExpired = retire
-    ? () => {
-        const discarded = retire();
-        setDiscardFailed(!discarded);
-        refresh();
-        return discarded;
-      }
-    : null;
-  return { discardExpired, discardFailed };
+  const [cleanupFailed, setCleanupFailed] = useState(false);
+  const action = getCleanup(offline, state);
+  const cleanup = action && {
+    label: action.label,
+    run: () => {
+      const result = action.run();
+      setCleanupFailed(!result);
+      refresh();
+      return result;
+    },
+  };
+  return { cleanup, cleanupFailed };
 }
 
 function noticeOf(state: OfflineState, saveFailed: boolean, discardFailed: boolean) {
@@ -131,6 +161,10 @@ function noticeOf(state: OfflineState, saveFailed: boolean, discardFailed: boole
     return discardFailed
       ? m.deposit_demo_offline_discard_failed()
       : m.deposit_demo_offline_expired();
+  if (state === "orphaned")
+    return discardFailed
+      ? m.deposit_demo_offline_retire_failed()
+      : m.deposit_demo_offline_orphaned();
   if (state === "dispatching" || state === "blocked") return m.deposit_demo_offline_blocked();
   if (state === "unavailable") return m.deposit_demo_offline_unavailable();
   return saveFailed ? m.deposit_demo_offline_not_saved() : "";

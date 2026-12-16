@@ -156,6 +156,54 @@ describe("synthetic offline deposit intent", () => {
     expect(tab.queue(key, form)).toBe(false);
   });
 
+  it("only retires an owned unknown dispatch after a verified fresh reloaded document", () => {
+    const { storage, values } = storageFixture();
+    const oldRun = "30000000-0000-4000-8000-000000000001";
+    const newRun = "30000000-0000-4000-8000-000000000002";
+    let freshReload = false;
+    const make = (id: string) =>
+      createDemoOfflineDepositQueue({
+        storage,
+        scope,
+        accounts,
+        now,
+        runtime: { id, mayRetire: () => freshReload },
+      });
+    const original = make(oldRun);
+    expect(original.queue(key, form)).toBe(true);
+    expect(original.claim()).toMatchObject({ key, form });
+    expect(original.inspect()).toBe("dispatching");
+    const reopened = make(newRun);
+    expect(reopened.inspect()).toBe("dispatching");
+    expect(reopened.claim()).toBeNull();
+
+    freshReload = true;
+    expect(original.inspect()).toBe("dispatching");
+    expect(original.retireOrphaned()).toBeNull();
+    expect(reopened.inspect()).toBe("orphaned");
+    expect(reopened.queued()).toBeNull();
+    expect(reopened.claim()).toBeNull();
+    const retire = reopened.retireOrphaned();
+    freshReload = false;
+    expect(retire?.()).toBe(false);
+    expect(reopened.inspect()).toBe("dispatching");
+
+    freshReload = true;
+    const oldAction = reopened.retireOrphaned();
+    const markerKey = [...values.keys()][0]!;
+    const marker = JSON.parse(values.get(markerKey)!) as { claimId: string; ownerRun?: string };
+    values.set(markerKey, JSON.stringify({ ...marker, ownerRun: undefined }));
+    expect(reopened.inspect()).toBe("dispatching");
+    expect(reopened.retireOrphaned()).toBeNull();
+    expect(oldAction?.()).toBe(false);
+
+    values.set(markerKey, JSON.stringify({ ...marker, claimId: wrongId }));
+    expect(oldAction?.()).toBe(false);
+    expect(reopened.retireOrphaned()?.()).toBe(true);
+    expect(reopened.inspect()).toBe("empty");
+    expect(reopened.claim()).toBeNull();
+  });
+
   it("never replays or removes a dispatch marker written before receipts existed", () => {
     const { storage, values } = storageFixture();
     const tab = createDemoOfflineDepositQueue({ storage, scope, accounts, now });
