@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import { getDemoDispatchRuntime } from "./offline-dispatch-runtime";
 
@@ -31,6 +31,19 @@ it("requires an observed fresh show after reload and revokes it on navigation or
   expect(runtime?.mayRetire()).toBe(false);
   host.dispatchEvent(pageshow(false));
   expect(runtime?.mayRetire()).toBe(false);
+});
+
+it("notifies subscribers once for qualification and once for revocation", () => {
+  const host = fakeDocument("reload", true);
+  const runtime = getDemoDispatchRuntime(host)!;
+  const listener = vi.fn<() => boolean>(() => runtime.mayRetire());
+  const unsubscribe = runtime.subscribe!(listener);
+  host.dispatchEvent(pageshow(false));
+  host.dispatchEvent(pageshow(false));
+  host.dispatchEvent(new Event("pagehide"));
+  host.dispatchEvent(pageshow(true));
+  expect(listener.mock.results.map(({ value }) => value)).toEqual([true, false]);
+  unsubscribe();
 });
 
 it("does not mistake ordinary navigation for a fresh reload", () => {

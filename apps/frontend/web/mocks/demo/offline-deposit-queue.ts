@@ -320,5 +320,16 @@ export function createDemoOfflineDepositQueue({
 
   const { hasClaim, settle } = settlementActions(readScoped, remove);
 
-  return { inspect, queue, queued, expiredDraft, retireOrphaned, claim, hasClaim, settle };
+  return {
+    inspect,
+    queue,
+    queued,
+    expiredDraft,
+    retireOrphaned,
+    claim,
+    hasClaim,
+    settle,
+    subscribeRetirement: runtime?.subscribe,
+    retirementAllowed: runtime?.mayRetire,
+  };
 }

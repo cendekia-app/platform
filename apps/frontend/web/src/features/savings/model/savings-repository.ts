@@ -29,6 +29,8 @@ export interface OfflineDepositIntents {
   queued(): OfflineDepositIntent | null;
   expiredDraft(): (() => OfflineDepositIntent | null) | null;
   retireOrphaned(): (() => boolean) | null;
+  subscribeRetirement?: (listener: () => void) => () => void;
+  retirementAllowed?: () => boolean;
   claim(): OfflineDepositClaim | null;
   hasClaim(receipt: OfflineDepositReceipt): boolean;
   settle(receipt: OfflineDepositReceipt): boolean;

@@ -253,3 +253,72 @@ it("retires an expired unsent demo draft without dispatching it or touching anot
     act(() => onlineManager.setOnline(originalOnline));
   }
 });
+
+it("offers marker retirement when the fresh reload qualifies while offline", async () => {
+  const tenant = scenario.tenants[0]!;
+  const original = createDemoStore(tenant);
+  const unit = original.read().units.find((result) => result.modules.finance?.includes("savings"))!;
+  const account = accountsOf(original.read(), unit.id)[0]!.id;
+  const key = "10000000-0000-4000-8000-000000000007";
+  const entries = new Map<string, string>();
+  const storage = {
+    getItem: (name: string) => entries.get(name) ?? null,
+    setItem: (name: string, value: string) => void entries.set(name, value),
+    removeItem: (name: string) => void entries.delete(name),
+  };
+  const namespace = { scenario: "early-reload", actor: "demo-staff-a" };
+  const old = createDemoRepositories(original, undefined, undefined, {
+    storage,
+    namespace,
+    runtime: { id: "30000000-0000-4000-8000-000000000031", mayRetire: () => false },
+  });
+  const oldPort = old.savings.offlineIntentsFor?.(unit.id);
+  expect(oldPort?.queue(key, { lines: [{ accountId: account, amount: 10000 }] })).toBe(true);
+  expect(oldPort?.claim()).not.toBeNull();
+  let qualified = false;
+  const listeners = new Set<() => void>();
+  const runtime = {
+    id: "30000000-0000-4000-8000-000000000032",
+    mayRetire: () => qualified,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+  const fresh = createDemoRepositories(createDemoStore(tenant), undefined, undefined, {
+    storage,
+    namespace,
+    runtime,
+  });
+  const record = vi.spyOn(fresh.savings, "recordCollectiveDeposit");
+  const wasOnline = onlineManager.isOnline();
+  try {
+    act(() => onlineManager.setOnline(false));
+    const { client } = mount(unit.id, fresh);
+    const amount = await screen.findByLabelText(m.deposit_amount());
+    expect(amount).toHaveAttribute("readonly");
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    const name = m.deposit_demo_offline_retire();
+    expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+
+    act(() => {
+      qualified = true;
+      for (const listener of listeners) listener();
+    });
+    const retire = await screen.findByRole("button", { name });
+    expect(amount).toHaveValue("");
+    expect(record).not.toHaveBeenCalled();
+
+    act(() => {
+      qualified = false;
+      for (const listener of listeners) listener();
+    });
+    await waitFor(() => expect(retire).not.toBeInTheDocument());
+    expect(amount).toHaveAttribute("readonly");
+    expect(record).not.toHaveBeenCalled();
+  } finally {
+    act(() => onlineManager.setOnline(wasOnline));
+  }
+});

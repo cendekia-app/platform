@@ -2,7 +2,14 @@ import type { CollectiveDeposit } from "@cendekia/api-client/finance";
 import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { onlineManager } from "@tanstack/react-query";
-import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useReducer,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { toast } from "sonner";
 
 import type { DepositForm } from "../model/deposit";
@@ -81,7 +88,7 @@ export function useDemoOfflineDeposit(
   };
 
   // Re-read after this form changes storage or a scope-matched confirmation rerenders it.
-  const state = offline?.inspect();
+  const state = useDemoQueueState(offline);
   const receipt = pending.settled(unit)?.unclearedDemoReceipt;
   const confirmedAndBlocked = state === "dispatching" && receipt && offline?.hasClaim(receipt);
   const queued = state === "queued" ? (offline?.queued() ?? null) : null;
@@ -100,6 +107,19 @@ export function useDemoOfflineDeposit(
 }
 
 type OfflineState = ReturnType<OfflineDepositIntents["inspect"]> | undefined;
+
+const noRetirement = () => false;
+const noRetirementSubscription = () => () => {};
+
+/** Lifecycle changes can qualify or revoke a retired-marker action even while the form is offline. */
+function useDemoQueueState(offline: OfflineDepositIntents | null | undefined) {
+  const mayRetire = useSyncExternalStore(
+    offline?.subscribeRetirement ?? noRetirementSubscription,
+    offline?.retirementAllowed ?? noRetirement,
+  );
+  const state = offline?.inspect();
+  return state === "orphaned" && !mayRetire ? "dispatching" : state;
+}
 
 function locksDemoForm(state: OfflineState) {
   return (
