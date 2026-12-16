@@ -141,6 +141,86 @@ function settlementActions(readScoped: () => ReadResult, remove: () => void) {
   return { hasClaim, settle };
 }
 
+const metadataSchema = z.strictObject({
+  key: z.uuid(),
+  savedAt: z.int().nonnegative(),
+  draftId: z.uuid().optional(),
+  claim: z.strictObject({ id: z.uuid(), owner: z.uuid() }).optional(),
+});
+
+function readMetadata(raw: string | null) {
+  if (raw === null) return undefined;
+  try {
+    const metadata = metadataSchema.safeParse(JSON.parse(raw));
+    return metadata.success ? metadata.data : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function hydrateEntry(entry: Entry, raw: string | null): Entry {
+  const metadata = readMetadata(raw);
+  if (!metadata || metadata.key !== entry.key || metadata.savedAt !== entry.savedAt) return entry;
+  const draftId = entry.draftId ?? metadata.draftId;
+  if (entry.phase !== "dispatching") return { ...entry, draftId };
+  const owner = metadata.claim?.id === entry.claimId ? metadata.claim?.owner : undefined;
+  return { ...entry, draftId, ownerRun: entry.ownerRun ?? owner };
+}
+
+function createScopedSlot(storage: StoragePort, scope: DemoScope) {
+  const names = [scope.scenario, scope.actor, scope.unit];
+  const entryKey = JSON.stringify(["cendekia:demo-queued-deposit:v1", ...names]);
+  const metadataKey = JSON.stringify(["cendekia:demo-queued-deposit-metadata:v1", ...names]);
+  const validScope = scopeSchema.safeParse(scope);
+
+  const read = (): ReadResult => {
+    if (!validScope.success) return { state: "blocked" };
+    let raw: string | null;
+    let metadata: string | null;
+    try {
+      raw = storage.getItem(entryKey);
+      if (raw === null) return { state: "empty" };
+      metadata = storage.getItem(metadataKey);
+    } catch {
+      return { state: "unavailable" };
+    }
+    try {
+      const parsed = entrySchema.safeParse(JSON.parse(raw));
+      return parsed.success && belongsTo(parsed.data, validScope.data)
+        ? { state: "entry", entry: hydrateEntry(parsed.data, metadata) }
+        : { state: "blocked" };
+    } catch {
+      return { state: "blocked" };
+    }
+  };
+
+  const write = (entry: Entry) => {
+    const { draftId, ...compat } = entry;
+    const claim =
+      compat.phase === "dispatching" && compat.claimId && compat.ownerRun
+        ? { id: compat.claimId, owner: compat.ownerRun }
+        : undefined;
+    // Persist the guard first. A stale companion cannot turn a queued or unrelated claim into an owned dispatch.
+    storage.setItem(
+      metadataKey,
+      JSON.stringify({ key: entry.key, savedAt: entry.savedAt, draftId, claim }),
+    );
+    // Keep the v1 record readable by older builds after rollback.
+    const marker = compat.phase === "dispatching" ? { ...compat, ownerRun: undefined } : compat;
+    storage.setItem(entryKey, JSON.stringify(marker));
+  };
+
+  const remove = () => {
+    storage.removeItem(entryKey);
+    try {
+      storage.removeItem(metadataKey);
+    } catch {
+      // Inert without a matching slot; the next draft replaces it.
+    }
+  };
+  return { validScope, read, write, remove };
+}
+
 /**
  * Local demo prototype for a single active synthetic identity/unit and one tab's storage.
  * "Queued" means known not dispatched. Claim durably marks it dispatching before returning the payload;
@@ -160,37 +240,12 @@ export function createDemoOfflineDepositQueue({
   now: () => number;
   runtime?: DemoDispatchRuntime;
 }) {
-  const validScope = scopeSchema.safeParse(scope);
-  const entryKey = JSON.stringify([
-    "cendekia:demo-queued-deposit:v1",
-    scope.scenario,
-    scope.actor,
-    scope.unit,
-  ]);
-
-  const readScoped = (): ReadResult => {
-    if (!validScope.success) return { state: "blocked" };
-    let raw: string | null;
-    try {
-      raw = storage.getItem(entryKey);
-    } catch {
-      return { state: "unavailable" };
-    }
-    if (raw === null) return { state: "empty" };
-    try {
-      const parsed = entrySchema.safeParse(JSON.parse(raw));
-      return parsed.success && belongsTo(parsed.data, validScope.data)
-        ? { state: "entry", entry: parsed.data }
-        : { state: "blocked" };
-    } catch {
-      return { state: "blocked" };
-    }
-  };
+  const { validScope, read: readScoped, write, remove } = createScopedSlot(storage, scope);
 
   const queue = (key: string, form: DepositForm): boolean => {
     if (!validScope.success) return false;
     try {
-      if (storage.getItem(entryKey) !== null) return false;
+      if (readScoped().state !== "empty") return false;
       const parsed = entrySchema.safeParse({
         scope: validScope.data,
         key,
@@ -200,7 +255,7 @@ export function createDemoOfflineDepositQueue({
         draftId: crypto.randomUUID(),
       });
       if (!parsed.success || !onlyKnownAccounts(parsed.data.form, accounts)) return false;
-      storage.setItem(entryKey, JSON.stringify(parsed.data));
+      write(parsed.data);
       return true;
     } catch {
       return false;
@@ -226,7 +281,7 @@ export function createDemoOfflineDepositQueue({
 
   const { expiredDraft, retireOrphaned, isOrphaned } = cleanupActions(
     readScoped,
-    () => storage.removeItem(entryKey),
+    remove,
     isExpiredDraft,
     runtime,
   );
@@ -256,17 +311,14 @@ export function createDemoOfflineDepositQueue({
     if (!entry) return null;
     try {
       const claimId = crypto.randomUUID();
-      storage.setItem(
-        entryKey,
-        JSON.stringify({ ...entry, phase: "dispatching", claimId, ownerRun: runtime?.id }),
-      );
+      write({ ...entry, phase: "dispatching", claimId, ownerRun: runtime?.id });
       return { ...intentOf(entry), claimId };
     } catch {
       return null;
     }
   };
 
-  const { hasClaim, settle } = settlementActions(readScoped, () => storage.removeItem(entryKey));
+  const { hasClaim, settle } = settlementActions(readScoped, remove);
 
   return { inspect, queue, queued, expiredDraft, retireOrphaned, claim, hasClaim, settle };
 }
