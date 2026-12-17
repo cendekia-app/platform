@@ -52,11 +52,11 @@ export function Timeline({ items, current }: { items: TimelineItem[]; current?: 
                   </span>
                 )}
               </span>
-              <span className="tabular shrink-0 py-0.5 text-xs text-muted-foreground">
+              <span className="shrink-0 py-0.5 text-xs text-muted-foreground tabular">
                 {it.time}
               </span>
               {it.count !== undefined && (
-                <span className="tabular grid size-6 shrink-0 place-items-center rounded-full bg-primary-soft text-xs font-semibold text-primary-ink">
+                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-primary-soft text-xs font-semibold text-primary-ink tabular">
                   {it.count}
                 </span>
               )}
