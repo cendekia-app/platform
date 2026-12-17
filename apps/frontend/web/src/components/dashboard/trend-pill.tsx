@@ -16,7 +16,7 @@ export function TrendPill({ value, good = "up" }: { value: number; good?: "up" |
   return (
     <span
       className={cn(
-        "tabular inline-flex h-6 shrink-0 items-center gap-0.5 rounded-md px-1.5 text-xs font-semibold ring-1 ring-inset",
+        "inline-flex h-6 shrink-0 items-center gap-0.5 rounded-md px-1.5 text-xs font-semibold tabular ring-1 ring-inset",
         positive
           ? "bg-success-soft text-success-ink ring-success/20"
           : "bg-destructive-soft text-destructive-ink ring-destructive/20",
