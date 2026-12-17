@@ -13,6 +13,7 @@
   "number_at_least": "Enter a number of at least {min}.",
   "shell_skip_to_content": "Skip to main content",
   "shell_open_menu": "Open menu",
+  "shell_close_menu": "Close menu",
   "shell_menu": "Menu",
   "shell_systems": "Systems",
   "shell_workspace": "Active institution",
