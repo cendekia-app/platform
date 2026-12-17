@@ -87,6 +87,7 @@ func newTopUpTestMux(t *testing.T, repo application.TopUpRepository, allow func(
 		application.NewPlans(newStubPlanRepo(), nil, clock),
 		application.NewTariffs(newStubTariffRepo(), clock),
 		application.NewTopUps(repo, nil, clock),
+		nil,
 	)
 	h.RegisterContracts(app.Contracts{Global: api, Unit: api, Allow: allow})
 	return mux

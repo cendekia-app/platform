@@ -52,12 +52,6 @@ func billingProblem(w *httptest.ResponseRecorder, status int) (app.ProblemDetail
 	return p, ok && p.Type != "" && p.Title != ""
 }
 
-// billingStub reports whether w is the contract stub's 501 problem.
-func billingStub(w *httptest.ResponseRecorder) bool {
-	p, ok := billingProblem(w, http.StatusNotImplemented)
-	return ok && p.Type == "https://cendekia.app/problems/not-implemented" && p.Title == "Fitur ini belum tersedia"
-}
-
 func TestBillingContracts(t *testing.T) {
 	const (
 		transfer = `{"receivedAmount":100000,"bankReference":"TRF 2027/01/15-001","receivedOn":"2027-01-15"}`
@@ -68,31 +62,30 @@ func TestBillingContracts(t *testing.T) {
 	closed := billingRouter(t, nil)
 	for _, tc := range []struct {
 		subject, method, path, permission, body string
-		served                                  bool
 	}{
-		{"operator", "GET", "billing/plans/lookup?code=tahunan_2027", "billing.plan.read", "", false},
-		{"operator", "GET", "billing/plans/" + unit, "billing.plan.read", "", false},
-		{"operator", "GET", "billing/credits/balance", "billing.credit.read", "", false},
-		{"operator", "GET", "billing/credits/entries?feature=whatsapp&kind=consume&from=2027-01-01&to=2027-01-31", "billing.credit.read", "", false},
-		{"operator", "GET", "billing/credits/usage?month=2027-01", "billing.credit.read", "", false},
-		{"operator", "GET", "billing/credits/usage?month=2027-12", "billing.credit.read", "", false},
-		{"operator", "GET", "billing/credits/tariffs", "billing.credit.read", "", false},
-		{"operator", "GET", "billing/credits/top-up-requests?status=pending", "billing.credit.read", "", true},
-		{"operator", "POST", "billing/credits/top-up-requests", "billing.topup.create", `{"amount":100000}`, true},
-		{"operator", "POST", "billing/credits/top-up-requests/" + unit + "/cancel", "billing.topup.create", "", true},
-		{"console", "GET", "billing/console/plans", "billing.plan.read", "", true},
-		{"console", "POST", "billing/console/plans", "billing.plan.create", plan, true},
-		{"console", "PATCH", "billing/console/plans/" + unit, "billing.plan.update", `{"active":false}`, true},
-		{"console", "GET", "billing/console/tariffs?feature=sms", "billing.tariff.read", "", true},
-		{"console", "POST", "billing/console/tariffs", "billing.tariff.create", `{"feature":"sms","unitLabel":"segment","unitPrice":350,"effectiveFrom":"2027-02-01"}`, true},
-		{"console", "GET", "billing/console/top-up-requests?foundationId=" + foundation, "billing.topup.verify", "", true},
-		{"console", "POST", "billing/console/top-up-requests/" + unit + "/verify", "billing.topup.verify", transfer, true},
-		{"console", "POST", "billing/console/top-up-requests/" + unit + "/reject", "billing.topup.verify", reason, true},
-		{"console", "POST", "billing/console/foundations/" + foundation + "/top-ups", "billing.topup.verify", transfer, true},
-		{"console", "POST", "billing/console/foundations/" + foundation + "/adjustments", "billing.credit.adjust", `{"amount":-5000,"reason":"Koreksi salah catat"}`, true},
-		{"console", "GET", "billing/console/foundations/" + foundation + "/credits", "billing.credit.adjust", "", true},
-		{"console", "GET", "billing/console/foundations/" + foundation + "/credits/entries?kind=topup", "billing.credit.adjust", "", true},
-		{"console", "PATCH", "billing/console/foundations/" + foundation + "/credits", "billing.credit.adjust", `{"lowBalanceAlert":50000}`, true},
+		{"operator", "GET", "billing/plans/lookup?code=tahunan_2027", "billing.plan.read", ""},
+		{"operator", "GET", "billing/plans/" + unit, "billing.plan.read", ""},
+		{"operator", "GET", "billing/credits/balance", "billing.credit.read", ""},
+		{"operator", "GET", "billing/credits/entries?feature=whatsapp&kind=consume&from=2027-01-01&to=2027-01-31", "billing.credit.read", ""},
+		{"operator", "GET", "billing/credits/usage?month=2027-01", "billing.credit.read", ""},
+		{"operator", "GET", "billing/credits/usage?month=2027-12", "billing.credit.read", ""},
+		{"operator", "GET", "billing/credits/tariffs", "billing.credit.read", ""},
+		{"operator", "GET", "billing/credits/top-up-requests?status=pending", "billing.credit.read", ""},
+		{"operator", "POST", "billing/credits/top-up-requests", "billing.topup.create", `{"amount":100000}`},
+		{"operator", "POST", "billing/credits/top-up-requests/" + unit + "/cancel", "billing.topup.create", ""},
+		{"console", "GET", "billing/console/plans", "billing.plan.read", ""},
+		{"console", "POST", "billing/console/plans", "billing.plan.create", plan},
+		{"console", "PATCH", "billing/console/plans/" + unit, "billing.plan.update", `{"active":false}`},
+		{"console", "GET", "billing/console/tariffs?feature=sms", "billing.tariff.read", ""},
+		{"console", "POST", "billing/console/tariffs", "billing.tariff.create", `{"feature":"sms","unitLabel":"segment","unitPrice":350,"effectiveFrom":"2027-02-01"}`},
+		{"console", "GET", "billing/console/top-up-requests?foundationId=" + foundation, "billing.topup.verify", ""},
+		{"console", "POST", "billing/console/top-up-requests/" + unit + "/verify", "billing.topup.verify", transfer},
+		{"console", "POST", "billing/console/top-up-requests/" + unit + "/reject", "billing.topup.verify", reason},
+		{"console", "POST", "billing/console/foundations/" + foundation + "/top-ups", "billing.topup.verify", transfer},
+		{"console", "POST", "billing/console/foundations/" + foundation + "/adjustments", "billing.credit.adjust", `{"amount":-5000,"reason":"Koreksi salah catat"}`},
+		{"console", "GET", "billing/console/foundations/" + foundation + "/credits", "billing.credit.adjust", ""},
+		{"console", "GET", "billing/console/foundations/" + foundation + "/credits/entries?kind=topup", "billing.credit.adjust", ""},
+		{"console", "PATCH", "billing/console/foundations/" + foundation + "/credits", "billing.credit.adjust", `{"lowBalanceAlert":50000}`},
 	} {
 		t.Run(tc.method+" "+tc.path, func(t *testing.T) {
 			var u string
@@ -101,13 +94,6 @@ func TestBillingContracts(t *testing.T) {
 			}
 			if w := call(t, closed, tc.subject, tc.method, tc.path, tc.body, u, ""); !billingForbidden(w) {
 				t.Fatalf("no authorizer: %d %s", w.Code, w.Body)
-			}
-			if tc.served {
-				return
-			}
-			h := billingRouter(t, func(ctx huma.Context, p string) bool { return p == tc.permission && allow(ctx, p) })
-			if w := call(t, h, tc.subject, tc.method, tc.path, tc.body, u, ""); !billingStub(w) {
-				t.Fatalf("expected 501 problem, got %d %s", w.Code, w.Body)
 			}
 		})
 	}

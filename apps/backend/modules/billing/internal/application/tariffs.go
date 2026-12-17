@@ -14,6 +14,7 @@ const permTariffCreate = "billing.tariff.create"
 // TariffRepository persists credit tariffs and records their audit entry atomically.
 type TariffRepository interface {
 	ListTariffs(ctx context.Context, feature domain.Feature, cursor string, limit int) (domain.CreditTariffPage, error)
+	ListCurrentAndNext(ctx context.Context, today value.Date) ([]domain.ServiceTariff, error)
 	CreateTariff(ctx context.Context, tariff domain.CreditTariff, createdBy string, now time.Time, rec domain.AuditRecord) (domain.CreditTariff, error)
 }
 
@@ -40,6 +41,12 @@ func (t *Tariffs) List(ctx context.Context, feature domain.Feature, cursor strin
 		return domain.CreditTariffPage{}, fmt.Errorf("%w: feature", domain.ErrInvalidTariff)
 	}
 	return t.repo.ListTariffs(ctx, feature, cursor, clampLimit(limit))
+}
+
+// CurrentAndNext returns each service's current tariff on today's Jakarta date
+// and its next scheduled tariff when set (FR-004, FR-024).
+func (t *Tariffs) CurrentAndNext(ctx context.Context) ([]domain.ServiceTariff, error) {
+	return t.repo.ListCurrentAndNext(ctx, value.Today(t.clock))
 }
 
 // Create appends a future-dated tariff and records a platform-chain audit entry (FR-003, FR-026, BR-006).
