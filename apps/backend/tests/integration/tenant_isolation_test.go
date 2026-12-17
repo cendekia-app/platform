@@ -35,6 +35,9 @@ func TestTenantIsolation(t *testing.T) {
 	if _, err := d.Owner.Exec(ctx, `INSERT INTO access.membership (unit_id, subject) VALUES ($1, 'teacher-a')`, unitA); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := d.Owner.Exec(ctx, `INSERT INTO access.membership_role (unit_id, subject, role) VALUES ($1, 'teacher-a', 'treasurer')`, unitA); err != nil {
+		t.Fatal(err)
+	}
 	router := handler(t, d.AppURL, access.Module, finance.Module)
 
 	asA := func(method, path string, body any, key string) *httptest.ResponseRecorder {
