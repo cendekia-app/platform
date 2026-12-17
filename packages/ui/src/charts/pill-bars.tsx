@@ -27,7 +27,7 @@ export function PillBars({ rows, max = 100 }: { rows: PillRow[]; max?: number })
               {r.lead}
               <span className="truncate font-medium">{r.tag}</span>
             </div>
-            <span className="tabular absolute top-1/2 right-1.5 grid h-6 -translate-y-1/2 place-items-center rounded-full bg-card px-2 text-xs font-medium shadow-control">
+            <span className="absolute top-1/2 right-1.5 grid h-6 -translate-y-1/2 place-items-center rounded-full bg-card px-2 text-xs font-medium tabular shadow-control">
               {r.value}%
             </span>
           </div>
