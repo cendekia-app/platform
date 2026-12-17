@@ -54,6 +54,7 @@ export function ShellSidebar({ className, collapsed = false, onNavigate }: Shell
           systems={systems}
           locked={locked}
           selected={selected}
+          currentRoute={route}
           onSelect={select}
           collapsed={collapsed}
           pages={pages}
@@ -63,6 +64,7 @@ export function ShellSidebar({ className, collapsed = false, onNavigate }: Shell
           <SystemPanel
             title={system?.label() ?? m.nav_home()}
             groups={groups}
+            currentRoute={route}
             onNavigate={onNavigate}
           />
         )}
