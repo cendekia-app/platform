@@ -5,30 +5,32 @@ import type { Repositories } from "~/api/repositories";
 import { validProfile, type Profile, type UnitRepository } from "../model/unit-repository";
 
 type Workspace = Awaited<ReturnType<Repositories["shell"]["getWorkspace"]>>;
+
+const blank = (): Profile => ({
+  id: "",
+  version: 0,
+  archived: false,
+  name: "",
+  status: m.institution_units_private(),
+  source: "Dapodik",
+  principal: "",
+  accreditation: m.institution_units_none(),
+  until: "",
+  permit: "",
+  founded: "",
+  address: "",
+  village: "",
+  district: "",
+  lat: "",
+  lng: "",
+  schedule: m.institution_units_morning(),
+  curriculum: "Kurikulum Merdeka",
+  electricity: "",
+  internet: "",
+  water: m.institution_units_enough(),
+});
+
 export function demoUnits(workspace: Workspace, unit: string | null): UnitRepository {
-  const blank = (): Profile => ({
-    id: "",
-    version: 0,
-    archived: false,
-    name: "",
-    status: m.institution_units_private(),
-    source: "Dapodik",
-    principal: "",
-    accreditation: m.institution_units_none(),
-    until: "",
-    permit: "",
-    founded: "",
-    address: "",
-    village: "",
-    district: "",
-    lat: "",
-    lng: "",
-    schedule: m.institution_units_morning(),
-    curriculum: "Kurikulum Merdeka",
-    electricity: "",
-    internet: "",
-    water: m.institution_units_enough(),
-  });
   const all = workspace.units.map(({ id, name, level }, i): Profile => {
     const emis = ["MI", "MTS", "MA"].includes(level ?? "");
     return {
