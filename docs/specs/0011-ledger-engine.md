@@ -7,7 +7,7 @@ Release: v0.2.0
 Epics: EP-11
 Modules: engines/ledger (Go package), finance (tables, reconciliation status operations), cmd/job (`reconcile`)
 Depends on: 0002 (jobs, alerting), 0004 (units), 0005 (permissions), 0006 (entitlement), 0009 (audit), 0010 (none directly; callers use its numbering)
-Updated: 2026-12-05
+Updated: 2026-12-15
 
 ## Objective
 
@@ -89,7 +89,8 @@ code path outside the engine writes a ledger row.
   signed change on the account's normal side and the balance after it.
 - FR-012: When two transactions post to the same account at the same time, the engine shall serialise them by row
   locks taken in ascending account ID order, so that both commit with the correct final balance or one is refused by
-  FR-003, and neither deadlocks.
+  FR-003, and neither deadlocks. A caller that posts more than one journal in a transaction, or locks an account
+  itself first, takes all its account locks before its first `Post` in one documented order (0001 Ledger lock order).
 - FR-013: If the engine cannot take its locks within 5 seconds, then it shall roll back nothing itself, return
   `ErrBusy`, and leave the caller's transaction for the caller to roll back.
 - FR-014: When the nightly `reconcile` job runs, it shall check, for every unit with ledger rows and in one consistent
@@ -120,9 +121,10 @@ code path outside the engine writes a ledger row.
   floating point type appears anywhere (was 0001/R12).
 - BR-003: Posting amounts are signed: a positive amount is a debit, a negative amount a credit. An account's balance is
   reported on its normal side: debits minus credits for an asset, credits minus debits for a liability.
-- BR-004: The account kinds are exactly the six in the kind table under [Module contracts](#module-contracts); adding
-  a kind is a change to this spec. None of the six forbids-negative flags is off in v0.2.0: every Pilot account kind
-  refuses a negative balance.
+- BR-004: The account kinds are exactly the eight in the kind table under [Module contracts](#module-contracts);
+  adding a kind is a change to this spec. Every Pilot account kind refuses a negative balance except
+  `opening_balance`, which carries the onboarding difference between the cash a unit holds and what it owes its
+  students (0008) and may go either way.
 - BR-005: An account belongs to one unit, a journal and its postings belong to the same unit as every account they
   touch; the database enforces it with foreign keys that include `unit_id`.
 - BR-006: Every reversal carries an approval in which the requester and approver are different staff members; the
@@ -334,6 +336,8 @@ const (
 	KindSuspense         Kind = "suspense"          // liability: unexplained surplus, one per unit
 	KindStaffReceivable  Kind = "staff_receivable"  // asset: a shortage a staff member owes
 	KindPayableRecipient Kind = "payable_recipient" // liability: owed to a recipient of a deduction (canteen, vendor)
+	KindDepositClearing  Kind = "deposit_clearing"  // liability: deposits recorded but not yet counted (0001 F5), one per unit
+	KindOpeningBalance   Kind = "opening_balance"   // equity: counterpart of imported opening balances (0008), one per unit
 )
 
 // Side is an account's normal side.
@@ -346,7 +350,7 @@ const (
 
 func (k Kind) Valid() bool
 func (k Kind) NormalSide() Side        // asset kinds Debit, liability kinds Credit
-func (k Kind) AllowsNegative() bool    // false for all six kinds in v0.2.0
+func (k Kind) AllowsNegative() bool    // true only for KindOpeningBalance
 
 // HolderKind says whose account it is; HolderID is that holder's ID in its owning module.
 type HolderKind string
@@ -362,7 +366,8 @@ const (
 
 // AccountSpec opens or finds an account. Allowed (Kind, Holder) pairs:
 // student_savings/student, custody_cash/staff, custody_cash/safe, bank/bank_account,
-// suspense/unit, staff_receivable/staff, payable_recipient/recipient.
+// suspense/unit, staff_receivable/staff, payable_recipient/recipient,
+// deposit_clearing/unit, opening_balance/unit.
 type AccountSpec struct {
 	Kind     Kind
 	Holder   HolderKind
@@ -627,8 +632,10 @@ CREATE TABLE ledger_account (
     opened_at       timestamptz NOT NULL DEFAULT now(),
     closed_at       timestamptz,
     CHECK ((kind, holder_kind) IN (('student_savings', 'student'), ('custody_cash', 'staff'), ('custody_cash', 'safe'),
-        ('bank', 'bank_account'), ('suspense', 'unit'), ('staff_receivable', 'staff'), ('payable_recipient', 'recipient'))),
+        ('bank', 'bank_account'), ('suspense', 'unit'), ('staff_receivable', 'staff'), ('payable_recipient', 'recipient'),
+        ('deposit_clearing', 'unit'), ('opening_balance', 'unit'))),
     CHECK ((holder_kind IN ('safe', 'unit')) = (holder_id IS NULL)),
+    CHECK (allow_negative = (kind = 'opening_balance')),
     CHECK (normal_side = CASE WHEN kind IN ('custody_cash', 'bank', 'staff_receivable') THEN 'debit' ELSE 'credit' END),
     CHECK (allow_negative OR balance >= 0),
     CHECK ((status = 'closed') = (closed_at IS NOT NULL)),
@@ -1107,3 +1114,6 @@ ST-11.7 changes infrastructure and a database role; Fariz approves and applies i
 - 5 December 2026: declared full data layouts (legacy source and account ownership for the ledger backfill).
 
 - 6 December 2026: declared contracts requested by later specs (0019, 0020).
+
+- 15 December 2026: kinds `deposit_clearing` and `opening_balance` added (0001 F5, 0008 onboarding); BR-004 counts
+  eight kinds.
