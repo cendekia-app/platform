@@ -79,7 +79,8 @@ code path outside the engine writes a ledger row.
 - FR-007: The engine shall refuse, writing nothing, a reversal of a journal that is already reversed
   (`ErrAlreadyReversed`) or that is itself a reversal (`ErrReversalOfReversal`).
 - FR-008: The engine shall refuse a journal dated on or before the unit's locked-through day (`ErrDayLocked`) or
-  after the unit's open day (`ErrDateOutOfRange`), and a reversal dated on any day other than the open day.
+  after the unit's open day (`ErrDateOutOfRange`), and a reversal dated on any day other than the open day or
+  before its original's day (`ErrDateOutOfRange`).
 - FR-009: When 0012's daily close calls `LockThrough` for a day, the engine shall wait for postings in flight to commit,
   record the day as locked, and refuse any later attempt to lock an earlier day with `ErrDateOutOfRange`.
 - FR-010: When a caller asks for an account's balance on a day, the engine shall return the sum of the account's
@@ -614,7 +615,7 @@ Each declaration applies starting with the indicated release and remains subject
 The engine owns no schema (ADR 0007). Every module that uses it creates these five tables in its own schema with
 exactly this DDL; a test helper in `engines/ledger` compares a module's tables, constraints, triggers,
 policies and grants to it in that module's integration tests. In v0.2.0 only `finance` uses the engine, in migration
-`finance/0005_ledger.sql`.
+`finance/0007_ledger.sql`.
 
 ```sql
 -- Accounts: one row per (unit, kind, holder). Mutable only in balance, last posting and closure.
@@ -656,7 +657,7 @@ CREATE TABLE ledger_journal (
     unit_id      uuid NOT NULL DEFAULT tenancy.current_unit(),
     source       text NOT NULL CHECK (source ~ '^[a-z]+\.[a-z_]+$' AND length(source) <= 64),
     source_ref   uuid NOT NULL,
-    posted_on    date NOT NULL,
+    posted_on    date NOT NULL CHECK (posted_on BETWEEN '0001-01-01' AND '9999-12-31'), -- what value.Date holds
     memo         text CHECK (length(memo) <= 200 AND memo !~ '[\x00-\x1f]'),
     recorded_by  uuid NOT NULL,
     recorded_at  timestamptz NOT NULL DEFAULT now(),
@@ -666,6 +667,7 @@ CREATE TABLE ledger_journal (
     requested_by uuid,
     approved_by  uuid,
     UNIQUE (unit_id, id),
+    UNIQUE (unit_id, id, posted_on),
     UNIQUE (unit_id, source, source_ref),
     UNIQUE (unit_id, reversal_of),
     FOREIGN KEY (unit_id, reversal_of) REFERENCES ledger_journal (unit_id, id),
@@ -684,12 +686,16 @@ CREATE TABLE ledger_posting (
     amount        bigint NOT NULL CHECK (amount <> 0 AND amount BETWEEN -1000000000000000000 AND 1000000000000000000),
     posted_on     date NOT NULL,
     balance_after bigint NOT NULL,
-    created_at    timestamptz NOT NULL DEFAULT now(),
+    prev_posting_id uuid UNIQUE, -- the account's previous posting; NULL for its first
+    created_at    timestamptz NOT NULL DEFAULT clock_timestamp(),
     UNIQUE (journal_id, line),
     UNIQUE (journal_id, account_id),
-    FOREIGN KEY (unit_id, journal_id) REFERENCES ledger_journal (unit_id, id),
-    FOREIGN KEY (unit_id, account_id) REFERENCES ledger_account (unit_id, id)
+    UNIQUE (account_id, id),
+    FOREIGN KEY (unit_id, journal_id, posted_on) REFERENCES ledger_journal (unit_id, id, posted_on), -- the journal's day
+    FOREIGN KEY (unit_id, account_id) REFERENCES ledger_account (unit_id, id),
+    FOREIGN KEY (account_id, prev_posting_id) REFERENCES ledger_posting (account_id, id) -- on the same account
 );
+CREATE UNIQUE INDEX ledger_posting_first_idx ON ledger_posting (account_id) WHERE prev_posting_id IS NULL;
 CREATE INDEX ledger_posting_account_idx ON ledger_posting (account_id, posted_on DESC, created_at DESC, id DESC);
 CREATE INDEX ledger_journal_unit_day_idx ON ledger_journal (unit_id, posted_on);
 
@@ -717,11 +723,22 @@ Database-side guarantees added by the same migration:
 
 - **Append-only.** A function `ledger_refuse_change()` raises `insufficient_privilege`; `BEFORE UPDATE OR DELETE ...
   FOR EACH ROW` and `BEFORE TRUNCATE ... FOR EACH STATEMENT` triggers call it on `ledger_journal`, `ledger_posting` and
-  `ledger_reconciliation`. `ledger_period` has a `BEFORE UPDATE` trigger that refuses a smaller `locked_through` and
-  any `DELETE`.
+  `ledger_reconciliation`. `ledger_period` has a `BEFORE INSERT OR UPDATE OR DELETE` trigger that refuses a smaller
+  `locked_through`, a `locked_through` more than 366 days after today in Asia/Jakarta (and never past `9999-12-30`, so
+  a lock cannot shut posting for good), and any `DELETE`.
 - **Balanced at commit.** A `CONSTRAINT TRIGGER ledger_journal_balanced AFTER INSERT ON ledger_posting DEFERRABLE
   INITIALLY DEFERRED FOR EACH ROW` raises `check_violation` unless the postings of `NEW.journal_id` number at least 2
   and sum to 0; a twin on `ledger_journal` refuses a journal that has fewer than 2 postings at commit.
+- **Applied at commit.** A `CONSTRAINT TRIGGER ledger_posting_applied AFTER INSERT ON ledger_posting DEFERRABLE
+  INITIALLY DEFERRED FOR EACH ROW` raises `check_violation` unless the posting's `balance_after` is its predecessor's
+  (0 for an account's first posting) plus its normal-side change, and the account carries it: following
+  `prev_posting_id` forward from the posting reaches the account's `last_posting_id` without a cycle, and the
+  account's `balance` equals that tip's `balance_after`. A twin, `ledger_account_applied`, runs `AFTER INSERT OR
+  UPDATE OF balance, last_posting_id` on `ledger_account` and re-reads the account at commit: with no tip the balance
+  is 0 and the account has no postings; otherwise the tip is one of the account's own postings, has no successor, and its
+  `balance_after` equals `balance`. With one first posting per account, a same-account predecessor and no two
+  postings sharing one, neither a journal nor a balance change can commit, by any writer, without the other, and a
+  replay never acknowledges a journal whose effect is missing.
 - **Row-level security.** `ENABLE` and `FORCE ROW LEVEL SECURITY` on all five tables, each with the tenancy policy
   used by finance today: `USING (unit_id = (SELECT tenancy.current_unit()) OR unit_id = ANY ((SELECT
   tenancy.readable_units())::uuid[])) WITH CHECK (unit_id = (SELECT tenancy.current_unit()))`.
@@ -737,15 +754,15 @@ Database-side guarantees added by the same migration:
 
 Migration plan for finance (expand, migrate, contract), all before production holds savings data. Spec 0001 declares the complete source and account layouts, including the legacy batch key and amount and the migration-window balance:
 
-1. `0005_ledger.sql`: the five tables and guarantees above (expand).
-2. `0006_savings_on_ledger.sql` (0001 adds its columns here): add `savings_account.ledger_account_id uuid` with a
+1. `0007_ledger.sql`: the five tables and guarantees above (expand).
+2. `0008_savings_on_ledger.sql` (0001 adds its columns here): add `savings_account.ledger_account_id uuid` with a
    unit-including foreign key to `ledger_account`; for every `savings_account` create a `student_savings` account;
    for every distinct `savings_entry.batch_id` and account, post through SQL that mirrors `Post` a journal with source
    `finance.migration`, `source_ref` = the entry ID, `recorded_by` = the nil UUID, `posted_on` = the entry's
    `created_at` day in Asia/Jakarta, debiting the unit's `custody_cash`/`safe` account and crediting the student. The
    migration ends with an assertion that every `savings_account.balance` equals its ledger balance, and aborts if not.
 3. Code switches to the engine (ST-11.5); `savings_entry` keeps its append-only trigger and becomes read-only.
-4. `0008_drop_legacy_savings.sql` in v0.2.x drops `savings_entry` and `savings_account.balance` once no code reads them
+4. `0009_drop_legacy_savings.sql` in v0.2.x drops `savings_entry` and `savings_account.balance` once no code reads them
    (contract).
 
 Durable finance evidence. Journal and posting IDs, reconciliation outcomes, lock and signed source references,
@@ -761,19 +778,31 @@ construct one unit’s evidence.
 ### Posting algorithm (one call, inside the caller's transaction)
 
 1. `Validate(j)` (FR-001, FR-002) and journal fields (`ErrInvalidJournal`). No I/O yet.
-2. `SET LOCAL lock_timeout = '5s'`.
+2. Start the lock budget: 5 seconds for every lock wait of the call together (FR-013). Before each wait,
+   `lock_timeout` is set to what is left; before the final write (step 8), which can wait more than once in one
+   statement, `statement_timeout` is set to what is left as well. The caller's settings are restored afterwards,
+   within a short bound of their own, even when the call's context was canceled.
 3. Ensure the unit's `ledger_period` row exists (`INSERT ... ON CONFLICT DO NOTHING`), then read it `FOR SHARE`. A
    daily close holds it `FOR UPDATE` in `LockThrough`, so a posting and a close never interleave (FR-009).
-4. Check the date (FR-008, BR-007) against `locked_through` and `OpenDay`.
-5. If `(source, source_ref)` exists, compare postings and return per FR-004.
-6. `SELECT ... FROM ledger_account WHERE id = ANY($1) ORDER BY id FOR UPDATE`. Missing rows return
-   `ErrAccountNotFound`; closed rows `ErrAccountClosed`.
+4. If `(source, source_ref)` exists, compare postings and return per FR-004. A replay is answered before the date
+   check, so a retry after its day is locked still returns the first journal.
+5. Check the date (FR-008, BR-007) against `locked_through` and `OpenDay`. A trigger on `ledger_journal` refuses a
+   journal on a locked day for any writer, not only the engine; it too ensures the period row and reads the row
+   with `FOR SHARE`, so a day lock waits for an uncommitted journal instead of committing under it.
+6. Lock each account row with `SELECT ... FROM ledger_account WHERE id = $1 FOR NO KEY UPDATE`, one statement per
+   account in ascending `id` order, each wait bounded by what is left of the budget. Missing rows return
+   `ErrAccountNotFound`; closed rows `ErrAccountClosed`. `FOR NO KEY UPDATE` covers the balance update and leaves the
+   key-share locks that foreign keys to an account take unblocked, so a row that references an account (a posting, a
+   savings account) never waits on it or deadlocks with it. Then check `(source, source_ref)` again, since a
+   concurrent first post may have committed during the wait.
 7. Compute each account's new normal-side balance; any protected account below zero returns
    `*InsufficientBalanceError` (FR-003).
-8. Insert the journal, its postings (with `balance_after`) and update each account's `balance` and
-   `last_posting_id`, all as one pipelined batch.
-9. A lock timeout (SQLSTATE `55P03`) or a serialization failure maps to `ErrBusy` (FR-013); a deadlock (`40P01`)
-   cannot happen by the lock order, and is reported as `ErrBusy` if it does.
+8. Insert the journal, its postings (with `balance_after`, and `prev_posting_id` set to the account's
+   `last_posting_id` read under the lock in step 6) and update each account's `balance` and `last_posting_id`, all as
+   one pipelined batch.
+9. A lock timeout (SQLSTATE `55P03`), the budget's statement timeout (`57014`) or a serialization failure maps to
+   `ErrBusy` (FR-013), unless the call's context was canceled, which returns the context's error; a deadlock
+   (`40P01`) cannot happen by the lock order, and is reported as `ErrBusy` if it does.
 
 **Concurrency rule (FR-012).** The engine runs at `READ COMMITTED` and serialises by row locks: the period row in
 share mode first, then the journal's accounts in exclusive mode in ascending `id` order. Every engine write takes its
@@ -811,8 +840,10 @@ whose money was already spent leaves the student short, and the caller must say 
 - **Checks** (`Reconcile`, set-based SQL per unit): `journal_unbalanced` (sum of postings is not 0),
   `journal_too_few_postings` (fewer than 2), `balance_mismatch` (account `balance` is not the normal-side sum of its
   postings), `negative_balance` (protected account below 0), `balance_chain_broken` (a posting's `balance_after` is
-  not the previous `balance_after` plus its change, ordered by `created_at, id`, or the last one differs from the
-  account's balance), `reversal_mismatch` (a reversal's postings are not the exact negation of its original's).
+  not its predecessor's `balance_after`, found by `prev_posting_id`, plus its change; a predecessor on another account;
+  an account with more than one posting without a predecessor; or the account's `last_posting_id` not the end of its
+  chain or not carrying the account's balance. The predecessor is read under the account lock, so the chain is the
+  order the balance changed in, which no timestamp guarantees under concurrent writers), `reversal_mismatch` (a reversal's postings are not the exact negation of its original's).
 - **Alert.** For each unit not `ok`, the job logs one event at level `ERROR` with message
   `ledger reconciliation not ok` and fields `unit_id`, `schema`, `run_id`, `status`, `difference_count` (no names, no
   amounts). At the end it logs `ledger reconciliation finished` at `INFO` with counts. An alert rule
@@ -1085,6 +1116,9 @@ ST-11.7 changes infrastructure and a database role; Fariz approves and applies i
 - Roll back: the code switch (step 3 of the migration plan) is reverted by redeploying the previous image, which still
   reads `savings_account.balance`; migrations 0005 and 0006 only add, so they stay. After step 4 there is no rollback
   to the legacy tables.
+- A locked day stays locked whatever a flag does. Turning off the daily close (0012) stops new closes only; every
+  caller keeps taking its posting date from `OpenDay`, never from today's date, so postings resume on the next open
+  day without reopening a closed one.
 
 ## Open Questions
 
@@ -1117,3 +1151,7 @@ ST-11.7 changes infrastructure and a database role; Fariz approves and applies i
 
 - 15 December 2026: kinds `deposit_clearing` and `opening_balance` added (0001 F5, 0008 onboarding); BR-004 counts
   eight kinds.
+
+- 15 December 2026: `ledger_posting.created_at` defaults to `clock_timestamp()`, so the `balance_chain_broken` check reads postings in the order they changed the balance (found by the sixteen-writer test).
+
+- 15 December 2026: `ledger_posting.prev_posting_id` links each posting to the account's previous one under the account lock, and `balance_chain_broken` follows those links instead of `created_at` order; the final write is bounded by `statement_timeout` too, so a journal insert that waits twice stays within the 5-second budget; the restore of the caller's settings has its own short deadline. Direct writers are held to what Book writes: a posting carries its journal's day (foreign key), a journal day stays within what `value.Date` reads, and `ledger_posting_applied` refuses at commit a journal whose postings did not move the account balances.
