@@ -65,7 +65,7 @@ func NewHandler(in HandlerIn) (http.Handler, error) {
 	api := humago.New(router.API(), cfg)
 	mw := &serving{tenant: tenant(in.Resolver, in.Log)}
 	if in.Authorizer != nil {
-		mw.permit = permit(in.Authorizer, in.Log)
+		mw.permit = permit(in.Authorizer, in.Catalogue, in.Log, in.Config.Env == config.Local)
 	}
 	if err := mountAll(api, in.Routes, mw); err != nil {
 		return nil, err
@@ -269,15 +269,22 @@ func tenant(r tenancy.Resolver, log *slog.Logger) groupMiddleware {
 // operation declares, before the handler runs (spec 0005 FR-003). It runs after
 // tenant, so on a unit route the authorizer sees the caller's scope. A decision
 // that could not be made is answered 503, never as allowed.
-func permit(az authz.Authorizer, log *slog.Logger) groupMiddleware {
+func permit(az authz.Authorizer, cat authz.Catalogue, log *slog.Logger, localDev bool) groupMiddleware {
 	return func(api huma.API) func(huma.Context, func(huma.Context)) {
 		return func(ctx huma.Context, next func(huma.Context)) {
 			permission, _ := ctx.Operation().Metadata["permission"].(string)
-			if _, ok := tenancy.SubjectFrom(ctx.Context()); !ok {
+			subject, ok := tenancy.SubjectFrom(ctx.Context())
+			if !ok {
 				_ = huma.WriteErr(api, ctx, http.StatusUnauthorized, "Silakan masuk terlebih dahulu")
 				return
 			}
 			if permission == "" { // checkPermissions refuses to start with one; refuse anyway
+				_ = huma.WriteErr(api, ctx, http.StatusForbidden, "Anda tidak punya akses")
+				return
+			}
+			// Tenant grants cannot authorize a console operation sharing the same
+			// permission. Console membership is not wired until ST-04.7.
+			if isConsolePath(ctx.Operation().Path) && !cat.ConsoleOnly(permission) && (!localDev || subject != tenancy.LocalSubject) {
 				_ = huma.WriteErr(api, ctx, http.StatusForbidden, "Anda tidak punya akses")
 				return
 			}
