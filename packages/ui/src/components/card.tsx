@@ -193,3 +193,16 @@ export function CardDescription({ className, ...props }: ComponentProps<"p">) {
 export function CardContent({ className, ...props }: ComponentProps<"div">) {
   return <div data-slot="card-content" className={cn("px-6 pb-6", className)} {...props} />;
 }
+
+export function CardFooter({ className, ...props }: ComponentProps<"footer">) {
+  return (
+    <footer
+      data-slot="card-footer"
+      className={cn(
+        "flex items-center gap-2 border-t border-border px-5 py-3 text-sm text-muted-foreground",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
