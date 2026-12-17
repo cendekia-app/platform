@@ -236,6 +236,10 @@ describe("AppShell", () => {
     });
 
     fireEvent.keyDown(lens, { key: "Enter" });
+    expect(screen.getByRole("menu")).toHaveClass(
+      "min-w-0",
+      "max-w-(--radix-dropdown-menu-content-available-width)",
+    );
     fireEvent.click(screen.getByRole("menuitemradio", { name: m.nav_lens_class() }));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ lens: "kelas" }));
     expect(
