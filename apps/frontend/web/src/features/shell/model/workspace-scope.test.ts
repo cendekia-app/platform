@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Workspace } from "./shell-repository";
-import { foundationShort, scopeOf, unitOf } from "./workspace-scope";
+import { currentUnitLabel, foundationShort, scopeOf, unitOf } from "./workspace-scope";
 
 const tk = { id: "unit-tk", name: "TK Contoh" };
 const sd = { id: "unit-sd", name: "SD Contoh" };
@@ -47,5 +47,19 @@ describe("foundationShort", () => {
     ["Yayasan Pendidikanku", "Pendidikanku"],
   ])("%s reads %s", (name, short) => {
     expect(foundationShort(name)).toBe(short);
+  });
+});
+
+describe("currentUnitLabel", () => {
+  it.each([
+    [{ name: "Unit Contoh" }, "Unit Contoh"],
+    [{ name: "Unit Contoh", level: "   " }, "Unit Contoh"],
+    [{ name: "Unit Contoh", level: " MTs " }, "MTs Unit Contoh"],
+    [{ name: "MTs", level: "MTS" }, "MTs"],
+    [{ name: "MTs–Contoh", level: "MTS" }, "MTs–Contoh"],
+    [{ name: "TK Contoh", level: "tk" }, "TK Contoh"],
+    [{ name: "MItra Contoh", level: "MI" }, "MI MItra Contoh"],
+  ])("formats %o as %s", (unit, label) => {
+    expect(currentUnitLabel(unit)).toBe(label);
   });
 });

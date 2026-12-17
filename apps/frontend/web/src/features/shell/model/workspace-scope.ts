@@ -29,3 +29,14 @@ export function foundationShort(name: string): string {
   const short = name.replace(/^yayasan(\s+pendidikan)?(\s+|$)/i, "").trim();
   return short || name;
 }
+
+/** The adapter supplies a display label. Keep an existing level prefix rather than showing it twice. */
+export function currentUnitLabel({ name, level }: Pick<WorkspaceUnit, "name" | "level">) {
+  const label = level?.trim();
+  if (!label) return name;
+  const prefix = label.toLowerCase();
+  const lowerName = name.trimStart().toLowerCase();
+  const rest = lowerName.slice(prefix.length);
+  if (lowerName.startsWith(prefix) && (!rest || /^[\s\p{P}]/u.test(rest))) return name;
+  return `${label} ${name}`;
+}

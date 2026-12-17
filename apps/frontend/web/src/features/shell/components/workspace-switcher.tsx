@@ -12,7 +12,7 @@ import { type ReactNode, useId } from "react";
 
 import { useShell } from "../hooks/use-shell";
 import type { WorkspaceUnit } from "../model/shell-repository";
-import { foundationShort } from "../model/workspace-scope";
+import { currentUnitLabel, foundationShort } from "../model/workspace-scope";
 import { FactTags } from "./fact-tags";
 import {
   AcademicCapOutline,
@@ -46,7 +46,7 @@ export function WorkspaceSwitcher() {
   const unit = scope.kind === "unit" ? scope.unit : null;
   const pick = (id: string) => void switchTo(id || null);
 
-  const unitName = unit?.name ?? m.shell_all_units();
+  const unitName = unit ? currentUnitLabel(unit) : m.shell_all_units();
   const unitLabel = (
     <>
       <span className="flex shrink-0 max-sm:hidden">
