@@ -1,7 +1,7 @@
 import { m } from "@cendekia/i18n/messages";
 import { Card } from "@cendekia/ui/components/card";
 import { Segmented } from "@cendekia/ui/components/segmented";
-import { useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { ExportMenu } from "~/components/data-transfer/export-menu";
 import { Block, Page, PageHeader } from "~/components/page/page";
@@ -57,25 +57,40 @@ export function LedgerBoard({
     (k) => k !== "reversal" || rows.some((entry) => entry.kind === "reversal"),
   );
 
-  const buildExportTable = (filtered: boolean): ExportTable => {
-    const source = filtered ? visibleRows : rows;
-    return {
-      header: [
-        m.ledger_col_time(),
-        m.ledger_col_description(),
-        m.ledger_col_kind(),
-        m.ledger_col_recorded_by(),
-        m.ledger_col_amount(),
-      ],
-      rows: source.map((entry) => [
-        `${entry.day} ${entry.at}`,
-        `${entry.title} — ${entry.detail}`,
-        ledgerKindLabel(entry.kind),
-        entry.by,
-        formatSignedRupiah(entry.amount),
-      ]),
-    };
-  };
+  const buildExportTable = useCallback(
+    (filtered: boolean): ExportTable => {
+      const source = filtered ? visibleRows : rows;
+      return {
+        header: [
+          m.ledger_col_time(),
+          m.ledger_col_description(),
+          m.ledger_col_kind(),
+          m.ledger_col_recorded_by(),
+          m.ledger_col_amount(),
+        ],
+        rows: source.map((entry) => [
+          `${entry.day} ${entry.at}`,
+          `${entry.title} — ${entry.detail}`,
+          ledgerKindLabel(entry.kind),
+          entry.by,
+          formatSignedRupiah(entry.amount),
+        ]),
+      };
+    },
+    [visibleRows, rows],
+  );
+
+  const exportAction = useMemo(
+    () => (
+      <ExportMenu
+        subject={m.ledger_export_subject()}
+        kind="data"
+        filtered
+        table={buildExportTable}
+      />
+    ),
+    [buildExportTable],
+  );
 
   const handleReverse = (entryId: string, reason: string) => {
     const updated = repository.reverse(entryId, reason, "Sri Rahayu");
@@ -86,18 +101,7 @@ export function LedgerBoard({
 
   return (
     <Page className="wrap-anywhere">
-      <PageHeader
-        title={m.nav_ledger()}
-        meta={meta}
-        actions={
-          <ExportMenu
-            subject={m.ledger_export_subject()}
-            kind="data"
-            filtered
-            table={buildExportTable}
-          />
-        }
-      />
+      <PageHeader title={m.nav_ledger()} meta={meta} actions={exportAction} />
       <Block>
         <LedgerKpiStrip
           summary={summary}

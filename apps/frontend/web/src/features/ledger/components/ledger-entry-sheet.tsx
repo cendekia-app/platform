@@ -72,56 +72,7 @@ export function LedgerEntrySheet({
           </SheetDescription>
         </SheetHeader>
         <SheetBody className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-subtle p-4">
-            <div className="space-y-1">
-              <div className="text-xs text-muted-foreground">{m.ledger_col_amount()}</div>
-              <div className="text-2xl font-semibold tracking-tight tabular">
-                {formatSignedRupiah(entry.amount)}
-              </div>
-            </div>
-            <LedgerKindBadge kind={entry.kind} />
-          </div>
-
-          <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
-            <div>
-              <dt className="text-xs text-muted-foreground">{m.ledger_detail_reference()}</dt>
-              <dd className="mt-0.5 font-medium tabular">{entry.id}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted-foreground">{m.ledger_detail_account()}</dt>
-              <dd className="mt-0.5 font-medium">{entry.account}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted-foreground">{m.ledger_col_recorded_by()}</dt>
-              <dd className="mt-1 flex items-center gap-2 font-medium">
-                <Avatar name={entry.by} size="sm" />
-                <span>{entry.by}</span>
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted-foreground">{m.ledger_col_description()}</dt>
-              <dd className="mt-0.5 text-muted-foreground">
-                <Facts>{entry.detail}</Facts>
-              </dd>
-            </div>
-          </dl>
-
-          {entry.reversesId && (
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <span>{m.ledger_detail_reverses()}</span>
-              <Tag>{entry.reversesId}</Tag>
-            </div>
-          )}
-
-          {reversal && (
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Tag>{m.ledger_detail_reversed_by({ id: reversal.id })}</Tag>
-            </div>
-          )}
-
-          <p className="rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
-            {m.ledger_append_only_note()}
-          </p>
+          <LedgerEntryDetails entry={entry} reversal={reversal} />
 
           {reversible && (
             <>
@@ -159,5 +110,68 @@ export function LedgerEntrySheet({
         </SheetFooter>
       </SheetContent>
     </Sheet>
+  );
+}
+
+function LedgerEntryDetails({
+  entry,
+  reversal,
+}: {
+  entry: LedgerEntry;
+  reversal: LedgerEntry | undefined;
+}) {
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-subtle p-4">
+        <div className="space-y-1">
+          <div className="text-xs text-muted-foreground">{m.ledger_col_amount()}</div>
+          <div className="text-2xl font-semibold tracking-tight tabular">
+            {formatSignedRupiah(entry.amount)}
+          </div>
+        </div>
+        <LedgerKindBadge kind={entry.kind} />
+      </div>
+
+      <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+        <div>
+          <dt className="text-xs text-muted-foreground">{m.ledger_detail_reference()}</dt>
+          <dd className="mt-0.5 font-medium tabular">{entry.id}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">{m.ledger_detail_account()}</dt>
+          <dd className="mt-0.5 font-medium">{entry.account}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">{m.ledger_col_recorded_by()}</dt>
+          <dd className="mt-1 flex items-center gap-2 font-medium">
+            <Avatar name={entry.by} size="sm" />
+            <span>{entry.by}</span>
+          </dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">{m.ledger_col_description()}</dt>
+          <dd className="mt-0.5 text-muted-foreground">
+            <Facts>{entry.detail}</Facts>
+          </dd>
+        </div>
+      </dl>
+
+      {entry.reversesId && (
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span>{m.ledger_detail_reverses()}</span>
+          <Tag>{entry.reversesId}</Tag>
+        </div>
+      )}
+
+      {reversal && (
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <Tag>{m.ledger_detail_reversed_by({ id: reversal.id })}</Tag>
+        </div>
+      )}
+
+      <p className="rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
+        {m.ledger_append_only_note()}
+      </p>
+    </>
   );
 }

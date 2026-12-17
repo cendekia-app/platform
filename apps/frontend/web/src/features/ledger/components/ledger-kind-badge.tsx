@@ -21,21 +21,17 @@ export function formatSignedRupiah(amount: number): string {
   return formatRupiah(0);
 }
 
+const KIND_LABEL: Record<LedgerKind, () => string> = {
+  handover: m.ledger_kind_handover,
+  deposit: m.ledger_kind_deposit,
+  spend: m.ledger_kind_spend,
+  withdrawal: m.ledger_kind_withdrawal,
+  bank: m.ledger_kind_bank,
+  reversal: m.ledger_kind_reversal,
+};
+
 export function ledgerKindLabel(kind: LedgerKind): string {
-  switch (kind) {
-    case "handover":
-      return m.ledger_kind_handover();
-    case "deposit":
-      return m.ledger_kind_deposit();
-    case "spend":
-      return m.ledger_kind_spend();
-    case "withdrawal":
-      return m.ledger_kind_withdrawal();
-    case "bank":
-      return m.ledger_kind_bank();
-    case "reversal":
-      return m.ledger_kind_reversal();
-  }
+  return KIND_LABEL[kind]();
 }
 
 export function LedgerKindBadge({ kind }: { kind: LedgerKind }) {
