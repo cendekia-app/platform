@@ -22,6 +22,8 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit"
+	"github.com/cendekia-app/platform/apps/backend/modules/billing"
 	"github.com/cendekia-app/platform/apps/backend/modules/document"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance"
 	"github.com/cendekia-app/platform/apps/backend/modules/org"
@@ -30,7 +32,8 @@ import (
 // servingModules are the modules that register operations today. The test
 // fails when another module starts to, so it is added here.
 var servingModules = map[string]fx.Option{
-	access.Name: access.Module, document.Name: document.Module, finance.Name: finance.Module, org.Name: org.Module,
+	access.Name: access.Module, audit.Name: audit.Module, billing.Name: billing.Module,
+	document.Name: document.Module, finance.Name: finance.Module, org.Name: org.Module,
 }
 
 // loginRoles are spec 0005's seven login roles (NFR-003); the board's

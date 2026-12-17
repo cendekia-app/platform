@@ -330,6 +330,15 @@ record the caller holds or made (FR-024).
 | `billing.support_ticket.create`      | 0002 | —   | —   | —   | —   | —   | —   | C   |                                                              |
 | `billing.support_ticket.read`        | 0002 | —   | —   | —   | —   | —   | —   | C   |                                                              |
 | `billing.support_ticket.update`      | 0002 | —   | —   | —   | —   | —   | —   | C   |                                                              |
+| `billing.plan.read`                  | 0032 | Y   | —   | —   | —   | Y   | Y   | C   | Tenant plan reads and console plan list                      |
+| `billing.credit.read`                | 0032 | Y   | —   | —   | —   | Y   | Y   | —   |                                                              |
+| `billing.topup.create`               | 0032 | Y   | —   | —   | —   | Y   | —   | —   | Request or cancel a top-up                                   |
+| `billing.plan.create`                | 0032 | —   | —   | —   | —   | —   | —   | C   |                                                              |
+| `billing.plan.update`                | 0032 | —   | —   | —   | —   | —   | —   | C   |                                                              |
+| `billing.tariff.read`                | 0032 | —   | —   | —   | —   | —   | —   | C   |                                                              |
+| `billing.tariff.create`              | 0032 | —   | —   | —   | —   | —   | —   | C   |                                                              |
+| `billing.topup.verify`               | 0032 | —   | —   | —   | —   | —   | —   | C   | Verify, reject or record a top-up                            |
+| `billing.credit.adjust`              | 0032 | —   | —   | —   | —   | —   | —   | C   |                                                              |
 | `document.console_upload.create`     | 0004 | —   | —   | —   | —   | —   | —   | C   | limited document purposes                                    |
 
 Rows for 0006, 0007, 0011 and 0012 restate those specs' own seeds; rows for 0001, 0008–0010 and 0013–0016 are the

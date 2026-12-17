@@ -44,19 +44,26 @@ var problemSchemas = huma.NewMapRegistry("#/components/schemas/", huma.DefaultSc
 
 var problemSchema = problemSchemas.Schema(reflect.TypeFor[app.ProblemDetails](), false, "")
 
+func problemConforms(body []byte) bool {
+	var value any
+	if json.Unmarshal(body, &value) != nil {
+		return false
+	}
+	res := huma.ValidateResult{}
+	huma.Validate(problemSchemas, problemSchema, huma.NewPathBuffer(make([]byte, 0, 64), 0), huma.ModeReadFromServer, value, &res)
+	return len(res.Errors) == 0
+}
+
 // problemOf decodes w as a problem response with the given status and reports
 // whether it carries the media type and matches the published problem schema,
 // field limits included.
 func problemOf(w *httptest.ResponseRecorder, status int) (app.ProblemDetails, bool) {
 	var p app.ProblemDetails
-	var body any
 	if w.Code != status || !strings.HasPrefix(w.Header().Get("Content-Type"), "application/problem+json") ||
-		json.Unmarshal(w.Body.Bytes(), &body) != nil || json.Unmarshal(w.Body.Bytes(), &p) != nil {
+		!problemConforms(w.Body.Bytes()) || json.Unmarshal(w.Body.Bytes(), &p) != nil {
 		return p, false
 	}
-	res := huma.ValidateResult{}
-	huma.Validate(problemSchemas, problemSchema, huma.NewPathBuffer(make([]byte, 0, 64), 0), huma.ModeReadFromServer, body, &res)
-	return p, len(res.Errors) == 0 && p.Status == status
+	return p, p.Status == status
 }
 
 func isProblem(w *httptest.ResponseRecorder, status int) bool {
