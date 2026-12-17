@@ -168,7 +168,7 @@ function MetaChip({
       )}
       {value !== undefined && (
         <span
-          className={cn("tabular font-semibold", warn ? "text-warning-ink" : "text-foreground")}
+          className={cn("font-semibold tabular", warn ? "text-warning-ink" : "text-foreground")}
         >
           {value}
         </span>
