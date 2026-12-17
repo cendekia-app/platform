@@ -42,6 +42,11 @@ const (
 	ConsoleRole      = "console_rw"
 	ConsoleGroupRole = "cendekia_console"
 	consolePassword  = "console_rw"
+	// ReconcileLogin is the nightly reconcile job's login: a member of
+	// cendekia_reconcile only, so it reads the ledger and appends run rows.
+	ReconcileLogin    = "reconcile_rw"
+	ReconcileRole     = "cendekia_reconcile"
+	reconcilePassword = "reconcile_rw"
 )
 
 // Server is one running PostgreSQL container.
@@ -88,6 +93,8 @@ func Main(m *testing.M, out **Server) int {
 	// the api logs in as a member of it that owns nothing.
 	if _, err := s.admin.Exec(ctx, "CREATE ROLE "+GroupRole+" NOLOGIN; CREATE ROLE "+RelayRole+" NOLOGIN; CREATE ROLE "+ConsoleGroupRole+" NOLOGIN; "+
 		"CREATE ROLE cendekia_wallet NOLOGIN; "+
+		"CREATE ROLE "+ReconcileRole+" NOLOGIN; "+
+		"CREATE ROLE "+ReconcileLogin+" LOGIN PASSWORD '"+reconcilePassword+"' IN ROLE "+ReconcileRole+"; "+
 		"CREATE ROLE "+AppRole+" LOGIN PASSWORD '"+appPassword+"' IN ROLE "+GroupRole+"; "+
 		"CREATE ROLE "+ConsoleRole+" LOGIN PASSWORD '"+consolePassword+"' IN ROLE "+ConsoleGroupRole+"; "+
 		"CREATE ROLE "+WorkerRole+" LOGIN PASSWORD '"+workerPassword+"' IN ROLE "+GroupRole+", "+RelayRole); err != nil {
@@ -114,6 +121,8 @@ type Database struct {
 	WorkerURL string
 	// ConsoleURL connects as ConsoleRole, the console pool login.
 	ConsoleURL string
+	// ReconcileURL connects as ReconcileLogin, the reconcile job's login.
+	ReconcileURL string
 	// Owner is a pool on OwnerURL, closed when the test ends.
 	Owner *pgxpool.Pool
 }
@@ -127,11 +136,12 @@ func (s *Server) NewDatabase(t testing.TB) *Database {
 		t.Fatal(err)
 	}
 	d := &Database{
-		Name:       name,
-		OwnerURL:   s.url("owner", "owner", name),
-		AppURL:     s.url(AppRole, appPassword, name),
-		WorkerURL:  s.url(WorkerRole, workerPassword, name),
-		ConsoleURL: s.url(ConsoleRole, consolePassword, name),
+		Name:         name,
+		OwnerURL:     s.url("owner", "owner", name),
+		AppURL:       s.url(AppRole, appPassword, name),
+		WorkerURL:    s.url(WorkerRole, workerPassword, name),
+		ConsoleURL:   s.url(ConsoleRole, consolePassword, name),
+		ReconcileURL: s.url(ReconcileLogin, reconcilePassword, name),
 	}
 	owner, err := pgxpool.New(ctx, d.OwnerURL)
 	if err != nil {
