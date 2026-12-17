@@ -19,6 +19,23 @@ describe("Calendar", () => {
     expect(day(container, "2026-12-15")).toHaveAttribute("tabindex", "0");
   });
 
+  it("announces today separately from the selected date", () => {
+    const { container, rerender } = render(
+      <Calendar value="2026-12-14" today="2026-12-15" onSelect={() => {}} />,
+    );
+    const yesterday = day(container, "2026-12-14");
+    const today = day(container, "2026-12-15");
+    expect(yesterday).toHaveAttribute("aria-pressed", "true");
+    expect(yesterday).not.toHaveAttribute("aria-current");
+    expect(today).toHaveAttribute("aria-current", "date");
+    expect(today).toHaveAttribute("aria-pressed", "false");
+
+    rerender(<Calendar value="2026-12-15" today="2026-12-15" onSelect={() => {}} />);
+    expect(today).toHaveAttribute("aria-current", "date");
+    expect(today).toHaveAttribute("aria-pressed", "true");
+    expect(container.querySelectorAll("[aria-current='date']")).toHaveLength(1);
+  });
+
   it("leaves focus on the month button after a key move, not on the day", () => {
     const { container, getByRole } = render(
       <Calendar value="2026-12-14" today="2026-12-14" onSelect={() => {}} />,

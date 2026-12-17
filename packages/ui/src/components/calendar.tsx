@@ -77,6 +77,7 @@ function Day({
         tabIndex={focused ? 0 : -1}
         disabled={disabled}
         aria-label={longDate(date)}
+        aria-current={today ? "date" : undefined}
         aria-pressed={picked}
         onKeyDown={onKeyDown}
         onClick={onPick}
