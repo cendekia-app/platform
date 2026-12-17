@@ -1,0 +1,68 @@
+package auth
+
+import (
+	"context"
+	"errors"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+)
+
+// AccountID identifies a Cendekia account. It is also the request subject
+// (tenancy.SubjectFrom) on every signed-in request.
+type AccountID = value.ID
+
+// AccountKind says who an account belongs to.
+type AccountKind string
+
+// The account kinds of spec 0003.
+const (
+	KindStaff   AccountKind = "staff"   // linked to a people staff record
+	KindBoard   AccountKind = "board"   // a foundation board member
+	KindConsole AccountKind = "console" // Cendekia staff
+)
+
+// AccountStatus says whether an account may sign in.
+type AccountStatus string
+
+// The account statuses of spec 0003.
+const (
+	StatusActive      AccountStatus = "active"
+	StatusDeactivated AccountStatus = "deactivated"
+)
+
+// AccountInfo is the public view of an account. It never carries the Clerk
+// user ID.
+type AccountInfo struct {
+	ID           AccountID
+	Kind         AccountKind
+	StaffID      *value.ID // people.StaffID when Kind is staff
+	FoundationID *value.ID
+	Status       AccountStatus
+}
+
+// ErrNotFound is returned for an unknown account.
+var ErrNotFound = errors.New("auth: account not found")
+
+// Service is what other modules may ask auth.
+type Service interface {
+	Account(ctx context.Context, id AccountID) (AccountInfo, error)
+	// VerifiedEmail is for authorised console notices for the account's
+	// foundation.
+	VerifiedEmail(ctx context.Context, id AccountID) (string, error)
+	// Accounts returns at most 200 accounts.
+	Accounts(ctx context.Context, ids []AccountID) ([]AccountInfo, error)
+	AccountOfStaff(ctx context.Context, staff value.ID) (AccountInfo, error)
+}
+
+// Subject returns the AccountID of the signed-in caller. It reports false
+// without a subject, and while the subject is not yet an AccountID (a Clerk
+// user ID before the subject change of spec 0003).
+func Subject(ctx context.Context) (AccountID, bool) {
+	s, ok := tenancy.SubjectFrom(ctx)
+	if !ok {
+		return AccountID{}, false
+	}
+	id, err := value.ParseID(s)
+	return id, err == nil
+}

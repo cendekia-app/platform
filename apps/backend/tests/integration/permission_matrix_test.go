@@ -5,6 +5,7 @@ package integration
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -23,6 +24,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
+	"github.com/cendekia-app/platform/apps/backend/modules/auth"
 	"github.com/cendekia-app/platform/apps/backend/modules/billing"
 	"github.com/cendekia-app/platform/apps/backend/modules/document"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance"
@@ -36,10 +38,10 @@ import (
 // servingModules are the modules that register operations today. The test
 // fails when another module starts to, so it is added here.
 var servingModules = map[string]fx.Option{
-	access.Name: access.Module, audit.Name: audit.Module, billing.Name: billing.Module,
-	document.Name: document.Module, finance.Name: finance.Module, org.Name: org.Module,
-	people.Name: people.Module, privacy.Name: privacy.Module, roster.Name: roster.Module,
-	setting.Name: setting.Module,
+	access.Name: access.Module, audit.Name: audit.Module, auth.Name: auth.Module,
+	billing.Name: billing.Module, document.Name: document.Module, finance.Name: finance.Module,
+	org.Name: org.Module, people.Name: people.Module, privacy.Name: privacy.Module,
+	roster.Name: roster.Module, setting.Name: setting.Module,
 }
 
 // loginRoles are spec 0005's seven login roles (NFR-003); the board's
@@ -83,7 +85,7 @@ func TestPermissionMatrix(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	router := handler(t, d.AppURL, mods...)
+	router := signedInHandler(t, d.AppURL, mods...)
 	held := rolePermissions(t, router)
 	ops := matrixOperations(t)
 
@@ -108,6 +110,22 @@ func TestPermissionMatrix(t *testing.T) {
 	if n := len(ops) * len(loginRoles); n < 100 {
 		t.Errorf("only %d operation × role calls; expected every operation of the build", n)
 	}
+}
+
+// signedInHandler is handler with sign-in turned on, so auth's middleware
+// leaves the test subject in place instead of making every request the
+// local developer. No request carries a token, so Clerk is never called.
+func signedInHandler(t *testing.T, appURL string, modules ...fx.Option) http.Handler {
+	t.Helper()
+	cfg := testConfig(appURL)
+	cfg.ClerkSecretKey = "not-a-real-key"
+	var h http.Handler
+	a := fx.New(app.Kernel(t.Context(), cfg, slog.New(slog.DiscardHandler)), testAuth, fx.Options(modules...), app.Handler(&h))
+	if err := a.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = a.Stop(context.WithoutCancel(t.Context())) })
+	return h
 }
 
 // rolePermissions reads listRoles: each role's permissions.
