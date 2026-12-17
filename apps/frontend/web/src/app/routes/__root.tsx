@@ -7,6 +7,8 @@ import { RouteError } from "~/components/states/route-error";
 import { PendingDepositsProvider } from "~/features/savings";
 import { AppShell } from "~/features/shell";
 
+import { Devtools } from "../devtools";
+
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   component: () => (
     <NuqsAdapter>
@@ -16,6 +18,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           <Outlet />
         </AppShell>
       </PendingDepositsProvider>
+      <Devtools />
     </NuqsAdapter>
   ),
   errorComponent: RouteError,
