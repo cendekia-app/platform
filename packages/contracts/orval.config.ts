@@ -40,6 +40,12 @@ const contractValidation = {
   },
 };
 
+// Webhooks whose signed body is raw bytes (format binary): zod has no length check for a
+// Blob, and only the provider sends these, so no client needs a body schema for them.
+const rawBodies = {
+  receiveEmailProviderEvents: { zod: { generate: { body: false } } },
+};
+
 export default defineConfig(
   Object.fromEntries(
     specs.map(({ m, input }) => [
@@ -50,7 +56,12 @@ export default defineConfig(
           mode: "single",
           target: `src/gen/${m}.ts`,
           client: "zod",
-          override: ["org", "document", "billing"].includes(m) ? contractValidation : {},
+          override: {
+            ...(["org", "document", "billing", "entitlement"].includes(m)
+              ? contractValidation
+              : {}),
+            operations: rawBodies,
+          },
         },
       },
     ]),

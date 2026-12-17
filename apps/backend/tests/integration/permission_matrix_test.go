@@ -27,16 +27,20 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/auth"
 	"github.com/cendekia-app/platform/apps/backend/modules/billing"
 	"github.com/cendekia-app/platform/apps/backend/modules/document"
+	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance"
+	"github.com/cendekia-app/platform/apps/backend/modules/notify"
 	"github.com/cendekia-app/platform/apps/backend/modules/org"
 )
 
 // servingModules are the modules that register operations today. The test
 // fails when another module starts to, so it is added here.
 var servingModules = map[string]fx.Option{
-	billing.Name: billing.Module,
-	audit.Name:   audit.Module,
-	access.Name:  access.Module, auth.Name: auth.Module, document.Name: document.Module,
+	billing.Name:     billing.Module,
+	notify.Name:      notify.Module,
+	entitlement.Name: entitlement.Module,
+	audit.Name:       audit.Module,
+	access.Name:      access.Module, auth.Name: auth.Module, document.Name: document.Module,
 	finance.Name: finance.Module, org.Name: org.Module,
 }
 
@@ -47,7 +51,7 @@ var loginRoles = []string{"operator", "treasurer", "teller", "homeroom_teacher",
 // implicitPermissions belong to every signed-in account (spec 0005).
 var implicitPermissions = []string{
 	"auth.me.read", "auth.invitation.inspect", "auth.invitation.accept",
-	"org.me.read", "org.level.read", "access.me.read",
+	"org.me.read", "org.level.read", "access.me.read", "notify.provider_event.receive",
 }
 
 type matrixOperation struct {
@@ -82,6 +86,14 @@ func TestPermissionMatrix(t *testing.T) {
 		}
 	}
 	router := signedInHandler(t, d.AppURL, mods...)
+	// The signed webhook uses a provider identity, never a staff session.
+	req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/api/v1/notify/provider-events", strings.NewReader("[]"))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotImplemented {
+		t.Errorf("provider webhook without a session: status %d, want 501", rec.Code)
+	}
 	held := rolePermissions(t, router)
 	ops := matrixOperations(t)
 
