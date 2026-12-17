@@ -1,0 +1,119 @@
+package application
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/authz"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/access/internal/domain"
+)
+
+// Authorizer decides permissions from the role × permission matrix (spec 0005).
+// It implements authz.Authorizer.
+//
+// On a unit route it uses the caller's roles in that unit; on a route without
+// a unit, the roles the caller holds in any unit. Reads use answers up to ttl
+// old, so a warm cache costs no query (NFR-002); every other permission reads
+// the roles again, so a revoked role never writes.
+//
+// Support grants (sR, sW) and console membership arrive with ST-04.7: until
+// then those cells refuse, and console-only permissions are held by nobody
+// outside local development.
+type Authorizer struct {
+	repo     MembershipRepository
+	cache    *accessCache
+	localDev bool
+}
+
+// NewAuthorizer returns an Authorizer remembering answers for ttl. It shares
+// its cache with m, so a scope just resolved needs no second query.
+func NewAuthorizer(repo MembershipRepository, m *Memberships, ttl time.Duration, clock value.Clock, localDev bool) *Authorizer {
+	c := newAccessCache(ttl, clock)
+	if m != nil {
+		m.seen = c
+	}
+	return &Authorizer{repo: repo, cache: c, localDev: localDev}
+}
+
+// Authorize implements authz.Authorizer.
+func (a *Authorizer) Authorize(ctx context.Context, permission string) error {
+	if domain.Implicit(permission) {
+		return nil
+	}
+	if _, ok := domain.Pilot(permission); !ok {
+		return fmt.Errorf("%w: %s is not an active permission", authz.ErrForbidden, permission)
+	}
+	subject, ok := tenancy.SubjectFrom(ctx)
+	if !ok {
+		return fmt.Errorf("%w: no subject", authz.ErrForbidden)
+	}
+	if a.localDev && subject == tenancy.LocalSubject {
+		return nil
+	}
+	if domain.ConsoleOnly(permission) {
+		return fmt.Errorf("%w: %s needs console staff", authz.ErrForbidden, permission)
+	}
+	scope, inUnit := tenancy.From(ctx)
+	acc, err := a.access(ctx, subject, scope.Unit, inUnit, domain.IsRead(permission))
+	if err != nil {
+		return err
+	}
+	if inUnit && (!acc.Member || (acc.ReadOnly && !domain.IsRead(permission))) {
+		return fmt.Errorf("%w: %s in this unit", authz.ErrForbidden, permission)
+	}
+	for _, r := range acc.Roles {
+		switch domain.Holds(r, permission) {
+		case domain.CellAll, domain.CellOwn:
+			return nil
+		case domain.CellNone, domain.CellSupportRead, domain.CellSupportWrite, domain.CellConsole:
+			// Support and console access come from grants (ST-04.7), not roles.
+		}
+	}
+	return fmt.Errorf("%w: no role holds %s", authz.ErrForbidden, permission)
+}
+
+// access returns the subject's access in unit, or in any unit when inUnit is
+// false, from the cache when cached is true and the answer is warm.
+func (a *Authorizer) access(ctx context.Context, subject string, unit value.ID, inUnit, cached bool) (Access, error) {
+	if !inUnit {
+		unit = value.ID{}
+	}
+	if cached {
+		if acc, ok := a.cache.get(subject, unit); ok {
+			return acc, nil
+		}
+	}
+	var acc Access
+	var err error
+	if inUnit {
+		acc, err = a.repo.Membership(ctx, subject, unit)
+	} else {
+		var roles []domain.Role
+		roles, err = a.repo.Roles(ctx, subject)
+		acc = Access{Member: len(roles) > 0, Roles: roles}
+	}
+	if err != nil {
+		return Access{}, fmt.Errorf("read access: %w", err)
+	}
+	a.cache.put(subject, unit, acc)
+	return acc, nil
+}
+
+var _ authz.Authorizer = (*Authorizer)(nil)
+
+// Catalogue lists the permissions of spec 0005's catalogue for the kernel's
+// start-up check. It implements authz.Catalogue.
+type Catalogue struct{}
+
+// Declared implements authz.Catalogue.
+func (Catalogue) Declared(permission string) bool {
+	return domain.Known(permission) || domain.Implicit(permission)
+}
+
+// ConsoleOnly implements authz.Catalogue.
+func (Catalogue) ConsoleOnly(permission string) bool { return domain.ConsoleOnly(permission) }
+
+var _ authz.Catalogue = Catalogue{}
