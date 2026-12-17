@@ -102,5 +102,11 @@
   "notice_explain": "توضيح",
   "ai_suggestion_applied": "تم التطبيق",
   "ai_suggestion_dismiss": "تجاهل",
-  "ai_suggestion_note": "اقتراح من الذكاء الاصطناعي، والقرار يبقى بيدك."
+  "ai_suggestion_note": "اقتراح من الذكاء الاصطناعي، والقرار يبقى بيدك.",
+  "appearance_card_title": "مظهر التطبيق",
+  "appearance_theme": "المظهر",
+  "appearance_light": "فاتح",
+  "appearance_dark": "داكن",
+  "appearance_device_only": "يسري على هذا الجهاز فقط",
+  "appearance_language": "اللغة"
 }

@@ -187,5 +187,11 @@
   "notice_explain": "Explanation",
   "ai_suggestion_applied": "Applied",
   "ai_suggestion_dismiss": "Dismiss",
-  "ai_suggestion_note": "An AI suggestion; the decision stays with you."
+  "ai_suggestion_note": "An AI suggestion; the decision stays with you.",
+  "appearance_card_title": "App appearance",
+  "appearance_theme": "Theme",
+  "appearance_light": "Light",
+  "appearance_dark": "Dark",
+  "appearance_device_only": "Applies only on this device",
+  "appearance_language": "Language"
 }

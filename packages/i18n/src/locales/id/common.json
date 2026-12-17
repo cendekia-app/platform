@@ -250,5 +250,11 @@
   "notice_explain": "Penjelasan",
   "ai_suggestion_applied": "Diterapkan",
   "ai_suggestion_dismiss": "Abaikan",
-  "ai_suggestion_note": "Saran AI, keputusan tetap di tangan Anda."
+  "ai_suggestion_note": "Saran AI, keputusan tetap di tangan Anda.",
+  "appearance_card_title": "Tampilan aplikasi",
+  "appearance_theme": "Tema",
+  "appearance_light": "Terang",
+  "appearance_dark": "Gelap",
+  "appearance_device_only": "Berlaku di perangkat ini saja",
+  "appearance_language": "Bahasa"
 }
