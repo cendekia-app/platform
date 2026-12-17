@@ -1,8 +1,9 @@
 import { m } from "@cendekia/i18n/messages";
+import { Button } from "@cendekia/ui/components/button";
 import { Card, CardHeader } from "@cendekia/ui/components/card";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Toolbar } from "@cendekia/ui/components/toolbar";
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 
 import { DataGrid, GridViewMenu, useGrid, type GridColumn } from "~/components/data-grid/data-grid";
 import type { FilterField, FilterRule } from "~/components/data-grid/data-grid-model";
@@ -54,6 +55,11 @@ export function AccountsCard({
     fields,
     initialSort: { id: "student", dir: "asc" },
   });
+  const noMatch = !loading && !error && !unavailable && grid.total > 0 && grid.view.length === 0;
+  const clearFilters = useCallback(() => {
+    setSearch("");
+    setRules([]);
+  }, []);
   const table = (shown: boolean) => ({
     header: grid.columns.map((c) => c.label),
     rows: (shown ? grid.view : accounts).map((a) =>
@@ -105,24 +111,44 @@ export function AccountsCard({
           </>
         }
       />
-      <DataGrid
-        grid={grid}
-        caption={m.savings_accounts_title()}
-        rowKey={(a) => a.id}
-        loading={loading}
-        error={error}
-        onRetry={() => {
-          // Keep a local focus target before the retry control disappears with the error state.
-          heading.current?.focus();
-          onRetry();
-        }}
-        empty={empty}
-        onClearFilters={() => {
-          setSearch("");
-          setRules([]);
-        }}
-      />
+      {noMatch ? (
+        <NoMatchingAccounts clearFilters={clearFilters} />
+      ) : (
+        <DataGrid
+          grid={grid}
+          caption={m.savings_accounts_title()}
+          rowKey={(a) => a.id}
+          loading={loading}
+          error={error}
+          onRetry={() => {
+            // Keep a local focus target before the retry control disappears with the error state.
+            heading.current?.focus();
+            onRetry();
+          }}
+          empty={empty}
+          onClearFilters={clearFilters}
+        />
+      )}
     </Card>
+  );
+}
+
+function NoMatchingAccounts({ clearFilters }: { clearFilters: () => void }) {
+  const clearLabel = m.kit_grid_clear_filters();
+  const clearAction = useMemo(
+    () => (
+      <Button className="pointer-coarse:min-h-11" onClick={clearFilters}>
+        {clearLabel}
+      </Button>
+    ),
+    [clearFilters, clearLabel],
+  );
+  return (
+    <EmptyState
+      title={m.kit_grid_no_match()}
+      description={m.kit_grid_no_match_hint()}
+      action={clearAction}
+    />
   );
 }
 
