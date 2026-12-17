@@ -19,6 +19,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance"
+	"github.com/cendekia-app/platform/apps/backend/tests/testpg"
 )
 
 // ledgerDB is one migrated database with the engine bound to finance's schema.
@@ -32,7 +33,12 @@ type ledgerDB struct {
 
 func newLedgerDB(t *testing.T) *ledgerDB {
 	t.Helper()
-	d := pg.NewDatabase(t)
+	return ledgerDBOn(t, pg.NewDatabase(t))
+}
+
+// ledgerDBOn migrates finance into d and binds the engine to it.
+func ledgerDBOn(t *testing.T, d *testpg.Database) *ledgerDB {
+	t.Helper()
 	migrate(t, d.OwnerURL, finance.Module)
 	pool, err := db.OpenPool(context.Background(), d.AppURL, finance.Name, 30)
 	if err != nil {
