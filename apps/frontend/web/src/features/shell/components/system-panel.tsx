@@ -43,7 +43,7 @@ export function SystemPanel({ title, groups, currentRoute, onNavigate }: SystemP
       ) : (
         <nav
           aria-label={title}
-          className="-mx-1 flex min-h-0 flex-1 scrollbar-none flex-col gap-5 overflow-y-auto px-1 pb-2"
+          className="-mx-1 scrollbar-none flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-1 pb-2"
         >
           {groups.map((group) => (
             <section
