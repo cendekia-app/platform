@@ -1,4 +1,6 @@
 import { m } from "@cendekia/i18n/messages";
+import { ListError } from "@cendekia/ui/components/list-state";
+import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { FoundationHome, SchoolHome } from "~/features/dashboards";
@@ -19,7 +21,16 @@ function Welcome() {
 
 /** Ringkasan: the foundation's overview at the foundation tier, the school's for those who lead a unit. */
 function Home() {
-  const home = useHomeContext();
+  const { home, loading, failed, retry } = useHomeContext();
+  if (failed && !home) return <ListError message={m.error_title()} onRetry={retry} />;
+  if (loading) {
+    return (
+      <SkeletonGroup label={m.home_loading()} className="flex flex-col gap-4">
+        <Skeleton className="h-7 w-48" />
+        <Skeleton className="h-44 w-full rounded-xl" />
+      </SkeletonGroup>
+    );
+  }
   if (!home?.leads) return <Welcome />;
   if (home.foundationTier) return <FoundationHome person={home.person} />;
   return <SchoolHome person={home.person} isOn={home.isOn} />;
