@@ -164,6 +164,7 @@ func (h *Savings) registerAccounts(api huma.API) {
 		Tags: []string{"savings"}, Summary: "Balance and identity of one savings account",
 		Description: "Returns the account if it belongs to the unit in X-Unit-ID; an account of another unit is not found.",
 		Errors:      []int{nethttp.StatusBadRequest, nethttp.StatusUnauthorized, nethttp.StatusNotFound},
+		Metadata:    map[string]any{"permission": "finance.account.read"},
 	}, h.getAccount)
 }
 
