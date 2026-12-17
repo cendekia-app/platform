@@ -869,11 +869,11 @@ components:
         detected_at: { type: string, format: date-time }
     RequestDueSoonV1:
       type: object
-      required: [unitId, requestId, dueAt, overdue]
+      required: [unit_id, request_id, due_at, overdue]
       properties:
-        unitId: { type: string, format: uuid }
-        requestId: { type: string, format: uuid }
-        dueAt: { type: string, format: date-time }
+        unit_id: { type: string, format: uuid }
+        request_id: { type: string, format: uuid }
+        due_at: { type: string, format: date-time }
         overdue: { type: boolean }
 ```
 
