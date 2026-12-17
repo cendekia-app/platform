@@ -40,39 +40,66 @@ func NewAuthorizer(repo MembershipRepository, m *Memberships, ttl time.Duration,
 
 // Authorize implements authz.Authorizer.
 func (a *Authorizer) Authorize(ctx context.Context, permission string) error {
+	_, err := a.hold(ctx, permission)
+	return err
+}
+
+// holding is how the caller holds a permission: through every record of the
+// unit, or only through the relations of their own cells.
+type holding struct {
+	all       bool
+	relations []domain.Relation
+}
+
+// hold decides permission for the caller like Authorize and says how they
+// hold it, so Can and Filter can apply the relations of own cells.
+func (a *Authorizer) hold(ctx context.Context, permission string) (holding, error) {
 	if domain.Implicit(permission) {
-		return nil
+		return holding{all: true}, nil
 	}
 	if _, ok := domain.Pilot(permission); !ok {
-		return fmt.Errorf("%w: %s is not an active permission", authz.ErrForbidden, permission)
+		return holding{}, fmt.Errorf("%w: %s is not an active permission", authz.ErrForbidden, permission)
 	}
 	subject, ok := tenancy.SubjectFrom(ctx)
 	if !ok {
-		return fmt.Errorf("%w: no subject", authz.ErrForbidden)
+		return holding{}, fmt.Errorf("%w: no subject", authz.ErrForbidden)
 	}
 	if a.localDev && subject == tenancy.LocalSubject {
-		return nil
+		return holding{all: true}, nil
 	}
 	if domain.ConsoleOnly(permission) {
-		return fmt.Errorf("%w: %s needs console staff", authz.ErrForbidden, permission)
+		return holding{}, fmt.Errorf("%w: %s needs console staff", authz.ErrForbidden, permission)
 	}
 	scope, inUnit := tenancy.From(ctx)
 	acc, err := a.access(ctx, subject, scope.Unit, inUnit, domain.IsRead(permission))
 	if err != nil {
-		return err
+		return holding{}, err
 	}
 	if inUnit && (!acc.Member || (acc.ReadOnly && !domain.IsRead(permission))) {
-		return fmt.Errorf("%w: %s in this unit", authz.ErrForbidden, permission)
+		return holding{}, fmt.Errorf("%w: %s in this unit", authz.ErrForbidden, permission)
 	}
-	for _, r := range acc.Roles {
+	h, held := holdingOf(acc.Roles, permission)
+	if !held {
+		return holding{}, fmt.Errorf("%w: no role holds %s", authz.ErrForbidden, permission)
+	}
+	return h, nil
+}
+
+// holdingOf is how roles hold permission together; held is false when none
+// holds it.
+func holdingOf(roles []domain.Role, permission string) (h holding, held bool) {
+	for _, r := range roles {
 		switch domain.Holds(r, permission) {
-		case domain.CellAll, domain.CellOwn:
-			return nil
+		case domain.CellAll:
+			return holding{all: true}, true
+		case domain.CellOwn:
+			held = true
+			h.relations = append(h.relations, domain.RelationOf(r, permission))
 		case domain.CellNone, domain.CellSupportRead, domain.CellSupportWrite, domain.CellConsole:
 			// Support and console access come from grants (ST-04.7), not roles.
 		}
 	}
-	return fmt.Errorf("%w: no role holds %s", authz.ErrForbidden, permission)
+	return h, held
 }
 
 // access returns the subject's access in unit, or in any unit when inUnit is
