@@ -87,6 +87,7 @@ func Main(m *testing.M, out **Server) int {
 	// As in production: the migrations grant to the cendekia_app group role, and
 	// the api logs in as a member of it that owns nothing.
 	if _, err := s.admin.Exec(ctx, "CREATE ROLE "+GroupRole+" NOLOGIN; CREATE ROLE "+RelayRole+" NOLOGIN; CREATE ROLE "+ConsoleGroupRole+" NOLOGIN; "+
+		"CREATE ROLE cendekia_wallet NOLOGIN; "+
 		"CREATE ROLE "+AppRole+" LOGIN PASSWORD '"+appPassword+"' IN ROLE "+GroupRole+"; "+
 		"CREATE ROLE "+ConsoleRole+" LOGIN PASSWORD '"+consolePassword+"' IN ROLE "+ConsoleGroupRole+"; "+
 		"CREATE ROLE "+WorkerRole+" LOGIN PASSWORD '"+workerPassword+"' IN ROLE "+GroupRole+", "+RelayRole); err != nil {
