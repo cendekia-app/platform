@@ -14,6 +14,16 @@ import { titleCase } from "../model/title-case";
 
 const productTitle = "Cendekia";
 
+function documentTitleFor(
+  route: string,
+  access: string,
+  homeLabel: (() => string) | undefined,
+  homeReady: boolean,
+): string {
+  const label = access === "open" && homeReady ? tabLabel(route, homeLabel) : undefined;
+  return label ? `${titleCase(label)} | ${productTitle}` : productTitle;
+}
+
 /**
  * Renders the page only when the unit and the person may open it, and the status screen otherwise (spec 0031
  * FR-006). A catalogue page or a Beranda topic dashboard waits for the navigation, so it never shows for a frame before a refusal.
@@ -26,8 +36,7 @@ export function RouteGate({ children }: { children: ReactNode }) {
   const homeLabel = home[0]?.items.find((item) => item.route === "/")?.label;
   // Beranda can render its welcome before navigation. Its tab label still needs a resolved scope.
   const homeReady = route !== "/" || (context !== undefined && !loading && !failed);
-  const label = access === "open" && homeReady ? tabLabel(route, homeLabel) : undefined;
-  const title = label ? `${titleCase(label)} | ${productTitle}` : productTitle;
+  const title = documentTitleFor(route, access, homeLabel, homeReady);
   useEffect(() => {
     document.title = title;
     return () => {
