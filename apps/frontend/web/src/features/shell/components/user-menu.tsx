@@ -3,26 +3,66 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from "@cendekia/ui/component
 import { cn } from "@cendekia/ui/lib/utils";
 import { GearSixIcon, UserCircleIcon } from "@phosphor-icons/react";
 import { useNavigate } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
 
 import { useShell } from "../hooks/use-shell";
 import { roleLabel } from "../model/role-label";
+import { desktopSidebarQuery, focusMobileMenuOpener } from "../model/sidebar-presentation";
 import { EllipsisHorizontalMini, MoonMini, SunMini } from "./heroicons";
 import { PersonAvatar } from "./person-avatar";
+
+/** Close an open portaled desktop menu when the breakpoint hides its owner. */
+function useBreakpointDismissal(desktop?: boolean) {
+  const [open, setOpen] = useState(false);
+  const breakpointClose = useRef(false);
+
+  useEffect(() => {
+    if (!desktop || !open) return undefined;
+    const media = window.matchMedia?.(desktopSidebarQuery);
+    if (!media) return undefined;
+    const closeWhenNarrow = () => {
+      if (media.matches) return;
+      breakpointClose.current = true;
+      setOpen(false);
+    };
+    media.addEventListener("change", closeWhenNarrow);
+    closeWhenNarrow();
+    return () => media.removeEventListener("change", closeWhenNarrow);
+  }, [desktop, open]);
+
+  const restoreBreakpointFocus = (event: Event) => {
+    if (!breakpointClose.current) return;
+    breakpointClose.current = false;
+    const focusLost = document.activeElement === document.body;
+    // Allow Radix to restore the profile trigger only if it is visible and focus was lost.
+    if (focusLost && window.matchMedia?.(desktopSidebarQuery).matches) return;
+    event.preventDefault();
+    if (focusLost) focusMobileMenuOpener(document);
+  };
+
+  return { open, setOpen, restoreBreakpointFocus };
+}
 
 /**
  * The signed-in person at the bottom of the sidebar: avatar, name and the role they work in, with their account
  * settings and the theme switch in its menu. The menu is exactly as wide as the profile row; folded to the rail it opens
  * to the right. `onNavigate` lets the mobile sheet close when the menu opens a page.
  */
-export function UserMenu(props: { collapsed?: boolean; onNavigate?: () => void }) {
-  const { collapsed = false, onNavigate } = props;
+export function UserMenu(props: {
+  collapsed?: boolean;
+  desktop?: boolean;
+  onNavigate?: () => void;
+}) {
+  const { collapsed = false, desktop, onNavigate } = props;
   const { workspace, context, theme } = useShell();
   const navigate = useNavigate();
   const name = workspace?.person ?? m.shell_account();
   const role = roleLabel(context?.access.roles ?? []);
   const dark = theme.theme === "dark";
+  const { open, setOpen, restoreBreakpointFocus } = useBreakpointDismissal(desktop);
+
   return (
-    <Menu>
+    <Menu open={open} onOpenChange={setOpen}>
       <MenuTrigger asChild>
         <button
           type="button"
@@ -41,6 +81,7 @@ export function UserMenu(props: { collapsed?: boolean; onNavigate?: () => void }
         </button>
       </MenuTrigger>
       <MenuContent
+        onCloseAutoFocus={restoreBreakpointFocus}
         side={collapsed ? "right" : "top"}
         align={collapsed ? "end" : "start"}
         className={cn(
