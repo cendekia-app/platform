@@ -28,6 +28,7 @@
   "shell_account_settings": "إعدادات الحساب",
   "shell_theme_dark": "الوضع الداكن",
   "shell_theme_light": "الوضع الفاتح",
+  "home_loading": "جارٍ تحميل الصفحة الرئيسية",
   "shell_nav_loading": "جارٍ تحميل القائمة",
   "shell_nav_failed": "تعذّر تحميل القائمة. تحقّق من الاتصال ثم حاول مرة أخرى.",
   "shell_nav_retry": "حاول مرة أخرى",
@@ -93,5 +94,10 @@
   "shell_send": "إرسال",
   "shell_search_pick": "اختيار",
   "shell_search_open": "فتح",
-  "shell_student_count": "{count} طالب"
+  "shell_student_count": "{count} طالب",
+  "steps_done": "الخطوة {n} مكتملة",
+  "notice_explain": "توضيح",
+  "ai_suggestion_applied": "تم التطبيق",
+  "ai_suggestion_dismiss": "تجاهل",
+  "ai_suggestion_note": "اقتراح من الذكاء الاصطناعي، والقرار يبقى بيدك."
 }

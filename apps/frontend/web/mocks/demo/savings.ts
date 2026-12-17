@@ -34,7 +34,7 @@ export function accountsOf(data: DemoData, unitId: string) {
 const refuse = (reason: string) => new ApiError(422, "Setoran belum bisa dicatat", reason);
 
 /**
- * Records every line or none, in one unit. A repeated idempotency key returns the first deposit unchanged; a repeated
+ * Records every line or none, in one unit. A retry of the same body returns the first deposit unchanged; a repeated
  * account or an account outside the unit refuses the whole deposit, as the finance API does.
  */
 export function recordCollectiveDeposit(
@@ -44,17 +44,33 @@ export function recordCollectiveDeposit(
   idempotencyKey: string,
   newId: () => string,
 ): { data: DemoData; deposit: CollectiveDeposit } {
+  // Match RecordDeposit's SQL: order does not matter and a missing note is the empty note.
+  const note = request.note ?? "";
+  const amounts = new Map(request.lines.map(({ accountId, amount }) => [accountId, amount]));
+  if (amounts.size !== request.lines.length)
+    throw refuse("satu murid muncul dua kali dalam setoran");
   const earlier = data.deposits.find(
     (d) => d.unitId === unitId && d.idempotencyKey === idempotencyKey,
   );
-  if (earlier)
+  if (earlier) {
+    if (
+      earlier.note !== note ||
+      earlier.count !== amounts.size ||
+      request.lines.some(({ accountId, amount }) => earlier.amounts.get(accountId) !== amount)
+    ) {
+      throw new ApiError(
+        422,
+        "Setoran belum bisa dicatat",
+        "record deposit: kunci idempotensi sudah dipakai untuk setoran lain",
+        "about:blank",
+      );
+    }
     return { data, deposit: { id: earlier.id, total: earlier.total, count: earlier.count } };
+  }
 
-  const accountIds = request.lines.map((line) => line.accountId);
-  if (new Set(accountIds).size !== accountIds.length)
-    throw refuse("satu murid muncul dua kali dalam setoran");
   const inUnit = new Set(accountsOf(data, unitId).map((a) => a.id));
-  if (accountIds.some((id) => !inUnit.has(id))) throw refuse("rekening tabungan tidak ditemukan");
+  if (request.lines.some(({ accountId }) => !inUnit.has(accountId)))
+    throw refuse("rekening tabungan tidak ditemukan");
 
   const deposit = {
     id: newId(),
@@ -66,7 +82,7 @@ export function recordCollectiveDeposit(
     data: {
       ...data,
       ledger: appendToLedger(data.ledger, lines),
-      deposits: [...data.deposits, { ...deposit, unitId, idempotencyKey }],
+      deposits: [...data.deposits, { ...deposit, unitId, idempotencyKey, note, amounts }],
     },
     deposit,
   };

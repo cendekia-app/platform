@@ -289,7 +289,7 @@ export const systems: readonly System[] = [
   {
     key: "account",
     label: m.nav_cendekia_account,
-    short: m.nav_account,
+    short: m.nav_cendekia_account,
     icon: CubeIcon,
     zone: "admin",
   },
