@@ -48,7 +48,9 @@ export function SavingsPage({ canDeposit }: { canDeposit: boolean }) {
           </Block>
         )}
         <Block>
+          {/* Search and Rombel belong to this directory; reusable column/density preferences keep their storage key. */}
           <AccountsCard
+            key={unit ?? ""}
             accounts={accounts.data ?? []}
             unavailable={accounts.data === null}
             loading={accounts.isPending}
