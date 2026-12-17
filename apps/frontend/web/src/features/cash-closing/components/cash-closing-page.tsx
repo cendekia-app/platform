@@ -6,7 +6,7 @@ import { Progress } from "@cendekia/ui/components/progress";
 import { Textarea } from "@cendekia/ui/components/textarea";
 import { ReviewList, Wizard } from "@cendekia/ui/components/wizard";
 import { cn } from "@cendekia/ui/lib/utils";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { ExportMenu } from "~/components/data-transfer/export-menu";
@@ -69,15 +69,13 @@ function closingSteps() {
   ];
 }
 
-function CashClosingWorkspace({
-  snapshot,
-  canCount,
-  canLock,
-}: {
+interface WorkspaceProps {
   snapshot: CashClosingSnapshot;
   canCount: boolean;
   canLock: boolean;
-}) {
+}
+
+function CashClosingWorkspace({ snapshot, canCount, canLock }: WorkspaceProps) {
   const [step, setStep] = useState(0);
   const [counts, setCounts] = useState(() => initialCounts(snapshot.denominations));
   const [countSaved, setCountSaved] = useState(snapshot.locked);
@@ -106,25 +104,26 @@ function CashClosingWorkspace({
     });
   }
 
-  const exportAction = (
-    <ExportMenu
-      subject={m.closing_report_subject()}
-      label={m.closing_report_label()}
-      kind="document"
-      table={() => buildClosingExportTable(snapshot, counts, note, locked)}
-    />
+  const exportAction = useMemo(
+    () => (
+      <ExportMenu
+        subject={m.closing_report_subject()}
+        label={m.closing_report_label()}
+        kind="document"
+        table={() => buildClosingExportTable(snapshot, counts, note, locked)}
+      />
+    ),
+    [snapshot, counts, note, locked],
   );
+  const statusChip = locked
+    ? m.closing_locked_chip()
+    : m.closing_deadline_chip({ time: snapshot.deadlineTime });
 
   return (
     <Page>
       <PageHeader
         title={m.nav_day_close()}
-        meta={[
-          snapshot.businessDateLabel,
-          locked
-            ? m.closing_locked_chip()
-            : m.closing_deadline_chip({ time: snapshot.deadlineTime }),
-        ]}
+        meta={[snapshot.businessDateLabel, statusChip]}
         actions={exportAction}
       />
 
