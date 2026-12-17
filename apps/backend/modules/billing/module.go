@@ -5,18 +5,28 @@
 package billing
 
 import (
+	"embed"
+
 	"github.com/danielgtaylor/huma/v2"
+	"go.uber.org/fx"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/modules/billing/internal/adapters/http"
+	"github.com/cendekia-app/platform/apps/backend/modules/billing/internal/adapters/postgres"
+	"github.com/cendekia-app/platform/apps/backend/modules/billing/internal/application"
 )
 
 // Name is the module's name: its schema, URL segment and fx module name.
 const Name = "billing"
 
-// Module is the billing module. Its operations are contract stubs until
-// ST-75.2 onwards land.
-var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: []string{"access", "org"}},
+//go:embed migrations/*.sql
+var migrations embed.FS
+
+// Module provides credit operations to other modules. HTTP routes remain contract stubs.
+var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: []string{"access", "org", "audit"}},
+	app.ProvideMigrations(Name, migrations),
+	fx.Provide(fx.Private, fx.Annotate(postgres.NewEntries, fx.As(new(application.Entries)))),
+	fx.Provide(fx.Annotate(application.NewCredits, fx.As(new(Credits)))),
 	app.ProvideRoutes(func() app.Routes {
 		return app.Routes{
 			Module: Name, Title: "Cendekia Billing API",
