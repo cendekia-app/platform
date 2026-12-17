@@ -83,7 +83,7 @@ jobs:
                 *) echo 'Unexpected change selector output.' >&2; exit 1 ;;
               esac
               printf 'export CI_CHECK_%s=%q\n' "${key^^}" "$value" >> "$BASH_ENV"
-            done <<< "$flags"
+            done < <(printf '%s\n' "$flags")
       - run:
           name: Install pinned toolchain
           command: |
