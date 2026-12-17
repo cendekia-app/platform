@@ -151,7 +151,7 @@ function MetaChip({
   onClick?: () => void;
 }) {
   const cls = cn(
-    "inline-flex h-6 items-center gap-1.5 rounded-full px-2 text-xs [&_svg]:size-3.5 [&_svg]:shrink-0",
+    "inline-flex min-h-6 max-w-full min-w-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-xs [&_svg]:size-3.5 [&_svg]:shrink-0",
     warn ? "bg-warning-soft text-warning-ink" : "bg-card text-muted-foreground ring-hairline",
     onClick && "transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
     onClick && !warn && "hover:text-foreground",
@@ -159,7 +159,10 @@ function MetaChip({
   const body = (
     <>
       {icon && (
-        <span aria-hidden className={warn ? "text-warning" : "text-faint-foreground"}>
+        <span
+          aria-hidden
+          className={cn("shrink-0", warn ? "text-warning" : "text-faint-foreground")}
+        >
           {icon}
         </span>
       )}
@@ -170,7 +173,7 @@ function MetaChip({
           {value}
         </span>
       )}
-      <span>{label}</span>
+      <span className="min-w-0 wrap-anywhere">{label}</span>
     </>
   );
   return onClick ? (
