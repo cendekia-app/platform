@@ -46,7 +46,7 @@ function Facts({ facts }: { facts: Fact[] }) {
           )}
         >
           <span className="truncate text-xs text-muted-foreground">{f.label}</span>
-          <span className="tabular truncate font-semibold">
+          <span className="truncate font-semibold tabular">
             {"money" in f ? <Money value={f.money} compact /> : f.value}
           </span>
         </span>
@@ -72,11 +72,11 @@ function Footer({ note, linked }: { note: string | undefined; linked: boolean })
 function Figure({ value, money, of }: Pick<StatCardProps, "value" | "money" | "of">) {
   return (
     <span className="flex min-w-0 items-baseline gap-1.5">
-      <span className="tabular truncate text-lg leading-none font-semibold tracking-tight @3xs:text-3xl">
+      <span className="truncate text-lg leading-none font-semibold tracking-tight tabular @3xs:text-3xl">
         {money === undefined ? value : <Money value={money} size="lg" compact />}
       </span>
       {of && (
-        <span className="tabular truncate text-xs text-faint-foreground @3xs:text-sm">{of}</span>
+        <span className="truncate text-xs text-faint-foreground tabular @3xs:text-sm">{of}</span>
       )}
     </span>
   );
