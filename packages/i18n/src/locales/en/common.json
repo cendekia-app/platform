@@ -29,6 +29,7 @@
   "shell_account_settings": "Account settings",
   "shell_theme_dark": "Dark mode",
   "shell_theme_light": "Light mode",
+  "home_loading": "Loading Home",
   "shell_nav_loading": "Loading the menu",
   "shell_nav_failed": "The menu could not load. Check your connection, then try again.",
   "shell_nav_retry": "Try again",
@@ -177,5 +178,10 @@
   "period_semester": "This semester",
   "period_title": "Period",
   "period_today": "Today",
-  "period_year": "School year"
+  "period_year": "School year",
+  "steps_done": "Step {n} done",
+  "notice_explain": "Explanation",
+  "ai_suggestion_applied": "Applied",
+  "ai_suggestion_dismiss": "Dismiss",
+  "ai_suggestion_note": "An AI suggestion; the decision stays with you."
 }
