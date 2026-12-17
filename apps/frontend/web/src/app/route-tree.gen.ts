@@ -15,6 +15,7 @@ import { Route as ApprovalsRouteImport } from "./routes/approvals";
 import { Route as FinanceSavingsRouteImport } from "./routes/finance/savings";
 import { Route as InstitutionUnitsRouteImport } from "./routes/institution/units";
 import { Route as SavingsHandoversRouteImport } from "./routes/savings/handovers";
+import { Route as SavingsWithdrawalsRouteImport } from "./routes/savings/withdrawals";
 
 const IndexRoute = IndexRouteImport.update({
   id: "/",
@@ -46,6 +47,11 @@ const SavingsHandoversRoute = SavingsHandoversRouteImport.update({
   path: "/savings/handovers",
   getParentRoute: () => rootRouteImport,
 } as any);
+const SavingsWithdrawalsRoute = SavingsWithdrawalsRouteImport.update({
+  id: "/savings/withdrawals",
+  path: "/savings/withdrawals",
+  getParentRoute: () => rootRouteImport,
+} as any);
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
@@ -54,6 +60,7 @@ export interface FileRoutesByFullPath {
   "/finance/savings": typeof FinanceSavingsRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
   "/savings/handovers": typeof SavingsHandoversRoute;
+  "/savings/withdrawals": typeof SavingsWithdrawalsRoute;
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
@@ -62,6 +69,7 @@ export interface FileRoutesByTo {
   "/finance/savings": typeof FinanceSavingsRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
   "/savings/handovers": typeof SavingsHandoversRoute;
+  "/savings/withdrawals": typeof SavingsWithdrawalsRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
@@ -71,6 +79,7 @@ export interface FileRoutesById {
   "/finance/savings": typeof FinanceSavingsRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
   "/savings/handovers": typeof SavingsHandoversRoute;
+  "/savings/withdrawals": typeof SavingsWithdrawalsRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
@@ -80,7 +89,8 @@ export interface FileRouteTypes {
     | "/approvals"
     | "/finance/savings"
     | "/institution/units"
-    | "/savings/handovers";
+    | "/savings/handovers"
+    | "/savings/withdrawals";
   fileRoutesByTo: FileRoutesByTo;
   to:
     | "/"
@@ -88,7 +98,8 @@ export interface FileRouteTypes {
     | "/approvals"
     | "/finance/savings"
     | "/institution/units"
-    | "/savings/handovers";
+    | "/savings/handovers"
+    | "/savings/withdrawals";
   id:
     | "__root__"
     | "/"
@@ -96,7 +107,8 @@ export interface FileRouteTypes {
     | "/approvals"
     | "/finance/savings"
     | "/institution/units"
-    | "/savings/handovers";
+    | "/savings/handovers"
+    | "/savings/withdrawals";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
@@ -106,6 +118,7 @@ export interface RootRouteChildren {
   FinanceSavingsRoute: typeof FinanceSavingsRoute;
   InstitutionUnitsRoute: typeof InstitutionUnitsRoute;
   SavingsHandoversRoute: typeof SavingsHandoversRoute;
+  SavingsWithdrawalsRoute: typeof SavingsWithdrawalsRoute;
 }
 
 declare module "@tanstack/react-router" {
@@ -152,6 +165,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof SavingsHandoversRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/savings/withdrawals": {
+      id: "/savings/withdrawals";
+      path: "/savings/withdrawals";
+      fullPath: "/savings/withdrawals";
+      preLoaderRoute: typeof SavingsWithdrawalsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
   }
 }
 
@@ -162,6 +182,7 @@ const rootRouteChildren: RootRouteChildren = {
   FinanceSavingsRoute: FinanceSavingsRoute,
   InstitutionUnitsRoute: InstitutionUnitsRoute,
   SavingsHandoversRoute: SavingsHandoversRoute,
+  SavingsWithdrawalsRoute: SavingsWithdrawalsRoute,
 };
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
