@@ -55,6 +55,7 @@ export function SavingsPage({ canDeposit }: { canDeposit: boolean }) {
             unavailable={accounts.data === null}
             loading={accounts.isPending}
             error={accounts.isError}
+            exportAvailable={accounts.isSuccess && accounts.fetchStatus === "idle"}
             onRetry={() => void accounts.refetch()}
           />
         </Block>

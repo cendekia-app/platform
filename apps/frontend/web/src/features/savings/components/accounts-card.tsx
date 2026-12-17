@@ -17,6 +17,7 @@ export function AccountsCard({
   unavailable,
   loading,
   error,
+  exportAvailable,
   onRetry,
 }: {
   accounts: SavingsAccountOption[];
@@ -24,6 +25,8 @@ export function AccountsCard({
   unavailable: boolean;
   loading: boolean;
   error: boolean;
+  /** Export only a successful list, not cached rows during a refresh or after a failure. */
+  exportAvailable: boolean;
   onRetry: () => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -92,11 +95,13 @@ export function AccountsCard({
         actions={
           <>
             <GridViewMenu grid={grid} />
-            <ExportMenu
-              subject={m.savings_accounts_subject()}
-              filtered={grid.filtered}
-              table={table}
-            />
+            {exportAvailable && grid.view.length > 0 && (
+              <ExportMenu
+                subject={m.savings_accounts_subject()}
+                filtered={grid.filtered}
+                table={table}
+              />
+            )}
           </>
         }
       />
