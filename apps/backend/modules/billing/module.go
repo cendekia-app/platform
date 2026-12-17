@@ -27,7 +27,7 @@ const Name = "billing"
 var migrations embed.FS
 
 // Module provides credit and plan contracts to other modules and serves
-// billing's console and top-up operations alongside remaining read stubs.
+// all billing tenant and console operations (spec 0032).
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: []string{"access", "org", "audit"}},
 	app.ProvideMigrations(Name, migrations),
 	app.ProvideOutbox(Name),
@@ -37,10 +37,12 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: [
 		fx.Annotate(postgres.NewPlans, fx.ParamTags("", `optional:"true"`), fx.As(new(application.PlanRepository))),
 		fx.Annotate(postgres.NewTariffs, fx.ParamTags("", `optional:"true"`), fx.As(new(application.TariffRepository))),
 		fx.Annotate(postgres.NewTopUps, fx.ParamTags("", `optional:"true"`), fx.As(new(application.TopUpRepository))),
+		fx.Annotate(postgres.NewCreditReads, fx.As(new(application.CreditReadRepository))),
 		fx.Annotate(newFoundationLookup, fx.ParamTags(`optional:"true"`), fx.As(new(application.FoundationLookup))),
 		fx.Annotate(application.NewPlans, fx.ParamTags("", `optional:"true"`, "")),
 		application.NewTariffs,
 		fx.Annotate(application.NewTopUps, fx.ParamTags("", `optional:"true"`, "")),
+		application.NewCreditReads,
 		http.NewConsole,
 	),
 	fx.Provide(

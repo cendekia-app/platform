@@ -19,21 +19,21 @@ import (
 
 const problemPrefix = "https://cendekia.app/problems/"
 
-// Console serves billing's live HTTP operations alongside the remaining contract stubs.
+// Console serves billing's tenant and console HTTP operations.
 type Console struct {
 	plans   *application.Plans
 	tariffs *application.Tariffs
 	topUps  *application.TopUps
+	reads   *application.CreditReads
 }
 
-func NewConsole(plans *application.Plans, tariffs *application.Tariffs, topUps *application.TopUps) *Console {
-	return &Console{plans: plans, tariffs: tariffs, topUps: topUps}
+func NewConsole(plans *application.Plans, tariffs *application.Tariffs, topUps *application.TopUps, reads *application.CreditReads) *Console {
+	return &Console{plans: plans, tariffs: tariffs, topUps: topUps, reads: reads}
 }
 
-// RegisterContracts registers billing's live operations alongside the remaining
-// contract stubs so the OpenAPI document stays identical.
+// RegisterContracts registers all billing tenant and console operations.
 func (h *Console) RegisterContracts(c app.Contracts) {
-	registerTenantStubs(c)
+	h.registerTenantReads(c)
 	h.registerTenantTopUps(c)
 	h.registerPlansAndTariffs(c)
 	h.registerConsoleTopUps(c)

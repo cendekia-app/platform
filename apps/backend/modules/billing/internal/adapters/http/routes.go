@@ -1,12 +1,10 @@
-// Package http is billing's HTTP adapter. The operations are contract stubs
-// until their stories land (spec 0032 ST-75.2 onwards); each returns 501
-// behind its permission.
+// Package http is billing's HTTP adapter serving all tenant and console
+// operations of spec 0032.
 package http
 
 import (
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
@@ -132,34 +130,4 @@ type updateAlertInput struct {
 	FoundationPath
 	VersionHeaders
 	Body UpdateCreditAlert
-}
-
-// registerTenantStubs describes the tenant billing operations of spec 0032
-// until their stories land.
-func registerTenantStubs(c app.Contracts) {
-	app.Stub[lookupPlanInput, result[Plan]](c, "unit", "billing.plan.read", huma.Operation{
-		OperationID: "lookupPlan", Method: "GET", Path: "/plans/lookup",
-		Summary: "Look up plan by code", Description: "The plan an agreement names. Problems: plan-not-found.",
-	})
-	app.Stub[PlanPath, result[Plan]](c, "unit", "billing.plan.read", huma.Operation{
-		OperationID: "getPlan", Method: "GET", Path: "/plans/{planId}",
-		Summary: "Get plan", Description: "Problems: plan-not-found.",
-	})
-	app.Stub[struct{}, result[CreditBalance]](c, "unit", "billing.credit.read", huma.Operation{
-		OperationID: "getCreditBalance", Method: "GET", Path: "/credits/balance",
-		Summary: "Get credit balance", Description: "The foundation's balance; zero before its first top-up.",
-	})
-	app.Stub[EntryFilter, result[CreditEntryPage]](c, "unit", "billing.credit.read", huma.Operation{
-		OperationID: "listCreditEntries", Method: "GET", Path: "/credits/entries",
-		Summary: "List credit entries", Description: "Newest first, then ID. Funding entries and the spending " +
-			"entries of units the caller may read.",
-	})
-	app.Stub[usageInput, result[CreditUsage]](c, "unit", "billing.credit.read", huma.Operation{
-		OperationID: "getCreditUsage", Method: "GET", Path: "/credits/usage",
-		Summary: "Get monthly credit usage", Description: "Per service, in total and per readable unit. Problems: invalid-month.",
-	})
-	app.Stub[struct{}, result[ServiceTariffList]](c, "unit", "billing.credit.read", huma.Operation{
-		OperationID: "listCreditTariffs", Method: "GET", Path: "/credits/tariffs",
-		Summary: "List current tariffs", Description: "Each service with its tariff today and the next one.",
-	})
 }

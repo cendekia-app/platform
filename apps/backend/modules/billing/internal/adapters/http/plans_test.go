@@ -95,6 +95,10 @@ func (r *stubTariffRepo) ListTariffs(_ context.Context, _ domain.Feature, cursor
 	return domain.CreditTariffPage{Items: out}, nil
 }
 
+func (r *stubTariffRepo) ListCurrentAndNext(_ context.Context, _ value.Date) ([]domain.ServiceTariff, error) {
+	return domain.AssembleServiceTariffs(nil, nil), nil
+}
+
 func (r *stubTariffRepo) CreateTariff(_ context.Context, tariff domain.CreditTariff, _ string, _ time.Time, _ domain.AuditRecord) (domain.CreditTariff, error) {
 	key := string(tariff.Feature) + "|" + tariff.EffectiveFrom.String()
 	if _, ok := r.items[key]; ok {
@@ -116,7 +120,7 @@ func newConsoleTestMux(t *testing.T, plans *application.Plans, tariffs *applicat
 	cfg := huma.DefaultConfig("billing-test", "0.1.0")
 	cfg.OpenAPIPath, cfg.DocsPath, cfg.SchemasPath = "", "", ""
 	api := humago.New(mux, cfg)
-	h := NewConsole(plans, tariffs, nil)
+	h := NewConsole(plans, tariffs, nil, nil)
 	h.RegisterContracts(app.Contracts{
 		Global: api,
 		Unit:   api,

@@ -68,7 +68,12 @@ func (p *Plans) List(ctx context.Context, cursor string, limit int) (domain.Plan
 	return p.repo.ListPlans(ctx, cursor, clampLimit(limit))
 }
 
-// ByCode returns the plan matching code, or domain.ErrPlanNotFound (FR-005).
+// ByID returns the plan matching id, or domain.ErrPlanNotFound (FR-025).
+func (p *Plans) ByID(ctx context.Context, id value.ID) (domain.Plan, error) {
+	return p.repo.GetPlanByID(ctx, id)
+}
+
+// ByCode returns the plan matching code, or domain.ErrPlanNotFound (FR-005, FR-025).
 func (p *Plans) ByCode(ctx context.Context, code string) (domain.Plan, error) {
 	if code == "" {
 		return domain.Plan{}, domain.ErrPlanNotFound
