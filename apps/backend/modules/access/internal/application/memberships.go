@@ -7,17 +7,31 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/access/internal/domain"
 )
 
-// MembershipRepository reads whether a subject belongs to a unit.
+// Access is what a subject holds in one unit: whether it is a member there,
+// whether that membership is read-only (BR-003) and its roles.
+type Access struct {
+	Member, ReadOnly bool
+	Roles            []domain.Role
+}
+
+// MembershipRepository reads memberships and their roles.
 type MembershipRepository interface {
-	Membership(ctx context.Context, subject string, unit value.ID) (member, readOnly bool, err error)
+	// Membership reads the subject's access in one unit.
+	Membership(ctx context.Context, subject string, unit value.ID) (Access, error)
+	// Roles reads the roles the subject holds in any unit.
+	Roles(ctx context.Context, subject string) ([]domain.Role, error)
 }
 
 // Memberships decides request scopes from memberships. It implements
 // tenancy.Resolver.
 type Memberships struct {
 	repo MembershipRepository
+	// seen, when set, keeps every answer read so the authorizer that shares
+	// it needs no second query for the same request.
+	seen *accessCache
 	// localDev lets tenancy.LocalSubject write to every unit. Only true with
 	// APP_ENV=local, the one place sign-in may be off.
 	localDev bool
@@ -33,12 +47,15 @@ func (m *Memberships) Resolve(ctx context.Context, subject string, unit value.ID
 	if m.localDev && subject == tenancy.LocalSubject {
 		return tenancy.Scope{Subject: subject, Unit: unit, Write: true}, nil
 	}
-	member, readOnly, err := m.repo.Membership(ctx, subject, unit)
+	a, err := m.repo.Membership(ctx, subject, unit)
 	if err != nil {
 		return tenancy.Scope{}, err
 	}
-	if !member {
+	if m.seen != nil {
+		m.seen.put(subject, unit, a)
+	}
+	if !a.Member {
 		return tenancy.Scope{}, tenancy.ErrForbidden
 	}
-	return tenancy.Scope{Subject: subject, Unit: unit, Write: !readOnly}, nil
+	return tenancy.Scope{Subject: subject, Unit: unit, Write: !a.ReadOnly}, nil
 }
