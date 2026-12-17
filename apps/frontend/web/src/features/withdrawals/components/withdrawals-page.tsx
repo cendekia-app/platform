@@ -3,7 +3,7 @@ import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
 import { PlusIcon } from "@heroicons/react/20/solid";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { Block, Page, PageHeader } from "~/components/page/page";
@@ -90,21 +90,22 @@ export function WithdrawalsDesk({
     });
   };
 
-  const recordButton = canCreate ? (
-    <Button variant="primary" onClick={() => setFormOpen(true)}>
-      <PlusIcon />
-      {m.withdrawal_record()}
-    </Button>
-  ) : undefined;
+  const recordButton = useMemo(
+    () =>
+      canCreate ? (
+        <Button variant="primary" onClick={() => setFormOpen(true)}>
+          <PlusIcon />
+          {m.withdrawal_record()}
+        </Button>
+      ) : undefined,
+    [canCreate],
+  );
 
   return (
     <Page className="wrap-anywhere">
       <PageHeader
         title={m.nav_withdrawals()}
-        meta={[
-          m.withdrawal_limit_meta({ amount: formatRupiah(repository.maxPerTransaction) }),
-          m.withdrawal_demo(),
-        ]}
+        meta={[m.withdrawal_limit_meta({ amount: formatRupiah(repository.maxPerTransaction) })]}
         actions={recordButton}
       />
       <DeskBoard

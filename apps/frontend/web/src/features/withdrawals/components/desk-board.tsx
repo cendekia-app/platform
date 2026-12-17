@@ -4,10 +4,9 @@ import { ApprovalBlock } from "@cendekia/ui/components/approval-block";
 import { Avatar } from "@cendekia/ui/components/avatar";
 import { Badge, type BadgeTone } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
-import { Card } from "@cendekia/ui/components/card";
+import { Card, CardHeader } from "@cendekia/ui/components/card";
 import { DetailHeader, FactGrid } from "@cendekia/ui/components/detail-header";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
-import { Segmented } from "@cendekia/ui/components/segmented";
 import {
   Sheet,
   SheetBody,
@@ -19,9 +18,11 @@ import {
 import { Tag } from "@cendekia/ui/components/tag";
 import { Toolbar } from "@cendekia/ui/components/toolbar";
 import { CheckIcon, PrinterIcon, ShieldCheckIcon, XMarkIcon } from "@heroicons/react/20/solid";
+import { BanknotesIcon } from "@heroicons/react/24/outline";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
+import { Money } from "~/components/dashboard/money";
 import { Block } from "~/components/page/page";
 
 import {
@@ -56,7 +57,7 @@ function statusMeta(status: WithdrawalStatus): { label: string; tone: BadgeTone 
       return { label: m.withdrawal_status_declined(), tone: "danger" };
     case "expired":
       return { label: m.withdrawal_status_expired(), tone: "neutral" };
-    case "cancelled":
+    default:
       return { label: m.withdrawal_status_cancelled(), tone: "neutral" };
   }
 }
@@ -108,23 +109,33 @@ export function DeskBoard({
   }, [rows, filter, query]);
 
   const selected = rows.find((row) => row.id === openId);
-  const filterOptions = [
-    {
-      value: "pending" as const,
-      label: m.withdrawal_filter_pending(),
-      count: rows.filter((row) => inFilter(row, "pending")).length,
-    },
-    {
-      value: "approved" as const,
-      label: m.withdrawal_filter_approved(),
-      count: rows.filter((row) => inFilter(row, "approved")).length,
-    },
-    {
-      value: "closed" as const,
-      label: m.withdrawal_filter_closed(),
-      count: rows.filter((row) => inFilter(row, "closed")).length,
-    },
-  ];
+  const headerIcon = useMemo(() => <BanknotesIcon aria-hidden />, []);
+
+  const statusTabs = useMemo(
+    () => ({
+      value: filter,
+      onChange: setFilter,
+      label: m.withdrawal_filter_label(),
+      options: [
+        {
+          value: "pending" as const,
+          label: m.withdrawal_filter_pending(),
+          count: rows.filter((row) => inFilter(row, "pending")).length,
+        },
+        {
+          value: "approved" as const,
+          label: m.withdrawal_filter_approved(),
+          count: rows.filter((row) => inFilter(row, "approved")).length,
+        },
+        {
+          value: "closed" as const,
+          label: m.withdrawal_filter_closed(),
+          count: rows.filter((row) => inFilter(row, "closed")).length,
+        },
+      ],
+    }),
+    [filter, rows],
+  );
 
   const handleCancel = (request: WithdrawalRequest) => {
     onCancel(request.id);
@@ -136,25 +147,16 @@ export function DeskBoard({
     });
   };
 
-  const filterControl = (
-    <Segmented
-      className="flex-wrap pointer-coarse:[&_button]:h-11"
-      label={m.withdrawal_filter_label()}
-      value={filter}
-      onChange={setFilter}
-      options={filterOptions}
-    />
-  );
-
   return (
     <Block>
       <Card>
+        <CardHeader icon={headerIcon} title={m.nav_withdrawals()} />
         <Toolbar
           inset
           search={query}
           onSearch={setQuery}
           placeholder={m.withdrawal_search_placeholder()}
-          filters={filterControl}
+          status={statusTabs}
         />
         <WithdrawalList rows={shown} filter={filter} onSelect={setOpenId} />
       </Card>
@@ -212,10 +214,10 @@ function WithdrawalList({
     );
   }
   return (
-    <div className="border-t">
+    <div className="overflow-x-auto pb-2">
       <div
         aria-hidden
-        className="hidden items-center gap-3 border-b bg-subtle px-4 py-2 text-xs font-medium text-muted-foreground @3xl:grid @3xl:grid-cols-[minmax(0,2fr)_8rem_8.5rem_4.5rem_7.5rem_10rem]"
+        className="mx-3 hidden items-center gap-3 rounded-lg bg-muted/60 px-3 py-2 text-xs font-medium text-muted-foreground @3xl:grid @3xl:grid-cols-[minmax(0,2fr)_8rem_8.5rem_4.5rem_8rem_10.5rem]"
       >
         <span>{m.withdrawal_col_student()}</span>
         <span>{m.withdrawal_col_source()}</span>
@@ -231,15 +233,15 @@ function WithdrawalList({
               type="button"
               data-focus-key={`desk-${row.id}`}
               onClick={() => onSelect(row.id)}
-              className="grid w-full grid-cols-1 gap-2 px-4 py-3 text-left transition-colors outline-none hover:bg-subtle focus-visible:shadow-focus @3xl:grid-cols-[minmax(0,2fr)_8rem_8.5rem_4.5rem_7.5rem_10rem] @3xl:items-center @3xl:gap-3"
+              className="grid w-full grid-cols-1 gap-2 px-5 py-3.5 text-left transition-colors outline-none hover:bg-subtle focus-visible:shadow-focus @3xl:grid-cols-[minmax(0,2fr)_8rem_8.5rem_4.5rem_8rem_10.5rem] @3xl:items-center @3xl:gap-3"
             >
               <span className="flex min-w-0 items-center gap-3">
                 <Avatar name={row.student} size="md" aria-hidden />
                 <span className="min-w-0">
                   <span className="block truncate font-medium text-foreground">{row.student}</span>
-                  <span className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                  <span className="mt-0.5 flex flex-wrap items-center gap-1">
                     <Tag>{row.classCode}</Tag>
-                    <span className="text-xs text-muted-foreground tabular">{row.id}</span>
+                    <Tag>{row.id}</Tag>
                   </span>
                 </span>
               </span>
@@ -247,7 +249,7 @@ function WithdrawalList({
               <span className="truncate text-sm text-muted-foreground">{row.requester}</span>
               <span className="text-sm text-muted-foreground tabular">{row.at}</span>
               <span className="text-sm font-semibold text-foreground tabular @3xl:text-right">
-                {formatRupiah(row.amount)}
+                <Money value={row.amount} />
               </span>
               <span>
                 <DeskBadge status={row.status} />
@@ -295,6 +297,22 @@ function WithdrawalDetailSheet({
         ? ("rejected" as const)
         : ("waiting" as const);
 
+  const visual = useMemo(
+    () => <Avatar name={request.student} size="lg" aria-hidden />,
+    [request.student],
+  );
+  const statusNode = useMemo(() => <DeskBadge status={request.status} />, [request.status]);
+  const figureNode = useMemo(() => <Money value={request.amount} size="lg" />, [request.amount]);
+  const factTags = useMemo(
+    () => (
+      <>
+        <Tag>{m.withdrawal_class_tag({ classCode: request.classCode })}</Tag>
+        <Tag>{request.id}</Tag>
+      </>
+    ),
+    [request.classCode, request.id],
+  );
+
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
       <SheetContent width="lg">
@@ -304,17 +322,12 @@ function WithdrawalDetailSheet({
         <SheetBody>
           <div className="@container flex flex-col gap-5">
             <DetailHeader
-              visual={<Avatar name={request.student} size="lg" aria-hidden />}
+              visual={visual}
               title={request.student}
-              status={<DeskBadge status={request.status} />}
-              facts={
-                <>
-                  <Tag>{m.withdrawal_class_tag({ classCode: request.classCode })}</Tag>
-                  <Tag>{request.id}</Tag>
-                </>
-              }
+              status={statusNode}
+              facts={factTags}
               figureLabel={m.withdrawal_col_amount()}
-              figure={formatRupiah(request.amount)}
+              figure={figureNode}
             />
             <FactGrid items={facts} />
             <section>
@@ -342,40 +355,62 @@ function WithdrawalDetailSheet({
             )}
           </div>
         </SheetBody>
-        {request.status === "pending" && (
-          <SheetFooter>
-            {canCancel && (
-              <Button variant="danger" onClick={onCancel}>
-                <XMarkIcon />
-                {m.withdrawal_cancel()}
-              </Button>
-            )}
-            <Button
-              variant="primary"
-              className="sm:ml-auto"
-              disabled={!canRunPin}
-              onClick={onOpenPin}
-            >
-              <ShieldCheckIcon />
-              {m.withdrawal_pin_action()}
-            </Button>
-          </SheetFooter>
-        )}
-        {request.status === "approved" && (
-          <SheetFooter>
-            <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
-              <CheckIcon className="size-4 text-success" aria-hidden />
-              {m.withdrawal_balance_updated()}
-            </span>
-            <Button className="sm:ml-auto" onClick={() => window.print()}>
-              <PrinterIcon />
-              {m.withdrawal_print_receipt()}
-            </Button>
-          </SheetFooter>
-        )}
+        <WithdrawalSheetFooter
+          status={request.status}
+          canCancel={canCancel}
+          canRunPin={canRunPin}
+          onCancel={onCancel}
+          onOpenPin={onOpenPin}
+        />
       </SheetContent>
     </Sheet>
   );
+}
+
+function WithdrawalSheetFooter({
+  status,
+  canCancel,
+  canRunPin,
+  onCancel,
+  onOpenPin,
+}: {
+  status: WithdrawalStatus;
+  canCancel: boolean;
+  canRunPin: boolean;
+  onCancel: () => void;
+  onOpenPin: () => void;
+}) {
+  if (status === "pending") {
+    return (
+      <SheetFooter>
+        {canCancel && (
+          <Button variant="danger" onClick={onCancel}>
+            <XMarkIcon />
+            {m.withdrawal_cancel()}
+          </Button>
+        )}
+        <Button variant="primary" className="sm:ml-auto" disabled={!canRunPin} onClick={onOpenPin}>
+          <ShieldCheckIcon />
+          {m.withdrawal_pin_action()}
+        </Button>
+      </SheetFooter>
+    );
+  }
+  if (status === "approved") {
+    return (
+      <SheetFooter>
+        <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+          <CheckIcon className="size-4 text-success" aria-hidden />
+          {m.withdrawal_balance_updated()}
+        </span>
+        <Button className="sm:ml-auto" onClick={() => window.print()}>
+          <PrinterIcon />
+          {m.withdrawal_print_receipt()}
+        </Button>
+      </SheetFooter>
+    );
+  }
+  return null;
 }
 
 function ReceiptPreview({ request, remaining }: { request: WithdrawalRequest; remaining: number }) {

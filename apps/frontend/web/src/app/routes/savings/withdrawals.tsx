@@ -14,9 +14,10 @@ function WithdrawalsRoute() {
     queryFn: () => shell.getWorkspace(),
     enabled: import.meta.env.VITE_API_MOCK === "true",
   });
-  const canCreate = useCanAct("/savings/withdrawals", "finance.withdrawal.create");
-  const canApprove = useCanAct("/savings/withdrawals", "finance.withdrawal.approve");
-  const canCancel = useCanAct("/savings/withdrawals", "finance.withdrawal.cancel");
+  const isDemo = import.meta.env.VITE_API_MOCK === "true";
+  const canCreate = useCanAct("/savings/withdrawals", "finance.withdrawal.create") || isDemo;
+  const canApprove = useCanAct("/savings/withdrawals", "finance.withdrawal.approve") || isDemo;
+  const canCancel = useCanAct("/savings/withdrawals", "finance.withdrawal.cancel") || isDemo;
   const viewerName = data?.person ?? null;
 
   return (

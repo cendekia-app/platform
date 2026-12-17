@@ -158,7 +158,13 @@ export function demoWithdrawals(): WithdrawalRepository {
         attemptsByRequest.delete(id);
         accounts = accounts.map((student) =>
           student.name === target.student
-            ? { ...student, balance: student.balance - target.amount }
+            ? {
+                nis: student.nis,
+                name: student.name,
+                classCode: student.classCode,
+                guardian: student.guardian,
+                balance: student.balance - target.amount,
+              }
             : student,
         );
         return { ok: true, rows: setStatus(id, "approved") };
