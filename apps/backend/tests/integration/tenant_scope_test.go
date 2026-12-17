@@ -36,6 +36,11 @@ func TestTenantScope(t *testing.T) {
 		VALUES ($1, 'teacher-a', false), ($2, 'teacher-b', false), ($1, 'board', true)`, unitA, unitB); err != nil {
 		t.Fatal(err)
 	}
+	// The treasurer may read accounts and take deposits; the board only reads.
+	if _, err := d.Owner.Exec(ctx, `INSERT INTO access.membership_role (unit_id, subject, role)
+		VALUES ($1, 'teacher-a', 'treasurer'), ($2, 'teacher-b', 'treasurer'), ($1, 'board', 'foundation_board')`, unitA, unitB); err != nil {
+		t.Fatal(err)
+	}
 	router := handler(t, d.AppURL, access.Module, finance.Module)
 
 	call := func(subject, unit, method, path, body string) int {

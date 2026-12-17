@@ -61,6 +61,7 @@ func (h *Savings) registerDeposits(api huma.API) {
 		RequestBody:   &huma.RequestBody{Description: "The deposit lines, at most one per student account."},
 		DefaultStatus: nethttp.StatusCreated,
 		Errors:        []int{nethttp.StatusBadRequest, nethttp.StatusUnauthorized, nethttp.StatusUnprocessableEntity},
+		Metadata:      map[string]any{"permission": "finance.deposit.create"},
 	}, h.deposit)
 }
 

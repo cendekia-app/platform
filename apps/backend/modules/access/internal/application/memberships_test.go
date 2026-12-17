@@ -3,26 +3,48 @@ package application_test
 import (
 	"context"
 	"errors"
+	"sync/atomic"
 	"testing"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access/internal/application"
+	"github.com/cendekia-app/platform/apps/backend/modules/access/internal/domain"
 )
 
-type fakeMemberships map[string]bool // subject → read-only
+// fakeMemberships holds each subject's access, the same in every unit, and
+// counts the reads.
+type fakeMemberships struct {
+	access map[string]application.Access
+	reads  atomic.Int32
+}
 
-func (f fakeMemberships) Membership(_ context.Context, subject string, _ value.ID) (bool, bool, error) {
+func (f *fakeMemberships) Membership(_ context.Context, subject string, _ value.ID) (application.Access, error) {
+	f.reads.Add(1)
 	if subject == "broken" {
-		return false, false, errors.New("db down")
+		return application.Access{}, errors.New("db down")
 	}
-	readOnly, ok := f[subject]
-	return ok, readOnly, nil
+	return f.access[subject], nil
+}
+
+func (f *fakeMemberships) Roles(_ context.Context, subject string) ([]domain.Role, error) {
+	f.reads.Add(1)
+	if subject == "broken" {
+		return nil, errors.New("db down")
+	}
+	return f.access[subject].Roles, nil
+}
+
+func member(readOnly bool, roles ...domain.Role) application.Access {
+	return application.Access{Member: true, ReadOnly: readOnly, Roles: roles}
 }
 
 func TestResolve(t *testing.T) {
 	t.Parallel()
-	repo := fakeMemberships{"teacher": false, "board": true}
+	repo := &fakeMemberships{access: map[string]application.Access{
+		"teacher": member(false, domain.HomeroomTeacher),
+		"board":   member(true, domain.FoundationBoard),
+	}}
 	unit := value.NewID()
 	for _, tc := range []struct {
 		name      string

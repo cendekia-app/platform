@@ -1,0 +1,193 @@
+// Package domain holds access's rules: the built-in roles, the permission
+// catalogue and the role × permission matrix of spec 0005. They are code, not
+// rows, because built-in roles cannot be edited (spec 0005, Data).
+package domain
+
+import (
+	"slices"
+	"strings"
+)
+
+// Role is a built-in role key.
+type Role string
+
+// The built-in roles (FR-001).
+const (
+	Operator        Role = "operator"
+	Treasurer       Role = "treasurer"
+	Teller          Role = "teller"
+	HomeroomTeacher Role = "homeroom_teacher"
+	Principal       Role = "principal"
+	FoundationBoard Role = "foundation_board"
+	Guardian        Role = "guardian"
+	ConsoleStaff    Role = "console_staff"
+)
+
+// matrixRoles are the roles with a column in the matrix, in column order.
+// The guardian holds no Pilot permission, so it has no column.
+var matrixRoles = [...]Role{Operator, Treasurer, Teller, HomeroomTeacher, Principal, FoundationBoard, ConsoleStaff}
+
+// LoginRoles are the roles someone signs in with during the Pilot: one per
+// matrix column (NFR-003).
+func LoginRoles() []Role { return slices.Clone(matrixRoles[:]) }
+
+// Roles are every built-in role in display order (spec 0005, listRoles).
+func Roles() []Role {
+	return []Role{Operator, Principal, Treasurer, Teller, HomeroomTeacher, FoundationBoard, Guardian, ConsoleStaff}
+}
+
+// ParseRole returns the built-in role named key.
+func ParseRole(key string) (Role, bool) {
+	r := Role(key)
+	return r, slices.Contains(Roles(), r)
+}
+
+// RequiresMFA reports whether holding r needs a second factor (BR-009). It is
+// the one list of MFA roles; spec 0003's middleware asks it too.
+func (r Role) RequiresMFA() bool {
+	return r == Treasurer || r == Operator || r == ConsoleStaff
+}
+
+// ReadOnly reports whether r never writes (BR-003): the foundation board
+// reads every unit of its foundation, and the guardian holds nothing yet.
+func (r Role) ReadOnly() bool { return r == FoundationBoard || r == Guardian }
+
+// GrantableBy lists the roles that may grant r through memberships (FR-013).
+// The board, guardian and console roles are never granted that way.
+func (r Role) GrantableBy() []Role {
+	switch r {
+	case Operator, Treasurer, Teller, HomeroomTeacher:
+		return []Role{Operator, Principal}
+	case Principal:
+		return []Role{Principal}
+	case FoundationBoard, Guardian, ConsoleStaff:
+		return nil
+	}
+	return nil
+}
+
+// Cell is one role's entry for one permission in the matrix.
+type Cell uint8
+
+// The matrix legend.
+const (
+	CellNone         Cell = iota // —: no
+	CellAll                      // Y: every record of the unit
+	CellOwn                      // own: records the relation allows
+	CellSupportRead              // sR: console staff under a read or write support grant
+	CellSupportWrite             // sW: console staff under a write support grant
+	CellConsole                  // C: console operation, console staff only, no unit
+)
+
+// Cells is one row of the matrix, one cell per matrix role in column order.
+type Cells [len(matrixRoles)]Cell
+
+// Grant is one row of the matrix: a permission, the spec that uses it, the
+// release that activates it ("" for the Pilot) and each role's cell.
+type Grant struct {
+	Permission string
+	Spec       string
+	Release    string
+	Cells      Cells
+	Note       string
+}
+
+// Cell returns r's cell in g; roles without a column hold nothing.
+func (g Grant) Cell(r Role) Cell {
+	if i := slices.Index(matrixRoles[:], r); i >= 0 {
+		return g.Cells[i]
+	}
+	return CellNone
+}
+
+// implicit permissions belong to every signed-in account and are checked by
+// the module that owns them, not by a role (spec 0005, matrix legend).
+var implicit = []string{
+	"auth.me.read", "auth.invitation.inspect", "auth.invitation.accept",
+	"org.me.read", "org.level.read", "access.me.read",
+}
+
+// Implicit reports whether permission belongs to every signed-in account.
+func Implicit(permission string) bool { return slices.Contains(implicit, permission) }
+
+// pilot is the Pilot row of each permission, by key.
+var pilot = func() map[string]Grant {
+	m := make(map[string]Grant, len(matrix))
+	for _, g := range matrix {
+		if g.Release == "" {
+			m[g.Permission] = g
+		}
+	}
+	return m
+}()
+
+// catalogue is every permission any row names, Pilot or later.
+var catalogue = func() map[string]bool {
+	m := make(map[string]bool, len(matrix))
+	for _, g := range matrix {
+		m[g.Permission] = true
+	}
+	return m
+}()
+
+// Known reports whether permission is in the catalogue (BR-010).
+func Known(permission string) bool { return catalogue[permission] }
+
+// Pilot returns the Pilot row of permission. Later-release rows are not active
+// yet: they activate with their release (stories ST-04.11 to ST-04.13).
+func Pilot(permission string) (Grant, bool) {
+	g, ok := pilot[permission]
+	return g, ok
+}
+
+// ConsoleOnly reports whether permission belongs to console operations only:
+// console staff hold it and no unit role does. Such a permission may only
+// guard a route under /console/ (FR-002).
+func ConsoleOnly(permission string) bool {
+	held := false
+	for _, g := range matrix {
+		if g.Permission != permission {
+			continue
+		}
+		for _, r := range matrixRoles {
+			switch c := g.Cell(r); {
+			case c == CellNone:
+			case r == ConsoleStaff && c == CellConsole:
+				held = true
+			default:
+				return false
+			}
+		}
+	}
+	return held
+}
+
+// IsRead reports whether permission only reads: its action is read or list
+// (BR-001). A read-only membership holds nothing else (BR-003).
+func IsRead(permission string) bool {
+	i := strings.LastIndexByte(permission, '.')
+	action := permission[i+1:]
+	return action == "read" || action == "list"
+}
+
+// Holds returns the cell with which role r holds permission in the Pilot.
+// A read-only role holds only reads (BR-003).
+func Holds(r Role, permission string) Cell {
+	g, ok := pilot[permission]
+	if !ok || (r.ReadOnly() && !IsRead(permission)) {
+		return CellNone
+	}
+	return g.Cell(r)
+}
+
+// Permissions returns the Pilot rows in which r holds any cell, in the spec's
+// order.
+func Permissions(r Role) []Grant {
+	var out []Grant
+	for _, g := range matrix {
+		if g.Release == "" && Holds(r, g.Permission) != CellNone {
+			out = append(out, g)
+		}
+	}
+	return out
+}

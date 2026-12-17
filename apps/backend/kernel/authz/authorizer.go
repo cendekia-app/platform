@@ -30,3 +30,15 @@ type Func func(ctx context.Context, permission string) error
 
 // Authorize calls f.
 func (f Func) Authorize(ctx context.Context, permission string) error { return f(ctx, permission) }
+
+// Catalogue tells the kernel which permissions exist, so it can refuse to
+// start when an operation declares none, declares one the catalogue does not
+// know, or puts a console permission on a route outside /console (spec 0005
+// FR-002). The access module implements it from its matrix.
+type Catalogue interface {
+	// Declared reports whether permission is in the catalogue or belongs to
+	// every signed-in account.
+	Declared(permission string) bool
+	// ConsoleOnly reports whether only console staff hold permission.
+	ConsoleOnly(permission string) bool
+}

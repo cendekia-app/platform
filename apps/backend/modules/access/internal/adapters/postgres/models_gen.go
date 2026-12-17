@@ -15,3 +15,10 @@ type Membership struct {
 	ReadOnly  bool
 	CreatedAt pgtype.Timestamptz
 }
+
+type MembershipRole struct {
+	UnitID    uuid.UUID
+	Subject   string
+	Role      string
+	CreatedAt pgtype.Timestamptz
+}

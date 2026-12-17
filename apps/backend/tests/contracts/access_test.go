@@ -82,6 +82,8 @@ func allowAccess(ctx huma.Context, _ string) bool {
 type accessCall struct {
 	op, method, path, unit, body, permission string
 	headers                                  map[string]string
+	// served is true once the operation's use case replaces its stub.
+	served bool
 }
 
 func (c accessCall) do(t *testing.T, h http.Handler, subject string) *httptest.ResponseRecorder {
@@ -113,7 +115,7 @@ var (
 // accessCalls is one valid request for every operation of spec 0005.
 var accessCalls = []accessCall{
 	{op: "getMyAccess", method: http.MethodGet, path: "me/access", unit: testUnit, permission: "access.me.read"},
-	{op: "listRoles", method: http.MethodGet, path: "roles", permission: "access.role.read"},
+	{op: "listRoles", method: http.MethodGet, path: "roles", permission: "access.role.read", served: true},
 	{op: "listMemberships", method: http.MethodGet, path: "memberships?role=teller&status=revoked&limit=20", unit: testUnit, permission: "access.membership.read"},
 	{op: "getMembership", method: http.MethodGet, path: "memberships/" + testAccount, unit: testUnit, permission: "access.membership.read"},
 	{
@@ -162,8 +164,11 @@ func TestAccessContractsReturn501Problem(t *testing.T) {
 				return allowAccess(ctx, p)
 			})
 			w := c.do(t, h, subjectFor(c))
-			var problem app.ProblemDetails
-			if w.Code != http.StatusNotImplemented ||
+			if c.served {
+				if w.Code != http.StatusOK {
+					t.Fatalf("served operation: got %d, want 200: %s", w.Code, w.Body.String())
+				}
+			} else if problem := (app.ProblemDetails{}); w.Code != http.StatusNotImplemented ||
 				!strings.HasPrefix(w.Header().Get("Content-Type"), "application/problem+json") ||
 				json.Unmarshal(w.Body.Bytes(), &problem) != nil ||
 				problem.Status != http.StatusNotImplemented ||
