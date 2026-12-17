@@ -10,8 +10,6 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
-type result[T any] struct{ Body T }
-
 // LedgerReconciliation is the unit's latest nightly ledger reconciliation summary.
 type LedgerReconciliation struct {
 	Status          string     `json:"status" enum:"ok,difference,failed,never_run" doc:"Outcome of the unit's latest nightly reconciliation; never_run when none exists." example:"ok"`
@@ -82,8 +80,8 @@ type listReconciliationRunsInput struct {
 	Cursor string `query:"cursor" maxLength:"200" pattern:"^[A-Za-z0-9_-]+$" doc:"Opaque token returned by the previous page."`
 }
 
-// RegisterContracts registers the ledger reconciliation contract stubs without enabling them.
-func RegisterContracts(c app.Contracts) {
+// registerReconciliationContracts registers the ledger reconciliation contract stubs without enabling them.
+func registerReconciliationContracts(c app.Contracts) {
 	app.Stub[struct{}, result[LedgerReconciliation]](c, "unit", "finance.reconciliation.read", huma.Operation{
 		OperationID: "getLedgerReconciliation",
 		Method:      nethttp.MethodGet,
