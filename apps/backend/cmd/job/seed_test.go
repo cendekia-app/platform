@@ -451,6 +451,10 @@ func (f *fakeFinanceService) SavingsBalance(ctx context.Context, account value.I
 	return f.accounts[s.Unit][account], nil
 }
 
+func (f *fakeFinanceService) SavingsAccountOf(context.Context, value.ID) (finance.SavingsAccountInfo, error) {
+	return finance.SavingsAccountInfo{}, errors.New("not used by the seeder")
+}
+
 func (f *fakeFinanceService) EnsureSavingsAccounts(ctx context.Context, accounts []finance.EnsureSavingsAccountInput) (int, error) {
 	s, ok := tenancy.From(ctx)
 	if !ok || !s.Write {
