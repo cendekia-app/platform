@@ -1,3 +1,5 @@
+import { m } from "@cendekia/i18n/messages";
+
 import { accountPageLabel } from "./account-navigation";
 import { findFeature } from "./catalogue";
 import { homePageLabel } from "./home-navigation";
@@ -22,4 +24,11 @@ export function pageLabel(route: string): (() => string) | undefined {
 /** True when the menu lists the page at `pathname`, so the address opens rather than being not found. */
 export function isListedPath(pathname: string): boolean {
   return pageLabel(routeOfPath(pathname)) !== undefined;
+}
+
+/** Fixed screen names for tabs. Person, unit and record text never enters the browser history. */
+export function tabLabel(route: string, homeLabel?: () => string): string | undefined {
+  if (route === "/") return (homeLabel ?? m.nav_home)();
+  if (route === "/finance/savings") return m.savings_title();
+  return pageLabel(route)?.();
 }
