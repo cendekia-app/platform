@@ -53,7 +53,7 @@ export function ArrowRow({
           )}
         </span>
         {value && (
-          <span className="text-right">
+          <span className="min-w-0 text-right wrap-anywhere">
             {valueLabel && (
               <span className="block text-xs text-faint-foreground">{valueLabel}</span>
             )}
