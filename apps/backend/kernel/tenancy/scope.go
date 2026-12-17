@@ -19,14 +19,17 @@ const Header = "X-Unit-ID"
 // which config allows only with APP_ENV=local.
 const LocalSubject = "local-dev"
 
-// Scope is what one request may do: who is asking, the unit it acts on, and
-// whether it may write there. A read-only scope (a foundation board member)
-// leaves the database's write unit unset, so row-level security refuses every
-// write whatever the code above it does.
+// Scope is what one request may do: who is asking, the unit it acts on, the
+// foundation that unit belongs to, and whether it may write there. A read-only
+// scope (a foundation board member) leaves the database's write unit unset, so
+// row-level security refuses every write whatever the code above it does; its
+// foundation stays set, so it still reads what the foundation owns. A zero
+// Foundation leaves tenancy.current_foundation() null, which matches no row.
 type Scope struct {
-	Subject string
-	Unit    value.ID
-	Write   bool
+	Subject    string
+	Unit       value.ID
+	Foundation value.ID
+	Write      bool
 }
 
 // ErrForbidden is returned by a Resolver when the subject may not act on the

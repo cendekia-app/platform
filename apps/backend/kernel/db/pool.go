@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
 // ErrNoUnit is returned when tenant work starts without a tenancy.Scope in the
@@ -47,8 +48,10 @@ func OpenPool(ctx context.Context, url, schema string, maxConns int32) (*pgxpool
 }
 
 // setScope scopes the rest of the transaction: $1 is the unit it writes to
-// (empty for a read-only scope), $2 the units it reads.
-const setScope = "SELECT set_config('app.unit_id', $1, true), set_config('app.unit_ids', $2, true)"
+// (empty for a read-only scope), $2 the units it reads, $3 the foundation of
+// that unit (empty when the scope names none).
+const setScope = "SELECT set_config('app.unit_id', $1, true), set_config('app.unit_ids', $2, true), " +
+	"set_config('app.foundation_id', $3, true)"
 
 // Batcher is the part of a pool or connection that sends a batch.
 type Batcher interface {
@@ -71,7 +74,7 @@ func InTenantBatch(ctx context.Context, conn Batcher, fn func(b *pgx.Batch)) err
 		write = s.Unit.String()
 	}
 	b := &pgx.Batch{}
-	b.Queue(setScope, write, s.Unit.String())
+	b.Queue(setScope, write, s.Unit.String(), foundation(s))
 	fn(b)
 	if err := conn.SendBatch(ctx, b).Close(); err != nil {
 		return fmt.Errorf("db: tenant batch: %w", err)
@@ -90,13 +93,22 @@ func ScopeTx(ctx context.Context, tx pgx.Tx) error {
 	if s.Write {
 		write = s.Unit.String()
 	}
-	if _, err := tx.Exec(ctx, setScope, write, s.Unit.String()); err != nil {
+	if _, err := tx.Exec(ctx, setScope, write, s.Unit.String(), foundation(s)); err != nil {
 		return fmt.Errorf("db: scope transaction: %w", err)
 	}
 	return nil
 }
 
-const setConsoleScope = "SELECT set_config('app.console', 'on', true), set_config('app.unit_id', '', true), set_config('app.unit_ids', '', true)"
+const setConsoleScope = "SELECT set_config('app.console', 'on', true), set_config('app.unit_id', '', true), " +
+	"set_config('app.unit_ids', '', true), set_config('app.foundation_id', '', true)"
+
+// foundation is the scope's foundation as a setting value, empty when unset.
+func foundation(s tenancy.Scope) string {
+	if s.Foundation == (value.ID{}) {
+		return ""
+	}
+	return s.Foundation.String()
+}
 
 // InConsoleBatch sends the console scope and every statement fn queues in one
 // network round trip. Tenant unit settings are cleared so tenant policies stay
