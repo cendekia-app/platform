@@ -1,5 +1,5 @@
 import { m } from "@cendekia/i18n/messages";
-import { Card, CardHeader, CardTitle } from "@cendekia/ui/components/card";
+import { Card, CardHeader } from "@cendekia/ui/components/card";
 import { Table, Cell } from "@cendekia/ui/components/table";
 import { HashtagIcon } from "@heroicons/react/24/outline";
 
@@ -8,6 +8,8 @@ import { Block, Page, PageHeader } from "~/components/page/page";
 import { useSettings } from "../hooks/use-settings";
 import type { NumberSeries } from "../model/settings-repository";
 import { SettingsState } from "./settings-state";
+
+const SERIES_ICON = <HashtagIcon />;
 
 export function NumberingPage() {
   const { query } = useSettings();
@@ -21,14 +23,7 @@ export function SeriesTable({ series }: { series: readonly NumberSeries[] }) {
       <PageHeader title={m.nav_numbering()} />
       <Block>
         <Card>
-          <CardHeader>
-            <CardTitle>
-              <h2 className="flex items-center gap-2">
-                <HashtagIcon className="size-5" aria-hidden />
-                {m.settings_series()}
-              </h2>
-            </CardTitle>
-          </CardHeader>
+          <CardHeader icon={SERIES_ICON} title={m.settings_series()} />
           <div className="hidden @3xl:block">
             <Table
               caption={m.settings_series()}

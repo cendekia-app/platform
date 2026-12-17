@@ -11,7 +11,6 @@ import {
   SheetHeader,
   SheetBody,
   SheetFooter,
-  SheetDescription,
 } from "@cendekia/ui/components/sheet";
 import { Textarea } from "@cendekia/ui/components/textarea";
 import { useState } from "react";
@@ -45,19 +44,17 @@ export function ProposeSheet({
       <SheetContent>
         <SheetHeader>
           <SheetTitle>{policy.label}</SheetTitle>
-          <SheetDescription>{m.settings_demo()}</SheetDescription>
         </SheetHeader>
         <SheetBody className="flex flex-col gap-4">
-          <dl className="flex flex-wrap gap-3 rounded-xl bg-subtle p-4">
-            {[
-              [m.settings_current(), policy.value],
-              [m.settings_effective(), policy.effective],
-            ].map(([label, text]) => (
-              <div key={label} className="flex-1 basis-28">
-                <dt className="text-sm text-muted-foreground">{label}</dt>
-                <dd className="font-semibold tabular">{text}</dd>
-              </div>
-            ))}
+          <dl className="grid grid-cols-2 overflow-hidden rounded-xl bg-subtle">
+            <div className="px-4 py-3">
+              <dt className="text-xs text-muted-foreground">{m.settings_current()}</dt>
+              <dd className="mt-1 text-lg font-semibold tabular">{policy.value}</dd>
+            </div>
+            <div className="border-l border-border px-4 py-3">
+              <dt className="text-xs text-muted-foreground">{m.settings_effective()}</dt>
+              <dd className="mt-1 text-lg font-semibold tabular">{policy.effective}</dd>
+            </div>
           </dl>
           <Field label={m.settings_new_value()}>
             <Input value={value} onChange={(e) => setValue(e.target.value)} />
