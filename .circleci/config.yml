@@ -52,20 +52,27 @@ jobs:
             fi
 
             # Reject moved heads/bases, conflicting PRs and a stale GitHub merge ref before running repository code.
-            git fetch --no-tags origin \
-              "refs/pull/$PR_NUMBER/head:refs/circleci/pr-head" \
-              "refs/heads/$PR_BASE_REF:refs/circleci/pr-base" \
-              "refs/pull/$PR_NUMBER/merge:refs/circleci/pr-merge"
-            if [ "$(git rev-parse refs/circleci/pr-head)" != "$PR_HEAD" ] ||
-              [ "$(git rev-parse refs/circleci/pr-base)" != "$PR_BASE" ]; then
-              echo 'The PR head or target branch moved since the event. Wait for a fresh PR event.' >&2
-              exit 1
-            fi
-            tested="$(git rev-parse 'refs/circleci/pr-merge^{commit}')"
-            if [ "$(git show -s --format=%P "$tested")" != "$PR_BASE $PR_HEAD" ]; then
-              echo 'GitHub has not produced a merge commit for the exact current event pair.' >&2
-              exit 1
-            fi
+            for attempt in {1..6}; do
+              git fetch --no-tags origin \
+                "+refs/pull/$PR_NUMBER/head:refs/circleci/pr-head" \
+                "+refs/heads/$PR_BASE_REF:refs/circleci/pr-base" \
+                "+refs/pull/$PR_NUMBER/merge:refs/circleci/pr-merge"
+              if [ "$(git rev-parse refs/circleci/pr-head)" != "$PR_HEAD" ] ||
+                [ "$(git rev-parse refs/circleci/pr-base)" != "$PR_BASE" ]; then
+                echo 'The PR head or target branch moved since the event. Wait for a fresh PR event.' >&2
+                exit 1
+              fi
+              tested="$(git rev-parse 'refs/circleci/pr-merge^{commit}')"
+              if [ "$(git show -s --format=%P "$tested")" = "$PR_BASE $PR_HEAD" ]; then
+                break
+              fi
+              if [ "$attempt" = 6 ]; then
+                echo 'GitHub has not produced a merge commit for the exact current event pair.' >&2
+                exit 1
+              fi
+              echo "Stale GitHub merge ref (attempt $attempt/6). Retrying in 5 seconds."
+              sleep 5
+            done
             git switch --detach "$tested"
             printf 'PR #%s: base %s; head %s; tested merge %s\n' "$PR_NUMBER" "$PR_BASE" "$PR_HEAD" "$tested"
 
