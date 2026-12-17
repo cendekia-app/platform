@@ -6,8 +6,8 @@ import (
 )
 
 // Schema holds the functions every row-level security policy calls
-// (current_unit, readable_units, current_subject). It is migrated before any
-// module.
+// (current_unit, readable_units, current_subject, current_foundation). It is
+// migrated before any module.
 const Schema = "tenancy"
 
 //go:embed migrations/*.sql
