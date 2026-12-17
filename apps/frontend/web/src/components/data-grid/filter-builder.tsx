@@ -125,7 +125,7 @@ export function FilterBuilder({
                 );
               })}
             </div>
-            <div className="flex items-center justify-between gap-2 border-t px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3">
               <Button
                 variant="ghost"
                 onClick={() => {
