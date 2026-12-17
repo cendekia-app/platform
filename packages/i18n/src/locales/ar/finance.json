@@ -1,5 +1,7 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
+  "deposit_account_invalid": "أدخل معرف حساب طالب صالحًا.",
+  "deposit_amount_invalid": "أدخل مبلغًا بين {minimum} و{maximum}.",
   "deposit_resend": "إعادة الإرسال",
   "deposit_unknown": "لم يصل رد الخادم، لذا قد يكون هذا الإيداع مسجلًا بالفعل. أعد إرسال الإيداع نفسه؛ لن يُسجَّل مرتين."
 }

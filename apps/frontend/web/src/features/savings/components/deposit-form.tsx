@@ -1,9 +1,13 @@
-import { createCollectiveDepositBodyLinesMax } from "@cendekia/contracts/finance";
+import {
+  createCollectiveDepositBodyLinesItemAmountMax,
+  createCollectiveDepositBodyLinesItemAmountMin,
+  createCollectiveDepositBodyLinesMax,
+} from "@cendekia/contracts/finance";
 import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
+import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
-import { Label } from "@cendekia/ui/components/label";
 import { PlusIcon } from "@phosphor-icons/react";
 import { useForm } from "@tanstack/react-form";
 import { useIsMutating } from "@tanstack/react-query";
@@ -90,28 +94,33 @@ export function DepositForm({ unit, pending }: { unit: string | null; pending: P
               <div key={i} className="grid gap-3 sm:grid-cols-[1fr_180px]">
                 <form.Field name={`lines[${i}].accountId`}>
                   {(field) => (
-                    <div className="flex flex-col gap-1.5">
-                      <Label htmlFor={field.name}>{m.deposit_account()}</Label>
+                    <Field
+                      htmlFor={field.name}
+                      label={m.deposit_account()}
+                      error={
+                        field.state.meta.errors.length > 0 ? m.deposit_account_invalid() : null
+                      }
+                    >
                       <Input
-                        id={field.name}
                         value={field.state.value}
                         readOnly={locked}
                         onBlur={field.handleBlur}
                         onChange={(e) => {
                           if (!locked) field.handleChange(e.target.value);
                         }}
-                        aria-invalid={field.state.meta.errors.length > 0}
                         list={accounts.length > 0 ? accountList : undefined}
                       />
-                    </div>
+                    </Field>
                   )}
                 </form.Field>
                 <form.Field name={`lines[${i}].amount`}>
                   {(field) => (
-                    <div className="flex flex-col gap-1.5">
-                      <Label htmlFor={field.name}>{m.deposit_amount()}</Label>
+                    <Field
+                      htmlFor={field.name}
+                      label={m.deposit_amount()}
+                      error={field.state.meta.errors.length ? amountError() : null}
+                    >
                       <Input
-                        id={field.name}
                         inputMode="numeric"
                         data-numeric
                         value={field.state.value || ""}
@@ -121,9 +130,8 @@ export function DepositForm({ unit, pending }: { unit: string | null; pending: P
                           if (!locked)
                             field.handleChange(Number(e.target.value.replace(/\D/g, "")));
                         }}
-                        aria-invalid={field.state.meta.errors.length > 0}
                       />
-                    </div>
+                    </Field>
                   )}
                 </form.Field>
               </div>
@@ -154,6 +162,13 @@ export function DepositForm({ unit, pending }: { unit: string | null; pending: P
       </form.Subscribe>
     </form>
   );
+}
+
+function amountError() {
+  return m.deposit_amount_invalid({
+    minimum: formatRupiah(createCollectiveDepositBodyLinesItemAmountMin),
+    maximum: formatRupiah(createCollectiveDepositBodyLinesItemAmountMax),
+  });
 }
 
 /** The browser suggests the unit's accounts by student, so nobody types an account ID. */
