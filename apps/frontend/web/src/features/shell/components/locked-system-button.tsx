@@ -2,7 +2,7 @@ import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@cendekia/ui/components/popover";
 import { Tooltip } from "@cendekia/ui/components/tooltip";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { toast } from "sonner";
 
 import { useShell } from "../hooks/use-shell";
@@ -25,6 +25,8 @@ const shownModules = 6;
  */
 export function LockedSystemButton({ lock }: { lock: LockedSystem }) {
   const { requestSystem } = useShell();
+  const titleId = useId();
+  const reasonId = useId();
   const [sending, setSending] = useState(false);
   const system = systems.find((s) => s.key === lock.key);
   if (!system) return null;
@@ -73,15 +75,23 @@ export function LockedSystemButton({ lock }: { lock: LockedSystem }) {
           </button>
         </PopoverTrigger>
       </Tooltip>
-      <PopoverContent side="right" align="start" className="w-72 p-0">
+      <PopoverContent
+        side="right"
+        align="start"
+        aria-labelledby={titleId}
+        aria-describedby={reasonId}
+        className="w-72 p-0"
+      >
         <div className="flex w-full flex-col gap-3 p-4">
           <div className="flex items-center gap-3">
             <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-subtle text-muted-foreground">
               <Glyph weight="duotone" className="size-5" aria-hidden />
             </span>
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold">{label}</p>
-              <p className="flex items-center gap-1 text-xs text-muted-foreground">
+              <p id={titleId} className="truncate text-sm font-semibold">
+                {label}
+              </p>
+              <p id={reasonId} className="flex items-center gap-1 text-xs text-muted-foreground">
                 <LockClosedMini className="size-3" />
                 {reason}
               </p>
