@@ -27,11 +27,15 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/document"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance"
 	"github.com/cendekia-app/platform/apps/backend/modules/org"
+	"github.com/cendekia-app/platform/apps/backend/modules/people"
+	"github.com/cendekia-app/platform/apps/backend/modules/roster"
 )
 
 // servingModules are the modules that register operations today. The test
 // fails when another module starts to, so it is added here.
 var servingModules = map[string]fx.Option{
+	roster.Name: roster.Module,
+	people.Name: people.Module,
 	access.Name: access.Module, audit.Name: audit.Module, billing.Name: billing.Module,
 	document.Name: document.Module, finance.Name: finance.Module, org.Name: org.Module,
 }
