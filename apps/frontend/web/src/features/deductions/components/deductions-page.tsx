@@ -94,7 +94,7 @@ export function DeductionsDesk({
     <Page className="wrap-anywhere">
       <PageHeader
         title={m.nav_deductions()}
-        meta={[m.deduction_expiry_meta(), m.deduction_demo()]}
+        meta={[m.deduction_expiry_meta()]}
         actions={requestAction}
       />
       <DeductionBoard

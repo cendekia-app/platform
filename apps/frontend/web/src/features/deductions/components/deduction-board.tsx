@@ -7,7 +7,6 @@ import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
 import { DetailHeader, FactGrid } from "@cendekia/ui/components/detail-header";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
-import { Segmented } from "@cendekia/ui/components/segmented";
 import {
   Sheet,
   SheetBody,
@@ -22,6 +21,7 @@ import { CheckIcon, PrinterIcon, ShieldCheckIcon, XMarkIcon } from "@heroicons/r
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
+import { Money } from "~/components/dashboard/money";
 import { Block } from "~/components/page/page";
 
 import {
@@ -98,20 +98,17 @@ export function DeductionBoard({
   const approvedCount = rows.filter((row) => matchesFilter(row, "approved")).length;
   const closedCount = rows.filter((row) => matchesFilter(row, "closed")).length;
 
-  const filterControl = useMemo(
-    () => (
-      <Segmented
-        className="flex-wrap pointer-coarse:[&_button]:h-11"
-        label={m.deduction_filter_label()}
-        value={filter}
-        onChange={setFilter}
-        options={[
-          { value: "pending", label: m.deduction_filter_pending(), count: pendingCount },
-          { value: "approved", label: m.deduction_filter_approved(), count: approvedCount },
-          { value: "closed", label: m.deduction_filter_closed(), count: closedCount },
-        ]}
-      />
-    ),
+  const statusControl = useMemo(
+    () => ({
+      label: m.deduction_filter_label(),
+      value: filter,
+      onChange: setFilter,
+      options: [
+        { value: "pending" as const, label: m.deduction_filter_pending(), count: pendingCount },
+        { value: "approved" as const, label: m.deduction_filter_approved(), count: approvedCount },
+        { value: "closed" as const, label: m.deduction_filter_closed(), count: closedCount },
+      ],
+    }),
     [filter, pendingCount, approvedCount, closedCount],
   );
 
@@ -133,7 +130,7 @@ export function DeductionBoard({
           search={query}
           onSearch={setQuery}
           placeholder={m.deduction_search_placeholder()}
-          filters={filterControl}
+          status={statusControl}
         />
         <DeductionList rows={shown} filter={filter} onSelect={setOpenId} />
       </Card>
@@ -217,15 +214,15 @@ function DeductionList({
                   <span className="block truncate font-medium text-foreground">{row.student}</span>
                   <span className="mt-0.5 flex flex-wrap items-center gap-1.5">
                     <Tag>{row.classCode}</Tag>
-                    <span className="text-xs text-muted-foreground tabular">{row.id}</span>
+                    <Tag>{row.id}</Tag>
                   </span>
                 </span>
               </span>
               <span className="truncate text-sm text-muted-foreground">{row.purpose}</span>
               <span className="truncate text-sm text-muted-foreground">{row.requester}</span>
               <span className="text-sm text-muted-foreground tabular">{row.at}</span>
-              <span className="text-sm font-semibold text-foreground tabular @3xl:text-right">
-                {formatRupiah(row.amount)}
+              <span className="text-foreground @3xl:text-right">
+                <Money value={row.amount} size="md" />
               </span>
               <span>
                 <DeductionBadge status={row.status} />

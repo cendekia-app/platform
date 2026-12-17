@@ -2,13 +2,14 @@ import { formatNumber, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge, type BadgeTone } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
-import { Card, CardHeader, CardTitle } from "@cendekia/ui/components/card";
+import { Card, CardHeader } from "@cendekia/ui/components/card";
 import { Cell, Table, type Column } from "@cendekia/ui/components/table";
 import { PlusIcon } from "@heroicons/react/20/solid";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import { Block, Page, PageHeader } from "~/components/page/page";
+import { Money } from "~/components/dashboard/money";
+import { Block, Page, PageHeader, updatedAt } from "~/components/page/page";
 
 import { demoPurposes } from "../hooks/demo-purposes";
 import type {
@@ -117,12 +118,10 @@ export function PurposesCatalog({
 
   return (
     <Page className="wrap-anywhere">
-      <PageHeader title={m.nav_purposes()} meta={[m.purpose_demo()]} actions={proposeAction} />
+      <PageHeader title={m.nav_purposes()} meta={[updatedAt("13.40")]} actions={proposeAction} />
       <Block>
         <Card>
-          <CardHeader>
-            <CardTitle>{m.purpose_list_title()}</CardTitle>
-          </CardHeader>
+          <CardHeader title={m.purpose_list_title()} />
           <Table caption={m.purpose_list_title()} columns={columns}>
             {rows.map((purpose) => (
               <PurposeRow
@@ -178,7 +177,9 @@ function PurposeRow({
       <Cell align="right" muted>
         {m.purpose_uses_count({ count: formatNumber(purpose.uses) })}
       </Cell>
-      <Cell align="right">{formatRupiah(purpose.payable)}</Cell>
+      <Cell align="right">
+        <Money value={purpose.payable} size="md" />
+      </Cell>
       <Cell align="right">
         {canToggle && (
           <Button variant="ghost" size="sm" onClick={() => onProposeStatus(purpose)}>
