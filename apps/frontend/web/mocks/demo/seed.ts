@@ -49,6 +49,8 @@ type DemoDeposit = {
   id: string;
   unitId: string;
   idempotencyKey: string;
+  note: string;
+  amounts: ReadonlyMap<string, number>;
   total: number;
   count: number;
 };

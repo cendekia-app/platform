@@ -57,6 +57,19 @@ describe("demo savings", () => {
     expect(first.deposit).toMatchObject({ total: 5_000, count: 1 });
   });
 
+  it("scopes the same deposit key independently to each unit", () => {
+    const first = deposit([{ accountId: tkAccount, amount: 5_000 }], "same");
+    const second = recordCollectiveDeposit(
+      first.data,
+      sd!.id,
+      { lines: [{ accountId: sdAccount, amount: 7_000 }] },
+      "same",
+      newId,
+    );
+    expect(second.deposit.id).not.toBe(first.deposit.id);
+    expect(balanceOf(second.data, sdAccount)).toBe(balanceOf(seeded, sdAccount) + 7_000);
+  });
+
   it.each([
     {
       name: "the same account twice",
