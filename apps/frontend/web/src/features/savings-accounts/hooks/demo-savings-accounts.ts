@@ -48,6 +48,7 @@ const AISYAH_HISTORY: AccountMovement[] = [
 const INITIAL_ACCOUNTS: AccountRecord[] = [
   {
     id: "acc-2401001",
+    portrait: "/demo/savings/6.svg",
     nis: STAR_NIS,
     name: "Aisyah Putri",
     classCode: "4B",
@@ -59,6 +60,7 @@ const INITIAL_ACCOUNTS: AccountRecord[] = [
   },
   {
     id: "acc-2401002",
+    portrait: "/demo/savings/10.svg",
     nis: "2401002",
     name: "Dimas Ardiansyah",
     classCode: "4B",
@@ -70,6 +72,7 @@ const INITIAL_ACCOUNTS: AccountRecord[] = [
   },
   {
     id: "acc-2401003",
+    portrait: "/demo/savings/2.svg",
     nis: "2401003",
     name: "Bima Pratama",
     classCode: "5A",
@@ -81,6 +84,7 @@ const INITIAL_ACCOUNTS: AccountRecord[] = [
   },
   {
     id: "acc-2401004",
+    portrait: "/demo/savings/7.svg",
     nis: "2401004",
     name: "Rafa Sobari",
     classCode: "6A",
@@ -92,6 +96,7 @@ const INITIAL_ACCOUNTS: AccountRecord[] = [
   },
   {
     id: "acc-2401005",
+    portrait: "/demo/savings/4.svg",
     nis: "2401005",
     name: "Nadia Kurnia",
     classCode: "3B",
@@ -103,6 +108,7 @@ const INITIAL_ACCOUNTS: AccountRecord[] = [
   },
   {
     id: "acc-2401006",
+    portrait: "/demo/savings/5.svg",
     nis: "2401006",
     name: "Arif Nugroho",
     classCode: "6C",
@@ -114,6 +120,7 @@ const INITIAL_ACCOUNTS: AccountRecord[] = [
   },
   {
     id: "acc-2401007",
+    portrait: "/demo/savings/9.svg",
     nis: "2401007",
     name: "Keisha Anindya",
     classCode: "2A",
@@ -125,6 +132,7 @@ const INITIAL_ACCOUNTS: AccountRecord[] = [
   },
   {
     id: "acc-2401008",
+    portrait: "/demo/savings/11.svg",
     nis: "2401008",
     name: "Galih Saputra",
     classCode: "1B",
@@ -137,6 +145,7 @@ const INITIAL_ACCOUNTS: AccountRecord[] = [
   },
   {
     id: "acc-2401009",
+    portrait: "/demo/savings/3.svg",
     nis: "2401009",
     name: "Tiara Maharani",
     classCode: "5B",
@@ -148,6 +157,7 @@ const INITIAL_ACCOUNTS: AccountRecord[] = [
   },
   {
     id: "acc-2401010",
+    portrait: "/demo/savings/8.svg",
     nis: "2401010",
     name: "Fadli Rahman",
     classCode: "3D",
@@ -159,6 +169,7 @@ const INITIAL_ACCOUNTS: AccountRecord[] = [
   },
   {
     id: "acc-2401011",
+    portrait: "/demo/savings/12.svg",
     nis: "2401011",
     name: "Nayla Putri",
     classCode: "4C",
@@ -170,6 +181,7 @@ const INITIAL_ACCOUNTS: AccountRecord[] = [
   },
   {
     id: "acc-2401012",
+    portrait: "/demo/savings/1.svg",
     nis: "2401012",
     name: "Rizky Maulana",
     classCode: "6B",

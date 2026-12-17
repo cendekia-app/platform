@@ -1,6 +1,5 @@
 import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
-import { Avatar } from "@cendekia/ui/components/avatar";
 import { BulkBar } from "@cendekia/ui/components/bulk-bar";
 import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
@@ -26,6 +25,8 @@ import {
   type AccountRecord,
   type SavingsAccountsRepository,
 } from "../model/savings-accounts-repository";
+import { AccountAvatar } from "./account-avatar";
+import { AccountImport } from "./account-import";
 import { AccountSheet } from "./account-sheet";
 import { AccountStatusBadge, accountStatusLabel } from "./account-status-badge";
 import { AccountsLiveLookup } from "./accounts-live-lookup";
@@ -86,8 +87,13 @@ function AccountsList({
   const openAccount = rows.find((a) => a.nis === openNis) ?? null;
 
   const exportControl = useMemo(() => {
-    return <AccountsExport rows={rows} shown={shown} />;
-  }, [rows, shown]);
+    return (
+      <>
+        {canAct && <AccountImport />}
+        <AccountsExport rows={rows} shown={shown} />
+      </>
+    );
+  }, [rows, shown, canAct]);
   const clear = useMemo(
     () =>
       query ? (
@@ -105,7 +111,7 @@ function AccountsList({
         actions={exportControl}
       />
       <Block>
-        <Card>
+        <Card className="flex flex-col overflow-hidden @max-xl:[&_tr>:nth-child(3)]:hidden @max-2xl:[&_tr>:nth-child(4)]:hidden @max-xl:[&_tr>:nth-child(5)]:hidden @max-xl:[&_tr>:nth-child(7)]:hidden @max-xl:[&_tr>td]:px-2 @max-xl:[&_tr>th]:px-2">
           <AccountToolbar
             rows={rows}
             query={query}
@@ -188,6 +194,7 @@ function AccountTable({
 
   return (
     <Table
+      minWidth="min-w-0 table-fixed"
       caption={m.nav_accounts()}
       columns={[
         {
@@ -223,9 +230,9 @@ function AccountTable({
               type="button"
               onClick={() => setOpenNis(a.nis)}
               aria-label={m.savings_accounts_open_row({ name: a.name })}
-              className="flex w-full min-w-0 items-center gap-3 rounded-md text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:min-h-11"
+              className="flex w-full min-w-0 items-center gap-2.5 rounded-md text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:min-h-11"
             >
-              <Avatar name={a.name} size="md" />
+              <AccountAvatar account={a} />
               <span className="min-w-0">
                 <span className="block truncate">{a.name}</span>
                 <Tag className="mt-0.5">{a.nis}</Tag>
@@ -268,7 +275,7 @@ function AccountToolbar({
       <Segmented
         size="sm"
         label={m.savings_accounts_status_label()}
-        className="max-w-full overflow-x-auto pointer-coarse:[&_button]:h-11"
+        className="max-w-full overflow-x-auto @max-sm:[&_button]:px-2 pointer-coarse:[&_button]:h-11"
         value={status}
         onChange={(next) => {
           setStatus(next);
@@ -306,6 +313,7 @@ function AccountToolbar({
       search={query}
       onSearch={setQuery}
       placeholder={m.savings_accounts_search_by_class()}
+      className="@3xl:[&>div>div]:w-full @3xl:[&>div>div>div:last-child]:order-first @3xl:[&>div>div>div:last-child]:mr-auto"
       filters={filters}
     />
   );

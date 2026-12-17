@@ -294,5 +294,20 @@
   "savings_accounts_overview_step_bank": "Rekonsiliasi bank",
   "savings_accounts_overview_step_bank_sub": "bendahara",
   "savings_accounts_overview_step_approve": "Disahkan kepala",
-  "savings_accounts_showing": "Menampilkan {shown} dari {total} rekening"
+  "savings_accounts_showing": "Menampilkan {shown} dari {total} rekening",
+  "savings_import": "Impor",
+  "savings_import_title": "Impor rekening tabungan",
+  "savings_import_opening": "Saldo awal",
+  "savings_import_guardian": "Wali",
+  "savings_import_done": "Pratinjau selesai untuk {count} rekening. Tidak ada data yang dikirim.",
+  "savings_import_file": "Berkas",
+  "savings_import_review": "Periksa",
+  "savings_import_confirm": "Konfirmasi",
+  "savings_import_template": "Templat",
+  "savings_import_hint": "Excel atau CSV, maks. 10 MB",
+  "savings_import_invalid": "Pilih berkas Excel atau CSV yang tidak kosong, maksimal 10 MB.",
+  "savings_import_counts": "Perkiraan demo: {added} baru, {updated} diperbarui, {failed} gagal.",
+  "savings_import_add": "Tambah saja",
+  "savings_import_update": "Tambah dan perbarui",
+  "savings_import_summary": "Coba impor {count} rekening? Berkas tetap di perangkat ini."
 }

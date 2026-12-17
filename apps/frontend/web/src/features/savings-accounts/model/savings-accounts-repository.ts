@@ -7,6 +7,7 @@ export type AccountRecord = {
   id: string;
   nis: string;
   name: string;
+  portrait?: string;
   classCode: string;
   /** Integer rupiah balance (>= 0). */
   balance: number;

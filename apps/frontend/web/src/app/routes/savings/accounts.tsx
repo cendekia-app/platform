@@ -8,7 +8,7 @@ import { useActiveUnit } from "~/hooks";
 function SavingsAccountsRoute() {
   const [unit] = useActiveUnit();
   const [lens] = useQueryState("lens", parseAsString);
-  const canAct = useCanAct("/savings/accounts", "finance.account.write");
+  const canAct = useCanAct("/savings/accounts", "finance.account.update_status");
   return (
     <AccountsPage
       key={unit}

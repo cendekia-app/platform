@@ -285,5 +285,20 @@
   "savings_accounts_overview_step_bank": "تسوية البنك",
   "savings_accounts_overview_step_bank_sub": "أمين الصندوق",
   "savings_accounts_overview_step_approve": "اعتماد المدير",
-  "savings_accounts_showing": "عرض {shown} من {total} حساب"
+  "savings_accounts_showing": "عرض {shown} من {total} حساب",
+  "savings_import": "استيراد",
+  "savings_import_title": "استيراد حسابات التوفير",
+  "savings_import_opening": "الرصيد الافتتاحي",
+  "savings_import_guardian": "ولي الأمر",
+  "savings_import_done": "اكتملت معاينة {count} حسابات. لم تُرسل بيانات.",
+  "savings_import_file": "الملف",
+  "savings_import_review": "مراجعة",
+  "savings_import_confirm": "تأكيد",
+  "savings_import_template": "قالب",
+  "savings_import_hint": "إكسل أو CSV، حتى 10 ميغابايت",
+  "savings_import_invalid": "اختر ملف إكسل أو CSV غير فارغ لا يتجاوز 10 ميغابايت.",
+  "savings_import_counts": "تقدير تجريبي: {added} جديد، {updated} محدّث، {failed} فشل.",
+  "savings_import_add": "إضافة فقط",
+  "savings_import_update": "إضافة وتحديث",
+  "savings_import_summary": "تجربة استيراد {count} حسابات؟ يبقى الملف على هذا الجهاز."
 }

@@ -294,5 +294,20 @@
   "savings_accounts_overview_step_bank": "Bank reconciliation",
   "savings_accounts_overview_step_bank_sub": "treasurer",
   "savings_accounts_overview_step_approve": "Approved by principal",
-  "savings_accounts_showing": "Showing {shown} of {total} accounts"
+  "savings_accounts_showing": "Showing {shown} of {total} accounts",
+  "savings_import": "Import",
+  "savings_import_title": "Import savings accounts",
+  "savings_import_opening": "Opening balance",
+  "savings_import_guardian": "Guardian",
+  "savings_import_done": "Preview complete for {count} accounts. No data was sent.",
+  "savings_import_file": "File",
+  "savings_import_review": "Review",
+  "savings_import_confirm": "Confirm",
+  "savings_import_template": "Template",
+  "savings_import_hint": "Excel or CSV, up to 10 MB",
+  "savings_import_invalid": "Choose a nonempty Excel or CSV file up to 10 MB.",
+  "savings_import_counts": "Demo estimate: {added} new, {updated} updated, {failed} failed.",
+  "savings_import_add": "Add only",
+  "savings_import_update": "Add and update",
+  "savings_import_summary": "Try importing {count} accounts? The file stays on this device."
 }

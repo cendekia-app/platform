@@ -48,8 +48,11 @@ export function accessOf(unitId: string | null): Access {
   return {
     roles: ["superadmin"],
     readOnly: false,
-    permissions: [...new Set(resources)].map((resource) => ({
-      key: `${resource}.create`,
+    permissions: [
+      ...new Set(resources.map((resource) => `${resource}.create`)),
+      ...(unitId ? ["finance.account.update_status"] : []),
+    ].map((key) => ({
+      key,
       relation: "all",
     })),
   };

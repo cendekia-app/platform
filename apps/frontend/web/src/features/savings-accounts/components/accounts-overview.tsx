@@ -1,13 +1,9 @@
 import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@cendekia/ui/components/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@cendekia/ui/components/card";
+import { GlyphTile } from "@cendekia/ui/components/icon-tile";
 import { Cell, Table } from "@cendekia/ui/components/table";
+import { Tag } from "@cendekia/ui/components/tag";
 import { BanknotesIcon, LockClosedIcon, UsersIcon } from "@heroicons/react/24/outline";
 import { useMemo } from "react";
 
@@ -84,12 +80,7 @@ export function AccountsOverview({
       </Block>
       <Block className="grid gap-3 @5xl:grid-cols-12">
         <Card className="@5xl:col-span-8">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <UsersIcon aria-hidden className="size-4 text-muted-foreground" />
-              {m.savings_accounts_overview_by_class()}
-            </CardTitle>
-          </CardHeader>
+          <OverviewHeading icon={UsersIcon} title={m.savings_accounts_overview_by_class()} />
           <Table
             minWidth="min-w-md"
             caption={m.savings_accounts_overview_by_class()}
@@ -128,14 +119,12 @@ function CashClosing() {
   return (
     <div className="flex flex-col gap-3 @5xl:col-span-4">
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <BanknotesIcon aria-hidden className="size-4 text-muted-foreground" />
-            {m.savings_accounts_overview_cash_title()}
-          </CardTitle>
-          <CardDescription>{m.savings_accounts_overview_cash_desc()}</CardDescription>
-        </CardHeader>
-        <CardContent>
+        <OverviewHeading
+          icon={BanknotesIcon}
+          title={m.savings_accounts_overview_cash_title()}
+          description={m.savings_accounts_overview_cash_desc()}
+        />
+        <CardContent className="px-5 pt-3 pb-5">
           <dl className="grid grid-cols-2 gap-y-2 text-sm">
             <dt className="text-muted-foreground">{m.savings_accounts_overview_deposits()}</dt>
             <dd className="text-right tabular">{formatRupiah(1185000)}</dd>
@@ -149,13 +138,8 @@ function CashClosing() {
         </CardContent>
       </Card>
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <LockClosedIcon aria-hidden className="size-4 text-muted-foreground" />
-            {m.savings_accounts_overview_closing()}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
+        <OverviewHeading icon={LockClosedIcon} title={m.savings_accounts_overview_closing()} />
+        <CardContent className="px-5 pt-3 pb-5">
           <Steps
             orientation="vertical"
             items={[
@@ -175,5 +159,27 @@ function CashClosing() {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+function OverviewHeading({
+  icon: Icon,
+  title,
+  description,
+}: {
+  icon: typeof UsersIcon;
+  title: string;
+  description?: string;
+}) {
+  return (
+    <CardHeader className="flex-row items-center gap-3 px-5 pt-5 pb-3">
+      <GlyphTile className="size-10 rounded-lg [&_svg]:size-5">
+        <Icon />
+      </GlyphTile>
+      <div className="min-w-0">
+        <CardTitle className="text-md font-semibold tracking-snug">{title}</CardTitle>
+        {description && <Tag className="mt-1">{description}</Tag>}
+      </div>
+    </CardHeader>
   );
 }
