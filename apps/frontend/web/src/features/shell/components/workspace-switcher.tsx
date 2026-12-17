@@ -131,15 +131,15 @@ function UnitMenu(props: {
           <ChevronUpDownMini className="size-3.5 shrink-0 text-faint-foreground group-hover:text-muted-foreground" />
         </button>
       </MenuTrigger>
-      <MenuContent className="w-72">
+      <MenuContent className="w-72 max-w-(--radix-dropdown-menu-content-available-width) min-w-0">
         <MenuLabel>{short ? m.shell_units_of({ foundation: short }) : m.shell_units()}</MenuLabel>
         <MenuRadioGroup value={current} onValueChange={onPick}>
           {withOverview && (
             <MenuRadioItem value={overview} className={choiceRow}>
               <OrgTile icon={Squares2X2Micro} size="md" />
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">{m.shell_all_units()}</span>
-                <span className="block truncate text-xs text-muted-foreground">
+                <span className="block font-medium wrap-anywhere">{m.shell_all_units()}</span>
+                <span className="block text-xs wrap-anywhere text-muted-foreground">
                   {m.shell_foundation_summary()}
                 </span>
               </span>
@@ -172,7 +172,7 @@ function UnitChoice({ unit, chosen }: { unit: WorkspaceUnit; chosen: boolean }) 
     >
       <OrgTile icon={AcademicCapOutline} size="md" />
       <span className="min-w-0 flex-1">
-        <span id={`${id}-name`} className="block truncate font-medium">
+        <span id={`${id}-name`} className="block font-medium wrap-anywhere">
           {unit.name}
         </span>
         <span id={`${id}-facts`} className="block">
