@@ -4,6 +4,8 @@ import { Badge } from "@cendekia/ui/components/badge";
 import { Cell, Table } from "@cendekia/ui/components/table";
 import { cn } from "@cendekia/ui/lib/utils";
 
+import { Money } from "~/components/dashboard/money";
+
 import type { ClassEnvelope, DeskHandover } from "../model/cash-closing-repository";
 
 export function DesksStep({ desks }: { desks: readonly DeskHandover[] }) {
@@ -28,7 +30,7 @@ export function DesksStep({ desks }: { desks: readonly DeskHandover[] }) {
                 <Cell muted>{d.place}</Cell>
                 <Cell align="right">{formatRupiah(d.recordedAmount)}</Cell>
                 <Cell align="right" strong>
-                  {formatRupiah(d.handedAmount)}
+                  <Money value={d.handedAmount} size="md" />
                 </Cell>
                 <Cell>
                   <Badge tone={matched ? "success" : "warning"}>
@@ -85,7 +87,7 @@ export function EnvelopesStep({ envelopes }: { envelopes: readonly ClassEnvelope
               <Cell strong>{e.className}</Cell>
               <Cell muted>{e.homeroomTeacher}</Cell>
               <Cell align="right" strong>
-                {formatRupiah(e.totalAmount)}
+                <Money value={e.totalAmount} size="md" />
               </Cell>
               <Cell>
                 <Badge tone={e.status === "posted" ? "success" : "warning"}>

@@ -3,21 +3,27 @@ import { m } from "@cendekia/i18n/messages";
 import { SegmentBar } from "@cendekia/ui/charts/segment-bar";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
-import { CardHeader, CardTitle } from "@cendekia/ui/components/card";
+import { CardHeader } from "@cendekia/ui/components/card";
 import { NumberStepper } from "@cendekia/ui/components/number-stepper";
 import { cn } from "@cendekia/ui/lib/utils";
 import { BanknotesIcon, LockClosedIcon, ScaleIcon } from "@heroicons/react/24/outline";
 import { AnimatePresence, useReducedMotion } from "motion/react";
 import * as motion from "motion/react-m";
+import { useMemo } from "react";
+
+import { Money } from "~/components/dashboard/money";
 
 import { formatSignedRupiah, type DenominationCounts } from "../model/cash-closing-model";
 import type { CashMovementLine, DenominationSpec } from "../model/cash-closing-repository";
 
+const BANKNOTES_ICON = <BanknotesIcon />;
+const SCALE_ICON = <ScaleIcon />;
+
 const DENOM_COLOR: Record<number, string> = {
   100_000: "bg-primary",
-  50_000: "bg-chart-2",
-  20_000: "bg-chart-3",
-  10_000: "bg-chart-4",
+  50_000: "bg-pocket-2",
+  20_000: "bg-pocket-3",
+  10_000: "bg-pocket-4",
   5_000: "bg-border-strong",
   2_000: "bg-border-strong",
   1_000: "bg-border-strong",
@@ -59,23 +65,20 @@ export function ClosingCountStep(props: ClosingCountStepProps) {
     onSaveCount,
   } = props;
   const disabled = locked || !canCount;
+  const clearAction = useMemo(
+    () =>
+      !disabled ? (
+        <Button size="sm" variant="ghost" onClick={onClearCounts}>
+          {m.closing_count_clear()}
+        </Button>
+      ) : undefined,
+    [disabled, onClearCounts],
+  );
 
   return (
     <div className="grid gap-4 @5xl:grid-cols-12">
       <section className="flex flex-col rounded-lg bg-subtle @5xl:col-span-8">
-        <CardHeader>
-          <CardTitle>
-            <h2 className="flex items-center gap-2 text-base font-medium">
-              <BanknotesIcon className="size-5 shrink-0" aria-hidden />
-              {m.closing_count_title()}
-            </h2>
-          </CardTitle>
-          {!disabled && (
-            <Button size="sm" variant="ghost" onClick={onClearCounts}>
-              {m.closing_count_clear()}
-            </Button>
-          )}
-        </CardHeader>
+        <CardHeader icon={BANKNOTES_ICON} title={m.closing_count_title()} actions={clearAction} />
         <div className="px-4 pt-2">
           <SegmentBar
             size="md"
@@ -129,9 +132,7 @@ export function ClosingCountStep(props: ClosingCountStepProps) {
         <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3">
           <div>
             <span className="block text-xs text-muted-foreground">{m.closing_count_total()}</span>
-            <span className="text-xl font-semibold tracking-tight tabular">
-              {formatRupiah(counted)}
-            </span>
+            <Money value={counted} size="lg" />
           </div>
           {!disabled && (
             <Button variant="primary" onClick={onSaveCount}>
@@ -175,14 +176,7 @@ function ReconciliationPanel({
 
   return (
     <section className="flex flex-col rounded-lg bg-subtle @5xl:col-span-4" aria-live="polite">
-      <CardHeader>
-        <CardTitle>
-          <h2 className="flex items-center gap-2 text-base font-medium">
-            <ScaleIcon className="size-5 shrink-0" aria-hidden />
-            {m.closing_recon_title()}
-          </h2>
-        </CardTitle>
-      </CardHeader>
+      <CardHeader icon={SCALE_ICON} title={m.closing_recon_title()} />
       {!revealed ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
           <LockClosedIcon className="size-6 text-muted-foreground" aria-hidden />

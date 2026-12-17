@@ -2,13 +2,13 @@ import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Card } from "@cendekia/ui/components/card";
 import { Field } from "@cendekia/ui/components/field";
-import { Progress } from "@cendekia/ui/components/progress";
 import { Textarea } from "@cendekia/ui/components/textarea";
 import { ReviewList, Wizard } from "@cendekia/ui/components/wizard";
-import { cn } from "@cendekia/ui/lib/utils";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
+import { FigureStrip, type Figure } from "~/components/common/figure-strip";
+import { Money } from "~/components/dashboard/money";
 import { ExportMenu } from "~/components/data-transfer/export-menu";
 import { Notice } from "~/components/feedback/notice";
 import { Block, Page, PageHeader } from "~/components/page/page";
@@ -219,45 +219,34 @@ function ClosingSummaryStrip({
         ? m.closing_kpi_diff_short()
         : m.closing_kpi_diff_over();
 
-  return (
-    <div className="grid grid-cols-2 gap-3 @4xl:grid-cols-4">
-      <div className="flex flex-col gap-1 rounded-xl bg-card p-4 shadow-card">
-        <span className="text-xs text-muted-foreground">{m.closing_kpi_book()}</span>
-        <span className="text-lg font-semibold tracking-tight tabular">
-          {revealed ? formatRupiah(expected) : "—"}
-        </span>
-        <span className="text-xs text-faint-foreground">
-          {revealed ? m.closing_kpi_book_foot() : m.closing_kpi_book_hidden()}
-        </span>
-      </div>
-      <div className="flex flex-col gap-1 rounded-xl bg-card p-4 shadow-card">
-        <span className="text-xs text-muted-foreground">{m.closing_kpi_counted()}</span>
-        <span className="text-lg font-semibold tracking-tight tabular">
-          {formatRupiah(counted)}
-        </span>
-        <span className="text-xs text-faint-foreground">{m.closing_kpi_counted_foot()}</span>
-      </div>
-      <div className="flex flex-col gap-1 rounded-xl bg-card p-4 shadow-card">
-        <span className="text-xs text-muted-foreground">{m.closing_kpi_diff()}</span>
-        <span
-          className={cn(
-            "text-lg font-semibold tracking-tight tabular",
-            revealed && diff !== 0 && "text-warning-ink",
-          )}
-        >
-          {revealed ? formatRupiah(Math.abs(diff)) : "—"}
-        </span>
-        <span className="text-xs text-faint-foreground">{diffFoot}</span>
-      </div>
-      <div className="flex flex-col gap-1.5 rounded-xl bg-card p-4 shadow-card">
-        <span className="text-xs text-muted-foreground">{m.closing_kpi_steps()}</span>
-        <span className="text-lg font-semibold tracking-tight tabular">
-          {completedSteps} / {totalSteps}
-        </span>
-        <Progress value={(completedSteps / totalSteps) * 100} aria-label={m.closing_kpi_steps()} />
-      </div>
-    </div>
+  const items: Figure[] = useMemo(
+    () => [
+      {
+        label: m.closing_kpi_book(),
+        value: revealed ? <Money value={expected} size="lg" /> : "—",
+        foot: revealed ? m.closing_kpi_book_foot() : m.closing_kpi_book_hidden(),
+      },
+      {
+        label: m.closing_kpi_counted(),
+        value: <Money value={counted} size="lg" />,
+        foot: m.closing_kpi_counted_foot(),
+      },
+      {
+        label: m.closing_kpi_diff(),
+        value: revealed ? <Money value={Math.abs(diff)} size="lg" /> : "—",
+        warn: revealed && diff !== 0,
+        foot: diffFoot,
+      },
+      {
+        label: m.closing_kpi_steps(),
+        value: `${completedSteps} / ${totalSteps}`,
+        meter: (completedSteps / totalSteps) * 100,
+      },
+    ],
+    [expected, counted, diff, revealed, diffFoot, completedSteps, totalSteps],
   );
+
+  return <FigureStrip items={items} />;
 }
 
 function DifferenceStep({
