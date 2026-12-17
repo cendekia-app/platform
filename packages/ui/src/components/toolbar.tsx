@@ -91,7 +91,7 @@ export function FilterChip({
 }) {
   return (
     <span className="inline-flex h-9 items-center gap-1.5 rounded-sm bg-primary-soft pr-1.5 pl-3 text-sm text-primary-ink">
-      <span className="text-primary-ink/70">{label}</span>
+      <span>{label}</span>
       <span className="font-medium">{value}</span>
       <button
         type="button"

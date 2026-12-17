@@ -21,7 +21,11 @@ export function StatusScreen({ code, title, description, children }: StatusScree
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
   return (
-    <section aria-labelledby={id} className="grid flex-1 place-items-center px-6 py-16">
+    <section
+      aria-labelledby={id}
+      className="relative isolate grid flex-1 place-items-center px-6 py-16"
+    >
+      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-status-field" />
       <div className="flex w-full max-w-md flex-col items-center text-center">
         <p className="text-status-code">{code}</p>
         <h1
@@ -36,7 +40,7 @@ export function StatusScreen({ code, title, description, children }: StatusScree
         <p id={descriptionId} className="mt-2 max-w-sm text-md text-pretty text-muted-foreground">
           {description}
         </p>
-        <div className="mt-6 flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:justify-center">
+        <div className="mt-6 flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:justify-center">
           {children}
         </div>
       </div>
