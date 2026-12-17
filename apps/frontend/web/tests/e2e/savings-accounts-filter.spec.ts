@@ -85,11 +85,27 @@ for (const theme of ["light", "dark"] as const) {
       await expect(trigger).toBeFocused();
       await expect(active).toBeVisible();
 
+      // Inspect the filter group before keyboard focus can pan a clipped chip into view.
+      const group = await active.evaluate((button) => {
+        const chip = button.parentElement!;
+        const row = chip.parentElement!;
+        return {
+          visible: row.clientWidth,
+          content: row.scrollWidth,
+          height: chip.clientHeight,
+          fullHeight: chip.scrollHeight,
+        };
+      });
+      expect.soft(group.content).toBeLessThanOrEqual(group.visible);
+      expect.soft(group.fullHeight).toBeLessThanOrEqual(group.height);
+      if (text === 100) expect(group.height).toBe(36);
+
       await page.keyboard.press("Tab");
       await expect(active).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(active).toHaveCount(0);
       await expect(trigger).not.toHaveAttribute("aria-pressed", "true");
+      await expect(trigger).toBeFocused();
     });
   }
 }
