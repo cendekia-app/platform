@@ -64,6 +64,7 @@ var titles = map[int]string{
 	http.StatusUnauthorized:          "Silakan masuk terlebih dahulu",
 	http.StatusForbidden:             "Anda tidak punya akses",
 	http.StatusNotFound:              "Data tidak ditemukan",
+	http.StatusPreconditionRequired:  "Versi data diperlukan",
 	http.StatusConflict:              "Data sudah berubah, muat ulang halaman",
 	http.StatusRequestEntityTooLarge: "Data terlalu besar",
 	http.StatusUnprocessableEntity:   "Data belum sesuai",
@@ -82,10 +83,16 @@ func init() {
 			title = http.StatusText(status)
 		}
 		p := &ProblemDetails{Type: "about:blank", Status: status, Title: title, Detail: msg}
+		named := namedProblem(status, errs)
+		if named != nil {
+			p.Type, p.Title, p.Detail = named.Type, named.Title, named.Detail
+		} else if status == http.StatusPreconditionRequired {
+			p.Type = "https://cendekia.app/problems/precondition-required"
+		}
 		for _, err := range errs {
 			var d huma.ErrorDetailer
 			switch {
-			case err == nil:
+			case err == nil, named != nil && isProblem(err, named):
 			case errors.As(err, &d):
 				e := d.ErrorDetail()
 				p.Errors = append(p.Errors, ProblemDetail{Message: e.Message, Location: e.Location})
@@ -95,4 +102,23 @@ func init() {
 		}
 		return p
 	}
+}
+
+// namedProblem returns the problem among errs that names the response: one
+// with the response's status and a type other than about:blank. A resolver
+// returns one so that, for example, a missing If-Match is
+// precondition-required rather than a generic validation failure.
+func namedProblem(status int, errs []error) *ProblemDetails {
+	for _, err := range errs {
+		var p *ProblemDetails
+		if errors.As(err, &p) && p.Status == status && p.Type != "about:blank" {
+			return p
+		}
+	}
+	return nil
+}
+
+func isProblem(err error, p *ProblemDetails) bool {
+	var q *ProblemDetails
+	return errors.As(err, &q) && q == p
 }

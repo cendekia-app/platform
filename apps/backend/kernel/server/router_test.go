@@ -72,3 +72,41 @@ func TestAPIMiddlewareWrapsOnlyAPI(t *testing.T) {
 		}
 	}
 }
+
+// A browser preflight from an allowed origin may send every request header the
+// API contract defines, including If-Match and X-Foundation-ID.
+func TestCORSAllowsContractHeaders(t *testing.T) {
+	t.Parallel()
+	r := server.NewRouter(server.Options{
+		Unit: "api", Timeout: time.Second, Log: slog.New(slog.DiscardHandler),
+		CORSOrigins: []string{"https://app.example.test"},
+	})
+	for _, h := range []string{"authorization", "content-type", "x-unit-id", "idempotency-key", "if-match", "x-foundation-id"} {
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodOptions, "/api/v1/org/units", nil)
+		req.Header.Set("Origin", "https://app.example.test")
+		req.Header.Set("Access-Control-Request-Method", http.MethodPatch)
+		req.Header.Set("Access-Control-Request-Headers", h)
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+		if got := rec.Header().Get("Access-Control-Allow-Headers"); got == "" {
+			t.Errorf("preflight for %s: no Access-Control-Allow-Headers (status %d)", h, rec.Code)
+		}
+	}
+}
+
+func TestCORSExposesTheReplayMarker(t *testing.T) {
+	t.Parallel()
+	h := server.NewRouter(server.Options{
+		Unit:        "api",
+		Timeout:     time.Second,
+		CORSOrigins: []string{"https://app.example.test"},
+		Log:         slog.New(slog.DiscardHandler),
+	})
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/access/memberships", nil)
+	req.Header.Set("Origin", "https://app.example.test")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if got := rec.Header().Get("Access-Control-Expose-Headers"); got != "Idempotent-Replayed" {
+		t.Fatalf("Access-Control-Expose-Headers = %q, want Idempotent-Replayed", got)
+	}
+}
