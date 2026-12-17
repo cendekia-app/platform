@@ -1,5 +1,5 @@
 import { m } from "@cendekia/i18n/messages";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
 import type { Repositories } from "~/api/repositories";
@@ -20,7 +20,8 @@ it("keeps the home tab brand-only until its navigation is ready", async () => {
   expect(document.title).toBe("Cendekia");
 
   firstRead.reject(new Error("Synthetic navigation failure"));
-  const retry = await screen.findByRole("button", { name: m.shell_nav_retry() });
+  const main = within(await screen.findByRole("main"));
+  const retry = await main.findByRole("button", { name: m.list_retry() });
   expect(document.title).toBe("Cendekia");
 
   fireEvent.click(retry);
@@ -36,7 +37,8 @@ it("keeps the home tab brand-only when workspace discovery fails before navigati
   const getContext = vi.spyOn(repos.shell, "getContext");
   renderApp("/", repos);
 
-  const retry = await screen.findByRole("button", { name: m.shell_nav_retry() });
+  const main = within(await screen.findByRole("main"));
+  const retry = await main.findByRole("button", { name: m.list_retry() });
   expect(getContext).not.toHaveBeenCalled();
   expect(document.title).toBe("Cendekia");
 
