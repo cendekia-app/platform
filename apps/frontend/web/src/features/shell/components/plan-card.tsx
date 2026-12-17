@@ -79,11 +79,14 @@ export function PlanCard() {
                 if (!row) return null;
                 const Glyph = row.icon;
                 return (
-                  <li key={key} className="flex h-11 items-center gap-3 text-sm">
+                  <li
+                    key={key}
+                    className="grid min-h-11 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5 py-1 text-sm sm:grid-cols-[auto_minmax(0,1fr)_auto]"
+                  >
                     <span
                       aria-hidden
                       className={cn(
-                        "grid size-8 shrink-0 place-items-center rounded-lg",
+                        "row-span-2 grid size-8 place-items-center rounded-lg sm:row-span-1",
                         standing === "off"
                           ? "bg-muted text-faint-foreground"
                           : "bg-card text-foreground shadow-raised",
@@ -91,10 +94,10 @@ export function PlanCard() {
                     >
                       <Glyph className="size-4" />
                     </span>
-                    <span className="min-w-0 flex-1 truncate">{titleCase(row.label())}</span>
+                    <span className="min-w-0 wrap-anywhere">{titleCase(row.label())}</span>
                     <span
                       className={cn(
-                        "text-xs",
+                        "col-start-2 min-w-0 wrap-anywhere sm:col-start-3",
                         standing === "off" ? "text-faint-foreground" : "text-muted-foreground",
                       )}
                     >
