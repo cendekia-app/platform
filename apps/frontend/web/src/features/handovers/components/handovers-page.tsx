@@ -4,8 +4,10 @@ import { AvatarStack } from "@cendekia/ui/components/avatar";
 import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
 import { Segmented } from "@cendekia/ui/components/segmented";
-import { Squares2X2Icon, ListBulletIcon, FunnelIcon, PlusIcon } from "@heroicons/react/20/solid";
-import { useState } from "react";
+import { Tag } from "@cendekia/ui/components/tag";
+import { ListBulletIcon, Squares2X2Icon } from "@heroicons/react/16/solid";
+import { FunnelIcon, PlusIcon } from "@heroicons/react/20/solid";
+import { useMemo, useState } from "react";
 
 import { Block, Page, PageHeader } from "~/components/page/page";
 
@@ -40,61 +42,71 @@ export function Board({ repository, canAct }: { repository: HandoverRepository; 
   const selected = rows.find((r) => r.id === open);
   const date = formatDate(repository.date, { weekday: true });
   const close = () => setOpen(null);
+
+  const viewOptions = useMemo(
+    () => [
+      {
+        value: "board" as const,
+        label: (
+          <>
+            <Squares2X2Icon className="size-4" aria-hidden />
+            {m.handover_board()}
+          </>
+        ),
+      },
+      {
+        value: "list" as const,
+        label: (
+          <>
+            <ListBulletIcon className="size-4" aria-hidden />
+            {m.handover_list()}
+          </>
+        ),
+      },
+    ],
+    [],
+  );
+
+  const headerActions = useMemo(
+    () => (
+      <>
+        <span className="mr-1 hidden @3xl:block">
+          <AvatarStack names={rows.map((r) => r.teacher)} max={4} size="md" />
+        </span>
+        <Segmented
+          className="min-w-fit flex-wrap justify-center pointer-coarse:[&_button]:h-11"
+          label={m.nav_handovers()}
+          value={view}
+          onChange={setView}
+          options={viewOptions}
+        />
+        <Button
+          variant="secondary"
+          aria-pressed={lateOnly}
+          disabled={!late.length && !lateOnly}
+          onClick={() => setLateOnly((v) => !v)}
+        >
+          <FunnelIcon />
+          {m.handover_late()} <span className="text-muted-foreground tabular">{late.length}</span>
+        </Button>
+        {canAct && (
+          <Button variant="primary" onClick={() => setOpen("manual")}>
+            <PlusIcon />
+            {m.nav_handovers()}
+          </Button>
+        )}
+      </>
+    ),
+    [rows, view, viewOptions, lateOnly, late.length, canAct],
+  );
+
   return (
     <Page className="wrap-anywhere">
       <PageHeader
         title={m.nav_handovers()}
         meta={[date, m.handover_due()]}
-        actions={
-          <>
-            <span className="hidden @3xl:block">
-              <AvatarStack names={rows.map((r) => r.teacher)} size="md" />
-            </span>
-            <Segmented
-              className="min-w-fit flex-wrap justify-center pointer-coarse:[&_button]:h-11"
-              label={m.nav_handovers()}
-              value={view}
-              onChange={setView}
-              options={[
-                {
-                  value: "board",
-                  label: (
-                    <>
-                      <Squares2X2Icon className="size-4" />
-                      {m.handover_board()}
-                    </>
-                  ),
-                },
-                {
-                  value: "list",
-                  label: (
-                    <>
-                      <ListBulletIcon className="size-4" />
-                      {m.handover_list()}
-                    </>
-                  ),
-                },
-              ]}
-            />
-            <Button
-              aria-pressed={lateOnly}
-              disabled={!late.length}
-              onClick={() => setLateOnly(!lateOnly)}
-            >
-              <FunnelIcon />
-              {m.handover_late()} {late.length}
-            </Button>
-            {canAct && (
-              <Button variant="primary" onClick={() => setOpen("manual")}>
-                <PlusIcon />
-                {m.nav_handovers()}
-              </Button>
-            )}
-          </>
-        }
-      >
-        <p className="text-xs text-muted-foreground">{m.handover_demo()}</p>
-      </PageHeader>
+        actions={headerActions}
+      />
       <Block>
         {view === "board" ? (
           <Columns shown={shown} setOpen={setOpen} />
@@ -141,16 +153,15 @@ function Columns({ shown, setOpen }: { shown: Handover[]; setOpen: (id: string) 
           (r) => r.status === stage || (stage === "to-count" && r.status === "matched"),
         );
         const [label, hint, dot] = columns[stage];
+        const total = items.reduce((sum, r) => sum + (r.result?.amount ?? 0), 0);
         return (
           <section key={stage} className="flex min-w-0 flex-col rounded-xl bg-muted p-1.5">
-            <header className="mx-1.5 mb-1.5 flex min-h-10 flex-wrap items-center gap-2 text-xs text-muted-foreground">
-              <span className={"size-2 rounded-full " + dot} />
-              <h2 className="text-sm font-medium text-foreground">{label()}</h2>
-              {items.length}
-              <span className="ms-auto tabular">
-                {stage === "to-count"
-                  ? m.handover_blind()
-                  : formatRupiah(items.reduce((sum, r) => sum + (r.result?.amount ?? 0), 0))}
+            <header className="mx-1.5 mb-1.5 flex h-10 items-center gap-2 text-sm">
+              <span aria-hidden className={"size-2 shrink-0 rounded-full " + dot} />
+              <h2 className="truncate font-medium text-foreground">{label()}</h2>
+              <Tag className="bg-card">{items.length}</Tag>
+              <span className="ms-auto text-xs text-muted-foreground tabular">
+                {stage === "to-count" ? m.handover_blind() : formatRupiah(total)}
               </span>
             </header>
             <div className="flex min-h-40 flex-1 flex-col gap-2">
@@ -158,12 +169,12 @@ function Columns({ shown, setOpen }: { shown: Handover[]; setOpen: (id: string) 
                 <HandoverCard key={row.id} row={row} onOpen={() => setOpen(row.id)} />
               ))}
               {!items.length && (
-                <p className="grid flex-1 place-items-center rounded-lg border border-dashed border-border-strong text-xs">
+                <p className="grid flex-1 place-items-center rounded-lg border border-dashed border-border-strong text-xs text-faint-foreground">
                   {m.handover_empty()}
                 </p>
               )}
             </div>
-            <p className="px-2 pt-2.5 pb-1 text-xs text-muted-foreground">{hint()}</p>
+            <p className="px-2 pt-2.5 pb-1 text-xs text-faint-foreground">{hint()}</p>
           </section>
         );
       })}
