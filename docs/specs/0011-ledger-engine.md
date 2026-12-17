@@ -87,7 +87,8 @@ code path outside the engine writes a ledger row.
   postings dated on or before that day, on the account's normal side, in integer rupiah.
 - FR-011: When a caller asks for an account's movements, the engine shall return its postings in a fixed order
   (posted day descending, then recorded time descending, then posting ID descending), cursor-paginated, each with the
-  signed change on the account's normal side and the balance after it.
+  signed change on the account's normal side and the balance after it. A cursor that does not mark a posting of the
+  account, or was issued for other filters, is refused with `ErrInvalidCursor`.
 - FR-012: When two transactions post to the same account at the same time, the engine shall serialise them by row
   locks taken in ascending account ID order, so that both commit with the correct final balance or one is refused by
   FR-003, and neither deadlocks. A caller that posts more than one journal in a transaction, or locks an account
@@ -297,14 +298,14 @@ components:
 The HTTP codes below are defined here and reused by every spec whose operation calls the engine, so that the web app
 switches on one code per engine error.
 
-| Code                   | Status | Title (shown to users)                       | When                                                                    |
-| ---------------------- | ------ | -------------------------------------------- | ----------------------------------------------------------------------- |
-| `invalid-cursor`       | 400    | Halaman data tidak valid. Muat ulang daftar. | `cursor` was not issued by this list or its filters changed             |
-| `insufficient-balance` | 422    | Saldo tidak cukup                            | A caller's `Post` or `Reverse` returned `*InsufficientBalanceError`     |
-| `account-closed`       | 422    | Rekening sudah ditutup                       | `ErrAccountClosed`                                                      |
-| `day-locked`           | 409    | Kas hari itu sudah ditutup                   | `ErrDayLocked` (the caller should have used the open day; a stale form) |
-| `already-reversed`     | 409    | Transaksi ini sudah dikoreksi                | `ErrAlreadyReversed` or `ErrReversalOfReversal`                         |
-| `ledger-busy`          | 503    | Sistem sedang sibuk. Coba lagi sebentar.     | `ErrBusy`; the response carries `Retry-After: 2`                        |
+| Code                   | Status | Title (shown to users)                       | When                                                                             |
+| ---------------------- | ------ | -------------------------------------------- | -------------------------------------------------------------------------------- |
+| `invalid-cursor`       | 400    | Halaman data tidak valid. Muat ulang daftar. | `cursor` was not issued by this list or its filters changed (`ErrInvalidCursor`) |
+| `insufficient-balance` | 422    | Saldo tidak cukup                            | A caller's `Post` or `Reverse` returned `*InsufficientBalanceError`              |
+| `account-closed`       | 422    | Rekening sudah ditutup                       | `ErrAccountClosed`                                                               |
+| `day-locked`           | 409    | Kas hari itu sudah ditutup                   | `ErrDayLocked` (the caller should have used the open day; a stale form)          |
+| `already-reversed`     | 409    | Transaksi ini sudah dikoreksi                | `ErrAlreadyReversed` or `ErrReversalOfReversal`                                  |
+| `ledger-busy`          | 503    | Sistem sedang sibuk. Coba lagi sebentar.     | `ErrBusy`; the response carries `Retry-After: 2`                                 |
 
 Every other engine error (`ErrUnbalanced`, `ErrSourceConflict`, `ErrInvalidAccount`, ...) is a programming error in
 the caller and becomes `500` with no detail; the caller's tests must make them unreachable from input.
@@ -454,7 +455,7 @@ type Movement struct {
 	On           value.Date
 	RecordedAt   time.Time
 	Change       value.Rupiah // signed, on the account's normal side (+ raises the balance)
-	BalanceAfter value.Rupiah // on the normal side
+	BalanceAfter value.Rupiah // on the normal side: the running balance in Movements order, all earlier postings counted
 	ReversalOf   JournalID    // zero unless this posting belongs to a reversal
 }
 
@@ -539,6 +540,7 @@ var (
 	ErrDayLocked          = errors.New("ledger: day is locked")
 	ErrDateOutOfRange     = errors.New("ledger: date is after the open day or before a locked day")
 	ErrBusy               = errors.New("ledger: accounts are locked by another transaction; retry")
+	ErrInvalidCursor      = errors.New("ledger: page cursor, limit or day range is invalid")
 )
 
 // InsufficientBalanceError is returned (wrapped) when a posting would make a
@@ -745,12 +747,13 @@ Database-side guarantees added by the same migration:
 - **Grants to `cendekia_app`.** `SELECT, INSERT` on `ledger_journal`, `ledger_posting`; `SELECT, INSERT, UPDATE
   (balance, last_posting_id, status, closed_at)` on `ledger_account`; `SELECT, INSERT, UPDATE (locked_through,
   updated_at)` on `ledger_period`; `SELECT` on `ledger_reconciliation`.
-- **Reconcile role.** A tenancy migration (`kernel/tenancy/migrations/0004_reconcile_role.sql`) creates `NOLOGIN` role
-  `cendekia_reconcile`, like `cendekia_relay`. The finance migration grants it `USAGE` on the schema, `SELECT` on
-  `ledger_account`, `ledger_journal`, `ledger_posting`, `SELECT, INSERT` on `ledger_reconciliation`, and `EXECUTE` on a
-  `SECURITY DEFINER` function `ledger_reconcile_units() RETURNS SETOF uuid` (distinct `unit_id` of `ledger_account`,
-  `search_path` pinned) that is revoked from `PUBLIC`. It has no policy of its own: the tenancy policy applies, so it
-  reads and writes only the unit whose scope the job sets.
+- **Reconcile role.** A tenancy migration (`kernel/tenancy/migrations/0007_reconcile_role.sql`) creates `NOLOGIN` role
+  `cendekia_reconcile`, like `cendekia_relay`, with `USAGE` on schema `tenancy` for the scope functions. The finance
+  migration grants it `USAGE` on the schema, `SELECT` on `ledger_account`, `ledger_journal`, `ledger_posting`,
+  `SELECT, INSERT` on `ledger_reconciliation`, and `EXECUTE` on a `SECURITY DEFINER` function
+  `ledger_reconcile_units() RETURNS SETOF uuid` (distinct `unit_id` of `ledger_account`, `search_path` pinned) that is
+  revoked from `PUBLIC`. It has no policy of its own: the tenancy policy applies, so it reads and writes only the unit
+  whose scope the job sets.
 
 Migration plan for finance (expand, migrate, contract), all before production holds savings data. Spec 0001 declares the complete source and account layouts, including the legacy batch key and amount and the migration-window balance:
 
@@ -840,10 +843,11 @@ whose money was already spent leaves the student short, and the caller must say 
 - **Checks** (`Reconcile`, set-based SQL per unit): `journal_unbalanced` (sum of postings is not 0),
   `journal_too_few_postings` (fewer than 2), `balance_mismatch` (account `balance` is not the normal-side sum of its
   postings), `negative_balance` (protected account below 0), `balance_chain_broken` (a posting's `balance_after` is
-  not its predecessor's `balance_after`, found by `prev_posting_id`, plus its change; a predecessor on another account;
-  an account with more than one posting without a predecessor; or the account's `last_posting_id` not the end of its
-  chain or not carrying the account's balance. The predecessor is read under the account lock, so the chain is the
-  order the balance changed in, which no timestamp guarantees under concurrent writers), `reversal_mismatch` (a reversal's postings are not the exact negation of its original's).
+  not its predecessor's `balance_after`, found by `prev_posting_id`, plus its change), `reversal_mismatch` (a
+  reversal's postings are not the exact negation of its original's). The predecessor is read under the account lock,
+  so the chain is the order the balance changed in, which no timestamp guarantees under concurrent writers. An
+  unbroken chain ends at the sum of the postings, so a last `balance_after` that differs from the account's balance
+  is reported once, as `balance_mismatch`.
 - **Alert.** For each unit not `ok`, the job logs one event at level `ERROR` with message
   `ledger reconciliation not ok` and fields `unit_id`, `schema`, `run_id`, `status`, `difference_count` (no names, no
   amounts). At the end it logs `ledger reconciliation finished` at `INFO` with counts. An alert rule
@@ -1153,5 +1157,7 @@ ST-11.7 changes infrastructure and a database role; Fariz approves and applies i
   eight kinds.
 
 - 15 December 2026: `ledger_posting.created_at` defaults to `clock_timestamp()`, so the `balance_chain_broken` check reads postings in the order they changed the balance (found by the sixteen-writer test).
+
+- 15 December 2026: a last `balance_after` that differs from the account's balance is one `balance_mismatch`, not also a broken chain, so AC-016 reports one difference.
 
 - 15 December 2026: `ledger_posting.prev_posting_id` links each posting to the account's previous one under the account lock, and `balance_chain_broken` follows those links instead of `created_at` order; the final write is bounded by `statement_timeout` too, so a journal insert that waits twice stays within the 5-second budget; the restore of the caller's settings has its own short deadline. Direct writers are held to what Book writes: a posting carries its journal's day (foreign key), a journal day stays within what `value.Date` reads, and `ledger_posting_applied` refuses at commit a journal whose postings did not move the account balances.
