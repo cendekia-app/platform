@@ -36,13 +36,13 @@ export function AppearancePage({
             </h2>
           </CardHeader>
           <div className="divide-y divide-border px-5">
-            <div className="flex flex-col items-start gap-x-4 gap-y-2 py-3 @sm:flex-row @sm:items-center @sm:justify-between">
-              <div className="min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
+              <div className="min-w-24 flex-1">
                 <p className="text-sm font-medium">{m.appearance_theme()}</p>
                 <p className="mt-0.5 text-xs text-muted-foreground">{m.appearance_device_only()}</p>
               </div>
               <Segmented
-                className="@max-sm:[&_button]:px-1.5 pointer-coarse:[&_button]:h-11"
+                className="flex-wrap pointer-coarse:[&_button]:h-11"
                 label={m.appearance_theme()}
                 value={theme}
                 onChange={(value) => {
@@ -54,7 +54,7 @@ export function AppearancePage({
                 ]}
               />
             </div>
-            <div className="flex flex-col items-start gap-x-4 gap-y-2 py-3 @sm:flex-row @sm:items-center @sm:justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
               <label htmlFor="appearance-language" className="text-sm font-medium">
                 {m.appearance_language()}
               </label>
