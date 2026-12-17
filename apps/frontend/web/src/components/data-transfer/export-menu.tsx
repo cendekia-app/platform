@@ -98,7 +98,10 @@ export function ExportMenu({
           <ChevronDownIcon className="-mr-1 text-faint-foreground" />
         </Button>
       </MenuTrigger>
-      <MenuContent align="end" className="min-w-56">
+      <MenuContent
+        align="end"
+        className="max-w-(--radix-dropdown-menu-content-available-width) min-w-[min(14rem,var(--radix-dropdown-menu-content-available-width))]"
+      >
         {kind === "data" && filtered ? (
           <>
             <MenuLabel>{m.kit_export_view()}</MenuLabel>
