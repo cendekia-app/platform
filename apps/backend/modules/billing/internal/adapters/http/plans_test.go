@@ -116,7 +116,7 @@ func newConsoleTestMux(t *testing.T, plans *application.Plans, tariffs *applicat
 	cfg := huma.DefaultConfig("billing-test", "0.1.0")
 	cfg.OpenAPIPath, cfg.DocsPath, cfg.SchemasPath = "", "", ""
 	api := humago.New(mux, cfg)
-	h := NewConsole(plans, tariffs)
+	h := NewConsole(plans, tariffs, nil)
 	h.RegisterContracts(app.Contracts{
 		Global: api,
 		Unit:   api,

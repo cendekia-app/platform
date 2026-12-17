@@ -7,14 +7,17 @@ package billing
 import (
 	"context"
 	"embed"
+	"errors"
 
 	"github.com/danielgtaylor/huma/v2"
 	"go.uber.org/fx"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/billing/internal/adapters/http"
 	"github.com/cendekia-app/platform/apps/backend/modules/billing/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/billing/internal/application"
+	"github.com/cendekia-app/platform/apps/backend/modules/org"
 )
 
 // Name is the module's name: its schema, URL segment and fx module name.
@@ -24,16 +27,20 @@ const Name = "billing"
 var migrations embed.FS
 
 // Module provides credit and plan contracts to other modules and serves
-// console plan and tariff operations alongside remaining contract stubs.
+// billing's console and top-up operations alongside remaining read stubs.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: []string{"access", "org", "audit"}},
 	app.ProvideMigrations(Name, migrations),
+	app.ProvideOutbox(Name),
 	fx.Provide(
 		fx.Private,
 		fx.Annotate(postgres.NewEntries, fx.As(new(application.Entries))),
 		fx.Annotate(postgres.NewPlans, fx.ParamTags("", `optional:"true"`), fx.As(new(application.PlanRepository))),
 		fx.Annotate(postgres.NewTariffs, fx.ParamTags("", `optional:"true"`), fx.As(new(application.TariffRepository))),
+		fx.Annotate(postgres.NewTopUps, fx.ParamTags("", `optional:"true"`), fx.As(new(application.TopUpRepository))),
+		fx.Annotate(newFoundationLookup, fx.ParamTags(`optional:"true"`), fx.As(new(application.FoundationLookup))),
 		fx.Annotate(application.NewPlans, fx.ParamTags("", `optional:"true"`, "")),
 		application.NewTariffs,
+		fx.Annotate(application.NewTopUps, fx.ParamTags("", `optional:"true"`, "")),
 		http.NewConsole,
 	),
 	fx.Provide(
@@ -71,4 +78,24 @@ func (p *plansContract) Plan(ctx context.Context, code string) (Plan, error) {
 		OnboardingFee:       got.OnboardingFee,
 		Active:              got.Active,
 	}, nil
+}
+
+type orgFoundationLookup struct{ svc org.Service }
+
+func newFoundationLookup(svc org.Service) application.FoundationLookup {
+	if svc == nil {
+		return application.NoopFoundationLookup{}
+	}
+	return &orgFoundationLookup{svc: svc}
+}
+
+func (l *orgFoundationLookup) Exists(ctx context.Context, foundationID value.ID) (bool, error) {
+	_, err := l.svc.FoundationContacts(ctx, foundationID)
+	if errors.Is(err, org.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, nil
 }

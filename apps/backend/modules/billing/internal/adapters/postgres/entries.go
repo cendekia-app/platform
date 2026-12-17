@@ -37,6 +37,23 @@ const reservationSQL = `
 SELECT id, feature, quantity, amount FROM credit_entry
 WHERE kind = 'reserve' AND source = $1 AND source_ref = $2 AND unit_id = tenancy.current_unit()`
 
+// publishLowCreditIfCrossedSQL flips low_alerted and writes one billing.credit_low
+// outbox row inside the same transaction when available drops below low_balance_alert (FR-020).
+const publishLowCreditIfCrossedSQL = `
+WITH crossed AS (
+	UPDATE credit_wallet
+	SET low_alerted = true
+	WHERE foundation_id = tenancy.current_foundation()
+	  AND low_balance_alert > 0
+	  AND (balance - reserved) < low_balance_alert
+	  AND NOT low_alerted
+	RETURNING foundation_id, (balance - reserved) AS available, low_balance_alert
+)
+INSERT INTO outbox (id, name, unit_id, occurred_at, payload)
+SELECT $1, 'billing.credit_low', tenancy.current_unit(), $2,
+       jsonb_build_object('foundation_id', foundation_id, 'available', available, 'threshold', low_balance_alert)
+FROM crossed`
+
 func (e *Entries) Reserve(ctx context.Context, feature domain.Feature, source, ref string, quantity int32, now time.Time) (domain.Reservation, error) {
 	scope, ok := tenancy.From(ctx)
 	if !ok || !scope.Write || scope.Foundation == (value.ID{}) {
@@ -46,6 +63,7 @@ func (e *Entries) Reserve(ctx context.Context, feature domain.Feature, source, r
 	var priced bool
 	err := db.InTenantBatch(ctx, e.pool, func(b *pgx.Batch) {
 		b.Queue(reserveSQL, value.NewID(), quantity, source, ref, scope.Subject, now, feature)
+		b.Queue(publishLowCreditIfCrossedSQL, value.NewID(), now)
 		b.Queue(`SELECT EXISTS (SELECT FROM credit_tariff WHERE feature=$1 AND effective_from <= ($2::timestamptz AT TIME ZONE 'Asia/Jakarta')::date)`, feature, now).QueryRow(func(row pgx.Row) error { return row.Scan(&priced) })
 		b.Queue(reservationSQL, source, ref).QueryRow(func(row pgx.Row) error {
 			return row.Scan(&r.ID, &r.Feature, &r.Quantity, &r.Amount)
@@ -86,6 +104,7 @@ func (e *Entries) Settle(ctx context.Context, id value.ID, kind domain.Settlemen
 	var exists bool
 	err := db.InTenantBatch(ctx, e.pool, func(b *pgx.Batch) {
 		b.Queue(settleSQL, value.NewID(), kind, quantity, evidence, scope.Subject, now, id)
+		b.Queue(publishLowCreditIfCrossedSQL, value.NewID(), now)
 		b.Queue(`SELECT EXISTS (SELECT FROM credit_entry WHERE id=$1 AND kind='reserve')`, id).QueryRow(func(row pgx.Row) error { return row.Scan(&exists) })
 		b.Queue(settlementSQL, id).QueryRow(func(row pgx.Row) error {
 			return row.Scan(&s.ID, &s.Reservation, &s.Kind, &s.Quantity, &s.Amount, &s.EvidenceRef)
