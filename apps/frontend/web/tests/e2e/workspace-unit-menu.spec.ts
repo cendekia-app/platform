@@ -43,32 +43,35 @@ for (const [width, rtl] of [
     const geometry = () =>
       menu.evaluate((node) => {
         const box = node.getBoundingClientRect();
-        const width = document.documentElement.clientWidth;
+        const viewportWidth = document.documentElement.clientWidth;
         return {
-          bounds: Math.round(box.left) >= 0 && Math.round(box.right) <= width,
+          bounds: Math.round(box.left) >= 0 && Math.round(box.right) <= viewportWidth,
           content: node.scrollWidth <= node.clientWidth + 1,
         };
       });
     await expect.poll(geometry).toEqual({ bounds: true, content: true });
     const choices = menu.getByRole("menuitemradio");
     await expect(choices).toHaveCount(names.length);
-    for (const name of names) {
-      const choice =
-        name === names[0]
-          ? menu.getByRole("menuitemradio", { name: /^Semua lembaga\b/ })
-          : menu.getByRole("menuitemradio", { name, exact: true });
-      const label = choice.getByText(name, { exact: true });
-      expect(
-        await label.evaluate((node) => {
+    const fits = await Promise.all(
+      names.map(async (name) => {
+        const choice =
+          name === names[0]
+            ? menu.getByRole("menuitemradio", { name: /^Semua lembaga\b/ })
+            : menu.getByRole("menuitemradio", { name, exact: true });
+        const label = choice.getByText(name, { exact: true });
+        const ok = await label.evaluate((node) => {
           const r = node.getBoundingClientRect();
           const range = document.createRange();
           range.selectNodeContents(node);
           return [...range.getClientRects()].every(
             (text) => text.left >= r.left - 1 && text.right <= r.right + 1,
           );
-        }),
-        name,
-      ).toBe(true);
+        });
+        return { name, ok };
+      }),
+    );
+    for (const { name, ok } of fits) {
+      expect(ok, name).toBe(true);
     }
     const overview = menu.getByRole("menuitemradio", { name: /^Semua lembaga\b/ });
     const tk = menu.getByRole("menuitemradio", { name: names[1], exact: true });
