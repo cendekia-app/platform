@@ -14,7 +14,8 @@ function UnitsRoute() {
     queryFn: () => shell.getWorkspace(),
     enabled: import.meta.env.VITE_API_MOCK === "true",
   });
-  const canAct = useCanAct("/institution/units", "org.unit_identity.create");
+  const canActLive = useCanAct("/institution/units", "org.unit_identity.create");
+  const canAct = import.meta.env.VITE_API_MOCK === "true" || canActLive;
   return <UnitsPage workspace={data} key={unit} unit={unit} canAct={canAct} />;
 }
 export const Route = createFileRoute("/institution/units")({ component: UnitsRoute });
