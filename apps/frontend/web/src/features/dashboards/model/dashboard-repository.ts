@@ -67,11 +67,12 @@ export type InstitutionPulse = {
   level: string;
   students: number;
   staff: number;
-  balance: number;
-  attendance: number;
-  billingPaid: number;
-  overdue60: number;
-  reportCards: { ready: number; classes: number };
+  /** Null means the institution does not have the corresponding module or part. */
+  balance: number | null;
+  attendance: number | null;
+  billingPaid: number | null;
+  overdue60: number | null;
+  reportCards: { ready: number; classes: number } | null;
   /** Time the day's cash was closed, or null while it is still open. */
   closedAt: string | null;
 };
@@ -81,10 +82,8 @@ export type FoundationOverview = {
   month: string;
   institutions: InstitutionPulse[];
   balanceChange: Change;
-  billingPaid: number;
   billingChange: Change;
   studentsChange: Change;
-  attendanceToday: number;
   /** Time by which every institution closes its day. */
   closeBy: string;
   /** Balance per institution at the end of each of the last months, in rupiah, keyed by institution id. */

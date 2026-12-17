@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { FoundationOverview, InstitutionPulse } from "./dashboard-repository";
 import {
+  foundationTable,
   foundationTotals,
   formatPct,
   monthName,
@@ -60,6 +61,30 @@ describe("foundationTotals", () => {
     expect(t.lowest?.id).toBe("sd");
     expect(t.open.map((i) => i.id)).toEqual(["sd"]);
     expect(t.share(25)).toBe(25);
+  });
+});
+
+describe("unavailable foundation figures", () => {
+  it("excludes unavailable finance figures without treating an eligible zero as missing", () => {
+    const present = { ...unit("eligible", 0, 0, null), overdue60: 0 };
+    const missing = {
+      ...unit("off", 150, 80, "14.10"),
+      balance: null,
+      billingPaid: null,
+      overdue60: null,
+    };
+    const overview = { institutions: [missing, present] } as FoundationOverview;
+    expect(foundationTotals(overview)).toMatchObject({
+      balance: 0,
+      billingPaid: 0,
+      overdue60: 0,
+      students: 200,
+      closed: 0,
+    });
+    expect(foundationTable(overview, []).rows).toEqual([
+      ["off", "100", "", "", "1/2", ""],
+      ["eligible", "100", "Rp0", "0%", "1/2", "Rp0"],
+    ]);
   });
 });
 

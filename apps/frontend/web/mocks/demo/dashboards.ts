@@ -1,8 +1,11 @@
 import type { FoundationOverview, SchoolOverview } from "~/features/dashboards";
+import { SCHOOL_BLOCKS } from "~/features/dashboards/model/school-blocks";
+import { isEntitled } from "~/features/shell/model/entitlements";
 
 import { createRandom, type Random } from "./random";
 import { balanceOf } from "./savings";
 import type { DemoData } from "./seed";
+import { entitlementsOf } from "./shell";
 
 /**
  * The dashboards in the demo: counts (pupils, rombel, staff, savings balances) come from the seeded records, and the
@@ -187,18 +190,25 @@ export function foundationOverviewOf(data: DemoData, now: Date): FoundationOverv
     const r = streamOf(u.id);
     const c = unitCounts(data, u.id);
     const classes = c.classGroups.length;
+    const bought = entitlementsOf([u]);
+    const savings = isEntitled(bought, SCHOOL_BLOCKS.savings);
+    const fees = isEntitled(bought, SCHOOL_BLOCKS.billing);
+    const attendance = share(r, 93.5, 97);
+    const billingPaid = Math.round(share(r, 74, 92));
+    const overdue60 = Math.round(c.students * share(r, 0.04, 0.08)) * FEE;
+    const reportCards = { ready: Math.round(classes * share(r, 0.35, 1)), classes };
     return {
       id: u.id,
       name: u.name,
       level: u.level.toUpperCase(),
       students: c.students,
       staff: c.staff,
-      balance: c.balance,
-      attendance: share(r, 93.5, 97),
-      billingPaid: Math.round(share(r, 74, 92)),
-      overdue60: Math.round(c.students * share(r, 0.04, 0.08)) * FEE,
-      reportCards: { ready: Math.round(classes * share(r, 0.35, 1)), classes },
-      closedAt: i === 0 ? null : `14.${pad(10 + i * 7)}`,
+      balance: savings ? c.balance : null,
+      attendance: isEntitled(bought, SCHOOL_BLOCKS.attendance) ? attendance : null,
+      billingPaid: fees ? billingPaid : null,
+      overdue60: fees ? overdue60 : null,
+      reportCards: isEntitled(bought, SCHOOL_BLOCKS.reportCards) ? reportCards : null,
+      closedAt: savings && i !== 0 ? `14.${pad(10 + i * 7)}` : null,
     };
   });
   // Each month's balance grows towards today's, so the newest column is the balance the cards show.
@@ -207,20 +217,19 @@ export function foundationOverviewOf(data: DemoData, now: Date): FoundationOverv
     const scale = 0.75 + (0.25 * k) / 5;
     return {
       label: MONTHS[month.getMonth()] ?? "",
-      ...Object.fromEntries(institutions.map((i) => [i.id, Math.round(i.balance * scale)])),
+      ...Object.fromEntries(
+        institutions.flatMap((i) =>
+          i.balance === null ? [] : [[i.id, Math.round(i.balance * scale)]],
+        ),
+      ),
     };
   });
-  const students = institutions.reduce((t, i) => t + i.students, 0);
   return {
     month: isoMonth(now),
     institutions,
-    balanceChange: 1.8,
-    billingPaid: Math.round(
-      institutions.reduce((t, i) => t + i.billingPaid * i.students, 0) / Math.max(1, students),
-    ),
-    billingChange: 1.9,
+    balanceChange: institutions.every((i) => i.balance !== null) ? 1.8 : null,
+    billingChange: institutions.every((i) => i.billingPaid !== null) ? 1.9 : null,
     studentsChange: 1.2,
-    attendanceToday: 95.8,
     closeBy: "15.00",
     monthly,
     certifiedTeachers: {

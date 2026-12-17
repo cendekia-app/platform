@@ -1,6 +1,6 @@
 import { formatNumber, formatRupiah } from "@cendekia/i18n";
 
-import type { FoundationOverview, SchoolOverview } from "./dashboard-repository";
+import type { FoundationOverview, InstitutionPulse, SchoolOverview } from "./dashboard-repository";
 
 /** a as a share of b, in percent with one decimal; 0 when b is 0. */
 export const pct = (a: number, b: number) => (b ? Math.round((a / b) * 1000) / 10 : 0);
@@ -35,21 +35,69 @@ export const meanAttendance = (o: SchoolOverview) => {
 export const waitingCount = (queue: readonly { count: number }[]) =>
   queue.reduce((s, q) => s + q.count, 0);
 
-/** Foundation totals across its institutions. */
+/** Sum only available values, keeping a valid zero distinct from no figures. */
+function availableSum<T>(rows: readonly T[], pick: (row: T) => number | null): number | null {
+  let total: number | null = null;
+  for (const row of rows) {
+    const value = pick(row);
+    if (value !== null) total = (total ?? 0) + value;
+  }
+  return total;
+}
+
+/** The cohorts and totals for the foundation homepage use the same availability as its export. */
 export function foundationTotals(o: FoundationOverview) {
-  const sum = (pick: (i: FoundationOverview["institutions"][number]) => number) =>
-    o.institutions.reduce((t, i) => t + pick(i), 0);
-  const balance = sum((i) => i.balance);
-  const billing = o.institutions.map((i) => i.billingPaid);
+  const savings = o.institutions.filter(
+    (i): i is InstitutionPulse & { balance: number } => i.balance !== null,
+  );
+  const billing = o.institutions.filter(
+    (i): i is InstitutionPulse & { billingPaid: number } => i.billingPaid !== null,
+  );
+  const reportCards = o.institutions.filter(
+    (i): i is InstitutionPulse & { reportCards: NonNullable<InstitutionPulse["reportCards"]> } =>
+      i.reportCards !== null,
+  );
+  const overdue = o.institutions.filter(
+    (i): i is InstitutionPulse & { overdue60: number } => i.overdue60 !== null,
+  );
+  const balance = availableSum(savings, (i) => i.balance);
+  const billingStudents = billing.reduce((t, i) => t + i.students, 0);
+  const attendance = o.institutions.filter(
+    (i): i is InstitutionPulse & { attendance: number } => i.attendance !== null,
+  );
+  const attendanceStudents = attendance.reduce((t, i) => t + i.students, 0);
+  const extremes = billing.reduce<{
+    highest?: (typeof billing)[number];
+    lowest?: (typeof billing)[number];
+  }>(
+    (acc, i) => ({
+      highest: acc.highest && acc.highest.billingPaid >= i.billingPaid ? acc.highest : i,
+      lowest: acc.lowest && acc.lowest.billingPaid <= i.billingPaid ? acc.lowest : i,
+    }),
+    {},
+  );
   return {
+    savings,
+    reportCards,
+    overdue,
     balance,
-    students: sum((i) => i.students),
-    staff: sum((i) => i.staff),
-    overdue60: sum((i) => i.overdue60),
-    closed: o.institutions.filter((i) => i.closedAt !== null).length,
-    highest: o.institutions.find((i) => i.billingPaid === Math.max(...billing)),
-    lowest: o.institutions.find((i) => i.billingPaid === Math.min(...billing)),
-    open: o.institutions.filter((i) => i.closedAt === null),
+    students: o.institutions.reduce((t, i) => t + i.students, 0),
+    staff: o.institutions.reduce((t, i) => t + i.staff, 0),
+    overdue60: availableSum(overdue, (i) => i.overdue60),
+    billingPaid:
+      billingStudents === 0
+        ? null
+        : Math.round(billing.reduce((t, i) => t + i.billingPaid * i.students, 0) / billingStudents),
+    attendanceToday:
+      attendanceStudents === 0
+        ? null
+        : Math.round(
+            (attendance.reduce((t, i) => t + i.attendance * i.students, 0) * 10) /
+              attendanceStudents,
+          ) / 10,
+    closed: savings.filter((i) => i.closedAt !== null).length,
+    ...extremes,
+    open: savings.filter((i) => i.closedAt === null),
     share: (value: number) => (balance ? Math.round((value / balance) * 100) : 0),
   };
 }
@@ -83,10 +131,10 @@ export function foundationTable(o: FoundationOverview, header: string[]) {
     rows: o.institutions.map((i) => [
       i.name,
       formatNumber(i.students),
-      formatRupiah(i.balance),
-      formatPct(i.billingPaid),
-      `${i.reportCards.ready}/${i.reportCards.classes}`,
-      formatRupiah(i.overdue60),
+      i.balance === null ? "" : formatRupiah(i.balance),
+      i.billingPaid === null ? "" : formatPct(i.billingPaid),
+      i.reportCards === null ? "" : `${i.reportCards.ready}/${i.reportCards.classes}`,
+      i.overdue60 === null ? "" : formatRupiah(i.overdue60),
     ]),
   };
 }
