@@ -134,8 +134,9 @@ type updateAlertInput struct {
 	Body UpdateCreditAlert
 }
 
-// RegisterContracts describes the billing operations of spec 0032 without enabling them.
-func RegisterContracts(c app.Contracts) {
+// registerTenantStubs describes the tenant billing operations of spec 0032
+// until their stories land.
+func registerTenantStubs(c app.Contracts) {
 	app.Stub[lookupPlanInput, result[Plan]](c, "unit", "billing.plan.read", huma.Operation{
 		OperationID: "lookupPlan", Method: "GET", Path: "/plans/lookup",
 		Summary: "Look up plan by code", Description: "The plan an agreement names. Problems: plan-not-found.",
@@ -177,36 +178,9 @@ func RegisterContracts(c app.Contracts) {
 		Summary: "Cancel a top-up request", Description: "Only a pending request. Problems: topup-already-decided.",
 		Errors: []int{409},
 	})
-	registerConsole(c)
 }
 
-func registerConsole(c app.Contracts) {
-	app.Stub[PageParams, result[PlanPage]](c, "console", "billing.plan.read", huma.Operation{
-		OperationID: "listPlans", Method: "GET", Path: "/console/plans",
-		Summary: "List plans", Description: "Ordered by code.",
-	})
-	app.Stub[createPlanInput, result[Plan]](c, "console", "billing.plan.create", huma.Operation{
-		OperationID: "createPlan", Method: "POST", Path: "/console/plans",
-		Summary: "Create plan", Description: "Problems: plan-exists.",
-		DefaultStatus: 201, Errors: []int{409},
-		RequestBody: &huma.RequestBody{Description: "The new plan."},
-	})
-	app.Stub[updatePlanInput, result[Plan]](c, "console", "billing.plan.update", huma.Operation{
-		OperationID: "updatePlan", Method: "PATCH", Path: "/console/plans/{planId}",
-		Summary: "Update plan", Description: "Problems: plan-in-use, plan-not-found.",
-		Errors:      []int{409, 412, 428},
-		RequestBody: &huma.RequestBody{Description: "The fields to change."},
-	})
-	app.Stub[listTariffHistoryInput, result[CreditTariffPage]](c, "console", "billing.tariff.read", huma.Operation{
-		OperationID: "listCreditTariffHistory", Method: "GET", Path: "/console/tariffs",
-		Summary: "List tariff history", Description: "By service, newest effective date first, then ID.",
-	})
-	app.Stub[createTariffInput, result[CreditTariff]](c, "console", "billing.tariff.create", huma.Operation{
-		OperationID: "createCreditTariff", Method: "POST", Path: "/console/tariffs",
-		Summary: "Create tariff", Description: "Problems: effective-date-passed, tariff-exists.",
-		DefaultStatus: 201, Errors: []int{409},
-		RequestBody: &huma.RequestBody{Description: "The service's next tariff."},
-	})
+func registerConsoleStubs(c app.Contracts) {
 	app.Stub[listConsoleTopUpsInput, result[ConsoleTopUpRequestPage]](c, "console", "billing.topup.verify", huma.Operation{
 		OperationID: "listConsoleTopUpRequests", Method: "GET", Path: "/console/top-up-requests",
 		Summary: "List top-up requests to verify", Description: "Oldest request first, then ID.",

@@ -2,7 +2,6 @@ package billing
 
 import (
 	"context"
-	"errors"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/billing/internal/domain"
@@ -24,7 +23,7 @@ const (
 
 // Errors returned through Plans and Credits.
 var (
-	ErrPlanNotFound        = errors.New("billing: plan not found")
+	ErrPlanNotFound        = domain.ErrPlanNotFound
 	ErrInsufficientCredit  = domain.ErrInsufficientCredit
 	ErrServiceUnavailable  = domain.ErrServiceUnavailable
 	ErrOverConsume         = domain.ErrOverConsume
