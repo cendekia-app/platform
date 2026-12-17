@@ -1,6 +1,6 @@
 import { m } from "@cendekia/i18n/messages";
 import { MagnifyingGlassIcon, XMarkIcon } from "@heroicons/react/20/solid";
-import { type ReactNode, useRef } from "react";
+import { type MouseEvent, type ReactNode, useRef } from "react";
 
 import { cn } from "../lib/utils";
 import { Input } from "./input";
@@ -87,17 +87,17 @@ export function FilterChip({
 }: {
   label: string;
   value: ReactNode;
-  onClear: () => void;
+  onClear: (event: MouseEvent<HTMLButtonElement>) => void;
 }) {
   return (
-    <span className="inline-flex h-9 items-center gap-1.5 rounded-sm bg-primary-soft pr-1.5 pl-3 text-sm text-primary-ink">
+    <span className="inline-grid min-h-9 max-w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-1.5 rounded-sm bg-primary-soft py-1.5 ps-3 pe-1.5 text-sm wrap-anywhere text-primary-ink @max-xs:grid-cols-[minmax(0,1fr)_auto] @max-xs:ps-1.5">
       <span>{label}</span>
-      <span className="font-medium">{value}</span>
+      <span className="font-medium @max-xs:col-span-2 @max-xs:row-start-2">{value}</span>
       <button
         type="button"
         aria-label={m.toolbar_filter_clear({ filter: label })}
         onClick={onClear}
-        className="grid size-6 place-items-center rounded-sm hover:bg-primary/10 [&_svg]:size-3.5"
+        className="grid size-6 place-items-center rounded-sm hover:bg-primary/10 @max-xs:col-start-2 @max-xs:row-start-1 [&_svg]:size-3.5"
       >
         <XMarkIcon />
       </button>
