@@ -13,6 +13,7 @@ type PanelGroup = { id: string; label: (() => string) | null; items: readonly Na
 type SystemPanelProps = {
   title: string;
   groups: readonly PanelGroup[];
+  currentRoute: string;
   onNavigate?: () => void;
 };
 
@@ -21,7 +22,7 @@ type SystemPanelProps = {
  * waiting behind a page counted beside it. Until the navigation loads it shows a skeleton with no module items, and
  * on a failed load a retry (spec 0006 UX-001).
  */
-export function SystemPanel({ title, groups, onNavigate }: SystemPanelProps) {
+export function SystemPanel({ title, groups, currentRoute, onNavigate }: SystemPanelProps) {
   const { loading, failed, retry, counts } = useShell();
   return (
     <div className="flex min-w-0 flex-1 flex-col pr-3 pl-2">
@@ -42,7 +43,7 @@ export function SystemPanel({ title, groups, onNavigate }: SystemPanelProps) {
       ) : (
         <nav
           aria-label={title}
-          className="-mx-1 flex min-h-0 flex-1 scrollbar-none flex-col gap-5 overflow-y-auto px-1 pb-2"
+          className="-mx-1 scrollbar-none flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-1 pb-2"
         >
           {groups.map((group) => (
             <section
@@ -61,7 +62,12 @@ export function SystemPanel({ title, groups, onNavigate }: SystemPanelProps) {
               <ul className="flex flex-col gap-0.5">
                 {group.items.map((item) => (
                   <li key={item.route}>
-                    <NavLink item={item} count={counts[item.route]} onNavigate={onNavigate} />
+                    <NavLink
+                      item={item}
+                      active={item.route === currentRoute}
+                      count={counts[item.route]}
+                      onNavigate={onNavigate}
+                    />
                   </li>
                 ))}
               </ul>
