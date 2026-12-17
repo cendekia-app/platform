@@ -1,6 +1,7 @@
 import type { Repositories } from "~/api/repositories";
 
 import { createDemoAccount } from "./account";
+import { classSavingsOf } from "./class-savings";
 import { foundationOverviewOf, schoolOverviewOf } from "./dashboards";
 import { accountsOf, recordCollectiveDeposit } from "./savings";
 import { scenario } from "./scenario";
@@ -25,6 +26,7 @@ export function createDemoRepositories(
   return {
     shell: createDemoShell(store),
     account: createDemoAccount(now),
+    classSavings: { snapshot: (unitId) => classSavingsOf(store.read(), unitId) },
     dashboards: {
       getSchoolOverview: async (unitId) => schoolOverviewOf(store.read(), unit(unitId), now()),
       getFoundationOverview: async () => foundationOverviewOf(store.read(), now()),
