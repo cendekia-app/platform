@@ -47,4 +47,13 @@ describe("Calendar", () => {
     fireEvent.click(next);
     expect(next).toHaveFocus();
   });
+
+  it("opens a bounded range on its first enabled day, and keeps it after a month click", () => {
+    const { container, getByRole } = render(
+      <Calendar today="2026-12-14" min="2026-12-20" max="2026-12-25" onSelect={() => {}} />,
+    );
+    expect(day(container, "2026-12-20")).toHaveAttribute("tabindex", "0");
+    fireEvent.click(getByRole("button", { name: /bulan berikutnya|next month/i }));
+    expect(day(container, "2026-12-25")).toHaveAttribute("tabindex", "0");
+  });
 });
