@@ -1,0 +1,80 @@
+import { m } from "@cendekia/i18n/messages";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import { createDemoRepositories } from "../../mocks/demo/repositories";
+import { scenario } from "../../mocks/demo/scenario";
+import { createDemoStore } from "../../mocks/demo/store";
+import { renderApp } from "../render-app";
+
+function school() {
+  const store = createDemoStore(scenario.tenants[0]!);
+  const unit = store.read().units.find((u) => u.key === "sd")!.id;
+  return { unit, repos: createDemoRepositories(store) };
+}
+
+async function openSearch() {
+  fireEvent.click(await screen.findByRole("button", { name: m.shell_search() }));
+  const palette = within(await screen.findByRole("dialog", { name: m.shell_search_label() }));
+  const input = await palette.findByRole("combobox");
+  return { palette, input };
+}
+
+describe("command search", () => {
+  it("distinguishes passbooks for a guardian and opens the child route in the same unit", async () => {
+    const { unit, repos } = school();
+    const { shell } = repos;
+    const { router } = renderApp(`/?unit=${unit}`, {
+      ...repos,
+      shell: {
+        ...shell,
+        getContext: async (active) => ({
+          ...(await shell.getContext(active)),
+          access: {
+            roles: ["guardian"],
+            readOnly: false,
+            permissions: [{ key: "finance.passbook.read", relation: "own" }],
+          },
+        }),
+      },
+    });
+    const { palette, input } = await openSearch();
+    const child = `${m.nav_passbook()} ${m.nav_child_savings()}`;
+    const own = `${m.nav_passbook()} ${m.nav_my_savings()}`;
+
+    fireEvent.change(input, { target: { value: m.nav_passbook() } });
+    const childOption = await palette.findByRole("option", { name: child });
+    const ownOption = palette.getByRole("option", { name: own });
+    expect(within(childOption).getByText(m.nav_child_savings())).toBeVisible();
+    expect(within(ownOption).getByText(m.nav_my_savings())).toBeVisible();
+    expect(palette.queryByRole("option", { name: m.nav_passbook() })).toBeNull();
+
+    fireEvent.change(input, { target: { value: "buku anak" } });
+    await waitFor(() => expect(palette.getAllByRole("option")).toHaveLength(1));
+    const selected = palette.getByRole("option", { name: child });
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(selected).toHaveAttribute("aria-selected", "true");
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/family-savings/passbook"));
+    expect(router.state.location.search).toEqual({ unit });
+    expect(screen.queryByRole("dialog", { name: m.shell_search_label() })).toBeNull();
+    expect(await screen.findByText(m.shell_upcoming())).toBeVisible();
+  });
+
+  it("keeps a unique staff result's established name and destination", async () => {
+    const { unit, repos } = school();
+    const { router } = renderApp(`/?unit=${unit}`, repos);
+    const { palette, input } = await openSearch();
+
+    fireEvent.change(input, { target: { value: m.nav_class_deposits() } });
+    const deposits = await palette.findByRole("option", {
+      name: m.nav_class_deposits(),
+    });
+    expect(deposits.textContent?.trim()).toBe(m.nav_class_deposits());
+    fireEvent.click(deposits);
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/finance/savings"));
+    expect(router.state.location.search).toEqual({ unit });
+  });
+});

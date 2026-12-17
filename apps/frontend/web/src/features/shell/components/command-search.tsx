@@ -61,18 +61,27 @@ export function CommandSearch({ onDone }: { onDone: () => void }) {
             <CommandEmpty>{m.shell_search_empty()}</CommandEmpty>
             {matches.length > 0 && (
               <CommandGroup heading={m.shell_search_pages()}>
-                {matches.map(({ route, label, system, icon: Glyph }) => (
+                {matches.map(({ route, label, system, group, icon: Glyph }) => (
                   <CommandItem
                     key={route}
                     value={route}
                     keywords={[system]}
+                    aria-label={group ? `${label} ${group}` : undefined}
+                    className={group ? "h-auto min-h-9 py-1.5" : undefined}
                     onSelect={() => {
                       onDone();
                       void navigate({ to: "/$", params: { _splat: route.slice(1) }, search: true });
                     }}
                   >
                     <Glyph aria-hidden />
-                    {label}
+                    {group ? (
+                      <span className="min-w-0">
+                        <span className="block">{label}</span>
+                        <span className="block text-muted-foreground">{group}</span>
+                      </span>
+                    ) : (
+                      label
+                    )}
                     <ArrowRightMini className="ml-auto opacity-0 in-data-[selected=true]:opacity-100" />
                   </CommandItem>
                 ))}
