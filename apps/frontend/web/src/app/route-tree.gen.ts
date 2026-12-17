@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from "./routes/__root";
 import { Route as IndexRouteImport } from "./routes/index";
 import { Route as SplatRouteImport } from "./routes/$";
+import { Route as ApprovalsRouteImport } from "./routes/approvals";
 import { Route as FinanceSavingsRouteImport } from "./routes/finance/savings";
 
 const IndexRoute = IndexRouteImport.update({
@@ -23,6 +24,11 @@ const SplatRoute = SplatRouteImport.update({
   path: "/$",
   getParentRoute: () => rootRouteImport,
 } as any);
+const ApprovalsRoute = ApprovalsRouteImport.update({
+  id: "/approvals",
+  path: "/approvals",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const FinanceSavingsRoute = FinanceSavingsRouteImport.update({
   id: "/finance/savings",
   path: "/finance/savings",
@@ -32,30 +38,34 @@ const FinanceSavingsRoute = FinanceSavingsRouteImport.update({
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
   "/$": typeof SplatRoute;
+  "/approvals": typeof ApprovalsRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
   "/$": typeof SplatRoute;
+  "/approvals": typeof ApprovalsRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
   "/": typeof IndexRoute;
   "/$": typeof SplatRoute;
+  "/approvals": typeof ApprovalsRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
-  fullPaths: "/" | "/$" | "/finance/savings";
+  fullPaths: "/" | "/$" | "/approvals" | "/finance/savings";
   fileRoutesByTo: FileRoutesByTo;
-  to: "/" | "/$" | "/finance/savings";
-  id: "__root__" | "/" | "/$" | "/finance/savings";
+  to: "/" | "/$" | "/approvals" | "/finance/savings";
+  id: "__root__" | "/" | "/$" | "/approvals" | "/finance/savings";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute;
   SplatRoute: typeof SplatRoute;
+  ApprovalsRoute: typeof ApprovalsRoute;
   FinanceSavingsRoute: typeof FinanceSavingsRoute;
 }
 
@@ -75,6 +85,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof SplatRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/approvals": {
+      id: "/approvals";
+      path: "/approvals";
+      fullPath: "/approvals";
+      preLoaderRoute: typeof ApprovalsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/finance/savings": {
       id: "/finance/savings";
       path: "/finance/savings";
@@ -88,6 +105,7 @@ declare module "@tanstack/react-router" {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   SplatRoute: SplatRoute,
+  ApprovalsRoute: ApprovalsRoute,
   FinanceSavingsRoute: FinanceSavingsRoute,
 };
 export const routeTree = rootRouteImport
