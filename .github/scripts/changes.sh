@@ -14,7 +14,8 @@ full=false backend=false image=false infra=false web=false web_all=false
 workflow=false dockerfile=false sqlc=false api=false openapi=false
 while IFS= read -r -d '' path; do
   case "$path" in
-    .github/workflows/* | .github/actions/* | .github/scripts/* | .tool-versions | .nvmrc | \
+    .circleci/config.yml | .github/workflows/* | .github/actions/* | .github/scripts/* | \
+    .tool-versions | .nvmrc | \
     apps/backend/kernel/* | apps/backend/engines/*)
       full=true ;;
     .github/*)
@@ -58,7 +59,8 @@ while IFS= read -r -d '' path; do
       web=true web_all=true ;;
     apps/frontend/* | packages/* | tools/generators/* | *.js | *.mjs | *.cjs | *.ts | *.tsx | *.jsx)
       web=true ;;
-    apps/backend/* | tools/modcheck/* | tools/openapi/* | infra/* | .github/* | .tool-versions | .nvmrc | \
+    apps/backend/* | tools/modcheck/* | tools/openapi/* | infra/* | .circleci/config.yml | .github/* | \
+    .tool-versions | .nvmrc | \
     .golangci.* | go.mod | go.sum | */go.mod | */go.sum | .dockerignore | .hadolint.* | trivy.yaml | trivy.yml | .trivyignore*)
       ;;
     docs/* | *.md | *.mdx | LICENSE | .gitleaks.toml | typos.toml | .typos.toml) ;;
