@@ -12,7 +12,7 @@ describe("lockedSystems", () => {
     ["a system the unit bought nothing of", [], [], "savings", "unbought"],
     ["a bought system the person's roles open nothing in", finance, [], "savings", "role"],
     ["no system that opens", finance, [{ key: "savings" as const }], "savings", undefined],
-    ["never Akun Cendekia", [], [], "account", undefined],
+    ["never the Layanan system", [], [], "account", undefined],
   ])("locks %s", (_, entitlements, open, key, want) => {
     expect(reasonOf(lockedSystems(entitlements, open, true), key)).toBe(want);
   });
