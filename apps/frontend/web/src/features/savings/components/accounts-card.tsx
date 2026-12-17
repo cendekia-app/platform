@@ -1,8 +1,8 @@
 import { m } from "@cendekia/i18n/messages";
-import { Card, CardHeader, CardTitle } from "@cendekia/ui/components/card";
+import { Card, CardHeader } from "@cendekia/ui/components/card";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Toolbar } from "@cendekia/ui/components/toolbar";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { DataGrid, GridViewMenu, useGrid, type GridColumn } from "~/components/data-grid/data-grid";
 import type { FilterField, FilterRule } from "~/components/data-grid/data-grid-model";
@@ -17,6 +17,7 @@ export function AccountsCard({
   unavailable,
   loading,
   error,
+  exportAvailable,
   onRetry,
 }: {
   accounts: SavingsAccountOption[];
@@ -24,8 +25,11 @@ export function AccountsCard({
   unavailable: boolean;
   loading: boolean;
   error: boolean;
+  /** Export only a successful list, not cached rows during a refresh or after a failure. */
+  exportAvailable: boolean;
   onRetry: () => void;
 }) {
+  const heading = useRef<HTMLHeadingElement>(null);
   const columns = useMemo(() => accountColumns(), []);
   const [search, setSearch] = useState("");
   const [rules, setRules] = useState<FilterRule[]>([]);
@@ -74,7 +78,13 @@ export function AccountsCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{m.savings_accounts_title()}</CardTitle>
+        <h2
+          ref={heading}
+          tabIndex={-1}
+          className="w-fit rounded-sm text-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          {m.savings_accounts_title()}
+        </h2>
       </CardHeader>
       <Toolbar
         inset
@@ -85,11 +95,13 @@ export function AccountsCard({
         actions={
           <>
             <GridViewMenu grid={grid} />
-            <ExportMenu
-              subject={m.savings_accounts_subject()}
-              filtered={grid.filtered}
-              table={table}
-            />
+            {exportAvailable && grid.view.length > 0 && (
+              <ExportMenu
+                subject={m.savings_accounts_subject()}
+                filtered={grid.filtered}
+                table={table}
+              />
+            )}
           </>
         }
       />
@@ -99,7 +111,11 @@ export function AccountsCard({
         rowKey={(a) => a.id}
         loading={loading}
         error={error}
-        onRetry={onRetry}
+        onRetry={() => {
+          // Keep a local focus target before the retry control disappears with the error state.
+          heading.current?.focus();
+          onRetry();
+        }}
         empty={empty}
         onClearFilters={() => {
           setSearch("");
