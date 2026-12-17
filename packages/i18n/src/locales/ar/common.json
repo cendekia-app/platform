@@ -93,5 +93,10 @@
   "shell_send": "إرسال",
   "shell_search_pick": "اختيار",
   "shell_search_open": "فتح",
-  "shell_student_count": "{count} طالب"
+  "shell_student_count": "{count} طالب",
+  "steps_done": "الخطوة {n} مكتملة",
+  "notice_explain": "توضيح",
+  "ai_suggestion_applied": "تم التطبيق",
+  "ai_suggestion_dismiss": "تجاهل",
+  "ai_suggestion_note": "اقتراح من الذكاء الاصطناعي، والقرار يبقى بيدك."
 }

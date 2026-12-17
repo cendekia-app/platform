@@ -178,5 +178,10 @@
   "period_semester": "This semester",
   "period_title": "Period",
   "period_today": "Today",
-  "period_year": "School year"
+  "period_year": "School year",
+  "steps_done": "Step {n} done",
+  "notice_explain": "Explanation",
+  "ai_suggestion_applied": "Applied",
+  "ai_suggestion_dismiss": "Dismiss",
+  "ai_suggestion_note": "An AI suggestion; the decision stays with you."
 }
