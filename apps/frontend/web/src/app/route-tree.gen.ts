@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from "./routes/index";
 import { Route as SplatRouteImport } from "./routes/$";
 import { Route as ApprovalsRouteImport } from "./routes/approvals";
 import { Route as TasksRouteImport } from "./routes/tasks";
+import { Route as BookkeepingLedgerRouteImport } from "./routes/bookkeeping/ledger";
 import { Route as FinanceSavingsRouteImport } from "./routes/finance/savings";
 import { Route as InstitutionUnitsRouteImport } from "./routes/institution/units";
 import { Route as MyAccountNotificationsRouteImport } from "./routes/my-account/notifications";
@@ -40,6 +41,11 @@ const ApprovalsRoute = ApprovalsRouteImport.update({
 const TasksRoute = TasksRouteImport.update({
   id: "/tasks",
   path: "/tasks",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const BookkeepingLedgerRoute = BookkeepingLedgerRouteImport.update({
+  id: "/bookkeeping/ledger",
+  path: "/bookkeeping/ledger",
   getParentRoute: () => rootRouteImport,
 } as any);
 const FinanceSavingsRoute = FinanceSavingsRouteImport.update({
@@ -88,6 +94,7 @@ export interface FileRoutesByFullPath {
   "/$": typeof SplatRoute;
   "/approvals": typeof ApprovalsRoute;
   "/tasks": typeof TasksRoute;
+  "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
@@ -102,6 +109,7 @@ export interface FileRoutesByTo {
   "/$": typeof SplatRoute;
   "/approvals": typeof ApprovalsRoute;
   "/tasks": typeof TasksRoute;
+  "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
@@ -117,6 +125,7 @@ export interface FileRoutesById {
   "/$": typeof SplatRoute;
   "/approvals": typeof ApprovalsRoute;
   "/tasks": typeof TasksRoute;
+  "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
@@ -133,6 +142,7 @@ export interface FileRouteTypes {
     | "/$"
     | "/approvals"
     | "/tasks"
+    | "/bookkeeping/ledger"
     | "/finance/savings"
     | "/institution/units"
     | "/my-account/notifications"
@@ -147,6 +157,7 @@ export interface FileRouteTypes {
     | "/$"
     | "/approvals"
     | "/tasks"
+    | "/bookkeeping/ledger"
     | "/finance/savings"
     | "/institution/units"
     | "/my-account/notifications"
@@ -161,6 +172,7 @@ export interface FileRouteTypes {
     | "/$"
     | "/approvals"
     | "/tasks"
+    | "/bookkeeping/ledger"
     | "/finance/savings"
     | "/institution/units"
     | "/my-account/notifications"
@@ -176,6 +188,7 @@ export interface RootRouteChildren {
   SplatRoute: typeof SplatRoute;
   ApprovalsRoute: typeof ApprovalsRoute;
   TasksRoute: typeof TasksRoute;
+  BookkeepingLedgerRoute: typeof BookkeepingLedgerRoute;
   FinanceSavingsRoute: typeof FinanceSavingsRoute;
   InstitutionUnitsRoute: typeof InstitutionUnitsRoute;
   MyAccountNotificationsRoute: typeof MyAccountNotificationsRoute;
@@ -214,6 +227,13 @@ declare module "@tanstack/react-router" {
       path: "/tasks";
       fullPath: "/tasks";
       preLoaderRoute: typeof TasksRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/bookkeeping/ledger": {
+      id: "/bookkeeping/ledger";
+      path: "/bookkeeping/ledger";
+      fullPath: "/bookkeeping/ledger";
+      preLoaderRoute: typeof BookkeepingLedgerRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/finance/savings": {
@@ -280,6 +300,7 @@ const rootRouteChildren: RootRouteChildren = {
   SplatRoute: SplatRoute,
   ApprovalsRoute: ApprovalsRoute,
   TasksRoute: TasksRoute,
+  BookkeepingLedgerRoute: BookkeepingLedgerRoute,
   FinanceSavingsRoute: FinanceSavingsRoute,
   InstitutionUnitsRoute: InstitutionUnitsRoute,
   MyAccountNotificationsRoute: MyAccountNotificationsRoute,
