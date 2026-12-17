@@ -1,0 +1,388 @@
+import { formatRupiah } from "@cendekia/i18n";
+import { m } from "@cendekia/i18n/messages";
+import { ApprovalBlock } from "@cendekia/ui/components/approval-block";
+import { Avatar } from "@cendekia/ui/components/avatar";
+import { Badge, type BadgeTone } from "@cendekia/ui/components/badge";
+import { Button } from "@cendekia/ui/components/button";
+import { Card } from "@cendekia/ui/components/card";
+import { DetailHeader, FactGrid } from "@cendekia/ui/components/detail-header";
+import { EmptyState } from "@cendekia/ui/components/empty-state";
+import { Segmented } from "@cendekia/ui/components/segmented";
+import {
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@cendekia/ui/components/sheet";
+import { Tag } from "@cendekia/ui/components/tag";
+import { Toolbar } from "@cendekia/ui/components/toolbar";
+import { CheckIcon, PrinterIcon, ShieldCheckIcon, XMarkIcon } from "@heroicons/react/20/solid";
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
+
+import { Block } from "~/components/page/page";
+
+import {
+  canApproveDeductionAtDesk,
+  type DeductionPinResult,
+  type DeductionRequest,
+  type DeductionStatus,
+} from "../model/deduction-repository";
+import { DeductionPinDialog } from "./deduction-pin-dialog";
+
+type Filter = "pending" | "approved" | "closed";
+
+function matchesFilter(row: DeductionRequest, filter: Filter): boolean {
+  if (filter === "pending") return row.status === "pending";
+  if (filter === "approved") return row.status === "approved";
+  return row.status !== "pending" && row.status !== "approved";
+}
+
+function deductionStatusMeta(status: DeductionStatus): { label: string; tone: BadgeTone } {
+  if (status === "pending") return { label: m.deduction_status_pending(), tone: "warning" };
+  if (status === "approved") return { label: m.deduction_status_approved(), tone: "success" };
+  if (status === "declined") return { label: m.deduction_status_declined(), tone: "danger" };
+  if (status === "expired") return { label: m.deduction_status_expired(), tone: "neutral" };
+  return { label: m.deduction_status_cancelled(), tone: "neutral" };
+}
+
+function DeductionBadge({ status }: { status: DeductionStatus }) {
+  const meta = deductionStatusMeta(status);
+  return <Badge tone={meta.tone}>{meta.label}</Badge>;
+}
+
+type Props = {
+  rows: DeductionRequest[];
+  viewerName: string | null;
+  canApprove: boolean;
+  canCancel: boolean;
+  maxPinAttempts: number;
+  demoPinHint?: string;
+  onCancel: (id: string) => void;
+  onRestore: (id: string) => void;
+  onVerifyPin: (id: string, pin: string) => DeductionPinResult;
+  onDecline: (id: string) => void;
+};
+
+export function DeductionBoard({
+  rows,
+  viewerName,
+  canApprove,
+  canCancel,
+  maxPinAttempts,
+  demoPinHint,
+  onCancel,
+  onRestore,
+  onVerifyPin,
+  onDecline,
+}: Props) {
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<Filter>("pending");
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [pinOpen, setPinOpen] = useState(false);
+
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return rows
+      .filter((row) => matchesFilter(row, filter))
+      .filter((row) =>
+        `${row.student} ${row.classCode} ${row.purpose} ${row.id}`.toLowerCase().includes(q),
+      );
+  }, [rows, filter, query]);
+
+  const selected = rows.find((row) => row.id === openId);
+
+  const pendingCount = rows.filter((row) => matchesFilter(row, "pending")).length;
+  const approvedCount = rows.filter((row) => matchesFilter(row, "approved")).length;
+  const closedCount = rows.filter((row) => matchesFilter(row, "closed")).length;
+
+  const filterControl = useMemo(
+    () => (
+      <Segmented
+        className="flex-wrap pointer-coarse:[&_button]:h-11"
+        label={m.deduction_filter_label()}
+        value={filter}
+        onChange={setFilter}
+        options={[
+          { value: "pending", label: m.deduction_filter_pending(), count: pendingCount },
+          { value: "approved", label: m.deduction_filter_approved(), count: approvedCount },
+          { value: "closed", label: m.deduction_filter_closed(), count: closedCount },
+        ]}
+      />
+    ),
+    [filter, pendingCount, approvedCount, closedCount],
+  );
+
+  const handleCancel = (request: DeductionRequest) => {
+    onCancel(request.id);
+    setOpenId(null);
+    toast(m.deduction_toast_cancelled(), {
+      description: request.student,
+      action: { label: m.deduction_toast_undo(), onClick: () => onRestore(request.id) },
+      duration: 8000,
+    });
+  };
+
+  return (
+    <Block>
+      <Card>
+        <Toolbar
+          inset
+          search={query}
+          onSearch={setQuery}
+          placeholder={m.deduction_search_placeholder()}
+          filters={filterControl}
+        />
+        <DeductionList rows={shown} filter={filter} onSelect={setOpenId} />
+      </Card>
+
+      {selected && (
+        <DeductionDetailSheet
+          request={selected}
+          viewerName={viewerName}
+          canApprove={canApprove}
+          canCancel={canCancel}
+          onClose={() => setOpenId(null)}
+          onCancel={() => handleCancel(selected)}
+          onOpenPin={() => setPinOpen(true)}
+        />
+      )}
+
+      {selected && (
+        <DeductionPinDialog
+          key={selected.id}
+          request={selected}
+          open={pinOpen}
+          maxAttempts={maxPinAttempts}
+          demoPinHint={demoPinHint}
+          onOpenChange={setPinOpen}
+          onVerify={(pin) => onVerifyPin(selected.id, pin)}
+          onApproved={(approved) => {
+            toast.success(m.deduction_toast_approved(), {
+              description: `${approved.student}, ${formatRupiah(approved.amount)}`,
+            });
+          }}
+          onDeclined={(declined) => {
+            onDecline(declined.id);
+            toast(m.deduction_toast_declined(), { description: declined.student });
+          }}
+        />
+      )}
+    </Block>
+  );
+}
+
+function DeductionList({
+  rows,
+  filter,
+  onSelect,
+}: {
+  rows: DeductionRequest[];
+  filter: Filter;
+  onSelect: (id: string) => void;
+}) {
+  if (!rows.length) {
+    return (
+      <EmptyState
+        title={filter === "pending" ? m.deduction_empty_pending() : m.deduction_empty_other()}
+      />
+    );
+  }
+  return (
+    <div className="border-t">
+      <div
+        aria-hidden
+        className="hidden items-center gap-3 border-b bg-subtle px-4 py-2 text-xs font-medium text-muted-foreground @3xl:grid @3xl:grid-cols-[minmax(0,2fr)_11rem_8.5rem_4.5rem_7.5rem_10rem]"
+      >
+        <span>{m.deduction_col_student()}</span>
+        <span>{m.deduction_col_purpose()}</span>
+        <span>{m.deduction_col_requester()}</span>
+        <span>{m.deduction_col_time()}</span>
+        <span className="text-right">{m.deduction_col_amount()}</span>
+        <span>{m.deduction_col_status()}</span>
+      </div>
+      <ul className="divide-y">
+        {rows.map((row) => (
+          <li key={row.id}>
+            <button
+              type="button"
+              onClick={() => onSelect(row.id)}
+              className="grid w-full grid-cols-1 gap-2 px-4 py-3 text-left transition-colors outline-none hover:bg-subtle focus-visible:shadow-focus @3xl:grid-cols-[minmax(0,2fr)_11rem_8.5rem_4.5rem_7.5rem_10rem] @3xl:items-center @3xl:gap-3"
+            >
+              <span className="flex min-w-0 items-center gap-3">
+                <Avatar name={row.student} size="md" aria-hidden />
+                <span className="min-w-0">
+                  <span className="block truncate font-medium text-foreground">{row.student}</span>
+                  <span className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                    <Tag>{row.classCode}</Tag>
+                    <span className="text-xs text-muted-foreground tabular">{row.id}</span>
+                  </span>
+                </span>
+              </span>
+              <span className="truncate text-sm text-muted-foreground">{row.purpose}</span>
+              <span className="truncate text-sm text-muted-foreground">{row.requester}</span>
+              <span className="text-sm text-muted-foreground tabular">{row.at}</span>
+              <span className="text-sm font-semibold text-foreground tabular @3xl:text-right">
+                {formatRupiah(row.amount)}
+              </span>
+              <span>
+                <DeductionBadge status={row.status} />
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function DeductionDetailSheet({
+  request,
+  viewerName,
+  canApprove,
+  canCancel,
+  onClose,
+  onCancel,
+  onOpenPin,
+}: {
+  request: DeductionRequest;
+  viewerName: string | null;
+  canApprove: boolean;
+  canCancel: boolean;
+  onClose: () => void;
+  onCancel: () => void;
+  onOpenPin: () => void;
+}) {
+  const isSameRequester = request.status === "pending" && viewerName === request.requester;
+  const canRunPin = canApproveDeductionAtDesk(request, viewerName, canApprove);
+
+  const visual = useMemo(
+    () => <Avatar name={request.student} size="lg" aria-hidden />,
+    [request.student],
+  );
+  const statusBadge = useMemo(() => <DeductionBadge status={request.status} />, [request.status]);
+  const headerFacts = useMemo(
+    () => (
+      <>
+        <Tag>{m.deduction_class_tag({ classCode: request.classCode })}</Tag>
+        <Tag>{request.id}</Tag>
+      </>
+    ),
+    [request.classCode, request.id],
+  );
+
+  const facts = [
+    { label: m.deduction_fact_balance_now(), value: formatRupiah(request.balance) },
+    {
+      label: m.deduction_fact_balance_after(),
+      value: formatRupiah(request.balance - request.amount),
+    },
+    { label: m.deduction_fact_purpose(), value: request.purpose },
+    { label: m.deduction_fact_expires(), value: request.expires },
+  ];
+
+  const guardianState =
+    request.status === "approved"
+      ? ("done" as const)
+      : request.status === "declined"
+        ? ("rejected" as const)
+        : ("waiting" as const);
+
+  return (
+    <Sheet open onOpenChange={(open) => !open && onClose()}>
+      <SheetContent width="lg">
+        <SheetHeader>
+          <SheetTitle>{m.deduction_sheet_title()}</SheetTitle>
+        </SheetHeader>
+        <SheetBody>
+          <div className="@container flex flex-col gap-5">
+            <DetailHeader
+              visual={visual}
+              title={request.student}
+              status={statusBadge}
+              facts={headerFacts}
+              figureLabel={m.deduction_col_amount()}
+              figure={formatRupiah(request.amount)}
+            />
+            <FactGrid items={facts} />
+            <section>
+              <h2 className="mb-2 text-sm font-medium">{m.deduction_approval_heading()}</h2>
+              <ApprovalBlock
+                parties={[
+                  {
+                    role: m.deduction_party_requester(),
+                    name: request.requester,
+                    when: request.at,
+                    state: "done",
+                  },
+                  {
+                    role: m.deduction_party_guardian(),
+                    name: request.guardian,
+                    state: guardianState,
+                    when: request.status === "pending" ? m.deduction_party_pin_desk() : undefined,
+                  },
+                ]}
+                note={isSameRequester ? m.deduction_same_requester_note() : undefined}
+              />
+            </section>
+          </div>
+        </SheetBody>
+        <DetailSheetFooter
+          status={request.status}
+          canCancel={canCancel}
+          canRunPin={canRunPin}
+          onCancel={onCancel}
+          onOpenPin={onOpenPin}
+        />
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function DetailSheetFooter({
+  status,
+  canCancel,
+  canRunPin,
+  onCancel,
+  onOpenPin,
+}: {
+  status: DeductionStatus;
+  canCancel: boolean;
+  canRunPin: boolean;
+  onCancel: () => void;
+  onOpenPin: () => void;
+}) {
+  if (status === "pending") {
+    return (
+      <SheetFooter>
+        {canCancel && (
+          <Button variant="danger" onClick={onCancel}>
+            <XMarkIcon />
+            {m.deduction_cancel()}
+          </Button>
+        )}
+        <Button variant="primary" className="sm:ml-auto" disabled={!canRunPin} onClick={onOpenPin}>
+          <ShieldCheckIcon />
+          {m.deduction_pin_action()}
+        </Button>
+      </SheetFooter>
+    );
+  }
+  if (status === "approved") {
+    return (
+      <SheetFooter>
+        <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+          <CheckIcon className="size-4 text-success" aria-hidden />
+          {m.deduction_balance_updated()}
+        </span>
+        <Button className="sm:ml-auto" onClick={() => window.print()}>
+          <PrinterIcon />
+          {m.deduction_print_receipt()}
+        </Button>
+      </SheetFooter>
+    );
+  }
+  return null;
+}
