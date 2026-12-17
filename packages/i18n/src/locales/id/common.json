@@ -242,5 +242,10 @@
   "period_semester": "Semester ini",
   "period_title": "Periode",
   "period_today": "Hari ini",
-  "period_year": "Tahun ajaran"
+  "period_year": "Tahun ajaran",
+  "steps_done": "Langkah {n} selesai",
+  "notice_explain": "Penjelasan",
+  "ai_suggestion_applied": "Diterapkan",
+  "ai_suggestion_dismiss": "Abaikan",
+  "ai_suggestion_note": "Saran AI, keputusan tetap di tangan Anda."
 }
