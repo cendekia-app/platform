@@ -1,6 +1,6 @@
 import { m } from "@cendekia/i18n/messages";
 import { MagnifyingGlassIcon, XMarkIcon } from "@heroicons/react/20/solid";
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
 
 import { cn } from "../lib/utils";
 import { Input } from "./input";
@@ -28,6 +28,7 @@ export function Toolbar({
   inset?: boolean;
   className?: string;
 }) {
+  const searchInput = useRef<HTMLInputElement>(null);
   // The tools that narrow the list sit on the right, every control 36 px. Below @lg the search box fills a row of its
   // own; filters and actions wrap to keep the card within its available width.
   return (
@@ -41,6 +42,7 @@ export function Toolbar({
                 className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint-foreground"
               />
               <Input
+                ref={searchInput}
                 aria-label={placeholder}
                 placeholder={placeholder}
                 value={search ?? ""}
@@ -51,7 +53,11 @@ export function Toolbar({
                 <button
                   type="button"
                   aria-label={m.toolbar_search_clear()}
-                  onClick={() => onSearch("")}
+                  onClick={(event) => {
+                    onSearch("");
+                    // Keyboard/AT activation removes this focused button. Do not reopen touch input.
+                    if (event.detail === 0) searchInput.current?.focus({ preventScroll: true });
+                  }}
                   className="absolute top-1/2 right-2.5 -translate-y-1/2 text-faint-foreground hover:text-foreground [&_svg]:size-4"
                 >
                   <XMarkIcon />
