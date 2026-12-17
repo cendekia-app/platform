@@ -100,7 +100,7 @@ export function DepositForm({ unit, pending }: { unit: string | null; pending: P
                   {(field) => (
                     <Field
                       htmlFor={field.name}
-                      label={m.deposit_account()}
+                      label={depositLabel("account", i, lines.state.value.length)}
                       error={
                         field.state.meta.errors.length > 0 ? m.deposit_account_invalid() : null
                       }
@@ -121,7 +121,7 @@ export function DepositForm({ unit, pending }: { unit: string | null; pending: P
                   {(field) => (
                     <Field
                       htmlFor={field.name}
-                      label={m.deposit_amount()}
+                      label={depositLabel("amount", i, lines.state.value.length)}
                       error={field.state.meta.errors.length ? amountError() : null}
                     >
                       <Input
@@ -166,6 +166,13 @@ export function DepositForm({ unit, pending }: { unit: string | null; pending: P
       </form.Subscribe>
     </form>
   );
+}
+
+function depositLabel(field: "account" | "amount", index: number, count: number) {
+  if (count === 1) return field === "account" ? m.deposit_account() : m.deposit_amount();
+
+  const row = index + 1;
+  return field === "account" ? m.deposit_account_row({ row }) : m.deposit_amount_row({ row });
 }
 
 function amountError() {
