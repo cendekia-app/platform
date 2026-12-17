@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"net/url"
 	"sync"
 	"testing"
 
@@ -18,7 +17,6 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/org"
-	"github.com/cendekia-app/platform/apps/backend/tests/testpg"
 )
 
 const appendEntry = `SELECT audit.append_entry($1, 'staff', 'user_1', 'treasurer', '203.0.113.7', 'test', ` +
@@ -132,7 +130,6 @@ func TestAuditChainStaysInUnit(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	d := pg.NewDatabase(t)
-	consoleURL := consoleLogin(t, d)
 	migrate(t, d.OwnerURL, access.Module, org.Module, audit.Module)
 	app, err := pgxpool.New(ctx, d.AppURL)
 	if err != nil {
@@ -172,7 +169,7 @@ func TestAuditChainStaysInUnit(t *testing.T) {
 		t.Fatalf("app role posing as console: err %v, want a privilege error", err)
 	}
 
-	console, err := pgx.Connect(ctx, consoleURL)
+	console, err := pgx.Connect(ctx, d.ConsoleURL)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -270,31 +267,4 @@ func TestAuditRefusesSecretValues(t *testing.T) {
 	if !errors.As(err, &pgErr) || pgErr.Code != "23514" {
 		t.Fatalf("secret change with a value: err %v, want a check violation", err)
 	}
-}
-
-// consoleLogin creates the console group role, as tenancy's console scope migration does, and a login in it for this
-// test. Roles are shared by the whole server, so creation tolerates another test having made them.
-func consoleLogin(t *testing.T, d *testpg.Database) string {
-	t.Helper()
-	ctx := context.Background()
-	if _, err := d.Owner.Exec(ctx, `DO $$
-		BEGIN
-			CREATE ROLE cendekia_console NOLOGIN;
-		EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL;
-		END $$`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := d.Owner.Exec(ctx, `DO $$
-		BEGIN
-			CREATE ROLE console_rw LOGIN PASSWORD 'console' IN ROLE cendekia_console;
-		EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL;
-		END $$`); err != nil {
-		t.Fatal(err)
-	}
-	u, err := url.Parse(d.AppURL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	u.User = url.UserPassword("console_rw", "console")
-	return u.String()
 }
