@@ -72,4 +72,24 @@ describe("Toolbar search", () => {
     expect(report.mock.calls).toEqual([["a"], [""]]);
     expect(search).not.toHaveFocus();
   });
+
+  it("renders segmented status tabs when status is provided", () => {
+    const onChange = vi.fn<(value: "active" | "archived") => void>();
+    render(
+      <Toolbar
+        status={{
+          value: "active",
+          onChange,
+          label: "Status data",
+          options: [
+            { value: "active", label: "Aktif", count: 12 },
+            { value: "archived", label: "Arsip", count: 2 },
+          ],
+        }}
+      />,
+    );
+    const archivedTab = screen.getByRole("tab", { name: /Arsip/ });
+    fireEvent.click(archivedTab);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith("archived");
+  });
 });

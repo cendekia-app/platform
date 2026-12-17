@@ -12,6 +12,10 @@ const progressVariants = cva(
         success: "[&::-moz-progress-bar]:bg-success [&::-webkit-progress-value]:bg-success",
         warning: "[&::-moz-progress-bar]:bg-warning [&::-webkit-progress-value]:bg-warning",
         danger: "[&::-moz-progress-bar]:bg-destructive [&::-webkit-progress-value]:bg-destructive",
+        "pocket-1": "[&::-moz-progress-bar]:bg-pocket-1 [&::-webkit-progress-value]:bg-pocket-1",
+        "pocket-2": "[&::-moz-progress-bar]:bg-pocket-2 [&::-webkit-progress-value]:bg-pocket-2",
+        "pocket-3": "[&::-moz-progress-bar]:bg-pocket-3 [&::-webkit-progress-value]:bg-pocket-3",
+        "pocket-4": "[&::-moz-progress-bar]:bg-pocket-4 [&::-webkit-progress-value]:bg-pocket-4",
       },
       size: {
         sm: "h-1",
@@ -21,6 +25,8 @@ const progressVariants = cva(
     defaultVariants: { tone: "primary", size: "md" },
   },
 );
+
+export type ProgressTone = NonNullable<VariantProps<typeof progressVariants>["tone"]>;
 
 type ProgressProps = Omit<ComponentProps<"progress">, "children"> &
   VariantProps<typeof progressVariants>;

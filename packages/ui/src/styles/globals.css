@@ -98,6 +98,16 @@
   --color-info-soft: var(--primary-soft);
   --color-info-ink: var(--primary-ink);
 
+  /* Savings pockets (jenis tabungan). */
+  --color-pocket-1: var(--pocket-1);
+  --color-pocket-2: var(--pocket-2);
+  --color-pocket-3: var(--pocket-3);
+  --color-pocket-4: var(--pocket-4);
+  --color-pocket-1-soft: var(--pocket-1-soft);
+  --color-pocket-2-soft: var(--pocket-2-soft);
+  --color-pocket-3-soft: var(--pocket-3-soft);
+  --color-pocket-4-soft: var(--pocket-4-soft);
+
   /* Charts: the current value is blue, history steps down the scale, the prior period is the warm accent. */
   --color-chart-bar: var(--chart-bar);
   --color-chart-bar-top: var(--chart-bar-top);
@@ -346,6 +356,15 @@
   --brand-gradient-via: #2a56b6;
   --brand-gradient-to: #417bdd;
 
+  --pocket-1: #2453e6;
+  --pocket-2: #5b7ff0;
+  --pocket-3: #9db2f6;
+  --pocket-4: #b4b4bb;
+  --pocket-1-soft: #e4eafd;
+  --pocket-2-soft: #eef2fe;
+  --pocket-3-soft: #f4f6fe;
+  --pocket-4-soft: #f2f2f3;
+
   --elev-card: 0 0 0 1px rgb(23 37 92 / 0.07);
   --elev-raised: 0 0 0 1px rgb(24 24 27 / 0.08);
   --elev-panel: 0 0 0 1px rgb(24 24 27 / 0.06);
@@ -445,6 +464,15 @@
   --tone-orange: #ff8a3d;
   --tone-orange-soft: #33200f;
   --tone-orange-ink: #ffb585;
+
+  --pocket-1: #5b82f5;
+  --pocket-2: #2f66c9;
+  --pocket-3: #264e93;
+  --pocket-4: #4a4a52;
+  --pocket-1-soft: #15233f;
+  --pocket-2-soft: #132038;
+  --pocket-3-soft: #111c31;
+  --pocket-4-soft: #1f1f23;
 
   --elev-card: 0 0 0 1px rgb(255 255 255 / 0.07);
   --elev-raised: 0 0 0 1px rgb(255 255 255 / 0.08);
@@ -732,6 +760,17 @@
 @utility bg-soft-tile {
   background-color: var(--primary-soft);
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--primary) 12%, transparent);
+}
+@utility bg-kpi-tile {
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--primary) 70%, white) 0%,
+    var(--primary) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.35),
+    0 0 0 1px color-mix(in oklab, var(--primary) 80%, black),
+    0 6px 14px -6px color-mix(in oklab, var(--primary) 70%, transparent);
 }
 @utility bg-status-field {
   background-image: radial-gradient(circle at 1px 1px, var(--chart-grid) 1px, transparent 0);

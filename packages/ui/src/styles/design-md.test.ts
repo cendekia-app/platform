@@ -59,7 +59,7 @@ describe("DESIGN.md", () => {
     expect(documented.size).toBeGreaterThan(40);
     // CSS-only effects, gradients and decorative tones have no front matter entries.
     const cssOnly =
-      /^(?:canvas-hover|overlay|pulse|chart-bar-top|primary-(?:top|bottom)|(?:tone|elev|brand-gradient)-.+)$/;
+      /^(?:canvas-hover|overlay|pulse|chart-bar-top|primary-(?:top|bottom)|(?:tone|pocket|elev|brand-gradient)-.+)$/;
     const shared = [...declared.keys()].filter((name) => !cssOnly.test(name));
     for (const name of new Set([...shared, ...documented.keys()])) {
       expect(declared.get(name), `colors.${theme}.${name} / --${name}`).toBe(documented.get(name));

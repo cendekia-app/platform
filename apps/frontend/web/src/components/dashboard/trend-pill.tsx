@@ -9,7 +9,15 @@ export const signed = (value: number) =>
  * Change against the previous period as a small pill. The arrow and the sign carry the direction, so it reads
  * without colour. `good` says which direction is good news: fewer late arrivals is green though the number fell.
  */
-export function TrendPill({ value, good = "up" }: { value: number; good?: "up" | "down" }) {
+export function TrendPill({
+  value,
+  good = "up",
+  suffix = "%",
+}: {
+  value: number;
+  good?: "up" | "down";
+  suffix?: string;
+}) {
   const up = value >= 0;
   const positive = up === (good === "up");
   const Arrow = up ? ArrowUpRightIcon : ArrowDownRightIcon;
@@ -23,7 +31,10 @@ export function TrendPill({ value, good = "up" }: { value: number; good?: "up" |
       )}
     >
       <Arrow aria-hidden className="size-3.5" />
-      <span>{signed(value)}%</span>
+      <span>
+        {signed(value)}
+        {suffix}
+      </span>
     </span>
   );
 }

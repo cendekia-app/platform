@@ -1,7 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { Avatar, OrgAvatar } from "./avatar";
+import { Avatar, AvatarStack, OrgAvatar } from "./avatar";
+import { drawPortrait, portraitSpec } from "./avatar-art";
 
 describe("Avatar", () => {
   it("reads the full name to screen readers in place of the initials", () => {
@@ -40,6 +41,23 @@ describe("Avatar", () => {
     );
     expect(screen.getByRole("button", { name: "Sri Wahyuni" })).toBeInTheDocument();
   });
+
+  it("renders deterministic illustrated SVG portrait art by default and supports initials fallback", () => {
+    const { container, rerender } = render(<Avatar name="Sri Wahyuni" />);
+    expect(container.querySelector('[data-slot="avatar-art"]')).toBeInTheDocument();
+    expect(portraitSpec("Sri Wahyuni")).toEqual(portraitSpec("sri wahyuni"));
+    expect(drawPortrait("Sri Wahyuni")).toMatch(/^data:image\/svg\+xml;utf8,/);
+
+    rerender(<Avatar name="Sri Wahyuni" variant="initials" />);
+    expect(container.querySelector('[data-slot="avatar-art"]')).toBeNull();
+  });
+});
+
+describe("AvatarStack", () => {
+  it("renders up to max avatars and an overflow counter", () => {
+    render(<AvatarStack names={["Ani", "Budi", "Citra", "Dedi", "Eka"]} max={3} />);
+    expect(screen.getByText("+2")).toBeInTheDocument();
+  });
 });
 
 describe("OrgAvatar", () => {
@@ -47,5 +65,10 @@ describe("OrgAvatar", () => {
     const { container } = render(<OrgAvatar name="SD Bina Bangsa" />);
     expect(container.firstElementChild).toHaveAttribute("aria-hidden", "true");
     expect(container.textContent).toBe("");
+  });
+
+  it("supports preview seed prop and sizes", () => {
+    const { container } = render(<OrgAvatar seed="Yayasan Cendekia" size="lg" />);
+    expect(container.firstElementChild).toHaveAttribute("aria-hidden", "true");
   });
 });
