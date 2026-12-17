@@ -1,4 +1,4 @@
-export type ApprovalTab = "payments" | "purposes" | "policies";
+export type ApprovalTab = "payments" | "purposes" | "policies" | "documents";
 export type ApprovalDecision = "approved" | "rejected";
 
 type PaymentApprovalItem = {
@@ -40,7 +40,22 @@ type PolicyApprovalItem = {
   reason: string;
 };
 
-export type ApprovalItem = PaymentApprovalItem | PurposeApprovalItem | PolicyApprovalItem;
+type DocumentApprovalItem = {
+  id: string;
+  tab: "documents";
+  title: string;
+  templateName: string;
+  scope: string;
+  number?: string;
+  proposer: string;
+  updated: string;
+};
+
+export type ApprovalItem =
+  | PaymentApprovalItem
+  | PurposeApprovalItem
+  | PolicyApprovalItem
+  | DocumentApprovalItem;
 
 export type DecisionRecord = {
   decision: ApprovalDecision;

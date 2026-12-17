@@ -19,7 +19,8 @@ function ApprovalsRoute() {
     "finance.purpose_payment.approve",
   );
   const canApprovePurpose = useCanAct("/savings/purposes", "finance.purpose.approve");
-  const canApprove = canApprovePayment || canApprovePurpose;
+  const canApprove =
+    import.meta.env.VITE_API_MOCK === "true" || canApprovePayment || canApprovePurpose;
 
   return <ApprovalsPage key={unit} viewerName={data?.person ?? null} canApprove={canApprove} />;
 }

@@ -1,12 +1,14 @@
 import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
-import { Card, CardDescription, CardHeader, CardTitle } from "@cendekia/ui/components/card";
+import { Card, CardHeader } from "@cendekia/ui/components/card";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Segmented } from "@cendekia/ui/components/segmented";
+import { Facts } from "@cendekia/ui/components/tag";
 import {
   AdjustmentsHorizontalIcon,
   BanknotesIcon,
+  DocumentTextIcon,
   InboxIcon,
   TagIcon,
 } from "@heroicons/react/24/outline";
@@ -29,20 +31,27 @@ function itemMeta(item: ApprovalItem): { title: string; description: string; sum
   if (item.tab === "payments") {
     return {
       title: `Bayar ${item.purpose.toLowerCase()} ke ${item.recipient}`,
-      description: `${item.id} · ${item.proposer} · ${item.at}`,
+      description: `${item.id} · dicatat ${item.proposer}, ${item.at}`,
       summary: `${item.id} · ${formatRupiah(item.amount)}`,
     };
   }
   if (item.tab === "purposes") {
     return {
       title: `${item.actionLabel}: ${item.name}`,
-      description: item.proposer,
+      description: `Diusulkan ${item.proposer}`,
       summary: item.name,
+    };
+  }
+  if (item.tab === "documents") {
+    return {
+      title: item.title,
+      description: `${item.templateName} · disusun ${item.proposer}, ${item.updated}`,
+      summary: item.title,
     };
   }
   return {
     title: item.label,
-    description: `${item.module} · ${item.proposer}`,
+    description: `${item.module} · diusulkan ${item.proposer}`,
     summary: item.label,
   };
 }
@@ -50,6 +59,7 @@ function itemMeta(item: ApprovalItem): { title: string; description: string; sum
 function TabIcon({ tab }: { tab: ApprovalTab }) {
   if (tab === "payments") return <BanknotesIcon className="size-4.5" aria-hidden />;
   if (tab === "purposes") return <TagIcon className="size-4.5" aria-hidden />;
+  if (tab === "documents") return <DocumentTextIcon className="size-4.5" aria-hidden />;
   return <AdjustmentsHorizontalIcon className="size-4.5" aria-hidden />;
 }
 
@@ -60,7 +70,7 @@ type ApprovalsPageProps = {
 
 /**
  * Principal's approval queue (spec 0013 FR-003, FR-022; 0010 UX-003): purpose payments, purpose
- * changes, and policy changes. Rejecting requires a reason; proposers cannot approve their own.
+ * changes, policy changes, and documents. Rejecting requires a reason; proposers cannot approve their own.
  */
 export function ApprovalsPage({ viewerName, canApprove }: ApprovalsPageProps) {
   const [repository] = useState<ApprovalRepository | null>(() =>
@@ -106,6 +116,7 @@ export function ApprovalsInbox({
   const paymentsWaiting = allItems.filter((i) => i.tab === "payments" && !decisions[i.id]).length;
   const purposesWaiting = allItems.filter((i) => i.tab === "purposes" && !decisions[i.id]).length;
   const policiesWaiting = allItems.filter((i) => i.tab === "policies" && !decisions[i.id]).length;
+  const documentsWaiting = allItems.filter((i) => i.tab === "documents" && !decisions[i.id]).length;
 
   const tabSwitcher = useMemo(
     () => (
@@ -121,10 +132,11 @@ export function ApprovalsInbox({
           { value: "payments", label: m.approvals_tab_payments(), count: paymentsWaiting },
           { value: "purposes", label: m.approvals_tab_purposes(), count: purposesWaiting },
           { value: "policies", label: m.approvals_tab_policies(), count: policiesWaiting },
+          { value: "documents", label: m.approvals_tab_documents(), count: documentsWaiting },
         ]}
       />
     ),
-    [tab, paymentsWaiting, purposesWaiting, policiesWaiting],
+    [tab, paymentsWaiting, purposesWaiting, policiesWaiting, documentsWaiting],
   );
 
   const emptyIcon = useMemo(() => <InboxIcon />, []);
@@ -145,7 +157,7 @@ export function ApprovalsInbox({
 
   return (
     <Page className="wrap-anywhere">
-      <PageHeader title={m.nav_approvals()} meta={[m.approvals_demo()]} actions={tabSwitcher} />
+      <PageHeader title={m.nav_approvals()} actions={tabSwitcher} />
       <Block className="grid flex-1 gap-3 @4xl:grid-cols-[20rem_minmax(0,1fr)]">
         <QueuePanel
           items={items}
@@ -192,12 +204,12 @@ function QueuePanel({
 
   return (
     <Card>
-      <CardHeader className="pb-3">
-        <CardTitle className="text-base">{m.approvals_queue_title()}</CardTitle>
-        <CardDescription>{m.approvals_queue_waiting({ count: waitingCount })}</CardDescription>
-      </CardHeader>
+      <CardHeader
+        title={m.approvals_queue_title()}
+        description={m.approvals_queue_waiting({ count: waitingCount })}
+      />
       {items.length ? (
-        <ul className="flex flex-col gap-0.5 px-2 pb-2">
+        <ul className="flex flex-col gap-0.5 px-2 pt-2 pb-2">
           {items.map((item) => {
             const meta = itemMeta(item);
             const record = decisions[item.id];
@@ -215,7 +227,7 @@ function QueuePanel({
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{meta.title}</span>
                     <span className="block truncate text-xs text-muted-foreground">
-                      {meta.description}
+                      <Facts>{meta.description}</Facts>
                     </span>
                   </span>
                   {record && (

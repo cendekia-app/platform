@@ -45,6 +45,9 @@ describe("ApprovalsPage", () => {
     fireEvent.click(screen.getByText(m.approvals_tab_purposes()));
     expect(screen.getAllByText(/Iuran kegiatan Pramuka/).length).toBeGreaterThan(0);
 
+    fireEvent.click(screen.getByText(m.approvals_tab_documents()));
+    expect(screen.getAllByText("Undangan rapat komite semester genap").length).toBeGreaterThan(0);
+
     fireEvent.click(screen.getByText(m.approvals_tab_policies()));
     expect(screen.getAllByText("Batas penarikan per transaksi").length).toBeGreaterThan(0);
 

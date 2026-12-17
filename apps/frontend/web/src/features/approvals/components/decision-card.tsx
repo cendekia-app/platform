@@ -2,11 +2,19 @@ import { formatNumber, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
-import { Card, CardDescription, CardHeader, CardTitle } from "@cendekia/ui/components/card";
+import { Card, CardBody, CardFooter, CardHeader } from "@cendekia/ui/components/card";
 import { Field } from "@cendekia/ui/components/field";
 import { Textarea } from "@cendekia/ui/components/textarea";
 import { ArrowRightIcon, CheckIcon, XMarkIcon } from "@heroicons/react/20/solid";
-import { useState } from "react";
+import {
+  AdjustmentsHorizontalIcon,
+  BanknotesIcon,
+  DocumentTextIcon,
+  TagIcon,
+} from "@heroicons/react/24/outline";
+import { useMemo, useState } from "react";
+
+import { Money } from "~/components/dashboard/money";
 
 import {
   canDecideApproval,
@@ -40,28 +48,37 @@ export function DecisionCard({
   const isSameProposer = viewerName === item.proposer;
   const allowedToDecide = canDecideApproval(item, viewerName, canApprove);
 
-  return (
-    <Card className="flex flex-col">
-      <CardHeader className="flex-row items-start justify-between gap-3 border-b pb-4">
-        <div className="min-w-0 flex-1">
-          <CardTitle className="text-base">{title}</CardTitle>
-          <CardDescription>{description}</CardDescription>
-        </div>
-        {decided ? (
-          <Badge tone={decided.decision === "approved" ? "success" : "danger"}>
-            {decided.decision === "approved"
-              ? m.approvals_status_approved()
-              : m.approvals_status_rejected()}
-          </Badge>
-        ) : (
-          <Badge tone="info">{m.approvals_status_waiting()}</Badge>
-        )}
-      </CardHeader>
+  const headerIcon = useMemo(() => {
+    if (item.tab === "payments") return <BanknotesIcon aria-hidden />;
+    if (item.tab === "purposes") return <TagIcon aria-hidden />;
+    if (item.tab === "documents") return <DocumentTextIcon aria-hidden />;
+    return <AdjustmentsHorizontalIcon aria-hidden />;
+  }, [item.tab]);
 
-      <ItemFacts item={item} />
+  const statusBadge = useMemo(
+    () =>
+      decided ? (
+        <Badge tone={decided.decision === "approved" ? "success" : "danger"}>
+          {decided.decision === "approved"
+            ? m.approvals_status_approved()
+            : m.approvals_status_rejected()}
+        </Badge>
+      ) : (
+        <Badge tone="info">{m.approvals_status_waiting()}</Badge>
+      ),
+    [decided],
+  );
+
+  return (
+    <Card>
+      <CardHeader icon={headerIcon} title={title} description={description} actions={statusBadge} />
+
+      <CardBody>
+        <ItemFacts item={item} />
+      </CardBody>
 
       {!decided && (
-        <div className="mt-auto flex flex-col gap-3 border-t px-6 py-4">
+        <CardFooter actions className="flex-col items-stretch py-4">
           {isSameProposer && (
             <p className="rounded-md bg-subtle px-3 py-2 text-sm text-muted-foreground">
               {m.approvals_same_proposer_note()}
@@ -117,7 +134,7 @@ export function DecisionCard({
               </>
             )}
           </div>
-        </div>
+        </CardFooter>
       )}
     </Card>
   );
@@ -126,14 +143,18 @@ export function DecisionCard({
 function ItemFacts({ item }: { item: ApprovalItem }) {
   if (item.tab === "payments") {
     return (
-      <dl className="grid content-start gap-4 px-6 py-5 text-sm sm:grid-cols-2">
+      <dl className="grid content-start gap-4 text-sm sm:grid-cols-2">
         <div>
           <dt className="text-muted-foreground">{m.approvals_fact_amount()}</dt>
-          <dd className="mt-1 text-lg font-semibold tabular">{formatRupiah(item.amount)}</dd>
+          <dd className="mt-1 font-medium">
+            <Money value={item.amount} size="lg" />
+          </dd>
         </div>
         <div>
           <dt className="text-muted-foreground">{m.approvals_fact_payable()}</dt>
-          <dd className="mt-1 font-medium tabular">{formatRupiah(item.payable)}</dd>
+          <dd className="mt-1 font-medium">
+            <Money value={item.payable} />
+          </dd>
         </div>
         <div>
           <dt className="text-muted-foreground">{m.approvals_fact_paid_from()}</dt>
@@ -148,7 +169,7 @@ function ItemFacts({ item }: { item: ApprovalItem }) {
   }
   if (item.tab === "purposes") {
     return (
-      <dl className="grid content-start gap-4 px-6 py-5 text-sm sm:grid-cols-2">
+      <dl className="grid content-start gap-4 text-sm sm:grid-cols-2">
         <div>
           <dt className="text-muted-foreground">{m.approvals_fact_limit()}</dt>
           <dd className="mt-1 font-medium tabular">
@@ -168,8 +189,26 @@ function ItemFacts({ item }: { item: ApprovalItem }) {
       </dl>
     );
   }
+  if (item.tab === "documents") {
+    return (
+      <dl className="grid content-start gap-4 text-sm sm:grid-cols-2">
+        <div>
+          <dt className="text-muted-foreground">{m.approvals_fact_doc_type()}</dt>
+          <dd className="mt-1 font-medium">{item.templateName}</dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">{m.approvals_fact_doc_for()}</dt>
+          <dd className="mt-1 font-medium">{item.scope}</dd>
+        </div>
+        <div className="sm:col-span-2">
+          <dt className="text-muted-foreground">{m.approvals_fact_doc_number()}</dt>
+          <dd className="mt-1 font-medium">{item.number ?? m.approvals_doc_number_pending()}</dd>
+        </div>
+      </dl>
+    );
+  }
   return (
-    <dl className="grid content-start gap-4 px-6 py-5 text-sm sm:grid-cols-2">
+    <dl className="grid content-start gap-4 text-sm sm:grid-cols-2">
       <div>
         <dt className="text-muted-foreground">{m.approvals_fact_change()}</dt>
         <dd className="mt-1 flex items-center gap-2 font-medium tabular">

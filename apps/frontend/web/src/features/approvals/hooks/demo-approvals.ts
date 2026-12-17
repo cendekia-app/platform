@@ -50,6 +50,15 @@ const initialApprovals = (): ApprovalItem[] => [
     proposer: "Nur Fadilah",
     reason: "Banyak wali menarik untuk biaya pindah sekolah di akhir semester.",
   },
+  {
+    id: "doc-invite-komite",
+    tab: "documents",
+    title: "Undangan rapat komite semester genap",
+    templateName: "Surat undangan",
+    scope: "Satu dokumen",
+    proposer: "Tata usaha",
+    updated: "9 Nov 08.12",
+  },
 ];
 
 export function demoApprovals(): ApprovalRepository {
