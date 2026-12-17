@@ -86,6 +86,51 @@ describe("collective deposit", () => {
     expect(await screen.findByText(m.deposit_saved({ count: 1 }))).toBeInTheDocument();
   });
 
+  it("describes rejected fields and submits only the corrected deposit", async () => {
+    const sent: { unit: string | null; key: string | null; form: unknown }[] = [];
+    server.use(
+      http.post("*/savings/deposits/collective", async ({ request }) => {
+        sent.push({
+          unit: request.headers.get("X-Unit-ID"),
+          key: request.headers.get("Idempotency-Key"),
+          form: await request.json(),
+        });
+        return HttpResponse.json({ id: "deposit-1", total: 10_000, count: 1 }, { status: 201 });
+      }),
+    );
+    render(page(apiRepositories, UNIT_A));
+    const account = screen.getByLabelText(m.deposit_account());
+    const amount = screen.getByLabelText(m.deposit_amount());
+
+    fireEvent.change(account, { target: { value: "bukan-rekening" } });
+    fireEvent.change(amount, { target: { value: "0" } });
+    fireEvent.click(submit());
+
+    await waitFor(() =>
+      expect(account).toHaveAccessibleDescription("Masukkan ID rekening murid yang valid."),
+    );
+    expect(amount).toHaveAccessibleDescription(/Masukkan nominal antara.*100\.000\.000/);
+    expect(account).toHaveAttribute("aria-invalid", "true");
+    expect(amount).toHaveAttribute("aria-invalid", "true");
+    expect(account).toHaveValue("bukan-rekening");
+    expect(sent).toEqual([]);
+
+    fillAndSubmit();
+
+    expect(await screen.findByText(m.deposit_saved({ count: 1 }))).toBeInTheDocument();
+    expect(sent).toEqual([
+      {
+        unit: UNIT_A,
+        key: expect.stringMatching(/.+/),
+        form: { lines: [{ accountId: ACCOUNT, amount: 10_000 }] },
+      },
+    ]);
+    await waitFor(() => expect(account).toHaveValue(""));
+    expect(amount).toHaveValue("");
+    expect(account).not.toHaveAccessibleDescription();
+    expect(amount).not.toHaveAccessibleDescription();
+  });
+
   it("shows the server's reason when the deposit is refused, and keeps the form", async () => {
     server.use(
       http.post("*/savings/deposits/collective", () =>

@@ -13,6 +13,7 @@
   "number_at_least": "Isi angka paling sedikit {min}.",
   "shell_skip_to_content": "Lewati ke konten utama",
   "shell_open_menu": "Buka menu",
+  "shell_close_menu": "Tutup menu",
   "shell_menu": "Menu",
   "shell_systems": "Sistem",
   "shell_workspace": "Lembaga aktif",
@@ -29,6 +30,7 @@
   "shell_account_settings": "Pengaturan akun",
   "shell_theme_dark": "Mode gelap",
   "shell_theme_light": "Mode terang",
+  "home_loading": "Memuat Beranda",
   "shell_nav_loading": "Memuat menu",
   "shell_nav_failed": "Menu belum bisa dimuat. Periksa koneksi lalu coba lagi.",
   "shell_nav_retry": "Coba lagi",
@@ -242,5 +244,10 @@
   "period_semester": "Semester ini",
   "period_title": "Periode",
   "period_today": "Hari ini",
-  "period_year": "Tahun ajaran"
+  "period_year": "Tahun ajaran",
+  "steps_done": "Langkah {n} selesai",
+  "notice_explain": "Penjelasan",
+  "ai_suggestion_applied": "Diterapkan",
+  "ai_suggestion_dismiss": "Abaikan",
+  "ai_suggestion_note": "Saran AI, keputusan tetap di tangan Anda."
 }
