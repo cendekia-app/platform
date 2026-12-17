@@ -511,6 +511,56 @@ components:
       required:
         - roles
       type: object
+    VersionConflict:
+      additionalProperties: false
+      description: An RFC 9457 version-conflict problem with the resource's current version.
+      properties:
+        currentVersion:
+          description: Version of the resource now.
+          examples:
+            - 4
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+        detail:
+          examples:
+            - "finance: account not found"
+          maxLength: 2000
+          pattern: ^[^\x00-\x08\x0e-\x1f]*$
+          type: string
+        errors:
+          description: One entry per invalid field.
+          items:
+            $ref: "#/components/schemas/ProblemDetail"
+          maxItems: 100
+          type: array
+        status:
+          examples:
+            - 404
+          format: int64
+          maximum: 599
+          minimum: 400
+          type: integer
+        title:
+          description: Shown to the user.
+          examples:
+            - Data tidak ditemukan
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        type:
+          examples:
+            - about:blank
+          format: uri-reference
+          maxLength: 200
+          type: string
+      required:
+        - currentVersion
+        - type
+        - title
+        - status
+      type: object
   securitySchemes:
     clerk:
       bearerFormat: JWT
@@ -1362,7 +1412,7 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: "#/components/schemas/ProblemDetails"
+                $ref: "#/components/schemas/VersionConflict"
           description: Precondition Failed
         "413":
           content:
@@ -1492,7 +1542,7 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: "#/components/schemas/ProblemDetails"
+                $ref: "#/components/schemas/VersionConflict"
           description: Precondition Failed
         "422":
           content:
