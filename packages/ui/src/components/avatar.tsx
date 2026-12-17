@@ -84,3 +84,34 @@ export function OrgAvatar({
     </span>
   );
 }
+
+/** Overlapping avatars with an accessible overflow counter when the group exceeds `max`. */
+export function AvatarStack({
+  names,
+  size = "sm",
+  max = 4,
+}: {
+  names: string[];
+  size?: "sm" | "md" | "lg";
+  max?: number;
+}) {
+  const shown = names.slice(0, max);
+  const rest = names.length - shown.length;
+  return (
+    <span className="flex -space-x-2">
+      {shown.map((n, index) => (
+        <Avatar key={`${n}-${String(index)}`} name={n} size={size} className="ring-2 ring-card" />
+      ))}
+      {rest > 0 && (
+        <span
+          className={cn(
+            "inline-grid place-items-center rounded-full bg-muted text-xs font-medium text-muted-foreground ring-2 ring-card",
+            avatarVariants({ size }),
+          )}
+        >
+          +{rest}
+        </span>
+      )}
+    </span>
+  );
+}

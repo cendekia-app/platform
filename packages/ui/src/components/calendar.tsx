@@ -81,7 +81,7 @@ function Day({
         onKeyDown={onKeyDown}
         onClick={onPick}
         className={cn(
-          "tabular grid size-9 place-items-center rounded-md text-sm transition-colors outline-none focus-visible:shadow-focus disabled:pointer-events-none disabled:opacity-30",
+          "grid size-9 place-items-center rounded-md text-sm tabular transition-colors outline-none focus-visible:shadow-focus disabled:pointer-events-none disabled:opacity-30",
           picked
             ? "bg-primary font-semibold text-primary-foreground shadow-control"
             : "hover:bg-subtle",
@@ -112,7 +112,9 @@ export function Calendar({
   today,
   className,
 }: CalendarProps) {
-  const [focus, setFocus] = useState(value ?? today);
+  // The roving focus always rests on a day that can be picked, since a disabled button cannot take focus.
+  const within = (d: string) => (min && d < min ? min : max && d > max ? max : d);
+  const [focus, setFocus] = useState(() => within(value ?? today));
   const { y, m: month } = parts(focus);
   const ref = useRef<HTMLDivElement>(null);
   const moved = useRef(false);
@@ -126,9 +128,7 @@ export function Calendar({
     const by = keyMove(e.key, focus);
     if (!by) return;
     e.preventDefault();
-    // Keep the roving focus on a day that can be picked: a disabled button cannot take focus.
-    const next = shift(focus, by);
-    const kept = min && next < min ? min : max && next > max ? max : next;
+    const kept = within(shift(focus, by));
     if (kept === focus) return;
     moved.current = true;
     setFocus(kept);
@@ -143,7 +143,7 @@ export function Calendar({
         <button
           type="button"
           aria-label={m.calendar_previous_month()}
-          onClick={() => setFocus(shift(focus, { months: -1 }))}
+          onClick={() => setFocus(within(shift(focus, { months: -1 })))}
           className={navButton}
         >
           <ChevronLeftIcon />
@@ -154,7 +154,7 @@ export function Calendar({
         <button
           type="button"
           aria-label={m.calendar_next_month()}
-          onClick={() => setFocus(shift(focus, { months: 1 }))}
+          onClick={() => setFocus(within(shift(focus, { months: 1 })))}
           className={navButton}
         >
           <ChevronRightIcon />

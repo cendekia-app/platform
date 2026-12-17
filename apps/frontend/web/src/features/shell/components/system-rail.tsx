@@ -72,7 +72,7 @@ export function SystemRail({
         <div className="flex h-header shrink-0 items-center text-primary">
           <BrandMark className="h-6" />
         </div>
-        <div className="flex min-h-0 scrollbar-none flex-col items-center gap-1 overflow-y-auto">
+        <div className="scrollbar-none flex min-h-0 flex-col items-center gap-1 overflow-y-auto">
           <nav aria-label={m.shell_systems()} className="flex flex-col items-center gap-1">
             {home}
             {(["core", "modules", "admin"] as const).flatMap(open)}
@@ -100,7 +100,7 @@ export function SystemRail({
       </div>
       <nav
         aria-label={m.shell_systems()}
-        className="flex min-h-0 w-full flex-1 scrollbar-none flex-col items-center gap-0.5 overflow-y-auto"
+        className="scrollbar-none flex min-h-0 w-full flex-1 flex-col items-center gap-0.5 overflow-y-auto"
       >
         {home}
         {zone("core")}

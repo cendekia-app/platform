@@ -291,7 +291,7 @@ function EditCell<T>({
         aria-label={column.label}
         value={draft}
         inputMode={edit.kind === "number" ? "decimal" : undefined}
-        className={cn(edit.kind === "number" && "tabular text-right")}
+        className={cn(edit.kind === "number" && "text-right tabular")}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
         onChange={(e) => {
@@ -464,7 +464,7 @@ function GridRow<T>({ row, rowKey, columns, pad, selection, onOpen, rowMenu, ton
             className={cn(
               "px-3",
               pad,
-              c.align === "right" && "tabular text-right",
+              c.align === "right" && "text-right tabular",
               c.main || c.strong ? "font-medium text-foreground" : "text-muted-foreground",
             )}
           >
@@ -541,7 +541,7 @@ function GridFoot<T>({
         {grid.visible.map((c, i) => (
           <td
             key={c.id}
-            className={cn("border-t px-3 py-2.5", c.align === "right" && "tabular text-right")}
+            className={cn("border-t px-3 py-2.5", c.align === "right" && "text-right tabular")}
           >
             {c.summary ? (
               <SummaryCell column={c} rows={grid.view} />

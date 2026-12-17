@@ -11,7 +11,7 @@ import { cn } from "../lib/utils";
  *   get a soft fill and ink text, so the one row that needs a person stands out even in black and white.
  */
 const badgeVariants = cva(
-  "tabular inline-flex h-5.5 shrink-0 items-center gap-1.5 rounded-full bg-card px-2 text-xs leading-none font-medium whitespace-nowrap text-foreground ring-hairline [&_svg]:pointer-events-none [&_svg]:size-3",
+  "inline-flex h-5.5 shrink-0 items-center gap-1.5 rounded-full bg-card px-2 text-xs leading-none font-medium whitespace-nowrap text-foreground tabular ring-hairline [&_svg]:pointer-events-none [&_svg]:size-3",
   {
     variants: {
       tone: {

@@ -33,7 +33,7 @@ function CustomRange({
         className="mx-auto"
         onSelect={(d) => setRange(pickRangeDay(from, to, d))}
       />
-      <div className="tabular text-center text-xs text-muted-foreground">
+      <div className="text-center text-xs text-muted-foreground tabular">
         {from ? `${longDate(from)} – ${to ? longDate(to) : "…"}` : m.period_pick_start()}
       </div>
       <Button

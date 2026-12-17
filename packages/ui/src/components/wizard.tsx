@@ -1,0 +1,130 @@
+import { CheckIcon } from "@heroicons/react/16/solid";
+import type { ReactNode } from "react";
+
+import { cn } from "../lib/utils";
+import { Button } from "./button";
+
+export type WizardStep = { key: string; label: string };
+
+/**
+ * Numbered multi-step form. The caller owns the step index and the values so input survives a failed save and a
+ * step back. `canNext` gates the forward button per step; the last step's button is `finishLabel`.
+ */
+export function Wizard({
+  steps,
+  current,
+  onStep,
+  canNext = true,
+  busy = false,
+  finishLabel = "Simpan",
+  onFinish,
+  children,
+  className,
+}: {
+  steps: WizardStep[];
+  current: number;
+  onStep: (index: number) => void;
+  canNext?: boolean;
+  busy?: boolean;
+  finishLabel?: string;
+  onFinish: () => void;
+  children: ReactNode;
+  className?: string;
+}) {
+  const last = current === steps.length - 1;
+  return (
+    <div className={cn("flex flex-col gap-5", className)}>
+      <ol className="flex items-center gap-2">
+        {steps.map((s, i) => {
+          const done = i < current;
+          const now = i === current;
+          const reachable = i <= current;
+          return (
+            <li key={s.key} className="flex min-w-0 flex-1 items-center gap-2 last:flex-none">
+              <button
+                type="button"
+                disabled={!reachable}
+                onClick={() => reachable && onStep(i)}
+                aria-current={now ? "step" : undefined}
+                className="flex min-w-0 items-center gap-2 rounded-md text-left text-sm outline-none focus-visible:shadow-focus disabled:cursor-default"
+              >
+                <span
+                  className={cn(
+                    "grid size-6 shrink-0 place-items-center rounded-md text-xs font-semibold tabular",
+                    done && "bg-primary text-primary-foreground",
+                    now && "bg-primary-soft text-primary-ink ring-1 ring-primary",
+                    !done && !now && "bg-muted text-muted-foreground",
+                  )}
+                >
+                  {done ? <CheckIcon className="size-3.5" aria-hidden /> : i + 1}
+                </span>
+                <span
+                  className={cn(
+                    "hidden truncate @md:inline",
+                    now ? "font-medium text-foreground" : "text-muted-foreground",
+                  )}
+                >
+                  {s.label}
+                </span>
+              </button>
+              {i < steps.length - 1 && (
+                <span
+                  aria-hidden
+                  className={cn("h-px min-w-4 flex-1", done ? "bg-primary" : "bg-border")}
+                />
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      <div>{children}</div>
+      <div className="flex items-center justify-between gap-2 border-t pt-4">
+        <Button
+          type="button"
+          variant="ghost"
+          disabled={current === 0}
+          onClick={() => onStep(current - 1)}
+        >
+          Kembali
+        </Button>
+        <span className="text-xs text-muted-foreground tabular">
+          Langkah {current + 1} dari {steps.length}
+        </span>
+        {last ? (
+          <Button
+            type="button"
+            variant="primary"
+            loading={busy}
+            disabled={!canNext}
+            onClick={onFinish}
+          >
+            {finishLabel}
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            variant="primary"
+            disabled={!canNext}
+            onClick={() => onStep(current + 1)}
+          >
+            Lanjut
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Review list shown on a wizard's last step: every value named once, before the save. */
+export function ReviewList({ items }: { items: { label: string; value: ReactNode }[] }) {
+  return (
+    <dl className="flex flex-col divide-y rounded-lg bg-subtle px-4">
+      {items.map((i) => (
+        <div key={i.label} className="flex items-baseline justify-between gap-4 py-2.5 text-sm">
+          <dt className="text-muted-foreground">{i.label}</dt>
+          <dd className="text-right font-medium tabular">{i.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}

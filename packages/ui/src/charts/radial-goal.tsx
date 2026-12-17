@@ -65,7 +65,7 @@ export function RadialGoal({
           fill={c.text}
           fontSize="32"
           fontWeight="600"
-          className="tabular tracking-tight"
+          className="tracking-tight tabular"
         >
           {shown}%
         </text>

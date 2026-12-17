@@ -21,7 +21,7 @@ export function MeterList({ rows }: { rows: MeterRow[] }) {
           <div className="min-w-0 flex-1">
             <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
               <span className="truncate">{r.label}</span>
-              <span className="tabular shrink-0 font-medium">{r.reading}</span>
+              <span className="shrink-0 font-medium tabular">{r.reading}</span>
             </div>
             <Progress value={r.value} tone={r.tone ?? "primary"} size="sm" aria-label={r.label} />
           </div>

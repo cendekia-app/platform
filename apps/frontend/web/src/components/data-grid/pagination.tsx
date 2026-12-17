@@ -28,7 +28,7 @@ export function Pagination({
       )}
     >
       <span>
-        {m.kit_page_showing()} <span className="tabular font-medium text-foreground">{shown}</span>{" "}
+        {m.kit_page_showing()} <span className="font-medium text-foreground tabular">{shown}</span>{" "}
         {m.kit_page_of()} <span className="tabular">{total}</span>
       </span>
       <div className="flex items-center gap-1">
@@ -54,7 +54,7 @@ export function Pagination({
               aria-current={p === page ? "page" : undefined}
               aria-label={m.kit_page_number({ page: p })}
               className={cn(
-                "tabular grid size-7 place-items-center rounded-sm transition-control outline-none focus-visible:shadow-focus active:translate-y-px",
+                "grid size-7 place-items-center rounded-sm tabular transition-control outline-none focus-visible:shadow-focus active:translate-y-px",
                 p === page
                   ? "bg-card font-medium text-foreground shadow-raised"
                   : "hover:bg-muted hover:text-foreground",

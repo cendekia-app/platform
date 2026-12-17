@@ -27,15 +27,18 @@ export const TONE_BG: Record<ChartTone | "track", string> = {
 };
 
 export type ChartColors = Record<ChartTone, string> & {
+  scale: string[];
   grid: string;
   muted: string;
   faint: string;
   text: string;
   card: string;
   track: string;
+  font: string;
+  dark: boolean;
 };
 
-function readColors(): ChartColors {
+function readColors(theme: ResolvedTheme): ChartColors {
   const css = getComputedStyle(document.documentElement);
   const read = (name: string) => css.getPropertyValue(name).trim();
   const tones = Object.fromEntries(
@@ -43,12 +46,15 @@ function readColors(): ChartColors {
   ) as Record<ChartTone, string>;
   return {
     ...tones,
+    scale: [1, 2, 3, 4, 5, 6].map((n) => read(`--scale-${n}`)),
     grid: read("--chart-grid"),
     muted: read("--muted-foreground"),
     faint: read("--faint-foreground"),
     text: read("--foreground"),
     card: read("--card"),
     track: read("--chart-bar"),
+    font: getComputedStyle(document.body).fontFamily,
+    dark: theme === "dark",
   };
 }
 
@@ -60,7 +66,7 @@ export function useChartColors(): ChartColors {
   const theme = useResolvedTheme();
   let colors = byTheme.get(theme);
   if (!colors) {
-    colors = readColors();
+    colors = readColors(theme);
     byTheme.set(theme, colors);
   }
   return colors;
