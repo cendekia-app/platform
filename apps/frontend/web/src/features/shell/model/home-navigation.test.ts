@@ -74,6 +74,16 @@ describe("homeGroups", () => {
     expect(shape(roles, entitlements)).toEqual([{ label: null, items }]);
   });
 
+  it("shows the existing calendar route exactly once for operators, even with another role", () => {
+    for (const roles of [["operator"], ["operator", "homeroom_teacher"]] satisfies RoleKey[][]) {
+      const routes = homeGroups(roles, everything, false).flatMap((group) =>
+        group.items.map((item) => item.route),
+      );
+      expect(routes.filter((route) => route === "/calendar")).toEqual(["/calendar"]);
+      expect(routes.filter((route) => route === "/tasks")).toEqual(["/tasks"]);
+    }
+  });
+
   it("joins the topics and shared pages of every role a person holds, once each", () => {
     const [dashboards, work] = shape(["teller", "homeroom_teacher"]);
     expect(dashboards?.items).toEqual([

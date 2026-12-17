@@ -68,6 +68,21 @@ describe("AppShell", () => {
     );
   });
 
+  it("lets an operator discover the existing Calendar route without changing units", async () => {
+    const { router } = renderApp(
+      `/?unit=${sd.id}`,
+      repositories({ roles: ["operator"], readOnly: false, permissions: [] }),
+    );
+    const links = await screen.findAllByRole("link", { name: m.nav_calendar() });
+    expect(links).toHaveLength(1);
+    fireEvent.click(links[0]!);
+    await waitFor(() => expect(router.state.location.pathname).toBe("/calendar"));
+    expect(router.state.location.search).toMatchObject({ unit: sd.id });
+    expect(
+      await within(screen.getByRole("main")).findByRole("heading", { name: m.nav_calendar() }),
+    ).toBeInTheDocument();
+  });
+
   it("keeps the systems the person cannot open in the rail, locked with the reason", async () => {
     renderApp("/", repositories());
     const rail = await screen.findByRole("navigation", { name: m.shell_systems() });
