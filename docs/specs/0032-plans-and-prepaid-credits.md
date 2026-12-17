@@ -410,14 +410,10 @@ components:
       additionalProperties: false
       required: [amount, reason]
       properties:
-        amount:
-          {
-            type: integer,
-            format: int64,
-            minimum: -1000000000,
-            maximum: 1000000000,
-            not: { const: 0 },
-          }
+        amount: # two ranges, so zero is refused by both server and generated client validators
+          oneOf:
+            - { type: integer, format: int64, minimum: -1000000000, maximum: -1 }
+            - { type: integer, format: int64, minimum: 1, maximum: 1000000000 }
         reason: { type: string, minLength: 10, maxLength: 500 }
     CreatePlan:
       type: object
