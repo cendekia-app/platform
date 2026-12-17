@@ -29,6 +29,10 @@ func (f *fakeTariffRepo) ListTariffs(_ context.Context, feature domain.Feature, 
 	return domain.CreditTariffPage{Items: []domain.CreditTariff{}}, nil
 }
 
+func (f *fakeTariffRepo) ListCurrentAndNext(_ context.Context, _ value.Date) ([]domain.ServiceTariff, error) {
+	return domain.AssembleServiceTariffs(nil, nil), nil
+}
+
 func (f *fakeTariffRepo) CreateTariff(_ context.Context, tariff domain.CreditTariff, createdBy string, _ time.Time, rec domain.AuditRecord) (domain.CreditTariff, error) {
 	key := string(tariff.Feature) + "|" + tariff.EffectiveFrom.String()
 	if f.existing[key] {

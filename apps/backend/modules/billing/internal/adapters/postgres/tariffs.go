@@ -135,6 +135,51 @@ LIMIT $1`, limit+1)
 	return domain.CreditTariffPage{Items: items, NextCursor: nextCursor}, nil
 }
 
+const currentTariffsSQL = `
+SELECT DISTINCT ON (feature) id, feature, unit_label, unit_price, effective_from
+FROM credit_tariff
+WHERE effective_from <= $1
+ORDER BY feature ASC, effective_from DESC, id DESC`
+
+const nextTariffsSQL = `
+SELECT DISTINCT ON (feature) id, feature, unit_label, unit_price, effective_from
+FROM credit_tariff
+WHERE effective_from > $1
+ORDER BY feature ASC, effective_from ASC, id ASC`
+
+// ListCurrentAndNext returns each service's current tariff on today and its
+// earliest upcoming tariff, inside a tenant batch (FR-004, FR-024).
+func (r *Tariffs) ListCurrentAndNext(ctx context.Context, today value.Date) ([]domain.ServiceTariff, error) {
+	current := make(map[domain.Feature]domain.CreditTariff, len(domain.AllFeatures))
+	next := make(map[domain.Feature]domain.CreditTariff, len(domain.AllFeatures))
+	err := db.InTenantBatch(ctx, r.pool, func(b *pgx.Batch) {
+		b.Queue(currentTariffsSQL, today).Query(func(rows pgx.Rows) error {
+			for rows.Next() {
+				var t domain.CreditTariff
+				if err := rows.Scan(&t.ID, &t.Feature, &t.UnitLabel, &t.UnitPrice, &t.EffectiveFrom); err != nil {
+					return fmt.Errorf("scan current credit tariff: %w", err)
+				}
+				current[t.Feature] = t
+			}
+			return rows.Err()
+		})
+		b.Queue(nextTariffsSQL, today).Query(func(rows pgx.Rows) error {
+			for rows.Next() {
+				var t domain.CreditTariff
+				if err := rows.Scan(&t.ID, &t.Feature, &t.UnitLabel, &t.UnitPrice, &t.EffectiveFrom); err != nil {
+					return fmt.Errorf("scan next credit tariff: %w", err)
+				}
+				next[t.Feature] = t
+			}
+			return rows.Err()
+		})
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list current and next credit tariffs: %w", err)
+	}
+	return domain.AssembleServiceTariffs(current, next), nil
+}
+
 const insertTariffSQL = `
 INSERT INTO credit_tariff (id, feature, unit_label, unit_price, effective_from, created_by, created_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7)`

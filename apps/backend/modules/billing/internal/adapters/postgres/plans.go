@@ -91,13 +91,19 @@ func (r *Plans) ListPlans(ctx context.Context, cursor string, limit int) (domain
 
 func (r *Plans) GetPlanByID(ctx context.Context, id value.ID) (domain.Plan, error) {
 	var p domain.Plan
-	err := db.InConsoleBatch(ctx, r.pool, func(b *pgx.Batch) {
+	var err error
+	query := func(b *pgx.Batch) {
 		b.Queue(`SELECT `+selectPlanCols+` FROM plan WHERE id = $1`, id).QueryRow(func(row pgx.Row) error {
-			var err error
-			p, err = scanPlan(row)
-			return err
+			var scanErr error
+			p, scanErr = scanPlan(row)
+			return scanErr
 		})
-	})
+	}
+	if tenancy.IsConsole(ctx) {
+		err = db.InConsoleBatch(ctx, r.pool, query)
+	} else {
+		err = db.InTenantBatch(ctx, r.pool, query)
+	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Plan{}, domain.ErrPlanNotFound
 	}
@@ -110,15 +116,19 @@ func (r *Plans) GetPlanByID(ctx context.Context, id value.ID) (domain.Plan, erro
 func (r *Plans) GetPlanByCode(ctx context.Context, code string) (domain.Plan, error) {
 	var p domain.Plan
 	var err error
-	if tenancy.IsConsole(ctx) {
-		err = db.InConsoleBatch(ctx, r.pool, func(b *pgx.Batch) {
-			b.Queue(`SELECT `+selectPlanCols+` FROM plan WHERE code = $1`, code).QueryRow(func(row pgx.Row) error {
-				var scanErr error
-				p, scanErr = scanPlan(row)
-				return scanErr
-			})
+	query := func(b *pgx.Batch) {
+		b.Queue(`SELECT `+selectPlanCols+` FROM plan WHERE code = $1`, code).QueryRow(func(row pgx.Row) error {
+			var scanErr error
+			p, scanErr = scanPlan(row)
+			return scanErr
 		})
-	} else {
+	}
+	switch {
+	case tenancy.IsConsole(ctx):
+		err = db.InConsoleBatch(ctx, r.pool, query)
+	case func() bool { _, ok := tenancy.From(ctx); return ok }():
+		err = db.InTenantBatch(ctx, r.pool, query)
+	default:
 		p, err = scanPlan(r.pool.QueryRow(ctx, `SELECT `+selectPlanCols+` FROM plan WHERE code = $1`, code))
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
