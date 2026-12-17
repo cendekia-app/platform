@@ -20,6 +20,7 @@ type SystemRailProps = {
   systems: readonly NavSystem[];
   locked: readonly LockedSystem[];
   selected: RailKey;
+  currentRoute: string;
   onSelect: (key: RailKey) => void;
   /** Folded to the rail: the systems the person may open, then the chosen system's pages as icons. */
   collapsed: boolean;
@@ -39,6 +40,7 @@ export function SystemRail({
   systems,
   locked,
   selected,
+  currentRoute,
   onSelect,
   collapsed,
   pages,
@@ -82,6 +84,7 @@ export function SystemRail({
             <NavLink
               key={item.route}
               item={item}
+              active={item.route === currentRoute}
               count={counts[item.route]}
               collapsed
               onNavigate={onNavigate}
