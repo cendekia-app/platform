@@ -203,9 +203,10 @@ console operations live under `/console/` and need console staff; the three self
 
 Notes:
 
-- `inspectInvitation` is the only operation without a Clerk session; the kernel marks it public (no `security`) and
-  the auth middleware lets it through. The token travels in the body, never in a path or query, so request logs never
-  hold it.
+- `inspectInvitation` is the only operation without a Clerk session; the kernel marks it public and the auth
+  middleware lets it through. Its only security is the `invitationToken` scheme: the token travels in the
+  `X-Invitation-Token` header, never in a path, query or body, so request logs, which hold only the path, never hold
+  it. The API allows the header from the web origin (CORS).
 - `acceptInvitation` needs a Clerk session but no account. Its Idempotency-Key is kept 7 days; the token itself also
   makes acceptance idempotent (FR-010).
 - `auth.me.read`, `auth.invitation.inspect` and `auth.invitation.accept` are checked by `auth`, not by a role:
@@ -220,6 +221,12 @@ Notes:
 
 ```yaml
 components:
+  securitySchemes:
+    invitationToken:
+      type: apiKey
+      in: header
+      name: X-Invitation-Token
+      description: The single-use token from an invitation link (InvitationToken). Only inspectInvitation takes it.
   schemas:
     AccountKind:
       type: string
@@ -407,13 +414,6 @@ components:
           items:
             type: string
             enum: [operator, treasurer, teller, homeroom_teacher, principal]
-    InspectInvitationRequest:
-      type: object
-      additionalProperties: false
-      required: [token]
-      properties:
-        token:
-          $ref: "#/components/schemas/InvitationToken"
     InvitationPreview:
       type: object
       additionalProperties: false
@@ -665,8 +665,8 @@ func Subject(ctx context.Context) (AccountID, bool)
 Kernel change (delivered in ST-02.0): the subject stored by `tenancy.WithSubject` becomes the AccountID in its UUID
 text form instead of the Clerk user ID, and `tenancy.LocalSubject` becomes the fixed UUID
 `00000000-0000-7000-8000-000000000001`, seeded as an active console-and-operator account only
-with `APP_ENV=local`. The kernel also gains a per-operation `Public` flag (no `security`, no subject) used only by
-`inspectInvitation`, and `getMyAccount`/`acceptInvitation` are marked `AllowUnlinked`.
+with `APP_ENV=local`. The kernel also gains a per-operation `Public` flag (no Clerk `security`, no subject) used only by
+`inspectInvitation`, which declares the `invitationToken` scheme instead, and `getMyAccount`/`acceptInvitation` are marked `AllowUnlinked`.
 
 Consumed:
 
@@ -902,7 +902,7 @@ Acceptance flow:
 1. The email link is the Clerk invitation URL; Clerk redirects to
    `{webOrigin}/undangan?token={token}` with its ticket. When the email was already a Clerk user, the link is
    `{webOrigin}/undangan?token={token}` and the page asks the person to sign in.
-2. The page calls `inspectInvitation`; on `pending` it shows the Clerk sign-up (ticket) or sign-in; otherwise UX-002.
+2. The page calls `inspectInvitation` with the token in the `X-Invitation-Token` header; on `pending` it shows the Clerk sign-up (ticket) or sign-in; otherwise UX-002.
 3. With a session, the page calls `acceptInvitation`. The use case, in order: hash the token; read the invitation by
    hash; check status and expiry against `value.Clock`; fetch the Clerk primary verified email (adapter) and compare;
    then in one transaction scoped to the invitation's unit: insert the account (or, for a relink, update its
