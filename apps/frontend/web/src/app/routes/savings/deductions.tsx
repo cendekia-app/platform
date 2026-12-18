@@ -18,13 +18,14 @@ function DeductionsRoute() {
   const canApprove = useCanAct("/savings/deductions", "finance.deduction.approve");
   const canCancel = useCanAct("/savings/deductions", "finance.deduction.cancel");
 
+  const demoWrite = import.meta.env.VITE_API_MOCK === "true" && canCreate;
   return (
     <DeductionsPage
       key={unit}
       viewerName={data?.person ?? null}
       canCreate={canCreate}
-      canApprove={canApprove}
-      canCancel={canCancel}
+      canApprove={canApprove || demoWrite}
+      canCancel={canCancel || demoWrite}
     />
   );
 }

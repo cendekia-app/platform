@@ -15,7 +15,14 @@ function PurposesRoute() {
     enabled: import.meta.env.VITE_API_MOCK === "true",
   });
   const canPropose = useCanAct("/savings/purposes", "finance.purpose.propose");
-  return <PurposesPage key={unit} viewerName={data?.person ?? null} canPropose={canPropose} />;
+  const demoWrite = useCanAct("/savings/purposes", "finance.purpose.create");
+  return (
+    <PurposesPage
+      key={unit}
+      viewerName={data?.person ?? null}
+      canPropose={canPropose || (import.meta.env.VITE_API_MOCK === "true" && demoWrite)}
+    />
+  );
 }
 
 export const Route = createFileRoute("/savings/purposes")({ component: PurposesRoute });

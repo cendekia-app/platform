@@ -1,4 +1,4 @@
-import { formatNumber, formatRupiah } from "@cendekia/i18n";
+import { formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge, type BadgeTone } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
@@ -9,7 +9,7 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { Money } from "~/components/dashboard/money";
-import { Block, Page, PageHeader, updatedAt } from "~/components/page/page";
+import { Block, Page, PageHeader } from "~/components/page/page";
 
 import { demoPurposes } from "../hooks/demo-purposes";
 import type {
@@ -118,11 +118,15 @@ export function PurposesCatalog({
 
   return (
     <Page className="wrap-anywhere">
-      <PageHeader title={m.nav_purposes()} meta={[updatedAt("13.40")]} actions={proposeAction} />
+      <PageHeader title={m.nav_purposes()} actions={proposeAction} />
       <Block>
         <Card>
           <CardHeader title={m.purpose_list_title()} />
-          <Table caption={m.purpose_list_title()} columns={columns}>
+          <Table
+            minWidth="min-w-3xl [&_td]:whitespace-nowrap"
+            caption={m.purpose_list_title()}
+            columns={columns}
+          >
             {rows.map((purpose) => (
               <PurposeRow
                 key={purpose.id}
@@ -173,12 +177,14 @@ function PurposeRow({
           )}
         </span>
       </Cell>
-      <Cell align="right">{purpose.max ? formatRupiah(purpose.max) : m.purpose_no_limit()}</Cell>
+      <Cell align="right">
+        {purpose.max ? <Money value={purpose.max} /> : m.purpose_no_limit()}
+      </Cell>
       <Cell align="right" muted>
         {m.purpose_uses_count({ count: formatNumber(purpose.uses) })}
       </Cell>
       <Cell align="right">
-        <Money value={purpose.payable} size="md" />
+        <Money value={purpose.payable} />
       </Cell>
       <Cell align="right">
         {canToggle && (

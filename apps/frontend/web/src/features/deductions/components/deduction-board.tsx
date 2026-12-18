@@ -15,7 +15,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@cendekia/ui/components/sheet";
-import { Tag } from "@cendekia/ui/components/tag";
+import { Tag, Facts } from "@cendekia/ui/components/tag";
 import { Toolbar } from "@cendekia/ui/components/toolbar";
 import { CheckIcon, PrinterIcon, ShieldCheckIcon, XMarkIcon } from "@heroicons/react/20/solid";
 import { useMemo, useState } from "react";
@@ -98,20 +98,16 @@ export function DeductionBoard({
   const approvedCount = rows.filter((row) => matchesFilter(row, "approved")).length;
   const closedCount = rows.filter((row) => matchesFilter(row, "closed")).length;
 
-  const statusControl = useMemo(
-    () => ({
-      label: m.deduction_filter_label(),
-      value: filter,
-      onChange: setFilter,
-      options: [
-        { value: "pending" as const, label: m.deduction_filter_pending(), count: pendingCount },
-        { value: "approved" as const, label: m.deduction_filter_approved(), count: approvedCount },
-        { value: "closed" as const, label: m.deduction_filter_closed(), count: closedCount },
-      ],
-    }),
-    [filter, pendingCount, approvedCount, closedCount],
-  );
-
+  const status = {
+    label: m.deduction_filter_label(),
+    value: filter,
+    onChange: setFilter,
+    options: [
+      { value: "pending" as const, label: m.deduction_filter_pending(), count: pendingCount },
+      { value: "approved" as const, label: m.deduction_filter_approved(), count: approvedCount },
+      { value: "closed" as const, label: m.deduction_filter_closed(), count: closedCount },
+    ],
+  };
   const handleCancel = (request: DeductionRequest) => {
     onCancel(request.id);
     setOpenId(null);
@@ -126,11 +122,12 @@ export function DeductionBoard({
     <Block>
       <Card>
         <Toolbar
+          className="[&_[role=tablist]]:order-2 [&_[role=tablist]]:max-w-full [&_[role=tablist]]:overflow-x-auto @3xl:[&_[role=tablist]]:order-none"
           inset
           search={query}
           onSearch={setQuery}
           placeholder={m.deduction_search_placeholder()}
-          status={statusControl}
+          status={status}
         />
         <DeductionList rows={shown} filter={filter} onSelect={setOpenId} />
       </Card>
@@ -191,14 +188,14 @@ function DeductionList({
     <div className="border-t">
       <div
         aria-hidden
-        className="hidden items-center gap-3 border-b bg-subtle px-4 py-2 text-xs font-medium text-muted-foreground @3xl:grid @3xl:grid-cols-[minmax(0,2fr)_11rem_8.5rem_4.5rem_7.5rem_10rem]"
+        className="grid grid-cols-[1fr_auto] items-center gap-3 border-b bg-subtle px-4 py-2 text-xs font-medium text-muted-foreground @3xl:grid @3xl:grid-cols-[minmax(0,2fr)_11rem_8.5rem_4.5rem_7.5rem_10rem]"
       >
         <span>{m.deduction_col_student()}</span>
-        <span>{m.deduction_col_purpose()}</span>
-        <span>{m.deduction_col_requester()}</span>
-        <span>{m.deduction_col_time()}</span>
+        <span className="hidden @3xl:block">{m.deduction_col_purpose()}</span>
+        <span className="hidden @3xl:block">{m.deduction_col_requester()}</span>
+        <span className="hidden @3xl:block">{m.deduction_col_time()}</span>
         <span className="text-right">{m.deduction_col_amount()}</span>
-        <span>{m.deduction_col_status()}</span>
+        <span className="hidden @3xl:block">{m.deduction_col_status()}</span>
       </div>
       <ul className="divide-y">
         {rows.map((row) => (
@@ -206,7 +203,7 @@ function DeductionList({
             <button
               type="button"
               onClick={() => onSelect(row.id)}
-              className="grid w-full grid-cols-1 gap-2 px-4 py-3 text-left transition-colors outline-none hover:bg-subtle focus-visible:shadow-focus @3xl:grid-cols-[minmax(0,2fr)_11rem_8.5rem_4.5rem_7.5rem_10rem] @3xl:items-center @3xl:gap-3"
+              className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-4 py-3 text-left transition-colors outline-none hover:bg-subtle focus-visible:shadow-focus @3xl:grid-cols-[minmax(0,2fr)_11rem_8.5rem_4.5rem_7.5rem_10rem] @3xl:items-center @3xl:gap-3"
             >
               <span className="flex min-w-0 items-center gap-3">
                 <Avatar name={row.student} size="md" aria-hidden />
@@ -214,17 +211,23 @@ function DeductionList({
                   <span className="block truncate font-medium text-foreground">{row.student}</span>
                   <span className="mt-0.5 flex flex-wrap items-center gap-1.5">
                     <Tag>{row.classCode}</Tag>
-                    <Tag>{row.id}</Tag>
+                    <span className="text-xs text-muted-foreground tabular">{row.id}</span>
                   </span>
                 </span>
               </span>
-              <span className="truncate text-sm text-muted-foreground">{row.purpose}</span>
-              <span className="truncate text-sm text-muted-foreground">{row.requester}</span>
-              <span className="text-sm text-muted-foreground tabular">{row.at}</span>
-              <span className="text-foreground @3xl:text-right">
-                <Money value={row.amount} size="md" />
+              <span className="hidden truncate text-sm text-muted-foreground @3xl:block">
+                {row.purpose}
               </span>
-              <span>
+              <span className="hidden truncate text-sm text-muted-foreground @3xl:block">
+                {row.requester}
+              </span>
+              <span className="hidden text-sm text-muted-foreground tabular @3xl:block">
+                {row.at}
+              </span>
+              <span className="text-sm font-semibold text-foreground tabular @3xl:text-right">
+                <Money value={row.amount} />
+              </span>
+              <span className="hidden @3xl:block">
                 <DeductionBadge status={row.status} />
               </span>
             </button>
@@ -259,22 +262,18 @@ function DeductionDetailSheet({
     () => <Avatar name={request.student} size="lg" aria-hidden />,
     [request.student],
   );
+  const figure = useMemo(() => <Money value={request.amount} size="lg" />, [request.amount]);
   const statusBadge = useMemo(() => <DeductionBadge status={request.status} />, [request.status]);
   const headerFacts = useMemo(
-    () => (
-      <>
-        <Tag>{m.deduction_class_tag({ classCode: request.classCode })}</Tag>
-        <Tag>{request.id}</Tag>
-      </>
-    ),
+    () => <Facts>{[m.deduction_class_tag({ classCode: request.classCode }), request.id]}</Facts>,
     [request.classCode, request.id],
   );
 
   const facts = [
-    { label: m.deduction_fact_balance_now(), value: formatRupiah(request.balance) },
+    { label: m.deduction_fact_balance_now(), value: <Money value={request.balance} /> },
     {
       label: m.deduction_fact_balance_after(),
-      value: formatRupiah(request.balance - request.amount),
+      value: <Money value={request.balance - request.amount} />,
     },
     { label: m.deduction_fact_purpose(), value: request.purpose },
     { label: m.deduction_fact_expires(), value: request.expires },
@@ -301,7 +300,7 @@ function DeductionDetailSheet({
               status={statusBadge}
               facts={headerFacts}
               figureLabel={m.deduction_col_amount()}
-              figure={formatRupiah(request.amount)}
+              figure={figure}
             />
             <FactGrid items={facts} />
             <section>
