@@ -12,16 +12,53 @@ import (
 )
 
 const membershipOf = `-- name: MembershipOf :one
-SELECT read_only
-FROM membership
-WHERE unit_id = $1 AND subject = tenancy.current_subject()
+SELECT m.read_only,
+       coalesce(array_agg(r.role ORDER BY r.role) FILTER (WHERE r.role IS NOT NULL), '{}')::text[] AS roles
+FROM membership m
+LEFT JOIN membership_role r ON r.unit_id = m.unit_id AND r.subject = m.subject
+WHERE m.unit_id = $1 AND m.subject = tenancy.current_subject()
+GROUP BY m.read_only
 `
 
+type MembershipOfRow struct {
+	ReadOnly bool
+	Roles    []string
+}
+
 // MembershipOf runs after set_config('app.subject', ...) in the same batch: the self policy shows a person only their
-// own memberships, and the subject filter says so again.
-func (q *Queries) MembershipOf(ctx context.Context, unitID uuid.UUID) (bool, error) {
+// own memberships, and the subject filter says so again. Roles come in the same round trip.
+func (q *Queries) MembershipOf(ctx context.Context, unitID uuid.UUID) (MembershipOfRow, error) {
 	row := q.db.QueryRow(ctx, membershipOf, unitID)
-	var read_only bool
-	err := row.Scan(&read_only)
-	return read_only, err
+	var i MembershipOfRow
+	err := row.Scan(&i.ReadOnly, &i.Roles)
+	return i, err
+}
+
+const rolesOf = `-- name: RolesOf :many
+SELECT DISTINCT role
+FROM membership_role
+WHERE subject = tenancy.current_subject()
+ORDER BY role
+`
+
+// RolesOf is every role the subject holds in any unit, for operations that name no unit. It runs after
+// set_config('app.subject', ...) like MembershipOf.
+func (q *Queries) RolesOf(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, rolesOf)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var role string
+		if err := rows.Scan(&role); err != nil {
+			return nil, err
+		}
+		items = append(items, role)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

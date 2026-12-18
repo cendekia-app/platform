@@ -1,6 +1,7 @@
 package contracts
 
 import (
+	"context"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -33,18 +34,14 @@ const (
 // running server until ST-04.1 wires the real one.
 func accessRouter(t *testing.T, grant func(huma.Context, string) bool) http.Handler {
 	t.Helper()
-	var routes app.RoutesIn
-	a := fx.New(
-		fx.NopLogger,
-		fx.Supply(config.Config{DatabaseURL: "postgres://unused:unused@127.0.0.1:1/unused", DBMaxConns: 1}),
-		fx.Provide(func() value.Clock { return value.SystemClock{} }),
-		access.Module,
-		fx.Populate(&routes),
-	)
-	if err := a.Err(); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = a.Stop(t.Context()) })
+	return moduleRouter(t, access.Module, grant)
+}
+
+// moduleRouter serves one module's routes with the test memberships and
+// grant in place of the authorizer.
+func moduleRouter(t *testing.T, module fx.Option, grant func(huma.Context, string) bool) http.Handler {
+	t.Helper()
+	routes := moduleRoutes(t, module)
 	for i, r := range routes.All {
 		if r.Contracts != nil && grant != nil {
 			orig := r.Contracts
@@ -81,7 +78,11 @@ func allowAccess(ctx huma.Context, _ string) bool {
 
 type accessCall struct {
 	op, method, path, unit, body, permission string
-	headers                                  map[string]string
+	// module is the URL segment; empty means access.
+	module  string
+	headers map[string]string
+	// served is true once the operation's use case replaces its stub.
+	served bool
 }
 
 func (c accessCall) do(t *testing.T, h http.Handler, subject string) *httptest.ResponseRecorder {
@@ -90,7 +91,11 @@ func (c accessCall) do(t *testing.T, h http.Handler, subject string) *httptest.R
 	if subject != "" {
 		ctx = tenancy.WithSubject(ctx, subject)
 	}
-	req := httptest.NewRequestWithContext(ctx, c.method, "/api/v1/access/"+c.path, strings.NewReader(c.body))
+	module := c.module
+	if module == "" {
+		module = "access"
+	}
+	req := httptest.NewRequestWithContext(ctx, c.method, "/api/v1/"+module+"/"+c.path, strings.NewReader(c.body))
 	if c.body != "" {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -113,7 +118,7 @@ var (
 // accessCalls is one valid request for every operation of spec 0005.
 var accessCalls = []accessCall{
 	{op: "getMyAccess", method: http.MethodGet, path: "me/access", unit: testUnit, permission: "access.me.read"},
-	{op: "listRoles", method: http.MethodGet, path: "roles", permission: "access.role.read"},
+	{op: "listRoles", method: http.MethodGet, path: "roles", permission: "access.role.read", served: true},
 	{op: "listMemberships", method: http.MethodGet, path: "memberships?role=teller&status=revoked&limit=20", unit: testUnit, permission: "access.membership.read"},
 	{op: "getMembership", method: http.MethodGet, path: "memberships/" + testAccount, unit: testUnit, permission: "access.membership.read"},
 	{
@@ -162,8 +167,11 @@ func TestAccessContractsReturn501Problem(t *testing.T) {
 				return allowAccess(ctx, p)
 			})
 			w := c.do(t, h, subjectFor(c))
-			var problem app.ProblemDetails
-			if w.Code != http.StatusNotImplemented ||
+			if c.served {
+				if w.Code != http.StatusOK {
+					t.Fatalf("served operation: got %d, want 200: %s", w.Code, w.Body.String())
+				}
+			} else if problem := (app.ProblemDetails{}); w.Code != http.StatusNotImplemented ||
 				!strings.HasPrefix(w.Header().Get("Content-Type"), "application/problem+json") ||
 				json.Unmarshal(w.Body.Bytes(), &problem) != nil ||
 				problem.Status != http.StatusNotImplemented ||
@@ -195,23 +203,37 @@ func TestAccessContractsDeclareEveryOperation(t *testing.T) {
 	}
 }
 
-// accessDoc registers the access module's operations on a bare API, so the
-// test can read the contract the module declares.
+// accessDoc is the access module's declared contract.
 func accessDoc(t *testing.T) huma.API {
+	t.Helper()
+	return moduleDoc(t, access.Module, access.Name)
+}
+
+// moduleRoutes builds module the way the server does and returns its routes.
+func moduleRoutes(t *testing.T, module fx.Option) app.RoutesIn {
 	t.Helper()
 	var routes app.RoutesIn
 	a := fx.New(fx.NopLogger,
 		fx.Supply(config.Config{DatabaseURL: "postgres://unused:unused@127.0.0.1:1/unused", DBMaxConns: 1}),
 		fx.Provide(func() value.Clock { return value.SystemClock{} }),
-		access.Module, fx.Populate(&routes))
+		module, fx.Populate(&routes))
 	if err := a.Err(); err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = a.Stop(context.WithoutCancel(t.Context())) })
+	return routes
+}
+
+// moduleDoc registers module's operations on a bare API, so a test can read
+// the contract the module declares.
+func moduleDoc(t *testing.T, module fx.Option, name string) huma.API {
+	t.Helper()
+	routes := moduleRoutes(t, module)
 	cfg := huma.DefaultConfig("t", "0")
 	cfg.OpenAPIPath, cfg.DocsPath, cfg.SchemasPath = "", "", ""
 	doc := humago.New(http.NewServeMux(), cfg)
 	for _, r := range routes.All {
-		if r.Module == access.Name && r.Contracts != nil {
+		if r.Module == name && r.Contracts != nil {
 			r.Contracts(app.Contracts{Global: doc, Unit: doc})
 		}
 	}
@@ -271,6 +293,7 @@ func TestAccessScopeAndValidation(t *testing.T) {
 		{"largest version", accessCall{method: http.MethodPost, path: member + "/revoke", unit: testUnit, headers: map[string]string{"If-Match": `"2147483647"`}}, "treasurer", http.StatusNotImplemented},
 		{"version above int4", accessCall{method: http.MethodPost, path: member + "/revoke", unit: testUnit, headers: map[string]string{"If-Match": `"2147483648"`}}, "treasurer", http.StatusUnprocessableEntity},
 		{"unauthenticated", accessCall{method: http.MethodGet, path: "me/access", unit: testUnit}, "", http.StatusUnauthorized},
+		{"unauthenticated without a unit header", accessCall{method: http.MethodGet, path: "memberships"}, "", http.StatusUnauthorized},
 		{"missing unit header", accessCall{method: http.MethodGet, path: "memberships"}, "treasurer", http.StatusBadRequest},
 		{"school role on console route", accessCall{method: http.MethodGet, path: "console/foundations/" + testFoundation + "/board-members"}, "treasurer", http.StatusForbidden},
 		{"board role is never grantable", accessCall{method: http.MethodPost, path: "memberships", unit: testUnit, body: `{"accountId":"` + testAccount + `","roles":["foundation_board"]}`, headers: idem}, "treasurer", http.StatusUnprocessableEntity},

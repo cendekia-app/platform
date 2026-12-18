@@ -47,7 +47,7 @@ export function LensSwitcher() {
           <ChevronUpDownMini className="max-sm:hidden" />
         </Button>
       </MenuTrigger>
-      <MenuContent>
+      <MenuContent className="w-56 max-w-(--radix-dropdown-menu-content-available-width) min-w-0">
         <MenuLabel>{m.shell_lens()}</MenuLabel>
         <MenuRadioGroup value={lens} onValueChange={(next) => void setRequested(next)}>
           {item.lenses.map((l) => (

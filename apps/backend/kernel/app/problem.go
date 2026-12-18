@@ -78,6 +78,14 @@ func init() {
 	// Every error Huma raises itself uses ProblemDetails too, so clients see
 	// one error shape. Set once for the process: huma.NewError is global.
 	huma.NewError = func(status int, msg string, errs ...error) huma.StatusError {
+		// A resolver that returns one complete problem with the response's
+		// status (428 precondition-required) is sent as it is.
+		if len(errs) == 1 {
+			var p *ProblemDetails
+			if errors.As(errs[0], &p) && p.Status == status {
+				return p
+			}
+		}
 		title, ok := titles[status]
 		if !ok {
 			title = http.StatusText(status)

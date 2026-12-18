@@ -58,7 +58,7 @@ export function Heatmap({
                   key={x}
                   title={`${row.name}, ${d.x}: ${d.y}${unit}`}
                   className={cn(
-                    "tabular grid min-w-0 place-items-center rounded-lg text-xs font-medium",
+                    "grid min-w-0 place-items-center rounded-lg text-xs font-medium tabular",
                     STEP_BG[s],
                     STEP_TEXT[s],
                   )}
@@ -86,7 +86,7 @@ export function Heatmap({
           </span>
         ))}
       </div>
-      <figcaption className="tabular flex items-center justify-end gap-1.5 text-xs text-faint-foreground">
+      <figcaption className="flex items-center justify-end gap-1.5 text-xs text-faint-foreground tabular">
         <span>
           {min}
           {unit}
