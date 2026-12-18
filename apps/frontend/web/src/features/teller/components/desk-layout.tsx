@@ -1,16 +1,21 @@
 import { formatDate, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
+import { Avatar } from "@cendekia/ui/components/avatar";
+import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
-import { Tag } from "@cendekia/ui/components/tag";
+import { Facts } from "@cendekia/ui/components/tag";
+import { ArrowsRightLeftIcon } from "@heroicons/react/20/solid";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
+import { DataList } from "~/components/common/data-list";
 import { Page, PageHeader } from "~/components/page/page";
 
 import type { Transaction } from "../model/teller-repository";
-import { Avatar } from "./student-avatar";
+
 export const day = formatDate(new Date("2026-11-09"), { weekday: true });
+
 export function DeskLayout({
   title,
   actions,
@@ -31,19 +36,29 @@ export function DeskLayout({
     </Page>
   );
 }
+
 export function CashLink({ primary = false }: { primary?: boolean }) {
+  if (primary) {
+    return (
+      <Button variant="primary" asChild className="ml-auto">
+        <Link to="/teller-desk/handover" search={true}>
+          <ArrowsRightLeftIcon />
+          {m.teller_count()}
+        </Link>
+      </Button>
+    );
+  }
   return (
-    <Button
-      variant={primary ? "primary" : "link"}
-      asChild
-      className="h-auto max-w-full py-2 whitespace-normal"
+    <Link
+      to="/teller-desk/handover"
+      search={true}
+      className="w-full text-left transition-colors hover:text-foreground"
     >
-      <Link to="/teller-desk/handover" search={true}>
-        {m.teller_count()}
-      </Link>
-    </Button>
+      {m.teller_count()}
+    </Link>
   );
 }
+
 export function Transactions({
   rows,
   compact = false,
@@ -51,63 +66,84 @@ export function Transactions({
   rows: Transaction[];
   compact?: boolean;
 }) {
-  return (
-    <table className="w-full table-fixed text-start text-sm">
-      <thead className="text-muted-foreground">
-        <tr className="border-b">
-          <th className="w-1/6 py-2 text-start">{m.teller_time()}</th>
-          <th className="text-start">{m.teller_student()}</th>
-          {!compact && (
-            <>
-              <th className="hidden text-start @3xl:table-cell">{m.teller_kind()}</th>
-              <th className="hidden text-start @3xl:table-cell">{m.teller_method()}</th>
-            </>
-          )}
-          <th className="w-1/3 text-end">{m.teller_value()}</th>
-        </tr>
-      </thead>
-      <tbody className="divide-y">
-        {rows.map((row) => {
+  if (compact) {
+    return (
+      <DataList
+        columns={[
+          { label: m.teller_time(), width: "w-11" },
+          { label: m.teller_student(), main: true },
+          { label: "Kelas", width: "w-10", hide: "@md" },
+          { label: m.teller_value(), width: "w-24", align: "right", strong: true },
+        ]}
+        rows={rows.map((row) => {
           const deposit = row.kind === "deposit";
           const product = deposit ? m.teller_deposit() : m.teller_product();
-          const method = row.qr ? m.teller_qr() : m.teller_manual();
-          return (
-            <tr key={row.id} className="hover:bg-subtle">
-              <td className="text-muted-foreground tabular">{row.at}</td>
-              <td className="py-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Avatar
-                    aria-hidden="true"
-                    className="hidden @xl:inline-grid"
-                    index={row.portrait}
-                    size="sm"
-                  />
-                  <span>
-                    {row.name} <Tag>{row.group}</Tag>
-                  </span>
-                </div>
-                {!compact && (
-                  <span className="text-muted-foreground @3xl:hidden">
-                    {product} · {method}
-                  </span>
-                )}
-              </td>
-              {!compact && (
-                <>
-                  <td className="hidden @3xl:table-cell">{product}</td>
-                  <td className="hidden @3xl:table-cell">{method}</td>
-                </>
-              )}
-              <td className="text-end font-medium tabular">
-                <span className={deposit ? "text-success-ink" : undefined}>
+          return {
+            key: row.id,
+            cells: [
+              row.at,
+              <span key="student" className="contents">
+                <Avatar aria-hidden="true" name={row.name} size="sm" />
+                <span className="truncate" title={product}>
+                  {row.name}
+                </span>
+              </span>,
+              row.group,
+              <span key="amount" className={deposit ? "text-success-ink" : undefined}>
+                {deposit ? "+" : "−"}
+                {formatRupiah(row.amount)}
+              </span>,
+            ],
+          };
+        })}
+      />
+    );
+  }
+
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-b text-left text-xs text-muted-foreground">
+            <th className="py-2 pr-3 pl-4 font-normal">{m.teller_time()}</th>
+            <th className="px-3 font-normal">{m.teller_student()}</th>
+            <th className="hidden px-3 font-normal @3xl:table-cell">{m.teller_kind()}</th>
+            <th className="hidden px-3 font-normal @3xl:table-cell">{m.teller_method()}</th>
+            <th className="pr-4 text-right font-normal">{m.teller_value()}</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y">
+          {rows.map((row) => {
+            const deposit = row.kind === "deposit";
+            const product = deposit ? m.teller_deposit() : m.teller_product();
+            const method = row.qr ? m.teller_qr() : m.teller_manual();
+            return (
+              <tr key={row.id} className="hover:bg-subtle">
+                <td className="py-2.5 pr-3 pl-4 text-muted-foreground tabular">{row.at}</td>
+                <td className="px-3">
+                  <div className="flex items-center gap-2.5">
+                    <Avatar aria-hidden="true" name={row.name} size="sm" />
+                    <span className="truncate text-foreground">{row.name}</span>
+                    <span className="text-xs text-muted-foreground">
+                      <Facts>{row.group}</Facts>
+                    </span>
+                  </div>
+                </td>
+                <td className="hidden px-3 text-muted-foreground @3xl:table-cell">{product}</td>
+                <td className="hidden px-3 @3xl:table-cell">
+                  <Badge>{method}</Badge>
+                </td>
+                <td
+                  className={`pr-4 text-right font-medium tabular ${deposit ? "text-success-ink" : "text-foreground"}`}
+                >
                   {deposit ? "+" : "−"}
                   {formatRupiah(row.amount)}
-                </span>
-              </td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }

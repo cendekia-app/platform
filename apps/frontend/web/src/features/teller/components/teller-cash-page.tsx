@@ -1,20 +1,25 @@
 import { formatDate, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
+import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
+import { Card, CardFooter, CardHeader } from "@cendekia/ui/components/card";
 import { Field } from "@cendekia/ui/components/field";
 import { RupiahInput } from "@cendekia/ui/components/rupiah-input";
-import { Tag } from "@cendekia/ui/components/tag";
-import { BanknotesIcon, ScaleIcon, ClockIcon } from "@heroicons/react/24/outline";
-import { MinusIcon, PlusIcon } from "@heroicons/react/24/outline";
+import { ArrowsRightLeftIcon, MinusIcon, PlusIcon } from "@heroicons/react/20/solid";
+import { BanknotesIcon, ClockIcon, ScaleIcon } from "@heroicons/react/24/outline";
 import { useState } from "react";
 
+import { DataList } from "~/components/common/data-list";
 import { Money } from "~/components/dashboard/money";
 import { Block } from "~/components/page/page";
 
 import { useDesk, type Session } from "../hooks/use-desk";
 import { counted, notes, totals, type Counts } from "../model/teller-repository";
-import { DeskCard, CardFooter } from "./desk-card";
 import { DeskLayout } from "./desk-layout";
+
+const banknotesIcon = <BanknotesIcon />;
+const scaleIcon = <ScaleIcon />;
+const clockIcon = <ClockIcon />;
 
 export function TellerCashPage({ canWrite }: { canWrite: boolean }) {
   const session = useDesk();
@@ -24,6 +29,7 @@ export function TellerCashPage({ canWrite }: { canWrite: boolean }) {
     </DeskLayout>
   );
 }
+
 function Drawer({ session, canWrite }: { session: Session; canWrite: boolean }) {
   const { desk } = session;
   const [counts, setCounts] = useState<Counts>({
@@ -38,125 +44,173 @@ function Drawer({ session, canWrite }: { session: Session; canWrite: boolean }) 
   const total = counted(counts);
   const diff = total - expected;
   const edit = canWrite && !desk.sent;
+
   return (
     <Block className="grid gap-3 @5xl:grid-cols-12">
-      <DeskCard icon={BanknotesIcon} title={m.teller_notes()} className="@5xl:col-span-7">
+      <Card className="@5xl:col-span-7">
+        <CardHeader icon={banknotesIcon} title={m.teller_notes()} description="Per pecahan" />
         {edit ? (
           <>
-            <ul className="divide-y">
+            <ul className="flex flex-col p-3">
               {notes.map((n) => {
                 const count = counts[n] ?? 0;
                 const value = formatRupiah(n);
                 return (
                   <li
                     key={n}
-                    className="flex flex-wrap items-center justify-between gap-2 py-2 tabular"
+                    className="flex flex-wrap items-center gap-3 rounded-lg px-2 py-2 hover:bg-subtle"
                   >
-                    <span className="w-24">{value}</span>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Button
-                        size="icon"
+                    <span className="w-24 text-sm font-medium tabular">{value}</span>
+                    <div className="flex items-center rounded-md bg-card shadow-control">
+                      <button
+                        type="button"
                         aria-label={m.teller_minus({ value })}
                         disabled={!count}
                         onClick={() => setCounts({ ...counts, [n]: count - 1 })}
+                        className="grid size-7 place-items-center text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
                       >
-                        <MinusIcon />
-                      </Button>
-                      <span>
-                        {count} {m.teller_sheets()}
-                      </span>
-                      <Button
-                        size="icon"
+                        <MinusIcon className="size-3.5" />
+                      </button>
+                      <span className="w-9 text-center text-sm font-medium tabular">{count}</span>
+                      <button
+                        type="button"
                         aria-label={m.teller_plus({ value })}
                         onClick={() => setCounts({ ...counts, [n]: count + 1 })}
+                        className="grid size-7 place-items-center text-muted-foreground transition-colors hover:text-foreground"
                       >
-                        <PlusIcon />
-                      </Button>
+                        <PlusIcon className="size-3.5" />
+                      </button>
                     </div>
-                    <span className="ms-auto w-full text-end font-medium @xl:w-auto">
+                    <span className="text-xs text-faint-foreground">{m.teller_sheets()}</span>
+                    <span className="ml-auto text-sm font-medium tabular">
                       {formatRupiah(n * count)}
                     </span>
                   </li>
                 );
               })}
             </ul>
-            <Field label={m.teller_coins()}>
-              <RupiahInput
-                value={counts[1] ?? 0}
-                onValueChange={(v) => setCounts({ ...counts, 1: v })}
-              />
-            </Field>
-            <CardFooter>
-              <div aria-live="polite">
-                {m.teller_counted()} ·{" "}
-                {Number.isSafeInteger(total) ? <Money value={total} /> : m.teller_limit()}
-                <p className={diff ? "text-warning-ink" : "text-success-ink"}>
-                  {diff === 0
-                    ? m.teller_match()
-                    : (diff > 0 ? m.teller_over() : m.teller_under()) +
-                      " " +
-                      formatRupiah(Math.abs(diff))}
-                </p>
-              </div>
+            <div className="px-5 pb-4">
+              <Field label={m.teller_coins()}>
+                <RupiahInput
+                  value={counts[1] ?? 0}
+                  onValueChange={(v) => setCounts({ ...counts, 1: v })}
+                />
+              </Field>
+            </div>
+            <CardFooter actions>
+              <span aria-live="polite" className="text-sm text-muted-foreground">
+                {m.teller_counted()}{" "}
+                <span className="font-medium text-foreground tabular">
+                  {Number.isSafeInteger(total) ? <Money value={total} /> : m.teller_limit()}
+                </span>
+              </span>
               <Button
                 variant="primary"
-                className="h-auto max-w-full py-2 whitespace-normal"
+                className="ml-auto"
                 disabled={diff !== 0 || !cash}
                 onClick={() => session.handover(counts)}
               >
+                <ArrowsRightLeftIcon />
                 {m.teller_hand()}
               </Button>
             </CardFooter>
           </>
         ) : (
-          <p aria-live="polite">
-            {desk.sent ? m.teller_sent() + " · " + m.teller_pending() : m.teller_due()}
-          </p>
+          <div className="p-5">
+            <p aria-live="polite" className="text-sm text-muted-foreground">
+              {desk.sent ? m.teller_sent() + " · " + m.teller_pending() : m.teller_due()}
+            </p>
+          </div>
         )}
-      </DeskCard>
-      <div className="grid content-start gap-3 @5xl:col-span-5">
-        <DeskCard icon={ScaleIcon} title={m.teller_expected()}>
-          <dl className="divide-y">
-            {[
-              [m.teller_opening(), formatRupiah(desk.opening)],
-              [m.teller_deposits(), formatRupiah(cash)],
-              [m.teller_total(), formatRupiah(desk.sent ? desk.opening : expected)],
-              [m.teller_send(), formatRupiah(cash)],
-            ].map(([label, value]) => (
-              <div key={label} className="flex flex-wrap justify-between gap-2 py-2">
-                <dt>{label}</dt>
-                <dd className="font-medium tabular">{value}</dd>
-              </div>
-            ))}
-          </dl>
-        </DeskCard>
+      </Card>
+      <div className="grid content-start gap-3 @3xl:grid-cols-2 @5xl:col-span-5 @5xl:grid-cols-1">
+        <ExpectedCard desk={desk} cash={cash} expected={expected} diff={diff} />
         <Previous desk={desk} />
       </div>
     </Block>
   );
 }
 
+function ExpectedCard({
+  desk,
+  cash,
+  expected,
+  diff,
+}: {
+  desk: Session["desk"];
+  cash: number;
+  expected: number;
+  diff: number;
+}) {
+  return (
+    <Card>
+      <CardHeader icon={scaleIcon} title={m.teller_expected()} />
+      <dl className="divide-y px-5 text-sm">
+        <div className="flex justify-between py-2.5">
+          <dt className="text-muted-foreground">{m.teller_opening()}</dt>
+          <dd className="tabular">{formatRupiah(desk.opening)}</dd>
+        </div>
+        <div className="flex justify-between py-2.5">
+          <dt className="text-muted-foreground">{m.teller_deposits()}</dt>
+          <dd className="tabular">{formatRupiah(cash)}</dd>
+        </div>
+        <div className="flex justify-between py-2.5 font-medium">
+          <dt>{m.teller_total()}</dt>
+          <dd className="tabular">{formatRupiah(desk.sent ? desk.opening : expected)}</dd>
+        </div>
+      </dl>
+      <CardFooter>
+        {diff === 0 ? (
+          <Badge tone="success">{m.teller_match()}</Badge>
+        ) : (
+          <Badge tone="warning">
+            {diff > 0 ? m.teller_over() : m.teller_under()} {formatRupiah(Math.abs(diff))}
+          </Badge>
+        )}
+        <span className="truncate">
+          {m.teller_send()}: {formatRupiah(cash)}
+        </span>
+      </CardFooter>
+    </Card>
+  );
+}
+
 function Previous({ desk }: { desk: Session["desk"] }) {
   return (
-    <DeskCard icon={ClockIcon} title={m.teller_previous()}>
-      <ul className="divide-y">
-        {desk.previous.map((h) => (
-          <li key={h.day} className="flex flex-wrap justify-between gap-2 py-3">
-            <div>
-              {formatDate(new Date(h.day), { month: "short" })} <Tag>{h.at}</Tag>
-              <p className="text-muted-foreground">
-                {h.count} {m.teller_deposit()}
-              </p>
-            </div>
-            <div className="text-end tabular">
-              {formatRupiah(h.amount)}
-              <p className={h.repaid ? "text-warning-ink" : "text-success-ink"}>
-                {h.repaid ? m.teller_fixed() : m.teller_match()}
-              </p>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </DeskCard>
+    <Card>
+      <CardHeader icon={clockIcon} title={m.teller_previous()} />
+      <DataList
+        columns={[
+          { label: "Hari", main: true },
+          { label: m.teller_deposit(), width: "w-14", align: "right", hide: "@md" },
+          { label: "Diterima", width: "w-14", hide: "@lg" },
+          { label: "Status", width: "w-28" },
+          { label: m.teller_value(), width: "w-24", align: "right", strong: true },
+        ]}
+        rows={desk.previous.map((h) => {
+          const status = h.repaid ? m.teller_fixed() : m.teller_match();
+          return {
+            key: h.day,
+            tone: h.repaid ? ("warning" as const) : undefined,
+            cells: [
+              <span key="day" className="truncate">
+                {formatDate(new Date(h.day), { month: "short" })}
+              </span>,
+              h.count,
+              h.at,
+              <Badge
+                key="status"
+                tone={h.repaid ? "warning" : "success"}
+                title={status}
+                className="max-w-full overflow-hidden"
+              >
+                <span className="truncate">{status}</span>
+              </Badge>,
+              formatRupiah(h.amount),
+            ],
+          };
+        })}
+      />
+    </Card>
   );
 }

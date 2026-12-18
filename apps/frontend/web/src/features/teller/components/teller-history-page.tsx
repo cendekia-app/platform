@@ -1,53 +1,88 @@
 import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
-import { Progress } from "@cendekia/ui/components/progress";
-import { WalletIcon, QrCodeIcon, ShoppingBagIcon, ClockIcon } from "@heroicons/react/24/outline";
+import { Card, CardFooter, CardHeader } from "@cendekia/ui/components/card";
+import { ClockIcon, QrCodeIcon, ShoppingBagIcon, WalletIcon } from "@heroicons/react/24/outline";
 
+import { KpiStrip } from "~/components/common/kpi-strip";
 import { Money } from "~/components/dashboard/money";
 import { Block } from "~/components/page/page";
 
 import { useDesk } from "../hooks/use-desk";
 import { totals } from "../model/teller-repository";
-import { DeskCard, CardFooter } from "./desk-card";
 import { CashLink, DeskLayout, Transactions } from "./desk-layout";
+
+const clockIcon = <ClockIcon />;
+
 export function TellerHistoryPage() {
   const session = useDesk();
   if (!session) return <DeskLayout title={m.teller_mine()} />;
   const { rows, sent } = session.desk;
   const sum = totals(rows);
+  const qrPercent = rows.length > 0 ? (sum.qr / rows.length) * 100 : 0;
+
   return (
     <DeskLayout title={m.teller_mine()}>
-      <Block className="grid gap-3 @sm:grid-cols-2 @5xl:grid-cols-4">
-        <DeskCard icon={WalletIcon} title={m.teller_deposits()}>
-          <Money value={sum.deposit} size="lg" />
-          {sum.count} {m.teller_deposit()}
-        </DeskCard>
-        <DeskCard icon={QrCodeIcon} title={m.teller_qr()}>
-          <strong className="text-xl tabular">
-            {sum.qr} / {rows.length}
-          </strong>
-          <Progress aria-label={m.teller_qr()} value={sum.qr} max={rows.length || 1} />
-          {m.teller_manual()} · {rows.length - sum.qr}
-        </DeskCard>
-        <DeskCard icon={ShoppingBagIcon} title={m.teller_charge()}>
-          <Money value={sum.charge} size="lg" />
-          {m.teller_noncash()}
-        </DeskCard>
-        <DeskCard icon={ClockIcon} title={m.teller_hand()}>
-          <strong className="text-xl">{sent ? m.teller_sent() : "14.00"}</strong>
-          {sent ? m.teller_pending() : m.teller_due()}
-        </DeskCard>
+      <Block>
+        <KpiStrip
+          items={[
+            {
+              icon: <WalletIcon />,
+              label: m.teller_deposits(),
+              value: <Money value={sum.deposit} size="lg" />,
+              foot: (
+                <span className="text-xs text-muted-foreground">
+                  {sum.count} {m.teller_deposit()}
+                </span>
+              ),
+            },
+            {
+              icon: <QrCodeIcon />,
+              label: m.teller_qr(),
+              value: (
+                <span className="text-2xl font-semibold tabular">
+                  {sum.qr} dari {rows.length}
+                </span>
+              ),
+              meter: qrPercent,
+              meterLabel: [m.teller_manual(), `${rows.length - sum.qr}`],
+            },
+            {
+              icon: <ShoppingBagIcon />,
+              label: m.teller_charge(),
+              value: <Money value={sum.charge} size="lg" />,
+              foot: <span className="text-xs text-muted-foreground">{m.teller_noncash()}</span>,
+            },
+            {
+              icon: <ClockIcon />,
+              label: m.teller_hand(),
+              value: (
+                <span className="text-2xl font-semibold tabular">
+                  {sent ? m.teller_sent() : "14.00"}
+                </span>
+              ),
+              foot: (
+                <span className="text-xs text-muted-foreground">
+                  {sent ? m.teller_pending() : m.teller_due()}
+                </span>
+              ),
+            },
+          ]}
+        />
       </Block>
       <Block>
-        <DeskCard icon={ClockIcon} title={m.teller_today()}>
+        <Card>
+          <CardHeader icon={clockIcon} title={m.teller_today()} />
           <Transactions rows={rows} />
-          <CardFooter>
-            <span>
-              {m.teller_deposits()} {formatRupiah(sum.deposit)}
+          <CardFooter actions>
+            <span className="text-sm text-muted-foreground">
+              {m.teller_deposits()}{" "}
+              <span className="font-medium text-foreground tabular">
+                {formatRupiah(sum.deposit)}
+              </span>
             </span>
             <CashLink primary />
           </CardFooter>
-        </DeskCard>
+        </Card>
       </Block>
     </DeskLayout>
   );

@@ -1,21 +1,24 @@
 import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
+import { Avatar } from "@cendekia/ui/components/avatar";
 import { Button } from "@cendekia/ui/components/button";
+import { Card, CardFooter, CardHeader } from "@cendekia/ui/components/card";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 import { Progress } from "@cendekia/ui/components/progress";
 import { RupiahInput } from "@cendekia/ui/components/rupiah-input";
-import { Tag, Tags } from "@cendekia/ui/components/tag";
+import { Facts, Tag, Tags } from "@cendekia/ui/components/tag";
+import { cn } from "@cendekia/ui/lib/utils";
+import { CheckIcon, MagnifyingGlassIcon, QrCodeIcon, XMarkIcon } from "@heroicons/react/20/solid";
 import {
-  UserIcon,
   ArrowDownLeftIcon,
-  ShoppingBagIcon,
   ClockIcon,
-  QrCodeIcon,
   PrinterIcon,
+  ShoppingBagIcon,
+  UserIcon,
 } from "@heroicons/react/24/outline";
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { Money } from "~/components/dashboard/money";
 import { RouteLink } from "~/components/dashboard/route-link";
@@ -23,9 +26,12 @@ import { Block } from "~/components/page/page";
 
 import { useDesk, type Session } from "../hooks/use-desk";
 import { totals, validAmount, type Student, type Transaction } from "../model/teller-repository";
-import { DeskCard, CardFooter } from "./desk-card";
 import { CashLink, day, DeskLayout, Transactions } from "./desk-layout";
-import { Avatar } from "./student-avatar";
+
+const userIcon = <UserIcon />;
+const drawerIcon = <ArrowDownLeftIcon />;
+const withdrawIcon = <ShoppingBagIcon />;
+const clockIcon = <ClockIcon />;
 
 function printReceipt(row: Transaction) {
   const slip = window.open("", "_blank");
@@ -44,32 +50,112 @@ function printReceipt(row: Transaction) {
   slip.print();
   slip.close();
 }
-function DepositForm({ session }: { session: Session }) {
-  const { desk } = session;
 
-  const [returnToScan, setReturnToScan] = useState(false);
-  const [pick, setPick] = useState<{ student: Student; qr: boolean }>();
-  const [amount, setAmount] = useState(0);
-  const [receipt, setReceipt] = useState<Transaction>();
-  function reset() {
-    setReturnToScan(true);
-    setPick(undefined);
-    setAmount(0);
-    setReceipt(undefined);
-  }
-  if (receipt)
-    return (
-      <div className="grid gap-4">
-        <div aria-live="polite">
+function focusAmount(node: HTMLInputElement | null) {
+  node?.focus();
+}
+
+function focusScan(node: HTMLButtonElement | null) {
+  node?.focus();
+}
+
+const actions = (
+  <Button variant="secondary" asChild>
+    <Link to="/teller-desk/mine" search={true}>
+      <ClockIcon />
+      {m.teller_mine()}
+    </Link>
+  </Button>
+);
+
+export function TellerPage({ canWrite }: { canWrite: boolean }) {
+  const session = useDesk();
+  if (!session) return <DeskLayout title={m.teller_deposit()} />;
+  const { desk } = session;
+  return (
+    <DeskLayout title={m.teller_deposit()} actions={actions}>
+      <Block className="grid gap-3 @5xl:grid-cols-12">
+        {canWrite && !desk.sent ? (
+          <DepositCard key={session.unit} session={session} />
+        ) : (
+          <Card className="@5xl:col-span-7">
+            <CardHeader
+              icon={userIcon}
+              title={m.teller_student()}
+              description={desk.sent ? m.teller_sent() : m.teller_today()}
+            />
+            <Transactions rows={desk.rows} />
+          </Card>
+        )}
+        <div className="grid min-w-0 gap-3 @3xl:grid-cols-2 @5xl:col-span-5 @5xl:grid-cols-1">
+          <Card>
+            <CardHeader
+              icon={drawerIcon}
+              title={m.teller_drawer()}
+              description={desk.sent ? m.teller_sent() : "Belum diserahkan"}
+            />
+            <div className="flex flex-col gap-1 px-5 pt-2 pb-4">
+              <Money value={desk.sent ? 0 : totals(desk.rows).deposit} size="xl" />
+              <span className="text-sm text-muted-foreground">
+                {desk.sent ? m.teller_pending() : m.teller_due()}
+              </span>
+            </div>
+            <CardFooter>
+              <CashLink />
+            </CardFooter>
+          </Card>
+          <Card>
+            <CardHeader
+              icon={withdrawIcon}
+              title={m.teller_withdraw()}
+              description={m.teller_pin()}
+            />
+            <div className="flex flex-col gap-1 px-5 pt-2 pb-4">
+              <span className="text-2xl font-semibold tabular">{desk.pending}</span>
+              <span className="text-sm text-muted-foreground">
+                Uang keluar dari laci setelah wali mengetik PIN
+              </span>
+            </div>
+            <CardFooter>
+              <RouteLink
+                className="w-full text-left transition-colors hover:text-foreground"
+                route="/savings/withdrawals"
+              >
+                {m.teller_withdraw()}
+              </RouteLink>
+            </CardFooter>
+          </Card>
+          {canWrite && !desk.sent && (
+            <Card className="@3xl:col-span-2 @5xl:col-span-1">
+              <CardHeader icon={clockIcon} title={m.teller_recent()} description="Hari ini" />
+              <Transactions compact rows={desk.rows.slice(0, 5)} />
+            </Card>
+          )}
+        </div>
+      </Block>
+    </DeskLayout>
+  );
+}
+
+function ReceiptCard({ receipt, onReset }: { receipt: Transaction; onReset: () => void }) {
+  return (
+    <Card className="@5xl:col-span-7">
+      <CardHeader icon={userIcon} title={m.teller_student()} />
+      <div className="flex flex-1 flex-col gap-4 p-5">
+        <div aria-live="polite" className="flex flex-col gap-2">
           <h2 className="text-lg font-semibold">{m.teller_receipt()}</h2>
           <Tags items={[receipt.id, receipt.at]} />
-          <p>
-            {receipt.name} <Tag>{receipt.group}</Tag>
+          <p className="flex items-center gap-2 text-sm">
+            <Avatar aria-hidden="true" name={receipt.name} size="sm" />
+            <span className="font-medium text-foreground">{receipt.name}</span>
+            <Tag>{receipt.group}</Tag>
           </p>
           <strong className="text-xl tabular">
             <Money value={receipt.amount} size="lg" />
           </strong>
         </div>
+      </div>
+      <CardFooter actions>
         <Button
           ref={(node) => {
             node?.focus();
@@ -79,51 +165,45 @@ function DepositForm({ session }: { session: Session }) {
           <PrinterIcon />
           {m.teller_print()}
         </Button>
-        <Button
-          variant="primary"
-          className="h-auto max-w-full py-2 whitespace-normal"
-          onClick={reset}
-        >
+        <Button variant="primary" className="ml-auto" onClick={onReset}>
           {m.teller_next()}
         </Button>
-      </div>
-    );
-  if (!pick)
-    return <StudentPicker returnToScan={returnToScan} students={desk.students} setPick={setPick} />;
-  const { student, qr } = pick;
-  const valid = validAmount(desk, student, amount);
+      </CardFooter>
+    </Card>
+  );
+}
+
+function StudentSummary({ student }: { student: Student }) {
   return (
-    <form
-      className="flex flex-1 flex-col gap-5"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!valid) return;
-        const updated = session.deposit({ nis: student.nis, qr, amount });
-        if (updated !== desk) setReceipt(updated.rows[0]);
-      }}
-    >
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <Button variant="ghost" onClick={reset}>
-          {m.teller_change()}
-        </Button>
-      </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <Avatar aria-hidden="true" index={student.portrait} size="lg" />
-        <div>
-          <strong>{student.name}</strong>
-          <p>
-            <Tags items={[student.group, "NIS " + student.nis]} />
-          </p>
+    <>
+      <div className="flex items-center gap-3">
+        <Avatar aria-hidden="true" name={student.name} size="xl" />
+        <div className="min-w-0 flex-1">
+          <strong className="block truncate text-lg font-semibold text-foreground">
+            {student.name}
+          </strong>
+          <Tags items={[student.group, "NIS " + student.nis]} />
         </div>
-        <div className="ms-auto text-end">
-          {m.teller_balance()}
-          <p className="font-semibold tabular">
+        <div className="text-right">
+          <div className="text-xs text-muted-foreground">{m.teller_balance()}</div>
+          <div
+            className={cn(
+              "text-base font-semibold tabular",
+              student.balance < 25_000 ? "text-warning-ink" : "text-foreground",
+            )}
+          >
             <Money value={student.balance} />
-          </p>
+          </div>
         </div>
       </div>
-      <div className="grid gap-2 rounded-md bg-subtle p-3">
-        {m.teller_canteen()} · {formatRupiah(student.canteen)} / {formatRupiah(student.limit)}
+      <div className="flex flex-col gap-1.5 rounded-lg bg-subtle p-3">
+        <div className="flex justify-between text-xs text-muted-foreground">
+          <span>{m.teller_canteen()}</span>
+          <span className="tabular">
+            <span className="font-medium text-foreground">{formatRupiah(student.canteen)}</span>{" "}
+            dari {formatRupiah(student.limit)}
+          </span>
+        </div>
         <Progress
           size="sm"
           aria-label={m.teller_canteen()}
@@ -131,90 +211,104 @@ function DepositForm({ session }: { session: Session }) {
           max={student.limit}
         />
       </div>
-      <Field label={m.teller_amount()}>
-        <RupiahInput ref={focusAmount} value={amount} onValueChange={setAmount} />
-      </Field>
-      <div className="grid grid-cols-2 gap-2 @3xl:grid-cols-4">
-        {[10000, 20000, 50000, 100000].map((n) => (
-          <Button
-            key={n}
-            aria-pressed={amount === n}
-            className="h-auto px-1 py-2 whitespace-normal"
-            onClick={() => setAmount(n)}
-          >
-            {formatRupiah(n)}
-          </Button>
-        ))}
-      </div>
-      <CardFooter>
-        <p aria-live="polite">
-          {amount && !valid
-            ? m.teller_limit()
-            : m.teller_after() + " · " + formatRupiah(student.balance + amount)}
-        </p>
-        <Button type="submit" variant="primary" disabled={!valid}>
+    </>
+  );
+}
+
+function DepositCard({ session }: { session: Session }) {
+  const { desk } = session;
+  const [returnToScan, setReturnToScan] = useState(false);
+  const [pick, setPick] = useState<{ student: Student; qr: boolean }>();
+  const [amount, setAmount] = useState(0);
+  const [receipt, setReceipt] = useState<Transaction>();
+
+  const reset = useCallback(() => {
+    setReturnToScan(true);
+    setPick(undefined);
+    setAmount(0);
+    setReceipt(undefined);
+  }, []);
+
+  const changeAction = useMemo(
+    () => (
+      <Button size="xs" variant="ghost" onClick={reset}>
+        <XMarkIcon />
+        {m.teller_change()}
+      </Button>
+    ),
+    [reset],
+  );
+
+  if (receipt) return <ReceiptCard receipt={receipt} onReset={reset} />;
+
+  if (!pick) {
+    return (
+      <Card className="@5xl:col-span-7">
+        <CardHeader icon={userIcon} title={m.teller_student()} />
+        <StudentPicker returnToScan={returnToScan} students={desk.students} setPick={setPick} />
+      </Card>
+    );
+  }
+
+  const { student, qr } = pick;
+  const valid = validAmount(desk, student, amount);
+  const formId = "teller-deposit-form";
+
+  return (
+    <Card className="@5xl:col-span-7">
+      <CardHeader icon={userIcon} title={m.teller_student()} actions={changeAction} />
+      <form
+        id={formId}
+        className="flex flex-1 flex-col gap-5 p-5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!valid) return;
+          const updated = session.deposit({ nis: student.nis, qr, amount });
+          if (updated !== desk) setReceipt(updated.rows[0]);
+        }}
+      >
+        <StudentSummary student={student} />
+        <Field label={m.teller_amount()}>
+          <RupiahInput ref={focusAmount} value={amount} onValueChange={setAmount} />
+          <div className="grid grid-cols-2 gap-2 @xl:grid-cols-4">
+            {[10000, 20000, 50000, 100000].map((n) => (
+              <button
+                key={n}
+                type="button"
+                aria-pressed={amount === n}
+                onClick={() => setAmount(n)}
+                className={cn(
+                  "rounded-lg py-2 text-sm tabular transition-colors",
+                  amount === n
+                    ? "bg-card text-foreground shadow-focus"
+                    : "bg-subtle text-muted-foreground ring-hairline hover:text-foreground",
+                )}
+              >
+                {formatRupiah(n)}
+              </button>
+            ))}
+          </div>
+        </Field>
+      </form>
+      <CardFooter actions>
+        <span aria-live="polite" className="text-sm text-muted-foreground">
+          {amount && !valid ? (
+            <span className="text-warning-ink">{m.teller_limit()}</span>
+          ) : (
+            <>
+              {m.teller_after()}{" "}
+              <span className="font-medium text-foreground tabular">
+                {formatRupiah(student.balance + amount)}
+              </span>
+            </>
+          )}
+        </span>
+        <Button type="submit" form={formId} variant="primary" className="ml-auto" disabled={!valid}>
+          <CheckIcon />
           {m.teller_record()}
         </Button>
       </CardFooter>
-    </form>
-  );
-}
-function focusAmount(node: HTMLInputElement | null) {
-  node?.focus();
-}
-const actions = (
-  <Button asChild>
-    <Link to="/teller-desk/mine" search={true}>
-      <ClockIcon />
-      {m.teller_mine()}
-    </Link>
-  </Button>
-);
-export function TellerPage({ canWrite }: { canWrite: boolean }) {
-  const session = useDesk();
-  if (!session) return <DeskLayout title={m.teller_deposit()} />;
-  const { desk } = session;
-  return (
-    <DeskLayout title={m.teller_deposit()} actions={actions}>
-      <Block className="grid gap-3 @5xl:grid-cols-12">
-        <DeskCard icon={UserIcon} title={m.teller_student()} className="@5xl:col-span-7">
-          {canWrite && !desk.sent ? (
-            <DepositForm key={session.unit} session={session} />
-          ) : (
-            <>
-              <h2 className="font-semibold">{desk.sent ? m.teller_sent() : m.teller_today()}</h2>
-              <Transactions rows={desk.rows} />
-            </>
-          )}
-        </DeskCard>
-        <div className="grid min-w-0 gap-3 @3xl:grid-cols-2 @5xl:col-span-5 @5xl:grid-cols-1">
-          <DeskCard icon={ArrowDownLeftIcon} title={m.teller_drawer()}>
-            <Money value={desk.sent ? 0 : totals(desk.rows).deposit} size="xl" />
-            {desk.sent ? m.teller_pending() : m.teller_due()}
-            <CardFooter>
-              <CashLink />
-            </CardFooter>
-          </DeskCard>
-          <DeskCard icon={ShoppingBagIcon} title={m.teller_withdraw()} description={m.teller_pin()}>
-            <strong className="text-2xl">{desk.pending}</strong>
-            <CardFooter>
-              <RouteLink className="underline" route="/savings/withdrawals">
-                {m.teller_withdraw()}
-              </RouteLink>
-            </CardFooter>
-          </DeskCard>
-          {canWrite && !desk.sent && (
-            <DeskCard
-              icon={ClockIcon}
-              title={m.teller_recent()}
-              className="@3xl:col-span-2 @5xl:col-span-1"
-            >
-              <Transactions compact rows={desk.rows.slice(0, 5)} />
-            </DeskCard>
-          )}
-        </div>
-      </Block>
-    </DeskLayout>
+    </Card>
   );
 }
 
@@ -235,42 +329,68 @@ function StudentPicker({
       : students.filter((s) => (s.name + " " + s.nis).toLowerCase().includes(term));
 
   return (
-    <>
+    <div className="flex flex-1 flex-col gap-4 p-5">
       <button
         ref={returnToScan ? focusScan : undefined}
         type="button"
-        className="flex flex-1 flex-col items-center justify-center gap-3 rounded-xl border border-dashed bg-subtle p-5 py-10 hover:bg-muted"
+        className="flex flex-1 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border-strong bg-subtle px-4 py-10 text-center transition-colors hover:bg-muted"
         onClick={() => {
           const student = students[1];
           if (student) setPick({ student, qr: true });
         }}
       >
-        <QrCodeIcon className="size-10" />
-        <strong>{m.teller_scan()}</strong>
-        {m.teller_sim()}
+        <span className="grid size-12 place-items-center rounded-lg bg-card text-foreground shadow-raised">
+          <QrCodeIcon className="size-6" />
+        </span>
+        <strong className="text-sm font-medium text-foreground">{m.teller_scan()}</strong>
+        <span className="text-xs text-muted-foreground">{m.teller_sim()}</span>
       </button>
-      <span className="text-center text-muted-foreground">{m.teller_or()}</span>
-      <Input
-        aria-label={m.teller_search()}
-        placeholder={m.teller_search()}
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-      />
-      {term.length >= 2 && matches.length === 0 && <p aria-live="polite">{m.teller_empty()}</p>}
-      {matches.map((student) => (
-        <Button
-          key={student.nis}
-          variant="ghost"
-          className="h-auto justify-start py-2 whitespace-normal"
-          onClick={() => setPick({ student, qr: false })}
-        >
-          <Avatar aria-hidden="true" index={student.portrait} />
-          {student.name} <Tag>{student.group}</Tag>
-        </Button>
-      ))}
-    </>
+      <div className="flex items-center gap-3 text-xs text-faint-foreground">
+        <span className="h-px flex-1 bg-border" />
+        {m.teller_or()}
+        <span className="h-px flex-1 bg-border" />
+      </div>
+      <div>
+        <div className="relative">
+          <MagnifyingGlassIcon
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+          />
+          <Input
+            className="pl-9"
+            aria-label={m.teller_search()}
+            placeholder={m.teller_search()}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
+        {term.length >= 2 && matches.length === 0 && (
+          <p aria-live="polite" className="mt-2 text-xs text-muted-foreground">
+            {m.teller_empty()}
+          </p>
+        )}
+        {matches.length > 0 && (
+          <ul className="mt-2 flex flex-col gap-0.5 rounded-xl bg-popover p-1 shadow-pop">
+            {matches.map((student) => (
+              <li key={student.nis}>
+                <button
+                  type="button"
+                  onClick={() => setPick({ student, qr: false })}
+                  className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-muted"
+                >
+                  <Avatar aria-hidden="true" name={student.name} size="sm" />
+                  <span className="min-w-0 flex-1 truncate text-sm text-foreground">
+                    {student.name}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    <Facts>{student.group}</Facts>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
   );
-}
-function focusScan(node: HTMLButtonElement | null) {
-  node?.focus();
 }
