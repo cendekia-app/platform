@@ -1,0 +1,2116 @@
+# Generated from the Go code by `api openapi`. Do not edit.
+components:
+  schemas:
+    AcceptedInvitation:
+      additionalProperties: false
+      description: The caller's account after accepting, and the unit to open first.
+      properties:
+        account:
+          $ref: "#/components/schemas/Account"
+        unitId:
+          description: The unit to open first; absent for board invitations (the unit switcher decides).
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - account
+      type: object
+    Account:
+      additionalProperties: false
+      description: "A Cendekia account: who it belongs to and whether it may sign in."
+      properties:
+        createdAt:
+          format: date-time
+          type: string
+        deactivatedAt:
+          format: date-time
+          type: string
+        foundationId:
+          description: Present when kind is staff or board.
+          format: uuid
+          maxLength: 36
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        kind:
+          description: staff links to a people staff record; board is a foundation board member; console is Cendekia staff.
+          enum:
+            - staff
+            - board
+            - console
+          type: string
+        mfaEnrolled:
+          description: Whether the Clerk user has a second factor; only in getAccount and listAccounts.
+          type: boolean
+        staffId:
+          description: Present when kind is staff.
+          format: uuid
+          maxLength: 36
+          type: string
+        status:
+          enum:
+            - active
+            - deactivated
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - kind
+        - status
+        - createdAt
+        - version
+      type: object
+    AccountPage:
+      additionalProperties: false
+      description: A page of the unit's accounts ordered by createdAt, then id.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/Account"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - items
+      type: object
+    BoardInvitation:
+      additionalProperties: false
+      description: An invitation for a foundation board member to sign in with read-only access.
+      properties:
+        accountId:
+          format: uuid
+          maxLength: 36
+          type: string
+        createdAt:
+          format: date-time
+          type: string
+        expiresAt:
+          format: date-time
+          type: string
+        foundationId:
+          format: uuid
+          maxLength: 36
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        invitedBy:
+          format: uuid
+          maxLength: 36
+          type: string
+        maskedEmail:
+          maxLength: 254
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        status:
+          enum:
+            - pending
+            - accepted
+            - revoked
+            - expired
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - foundationId
+        - maskedEmail
+        - status
+        - expiresAt
+        - invitedBy
+        - createdAt
+        - version
+      type: object
+    BoardInvitationPage:
+      additionalProperties: false
+      description: A page of a foundation's board invitations ordered by createdAt descending, then id.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/BoardInvitation"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - items
+      type: object
+    CreateBoardInvitationRequest:
+      additionalProperties: false
+      description: The foundation and email address of a new board invitation.
+      properties:
+        email:
+          description: Stored lowercased and trimmed. Never echoed in errors.
+          format: email
+          maxLength: 254
+          minLength: 3
+          type: string
+        foundationId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - foundationId
+        - email
+      type: object
+    CreateInvitationRequest:
+      additionalProperties: false
+      description: The staff record, email address and roles of a new invitation.
+      properties:
+        email:
+          description: Stored lowercased and trimmed. Never echoed in errors.
+          format: email
+          maxLength: 254
+          minLength: 3
+          type: string
+        roles:
+          items:
+            enum:
+              - operator
+              - treasurer
+              - teller
+              - homeroom_teacher
+              - principal
+            type: string
+          maxItems: 6
+          minItems: 1
+          type: array
+          uniqueItems: true
+        staffId:
+          description: A staff record of the current unit (spec 0007).
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - staffId
+        - email
+        - roles
+      type: object
+    Invitation:
+      additionalProperties: false
+      description: An invitation for a staff record of the unit to sign in with the named roles.
+      properties:
+        acceptedAt:
+          format: date-time
+          type: string
+        accountId:
+          description: Present once accepted, and for relink invitations from the start.
+          format: uuid
+          maxLength: 36
+          type: string
+        createdAt:
+          format: date-time
+          type: string
+        expiresAt:
+          format: date-time
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        invitedBy:
+          description: AccountID of the operator or principal who sent it.
+          format: uuid
+          maxLength: 36
+          type: string
+        maskedEmail:
+          description: First character of the local part, asterisks, and the domain, e.g. f***@gmail.com.
+          maxLength: 254
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        purpose:
+          enum:
+            - new_account
+            - relink
+          type: string
+        roles:
+          items:
+            enum:
+              - operator
+              - treasurer
+              - teller
+              - homeroom_teacher
+              - principal
+              - foundation_board
+              - console_staff
+            type: string
+          maxItems: 7
+          minItems: 1
+          type: array
+          uniqueItems: true
+        staffId:
+          format: uuid
+          maxLength: 36
+          type: string
+        status:
+          enum:
+            - pending
+            - accepted
+            - revoked
+            - expired
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - purpose
+        - staffId
+        - roles
+        - maskedEmail
+        - status
+        - expiresAt
+        - invitedBy
+        - createdAt
+        - version
+      type: object
+    InvitationPage:
+      additionalProperties: false
+      description: A page of invitations ordered by createdAt descending, then id.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/Invitation"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - items
+      type: object
+    InvitationPreview:
+      additionalProperties: false
+      description: The unit or foundation, roles, masked email and expiry an invitation link shows.
+      properties:
+        expiresAt:
+          format: date-time
+          type: string
+        foundationName:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        kind:
+          enum:
+            - staff
+            - board
+          type: string
+        maskedEmail:
+          maxLength: 254
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        roles:
+          items:
+            enum:
+              - operator
+              - treasurer
+              - teller
+              - homeroom_teacher
+              - principal
+              - foundation_board
+              - console_staff
+            type: string
+          maxItems: 7
+          type: array
+        status:
+          enum:
+            - pending
+            - accepted
+            - revoked
+            - expired
+          type: string
+        unitName:
+          description: Present for staff invitations.
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - kind
+        - status
+        - maskedEmail
+        - roles
+        - expiresAt
+      type: object
+    InvitationToken:
+      additionalProperties: false
+      description: The single-use token from an invitation link.
+      properties:
+        token:
+          description: The token from the email link, base64url without padding (32 bytes).
+          maxLength: 43
+          minLength: 43
+          pattern: ^[A-Za-z0-9_-]{43}$
+          type: string
+      required:
+        - token
+      type: object
+    MFAState:
+      additionalProperties: false
+      description: Whether the account needs a second factor and whether this session has one.
+      properties:
+        required:
+          description: The account holds a role that needs a second factor (spec 0005 BR-009).
+          type: boolean
+        verified:
+          description: The current session's fva claim shows a verified second factor.
+          type: boolean
+      required:
+        - required
+        - verified
+      type: object
+    MyAccount:
+      additionalProperties: false
+      description: The signed-in caller's account and second-factor state.
+      properties:
+        account:
+          $ref: "#/components/schemas/Account"
+        linked:
+          description: false when the Clerk user has no account yet (only invitations work).
+          type: boolean
+        mfa:
+          $ref: "#/components/schemas/MFAState"
+      required:
+        - linked
+        - mfa
+      type: object
+    ProblemDetail:
+      additionalProperties: false
+      description: Why one request field was rejected, and where it is.
+      properties:
+        location:
+          examples:
+            - body.lines[0].amount
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        message:
+          examples:
+            - expected number >= 1
+          maxLength: 500
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - message
+      type: object
+    ProblemDetails:
+      additionalProperties: false
+      description: "An RFC 9457 problem: what went wrong, for the user (title) and for the developer (detail)."
+      properties:
+        detail:
+          examples:
+            - "finance: account not found"
+          maxLength: 2000
+          pattern: ^[^\x00-\x08\x0e-\x1f]*$
+          type: string
+        errors:
+          description: One entry per invalid field.
+          items:
+            $ref: "#/components/schemas/ProblemDetail"
+          maxItems: 100
+          type: array
+        status:
+          examples:
+            - 404
+          format: int64
+          maximum: 599
+          minimum: 400
+          type: integer
+        title:
+          description: Shown to the user.
+          examples:
+            - Data tidak ditemukan
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        type:
+          examples:
+            - about:blank
+          format: uri-reference
+          maxLength: 200
+          type: string
+      required:
+        - type
+        - title
+        - status
+      type: object
+    ResetSignInRequest:
+      additionalProperties: false
+      description: An optional new email address for the account's next sign-in.
+      properties:
+        newEmail:
+          description: When given, a relink invitation is sent to this address (FR-021).
+          format: email
+          maxLength: 254
+          minLength: 3
+          type: string
+      type: object
+    ResetSignInResult:
+      additionalProperties: false
+      description: The account after a sign-in reset, and the relink invitation if one was sent.
+      properties:
+        account:
+          $ref: "#/components/schemas/Account"
+        relinkInvitation:
+          $ref: "#/components/schemas/Invitation"
+      required:
+        - account
+      type: object
+  securitySchemes:
+    clerk:
+      bearerFormat: JWT
+      description: Clerk session token, a JWT verified against Clerk's JWKS following RFC8725.
+      scheme: bearer
+      type: http
+    invitationToken:
+      description: The single-use token from an invitation link, base64url without padding (32 bytes). Only inspectInvitation takes it.
+      in: header
+      name: X-Invitation-Token
+      type: apiKey
+info:
+  description: Sign-in, invitations and accounts. Staff get into Cendekia from an emailed invitation; operators invite, deactivate and reset accounts of their unit.
+  title: Cendekia Auth API
+  version: 0.1.0
+openapi: 3.1.0
+paths:
+  /accounts:
+    get:
+      description: Lists the accounts with a membership in the unit ordered by createdAt, then id, filtered by status.
+      operationId: listAccounts
+      parameters:
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token returned by the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token returned by the previous page.
+            maxLength: 200
+            pattern: ^[^\x00-\x1f]*$
+            type: string
+        - description: Only accounts in this state.
+          explode: false
+          in: query
+          name: status
+          schema:
+            description: Only accounts in this state.
+            enum:
+              - active
+              - deactivated
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountPage"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Daftar akun
+      tags:
+        - auth
+      x-permission: auth.account.read
+      x-scope: unit
+  /accounts/{accountId}:
+    get:
+      description: Returns one account with a membership in the unit, with whether it has a second factor.
+      operationId: getAccount
+      parameters:
+        - description: Account that is meant.
+          in: path
+          name: accountId
+          required: true
+          schema:
+            description: Account that is meant.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Lihat akun
+      tags:
+        - auth
+      x-permission: auth.account.read
+      x-scope: unit
+  /accounts/{accountId}/deactivate:
+    post:
+      description: "Stops the account from signing in; every API call it makes is refused within one minute. Problems: self-account-action, account-already-deactivated, last-operator."
+      operationId: deactivateAccount
+      parameters:
+        - description: Account that is meant.
+          in: path
+          name: accountId
+          required: true
+          schema:
+            description: Account that is meant.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Nonaktifkan akun
+      tags:
+        - auth
+      x-permission: auth.account.deactivate
+      x-scope: unit
+  /accounts/{accountId}/reactivate:
+    post:
+      description: "Lets a deactivated account sign in again. Problems: self-account-action, account-not-deactivated."
+      operationId: reactivateAccount
+      parameters:
+        - description: Account that is meant.
+          in: path
+          name: accountId
+          required: true
+          schema:
+            description: Account that is meant.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Aktifkan kembali akun
+      tags:
+        - auth
+      x-permission: auth.account.reactivate
+      x-scope: unit
+  /accounts/{accountId}/reset-sign-in:
+    post:
+      description: "Ends the account's sessions and removes its second factors; with a new email, sends a relink invitation that keeps the account. Problems: self-account-action, account-deactivated-target, identity-provider-unavailable."
+      operationId: resetAccountSignIn
+      parameters:
+        - description: Account that is meant.
+          in: path
+          name: accountId
+          required: true
+          schema:
+            description: Account that is meant.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: One unique key per submission. Reuse it for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One unique key per submission. Reuse it for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetSignInRequest"
+        description: An optional new email address.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResetSignInResult"
+          description: OK
+          headers:
+            Idempotent-Replayed:
+              schema:
+                description: true when this is the stored response of an earlier request with the same Idempotency-Key.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "408":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Request Timeout
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Request Entity Too Large
+        "415":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unsupported Media Type
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Atur ulang cara masuk
+      tags:
+        - auth
+      x-permission: auth.account.reset
+      x-scope: unit
+  /console/board-invitations:
+    get:
+      description: Lists a foundation's board invitations ordered by createdAt descending, then id, filtered by status.
+      operationId: listBoardInvitations
+      parameters:
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token returned by the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token returned by the previous page.
+            maxLength: 200
+            pattern: ^[^\x00-\x1f]*$
+            type: string
+        - description: Foundation whose board invitations are listed.
+          explode: false
+          in: query
+          name: foundationId
+          required: true
+          schema:
+            description: Foundation whose board invitations are listed.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Only invitations in this state.
+          explode: false
+          in: query
+          name: status
+          schema:
+            description: Only invitations in this state.
+            enum:
+              - pending
+              - accepted
+              - revoked
+              - expired
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BoardInvitationPage"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Daftar undangan pengurus yayasan
+      tags:
+        - auth
+      x-permission: auth.board_invitation.read
+      x-scope: console
+    post:
+      description: "Emails a foundation board member a single-use link to sign in with read-only access to every unit of the foundation. Problems: account-exists, invitation-pending, identity-provider-unavailable."
+      operationId: createBoardInvitation
+      parameters:
+        - description: One unique key per submission. Reuse it for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One unique key per submission. Reuse it for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBoardInvitationRequest"
+        description: The foundation and email address to invite.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BoardInvitation"
+          description: Created
+          headers:
+            Idempotent-Replayed:
+              schema:
+                description: true when this is the stored response of an earlier request with the same Idempotency-Key.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "408":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Request Timeout
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Request Entity Too Large
+        "415":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unsupported Media Type
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Undang pengurus yayasan
+      tags:
+        - auth
+      x-permission: auth.board_invitation.create
+      x-scope: console
+  /console/board-invitations/{invitationId}/revoke:
+    post:
+      description: "Cancels a pending board invitation; its link stops working. Problems: invitation-not-pending."
+      operationId: revokeBoardInvitation
+      parameters:
+        - description: Invitation that is meant.
+          in: path
+          name: invitationId
+          required: true
+          schema:
+            description: Invitation that is meant.
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BoardInvitation"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Batalkan undangan pengurus yayasan
+      tags:
+        - auth
+      x-permission: auth.board_invitation.revoke
+      x-scope: console
+  /invitations:
+    get:
+      description: Lists the unit's staff invitations ordered by createdAt descending, then id, filtered by status and staff record.
+      operationId: listInvitations
+      parameters:
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token returned by the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token returned by the previous page.
+            maxLength: 200
+            pattern: ^[^\x00-\x1f]*$
+            type: string
+        - description: Only invitations in this state.
+          explode: false
+          in: query
+          name: status
+          schema:
+            description: Only invitations in this state.
+            enum:
+              - pending
+              - accepted
+              - revoked
+              - expired
+            type: string
+        - description: Only invitations for this staff record.
+          explode: false
+          in: query
+          name: staffId
+          schema:
+            description: Only invitations for this staff record.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitationPage"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Daftar undangan
+      tags:
+        - auth
+      x-permission: auth.invitation.read
+      x-scope: unit
+    post:
+      description: "Emails a staff record of the unit a single-use link to sign in with the named roles. Problems: account-exists, invitation-pending, role-not-grantable, identity-provider-unavailable."
+      operationId: createInvitation
+      parameters:
+        - description: One unique key per submission. Reuse it for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One unique key per submission. Reuse it for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInvitationRequest"
+        description: The staff record, email address and roles to invite.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invitation"
+          description: Created
+          headers:
+            Idempotent-Replayed:
+              schema:
+                description: true when this is the stored response of an earlier request with the same Idempotency-Key.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "408":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Request Timeout
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Request Entity Too Large
+        "415":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unsupported Media Type
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Undang staf
+      tags:
+        - auth
+      x-permission: auth.invitation.create
+      x-scope: unit
+  /invitations/accept:
+    post:
+      description: "Creates or links the caller's account with the invited roles. Needs a Clerk session but no account; accepting twice gives one account. Problems: invitation-not-found, invitation-expired, invitation-revoked, invitation-used, invitation-email-mismatch, account-in-other-foundation, identity-provider-unavailable."
+      operationId: acceptInvitation
+      parameters:
+        - description: One unique key per submission. Reuse it for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One unique key per submission. Reuse it for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvitationToken"
+        description: The token from the invitation link.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AcceptedInvitation"
+          description: OK
+          headers:
+            Idempotent-Replayed:
+              schema:
+                description: true when this is the stored response of an earlier request with the same Idempotency-Key.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "408":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Request Timeout
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Request Entity Too Large
+        "415":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unsupported Media Type
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Terima undangan
+      tags:
+        - auth
+      x-allow-unlinked: true
+      x-permission: auth.invitation.accept
+      x-scope: global
+  /invitations/inspect:
+    post:
+      description: "Shows what an invitation link offers, without a session. The token travels in the X-Invitation-Token header, never in the path or query, so request logs never hold it. Problems: invitation-not-found."
+      operationId: inspectInvitation
+      parameters:
+        - description: The token from the invitation link, base64url without padding (32 bytes).
+          in: header
+          name: X-Invitation-Token
+          required: true
+          schema:
+            description: The token from the invitation link, base64url without padding (32 bytes).
+            maxLength: 43
+            minLength: 43
+            pattern: ^[A-Za-z0-9_-]{43}$
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitationPreview"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "408":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Request Timeout
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Request Entity Too Large
+        "415":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unsupported Media Type
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - invitationToken: []
+      summary: Lihat undangan
+      tags:
+        - auth
+      x-permission: auth.invitation.inspect
+      x-public: true
+      x-scope: global
+  /invitations/{invitationId}/resend:
+    post:
+      description: "Sends a new invitation that replaces this one; the old link stops working. Problems: invitation-not-resendable, identity-provider-unavailable."
+      operationId: resendInvitation
+      parameters:
+        - description: Invitation that is meant.
+          in: path
+          name: invitationId
+          required: true
+          schema:
+            description: Invitation that is meant.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: One unique key per submission. Reuse it for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One unique key per submission. Reuse it for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invitation"
+          description: Created
+          headers:
+            Idempotent-Replayed:
+              schema:
+                description: true when this is the stored response of an earlier request with the same Idempotency-Key.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Kirim ulang undangan
+      tags:
+        - auth
+      x-permission: auth.invitation.resend
+      x-scope: unit
+  /invitations/{invitationId}/revoke:
+    post:
+      description: "Cancels a pending invitation; its link stops working. Problems: invitation-not-pending."
+      operationId: revokeInvitation
+      parameters:
+        - description: Invitation that is meant.
+          in: path
+          name: invitationId
+          required: true
+          schema:
+            description: Invitation that is meant.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invitation"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Batalkan undangan
+      tags:
+        - auth
+      x-permission: auth.invitation.revoke
+      x-scope: unit
+  /me:
+    get:
+      description: "Returns the caller's account and second-factor state, or linked: false when the Clerk user has no account yet. Every signed-in Clerk user may call it."
+      operationId: getMyAccount
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyAccount"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Akun saya
+      tags:
+        - auth
+      x-allow-unlinked: true
+      x-permission: auth.me.read
+      x-scope: global
+servers:
+  - url: /api/v1/auth
+tags:
+  - description: Akun, undangan dan masuk
+    name: auth

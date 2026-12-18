@@ -1,0 +1,15 @@
+id: go-id-from-value
+language: go
+severity: warning
+message: Create IDs with value.NewID(), not a UUID library directly.
+note: AGENTS.md - IDs from value.NewID().
+rule:
+  any:
+    - pattern: uuid.New()
+    - pattern: uuid.NewString()
+    - pattern: uuid.NewV7()
+    - pattern: uuid.Must($$$)
+files:
+  - "apps/backend/**/*.go"
+ignores:
+  - "apps/backend/kernel/value/**"

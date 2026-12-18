@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 
-import { defineConfig, type OpenApiSchemaObject } from "orval";
+import { defineConfig, type OpenApiSchemaObject, type OverrideOutput } from "orval";
 
 /**
  * One zod module per backend module whose openapi.yaml has operations, found under
@@ -40,6 +40,27 @@ const contractValidation = {
   },
 };
 
+// Webhooks whose signed body is raw bytes (format binary): zod has no length check for a
+// Blob, and only the provider sends these, so no client needs a body schema for them.
+const rawBodies = {
+  receiveEmailProviderEvents: { zod: { generate: { body: false } } },
+};
+
+// Per-module overrides. A module adds its own key here; a module without one gets orval's
+// defaults. people's request bodies pick one selector (an id or a match token), and its
+// oneOf must reject a body that carries both, so it renders as zod.xor.
+const overrides: Partial<Record<string, OverrideOutput>> = {
+  org: contractValidation,
+  document: contractValidation,
+  billing: contractValidation,
+  entitlement: contractValidation,
+  notify: { operations: rawBodies },
+  people: { zod: { ...contractValidation.zod, generateXor: true } },
+  privacy: contractValidation,
+  roster: contractValidation,
+  setting: contractValidation,
+};
+
 export default defineConfig(
   Object.fromEntries(
     specs.map(({ m, input }) => [
@@ -50,7 +71,7 @@ export default defineConfig(
           mode: "single",
           target: `src/gen/${m}.ts`,
           client: "zod",
-          override: ["org", "document", "billing"].includes(m) ? contractValidation : {},
+          override: overrides[m] ?? {},
         },
       },
     ]),

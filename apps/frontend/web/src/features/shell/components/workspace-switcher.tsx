@@ -132,7 +132,7 @@ function UnitMenu(props: {
         </button>
       </MenuTrigger>
       <MenuContent
-        className="w-72"
+        className="w-72 max-w-(--radix-dropdown-menu-content-available-width) min-w-0"
         onCloseAutoFocus={(event) => {
           // A fast fallback can focus the new Beranda before the menu finishes closing.
           if (document.activeElement?.closest("main")) event.preventDefault();
@@ -144,8 +144,8 @@ function UnitMenu(props: {
             <MenuRadioItem value={overview} className={choiceRow}>
               <OrgTile icon={Squares2X2Micro} size="md" />
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">{m.shell_all_units()}</span>
-                <span className="block truncate text-xs text-muted-foreground">
+                <span className="block font-medium wrap-anywhere">{m.shell_all_units()}</span>
+                <span className="block text-xs wrap-anywhere text-muted-foreground">
                   {m.shell_foundation_summary()}
                 </span>
               </span>
@@ -178,7 +178,7 @@ function UnitChoice({ unit, chosen }: { unit: WorkspaceUnit; chosen: boolean }) 
     >
       <OrgTile icon={AcademicCapOutline} size="md" />
       <span className="min-w-0 flex-1">
-        <span id={`${id}-name`} className="block truncate font-medium">
+        <span id={`${id}-name`} className="block font-medium wrap-anywhere">
           {unit.name}
         </span>
         <span id={`${id}-facts`} className="block">

@@ -23,6 +23,8 @@ area:ci:
           - .gitleaks.toml
           - _typos.toml
           - .hadolint.yaml
+          - .coderabbit.yaml
+          - .coderabbit/**
 area:docs:
   - changed-files:
       - any-glob-to-any-file: ["docs/**", "**/*.md"]

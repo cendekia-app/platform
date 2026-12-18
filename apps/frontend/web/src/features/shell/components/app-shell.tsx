@@ -51,7 +51,7 @@ function ShellFrame({ children }: { children: ReactNode }) {
       >
         {m.shell_skip_to_content()}
       </button>
-      <ShellSidebar className="hidden lg:flex" collapsed={sidebar.collapsed} />
+      <ShellSidebar className="hidden lg:flex" collapsed={sidebar.collapsed} desktop />
       <div className="flex min-w-0 flex-1 flex-col">
         <SiteHeader />
         <div className="flex min-h-0 flex-1 gap-2 sm:pr-2 sm:pb-2">

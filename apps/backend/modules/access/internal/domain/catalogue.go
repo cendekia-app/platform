@@ -104,7 +104,7 @@ func (g Grant) Cell(r Role) Cell {
 // the module that owns them, not by a role (spec 0005, matrix legend).
 var implicit = []string{
 	"auth.me.read", "auth.invitation.inspect", "auth.invitation.accept",
-	"org.me.read", "org.level.read", "access.me.read",
+	"org.me.read", "org.level.read", "access.me.read", "notify.provider_event.receive",
 }
 
 // Implicit reports whether permission belongs to every signed-in account.
