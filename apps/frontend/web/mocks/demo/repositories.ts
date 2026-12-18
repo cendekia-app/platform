@@ -1,5 +1,7 @@
 import type { Repositories } from "~/api/repositories";
 
+import { createDemoAccount } from "./account";
+import { foundationOverviewOf, schoolOverviewOf } from "./dashboards";
 import { accountsOf, recordCollectiveDeposit } from "./savings";
 import { scenario } from "./scenario";
 import { createDemoShell } from "./shell";
@@ -13,6 +15,7 @@ import { createDemoStore, type DemoStore } from "./store";
 export function createDemoRepositories(
   store: DemoStore,
   newId: () => string = () => crypto.randomUUID(),
+  now: () => Date = () => new Date(),
 ): Repositories {
   const unit = (requested: string | null) => {
     const data = store.read();
@@ -21,17 +24,17 @@ export function createDemoRepositories(
   };
   return {
     shell: createDemoShell(store),
+    account: createDemoAccount(now),
+    dashboards: {
+      getSchoolOverview: async (unitId) => schoolOverviewOf(store.read(), unit(unitId), now()),
+      getFoundationOverview: async () => foundationOverviewOf(store.read(), now()),
+    },
     savings: {
       listAccounts: async (unitId) => accountsOf(store.read(), unit(unitId)),
       async recordCollectiveDeposit(form, idempotencyKey, unitId) {
-        const recorded = recordCollectiveDeposit(
-          store.read(),
-          unit(unitId),
-          form,
-          idempotencyKey,
-          newId,
-        );
-        store.write(recorded.data);
+        const data = store.read();
+        const recorded = recordCollectiveDeposit(data, unit(unitId), form, idempotencyKey, newId);
+        if (recorded.data !== data) store.write(recorded.data);
         return recorded.deposit;
       },
     },

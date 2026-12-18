@@ -1,4 +1,4 @@
-export { formatRupiah } from "./formatters/currency";
+export { formatRupiah, formatRupiahCompact } from "./formatters/currency";
 export {
   formatDate,
   formatDateTime,
@@ -6,4 +6,4 @@ export {
   formatTime,
   type TimeZone,
 } from "./formatters/date";
-export { formatNumber } from "./formatters/number";
+export { compactParts, formatCompact, formatNumber } from "./formatters/number";

@@ -130,9 +130,9 @@ const (
 	consoleScope = "console" // console staff only, no unit
 )
 
-// RegisterContracts registers access's operations (spec 0005, Contract) as
-// stubs that answer 501 after the permission check. Nothing is enabled until
-// the use cases replace them.
+// RegisterContracts registers access's operations (spec 0005, Contract).
+// listRoles is served; the others are stubs that answer 501 after the
+// permission check until their use cases replace them.
 func RegisterContracts(c app.Contracts) {
 	registerMyAccess(c)
 	registerMemberships(c)
@@ -146,11 +146,7 @@ func registerMyAccess(c app.Contracts) {
 		Summary:     "Akses saya di unit ini",
 		Description: "Returns the caller's roles, read-only state and every permission they hold in the unit with its relation (all or own). Every signed-in member may read their own access.",
 	})
-	app.Stub[PageParams, result[RolePage]](c, globalScope, "access.role.read", huma.Operation{
-		OperationID: "listRoles", Method: nethttp.MethodGet, Path: "/roles",
-		Summary:     "Daftar peran",
-		Description: "Lists the built-in roles in display order, each with its permissions, whether it requires a second factor and who may grant it.",
-	})
+	registerRoles(c)
 }
 
 func registerMemberships(c app.Contracts) {

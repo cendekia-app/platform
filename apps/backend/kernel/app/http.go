@@ -17,6 +17,7 @@ import (
 	"github.com/google/uuid"
 	"go.uber.org/fx"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/authz"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/server"
@@ -38,6 +39,13 @@ type HandlerIn struct {
 	// Resolver decides each tenant request's scope; the access module provides
 	// it. The server does not start without one if any route is Tenant.
 	Resolver tenancy.Resolver `optional:"true"`
+	// Authorizer decides every operation's declared permission before its
+	// handler runs, and Catalogue lists the permissions that exist; the access
+	// module provides both. Without them, as in contract tests and document
+	// generation, operations declared with Stub stay closed unless the test
+	// supplies Contracts.Allow.
+	Authorizer authz.Authorizer `optional:"true"`
+	Catalogue  authz.Catalogue  `optional:"true"`
 }
 
 // NewHandler returns the root handler: /health and /version, then every
@@ -50,10 +58,22 @@ func NewHandler(in HandlerIn) (http.Handler, error) {
 	if in.Resolver == nil && slices.ContainsFunc(in.Routes, func(r Routes) bool { return r.Tenant || r.Contracts != nil }) {
 		return nil, errors.New("a module has tenant routes but no module provides tenancy.Resolver (add access)")
 	}
+	if (in.Authorizer == nil) != (in.Catalogue == nil) {
+		return nil, errors.New("an authorizer needs a permission catalogue, and the other way round")
+	}
 	cfg := humaConfig("Cendekia API", "")
 	api := humago.New(router.API(), cfg)
-	if err := mountAll(api, in.Routes, tenant(in.Resolver, in.Log)); err != nil {
+	mw := &serving{tenant: tenant(in.Resolver, in.Log)}
+	if in.Authorizer != nil {
+		mw.permit = permit(in.Authorizer, in.Catalogue, in.Log, in.Config.Env == config.Local)
+	}
+	if err := mountAll(api, in.Routes, mw); err != nil {
 		return nil, err
+	}
+	if in.Catalogue != nil {
+		if err := checkPermissions(api.OpenAPI(), in.Catalogue); err != nil {
+			return nil, err
+		}
 	}
 	return router, nil
 }
@@ -124,13 +144,49 @@ func humaConfig(title, serverURL string) huma.Config {
 	return cfg
 }
 
-// tenantMiddleware wraps the operations of a tenant module.
-type tenantMiddleware func(api huma.API) func(huma.Context, func(huma.Context))
+// groupMiddleware wraps every operation of a route group.
+type groupMiddleware func(api huma.API) func(huma.Context, func(huma.Context))
+
+// serving holds the middleware of a serving API: tenant on tenant groups, then
+// permit, when an authorizer is present, on every group.
+type serving struct {
+	tenant, permit groupMiddleware
+}
+
+// moduleGroup is one module's route group: unit groups document X-Unit-ID
+// and, when serving, resolve the tenant; every serving group checks the
+// permission when an authorizer is present.
+func moduleGroup(api huma.API, module string, unit bool, mw *serving) *huma.Group {
+	var grp *huma.Group
+	if mw != nil {
+		grp = huma.NewGroup(api, "/api/v1/"+module)
+	} else {
+		grp = huma.NewGroup(api)
+	}
+	grp.UseSimpleModifier(func(o *huma.Operation) {
+		documentFlags(o)
+		if !hasFlag(o, Public) {
+			o.Security = []map[string][]string{{"clerk": {}}}
+		}
+	})
+	if unit {
+		grp.UseSimpleModifier(rejectPublic)
+		grp.UseSimpleModifier(documentTenant)
+		if mw != nil {
+			grp.UseMiddleware(mw.tenant(api))
+		}
+	}
+	if mw != nil && mw.permit != nil {
+		grp.UseMiddleware(mw.permit(api))
+	}
+	return grp
+}
 
 // mountAll adds every module's operations to api, sorted by module name so the
-// generated documents are stable. When serving, paths get /api/v1/<module> and
-// tenant modules get mw; a document needs neither (mw is nil).
-func mountAll(api huma.API, routes []Routes, mw tenantMiddleware) error {
+// generated documents are stable. When serving, paths get /api/v1/<module>,
+// tenant groups get mw.tenant and every group gets mw.permit; a document needs
+// none of them (mw is nil).
+func mountAll(api huma.API, routes []Routes, mw *serving) error {
 	routes = slices.Clone(routes)
 	slices.SortFunc(routes, func(a, b Routes) int { return strings.Compare(a.Module, b.Module) })
 	for i, r := range routes {
@@ -140,33 +196,31 @@ func mountAll(api huma.API, routes []Routes, mw tenantMiddleware) error {
 		if i > 0 && routes[i-1].Module == r.Module {
 			return fmt.Errorf("routes: module %q registered twice", r.Module)
 		}
-		group := func(unit bool) *huma.Group {
-			var grp *huma.Group
-			if mw != nil {
-				grp = huma.NewGroup(api, "/api/v1/"+r.Module)
-			} else {
-				grp = huma.NewGroup(api)
-			}
-			grp.UseSimpleModifier(func(o *huma.Operation) {
-				o.Security = []map[string][]string{{"clerk": {}}}
-			})
-			if unit {
-				grp.UseSimpleModifier(documentTenant)
-				if mw != nil {
-					grp.UseMiddleware(mw(api))
-				}
-			}
-			return grp
-		}
+		group := func(unit bool) *huma.Group { return moduleGroup(api, r.Module, unit, mw) }
 		if r.Register != nil {
 			r.Register(group(r.Tenant))
 		}
 		if r.Contracts != nil {
-			// No production authorizer yet. Never turn membership alone into a grant.
-			r.Contracts(Contracts{Global: group(false), Unit: group(true)})
+			c := Contracts{Global: group(false), Unit: group(true)}
+			if mw != nil && mw.permit != nil {
+				// permit has already decided the operation's permission; a
+				// nil Allow would keep every stub closed.
+				c.Allow = func(huma.Context, string) bool { return true }
+			}
+			r.Contracts(c)
 		}
 	}
 	return nil
+}
+
+// rejectPublic stops the server from starting when a unit group registers a
+// public operation: tenant would answer 401 to every unsigned request, so the
+// operation could never be public. It covers raw registrations as well as
+// Handle, which rejects the same mistake before it registers.
+func rejectPublic(o *huma.Operation) {
+	if hasFlag(o, Public) {
+		panic(o.OperationID + ": a public operation cannot act on a unit")
+	}
 }
 
 // documentTenant adds the unit header to an operation's document.
@@ -189,17 +243,19 @@ func documentTenant(o *huma.Operation) {
 // unknown unit and a unit the subject does not belong to get the same 403, so
 // unit IDs cannot be probed. A read-only scope may only read; row-level
 // security refuses its writes too.
-func tenant(r tenancy.Resolver, log *slog.Logger) tenantMiddleware {
+func tenant(r tenancy.Resolver, log *slog.Logger) groupMiddleware {
 	return func(api huma.API) func(huma.Context, func(huma.Context)) {
 		return func(ctx huma.Context, next func(huma.Context)) {
-			unit, err := value.ParseID(ctx.Header(tenancy.Header))
-			if err != nil {
-				_ = huma.WriteErr(api, ctx, http.StatusBadRequest, "Unit belum dipilih")
-				return
-			}
+			// A missing session comes first: an unsigned request is 401
+			// whether or not it names a unit.
 			subject, ok := tenancy.SubjectFrom(ctx.Context())
 			if !ok {
 				_ = huma.WriteErr(api, ctx, http.StatusUnauthorized, "Silakan masuk terlebih dahulu")
+				return
+			}
+			unit, err := value.ParseID(ctx.Header(tenancy.Header))
+			if err != nil {
+				_ = huma.WriteErr(api, ctx, http.StatusBadRequest, "Unit belum dipilih")
 				return
 			}
 			rctx := ctx.Context()
@@ -223,6 +279,78 @@ func tenant(r tenancy.Resolver, log *slog.Logger) tenantMiddleware {
 			next(huma.WithContext(ctx, tenancy.With(ctx.Context(), scope)))
 		}
 	}
+}
+
+// permit refuses a request whose caller does not hold the permission the
+// operation declares, before the handler runs (spec 0005 FR-003). It runs after
+// tenant, so on a unit route the authorizer sees the caller's scope. A decision
+// that could not be made is answered 503, never as allowed.
+func permit(az authz.Authorizer, cat authz.Catalogue, log *slog.Logger, localDev bool) groupMiddleware {
+	return func(api huma.API) func(huma.Context, func(huma.Context)) {
+		return func(ctx huma.Context, next func(huma.Context)) {
+			permission, _ := ctx.Operation().Metadata["permission"].(string)
+			subject, ok := tenancy.SubjectFrom(ctx.Context())
+			if !ok && !hasFlag(ctx.Operation(), Public) {
+				_ = huma.WriteErr(api, ctx, http.StatusUnauthorized, "Silakan masuk terlebih dahulu")
+				return
+			}
+			if permission == "" { // checkPermissions refuses to start with one; refuse anyway
+				_ = huma.WriteErr(api, ctx, http.StatusForbidden, "Anda tidak punya akses")
+				return
+			}
+			// Tenant grants cannot authorize a console operation sharing the same
+			// permission. Console membership is not wired until ST-04.7.
+			if isConsolePath(ctx.Operation().Path) && !cat.ConsoleOnly(permission) && (!localDev || subject != tenancy.LocalSubject) {
+				_ = huma.WriteErr(api, ctx, http.StatusForbidden, "Anda tidak punya akses")
+				return
+			}
+			switch err := az.Authorize(ctx.Context(), permission); {
+			case errors.Is(err, authz.ErrForbidden):
+				_ = huma.WriteErr(api, ctx, http.StatusForbidden, "Anda tidak punya akses")
+				return
+			case err != nil:
+				log.ErrorContext(ctx.Context(), "authorize", "permission", permission, "error", err)
+				_ = huma.WriteErr(api, ctx, http.StatusServiceUnavailable, "Layanan sedang sibuk, coba lagi sebentar")
+				return
+			}
+			next(ctx)
+		}
+	}
+}
+
+// checkPermissions refuses to serve when an operation declares no permission,
+// one the catalogue does not know, or a console-only permission outside a
+// /console route (spec 0005 FR-002). It lists every offender at once.
+func checkPermissions(doc *huma.OpenAPI, cat authz.Catalogue) error {
+	var problems []string
+	for path, item := range doc.Paths {
+		for _, op := range []*huma.Operation{item.Get, item.Put, item.Post, item.Delete, item.Options, item.Head, item.Patch, item.Trace} {
+			if op == nil {
+				continue
+			}
+			permission, _ := op.Metadata["permission"].(string)
+			switch {
+			case permission == "":
+				problems = append(problems, op.OperationID+": declares no permission")
+			case !cat.Declared(permission):
+				problems = append(problems, op.OperationID+": unknown permission "+permission)
+			case cat.ConsoleOnly(permission) && !isConsolePath(path):
+				problems = append(problems, op.OperationID+": console permission "+permission+" outside /console")
+			}
+		}
+	}
+	if len(problems) == 0 {
+		return nil
+	}
+	slices.Sort(problems)
+	return fmt.Errorf("operation permissions (spec 0005 FR-002):\n  %s", strings.Join(problems, "\n  "))
+}
+
+// isConsolePath reports whether a served path (/api/v1/<module>/...) is a
+// console route.
+func isConsolePath(path string) bool {
+	parts := strings.Split(strings.TrimPrefix(path, "/"), "/")
+	return len(parts) > 3 && parts[3] == "console"
 }
 
 // serveHTTP starts the HTTP server with the application and drains it on stop.
