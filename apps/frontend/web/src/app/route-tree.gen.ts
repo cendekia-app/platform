@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from "./routes/index";
 import { Route as SplatRouteImport } from "./routes/$";
 import { Route as ApprovalsRouteImport } from "./routes/approvals";
 import { Route as TasksRouteImport } from "./routes/tasks";
+import { Route as BookkeepingLedgerRouteImport } from "./routes/bookkeeping/ledger";
 import { Route as ConfigurationNumberingRouteImport } from "./routes/configuration/numbering";
 import { Route as ConfigurationPoliciesRouteImport } from "./routes/configuration/policies";
 import { Route as FinanceSavingsRouteImport } from "./routes/finance/savings";
@@ -43,6 +44,11 @@ const ApprovalsRoute = ApprovalsRouteImport.update({
 const TasksRoute = TasksRouteImport.update({
   id: "/tasks",
   path: "/tasks",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const BookkeepingLedgerRoute = BookkeepingLedgerRouteImport.update({
+  id: "/bookkeeping/ledger",
+  path: "/bookkeeping/ledger",
   getParentRoute: () => rootRouteImport,
 } as any);
 const ConfigurationNumberingRoute = ConfigurationNumberingRouteImport.update({
@@ -106,6 +112,7 @@ export interface FileRoutesByFullPath {
   "/$": typeof SplatRoute;
   "/approvals": typeof ApprovalsRoute;
   "/tasks": typeof TasksRoute;
+  "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
@@ -123,6 +130,7 @@ export interface FileRoutesByTo {
   "/$": typeof SplatRoute;
   "/approvals": typeof ApprovalsRoute;
   "/tasks": typeof TasksRoute;
+  "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
@@ -141,6 +149,7 @@ export interface FileRoutesById {
   "/$": typeof SplatRoute;
   "/approvals": typeof ApprovalsRoute;
   "/tasks": typeof TasksRoute;
+  "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
@@ -160,6 +169,7 @@ export interface FileRouteTypes {
     | "/$"
     | "/approvals"
     | "/tasks"
+    | "/bookkeeping/ledger"
     | "/configuration/numbering"
     | "/configuration/policies"
     | "/finance/savings"
@@ -177,6 +187,7 @@ export interface FileRouteTypes {
     | "/$"
     | "/approvals"
     | "/tasks"
+    | "/bookkeeping/ledger"
     | "/configuration/numbering"
     | "/configuration/policies"
     | "/finance/savings"
@@ -194,6 +205,7 @@ export interface FileRouteTypes {
     | "/$"
     | "/approvals"
     | "/tasks"
+    | "/bookkeeping/ledger"
     | "/configuration/numbering"
     | "/configuration/policies"
     | "/finance/savings"
@@ -212,6 +224,7 @@ export interface RootRouteChildren {
   SplatRoute: typeof SplatRoute;
   ApprovalsRoute: typeof ApprovalsRoute;
   TasksRoute: typeof TasksRoute;
+  BookkeepingLedgerRoute: typeof BookkeepingLedgerRoute;
   ConfigurationNumberingRoute: typeof ConfigurationNumberingRoute;
   ConfigurationPoliciesRoute: typeof ConfigurationPoliciesRoute;
   FinanceSavingsRoute: typeof FinanceSavingsRoute;
@@ -253,6 +266,13 @@ declare module "@tanstack/react-router" {
       path: "/tasks";
       fullPath: "/tasks";
       preLoaderRoute: typeof TasksRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/bookkeeping/ledger": {
+      id: "/bookkeeping/ledger";
+      path: "/bookkeeping/ledger";
+      fullPath: "/bookkeeping/ledger";
+      preLoaderRoute: typeof BookkeepingLedgerRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/configuration/numbering": {
@@ -340,6 +360,7 @@ const rootRouteChildren: RootRouteChildren = {
   SplatRoute: SplatRoute,
   ApprovalsRoute: ApprovalsRoute,
   TasksRoute: TasksRoute,
+  BookkeepingLedgerRoute: BookkeepingLedgerRoute,
   ConfigurationNumberingRoute: ConfigurationNumberingRoute,
   ConfigurationPoliciesRoute: ConfigurationPoliciesRoute,
   FinanceSavingsRoute: FinanceSavingsRoute,
