@@ -176,9 +176,18 @@ func TestEditStudent(t *testing.T) {
 	if _, err := u.Edit(ctx, s.ID, domain.StudentPatch{Address: &addr}, 1); !errors.Is(err, domain.ErrVersionMismatch) {
 		t.Errorf("stale edit: err = %v", err)
 	}
+	// Resubmitting the stored NIK is no change; a new NIK with the same last
+	// four digits is one.
+	if same, err := u.Edit(ctx, s.ID, domain.StudentPatch{NIK: &nik}, 2); err != nil || same.Version != 2 {
+		t.Errorf("same NIK: version %d, %v, want no change", same.Version, err)
+	}
+	other := "3201019999990002"
+	if changed, err := u.Edit(ctx, s.ID, domain.StudentPatch{NIK: &other}, 2); err != nil || changed.Version != 3 {
+		t.Errorf("new NIK with the same last four: version %d, %v, want a change", changed.Version, err)
+	}
 	// Clearing the NIK removes the stored one.
 	empty := ""
-	if _, err := u.Edit(ctx, s.ID, domain.StudentPatch{NIK: &empty}, 2); err != nil || m.data.niks[s.ID] != nil {
+	if _, err := u.Edit(ctx, s.ID, domain.StudentPatch{NIK: &empty}, 3); err != nil || m.data.niks[s.ID] != nil {
 		t.Errorf("clear NIK: %v, stored %+v", err, m.data.niks[s.ID])
 	}
 	if _, err := u.Edit(ctx, value.NewID(), domain.StudentPatch{Address: &addr}, 1); !errors.Is(err, domain.ErrNotFound) {

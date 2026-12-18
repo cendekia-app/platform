@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -183,6 +184,9 @@ func (u *Students) Edit(ctx context.Context, id value.ID, p domain.StudentPatch,
 			return err
 		}
 		previous, oldNIK := s.Version, s.NIK
+		if p.NIK, err = u.unchangedNIK(ctx, w, id, p.NIK); err != nil {
+			return err
+		}
 		changes, err := s.Edit(p, version, today)
 		if err != nil || changes == nil {
 			out = s
@@ -209,6 +213,31 @@ func (u *Students) Edit(ctx context.Context, id value.ID, p domain.StudentPatch,
 		return domain.Student{}, fmt.Errorf("edit student: %w", err)
 	}
 	return out, nil
+}
+
+// unchangedNIK drops a patched NIK that equals the stored one. Reads carry
+// the NIK masked, so only the keyed digest can tell an unchanged NIK from a
+// new NIK with the same last four digits.
+func (u *Students) unchangedNIK(ctx context.Context, w StudentWriter, id value.ID, patched *string) (*string, error) {
+	if patched == nil {
+		return nil, nil
+	}
+	nik, invalid := domain.NIK(*patched, "body.nik")
+	if valid := invalid == nil && nik != ""; !valid {
+		return patched, nil // Edit reports the invalid value or clears the NIK
+	}
+	stored, err := w.NIKDigest(ctx, id)
+	if err != nil || stored == nil {
+		return patched, err
+	}
+	digest, err := u.sealer.Digest(nik)
+	if err != nil {
+		return nil, fmt.Errorf("digest NIK: %w", err)
+	}
+	if hmac.Equal(stored, digest) {
+		return nil, nil
+	}
+	return patched, nil
 }
 
 // Graduate marks an active student graduated (FR-034).

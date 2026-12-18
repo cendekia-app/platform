@@ -69,6 +69,9 @@ func (s state) get(id value.ID) (domain.Student, error) {
 	if !ok {
 		return domain.Student{}, domain.ErrNotFound
 	}
+	if st.NIK != "" {
+		st.NIK = domain.MaskNIK(st.NIK) // the real store reads it masked
+	}
 	return st, nil
 }
 
@@ -102,6 +105,13 @@ type writer struct {
 }
 
 func (w *writer) Get(_ context.Context, id value.ID) (domain.Student, error) { return w.s.get(id) }
+
+func (w *writer) NIKDigest(_ context.Context, id value.ID) ([]byte, error) {
+	if nik := w.s.niks[id]; nik != nil {
+		return nik.Digest, nil
+	}
+	return nil, nil
+}
 
 func (w *writer) DuplicateCandidates(_ context.Context, key string, birth domain.Day) ([]value.ID, error) {
 	var out []value.ID
@@ -198,6 +208,8 @@ type fakeSealer struct{}
 func (fakeSealer) Seal(nik string) (SealedNIK, error) {
 	return SealedNIK{Ciphertext: []byte("sealed"), KeyVersion: 1, Digest: []byte("digest:" + nik), LastFour: nik[12:]}, nil
 }
+
+func (fakeSealer) Digest(nik string) ([]byte, error) { return []byte("digest:" + nik), nil }
 
 // quota admits up to cap active students.
 type quota struct{ active, cap int32 }

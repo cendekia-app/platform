@@ -15,6 +15,9 @@ WHERE unit_id = @unit_id AND id = @id;
 
 -- SearchStudents matches a name key substring, or an NIS or NISN prefix when digits is set, ordered by name key and
 -- id from after the cursor.
+-- name: StudentNIKDigest :one
+SELECT nik_digest FROM student WHERE unit_id = @unit_id AND id = @id;
+
 -- name: SearchStudents :many
 SELECT id, full_name, name_key, gender, birth_date, birth_place, nis, nisn, nik_last_four, address,
     admission_kind, origin_school_name, origin_npsn, status, status_since, version

@@ -239,8 +239,6 @@ type SearchStudentsRow struct {
 	Version          int32
 }
 
-// SearchStudents matches a name key substring, or an NIS or NISN prefix when digits is set, ordered by name key and
-// id from after the cursor.
 func (q *Queries) SearchStudents(ctx context.Context, arg SearchStudentsParams) ([]SearchStudentsRow, error) {
 	rows, err := q.db.Query(ctx, searchStudents,
 		arg.UnitID,
@@ -367,6 +365,24 @@ func (q *Queries) Student(ctx context.Context, arg StudentParams) (StudentRow, e
 		&i.Version,
 	)
 	return i, err
+}
+
+const studentNIKDigest = `-- name: StudentNIKDigest :one
+SELECT nik_digest FROM student WHERE unit_id = $1 AND id = $2
+`
+
+type StudentNIKDigestParams struct {
+	UnitID uuid.UUID
+	ID     uuid.UUID
+}
+
+// SearchStudents matches a name key substring, or an NIS or NISN prefix when digits is set, ordered by name key and
+// id from after the cursor.
+func (q *Queries) StudentNIKDigest(ctx context.Context, arg StudentNIKDigestParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, studentNIKDigest, arg.UnitID, arg.ID)
+	var nik_digest []byte
+	err := row.Scan(&nik_digest)
+	return nik_digest, err
 }
 
 const updateStudent = `-- name: UpdateStudent :execrows

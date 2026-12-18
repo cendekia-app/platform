@@ -31,6 +31,10 @@ type StudentStore interface {
 type StudentWriter interface {
 	// Get is StudentStore.Get, read after the lock.
 	Get(ctx context.Context, id value.ID) (domain.Student, error)
+	// NIKDigest returns the keyed digest of the student's stored NIK, or nil
+	// when none is stored, so an edit can tell an unchanged NIK from a new one
+	// without reading it back.
+	NIKDigest(ctx context.Context, id value.ID) ([]byte, error)
 	// DuplicateCandidates returns up to five students of the unit with the
 	// same name key and birth date (FR-025).
 	DuplicateCandidates(ctx context.Context, nameKey string, birthDate domain.Day) ([]value.ID, error)
@@ -78,6 +82,9 @@ type NIKChange struct {
 // NIKSealer encrypts and digests a NIK with keys held outside the database.
 type NIKSealer interface {
 	Seal(nik string) (SealedNIK, error)
+	// Digest is the keyed digest Seal stores, for comparing a NIK with a
+	// stored one.
+	Digest(nik string) ([]byte, error)
 }
 
 // StudentQuota guards the foundation's active-student cap from entitlement
