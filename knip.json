@@ -17,7 +17,7 @@
       ]
     },
     "packages/ui": {
-      "entry": ["src/components/*.tsx"]
+      "entry": ["src/components/*.tsx", "src/charts/*.tsx", "src/charts/*.ts", "src/lib/*.ts"]
     },
     "packages/contracts": {
       "ignoreDependencies": ["zod"]

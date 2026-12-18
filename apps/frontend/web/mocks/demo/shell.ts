@@ -23,6 +23,7 @@ const foundationTier = new Set([
   "subscription",
   "relationship",
   "quality",
+  "institution",
   "people-data",
   "data-quality",
   "access",

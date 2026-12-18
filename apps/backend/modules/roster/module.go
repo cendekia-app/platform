@@ -3,17 +3,31 @@
 package roster
 
 import (
+	"embed"
+
 	"github.com/danielgtaylor/huma/v2"
+	"go.uber.org/fx"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster/internal/adapters/http"
+	"github.com/cendekia-app/platform/apps/backend/modules/roster/internal/adapters/postgres"
+	"github.com/cendekia-app/platform/apps/backend/modules/roster/internal/application"
 )
 
 // Name is the module's name: its database schema, URL segment and log field.
 const Name = "roster"
 
-// Module exposes the roster contracts. Operations answer 501 until their stories land.
+//go:embed migrations/*.sql
+var migrations embed.FS
+
+// Module exposes the roster contracts. Operations answer 501 until their stories land and the request authorizer
+// (spec 0005, ST-04.1) exists: the school year use cases are built but not yet served.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires: []string{"access", "org", "people"}},
+	fx.Provide(
+		fx.Private,
+		fx.Annotate(postgres.NewSchoolYearStore, fx.As(new(application.SchoolYearStore))),
+		application.NewSchoolYears,
+	),
 	app.ProvideRoutes(func() app.Routes {
 		return app.Routes{
 			Module: Name, Title: "Cendekia Roster API",
@@ -23,4 +37,5 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 			Contracts: http.RegisterContracts,
 		}
 	}),
+	app.ProvideMigrations(Name, migrations),
 )
