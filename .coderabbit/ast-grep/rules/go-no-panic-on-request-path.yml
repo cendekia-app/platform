@@ -1,0 +1,12 @@
+id: go-no-panic-on-request-path
+language: go
+severity: error
+message: Return an error instead of panicking on a request path.
+note: AGENTS.md - no panics in request paths. Map the error to a problem with an Indonesian title.
+rule:
+  pattern: panic($$$)
+files:
+  - "apps/backend/modules/**/internal/**/*.go"
+  - "apps/backend/engines/**/*.go"
+ignores:
+  - "**/*_test.go"
