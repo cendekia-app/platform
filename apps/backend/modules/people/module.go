@@ -3,6 +3,8 @@
 package people
 
 import (
+	"embed"
+
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
@@ -12,7 +14,12 @@ import (
 // Name is the module's name: its database schema, URL segment and log field.
 const Name = "people"
 
-// Module exposes the people contracts. Operations answer 501 until their stories land.
+//go:embed migrations/*.sql
+var migrations embed.FS
+
+// Module exposes the people contracts and migrates the student tables. Operations answer 501 until their stories land:
+// the student store is built, but its foundation, audit and numbering ports wait for the org, audit and setting
+// contracts, so it is not yet provided.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires: []string{"access", "org"}},
 	app.ProvideRoutes(func() app.Routes {
 		return app.Routes{
@@ -23,4 +30,5 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 			Contracts: http.RegisterContracts,
 		}
 	}),
+	app.ProvideMigrations(Name, migrations),
 )
