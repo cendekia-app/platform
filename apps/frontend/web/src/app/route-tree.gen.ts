@@ -13,6 +13,8 @@ import { Route as IndexRouteImport } from "./routes/index";
 import { Route as SplatRouteImport } from "./routes/$";
 import { Route as ApprovalsRouteImport } from "./routes/approvals";
 import { Route as TasksRouteImport } from "./routes/tasks";
+import { Route as ConfigurationNumberingRouteImport } from "./routes/configuration/numbering";
+import { Route as ConfigurationPoliciesRouteImport } from "./routes/configuration/policies";
 import { Route as FinanceSavingsRouteImport } from "./routes/finance/savings";
 import { Route as InstitutionUnitsRouteImport } from "./routes/institution/units";
 import { Route as MyAccountNotificationsRouteImport } from "./routes/my-account/notifications";
@@ -40,6 +42,16 @@ const ApprovalsRoute = ApprovalsRouteImport.update({
 const TasksRoute = TasksRouteImport.update({
   id: "/tasks",
   path: "/tasks",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const ConfigurationNumberingRoute = ConfigurationNumberingRouteImport.update({
+  id: "/configuration/numbering",
+  path: "/configuration/numbering",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const ConfigurationPoliciesRoute = ConfigurationPoliciesRouteImport.update({
+  id: "/configuration/policies",
+  path: "/configuration/policies",
   getParentRoute: () => rootRouteImport,
 } as any);
 const FinanceSavingsRoute = FinanceSavingsRouteImport.update({
@@ -88,6 +100,8 @@ export interface FileRoutesByFullPath {
   "/$": typeof SplatRoute;
   "/approvals": typeof ApprovalsRoute;
   "/tasks": typeof TasksRoute;
+  "/configuration/numbering": typeof ConfigurationNumberingRoute;
+  "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
@@ -102,6 +116,8 @@ export interface FileRoutesByTo {
   "/$": typeof SplatRoute;
   "/approvals": typeof ApprovalsRoute;
   "/tasks": typeof TasksRoute;
+  "/configuration/numbering": typeof ConfigurationNumberingRoute;
+  "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
@@ -117,6 +133,8 @@ export interface FileRoutesById {
   "/$": typeof SplatRoute;
   "/approvals": typeof ApprovalsRoute;
   "/tasks": typeof TasksRoute;
+  "/configuration/numbering": typeof ConfigurationNumberingRoute;
+  "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
@@ -133,6 +151,8 @@ export interface FileRouteTypes {
     | "/$"
     | "/approvals"
     | "/tasks"
+    | "/configuration/numbering"
+    | "/configuration/policies"
     | "/finance/savings"
     | "/institution/units"
     | "/my-account/notifications"
@@ -147,6 +167,8 @@ export interface FileRouteTypes {
     | "/$"
     | "/approvals"
     | "/tasks"
+    | "/configuration/numbering"
+    | "/configuration/policies"
     | "/finance/savings"
     | "/institution/units"
     | "/my-account/notifications"
@@ -161,6 +183,8 @@ export interface FileRouteTypes {
     | "/$"
     | "/approvals"
     | "/tasks"
+    | "/configuration/numbering"
+    | "/configuration/policies"
     | "/finance/savings"
     | "/institution/units"
     | "/my-account/notifications"
@@ -176,6 +200,8 @@ export interface RootRouteChildren {
   SplatRoute: typeof SplatRoute;
   ApprovalsRoute: typeof ApprovalsRoute;
   TasksRoute: typeof TasksRoute;
+  ConfigurationNumberingRoute: typeof ConfigurationNumberingRoute;
+  ConfigurationPoliciesRoute: typeof ConfigurationPoliciesRoute;
   FinanceSavingsRoute: typeof FinanceSavingsRoute;
   InstitutionUnitsRoute: typeof InstitutionUnitsRoute;
   MyAccountNotificationsRoute: typeof MyAccountNotificationsRoute;
@@ -214,6 +240,20 @@ declare module "@tanstack/react-router" {
       path: "/tasks";
       fullPath: "/tasks";
       preLoaderRoute: typeof TasksRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/configuration/numbering": {
+      id: "/configuration/numbering";
+      path: "/configuration/numbering";
+      fullPath: "/configuration/numbering";
+      preLoaderRoute: typeof ConfigurationNumberingRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/configuration/policies": {
+      id: "/configuration/policies";
+      path: "/configuration/policies";
+      fullPath: "/configuration/policies";
+      preLoaderRoute: typeof ConfigurationPoliciesRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/finance/savings": {
@@ -280,6 +320,8 @@ const rootRouteChildren: RootRouteChildren = {
   SplatRoute: SplatRoute,
   ApprovalsRoute: ApprovalsRoute,
   TasksRoute: TasksRoute,
+  ConfigurationNumberingRoute: ConfigurationNumberingRoute,
+  ConfigurationPoliciesRoute: ConfigurationPoliciesRoute,
   FinanceSavingsRoute: FinanceSavingsRoute,
   InstitutionUnitsRoute: InstitutionUnitsRoute,
   MyAccountNotificationsRoute: MyAccountNotificationsRoute,
