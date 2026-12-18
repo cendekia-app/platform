@@ -32,7 +32,9 @@ function SidebarIcon() {
 /**
  * The flat top bar: the menu (below 1024 px) or the sidebar fold, the workspace and the page's lens on the left;
  * search, the theme, the bell and the assistant on the right. No page name. The right side never shrinks; on a
- * narrow phone the workspace and the lens give way, each down to its tile or a clipped label.
+ * narrow phone tighten the gaps and side padding to keep the unit name visible at 360px.
+ * Wrap below the densest phone row's width: 19.625rem for pads, gaps and controls (including the lens),
+ * plus the assistant's 2px border. 19.75rem includes that border at standard and enlarged root sizes.
  */
 export function SiteHeader() {
   const { sidebar, theme, setAssistantOpen } = useShell();
@@ -40,46 +42,49 @@ export function SiteHeader() {
   const fold = sidebar.collapsed ? m.shell_expand_sidebar() : m.shell_collapse_sidebar();
   const dark = theme.theme === "dark";
   return (
-    <header className="flex h-header shrink-0 items-center gap-1 px-3 sm:gap-2 sm:pr-4 lg:pl-2">
-      <MobileNav />
-      <Tooltip content={fold} shortcut={format("Mod+B")} side="bottom">
-        <Button
-          variant="ghost"
-          size="icon"
-          className="hidden lg:inline-flex"
-          onClick={sidebar.toggle}
-          aria-label={fold}
-          aria-keyshortcuts="Control+B Meta+B"
-        >
-          <SidebarIcon />
-        </Button>
-      </Tooltip>
-      <span className="mr-1 hidden h-5 w-px bg-border lg:block" aria-hidden />
-      <WorkspaceSwitcher />
-      <LensSwitcher />
-
-      <div className="flex-1" />
-
-      <div className="flex shrink-0 items-center gap-0.5">
-        <CommandPalette />
-        <Tooltip content={dark ? m.shell_theme_light() : m.shell_theme_dark()} side="bottom">
+    <div className="@container/header min-w-0 shrink-0">
+      <header className="flex h-header items-center gap-1 px-3 sm:gap-2 sm:pr-4 lg:pl-2 @max-sm/header:gap-0.5 @max-sm/header:px-1 @max-[19.75rem]/header:h-auto @max-[19.75rem]/header:min-h-header @max-[19.75rem]/header:flex-wrap @max-[19.75rem]/header:py-1 @max-[19.75rem]/header:[&>nav]:basis-1/2">
+        <MobileNav />
+        <Tooltip content={fold} shortcut={format("Mod+B")} side="bottom">
           <Button
             variant="ghost"
             size="icon"
-            // On phones the switch lives in the drawer's account menu, which leaves the header room for the workspace.
-            className="hidden sm:inline-flex"
-            onClick={theme.toggle}
-            aria-label={dark ? m.shell_to_light() : m.shell_to_dark()}
+            className="hidden lg:inline-flex"
+            data-desktop-sidebar-toggle=""
+            onClick={sidebar.toggle}
+            aria-label={fold}
+            aria-keyshortcuts="Control+B Meta+B"
           >
-            {dark ? <SunMini /> : <MoonMini />}
+            <SidebarIcon />
           </Button>
         </Tooltip>
-        <Notifications />
-      </div>
-      <span className="mx-1.5 hidden h-5 w-px bg-border sm:block" aria-hidden />
-      <div className="flex shrink-0 items-center">
-        <AssistantButton onClick={() => setAssistantOpen(true)} />
-      </div>
-    </header>
+        <span className="mr-1 hidden h-5 w-px bg-border lg:block" aria-hidden />
+        <WorkspaceSwitcher />
+        <LensSwitcher />
+
+        <div className="flex-1" />
+
+        <div className="flex shrink-0 items-center gap-0.5">
+          <CommandPalette />
+          <Tooltip content={dark ? m.shell_theme_light() : m.shell_theme_dark()} side="bottom">
+            <Button
+              variant="ghost"
+              size="icon"
+              // The coarse target fills the rounded corners and stays clear of the bell.
+              className="pointer-coarse:me-1.5 pointer-coarse:size-11 pointer-coarse:after:top-0 pointer-coarse:after:h-full pointer-coarse:after:translate-y-0"
+              onClick={theme.toggle}
+              aria-label={dark ? m.shell_to_light() : m.shell_to_dark()}
+            >
+              {dark ? <SunMini /> : <MoonMini />}
+            </Button>
+          </Tooltip>
+          <Notifications />
+        </div>
+        <span className="mx-1.5 hidden h-5 w-px bg-border sm:block" aria-hidden />
+        <div className="flex shrink-0 items-center">
+          <AssistantButton onClick={() => setAssistantOpen(true)} />
+        </div>
+      </header>
+    </div>
   );
 }

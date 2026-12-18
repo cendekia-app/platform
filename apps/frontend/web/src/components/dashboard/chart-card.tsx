@@ -14,7 +14,7 @@ function Delta({ value }: { value: number }) {
     <span className="text-sm">
       <span
         className={cn(
-          "tabular font-semibold",
+          "font-semibold tabular",
           value >= 0 ? "text-success-ink" : "text-destructive-ink",
         )}
       >
@@ -31,8 +31,8 @@ type Headline = { figure?: string | number; word?: string; money?: number };
 function HeadlineValue({ figure, word, money }: Headline) {
   if (money !== undefined) return <Money value={money} size="xl" compact />;
   if (word !== undefined)
-    return <span className="tabular text-xl font-semibold tracking-tight">{word}</span>;
-  return <span className="tabular text-3xl font-semibold tracking-display">{figure}</span>;
+    return <span className="text-xl font-semibold tracking-tight tabular">{word}</span>;
+  return <span className="text-3xl font-semibold tracking-display tabular">{figure}</span>;
 }
 
 type ChartCardProps = Headline & {
@@ -75,7 +75,7 @@ export function ChartCard({
             <Glyph aria-hidden className="size-5" />
           </span>
         )}
-        <div className="min-w-48 flex-1">
+        <div className="min-w-0 flex-1 basis-48">
           <h2
             className={cn(
               "tracking-snug",
