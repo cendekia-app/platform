@@ -12,6 +12,7 @@ import { UserMenu } from "./user-menu";
 
 type ShellSidebarProps = {
   className?: string;
+  desktop?: boolean;
   /** Folded to the rail; only the wide-screen sidebar folds, never the sheet. */
   collapsed?: boolean;
   /** Called when the person follows a page link or picks a system, so the mobile sheet can close. */
@@ -23,7 +24,12 @@ type ShellSidebarProps = {
  * the bottom, with the foundation's trial above them. Beranda holds the dashboards and the shared pages, so a system
  * panel opens straight on its modules. Picking a system opens its first page, as in the prototype; the rail follows the page in view.
  */
-export function ShellSidebar({ className, collapsed = false, onNavigate }: ShellSidebarProps) {
+export function ShellSidebar({
+  className,
+  collapsed = false,
+  desktop,
+  onNavigate,
+}: ShellSidebarProps) {
   const { navigation, home, locked } = useShell();
   const route = useCurrentRoute();
   const navigate = useNavigate();
@@ -43,6 +49,7 @@ export function ShellSidebar({ className, collapsed = false, onNavigate }: Shell
 
   return (
     <aside
+      data-desktop-sidebar={desktop ? "" : undefined}
       className={cn(
         "flex h-full shrink-0 flex-col pb-3",
         collapsed ? "w-rail" : "w-sidebar",
@@ -54,6 +61,7 @@ export function ShellSidebar({ className, collapsed = false, onNavigate }: Shell
           systems={systems}
           locked={locked}
           selected={selected}
+          currentRoute={route}
           onSelect={select}
           collapsed={collapsed}
           pages={pages}
@@ -63,13 +71,14 @@ export function ShellSidebar({ className, collapsed = false, onNavigate }: Shell
           <SystemPanel
             title={system?.label() ?? m.nav_home()}
             groups={groups}
+            currentRoute={route}
             onNavigate={onNavigate}
           />
         )}
       </div>
       <div className={cn("flex flex-col gap-2 pt-2", collapsed ? "items-center" : "px-3")}>
         {!collapsed && <PlanCard />}
-        <UserMenu collapsed={collapsed} onNavigate={onNavigate} />
+        <UserMenu collapsed={collapsed} desktop={desktop} onNavigate={onNavigate} />
       </div>
     </aside>
   );

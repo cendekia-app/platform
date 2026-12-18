@@ -12,9 +12,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
-
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
@@ -284,11 +281,12 @@ var (
 	ErrDayLocked = errors.New("ledger: day is locked")
 	// ErrDateOutOfRange means the date is after the open day or before a locked day.
 	ErrDateOutOfRange = errors.New("ledger: date is after the open day or before a locked day")
+	// ErrInvalidCursor means a movements cursor was not issued for this account and day range, or the
+	// page limit or range is invalid.
+	ErrInvalidCursor = errors.New("ledger: page cursor, limit or day range is invalid")
 	// ErrBusy means accounts are locked by another transaction and the caller should retry.
 	ErrBusy = errors.New("ledger: accounts are locked by another transaction; retry")
 )
-
-var errNotImplemented = errors.New("ledger: not implemented")
 
 // InsufficientBalanceError is returned (wrapped) when a posting would make a
 // protected account negative. errors.As finds it.
@@ -300,81 +298,4 @@ type InsufficientBalanceError struct {
 
 func (e *InsufficientBalanceError) Error() string {
 	return fmt.Sprintf("ledger: insufficient balance on account %s: balance %s, shortfall %s", e.Account, e.Balance, e.Shortfall)
-}
-
-// Book is the engine bound to one module's pool (its schema) and clock.
-type Book struct{}
-
-// NewBook constructs a Book bound to pool and clock.
-func NewBook(*pgxpool.Pool, value.Clock) *Book { return &Book{} }
-
-// EnsureAccount opens or finds the account for s inside the caller's scoped transaction.
-func (*Book) EnsureAccount(context.Context, pgx.Tx, AccountSpec) (AccountID, error) {
-	return AccountID{}, errNotImplemented
-}
-
-// CloseAccount closes a zero-balance account inside the caller's scoped transaction.
-func (*Book) CloseAccount(context.Context, pgx.Tx, AccountID) error {
-	return errNotImplemented
-}
-
-// Post writes a balanced journal and updates touched account balances inside tx.
-func (*Book) Post(context.Context, pgx.Tx, Journal) (JournalID, error) {
-	return JournalID{}, errNotImplemented
-}
-
-// Reverse writes a reversing journal for id with approval inside tx.
-func (*Book) Reverse(context.Context, pgx.Tx, JournalID, string, value.Date, Approval) (JournalID, error) {
-	return JournalID{}, errNotImplemented
-}
-
-// LockThrough locks postings on or before day inside tx.
-func (*Book) LockThrough(context.Context, pgx.Tx, value.Date) error {
-	return errNotImplemented
-}
-
-// OpenDay returns the earliest day open for posting inside tx.
-func (*Book) OpenDay(context.Context, pgx.Tx) (value.Date, error) {
-	return value.Date{}, errNotImplemented
-}
-
-// LockedThrough returns the unit's locked-through day, or false if never locked.
-func (*Book) LockedThrough(context.Context, pgx.Tx) (value.Date, bool, error) {
-	return value.Date{}, false, errNotImplemented
-}
-
-// Account returns the account identified by id inside tx.
-func (*Book) Account(context.Context, pgx.Tx, AccountID) (Account, error) {
-	return Account{}, errNotImplemented
-}
-
-// AccountFor returns the account matching s inside tx.
-func (*Book) AccountFor(context.Context, pgx.Tx, AccountSpec) (Account, error) {
-	return Account{}, errNotImplemented
-}
-
-// Journal returns the journal view for id inside tx.
-func (*Book) Journal(context.Context, pgx.Tx, JournalID) (JournalView, error) {
-	return JournalView{}, errNotImplemented
-}
-
-// JournalBySource returns the journal view for (src, ref) inside tx.
-func (*Book) JournalBySource(context.Context, pgx.Tx, Source, value.ID) (JournalView, error) {
-	return JournalView{}, errNotImplemented
-}
-
-// Movements returns cursor-paginated movements for id inside tx.
-func (*Book) Movements(context.Context, pgx.Tx, AccountID, value.Date, value.Date, Page) (MovementPage, error) {
-	return MovementPage{}, errNotImplemented
-}
-
-// Balance returns the account's normal-side balance on day using ctx's tenant scope.
-func (*Book) Balance(context.Context, AccountID, value.Date) (value.Rupiah, error) {
-	return 0, errNotImplemented
-}
-
-// Reconcile runs every FR-014 check for one unit inside tx, which the job opens
-// as REPEATABLE READ READ ONLY with that unit's read scope.
-func Reconcile(context.Context, pgx.Tx, value.ID) (Report, error) {
-	return Report{}, errNotImplemented
 }

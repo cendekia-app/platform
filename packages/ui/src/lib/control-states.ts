@@ -5,6 +5,7 @@ export const controlStates = [
   "rounded-sm bg-card text-sm text-foreground shadow-control transition-shadow outline-none placeholder:text-faint-foreground",
   "hover:shadow-control-hover focus-visible:shadow-focus read-only:bg-subtle",
   "aria-invalid:shadow-danger-ring aria-invalid:hover:shadow-danger-ring aria-invalid:focus-visible:shadow-danger-ring",
+  "aria-invalid:focus-visible:outline-2 aria-invalid:focus-visible:outline-solid aria-invalid:focus-visible:outline-offset-2 aria-invalid:focus-visible:outline-ring",
   "disabled:cursor-not-allowed disabled:bg-subtle disabled:opacity-60",
 ].join(" ");
 

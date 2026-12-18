@@ -1,19 +1,28 @@
 import { m } from "@cendekia/i18n/messages";
 import { MagnifyingGlassIcon, XMarkIcon } from "@heroicons/react/20/solid";
-import type { ReactNode } from "react";
+import { type MouseEvent, type ReactNode, useRef } from "react";
 
 import { cn } from "../lib/utils";
 import { Input } from "./input";
+import { Segmented, type SegmentedOption } from "./segmented";
+
+type ToolbarStatus<T extends string> = {
+  value: T;
+  onChange: (value: T) => void;
+  options: SegmentedOption<T>[];
+  label?: string;
+};
 
 /**
- * Work-list toolbar: one search box, filter chips, and the list's own actions on the right. Every control is 36 px so
- * the row reads as one line on wide screens. On narrow ones the search box takes its own full-width row and the
- * filters and actions wrap under it. (The prototype's status segment comes back with its first list.)
+ * Work-list toolbar: optional segmented status tabs on the left, then search box, filter chips, and actions on the
+ * right. Every control is 36 px so the row reads as one line on wide screens. On narrow ones the search box takes its
+ * own full-width row and the filters and actions wrap under it.
  */
-export function Toolbar({
+export function Toolbar<T extends string = string>({
   search,
   onSearch,
   placeholder = m.toolbar_search(),
+  status,
   filters,
   actions,
   inset,
@@ -22,17 +31,27 @@ export function Toolbar({
   search?: string;
   onSearch?: (value: string) => void;
   placeholder?: string;
+  status?: ToolbarStatus<T>;
   filters?: ReactNode;
   actions?: ReactNode;
   /** Pads the toolbar for its place at the top of a card. */
   inset?: boolean;
   className?: string;
 }) {
-  // The tools that narrow the list sit on the right, every control 36 px. Below @lg the search box fills a row of its
-  // own; filters and actions wrap to keep the card within its available width.
+  const searchInput = useRef<HTMLInputElement>(null);
+  // Status tabs sit on the left; tools that narrow the list sit on the right, every control 36 px. Below @lg the
+  // search box fills a row of its own; filters and actions wrap to keep the card within its available width.
   return (
     <div className={cn("@container", inset && "px-4 pb-3 first:pt-4", className)}>
       <div className="flex flex-col gap-2 @3xl:flex-row @3xl:flex-wrap @3xl:items-center">
+        {status && (
+          <Segmented
+            value={status.value}
+            onChange={status.onChange}
+            options={status.options}
+            label={status.label}
+          />
+        )}
         <div className="order-1 flex min-w-0 flex-wrap items-center gap-2 @3xl:order-none @3xl:ml-auto @3xl:justify-end">
           {onSearch && (
             <div className="relative min-w-0 basis-full @lg:flex-1 @lg:basis-48 @3xl:w-64 @3xl:flex-none @3xl:basis-auto">
@@ -41,6 +60,7 @@ export function Toolbar({
                 className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint-foreground"
               />
               <Input
+                ref={searchInput}
                 aria-label={placeholder}
                 placeholder={placeholder}
                 value={search ?? ""}
@@ -51,7 +71,11 @@ export function Toolbar({
                 <button
                   type="button"
                   aria-label={m.toolbar_search_clear()}
-                  onClick={() => onSearch("")}
+                  onClick={(event) => {
+                    onSearch("");
+                    // Keyboard/AT activation removes this focused button. Do not reopen touch input.
+                    if (event.detail === 0) searchInput.current?.focus({ preventScroll: true });
+                  }}
                   className="absolute top-1/2 right-2.5 -translate-y-1/2 text-faint-foreground hover:text-foreground [&_svg]:size-4"
                 >
                   <XMarkIcon />
@@ -81,17 +105,17 @@ export function FilterChip({
 }: {
   label: string;
   value: ReactNode;
-  onClear: () => void;
+  onClear: (event: MouseEvent<HTMLButtonElement>) => void;
 }) {
   return (
-    <span className="inline-flex h-9 items-center gap-1.5 rounded-sm bg-primary-soft pr-1.5 pl-3 text-sm text-primary-ink">
-      <span className="text-primary-ink/70">{label}</span>
-      <span className="font-medium">{value}</span>
+    <span className="inline-grid min-h-9 max-w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-1.5 rounded-sm bg-primary-soft py-1.5 ps-3 pe-1.5 text-sm wrap-anywhere text-primary-ink @max-xs:grid-cols-[minmax(0,1fr)_auto] @max-xs:ps-1.5">
+      <span>{label}</span>
+      <span className="font-medium @max-xs:col-span-2 @max-xs:row-start-2">{value}</span>
       <button
         type="button"
         aria-label={m.toolbar_filter_clear({ filter: label })}
         onClick={onClear}
-        className="grid size-6 place-items-center rounded-sm hover:bg-primary/10 [&_svg]:size-3.5"
+        className="grid size-6 place-items-center rounded-sm hover:bg-primary/10 @max-xs:col-start-2 @max-xs:row-start-1 [&_svg]:size-3.5"
       >
         <XMarkIcon />
       </button>

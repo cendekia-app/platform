@@ -1,0 +1,26 @@
+package privacy
+
+import (
+	"context"
+	"time"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/org"
+)
+
+// IncidentSummary is what other modules may know about a critical incident: no personal data.
+type IncidentSummary struct {
+	ID         value.ID
+	OpenedAt   time.Time
+	ResolvedAt *time.Time
+	Severity   string // critical, major, minor
+}
+
+// Service is privacy's contract for other modules.
+type Service interface {
+	// CriticalIncidents lists a foundation's critical incidents opened in [from, to], for an authorised console scope.
+	CriticalIncidents(ctx context.Context, foundation org.FoundationID, from, to value.Date) ([]IncidentSummary, error)
+	// HasConsent applies FR-020 in the ctx unit. purpose is a purpose code, e.g. "guardian_email". student and
+	// guardian take people.StudentID and people.GuardianID once 0007 declares them.
+	HasConsent(ctx context.Context, student, guardian value.ID, purpose string) (bool, error)
+}
