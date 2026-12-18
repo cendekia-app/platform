@@ -1,5 +1,5 @@
 import { m } from "@cendekia/i18n/messages";
-import { Card } from "@cendekia/ui/components/card";
+import { Card, CardHeader } from "@cendekia/ui/components/card";
 import { Segmented } from "@cendekia/ui/components/segmented";
 import { useCallback, useMemo, useState } from "react";
 
@@ -111,6 +111,7 @@ export function LedgerBoard({
       </Block>
       <Block>
         <Card>
+          <CardHeader title={m.ledger_filter_label()} />
           <div className="flex flex-wrap items-center gap-2 p-3">
             <Segmented
               size="sm"
