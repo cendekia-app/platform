@@ -29,13 +29,19 @@ function documentTitleFor(
  * FR-006). A catalogue page or a Beranda topic dashboard waits for the navigation, so it never shows for a frame before a refusal.
  */
 export function RouteGate({ children }: { children: ReactNode }) {
-  const { context, failed, home, loading, retry } = useShell();
+  const { context, failed, home, loading, retry, switchRouteState } = useShell();
   const route = useCurrentRoute();
 
-  const access = !isGatedRoute(route) ? "open" : context ? routeAccess(route, context) : "pending";
+  const isPendingSwitch = switchRouteState === "loading" || switchRouteState === "error";
+  const access = !isGatedRoute(route)
+    ? "open"
+    : !isPendingSwitch && context
+      ? routeAccess(route, context)
+      : "pending";
   const homeLabel = home[0]?.items.find((item) => item.route === "/")?.label;
   // Beranda can render its welcome before navigation. Its tab label still needs a resolved scope.
-  const homeReady = route !== "/" || (context !== undefined && !loading && !failed);
+  const homeReady =
+    route !== "/" || (context !== undefined && !loading && !failed && !isPendingSwitch);
   const title = documentTitleFor(route, access, homeLabel, homeReady);
   useEffect(() => {
     document.title = title;
@@ -45,7 +51,9 @@ export function RouteGate({ children }: { children: ReactNode }) {
   }, [title]);
 
   if (access === "pending") {
-    if (failed) return <ErrorState onRetry={retry} />;
+    if (switchRouteState === "error" || (!switchRouteState && !context && failed)) {
+      return <ErrorState onRetry={retry} />;
+    }
     return (
       <SkeletonGroup label={m.shell_nav_loading()} className="flex flex-col gap-4">
         <Skeleton className="h-7 w-48" />

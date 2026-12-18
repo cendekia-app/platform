@@ -1,5 +1,6 @@
+import { ApiError } from "@cendekia/api-client";
 import { m } from "@cendekia/i18n/messages";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { apiRepositories, type Repositories } from "~/api/repositories";
@@ -157,12 +158,154 @@ describe("app shell", () => {
 
     const sd = unitId(store, "sd");
     await waitFor(() => expect(listAccounts).toHaveBeenLastCalledWith(sd));
+    expect(router.state.location.pathname).toBe("/finance/savings");
     expect(router.state.location.search).toMatchObject({ unit: sd });
     expect(
       screen.getByRole("button", { name: m.shell_pick_unit_current({ unit: "SD Bina Bangsa" }) }),
     ).toBeInTheDocument();
     // The same document carries on: the shell was never torn down and rebuilt.
     expect(screen.getByRole("navigation", { name: m.shell_workspace() })).toBe(workspace);
+  });
+
+  it("AC-009: an explicit switch to a unit without the old page opens that unit's Beranda", async () => {
+    const store = createDemoStore(sdWithoutFinance);
+    const [smp, sd] = [unitId(store, "smp"), unitId(store, "sd")];
+    const repos = createDemoRepositories(store);
+    const readContext = repos.shell.getContext.bind(repos.shell);
+    const destination = Promise.withResolvers<void>();
+    const getContext = vi.spyOn(repos.shell, "getContext").mockImplementation(async (unit) => {
+      if (unit === sd) await destination.promise;
+      return readContext(unit);
+    });
+    const listAccounts = vi.spyOn(repos.savings, "listAccounts");
+    const from = `/finance/savings?unit=${smp}&lens=kelola&class=old-class#old-record`;
+    const { client, router } = renderApp(from, repos);
+    await screen.findByLabelText(m.deposit_account());
+    await waitFor(() => expect(client.getQueryData(["savings", "accounts", smp])).toBeDefined());
+    const main = screen.getByRole("main");
+
+    const refused = vi.fn<() => void>();
+    const observeRefusal = new MutationObserver((records) => {
+      if (
+        records.some((record) =>
+          Array.from(record.addedNodes).some((node) =>
+            node.textContent?.includes(m.status_module_not_active_title()),
+          ),
+        )
+      )
+        refused();
+    });
+    observeRefusal.observe(main, { childList: true, subtree: true });
+    try {
+      pickUnit("SMP Bina Bangsa", "SD Bina Bangsa");
+      expect(screen.queryByLabelText(m.deposit_account())).not.toBeInTheDocument();
+      const rail = screen.getByRole("navigation", { name: m.shell_systems() });
+      expect(within(rail).queryByRole("button", { name: m.nav_savings() })).not.toBeInTheDocument();
+      await waitFor(() => expect(getContext).toHaveBeenCalledWith(sd));
+      expect(router.state.location.search).toMatchObject({ unit: sd });
+      expect(within(main).queryByText("403")).not.toBeInTheDocument();
+      destination.resolve();
+
+      await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+      expect(router.state.location.search).toEqual({ unit: sd });
+      expect(router.state.location.hash).toBe("");
+      const heading = await within(main).findByRole("heading", {
+        level: 1,
+        name: /^Selamat /,
+      });
+      expect(heading).toHaveFocus();
+      expect(screen.getByRole("main")).toBe(main);
+      expect(screen.queryByLabelText(m.deposit_account())).not.toBeInTheDocument();
+      expect(listAccounts).not.toHaveBeenCalledWith(sd);
+      expect(
+        client.getQueryCache().findAll({ predicate: (q) => q.queryKey.includes(smp) }),
+      ).toEqual([]);
+      expect(refused).not.toHaveBeenCalled();
+
+      router.history.back();
+      await screen.findByLabelText(m.deposit_account());
+      expect(router.state.location.href).toBe(from);
+      router.history.forward();
+      await waitFor(() => expect(router.state.location.href).toBe(`/?unit=${sd}`));
+      expect(within(main).queryByText("403")).not.toBeInTheDocument();
+    } finally {
+      destination.resolve();
+      observeRefusal.disconnect();
+    }
+  });
+
+  it("AC-009: an unsupported context that settles after a second switch cannot redirect it", async () => {
+    const store = createDemoStore(sdWithoutFinance);
+    const [smp, sd, sma] = ["smp", "sd", "sma"].map((key) => unitId(store, key));
+    const repos = createDemoRepositories(store);
+    const readContext = repos.shell.getContext.bind(repos.shell);
+    const busyUnit = Promise.withResolvers<void>();
+    const listAccounts = vi.spyOn(repos.savings, "listAccounts");
+    const getContext = vi.spyOn(repos.shell, "getContext").mockImplementation(async (unit) => {
+      if (unit === sd) await busyUnit.promise;
+      return readContext(unit);
+    });
+    const { client, router } = renderApp(`/finance/savings?unit=${smp}`, repos);
+    await screen.findByLabelText(m.deposit_account());
+
+    try {
+      pickUnit("SMP Bina Bangsa", "SD Bina Bangsa");
+      await waitFor(() => expect(getContext).toHaveBeenCalledWith(sd));
+      const departedRead =
+        getContext.mock.results[getContext.mock.calls.findIndex(([unit]) => unit === sd)]!.value;
+      pickUnit("SD Bina Bangsa", "SMA Bina Bangsa");
+      await waitFor(() => expect(listAccounts).toHaveBeenLastCalledWith(sma));
+      await act(async () => {
+        busyUnit.resolve();
+        await departedRead;
+      });
+      expect(client.getQueryData(["shell", "context", sd])).toBeUndefined();
+      expect(router.state.location.pathname).toBe("/finance/savings");
+      expect(router.state.location.search).toMatchObject({ unit: sma });
+      expect(screen.getByLabelText(m.deposit_account())).toBeVisible();
+      expect(listAccounts).not.toHaveBeenCalledWith(sd);
+    } finally {
+      busyUnit.resolve();
+    }
+  });
+
+  it("retries a refused destination context without redirecting until the read actually succeeds", async () => {
+    const store = createDemoStore(sdWithoutFinance);
+    const [smp, sd] = [unitId(store, "smp"), unitId(store, "sd")];
+    const repos = createDemoRepositories(store);
+    const realRead = repos.shell.getContext.bind(repos.shell);
+    let deny = true;
+    const getContext = vi.spyOn(repos.shell, "getContext").mockImplementation(async (unit) => {
+      if (unit === sd && deny)
+        throw new ApiError(
+          403,
+          "Unit tidak dapat dibuka",
+          undefined,
+          "https://cendekia.app/problems/forbidden",
+        );
+      return realRead(unit);
+    });
+    const { router } = renderApp(`/finance/savings?unit=${smp}`, repos);
+    await screen.findByLabelText(m.deposit_account());
+    pickUnit("SMP Bina Bangsa", "SD Bina Bangsa");
+
+    const main = within(screen.getByRole("main"));
+    const retry = await main.findByRole("button", { name: m.error_retry() });
+    expect(router.state.location.pathname).toBe("/finance/savings");
+    expect(router.state.location.search).toEqual({ unit: sd });
+    expect(main.queryByLabelText(m.deposit_account())).not.toBeInTheDocument();
+    deny = false;
+    fireEvent.click(retry);
+    await waitFor(() => expect(router.state.location.href).toBe(`/?unit=${sd}`));
+    expect(getContext.mock.calls.filter(([unit]) => unit === sd)).toHaveLength(2);
+  });
+
+  it("does not treat a direct, unregistered record address as a workspace switch", async () => {
+    const store = createDemoStore(bina);
+    const route = `/finance/savings/demo-unknown-record?unit=${unitId(store, "sd")}`;
+    const { router } = renderApp(route, createDemoRepositories(store));
+    expect(await screen.findByText("404")).toBeVisible();
+    expect(router.state.location.href).toBe(route);
   });
 
   it("drops the previous unit's queries on a switch and keeps the workspace", async () => {
