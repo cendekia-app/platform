@@ -1,12 +1,10 @@
-// Package http is billing's HTTP adapter. The operations are contract stubs
-// until their stories land (spec 0032 ST-75.2 onwards); each returns 501
-// behind its permission.
+// Package http is billing's HTTP adapter serving all tenant and console
+// operations of spec 0032.
 package http
 
 import (
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
@@ -132,123 +130,4 @@ type updateAlertInput struct {
 	FoundationPath
 	VersionHeaders
 	Body UpdateCreditAlert
-}
-
-// RegisterContracts describes the billing operations of spec 0032 without enabling them.
-func RegisterContracts(c app.Contracts) {
-	app.Stub[lookupPlanInput, result[Plan]](c, "unit", "billing.plan.read", huma.Operation{
-		OperationID: "lookupPlan", Method: "GET", Path: "/plans/lookup",
-		Summary: "Look up plan by code", Description: "The plan an agreement names. Problems: plan-not-found.",
-	})
-	app.Stub[PlanPath, result[Plan]](c, "unit", "billing.plan.read", huma.Operation{
-		OperationID: "getPlan", Method: "GET", Path: "/plans/{planId}",
-		Summary: "Get plan", Description: "Problems: plan-not-found.",
-	})
-	app.Stub[struct{}, result[CreditBalance]](c, "unit", "billing.credit.read", huma.Operation{
-		OperationID: "getCreditBalance", Method: "GET", Path: "/credits/balance",
-		Summary: "Get credit balance", Description: "The foundation's balance; zero before its first top-up.",
-	})
-	app.Stub[EntryFilter, result[CreditEntryPage]](c, "unit", "billing.credit.read", huma.Operation{
-		OperationID: "listCreditEntries", Method: "GET", Path: "/credits/entries",
-		Summary: "List credit entries", Description: "Newest first, then ID. Funding entries and the spending " +
-			"entries of units the caller may read.",
-	})
-	app.Stub[usageInput, result[CreditUsage]](c, "unit", "billing.credit.read", huma.Operation{
-		OperationID: "getCreditUsage", Method: "GET", Path: "/credits/usage",
-		Summary: "Get monthly credit usage", Description: "Per service, in total and per readable unit. Problems: invalid-month.",
-	})
-	app.Stub[struct{}, result[ServiceTariffList]](c, "unit", "billing.credit.read", huma.Operation{
-		OperationID: "listCreditTariffs", Method: "GET", Path: "/credits/tariffs",
-		Summary: "List current tariffs", Description: "Each service with its tariff today and the next one.",
-	})
-	app.Stub[listTopUpsInput, result[TopUpRequestPage]](c, "unit", "billing.credit.read", huma.Operation{
-		OperationID: "listTopUpRequests", Method: "GET", Path: "/credits/top-up-requests",
-		Summary: "List top-up requests", Description: "Newest request first, then ID.",
-	})
-	app.Stub[createTopUpRequestInput, result[TopUpRequest]](c, "unit", "billing.topup.create", huma.Operation{
-		OperationID: "createTopUpRequest", Method: "POST", Path: "/credits/top-up-requests",
-		Summary: "Request a top-up", Description: "Records a pending request; no balance changes. " +
-			"Problems: too-many-pending-topups.",
-		DefaultStatus: 201, Errors: []int{409},
-		RequestBody: &huma.RequestBody{Description: "The amount to transfer."},
-	})
-	app.Stub[TopUpRequestPath, result[TopUpRequest]](c, "unit", "billing.topup.create", huma.Operation{
-		OperationID: "cancelTopUpRequest", Method: "POST", Path: "/credits/top-up-requests/{topUpRequestId}/cancel",
-		Summary: "Cancel a top-up request", Description: "Only a pending request. Problems: topup-already-decided.",
-		Errors: []int{409},
-	})
-	registerConsole(c)
-}
-
-func registerConsole(c app.Contracts) {
-	app.Stub[PageParams, result[PlanPage]](c, "console", "billing.plan.read", huma.Operation{
-		OperationID: "listPlans", Method: "GET", Path: "/console/plans",
-		Summary: "List plans", Description: "Ordered by code.",
-	})
-	app.Stub[createPlanInput, result[Plan]](c, "console", "billing.plan.create", huma.Operation{
-		OperationID: "createPlan", Method: "POST", Path: "/console/plans",
-		Summary: "Create plan", Description: "Problems: plan-exists.",
-		DefaultStatus: 201, Errors: []int{409},
-		RequestBody: &huma.RequestBody{Description: "The new plan."},
-	})
-	app.Stub[updatePlanInput, result[Plan]](c, "console", "billing.plan.update", huma.Operation{
-		OperationID: "updatePlan", Method: "PATCH", Path: "/console/plans/{planId}",
-		Summary: "Update plan", Description: "Problems: plan-in-use, plan-not-found.",
-		Errors:      []int{409, 412, 428},
-		RequestBody: &huma.RequestBody{Description: "The fields to change."},
-	})
-	app.Stub[listTariffHistoryInput, result[CreditTariffPage]](c, "console", "billing.tariff.read", huma.Operation{
-		OperationID: "listCreditTariffHistory", Method: "GET", Path: "/console/tariffs",
-		Summary: "List tariff history", Description: "By service, newest effective date first, then ID.",
-	})
-	app.Stub[createTariffInput, result[CreditTariff]](c, "console", "billing.tariff.create", huma.Operation{
-		OperationID: "createCreditTariff", Method: "POST", Path: "/console/tariffs",
-		Summary: "Create tariff", Description: "Problems: effective-date-passed, tariff-exists.",
-		DefaultStatus: 201, Errors: []int{409},
-		RequestBody: &huma.RequestBody{Description: "The service's next tariff."},
-	})
-	app.Stub[listConsoleTopUpsInput, result[ConsoleTopUpRequestPage]](c, "console", "billing.topup.verify", huma.Operation{
-		OperationID: "listConsoleTopUpRequests", Method: "GET", Path: "/console/top-up-requests",
-		Summary: "List top-up requests to verify", Description: "Oldest request first, then ID.",
-	})
-	app.Stub[verifyTopUpInput, result[TopUpRequest]](c, "console", "billing.topup.verify", huma.Operation{
-		OperationID: "verifyTopUpRequest", Method: "POST", Path: "/console/top-up-requests/{topUpRequestId}/verify",
-		Summary: "Verify a top-up request", Description: "Records the transfer and funds the balance in one " +
-			"transaction. Problems: topup-already-decided, bank-reference-used.",
-		Errors:      []int{409},
-		RequestBody: &huma.RequestBody{Description: "The transfer that arrived."},
-	})
-	app.Stub[rejectTopUpInput, result[TopUpRequest]](c, "console", "billing.topup.verify", huma.Operation{
-		OperationID: "rejectTopUpRequest", Method: "POST", Path: "/console/top-up-requests/{topUpRequestId}/reject",
-		Summary: "Reject a top-up request", Description: "No balance changes. Problems: topup-already-decided.",
-		Errors:      []int{409},
-		RequestBody: &huma.RequestBody{Description: "Why the request is rejected."},
-	})
-	app.Stub[createTopUpInput, result[CreditEntry]](c, "console", "billing.topup.verify", huma.Operation{
-		OperationID: "createTopUp", Method: "POST", Path: "/console/foundations/{foundationId}/top-ups",
-		Summary: "Record a top-up without a request", Description: "Returns the topup entry. " +
-			"Problems: bank-reference-used, foundation-not-found.",
-		DefaultStatus: 201, Errors: []int{409},
-		RequestBody: &huma.RequestBody{Description: "The transfer that arrived."},
-	})
-	app.Stub[createAdjustmentInput, result[CreditEntry]](c, "console", "billing.credit.adjust", huma.Operation{
-		OperationID: "createCreditAdjustment", Method: "POST", Path: "/console/foundations/{foundationId}/adjustments",
-		Summary: "Correct a balance", Description: "Returns the adjustment entry. Problems: adjustment-exceeds-available.",
-		DefaultStatus: 201,
-		RequestBody:   &huma.RequestBody{Description: "The correction and its reason."},
-	})
-	app.Stub[FoundationPath, result[CreditBalance]](c, "console", "billing.credit.adjust", huma.Operation{
-		OperationID: "getConsoleCreditBalance", Method: "GET", Path: "/console/foundations/{foundationId}/credits",
-		Summary: "Get a foundation's credit balance", Description: "Zero before its first top-up.",
-	})
-	app.Stub[listConsoleEntriesInput, result[CreditEntryPage]](c, "console", "billing.credit.adjust", huma.Operation{
-		OperationID: "listConsoleCreditEntries", Method: "GET", Path: "/console/foundations/{foundationId}/credits/entries",
-		Summary: "List a foundation's credit entries", Description: "Newest first, then ID.",
-	})
-	app.Stub[updateAlertInput, result[CreditBalance]](c, "console", "billing.credit.adjust", huma.Operation{
-		OperationID: "updateCreditAlert", Method: "PATCH", Path: "/console/foundations/{foundationId}/credits",
-		Summary: "Set the low-balance alert", Description: "Against the balance's version.",
-		Errors:      []int{412, 428},
-		RequestBody: &huma.RequestBody{Description: "The new threshold."},
-	})
 }

@@ -32,6 +32,40 @@ describe("searchFeatures", () => {
     expect(routes(query)).toEqual(expected);
   });
 
+  it("matches and distinguishes colliding labels using their existing groups", () => {
+    const savings = [
+      {
+        label: () => "Tabungan",
+        groups: [
+          { label: () => "Tabungan Anak", items: [item("/family", "Buku Tabungan")] },
+          { label: () => "Tabungan Saya", items: [item("/student", "Buku Tabungan")] },
+        ],
+      },
+    ];
+    expect(searchFeatures(savings, "buku").map(({ route, group }) => [route, group])).toEqual([
+      ["/family", "Tabungan Anak"],
+      ["/student", "Tabungan Saya"],
+    ]);
+    expect(searchFeatures(savings, "buku anak").map(({ route, group }) => [route, group])).toEqual([
+      ["/family", "Tabungan Anak"],
+    ]);
+    expect(searchFeatures(savings, "tabungan").map(({ route }) => route)).toEqual([
+      "/family",
+      "/student",
+    ]);
+  });
+
+  it("does not add group matching or text to an ordinary unique result", () => {
+    const savings = [
+      {
+        label: () => "Tabungan",
+        groups: [{ label: () => "Kas", items: [item("/class", "Setoran Kelas")] }],
+      },
+    ];
+    expect(searchFeatures(savings, "kas")).toEqual([]);
+    expect(searchFeatures(savings, "setoran")[0]?.group).toBeUndefined();
+  });
+
   it("names each page's system", () => {
     expect(searchFeatures(nav, "peserta")).toEqual([
       { route: "/c", label: "Peserta Didik", icon: HouseIcon, system: "Data Induk" },

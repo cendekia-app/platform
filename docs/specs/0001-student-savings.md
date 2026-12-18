@@ -995,7 +995,7 @@ refuses DELETE and any UPDATE except `pending` to `credited` (which sets `credit
 FR-014); the finance role has UPDATE on those three columns only. The existing
 `idempotency` table keeps money keys for good (conventions). Migrations: `savings_on_ledger` (with 0011's
 backfill: each existing account becomes `active` with `opened_on` = its `created_at` day) and `collection` for the
-other tables, numbered at merge after `0005_ledger` and `0006_savings_entry_batch_idx`. The dedicated console role has role-bound SELECT and INSERT policies on `regional_check` only. The finance console operation validates the target unit and supplies it explicitly.
+other tables, numbered at merge after `0006_savings_entry_batch_idx` and `0007_ledger`. The dedicated console role has role-bound SELECT and INSERT policies on `regional_check` only. The finance console operation validates the target unit and supplies it explicitly.
 
 Check currency. Use the latest recorded applicable decision for the unit with no fallback to an older eligible
 one after a refusal. Re-evaluate on each new savings write and for the requested activation date using the same
