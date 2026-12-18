@@ -6,39 +6,38 @@ import type {
 } from "../model/reports-repository";
 
 const demoReports: ReportsSnapshot = {
-  unitLabel: "SD Islam Cendekia",
   updatedTime: "13.40",
   todayLabel: "Senin, 9 November 2026",
   dailyClosed: false,
-  openingBalance: 2_450_000,
+  openingBalance: 2_150_000,
   openingHint: "Hasil tutup kas Jumat 6 Nov",
   dailyLines: [
     {
       key: "deposits",
       label: "Setoran masuk",
       hint: "Meja bendahara dan 2 serah terima kelas",
-      amount: 3_760_000,
+      amount: 2_865_000,
     },
     {
       key: "withdrawals",
       label: "Penarikan dibayar",
       hint: "1 penarikan",
-      amount: -850_000,
+      amount: -250_000,
     },
     {
       key: "bank",
       label: "Setor ke bank",
       hint: "BSI •••4471, 11.30",
-      amount: -1_500_000,
+      amount: -3_000_000,
     },
   ],
   gradeFlows: [
-    { grade: "Kelas 1", deposits: 2_180_000, spend: 340_000 },
-    { grade: "Kelas 2", deposits: 2_050_000, spend: 280_000 },
-    { grade: "Kelas 3", deposits: 1_940_000, spend: 310_000 },
-    { grade: "Kelas 4", deposits: 2_310_000, spend: 420_000 },
-    { grade: "Kelas 5", deposits: 2_465_000, spend: 510_000 },
-    { grade: "Kelas 6", deposits: 1_800_000, spend: 390_000 },
+    { grade: "Kelas 1", deposits: 1_620_000, spend: 1_240_000 },
+    { grade: "Kelas 2", deposits: 1_960_000, spend: 1_385_000 },
+    { grade: "Kelas 3", deposits: 2_140_000, spend: 2_410_000 },
+    { grade: "Kelas 4", deposits: 2_435_000, spend: 1_525_000 },
+    { grade: "Kelas 5", deposits: 2_150_000, spend: 1_410_000 },
+    { grade: "Kelas 6", deposits: 2_440_000, spend: 1_340_000 },
   ],
   items: [
     {
@@ -93,12 +92,12 @@ const demoReports: ReportsSnapshot = {
 const demoReconciliation: ReconciliationSnapshot = {
   asOf: "Jumat, 6 November 2026",
   lockedBy: "Sri Rahayu",
-  lockedAt: "14.55",
-  savings: 148_250_000,
-  payables: 18_400_000,
+  lockedAt: "14.52",
+  savings: 184_455_000,
+  payables: 6_270_000,
   suspense: 0,
-  safeCounted: 3_860_000,
-  bank: 162_790_000,
+  safeCounted: 2_150_000,
+  bank: 188_575_000,
   dormantAccounts: [
     {
       id: "dormant-1",
@@ -125,7 +124,7 @@ const demoReconciliation: ReconciliationSnapshot = {
 };
 
 const demoWeeklyReport: WeeklyReportSnapshot = {
-  period: "2–6 November 2026",
+  period: "2–8 November 2026",
   generatedAt: "Senin, 9 Nov 05.00",
   rows: [
     {

@@ -39,9 +39,10 @@ it("keeps WeeklyReportPage unavailable without a live API", async () => {
 
 it("renders ReportsPage in demo mode and switches periods", async () => {
   vi.stubEnv("VITE_API_MOCK", "true");
-  renderWithQuery(<ReportsPage canExport />);
+  renderWithQuery(<ReportsPage canExport showSummary unitLabel="SD Bina Bangsa" />);
 
   expect(await screen.findByText("Pratinjau kas harian")).toBeVisible();
+  expect(screen.getByText("SD Bina Bangsa")).toBeVisible();
   expect(screen.getByText("2–9 November")).toBeVisible();
 
   fireEvent.click(screen.getByRole("tab", { name: "Minggu ini" }));

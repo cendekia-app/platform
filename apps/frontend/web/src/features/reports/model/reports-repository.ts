@@ -32,7 +32,6 @@ export interface PeriodSummary {
 }
 
 export interface ReportsSnapshot {
-  readonly unitLabel: string;
   readonly updatedTime: string;
   readonly todayLabel: string;
   readonly dailyClosed: boolean;

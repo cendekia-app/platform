@@ -110,7 +110,6 @@ describe("reports model", () => {
 
   it("builds export tables for daily preview, reconciliation, and weekly report", () => {
     const snapshot: ReportsSnapshot = {
-      unitLabel: "SD Islam Cendekia",
       updatedTime: "13.40",
       todayLabel: "Senin, 9 November 2026",
       dailyClosed: false,

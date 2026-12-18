@@ -1,8 +1,7 @@
-import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { SplitMeter } from "@cendekia/ui/charts/split-meter";
 import { Badge } from "@cendekia/ui/components/badge";
-import { Card, CardHeader, CardTitle } from "@cendekia/ui/components/card";
+import { Card, CardHeader, CardFooter } from "@cendekia/ui/components/card";
 import { Progress } from "@cendekia/ui/components/progress";
 import { Segmented } from "@cendekia/ui/components/segmented";
 import { cn } from "@cendekia/ui/lib/utils";
@@ -15,6 +14,9 @@ import {
 } from "@heroicons/react/24/outline";
 import { useMemo, useState } from "react";
 
+import { KpiStrip } from "~/components/common/kpi-strip";
+import { ChipLegend } from "~/components/dashboard/chip-legend";
+import { Money } from "~/components/dashboard/money";
 import { ExportMenu } from "~/components/data-transfer/export-menu";
 import { Block, Page, PageHeader } from "~/components/page/page";
 
@@ -44,9 +46,15 @@ const CATALOG_ICONS: Record<ReportCatalogItem["id"], typeof BanknotesIcon> = {
 
 export interface ReportsPageProps {
   canExport?: boolean;
+  showSummary?: boolean;
+  unitLabel?: string;
 }
 
-export function ReportsPage({ canExport = false }: ReportsPageProps = {}) {
+export function ReportsPage({
+  unitLabel,
+  showSummary = false,
+  canExport = false,
+}: ReportsPageProps = {}) {
   const { query } = useReports();
   if (!query.data) {
     return (
@@ -58,10 +66,27 @@ export function ReportsPage({ canExport = false }: ReportsPageProps = {}) {
       />
     );
   }
-  return <ReportsView snapshot={query.data} canExport={canExport} />;
+  return (
+    <ReportsView
+      showSummary={showSummary}
+      unitLabel={unitLabel}
+      snapshot={query.data}
+      canExport={canExport}
+    />
+  );
 }
 
-function ReportsView({ snapshot, canExport }: { snapshot: ReportsSnapshot; canExport: boolean }) {
+function ReportsView({
+  showSummary,
+  snapshot,
+  canExport,
+  unitLabel,
+}: {
+  unitLabel?: string;
+  showSummary: boolean;
+  snapshot: ReportsSnapshot;
+  canExport: boolean;
+}) {
   const [period, setPeriod] = useState<ReportPeriod>("month");
   const summary = snapshot.summaries[period];
 
@@ -85,13 +110,18 @@ function ReportsView({ snapshot, canExport }: { snapshot: ReportsSnapshot; canEx
     <Page>
       <PageHeader
         title={m.nav_reports()}
-        meta={[snapshot.unitLabel, m.reports_updated({ time: snapshot.updatedTime })]}
+        meta={[
+          ...(unitLabel ? [unitLabel] : []),
+          m.reports_updated({ time: snapshot.updatedTime }),
+        ]}
         actions={periodSwitch}
       />
 
-      <Block>
-        <ReportsSummaryStrip summary={summary} />
-      </Block>
+      {showSummary && (
+        <Block>
+          <ReportsSummaryStrip summary={summary} />
+        </Block>
+      )}
 
       <Block className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-2">
@@ -122,37 +152,35 @@ function ReportsView({ snapshot, canExport }: { snapshot: ReportsSnapshot; canEx
 
 function ReportsSummaryStrip({ summary }: { summary: PeriodSummary }) {
   const pct = computeParticipationPercent(summary.activeStudents, summary.totalStudents);
-  return (
-    <div className="grid gap-3 @3xl:grid-cols-3">
-      <div className="flex flex-col gap-1 rounded-xl bg-card p-4 shadow-card">
-        <span className="text-xs text-muted-foreground">{m.reports_kpi_deposits()}</span>
-        <span className="text-xl font-semibold tracking-tight tabular">
-          {formatRupiah(summary.deposits)}
-        </span>
-        <span className="text-xs text-muted-foreground">{summary.depositsFoot}</span>
-      </div>
-      <div className="flex flex-col gap-1 rounded-xl bg-card p-4 shadow-card">
-        <span className="text-xs text-muted-foreground">{m.reports_kpi_withdrawals()}</span>
-        <span className="text-xl font-semibold tracking-tight tabular">
-          {formatRupiah(summary.withdrawals)}
-        </span>
-        <span className="text-xs text-muted-foreground">{summary.withdrawalsFoot}</span>
-      </div>
-      <div className="flex flex-col gap-1.5 rounded-xl bg-card p-4 shadow-card">
-        <span className="text-xs text-muted-foreground">{m.reports_kpi_active()}</span>
-        <span className="text-xl font-semibold tracking-tight tabular">
+  const items = [
+    {
+      label: m.reports_kpi_deposits(),
+      value: <Money value={summary.deposits} size="lg" />,
+      foot: <span className="text-xs text-muted-foreground">{summary.depositsFoot}</span>,
+    },
+    {
+      label: m.reports_kpi_withdrawals(),
+      value: <Money value={summary.withdrawals} size="lg" />,
+      foot: <span className="text-xs text-muted-foreground">{summary.withdrawalsFoot}</span>,
+    },
+    {
+      label: m.reports_kpi_active(),
+      value: (
+        <span className="text-2xl font-semibold tabular">
           {summary.activeStudents}
           <span className="text-sm text-faint-foreground">/{summary.totalStudents}</span>
         </span>
-        <Progress value={pct} aria-label={m.reports_kpi_active()} />
-        <span className="text-xs text-muted-foreground">
+      ),
+      foot: (
+        <div className="flex flex-col gap-2 text-xs text-muted-foreground">
+          <Progress value={pct} aria-label={m.reports_kpi_active()} />
           {m.reports_kpi_participation({ pct })}
-        </span>
-      </div>
-    </div>
-  );
+        </div>
+      ),
+    },
+  ];
+  return <KpiStrip items={items} />;
 }
-
 function ReportCatalogCard({
   item,
   snapshot,
@@ -167,8 +195,8 @@ function ReportCatalogCard({
     <Card className="flex flex-col">
       <div className="flex flex-1 flex-col gap-3 p-4">
         <div className="flex items-start justify-between gap-2">
-          <span className="grid size-9 place-items-center rounded-lg bg-card text-foreground shadow-raised">
-            <Icon className="size-4.5" aria-hidden />
+          <span className="grid size-10 place-items-center rounded-lg bg-card text-foreground shadow-raised">
+            <Icon className="size-5" aria-hidden />
           </span>
           <Badge>{item.period}</Badge>
         </div>
@@ -181,14 +209,14 @@ function ReportCatalogCard({
         </p>
       </div>
       {canExport && (
-        <div className="border-t px-4 py-3">
+        <CardFooter actions className="mt-auto">
           <ExportMenu
             subject={item.title.toLowerCase()}
             label={m.reports_download_action()}
             kind="data"
             table={() => buildDailyPreviewExportTable(snapshot)}
           />
-        </div>
+        </CardFooter>
       )}
     </Card>
   );
@@ -198,25 +226,25 @@ function DailyCashPreviewCard({ snapshot }: { snapshot: ReportsSnapshot }) {
   const expected = computeDailyExpected(snapshot.openingBalance, snapshot.dailyLines);
   return (
     <Card className="@5xl:col-span-8">
-      <CardHeader>
-        <div className="min-w-0 flex-1">
-          <CardTitle>
-            <h2 className="flex items-center gap-2 text-base font-medium">
-              <BanknotesIcon className="size-5 shrink-0" aria-hidden />
-              {m.reports_daily_preview_title()}
-            </h2>
-          </CardTitle>
-          <p className="text-xs text-muted-foreground">{snapshot.todayLabel}</p>
-        </div>
-        {!snapshot.dailyClosed && <Badge tone="warning">{m.reports_daily_not_closed()}</Badge>}
-      </CardHeader>
+      <CardHeader
+        {...{
+          icon: <BanknotesIcon />,
+          actions: !snapshot.dailyClosed && (
+            <Badge tone="warning">{m.reports_daily_not_closed()}</Badge>
+          ),
+        }}
+        title={m.reports_daily_preview_title()}
+        description={[snapshot.todayLabel]}
+      />
       <dl className="flex flex-col p-2 text-sm">
         <div className="flex flex-wrap items-center gap-3 rounded-md px-2.5 py-2.5 hover:bg-subtle">
           <div className="min-w-0 flex-1">
             <dt className="font-medium">{m.reports_daily_opening()}</dt>
             <dd className="text-xs text-muted-foreground">{snapshot.openingHint}</dd>
           </div>
-          <span className="tabular">{formatRupiah(snapshot.openingBalance)}</span>
+          <span className="tabular">
+            <Money value={snapshot.openingBalance} />
+          </span>
         </div>
         {snapshot.dailyLines.map((line) => (
           <div
@@ -237,7 +265,9 @@ function DailyCashPreviewCard({ snapshot }: { snapshot: ReportsSnapshot }) {
             <dt className="font-medium">{m.reports_daily_expected()}</dt>
             <dd className="text-xs text-muted-foreground">{m.reports_daily_expected_hint()}</dd>
           </div>
-          <span className="text-base font-semibold tabular">{formatRupiah(expected)}</span>
+          <span className="text-base font-semibold tabular">
+            <Money value={expected} />
+          </span>
         </div>
       </dl>
     </Card>
@@ -249,36 +279,27 @@ function GradeFlowCard({ grades }: { grades: readonly GradeCashFlow[] }) {
   const netTotal = computeNetGradeFlow(grades);
   return (
     <Card className="@5xl:col-span-4">
-      <CardHeader>
-        <CardTitle>
-          <h2 className="flex items-center gap-2 text-base font-medium">
-            <UsersIcon className="size-5 shrink-0" aria-hidden />
-            {m.reports_grade_title()}
-          </h2>
-        </CardTitle>
-      </CardHeader>
+      <CardHeader {...{ icon: <UsersIcon /> }} title={m.reports_grade_title()} />
       <div className="flex flex-col gap-3.5 p-4">
         {grades.map((g) => (
           <div key={g.grade} className="flex items-center gap-3 text-sm">
             <span className="w-16 shrink-0 text-muted-foreground">{g.grade}</span>
             <div className="flex flex-1 flex-col gap-1">
-              <SplitMeter max={max} parts={[{ value: g.deposits, className: "bg-primary" }]} />
+              <SplitMeter max={max} parts={[{ value: g.deposits, className: "bg-chart-2" }]} />
               <SplitMeter max={max} parts={[{ value: g.spend, className: "bg-chart-3" }]} />
             </div>
-            <span className="w-24 shrink-0 text-right font-medium tabular">
-              {formatRupiah(g.deposits - g.spend)}
+            <span className="min-w-24 shrink-0 text-right font-medium tabular">
+              <Money value={g.deposits - g.spend} />
             </span>
           </div>
         ))}
         <div className="flex flex-wrap items-center gap-4 border-t pt-3 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1.5">
-            <span className="size-2 rounded-full bg-primary" aria-hidden />
-            {m.reports_grade_deposits()}
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="size-2 rounded-full bg-chart-3" aria-hidden />
-            {m.reports_grade_spend()}
-          </span>
+          <ChipLegend
+            items={[
+              { tone: "blue", label: m.reports_grade_deposits() },
+              { tone: "teal", label: m.reports_grade_spend() },
+            ]}
+          />
           <span className="ml-auto font-medium text-foreground tabular">
             {formatSignedRupiah(netTotal)}
           </span>

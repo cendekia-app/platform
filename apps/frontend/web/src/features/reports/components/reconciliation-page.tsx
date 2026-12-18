@@ -1,12 +1,14 @@
 import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
-import { Card, CardHeader, CardTitle } from "@cendekia/ui/components/card";
+import { Avatar } from "@cendekia/ui/components/avatar";
+import { Card, CardHeader } from "@cendekia/ui/components/card";
 import { Cell, Table } from "@cendekia/ui/components/table";
 import { cn } from "@cendekia/ui/lib/utils";
 import { MoonIcon, ScaleIcon } from "@heroicons/react/24/outline";
 import { CheckCircleIcon, ExclamationTriangleIcon } from "@heroicons/react/24/solid";
 import { useMemo } from "react";
 
+import { Money } from "~/components/dashboard/money";
 import { ExportMenu } from "~/components/data-transfer/export-menu";
 import { Block, Page, PageHeader } from "~/components/page/page";
 
@@ -96,7 +98,7 @@ function ReconciliationView({
         </output>
       </Block>
 
-      <Block className="grid gap-3 @4xl:grid-cols-2">
+      <Block className="grid gap-3 @3xl:grid-cols-2">
         <BalanceSideCard
           title={m.reconciliation_owed_title()}
           rows={[
@@ -134,25 +136,22 @@ function BalanceSideCard({
 }) {
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>
-          <h2 className="flex items-center gap-2 text-base font-medium">
-            <ScaleIcon className="size-5 shrink-0" aria-hidden />
-            {title}
-          </h2>
-        </CardTitle>
-      </CardHeader>
+      <CardHeader {...{ icon: <ScaleIcon /> }} title={title} />
       <div className="px-5 pt-2 pb-5">
         <dl className="flex flex-col text-sm">
           {rows.map(([label, amount]) => (
             <div key={label} className="flex flex-wrap justify-between gap-4 border-b py-2.5">
               <dt className="text-muted-foreground">{label}</dt>
-              <dd className="font-medium tabular">{formatRupiah(amount)}</dd>
+              <dd className="font-medium tabular">
+                <Money value={amount} />
+              </dd>
             </div>
           ))}
           <div className="flex flex-wrap items-baseline justify-between gap-4 pt-3">
             <dt className="font-semibold">{total[0]}</dt>
-            <dd className="text-lg font-semibold tabular">{formatRupiah(total[1])}</dd>
+            <dd className="text-lg font-semibold tabular">
+              <Money value={total[1]} size="lg" />
+            </dd>
           </div>
         </dl>
       </div>
@@ -163,18 +162,12 @@ function BalanceSideCard({
 function DormantAccountsCard({ accounts }: { accounts: readonly DormantAccountRow[] }) {
   return (
     <Card>
-      <CardHeader>
-        <div className="min-w-0 flex-1">
-          <CardTitle>
-            <h2 className="flex items-center gap-2 text-base font-medium">
-              <MoonIcon className="size-5 shrink-0" aria-hidden />
-              {m.reconciliation_dormant_title()}
-            </h2>
-          </CardTitle>
-          <p className="text-xs text-muted-foreground">{m.reconciliation_dormant_desc()}</p>
-        </div>
-      </CardHeader>
-      <div className="hidden @3xl:block">
+      <CardHeader
+        {...{ icon: <MoonIcon /> }}
+        title={m.reconciliation_dormant_title()}
+        description={m.reconciliation_dormant_desc()}
+      />
+      <div className="min-w-0">
         <Table
           caption={m.reconciliation_dormant_title()}
           columns={[
@@ -186,28 +179,21 @@ function DormantAccountsCard({ accounts }: { accounts: readonly DormantAccountRo
         >
           {accounts.map((row) => (
             <tr key={row.id}>
-              <Cell strong>{row.studentName}</Cell>
+              <Cell strong>
+                <span className="inline-flex items-center gap-2">
+                  <Avatar name={row.studentName} size="xs" aria-hidden />
+                  {row.studentName}
+                </span>
+              </Cell>
               <Cell muted>{row.classCode}</Cell>
               <Cell muted>{row.lastActivity}</Cell>
-              <Cell align="right">{formatRupiah(row.balance)}</Cell>
+              <Cell align="right">
+                <Money value={row.balance} />
+              </Cell>
             </tr>
           ))}
         </Table>
       </div>
-      <ul className="divide-y divide-border px-5 pb-2 text-sm wrap-anywhere @3xl:hidden">
-        {accounts.map((row) => (
-          <li key={row.id} className="flex flex-col gap-1 py-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-medium">{row.studentName}</span>
-              <span className="font-medium tabular">{formatRupiah(row.balance)}</span>
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-              <span>{row.classCode}</span>
-              <span>{row.lastActivity}</span>
-            </div>
-          </li>
-        ))}
-      </ul>
     </Card>
   );
 }

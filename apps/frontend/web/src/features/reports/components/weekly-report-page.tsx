@@ -1,11 +1,12 @@
-import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
+import { Avatar } from "@cendekia/ui/components/avatar";
 import { Badge } from "@cendekia/ui/components/badge";
-import { Card, CardHeader, CardTitle } from "@cendekia/ui/components/card";
+import { Card, CardHeader } from "@cendekia/ui/components/card";
 import { Cell, Table } from "@cendekia/ui/components/table";
 import { ClipboardDocumentListIcon } from "@heroicons/react/24/outline";
 import { useMemo } from "react";
 
+import { Money } from "~/components/dashboard/money";
 import { ExportMenu } from "~/components/data-transfer/export-menu";
 import { Block, Page, PageHeader } from "~/components/page/page";
 
@@ -18,6 +19,9 @@ import {
 import type { WeeklyReportSnapshot, WeeklyStaffRow } from "../model/reports-repository";
 import { ReportsState } from "./reports-state";
 
+function weeklyTitle() {
+  return m.weekly_report_subject().replace(/^./u, (letter) => letter.toLocaleUpperCase());
+}
 export interface WeeklyReportPageProps {
   canExport?: boolean;
 }
@@ -27,7 +31,7 @@ export function WeeklyReportPage({ canExport = false }: WeeklyReportPageProps = 
   if (!query.data) {
     return (
       <ReportsState
-        title={m.nav_weekly_report()}
+        title={weeklyTitle()}
         unavailableTitle={m.weekly_report_unavailable()}
         unavailableDescription={m.weekly_report_unavailable_hint()}
         query={query}
@@ -61,22 +65,18 @@ function WeeklyReportView({
   return (
     <Page>
       <PageHeader
-        title={m.nav_weekly_report()}
+        title={weeklyTitle()}
         meta={[snapshot.period, m.weekly_report_generated({ time: snapshot.generatedAt })]}
         actions={exportAction}
       />
       <Block>
         <Card>
-          <CardHeader>
-            <CardTitle>
-              <h2 className="flex items-center gap-2 text-base font-medium">
-                <ClipboardDocumentListIcon className="size-5 shrink-0" aria-hidden />
-                {m.weekly_report_notes_title()}
-              </h2>
-            </CardTitle>
-          </CardHeader>
+          <CardHeader
+            {...{ icon: <ClipboardDocumentListIcon /> }}
+            title={m.weekly_report_notes_title()}
+          />
           <WeeklyStaffTable rows={rows} />
-          <WeeklyStaffMobileList rows={rows} />
+
           <dl className="grid gap-3 border-t px-5 py-4 text-sm text-muted-foreground sm:grid-cols-2">
             <div>
               <dt className="font-medium text-foreground">{m.weekly_report_col_reversals()}</dt>
@@ -103,7 +103,7 @@ function WeeklyReportView({
 
 function WeeklyStaffTable({ rows }: { rows: readonly WeeklyStaffRow[] }) {
   return (
-    <div className="hidden @3xl:block">
+    <div className="min-w-0">
       <Table
         caption={m.weekly_report_notes_title()}
         columns={[
@@ -120,6 +120,7 @@ function WeeklyStaffTable({ rows }: { rows: readonly WeeklyStaffRow[] }) {
             <tr key={r.id}>
               <Cell>
                 <div className="flex flex-wrap items-center gap-2 font-medium">
+                  <Avatar name={r.staffName} size="xs" aria-hidden />
                   {r.staffName}
                   {signals > 0 && (
                     <Badge tone="warning">
@@ -134,7 +135,7 @@ function WeeklyStaffTable({ rows }: { rows: readonly WeeklyStaffRow[] }) {
                   <span className="inline-flex flex-col items-end">
                     <span>{r.reversals}</span>
                     <span className="text-xs text-muted-foreground">
-                      {formatRupiah(r.reversalAmount)}
+                      <Money value={r.reversalAmount} />
                     </span>
                   </span>
                 ) : (
@@ -149,40 +150,5 @@ function WeeklyStaffTable({ rows }: { rows: readonly WeeklyStaffRow[] }) {
         })}
       </Table>
     </div>
-  );
-}
-
-function WeeklyStaffMobileList({ rows }: { rows: readonly WeeklyStaffRow[] }) {
-  return (
-    <ul className="divide-y divide-border px-5 pb-2 text-sm wrap-anywhere @3xl:hidden">
-      {rows.map((r) => {
-        const signals = countStaffSignals(r);
-        return (
-          <li key={r.id} className="flex flex-col gap-2 py-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <div className="font-medium">{r.staffName}</div>
-                <div className="text-xs text-muted-foreground">{r.role}</div>
-              </div>
-              {signals > 0 && (
-                <Badge tone="warning">{m.weekly_report_signals_badge({ count: signals })}</Badge>
-              )}
-            </div>
-            <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
-              <dt className="text-muted-foreground">{m.weekly_report_col_reversals()}</dt>
-              <dd className="text-right tabular">
-                {r.reversals > 0 ? `${r.reversals} (${formatRupiah(r.reversalAmount)})` : "0"}
-              </dd>
-              <dt className="text-muted-foreground">{m.weekly_report_col_corrections()}</dt>
-              <dd className="text-right tabular">{r.corrections}</dd>
-              <dt className="text-muted-foreground">{m.weekly_report_col_mismatches()}</dt>
-              <dd className="text-right tabular">{r.mismatches}</dd>
-              <dt className="text-muted-foreground">{m.weekly_report_col_late()}</dt>
-              <dd className="text-right tabular">{r.lateHandovers}</dd>
-            </dl>
-          </li>
-        );
-      })}
-    </ul>
   );
 }
