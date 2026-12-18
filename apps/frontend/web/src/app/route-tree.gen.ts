@@ -14,6 +14,9 @@ import { Route as SplatRouteImport } from "./routes/$";
 import { Route as ApprovalsRouteImport } from "./routes/approvals";
 import { Route as TasksRouteImport } from "./routes/tasks";
 import { Route as BookkeepingLedgerRouteImport } from "./routes/bookkeeping/ledger";
+import { Route as ClassSavingsBalancesRouteImport } from "./routes/class-savings/balances";
+import { Route as ClassSavingsHistoryRouteImport } from "./routes/class-savings/history";
+import { Route as ClassSavingsRecapRouteImport } from "./routes/class-savings/recap";
 import { Route as ConfigurationNumberingRouteImport } from "./routes/configuration/numbering";
 import { Route as ConfigurationPoliciesRouteImport } from "./routes/configuration/policies";
 import { Route as FinanceSavingsRouteImport } from "./routes/finance/savings";
@@ -50,6 +53,21 @@ const TasksRoute = TasksRouteImport.update({
 const BookkeepingLedgerRoute = BookkeepingLedgerRouteImport.update({
   id: "/bookkeeping/ledger",
   path: "/bookkeeping/ledger",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const ClassSavingsBalancesRoute = ClassSavingsBalancesRouteImport.update({
+  id: "/class-savings/balances",
+  path: "/class-savings/balances",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const ClassSavingsHistoryRoute = ClassSavingsHistoryRouteImport.update({
+  id: "/class-savings/history",
+  path: "/class-savings/history",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const ClassSavingsRecapRoute = ClassSavingsRecapRouteImport.update({
+  id: "/class-savings/recap",
+  path: "/class-savings/recap",
   getParentRoute: () => rootRouteImport,
 } as any);
 const ConfigurationNumberingRoute = ConfigurationNumberingRouteImport.update({
@@ -119,6 +137,9 @@ export interface FileRoutesByFullPath {
   "/approvals": typeof ApprovalsRoute;
   "/tasks": typeof TasksRoute;
   "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
+  "/class-savings/balances": typeof ClassSavingsBalancesRoute;
+  "/class-savings/history": typeof ClassSavingsHistoryRoute;
+  "/class-savings/recap": typeof ClassSavingsRecapRoute;
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
@@ -138,6 +159,9 @@ export interface FileRoutesByTo {
   "/approvals": typeof ApprovalsRoute;
   "/tasks": typeof TasksRoute;
   "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
+  "/class-savings/balances": typeof ClassSavingsBalancesRoute;
+  "/class-savings/history": typeof ClassSavingsHistoryRoute;
+  "/class-savings/recap": typeof ClassSavingsRecapRoute;
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
@@ -158,6 +182,9 @@ export interface FileRoutesById {
   "/approvals": typeof ApprovalsRoute;
   "/tasks": typeof TasksRoute;
   "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
+  "/class-savings/balances": typeof ClassSavingsBalancesRoute;
+  "/class-savings/history": typeof ClassSavingsHistoryRoute;
+  "/class-savings/recap": typeof ClassSavingsRecapRoute;
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
@@ -179,6 +206,9 @@ export interface FileRouteTypes {
     | "/approvals"
     | "/tasks"
     | "/bookkeeping/ledger"
+    | "/class-savings/balances"
+    | "/class-savings/history"
+    | "/class-savings/recap"
     | "/configuration/numbering"
     | "/configuration/policies"
     | "/finance/savings"
@@ -198,6 +228,9 @@ export interface FileRouteTypes {
     | "/approvals"
     | "/tasks"
     | "/bookkeeping/ledger"
+    | "/class-savings/balances"
+    | "/class-savings/history"
+    | "/class-savings/recap"
     | "/configuration/numbering"
     | "/configuration/policies"
     | "/finance/savings"
@@ -217,6 +250,9 @@ export interface FileRouteTypes {
     | "/approvals"
     | "/tasks"
     | "/bookkeeping/ledger"
+    | "/class-savings/balances"
+    | "/class-savings/history"
+    | "/class-savings/recap"
     | "/configuration/numbering"
     | "/configuration/policies"
     | "/finance/savings"
@@ -237,6 +273,9 @@ export interface RootRouteChildren {
   ApprovalsRoute: typeof ApprovalsRoute;
   TasksRoute: typeof TasksRoute;
   BookkeepingLedgerRoute: typeof BookkeepingLedgerRoute;
+  ClassSavingsBalancesRoute: typeof ClassSavingsBalancesRoute;
+  ClassSavingsHistoryRoute: typeof ClassSavingsHistoryRoute;
+  ClassSavingsRecapRoute: typeof ClassSavingsRecapRoute;
   ConfigurationNumberingRoute: typeof ConfigurationNumberingRoute;
   ConfigurationPoliciesRoute: typeof ConfigurationPoliciesRoute;
   FinanceSavingsRoute: typeof FinanceSavingsRoute;
@@ -286,6 +325,27 @@ declare module "@tanstack/react-router" {
       path: "/bookkeeping/ledger";
       fullPath: "/bookkeeping/ledger";
       preLoaderRoute: typeof BookkeepingLedgerRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/class-savings/balances": {
+      id: "/class-savings/balances";
+      path: "/class-savings/balances";
+      fullPath: "/class-savings/balances";
+      preLoaderRoute: typeof ClassSavingsBalancesRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/class-savings/history": {
+      id: "/class-savings/history";
+      path: "/class-savings/history";
+      fullPath: "/class-savings/history";
+      preLoaderRoute: typeof ClassSavingsHistoryRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/class-savings/recap": {
+      id: "/class-savings/recap";
+      path: "/class-savings/recap";
+      fullPath: "/class-savings/recap";
+      preLoaderRoute: typeof ClassSavingsRecapRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/configuration/numbering": {
@@ -381,6 +441,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApprovalsRoute: ApprovalsRoute,
   TasksRoute: TasksRoute,
   BookkeepingLedgerRoute: BookkeepingLedgerRoute,
+  ClassSavingsBalancesRoute: ClassSavingsBalancesRoute,
+  ClassSavingsHistoryRoute: ClassSavingsHistoryRoute,
+  ClassSavingsRecapRoute: ClassSavingsRecapRoute,
   ConfigurationNumberingRoute: ConfigurationNumberingRoute,
   ConfigurationPoliciesRoute: ConfigurationPoliciesRoute,
   FinanceSavingsRoute: FinanceSavingsRoute,

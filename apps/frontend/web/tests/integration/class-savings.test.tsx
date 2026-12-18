@@ -40,9 +40,10 @@ describe("class savings", () => {
   it("shows the pending envelope and all six days including the resolved difference", async () => {
     const { repositories, sd, data } = fixture();
     renderApp("/class-savings/history?unit=" + sd.id, repositories);
-    const table = await screen.findByRole("table", {}, { timeout: 5000 });
-    expect(within(table).getAllByRole("row")).toHaveLength(7);
-    expect(within(table).getByText(m.cs_pending())).toBeInTheDocument();
+    const heading = await screen.findByRole("heading", { name: m.cs_all() }, { timeout: 5000 });
+    const listCard = heading.closest("section")!;
+    expect(within(listCard).getAllByRole("listitem")).toHaveLength(6);
+    expect(within(listCard).getByText(m.cs_pending())).toBeInTheDocument();
     expect(screen.getByText(m.cs_resolved({ amount: formatRupiah(5000) }))).toBeInTheDocument();
     expect(historyTable(data).rows[0]?.at(-1)).toBe(
       data.students.reduce((sum, s) => sum + s.amount, 0),

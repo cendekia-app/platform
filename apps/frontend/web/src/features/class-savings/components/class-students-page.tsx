@@ -1,10 +1,10 @@
 import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { MiniBars } from "@cendekia/ui/charts/mini-bars";
+import { Avatar } from "@cendekia/ui/components/avatar";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
-import { Segmented } from "@cendekia/ui/components/segmented";
 import { Facts } from "@cendekia/ui/components/tag";
 import { Toolbar } from "@cendekia/ui/components/toolbar";
 import { cn } from "@cendekia/ui/lib/utils";
@@ -14,7 +14,6 @@ import { useMemo, useState } from "react";
 import { Block, Page, PageHeader, updatedAt } from "~/components/page/page";
 
 import type { ClassPageProps } from "../model/class-savings-repository";
-import { portraitStyle } from "./avatar-art";
 
 type Sort = "name" | "balance" | "quiet";
 
@@ -41,22 +40,21 @@ export function ClassStudentsPage({ data, canExport }: ClassPageProps) {
       ),
     [canExport],
   );
-  const filters = useMemo(
-    () => (
-      <Segmented
-        className="h-9"
-        label={m.cs_sort()}
-        value={sort}
-        onChange={setSort}
-        options={[
-          { value: "name", label: m.cs_roll() },
-          { value: "balance", label: m.cs_largest() },
-          { value: "quiet", label: m.cs_quiet() },
-        ]}
-      />
-    ),
+
+  const status = useMemo(
+    () => ({
+      label: m.cs_sort(),
+      value: sort,
+      onChange: setSort,
+      options: [
+        { value: "name" as const, label: m.cs_roll() },
+        { value: "balance" as const, label: m.cs_largest() },
+        { value: "quiet" as const, label: m.cs_quiet() },
+      ],
+    }),
     [sort],
   );
+
   return (
     <Page>
       <PageHeader
@@ -66,18 +64,8 @@ export function ClassStudentsPage({ data, canExport }: ClassPageProps) {
       />
 
       <Block>
-        <Card className="flex min-w-0 flex-col overflow-hidden">
-          <div className="flex flex-col gap-2 px-4 pt-4 pb-3 @3xl:flex-row @3xl:flex-wrap @3xl:items-center">
-            <div className="order-2 -m-1 scrollbar-none max-w-full min-w-0 overflow-x-auto p-1 @3xl:order-none @3xl:shrink-0">
-              {filters}
-            </div>
-            <Toolbar
-              className="order-1 @3xl:order-none @3xl:ml-auto @3xl:w-64"
-              search={q}
-              onSearch={setQ}
-              placeholder={m.cs_search()}
-            />
-          </div>
+        <Card>
+          <Toolbar inset search={q} onSearch={setQ} placeholder={m.cs_search()} status={status} />
           <div className="overflow-x-auto px-2 pb-2">
             <table className="w-full min-w-2xl border-separate border-spacing-0 text-sm">
               <thead>
@@ -142,11 +130,7 @@ export function ClassStudentsPage({ data, canExport }: ClassPageProps) {
 function StudentIdentity({ name, nis }: { name: string; nis: string }) {
   return (
     <div className="flex items-center gap-2.5">
-      <span
-        aria-hidden
-        className="inline-block size-8 shrink-0 rounded-full bg-primary-soft ring-hairline"
-        style={portraitStyle(name)}
-      />
+      <Avatar aria-hidden="true" name={name} size="md" />
       <div className="min-w-0">
         <div className="truncate font-medium">{name}</div>
         <div className="text-xs text-muted-foreground tabular">
