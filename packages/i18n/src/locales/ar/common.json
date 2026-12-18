@@ -248,5 +248,11 @@
   "tasks_cancel": "إلغاء",
   "tasks_created": "تم إنشاء المهمة",
   "tasks_created_notified": "تم إشعار الأشخاص المسندة إليهم.",
-  "tasks_created_unassigned": "لم تُسند إلى أحد بعد."
+  "tasks_created_unassigned": "لم تُسند إلى أحد بعد.",
+  "appearance_card_title": "مظهر التطبيق",
+  "appearance_theme": "المظهر",
+  "appearance_light": "فاتح",
+  "appearance_dark": "داكن",
+  "appearance_device_only": "يسري على هذا الجهاز فقط",
+  "appearance_language": "اللغة"
 }

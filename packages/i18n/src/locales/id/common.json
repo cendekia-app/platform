@@ -396,5 +396,11 @@
   "tasks_cancel": "Batal",
   "tasks_created": "Tugas dibuat",
   "tasks_created_notified": "Orang yang ditugaskan mendapat notifikasi.",
-  "tasks_created_unassigned": "Belum ada yang ditugaskan."
+  "tasks_created_unassigned": "Belum ada yang ditugaskan.",
+  "appearance_card_title": "Tampilan aplikasi",
+  "appearance_theme": "Tema",
+  "appearance_light": "Terang",
+  "appearance_dark": "Gelap",
+  "appearance_device_only": "Berlaku di perangkat ini saja",
+  "appearance_language": "Bahasa"
 }
