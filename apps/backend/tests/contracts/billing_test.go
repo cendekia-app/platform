@@ -1,6 +1,7 @@
 package contracts
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/billing"
 )
 
@@ -19,13 +21,21 @@ import (
 func billingRouter(t *testing.T, grant func(huma.Context, string) bool) http.Handler {
 	t.Helper()
 	var routes app.RoutesIn
-	a := fx.New(fx.NopLogger, billing.Module, fx.Populate(&routes))
+	a := fx.New(
+		fx.NopLogger,
+		fx.Supply(config.Config{DatabaseURL: "postgres://unused:unused@127.0.0.1:1/unused", DBMaxConns: 1}),
+		fx.Provide(func() value.Clock { return value.SystemClock{} }, func() context.Context { return t.Context() }),
+		billing.Module,
+		fx.Populate(&routes),
+	)
 	if err := a.Err(); err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = a.Stop(context.Background()) })
 	for i, r := range routes.All {
 		if r.Contracts != nil && grant != nil {
-			routes.All[i].Contracts = func(c app.Contracts) { c.Allow = grant; r.Contracts(c) }
+			orig := r.Contracts
+			routes.All[i].Contracts = func(c app.Contracts) { c.Allow = grant; orig(c) }
 		}
 	}
 	h, err := app.NewHandler(app.HandlerIn{Log: slog.New(slog.DiscardHandler), Routes: routes.All, Resolver: memberships{}, Config: config.Config{ReqTimeout: 5 * time.Second}})
@@ -42,12 +52,6 @@ func billingProblem(w *httptest.ResponseRecorder, status int) (app.ProblemDetail
 	return p, ok && p.Type != "" && p.Title != ""
 }
 
-// billingStub reports whether w is the contract stub's 501 problem.
-func billingStub(w *httptest.ResponseRecorder) bool {
-	p, ok := billingProblem(w, http.StatusNotImplemented)
-	return ok && p.Type == "https://cendekia.app/problems/not-implemented" && p.Title == "Fitur ini belum tersedia"
-}
-
 func TestBillingContracts(t *testing.T) {
 	const (
 		transfer = `{"receivedAmount":100000,"bankReference":"TRF 2027/01/15-001","receivedOn":"2027-01-15"}`
@@ -56,7 +60,9 @@ func TestBillingContracts(t *testing.T) {
 		reason = `{"reason":"Transfer tidak ditemukan di rekening"}`
 	)
 	closed := billingRouter(t, nil)
-	for _, tc := range []struct{ subject, method, path, permission, body string }{
+	for _, tc := range []struct {
+		subject, method, path, permission, body string
+	}{
 		{"operator", "GET", "billing/plans/lookup?code=tahunan_2027", "billing.plan.read", ""},
 		{"operator", "GET", "billing/plans/" + unit, "billing.plan.read", ""},
 		{"operator", "GET", "billing/credits/balance", "billing.credit.read", ""},
@@ -88,10 +94,6 @@ func TestBillingContracts(t *testing.T) {
 			}
 			if w := call(t, closed, tc.subject, tc.method, tc.path, tc.body, u, ""); !billingForbidden(w) {
 				t.Fatalf("no authorizer: %d %s", w.Code, w.Body)
-			}
-			h := billingRouter(t, func(ctx huma.Context, p string) bool { return p == tc.permission && allow(ctx, p) })
-			if w := call(t, h, tc.subject, tc.method, tc.path, tc.body, u, ""); !billingStub(w) {
-				t.Fatalf("expected 501 problem, got %d %s", w.Code, w.Body)
 			}
 		})
 	}

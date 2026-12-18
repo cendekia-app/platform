@@ -11,7 +11,14 @@
 import { Route as rootRouteImport } from "./routes/__root";
 import { Route as IndexRouteImport } from "./routes/index";
 import { Route as SplatRouteImport } from "./routes/$";
+import { Route as ApprovalsRouteImport } from "./routes/approvals";
 import { Route as FinanceSavingsRouteImport } from "./routes/finance/savings";
+import { Route as InstitutionUnitsRouteImport } from "./routes/institution/units";
+import { Route as MyAccountNotificationsRouteImport } from "./routes/my-account/notifications";
+import { Route as MyAccountProfileRouteImport } from "./routes/my-account/profile";
+import { Route as MyAccountSecurityRouteImport } from "./routes/my-account/security";
+import { Route as SavingsHandoversRouteImport } from "./routes/savings/handovers";
+import { Route as SavingsWithdrawalsRouteImport } from "./routes/savings/withdrawals";
 
 const IndexRoute = IndexRouteImport.update({
   id: "/",
@@ -23,40 +30,134 @@ const SplatRoute = SplatRouteImport.update({
   path: "/$",
   getParentRoute: () => rootRouteImport,
 } as any);
+const ApprovalsRoute = ApprovalsRouteImport.update({
+  id: "/approvals",
+  path: "/approvals",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const FinanceSavingsRoute = FinanceSavingsRouteImport.update({
   id: "/finance/savings",
   path: "/finance/savings",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const InstitutionUnitsRoute = InstitutionUnitsRouteImport.update({
+  id: "/institution/units",
+  path: "/institution/units",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const MyAccountNotificationsRoute = MyAccountNotificationsRouteImport.update({
+  id: "/my-account/notifications",
+  path: "/my-account/notifications",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const MyAccountProfileRoute = MyAccountProfileRouteImport.update({
+  id: "/my-account/profile",
+  path: "/my-account/profile",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const MyAccountSecurityRoute = MyAccountSecurityRouteImport.update({
+  id: "/my-account/security",
+  path: "/my-account/security",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const SavingsHandoversRoute = SavingsHandoversRouteImport.update({
+  id: "/savings/handovers",
+  path: "/savings/handovers",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const SavingsWithdrawalsRoute = SavingsWithdrawalsRouteImport.update({
+  id: "/savings/withdrawals",
+  path: "/savings/withdrawals",
   getParentRoute: () => rootRouteImport,
 } as any);
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
   "/$": typeof SplatRoute;
+  "/approvals": typeof ApprovalsRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
+  "/institution/units": typeof InstitutionUnitsRoute;
+  "/my-account/notifications": typeof MyAccountNotificationsRoute;
+  "/my-account/profile": typeof MyAccountProfileRoute;
+  "/my-account/security": typeof MyAccountSecurityRoute;
+  "/savings/handovers": typeof SavingsHandoversRoute;
+  "/savings/withdrawals": typeof SavingsWithdrawalsRoute;
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
   "/$": typeof SplatRoute;
+  "/approvals": typeof ApprovalsRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
+  "/institution/units": typeof InstitutionUnitsRoute;
+  "/my-account/notifications": typeof MyAccountNotificationsRoute;
+  "/my-account/profile": typeof MyAccountProfileRoute;
+  "/my-account/security": typeof MyAccountSecurityRoute;
+  "/savings/handovers": typeof SavingsHandoversRoute;
+  "/savings/withdrawals": typeof SavingsWithdrawalsRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
   "/": typeof IndexRoute;
   "/$": typeof SplatRoute;
+  "/approvals": typeof ApprovalsRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
+  "/institution/units": typeof InstitutionUnitsRoute;
+  "/my-account/notifications": typeof MyAccountNotificationsRoute;
+  "/my-account/profile": typeof MyAccountProfileRoute;
+  "/my-account/security": typeof MyAccountSecurityRoute;
+  "/savings/handovers": typeof SavingsHandoversRoute;
+  "/savings/withdrawals": typeof SavingsWithdrawalsRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
-  fullPaths: "/" | "/$" | "/finance/savings";
+  fullPaths:
+    | "/"
+    | "/$"
+    | "/approvals"
+    | "/finance/savings"
+    | "/institution/units"
+    | "/my-account/notifications"
+    | "/my-account/profile"
+    | "/my-account/security"
+    | "/savings/handovers"
+    | "/savings/withdrawals";
   fileRoutesByTo: FileRoutesByTo;
-  to: "/" | "/$" | "/finance/savings";
-  id: "__root__" | "/" | "/$" | "/finance/savings";
+  to:
+    | "/"
+    | "/$"
+    | "/approvals"
+    | "/finance/savings"
+    | "/institution/units"
+    | "/my-account/notifications"
+    | "/my-account/profile"
+    | "/my-account/security"
+    | "/savings/handovers"
+    | "/savings/withdrawals";
+  id:
+    | "__root__"
+    | "/"
+    | "/$"
+    | "/approvals"
+    | "/finance/savings"
+    | "/institution/units"
+    | "/my-account/notifications"
+    | "/my-account/profile"
+    | "/my-account/security"
+    | "/savings/handovers"
+    | "/savings/withdrawals";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute;
   SplatRoute: typeof SplatRoute;
+  ApprovalsRoute: typeof ApprovalsRoute;
   FinanceSavingsRoute: typeof FinanceSavingsRoute;
+  InstitutionUnitsRoute: typeof InstitutionUnitsRoute;
+  MyAccountNotificationsRoute: typeof MyAccountNotificationsRoute;
+  MyAccountProfileRoute: typeof MyAccountProfileRoute;
+  MyAccountSecurityRoute: typeof MyAccountSecurityRoute;
+  SavingsHandoversRoute: typeof SavingsHandoversRoute;
+  SavingsWithdrawalsRoute: typeof SavingsWithdrawalsRoute;
 }
 
 declare module "@tanstack/react-router" {
@@ -75,11 +176,60 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof SplatRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/approvals": {
+      id: "/approvals";
+      path: "/approvals";
+      fullPath: "/approvals";
+      preLoaderRoute: typeof ApprovalsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/finance/savings": {
       id: "/finance/savings";
       path: "/finance/savings";
       fullPath: "/finance/savings";
       preLoaderRoute: typeof FinanceSavingsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/institution/units": {
+      id: "/institution/units";
+      path: "/institution/units";
+      fullPath: "/institution/units";
+      preLoaderRoute: typeof InstitutionUnitsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/my-account/notifications": {
+      id: "/my-account/notifications";
+      path: "/my-account/notifications";
+      fullPath: "/my-account/notifications";
+      preLoaderRoute: typeof MyAccountNotificationsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/my-account/profile": {
+      id: "/my-account/profile";
+      path: "/my-account/profile";
+      fullPath: "/my-account/profile";
+      preLoaderRoute: typeof MyAccountProfileRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/my-account/security": {
+      id: "/my-account/security";
+      path: "/my-account/security";
+      fullPath: "/my-account/security";
+      preLoaderRoute: typeof MyAccountSecurityRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/savings/handovers": {
+      id: "/savings/handovers";
+      path: "/savings/handovers";
+      fullPath: "/savings/handovers";
+      preLoaderRoute: typeof SavingsHandoversRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/savings/withdrawals": {
+      id: "/savings/withdrawals";
+      path: "/savings/withdrawals";
+      fullPath: "/savings/withdrawals";
+      preLoaderRoute: typeof SavingsWithdrawalsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
   }
@@ -88,7 +238,14 @@ declare module "@tanstack/react-router" {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   SplatRoute: SplatRoute,
+  ApprovalsRoute: ApprovalsRoute,
   FinanceSavingsRoute: FinanceSavingsRoute,
+  InstitutionUnitsRoute: InstitutionUnitsRoute,
+  MyAccountNotificationsRoute: MyAccountNotificationsRoute,
+  MyAccountProfileRoute: MyAccountProfileRoute,
+  MyAccountSecurityRoute: MyAccountSecurityRoute,
+  SavingsHandoversRoute: SavingsHandoversRoute,
+  SavingsWithdrawalsRoute: SavingsWithdrawalsRoute,
 };
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

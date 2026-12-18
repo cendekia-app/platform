@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 
-import { defineConfig, type OpenApiSchemaObject } from "orval";
+import { defineConfig, type OpenApiSchemaObject, type OverrideOutput } from "orval";
 
 /**
  * One zod module per backend module whose openapi.yaml has operations, found under
@@ -46,6 +46,21 @@ const rawBodies = {
   receiveEmailProviderEvents: { zod: { generate: { body: false } } },
 };
 
+// Per-module overrides. A module adds its own key here; a module without one gets orval's
+// defaults. people's request bodies pick one selector (an id or a match token), and its
+// oneOf must reject a body that carries both, so it renders as zod.xor.
+const overrides: Partial<Record<string, OverrideOutput>> = {
+  org: contractValidation,
+  document: contractValidation,
+  billing: contractValidation,
+  entitlement: contractValidation,
+  notify: { operations: rawBodies },
+  people: { zod: { ...contractValidation.zod, generateXor: true } },
+  privacy: contractValidation,
+  roster: contractValidation,
+  setting: contractValidation,
+};
+
 export default defineConfig(
   Object.fromEntries(
     specs.map(({ m, input }) => [
@@ -56,12 +71,7 @@ export default defineConfig(
           mode: "single",
           target: `src/gen/${m}.ts`,
           client: "zod",
-          override: {
-            ...(["org", "document", "billing", "entitlement"].includes(m)
-              ? contractValidation
-              : {}),
-            operations: rawBodies,
-          },
+          override: overrides[m] ?? {},
         },
       },
     ]),
