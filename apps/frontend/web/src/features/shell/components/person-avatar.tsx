@@ -1,9 +1,9 @@
 import { Avatar } from "@cendekia/ui/components/avatar";
 
-/**
- * The signed-in person's picture in the shell. The prototype draws a DiceBear illustration; until that dependency is
- * approved it shows initials, and this file is the one place to change when it is.
- */
 export function PersonAvatar({ name }: { name: string }) {
+  if (import.meta.env.VITE_API_MOCK === "true")
+    return (
+      <img alt="" src="/demo/profile.svg" className="size-8 shrink-0 rounded-full object-cover" />
+    );
   return <Avatar name={name} size="md" aria-hidden />;
 }
