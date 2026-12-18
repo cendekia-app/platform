@@ -33,6 +33,15 @@ func TestMain(m *testing.M) { os.Exit(testpg.Main(m, &pg)) }
 // cases on the application role, plus the owner's pool.
 func setup(t *testing.T) (*application.SchoolYears, *pgxpool.Pool) {
 	t.Helper()
+	pool, owner := migrate(t)
+	clock := value.FixedClock{T: time.Date(2027, 1, 11, 2, 0, 0, 0, time.UTC)}
+	return application.NewSchoolYears(postgres.NewSchoolYearStore(pool), clock), owner
+}
+
+// migrate migrates a fresh database and returns a pool on the application
+// role, searching roster's schema, and the owner's pool.
+func migrate(t *testing.T) (*pgxpool.Pool, *pgxpool.Pool) {
+	t.Helper()
 	d := pg.NewDatabase(t)
 	cfg := config.Config{Env: config.Local, DatabaseURL: d.OwnerURL, DBMaxConns: 1}
 	if err := fx.New(app.Kernel(t.Context(), cfg, slog.New(slog.DiscardHandler)), roster.Module, app.Migrate).Err(); err != nil {
@@ -48,8 +57,7 @@ func setup(t *testing.T) (*application.SchoolYears, *pgxpool.Pool) {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	clock := value.FixedClock{T: time.Date(2027, 1, 11, 2, 0, 0, 0, time.UTC)}
-	return application.NewSchoolYears(postgres.NewSchoolYearStore(pool), clock), d.Owner
+	return pool, d.Owner
 }
 
 func scope(unit value.ID, write bool) context.Context {

@@ -47,3 +47,32 @@ ON CONFLICT (unit_id, key) DO UPDATE
 SET request_hash = excluded.request_hash, status_code = excluded.status_code,
     response = excluded.response, created_at = now()
 WHERE idempotency.created_at <= now() - interval '7 days';
+
+-- LockGradeLevels serialises every grade-level write of one unit until the transaction ends, so seeding, name and
+-- in-use checks read what the previous writer committed.
+-- name: LockGradeLevels :exec
+SELECT pg_advisory_xact_lock(hashtextextended(@lock_key::text, 0));
+
+-- name: GradeLevels :many
+SELECT id, code, name, position, (archived_at IS NOT NULL)::boolean AS archived, version
+FROM grade_level
+WHERE unit_id = @unit_id AND (@include_archived::boolean OR archived_at IS NULL)
+ORDER BY position, id;
+
+-- name: InsertGradeLevel :exec
+INSERT INTO grade_level (id, code, name, position, version) VALUES (@id, @code, @name, @position, @version);
+
+-- name: UpdateGradeLevel :execrows
+UPDATE grade_level
+SET name = @name, position = @position, version = @version, updated_at = now(),
+    archived_at = CASE WHEN @archived::boolean THEN coalesce(archived_at, now()) END
+WHERE id = @id AND version = @previous;
+
+-- GradeLevelInUse is FR-007's archive check: a class group that is not archived, of a planned or active year.
+-- name: GradeLevelInUse :one
+SELECT EXISTS (
+    SELECT 1 FROM class_group c
+    JOIN school_year y ON y.unit_id = c.unit_id AND y.id = c.school_year_id
+    WHERE c.unit_id = @unit_id AND c.grade_level_id = @grade_level_id AND c.archived_at IS NULL
+        AND y.status IN ('planned', 'active')
+);

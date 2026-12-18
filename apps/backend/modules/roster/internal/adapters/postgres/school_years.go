@@ -52,14 +52,18 @@ func (s *SchoolYearStore) Write(ctx context.Context, fn func(application.SchoolY
 	})
 }
 
+func (s *SchoolYearStore) inTx(ctx context.Context, fn func(*Queries, value.ID) error) error {
+	return inTx(ctx, s.pool, fn)
+}
+
 // inTx runs fn in a transaction scoped to the request's unit and commits when
 // fn succeeds.
-func (s *SchoolYearStore) inTx(ctx context.Context, fn func(*Queries, value.ID) error) error {
+func inTx(ctx context.Context, pool *pgxpool.Pool, fn func(*Queries, value.ID) error) error {
 	scope, ok := tenancy.From(ctx)
 	if !ok {
 		return db.ErrNoUnit
 	}
-	tx, err := s.pool.Begin(ctx)
+	tx, err := pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("roster: begin: %w", err)
 	}
@@ -270,6 +274,8 @@ func mapError(err error) error {
 		return domain.ErrActiveYearExists
 	case "school_year_unit_id_name_key":
 		return domain.ErrSchoolYearOverlap
+	case "grade_level_name":
+		return domain.ErrGradeLevelNameTaken
 	}
 	return err
 }

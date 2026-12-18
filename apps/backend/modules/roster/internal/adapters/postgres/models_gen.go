@@ -9,6 +9,43 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type ClassGroup struct {
+	ID           uuid.UUID
+	UnitID       uuid.UUID
+	SchoolYearID uuid.UUID
+	GradeLevelID uuid.UUID
+	Name         string
+	NameKey      string
+	Capacity     pgtype.Int2
+	ArchivedAt   pgtype.Timestamptz
+	Version      int32
+	CreatedAt    pgtype.Timestamptz
+	UpdatedAt    pgtype.Timestamptz
+}
+
+type GradeLevel struct {
+	ID         uuid.UUID
+	UnitID     uuid.UUID
+	Code       string
+	Name       string
+	Position   int16
+	ArchivedAt pgtype.Timestamptz
+	Version    int32
+	CreatedAt  pgtype.Timestamptz
+	UpdatedAt  pgtype.Timestamptz
+}
+
+type HomeroomAssignment struct {
+	ID            uuid.UUID
+	UnitID        uuid.UUID
+	ClassGroupID  uuid.UUID
+	StaffID       pgtype.UUID
+	EffectiveFrom pgtype.Date
+	Reason        string
+	RecordedBy    string
+	CreatedAt     pgtype.Timestamptz
+}
+
 type Idempotency struct {
 	UnitID      uuid.UUID
 	Key         string
@@ -16,6 +53,15 @@ type Idempotency struct {
 	StatusCode  int16
 	Response    []byte
 	CreatedAt   pgtype.Timestamptz
+}
+
+type Outbox struct {
+	ID          uuid.UUID
+	Name        string
+	UnitID      uuid.UUID
+	OccurredAt  pgtype.Timestamptz
+	Payload     []byte
+	PublishedAt pgtype.Timestamptz
 }
 
 type SchoolYear struct {
