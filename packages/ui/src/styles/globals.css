@@ -98,6 +98,16 @@
   --color-info-soft: var(--primary-soft);
   --color-info-ink: var(--primary-ink);
 
+  /* Savings pockets (jenis tabungan). */
+  --color-pocket-1: var(--pocket-1);
+  --color-pocket-2: var(--pocket-2);
+  --color-pocket-3: var(--pocket-3);
+  --color-pocket-4: var(--pocket-4);
+  --color-pocket-1-soft: var(--pocket-1-soft);
+  --color-pocket-2-soft: var(--pocket-2-soft);
+  --color-pocket-3-soft: var(--pocket-3-soft);
+  --color-pocket-4-soft: var(--pocket-4-soft);
+
   /* Charts: the current value is blue, history steps down the scale, the prior period is the warm accent. */
   --color-chart-bar: var(--chart-bar);
   --color-chart-bar-top: var(--chart-bar-top);
@@ -195,6 +205,37 @@
   --animate-shimmer: shimmer 2.2s linear infinite;
   --animate-pulse-ring: pulse-ring 2s var(--ease-out-quint) infinite;
   --animate-shake: shake 320ms var(--ease-out-quint);
+  --animate-caret: caret 1.1s steps(1) infinite;
+  --animate-accordion-down: accordion-down 200ms var(--ease-out-quint);
+  --animate-accordion-up: accordion-up 150ms var(--ease-out-quint);
+
+  @keyframes accordion-down {
+    from {
+      height: 0;
+    }
+    to {
+      height: var(--radix-accordion-content-height);
+    }
+  }
+  @keyframes accordion-up {
+    from {
+      height: var(--radix-accordion-content-height);
+    }
+    to {
+      height: 0;
+    }
+  }
+
+  @keyframes caret {
+    0%,
+    50% {
+      opacity: 1;
+    }
+    50.01%,
+    100% {
+      opacity: 0;
+    }
+  }
 
   @keyframes shimmer {
     from {
@@ -315,6 +356,15 @@
   --brand-gradient-via: #2a56b6;
   --brand-gradient-to: #417bdd;
 
+  --pocket-1: #2453e6;
+  --pocket-2: #5b7ff0;
+  --pocket-3: #9db2f6;
+  --pocket-4: #b4b4bb;
+  --pocket-1-soft: #e4eafd;
+  --pocket-2-soft: #eef2fe;
+  --pocket-3-soft: #f4f6fe;
+  --pocket-4-soft: #f2f2f3;
+
   --elev-card: 0 0 0 1px rgb(23 37 92 / 0.07);
   --elev-raised: 0 0 0 1px rgb(24 24 27 / 0.08);
   --elev-panel: 0 0 0 1px rgb(24 24 27 / 0.06);
@@ -414,6 +464,15 @@
   --tone-orange: #ff8a3d;
   --tone-orange-soft: #33200f;
   --tone-orange-ink: #ffb585;
+
+  --pocket-1: #5b82f5;
+  --pocket-2: #2f66c9;
+  --pocket-3: #264e93;
+  --pocket-4: #4a4a52;
+  --pocket-1-soft: #15233f;
+  --pocket-2-soft: #132038;
+  --pocket-3-soft: #111c31;
+  --pocket-4-soft: #1f1f23;
 
   --elev-card: 0 0 0 1px rgb(255 255 255 / 0.07);
   --elev-raised: 0 0 0 1px rgb(255 255 255 / 0.08);
@@ -529,6 +588,12 @@
   background-image: linear-gradient(90deg, var(--muted) 25%, var(--subtle) 37%, var(--muted) 63%);
   background-size: 400% 100%;
 }
+/* Quiet theme-aware dots behind status content, fading out before the panel edges. */
+@utility bg-status-field {
+  background-image: radial-gradient(circle at 1px 1px, var(--chart-grid) 1px, transparent 0);
+  background-size: 18px 18px;
+  mask-image: radial-gradient(ellipse 60% 55% at 50% 45%, black 0%, transparent 100%);
+}
 /* The status code on a status screen, set large in place of an icon: display weight, tight tracking, tabular, and
    scaled with the viewport so a phone and a wide screen both read it first. */
 @utility text-status-code {
@@ -611,4 +676,144 @@
 /* Pill bars: a fixed label column, then the bar. */
 @utility grid-cols-label-bar {
   grid-template-columns: 4.5rem 1fr;
+}
+/* Label, bar, and trailing value columns. */
+@utility grid-cols-label-bar-value {
+  grid-template-columns: 4.5rem 1fr 3.5rem;
+}
+/* Dynamic column grid and span helpers used by charts, timetables, and bento rows. */
+@utility grid-cols-n {
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+}
+@utility col-span-n {
+  grid-column: span var(--cols) / span var(--cols);
+}
+@utility grid-cols-week {
+  grid-template-columns: 5.5rem repeat(var(--cols), minmax(0, 1fr));
+  min-width: calc(5.5rem + var(--cols) * 6rem);
+}
+@utility grid-cols-main-rail {
+  grid-template-columns: minmax(0, 1fr) 19rem;
+}
+@utility grid-cols-rail-main {
+  grid-template-columns: 20rem minmax(0, 1fr);
+}
+@utility grid-cols-meter {
+  grid-template-columns: 3.5rem 1fr auto;
+}
+@utility grid-cols-meter-wide {
+  grid-template-columns: 4.5rem 1fr 7rem;
+}
+@utility grid-rows-auto-fill {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+@utility bg-hatch {
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--border-strong) 0 1px,
+    transparent 1px 6px
+  );
+}
+@utility bg-hatch-primary {
+  background-color: color-mix(in oklab, var(--primary) 22%, var(--card));
+  background-image: repeating-linear-gradient(
+    135deg,
+    color-mix(in oklab, var(--primary) 70%, transparent) 0 2px,
+    transparent 2px 5px
+  );
+}
+@utility bg-hatch-warm {
+  background-color: color-mix(in oklab, var(--accent-warm) 30%, var(--card));
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--accent-warm) 0 2px,
+    transparent 2px 5px
+  );
+}
+@utility bg-ink-layered {
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--ink) 88%, white) 0%,
+    var(--ink) 100%
+  );
+}
+@utility bg-tone-tile {
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--tile) 78%, white) 0%,
+    var(--tile) 100%
+  );
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--tile) 82%, black),
+    inset 0 1px 0 rgb(255 255 255 / 0.28),
+    0 4px 10px -4px color-mix(in oklab, var(--tile) 60%, transparent);
+}
+@utility bg-soft-tile {
+  background-color: var(--primary-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--primary) 12%, transparent);
+}
+@utility bg-kpi-tile {
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--primary) 70%, white) 0%,
+    var(--primary) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.35),
+    0 0 0 1px color-mix(in oklab, var(--primary) 80%, black),
+    0 6px 14px -6px color-mix(in oklab, var(--primary) 70%, transparent);
+}
+@utility bg-status-field {
+  background-image: radial-gradient(circle at 1px 1px, var(--chart-grid) 1px, transparent 0);
+  background-size: 18px 18px;
+  mask-image: radial-gradient(ellipse 60% 55% at 50% 45%, black 0%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 60% 55% at 50% 45%, black 0%, transparent 100%);
+}
+/* Student card face: physical card surface stays deep navy in both light and dark modes for contrast. */
+@utility bg-card-face {
+  background-color: #10194a;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(90% 70% at 100% 0%, rgb(109 155 255 / 0.32), transparent 65%),
+    linear-gradient(155deg, #0b1233 0%, #17255c 42%, #1e46c8 100%);
+}
+@utility shadow-card-face {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.16),
+    inset 0 0 0 1px rgb(255 255 255 / 0.07),
+    0 1px 2px rgb(11 18 51 / 0.24),
+    0 28px 48px -24px rgb(23 37 92 / 0.55);
+}
+@utility bg-card-stage {
+  background-image: radial-gradient(70% 60% at 50% 40%, var(--card), transparent 75%);
+  background-color: var(--subtle);
+}
+@utility bg-dot-field {
+  background-image: radial-gradient(circle at 1px 1px, var(--chart-grid) 1px, transparent 0);
+  background-size: 14px 14px;
+}
+@utility bg-bar-rest {
+  background-image: linear-gradient(180deg, var(--chart-bar-top) 0%, var(--chart-bar) 100%);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--border) 70%, transparent);
+}
+@utility bg-bar-focus {
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--primary) 45%, white) 0%,
+    var(--primary) 55%,
+    color-mix(in oklab, var(--primary) 85%, black) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.45),
+    inset 0 0 0 1px rgb(255 255 255 / 0.12),
+    0 6px 18px -6px color-mix(in oklab, var(--primary) 70%, transparent);
 }

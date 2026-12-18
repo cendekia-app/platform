@@ -37,6 +37,7 @@ heavy='backend image infra web workflow dockerfile sqlc api openapi vuln'
 story "nothing" ''
 story "repo config under .github" 'workflow' .github/zizmor.yml .github/dependabot.yml .github/labels.yml .github/ISSUE_TEMPLATE/bug.yml .github/pull_request_template.md
 story "workflow file" "$all" .github/workflows/labels.yml
+story "CircleCI configuration" "$all" .circleci/config.yml
 story "composite action" "$all" .github/actions/setup/action.yml
 story "docs only" '' README.md docs/specs/0001-student-savings.md docs/architecture/diagram.png
 story "docs mixed with infra" 'infra' README.md infra/main.tf

@@ -7,7 +7,7 @@ Release: v0.2.0
 Epics: EP-11
 Modules: engines/ledger (Go package), finance (tables, reconciliation status operations), cmd/job (`reconcile`)
 Depends on: 0002 (jobs, alerting), 0004 (units), 0005 (permissions), 0006 (entitlement), 0009 (audit), 0010 (none directly; callers use its numbering)
-Updated: 2026-12-05
+Updated: 2026-12-15
 
 ## Objective
 
@@ -79,17 +79,20 @@ code path outside the engine writes a ledger row.
 - FR-007: The engine shall refuse, writing nothing, a reversal of a journal that is already reversed
   (`ErrAlreadyReversed`) or that is itself a reversal (`ErrReversalOfReversal`).
 - FR-008: The engine shall refuse a journal dated on or before the unit's locked-through day (`ErrDayLocked`) or
-  after the unit's open day (`ErrDateOutOfRange`), and a reversal dated on any day other than the open day.
+  after the unit's open day (`ErrDateOutOfRange`), and a reversal dated on any day other than the open day or
+  before its original's day (`ErrDateOutOfRange`).
 - FR-009: When 0012's daily close calls `LockThrough` for a day, the engine shall wait for postings in flight to commit,
   record the day as locked, and refuse any later attempt to lock an earlier day with `ErrDateOutOfRange`.
 - FR-010: When a caller asks for an account's balance on a day, the engine shall return the sum of the account's
   postings dated on or before that day, on the account's normal side, in integer rupiah.
 - FR-011: When a caller asks for an account's movements, the engine shall return its postings in a fixed order
   (posted day descending, then recorded time descending, then posting ID descending), cursor-paginated, each with the
-  signed change on the account's normal side and the balance after it.
+  signed change on the account's normal side and the balance after it. A cursor that does not mark a posting of the
+  account, or was issued for other filters, is refused with `ErrInvalidCursor`.
 - FR-012: When two transactions post to the same account at the same time, the engine shall serialise them by row
   locks taken in ascending account ID order, so that both commit with the correct final balance or one is refused by
-  FR-003, and neither deadlocks.
+  FR-003, and neither deadlocks. A caller that posts more than one journal in a transaction, or locks an account
+  itself first, takes all its account locks before its first `Post` in one documented order (0001 Ledger lock order).
 - FR-013: If the engine cannot take its locks within 5 seconds, then it shall roll back nothing itself, return
   `ErrBusy`, and leave the caller's transaction for the caller to roll back.
 - FR-014: When the nightly `reconcile` job runs, it shall check, for every unit with ledger rows and in one consistent
@@ -120,9 +123,10 @@ code path outside the engine writes a ledger row.
   floating point type appears anywhere (was 0001/R12).
 - BR-003: Posting amounts are signed: a positive amount is a debit, a negative amount a credit. An account's balance is
   reported on its normal side: debits minus credits for an asset, credits minus debits for a liability.
-- BR-004: The account kinds are exactly the six in the kind table under [Module contracts](#module-contracts); adding
-  a kind is a change to this spec. None of the six forbids-negative flags is off in v0.2.0: every Pilot account kind
-  refuses a negative balance.
+- BR-004: The account kinds are exactly the eight in the kind table under [Module contracts](#module-contracts);
+  adding a kind is a change to this spec. Every Pilot account kind refuses a negative balance except
+  `opening_balance`, which carries the onboarding difference between the cash a unit holds and what it owes its
+  students (0008) and may go either way.
 - BR-005: An account belongs to one unit, a journal and its postings belong to the same unit as every account they
   touch; the database enforces it with foreign keys that include `unit_id`.
 - BR-006: Every reversal carries an approval in which the requester and approver are different staff members; the
@@ -294,14 +298,14 @@ components:
 The HTTP codes below are defined here and reused by every spec whose operation calls the engine, so that the web app
 switches on one code per engine error.
 
-| Code                   | Status | Title (shown to users)                       | When                                                                    |
-| ---------------------- | ------ | -------------------------------------------- | ----------------------------------------------------------------------- |
-| `invalid-cursor`       | 400    | Halaman data tidak valid. Muat ulang daftar. | `cursor` was not issued by this list or its filters changed             |
-| `insufficient-balance` | 422    | Saldo tidak cukup                            | A caller's `Post` or `Reverse` returned `*InsufficientBalanceError`     |
-| `account-closed`       | 422    | Rekening sudah ditutup                       | `ErrAccountClosed`                                                      |
-| `day-locked`           | 409    | Kas hari itu sudah ditutup                   | `ErrDayLocked` (the caller should have used the open day; a stale form) |
-| `already-reversed`     | 409    | Transaksi ini sudah dikoreksi                | `ErrAlreadyReversed` or `ErrReversalOfReversal`                         |
-| `ledger-busy`          | 503    | Sistem sedang sibuk. Coba lagi sebentar.     | `ErrBusy`; the response carries `Retry-After: 2`                        |
+| Code                   | Status | Title (shown to users)                       | When                                                                             |
+| ---------------------- | ------ | -------------------------------------------- | -------------------------------------------------------------------------------- |
+| `invalid-cursor`       | 400    | Halaman data tidak valid. Muat ulang daftar. | `cursor` was not issued by this list or its filters changed (`ErrInvalidCursor`) |
+| `insufficient-balance` | 422    | Saldo tidak cukup                            | A caller's `Post` or `Reverse` returned `*InsufficientBalanceError`              |
+| `account-closed`       | 422    | Rekening sudah ditutup                       | `ErrAccountClosed`                                                               |
+| `day-locked`           | 409    | Kas hari itu sudah ditutup                   | `ErrDayLocked` (the caller should have used the open day; a stale form)          |
+| `already-reversed`     | 409    | Transaksi ini sudah dikoreksi                | `ErrAlreadyReversed` or `ErrReversalOfReversal`                                  |
+| `ledger-busy`          | 503    | Sistem sedang sibuk. Coba lagi sebentar.     | `ErrBusy`; the response carries `Retry-After: 2`                                 |
 
 Every other engine error (`ErrUnbalanced`, `ErrSourceConflict`, `ErrInvalidAccount`, ...) is a programming error in
 the caller and becomes `500` with no detail; the caller's tests must make them unreachable from input.
@@ -334,6 +338,8 @@ const (
 	KindSuspense         Kind = "suspense"          // liability: unexplained surplus, one per unit
 	KindStaffReceivable  Kind = "staff_receivable"  // asset: a shortage a staff member owes
 	KindPayableRecipient Kind = "payable_recipient" // liability: owed to a recipient of a deduction (canteen, vendor)
+	KindDepositClearing  Kind = "deposit_clearing"  // liability: deposits recorded but not yet counted (0001 F5), one per unit
+	KindOpeningBalance   Kind = "opening_balance"   // equity: counterpart of imported opening balances (0008), one per unit
 )
 
 // Side is an account's normal side.
@@ -346,7 +352,7 @@ const (
 
 func (k Kind) Valid() bool
 func (k Kind) NormalSide() Side        // asset kinds Debit, liability kinds Credit
-func (k Kind) AllowsNegative() bool    // false for all six kinds in v0.2.0
+func (k Kind) AllowsNegative() bool    // true only for KindOpeningBalance
 
 // HolderKind says whose account it is; HolderID is that holder's ID in its owning module.
 type HolderKind string
@@ -362,7 +368,8 @@ const (
 
 // AccountSpec opens or finds an account. Allowed (Kind, Holder) pairs:
 // student_savings/student, custody_cash/staff, custody_cash/safe, bank/bank_account,
-// suspense/unit, staff_receivable/staff, payable_recipient/recipient.
+// suspense/unit, staff_receivable/staff, payable_recipient/recipient,
+// deposit_clearing/unit, opening_balance/unit.
 type AccountSpec struct {
 	Kind     Kind
 	Holder   HolderKind
@@ -448,7 +455,7 @@ type Movement struct {
 	On           value.Date
 	RecordedAt   time.Time
 	Change       value.Rupiah // signed, on the account's normal side (+ raises the balance)
-	BalanceAfter value.Rupiah // on the normal side
+	BalanceAfter value.Rupiah // on the normal side: the running balance in Movements order, all earlier postings counted
 	ReversalOf   JournalID    // zero unless this posting belongs to a reversal
 }
 
@@ -533,6 +540,7 @@ var (
 	ErrDayLocked          = errors.New("ledger: day is locked")
 	ErrDateOutOfRange     = errors.New("ledger: date is after the open day or before a locked day")
 	ErrBusy               = errors.New("ledger: accounts are locked by another transaction; retry")
+	ErrInvalidCursor      = errors.New("ledger: page cursor, limit or day range is invalid")
 )
 
 // InsufficientBalanceError is returned (wrapped) when a posting would make a
@@ -609,7 +617,7 @@ Each declaration applies starting with the indicated release and remains subject
 The engine owns no schema (ADR 0007). Every module that uses it creates these five tables in its own schema with
 exactly this DDL; a test helper in `engines/ledger` compares a module's tables, constraints, triggers,
 policies and grants to it in that module's integration tests. In v0.2.0 only `finance` uses the engine, in migration
-`finance/0005_ledger.sql`.
+`finance/0007_ledger.sql`.
 
 ```sql
 -- Accounts: one row per (unit, kind, holder). Mutable only in balance, last posting and closure.
@@ -627,8 +635,10 @@ CREATE TABLE ledger_account (
     opened_at       timestamptz NOT NULL DEFAULT now(),
     closed_at       timestamptz,
     CHECK ((kind, holder_kind) IN (('student_savings', 'student'), ('custody_cash', 'staff'), ('custody_cash', 'safe'),
-        ('bank', 'bank_account'), ('suspense', 'unit'), ('staff_receivable', 'staff'), ('payable_recipient', 'recipient'))),
+        ('bank', 'bank_account'), ('suspense', 'unit'), ('staff_receivable', 'staff'), ('payable_recipient', 'recipient'),
+        ('deposit_clearing', 'unit'), ('opening_balance', 'unit'))),
     CHECK ((holder_kind IN ('safe', 'unit')) = (holder_id IS NULL)),
+    CHECK (allow_negative = (kind = 'opening_balance')),
     CHECK (normal_side = CASE WHEN kind IN ('custody_cash', 'bank', 'staff_receivable') THEN 'debit' ELSE 'credit' END),
     CHECK (allow_negative OR balance >= 0),
     CHECK ((status = 'closed') = (closed_at IS NOT NULL)),
@@ -649,7 +659,7 @@ CREATE TABLE ledger_journal (
     unit_id      uuid NOT NULL DEFAULT tenancy.current_unit(),
     source       text NOT NULL CHECK (source ~ '^[a-z]+\.[a-z_]+$' AND length(source) <= 64),
     source_ref   uuid NOT NULL,
-    posted_on    date NOT NULL,
+    posted_on    date NOT NULL CHECK (posted_on BETWEEN '0001-01-01' AND '9999-12-31'), -- what value.Date holds
     memo         text CHECK (length(memo) <= 200 AND memo !~ '[\x00-\x1f]'),
     recorded_by  uuid NOT NULL,
     recorded_at  timestamptz NOT NULL DEFAULT now(),
@@ -659,6 +669,7 @@ CREATE TABLE ledger_journal (
     requested_by uuid,
     approved_by  uuid,
     UNIQUE (unit_id, id),
+    UNIQUE (unit_id, id, posted_on),
     UNIQUE (unit_id, source, source_ref),
     UNIQUE (unit_id, reversal_of),
     FOREIGN KEY (unit_id, reversal_of) REFERENCES ledger_journal (unit_id, id),
@@ -677,12 +688,16 @@ CREATE TABLE ledger_posting (
     amount        bigint NOT NULL CHECK (amount <> 0 AND amount BETWEEN -1000000000000000000 AND 1000000000000000000),
     posted_on     date NOT NULL,
     balance_after bigint NOT NULL,
-    created_at    timestamptz NOT NULL DEFAULT now(),
+    prev_posting_id uuid UNIQUE, -- the account's previous posting; NULL for its first
+    created_at    timestamptz NOT NULL DEFAULT clock_timestamp(),
     UNIQUE (journal_id, line),
     UNIQUE (journal_id, account_id),
-    FOREIGN KEY (unit_id, journal_id) REFERENCES ledger_journal (unit_id, id),
-    FOREIGN KEY (unit_id, account_id) REFERENCES ledger_account (unit_id, id)
+    UNIQUE (account_id, id),
+    FOREIGN KEY (unit_id, journal_id, posted_on) REFERENCES ledger_journal (unit_id, id, posted_on), -- the journal's day
+    FOREIGN KEY (unit_id, account_id) REFERENCES ledger_account (unit_id, id),
+    FOREIGN KEY (account_id, prev_posting_id) REFERENCES ledger_posting (account_id, id) -- on the same account
 );
+CREATE UNIQUE INDEX ledger_posting_first_idx ON ledger_posting (account_id) WHERE prev_posting_id IS NULL;
 CREATE INDEX ledger_posting_account_idx ON ledger_posting (account_id, posted_on DESC, created_at DESC, id DESC);
 CREATE INDEX ledger_journal_unit_day_idx ON ledger_journal (unit_id, posted_on);
 
@@ -710,35 +725,47 @@ Database-side guarantees added by the same migration:
 
 - **Append-only.** A function `ledger_refuse_change()` raises `insufficient_privilege`; `BEFORE UPDATE OR DELETE ...
   FOR EACH ROW` and `BEFORE TRUNCATE ... FOR EACH STATEMENT` triggers call it on `ledger_journal`, `ledger_posting` and
-  `ledger_reconciliation`. `ledger_period` has a `BEFORE UPDATE` trigger that refuses a smaller `locked_through` and
-  any `DELETE`.
+  `ledger_reconciliation`. `ledger_period` has a `BEFORE INSERT OR UPDATE OR DELETE` trigger that refuses a smaller
+  `locked_through`, a `locked_through` more than 366 days after today in Asia/Jakarta (and never past `9999-12-30`, so
+  a lock cannot shut posting for good), and any `DELETE`.
 - **Balanced at commit.** A `CONSTRAINT TRIGGER ledger_journal_balanced AFTER INSERT ON ledger_posting DEFERRABLE
   INITIALLY DEFERRED FOR EACH ROW` raises `check_violation` unless the postings of `NEW.journal_id` number at least 2
   and sum to 0; a twin on `ledger_journal` refuses a journal that has fewer than 2 postings at commit.
+- **Applied at commit.** A `CONSTRAINT TRIGGER ledger_posting_applied AFTER INSERT ON ledger_posting DEFERRABLE
+  INITIALLY DEFERRED FOR EACH ROW` raises `check_violation` unless the posting's `balance_after` is its predecessor's
+  (0 for an account's first posting) plus its normal-side change, and the account carries it: following
+  `prev_posting_id` forward from the posting reaches the account's `last_posting_id` without a cycle, and the
+  account's `balance` equals that tip's `balance_after`. A twin, `ledger_account_applied`, runs `AFTER INSERT OR
+  UPDATE OF balance, last_posting_id` on `ledger_account` and re-reads the account at commit: with no tip the balance
+  is 0 and the account has no postings; otherwise the tip is one of the account's own postings, has no successor, and its
+  `balance_after` equals `balance`. With one first posting per account, a same-account predecessor and no two
+  postings sharing one, neither a journal nor a balance change can commit, by any writer, without the other, and a
+  replay never acknowledges a journal whose effect is missing.
 - **Row-level security.** `ENABLE` and `FORCE ROW LEVEL SECURITY` on all five tables, each with the tenancy policy
   used by finance today: `USING (unit_id = (SELECT tenancy.current_unit()) OR unit_id = ANY ((SELECT
   tenancy.readable_units())::uuid[])) WITH CHECK (unit_id = (SELECT tenancy.current_unit()))`.
 - **Grants to `cendekia_app`.** `SELECT, INSERT` on `ledger_journal`, `ledger_posting`; `SELECT, INSERT, UPDATE
   (balance, last_posting_id, status, closed_at)` on `ledger_account`; `SELECT, INSERT, UPDATE (locked_through,
   updated_at)` on `ledger_period`; `SELECT` on `ledger_reconciliation`.
-- **Reconcile role.** A tenancy migration (`kernel/tenancy/migrations/0004_reconcile_role.sql`) creates `NOLOGIN` role
-  `cendekia_reconcile`, like `cendekia_relay`. The finance migration grants it `USAGE` on the schema, `SELECT` on
-  `ledger_account`, `ledger_journal`, `ledger_posting`, `SELECT, INSERT` on `ledger_reconciliation`, and `EXECUTE` on a
-  `SECURITY DEFINER` function `ledger_reconcile_units() RETURNS SETOF uuid` (distinct `unit_id` of `ledger_account`,
-  `search_path` pinned) that is revoked from `PUBLIC`. It has no policy of its own: the tenancy policy applies, so it
-  reads and writes only the unit whose scope the job sets.
+- **Reconcile role.** A tenancy migration (`kernel/tenancy/migrations/0007_reconcile_role.sql`) creates `NOLOGIN` role
+  `cendekia_reconcile`, like `cendekia_relay`, with `USAGE` on schema `tenancy` for the scope functions. The finance
+  migration grants it `USAGE` on the schema, `SELECT` on `ledger_account`, `ledger_journal`, `ledger_posting`,
+  `SELECT, INSERT` on `ledger_reconciliation`, and `EXECUTE` on a `SECURITY DEFINER` function
+  `ledger_reconcile_units() RETURNS SETOF uuid` (distinct `unit_id` of `ledger_account`, `search_path` pinned) that is
+  revoked from `PUBLIC`. It has no policy of its own: the tenancy policy applies, so it reads and writes only the unit
+  whose scope the job sets.
 
 Migration plan for finance (expand, migrate, contract), all before production holds savings data. Spec 0001 declares the complete source and account layouts, including the legacy batch key and amount and the migration-window balance:
 
-1. `0005_ledger.sql`: the five tables and guarantees above (expand).
-2. `0006_savings_on_ledger.sql` (0001 adds its columns here): add `savings_account.ledger_account_id uuid` with a
+1. `0007_ledger.sql`: the five tables and guarantees above (expand).
+2. `0008_savings_on_ledger.sql` (0001 adds its columns here): add `savings_account.ledger_account_id uuid` with a
    unit-including foreign key to `ledger_account`; for every `savings_account` create a `student_savings` account;
    for every distinct `savings_entry.batch_id` and account, post through SQL that mirrors `Post` a journal with source
    `finance.migration`, `source_ref` = the entry ID, `recorded_by` = the nil UUID, `posted_on` = the entry's
    `created_at` day in Asia/Jakarta, debiting the unit's `custody_cash`/`safe` account and crediting the student. The
    migration ends with an assertion that every `savings_account.balance` equals its ledger balance, and aborts if not.
 3. Code switches to the engine (ST-11.5); `savings_entry` keeps its append-only trigger and becomes read-only.
-4. `0008_drop_legacy_savings.sql` in v0.2.x drops `savings_entry` and `savings_account.balance` once no code reads them
+4. `0009_drop_legacy_savings.sql` in v0.2.x drops `savings_entry` and `savings_account.balance` once no code reads them
    (contract).
 
 Durable finance evidence. Journal and posting IDs, reconciliation outcomes, lock and signed source references,
@@ -754,19 +781,31 @@ construct one unit’s evidence.
 ### Posting algorithm (one call, inside the caller's transaction)
 
 1. `Validate(j)` (FR-001, FR-002) and journal fields (`ErrInvalidJournal`). No I/O yet.
-2. `SET LOCAL lock_timeout = '5s'`.
+2. Start the lock budget: 5 seconds for every lock wait of the call together (FR-013). Before each wait,
+   `lock_timeout` is set to what is left; before the final write (step 8), which can wait more than once in one
+   statement, `statement_timeout` is set to what is left as well. The caller's settings are restored afterwards,
+   within a short bound of their own, even when the call's context was canceled.
 3. Ensure the unit's `ledger_period` row exists (`INSERT ... ON CONFLICT DO NOTHING`), then read it `FOR SHARE`. A
    daily close holds it `FOR UPDATE` in `LockThrough`, so a posting and a close never interleave (FR-009).
-4. Check the date (FR-008, BR-007) against `locked_through` and `OpenDay`.
-5. If `(source, source_ref)` exists, compare postings and return per FR-004.
-6. `SELECT ... FROM ledger_account WHERE id = ANY($1) ORDER BY id FOR UPDATE`. Missing rows return
-   `ErrAccountNotFound`; closed rows `ErrAccountClosed`.
+4. If `(source, source_ref)` exists, compare postings and return per FR-004. A replay is answered before the date
+   check, so a retry after its day is locked still returns the first journal.
+5. Check the date (FR-008, BR-007) against `locked_through` and `OpenDay`. A trigger on `ledger_journal` refuses a
+   journal on a locked day for any writer, not only the engine; it too ensures the period row and reads the row
+   with `FOR SHARE`, so a day lock waits for an uncommitted journal instead of committing under it.
+6. Lock each account row with `SELECT ... FROM ledger_account WHERE id = $1 FOR NO KEY UPDATE`, one statement per
+   account in ascending `id` order, each wait bounded by what is left of the budget. Missing rows return
+   `ErrAccountNotFound`; closed rows `ErrAccountClosed`. `FOR NO KEY UPDATE` covers the balance update and leaves the
+   key-share locks that foreign keys to an account take unblocked, so a row that references an account (a posting, a
+   savings account) never waits on it or deadlocks with it. Then check `(source, source_ref)` again, since a
+   concurrent first post may have committed during the wait.
 7. Compute each account's new normal-side balance; any protected account below zero returns
    `*InsufficientBalanceError` (FR-003).
-8. Insert the journal, its postings (with `balance_after`) and update each account's `balance` and
-   `last_posting_id`, all as one pipelined batch.
-9. A lock timeout (SQLSTATE `55P03`) or a serialization failure maps to `ErrBusy` (FR-013); a deadlock (`40P01`)
-   cannot happen by the lock order, and is reported as `ErrBusy` if it does.
+8. Insert the journal, its postings (with `balance_after`, and `prev_posting_id` set to the account's
+   `last_posting_id` read under the lock in step 6) and update each account's `balance` and `last_posting_id`, all as
+   one pipelined batch.
+9. A lock timeout (SQLSTATE `55P03`), the budget's statement timeout (`57014`) or a serialization failure maps to
+   `ErrBusy` (FR-013), unless the call's context was canceled, which returns the context's error; a deadlock
+   (`40P01`) cannot happen by the lock order, and is reported as `ErrBusy` if it does.
 
 **Concurrency rule (FR-012).** The engine runs at `READ COMMITTED` and serialises by row locks: the period row in
 share mode first, then the journal's accounts in exclusive mode in ascending `id` order. Every engine write takes its
@@ -804,8 +843,11 @@ whose money was already spent leaves the student short, and the caller must say 
 - **Checks** (`Reconcile`, set-based SQL per unit): `journal_unbalanced` (sum of postings is not 0),
   `journal_too_few_postings` (fewer than 2), `balance_mismatch` (account `balance` is not the normal-side sum of its
   postings), `negative_balance` (protected account below 0), `balance_chain_broken` (a posting's `balance_after` is
-  not the previous `balance_after` plus its change, ordered by `created_at, id`, or the last one differs from the
-  account's balance), `reversal_mismatch` (a reversal's postings are not the exact negation of its original's).
+  not its predecessor's `balance_after`, found by `prev_posting_id`, plus its change), `reversal_mismatch` (a
+  reversal's postings are not the exact negation of its original's). The predecessor is read under the account lock,
+  so the chain is the order the balance changed in, which no timestamp guarantees under concurrent writers. An
+  unbroken chain ends at the sum of the postings, so a last `balance_after` that differs from the account's balance
+  is reported once, as `balance_mismatch`.
 - **Alert.** For each unit not `ok`, the job logs one event at level `ERROR` with message
   `ledger reconciliation not ok` and fields `unit_id`, `schema`, `run_id`, `status`, `difference_count` (no names, no
   amounts). At the end it logs `ledger reconciliation finished` at `INFO` with counts. An alert rule
@@ -1078,6 +1120,9 @@ ST-11.7 changes infrastructure and a database role; Fariz approves and applies i
 - Roll back: the code switch (step 3 of the migration plan) is reverted by redeploying the previous image, which still
   reads `savings_account.balance`; migrations 0005 and 0006 only add, so they stay. After step 4 there is no rollback
   to the legacy tables.
+- A locked day stays locked whatever a flag does. Turning off the daily close (0012) stops new closes only; every
+  caller keeps taking its posting date from `OpenDay`, never from today's date, so postings resume on the next open
+  day without reopening a closed one.
 
 ## Open Questions
 
@@ -1107,3 +1152,12 @@ ST-11.7 changes infrastructure and a database role; Fariz approves and applies i
 - 5 December 2026: declared full data layouts (legacy source and account ownership for the ledger backfill).
 
 - 6 December 2026: declared contracts requested by later specs (0019, 0020).
+
+- 15 December 2026: kinds `deposit_clearing` and `opening_balance` added (0001 F5, 0008 onboarding); BR-004 counts
+  eight kinds.
+
+- 15 December 2026: `ledger_posting.created_at` defaults to `clock_timestamp()`, so the `balance_chain_broken` check reads postings in the order they changed the balance (found by the sixteen-writer test).
+
+- 15 December 2026: a last `balance_after` that differs from the account's balance is one `balance_mismatch`, not also a broken chain, so AC-016 reports one difference.
+
+- 15 December 2026: `ledger_posting.prev_posting_id` links each posting to the account's previous one under the account lock, and `balance_chain_broken` follows those links instead of `created_at` order; the final write is bounded by `statement_timeout` too, so a journal insert that waits twice stays within the 5-second budget; the restore of the caller's settings has its own short deadline. Direct writers are held to what Book writes: a posting carries its journal's day (foreign key), a journal day stays within what `value.Date` reads, and `ledger_posting_applied` refuses at commit a journal whose postings did not move the account balances.

@@ -58,7 +58,10 @@ export function AssistantPanel(props: { onClose: () => void; conversation: Conve
               <DotsThreeIcon weight="bold" aria-hidden />
             </Button>
           </MenuTrigger>
-          <MenuContent align="end" className="w-64">
+          <MenuContent
+            align="end"
+            className="w-64 max-w-(--radix-dropdown-menu-content-available-width) min-w-0"
+          >
             <MenuItem disabled={turns.length === 0} onSelect={restart}>
               {m.shell_new_conversation()}
             </MenuItem>
