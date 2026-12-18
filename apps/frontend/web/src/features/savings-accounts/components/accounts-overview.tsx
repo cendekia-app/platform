@@ -1,12 +1,11 @@
 import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
-import { Card, CardContent, CardHeader, CardTitle } from "@cendekia/ui/components/card";
-import { GlyphTile } from "@cendekia/ui/components/icon-tile";
+import { Card, CardBody, CardHeader } from "@cendekia/ui/components/card";
 import { Cell, Table } from "@cendekia/ui/components/table";
-import { Tag } from "@cendekia/ui/components/tag";
 import { BanknotesIcon, LockClosedIcon, UsersIcon } from "@heroicons/react/24/outline";
 import { useMemo } from "react";
 
+import { FigureStrip } from "~/components/common/figure-strip";
 import { Money } from "~/components/dashboard/money";
 import { Steps } from "~/components/display/steps";
 import { Block, Page, PageHeader } from "~/components/page/page";
@@ -17,6 +16,10 @@ import {
   LOW_BALANCE_THRESHOLD,
   type AccountRecord,
 } from "../model/savings-accounts-repository";
+
+const usersIcon = <UsersIcon />;
+const banknotesIcon = <BanknotesIcon />;
+const lockIcon = <LockClosedIcon />;
 
 export function AccountsOverview({
   rows,
@@ -30,37 +33,6 @@ export function AccountsOverview({
   const lowCount = useMemo(() => active.filter((a) => isLowBalance(a)).length, [active]);
   const byClass = useMemo(() => groupActiveByClass(rows), [rows]);
 
-  const figures = [
-    {
-      id: "total",
-      label: m.savings_accounts_overview_total(),
-      value: <Money value={totalBalance} size="lg" />,
-      foot: m.savings_accounts_overview_active_count({ count: active.length }),
-    },
-    {
-      id: "low",
-      label: m.savings_accounts_overview_low(),
-      value: <span className="text-2xl font-semibold tracking-tight tabular">{lowCount}</span>,
-      foot: m.savings_accounts_overview_below({ amount: formatRupiah(LOW_BALANCE_THRESHOLD) }),
-    },
-    {
-      id: "diff",
-      label: m.savings_accounts_overview_diff(),
-      value: <Money value={0} size="lg" />,
-      foot: m.savings_accounts_overview_matched(),
-    },
-    {
-      id: "inactive",
-      label: m.savings_accounts_overview_inactive(),
-      value: (
-        <span className="text-2xl font-semibold tracking-tight tabular">
-          {rows.length - active.length}
-        </span>
-      ),
-      foot: m.savings_accounts_overview_inactive_hint(),
-    },
-  ];
-
   return (
     <Page className="wrap-anywhere">
       <PageHeader
@@ -68,19 +40,36 @@ export function AccountsOverview({
         meta={[m.savings_accounts_updated({ time: updatedAt }), m.savings_accounts_closing_meta()]}
       />
       <Block>
-        <div className="grid grid-cols-2 gap-3 @4xl:grid-cols-4">
-          {figures.map((fig) => (
-            <Card key={fig.id} className="p-4 @3xs:p-5">
-              <div className="text-sm text-muted-foreground">{fig.label}</div>
-              <div className="mt-2">{fig.value}</div>
-              <div className="mt-1 text-xs text-muted-foreground">{fig.foot}</div>
-            </Card>
-          ))}
-        </div>
+        <FigureStrip
+          items={[
+            {
+              label: m.savings_accounts_overview_total(),
+              value: <Money value={totalBalance} size="lg" />,
+              foot: m.savings_accounts_overview_active_count({ count: active.length }),
+            },
+            {
+              label: m.savings_accounts_overview_low(),
+              value: lowCount,
+              foot: m.savings_accounts_overview_below({
+                amount: formatRupiah(LOW_BALANCE_THRESHOLD),
+              }),
+            },
+            {
+              label: m.savings_accounts_overview_diff(),
+              value: <Money value={0} size="lg" />,
+              foot: m.savings_accounts_overview_matched(),
+            },
+            {
+              label: m.savings_accounts_overview_inactive(),
+              value: rows.length - active.length,
+              foot: m.savings_accounts_overview_inactive_hint(),
+            },
+          ]}
+        />
       </Block>
       <Block className="grid gap-3 @5xl:grid-cols-12">
         <Card className="@5xl:col-span-8">
-          <OverviewHeading icon={UsersIcon} title={m.savings_accounts_overview_by_class()} />
+          <CardHeader icon={usersIcon} title={m.savings_accounts_overview_by_class()} />
           <Table
             minWidth="min-w-md"
             caption={m.savings_accounts_overview_by_class()}
@@ -119,12 +108,12 @@ function CashClosing() {
   return (
     <div className="flex flex-col gap-3 @5xl:col-span-4">
       <Card>
-        <OverviewHeading
-          icon={BanknotesIcon}
+        <CardHeader
+          icon={banknotesIcon}
           title={m.savings_accounts_overview_cash_title()}
           description={m.savings_accounts_overview_cash_desc()}
         />
-        <CardContent className="px-5 pt-3 pb-5">
+        <CardBody>
           <dl className="grid grid-cols-2 gap-y-2 text-sm">
             <dt className="text-muted-foreground">{m.savings_accounts_overview_deposits()}</dt>
             <dd className="text-right tabular">{formatRupiah(1185000)}</dd>
@@ -135,11 +124,11 @@ function CashClosing() {
             <dt className="font-medium">{m.savings_accounts_overview_variance()}</dt>
             <dd className="text-right font-medium tabular">{formatRupiah(0)}</dd>
           </dl>
-        </CardContent>
+        </CardBody>
       </Card>
       <Card>
-        <OverviewHeading icon={LockClosedIcon} title={m.savings_accounts_overview_closing()} />
-        <CardContent className="px-5 pt-3 pb-5">
+        <CardHeader icon={lockIcon} title={m.savings_accounts_overview_closing()} />
+        <CardBody>
           <Steps
             orientation="vertical"
             items={[
@@ -156,30 +145,8 @@ function CashClosing() {
               { label: m.savings_accounts_overview_step_approve(), state: "next" },
             ]}
           />
-        </CardContent>
+        </CardBody>
       </Card>
     </div>
-  );
-}
-
-function OverviewHeading({
-  icon: Icon,
-  title,
-  description,
-}: {
-  icon: typeof UsersIcon;
-  title: string;
-  description?: string;
-}) {
-  return (
-    <CardHeader className="flex-row items-center gap-3 px-5 pt-5 pb-3">
-      <GlyphTile className="size-10 rounded-lg [&_svg]:size-5">
-        <Icon />
-      </GlyphTile>
-      <div className="min-w-0">
-        <CardTitle className="text-md font-semibold tracking-snug">{title}</CardTitle>
-        {description && <Tag className="mt-1">{description}</Tag>}
-      </div>
-    </CardHeader>
   );
 }

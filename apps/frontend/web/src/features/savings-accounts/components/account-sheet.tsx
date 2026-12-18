@@ -1,6 +1,7 @@
 import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { AreaTrend } from "@cendekia/ui/charts/area-trend";
+import { Avatar } from "@cendekia/ui/components/avatar";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
 import { DetailHeader, FactGrid } from "@cendekia/ui/components/detail-header";
@@ -35,7 +36,6 @@ import {
   type AccountMovement,
   type AccountRecord,
 } from "../model/savings-accounts-repository";
-import { AccountAvatar } from "./account-avatar";
 import { AccountStatusBadge, formatSignedRupiah } from "./account-status-badge";
 
 type SheetTab = "summary" | "history" | "card";
@@ -65,7 +65,7 @@ export function AccountSheet({
   };
 
   const visual = useMemo(
-    () => (account ? <AccountAvatar account={account} large /> : null),
+    () => (account ? <Avatar aria-hidden="true" name={account.name} size="xl" /> : null),
     [account],
   );
   const badge = useMemo(

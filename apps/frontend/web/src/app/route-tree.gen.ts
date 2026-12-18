@@ -18,6 +18,7 @@ import { Route as InstitutionUnitsRouteImport } from "./routes/institution/units
 import { Route as MyAccountNotificationsRouteImport } from "./routes/my-account/notifications";
 import { Route as MyAccountProfileRouteImport } from "./routes/my-account/profile";
 import { Route as MyAccountSecurityRouteImport } from "./routes/my-account/security";
+import { Route as SavingsAccountsRouteImport } from "./routes/savings/accounts";
 import { Route as SavingsHandoversRouteImport } from "./routes/savings/handovers";
 import { Route as SavingsPurposePaymentsRouteImport } from "./routes/savings/purpose-payments";
 import { Route as SavingsWithdrawalsRouteImport } from "./routes/savings/withdrawals";
@@ -67,6 +68,11 @@ const MyAccountSecurityRoute = MyAccountSecurityRouteImport.update({
   path: "/my-account/security",
   getParentRoute: () => rootRouteImport,
 } as any);
+const SavingsAccountsRoute = SavingsAccountsRouteImport.update({
+  id: "/savings/accounts",
+  path: "/savings/accounts",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const SavingsHandoversRoute = SavingsHandoversRouteImport.update({
   id: "/savings/handovers",
   path: "/savings/handovers",
@@ -93,6 +99,7 @@ export interface FileRoutesByFullPath {
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
+  "/savings/accounts": typeof SavingsAccountsRoute;
   "/savings/handovers": typeof SavingsHandoversRoute;
   "/savings/purpose-payments": typeof SavingsPurposePaymentsRoute;
   "/savings/withdrawals": typeof SavingsWithdrawalsRoute;
@@ -107,6 +114,7 @@ export interface FileRoutesByTo {
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
+  "/savings/accounts": typeof SavingsAccountsRoute;
   "/savings/handovers": typeof SavingsHandoversRoute;
   "/savings/purpose-payments": typeof SavingsPurposePaymentsRoute;
   "/savings/withdrawals": typeof SavingsWithdrawalsRoute;
@@ -122,6 +130,7 @@ export interface FileRoutesById {
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
+  "/savings/accounts": typeof SavingsAccountsRoute;
   "/savings/handovers": typeof SavingsHandoversRoute;
   "/savings/purpose-payments": typeof SavingsPurposePaymentsRoute;
   "/savings/withdrawals": typeof SavingsWithdrawalsRoute;
@@ -138,6 +147,7 @@ export interface FileRouteTypes {
     | "/my-account/notifications"
     | "/my-account/profile"
     | "/my-account/security"
+    | "/savings/accounts"
     | "/savings/handovers"
     | "/savings/purpose-payments"
     | "/savings/withdrawals";
@@ -152,6 +162,7 @@ export interface FileRouteTypes {
     | "/my-account/notifications"
     | "/my-account/profile"
     | "/my-account/security"
+    | "/savings/accounts"
     | "/savings/handovers"
     | "/savings/purpose-payments"
     | "/savings/withdrawals";
@@ -166,6 +177,7 @@ export interface FileRouteTypes {
     | "/my-account/notifications"
     | "/my-account/profile"
     | "/my-account/security"
+    | "/savings/accounts"
     | "/savings/handovers"
     | "/savings/purpose-payments"
     | "/savings/withdrawals";
@@ -181,6 +193,7 @@ export interface RootRouteChildren {
   MyAccountNotificationsRoute: typeof MyAccountNotificationsRoute;
   MyAccountProfileRoute: typeof MyAccountProfileRoute;
   MyAccountSecurityRoute: typeof MyAccountSecurityRoute;
+  SavingsAccountsRoute: typeof SavingsAccountsRoute;
   SavingsHandoversRoute: typeof SavingsHandoversRoute;
   SavingsPurposePaymentsRoute: typeof SavingsPurposePaymentsRoute;
   SavingsWithdrawalsRoute: typeof SavingsWithdrawalsRoute;
@@ -251,6 +264,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof MyAccountSecurityRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/savings/accounts": {
+      id: "/savings/accounts";
+      path: "/savings/accounts";
+      fullPath: "/savings/accounts";
+      preLoaderRoute: typeof SavingsAccountsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/savings/handovers": {
       id: "/savings/handovers";
       path: "/savings/handovers";
@@ -285,6 +305,7 @@ const rootRouteChildren: RootRouteChildren = {
   MyAccountNotificationsRoute: MyAccountNotificationsRoute,
   MyAccountProfileRoute: MyAccountProfileRoute,
   MyAccountSecurityRoute: MyAccountSecurityRoute,
+  SavingsAccountsRoute: SavingsAccountsRoute,
   SavingsHandoversRoute: SavingsHandoversRoute,
   SavingsPurposePaymentsRoute: SavingsPurposePaymentsRoute,
   SavingsWithdrawalsRoute: SavingsWithdrawalsRoute,
