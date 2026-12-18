@@ -59,7 +59,7 @@ export function SegmentRing({ data, center, height = 220, format }: SegmentRingP
           <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
             <div>
               <div className="text-sm text-muted-foreground">{center.label}</div>
-              <div className="tabular mt-0.5 text-2xl font-semibold tracking-tight">
+              <div className="mt-0.5 text-2xl font-semibold tracking-tight tabular">
                 {center.value}
               </div>
             </div>

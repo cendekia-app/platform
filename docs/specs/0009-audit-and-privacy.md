@@ -860,20 +860,20 @@ components:
   schemas:
     ChainBrokenV1:
       type: object
-      required: [unitId, breakId, kind, detectedAt]
+      required: [unit_id, break_id, kind, detected_at]
       properties:
-        unitId: { type: string, format: uuid, description: The nil UUID for the platform chain. }
-        breakId: { type: string, format: uuid }
+        unit_id: { type: string, format: uuid, description: The nil UUID for the platform chain. }
+        break_id: { type: string, format: uuid }
         kind: { type: string, enum: [hash_mismatch, sequence_gap, digest_missing, digest_mismatch] }
         seq: { type: integer, format: int64 }
-        detectedAt: { type: string, format: date-time }
+        detected_at: { type: string, format: date-time }
     RequestDueSoonV1:
       type: object
-      required: [unitId, requestId, dueAt, overdue]
+      required: [unit_id, request_id, due_at, overdue]
       properties:
-        unitId: { type: string, format: uuid }
-        requestId: { type: string, format: uuid }
-        dueAt: { type: string, format: date-time }
+        unit_id: { type: string, format: uuid }
+        request_id: { type: string, format: uuid }
+        due_at: { type: string, format: date-time }
         overdue: { type: boolean }
 ```
 
