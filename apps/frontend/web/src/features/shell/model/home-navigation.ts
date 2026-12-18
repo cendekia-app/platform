@@ -143,7 +143,7 @@ const roleWork: Record<RoleKey, readonly WorkKey[]> = {
   superadmin: ["tasks", "approvals", "calendar"],
   principal: ["tasks", "approvals", "calendar"],
   foundation_board: ["tasks"],
-  operator: ["tasks"],
+  operator: ["tasks", "calendar"],
   treasurer: ["tasks"],
   teller: ["tasks"],
   homeroom_teacher: ["tasks", "calendar"],

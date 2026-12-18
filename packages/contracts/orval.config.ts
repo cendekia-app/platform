@@ -46,8 +46,11 @@ const contractValidation = {
 const overrides: Partial<Record<string, OverrideOutput>> = {
   org: contractValidation,
   document: contractValidation,
+  billing: contractValidation,
   people: { zod: { ...contractValidation.zod, generateXor: true } },
+  privacy: contractValidation,
   roster: contractValidation,
+  setting: contractValidation,
 };
 
 export default defineConfig(
