@@ -7,6 +7,7 @@ package application
 import (
 	"context"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster/internal/domain"
 )
 
@@ -40,4 +41,45 @@ type SchoolYearWriter interface {
 	Replay(ctx context.Context, key string, request []byte) (created domain.SchoolYear, found bool, err error)
 	// Remember records that key created y, keeping y as the response to replay.
 	Remember(ctx context.Context, key string, request []byte, y domain.SchoolYear) error
+}
+
+// GradeLevelStore persists the caller unit's grade levels. Tests use an
+// in-memory fake.
+type GradeLevelStore interface {
+	// GradeLevels returns the unit's grade levels by position, then id;
+	// archived ones only when includeArchived.
+	GradeLevels(ctx context.Context, includeArchived bool) ([]domain.GradeLevel, error)
+	// Write runs fn in one transaction that holds the unit's grade-level lock,
+	// so two writers never check names or emptiness against the same stale
+	// state. fn's error rolls the transaction back.
+	Write(ctx context.Context, fn func(GradeLevelWriter) error) error
+}
+
+// GradeLevelWriter is the store inside GradeLevelStore.Write.
+type GradeLevelWriter interface {
+	// GradeLevels returns every grade level of the unit, archived ones
+	// included, read after the lock.
+	GradeLevels(ctx context.Context) ([]domain.GradeLevel, error)
+	// Insert stores new grade levels.
+	Insert(ctx context.Context, grades []domain.GradeLevel) error
+	// Update stores a grade level's name, position, archive and version, if
+	// the stored version is still previous.
+	Update(ctx context.Context, g domain.GradeLevel, previous int32) error
+	// InUse reports whether a class group that is not archived, of a planned
+	// or active school year, uses the grade level (FR-007).
+	InUse(ctx context.Context, id value.ID) (bool, error)
+	// Replay returns the grade levels an earlier request with key created, as
+	// that request returned them. found is false for a new key;
+	// ErrIdempotencyKeyReused means the key belongs to a different request.
+	Replay(ctx context.Context, key string, request []byte) (created []domain.GradeLevel, found bool, err error)
+	// Remember records that key created grades, keeping them as the response
+	// to replay.
+	Remember(ctx context.Context, key string, request []byte, grades []domain.GradeLevel) error
+}
+
+// Units answers what roster needs to know about the caller's unit. module.go
+// binds it to org.Service.
+type Units interface {
+	// Level is the caller unit's level code, such as "mts".
+	Level(ctx context.Context) (string, error)
 }
