@@ -13,16 +13,16 @@ const OVERVIEW_ROLES: ReadonlySet<RoleKey> = new Set([
 
 /**
  * What Beranda needs from the shell: whose page it is, whether it shows the foundation tier, whether the person leads
- * (and so gets the overview), and the entitlement check its blocks pass through. Null until the scope loads.
+ * (and so gets the overview), and the entitlement check its blocks pass through. `home` is null when no usable scope is known.
  */
 export function useHomeContext() {
-  const { workspace, scope, context } = useShell();
+  const { workspace, scope, context, loading, failed, retry } = useShell();
   const entitlements = context?.entitlements;
   const isOn = useCallback(
     (ref: { module: string; part?: string }) => !!entitlements && isEntitled(entitlements, ref),
     [entitlements],
   );
-  return useMemo(() => {
+  const home = useMemo(() => {
     if (!workspace || !scope || !context) return null;
     return {
       person: workspace.person,
@@ -31,4 +31,5 @@ export function useHomeContext() {
       isOn,
     };
   }, [workspace, scope, context, isOn]);
+  return { home, loading, failed, retry };
 }

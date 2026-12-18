@@ -1,0 +1,2348 @@
+# Generated from the Go code by `api openapi`. Do not edit.
+components:
+  schemas:
+    CustomField:
+      additionalProperties: false
+      description: A unit-defined field on a record.
+      properties:
+        active:
+          type: boolean
+        description:
+          maxLength: 300
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        entity:
+          enum:
+            - student
+            - guardian
+            - staff
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        key:
+          maxLength: 40
+          pattern: ^[a-z][a-z0-9_]{1,39}$
+          type: string
+        label:
+          maxLength: 100
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        maxLength:
+          description: text only.
+          format: int32
+          maximum: 500
+          minimum: 1
+          type: integer
+        options:
+          description: choice only.
+          items:
+            $ref: "#/components/schemas/CustomFieldOption"
+          maxItems: 50
+          type: array
+        position:
+          format: int32
+          maximum: 1000
+          minimum: 0
+          type: integer
+        required:
+          type: boolean
+        type:
+          enum:
+            - text
+            - integer
+            - date
+            - choice
+            - boolean
+          type: string
+        version:
+          format: int32
+          maximum: 1000000
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - entity
+        - key
+        - label
+        - type
+        - required
+        - position
+        - active
+        - version
+      type: object
+    CustomFieldCreate:
+      additionalProperties: false
+      description: A new custom field.
+      properties:
+        description:
+          maxLength: 300
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        entity:
+          enum:
+            - student
+            - guardian
+            - staff
+          type: string
+        key:
+          maxLength: 40
+          pattern: ^[a-z][a-z0-9_]{1,39}$
+          type: string
+        label:
+          maxLength: 100
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        maxLength:
+          description: Defaults to 100.
+          format: int32
+          maximum: 500
+          minimum: 1
+          type: integer
+        options:
+          items:
+            $ref: "#/components/schemas/CustomFieldOption"
+          maxItems: 50
+          minItems: 1
+          type: array
+        position:
+          format: int32
+          maximum: 1000
+          minimum: 0
+          type: integer
+        required:
+          description: Defaults to false.
+          type: boolean
+        type:
+          enum:
+            - text
+            - integer
+            - date
+            - choice
+            - boolean
+          type: string
+      required:
+        - entity
+        - key
+        - label
+        - type
+      type: object
+    CustomFieldList:
+      additionalProperties: false
+      description: Custom fields by position.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/CustomField"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[A-Za-z0-9_-]+$
+          type: string
+      required:
+        - items
+      type: object
+    CustomFieldOption:
+      additionalProperties: false
+      description: One choice of a choice field.
+      properties:
+        label:
+          maxLength: 100
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        value:
+          maxLength: 40
+          pattern: ^[a-z0-9][a-z0-9_]*$
+          type: string
+      required:
+        - value
+        - label
+      type: object
+    CustomFieldUpdate:
+      additionalProperties: false
+      description: Changes to a custom field; at least one field.
+      minProperties: 1
+      properties:
+        description:
+          maxLength: 300
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        label:
+          maxLength: 100
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        options:
+          description: Every existing value must remain.
+          items:
+            $ref: "#/components/schemas/CustomFieldOption"
+          maxItems: 50
+          type: array
+        position:
+          format: int32
+          maximum: 1000
+          minimum: 0
+          type: integer
+        required:
+          type: boolean
+      type: object
+    Denomination:
+      additionalProperties: false
+      description: One cash note or coin value.
+      properties:
+        form:
+          enum:
+            - note
+            - coin
+          type: string
+        value:
+          format: int64
+          maximum: 100000000
+          minimum: 1
+          type: integer
+      required:
+        - value
+        - form
+      type: object
+    IssuedNumber:
+      additionalProperties: false
+      description: A number issued by a series.
+      properties:
+        issuedAt:
+          format: date-time
+          maxLength: 35
+          type: string
+        issuedOn:
+          description: The document's school day.
+          format: date
+          maxLength: 10
+          type: string
+        number:
+          maxLength: 40
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        period:
+          maxLength: 7
+          pattern: ^([0-9]{4}(-[0-9]{2})?|all)$
+          type: string
+        seq:
+          format: int64
+          maximum: 999999999999
+          minimum: 1
+          type: integer
+      required:
+        - seq
+        - number
+        - period
+        - issuedOn
+        - issuedAt
+      type: object
+    IssuedNumberList:
+      additionalProperties: false
+      description: Issued numbers by sequence.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/IssuedNumber"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[A-Za-z0-9_-]+$
+          type: string
+      required:
+        - items
+      type: object
+    NumberSeries:
+      additionalProperties: false
+      description: A unit's document number series.
+      properties:
+        code:
+          examples:
+            - finance.receipt
+          maxLength: 60
+          pattern: ^[a-z][a-z0-9]*\.[a-z][a-z0-9_]*$
+          type: string
+        format:
+          maxLength: 60
+          minLength: 6
+          pattern: ^([A-Z0-9/.\-]|\{(YYYY|YY|MM|ROM|SEQ:[1-9])\})+$
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        nextNumber:
+          description: What the next caller would get today, for display.
+          maxLength: 40
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        resetPeriod:
+          enum:
+            - yearly
+            - monthly
+            - never
+          type: string
+        startAt:
+          description: First sequence of a new period.
+          format: int64
+          maximum: 999999999
+          minimum: 1
+          type: integer
+        title:
+          examples:
+            - Kuitansi
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        version:
+          format: int32
+          maximum: 1000000
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - code
+        - title
+        - format
+        - resetPeriod
+        - startAt
+        - nextNumber
+        - version
+      type: object
+    NumberSeriesList:
+      additionalProperties: false
+      description: Number series by code.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/NumberSeries"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[A-Za-z0-9_-]+$
+          type: string
+      required:
+        - items
+      type: object
+    NumberSeriesUpdate:
+      additionalProperties: false
+      description: Changes to a number series; at least one field.
+      minProperties: 1
+      properties:
+        format:
+          maxLength: 60
+          minLength: 6
+          pattern: ^([A-Z0-9/.\-]|\{(YYYY|YY|MM|ROM|SEQ:[1-9])\})+$
+          type: string
+        resetPeriod:
+          enum:
+            - yearly
+            - monthly
+            - never
+          type: string
+        startAt:
+          description: Applies to the current period if it has issued nothing.
+          format: int64
+          maximum: 999999999
+          minimum: 1
+          type: integer
+      type: object
+    Policy:
+      additionalProperties: false
+      description: A unit policy with the value in force today.
+      properties:
+        constraints:
+          $ref: "#/components/schemas/PolicyConstraints"
+        effectiveFrom:
+          description: Absent when isDefault.
+          format: date
+          maxLength: 10
+          type: string
+        isDefault:
+          type: boolean
+        key:
+          examples:
+            - finance.collection_channels
+          maxLength: 80
+          pattern: ^[a-z][a-z0-9]*\.[a-z][a-z0-9_]*$
+          type: string
+        module:
+          maxLength: 31
+          pattern: ^[a-z][a-z0-9]{1,30}$
+          type: string
+        money:
+          description: Changes need a second person's approval.
+          type: boolean
+        pendingChangeId:
+          format: uuid
+          maxLength: 36
+          type: string
+        type:
+          enum:
+            - choice
+            - choices
+            - amount_limit
+            - time_of_day
+            - dates
+            - denominations
+            - weekdays
+            - integer
+            - boolean
+          type: string
+        upcoming:
+          $ref: "#/components/schemas/PolicyChange"
+          description: Approved change with a later effective date.
+        value:
+          $ref: "#/components/schemas/PolicyValue"
+          description: In force today.
+      required:
+        - key
+        - module
+        - type
+        - money
+        - constraints
+        - value
+        - isDefault
+      type: object
+    PolicyChange:
+      additionalProperties: false
+      description: A proposed policy change and its decision.
+      properties:
+        createdAt:
+          format: date-time
+          maxLength: 35
+          type: string
+        decidedAt:
+          format: date-time
+          maxLength: 35
+          type: string
+        decidedBy:
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        decisionNote:
+          maxLength: 500
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        effectiveFrom:
+          format: date
+          maxLength: 10
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        key:
+          maxLength: 80
+          pattern: ^[a-z][a-z0-9]*\.[a-z][a-z0-9_]*$
+          type: string
+        previousValue:
+          $ref: "#/components/schemas/PolicyValue"
+          description: In force on effectiveFrom when proposed.
+        proposedBy:
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        reason:
+          maxLength: 500
+          minLength: 3
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        status:
+          enum:
+            - proposed
+            - approved
+            - rejected
+            - withdrawn
+            - superseded
+          type: string
+        value:
+          $ref: "#/components/schemas/PolicyValue"
+        version:
+          format: int32
+          maximum: 1000000
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - key
+        - value
+        - effectiveFrom
+        - status
+        - reason
+        - proposedBy
+        - createdAt
+        - version
+      type: object
+    PolicyChangeCreate:
+      additionalProperties: false
+      description: A proposed change to one policy.
+      properties:
+        effectiveFrom:
+          description: Today or later, Asia/Jakarta.
+          format: date
+          maxLength: 10
+          type: string
+        key:
+          maxLength: 80
+          pattern: ^[a-z][a-z0-9]*\.[a-z][a-z0-9_]*$
+          type: string
+        reason:
+          maxLength: 500
+          minLength: 3
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        value:
+          $ref: "#/components/schemas/PolicyValue"
+      required:
+        - key
+        - value
+        - effectiveFrom
+        - reason
+      type: object
+    PolicyChangeList:
+      additionalProperties: false
+      description: Policy changes, newest first.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/PolicyChange"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[A-Za-z0-9_-]+$
+          type: string
+      required:
+        - items
+      type: object
+    PolicyConstraints:
+      additionalProperties: false
+      description: Bounds a key's value must meet.
+      properties:
+        earliest:
+          maxLength: 5
+          pattern: ^([01][0-9]|2[0-3]):[0-5][05]$
+          type: string
+        latest:
+          maxLength: 5
+          pattern: ^([01][0-9]|2[0-3]):[0-5][05]$
+          type: string
+        maxAmount:
+          format: int64
+          maximum: 100000000
+          minimum: 1
+          type: integer
+        maxInteger:
+          format: int32
+          maximum: 730
+          minimum: 1
+          type: integer
+        maxItems:
+          format: int32
+          maximum: 20
+          minimum: 0
+          type: integer
+        minAmount:
+          format: int64
+          maximum: 100000000
+          minimum: 1
+          type: integer
+        minInteger:
+          format: int32
+          maximum: 730
+          minimum: 1
+          type: integer
+        minItems:
+          format: int32
+          maximum: 20
+          minimum: 0
+          type: integer
+        noLimitAllowed:
+          type: boolean
+        options:
+          items:
+            maxLength: 40
+            pattern: ^[a-z][a-z0-9_]*$
+            type: string
+          maxItems: 20
+          type: array
+      type: object
+    PolicyDecision:
+      additionalProperties: false
+      description: An approval, with an optional note.
+      properties:
+        note:
+          maxLength: 500
+          minLength: 3
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      type: object
+    PolicyList:
+      additionalProperties: false
+      description: Policies by key.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/Policy"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[A-Za-z0-9_-]+$
+          type: string
+      required:
+        - items
+      type: object
+    PolicyRejection:
+      additionalProperties: false
+      description: A rejection and its reason.
+      properties:
+        note:
+          description: Why it is rejected.
+          maxLength: 500
+          minLength: 3
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - note
+      type: object
+    PolicyValue:
+      additionalProperties: false
+      description: "Exactly one member, matching the key's type: choice; choices; amount or noLimit (amount_limit); timeOfDay; dates; denominations; weekdays; integer; boolean."
+      maxProperties: 1
+      minProperties: 1
+      properties:
+        amount:
+          format: int64
+          maximum: 100000000
+          minimum: 1
+          type: integer
+        boolean:
+          type: boolean
+        choice:
+          maxLength: 40
+          pattern: ^[a-z][a-z0-9_]*$
+          type: string
+        choices:
+          items:
+            maxLength: 40
+            pattern: ^[a-z][a-z0-9_]*$
+            type: string
+          maxItems: 20
+          minItems: 1
+          type: array
+          uniqueItems: true
+        dates:
+          items:
+            format: date
+            maxLength: 10
+            type: string
+          maxItems: 12
+          type: array
+          uniqueItems: true
+        denominations:
+          items:
+            $ref: "#/components/schemas/Denomination"
+          maxItems: 50
+          minItems: 1
+          type: array
+          uniqueItems: true
+        integer:
+          format: int32
+          maximum: 730
+          minimum: 1
+          type: integer
+        noLimit:
+          enum:
+            - true
+          type: boolean
+        timeOfDay:
+          description: Asia/Jakarta.
+          maxLength: 5
+          pattern: ^([01][0-9]|2[0-3]):[0-5][05]$
+          type: string
+        weekdays:
+          items:
+            format: int32
+            maximum: 7
+            minimum: 1
+            type: integer
+          maxItems: 7
+          minItems: 1
+          type: array
+          uniqueItems: true
+      type: object
+    ProblemDetail:
+      additionalProperties: false
+      description: Why one request field was rejected, and where it is.
+      properties:
+        location:
+          examples:
+            - body.lines[0].amount
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        message:
+          examples:
+            - expected number >= 1
+          maxLength: 500
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - message
+      type: object
+    ProblemDetails:
+      additionalProperties: false
+      description: "An RFC 9457 problem: what went wrong, for the user (title) and for the developer (detail)."
+      properties:
+        detail:
+          examples:
+            - "finance: account not found"
+          maxLength: 2000
+          pattern: ^[^\x00-\x08\x0e-\x1f]*$
+          type: string
+        errors:
+          description: One entry per invalid field.
+          items:
+            $ref: "#/components/schemas/ProblemDetail"
+          maxItems: 100
+          type: array
+        status:
+          examples:
+            - 404
+          format: int64
+          maximum: 599
+          minimum: 400
+          type: integer
+        title:
+          description: Shown to the user.
+          examples:
+            - Data tidak ditemukan
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        type:
+          examples:
+            - about:blank
+          format: uri-reference
+          maxLength: 200
+          type: string
+      required:
+        - type
+        - title
+        - status
+      type: object
+    VersionConflict:
+      additionalProperties: false
+      description: An RFC 9457 version-conflict problem with the resource's current version.
+      properties:
+        currentVersion:
+          description: Version of the resource now.
+          examples:
+            - 4
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+        detail:
+          examples:
+            - "finance: account not found"
+          maxLength: 2000
+          pattern: ^[^\x00-\x08\x0e-\x1f]*$
+          type: string
+        errors:
+          description: One entry per invalid field.
+          items:
+            $ref: "#/components/schemas/ProblemDetail"
+          maxItems: 100
+          type: array
+        status:
+          examples:
+            - 404
+          format: int64
+          maximum: 599
+          minimum: 400
+          type: integer
+        title:
+          description: Shown to the user.
+          examples:
+            - Data tidak ditemukan
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        type:
+          examples:
+            - about:blank
+          format: uri-reference
+          maxLength: 200
+          type: string
+      required:
+        - currentVersion
+        - type
+        - title
+        - status
+      type: object
+  securitySchemes:
+    clerk:
+      bearerFormat: JWT
+      description: Clerk session token, a JWT verified against Clerk's JWKS following RFC8725.
+      scheme: bearer
+      type: http
+info:
+  description: Each unit's own rules as typed policies with effective dates, changed with a second person's approval when they touch money; custom fields on student, guardian and staff records; and document number series that never repeat or skip.
+  title: Cendekia Setting API
+  version: 0.1.0
+openapi: 3.1.0
+paths:
+  /custom-fields:
+    get:
+      description: Ordered by position, then ID.
+      operationId: listCustomFields
+      parameters:
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 100
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token returned by the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token returned by the previous page.
+            maxLength: 200
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The record the fields belong to.
+          explode: false
+          in: query
+          name: entity
+          required: true
+          schema:
+            description: The record the fields belong to.
+            enum:
+              - student
+              - guardian
+              - staff
+            type: string
+        - description: Only active or only archived fields; absent means both.
+          explode: false
+          in: query
+          name: active
+          schema:
+            description: Only active or only archived fields; absent means both.
+            type: boolean
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomFieldList"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Daftar kolom tambahan
+      tags:
+        - setting
+      x-permission: setting.custom_field.read
+      x-scope: unit
+    post:
+      description: "Problems: field-key-taken, field-limit-reached."
+      operationId: createCustomField
+      parameters:
+        - description: One unique key per submission. Reuse it for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One unique key per submission. Reuse it for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomFieldCreate"
+        description: The new field.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomField"
+          description: Created
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Buat kolom tambahan
+      tags:
+        - setting
+      x-permission: setting.custom_field.create
+      x-scope: unit
+  /custom-fields/{fieldId}:
+    patch:
+      description: "Problems: field-change-not-allowed."
+      operationId: updateCustomField
+      parameters:
+        - description: Custom field ID.
+          in: path
+          name: fieldId
+          required: true
+          schema:
+            description: Custom field ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version.
+          in: header
+          name: If-Match
+          required: true
+          schema:
+            description: Quoted record version.
+            maxLength: 12
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomFieldUpdate"
+        description: The changed fields.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomField"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflict"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Ubah kolom tambahan
+      tags:
+        - setting
+      x-permission: setting.custom_field.update
+      x-scope: unit
+  /custom-fields/{fieldId}/archive:
+    post:
+      description: "Stored values stay. Problems: already-archived."
+      operationId: archiveCustomField
+      parameters:
+        - description: Custom field ID.
+          in: path
+          name: fieldId
+          required: true
+          schema:
+            description: Custom field ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomField"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Arsipkan kolom tambahan
+      tags:
+        - setting
+      x-permission: setting.custom_field.update
+      x-scope: unit
+  /number-series:
+    get:
+      description: Ordered by code.
+      operationId: listNumberSeries
+      parameters:
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token returned by the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token returned by the previous page.
+            maxLength: 200
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NumberSeriesList"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Daftar seri penomoran
+      tags:
+        - setting
+      x-permission: setting.numbering.read
+      x-scope: unit
+  /number-series/{seriesId}:
+    patch:
+      description: "Problems: invalid-number-format, series-in-use."
+      operationId: updateNumberSeries
+      parameters:
+        - description: Number series ID.
+          in: path
+          name: seriesId
+          required: true
+          schema:
+            description: Number series ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version.
+          in: header
+          name: If-Match
+          required: true
+          schema:
+            description: Quoted record version.
+            maxLength: 12
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NumberSeriesUpdate"
+        description: The changed fields.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NumberSeries"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflict"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Ubah seri penomoran
+      tags:
+        - setting
+      x-permission: setting.numbering.update
+      x-scope: unit
+  /number-series/{seriesId}/issued:
+    get:
+      description: Ordered by sequence.
+      operationId: listIssuedNumbers
+      parameters:
+        - description: Number series ID.
+          in: path
+          name: seriesId
+          required: true
+          schema:
+            description: Number series ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 200
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token returned by the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token returned by the previous page.
+            maxLength: 200
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The series period, e.g. 2027, 2027-03 or all.
+          explode: false
+          in: query
+          name: period
+          required: true
+          schema:
+            description: The series period, e.g. 2027, 2027-03 or all.
+            maxLength: 7
+            pattern: ^([0-9]{4}(-[0-9]{2})?|all)$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedNumberList"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Daftar nomor yang terbit
+      tags:
+        - setting
+      x-permission: setting.numbering.read
+      x-scope: unit
+  /policies:
+    get:
+      description: Every registered key with the value in force today, ordered by key.
+      operationId: listPolicies
+      parameters:
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 100
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token returned by the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token returned by the previous page.
+            maxLength: 200
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: Only keys of this module.
+          explode: false
+          in: query
+          name: module
+          schema:
+            description: Only keys of this module.
+            maxLength: 31
+            pattern: ^[a-z][a-z0-9]{1,30}$
+            type: string
+        - description: Only this key.
+          explode: false
+          in: query
+          name: key
+          schema:
+            description: Only this key.
+            maxLength: 80
+            pattern: ^[a-z][a-z0-9]*\.[a-z][a-z0-9_]*$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PolicyList"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Daftar kebijakan
+      tags:
+        - setting
+      x-permission: setting.policy.read
+      x-scope: unit
+  /policy-changes:
+    get:
+      description: Newest first, then ID.
+      operationId: listPolicyChanges
+      parameters:
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token returned by the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token returned by the previous page.
+            maxLength: 200
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: Only changes to this key.
+          explode: false
+          in: query
+          name: key
+          schema:
+            description: Only changes to this key.
+            maxLength: 80
+            pattern: ^[a-z][a-z0-9]*\.[a-z][a-z0-9_]*$
+            type: string
+        - description: Only changes in this status.
+          explode: false
+          in: query
+          name: status
+          schema:
+            description: Only changes in this status.
+            enum:
+              - proposed
+              - approved
+              - rejected
+              - withdrawn
+              - superseded
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PolicyChangeList"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Daftar usulan perubahan kebijakan
+      tags:
+        - setting
+      x-permission: setting.policy.read
+      x-scope: unit
+    post:
+      description: "A money policy waits for approval; any other applies as approved. The body is at most 8 KiB. Problems: unknown-policy, invalid-policy-value, effective-date-passed, change-pending."
+      operationId: createPolicyChange
+      parameters:
+        - description: One unique key per submission. Reuse it for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One unique key per submission. Reuse it for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PolicyChangeCreate"
+        description: The key, its new value and when it applies.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PolicyChange"
+          description: Created
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Request Entity Too Large
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Usulkan perubahan kebijakan
+      tags:
+        - setting
+      x-permission: setting.policy.propose
+      x-scope: unit
+  /policy-changes/{changeId}:
+    get:
+      description: One change with its decision.
+      operationId: getPolicyChange
+      parameters:
+        - description: Policy change ID.
+          in: path
+          name: changeId
+          required: true
+          schema:
+            description: Policy change ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PolicyChange"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Detail usulan perubahan kebijakan
+      tags:
+        - setting
+      x-permission: setting.policy.read
+      x-scope: unit
+  /policy-changes/{changeId}/approve:
+    post:
+      description: "Problems: same-person, effective-date-passed, already-decided."
+      operationId: approvePolicyChange
+      parameters:
+        - description: Policy change ID.
+          in: path
+          name: changeId
+          required: true
+          schema:
+            description: Policy change ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PolicyDecision"
+        description: An optional note.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PolicyChange"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Setujui perubahan kebijakan
+      tags:
+        - setting
+      x-permission: setting.policy.approve
+      x-scope: unit
+  /policy-changes/{changeId}/reject:
+    post:
+      description: "A note is required. Problems: already-decided."
+      operationId: rejectPolicyChange
+      parameters:
+        - description: Policy change ID.
+          in: path
+          name: changeId
+          required: true
+          schema:
+            description: Policy change ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PolicyRejection"
+        description: Why it is rejected.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PolicyChange"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Tolak perubahan kebijakan
+      tags:
+        - setting
+      x-permission: setting.policy.approve
+      x-scope: unit
+  /policy-changes/{changeId}/withdraw:
+    post:
+      description: "The proposer only. Problems: already-decided."
+      operationId: withdrawPolicyChange
+      parameters:
+        - description: Policy change ID.
+          in: path
+          name: changeId
+          required: true
+          schema:
+            description: Policy change ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PolicyChange"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Tarik usulan perubahan kebijakan
+      tags:
+        - setting
+      x-permission: setting.policy.propose
+      x-scope: unit
+servers:
+  - url: /api/v1/setting
+tags:
+  - description: Pengaturan unit
+    name: setting
