@@ -1,0 +1,2809 @@
+# Generated from the Go code by `api openapi`. Do not edit.
+components:
+  schemas:
+    Activation:
+      additionalProperties: false
+      description: A module given to a unit between two dates.
+      properties:
+        agreementId:
+          format: uuid
+          maxLength: 36
+          type: string
+        createdAt:
+          format: date-time
+          maxLength: 35
+          type: string
+        endsOn:
+          format: date
+          maxLength: 10
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        module:
+          maxLength: 31
+          pattern: ^[a-z][a-z0-9]{1,30}$
+          type: string
+        startsOn:
+          format: date
+          maxLength: 10
+          type: string
+        state:
+          description: This activation's own state today.
+          enum:
+            - active
+            - read_only
+            - not_active
+          type: string
+        unitId:
+          format: uuid
+          maxLength: 36
+          type: string
+        version:
+          format: int32
+          maximum: 1000000
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - agreementId
+        - unitId
+        - module
+        - startsOn
+        - endsOn
+        - state
+        - version
+        - createdAt
+      type: object
+    ActivationCreate:
+      additionalProperties: false
+      description: A new module activation for a unit.
+      properties:
+        endsOn:
+          format: date
+          maxLength: 10
+          type: string
+        module:
+          maxLength: 31
+          pattern: ^[a-z][a-z0-9]{1,30}$
+          type: string
+        startsOn:
+          format: date
+          maxLength: 10
+          type: string
+        unitId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - unitId
+        - module
+        - startsOn
+        - endsOn
+      type: object
+    ActivationList:
+      additionalProperties: false
+      description: Activations by unit, module and start.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/Activation"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[A-Za-z0-9_-]+$
+          type: string
+      required:
+        - items
+      type: object
+    ActivationUpdate:
+      additionalProperties: false
+      description: Changes to an activation's dates; at least one.
+      minProperties: 1
+      properties:
+        endsOn:
+          format: date
+          maxLength: 10
+          type: string
+        startsOn:
+          format: date
+          maxLength: 10
+          type: string
+      type: object
+    Agreement:
+      additionalProperties: false
+      description: A foundation's service agreement.
+      properties:
+        createdAt:
+          format: date-time
+          maxLength: 35
+          type: string
+        endsOn:
+          format: date
+          maxLength: 10
+          type: string
+        foundationId:
+          format: uuid
+          maxLength: 36
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        note:
+          maxLength: 500
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        planCode:
+          description: Plan.code in billing (0032); unknown codes answer 422 unknown-plan.
+          examples:
+            - pilot
+          maxLength: 40
+          minLength: 2
+          pattern: ^[a-z0-9_]{2,40}$
+          type: string
+        reference:
+          examples:
+            - PKS/CDK/2026/001
+          maxLength: 100
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        startsOn:
+          format: date
+          maxLength: 10
+          type: string
+        studentQuota:
+          format: int32
+          maximum: 1000000
+          minimum: 1
+          type: integer
+        updatedAt:
+          format: date-time
+          maxLength: 35
+          type: string
+        version:
+          format: int32
+          maximum: 1000000
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - foundationId
+        - reference
+        - planCode
+        - studentQuota
+        - startsOn
+        - endsOn
+        - version
+        - createdAt
+        - updatedAt
+      type: object
+    AgreementCreate:
+      additionalProperties: false
+      description: A new service agreement.
+      properties:
+        endsOn:
+          description: Inclusive. Must be on or after startsOn.
+          format: date
+          maxLength: 10
+          type: string
+        foundationId:
+          format: uuid
+          maxLength: 36
+          type: string
+        note:
+          maxLength: 500
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        planCode:
+          description: Plan.code in billing (0032); unknown codes answer 422 unknown-plan.
+          examples:
+            - pilot
+          maxLength: 40
+          minLength: 2
+          pattern: ^[a-z0-9_]{2,40}$
+          type: string
+        reference:
+          maxLength: 100
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        startsOn:
+          format: date
+          maxLength: 10
+          type: string
+        studentQuota:
+          format: int32
+          maximum: 1000000
+          minimum: 1
+          type: integer
+      required:
+        - foundationId
+        - reference
+        - planCode
+        - studentQuota
+        - startsOn
+        - endsOn
+      type: object
+    AgreementList:
+      additionalProperties: false
+      description: Agreements, latest start first.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/Agreement"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[A-Za-z0-9_-]+$
+          type: string
+      required:
+        - items
+      type: object
+    AgreementUpdate:
+      additionalProperties: false
+      description: Changes to an agreement; at least one field.
+      minProperties: 1
+      properties:
+        endsOn:
+          format: date
+          maxLength: 10
+          type: string
+        note:
+          maxLength: 500
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        planCode:
+          maxLength: 40
+          minLength: 2
+          pattern: ^[a-z0-9_]{2,40}$
+          type: string
+        reference:
+          maxLength: 100
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        startsOn:
+          description: Only while the current startsOn is in the future.
+          format: date
+          maxLength: 10
+          type: string
+        studentQuota:
+          format: int32
+          maximum: 1000000
+          minimum: 1
+          type: integer
+      type: object
+    CurrentAgreement:
+      additionalProperties: false
+      description: The foundation's agreement covering today, with its quota and latest active count.
+      properties:
+        activeCount:
+          description: Foundation-wide active students at the unit's most recent quota check; 0 with no countedAt before the first.
+          format: int32
+          maximum: 1000000
+          minimum: 0
+          type: integer
+        countedAt:
+          format: date-time
+          maxLength: 35
+          type: string
+        endsOn:
+          format: date
+          maxLength: 10
+          type: string
+        planCode:
+          description: Plan.code; read the plan with billing's lookupPlan.
+          examples:
+            - pilot
+          maxLength: 40
+          minLength: 2
+          pattern: ^[a-z0-9_]{2,40}$
+          type: string
+        reference:
+          examples:
+            - PKS/CDK/2026/001
+          maxLength: 100
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        startsOn:
+          format: date
+          maxLength: 10
+          type: string
+        studentQuota:
+          format: int32
+          maximum: 1000000
+          minimum: 1
+          type: integer
+      required:
+        - reference
+        - planCode
+        - startsOn
+        - endsOn
+        - studentQuota
+        - activeCount
+      type: object
+    FeatureFlag:
+      additionalProperties: false
+      description: A declared feature flag.
+      properties:
+        client:
+          description: True when the web app reads it through listUnitFlags.
+          type: boolean
+        defaultEnabled:
+          type: boolean
+        description:
+          maxLength: 300
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        globalEnabled:
+          description: Absent when there is no global row.
+          type: boolean
+        key:
+          maxLength: 80
+          pattern: ^[a-z][a-z0-9]*\.[a-z][a-z0-9_]*$
+          type: string
+        module:
+          maxLength: 31
+          pattern: ^[a-z][a-z0-9]{1,30}$
+          type: string
+        removeBy:
+          examples:
+            - v0.3.0
+          maxLength: 20
+          pattern: ^v[0-9]+\.[0-9]+\.[0-9]+$
+          type: string
+      required:
+        - key
+        - module
+        - description
+        - defaultEnabled
+        - client
+        - removeBy
+      type: object
+    FeatureFlagChange:
+      additionalProperties: false
+      description: A change to a flag value.
+      properties:
+        actor:
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        changedAt:
+          format: date-time
+          maxLength: 35
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        key:
+          maxLength: 80
+          pattern: ^[a-z][a-z0-9]*\.[a-z][a-z0-9_]*$
+          type: string
+        newEnabled:
+          description: Absent when the row was removed.
+          type: boolean
+        oldEnabled:
+          description: Absent when the row was created.
+          type: boolean
+        reason:
+          maxLength: 500
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        unitId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - id
+        - key
+        - actor
+        - reason
+        - changedAt
+      type: object
+    FeatureFlagChangeList:
+      additionalProperties: false
+      description: Flag changes, newest first.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/FeatureFlagChange"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[A-Za-z0-9_-]+$
+          type: string
+      required:
+        - items
+      type: object
+    FeatureFlagList:
+      additionalProperties: false
+      description: Declared feature flags by key.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/FeatureFlag"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[A-Za-z0-9_-]+$
+          type: string
+      required:
+        - items
+      type: object
+    FeatureFlagValue:
+      additionalProperties: false
+      description: A feature flag's global or unit value.
+      properties:
+        enabled:
+          type: boolean
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        key:
+          maxLength: 80
+          pattern: ^[a-z][a-z0-9]*\.[a-z][a-z0-9_]*$
+          type: string
+        unitId:
+          description: Absent for the global value.
+          format: uuid
+          maxLength: 36
+          type: string
+        updatedAt:
+          format: date-time
+          maxLength: 35
+          type: string
+        updatedBy:
+          description: Subject ID or sql:role.
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        version:
+          format: int32
+          maximum: 1000000
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - key
+        - enabled
+        - version
+        - updatedAt
+        - updatedBy
+      type: object
+    FeatureFlagValueCreate:
+      additionalProperties: false
+      description: A new global or unit flag value.
+      properties:
+        enabled:
+          type: boolean
+        key:
+          maxLength: 80
+          pattern: ^[a-z][a-z0-9]*\.[a-z][a-z0-9_]*$
+          type: string
+        reason:
+          maxLength: 500
+          minLength: 3
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        unitId:
+          description: Omit for the global value.
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - key
+        - enabled
+        - reason
+      type: object
+    FeatureFlagValueList:
+      additionalProperties: false
+      description: Flag values by key, global first.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/FeatureFlagValue"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[A-Za-z0-9_-]+$
+          type: string
+      required:
+        - items
+      type: object
+    FeatureFlagValueRemove:
+      additionalProperties: false
+      description: Why a flag value is removed.
+      properties:
+        reason:
+          maxLength: 500
+          minLength: 3
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - reason
+      type: object
+    FeatureFlagValueUpdate:
+      additionalProperties: false
+      description: A flag value's new setting and why.
+      properties:
+        enabled:
+          type: boolean
+        reason:
+          maxLength: 500
+          minLength: 3
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - enabled
+        - reason
+      type: object
+    ModuleCatalogueItem:
+      additionalProperties: false
+      description: A module a unit can be given.
+      properties:
+        key:
+          maxLength: 31
+          pattern: ^[a-z][a-z0-9]{1,30}$
+          type: string
+        kind:
+          enum:
+            - core
+            - daily
+            - pack
+          type: string
+        title:
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - key
+        - kind
+        - title
+      type: object
+    ModuleCatalogueList:
+      additionalProperties: false
+      description: The module catalogue by key.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/ModuleCatalogueItem"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[A-Za-z0-9_-]+$
+          type: string
+      required:
+        - items
+      type: object
+    ProblemDetail:
+      additionalProperties: false
+      description: Why one request field was rejected, and where it is.
+      properties:
+        location:
+          examples:
+            - body.lines[0].amount
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        message:
+          examples:
+            - expected number >= 1
+          maxLength: 500
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - message
+      type: object
+    ProblemDetails:
+      additionalProperties: false
+      description: "An RFC 9457 problem: what went wrong, for the user (title) and for the developer (detail)."
+      properties:
+        detail:
+          examples:
+            - "finance: account not found"
+          maxLength: 2000
+          pattern: ^[^\x00-\x08\x0e-\x1f]*$
+          type: string
+        errors:
+          description: One entry per invalid field.
+          items:
+            $ref: "#/components/schemas/ProblemDetail"
+          maxItems: 100
+          type: array
+        status:
+          examples:
+            - 404
+          format: int64
+          maximum: 599
+          minimum: 400
+          type: integer
+        title:
+          description: Shown to the user.
+          examples:
+            - Data tidak ditemukan
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        type:
+          examples:
+            - about:blank
+          format: uri-reference
+          maxLength: 200
+          type: string
+      required:
+        - type
+        - title
+        - status
+      type: object
+    QuotaCheck:
+      additionalProperties: false
+      description: A recorded student quota decision.
+      properties:
+        activeCount:
+          format: int32
+          maximum: 1000000
+          minimum: 0
+          type: integer
+        adding:
+          format: int32
+          maximum: 10000
+          minimum: 1
+          type: integer
+        allowed:
+          type: boolean
+        checkedAt:
+          format: date-time
+          maxLength: 35
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        unitId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - id
+        - unitId
+        - activeCount
+        - adding
+        - allowed
+        - checkedAt
+      type: object
+    QuotaCheckList:
+      additionalProperties: false
+      description: Quota checks, newest first.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/QuotaCheck"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[A-Za-z0-9_-]+$
+          type: string
+      required:
+        - items
+      type: object
+    StudentQuota:
+      additionalProperties: false
+      description: The foundation's student quota under its agreement.
+      properties:
+        activeCount:
+          description: Foundation-wide active students at the unit's most recent quota check; absent before the first.
+          format: int32
+          maximum: 1000000
+          minimum: 0
+          type: integer
+        agreementEndsOn:
+          format: date
+          maxLength: 10
+          type: string
+        agreementId:
+          format: uuid
+          maxLength: 36
+          type: string
+        countedAt:
+          format: date-time
+          maxLength: 35
+          type: string
+        limit:
+          format: int32
+          maximum: 1000000
+          minimum: 1
+          type: integer
+      required:
+        - agreementId
+        - limit
+        - agreementEndsOn
+      type: object
+    UnitEntitlement:
+      additionalProperties: false
+      description: A module's entitlement state for the unit today.
+      properties:
+        activationId:
+          format: uuid
+          maxLength: 36
+          type: string
+        endsOn:
+          format: date
+          maxLength: 10
+          type: string
+        module:
+          description: "Entitlement key: a module's manifest name, or core for the foundation-kind modules."
+          examples:
+            - finance
+          maxLength: 31
+          pattern: ^[a-z][a-z0-9]{1,30}$
+          type: string
+        startsOn:
+          description: Current activation, else the next, else the last.
+          format: date
+          maxLength: 10
+          type: string
+        state:
+          enum:
+            - active
+            - read_only
+            - not_active
+          type: string
+        title:
+          examples:
+            - Keuangan Siswa
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - module
+        - title
+        - state
+      type: object
+    UnitEntitlementList:
+      additionalProperties: false
+      description: Every catalogue module with its state, by module.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/UnitEntitlement"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[A-Za-z0-9_-]+$
+          type: string
+      required:
+        - items
+      type: object
+    UnitFlag:
+      additionalProperties: false
+      description: A client feature flag's value for the unit.
+      properties:
+        enabled:
+          type: boolean
+        key:
+          examples:
+            - finance.teller_deposit
+          maxLength: 80
+          pattern: ^[a-z][a-z0-9]*\.[a-z][a-z0-9_]*$
+          type: string
+      required:
+        - key
+        - enabled
+      type: object
+    UnitFlagList:
+      additionalProperties: false
+      description: Client feature flags by key.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/UnitFlag"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[A-Za-z0-9_-]+$
+          type: string
+      required:
+        - items
+      type: object
+    VersionConflict:
+      additionalProperties: false
+      description: An RFC 9457 version-conflict problem with the resource's current version.
+      properties:
+        currentVersion:
+          description: Version of the resource now.
+          examples:
+            - 4
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+        detail:
+          examples:
+            - "finance: account not found"
+          maxLength: 2000
+          pattern: ^[^\x00-\x08\x0e-\x1f]*$
+          type: string
+        errors:
+          description: One entry per invalid field.
+          items:
+            $ref: "#/components/schemas/ProblemDetail"
+          maxItems: 100
+          type: array
+        status:
+          examples:
+            - 404
+          format: int64
+          maximum: 599
+          minimum: 400
+          type: integer
+        title:
+          description: Shown to the user.
+          examples:
+            - Data tidak ditemukan
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        type:
+          examples:
+            - about:blank
+          format: uri-reference
+          maxLength: 200
+          type: string
+      required:
+        - currentVersion
+        - type
+        - title
+        - status
+      type: object
+  securitySchemes:
+    clerk:
+      bearerFormat: JWT
+      description: Clerk session token, a JWT verified against Clerk's JWKS following RFC8725.
+      scheme: bearer
+      type: http
+info:
+  description: Which modules each unit may use under its foundation's agreement, with start and end dates, the foundation's student quota and read-only access after a module lapses; and the feature flags Cendekia staff switch for each unit, with their history.
+  title: Cendekia Entitlement API
+  version: 0.1.0
+openapi: 3.1.0
+paths:
+  /agreement:
+    get:
+      description: "The foundation's agreement covering today with its quota and latest active count. Problems: no-agreement."
+      operationId: getCurrentAgreement
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentAgreement"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Perjanjian layanan yang berlaku
+      tags:
+        - entitlement
+      x-permission: entitlement.agreement.read
+      x-scope: unit
+  /console/activations/{activationId}:
+    patch:
+      description: "Problems: invalid-date-range, end-date-in-past, start-date-passed, dates-outside-agreement, activation-overlap, core-required."
+      operationId: updateActivation
+      parameters:
+        - description: Activation ID.
+          in: path
+          name: activationId
+          required: true
+          schema:
+            description: Activation ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version.
+          in: header
+          name: If-Match
+          required: true
+          schema:
+            description: Quoted record version.
+            maxLength: 12
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ActivationUpdate"
+        description: The changed dates.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Activation"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflict"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Ubah aktivasi modul
+      tags:
+        - entitlement
+      x-permission: entitlement.activation.update
+      x-scope: console
+  /console/agreements:
+    get:
+      description: Latest start first, then ID.
+      operationId: listAgreements
+      parameters:
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token returned by the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token returned by the previous page.
+            maxLength: 200
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: Only this foundation's agreements.
+          explode: false
+          in: query
+          name: foundationId
+          schema:
+            description: Only this foundation's agreements.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Only agreements covering this day.
+          explode: false
+          in: query
+          name: activeOn
+          schema:
+            description: Only agreements covering this day.
+            format: date
+            maxLength: 10
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgreementList"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Daftar perjanjian layanan
+      tags:
+        - entitlement
+      x-permission: entitlement.agreement.read
+      x-scope: console
+    post:
+      description: "Problems: invalid-date-range, agreement-overlap, foundation-not-found, unknown-plan."
+      operationId: createAgreement
+      parameters:
+        - description: One unique key per submission. Reuse it for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One unique key per submission. Reuse it for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgreementCreate"
+        description: The agreement's terms.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Agreement"
+          description: Created
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Buat perjanjian layanan
+      tags:
+        - entitlement
+      x-permission: entitlement.agreement.create
+      x-scope: console
+  /console/agreements/{agreementId}:
+    get:
+      description: One agreement.
+      operationId: getAgreement
+      parameters:
+        - description: Agreement ID.
+          in: path
+          name: agreementId
+          required: true
+          schema:
+            description: Agreement ID.
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Agreement"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Detail perjanjian layanan
+      tags:
+        - entitlement
+      x-permission: entitlement.agreement.read
+      x-scope: console
+    patch:
+      description: "Problems: invalid-date-range, end-date-in-past, start-date-passed, agreement-overlap, activation-outside-agreement, unknown-plan."
+      operationId: updateAgreement
+      parameters:
+        - description: Agreement ID.
+          in: path
+          name: agreementId
+          required: true
+          schema:
+            description: Agreement ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version.
+          in: header
+          name: If-Match
+          required: true
+          schema:
+            description: Quoted record version.
+            maxLength: 12
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgreementUpdate"
+        description: The changed fields.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Agreement"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflict"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Ubah perjanjian layanan
+      tags:
+        - entitlement
+      x-permission: entitlement.agreement.update
+      x-scope: console
+  /console/agreements/{agreementId}/activations:
+    get:
+      description: Ordered by unit, module, start, then ID.
+      operationId: listActivations
+      parameters:
+        - description: Agreement ID.
+          in: path
+          name: agreementId
+          required: true
+          schema:
+            description: Agreement ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 100
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token returned by the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token returned by the previous page.
+            maxLength: 200
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: Only this unit's activations.
+          explode: false
+          in: query
+          name: unitId
+          schema:
+            description: Only this unit's activations.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Only this module's activations.
+          explode: false
+          in: query
+          name: module
+          schema:
+            description: Only this module's activations.
+            maxLength: 31
+            pattern: ^[a-z][a-z0-9]{1,30}$
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivationList"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Daftar aktivasi modul
+      tags:
+        - entitlement
+      x-permission: entitlement.activation.read
+      x-scope: console
+    post:
+      description: "Problems: unit-not-in-foundation, unknown-module, invalid-date-range, dates-outside-agreement, activation-overlap, core-required, activation-precondition-failed."
+      operationId: createActivation
+      parameters:
+        - description: Agreement ID.
+          in: path
+          name: agreementId
+          required: true
+          schema:
+            description: Agreement ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: One unique key per submission. Reuse it for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One unique key per submission. Reuse it for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ActivationCreate"
+        description: The unit, module and dates.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Activation"
+          description: Created
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Aktifkan modul
+      tags:
+        - entitlement
+      x-permission: entitlement.activation.create
+      x-scope: console
+  /console/agreements/{agreementId}/quota-checks:
+    get:
+      description: Newest first, then ID.
+      operationId: listQuotaChecks
+      parameters:
+        - description: Agreement ID.
+          in: path
+          name: agreementId
+          required: true
+          schema:
+            description: Agreement ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token returned by the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token returned by the previous page.
+            maxLength: 200
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: Only allowed or only refused checks; absent means both.
+          explode: false
+          in: query
+          name: allowed
+          schema:
+            description: Only allowed or only refused checks; absent means both.
+            type: boolean
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotaCheckList"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Daftar pemeriksaan kuota
+      tags:
+        - entitlement
+      x-permission: entitlement.agreement.read
+      x-scope: console
+  /console/flag-changes:
+    get:
+      description: Newest first, then ID.
+      operationId: listFeatureFlagChanges
+      parameters:
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token returned by the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token returned by the previous page.
+            maxLength: 200
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: Only this flag's changes.
+          explode: false
+          in: query
+          name: key
+          schema:
+            description: Only this flag's changes.
+            maxLength: 80
+            pattern: ^[a-z][a-z0-9]*\.[a-z][a-z0-9_]*$
+            type: string
+        - description: Only changes to this unit's values.
+          explode: false
+          in: query
+          name: unitId
+          schema:
+            description: Only changes to this unit's values.
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeatureFlagChangeList"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Riwayat pengaturan fitur
+      tags:
+        - entitlement
+      x-permission: entitlement.flag.read
+      x-scope: console
+  /console/flag-values:
+    get:
+      description: Ordered by key, global first, then unit and ID.
+      operationId: listFeatureFlagValues
+      parameters:
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 100
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token returned by the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token returned by the previous page.
+            maxLength: 200
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: Only this flag's values.
+          explode: false
+          in: query
+          name: key
+          schema:
+            description: Only this flag's values.
+            maxLength: 80
+            pattern: ^[a-z][a-z0-9]*\.[a-z][a-z0-9_]*$
+            type: string
+        - description: Only this unit's values.
+          explode: false
+          in: query
+          name: unitId
+          schema:
+            description: Only this unit's values.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Only global or only unit values.
+          explode: false
+          in: query
+          name: scope
+          schema:
+            description: Only global or only unit values.
+            enum:
+              - global
+              - unit
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeatureFlagValueList"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Daftar pengaturan fitur
+      tags:
+        - entitlement
+      x-permission: entitlement.flag.read
+      x-scope: console
+    post:
+      description: "Records the change with its reason. Problems: unknown-flag, flag-value-exists, unit-not-found."
+      operationId: createFeatureFlagValue
+      parameters:
+        - description: One unique key per submission. Reuse it for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One unique key per submission. Reuse it for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeatureFlagValueCreate"
+        description: The flag, its scope and value, and why.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeatureFlagValue"
+          description: Created
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Buat pengaturan fitur
+      tags:
+        - entitlement
+      x-permission: entitlement.flag.update
+      x-scope: console
+  /console/flag-values/{flagValueId}:
+    patch:
+      description: Records the change with its reason.
+      operationId: updateFeatureFlagValue
+      parameters:
+        - description: Feature flag value ID.
+          in: path
+          name: flagValueId
+          required: true
+          schema:
+            description: Feature flag value ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version.
+          in: header
+          name: If-Match
+          required: true
+          schema:
+            description: Quoted record version.
+            maxLength: 12
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeatureFlagValueUpdate"
+        description: The new value and why.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeatureFlagValue"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflict"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Ubah pengaturan fitur
+      tags:
+        - entitlement
+      x-permission: entitlement.flag.update
+      x-scope: console
+  /console/flag-values/{flagValueId}/remove:
+    post:
+      description: "The key falls back to the global value or the default; returns the recorded change. Problems: already-removed."
+      operationId: removeFeatureFlagValue
+      parameters:
+        - description: Feature flag value ID.
+          in: path
+          name: flagValueId
+          required: true
+          schema:
+            description: Feature flag value ID.
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeatureFlagValueRemove"
+        description: Why the value is removed.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeatureFlagChange"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Hapus pengaturan fitur
+      tags:
+        - entitlement
+      x-permission: entitlement.flag.update
+      x-scope: console
+  /console/flags:
+    get:
+      description: Declared flags by key.
+      operationId: listFeatureFlags
+      parameters:
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 100
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token returned by the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token returned by the previous page.
+            maxLength: 200
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeatureFlagList"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Daftar fitur yang dapat diatur
+      tags:
+        - entitlement
+      x-permission: entitlement.flag.read
+      x-scope: console
+  /console/modules:
+    get:
+      description: Ordered by key.
+      operationId: listModuleCatalogue
+      parameters:
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 100
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token returned by the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token returned by the previous page.
+            maxLength: 200
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModuleCatalogueList"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Katalog modul
+      tags:
+        - entitlement
+      x-permission: entitlement.agreement.read
+      x-scope: console
+  /entitlements:
+    get:
+      description: Every catalogue module with its state today, ordered by module.
+      operationId: listUnitEntitlements
+      parameters:
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 100
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token returned by the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token returned by the previous page.
+            maxLength: 200
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitEntitlementList"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Daftar hak modul unit
+      tags:
+        - entitlement
+      x-permission: entitlement.module.read
+      x-scope: unit
+  /flags:
+    get:
+      description: Client flags with their value for the unit, ordered by key.
+      operationId: listUnitFlags
+      parameters:
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 100
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token returned by the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token returned by the previous page.
+            maxLength: 200
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitFlagList"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Daftar fitur unit
+      tags:
+        - entitlement
+      x-permission: entitlement.unit_flag.read
+      x-scope: unit
+  /student-quota:
+    get:
+      description: "The foundation's quota under today's agreement. Problems: no-agreement."
+      operationId: getStudentQuota
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentQuota"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Kuota siswa
+      tags:
+        - entitlement
+      x-permission: entitlement.quota.read
+      x-scope: unit
+servers:
+  - url: /api/v1/entitlement
+tags:
+  - description: Hak pakai modul
+    name: entitlement

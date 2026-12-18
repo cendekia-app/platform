@@ -119,7 +119,7 @@ Legend: **Y** all records of the unit; **own** with the relation in the last col
 under an active read or write support grant; **sW** console staff under an active write grant only; **C** console
 operation (console staff only, no unit). `foundation_board` holds its cells only as reads (BR-003). `guardian` holds no Pilot permission. Later grants activate at the release shown in the later-release matrix. Implicit permissions (every signed-in account, checked by the owning module):
 `auth.me.read`, `auth.invitation.inspect`, `auth.invitation.accept`, `org.me.read`, `org.level.read`,
-`access.me.read`. Notification permissions require staff membership and apply to the caller’s own items.
+`access.me.read`. The public webhook uses `notify.provider_event.receive` without a user session. Inbox permissions require staff membership and apply to the caller’s own items.
 
 Editing a guardian link under `people.guardian_link.update` does not authorise attestation or revocation of legal
 authority. Those fields require a unit operator acting for the school (0007/FR-072), even during granted support access.
@@ -179,7 +179,7 @@ record the caller holds or made (FR-024).
 | `entitlement.module.read`            | 0006 | Y   | Y   | Y   | Y   | Y   | Y   | sR  |                                                              |
 | `entitlement.quota.read`             | 0006 | Y   | —   | —   | —   | Y   | Y   | sR  |                                                              |
 | `entitlement.unit_flag.read`         | 0006 | Y   | Y   | Y   | Y   | Y   | Y   | sR  |                                                              |
-| `entitlement.agreement.read`         | 0006 | —   | —   | —   | —   | —   | —   | C   |                                                              |
+| `entitlement.agreement.read`         | 0006 | Y   | —   | —   | —   | Y   | Y   | C   |                                                              |
 | `entitlement.agreement.create`       | 0006 | —   | —   | —   | —   | —   | —   | C   |                                                              |
 | `entitlement.agreement.update`       | 0006 | —   | —   | —   | —   | —   | —   | C   |                                                              |
 | `entitlement.activation.read`        | 0006 | —   | —   | —   | —   | —   | —   | C   |                                                              |
@@ -317,6 +317,7 @@ record the caller holds or made (FR-024).
 | `finance.purpose_payment.read`       | 0013 | —   | Y   | —   | —   | Y   | Y   | —   |                                                              |
 | `finance.weekly_report.read`         | 0014 | —   | —   | —   | —   | Y   | —   | —   |                                                              |
 | `finance.pilot_metrics.read`         | 0016 | —   | —   | —   | —   | —   | —   | C   |                                                              |
+| `notify.provider_event.receive`      | 0015 | —   | —   | —   | —   | —   | —   | —   | provider signature checked in ST-17.3                        |
 | `notify.delivery.read`               | 0015 | Y   | —   | —   | —   | Y   | —   | C   | bounces on staff records                                     |
 | `notify.notification.read`           | 0015 | own | own | own | own | own | own | —   | own items for staff                                          |
 | `notify.notification.update`         | 0015 | own | own | own | own | own | own | —   | own items for staff                                          |
