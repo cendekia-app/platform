@@ -4,8 +4,12 @@ import { Card, CardHeader } from "@cendekia/ui/components/card";
 import { Segmented } from "@cendekia/ui/components/segmented";
 import { Select } from "@cendekia/ui/components/select";
 import { PaintBrushIcon } from "@phosphor-icons/react";
+import { useMemo } from "react";
 
+import { OptionRow } from "~/components/common/settings-split";
 import { Block, Page, PageHeader } from "~/components/page/page";
+
+const appearanceIcon = <PaintBrushIcon />;
 
 const languages = [
   { value: "id", label: <span lang="id">Bahasa Indonesia</span> },
@@ -21,55 +25,57 @@ export function AppearancePage({
   toggleTheme: () => void;
 }) {
   const language = getLocale();
+  const themeControl = useMemo(
+    () => (
+      <Segmented
+        className="flex-wrap pointer-coarse:[&_button]:h-11"
+        label={m.appearance_theme()}
+        value={theme}
+        onChange={(value) => {
+          if (value !== theme) toggleTheme();
+        }}
+        options={[
+          { value: "light", label: m.appearance_light() },
+          { value: "dark", label: m.appearance_dark() },
+        ]}
+      />
+    ),
+    [theme, toggleTheme],
+  );
+  const languageLabel = useMemo(
+    () => <label htmlFor="appearance-language">{m.appearance_language()}</label>,
+    [],
+  );
+  const languageControl = useMemo(
+    () => (
+      <Select
+        id="appearance-language"
+        className="h-auto min-h-9 w-44 max-w-full py-2 pointer-coarse:min-h-11 [&>span]:wrap-break-word [&>span]:whitespace-normal"
+        options={languages}
+        value={language}
+        dir={getTextDirection(language)}
+        onValueChange={(value) => {
+          if (isLocale(value) && value !== language) void setLocale(value);
+        }}
+      />
+    ),
+    [language],
+  );
 
   return (
     <Page>
       <PageHeader title={m.nav_appearance()} />
       <Block>
         <Card lang={language} dir={getTextDirection(language)}>
-          <CardHeader className="flex-row items-center gap-3 px-5 pt-5 pb-1">
-            <span className="grid size-10 shrink-0 place-items-center rounded-md bg-card shadow-raised">
-              <PaintBrushIcon className="size-5" aria-hidden />
-            </span>
-            <h2 className="min-w-0 text-base font-semibold tracking-tight">
-              {m.appearance_card_title()}
-            </h2>
-          </CardHeader>
-          <div className="divide-y divide-border px-5">
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
-              <div className="min-w-24 flex-1">
-                <p className="text-sm font-medium">{m.appearance_theme()}</p>
-                <p className="mt-0.5 text-xs text-muted-foreground">{m.appearance_device_only()}</p>
-              </div>
-              <Segmented
-                className="flex-wrap pointer-coarse:[&_button]:h-11"
-                label={m.appearance_theme()}
-                value={theme}
-                onChange={(value) => {
-                  if (value !== theme) toggleTheme();
-                }}
-                options={[
-                  { value: "light", label: m.appearance_light() },
-                  { value: "dark", label: m.appearance_dark() },
-                ]}
-              />
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
-              <label htmlFor="appearance-language" className="text-sm font-medium">
-                {m.appearance_language()}
-              </label>
-              <Select
-                id="appearance-language"
-                className="h-auto min-h-9 w-44 max-w-full py-2 pointer-coarse:min-h-11 [&>span]:wrap-break-word [&>span]:whitespace-normal"
-                options={languages}
-                value={language}
-                dir={getTextDirection(language)}
-                onValueChange={(value) => {
-                  if (isLocale(value) && value !== language) void setLocale(value);
-                }}
-              />
-            </div>
-          </div>
+          <CardHeader icon={appearanceIcon} title={m.appearance_card_title()} />
+          <ul className="divide-y divide-border px-5">
+            <OptionRow
+              label={m.appearance_theme()}
+              sub={m.appearance_device_only()}
+              control={themeControl}
+            />
+            <OptionRow label={languageLabel} control={languageControl} />
+          </ul>
         </Card>
       </Block>
     </Page>

@@ -14,6 +14,7 @@ import { Route as SplatRouteImport } from "./routes/$";
 import { Route as ApprovalsRouteImport } from "./routes/approvals";
 import { Route as FinanceSavingsRouteImport } from "./routes/finance/savings";
 import { Route as InstitutionUnitsRouteImport } from "./routes/institution/units";
+import { Route as MyAccountAppearanceRouteImport } from "./routes/my-account/appearance";
 import { Route as SavingsHandoversRouteImport } from "./routes/savings/handovers";
 import { Route as SavingsWithdrawalsRouteImport } from "./routes/savings/withdrawals";
 
@@ -42,6 +43,11 @@ const InstitutionUnitsRoute = InstitutionUnitsRouteImport.update({
   path: "/institution/units",
   getParentRoute: () => rootRouteImport,
 } as any);
+const MyAccountAppearanceRoute = MyAccountAppearanceRouteImport.update({
+  id: "/my-account/appearance",
+  path: "/my-account/appearance",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const SavingsHandoversRoute = SavingsHandoversRouteImport.update({
   id: "/savings/handovers",
   path: "/savings/handovers",
@@ -59,6 +65,7 @@ export interface FileRoutesByFullPath {
   "/approvals": typeof ApprovalsRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
+  "/my-account/appearance": typeof MyAccountAppearanceRoute;
   "/savings/handovers": typeof SavingsHandoversRoute;
   "/savings/withdrawals": typeof SavingsWithdrawalsRoute;
 }
@@ -68,6 +75,7 @@ export interface FileRoutesByTo {
   "/approvals": typeof ApprovalsRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
+  "/my-account/appearance": typeof MyAccountAppearanceRoute;
   "/savings/handovers": typeof SavingsHandoversRoute;
   "/savings/withdrawals": typeof SavingsWithdrawalsRoute;
 }
@@ -78,6 +86,7 @@ export interface FileRoutesById {
   "/approvals": typeof ApprovalsRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
+  "/my-account/appearance": typeof MyAccountAppearanceRoute;
   "/savings/handovers": typeof SavingsHandoversRoute;
   "/savings/withdrawals": typeof SavingsWithdrawalsRoute;
 }
@@ -89,6 +98,7 @@ export interface FileRouteTypes {
     | "/approvals"
     | "/finance/savings"
     | "/institution/units"
+    | "/my-account/appearance"
     | "/savings/handovers"
     | "/savings/withdrawals";
   fileRoutesByTo: FileRoutesByTo;
@@ -98,6 +108,7 @@ export interface FileRouteTypes {
     | "/approvals"
     | "/finance/savings"
     | "/institution/units"
+    | "/my-account/appearance"
     | "/savings/handovers"
     | "/savings/withdrawals";
   id:
@@ -107,6 +118,7 @@ export interface FileRouteTypes {
     | "/approvals"
     | "/finance/savings"
     | "/institution/units"
+    | "/my-account/appearance"
     | "/savings/handovers"
     | "/savings/withdrawals";
   fileRoutesById: FileRoutesById;
@@ -117,6 +129,7 @@ export interface RootRouteChildren {
   ApprovalsRoute: typeof ApprovalsRoute;
   FinanceSavingsRoute: typeof FinanceSavingsRoute;
   InstitutionUnitsRoute: typeof InstitutionUnitsRoute;
+  MyAccountAppearanceRoute: typeof MyAccountAppearanceRoute;
   SavingsHandoversRoute: typeof SavingsHandoversRoute;
   SavingsWithdrawalsRoute: typeof SavingsWithdrawalsRoute;
 }
@@ -158,6 +171,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof InstitutionUnitsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/my-account/appearance": {
+      id: "/my-account/appearance";
+      path: "/my-account/appearance";
+      fullPath: "/my-account/appearance";
+      preLoaderRoute: typeof MyAccountAppearanceRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/savings/handovers": {
       id: "/savings/handovers";
       path: "/savings/handovers";
@@ -181,6 +201,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApprovalsRoute: ApprovalsRoute,
   FinanceSavingsRoute: FinanceSavingsRoute,
   InstitutionUnitsRoute: InstitutionUnitsRoute,
+  MyAccountAppearanceRoute: MyAccountAppearanceRoute,
   SavingsHandoversRoute: SavingsHandoversRoute,
   SavingsWithdrawalsRoute: SavingsWithdrawalsRoute,
 };
