@@ -1,0 +1,50 @@
+id: go-money-not-float
+language: go
+severity: error
+message: Money is value.Rupiah (whole rupiah), never a float.
+note: >-
+  AGENTS.md - Store money as value.Rupiah / bigint. A float rounds and loses rupiah. This rule only flags money
+  names declared with a float type or a float conversion; amounts inferred from untyped literals are left to the
+  Money integrity check.
+rule:
+  any:
+    - kind: var_spec
+      all:
+        - has:
+            {
+              field: name,
+              regex: "^(?:(?i:amount|balance|fees?|price|nominal|saldo|setoran|rupiah)(?:$|_|[A-Z0-9])|.*(?:_(?i:amount|balance|fees?|price|nominal|saldo|setoran|rupiah)|[a-z0-9](?:Amount|Balance|Fees?|Price|Nominal|Saldo|Setoran|Rupiah))(?:$|_|[A-Z0-9])|(?:.*(?:_|[a-z0-9]))?(?:total|Total|TOTAL)$)",
+            }
+        - has: { field: type, regex: "^float(32|64)$" }
+    - kind: var_spec
+      all:
+        - not: { regex: "^\\w+\\s*," }
+        - has:
+            {
+              field: name,
+              regex: "^(?:(?i:amount|balance|fees?|price|nominal|saldo|setoran|rupiah)(?:$|_|[A-Z0-9])|.*(?:_(?i:amount|balance|fees?|price|nominal|saldo|setoran|rupiah)|[a-z0-9](?:Amount|Balance|Fees?|Price|Nominal|Saldo|Setoran|Rupiah))(?:$|_|[A-Z0-9])|(?:.*(?:_|[a-z0-9]))?(?:total|Total|TOTAL)$)",
+            }
+        - has:
+            field: value
+            has: { kind: call_expression, regex: "^float(32|64)\\(" }
+    - pattern: $NAME := float64($$$)
+    - pattern: $NAME := float32($$$)
+    - kind: field_declaration
+      all:
+        - has:
+            {
+              field: name,
+              regex: "^(?:(?i:amount|balance|fees?|price|nominal|saldo|setoran|rupiah)(?:$|_|[A-Z0-9])|.*(?:_(?i:amount|balance|fees?|price|nominal|saldo|setoran|rupiah)|[a-z0-9](?:Amount|Balance|Fees?|Price|Nominal|Saldo|Setoran|Rupiah))(?:$|_|[A-Z0-9])|(?:.*(?:_|[a-z0-9]))?(?:total|Total|TOTAL)$)",
+            }
+        - has: { field: type, regex: "^float(32|64)$" }
+    - kind: parameter_declaration
+      all:
+        - has:
+            {
+              field: name,
+              regex: "^(?:(?i:amount|balance|fees?|price|nominal|saldo|setoran|rupiah)(?:$|_|[A-Z0-9])|.*(?:_(?i:amount|balance|fees?|price|nominal|saldo|setoran|rupiah)|[a-z0-9](?:Amount|Balance|Fees?|Price|Nominal|Saldo|Setoran|Rupiah))(?:$|_|[A-Z0-9])|(?:.*(?:_|[a-z0-9]))?(?:total|Total|TOTAL)$)",
+            }
+        - has: { field: type, regex: "^float(32|64)$" }
+constraints:
+  NAME:
+    regex: "^(?:(?i:amount|balance|fees?|price|nominal|saldo|setoran|rupiah)(?:$|_|[A-Z0-9])|.*(?:_(?i:amount|balance|fees?|price|nominal|saldo|setoran|rupiah)|[a-z0-9](?:Amount|Balance|Fees?|Price|Nominal|Saldo|Setoran|Rupiah))(?:$|_|[A-Z0-9])|(?:.*(?:_|[a-z0-9]))?(?:total|Total|TOTAL)$)"

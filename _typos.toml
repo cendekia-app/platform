@@ -29,6 +29,8 @@ maks = "maks"
 seret = "seret"
 samping = "samping"
 poin = "poin"
+Juli = "Juli"
+Oktober = "Oktober"
 # Column abbreviations in permission matrices (treasurer) and diagram node IDs (worker).
 tre = "tre"
 WRK = "WRK"
