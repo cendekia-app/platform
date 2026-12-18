@@ -2,9 +2,9 @@ package billing
 
 import (
 	"context"
-	"errors"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/billing/internal/domain"
 )
 
 // Permissions of the billing operations (spec 0032, Contract). access grants
@@ -23,22 +23,22 @@ const (
 
 // Errors returned through Plans and Credits.
 var (
-	ErrPlanNotFound       = errors.New("billing: plan not found")
-	ErrInsufficientCredit = errors.New("billing: insufficient credit")
-	ErrServiceUnavailable = errors.New("billing: service has no current tariff")
-	ErrOverConsume        = errors.New("billing: consumed quantity exceeds reservation")
-	ErrReservationSettled = errors.New("billing: reservation already settled differently")
-	ErrInvalidQuantity    = errors.New("billing: quantity out of range")
+	ErrPlanNotFound        = domain.ErrPlanNotFound
+	ErrInsufficientCredit  = domain.ErrInsufficientCredit
+	ErrServiceUnavailable  = domain.ErrServiceUnavailable
+	ErrOverConsume         = domain.ErrOverConsume
+	ErrReservationSettled  = domain.ErrReservationSettled
+	ErrInvalidQuantity     = domain.ErrInvalidQuantity
+	ErrReservationNotFound = domain.ErrReservationNotFound
 )
 
 // Feature is a paid service sold as prepaid credit.
-type Feature string
+type Feature = domain.Feature
 
-// The services credit pays for.
 const (
-	FeatureAI       Feature = "ai"
-	FeatureWhatsApp Feature = "whatsapp"
-	FeatureSMS      Feature = "sms"
+	FeatureAI       = domain.FeatureAI
+	FeatureWhatsApp = domain.FeatureWhatsApp
+	FeatureSMS      = domain.FeatureSMS
 )
 
 // Plan is a subscription plan's public fields.
@@ -60,33 +60,15 @@ type Plans interface {
 	Plan(ctx context.Context, code string) (Plan, error)
 }
 
-// Reservation is credit held for a service before it is delivered.
-type Reservation struct {
-	ID       value.ID
-	Feature  Feature
-	Quantity int32
-	Amount   value.Rupiah
-}
+// Reservation is credit held for a service before delivery.
+type Reservation = domain.Reservation
+type SettlementKind = domain.SettlementKind
+type Settlement = domain.Settlement
 
-// SettlementKind is how a reservation was settled.
-type SettlementKind string
-
-// The two ways a reservation is settled.
 const (
-	SettlementConsume SettlementKind = "consume"
-	SettlementRelease SettlementKind = "release"
+	SettlementConsume = domain.SettlementConsume
+	SettlementRelease = domain.SettlementRelease
 )
-
-// Settlement is the single disposition of a reservation, returned again when
-// the same disposition is replayed.
-type Settlement struct {
-	ID          value.ID // the consume or release entry
-	Reservation value.ID
-	Kind        SettlementKind
-	Quantity    int32 // 0 for a release
-	Amount      value.Rupiah
-	EvidenceRef string
-}
 
 // Credits is consumed by modules that deliver a paid service. The unit and
 // foundation come from ctx's tenancy scope. source is "<module>.<what>" (e.g.

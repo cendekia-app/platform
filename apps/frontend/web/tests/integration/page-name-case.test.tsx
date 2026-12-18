@@ -1,7 +1,7 @@
 import { m } from "@cendekia/i18n/messages";
 import { setLocale, type Locale } from "@cendekia/i18n/runtime";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createDemoRepositories } from "../../mocks/demo/repositories";
 import { scenario } from "../../mocks/demo/scenario";
@@ -45,6 +45,8 @@ describe("localized page names", () => {
     const { router } = renderApp(`/?unit=${unit}`, createDemoRepositories(store));
 
     fireEvent.click(await screen.findByRole("button", { name: m.shell_search() }));
+    // The first open lazy-loads CommandSearch. Wait for its import before querying the dialog.
+    await act(() => vi.dynamicImportSettled());
     const dialog = within(await screen.findByRole("dialog", { name: m.shell_search_label() }));
     const input = await dialog.findByRole("combobox");
     fireEvent.change(input, { target: { value: test.query } });

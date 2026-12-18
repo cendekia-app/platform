@@ -82,9 +82,13 @@ export function ExportMenu({
     const t = table ? table(shown) : scrapeTable(origin.current);
     download(f, t, subject, `${cap(subject)} ${formatIsoDate(new Date())}`);
   };
-  const items = (shown: boolean) =>
+  const items = (shown: boolean, scope?: string) =>
     FORMATS[kind].map((f) => (
-      <MenuItem key={`${shown}${f.key}`} onSelect={() => run(f, shown)}>
+      <MenuItem
+        key={`${shown}${f.key}`}
+        aria-label={scope ? m.kit_export_scoped_format({ format: f.label, scope }) : undefined}
+        onSelect={() => run(f, shown)}
+      >
         <span className="flex-1">{f.label}</span>
         <span className="text-xs text-faint-foreground">{f.ext}</span>
       </MenuItem>
@@ -105,10 +109,10 @@ export function ExportMenu({
         {kind === "data" && filtered ? (
           <>
             <MenuLabel>{m.kit_export_view()}</MenuLabel>
-            {items(true)}
+            {items(true, m.kit_export_view())}
             <MenuSeparator />
             <MenuLabel>{m.kit_export_all()}</MenuLabel>
-            {items(false)}
+            {items(false, m.kit_export_all())}
           </>
         ) : (
           <>

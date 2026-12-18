@@ -25,6 +25,34 @@ async function openAccounts(page: Page, width: number, text: number, rtl = false
   return { button, menu: page.getByRole("menu") };
 }
 
+async function applyClassFilter(page: Page) {
+  const filter = page.getByRole("button", { name: /^Filter/ });
+  await filter.click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("combobox", { name: "Rombel" }).click();
+  await page.getByRole("option", { name: "6C" }).click();
+  await dialog.getByRole("button", { name: "Terapkan" }).click();
+  await expect(filter).toHaveAttribute("aria-pressed", "true");
+  return filter;
+}
+
+async function expectNamedScopes(page: Page, menu: Locator) {
+  const shown = menu.getByRole("menuitem", { name: "CSV, Tampilan ini", exact: true });
+  const all = menu.getByRole("menuitem", { name: "CSV, Semua data", exact: true });
+  await page.keyboard.press("Home");
+  await expect(shown).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(
+    menu.getByRole("menuitem", { name: "Excel, Tampilan ini", exact: true }),
+  ).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(
+    menu.getByRole("menuitem", { name: "PDF, Tampilan ini", exact: true }),
+  ).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(all).toBeFocused();
+}
+
 function geometry(menu: Locator) {
   return menu.evaluate((node) => {
     const r = node.getBoundingClientRect();
@@ -61,17 +89,12 @@ for (const [width, rtl] of [
     await page.keyboard.press("Escape");
     await expect(button).toBeFocused();
 
-    const filter = page.getByRole("button", { name: /^Filter/ });
-    await filter.click();
-    const dialog = page.getByRole("dialog");
-    await dialog.getByRole("combobox", { name: "Rombel" }).click();
-    await page.getByRole("option", { name: "6C" }).click();
-    await dialog.getByRole("button", { name: "Terapkan" }).click();
-    await expect(filter).toHaveAttribute("aria-pressed", "true");
-    await button.click();
+    const filter = await applyClassFilter(page);
+    await button.focus();
+    await page.keyboard.press("Enter");
     await expect(menu.getByText("Tampilan ini", { exact: true })).toBeVisible();
     await expect(menu.getByText("Semua data", { exact: true })).toBeAttached();
-    await expect(menu.getByRole("menuitem", { name: /^CSV/ })).toHaveCount(2);
+    await expectNamedScopes(page, menu);
     await expect.poll(() => geometry(menu)).toMatchObject({ inViewport: true, contentFits: true });
     await page.keyboard.press("Escape");
     await expect(button).toBeFocused();
@@ -93,6 +116,15 @@ test("Ekspor keeps its usual minimum width at normal desktop text", async ({ pag
   await expect.poll(() => geometry(menu)).toMatchObject({ width: 224, inViewport: true });
   await page.keyboard.press("Escape");
   await expect(button).toBeFocused();
+  const unitRoute = page.url();
+  const filter = await applyClassFilter(page);
+  await button.focus();
+  await page.keyboard.press("Enter");
+  await expectNamedScopes(page, menu);
+  await page.keyboard.press("Escape");
+  await expect(button).toBeFocused();
+  await expect(filter).toHaveAttribute("aria-pressed", "true");
+  await expect(page).toHaveURL(unitRoute);
 });
 
 test("the foundation document menu uses the same responsive width without changing formats", async ({

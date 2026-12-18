@@ -17,7 +17,7 @@ export function UpcomingPage() {
       <h1 id="upcoming-title" className="text-xl font-semibold">
         {title}
       </h1>
-      <EmptyState title={title} description={m.shell_upcoming()} />
+      <EmptyState title={m.shell_upcoming()} />
     </section>
   );
 }
