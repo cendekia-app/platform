@@ -1,7 +1,7 @@
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
-import { Card, CardHeader } from "@cendekia/ui/components/card";
+import { Card, CardHeader, CardFooter } from "@cendekia/ui/components/card";
 import { Tag } from "@cendekia/ui/components/tag";
 import { ArrowRightIcon } from "@heroicons/react/20/solid";
 import {
@@ -129,6 +129,12 @@ export function PolicyList({ settings, mode }: { settings: SettingsSnapshot; mod
                   />
                 ))}
               </ul>
+              {section.rows.some((p) => p.locked) && (
+                <CardFooter className="mt-auto">
+                  <LockClosedIcon className="size-4 shrink-0" />
+                  {m.settings_locked()}
+                </CardFooter>
+              )}
             </Card>
           )}
         </SettingsSplit>
