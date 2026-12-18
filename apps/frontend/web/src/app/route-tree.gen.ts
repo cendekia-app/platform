@@ -14,11 +14,14 @@ import { Route as SplatRouteImport } from "./routes/$";
 import { Route as ApprovalsRouteImport } from "./routes/approvals";
 import { Route as TasksRouteImport } from "./routes/tasks";
 import { Route as BookkeepingLedgerRouteImport } from "./routes/bookkeeping/ledger";
+import { Route as ConfigurationNumberingRouteImport } from "./routes/configuration/numbering";
+import { Route as ConfigurationPoliciesRouteImport } from "./routes/configuration/policies";
 import { Route as FinanceSavingsRouteImport } from "./routes/finance/savings";
 import { Route as InstitutionUnitsRouteImport } from "./routes/institution/units";
 import { Route as MyAccountNotificationsRouteImport } from "./routes/my-account/notifications";
 import { Route as MyAccountProfileRouteImport } from "./routes/my-account/profile";
 import { Route as MyAccountSecurityRouteImport } from "./routes/my-account/security";
+import { Route as SavingsClosingRouteImport } from "./routes/savings/closing";
 import { Route as SavingsHandoversRouteImport } from "./routes/savings/handovers";
 import { Route as SavingsPurposePaymentsRouteImport } from "./routes/savings/purpose-payments";
 import { Route as SavingsWithdrawalsRouteImport } from "./routes/savings/withdrawals";
@@ -48,6 +51,16 @@ const BookkeepingLedgerRoute = BookkeepingLedgerRouteImport.update({
   path: "/bookkeeping/ledger",
   getParentRoute: () => rootRouteImport,
 } as any);
+const ConfigurationNumberingRoute = ConfigurationNumberingRouteImport.update({
+  id: "/configuration/numbering",
+  path: "/configuration/numbering",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const ConfigurationPoliciesRoute = ConfigurationPoliciesRouteImport.update({
+  id: "/configuration/policies",
+  path: "/configuration/policies",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const FinanceSavingsRoute = FinanceSavingsRouteImport.update({
   id: "/finance/savings",
   path: "/finance/savings",
@@ -73,6 +86,11 @@ const MyAccountSecurityRoute = MyAccountSecurityRouteImport.update({
   path: "/my-account/security",
   getParentRoute: () => rootRouteImport,
 } as any);
+const SavingsClosingRoute = SavingsClosingRouteImport.update({
+  id: "/savings/closing",
+  path: "/savings/closing",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const SavingsHandoversRoute = SavingsHandoversRouteImport.update({
   id: "/savings/handovers",
   path: "/savings/handovers",
@@ -95,11 +113,14 @@ export interface FileRoutesByFullPath {
   "/approvals": typeof ApprovalsRoute;
   "/tasks": typeof TasksRoute;
   "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
+  "/configuration/numbering": typeof ConfigurationNumberingRoute;
+  "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
+  "/savings/closing": typeof SavingsClosingRoute;
   "/savings/handovers": typeof SavingsHandoversRoute;
   "/savings/purpose-payments": typeof SavingsPurposePaymentsRoute;
   "/savings/withdrawals": typeof SavingsWithdrawalsRoute;
@@ -110,11 +131,14 @@ export interface FileRoutesByTo {
   "/approvals": typeof ApprovalsRoute;
   "/tasks": typeof TasksRoute;
   "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
+  "/configuration/numbering": typeof ConfigurationNumberingRoute;
+  "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
+  "/savings/closing": typeof SavingsClosingRoute;
   "/savings/handovers": typeof SavingsHandoversRoute;
   "/savings/purpose-payments": typeof SavingsPurposePaymentsRoute;
   "/savings/withdrawals": typeof SavingsWithdrawalsRoute;
@@ -126,11 +150,14 @@ export interface FileRoutesById {
   "/approvals": typeof ApprovalsRoute;
   "/tasks": typeof TasksRoute;
   "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
+  "/configuration/numbering": typeof ConfigurationNumberingRoute;
+  "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
+  "/savings/closing": typeof SavingsClosingRoute;
   "/savings/handovers": typeof SavingsHandoversRoute;
   "/savings/purpose-payments": typeof SavingsPurposePaymentsRoute;
   "/savings/withdrawals": typeof SavingsWithdrawalsRoute;
@@ -143,11 +170,14 @@ export interface FileRouteTypes {
     | "/approvals"
     | "/tasks"
     | "/bookkeeping/ledger"
+    | "/configuration/numbering"
+    | "/configuration/policies"
     | "/finance/savings"
     | "/institution/units"
     | "/my-account/notifications"
     | "/my-account/profile"
     | "/my-account/security"
+    | "/savings/closing"
     | "/savings/handovers"
     | "/savings/purpose-payments"
     | "/savings/withdrawals";
@@ -158,11 +188,14 @@ export interface FileRouteTypes {
     | "/approvals"
     | "/tasks"
     | "/bookkeeping/ledger"
+    | "/configuration/numbering"
+    | "/configuration/policies"
     | "/finance/savings"
     | "/institution/units"
     | "/my-account/notifications"
     | "/my-account/profile"
     | "/my-account/security"
+    | "/savings/closing"
     | "/savings/handovers"
     | "/savings/purpose-payments"
     | "/savings/withdrawals";
@@ -173,11 +206,14 @@ export interface FileRouteTypes {
     | "/approvals"
     | "/tasks"
     | "/bookkeeping/ledger"
+    | "/configuration/numbering"
+    | "/configuration/policies"
     | "/finance/savings"
     | "/institution/units"
     | "/my-account/notifications"
     | "/my-account/profile"
     | "/my-account/security"
+    | "/savings/closing"
     | "/savings/handovers"
     | "/savings/purpose-payments"
     | "/savings/withdrawals";
@@ -189,11 +225,14 @@ export interface RootRouteChildren {
   ApprovalsRoute: typeof ApprovalsRoute;
   TasksRoute: typeof TasksRoute;
   BookkeepingLedgerRoute: typeof BookkeepingLedgerRoute;
+  ConfigurationNumberingRoute: typeof ConfigurationNumberingRoute;
+  ConfigurationPoliciesRoute: typeof ConfigurationPoliciesRoute;
   FinanceSavingsRoute: typeof FinanceSavingsRoute;
   InstitutionUnitsRoute: typeof InstitutionUnitsRoute;
   MyAccountNotificationsRoute: typeof MyAccountNotificationsRoute;
   MyAccountProfileRoute: typeof MyAccountProfileRoute;
   MyAccountSecurityRoute: typeof MyAccountSecurityRoute;
+  SavingsClosingRoute: typeof SavingsClosingRoute;
   SavingsHandoversRoute: typeof SavingsHandoversRoute;
   SavingsPurposePaymentsRoute: typeof SavingsPurposePaymentsRoute;
   SavingsWithdrawalsRoute: typeof SavingsWithdrawalsRoute;
@@ -236,6 +275,20 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof BookkeepingLedgerRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/configuration/numbering": {
+      id: "/configuration/numbering";
+      path: "/configuration/numbering";
+      fullPath: "/configuration/numbering";
+      preLoaderRoute: typeof ConfigurationNumberingRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/configuration/policies": {
+      id: "/configuration/policies";
+      path: "/configuration/policies";
+      fullPath: "/configuration/policies";
+      preLoaderRoute: typeof ConfigurationPoliciesRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/finance/savings": {
       id: "/finance/savings";
       path: "/finance/savings";
@@ -271,6 +324,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof MyAccountSecurityRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/savings/closing": {
+      id: "/savings/closing";
+      path: "/savings/closing";
+      fullPath: "/savings/closing";
+      preLoaderRoute: typeof SavingsClosingRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/savings/handovers": {
       id: "/savings/handovers";
       path: "/savings/handovers";
@@ -301,11 +361,14 @@ const rootRouteChildren: RootRouteChildren = {
   ApprovalsRoute: ApprovalsRoute,
   TasksRoute: TasksRoute,
   BookkeepingLedgerRoute: BookkeepingLedgerRoute,
+  ConfigurationNumberingRoute: ConfigurationNumberingRoute,
+  ConfigurationPoliciesRoute: ConfigurationPoliciesRoute,
   FinanceSavingsRoute: FinanceSavingsRoute,
   InstitutionUnitsRoute: InstitutionUnitsRoute,
   MyAccountNotificationsRoute: MyAccountNotificationsRoute,
   MyAccountProfileRoute: MyAccountProfileRoute,
   MyAccountSecurityRoute: MyAccountSecurityRoute,
+  SavingsClosingRoute: SavingsClosingRoute,
   SavingsHandoversRoute: SavingsHandoversRoute,
   SavingsPurposePaymentsRoute: SavingsPurposePaymentsRoute,
   SavingsWithdrawalsRoute: SavingsWithdrawalsRoute,
