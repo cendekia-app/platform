@@ -63,3 +63,83 @@ test("pointer clear does not move focus back into account search", async ({ page
   await expect(search).toHaveValue("");
   await expect(search).not.toBeFocused();
 });
+
+for (const [width, rtl] of [
+  [320, false],
+  [390, true],
+] as const) {
+  test(`AC-005: narrow account search shows its full label at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const { search, clear } = await openAccountSearch(page);
+    await page.locator("html").evaluate((root, isRtl) => {
+      root.style.fontSize = "200%";
+      if (isRtl) root.setAttribute("dir", "rtl");
+    }, rtl);
+    await page.evaluate(() => document.fonts.ready);
+    await expect(search).toHaveAccessibleName("Cari nama atau NIS");
+
+    const measure = () =>
+      search.evaluate((node: HTMLInputElement) => {
+        const field = node.getBoundingClientRect();
+        const label = node.labels?.[0];
+        const range = document.createRange();
+        if (label) range.selectNodeContents(label);
+        const rects = Array.from(range.getClientRects());
+        const style = getComputedStyle(node);
+        const availableText =
+          field.width -
+          parseFloat(style.paddingLeft) -
+          parseFloat(style.paddingRight) -
+          parseFloat(style.borderLeftWidth) -
+          parseFloat(style.borderRightWidth);
+        const metrics = document.createElement("canvas").getContext("2d")!;
+        const placeholderStyle = getComputedStyle(node, "::placeholder");
+        metrics.font = `${placeholderStyle.fontWeight} ${placeholderStyle.fontSize} ${placeholderStyle.fontFamily}`;
+        return {
+          labelVisibleAbove:
+            rects.length > 0 &&
+            rects.every(
+              (rect) =>
+                rect.left >= field.left - 1 &&
+                rect.right <= field.right + 1 &&
+                rect.bottom <= field.top + 1,
+            ),
+          labelText: label?.textContent ?? null,
+          placeholderWidth: Math.round(metrics.measureText(node.placeholder).width),
+          availableText: Math.round(availableText),
+          gapFromLabel: label ? field.top - label.getBoundingClientRect().bottom : null,
+          inputWidth: Math.round(field.width),
+        };
+      });
+    const empty = await measure();
+    expect(empty.labelVisibleAbove, JSON.stringify(empty)).toBe(true);
+    expect(empty.labelText).toBe("Cari nama atau NIS");
+    await search.fill("a");
+    await expect(clear).toBeVisible();
+    await expect(search).toHaveAccessibleName("Cari nama atau NIS");
+    const filled = await measure();
+    expect(filled.labelVisibleAbove).toBe(true);
+    expect(filled.gapFromLabel).toBe(empty.gapFromLabel);
+    expect(filled.inputWidth).toBe(empty.inputWidth);
+    expect(filled.availableText, JSON.stringify(filled)).toBeGreaterThanOrEqual(48);
+    expect(empty.availableText, JSON.stringify(empty)).toBeGreaterThan(filled.availableText);
+  });
+}
+
+test("wide account search retains the inline prompt without a visible extra row", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { search } = await openAccountSearch(page);
+  await expect(search).toHaveAttribute("placeholder", "Cari nama atau NIS");
+  await expect(search).toHaveAccessibleName("Cari nama atau NIS");
+  const geometry = await search.evaluate((node: HTMLInputElement) => {
+    const label = node.labels?.[0]?.getBoundingClientRect();
+    return {
+      fieldHeight: node.getBoundingClientRect().height,
+      hasVisibleLabel: Boolean(label && label.height > 1),
+    };
+  });
+  expect(geometry.hasVisibleLabel).toBe(false);
+  expect(geometry.fieldHeight).toBe(36);
+});
