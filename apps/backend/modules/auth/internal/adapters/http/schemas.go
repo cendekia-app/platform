@@ -131,3 +131,77 @@ func (CreateInvitationRequest) SchemaDescription() string {
 func (InvitationToken) SchemaDescription() string {
 	return "The single-use token from an invitation link."
 }
+
+// AccountPage is a page of accounts with a membership in the current unit.
+type AccountPage struct {
+	Items      []Account `json:"items" maxItems:"200"`
+	NextCursor *string   `json:"nextCursor,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" nullable:"false"`
+}
+
+// SchemaDescription describes AccountPage in the OpenAPI document.
+func (AccountPage) SchemaDescription() string {
+	return "A page of the unit's accounts ordered by createdAt, then id."
+}
+
+// ResetSignInRequest optionally moves the account to a new email address.
+type ResetSignInRequest struct {
+	NewEmail *string `json:"newEmail,omitempty" format:"email" minLength:"3" maxLength:"254" nullable:"false" doc:"When given, a relink invitation is sent to this address (FR-021)."`
+}
+
+// SchemaDescription describes ResetSignInRequest in the OpenAPI document.
+func (ResetSignInRequest) SchemaDescription() string {
+	return "An optional new email address for the account's next sign-in."
+}
+
+// ResetSignInResult is the account after its sessions and second factors
+// were cleared, and the relink invitation when one was sent.
+type ResetSignInResult struct {
+	Account          Account     `json:"account"`
+	RelinkInvitation *Invitation `json:"relinkInvitation,omitempty" nullable:"false"`
+}
+
+// SchemaDescription describes ResetSignInResult in the OpenAPI document.
+func (ResetSignInResult) SchemaDescription() string {
+	return "The account after a sign-in reset, and the relink invitation if one was sent."
+}
+
+// BoardInvitation invites a foundation board member. The email is only ever
+// shown masked.
+type BoardInvitation struct {
+	ID           value.ID  `json:"id" format:"uuid" maxLength:"36"`
+	FoundationID value.ID  `json:"foundationId" format:"uuid" maxLength:"36"`
+	MaskedEmail  string    `json:"maskedEmail" maxLength:"254" pattern:"^[^\\x00-\\x1f]*$"`
+	Status       string    `json:"status" enum:"pending,accepted,revoked,expired"`
+	AccountID    *value.ID `json:"accountId,omitempty" format:"uuid" maxLength:"36" nullable:"false"`
+	ExpiresAt    time.Time `json:"expiresAt"`
+	InvitedBy    value.ID  `json:"invitedBy" format:"uuid" maxLength:"36"`
+	CreatedAt    time.Time `json:"createdAt"`
+	Version      int32     `json:"version" minimum:"1" maximum:"2147483647"`
+}
+
+// SchemaDescription describes BoardInvitation in the OpenAPI document.
+func (BoardInvitation) SchemaDescription() string {
+	return "An invitation for a foundation board member to sign in with read-only access."
+}
+
+// BoardInvitationPage is a page of board invitations, newest first.
+type BoardInvitationPage struct {
+	Items      []BoardInvitation `json:"items" maxItems:"200"`
+	NextCursor *string           `json:"nextCursor,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" nullable:"false"`
+}
+
+// SchemaDescription describes BoardInvitationPage in the OpenAPI document.
+func (BoardInvitationPage) SchemaDescription() string {
+	return "A page of a foundation's board invitations ordered by createdAt descending, then id."
+}
+
+// CreateBoardInvitationRequest invites a board member of a foundation.
+type CreateBoardInvitationRequest struct {
+	FoundationID value.ID `json:"foundationId" format:"uuid" maxLength:"36"`
+	Email        string   `json:"email" format:"email" minLength:"3" maxLength:"254" doc:"Stored lowercased and trimmed. Never echoed in errors."`
+}
+
+// SchemaDescription describes CreateBoardInvitationRequest in the OpenAPI document.
+func (CreateBoardInvitationRequest) SchemaDescription() string {
+	return "The foundation and email address of a new board invitation."
+}
