@@ -12,12 +12,14 @@ import { Route as rootRouteImport } from "./routes/__root";
 import { Route as IndexRouteImport } from "./routes/index";
 import { Route as SplatRouteImport } from "./routes/$";
 import { Route as ApprovalsRouteImport } from "./routes/approvals";
+import { Route as TasksRouteImport } from "./routes/tasks";
 import { Route as FinanceSavingsRouteImport } from "./routes/finance/savings";
 import { Route as InstitutionUnitsRouteImport } from "./routes/institution/units";
 import { Route as MyAccountNotificationsRouteImport } from "./routes/my-account/notifications";
 import { Route as MyAccountProfileRouteImport } from "./routes/my-account/profile";
 import { Route as MyAccountSecurityRouteImport } from "./routes/my-account/security";
 import { Route as SavingsHandoversRouteImport } from "./routes/savings/handovers";
+import { Route as SavingsPurposePaymentsRouteImport } from "./routes/savings/purpose-payments";
 import { Route as SavingsWithdrawalsRouteImport } from "./routes/savings/withdrawals";
 
 const IndexRoute = IndexRouteImport.update({
@@ -33,6 +35,11 @@ const SplatRoute = SplatRouteImport.update({
 const ApprovalsRoute = ApprovalsRouteImport.update({
   id: "/approvals",
   path: "/approvals",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const TasksRoute = TasksRouteImport.update({
+  id: "/tasks",
+  path: "/tasks",
   getParentRoute: () => rootRouteImport,
 } as any);
 const FinanceSavingsRoute = FinanceSavingsRouteImport.update({
@@ -65,6 +72,11 @@ const SavingsHandoversRoute = SavingsHandoversRouteImport.update({
   path: "/savings/handovers",
   getParentRoute: () => rootRouteImport,
 } as any);
+const SavingsPurposePaymentsRoute = SavingsPurposePaymentsRouteImport.update({
+  id: "/savings/purpose-payments",
+  path: "/savings/purpose-payments",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const SavingsWithdrawalsRoute = SavingsWithdrawalsRouteImport.update({
   id: "/savings/withdrawals",
   path: "/savings/withdrawals",
@@ -75,24 +87,28 @@ export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
   "/$": typeof SplatRoute;
   "/approvals": typeof ApprovalsRoute;
+  "/tasks": typeof TasksRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
   "/savings/handovers": typeof SavingsHandoversRoute;
+  "/savings/purpose-payments": typeof SavingsPurposePaymentsRoute;
   "/savings/withdrawals": typeof SavingsWithdrawalsRoute;
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
   "/$": typeof SplatRoute;
   "/approvals": typeof ApprovalsRoute;
+  "/tasks": typeof TasksRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
   "/savings/handovers": typeof SavingsHandoversRoute;
+  "/savings/purpose-payments": typeof SavingsPurposePaymentsRoute;
   "/savings/withdrawals": typeof SavingsWithdrawalsRoute;
 }
 export interface FileRoutesById {
@@ -100,12 +116,14 @@ export interface FileRoutesById {
   "/": typeof IndexRoute;
   "/$": typeof SplatRoute;
   "/approvals": typeof ApprovalsRoute;
+  "/tasks": typeof TasksRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
   "/savings/handovers": typeof SavingsHandoversRoute;
+  "/savings/purpose-payments": typeof SavingsPurposePaymentsRoute;
   "/savings/withdrawals": typeof SavingsWithdrawalsRoute;
 }
 export interface FileRouteTypes {
@@ -114,36 +132,42 @@ export interface FileRouteTypes {
     | "/"
     | "/$"
     | "/approvals"
+    | "/tasks"
     | "/finance/savings"
     | "/institution/units"
     | "/my-account/notifications"
     | "/my-account/profile"
     | "/my-account/security"
     | "/savings/handovers"
+    | "/savings/purpose-payments"
     | "/savings/withdrawals";
   fileRoutesByTo: FileRoutesByTo;
   to:
     | "/"
     | "/$"
     | "/approvals"
+    | "/tasks"
     | "/finance/savings"
     | "/institution/units"
     | "/my-account/notifications"
     | "/my-account/profile"
     | "/my-account/security"
     | "/savings/handovers"
+    | "/savings/purpose-payments"
     | "/savings/withdrawals";
   id:
     | "__root__"
     | "/"
     | "/$"
     | "/approvals"
+    | "/tasks"
     | "/finance/savings"
     | "/institution/units"
     | "/my-account/notifications"
     | "/my-account/profile"
     | "/my-account/security"
     | "/savings/handovers"
+    | "/savings/purpose-payments"
     | "/savings/withdrawals";
   fileRoutesById: FileRoutesById;
 }
@@ -151,12 +175,14 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute;
   SplatRoute: typeof SplatRoute;
   ApprovalsRoute: typeof ApprovalsRoute;
+  TasksRoute: typeof TasksRoute;
   FinanceSavingsRoute: typeof FinanceSavingsRoute;
   InstitutionUnitsRoute: typeof InstitutionUnitsRoute;
   MyAccountNotificationsRoute: typeof MyAccountNotificationsRoute;
   MyAccountProfileRoute: typeof MyAccountProfileRoute;
   MyAccountSecurityRoute: typeof MyAccountSecurityRoute;
   SavingsHandoversRoute: typeof SavingsHandoversRoute;
+  SavingsPurposePaymentsRoute: typeof SavingsPurposePaymentsRoute;
   SavingsWithdrawalsRoute: typeof SavingsWithdrawalsRoute;
 }
 
@@ -181,6 +207,13 @@ declare module "@tanstack/react-router" {
       path: "/approvals";
       fullPath: "/approvals";
       preLoaderRoute: typeof ApprovalsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/tasks": {
+      id: "/tasks";
+      path: "/tasks";
+      fullPath: "/tasks";
+      preLoaderRoute: typeof TasksRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/finance/savings": {
@@ -225,6 +258,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof SavingsHandoversRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/savings/purpose-payments": {
+      id: "/savings/purpose-payments";
+      path: "/savings/purpose-payments";
+      fullPath: "/savings/purpose-payments";
+      preLoaderRoute: typeof SavingsPurposePaymentsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/savings/withdrawals": {
       id: "/savings/withdrawals";
       path: "/savings/withdrawals";
@@ -239,12 +279,14 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   SplatRoute: SplatRoute,
   ApprovalsRoute: ApprovalsRoute,
+  TasksRoute: TasksRoute,
   FinanceSavingsRoute: FinanceSavingsRoute,
   InstitutionUnitsRoute: InstitutionUnitsRoute,
   MyAccountNotificationsRoute: MyAccountNotificationsRoute,
   MyAccountProfileRoute: MyAccountProfileRoute,
   MyAccountSecurityRoute: MyAccountSecurityRoute,
   SavingsHandoversRoute: SavingsHandoversRoute,
+  SavingsPurposePaymentsRoute: SavingsPurposePaymentsRoute,
   SavingsWithdrawalsRoute: SavingsWithdrawalsRoute,
 };
 export const routeTree = rootRouteImport
