@@ -1,6 +1,6 @@
 import { m } from "@cendekia/i18n/messages";
 import { MagnifyingGlassIcon, XMarkIcon } from "@heroicons/react/20/solid";
-import { type ReactNode, useId, useRef } from "react";
+import { type MouseEvent, type ReactNode, useId, useRef } from "react";
 
 import { cn } from "../lib/utils";
 import { Input } from "./input";
