@@ -92,7 +92,7 @@ export function UserMenu(props: {
         <MenuItem
           onSelect={() => {
             onNavigate?.();
-            void navigate({ to: "/$", params: { _splat: "my-account/profile" }, search: true });
+            void navigate({ to: "/my-account/profile", search: true });
           }}
         >
           <GearSixIcon aria-hidden />
