@@ -42,7 +42,7 @@ it("enforces blind count, requires a difference note, and locks the day in demo 
   expect(screen.getByText("Seharusnya di brankas")).toBeVisible();
   expect(screen.getByRole("button", { name: "Lanjut" })).toBeEnabled();
 
-  // Step 2 -> Step 3 (Catat selisih): shortage of Rp50.000 requires >= 10 char note (FR-024).
+  // Step 2 -> Step 3 (Catat selisih): shortage of Rp100.000 requires >= 10 char note (FR-024).
   fireEvent.click(screen.getByRole("button", { name: "Lanjut" }));
   expect(screen.getByRole("button", { name: "Lanjut" })).toBeDisabled();
   fireEvent.change(screen.getByLabelText("Penyebab selisih"), {

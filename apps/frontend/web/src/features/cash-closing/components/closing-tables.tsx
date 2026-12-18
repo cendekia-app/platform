@@ -1,4 +1,3 @@
-import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Cell, Table } from "@cendekia/ui/components/table";
@@ -10,62 +9,38 @@ import type { ClassEnvelope, DeskHandover } from "../model/cash-closing-reposito
 
 export function DesksStep({ desks }: { desks: readonly DeskHandover[] }) {
   return (
-    <>
-      <div className="hidden @3xl:block">
-        <Table
-          caption={m.closing_step_desk()}
-          columns={[
-            { label: m.closing_col_staff() },
-            { label: m.closing_col_place() },
-            { label: m.closing_col_recorded(), align: "right" },
-            { label: m.closing_col_handed(), align: "right" },
-            { label: m.closing_col_status() },
-          ]}
-        >
-          {desks.map((d) => {
-            const matched = d.recordedAmount === d.handedAmount;
-            return (
-              <tr key={d.id}>
-                <Cell strong>{d.staffName}</Cell>
-                <Cell muted>{d.place}</Cell>
-                <Cell align="right">{formatRupiah(d.recordedAmount)}</Cell>
-                <Cell align="right" strong>
-                  <Money value={d.handedAmount} size="md" />
-                </Cell>
-                <Cell>
-                  <Badge tone={matched ? "success" : "warning"}>
-                    {matched ? m.closing_status_match() : m.closing_status_pending()}
-                  </Badge>
-                </Cell>
-              </tr>
-            );
-          })}
-        </Table>
-      </div>
-      <ul className="divide-y divide-border text-sm wrap-anywhere @3xl:hidden">
-        {desks.map((d) => {
-          const matched = d.recordedAmount === d.handedAmount;
-          return (
-            <li key={d.id} className="flex flex-col gap-1.5 py-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-medium">{d.staffName}</span>
-                <Badge tone={matched ? "success" : "warning"}>
-                  {matched ? m.closing_status_match() : m.closing_status_pending()}
-                </Badge>
-              </div>
-              <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
-                <dt className="text-muted-foreground">{m.closing_col_place()}</dt>
-                <dd className="text-right">{d.place}</dd>
-                <dt className="text-muted-foreground">{m.closing_col_recorded()}</dt>
-                <dd className="text-right tabular">{formatRupiah(d.recordedAmount)}</dd>
-                <dt className="text-muted-foreground">{m.closing_col_handed()}</dt>
-                <dd className="text-right font-medium tabular">{formatRupiah(d.handedAmount)}</dd>
-              </dl>
-            </li>
-          );
-        })}
-      </ul>
-    </>
+    <Table
+      minWidth="min-w-full [&_tr>:nth-child(2)]:hidden [&_tr>:nth-child(3)]:hidden [&_tr>:nth-child(5)]:hidden @3xl:[&_tr>:nth-child(2)]:table-cell @3xl:[&_tr>:nth-child(3)]:table-cell @3xl:[&_tr>:nth-child(5)]:table-cell"
+      caption={m.closing_step_desk()}
+      columns={[
+        { label: m.closing_col_staff() },
+        { label: m.closing_col_place() },
+        { label: m.closing_col_recorded(), align: "right" },
+        { label: m.closing_col_handed(), align: "right" },
+        { label: m.closing_col_status() },
+      ]}
+    >
+      {desks.map((d) => {
+        const matched = d.recordedAmount === d.handedAmount;
+        return (
+          <tr key={d.id}>
+            <Cell strong>{d.staffName}</Cell>
+            <Cell muted>{d.place}</Cell>
+            <Cell align="right">
+              <Money value={d.recordedAmount} />
+            </Cell>
+            <Cell align="right" strong>
+              <Money value={d.handedAmount} />
+            </Cell>
+            <Cell>
+              <Badge tone={matched ? "success" : "warning"}>
+                {matched ? m.closing_status_match() : m.closing_status_pending()}
+              </Badge>
+            </Cell>
+          </tr>
+        );
+      })}
+    </Table>
   );
 }
 
@@ -87,7 +62,7 @@ export function EnvelopesStep({ envelopes }: { envelopes: readonly ClassEnvelope
               <Cell strong>{e.className}</Cell>
               <Cell muted>{e.homeroomTeacher}</Cell>
               <Cell align="right" strong>
-                <Money value={e.totalAmount} size="md" />
+                <Money value={e.totalAmount} />
               </Cell>
               <Cell>
                 <Badge tone={e.status === "posted" ? "success" : "warning"}>
@@ -115,7 +90,9 @@ export function EnvelopesStep({ envelopes }: { envelopes: readonly ClassEnvelope
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="text-muted-foreground">{e.homeroomTeacher}</span>
-              <span className="font-medium tabular">{formatRupiah(e.totalAmount)}</span>
+              <span className="font-medium tabular">
+                <Money value={e.totalAmount} />
+              </span>
             </div>
           </li>
         ))}

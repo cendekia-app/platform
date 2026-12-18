@@ -2,12 +2,13 @@ import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Card } from "@cendekia/ui/components/card";
 import { Field } from "@cendekia/ui/components/field";
+import { Progress } from "@cendekia/ui/components/progress";
 import { Textarea } from "@cendekia/ui/components/textarea";
 import { ReviewList, Wizard } from "@cendekia/ui/components/wizard";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import { FigureStrip, type Figure } from "~/components/common/figure-strip";
+import { KpiStrip } from "~/components/common/kpi-strip";
 import { Money } from "~/components/dashboard/money";
 import { ExportMenu } from "~/components/data-transfer/export-menu";
 import { Notice } from "~/components/feedback/notice";
@@ -148,7 +149,7 @@ function CashClosingWorkspace({ snapshot, canCount, canLock }: WorkspaceProps) {
       </Block>
 
       <Block>
-        <Card className="p-5">
+        <Card sheetClassName="p-5">
           <Wizard
             steps={steps}
             current={step}
@@ -219,36 +220,52 @@ function ClosingSummaryStrip({
         ? m.closing_kpi_diff_short()
         : m.closing_kpi_diff_over();
 
-  const items: Figure[] = useMemo(
-    () => [
-      {
-        label: m.closing_kpi_book(),
-        value: revealed ? <Money value={expected} size="lg" /> : "—",
-        foot: revealed ? m.closing_kpi_book_foot() : m.closing_kpi_book_hidden(),
-      },
-      {
-        label: m.closing_kpi_counted(),
-        value: <Money value={counted} size="lg" />,
-        foot: m.closing_kpi_counted_foot(),
-      },
-      {
-        label: m.closing_kpi_diff(),
-        value: revealed ? <Money value={Math.abs(diff)} size="lg" /> : "—",
-        warn: revealed && diff !== 0,
-        foot: diffFoot,
-      },
-      {
-        label: m.closing_kpi_steps(),
-        value: `${completedSteps} / ${totalSteps}`,
-        meter: (completedSteps / totalSteps) * 100,
-      },
-    ],
-    [expected, counted, diff, revealed, diffFoot, completedSteps, totalSteps],
+  const hidden = <span className="text-2xl font-semibold">—</span>;
+  const items = [
+    {
+      label: m.closing_kpi_book(),
+      value: revealed ? <Money value={expected} size="lg" /> : hidden,
+      foot: revealed ? m.closing_kpi_book_foot() : m.closing_kpi_book_hidden(),
+    },
+    {
+      label: m.closing_kpi_counted(),
+      value: <Money value={counted} size="lg" />,
+      foot: m.closing_kpi_counted_foot(),
+    },
+    {
+      label: m.closing_kpi_diff(),
+      value: revealed ? (
+        <span className={diff !== 0 ? "text-warning-ink" : undefined}>
+          <Money value={Math.abs(diff)} size="lg" />
+        </span>
+      ) : (
+        hidden
+      ),
+      foot: diffFoot,
+    },
+    {
+      label: m.closing_kpi_steps(),
+      value: (
+        <span className="text-2xl font-semibold tabular">
+          {completedSteps} / {totalSteps}
+        </span>
+      ),
+      foot: (
+        <Progress value={(completedSteps / totalSteps) * 100} aria-label={m.closing_kpi_steps()} />
+      ),
+    },
+  ];
+  return (
+    <KpiStrip
+      items={items.map((item) => ({
+        label: item.label,
+        value: item.value,
+        foot: <div className="truncate text-xs text-muted-foreground">{item.foot}</div>,
+      }))}
+      className="[&_[data-slot=card]]:min-w-0"
+    />
   );
-
-  return <FigureStrip items={items} />;
 }
-
 function DifferenceStep({
   expected,
   counted,
@@ -268,8 +285,8 @@ function DifferenceStep({
     <div className="flex max-w-xl flex-col gap-4">
       <ReviewList
         items={[
-          { label: m.closing_recon_expected(), value: formatRupiah(expected) },
-          { label: m.closing_recon_counted(), value: formatRupiah(counted) },
+          { label: m.closing_recon_expected(), value: <Money value={expected} /> },
+          { label: m.closing_recon_counted(), value: <Money value={counted} /> },
           {
             label: m.closing_kpi_diff(),
             value: (
@@ -320,7 +337,7 @@ function FinalReviewStep({
         total: snapshot.envelopes.length,
       }),
     },
-    { label: m.closing_review_safe(), value: formatRupiah(counted) },
+    { label: m.closing_review_safe(), value: <Money value={counted} /> },
     {
       label: m.closing_kpi_diff(),
       value: diff !== 0 ? formatSignedRupiah(diff) : m.closing_review_diff_none(),

@@ -9,21 +9,17 @@ import { cn } from "@cendekia/ui/lib/utils";
 import { BanknotesIcon, LockClosedIcon, ScaleIcon } from "@heroicons/react/24/outline";
 import { AnimatePresence, useReducedMotion } from "motion/react";
 import * as motion from "motion/react-m";
-import { useMemo } from "react";
 
 import { Money } from "~/components/dashboard/money";
 
 import { formatSignedRupiah, type DenominationCounts } from "../model/cash-closing-model";
 import type { CashMovementLine, DenominationSpec } from "../model/cash-closing-repository";
 
-const BANKNOTES_ICON = <BanknotesIcon />;
-const SCALE_ICON = <ScaleIcon />;
-
 const DENOM_COLOR: Record<number, string> = {
   100_000: "bg-primary",
-  50_000: "bg-pocket-2",
-  20_000: "bg-pocket-3",
-  10_000: "bg-pocket-4",
+  50_000: "bg-chart-2",
+  20_000: "bg-chart-3",
+  10_000: "bg-chart-4",
   5_000: "bg-border-strong",
   2_000: "bg-border-strong",
   1_000: "bg-border-strong",
@@ -32,6 +28,7 @@ const DENOM_COLOR: Record<number, string> = {
   100: "bg-muted-foreground/40",
 };
 
+const scaleIcon = <ScaleIcon />;
 interface ClosingCountStepProps {
   denominations: readonly DenominationSpec[];
   counts: DenominationCounts;
@@ -65,20 +62,19 @@ export function ClosingCountStep(props: ClosingCountStepProps) {
     onSaveCount,
   } = props;
   const disabled = locked || !canCount;
-  const clearAction = useMemo(
-    () =>
-      !disabled ? (
-        <Button size="sm" variant="ghost" onClick={onClearCounts}>
-          {m.closing_count_clear()}
-        </Button>
-      ) : undefined,
-    [disabled, onClearCounts],
-  );
+  const header = {
+    icon: <BanknotesIcon />,
+    actions: !disabled && (
+      <Button size="xs" variant="ghost" onClick={onClearCounts}>
+        {m.closing_count_clear()}
+      </Button>
+    ),
+  };
 
   return (
     <div className="grid gap-4 @5xl:grid-cols-12">
       <section className="flex flex-col rounded-lg bg-subtle @5xl:col-span-8">
-        <CardHeader icon={BANKNOTES_ICON} title={m.closing_count_title()} actions={clearAction} />
+        <CardHeader {...header} title={m.closing_count_title()} />
         <div className="px-4 pt-2">
           <SegmentBar
             size="md"
@@ -113,7 +109,9 @@ export function ClosingCountStep(props: ClosingCountStepProps) {
                 >
                   <span className="absolute inset-y-1 right-1 w-2 rounded-full bg-white/30" />
                 </span>
-                <span className="w-24 text-sm font-medium tabular">{formatRupiah(d.value)}</span>
+                <span className="w-24 text-sm font-medium tabular">
+                  <Money value={d.value} />
+                </span>
                 <NumberStepper
                   label={label}
                   disabled={disabled}
@@ -123,7 +121,7 @@ export function ClosingCountStep(props: ClosingCountStepProps) {
                 />
                 <span className="text-xs text-faint-foreground">{unit}</span>
                 <span className="ml-auto text-sm font-medium tabular">
-                  {formatRupiah(d.value * qty)}
+                  <Money value={d.value * qty} />
                 </span>
               </li>
             );
@@ -132,7 +130,9 @@ export function ClosingCountStep(props: ClosingCountStepProps) {
         <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3">
           <div>
             <span className="block text-xs text-muted-foreground">{m.closing_count_total()}</span>
-            <Money value={counted} size="lg" />
+            <span className="text-xl font-semibold tracking-tight tabular">
+              <Money value={counted} />
+            </span>
           </div>
           {!disabled && (
             <Button variant="primary" onClick={onSaveCount}>
@@ -176,7 +176,7 @@ function ReconciliationPanel({
 
   return (
     <section className="flex flex-col rounded-lg bg-subtle @5xl:col-span-4" aria-live="polite">
-      <CardHeader icon={SCALE_ICON} title={m.closing_recon_title()} />
+      <CardHeader icon={scaleIcon} title={m.closing_recon_title()} />
       {!revealed ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
           <LockClosedIcon className="size-6 text-muted-foreground" aria-hidden />
@@ -188,7 +188,9 @@ function ReconciliationPanel({
           <dl className="flex flex-col gap-2.5 px-4 pt-2 text-sm">
             <div className="flex items-center justify-between gap-2">
               <dt className="text-muted-foreground">{m.closing_recon_opening()}</dt>
-              <dd className="tabular">{formatRupiah(openingBalance)}</dd>
+              <dd className="tabular">
+                <Money value={openingBalance} />
+              </dd>
             </div>
             {movements.map((line) => (
               <div key={line.key} className="flex items-center justify-between gap-2">
@@ -200,11 +202,15 @@ function ReconciliationPanel({
             ))}
             <div className="flex items-center justify-between gap-2 border-t pt-2.5 font-medium">
               <dt>{m.closing_recon_expected()}</dt>
-              <dd className="tabular">{formatRupiah(expected)}</dd>
+              <dd className="tabular">
+                <Money value={expected} />
+              </dd>
             </div>
             <div className="flex items-center justify-between gap-2 font-medium">
               <dt>{m.closing_recon_counted()}</dt>
-              <dd className="tabular">{formatRupiah(counted)}</dd>
+              <dd className="tabular">
+                <Money value={counted} />
+              </dd>
             </div>
           </dl>
           <div className="p-4">
