@@ -22,6 +22,7 @@ import { heldByUnit } from "../model/unit-queries";
 import { scopeOf, unitOf } from "../model/workspace-scope";
 import { useSidebarCollapsed } from "./use-sidebar-collapsed";
 import { useTheme } from "./use-theme";
+import { useWorkspaceSwitch } from "./use-workspace-switch";
 
 /** Every query the shell owns; invalidating it reloads the workspace and the navigation. */
 export const shellQueryKey = ["shell"] as const;
@@ -69,6 +70,17 @@ function useDropUnitLeft(unit: string | null) {
   }, [unit, queryClient]);
 }
 
+/** During a switch, successful notices alone cannot unblock the inbox before the destination context settles. */
+function noticeStatusForSwitch(
+  status: "pending" | "error" | "success",
+  switchRouteState: ReturnType<typeof useWorkspaceSwitch>["switchRouteState"],
+  contextFetching: boolean,
+) {
+  if (switchRouteState === "loading") return "pending";
+  if (switchRouteState === "error") return contextFetching ? "pending" : "error";
+  return status;
+}
+
 function useShellState() {
   const { shell } = useRepositories();
   const queryClient = useQueryClient();
@@ -99,8 +111,6 @@ function useShellState() {
     queryFn: () => shell.getContext(unit),
     enabled: workspace.isSuccess,
   });
-  const { navigation, home, locked } = useNavigation(context.data, unit);
-
   const notices = useQuery({
     queryKey: [...shellQueryKey, "notices", unit],
     queryFn: () => shell.getNotices(unit),
@@ -119,52 +129,54 @@ function useShellState() {
     enabled: workspace.isSuccess,
   });
 
-  const { status: noticesStatus, refetch: refetchNotices } = notices;
-  const retryNotices = useCallback(() => void refetchNotices(), [refetchNotices]);
-  const { refetch: refetchWorkspace } = workspace;
+  const { refetch: refetchNotices } = notices;
+  const retryNoticeQuery = useCallback(() => void refetchNotices(), [refetchNotices]);
+  const { isError: workspaceFailed, refetch: refetchWorkspace } = workspace;
   const { refetch: refetchContext } = context;
-  const workspaceFailed = workspace.isError;
   const retry = useCallback(
     () => void (workspaceFailed ? refetchWorkspace() : refetchContext()),
     [workspaceFailed, refetchWorkspace, refetchContext],
   );
   useDropUnitLeft(unit);
-  // Switches in place: the URL changes without a page load and every query keyed by the unit loads that unit's data
-  // (spec 0031 FR-008); useDropUnitLeft then drops the unit left behind.
-  const switchTo = useCallback(
-    async (unitId: string | null) => {
-      if (unitId !== unit) await setUnitParam(unitId, { history: "push" });
-    },
-    [unit, setUnitParam],
-  );
+  const { switchTo, switchRouteState, focusBeranda, finishBeranda } = useWorkspaceSwitch({
+    unit,
+    units: workspace.isSuccess ? workspace.data.units : undefined,
+    context,
+    pushUnit: setUnitParam,
+  });
+  // An explicit switch begins before the URL update commits. Hide the old module context even during that gap.
+  const activeContext = switchRouteState ? undefined : context.data;
+  const noticeStatus = noticeStatusForSwitch(notices.status, switchRouteState, context.isFetching);
+  const { navigation, home, locked } = useNavigation(activeContext, unit);
   const { requestSystem: deliver } = shell;
   const requestSystem = useMemo(
     () =>
       deliver ? (system: SystemKey, reason: LockReason) => deliver(unit, system, reason) : null,
     [deliver, unit],
   );
-  const loading = workspace.isPending || context.isPending;
-  const failed = workspaceFailed || context.isError;
+  const loading = switchRouteState === "loading" || workspace.isPending || context.isPending;
+  const failed =
+    switchRouteState === "error" || (!switchRouteState && (workspaceFailed || context.isError));
 
   return useMemo(
     () => ({
       theme,
       workspace: workspace.data,
       scope,
-      context: context.data,
+      context: activeContext,
       navigation,
       /** Beranda's sections: the dashboards and the shared pages; empty until the navigation loads. */
       home,
       /** Every catalogue system the person cannot open, shown in the rail with a lock. */
       locked,
       /** The notification bell's notices for the scope in use; empty until they load. */
-      notices: notices.data ?? [],
+      notices: switchRouteState ? [] : (notices.data ?? []),
       /** Whether the notices are loading, failed or loaded; the bell says which instead of an empty inbox. */
-      noticesStatus,
-      retryNotices,
+      noticesStatus: noticeStatus,
+      retryNotices: switchRouteState === "error" ? retry : retryNoticeQuery,
       markNoticesRead,
       /** The work waiting behind each sidebar page. */
-      counts: counts.data ?? {},
+      counts: switchRouteState ? {} : (counts.data ?? {}),
       /** Sends a locked system's proposal or access request for the scope in use; null when nothing can deliver it. */
       requestSystem,
       sidebar,
@@ -176,18 +188,21 @@ function useShellState() {
       retry,
       /** Switches to one unit, or to the foundation overview (null). */
       switchTo,
+      switchRouteState,
+      focusBeranda,
+      finishBeranda,
     }),
     [
       theme,
       workspace.data,
       scope,
-      context.data,
+      activeContext,
       navigation,
       home,
       locked,
       notices.data,
-      noticesStatus,
-      retryNotices,
+      noticeStatus,
+      retryNoticeQuery,
       markNoticesRead,
       counts.data,
       requestSystem,
@@ -197,6 +212,9 @@ function useShellState() {
       failed,
       retry,
       switchTo,
+      switchRouteState,
+      focusBeranda,
+      finishBeranda,
     ],
   );
 }
