@@ -1,0 +1,368 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+#
+# Pull request review for Cendekia. The settings below decide when reviews run and what they produce. Review
+# guidance and merge gates sit in .coderabbit/instructions and .coderabbit/pre-merge-checks, one file per rule, so
+# each rule can be read, changed and switched off on its own. The rules themselves come from AGENTS.md (root,
+# backend, web) and docs/specs/conventions.md; when those change, change the matching file here.
+#
+# Lanes (ROADMAP "How work flows"): 0 trivial, 1 one module, 2 contract/schema/several modules, 3 money, auth,
+# children's data, infra. Automation never approves or merges lane 3 paths; a human (Fariz) does.
+
+language: en-US
+tone_instructions: >-
+  Be direct and specific. Lead with the failure: what input or state breaks, and what happens. Cite file:line and
+  the AGENTS.md or spec rule broken. One finding per comment. Skip praise and style points the formatters own.
+early_access: true
+enable_free_tier: true
+inheritance: false
+
+reviews:
+  profile: assertive
+
+  # Merge risk and approvals. CodeRabbit's approval is a signal, not the gate: the gate is CI plus a human.
+  merge_risk_instructions: >-
+    Rate High when the change touches money (apps/backend/engines/ledger, modules/finance, value.Rupiah), sign-in or
+    permissions (modules/auth, modules/access, docs/specs/0005), tenant isolation (kernel/db, kernel/tenancy, any
+    migrations folder, RLS policies), children's personal data, or infra and CI (infra/, .github/). Rate Moderate for
+    an API contract change (openapi.yaml, contract.go, events.go) or a change across several modules. Rate Low for
+    docs, tests-only changes, one module's internals behind an unchanged contract, and patch or minor dependency
+    updates with green CI. The highest matching rating wins: a contract change that touches money, sign-in,
+    permissions, tenant isolation or children's personal data is High, not Moderate.
+  security_risk_instructions: >-
+    Treat these as security boundaries: Postgres row-level security and tenancy.current_unit(); permission checks
+    against the 0005 matrix; session, MFA and PIN handling; exports and data-subject requests; logs and error
+    responses (no names, NISN, NIK, phone numbers or emails); secrets and environment configuration; GitHub Actions
+    permissions and third-party actions; OpenTofu resources and IAM.
+  auto_approvals:
+    enabled: true
+    min_blocking_severity: major
+    max_merge_risk: moderate
+    allow_author_approval: false
+    approve_on_skipped_review: false
+    overrides:
+      - paths:
+          - "apps/backend/engines/ledger/**"
+          - "apps/backend/modules/finance/**"
+          - "apps/backend/modules/auth/**"
+          - "apps/backend/modules/access/**"
+          - "apps/backend/kernel/db/**"
+          - "apps/backend/kernel/tenancy/**"
+          - "apps/backend/**/migrations/**"
+          - "infra/**"
+          - ".github/**"
+          - ".coderabbit.yaml"
+          - ".coderabbit/**"
+          - "**/AGENTS.md"
+          - "docs/specs/conventions.md"
+          - "CONTRIBUTING.md"
+          - "GLOSSARY.md"
+          - "lefthook.yml"
+          - ".tool-versions"
+        enabled: false
+
+  # What the review posts. The summary goes in the walkthrough so the PR description (the squash commit body) stays
+  # the author's.
+  high_level_summary: true
+  high_level_summary_in_walkthrough: true
+  high_level_summary_instructions: >-
+    Three to six bullets in plain English: what changes for a user or operator, which modules and contracts are
+    touched, the lane (0-3) the change belongs to, and any acceptance criteria (AC-nnn) the PR claims to prove.
+  auto_title_instructions: >-
+    Conventional Commits with an optional kebab-case scope: type(scope): outcome in lower case, at most 100
+    characters. Types: build, chore, ci, docs, feat, fix, perf, refactor, revert, style, test. Scope is an Nx project
+    (backend, web, admin, ui, api-client, contracts, i18n, core, observability, config, tools), a backend module
+    (finance, org, ...) or a repo area (infra, ci, deps, docs, repo). Describe the outcome, not the activity.
+  review_status: true
+  review_info: true
+  review_details: true
+  review_progress: true
+  commit_status: true
+  fail_commit_status: true
+  collapse_walkthrough: true
+  changed_files_summary: true
+  sequence_diagrams: true
+  estimate_code_review_effort: true
+  assess_linked_issues: true
+  related_issues: true
+  related_prs: true
+  enable_prompt_for_ai_agents: true
+  in_progress_fortune: false
+  poem: false
+  abort_on_close: true
+
+  # Area and kind labels come from .github/labeler.yml (paths and branch names). CodeRabbit adds only the labels a
+  # path cannot tell.
+  suggested_labels: true
+  auto_apply_labels: true
+  labeling_instructions:
+    - label: safety
+      instructions: >-
+        Apply when the change touches money, sign-in, permissions, tenant isolation or children's personal data, in
+        code, migrations or specs.
+    - label: breaking
+      instructions: >-
+        Apply when an HTTP operation, event payload, contract.go function or database column that a released
+        version or another module uses is removed, renamed or changes meaning or type.
+    - label: contract
+      instructions: >-
+        Apply when the change edits an API contract: a Contract section in docs/specs, an openapi.yaml, a module's
+        contract.go or events.go.
+    - label: security
+      instructions: Apply when the change fixes or introduces a vulnerability, or changes a security control.
+  suggested_reviewers: false
+  auto_assign_reviewers: false
+
+  slop_detection:
+    enabled: true
+    label: needs-triage
+
+  # Generated code and lockfiles are reviewed through their source. openapi.yaml stays in so the contract diff and
+  # the breaking-change tool see it.
+  path_filters:
+    - "!**/*_gen.go"
+    - "!**/route-tree.gen.ts"
+    - "!packages/api-client/src/gen/**"
+    - "!packages/contracts/src/gen/**"
+    - "!**/paraglide/**"
+    - "!pnpm-lock.yaml"
+    - "!go.sum"
+    - "!infra/.terraform.lock.hcl"
+    - "!research_notes/**"
+    - "!reports/**"
+    - "!error.log"
+
+  auto_review:
+    enabled: true
+    auto_incremental_review: true
+    # Never pause: every commit an agent pushes gets reviewed before it can merge.
+    auto_pause_after_reviewed_commits: 0
+    drafts: false
+    # develop is the default branch; staging and main only take release pull requests of reviewed code.
+    base_branches:
+      - "develop"
+    ignore_title_keywords:
+      - "WIP"
+      - "[skip review]"
+
+  # Agentic follow-ups. They commit only to the pull request's own branch (or a stacked pull request), never to
+  # develop, and CI plus a human still gate the merge. CodeRabbit cannot commit workflow, lockfile or dependency
+  # manifest changes; it lists them for a person to apply.
+  finishing_touches:
+    docstrings:
+      enabled: true
+    unit_tests:
+      enabled: true
+    simplify:
+      enabled: true
+    autofix:
+      enabled: true
+    fix_ci:
+      enabled: true
+    resolve_merge_conflict:
+      enabled: true
+    custom:
+      - name: regenerate
+        instructions: >-
+          Run `pnpm install --frozen-lockfile`, then `pnpm gen`. Commit the regenerated files git tracks (sqlc
+          *_gen.go, each module's openapi.yaml and apps/frontend/web/src/app/route-tree.gen.ts; the API client, zod
+          schemas and Paraglide output are gitignored and rebuilt by CI) with the message `chore(repo): regenerate code`. Never edit a generated file by hand. If
+          `pnpm gen` fails, stop and report its output.
+      - name: verify
+        instructions: >-
+          Run the narrowest checks for what this pull request changes, then `pnpm check`: Go changes run
+          `pnpm nx run backend:test` and `pnpm nx run backend:lint`; web changes run `pnpm nx run web:test`; SQL,
+          RLS or transactions also run `pnpm nx run backend:test-integration` when Docker is available. Fix failures
+          in the code, never by skipping, weakening or deleting a test. Report each command and its result,
+          including anything that could not run.
+      - name: failing test first
+        instructions: >-
+          This pull request fixes a bug. Add the smallest test that fails on the base branch and passes with the
+          fix, at the level AGENTS.md asks for: a table test with in-memory fakes for a use case, a rapid property
+          test for a balance or ledger invariant, an integration test under apps/backend/tests for SQL, RLS or
+          transactions, Vitest for web logic under model/. Use synthetic data only.
+      - name: property test
+        instructions: >-
+          For each money or ledger invariant this pull request touches (balances never negative unless the spec
+          allows it, debits equal credits per journal, a reversal nets to zero, idempotent retries post once), add
+          or extend a pgregory.net/rapid property test beside the use case. Amounts are value.Rupiah within the
+          spec's caps.
+      - name: tenant table
+        instructions: >-
+          For every table this pull request adds, make sure the migration matches what `pnpm new:migration --table`
+          writes: unit_id with DEFAULT tenancy.current_unit(), ENABLE and FORCE ROW LEVEL SECURITY, the tenancy
+          policy, a grant to cendekia_app, and the isolation test. Queries run inside db.InTenantBatch and never
+          take a unit as a parameter.
+      - name: indonesian copy
+        instructions: >-
+          Move every user-facing string this pull request adds in apps/frontend into Paraglide messages in
+          packages/i18n, written in plain Indonesian. Client-facing text never says "pilot" (use "uji coba"). Format
+          money, dates and numbers with the packages/i18n helpers.
+      - name: spec trace
+        instructions: >-
+          Read the spec and story this pull request names. Fill the Spec section of the description with the story,
+          the lane and one line per acceptance criterion it proves, each naming the test that proves it. List any
+          criterion of the story that is not proved yet. Change only the description, never the code.
+
+  pre_merge_checks:
+    title:
+      mode: error
+      requirements: >-
+        Conventional Commits: type(scope): outcome, lower case after the colon, at most 100 characters. Types:
+        build, chore, ci, docs, feat, fix, perf, refactor, revert, style, test. Dependabot's "chore(deps): Bump ..."
+        titles pass.
+    description:
+      mode: error
+    issue_assessment:
+      mode: warning
+    docstrings:
+      mode: warning
+      threshold: 80
+
+  post_merge_actions:
+    - name: issue-handoff
+      prompt: >-
+        For every issue this pull request closes, post one comment on the issue: what shipped, the acceptance
+        criteria proved and their tests, and any follow-up the pull request left (open findings, a not-yet-proved
+        criterion, a runbook or ADR that should change). Plain English, at most eight lines. Never include personal
+        data.
+
+  tools:
+    # Go
+    golangci-lint:
+      enabled: true
+      config_file: .golangci.yml
+    # TypeScript (the repo lints with oxlint and formats with oxfmt; other JS linters would contradict them)
+    oxc:
+      enabled: true
+    eslint:
+      enabled: false
+    biome:
+      enabled: false
+    reactDoctor:
+      enabled: true
+    # Contracts, SQL and migrations
+    oasdiff:
+      enabled: true
+    squawk:
+      enabled: true
+    sqlfluff:
+      enabled: false
+    # Custom pattern rules (AGENTS.md rules a pattern can catch)
+    ast-grep:
+      enabled: true
+      essential_rules: true
+      rule_dirs:
+        - .coderabbit/ast-grep/rules
+    opengrep:
+      enabled: true
+    semgrep:
+      enabled: true
+    # Secrets, personal data and supply chain
+    gitleaks:
+      enabled: true
+    trufflehog:
+      enabled: true
+    presidio:
+      enabled: true
+    osvScanner:
+      enabled: true
+    skillspector:
+      enabled: true
+    dotenvLint:
+      enabled: true
+    # CI, containers and infrastructure
+    actionlint:
+      enabled: true
+    zizmor:
+      enabled: true
+    github-checks:
+      enabled: true
+    hadolint:
+      enabled: true
+    shellcheck:
+      enabled: true
+    checkov:
+      enabled: true
+    trivy:
+      enabled: true
+    tflint:
+      enabled: true
+    yamllint:
+      enabled: true
+    # Prose: oxfmt formats Markdown and the spec and diagram linters check structure; prose linters would fight them.
+    markdownlint:
+      enabled: false
+    languagetool:
+      enabled: false
+    vale:
+      enabled: false
+
+chat:
+  art: false
+  allow_non_org_members: false
+  auto_reply: true
+
+knowledge_base:
+  opt_out: false
+  web_search:
+    enabled: true
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - "**/AGENTS.md"
+      - "docs/specs/conventions.md"
+      - "CONTRIBUTING.md"
+      - "GLOSSARY.md"
+  learnings:
+    scope: local
+  issues:
+    scope: local
+  pull_requests:
+    scope: local
+  mcp:
+    usage: auto
+  automatic_linking_mode: disabled
+
+code_generation:
+  docstrings:
+    language: en-US
+    path_instructions:
+      - path: "apps/backend/**/*.go"
+        instructions: >-
+          Go doc comments: a full sentence that starts with the identifier's name and says what it does or holds,
+          not how. Comment exported identifiers only; never restate the signature.
+      - path: "{apps,packages}/**/*.{ts,tsx}"
+        instructions: >-
+          TSDoc only on exported functions and components whose purpose is not obvious from the name. One sentence;
+          no @param lines that repeat the type.
+  unit_tests:
+    path_instructions:
+      - path: "apps/backend/**/*.go"
+        instructions: >-
+          Table tests with in-memory fakes for use cases, beside the code (_test.go). Money and ledger invariants use
+          pgregory.net/rapid property tests. Anything with SQL, RLS or transactions is an integration test under
+          apps/backend/tests using tests/testpg, behind the integration build tag. Time comes from a fake
+          value.Clock, IDs from value.NewID. Synthetic data only: no real names, NISN, NIK, phone numbers or emails.
+      - path: "{apps/frontend,packages}/**/*.{ts,tsx}"
+        instructions: >-
+          Vitest beside the code. Test pure logic under model/ directly; for components, test behaviour through
+          roles and labels with the generated MSW mocks, never implementation details. Synthetic data only.
+
+issue_enrichment:
+  auto_enrich:
+    enabled: true
+  planning:
+    enabled: true
+    auto_planning:
+      enabled: true
+      labels:
+        - "plan"
+  labeling:
+    auto_apply_labels: false
+    labeling_instructions:
+      - label: bug
+        instructions: Something that worked, or that a spec requires, behaves wrongly.
+      - label: security
+        instructions: A vulnerability, a weakened control, or exposure of personal data.
+      - label: safety
+        instructions: Touches money, sign-in, permissions, tenant isolation or children's personal data.

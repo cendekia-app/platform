@@ -1,0 +1,18 @@
+---
+id: tests-not-weakened
+name: Tests not weakened
+mode: error
+---
+
+Fail if the pull request does any of these. For skipped tests and weakened checks, a reason in the description does
+not change the result; a maintainer who accepts the change overrides the check on the pull request.
+
+- adds t.Skip, it.skip, describe.skip, test.skip, .only, or a build tag that stops a test from running;
+- deletes a test or an assertion, or loosens one (a wider tolerance or a weaker matcher), unless the code under test
+  is deleted in the same pull request;
+- changes an expected value without the description naming the spec requirement or bug that makes the new value
+  correct;
+- lowers a coverage threshold, removes a lint rule, adds a lint suppression on a whole file, or removes, skips or
+  weakens a CI step, a required job or a git hook that runs tests or checks.
+
+Pass otherwise.
