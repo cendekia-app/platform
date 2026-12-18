@@ -13,6 +13,9 @@ import { Route as IndexRouteImport } from "./routes/index";
 import { Route as SplatRouteImport } from "./routes/$";
 import { Route as ApprovalsRouteImport } from "./routes/approvals";
 import { Route as TasksRouteImport } from "./routes/tasks";
+import { Route as ClassSavingsBalancesRouteImport } from "./routes/class-savings/balances";
+import { Route as ClassSavingsHistoryRouteImport } from "./routes/class-savings/history";
+import { Route as ClassSavingsRecapRouteImport } from "./routes/class-savings/recap";
 import { Route as FinanceSavingsRouteImport } from "./routes/finance/savings";
 import { Route as InstitutionUnitsRouteImport } from "./routes/institution/units";
 import { Route as MyAccountNotificationsRouteImport } from "./routes/my-account/notifications";
@@ -40,6 +43,21 @@ const ApprovalsRoute = ApprovalsRouteImport.update({
 const TasksRoute = TasksRouteImport.update({
   id: "/tasks",
   path: "/tasks",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const ClassSavingsBalancesRoute = ClassSavingsBalancesRouteImport.update({
+  id: "/class-savings/balances",
+  path: "/class-savings/balances",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const ClassSavingsHistoryRoute = ClassSavingsHistoryRouteImport.update({
+  id: "/class-savings/history",
+  path: "/class-savings/history",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const ClassSavingsRecapRoute = ClassSavingsRecapRouteImport.update({
+  id: "/class-savings/recap",
+  path: "/class-savings/recap",
   getParentRoute: () => rootRouteImport,
 } as any);
 const FinanceSavingsRoute = FinanceSavingsRouteImport.update({
@@ -88,6 +106,9 @@ export interface FileRoutesByFullPath {
   "/$": typeof SplatRoute;
   "/approvals": typeof ApprovalsRoute;
   "/tasks": typeof TasksRoute;
+  "/class-savings/balances": typeof ClassSavingsBalancesRoute;
+  "/class-savings/history": typeof ClassSavingsHistoryRoute;
+  "/class-savings/recap": typeof ClassSavingsRecapRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
@@ -102,6 +123,9 @@ export interface FileRoutesByTo {
   "/$": typeof SplatRoute;
   "/approvals": typeof ApprovalsRoute;
   "/tasks": typeof TasksRoute;
+  "/class-savings/balances": typeof ClassSavingsBalancesRoute;
+  "/class-savings/history": typeof ClassSavingsHistoryRoute;
+  "/class-savings/recap": typeof ClassSavingsRecapRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
@@ -117,6 +141,9 @@ export interface FileRoutesById {
   "/$": typeof SplatRoute;
   "/approvals": typeof ApprovalsRoute;
   "/tasks": typeof TasksRoute;
+  "/class-savings/balances": typeof ClassSavingsBalancesRoute;
+  "/class-savings/history": typeof ClassSavingsHistoryRoute;
+  "/class-savings/recap": typeof ClassSavingsRecapRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
@@ -133,6 +160,9 @@ export interface FileRouteTypes {
     | "/$"
     | "/approvals"
     | "/tasks"
+    | "/class-savings/balances"
+    | "/class-savings/history"
+    | "/class-savings/recap"
     | "/finance/savings"
     | "/institution/units"
     | "/my-account/notifications"
@@ -147,6 +177,9 @@ export interface FileRouteTypes {
     | "/$"
     | "/approvals"
     | "/tasks"
+    | "/class-savings/balances"
+    | "/class-savings/history"
+    | "/class-savings/recap"
     | "/finance/savings"
     | "/institution/units"
     | "/my-account/notifications"
@@ -161,6 +194,9 @@ export interface FileRouteTypes {
     | "/$"
     | "/approvals"
     | "/tasks"
+    | "/class-savings/balances"
+    | "/class-savings/history"
+    | "/class-savings/recap"
     | "/finance/savings"
     | "/institution/units"
     | "/my-account/notifications"
@@ -176,6 +212,9 @@ export interface RootRouteChildren {
   SplatRoute: typeof SplatRoute;
   ApprovalsRoute: typeof ApprovalsRoute;
   TasksRoute: typeof TasksRoute;
+  ClassSavingsBalancesRoute: typeof ClassSavingsBalancesRoute;
+  ClassSavingsHistoryRoute: typeof ClassSavingsHistoryRoute;
+  ClassSavingsRecapRoute: typeof ClassSavingsRecapRoute;
   FinanceSavingsRoute: typeof FinanceSavingsRoute;
   InstitutionUnitsRoute: typeof InstitutionUnitsRoute;
   MyAccountNotificationsRoute: typeof MyAccountNotificationsRoute;
@@ -214,6 +253,27 @@ declare module "@tanstack/react-router" {
       path: "/tasks";
       fullPath: "/tasks";
       preLoaderRoute: typeof TasksRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/class-savings/balances": {
+      id: "/class-savings/balances";
+      path: "/class-savings/balances";
+      fullPath: "/class-savings/balances";
+      preLoaderRoute: typeof ClassSavingsBalancesRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/class-savings/history": {
+      id: "/class-savings/history";
+      path: "/class-savings/history";
+      fullPath: "/class-savings/history";
+      preLoaderRoute: typeof ClassSavingsHistoryRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/class-savings/recap": {
+      id: "/class-savings/recap";
+      path: "/class-savings/recap";
+      fullPath: "/class-savings/recap";
+      preLoaderRoute: typeof ClassSavingsRecapRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/finance/savings": {
@@ -280,6 +340,9 @@ const rootRouteChildren: RootRouteChildren = {
   SplatRoute: SplatRoute,
   ApprovalsRoute: ApprovalsRoute,
   TasksRoute: TasksRoute,
+  ClassSavingsBalancesRoute: ClassSavingsBalancesRoute,
+  ClassSavingsHistoryRoute: ClassSavingsHistoryRoute,
+  ClassSavingsRecapRoute: ClassSavingsRecapRoute,
   FinanceSavingsRoute: FinanceSavingsRoute,
   InstitutionUnitsRoute: InstitutionUnitsRoute,
   MyAccountNotificationsRoute: MyAccountNotificationsRoute,
