@@ -242,3 +242,31 @@ func TestNightlyLoginCannotWriteTheLedger(t *testing.T) {
 		t.Errorf("insert journal as the reconcile login: %v, want permission denied", err)
 	}
 }
+
+// AC-015: even with the shared run ID, a scoped login sees only its own row.
+func TestNightlyRunIsolation(t *testing.T) {
+	t.Parallel()
+	n := newNightlyDB(t)
+	a, _ := n.unitWithDeposit(t)
+	b, _ := n.unitWithDeposit(t)
+	run, err := n.nightly().Run(t.Context())
+	if err != nil || run.OK != 2 {
+		t.Fatalf("run %+v, err %v", run, err)
+	}
+	for role, pool := range map[string]*pgxpool.Pool{"app": n.pool, "reconcile": n.job} {
+		for _, unit := range []value.ID{a, b} {
+			err := inUnit(t.Context(), pool, unit, true, func(tx pgx.Tx) error {
+				var total, own int
+				err := tx.QueryRow(t.Context(), `SELECT count(*), count(*) FILTER (WHERE unit_id = $2)
+					FROM ledger_reconciliation WHERE run_id = $1`, run.ID, unit).Scan(&total, &own)
+				if err == nil && (total != 1 || own != 1) {
+					t.Errorf("%s saw %d rows including %d of its own", role, total, own)
+				}
+				return err
+			})
+			if err != nil {
+				t.Fatalf("%s read: %v", role, err)
+			}
+		}
+	}
+}

@@ -127,6 +127,11 @@ func TestExistingSavingsHandlersStayCompatible(t *testing.T) {
 		t.Fatalf("unexpected getSavingsAccount payload: %v", got)
 	}
 
+	selected := call(nethttp.MethodPost, "/savings/deposits/collective", `{"classGroupId":"`+value.NewID().String()+`","lines":[{"accountId":"`+accID.String()+`","amount":15000}]}`, "selected-class")
+	if selected.Code != nethttp.StatusNotImplemented || len(repo.batches) != 0 {
+		t.Fatalf("unverified class returned %d and recorded %d batches", selected.Code, len(repo.batches))
+	}
+
 	depRes := call(nethttp.MethodPost, "/savings/deposits/collective", `{"note":"Setoran Senin","lines":[{"accountId":"`+accID.String()+`","amount":15000}]}`, "key-1")
 	if depRes.Code != nethttp.StatusCreated {
 		t.Fatalf("createCollectiveDeposit status = %d: %s", depRes.Code, depRes.Body.String())
@@ -137,6 +142,11 @@ func TestExistingSavingsHandlersStayCompatible(t *testing.T) {
 	}
 	if dep["total"] != float64(15000) || dep["count"] != float64(1) {
 		t.Fatalf("unexpected createCollectiveDeposit payload: %v", dep)
+	}
+
+	retry := call(nethttp.MethodPost, "/savings/deposits/collective", `{"note":"Setoran Senin","lines":[{"accountId":"`+accID.String()+`","amount":15000}]}`, "key-1")
+	if retry.Code != depRes.Code || retry.Header().Get("Idempotent-Replayed") != "true" || retry.Body.String() != depRes.Body.String() {
+		t.Fatal("retry must return the original deposit and mark it as replayed")
 	}
 
 	afterRes := call(nethttp.MethodGet, "/savings/accounts/"+accID.String(), "", "")

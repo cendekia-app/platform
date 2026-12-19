@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 
-	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 )
 
@@ -14,7 +13,7 @@ func (h *Savings) teller(ctx context.Context, in *createTellerDepositInput) (*re
 	if in.Body.Note != nil {
 		d.Note = *in.Body.Note
 	}
-	d.Lines = []domain.DepositLine{{AccountID: in.Body.AccountID, Amount: value.Rupiah(in.Body.Amount)}}
+	d.Lines = []domain.DepositLine{{AccountID: in.Body.AccountID, Amount: in.Body.Amount}}
 	out, err := h.record(ctx, in.response, d)
 	if err != nil {
 		return nil, err
@@ -40,7 +39,7 @@ func (h *Savings) scan(ctx context.Context, in *listSavingsAccountsInput) (*resu
 	if m.Account != c.Account || in.Status != "" && m.Status != in.Status || in.ClassGroupID != "" && m.Class.String() != in.ClassGroupID || in.StudentID != "" && m.Student.String() != in.StudentID {
 		return out, nil
 	}
-	pending := int64(m.Pending)
+	pending := m.Pending
 	out.Body.Items = []SavingsAccount{{ID: m.Account, StudentID: m.Student, StudentName: &m.Name, ClassGroupID: &m.Class, Status: &m.Status, Balance: int64(m.Balance), PendingAmount: &pending, Card: &SavingsCardSummary{ID: c.ID, Status: c.Status, Version: c.Version}}}
 	return out, nil
 }

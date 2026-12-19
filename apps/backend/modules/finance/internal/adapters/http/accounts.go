@@ -18,7 +18,7 @@ type SavingsAccount struct {
 	ID            value.ID            `json:"id" format:"uuid" maxLength:"36" example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69"`
 	StudentID     value.ID            `json:"studentId" format:"uuid" maxLength:"36" example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a70"`
 	Balance       int64               `json:"balance" minimum:"0" maximum:"1000000000000" example:"250000" doc:"Saldo dalam rupiah"`
-	PendingAmount *int64              `json:"pendingAmount,omitempty" minimum:"0" maximum:"1000000000000" nullable:"false" doc:"Deposits awaiting handover, excluded from the balance."`
+	PendingAmount *value.Rupiah       `json:"pendingAmount,omitempty" minimum:"0" maximum:"1000000000000" nullable:"false" doc:"Deposits awaiting handover, excluded from the balance."`
 	StudentName   *string             `json:"studentName,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" nullable:"false" example:"Ahmad Fauzi"`
 	ClassGroupID  *value.ID           `json:"classGroupId,omitempty" format:"uuid" maxLength:"36" nullable:"false" doc:"Class group on the open day." example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a77"`
 	Status        *string             `json:"status,omitempty" enum:"active,frozen,closed" nullable:"false" example:"active"`

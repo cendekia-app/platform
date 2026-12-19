@@ -3,6 +3,7 @@ package http_test
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -45,12 +46,12 @@ func TestBlockedScan(t *testing.T) {
 	h.RegisterContracts(app.Contracts{Unit: api, Global: api, Allow: func(huma.Context, string) bool { return true }})
 	scan := api.Get("/savings/accounts?cardCode=ABCDEFGHIJKLMNOPQRSTUVWXYZ")
 	var page financehttp.SavingsAccountList
-	if err := json.Unmarshal(scan.Body.Bytes(), &page); err != nil || scan.Code != 200 || len(page.Items) != 1 || page.Items[0].Balance != 20000 || page.Items[0].Card == nil || page.Items[0].Card.Status != "blocked" {
+	if err := json.Unmarshal(scan.Body.Bytes(), &page); err != nil || scan.Code != http.StatusOK || len(page.Items) != 1 || page.Items[0].Balance != 20000 || page.Items[0].Card == nil || page.Items[0].Card.Status != "blocked" {
 		t.Fatal(scan.Code, page, err)
 	}
 	post := api.Post("/savings/deposits/teller", "Idempotency-Key: attempt", "Content-Type: application/json", strings.NewReader(`{"cardId":"`+card.ID.String()+`","accountId":"`+card.Account.String()+`","amount":10000}`))
 	var p app.ProblemDetails
-	if err := json.Unmarshal(post.Body.Bytes(), &p); err != nil || post.Code != 409 || !strings.HasSuffix(p.Type, "/card-blocked") || p.Title != "Kartu diblokir. Saldo tetap aman." {
+	if err := json.Unmarshal(post.Body.Bytes(), &p); err != nil || post.Code != http.StatusConflict || !strings.HasSuffix(p.Type, "/card-blocked") || p.Title != "Kartu diblokir. Saldo tetap aman." {
 		t.Fatal(post.Code, p, err)
 	}
 }

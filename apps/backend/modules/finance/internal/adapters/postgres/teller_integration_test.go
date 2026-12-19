@@ -66,10 +66,21 @@ func TestTellerDeposit(t *testing.T) {
 		t.Fatal(balance, cash, clearing, err)
 	}
 	f.card.Status = "blocked"
+	// A retry replays the issued slip even if the card has since been blocked.
+	retry, err := store.Submit(ctx, d)
+	if err != nil || !retry.Replayed || retry.ID != r.ID || len(retry.Lines) != 1 || retry.Lines[0] != r.Lines[0] {
+		t.Fatal("teller replay", retry, err)
+	}
 	d.Card = nil
+	if _, err := store.Submit(ctx, d); !errors.Is(err, domain.ErrIdempotencyKeyReused) {
+		t.Fatal("same key with a different card selection", err)
+	}
 	d.Key = "name"
 	if _, err := store.Submit(ctx, d); err != nil {
 		t.Fatal(err)
+	}
+	if err := owner.QueryRow(ctx, "SELECT count(*) FROM finance.ledger_journal").Scan(&count); err != nil || count != 2 {
+		t.Fatal("expected one scan and one name-based journal", count, err)
 	}
 	a, err := repo.Account(ctx, ids[0])
 	if err != nil || a.Balance != 20000 {

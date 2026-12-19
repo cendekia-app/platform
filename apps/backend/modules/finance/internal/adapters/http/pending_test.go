@@ -38,7 +38,7 @@ func TestDepositResponses(t *testing.T) {
 	res := post()
 	defer res.Body.Close()
 	var out financehttp.CollectiveDeposit
-	if err := json.NewDecoder(res.Body).Decode(&out); err != nil || res.StatusCode != 201 || res.Header.Get("Idempotent-Replayed") != "true" || out.ClassGroupID == nil || *out.ClassGroupID != class || len(out.Lines) != 1 || out.Lines[0].Status != "pending" || out.Lines[0].ReceiptNumber != "R-1" {
+	if err := json.NewDecoder(res.Body).Decode(&out); err != nil || res.StatusCode != http.StatusCreated || res.Header.Get("Idempotent-Replayed") != "true" || out.ClassGroupID == nil || *out.ClassGroupID != class || len(out.Lines) != 1 || out.Lines[0].Status != "pending" || out.Lines[0].ReceiptNumber != "R-1" {
 		t.Fatal(res.StatusCode, out, err)
 	}
 	for _, tc := range []struct {
