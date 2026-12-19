@@ -38,12 +38,15 @@ var migrations embed.FS
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform},
 	fx.Provide(
 		fx.Private,
-		fx.Annotate(postgres.NewMembershipRepository, fx.As(new(application.MembershipRepository))),
+		postgres.NewMembershipRepository,
+		func(repo *postgres.MembershipRepository) application.MembershipRepository { return repo },
 		func(repo application.MembershipRepository, cfg config.Config) *application.Memberships {
 			return application.NewMemberships(repo, cfg.Env == config.Local)
 		},
 	),
 	fx.Provide(
+		func(repo *postgres.MembershipRepository) FoundationMemberships { return repo },
+		func(m *application.Memberships) MFARequirements { return m },
 		func(m *application.Memberships, clock value.Clock) tenancy.Resolver {
 			return tenancy.Cached(m, scopeTTL, clock)
 		},

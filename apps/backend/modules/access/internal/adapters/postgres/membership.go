@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/access/internal/domain"
@@ -32,7 +33,7 @@ func (r *MembershipRepository) Membership(ctx context.Context, subject string, u
 	var row MembershipOfRow
 	b := &pgx.Batch{}
 	b.Queue(setSubject, subject)
-	b.Queue(membershipOf, unit).QueryRow(func(pr pgx.Row) error { return pr.Scan(&row.ReadOnly, &row.Roles) })
+	b.Queue(membershipOf, unit).QueryRow(func(pr pgx.Row) error { return pr.Scan(&row.ReadOnly, &row.Foundation, &row.Roles) })
 	err := r.pool.SendBatch(ctx, b).Close()
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
@@ -44,7 +45,7 @@ func (r *MembershipRepository) Membership(ctx context.Context, subject string, u
 	if err != nil {
 		return application.Access{}, err
 	}
-	return application.Access{Member: true, ReadOnly: row.ReadOnly, Roles: roles}, nil
+	return application.Access{Member: true, Foundation: row.Foundation, ReadOnly: row.ReadOnly, Roles: roles}, nil
 }
 
 // Roles implements application.MembershipRepository: the subject's roles in
@@ -83,3 +84,26 @@ func parseRoles(keys []string) ([]domain.Role, error) {
 }
 
 var _ application.MembershipRepository = (*MembershipRepository)(nil)
+
+// FoundationUnits reads only the signed-in account's active memberships.
+func (r *MembershipRepository) FoundationUnits(ctx context.Context, account, foundation value.ID) ([]value.ID, error) {
+	subject, ok := tenancy.SubjectFrom(ctx)
+	if !ok || subject != account.String() {
+		return nil, tenancy.ErrForbidden
+	}
+	var units []value.ID
+	b := &pgx.Batch{}
+	b.Queue(setSubject, subject)
+	b.Queue(foundationUnits, account, foundation).Query(func(rows pgx.Rows) error {
+		var err error
+		units, err = pgx.CollectRows(rows, pgx.RowTo[value.ID])
+		return err
+	})
+	if err := r.pool.SendBatch(ctx, b).Close(); err != nil {
+		return nil, fmt.Errorf("read foundation memberships: %w", err)
+	}
+	if len(units) == 0 {
+		return nil, tenancy.ErrForbidden
+	}
+	return units, nil
+}

@@ -86,3 +86,14 @@ type Service interface {
 	// of foundation in the board invitation's transaction (FR-017).
 	GrantBoard(ctx context.Context, tx pgx.Tx, foundation, account value.ID) error
 }
+
+// FoundationMemberships lists the caller's active units before the kernel
+// constructs a read-only foundation scope.
+type FoundationMemberships interface {
+	FoundationUnits(ctx context.Context, account, foundation value.ID) ([]value.ID, error)
+}
+
+// MFARequirements is the part of Service used during session verification.
+type MFARequirements interface {
+	RequiresMFA(ctx context.Context, account value.ID) (bool, error)
+}

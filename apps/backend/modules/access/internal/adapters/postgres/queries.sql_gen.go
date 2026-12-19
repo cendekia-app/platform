@@ -9,20 +9,55 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const foundationUnits = `-- name: FoundationUnits :many
+SELECT unit_id FROM membership
+WHERE account_id = $1 AND foundation_id = $2
+  AND status = 'active' AND subject = tenancy.current_subject()
+ORDER BY unit_id
+`
+
+type FoundationUnitsParams struct {
+	AccountID    pgtype.UUID
+	FoundationID pgtype.UUID
+}
+
+func (q *Queries) FoundationUnits(ctx context.Context, arg FoundationUnitsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, foundationUnits, arg.AccountID, arg.FoundationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var unit_id uuid.UUID
+		if err := rows.Scan(&unit_id); err != nil {
+			return nil, err
+		}
+		items = append(items, unit_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const membershipOf = `-- name: MembershipOf :one
-SELECT m.read_only,
+SELECT m.read_only, coalesce(m.foundation_id, '00000000-0000-0000-0000-000000000000'::uuid)::uuid AS foundation,
        coalesce(array_agg(r.role ORDER BY r.role) FILTER (WHERE r.role IS NOT NULL), '{}')::text[] AS roles
 FROM membership m
 LEFT JOIN membership_role r ON r.unit_id = m.unit_id AND r.subject = m.subject
 WHERE m.unit_id = $1 AND m.subject = tenancy.current_subject()
-GROUP BY m.read_only
+  AND m.status = 'active'
+GROUP BY m.read_only, m.foundation_id
 `
 
 type MembershipOfRow struct {
-	ReadOnly bool
-	Roles    []string
+	ReadOnly   bool
+	Foundation uuid.UUID
+	Roles      []string
 }
 
 // MembershipOf runs after set_config('app.subject', ...) in the same batch: the self policy shows a person only their
@@ -30,14 +65,15 @@ type MembershipOfRow struct {
 func (q *Queries) MembershipOf(ctx context.Context, unitID uuid.UUID) (MembershipOfRow, error) {
 	row := q.db.QueryRow(ctx, membershipOf, unitID)
 	var i MembershipOfRow
-	err := row.Scan(&i.ReadOnly, &i.Roles)
+	err := row.Scan(&i.ReadOnly, &i.Foundation, &i.Roles)
 	return i, err
 }
 
 const rolesOf = `-- name: RolesOf :many
 SELECT DISTINCT role
-FROM membership_role
-WHERE subject = tenancy.current_subject()
+FROM membership_role r
+JOIN membership m USING (unit_id, subject)
+WHERE m.subject = tenancy.current_subject() AND m.status = 'active'
 ORDER BY role
 `
 
