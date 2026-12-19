@@ -4,6 +4,7 @@ package integration
 
 import (
 	"context"
+	"reflect"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -276,5 +277,38 @@ func TestLedgerReconcileKeepsFirstHundred(t *testing.T) {
 		if d.Journal != want[i] {
 			t.Fatalf("difference %d is journal %s, want %s: the kept differences are the first 100 by journal ID", i, d.Journal, want[i])
 		}
+	}
+}
+
+// AC-015: a journal committed after the snapshot cannot change the counts or
+// the differences until the next run.
+func TestLedgerReconcileSnapshot(t *testing.T) {
+	t.Parallel()
+	l := newLedgerDB(t)
+	unit := value.NewID()
+	cash, student := accounts(t, l, unit)
+	ctx := tenancy.With(t.Context(), tenancy.Scope{Subject: "test", Unit: unit})
+	tx, err := l.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := db.ScopeTx(ctx, tx); err != nil {
+		t.Fatal(err)
+	}
+	before, err := ledger.Reconcile(ctx, tx, unit)
+	if err != nil || before.AccountsChecked != 2 || before.JournalsChecked != 0 || before.DifferenceCount != 0 {
+		t.Fatalf("initial snapshot %+v, err %v", before, err)
+	}
+	if _, err := l.post(t, unit, l.deposit(cash, student, 1000)); err != nil {
+		t.Fatal(err)
+	}
+	again, err := ledger.Reconcile(ctx, tx, unit)
+	if err != nil || !reflect.DeepEqual(before, again) {
+		t.Fatalf("snapshot changed from %+v to %+v, err %v", before, again, err)
+	}
+	fresh, err := l.reconcile(t, unit, unit)
+	if err != nil || fresh.JournalsChecked != 1 || fresh.PostingsChecked != 2 || fresh.DifferenceCount != 0 {
+		t.Fatalf("fresh snapshot %+v, err %v", fresh, err)
 	}
 }

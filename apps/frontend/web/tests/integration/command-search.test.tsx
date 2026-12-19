@@ -59,7 +59,7 @@ describe("command search", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/family-savings/passbook"));
     expect(router.state.location.search).toEqual({ unit });
     expect(screen.queryByRole("dialog", { name: m.shell_search_label() })).toBeNull();
-    expect(await screen.findByText(m.shell_upcoming())).toBeVisible();
+    expect(await screen.findByText(m.family_live())).toBeVisible();
   });
 
   it("keeps a unique staff result's established name and destination", async () => {

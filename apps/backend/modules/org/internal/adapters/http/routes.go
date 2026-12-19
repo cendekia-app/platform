@@ -151,7 +151,7 @@ type moveUnitInput struct {
 }
 
 // RegisterContracts describes the new operations without enabling them.
-func RegisterContracts(c app.Contracts) {
+func RegisterContracts(c app.Contracts, d Directory) {
 	app.Stub[listMyUnitsInput, result[MyUnitPage]](c, "account", "org.me.read", huma.Operation{
 		OperationID: "listMyUnits", Method: "GET", Path: "/me/units",
 		Summary: "List my units", Description: "Ordered by foundation name, level order, unit name and ID.",
@@ -192,10 +192,10 @@ func RegisterContracts(c app.Contracts) {
 		Summary: "Cancel official appointment", Description: "Cancel official appointment. Problems: appointment-in-effect, appointment-cancelled.",
 		Errors: []int{412, 428, 409},
 	})
-	app.Stub[listFoundationUnitsInput, result[UnitSummaryPage]](c, "foundation", "org.foundation_unit.read", huma.Operation{
+	app.Handle[listFoundationUnitsInput, result[UnitSummaryPage]](c, "foundation", "org.foundation_unit.read", huma.Operation{
 		OperationID: "listFoundationUnits", Method: "GET", Path: "/foundation/units",
 		Summary: "List foundation units", Description: "Read-only member units by level order, name and ID.",
-	})
+	}, listFoundationUnits(d))
 	registerConsole(c)
 }
 

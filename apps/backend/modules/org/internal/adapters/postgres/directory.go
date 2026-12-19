@@ -1,0 +1,82 @@
+package postgres
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/db"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/org/internal/domain"
+)
+
+// Directory reads organisation data under the request scope.
+type Directory struct{ pool *pgxpool.Pool }
+
+// NewDirectory binds the directory to the org pool.
+func NewDirectory(pool *pgxpool.Pool) *Directory { return &Directory{pool: pool} }
+
+// Bindings identifies the stored foundation of each readable unit.
+func (d *Directory) Bindings(ctx context.Context) (map[value.ID]value.ID, error) {
+	out := map[value.ID]value.ID{}
+	err := db.InTenantBatch(ctx, d.pool, func(b *pgx.Batch) {
+		b.Queue("SELECT u.id,i.foundation_id FROM unit u JOIN institution i ON i.id=u.institution_id WHERE u.id=ANY(tenancy.readable_units())").Query(func(rows pgx.Rows) error {
+			var id, f value.ID
+			_, err := pgx.ForEachRow(rows, []any{&id, &f}, func() error { out[id] = f; return nil })
+			if err != nil {
+				return fmt.Errorf("collect units: %w", err)
+			}
+			return nil
+		})
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read unit bindings: %w", err)
+	}
+	return out, nil
+}
+
+// Visible relies on the transaction's readable units. An explicit ID filter
+// can only narrow that set.
+func (d *Directory) Visible(ctx context.Context, ids []value.ID, foundation value.ID) ([]domain.Summary, error) {
+	var out []domain.Summary
+	err := db.InTenantBatch(ctx, d.pool, func(b *pgx.Batch) {
+		b.Queue(`SELECT u.id,u.institution_id,i.foundation_id,u.name,u.level,coalesce(u.npsn,''),coalesce(u.nsm,''),u.time_zone,u.version
+ FROM unit u JOIN institution i ON i.id=u.institution_id
+ WHERE u.id=ANY(tenancy.readable_units()) AND ($1::uuid[] IS NULL OR u.id=ANY($1)) AND ($2::uuid IS NULL OR i.foundation_id=$2)
+ ORDER BY array_position($3::text[],u.level),u.name,u.id`, ids, nullableID(foundation), domain.Levels).Query(func(rows pgx.Rows) error {
+			var err error
+			out, err = pgx.CollectRows(rows, pgx.RowToStructByPos[domain.Summary])
+			if err != nil {
+				return fmt.Errorf("collect units: %w", err)
+			}
+			return nil
+		})
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read visible units: %w", err)
+	}
+	return out, nil
+}
+
+func nullableID(id value.ID) any {
+	if id == (value.ID{}) {
+		return nil
+	}
+	return id
+}
+
+// FoundationExists is a console-only lookup for billing.
+func (d *Directory) FoundationExists(ctx context.Context, id value.ID) (bool, error) {
+	var exists bool
+	err := db.InConsoleBatch(ctx, d.pool, func(b *pgx.Batch) {
+		b.Queue("SELECT EXISTS(SELECT 1 FROM foundation WHERE id=$1)", id).QueryRow(func(row pgx.Row) error {
+			if err := row.Scan(&exists); err != nil {
+				return fmt.Errorf("read foundation: %w", err)
+			}
+			return nil
+		})
+	})
+	return exists, err
+}

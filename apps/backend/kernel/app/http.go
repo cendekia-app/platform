@@ -55,7 +55,7 @@ func NewHandler(in HandlerIn) (http.Handler, error) {
 		Unit: "api", Version: in.Config.Version, Timeout: in.Config.ReqTimeout,
 		CORSOrigins: in.Config.CORSOrigins, Log: in.Log, APIMiddleware: in.APIMiddleware,
 	})
-	if in.Resolver == nil && slices.ContainsFunc(in.Routes, func(r Routes) bool { return r.Tenant || r.Contracts != nil }) {
+	if in.Resolver == nil && slices.ContainsFunc(in.Routes, func(r Routes) bool { return r.Tenant || r.Foundation || r.Contracts != nil }) {
 		return nil, errors.New("a module has tenant routes but no module provides tenancy.Resolver (add access)")
 	}
 	if (in.Authorizer == nil) != (in.Catalogue == nil) {
@@ -63,7 +63,7 @@ func NewHandler(in HandlerIn) (http.Handler, error) {
 	}
 	cfg := humaConfig("Cendekia API", "")
 	api := humago.New(router.API(), cfg)
-	mw := &serving{tenant: tenant(in.Resolver, in.Log)}
+	mw := &serving{tenant: tenant(in.Resolver, in.Log), foundation: foundation(in.Resolver, in.Log)}
 	if in.Authorizer != nil {
 		mw.permit = permit(in.Authorizer, in.Catalogue, in.Log, in.Config.Env == config.Local)
 	}
@@ -150,7 +150,7 @@ type groupMiddleware func(api huma.API) func(huma.Context, func(huma.Context))
 // serving holds the middleware of a serving API: tenant on tenant groups, then
 // permit, when an authorizer is present, on every group.
 type serving struct {
-	tenant, permit groupMiddleware
+	tenant, foundation, permit groupMiddleware
 }
 
 // moduleGroup is one module's route group: unit groups document X-Unit-ID
@@ -160,6 +160,7 @@ func moduleGroup(api huma.API, module string, unit bool, mw *serving) *huma.Grou
 	var grp *huma.Group
 	if mw != nil {
 		grp = huma.NewGroup(api, "/api/v1/"+module)
+		grp.UseMiddleware(checkSession(api))
 	} else {
 		grp = huma.NewGroup(api)
 	}
@@ -175,6 +176,9 @@ func moduleGroup(api huma.API, module string, unit bool, mw *serving) *huma.Grou
 		if mw != nil {
 			grp.UseMiddleware(mw.tenant(api))
 		}
+	}
+	if !unit && mw != nil {
+		grp.UseMiddleware(mw.foundation(api))
 	}
 	if mw != nil && mw.permit != nil {
 		grp.UseMiddleware(mw.permit(api))
@@ -198,7 +202,9 @@ func mountAll(api huma.API, routes []Routes, mw *serving) error {
 		}
 		group := func(unit bool) *huma.Group { return moduleGroup(api, r.Module, unit, mw) }
 		if r.Register != nil {
-			r.Register(group(r.Tenant))
+			if err := registerGroup(group(r.Tenant), r); err != nil {
+				return err
+			}
 		}
 		if r.Contracts != nil {
 			c := Contracts{Global: group(false), Unit: group(true)}
@@ -211,6 +217,31 @@ func mountAll(api huma.API, routes []Routes, mw *serving) error {
 		}
 	}
 	return nil
+}
+
+func registerGroup(g *huma.Group, r Routes) error {
+	if r.Tenant && r.Foundation {
+		return fmt.Errorf("routes: %s declares two scopes", r.Module)
+	}
+	if r.Foundation {
+		g.UseSimpleModifier(documentFoundation)
+	}
+	r.Register(g)
+	return nil
+}
+
+func documentFoundation(o *huma.Operation) {
+	rejectPublic(o)
+	if o.Method != http.MethodGet {
+		panic(o.OperationID + ": foundation operations must be GET")
+	}
+	if o.Extensions == nil {
+		o.Extensions = map[string]any{}
+	}
+	o.Extensions["x-scope"] = "foundation"
+	if !slices.ContainsFunc(o.Parameters, func(p *huma.Param) bool { return p.Name == tenancy.FoundationHeader && p.In == "header" }) {
+		o.Parameters = append(o.Parameters, &huma.Param{Name: tenancy.FoundationHeader, In: "header", Required: true, Schema: &huma.Schema{Type: "string", Format: "uuid", MaxLength: new(36)}})
+	}
 }
 
 // rejectPublic stops the server from starting when a unit group registers a
@@ -290,7 +321,7 @@ func permit(az authz.Authorizer, cat authz.Catalogue, log *slog.Logger, localDev
 		return func(ctx huma.Context, next func(huma.Context)) {
 			permission, _ := ctx.Operation().Metadata["permission"].(string)
 			subject, ok := tenancy.SubjectFrom(ctx.Context())
-			if !ok && !hasFlag(ctx.Operation(), Public) {
+			if !ok && !hasFlag(ctx.Operation(), Public) && !allowsUnlinked(ctx) {
 				_ = huma.WriteErr(api, ctx, http.StatusUnauthorized, "Silakan masuk terlebih dahulu")
 				return
 			}
@@ -376,4 +407,35 @@ func guardRole(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		return nil
 	}
 	return err
+}
+
+func foundation(r tenancy.Resolver, log *slog.Logger) groupMiddleware {
+	return func(api huma.API) func(huma.Context, func(huma.Context)) {
+		return func(ctx huma.Context, next func(huma.Context)) {
+			if ctx.Operation().Extensions["x-scope"] != "foundation" {
+				next(ctx)
+				return
+			}
+			subject, ok := tenancy.SubjectFrom(ctx.Context())
+			if !ok {
+				_ = huma.WriteErr(api, ctx, http.StatusUnauthorized, "Silakan masuk terlebih dahulu")
+				return
+			}
+			f, err := value.ParseID(ctx.Header(tenancy.FoundationHeader))
+			if err != nil {
+				_ = huma.WriteErr(api, ctx, http.StatusBadRequest, "Yayasan belum dipilih")
+				return
+			}
+			s, err := r.ResolveFoundation(ctx.Context(), subject, f)
+			switch {
+			case err != nil && !errors.Is(err, tenancy.ErrForbidden):
+				log.ErrorContext(ctx.Context(), "resolve foundation", "error", err)
+				_ = huma.WriteErr(api, ctx, http.StatusServiceUnavailable, "Layanan sedang sibuk, coba lagi sebentar")
+			case err != nil || s.Write || s.Unit != (value.ID{}) || s.Subject != subject || s.Foundation != f || len(s.Units) == 0:
+				_ = huma.WriteErr(api, ctx, http.StatusForbidden, "", &ProblemDetails{Status: http.StatusForbidden, Title: "Anda tidak memiliki akses ke yayasan ini", Type: "https://cendekia.app/problems/no-membership"})
+			default:
+				next(huma.WithContext(ctx, tenancy.With(ctx.Context(), s)))
+			}
+		}
+	}
 }

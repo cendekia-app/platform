@@ -63,6 +63,11 @@ func migrateAll(t testing.TB, ownerURL string) {
 // whose round trips are counted, plus n accounts in one unit.
 func setup(t testing.TB, n int) (context.Context, *postgres.SavingsRepository, *roundTrips, *pgxpool.Pool, []value.ID) {
 	t.Helper()
+	return setupClock(t, n, value.SystemClock{})
+}
+
+func setupClock(t testing.TB, n int, clock value.Clock) (context.Context, *postgres.SavingsRepository, *roundTrips, *pgxpool.Pool, []value.ID) {
+	t.Helper()
 	ctx := t.Context()
 	d := pg.NewDatabase(t)
 	migrateAll(t, d.OwnerURL)
@@ -90,7 +95,7 @@ func setup(t testing.TB, n int) (context.Context, *postgres.SavingsRepository, *
 	if err := pool.Ping(ctx); err != nil { // connect before counting
 		t.Fatal(err)
 	}
-	return tenancy.With(ctx, tenancy.Scope{Subject: "teacher", Unit: unit, Write: true}), postgres.NewSavingsRepository(pool, value.SystemClock{}), rt, d.Owner, accounts
+	return tenancy.With(ctx, tenancy.Scope{Subject: "teacher", Unit: unit, Write: true}), postgres.NewSavingsRepository(pool, clock), rt, d.Owner, accounts
 }
 
 func deposit(key string, accounts []value.ID) domain.CollectiveDeposit {

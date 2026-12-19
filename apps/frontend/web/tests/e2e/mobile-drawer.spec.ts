@@ -228,6 +228,7 @@ test("AC-020: resizing does not steal focus from main content", async ({ page })
   await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto("/tasks");
   const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { level: 1, name: "Tugas", exact: true })).toBeVisible();
   await main.focus();
   await expect(main).toBeFocused();
   await page.setViewportSize({ width: 1023, height: 900 });
@@ -243,7 +244,7 @@ test("AC-020: resizing to desktop uses the page heading when the drawer close ha
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/tasks");
   const main = page.getByRole("main");
-  const heading = main.getByRole("heading", { level: 1 });
+  const heading = main.getByRole("heading", { level: 1, name: "Tugas", exact: true });
   await expect(heading).toBeVisible();
   await main.evaluate((scroller) => {
     const spacer = document.createElement("div");
