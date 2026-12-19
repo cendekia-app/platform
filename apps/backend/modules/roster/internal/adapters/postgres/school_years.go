@@ -12,7 +12,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
@@ -92,7 +91,7 @@ func (w *writer) Years(ctx context.Context) ([]domain.SchoolYear, error) {
 
 func (w *writer) Insert(ctx context.Context, y domain.SchoolYear) error {
 	err := w.q.InsertSchoolYear(ctx, InsertSchoolYearParams{
-		ID: y.ID, Name: y.Name, StartsOn: date(y.Period.Start), EndsOn: date(y.Period.End),
+		ID: y.ID, Name: y.Name, StartsOn: db.RequiredDate(y.Period.Start), EndsOn: db.RequiredDate(y.Period.End),
 		Status: string(y.Status), Version: y.Version,
 	})
 	if err != nil {
@@ -101,7 +100,7 @@ func (w *writer) Insert(ctx context.Context, y domain.SchoolYear) error {
 	for _, sem := range y.Semesters {
 		err := w.q.InsertSemester(ctx, InsertSemesterParams{
 			ID: sem.ID, SchoolYearID: y.ID, Number: int16(sem.Number), //nolint:gosec // 1 or 2, checked by the domain
-			StartsOn: date(sem.Period.Start), EndsOn: date(sem.Period.End), Version: sem.Version,
+			StartsOn: db.RequiredDate(sem.Period.Start), EndsOn: db.RequiredDate(sem.Period.End), Version: sem.Version,
 		})
 		if err != nil {
 			return fmt.Errorf("insert semester: %w", mapError(err))
@@ -112,7 +111,7 @@ func (w *writer) Insert(ctx context.Context, y domain.SchoolYear) error {
 
 func (w *writer) UpdateYear(ctx context.Context, y domain.SchoolYear, previous int32) error {
 	n, err := w.q.UpdateSchoolYear(ctx, UpdateSchoolYearParams{
-		ID: y.ID, StartsOn: date(y.Period.Start), EndsOn: date(y.Period.End),
+		ID: y.ID, StartsOn: db.RequiredDate(y.Period.Start), EndsOn: db.RequiredDate(y.Period.End),
 		Status: string(y.Status), Version: y.Version, Previous: previous,
 	})
 	if err != nil {
@@ -126,7 +125,7 @@ func (w *writer) UpdateYear(ctx context.Context, y domain.SchoolYear, previous i
 
 func (w *writer) UpdateSemester(ctx context.Context, sem domain.Semester, previous int32) error {
 	n, err := w.q.UpdateSemester(ctx, UpdateSemesterParams{
-		ID: sem.ID, StartsOn: date(sem.Period.Start), EndsOn: date(sem.Period.End),
+		ID: sem.ID, StartsOn: db.RequiredDate(sem.Period.Start), EndsOn: db.RequiredDate(sem.Period.End),
 		Version: sem.Version, Previous: previous,
 	})
 	if err != nil {
@@ -161,10 +160,10 @@ type semesterJSON struct {
 
 func snapshot(y domain.SchoolYear) created {
 	c := created{ID: y.ID, Name: y.Name, Status: string(y.Status), Version: y.Version,
-		StartsOn: y.Period.Start.Value(), EndsOn: y.Period.End.Value()}
+		StartsOn: y.Period.Start, EndsOn: y.Period.End}
 	for i, s := range y.Semesters {
 		c.Semesters[i] = semesterJSON{ID: s.ID, Number: s.Number, Version: s.Version,
-			StartsOn: s.Period.Start.Value(), EndsOn: s.Period.End.Value()}
+			StartsOn: s.Period.Start, EndsOn: s.Period.End}
 	}
 	return c
 }
@@ -244,7 +243,7 @@ func readYears(ctx context.Context, q *Queries, unit value.ID) ([]domain.SchoolY
 		if len(years) == 0 || years[len(years)-1].ID != r.ID {
 			years = append(years, domain.SchoolYear{
 				ID: r.ID, Name: r.Name, Status: domain.Status(r.Status), Version: r.Version,
-				Period: domain.Period{Start: day(r.StartsOn), End: day(r.EndsOn)},
+				Period: domain.Period{Start: db.ReadDate(r.StartsOn), End: db.ReadDate(r.EndsOn)},
 			})
 		}
 		if r.Number != 1 && r.Number != 2 {
@@ -252,15 +251,11 @@ func readYears(ctx context.Context, q *Queries, unit value.ID) ([]domain.SchoolY
 		}
 		years[len(years)-1].Semesters[r.Number-1] = domain.Semester{
 			ID: r.SemesterID, Number: int32(r.Number), Version: r.SemesterVersion,
-			Period: domain.Period{Start: day(r.SemesterStartsOn), End: day(r.SemesterEndsOn)},
+			Period: domain.Period{Start: db.ReadDate(r.SemesterStartsOn), End: db.ReadDate(r.SemesterEndsOn)},
 		}
 	}
 	return years, nil
 }
-
-func date(d domain.Day) pgtype.Date { return pgtype.Date{Time: d.Time(), Valid: true} }
-
-func day(d pgtype.Date) domain.Day { return domain.DayFromTime(d.Time) }
 
 // mapError turns the constraints that back the domain rules into their errors,
 // for a writer that slips past the use case's check.

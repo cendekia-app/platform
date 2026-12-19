@@ -1,19 +1,13 @@
 import { expect, test } from "@playwright/test";
 
+import { openSchoolHome } from "./workspace-helpers";
+
 test("the sidebar highlights the actual savings screen on a mixed-case deep link", async ({
   page,
   isMobile,
 }) => {
   await page.setViewportSize({ width: isMobile ? 320 : 1280, height: 860 });
-  await page.goto("/");
-  await page
-    .getByRole("button", { name: /Semua lembaga/ })
-    .filter({ visible: true })
-    .first()
-    .click();
-  await page.getByRole("menuitemradio", { name: "SD Bina Bangsa" }).click();
-  await expect(page).toHaveURL(/unit=/);
-  const unit = new URL(page.url()).searchParams.get("unit")!;
+  const unit = await openSchoolHome(page);
   const address = `/Finance/Savings?unit=${encodeURIComponent(unit)}&lens=kelola#account-list`;
   await page.goto(address);
   const main = page.getByRole("main");

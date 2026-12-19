@@ -24,7 +24,7 @@ import (
 func TestInvitationLimits(t *testing.T) {
 	t.Parallel()
 	clock := &value.FixedClock{}
-	handler, err := app.NewHandler(app.HandlerIn{Log: slog.New(slog.DiscardHandler), Config: config.Config{ReqTimeout: time.Second}, Resolver: &accounts{}, Routes: []app.Routes{{Module: "auth", Contracts: func(c app.Contracts) {
+	handler, err := app.NewHandler(app.HandlerIn{Log: slog.New(slog.DiscardHandler), Config: config.Config{Env: config.Local, ReqTimeout: time.Second}, Resolver: &accounts{}, Routes: []app.Routes{{Module: "auth", Contracts: func(c app.Contracts) {
 		c.Allow = func(huma.Context, string) bool { return true }
 		NewInvitationLimits(clock, config.Config{}).Contracts(&application.StaffInvitations{Clock: clock})(c)
 	}}}})
@@ -122,7 +122,7 @@ func TestInvitationConcurrency(t *testing.T) {
 func TestCloudRunInvitationPeers(t *testing.T) {
 	t.Parallel()
 	clock := &value.FixedClock{}
-	handler, err := app.NewHandler(app.HandlerIn{Log: slog.New(slog.DiscardHandler), Config: config.Config{ReqTimeout: time.Second}, Resolver: &accounts{}, Routes: []app.Routes{{Module: "auth", Contracts: func(c app.Contracts) {
+	handler, err := app.NewHandler(app.HandlerIn{Log: slog.New(slog.DiscardHandler), Config: config.Config{Env: config.Local, ReqTimeout: time.Second}, Resolver: &accounts{}, Routes: []app.Routes{{Module: "auth", Contracts: func(c app.Contracts) {
 		c.Allow = func(huma.Context, string) bool { return true }
 		NewInvitationLimits(clock, config.Config{Env: config.Staging, CloudRunService: "api"}).Contracts(&application.StaffInvitations{Clock: clock})(c)
 	}}}})

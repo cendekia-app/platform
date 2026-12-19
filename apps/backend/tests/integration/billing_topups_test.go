@@ -106,7 +106,7 @@ func startTopUpHandler(t *testing.T, dbURL string, clock *value.FixedClock, aud 
 		Log:      slog.New(slog.DiscardHandler),
 		Routes:   routes.All,
 		Resolver: resolver,
-		Config:   config.Config{ReqTimeout: 5 * time.Second},
+		Config:   config.Config{Env: config.Local, ReqTimeout: 5 * time.Second},
 	})
 	if err != nil {
 		t.Fatal(err)
