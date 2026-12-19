@@ -89,7 +89,7 @@ func chain(h http.Handler, mw ...Middleware) http.Handler {
 func New(addr, unit string, h http.Handler) *http.Server {
 	return &http.Server{
 		Addr:              addr,
-		Handler:           otelhttp.NewHandler(h, "cendekia-"+unit),
+		Handler:           tracePath(h, "cendekia-"+unit),
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       120 * time.Second,
 	}
@@ -104,7 +104,7 @@ func Start(ctx context.Context, srv *http.Server, log *slog.Logger) error {
 	}
 	go func() {
 		if err := srv.Serve(l); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			log.Error("server stopped", "err", err)
+			log.Error("server stopped", "error_type", fmt.Sprintf("%T", err))
 		}
 	}()
 	log.Info("listening", "addr", srv.Addr)
@@ -207,4 +207,37 @@ func recoverer(log *slog.Logger) Middleware {
 			next.ServeHTTP(w, r)
 		})
 	}
+}
+
+// tracePath keeps the query off the request seen by otelhttp, even when a
+// semantic convention starts collecting URL attributes. Route handlers get
+// a separate request with the original query and the active trace context.
+func tracePath(h http.Handler, name string) http.Handler {
+	type rawTarget struct {
+		query, uri string
+		force      bool
+	}
+	type targetKey struct{}
+	inner := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		target, ok := r.Context().Value(targetKey{}).(rawTarget)
+		if ok {
+			appReq := r.WithContext(r.Context())
+			u := *r.URL
+			u.RawQuery, u.ForceQuery = target.query, target.force
+			appReq.URL, appReq.RequestURI = &u, target.uri
+			r = appReq
+		}
+		h.ServeHTTP(w, r)
+	})
+	traced := otelhttp.NewHandler(inner, name)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.RawQuery != "" || r.URL.ForceQuery {
+			target := rawTarget{r.URL.RawQuery, r.RequestURI, r.URL.ForceQuery}
+			r = r.WithContext(context.WithValue(r.Context(), targetKey{}, target))
+			u := *r.URL
+			u.RawQuery, u.ForceQuery = "", false
+			r.URL, r.RequestURI = &u, u.RequestURI()
+		}
+		traced.ServeHTTP(w, r)
+	})
 }

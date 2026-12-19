@@ -53,6 +53,16 @@ func TestQueryOmittedFromTelemetry(t *testing.T) {
 			t.Fatalf("expected one server span, got %d", len(spans))
 		}
 		span := spans[0]
+		for _, attr := range span.Attributes() {
+			switch string(attr.Key) {
+			case "url.query":
+				t.Error("query attribute must be absent")
+			case "url.full", "http.target":
+				if strings.Contains(attr.Value.AsString(), "?") {
+					t.Error("request target contains query")
+				}
+			}
+		}
 		fields := fmt.Sprint(span.Name(), span.Attributes(), span.Events(), span.Status())
 		if strings.Contains(fields, sentinel) || !strings.Contains(fields, path) {
 			t.Errorf("unsafe or absent path in span for %d", status)

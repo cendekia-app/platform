@@ -58,6 +58,10 @@ func (h traceHandler) WithGroup(name string) slog.Handler {
 }
 
 func redact(_ []string, a slog.Attr) slog.Attr {
+	switch strings.ToLower(a.Key) {
+	case "err", "error", "panic":
+		return slog.String(a.Key+"_type", fmt.Sprintf("%T", a.Value.Any()))
+	}
 	if sensitiveKeys[strings.ToLower(a.Key)] {
 		return slog.String(a.Key, "[redacted]")
 	}
