@@ -16,11 +16,15 @@ import (
 	"go.uber.org/fx"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/event"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/http"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
+	"github.com/cendekia-app/platform/apps/backend/modules/people"
+	"github.com/cendekia-app/platform/apps/backend/modules/roster"
 )
 
 // Name is the module's name: its schema, URL segment and fx module name.
@@ -31,13 +35,15 @@ var migrations embed.FS
 
 // Module is the finance module. It needs access for the tenant scope of its
 // routes.
-var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access"}},
+var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access", "roster", "people"}},
 	fx.Provide(
 		fx.Private,
-		fx.Annotate(postgres.NewSavingsRepository, fx.As(new(application.SavingsRepository))),
+		postgres.NewSavingsRepository,
+		func(r *postgres.SavingsRepository) application.SavingsRepository { return r },
 		application.NewSavings,
-		http.NewSavings,
+		newHTTP,
 	),
+	fx.Invoke(subscribeEnrolments),
 	fx.Provide(fx.Annotate(newService, fx.As(new(Service)))),
 	app.ProvideRoutes(func(h *http.Savings) app.Routes {
 		return app.Routes{Module: Name, Title: "Cendekia Finance API",
@@ -48,18 +54,21 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []st
 				{Name: "savings", Description: "Tabungan murid"},
 				{Name: Name, Description: "Keuangan dan rekonsiliasi buku besar"},
 			},
-			Tenant: true, Register: h.Register, Contracts: http.RegisterContracts}
+			Tenant: true, Register: h.Register, Contracts: h.RegisterContracts}
 	}),
 	app.ProvideMigrations(Name, migrations),
 	app.ProvideOutbox(Name),
 )
 
 // service implements Service on top of the use cases.
-type service struct{ savings *application.Savings }
+type service struct {
+	savings *application.Savings
+	repo    *postgres.SavingsRepository
+}
 
-func newService(s *application.Savings) *service { return &service{savings: s} }
-
-var errNotImplemented = errors.New("finance: not implemented")
+func newService(s *application.Savings, r *postgres.SavingsRepository) *service {
+	return &service{savings: s, repo: r}
+}
 
 func (s *service) SavingsBalance(ctx context.Context, account value.ID) (Balance, error) {
 	acc, err := s.savings.Account(ctx, account)
@@ -69,8 +78,15 @@ func (s *service) SavingsBalance(ctx context.Context, account value.ID) (Balance
 	return Balance{AccountID: acc.ID, StudentID: acc.StudentID, Amount: acc.Balance}, nil
 }
 
-func (s *service) SavingsAccountOf(context.Context, value.ID) (SavingsAccountInfo, error) {
-	return SavingsAccountInfo{}, errNotImplemented
+func (s *service) SavingsAccountOf(ctx context.Context, student value.ID) (SavingsAccountInfo, error) {
+	a, err := s.repo.AccountOf(ctx, student)
+	if errors.Is(err, domain.ErrAccountNotFound) {
+		return SavingsAccountInfo{}, ErrNoSavingsAccount
+	}
+	if err != nil {
+		return SavingsAccountInfo{}, err
+	}
+	return SavingsAccountInfo{AccountID: a.ID, StudentID: a.StudentID, LedgerAccountID: a.LedgerAccountID, Status: a.Status, Balance: a.Balance}, nil
 }
 
 func (s *service) EnsureSavingsAccounts(ctx context.Context, accounts []EnsureSavingsAccountInput) (int, error) {
@@ -95,4 +111,32 @@ func (s *service) RecordCollectiveDeposit(ctx context.Context, in CollectiveDepo
 		return DepositReceipt{}, err
 	}
 	return DepositReceipt{BatchID: rc.BatchID, Total: rc.Total, Count: rc.Count}, nil
+}
+
+type accountInputs struct {
+	fx.In
+	Repo    *postgres.SavingsRepository
+	Savings *application.Savings
+	Clock   value.Clock
+	Access  access.Service        `optional:"true"`
+	People  people.Service        `optional:"true"`
+	Roster  roster.Service        `optional:"true"`
+	Pending postgres.PendingCheck `optional:"true"`
+}
+
+func newHTTP(in accountInputs) *http.Savings {
+	in.Repo.Pending = in.Pending
+	return http.NewSavings(in.Savings).WithAccounts(&application.Accounts{Store: in.Repo, Clock: in.Clock, Roles: in.Access, People: in.People, Roster: in.Roster})
+}
+
+type subscriptions struct {
+	fx.In
+	Bus  event.Bus `optional:"true"`
+	Repo *postgres.SavingsRepository
+}
+
+func subscribeEnrolments(in subscriptions) {
+	if in.Bus != nil {
+		in.Bus.Subscribe(roster.EnrolmentChanged, in.Repo.Enrolled)
+	}
 }

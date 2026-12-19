@@ -176,40 +176,43 @@ func (h *Savings) getAccount(ctx context.Context, in *getAccountInput) (*getAcco
 	if err != nil {
 		return nil, err
 	}
+	if acc.Linked {
+		return nil, unavailable()
+	}
 	return &getAccountOutput{Body: &SavingsAccount{ID: acc.ID, StudentID: acc.StudentID, Balance: int64(acc.Balance)}}, nil
 }
 
-func registerAccountContracts(c app.Contracts) {
+func (h *Savings) registerAccountContracts(c app.Contracts) {
 	app.Stub[listSavingsAccountsInput, result[SavingsAccountList]](c, "unit", "finance.account.read", huma.Operation{
 		OperationID: "listSavingsAccounts", Method: nethttp.MethodGet, Path: "/savings/accounts",
 		Tags: []string{"savings"}, Summary: "Daftar rekening tabungan murid",
 		Description: "Lists student savings accounts in the unit ordered by student name then ID. A homeroom teacher reads only the accounts of their own class group (BR-006): without classGroupId the list holds that class, and another class group gives an empty list. Problems: invalid-cursor.",
 	})
-	app.Stub[createSavingsAccountInput, result[SavingsAccount]](c, "unit", "finance.account.create", huma.Operation{
+	app.Handle[createSavingsAccountInput, result[SavingsAccount]](c, "unit", "finance.account.create", huma.Operation{
 		OperationID: "createSavingsAccount", Method: nethttp.MethodPost, Path: "/savings/accounts",
 		Tags: []string{"savings"}, Summary: "Buka rekening tabungan murid",
 		Description:   "Opens a savings account for a student registered and enrolled in the unit on the open day. Problems: student-not-registered, account-exists, savings-not-cleared.",
 		DefaultStatus: nethttp.StatusCreated,
 		Errors:        []int{nethttp.StatusConflict},
-	})
-	app.Stub[freezeSavingsAccountInput, result[SavingsAccountStatus]](c, "unit", "finance.account.update_status", huma.Operation{
+	}, h.createAccount)
+	app.Handle[freezeSavingsAccountInput, result[SavingsAccountStatus]](c, "unit", "finance.account.update_status", huma.Operation{
 		OperationID: "freezeSavingsAccount", Method: nethttp.MethodPost, Path: "/savings/accounts/{accountId}/freeze",
 		Tags: []string{"savings"}, Summary: "Bekukan rekening tabungan",
 		Description: "Freezes an active savings account with a reason; outgoing movements are blocked while deposits remain allowed. A treasurer or a principal may freeze. Problems: invalid-status.",
 		Errors:      ifMatchErrors(),
-	})
-	app.Stub[accountVersionInput, result[SavingsAccountStatus]](c, "unit", "finance.account.update_status", huma.Operation{
+	}, h.freeze)
+	app.Handle[accountVersionInput, result[SavingsAccountStatus]](c, "unit", "finance.account.update_status", huma.Operation{
 		OperationID: "unfreezeSavingsAccount", Method: nethttp.MethodPost, Path: "/savings/accounts/{accountId}/unfreeze",
 		Tags: []string{"savings"}, Summary: "Aktifkan kembali rekening tabungan",
 		Description: "Unfreezes a frozen savings account back to active status. Only a principal may unfreeze: any other holder of the permission gets 403 forbidden. Problems: invalid-status.",
 		Errors:      ifMatchErrors(),
-	})
-	app.Stub[accountVersionInput, result[SavingsAccountStatus]](c, "unit", "finance.account.update_status", huma.Operation{
+	}, h.unfreeze)
+	app.Handle[accountVersionInput, result[SavingsAccountStatus]](c, "unit", "finance.account.update_status", huma.Operation{
 		OperationID: "closeSavingsAccount", Method: nethttp.MethodPost, Path: "/savings/accounts/{accountId}/close",
 		Tags: []string{"savings"}, Summary: "Tutup rekening tabungan",
 		Description: "Closes a zero-balance savings account and blocks any active card. Only a treasurer may close: any other holder of the permission gets 403 forbidden. Problems: invalid-status, account-not-empty.",
 		Errors:      ifMatchErrors(),
-	})
+	}, h.closeAccount)
 	app.Stub[listSavingsMovementsInput, result[SavingsMovementList]](c, "unit", "finance.account.read", huma.Operation{
 		OperationID: "listSavingsMovements", Method: nethttp.MethodGet, Path: "/savings/accounts/{accountId}/movements",
 		Tags: []string{"savings"}, Summary: "Daftar mutasi rekening tabungan",

@@ -39,15 +39,17 @@ func (q *Queries) EnsureAccounts(ctx context.Context, arg EnsureAccountsParams) 
 
 const getAccount = `-- name: GetAccount :one
 
-SELECT id, student_id, balance
-FROM savings_account
-WHERE id = $1
+SELECT a.id, a.student_id, COALESCE(l.balance, a.balance)::bigint AS balance, (a.ledger_account_id IS NOT NULL)::boolean AS linked
+FROM savings_account a
+LEFT JOIN ledger_account l ON (a.unit_id, a.ledger_account_id) = (l.unit_id, l.id)
+WHERE a.id = $1
 `
 
 type GetAccountRow struct {
 	ID        uuid.UUID
 	StudentID uuid.UUID
 	Balance   int64
+	Linked    bool
 }
 
 // Every query runs after db.InTenantBatch has set the scope: row-level security limits reads to the scope's unit, and
@@ -55,7 +57,12 @@ type GetAccountRow struct {
 func (q *Queries) GetAccount(ctx context.Context, id uuid.UUID) (GetAccountRow, error) {
 	row := q.db.QueryRow(ctx, getAccount, id)
 	var i GetAccountRow
-	err := row.Scan(&i.ID, &i.StudentID, &i.Balance)
+	err := row.Scan(
+		&i.ID,
+		&i.StudentID,
+		&i.Balance,
+		&i.Linked,
+	)
 	return i, err
 }
 
@@ -68,7 +75,7 @@ WITH lines AS (
 valid AS (
     SELECT count(*) = cardinality($2::uuid[]) AS ok
     FROM savings_account
-    WHERE id = ANY ($2::uuid[])
+    WHERE id = ANY ($2::uuid[]) AND ledger_account_id IS NULL
 ),
 prev AS (
     SELECT i.batch_id FROM idempotency i WHERE i.key = $4

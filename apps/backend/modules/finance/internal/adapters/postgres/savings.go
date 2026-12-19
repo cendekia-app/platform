@@ -22,8 +22,9 @@ import (
 
 // SavingsRepository is the PostgreSQL application.SavingsRepository.
 type SavingsRepository struct {
-	pool  *pgxpool.Pool
-	clock value.Clock
+	pool    *pgxpool.Pool
+	clock   value.Clock
+	Pending PendingCheck
 }
 
 var _ application.SavingsRepository = (*SavingsRepository)(nil)
@@ -38,7 +39,7 @@ func (r *SavingsRepository) Account(ctx context.Context, id value.ID) (domain.Ac
 	var row GetAccountRow
 	err := db.InTenantBatch(ctx, r.pool, func(b *pgx.Batch) {
 		b.Queue(getAccount, id).QueryRow(func(r pgx.Row) error {
-			return r.Scan(&row.ID, &row.StudentID, &row.Balance)
+			return r.Scan(&row.ID, &row.StudentID, &row.Balance, &row.Linked)
 		})
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -47,7 +48,7 @@ func (r *SavingsRepository) Account(ctx context.Context, id value.ID) (domain.Ac
 	if err != nil {
 		return domain.Account{}, err
 	}
-	return domain.Account{ID: row.ID, StudentID: row.StudentID, Balance: value.Rupiah(row.Balance)}, nil
+	return domain.Account{ID: row.ID, StudentID: row.StudentID, Balance: value.Rupiah(row.Balance), Linked: row.Linked}, nil
 }
 
 // EnsureAccounts implements application.SavingsRepository in one round trip.

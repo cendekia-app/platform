@@ -2,9 +2,10 @@
 -- unit_id is filled from it by the column default, so no query passes a unit.
 
 -- name: GetAccount :one
-SELECT id, student_id, balance
-FROM savings_account
-WHERE id = $1;
+SELECT a.id, a.student_id, COALESCE(l.balance, a.balance)::bigint AS balance, (a.ledger_account_id IS NOT NULL)::boolean AS linked
+FROM savings_account a
+LEFT JOIN ledger_account l ON (a.unit_id, a.ledger_account_id) = (l.unit_id, l.id)
+WHERE a.id = $1;
 
 -- name: EnsureAccounts :one
 WITH input AS (
@@ -30,7 +31,7 @@ WITH lines AS (
 valid AS (
     SELECT count(*) = cardinality(@account_ids::uuid[]) AS ok
     FROM savings_account
-    WHERE id = ANY (@account_ids::uuid[])
+    WHERE id = ANY (@account_ids::uuid[]) AND ledger_account_id IS NULL
 ),
 prev AS (
     SELECT i.batch_id FROM idempotency i WHERE i.key = @key

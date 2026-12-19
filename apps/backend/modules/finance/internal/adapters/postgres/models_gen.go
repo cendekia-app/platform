@@ -16,6 +16,13 @@ type Idempotency struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+type Inbox struct {
+	EventID     uuid.UUID
+	Handler     string
+	UnitID      uuid.UUID
+	ProcessedAt pgtype.Timestamptz
+}
+
 type LedgerAccount struct {
 	ID            uuid.UUID
 	UnitID        uuid.UUID
@@ -92,11 +99,31 @@ type Outbox struct {
 }
 
 type SavingsAccount struct {
-	ID        uuid.UUID
-	UnitID    uuid.UUID
-	StudentID uuid.UUID
-	Balance   int64
-	CreatedAt pgtype.Timestamptz
+	ID              uuid.UUID
+	UnitID          uuid.UUID
+	StudentID       uuid.UUID
+	Balance         int64
+	CreatedAt       pgtype.Timestamptz
+	LedgerAccountID pgtype.UUID
+	Status          string
+	Version         int32
+	FrozenReason    pgtype.Text
+	OpenedOn        pgtype.Date
+	ClosedOn        pgtype.Date
+	OpenKey         pgtype.Text
+}
+
+type SavingsCard struct {
+	ID            uuid.UUID
+	UnitID        uuid.UUID
+	AccountID     uuid.UUID
+	Code          string
+	IssueKey      string
+	Status        string
+	IssuedAt      pgtype.Timestamptz
+	BlockedAt     pgtype.Timestamptz
+	BlockedReason pgtype.Text
+	Version       int32
 }
 
 type SavingsEntry struct {
