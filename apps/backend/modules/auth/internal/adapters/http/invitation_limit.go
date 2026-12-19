@@ -4,32 +4,86 @@ import (
 	"net"
 	"net/netip"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
-// Both invitation operations share a rolling minute on each API instance.
-// Only the transport peer and the verified Clerk subject are trusted.
-func invitationLimit(api huma.API, clock value.Clock) func(huma.Context, func(huma.Context)) {
-	limiter := invitationWindow{hits: make(map[string][]time.Time)}
+// InvitationLimits shares the same rolling minute across both operations.
+type InvitationLimits struct {
+	clock        value.Clock
+	trustIngress bool
+	window       invitationWindow
+}
+
+// NewInvitationLimits trusts one forwarded hop only on hosted Cloud Run services.
+func NewInvitationLimits(clock value.Clock, cfg config.Config) *InvitationLimits {
+	return &InvitationLimits{clock: clock, trustIngress: !cfg.IsLocal() && cfg.CloudRunService != "", window: invitationWindow{hits: make(map[string][]time.Time)}}
+}
+
+type limitedKey struct{}
+
+const limitTitle = "Terlalu banyak permintaan. Coba lagi sebentar."
+
+func (l *InvitationLimits) retryAfter(peer, forwarded, user string) string {
+	if l.trustIngress {
+		// Earlier entries can be supplied by the caller.
+		last := strings.TrimSpace(forwarded[strings.LastIndexByte(forwarded, ',')+1:])
+		if ip, err := netip.ParseAddr(last); err == nil {
+			peer = ip.String()
+		}
+	}
+	wait := l.window.take(l.clock.Now(), peer, user)
+	if wait == 0 {
+		return ""
+	}
+	return strconv.FormatInt(int64((wait+time.Second-1)/time.Second), 10)
+}
+
+func (l *InvitationLimits) invitationLimit(api huma.API) func(huma.Context, func(huma.Context)) {
 	return func(ctx huma.Context, next func(huma.Context)) {
 		switch ctx.Operation().OperationID {
 		case "inspectInvitation", "acceptInvitation":
-			user, _ := ctx.Context().Value(clerkUserKey{}).(string)
-			if wait := limiter.take(clock.Now(), ctx.RemoteAddr(), user); wait > 0 {
-				seconds := (wait + time.Second - 1) / time.Second
-				ctx.SetHeader("Retry-After", strconv.FormatInt(int64(seconds), 10))
-				const title = "Terlalu banyak permintaan. Coba lagi sebentar."
-				_ = huma.WriteErr(api, ctx, 429, title, problem(429, "rate-limited", title))
-				return
+			if ctx.Context().Value(limitedKey{}) == nil {
+				user, _ := ctx.Context().Value(clerkUserKey{}).(string)
+				var forwarded string
+				if l.trustIngress {
+					ctx.EachHeader(func(k, v string) {
+						if strings.EqualFold(k, "X-Forwarded-For") {
+							forwarded = v
+						}
+					})
+				}
+				if retry := l.retryAfter(ctx.RemoteAddr(), forwarded, user); retry != "" {
+					ctx.SetHeader("Retry-After", retry)
+					_ = huma.WriteErr(api, ctx, 429, limitTitle, problem(429, "rate-limited", limitTitle))
+					return
+				}
 			}
 		}
 		next(ctx)
 	}
+}
+
+func peerKey(remote string) string {
+	host, _, err := net.SplitHostPort(remote)
+	if err != nil {
+		host = remote
+	}
+	ip, err := netip.ParseAddr(host)
+	if err != nil {
+		return "host:" + host
+	}
+	ip = ip.Unmap()
+	if ip.Is6() {
+		return "ip:" + netip.PrefixFrom(ip, 64).Masked().String()
+	}
+	return "ip:" + ip.String()
 }
 
 type invitationWindow struct {
@@ -39,12 +93,7 @@ type invitationWindow struct {
 }
 
 func (l *invitationWindow) take(now time.Time, remote, user string) time.Duration {
-	host, _, err := net.SplitHostPort(remote)
-	if err != nil {
-		host = remote
-	}
-	ip, _ := netip.ParseAddr(host)
-	keys := []string{"ip:" + ip.Unmap().String()}
+	keys := []string{peerKey(remote)}
 	if user != "" {
 		keys = append(keys, "user:"+user)
 	}
@@ -72,8 +121,14 @@ func (l *invitationWindow) take(now time.Time, remote, user string) time.Duratio
 		return wait
 	}
 	// Bound memory even when a stream of distinct peers sends invalid input.
-	if len(l.hits)+missing > 65536 {
-		return l.sweep.Sub(now)
+	for len(l.hits)+missing > 65536 {
+		// Evict an arbitrary unrelated bucket instead of denying every new peer.
+		for key := range l.hits {
+			if key != keys[0] && key != keys[len(keys)-1] {
+				delete(l.hits, key)
+				break
+			}
+		}
 	}
 	for index, key := range keys {
 		current[index] = append(current[index], now)
