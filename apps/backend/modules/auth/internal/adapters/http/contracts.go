@@ -6,6 +6,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth/internal/application"
 )
@@ -98,12 +99,15 @@ const (
 )
 
 // RegisterContracts registers auth's operations as contract stubs.
-func RegisterContracts(c app.Contracts) { Contracts(nil)(c) }
+func RegisterContracts(c app.Contracts) {
+	NewInvitationLimits(value.SystemClock{}, config.Config{}).Contracts(nil)(c)
+}
 
 // Contracts registers auth's operations (spec 0003, Contract). The invitation
 // operations of invitations run its use cases; a nil value keeps them stubs.
-func Contracts(invitations *application.StaffInvitations) func(app.Contracts) {
+func (limits *InvitationLimits) Contracts(invitations *application.StaffInvitations) func(app.Contracts) {
 	return func(c app.Contracts) {
+		c.Global.UseMiddleware(limits.invitationLimit(c.Global))
 		registerContracts(c, invitationHandlers{uc: invitations})
 	}
 }

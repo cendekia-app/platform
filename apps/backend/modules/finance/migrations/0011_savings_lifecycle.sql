@@ -9,13 +9,31 @@ ALTER TABLE savings_account
     ADD COLUMN opened_on date,
     ADD COLUMN closed_on date,
     ADD COLUMN open_key text,
-    ADD UNIQUE (unit_id, open_key),
-    ADD UNIQUE (unit_id, ledger_account_id),
     ADD FOREIGN KEY (unit_id, ledger_account_id) REFERENCES ledger_account (unit_id, id),
     ADD CHECK ((status = 'frozen') = (frozen_reason IS NOT NULL)),
     ADD CHECK ((status = 'closed') = (closed_on IS NOT NULL)),
     ADD CHECK ((ledger_account_id IS NULL) = (opened_on IS NULL)),
     ADD CHECK (ledger_account_id IS NULL OR balance = 0);
+
+-- Keep the checks and constraints in the same transaction as the new
+-- columns. Multiple NULL keys are valid for accounts awaiting backfill.
+-- +goose StatementBegin
+DO $$
+BEGIN
+    IF EXISTS (SELECT FROM savings_account WHERE open_key IS NOT NULL
+               GROUP BY unit_id, open_key HAVING count(*) > 1) THEN
+        RAISE EXCEPTION 'duplicate savings account open keys in a unit; resolve duplicates before migration 0011';
+    END IF;
+    IF EXISTS (SELECT FROM savings_account WHERE ledger_account_id IS NOT NULL
+               GROUP BY unit_id, ledger_account_id HAVING count(*) > 1) THEN
+        RAISE EXCEPTION 'duplicate savings account ledger links in a unit; resolve duplicates before migration 0011';
+    END IF;
+END
+$$;
+-- +goose StatementEnd
+ALTER TABLE savings_account
+    ADD UNIQUE (unit_id, open_key),
+    ADD UNIQUE (unit_id, ledger_account_id);
 
 CREATE TABLE inbox (
     event_id uuid NOT NULL,
@@ -47,6 +65,16 @@ CREATE TABLE savings_card (
     UNIQUE (unit_id, issue_key),
     FOREIGN KEY (unit_id, account_id) REFERENCES savings_account (unit_id, id)
 );
+-- +goose StatementBegin
+DO $$
+BEGIN
+    IF EXISTS (SELECT FROM savings_card WHERE status = 'active'
+               GROUP BY unit_id, account_id HAVING count(*) > 1) THEN
+        RAISE EXCEPTION 'multiple active cards for one savings account; resolve duplicates before migration 0011';
+    END IF;
+END
+$$;
+-- +goose StatementEnd
 CREATE UNIQUE INDEX savings_card_active ON savings_card (unit_id, account_id) WHERE status = 'active';
 ALTER TABLE savings_card ENABLE ROW LEVEL SECURITY;
 ALTER TABLE savings_card FORCE ROW LEVEL SECURITY;

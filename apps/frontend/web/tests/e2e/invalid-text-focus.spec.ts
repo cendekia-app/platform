@@ -1,5 +1,7 @@
 import { expect, type Locator, test } from "@playwright/test";
 
+import { openSchoolHome } from "./workspace-helpers";
+
 const focusState = (control: Locator) =>
   control.evaluate(async (element) => {
     // Sample the settled state, not the transition from the previous focus position.
@@ -17,14 +19,7 @@ for (const theme of ["light", "dark"]) {
   }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.addInitScript((value) => localStorage.setItem("cendekia-theme", value), theme);
-    await page.goto("/");
-    await page
-      .getByRole("button", { name: /Semua lembaga/ })
-      .filter({ visible: true })
-      .first()
-      .click();
-    await page.getByRole("menuitemradio", { name: "SD Bina Bangsa" }).click();
-    await expect(page).toHaveURL(/unit=/);
+    await openSchoolHome(page);
     await page.goto(`/finance/savings${new URL(page.url()).search}`);
 
     const account = page.getByLabel("ID rekening murid", { exact: true });

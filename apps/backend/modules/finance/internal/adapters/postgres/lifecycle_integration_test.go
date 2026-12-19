@@ -5,10 +5,14 @@ package postgres_test
 import (
 	"context"
 	"errors"
+	"io/fs"
+	"os"
 	"testing"
+	"testing/fstest"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/event"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -109,5 +113,91 @@ func TestAccountUnitIsolation(t *testing.T) {
 		FROM pg_attribute WHERE attrelid='finance.savings_account'::regclass AND attnum>0 AND NOT attisdropped`).Scan(&allowed)
 	if err != nil || !allowed {
 		t.Errorf("unexpected savings account update grants: %v", err)
+	}
+}
+
+func TestLifecycleReturnsLinkedAccounts(t *testing.T) {
+	ctx, r, _, _, _ := setup(t, 0)
+	student := value.NewID()
+	day := value.Today(value.SystemClock{})
+	a, err := r.Open(ctx, student, day, "linked")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !a.Linked {
+		t.Error("opened account has no ledger link")
+	}
+	got, err := r.AccountOf(ctx, student)
+	if err != nil || !got.Linked || got.LedgerAccountID != a.LedgerAccountID {
+		t.Errorf("read lost ledger link: %v", err)
+	}
+	frozen, err := r.ChangeStatus(ctx, domain.ChangeStatus{AccountID: a.ID, Actor: value.NewID(), Treasurer: true, Version: a.Version, On: day, To: "frozen", Reason: "Permintaan wali murid"})
+	if err != nil || !frozen.Linked || frozen.LedgerAccountID != a.LedgerAccountID {
+		t.Errorf("status change lost ledger link: %v", err)
+	}
+}
+
+func TestEnrolmentPreservesLegacyAccount(t *testing.T) {
+	ctx, r, _, owner, ids := setup(t, 1)
+	scope, _ := tenancy.From(ctx)
+	legacy, err := r.Account(ctx, ids[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	clock := value.SystemClock{}
+	e, err := event.New(roster.EnrolmentChanged, scope.Unit, clock.Now(), roster.EnrolmentChangedV1{StudentID: legacy.StudentID, UnitID: scope.Unit, Change: "enrolled", EffectiveOn: value.Today(clock)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := r.Enrolled(ctx, e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var preserved bool
+	err = owner.QueryRow(ctx, `SELECT NOT EXISTS (SELECT FROM finance.ledger_account WHERE holder_id=$1)
+ AND EXISTS (SELECT FROM finance.savings_account WHERE id=$2 AND student_id=$1 AND ledger_account_id IS NULL)
+ AND (SELECT count(*) FROM finance.inbox)=1 AND NOT EXISTS (SELECT FROM finance.outbox)`, legacy.StudentID, legacy.ID).Scan(&preserved)
+	if err != nil || !preserved {
+		t.Fatalf("enrolment created an orphan ledger or changed a legacy account: %v", err)
+	}
+}
+
+func TestLifecycleMigrationPreservesBalances(t *testing.T) {
+	ctx := t.Context()
+	d := pg.NewDatabase(t)
+	if err := db.Migrate(ctx, d.OwnerURL, tenancy.Schema, tenancy.Migrations()); err != nil {
+		t.Fatal(err)
+	}
+	files := os.DirFS("../../../migrations")
+	names, err := fs.Glob(files, "*.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := fstest.MapFS{}
+	for _, name := range names {
+		if name >= "0011" {
+			continue
+		}
+		data, err := fs.ReadFile(files, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		before[name] = &fstest.MapFile{Data: data}
+	}
+	if err := db.Migrate(ctx, d.OwnerURL, "finance", before); err != nil {
+		t.Fatal(err)
+	}
+	unit := value.NewID()
+	if _, err := d.Owner.Exec(ctx, `INSERT INTO finance.savings_account(id,unit_id,student_id,balance)
+ VALUES(gen_random_uuid(),$1,gen_random_uuid(),4500),(gen_random_uuid(),$1,gen_random_uuid(),6200)`, unit); err != nil {
+		t.Fatal(err)
+	}
+	migrateAll(t, d.OwnerURL)
+	var preserved bool
+	err = d.Owner.QueryRow(ctx, `SELECT count(*)=2 AND min(balance)=4500 AND max(balance)=6200
+ FROM finance.savings_account WHERE unit_id=$1 AND ledger_account_id IS NULL`, unit).Scan(&preserved)
+	if err != nil || !preserved {
+		t.Fatalf("migration changed legacy savings: %v", err)
 	}
 }

@@ -5,6 +5,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/server"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
@@ -30,12 +31,12 @@ type FirstLink struct {
 func (FirstLink) SchemaDescription() string { return "The student the new guardian is linked to." }
 
 type CreateGuardianRequest struct {
-	FullName                     string             `json:"fullName" minLength:"1" maxLength:"150" pattern:"^[^\\x00-\\x1f\\x7f]+$"`
-	NIK                          patchValue[string] `json:"nik,omitzero" maxLength:"16" pattern:"^[0-9]{16}$"`
-	Phone                        patchValue[string] `json:"phone,omitzero" maxLength:"15" pattern:"^\\+62[1-9][0-9]{7,11}$"`
-	Email                        patchValue[string] `json:"email,omitzero" format:"email" maxLength:"254"`
-	Link                         FirstLink          `json:"link"`
-	AcknowledgePossibleDuplicate patchValue[bool]   `json:"acknowledgePossibleDuplicate,omitzero" doc:"Create the record although it may duplicate an existing one. Omitted means false."`
+	FullName                     string                    `json:"fullName" minLength:"1" maxLength:"150" pattern:"^[^\\x00-\\x1f\\x7f]+$"`
+	NIK                          server.PatchValue[string] `json:"nik,omitzero" maxLength:"16" pattern:"^[0-9]{16}$"`
+	Phone                        server.PatchValue[string] `json:"phone,omitzero" maxLength:"15" pattern:"^\\+62[1-9][0-9]{7,11}$"`
+	Email                        server.PatchValue[string] `json:"email,omitzero" format:"email" maxLength:"254"`
+	Link                         FirstLink                 `json:"link"`
+	AcknowledgePossibleDuplicate server.PatchValue[bool]   `json:"acknowledgePossibleDuplicate,omitzero" doc:"Create the record although it may duplicate an existing one. Omitted means false."`
 }
 
 func (CreateGuardianRequest) SchemaDescription() string {
@@ -44,10 +45,10 @@ func (CreateGuardianRequest) SchemaDescription() string {
 
 // UpdateGuardianRequest changes a guardian for every unit. A null optional field clears it.
 type UpdateGuardianRequest struct {
-	FullName patchValue[string] `json:"fullName,omitzero" minLength:"1" maxLength:"150" pattern:"^[^\\x00-\\x1f\\x7f]+$"`
-	NIK      clearable[string]  `json:"nik,omitzero" maxLength:"16" pattern:"^[0-9]{16}$"`
-	Phone    clearable[string]  `json:"phone,omitzero" maxLength:"15" pattern:"^\\+62[1-9][0-9]{7,11}$"`
-	Email    clearable[string]  `json:"email,omitzero" format:"email" maxLength:"254"`
+	FullName server.PatchValue[string] `json:"fullName,omitzero" minLength:"1" maxLength:"150" pattern:"^[^\\x00-\\x1f\\x7f]+$"`
+	NIK      server.Clearable[string]  `json:"nik,omitzero" maxLength:"16" pattern:"^[0-9]{16}$"`
+	Phone    server.Clearable[string]  `json:"phone,omitzero" maxLength:"15" pattern:"^\\+62[1-9][0-9]{7,11}$"`
+	Email    server.Clearable[string]  `json:"email,omitzero" format:"email" maxLength:"254"`
 }
 
 func (UpdateGuardianRequest) SchemaDescription() string {
@@ -118,8 +119,8 @@ func (Guardian) SchemaDescription() string {
 }
 
 type GuardianMatchRequest struct {
-	NIK   patchValue[string] `json:"nik,omitzero" maxLength:"16" pattern:"^[0-9]{16}$"`
-	Phone patchValue[string] `json:"phone,omitzero" maxLength:"15" pattern:"^\\+62[1-9][0-9]{7,11}$"`
+	NIK   server.PatchValue[string] `json:"nik,omitzero" maxLength:"16" pattern:"^[0-9]{16}$"`
+	Phone server.PatchValue[string] `json:"phone,omitzero" maxLength:"15" pattern:"^\\+62[1-9][0-9]{7,11}$"`
 }
 
 func (GuardianMatchRequest) SchemaDescription() string { return "Exactly one exact identifier." }
@@ -153,10 +154,10 @@ type GuardianMatchList struct {
 func (GuardianMatchList) SchemaDescription() string { return "Up to five matching guardians." }
 
 type LinkGuardianRequest struct {
-	GuardianID   patchValue[value.ID] `json:"guardianId,omitzero" format:"uuid" maxLength:"36"`
-	MatchToken   patchValue[string]   `json:"matchToken,omitzero" minLength:"20" maxLength:"512" pattern:"^[A-Za-z0-9_.-]+$"`
-	Relationship Relationship         `json:"relationship"`
-	IsPrimary    bool                 `json:"isPrimary"`
+	GuardianID   server.PatchValue[value.ID] `json:"guardianId,omitzero" format:"uuid" maxLength:"36"`
+	MatchToken   server.PatchValue[string]   `json:"matchToken,omitzero" minLength:"20" maxLength:"512" pattern:"^[A-Za-z0-9_.-]+$"`
+	Relationship Relationship                `json:"relationship"`
+	IsPrimary    bool                        `json:"isPrimary"`
 }
 
 func (LinkGuardianRequest) SchemaDescription() string {
@@ -177,10 +178,10 @@ func (r *LinkGuardianRequest) Resolve(_ huma.Context) []error {
 }
 
 type GuardianAuthority struct {
-	Basis       string             `json:"basis" enum:"parental_authority,legal_guardianship"`
-	EvidenceRef value.ID           `json:"evidenceRef" format:"uuid" maxLength:"36" doc:"Restricted reference to unit-held evidence."`
-	ValidFrom   value.Date         `json:"validFrom" format:"date" maxLength:"10"`
-	ValidUntil  patchValue[string] `json:"validUntil,omitzero" format:"date" maxLength:"10" doc:"Exclusive end date."`
+	Basis       string                    `json:"basis" enum:"parental_authority,legal_guardianship"`
+	EvidenceRef value.ID                  `json:"evidenceRef" format:"uuid" maxLength:"36" doc:"Restricted reference to unit-held evidence."`
+	ValidFrom   value.Date                `json:"validFrom" format:"date" maxLength:"10"`
+	ValidUntil  server.PatchValue[string] `json:"validUntil,omitzero" format:"date" maxLength:"10" doc:"Exclusive end date."`
 }
 
 func (GuardianAuthority) SchemaDescription() string {
@@ -188,10 +189,10 @@ func (GuardianAuthority) SchemaDescription() string {
 }
 
 type UpdateGuardianLinkRequest struct {
-	Relationship    patchValue[Relationship]      `json:"relationship,omitzero"`
-	IsPrimary       patchValue[bool]              `json:"isPrimary,omitzero"`
-	Authority       patchValue[GuardianAuthority] `json:"authority,omitzero"`
-	RevokeAuthority patchValue[bool]              `json:"revokeAuthority,omitzero" enum:"true"`
+	Relationship    server.PatchValue[Relationship]      `json:"relationship,omitzero"`
+	IsPrimary       server.PatchValue[bool]              `json:"isPrimary,omitzero"`
+	Authority       server.PatchValue[GuardianAuthority] `json:"authority,omitzero"`
+	RevokeAuthority server.PatchValue[bool]              `json:"revokeAuthority,omitzero" enum:"true"`
 }
 
 func (UpdateGuardianLinkRequest) SchemaDescription() string {

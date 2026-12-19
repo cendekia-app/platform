@@ -1,6 +1,8 @@
 import { formatDate, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { demoSavingsAccounts } from "../hooks/demo-savings-accounts";
@@ -8,6 +10,9 @@ import type { SavingsAccountsRepository } from "../model/savings-accounts-reposi
 import { AccountsPage, AccountsScreen } from "./accounts-page";
 
 afterEach(() => vi.unstubAllEnvs());
+
+const renderLive = (ui: ReactElement) =>
+  render(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
 
 describe("AccountsPage", () => {
   it("gates live list/history/passbook truthfully and supports single-account lookup", async () => {
@@ -31,7 +36,7 @@ describe("AccountsPage", () => {
       setStatus: () => [],
     };
 
-    render(<AccountsScreen repository={liveRepo} unitId="unit-sd" canAct />);
+    renderLive(<AccountsScreen repository={liveRepo} unitId="unit-sd" canAct />);
 
     expect(screen.getByText(m.savings_accounts_live())).toBeVisible();
     expect(screen.queryByRole("table")).toBeNull();
@@ -46,9 +51,41 @@ describe("AccountsPage", () => {
     expect(screen.getByText(formatRupiah(325000))).toBeVisible();
   });
 
+  it("lists the live accounts and says so when the server has no list", async () => {
+    const base: SavingsAccountsRepository = {
+      mode: "live",
+      updatedAt: "",
+      list: () => null,
+      getAccount: () => Promise.resolve(null),
+      getHistory: () => [],
+      setStatus: () => [],
+    };
+    const row = {
+      id: "a1",
+      nis: "",
+      name: "Aisyah Putri",
+      classCode: "4A",
+      balance: 47000,
+      spent: 0,
+      last: "—",
+      status: "active" as const,
+      canteenLimit: 15000,
+    };
+    const { unmount } = renderLive(
+      <AccountsScreen repository={{ ...base, listLive: () => Promise.resolve([row]) }} canAct />,
+    );
+    expect(await screen.findByText("Aisyah Putri")).toBeVisible();
+    expect(screen.getByText(formatRupiah(47000))).toBeVisible();
+    unmount();
+    renderLive(
+      <AccountsScreen repository={{ ...base, listLive: () => Promise.resolve(null) }} canAct />,
+    );
+    expect(await screen.findByText(m.savings_accounts_unavailable())).toBeVisible();
+  });
+
   it("defaults to live mode when VITE_API_MOCK is false", () => {
     vi.stubEnv("VITE_API_MOCK", "false");
-    render(<AccountsPage canAct />);
+    renderLive(<AccountsPage canAct />);
     expect(screen.getByText(m.savings_accounts_live())).toBeVisible();
   });
 

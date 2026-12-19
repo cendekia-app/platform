@@ -10,6 +10,7 @@ import { accountsOf, recordCollectiveDeposit } from "./savings";
 import { scenario } from "./scenario";
 import { createDemoShell } from "./shell";
 import { createDemoStore, type DemoStore } from "./store";
+import { createDemoSupportAccess } from "./support-access";
 
 /**
  * The demo adapter of every repository port, reading and writing the demo store. Like the API, it reads the active
@@ -29,6 +30,7 @@ export function createDemoRepositories(
   const desks = new Map<string, ReturnType<NonNullable<Repositories["savingsDesk"]>>>();
   return {
     access: createDemoAccess(),
+    supportAccess: createDemoSupportAccess(now, newId),
     savingsDesk(unitId) {
       const key = unit(unitId);
       let desk = desks.get(key);

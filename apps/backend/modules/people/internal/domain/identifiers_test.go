@@ -122,7 +122,7 @@ func TestNewPossibleDuplicateKeepsFive(t *testing.T) {
 
 func TestDayOfUsesJakarta(t *testing.T) {
 	// 17:30 UTC on 31 December is already 1 January in Jakarta.
-	got := DayOf(time.Date(2026, 12, 31, 17, 30, 0, 0, time.UTC))
+	got := value.DayOf(time.Date(2026, 12, 31, 17, 30, 0, 0, time.UTC))
 	if got.String() != "2027-01-01" {
 		t.Errorf("DayOf = %s, want 2027-01-01", got)
 	}

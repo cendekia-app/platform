@@ -26,7 +26,7 @@ const (
 	otherTestUnit = "0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a70"
 )
 
-type testMemberships struct{}
+type testMemberships struct{ memberships }
 
 func (testMemberships) Resolve(_ context.Context, subject string, id value.ID) (tenancy.Scope, error) {
 	if (subject != "treasurer" && subject != "board") || id.String() != testUnit {
@@ -73,7 +73,7 @@ func financeRouter(t *testing.T, grant func(huma.Context, string) bool) http.Han
 		Log:      slog.New(slog.DiscardHandler),
 		Routes:   routes.All,
 		Resolver: testMemberships{},
-		Config:   config.Config{ReqTimeout: 5 * time.Second},
+		Config:   config.Config{Env: config.Local, ReqTimeout: 5 * time.Second},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -187,8 +187,4 @@ func TestReconciliationScopeAndQueryValidation(t *testing.T) {
 			}
 		})
 	}
-}
-
-func (testMemberships) ResolveFoundation(context.Context, string, value.ID) (tenancy.Scope, error) {
-	return tenancy.Scope{}, tenancy.ErrForbidden
 }

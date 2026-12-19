@@ -34,6 +34,28 @@ components:
         - guardianId
         - decidedAt
       type: object
+    BankBalance:
+      additionalProperties: false
+      description: Bank balance.
+      properties:
+        balance:
+          format: int64
+          maximum: 1000000000000
+          minimum: 0
+          type: integer
+        custodyAccountId:
+          format: uuid
+          maxLength: 36
+          type: string
+        label:
+          maxLength: 60
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - custodyAccountId
+        - label
+        - balance
+      type: object
     BlockSavingsCardRequest:
       additionalProperties: false
       description: Reason for blocking an active savings card.
@@ -245,6 +267,64 @@ components:
           type: string
       required:
         - items
+      type: object
+    ClassGroupReportPage:
+      additionalProperties: false
+      description: One page of class group report records.
+      properties:
+        classGroupId:
+          format: uuid
+          maxLength: 36
+          type: string
+        items:
+          items:
+            $ref: "#/components/schemas/StudentReportRow"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        period:
+          $ref: "#/components/schemas/Period"
+        totals:
+          $ref: "#/components/schemas/MovementTotals"
+          description: closing = opening + deposits − deductions − withdrawals + net corrections (BR-002).
+      required:
+        - classGroupId
+        - period
+        - totals
+        - items
+      type: object
+    ClassGroupReportRow:
+      additionalProperties: false
+      description: Class group report row.
+      properties:
+        accountCount:
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
+        classGroupId:
+          format: uuid
+          maxLength: 36
+          type: string
+        classGroupName:
+          maxLength: 60
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        gradeLevelId:
+          format: uuid
+          maxLength: 36
+          type: string
+        totals:
+          $ref: "#/components/schemas/MovementTotals"
+          description: closing = opening + deposits − deductions − withdrawals + net corrections (BR-002).
+      required:
+        - classGroupId
+        - classGroupName
+        - accountCount
+        - totals
       type: object
     CollectiveDeposit:
       additionalProperties: false
@@ -577,6 +657,57 @@ components:
         - paidFromAccountId
         - recipient
         - reference
+      type: object
+    CreateReportExportRequest:
+      additionalProperties: false
+      description: Required parameters per report are listed under Behaviour; others are refused.
+      properties:
+        accountId:
+          format: uuid
+          maxLength: 36
+          type: string
+        classGroupId:
+          format: uuid
+          maxLength: 36
+          type: string
+        date:
+          format: date
+          maxLength: 10
+          type: string
+        format:
+          enum:
+            - xlsx
+            - pdf
+          type: string
+        from:
+          format: date
+          maxLength: 10
+          type: string
+        inactiveDays:
+          format: int32
+          maximum: 730
+          minimum: 30
+          type: integer
+        report:
+          enum:
+            - student_statement
+            - class_group
+            - unit
+            - dormant_accounts
+            - reconciliation
+            - weekly
+          type: string
+        to:
+          format: date
+          maxLength: 10
+          type: string
+        weeklyReportId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - report
+        - format
       type: object
     CreateSavingsAccountRequest:
       additionalProperties: false
@@ -1411,6 +1542,109 @@ components:
         - guardianId
         - pin
       type: object
+    DormantAccount:
+      additionalProperties: false
+      description: Dormant account.
+      properties:
+        accountId:
+          format: uuid
+          maxLength: 36
+          type: string
+        balance:
+          format: int64
+          maximum: 1000000000000
+          minimum: 0
+          type: integer
+        classGroupId:
+          format: uuid
+          maxLength: 36
+          type: string
+        inactiveDays:
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
+        lastMovementDate:
+          description: Absent if never moved.
+          format: date
+          maxLength: 10
+          type: string
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+        studentName:
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - accountId
+        - studentId
+        - studentName
+        - balance
+        - inactiveDays
+      type: object
+    DormantAccountPage:
+      additionalProperties: false
+      description: One page of dormant account records.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/DormantAccount"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - items
+      type: object
+    FoundationReportPage:
+      additionalProperties: false
+      description: One page of foundation report records.
+      properties:
+        asOfDate:
+          format: date
+          maxLength: 10
+          type: string
+        coverage:
+          enum:
+            - complete
+            - partial
+            - unavailable
+          type: string
+        foundationId:
+          format: uuid
+          maxLength: 36
+          type: string
+        items:
+          items:
+            $ref: "#/components/schemas/UnitReportRow"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        omissions:
+          enum:
+            - scope_limited
+            - none
+          type: string
+        period:
+          $ref: "#/components/schemas/Period"
+        totals:
+          $ref: "#/components/schemas/MovementTotals"
+          description: closing = opening + deposits − deductions − withdrawals + net corrections (BR-002).
+      required:
+        - foundationId
+        - period
+        - asOfDate
+        - coverage
+        - omissions
+        - items
+      type: object
     FreezeSavingsAccountRequest:
       additionalProperties: false
       description: Reason for freezing a savings account.
@@ -1551,6 +1785,56 @@ components:
       required:
         - items
       type: object
+    Job:
+      additionalProperties: false
+      description: Job.
+      properties:
+        createdAt:
+          format: date-time
+          maxLength: 40
+          type: string
+        errorCode:
+          description: When failed; a problem code.
+          maxLength: 60
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        finishedAt:
+          format: date-time
+          maxLength: 40
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        progress:
+          description: Percent.
+          format: int32
+          maximum: 100
+          minimum: 0
+          type: integer
+        resultExpiresAt:
+          format: date-time
+          maxLength: 40
+          type: string
+        resultUrl:
+          description: When succeeded; valid 15 minutes.
+          format: uri
+          maxLength: 2048
+          pattern: ^https://
+          type: string
+        status:
+          enum:
+            - queued
+            - running
+            - succeeded
+            - failed
+          type: string
+      required:
+        - id
+        - status
+        - progress
+        - createdAt
+      type: object
     LedgerReconciliation:
       additionalProperties: false
       description: Outcome and counts of the unit's latest nightly ledger reconciliation.
@@ -1622,6 +1906,92 @@ components:
           minLength: 10
           pattern: ^[^\x00-\x1f]*$
           type: string
+      type: object
+    MovementTotals:
+      additionalProperties: false
+      description: closing = opening + deposits − deductions − withdrawals + net corrections (BR-002).
+      properties:
+        closingBalance:
+          format: int64
+          maximum: 1000000000000
+          minimum: 0
+          type: integer
+        correctionNetAmount:
+          format: int64
+          maximum: 1000000000000
+          minimum: -1000000000000
+          type: integer
+        deductionAmount:
+          format: int64
+          maximum: 1000000000000
+          minimum: 0
+          type: integer
+        depositAmount:
+          format: int64
+          maximum: 1000000000000
+          minimum: 0
+          type: integer
+        openingBalance:
+          format: int64
+          maximum: 1000000000000
+          minimum: 0
+          type: integer
+        payoutAmount:
+          description: From v0.5.0 (0029); absent before.
+          format: int64
+          maximum: 1000000000000
+          minimum: 0
+          type: integer
+        withdrawalAmount:
+          format: int64
+          maximum: 1000000000000
+          minimum: 0
+          type: integer
+      required:
+        - openingBalance
+        - depositAmount
+        - deductionAmount
+        - withdrawalAmount
+        - correctionNetAmount
+        - closingBalance
+      type: object
+    NightlyCheck:
+      additionalProperties: false
+      description: Nightly check.
+      properties:
+        differenceCount:
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
+        ranAt:
+          format: date-time
+          maxLength: 40
+          type: string
+        status:
+          enum:
+            - passed
+            - differences_found
+            - not_run
+          type: string
+      required:
+        - status
+      type: object
+    Period:
+      additionalProperties: false
+      description: Period.
+      properties:
+        from:
+          format: date
+          maxLength: 10
+          type: string
+        to:
+          format: date
+          maxLength: 10
+          type: string
+      required:
+        - from
+        - to
       type: object
     ProblemDetail:
       additionalProperties: false
@@ -2036,6 +2406,77 @@ components:
           type: string
       required:
         - items
+      type: object
+    ReconciliationSummary:
+      additionalProperties: false
+      description: Reconciliation summary.
+      properties:
+        asOfDate:
+          description: Latest locked business date on or before date.
+          format: date
+          maxLength: 10
+          type: string
+        bankBalances:
+          items:
+            $ref: "#/components/schemas/BankBalance"
+          maxItems: 20
+          type: array
+        differenceAmount:
+          description: (safe + banks + staff cash + staff receivables) − (savings + payables + suspense).
+          format: int64
+          maximum: 1000000000000
+          minimum: -1000000000000
+          type: integer
+        nightlyCheck:
+          $ref: "#/components/schemas/NightlyCheck"
+        purposePayableTotal:
+          format: int64
+          maximum: 1000000000000
+          minimum: 0
+          type: integer
+        safeBalance:
+          format: int64
+          maximum: 1000000000000
+          minimum: 0
+          type: integer
+        safeCountedAmount:
+          description: Counted at that day close.
+          format: int64
+          maximum: 1000000000000
+          minimum: 0
+          type: integer
+        staffCashTotal:
+          format: int64
+          maximum: 1000000000000
+          minimum: 0
+          type: integer
+        staffReceivableTotal:
+          format: int64
+          maximum: 1000000000000
+          minimum: 0
+          type: integer
+        studentSavingsTotal:
+          format: int64
+          maximum: 1000000000000
+          minimum: 0
+          type: integer
+        suspenseTotal:
+          format: int64
+          maximum: 1000000000000
+          minimum: 0
+          type: integer
+      required:
+        - asOfDate
+        - studentSavingsTotal
+        - purposePayableTotal
+        - suspenseTotal
+        - safeBalance
+        - safeCountedAmount
+        - bankBalances
+        - staffCashTotal
+        - staffReceivableTotal
+        - differenceAmount
+        - nightlyCheck
       type: object
     RecordRegionalCheckRequest:
       additionalProperties: false
@@ -2702,6 +3143,227 @@ components:
         - holderStaffId
         - amount
       type: object
+    StaffSignals:
+      additionalProperties: false
+      description: Every count is an int32 at least 0 and every amount a Rupiah; absent means 0.
+      properties:
+        correctionCount:
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
+        correctionDownAmount:
+          format: int64
+          maximum: 1000000000000
+          minimum: 0
+          type: integer
+        correctionUpAmount:
+          format: int64
+          maximum: 1000000000000
+          minimum: 0
+          type: integer
+        declinedOrExpiredDeductionCount:
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
+        disputedAsCounterCount:
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
+        disputedAsHolderCount:
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
+        lateHandoverCount:
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
+        pinFailureCount:
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
+        reversalAmount:
+          format: int64
+          maximum: 1000000000000
+          minimum: 0
+          type: integer
+        reversalCount:
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
+        shortageAmount:
+          format: int64
+          maximum: 1000000000000
+          minimum: 0
+          type: integer
+        shortageCount:
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
+        staffId:
+          format: uuid
+          maxLength: 36
+          type: string
+        staffName:
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        surplusAmount:
+          format: int64
+          maximum: 1000000000000
+          minimum: 0
+          type: integer
+        surplusCount:
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
+      required:
+        - staffId
+        - staffName
+      type: object
+    StatementLine:
+      additionalProperties: false
+      description: Statement line.
+      properties:
+        amount:
+          description: Positive raises the balance.
+          format: int64
+          maximum: 1000000000000
+          minimum: -1000000000000
+          type: integer
+        balanceAfter:
+          format: int64
+          maximum: 1000000000000
+          minimum: 0
+          type: integer
+        channel:
+          description: Deposits only (0001/R1).
+          enum:
+            - collective
+            - teller
+          type: string
+        id:
+          description: The posting's ID.
+          format: uuid
+          maxLength: 36
+          type: string
+        kind:
+          description: Clients show an unknown kind as "lainnya".
+          enum:
+            - deposit
+            - deposit_correction
+            - deduction
+            - withdrawal
+            - reversal
+            - payout
+          type: string
+        postingDate:
+          format: date
+          maxLength: 10
+          type: string
+        purposeName:
+          description: Deductions only.
+          maxLength: 60
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        recordedAt:
+          format: date-time
+          maxLength: 40
+          type: string
+        recordedBy:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - id
+        - postingDate
+        - kind
+        - amount
+        - balanceAfter
+        - recordedBy
+        - recordedAt
+      type: object
+    StatementLinePage:
+      additionalProperties: false
+      description: One page of statement line records.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/StatementLine"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - items
+      type: object
+    StudentReportRow:
+      additionalProperties: false
+      description: Student report row.
+      properties:
+        accountId:
+          format: uuid
+          maxLength: 36
+          type: string
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+        studentName:
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        totals:
+          $ref: "#/components/schemas/MovementTotals"
+          description: closing = opening + deposits − deductions − withdrawals + net corrections (BR-002).
+      required:
+        - accountId
+        - studentId
+        - studentName
+        - totals
+      type: object
+    StudentStatement:
+      additionalProperties: false
+      description: Student statement.
+      properties:
+        accountId:
+          format: uuid
+          maxLength: 36
+          type: string
+        classGroupId:
+          format: uuid
+          maxLength: 36
+          type: string
+        period:
+          $ref: "#/components/schemas/Period"
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+        studentName:
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        totals:
+          $ref: "#/components/schemas/MovementTotals"
+          description: closing = opening + deposits − deductions − withdrawals + net corrections (BR-002).
+      required:
+        - accountId
+        - studentId
+        - studentName
+        - period
+        - totals
+      type: object
     TellerDepositRequest:
       additionalProperties: false
       description: Teller deposit request.
@@ -2727,6 +3389,86 @@ components:
       required:
         - accountId
         - amount
+      type: object
+    UnitReportPage:
+      additionalProperties: false
+      description: One page of unit report records.
+      properties:
+        accountCount:
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
+        items:
+          items:
+            $ref: "#/components/schemas/ClassGroupReportRow"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        period:
+          $ref: "#/components/schemas/Period"
+        totals:
+          $ref: "#/components/schemas/MovementTotals"
+          description: closing = opening + deposits − deductions − withdrawals + net corrections (BR-002).
+      required:
+        - period
+        - accountCount
+        - totals
+        - items
+      type: object
+    UnitReportRow:
+      additionalProperties: false
+      description: Unit report row.
+      properties:
+        accountCount:
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
+        coverage:
+          enum:
+            - complete
+            - partial
+            - unavailable
+          type: string
+        coverageReason:
+          enum:
+            - awaiting_close
+            - no_locked_day
+            - savings_unavailable
+            - outside_period
+          type: string
+        includedFrom:
+          format: date
+          maxLength: 10
+          type: string
+        includedThrough:
+          format: date
+          maxLength: 10
+          type: string
+        lockedThrough:
+          description: Absent when there is no locked day.
+          format: date
+          maxLength: 10
+          type: string
+        totals:
+          $ref: "#/components/schemas/MovementTotals"
+          description: closing = opening + deposits − deductions − withdrawals + net corrections (BR-002).
+        unitId:
+          format: uuid
+          maxLength: 36
+          type: string
+        unitName:
+          maxLength: 120
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - unitId
+        - unitName
+        - coverage
       type: object
     VersionConflict:
       additionalProperties: false
@@ -2777,6 +3519,88 @@ components:
         - type
         - title
         - status
+      type: object
+    WeeklyReport:
+      additionalProperties: false
+      description: Weekly report.
+      properties:
+        generatedAt:
+          format: date-time
+          maxLength: 40
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        staff:
+          items:
+            $ref: "#/components/schemas/StaffSignals"
+          maxItems: 500
+          type: array
+        weekEnd:
+          description: The Sunday after.
+          format: date
+          maxLength: 10
+          type: string
+        weekStart:
+          description: A Monday.
+          format: date
+          maxLength: 10
+          type: string
+      required:
+        - id
+        - weekStart
+        - weekEnd
+        - generatedAt
+        - staff
+      type: object
+    WeeklyReportSummary:
+      additionalProperties: false
+      description: Weekly report summary.
+      properties:
+        generatedAt:
+          format: date-time
+          maxLength: 40
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        staffWithSignals:
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
+        weekEnd:
+          format: date
+          maxLength: 10
+          type: string
+        weekStart:
+          format: date
+          maxLength: 10
+          type: string
+      required:
+        - id
+        - weekStart
+        - weekEnd
+        - generatedAt
+        - staffWithSignals
+      type: object
+    WeeklyReportSummaryPage:
+      additionalProperties: false
+      description: One page of weekly report summary records.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/WeeklyReportSummary"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - items
       type: object
     Withdrawal:
       additionalProperties: false
@@ -3199,6 +4023,250 @@ paths:
         - savings
       x-permission: finance.regional_check.create
       x-scope: console
+  /foundation/savings/reports:
+    get:
+      description: "List foundation report. Problems: period-invalid."
+      operationId: listFoundationReport
+      parameters:
+        - description: Requested representation.
+          in: header
+          name: Accept
+          schema:
+            default: application/json
+            description: Requested representation.
+            enum:
+              - application/json
+              - application/pdf
+              - application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+              - "*/*"
+            type: string
+        - description: Foundation whose permitted units are reported.
+          in: header
+          name: X-Foundation-ID
+          required: true
+          schema:
+            description: Foundation whose permitted units are reported.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Inclusive start date.
+          explode: false
+          in: query
+          name: from
+          schema:
+            description: Inclusive start date.
+            format: date
+            maxLength: 10
+            type: string
+        - description: Inclusive end date.
+          explode: false
+          in: query
+          name: to
+          schema:
+            description: Inclusive end date.
+            format: date
+            maxLength: 10
+            type: string
+        - description: Filter by as of date.
+          explode: false
+          in: query
+          name: asOfDate
+          schema:
+            description: Filter by as of date.
+            format: date
+            maxLength: 10
+            type: string
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token from the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token from the previous page.
+            maxLength: 200
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FoundationReportPage"
+            application/pdf:
+              schema:
+                contentMediaType: application/octet-stream
+                format: binary
+                maxLength: 10485760
+                type: string
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                contentMediaType: application/octet-stream
+                format: binary
+                maxLength: 10485760
+                type: string
+          description: JSON record or printable document
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Laporan tabungan yayasan
+      tags:
+        - savings
+      x-permission: finance.foundation_report.read
+      x-scope: foundation
+  /jobs/{jobId}:
+    get:
+      description: Get finance job.
+      operationId: getFinanceJob
+      parameters:
+        - description: Identifier of the job.
+          in: path
+          name: jobId
+          required: true
+          schema:
+            description: Identifier of the job.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Status ekspor laporan
+      tags:
+        - savings
+      x-permission: finance.report.export
+      x-scope: unit
   /ledger/reconciliation:
     get:
       description: Returns the unit's latest nightly ledger reconciliation status, counts and timestamp, or never_run when none exists.
@@ -10439,6 +11507,1038 @@ paths:
       tags:
         - savings
       x-permission: finance.receipt.read
+      x-scope: unit
+  /savings/report-exports:
+    post:
+      description: "Create report export. Problems: period-invalid, export-parameters-invalid."
+      operationId: createReportExport
+      parameters:
+        - description: Reuse this key only for retries of the same submission.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: Reuse this key only for retries of the same submission.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateReportExportRequest"
+        description: Create report export request.
+        required: true
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+          description: Accepted
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Ekspor laporan tabungan
+      tags:
+        - savings
+      x-permission: finance.report.export
+      x-scope: unit
+  /savings/reports/accounts/{accountId}:
+    get:
+      description: "Get student statement. Problems: period-invalid."
+      operationId: getStudentStatement
+      parameters:
+        - description: Identifier of the account.
+          in: path
+          name: accountId
+          required: true
+          schema:
+            description: Identifier of the account.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Inclusive start date.
+          explode: false
+          in: query
+          name: from
+          schema:
+            description: Inclusive start date.
+            format: date
+            maxLength: 10
+            type: string
+        - description: Inclusive end date.
+          explode: false
+          in: query
+          name: to
+          schema:
+            description: Inclusive end date.
+            format: date
+            maxLength: 10
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentStatement"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Ringkasan tabungan murid
+      tags:
+        - savings
+      x-permission: finance.report.read
+      x-scope: unit
+  /savings/reports/accounts/{accountId}/lines:
+    get:
+      description: "List account statement. Problems: period-invalid."
+      operationId: listAccountStatement
+      parameters:
+        - description: Identifier of the account.
+          in: path
+          name: accountId
+          required: true
+          schema:
+            description: Identifier of the account.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Inclusive start date.
+          explode: false
+          in: query
+          name: from
+          schema:
+            description: Inclusive start date.
+            format: date
+            maxLength: 10
+            type: string
+        - description: Inclusive end date.
+          explode: false
+          in: query
+          name: to
+          schema:
+            description: Inclusive end date.
+            format: date
+            maxLength: 10
+            type: string
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token from the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token from the previous page.
+            maxLength: 200
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatementLinePage"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Mutasi tabungan murid
+      tags:
+        - savings
+      x-permission: finance.report.read
+      x-scope: unit
+  /savings/reports/class-groups/{classGroupId}:
+    get:
+      description: "List class group report. Problems: period-invalid."
+      operationId: listClassGroupReport
+      parameters:
+        - description: Identifier of the class group.
+          in: path
+          name: classGroupId
+          required: true
+          schema:
+            description: Identifier of the class group.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Inclusive start date.
+          explode: false
+          in: query
+          name: from
+          schema:
+            description: Inclusive start date.
+            format: date
+            maxLength: 10
+            type: string
+        - description: Inclusive end date.
+          explode: false
+          in: query
+          name: to
+          schema:
+            description: Inclusive end date.
+            format: date
+            maxLength: 10
+            type: string
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token from the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token from the previous page.
+            maxLength: 200
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClassGroupReportPage"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Laporan tabungan kelas
+      tags:
+        - savings
+      x-permission: finance.report.read
+      x-scope: unit
+  /savings/reports/dormant-accounts:
+    get:
+      description: List dormant accounts.
+      operationId: listDormantAccounts
+      parameters:
+        - description: Filter by inactive days.
+          explode: false
+          in: query
+          name: inactiveDays
+          schema:
+            description: Filter by inactive days.
+            format: int32
+            maximum: 730
+            minimum: 30
+            type: integer
+        - description: Filter by class group ID.
+          explode: false
+          in: query
+          name: classGroupId
+          schema:
+            description: Filter by class group ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token from the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token from the previous page.
+            maxLength: 200
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DormantAccountPage"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Rekening tanpa transaksi
+      tags:
+        - savings
+      x-permission: finance.report.read
+      x-scope: unit
+  /savings/reports/reconciliation:
+    get:
+      description: "Get reconciliation summary. Problems: no-closed-day."
+      operationId: getReconciliationSummary
+      parameters:
+        - description: Filter by date.
+          explode: false
+          in: query
+          name: date
+          schema:
+            description: Filter by date.
+            format: date
+            maxLength: 10
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReconciliationSummary"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Ringkasan rekonsiliasi
+      tags:
+        - savings
+      x-permission: finance.reconciliation.read
+      x-scope: unit
+  /savings/reports/unit:
+    get:
+      description: "List unit report. Problems: period-invalid."
+      operationId: listUnitReport
+      parameters:
+        - description: Inclusive start date.
+          explode: false
+          in: query
+          name: from
+          schema:
+            description: Inclusive start date.
+            format: date
+            maxLength: 10
+            type: string
+        - description: Inclusive end date.
+          explode: false
+          in: query
+          name: to
+          schema:
+            description: Inclusive end date.
+            format: date
+            maxLength: 10
+            type: string
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token from the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token from the previous page.
+            maxLength: 200
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitReportPage"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Laporan tabungan unit
+      tags:
+        - savings
+      x-permission: finance.report.read
+      x-scope: unit
+  /savings/reports/weekly:
+    get:
+      description: List weekly reports.
+      operationId: listWeeklyReports
+      parameters:
+        - description: Filter by week start from.
+          explode: false
+          in: query
+          name: weekStartFrom
+          schema:
+            description: Filter by week start from.
+            format: date
+            maxLength: 10
+            type: string
+        - description: Filter by week start to.
+          explode: false
+          in: query
+          name: weekStartTo
+          schema:
+            description: Filter by week start to.
+            format: date
+            maxLength: 10
+            type: string
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token from the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token from the previous page.
+            maxLength: 200
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WeeklyReportSummaryPage"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Daftar laporan mingguan
+      tags:
+        - savings
+      x-permission: finance.weekly_report.read
+      x-scope: unit
+  /savings/reports/weekly/{weeklyReportId}:
+    get:
+      description: Get weekly report.
+      operationId: getWeeklyReport
+      parameters:
+        - description: Requested representation.
+          in: header
+          name: Accept
+          schema:
+            default: application/json
+            description: Requested representation.
+            enum:
+              - application/json
+              - application/pdf
+              - "*/*"
+            type: string
+        - description: Identifier of the weekly report.
+          in: path
+          name: weeklyReportId
+          required: true
+          schema:
+            description: Identifier of the weekly report.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WeeklyReport"
+            application/pdf:
+              schema:
+                contentMediaType: application/octet-stream
+                format: binary
+                maxLength: 10485760
+                type: string
+          description: JSON record or printable document
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Laporan mingguan
+      tags:
+        - savings
+      x-permission: finance.weekly_report.read
       x-scope: unit
   /savings/tasks:
     get:

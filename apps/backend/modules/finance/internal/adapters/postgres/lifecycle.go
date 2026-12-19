@@ -63,6 +63,7 @@ func scanAccount(row pgx.Row, a *domain.Account) error {
 	if err != nil {
 		return fmt.Errorf("scan savings account: %w", err)
 	}
+	a.Linked = true
 	return nil
 }
 
@@ -99,7 +100,7 @@ func (r *SavingsRepository) open(ctx context.Context, tx pgx.Tx, student value.I
 	if err != nil {
 		return domain.Account{}, err
 	}
-	a := domain.Account{ID: value.NewID(), StudentID: student, LedgerAccountID: id, OpenedOn: on, Status: "active", Version: 1}
+	a := domain.Account{ID: value.NewID(), StudentID: student, LedgerAccountID: id, Linked: true, OpenedOn: on, Status: "active", Version: 1}
 	tag, err := tx.Exec(ctx, `INSERT INTO savings_account(id,student_id,ledger_account_id,opened_on,open_key)
  VALUES($1,$2,$3,$4,NULLIF($5,'')) ON CONFLICT DO NOTHING`, a.ID, student, id, on, key)
 	if err != nil {
@@ -138,11 +139,24 @@ func (r *SavingsRepository) Enrolled(ctx context.Context, e event.Event) error {
 		return nil
 	}
 	return event.Once(ctx, r.pool, "finance.open_savings", e, func(ctx context.Context, tx pgx.Tx) error {
-		_, err := r.open(ctx, tx, change.StudentID, change.EffectiveOn, "")
-		if errors.Is(err, domain.ErrAccountExists) {
+		var exists bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT FROM savings_account
+ WHERE unit_id = (SELECT tenancy.current_unit()) AND student_id = $1)`, change.StudentID).Scan(&exists); err != nil {
+			return fmt.Errorf("check enrolled student account: %w", err)
+		}
+		if exists {
 			return nil
 		}
-		return err
+		// A concurrent legacy insert can still win. Roll back the ledger
+		// creation to a savepoint while keeping the inbox acknowledgement.
+		err := pgx.BeginFunc(ctx, tx, func(sp pgx.Tx) error {
+			_, err := r.open(ctx, sp, change.StudentID, change.EffectiveOn, "")
+			return err
+		})
+		if err != nil && !errors.Is(err, domain.ErrAccountExists) {
+			return fmt.Errorf("open enrolled student account: %w", err)
+		}
+		return nil
 	})
 }
 

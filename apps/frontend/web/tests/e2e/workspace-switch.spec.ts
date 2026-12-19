@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { selectSchool } from "./workspace-helpers";
+
 test("AC-009: a workspace switch replaces an unsupported page with the new unitâ€™s Beranda", async ({
   page,
 }) => {
@@ -9,12 +11,7 @@ test("AC-009: a workspace switch replaces an unsupported page with the new unitâ
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { level: 1, name: "Lembaga" })).toBeVisible();
   const documentStart = await page.evaluate(() => performance.timeOrigin);
-  await page
-    .getByRole("button", { name: /Semua lembaga/ })
-    .filter({ visible: true })
-    .first()
-    .click();
-  await page.getByRole("menuitemradio", { name: "SD Bina Bangsa" }).click();
+  await selectSchool(page);
 
   await expect(page).toHaveURL((url) => url.pathname === "/" && url.searchParams.has("unit"));
   const destination = new URL(page.url());

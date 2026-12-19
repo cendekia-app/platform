@@ -129,3 +129,11 @@ func TestUnwiredInvitationsFailClosed(t *testing.T) {
 		t.Fatalf("unwired create: %v", err)
 	}
 }
+
+func TestInvitationKeyMismatch(t *testing.T) {
+	t.Parallel()
+	var p *app.ProblemDetails
+	if !errors.As(invitationProblem(domain.ErrKeyReused), &p) || p.Status != 422 || p.Type != problemBase+"idempotency-key-reused" {
+		t.Fatal("unexpected key reuse problem")
+	}
+}

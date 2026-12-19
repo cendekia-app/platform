@@ -6,7 +6,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
@@ -19,7 +18,6 @@ func accountProblem(err error) error {
 		status int
 		code   string
 	}{
-		{ledger.ErrInvalidCursor, 422, "invalid-cursor"},
 		{domain.ErrAccountNotFound, 404, "not-found"},
 		{domain.ErrAccountForbidden, 403, "forbidden"},
 		{domain.ErrStudentNotRegistered, 422, "student-not-registered"},

@@ -47,3 +47,12 @@ func TestInvitationLifecycle(t *testing.T) {
 		}
 	}
 }
+
+func TestInvitationRoleOrder(t *testing.T) {
+	t.Parallel()
+	a := Invitation{Roles: []string{"principal", "treasurer"}}
+	b := Invitation{Roles: []string{"treasurer", "principal"}}
+	if !a.SameRequest(b) || b.Roles[0] != "treasurer" {
+		t.Fatal("role comparison depends on order or mutated the request")
+	}
+}

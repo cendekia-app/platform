@@ -6,6 +6,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/server"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
@@ -33,9 +34,9 @@ func (v *VersionHeaders) Resolve(_ huma.Context) []error {
 }
 
 type listPurposesInput struct {
-	Limit  int32        `query:"limit" minimum:"1" maximum:"200" default:"100" doc:"Maximum records per page."`
-	Cursor string       `query:"cursor" maxLength:"200" pattern:"^[A-Za-z0-9_-]+$" doc:"Opaque token returned by the previous page."`
-	Active OptionalBool `query:"active" doc:"Only active or only inactive purposes; absent means both."`
+	Limit  int32               `query:"limit" minimum:"1" maximum:"200" default:"100" doc:"Maximum records per page."`
+	Cursor string              `query:"cursor" maxLength:"200" pattern:"^[A-Za-z0-9_-]+$" doc:"Opaque token returned by the previous page."`
+	Active server.OptionalBool `query:"active" doc:"Only active or only inactive purposes; absent means both."`
 }
 
 type listDecisionsInput struct {
