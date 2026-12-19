@@ -278,3 +278,17 @@ type PurposePaymentPaidV1 struct {
 	PostingDate       value.Date   `json:"posting_date"`
 	ApprovedBy        value.ID     `json:"approved_by"`
 }
+
+const (
+	// WeeklyReportReady signals weekly report ready.
+	WeeklyReportReady = "finance.weekly_report_ready"
+)
+
+// WeeklyReportReadyV1 describes weekly report ready.
+type WeeklyReportReadyV1 struct {
+	SchemaVersion    int32      `json:"schema_version"`
+	UnitID           value.ID   `json:"unit_id"`
+	WeeklyReportID   value.ID   `json:"weekly_report_id"`
+	WeekStart        value.Date `json:"week_start"`
+	StaffWithSignals int32      `json:"staff_with_signals"`
+}

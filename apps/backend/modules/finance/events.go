@@ -123,3 +123,9 @@ const WithdrawalPaid = domain.WithdrawalPaid
 
 // PurposePaymentPaid signals purpose payment paid.
 const PurposePaymentPaid = domain.PurposePaymentPaid
+
+// WeeklyReportReadyV1 is the public weekly report ready payload.
+type WeeklyReportReadyV1 = domain.WeeklyReportReadyV1
+
+// WeeklyReportReady signals weekly report ready.
+const WeeklyReportReady = domain.WeeklyReportReady
