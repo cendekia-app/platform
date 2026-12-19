@@ -81,6 +81,7 @@ func TestExistingSavingsHandlersStayCompatible(t *testing.T) {
 		batches:  make(map[string]value.ID),
 	}
 	savings := financehttp.NewSavings(application.NewSavings(repo))
+	savings.LocalDemo = true
 	h, err := app.NewHandler(app.HandlerIn{
 		Log:      slog.New(slog.DiscardHandler),
 		Resolver: staticResolver{unit: unitID},

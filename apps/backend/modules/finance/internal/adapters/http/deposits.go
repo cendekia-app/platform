@@ -82,7 +82,7 @@ func (h *Savings) deposit(ctx context.Context, in *depositInput) (*depositOutput
 		d.Lines[i] = domain.DepositLine{AccountID: l.AccountID, Amount: value.Rupiah(l.Amount)}
 	}
 	// Keep the original unsigned local demo journey separate from signed-in deposits.
-	if h.Deposits.Store != nil && !(h.LocalDemo && in.Body.ClassGroupID == nil) {
+	if !h.LocalDemo || in.Body.ClassGroupID != nil {
 		request := domain.Submission{CollectiveDeposit: d}
 		if in.Body.ClassGroupID != nil {
 			request.Class = *in.Body.ClassGroupID

@@ -61,9 +61,14 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []st
 )
 
 // service implements Service on top of the use cases.
-type service struct{ savings *application.Savings }
+type service struct {
+	savings *application.Savings
+	local   bool
+}
 
-func newService(s *application.Savings) *service { return &service{savings: s} }
+func newService(s *application.Savings, c config.Config) *service {
+	return &service{savings: s, local: c.IsLocal()}
+}
 
 var errNotImplemented = errors.New("finance: not implemented")
 
@@ -88,6 +93,10 @@ func (s *service) EnsureSavingsAccounts(ctx context.Context, accounts []EnsureSa
 }
 
 func (s *service) RecordCollectiveDeposit(ctx context.Context, in CollectiveDepositInput) (DepositReceipt, error) {
+	// The legacy in-process command is only for local opening-balance seeds.
+	if !s.local {
+		return DepositReceipt{}, domain.ErrUnavailable
+	}
 	lines := make([]domain.DepositLine, len(in.Lines))
 	for i, l := range in.Lines {
 		lines[i] = domain.DepositLine{AccountID: l.AccountID, Amount: l.Amount}

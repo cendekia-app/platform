@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -101,6 +102,7 @@ func TestPendingDeposit(t *testing.T) {
 		t.Fatal(err, journals, lines, events, balances, cash, clearing)
 	}
 	other := tenancy.With(ctx, tenancy.Scope{Unit: value.NewID(), Write: true})
+	store.Directory = isolationDirectory{f}
 	if _, err := store.Submit(other, d); !errors.As(err, new(domain.ClassMismatch)) {
 		t.Fatal(err)
 	}
@@ -152,10 +154,29 @@ func BenchmarkCollective60(b *testing.B) {
 	ctx, repo, _, _, ids := setup(b, 60)
 	f := &directory{staff: value.NewID(), class: value.NewID()}
 	store := postgres.PendingStore{Repo: repo, Directory: f, Numbers: f}
+	durations := make([]time.Duration, b.N)
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for i := range b.N {
+		start := time.Now()
 		if _, err := store.Submit(ctx, domain.Submission{CollectiveDeposit: deposit(fmt.Sprintf("k-%d", i), ids)}); err != nil {
 			b.Fatal(err)
 		}
+		durations[i] = time.Since(start)
 	}
+	b.StopTimer()
+	slices.Sort(durations)
+	b.ReportMetric(float64(durations[(b.N*95-1)/100].Microseconds()), "p95-us")
+}
+
+type isolationDirectory struct{ *directory }
+
+func (f isolationDirectory) Authorize(ctx context.Context, tx pgx.Tx, on value.Date, q domain.Selection, write bool) (application.Access, error) {
+	var n int
+	if err := tx.QueryRow(ctx, "SELECT (SELECT count(*) FROM deposit)+(SELECT count(*) FROM deposit_line)").Scan(&n); err != nil {
+		return application.Access{}, err
+	}
+	if n != 0 {
+		return application.Access{}, fmt.Errorf("another unit can read %d deposit records", n)
+	}
+	return f.directory.Authorize(ctx, tx, on, q, write)
 }

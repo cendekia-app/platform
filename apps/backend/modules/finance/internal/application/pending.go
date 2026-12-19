@@ -22,6 +22,9 @@ func (s Deposits) Record(ctx context.Context, d domain.Submission) (domain.Recor
 	if err := d.Validate(); err != nil {
 		return domain.RecordedDeposit{}, err
 	}
+	if s.Store == nil {
+		return domain.RecordedDeposit{}, domain.ErrUnavailable
+	}
 	return s.Store.Submit(ctx, d)
 }
 
@@ -29,6 +32,9 @@ func (s Deposits) Record(ctx context.Context, d domain.Submission) (domain.Recor
 func (s Deposits) Suggestions(ctx context.Context, q domain.Selection) (domain.Form, error) {
 	if q.Limit < 1 || q.Limit > 200 {
 		return domain.Form{}, domain.ErrCursor
+	}
+	if s.Store == nil {
+		return domain.Form{}, domain.ErrUnavailable
 	}
 	return s.Store.Suggestions(ctx, q)
 }
