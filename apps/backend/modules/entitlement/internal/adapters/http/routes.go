@@ -6,6 +6,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/server"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
@@ -82,7 +83,7 @@ type updateActivationInput struct {
 type listQuotaChecksInput struct {
 	AgreementPath
 	Page50
-	Allowed OptionalBool `query:"allowed" doc:"Only allowed or only refused checks; absent means both."`
+	Allowed server.OptionalBool `query:"allowed" doc:"Only allowed or only refused checks; absent means both."`
 }
 
 type listFlagValuesInput struct {

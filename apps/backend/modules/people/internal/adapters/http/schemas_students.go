@@ -6,6 +6,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/server"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
@@ -50,9 +51,9 @@ func (IdentityStatus) SchemaDescription() string {
 }
 
 type Admission struct {
-	Kind             string             `json:"kind" enum:"new,transfer_in"`
-	OriginSchoolName patchValue[string] `json:"originSchoolName,omitzero" maxLength:"200" pattern:"^[^\\x00-\\x1f\\x7f]*$" doc:"Required for transfer_in."`
-	OriginNPSN       patchValue[string] `json:"originNpsn,omitzero" maxLength:"8" pattern:"^[0-9A-Z]{8}$"`
+	Kind             string                    `json:"kind" enum:"new,transfer_in"`
+	OriginSchoolName server.PatchValue[string] `json:"originSchoolName,omitzero" maxLength:"200" pattern:"^[^\\x00-\\x1f\\x7f]*$" doc:"Required for transfer_in."`
+	OriginNPSN       server.PatchValue[string] `json:"originNpsn,omitzero" maxLength:"8" pattern:"^[0-9A-Z]{8}$"`
 }
 
 func (Admission) SchemaDescription() string { return "How the student joined the unit." }
@@ -90,17 +91,17 @@ func (a *Admission) Resolve(_ huma.Context, path *huma.PathBuffer) []error {
 }
 
 type CreateStudentRequest struct {
-	FullName                     string                             `json:"fullName" minLength:"1" maxLength:"150" pattern:"^[^\\x00-\\x1f\\x7f]+$"`
-	Gender                       Gender                             `json:"gender"`
-	BirthDate                    value.Date                         `json:"birthDate" format:"date" maxLength:"10"`
-	BirthPlace                   patchValue[string]                 `json:"birthPlace,omitzero" maxLength:"100" pattern:"^[^\\x00-\\x1f\\x7f]*$"`
-	NIS                          patchValue[string]                 `json:"nis,omitzero" minLength:"1" maxLength:"20" pattern:"^[0-9A-Za-z./-]+$"`
-	NISN                         patchValue[string]                 `json:"nisn,omitzero" maxLength:"10" pattern:"^[0-9]{10}$"`
-	NIK                          patchValue[string]                 `json:"nik,omitzero" maxLength:"16" pattern:"^[0-9]{16}$"`
-	IdentityChecks               patchValue[[]StudentIdentityCheck] `json:"identityChecks,omitzero" maxItems:"3"`
-	Address                      patchValue[string]                 `json:"address,omitzero" maxLength:"500" pattern:"^[^\\x00-\\x08\\x0b-\\x1f\\x7f]*$"`
-	Admission                    Admission                          `json:"admission"`
-	AcknowledgePossibleDuplicate patchValue[bool]                   `json:"acknowledgePossibleDuplicate,omitzero" doc:"Create the record although it may duplicate an existing one. Omitted means false."`
+	FullName                     string                                    `json:"fullName" minLength:"1" maxLength:"150" pattern:"^[^\\x00-\\x1f\\x7f]+$"`
+	Gender                       Gender                                    `json:"gender"`
+	BirthDate                    value.Date                                `json:"birthDate" format:"date" maxLength:"10"`
+	BirthPlace                   server.PatchValue[string]                 `json:"birthPlace,omitzero" maxLength:"100" pattern:"^[^\\x00-\\x1f\\x7f]*$"`
+	NIS                          server.PatchValue[string]                 `json:"nis,omitzero" minLength:"1" maxLength:"20" pattern:"^[0-9A-Za-z./-]+$"`
+	NISN                         server.PatchValue[string]                 `json:"nisn,omitzero" maxLength:"10" pattern:"^[0-9]{10}$"`
+	NIK                          server.PatchValue[string]                 `json:"nik,omitzero" maxLength:"16" pattern:"^[0-9]{16}$"`
+	IdentityChecks               server.PatchValue[[]StudentIdentityCheck] `json:"identityChecks,omitzero" maxItems:"3"`
+	Address                      server.PatchValue[string]                 `json:"address,omitzero" maxLength:"500" pattern:"^[^\\x00-\\x08\\x0b-\\x1f\\x7f]*$"`
+	Admission                    Admission                                 `json:"admission"`
+	AcknowledgePossibleDuplicate server.PatchValue[bool]                   `json:"acknowledgePossibleDuplicate,omitzero" doc:"Create the record although it may duplicate an existing one. Omitted means false."`
 }
 
 func (CreateStudentRequest) SchemaDescription() string {
@@ -109,15 +110,15 @@ func (CreateStudentRequest) SchemaDescription() string {
 
 // UpdateStudentRequest changes an active student. A null optional field clears it.
 type UpdateStudentRequest struct {
-	FullName       patchValue[string]                 `json:"fullName,omitzero" minLength:"1" maxLength:"150" pattern:"^[^\\x00-\\x1f\\x7f]+$"`
-	Gender         patchValue[Gender]                 `json:"gender,omitzero"`
-	BirthDate      patchValue[value.Date]             `json:"birthDate,omitzero" format:"date" maxLength:"10"`
-	BirthPlace     clearable[string]                  `json:"birthPlace,omitzero" maxLength:"100" pattern:"^[^\\x00-\\x1f\\x7f]*$"`
-	NIS            clearable[string]                  `json:"nis,omitzero" minLength:"1" maxLength:"20" pattern:"^[0-9A-Za-z./-]+$"`
-	NISN           clearable[string]                  `json:"nisn,omitzero" maxLength:"10" pattern:"^[0-9]{10}$"`
-	NIK            clearable[string]                  `json:"nik,omitzero" maxLength:"16" pattern:"^[0-9]{16}$"`
-	IdentityChecks patchValue[[]StudentIdentityCheck] `json:"identityChecks,omitzero" maxItems:"3"`
-	Address        clearable[string]                  `json:"address,omitzero" maxLength:"500" pattern:"^[^\\x00-\\x08\\x0b-\\x1f\\x7f]*$"`
+	FullName       server.PatchValue[string]                 `json:"fullName,omitzero" minLength:"1" maxLength:"150" pattern:"^[^\\x00-\\x1f\\x7f]+$"`
+	Gender         server.PatchValue[Gender]                 `json:"gender,omitzero"`
+	BirthDate      server.PatchValue[value.Date]             `json:"birthDate,omitzero" format:"date" maxLength:"10"`
+	BirthPlace     server.Clearable[string]                  `json:"birthPlace,omitzero" maxLength:"100" pattern:"^[^\\x00-\\x1f\\x7f]*$"`
+	NIS            server.Clearable[string]                  `json:"nis,omitzero" minLength:"1" maxLength:"20" pattern:"^[0-9A-Za-z./-]+$"`
+	NISN           server.Clearable[string]                  `json:"nisn,omitzero" maxLength:"10" pattern:"^[0-9]{10}$"`
+	NIK            server.Clearable[string]                  `json:"nik,omitzero" maxLength:"16" pattern:"^[0-9]{16}$"`
+	IdentityChecks server.PatchValue[[]StudentIdentityCheck] `json:"identityChecks,omitzero" maxItems:"3"`
+	Address        server.Clearable[string]                  `json:"address,omitzero" maxLength:"500" pattern:"^[^\\x00-\\x08\\x0b-\\x1f\\x7f]*$"`
 }
 
 func (UpdateStudentRequest) SchemaDescription() string {
@@ -199,10 +200,10 @@ func (StatusEntryPage) SchemaDescription() string {
 }
 
 type TransferDestination struct {
-	Kind       string               `json:"kind" enum:"within_foundation,other_school"`
-	UnitID     patchValue[value.ID] `json:"unitId,omitzero" format:"uuid" maxLength:"36"`
-	SchoolName patchValue[string]   `json:"schoolName,omitzero" minLength:"1" maxLength:"150" pattern:"^[^\\x00-\\x1f\\x7f]+$"`
-	NPSN       patchValue[string]   `json:"npsn,omitzero" maxLength:"8" pattern:"^[0-9A-Z]{8}$"`
+	Kind       string                      `json:"kind" enum:"within_foundation,other_school"`
+	UnitID     server.PatchValue[value.ID] `json:"unitId,omitzero" format:"uuid" maxLength:"36"`
+	SchoolName server.PatchValue[string]   `json:"schoolName,omitzero" minLength:"1" maxLength:"150" pattern:"^[^\\x00-\\x1f\\x7f]+$"`
+	NPSN       server.PatchValue[string]   `json:"npsn,omitzero" maxLength:"8" pattern:"^[0-9A-Z]{8}$"`
 }
 
 func (TransferDestination) SchemaDescription() string {
@@ -244,9 +245,9 @@ func (d *TransferDestination) Resolve(_ huma.Context, path *huma.PathBuffer) []e
 }
 
 type TransferOutRequest struct {
-	EffectiveOn value.Date          `json:"effectiveOn" format:"date" maxLength:"10"`
-	Destination TransferDestination `json:"destination"`
-	Note        patchValue[string]  `json:"note,omitzero" maxLength:"200" pattern:"^[^\\x00-\\x1f\\x7f]*$"`
+	EffectiveOn value.Date                `json:"effectiveOn" format:"date" maxLength:"10"`
+	Destination TransferDestination       `json:"destination"`
+	Note        server.PatchValue[string] `json:"note,omitzero" maxLength:"200" pattern:"^[^\\x00-\\x1f\\x7f]*$"`
 }
 
 func (TransferOutRequest) SchemaDescription() string { return "Where and when the student leaves." }
@@ -258,9 +259,9 @@ type GraduateRequest struct {
 func (GraduateRequest) SchemaDescription() string { return "Graduation date." }
 
 type WithdrawRequest struct {
-	EffectiveOn value.Date         `json:"effectiveOn" format:"date" maxLength:"10"`
-	Reason      WithdrawalReason   `json:"reason"`
-	Note        patchValue[string] `json:"note,omitzero" maxLength:"200" pattern:"^[^\\x00-\\x1f\\x7f]*$"`
+	EffectiveOn value.Date                `json:"effectiveOn" format:"date" maxLength:"10"`
+	Reason      WithdrawalReason          `json:"reason"`
+	Note        server.PatchValue[string] `json:"note,omitzero" maxLength:"200" pattern:"^[^\\x00-\\x1f\\x7f]*$"`
 }
 
 func (WithdrawRequest) SchemaDescription() string { return "Withdrawal date and reason." }
@@ -311,8 +312,8 @@ type IncomingTransferPage struct {
 func (IncomingTransferPage) SchemaDescription() string { return "Transfer offers, newest first." }
 
 type AcceptTransferRequest struct {
-	EffectiveOn value.Date         `json:"effectiveOn" format:"date" maxLength:"10"`
-	NIS         patchValue[string] `json:"nis,omitzero" minLength:"1" maxLength:"20" pattern:"^[0-9A-Za-z./-]+$"`
+	EffectiveOn value.Date                `json:"effectiveOn" format:"date" maxLength:"10"`
+	NIS         server.PatchValue[string] `json:"nis,omitzero" minLength:"1" maxLength:"20" pattern:"^[0-9A-Za-z./-]+$"`
 }
 
 func (AcceptTransferRequest) SchemaDescription() string {

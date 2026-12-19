@@ -5,6 +5,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/server"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
@@ -95,15 +96,15 @@ type ConsentDecisionList struct {
 func (ConsentDecisionList) SchemaDescription() string { return "Consent decisions, newest first." }
 
 type ConsentDecisionCreate struct {
-	StudentID   value.ID             `json:"studentId" format:"uuid" maxLength:"36"`
-	GuardianID  value.ID             `json:"guardianId" format:"uuid" maxLength:"36"`
-	AuthorityID value.ID             `json:"authorityId" format:"uuid" maxLength:"36"`
-	PurposeID   value.ID             `json:"purposeId" format:"uuid" maxLength:"36"`
-	Decision    string               `json:"decision" enum:"given,refused,withdrawn"`
-	NoticeID    value.ID             `json:"noticeId" format:"uuid" maxLength:"36" doc:"Must be the version in effect on decidedOn."`
-	Evidence    string               `json:"evidence" enum:"signed_form,witnessed_in_person"`
-	UploadID    patchValue[value.ID] `json:"uploadId,omitzero" format:"uuid" maxLength:"36" doc:"Required when evidence is signed_form; JPEG or PNG up to 1 MiB."`
-	DecidedOn   value.Date           `json:"decidedOn" format:"date" maxLength:"10" doc:"Not in the future, at most 30 days ago."`
+	StudentID   value.ID                    `json:"studentId" format:"uuid" maxLength:"36"`
+	GuardianID  value.ID                    `json:"guardianId" format:"uuid" maxLength:"36"`
+	AuthorityID value.ID                    `json:"authorityId" format:"uuid" maxLength:"36"`
+	PurposeID   value.ID                    `json:"purposeId" format:"uuid" maxLength:"36"`
+	Decision    string                      `json:"decision" enum:"given,refused,withdrawn"`
+	NoticeID    value.ID                    `json:"noticeId" format:"uuid" maxLength:"36" doc:"Must be the version in effect on decidedOn."`
+	Evidence    string                      `json:"evidence" enum:"signed_form,witnessed_in_person"`
+	UploadID    server.PatchValue[value.ID] `json:"uploadId,omitzero" format:"uuid" maxLength:"36" doc:"Required when evidence is signed_form; JPEG or PNG up to 1 MiB."`
+	DecidedOn   value.Date                  `json:"decidedOn" format:"date" maxLength:"10" doc:"Not in the future, at most 30 days ago."`
 }
 
 func (ConsentDecisionCreate) SchemaDescription() string { return "A consent decision to record." }
@@ -139,13 +140,13 @@ func (DataSubjectRequestList) SchemaDescription() string {
 }
 
 type DataSubjectRequestCreate struct {
-	SubjectType       string             `json:"subjectType" enum:"student,guardian,staff"`
-	SubjectID         value.ID           `json:"subjectId" format:"uuid" maxLength:"36"`
-	RequesterRelation string             `json:"requesterRelation" enum:"self,guardian_of_student,legal_representative"`
-	Type              string             `json:"type" enum:"access,correction,deletion,restriction,portability,objection,other"`
-	IdentityCheck     string             `json:"identityCheck" enum:"identity_card_seen,known_guardian_in_person,other"`
-	Description       patchValue[string] `json:"description,omitzero" maxLength:"2000" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"`
-	ReceivedAt        time.Time          `json:"receivedAt" format:"date-time" maxLength:"35" doc:"Not in the future, at most 7 days ago."`
+	SubjectType       string                    `json:"subjectType" enum:"student,guardian,staff"`
+	SubjectID         value.ID                  `json:"subjectId" format:"uuid" maxLength:"36"`
+	RequesterRelation string                    `json:"requesterRelation" enum:"self,guardian_of_student,legal_representative"`
+	Type              string                    `json:"type" enum:"access,correction,deletion,restriction,portability,objection,other"`
+	IdentityCheck     string                    `json:"identityCheck" enum:"identity_card_seen,known_guardian_in_person,other"`
+	Description       server.PatchValue[string] `json:"description,omitzero" maxLength:"2000" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"`
+	ReceivedAt        time.Time                 `json:"receivedAt" format:"date-time" maxLength:"35" doc:"Not in the future, at most 7 days ago."`
 }
 
 func (DataSubjectRequestCreate) SchemaDescription() string {
@@ -206,15 +207,15 @@ type IncidentList struct {
 func (IncidentList) SchemaDescription() string { return "Incidents, newest detection first." }
 
 type IncidentCreate struct {
-	FoundationID         value.ID              `json:"foundationId" format:"uuid" maxLength:"36"`
-	UnitIDs              []value.ID            `json:"unitIds" minItems:"1" maxItems:"50" uniqueItems:"true"`
-	DetectedAt           time.Time             `json:"detectedAt" format:"date-time" maxLength:"35"`
-	Severity             string                `json:"severity" enum:"critical,major,minor"`
-	Summary              string                `json:"summary" minLength:"10" maxLength:"2000" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"`
-	ProcessorAwareAt     patchValue[time.Time] `json:"processorAwareAt,omitzero" format:"date-time" maxLength:"35" doc:"Cendekia awareness of a suspected breach."`
-	ControllerAwareAt    patchValue[time.Time] `json:"controllerAwareAt,omitzero" format:"date-time" maxLength:"35" doc:"Controller awareness of a personal-data protection failure."`
-	PublicNoticeRequired patchValue[bool]      `json:"publicNoticeRequired,omitzero"`
-	AffectedSubjectCount patchValue[int32]     `json:"affectedSubjectCount,omitzero" minimum:"0" maximum:"10000000"`
+	FoundationID         value.ID                     `json:"foundationId" format:"uuid" maxLength:"36"`
+	UnitIDs              []value.ID                   `json:"unitIds" minItems:"1" maxItems:"50" uniqueItems:"true"`
+	DetectedAt           time.Time                    `json:"detectedAt" format:"date-time" maxLength:"35"`
+	Severity             string                       `json:"severity" enum:"critical,major,minor"`
+	Summary              string                       `json:"summary" minLength:"10" maxLength:"2000" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"`
+	ProcessorAwareAt     server.PatchValue[time.Time] `json:"processorAwareAt,omitzero" format:"date-time" maxLength:"35" doc:"Cendekia awareness of a suspected breach."`
+	ControllerAwareAt    server.PatchValue[time.Time] `json:"controllerAwareAt,omitzero" format:"date-time" maxLength:"35" doc:"Controller awareness of a personal-data protection failure."`
+	PublicNoticeRequired server.PatchValue[bool]      `json:"publicNoticeRequired,omitzero"`
+	AffectedSubjectCount server.PatchValue[int32]     `json:"affectedSubjectCount,omitzero" minimum:"0" maximum:"10000000"`
 }
 
 func (IncidentCreate) SchemaDescription() string { return "A newly detected incident." }
@@ -224,13 +225,13 @@ func (IncidentCreate) TransformSchema(_ huma.Registry, s *huma.Schema) *huma.Sch
 }
 
 type IncidentUpdate struct {
-	Severity             patchValue[string]    `json:"severity,omitzero" enum:"critical,major,minor"`
-	Summary              patchValue[string]    `json:"summary,omitzero" minLength:"10" maxLength:"2000" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"`
-	ProcessorAwareAt     patchValue[time.Time] `json:"processorAwareAt,omitzero" format:"date-time" maxLength:"35" doc:"Cendekia awareness of a suspected breach."`
-	ControllerAwareAt    patchValue[time.Time] `json:"controllerAwareAt,omitzero" format:"date-time" maxLength:"35" doc:"Controller awareness of a personal-data protection failure."`
-	PublicNoticeRequired patchValue[bool]      `json:"publicNoticeRequired,omitzero"`
-	AffectedSubjectCount patchValue[int32]     `json:"affectedSubjectCount,omitzero" minimum:"0" maximum:"10000000"`
-	Status               patchValue[string]    `json:"status,omitzero" enum:"contained,closed"`
+	Severity             server.PatchValue[string]    `json:"severity,omitzero" enum:"critical,major,minor"`
+	Summary              server.PatchValue[string]    `json:"summary,omitzero" minLength:"10" maxLength:"2000" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"`
+	ProcessorAwareAt     server.PatchValue[time.Time] `json:"processorAwareAt,omitzero" format:"date-time" maxLength:"35" doc:"Cendekia awareness of a suspected breach."`
+	ControllerAwareAt    server.PatchValue[time.Time] `json:"controllerAwareAt,omitzero" format:"date-time" maxLength:"35" doc:"Controller awareness of a personal-data protection failure."`
+	PublicNoticeRequired server.PatchValue[bool]      `json:"publicNoticeRequired,omitzero"`
+	AffectedSubjectCount server.PatchValue[int32]     `json:"affectedSubjectCount,omitzero" minimum:"0" maximum:"10000000"`
+	Status               server.PatchValue[string]    `json:"status,omitzero" enum:"contained,closed"`
 }
 
 func (IncidentUpdate) SchemaDescription() string {

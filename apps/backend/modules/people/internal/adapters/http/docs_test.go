@@ -7,6 +7,7 @@ import (
 	"github.com/danielgtaylor/huma/v2/humatest"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/server"
 )
 
 // validator checks a value against one documented response schema.
@@ -89,7 +90,7 @@ func TestOriginSchoolName(t *testing.T) {
 		"   ":           false,
 		"SD\x01":        false,
 	} {
-		a := Admission{Kind: "transfer_in", OriginSchoolName: patchValue[string]{Value: &name}}
+		a := Admission{Kind: "transfer_in", OriginSchoolName: server.PatchValue[string]{Value: &name}}
 		if got := len(a.Resolve(nil, huma.NewPathBuffer([]byte("body.admission"), 0))) == 0; got != want {
 			t.Errorf("Resolve(%q) accepts %v, want %v", name, got, want)
 		}

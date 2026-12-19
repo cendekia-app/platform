@@ -6,6 +6,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/server"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
@@ -61,8 +62,8 @@ type listPlatformEntriesInput struct {
 
 type listChainBreaksInput struct {
 	PageParams
-	UnitID   string       `query:"unitId" format:"uuid" maxLength:"36" doc:"Only this unit's chain."`
-	Resolved OptionalBool `query:"resolved" doc:"Only resolved or only unresolved breaks; absent means both."`
+	UnitID   string              `query:"unitId" format:"uuid" maxLength:"36" doc:"Only this unit's chain."`
+	Resolved server.OptionalBool `query:"resolved" doc:"Only resolved or only unresolved breaks; absent means both."`
 }
 
 // RegisterContracts describes the audit operations without enabling them.

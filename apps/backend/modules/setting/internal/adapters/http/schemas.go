@@ -5,6 +5,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/server"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
@@ -19,16 +20,16 @@ func (Denomination) SchemaDescription() string { return "One cash note or coin v
 // PolicyValue carries exactly one member, matching the key's type. Members
 // refuse null so an explicit null cannot pass for an absent member.
 type PolicyValue struct {
-	Choice        patchValue[string]         `json:"choice,omitzero" maxLength:"40" pattern:"^[a-z][a-z0-9_]*$"`
-	Choices       patchValue[[]string]       `json:"choices,omitzero" minItems:"1" maxItems:"20" uniqueItems:"true" maxLength:"40" pattern:"^[a-z][a-z0-9_]*$"`
-	Amount        patchValue[value.Rupiah]   `json:"amount,omitzero" format:"int64" minimum:"1" maximum:"100000000"`
-	NoLimit       patchValue[bool]           `json:"noLimit,omitzero" enum:"true"`
-	TimeOfDay     patchValue[string]         `json:"timeOfDay,omitzero" maxLength:"5" pattern:"^([01][0-9]|2[0-3]):[0-5][05]$" doc:"Asia/Jakarta."`
-	Dates         patchValue[[]value.Date]   `json:"dates,omitzero" maxItems:"12" uniqueItems:"true" format:"date" maxLength:"10"`
-	Denominations patchValue[[]Denomination] `json:"denominations,omitzero" minItems:"1" maxItems:"50" uniqueItems:"true"`
-	Weekdays      patchValue[[]int32]        `json:"weekdays,omitzero" minItems:"1" maxItems:"7" uniqueItems:"true" minimum:"1" maximum:"7"`
-	Integer       patchValue[int32]          `json:"integer,omitzero" minimum:"1" maximum:"730"`
-	Boolean       patchValue[bool]           `json:"boolean,omitzero"`
+	Choice        server.PatchValue[string]         `json:"choice,omitzero" maxLength:"40" pattern:"^[a-z][a-z0-9_]*$"`
+	Choices       server.PatchValue[[]string]       `json:"choices,omitzero" minItems:"1" maxItems:"20" uniqueItems:"true" maxLength:"40" pattern:"^[a-z][a-z0-9_]*$"`
+	Amount        server.PatchValue[value.Rupiah]   `json:"amount,omitzero" format:"int64" minimum:"1" maximum:"100000000"`
+	NoLimit       server.PatchValue[bool]           `json:"noLimit,omitzero" enum:"true"`
+	TimeOfDay     server.PatchValue[string]         `json:"timeOfDay,omitzero" maxLength:"5" pattern:"^([01][0-9]|2[0-3]):[0-5][05]$" doc:"Asia/Jakarta."`
+	Dates         server.PatchValue[[]value.Date]   `json:"dates,omitzero" maxItems:"12" uniqueItems:"true" format:"date" maxLength:"10"`
+	Denominations server.PatchValue[[]Denomination] `json:"denominations,omitzero" minItems:"1" maxItems:"50" uniqueItems:"true"`
+	Weekdays      server.PatchValue[[]int32]        `json:"weekdays,omitzero" minItems:"1" maxItems:"7" uniqueItems:"true" minimum:"1" maximum:"7"`
+	Integer       server.PatchValue[int32]          `json:"integer,omitzero" minimum:"1" maximum:"730"`
+	Boolean       server.PatchValue[bool]           `json:"boolean,omitzero"`
 }
 
 func (PolicyValue) SchemaDescription() string {
@@ -117,7 +118,7 @@ type PolicyChangeCreate struct {
 func (PolicyChangeCreate) SchemaDescription() string { return "A proposed change to one policy." }
 
 type PolicyDecision struct {
-	Note patchValue[string] `json:"note,omitzero" minLength:"3" maxLength:"500" pattern:"^[^\\x00-\\x1f]*$"`
+	Note server.PatchValue[string] `json:"note,omitzero" minLength:"3" maxLength:"500" pattern:"^[^\\x00-\\x1f]*$"`
 }
 
 func (PolicyDecision) SchemaDescription() string { return "An approval, with an optional note." }
@@ -161,25 +162,25 @@ type CustomFieldList struct {
 func (CustomFieldList) SchemaDescription() string { return "Custom fields by position." }
 
 type CustomFieldCreate struct {
-	Entity      string                          `json:"entity" enum:"student,guardian,staff"`
-	Key         string                          `json:"key" maxLength:"40" pattern:"^[a-z][a-z0-9_]{1,39}$"`
-	Label       string                          `json:"label" minLength:"1" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
-	Description patchValue[string]              `json:"description,omitzero" maxLength:"300" pattern:"^[^\\x00-\\x1f]*$"`
-	Type        string                          `json:"type" enum:"text,integer,date,choice,boolean"`
-	Required    patchValue[bool]                `json:"required,omitzero" doc:"Defaults to false."`
-	MaxLength   patchValue[int32]               `json:"maxLength,omitzero" minimum:"1" maximum:"500" doc:"Defaults to 100."`
-	Options     patchValue[[]CustomFieldOption] `json:"options,omitzero" minItems:"1" maxItems:"50"`
-	Position    patchValue[int32]               `json:"position,omitzero" minimum:"0" maximum:"1000"`
+	Entity      string                                 `json:"entity" enum:"student,guardian,staff"`
+	Key         string                                 `json:"key" maxLength:"40" pattern:"^[a-z][a-z0-9_]{1,39}$"`
+	Label       string                                 `json:"label" minLength:"1" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
+	Description server.PatchValue[string]              `json:"description,omitzero" maxLength:"300" pattern:"^[^\\x00-\\x1f]*$"`
+	Type        string                                 `json:"type" enum:"text,integer,date,choice,boolean"`
+	Required    server.PatchValue[bool]                `json:"required,omitzero" doc:"Defaults to false."`
+	MaxLength   server.PatchValue[int32]               `json:"maxLength,omitzero" minimum:"1" maximum:"500" doc:"Defaults to 100."`
+	Options     server.PatchValue[[]CustomFieldOption] `json:"options,omitzero" minItems:"1" maxItems:"50"`
+	Position    server.PatchValue[int32]               `json:"position,omitzero" minimum:"0" maximum:"1000"`
 }
 
 func (CustomFieldCreate) SchemaDescription() string { return "A new custom field." }
 
 type CustomFieldUpdate struct {
-	Label       patchValue[string]              `json:"label,omitzero" minLength:"1" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
-	Description patchValue[string]              `json:"description,omitzero" maxLength:"300" pattern:"^[^\\x00-\\x1f]*$"`
-	Required    patchValue[bool]                `json:"required,omitzero"`
-	Options     patchValue[[]CustomFieldOption] `json:"options,omitzero" maxItems:"50" doc:"Every existing value must remain."`
-	Position    patchValue[int32]               `json:"position,omitzero" minimum:"0" maximum:"1000"`
+	Label       server.PatchValue[string]              `json:"label,omitzero" minLength:"1" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
+	Description server.PatchValue[string]              `json:"description,omitzero" maxLength:"300" pattern:"^[^\\x00-\\x1f]*$"`
+	Required    server.PatchValue[bool]                `json:"required,omitzero"`
+	Options     server.PatchValue[[]CustomFieldOption] `json:"options,omitzero" maxItems:"50" doc:"Every existing value must remain."`
+	Position    server.PatchValue[int32]               `json:"position,omitzero" minimum:"0" maximum:"1000"`
 }
 
 func (CustomFieldUpdate) SchemaDescription() string {
@@ -214,9 +215,9 @@ type NumberSeriesList struct {
 func (NumberSeriesList) SchemaDescription() string { return "Number series by code." }
 
 type NumberSeriesUpdate struct {
-	Format      patchValue[string] `json:"format,omitzero" minLength:"6" maxLength:"60" pattern:"^([A-Z0-9/.\\-]|\\{(YYYY|YY|MM|ROM|SEQ:[1-9])\\})+$"`
-	ResetPeriod patchValue[string] `json:"resetPeriod,omitzero" enum:"yearly,monthly,never"`
-	StartAt     patchValue[int64]  `json:"startAt,omitzero" minimum:"1" maximum:"999999999" doc:"Applies to the current period if it has issued nothing."`
+	Format      server.PatchValue[string] `json:"format,omitzero" minLength:"6" maxLength:"60" pattern:"^([A-Z0-9/.\\-]|\\{(YYYY|YY|MM|ROM|SEQ:[1-9])\\})+$"`
+	ResetPeriod server.PatchValue[string] `json:"resetPeriod,omitzero" enum:"yearly,monthly,never"`
+	StartAt     server.PatchValue[int64]  `json:"startAt,omitzero" minimum:"1" maximum:"999999999" doc:"Applies to the current period if it has issued nothing."`
 }
 
 func (NumberSeriesUpdate) SchemaDescription() string {

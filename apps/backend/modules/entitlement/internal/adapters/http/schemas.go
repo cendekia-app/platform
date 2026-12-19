@@ -5,6 +5,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/server"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
@@ -113,24 +114,24 @@ type AgreementList struct {
 func (AgreementList) SchemaDescription() string { return "Agreements, latest start first." }
 
 type AgreementCreate struct {
-	FoundationID value.ID           `json:"foundationId" format:"uuid" maxLength:"36"`
-	Reference    string             `json:"reference" minLength:"1" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
-	PlanCode     string             `json:"planCode" minLength:"2" maxLength:"40" pattern:"^[a-z0-9_]{2,40}$" example:"pilot" doc:"Plan.code in billing (0032); unknown codes answer 422 unknown-plan."`
-	StudentQuota int32              `json:"studentQuota" minimum:"1" maximum:"1000000"`
-	StartsOn     value.Date         `json:"startsOn" format:"date" maxLength:"10"`
-	EndsOn       value.Date         `json:"endsOn" format:"date" maxLength:"10" doc:"Inclusive. Must be on or after startsOn."`
-	Note         patchValue[string] `json:"note,omitzero" maxLength:"500" pattern:"^[^\\x00-\\x1f]*$"`
+	FoundationID value.ID                  `json:"foundationId" format:"uuid" maxLength:"36"`
+	Reference    string                    `json:"reference" minLength:"1" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
+	PlanCode     string                    `json:"planCode" minLength:"2" maxLength:"40" pattern:"^[a-z0-9_]{2,40}$" example:"pilot" doc:"Plan.code in billing (0032); unknown codes answer 422 unknown-plan."`
+	StudentQuota int32                     `json:"studentQuota" minimum:"1" maximum:"1000000"`
+	StartsOn     value.Date                `json:"startsOn" format:"date" maxLength:"10"`
+	EndsOn       value.Date                `json:"endsOn" format:"date" maxLength:"10" doc:"Inclusive. Must be on or after startsOn."`
+	Note         server.PatchValue[string] `json:"note,omitzero" maxLength:"500" pattern:"^[^\\x00-\\x1f]*$"`
 }
 
 func (AgreementCreate) SchemaDescription() string { return "A new service agreement." }
 
 type AgreementUpdate struct {
-	Reference    patchValue[string]     `json:"reference,omitzero" minLength:"1" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
-	PlanCode     patchValue[string]     `json:"planCode,omitzero" minLength:"2" maxLength:"40" pattern:"^[a-z0-9_]{2,40}$"`
-	StudentQuota patchValue[int32]      `json:"studentQuota,omitzero" minimum:"1" maximum:"1000000"`
-	StartsOn     patchValue[value.Date] `json:"startsOn,omitzero" format:"date" maxLength:"10" doc:"Only while the current startsOn is in the future."`
-	EndsOn       patchValue[value.Date] `json:"endsOn,omitzero" format:"date" maxLength:"10"`
-	Note         patchValue[string]     `json:"note,omitzero" maxLength:"500" pattern:"^[^\\x00-\\x1f]*$"`
+	Reference    server.PatchValue[string]     `json:"reference,omitzero" minLength:"1" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
+	PlanCode     server.PatchValue[string]     `json:"planCode,omitzero" minLength:"2" maxLength:"40" pattern:"^[a-z0-9_]{2,40}$"`
+	StudentQuota server.PatchValue[int32]      `json:"studentQuota,omitzero" minimum:"1" maximum:"1000000"`
+	StartsOn     server.PatchValue[value.Date] `json:"startsOn,omitzero" format:"date" maxLength:"10" doc:"Only while the current startsOn is in the future."`
+	EndsOn       server.PatchValue[value.Date] `json:"endsOn,omitzero" format:"date" maxLength:"10"`
+	Note         server.PatchValue[string]     `json:"note,omitzero" maxLength:"500" pattern:"^[^\\x00-\\x1f]*$"`
 }
 
 func (AgreementUpdate) SchemaDescription() string {
@@ -175,8 +176,8 @@ type ActivationCreate struct {
 func (ActivationCreate) SchemaDescription() string { return "A new module activation for a unit." }
 
 type ActivationUpdate struct {
-	StartsOn patchValue[value.Date] `json:"startsOn,omitzero" format:"date" maxLength:"10"`
-	EndsOn   patchValue[value.Date] `json:"endsOn,omitzero" format:"date" maxLength:"10"`
+	StartsOn server.PatchValue[value.Date] `json:"startsOn,omitzero" format:"date" maxLength:"10"`
+	EndsOn   server.PatchValue[value.Date] `json:"endsOn,omitzero" format:"date" maxLength:"10"`
 }
 
 func (ActivationUpdate) SchemaDescription() string {
@@ -249,10 +250,10 @@ type FeatureFlagValueList struct {
 func (FeatureFlagValueList) SchemaDescription() string { return "Flag values by key, global first." }
 
 type FeatureFlagValueCreate struct {
-	Key     string               `json:"key" maxLength:"80" pattern:"^[a-z][a-z0-9]*\\.[a-z][a-z0-9_]*$"`
-	UnitID  patchValue[value.ID] `json:"unitId,omitzero" format:"uuid" maxLength:"36" doc:"Omit for the global value."`
-	Enabled bool                 `json:"enabled"`
-	Reason  string               `json:"reason" minLength:"3" maxLength:"500" pattern:"^[^\\x00-\\x1f]*$"`
+	Key     string                      `json:"key" maxLength:"80" pattern:"^[a-z][a-z0-9]*\\.[a-z][a-z0-9_]*$"`
+	UnitID  server.PatchValue[value.ID] `json:"unitId,omitzero" format:"uuid" maxLength:"36" doc:"Omit for the global value."`
+	Enabled bool                        `json:"enabled"`
+	Reason  string                      `json:"reason" minLength:"3" maxLength:"500" pattern:"^[^\\x00-\\x1f]*$"`
 }
 
 func (FeatureFlagValueCreate) SchemaDescription() string { return "A new global or unit flag value." }

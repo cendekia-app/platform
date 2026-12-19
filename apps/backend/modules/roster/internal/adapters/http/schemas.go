@@ -7,6 +7,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/server"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
@@ -64,8 +65,8 @@ func (r *CreateSchoolYearRequest) Resolve(_ huma.Context, path *huma.PathBuffer)
 }
 
 type UpdateSchoolYearRequest struct {
-	StartsOn patchValue[value.Date] `json:"startsOn,omitzero" format:"date" maxLength:"10"`
-	EndsOn   patchValue[value.Date] `json:"endsOn,omitzero" format:"date" maxLength:"10"`
+	StartsOn server.PatchValue[value.Date] `json:"startsOn,omitzero" format:"date" maxLength:"10"`
+	EndsOn   server.PatchValue[value.Date] `json:"endsOn,omitzero" format:"date" maxLength:"10"`
 }
 
 func (UpdateSchoolYearRequest) SchemaDescription() string {
@@ -93,8 +94,8 @@ type SemesterPage struct {
 func (SemesterPage) SchemaDescription() string { return "Semesters ordered by start date and ID." }
 
 type UpdateSemesterRequest struct {
-	StartsOn patchValue[value.Date] `json:"startsOn,omitzero" format:"date" maxLength:"10"`
-	EndsOn   patchValue[value.Date] `json:"endsOn,omitzero" format:"date" maxLength:"10"`
+	StartsOn server.PatchValue[value.Date] `json:"startsOn,omitzero" format:"date" maxLength:"10"`
+	EndsOn   server.PatchValue[value.Date] `json:"endsOn,omitzero" format:"date" maxLength:"10"`
 }
 
 func (UpdateSemesterRequest) SchemaDescription() string {
@@ -135,8 +136,8 @@ type CreateGradeLevelRequest struct {
 func (CreateGradeLevelRequest) SchemaDescription() string { return "A grade level of the unit." }
 
 type UpdateGradeLevelRequest struct {
-	Name     patchValue[string] `json:"name,omitzero" minLength:"1" maxLength:"50" pattern:"^[^\\x00-\\x1f\\x7f]+$"`
-	Position patchValue[int32]  `json:"position,omitzero" format:"int32" minimum:"1" maximum:"99"`
+	Name     server.PatchValue[string] `json:"name,omitzero" minLength:"1" maxLength:"50" pattern:"^[^\\x00-\\x1f\\x7f]+$"`
+	Position server.PatchValue[int32]  `json:"position,omitzero" format:"int32" minimum:"1" maximum:"99"`
 }
 
 func (UpdateGradeLevelRequest) SchemaDescription() string {
@@ -164,11 +165,11 @@ type GradeLevelPage struct {
 func (GradeLevelPage) SchemaDescription() string { return "Grade levels ordered by position and ID." }
 
 type CreateClassGroupRequest struct {
-	SchoolYearID    value.ID          `json:"schoolYearId" format:"uuid" maxLength:"36"`
-	GradeLevelID    value.ID          `json:"gradeLevelId" format:"uuid" maxLength:"36"`
-	Name            string            `json:"name" minLength:"1" maxLength:"50" pattern:"^[^\\x00-\\x1f\\x7f]+$" example:"7A"`
-	HomeroomStaffID value.ID          `json:"homeroomStaffId" format:"uuid" maxLength:"36"`
-	Capacity        patchValue[int32] `json:"capacity,omitzero" format:"int32" minimum:"1" maximum:"100"`
+	SchoolYearID    value.ID                 `json:"schoolYearId" format:"uuid" maxLength:"36"`
+	GradeLevelID    value.ID                 `json:"gradeLevelId" format:"uuid" maxLength:"36"`
+	Name            string                   `json:"name" minLength:"1" maxLength:"50" pattern:"^[^\\x00-\\x1f\\x7f]+$" example:"7A"`
+	HomeroomStaffID value.ID                 `json:"homeroomStaffId" format:"uuid" maxLength:"36"`
+	Capacity        server.PatchValue[int32] `json:"capacity,omitzero" format:"int32" minimum:"1" maximum:"100"`
 }
 
 func (CreateClassGroupRequest) SchemaDescription() string {
@@ -177,9 +178,9 @@ func (CreateClassGroupRequest) SchemaDescription() string {
 
 // UpdateClassGroupRequest changes a class group. A null capacity clears it.
 type UpdateClassGroupRequest struct {
-	Name         patchValue[string]   `json:"name,omitzero" minLength:"1" maxLength:"50" pattern:"^[^\\x00-\\x1f\\x7f]+$"`
-	GradeLevelID patchValue[value.ID] `json:"gradeLevelId,omitzero" format:"uuid" maxLength:"36"`
-	Capacity     clearable[int32]     `json:"capacity,omitzero" format:"int32" minimum:"1" maximum:"100"`
+	Name         server.PatchValue[string]   `json:"name,omitzero" minLength:"1" maxLength:"50" pattern:"^[^\\x00-\\x1f\\x7f]+$"`
+	GradeLevelID server.PatchValue[value.ID] `json:"gradeLevelId,omitzero" format:"uuid" maxLength:"36"`
+	Capacity     server.Clearable[int32]     `json:"capacity,omitzero" format:"int32" minimum:"1" maximum:"100"`
 }
 
 func (UpdateClassGroupRequest) SchemaDescription() string {

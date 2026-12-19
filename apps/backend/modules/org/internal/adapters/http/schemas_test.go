@@ -3,6 +3,8 @@ package http
 import (
 	"encoding/json"
 	"testing"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/server"
 )
 
 func TestSchoolNumbers(t *testing.T) {
@@ -14,7 +16,7 @@ func TestSchoolNumbers(t *testing.T) {
 	}{
 		{nil, nil, false}, {&npsn, nil, true}, {nil, &nsm, true}, {&npsn, &nsm, true},
 	} {
-		r := CreateUnitRequest{NPSN: patchValue[string]{Value: tc.npsn}, NSM: patchValue[string]{Value: tc.nsm}}
+		r := CreateUnitRequest{NPSN: server.PatchValue[string]{Value: tc.npsn}, NSM: server.PatchValue[string]{Value: tc.nsm}}
 		if (len(r.Resolve(nil)) == 0) != tc.valid {
 			t.Errorf("NPSN present=%t, NSM present=%t, want valid=%t", tc.npsn != nil, tc.nsm != nil, tc.valid)
 		}

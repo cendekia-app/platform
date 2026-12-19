@@ -6,6 +6,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/server"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
@@ -64,10 +65,10 @@ type rejectChangeInput struct {
 }
 
 type listFieldsInput struct {
-	Limit  int32        `query:"limit" minimum:"1" maximum:"200" default:"100" doc:"Maximum records per page."`
-	Cursor string       `query:"cursor" maxLength:"200" pattern:"^[A-Za-z0-9_-]+$" doc:"Opaque token returned by the previous page."`
-	Entity string       `query:"entity" required:"true" enum:"student,guardian,staff" doc:"The record the fields belong to."`
-	Active OptionalBool `query:"active" doc:"Only active or only archived fields; absent means both."`
+	Limit  int32               `query:"limit" minimum:"1" maximum:"200" default:"100" doc:"Maximum records per page."`
+	Cursor string              `query:"cursor" maxLength:"200" pattern:"^[A-Za-z0-9_-]+$" doc:"Opaque token returned by the previous page."`
+	Entity string              `query:"entity" required:"true" enum:"student,guardian,staff" doc:"The record the fields belong to."`
+	Active server.OptionalBool `query:"active" doc:"Only active or only archived fields; absent means both."`
 }
 
 type FieldPath struct {
