@@ -17,6 +17,9 @@ import { Route as BookkeepingLedgerRouteImport } from "./routes/bookkeeping/ledg
 import { Route as BookkeepingReconciliationRouteImport } from "./routes/bookkeeping/reconciliation";
 import { Route as BookkeepingReportsRouteImport } from "./routes/bookkeeping/reports";
 import { Route as BookkeepingWeeklyRouteImport } from "./routes/bookkeeping/weekly";
+import { Route as ClassSavingsBalancesRouteImport } from "./routes/class-savings/balances";
+import { Route as ClassSavingsHistoryRouteImport } from "./routes/class-savings/history";
+import { Route as ClassSavingsRecapRouteImport } from "./routes/class-savings/recap";
 import { Route as ConfigurationNumberingRouteImport } from "./routes/configuration/numbering";
 import { Route as ConfigurationPoliciesRouteImport } from "./routes/configuration/policies";
 import { Route as FinanceSavingsRouteImport } from "./routes/finance/savings";
@@ -25,6 +28,7 @@ import { Route as MyAccountAppearanceRouteImport } from "./routes/my-account/app
 import { Route as MyAccountNotificationsRouteImport } from "./routes/my-account/notifications";
 import { Route as MyAccountProfileRouteImport } from "./routes/my-account/profile";
 import { Route as MyAccountSecurityRouteImport } from "./routes/my-account/security";
+import { Route as SavingsAccountsRouteImport } from "./routes/savings/accounts";
 import { Route as SavingsClosingRouteImport } from "./routes/savings/closing";
 import { Route as SavingsDeductionsRouteImport } from "./routes/savings/deductions";
 import { Route as SavingsHandoversRouteImport } from "./routes/savings/handovers";
@@ -76,6 +80,21 @@ const BookkeepingWeeklyRoute = BookkeepingWeeklyRouteImport.update({
   path: "/bookkeeping/weekly",
   getParentRoute: () => rootRouteImport,
 } as any);
+const ClassSavingsBalancesRoute = ClassSavingsBalancesRouteImport.update({
+  id: "/class-savings/balances",
+  path: "/class-savings/balances",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const ClassSavingsHistoryRoute = ClassSavingsHistoryRouteImport.update({
+  id: "/class-savings/history",
+  path: "/class-savings/history",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const ClassSavingsRecapRoute = ClassSavingsRecapRouteImport.update({
+  id: "/class-savings/recap",
+  path: "/class-savings/recap",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const ConfigurationNumberingRoute = ConfigurationNumberingRouteImport.update({
   id: "/configuration/numbering",
   path: "/configuration/numbering",
@@ -114,6 +133,11 @@ const MyAccountProfileRoute = MyAccountProfileRouteImport.update({
 const MyAccountSecurityRoute = MyAccountSecurityRouteImport.update({
   id: "/my-account/security",
   path: "/my-account/security",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const SavingsAccountsRoute = SavingsAccountsRouteImport.update({
+  id: "/savings/accounts",
+  path: "/savings/accounts",
   getParentRoute: () => rootRouteImport,
 } as any);
 const SavingsClosingRoute = SavingsClosingRouteImport.update({
@@ -171,6 +195,9 @@ export interface FileRoutesByFullPath {
   "/bookkeeping/reconciliation": typeof BookkeepingReconciliationRoute;
   "/bookkeeping/reports": typeof BookkeepingReportsRoute;
   "/bookkeeping/weekly": typeof BookkeepingWeeklyRoute;
+  "/class-savings/balances": typeof ClassSavingsBalancesRoute;
+  "/class-savings/history": typeof ClassSavingsHistoryRoute;
+  "/class-savings/recap": typeof ClassSavingsRecapRoute;
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
@@ -179,6 +206,7 @@ export interface FileRoutesByFullPath {
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
+  "/savings/accounts": typeof SavingsAccountsRoute;
   "/savings/closing": typeof SavingsClosingRoute;
   "/savings/deductions": typeof SavingsDeductionsRoute;
   "/savings/handovers": typeof SavingsHandoversRoute;
@@ -198,6 +226,9 @@ export interface FileRoutesByTo {
   "/bookkeeping/reconciliation": typeof BookkeepingReconciliationRoute;
   "/bookkeeping/reports": typeof BookkeepingReportsRoute;
   "/bookkeeping/weekly": typeof BookkeepingWeeklyRoute;
+  "/class-savings/balances": typeof ClassSavingsBalancesRoute;
+  "/class-savings/history": typeof ClassSavingsHistoryRoute;
+  "/class-savings/recap": typeof ClassSavingsRecapRoute;
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
@@ -206,6 +237,7 @@ export interface FileRoutesByTo {
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
+  "/savings/accounts": typeof SavingsAccountsRoute;
   "/savings/closing": typeof SavingsClosingRoute;
   "/savings/deductions": typeof SavingsDeductionsRoute;
   "/savings/handovers": typeof SavingsHandoversRoute;
@@ -226,6 +258,9 @@ export interface FileRoutesById {
   "/bookkeeping/reconciliation": typeof BookkeepingReconciliationRoute;
   "/bookkeeping/reports": typeof BookkeepingReportsRoute;
   "/bookkeeping/weekly": typeof BookkeepingWeeklyRoute;
+  "/class-savings/balances": typeof ClassSavingsBalancesRoute;
+  "/class-savings/history": typeof ClassSavingsHistoryRoute;
+  "/class-savings/recap": typeof ClassSavingsRecapRoute;
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
@@ -234,6 +269,7 @@ export interface FileRoutesById {
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
+  "/savings/accounts": typeof SavingsAccountsRoute;
   "/savings/closing": typeof SavingsClosingRoute;
   "/savings/deductions": typeof SavingsDeductionsRoute;
   "/savings/handovers": typeof SavingsHandoversRoute;
@@ -255,6 +291,9 @@ export interface FileRouteTypes {
     | "/bookkeeping/reconciliation"
     | "/bookkeeping/reports"
     | "/bookkeeping/weekly"
+    | "/class-savings/balances"
+    | "/class-savings/history"
+    | "/class-savings/recap"
     | "/configuration/numbering"
     | "/configuration/policies"
     | "/finance/savings"
@@ -263,6 +302,7 @@ export interface FileRouteTypes {
     | "/my-account/notifications"
     | "/my-account/profile"
     | "/my-account/security"
+    | "/savings/accounts"
     | "/savings/closing"
     | "/savings/deductions"
     | "/savings/handovers"
@@ -282,6 +322,9 @@ export interface FileRouteTypes {
     | "/bookkeeping/reconciliation"
     | "/bookkeeping/reports"
     | "/bookkeeping/weekly"
+    | "/class-savings/balances"
+    | "/class-savings/history"
+    | "/class-savings/recap"
     | "/configuration/numbering"
     | "/configuration/policies"
     | "/finance/savings"
@@ -290,6 +333,7 @@ export interface FileRouteTypes {
     | "/my-account/notifications"
     | "/my-account/profile"
     | "/my-account/security"
+    | "/savings/accounts"
     | "/savings/closing"
     | "/savings/deductions"
     | "/savings/handovers"
@@ -309,6 +353,9 @@ export interface FileRouteTypes {
     | "/bookkeeping/reconciliation"
     | "/bookkeeping/reports"
     | "/bookkeeping/weekly"
+    | "/class-savings/balances"
+    | "/class-savings/history"
+    | "/class-savings/recap"
     | "/configuration/numbering"
     | "/configuration/policies"
     | "/finance/savings"
@@ -317,6 +364,7 @@ export interface FileRouteTypes {
     | "/my-account/notifications"
     | "/my-account/profile"
     | "/my-account/security"
+    | "/savings/accounts"
     | "/savings/closing"
     | "/savings/deductions"
     | "/savings/handovers"
@@ -337,6 +385,9 @@ export interface RootRouteChildren {
   BookkeepingReconciliationRoute: typeof BookkeepingReconciliationRoute;
   BookkeepingReportsRoute: typeof BookkeepingReportsRoute;
   BookkeepingWeeklyRoute: typeof BookkeepingWeeklyRoute;
+  ClassSavingsBalancesRoute: typeof ClassSavingsBalancesRoute;
+  ClassSavingsHistoryRoute: typeof ClassSavingsHistoryRoute;
+  ClassSavingsRecapRoute: typeof ClassSavingsRecapRoute;
   ConfigurationNumberingRoute: typeof ConfigurationNumberingRoute;
   ConfigurationPoliciesRoute: typeof ConfigurationPoliciesRoute;
   FinanceSavingsRoute: typeof FinanceSavingsRoute;
@@ -345,6 +396,7 @@ export interface RootRouteChildren {
   MyAccountNotificationsRoute: typeof MyAccountNotificationsRoute;
   MyAccountProfileRoute: typeof MyAccountProfileRoute;
   MyAccountSecurityRoute: typeof MyAccountSecurityRoute;
+  SavingsAccountsRoute: typeof SavingsAccountsRoute;
   SavingsClosingRoute: typeof SavingsClosingRoute;
   SavingsDeductionsRoute: typeof SavingsDeductionsRoute;
   SavingsHandoversRoute: typeof SavingsHandoversRoute;
@@ -414,6 +466,27 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof BookkeepingWeeklyRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/class-savings/balances": {
+      id: "/class-savings/balances";
+      path: "/class-savings/balances";
+      fullPath: "/class-savings/balances";
+      preLoaderRoute: typeof ClassSavingsBalancesRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/class-savings/history": {
+      id: "/class-savings/history";
+      path: "/class-savings/history";
+      fullPath: "/class-savings/history";
+      preLoaderRoute: typeof ClassSavingsHistoryRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/class-savings/recap": {
+      id: "/class-savings/recap";
+      path: "/class-savings/recap";
+      fullPath: "/class-savings/recap";
+      preLoaderRoute: typeof ClassSavingsRecapRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/configuration/numbering": {
       id: "/configuration/numbering";
       path: "/configuration/numbering";
@@ -468,6 +541,13 @@ declare module "@tanstack/react-router" {
       path: "/my-account/security";
       fullPath: "/my-account/security";
       preLoaderRoute: typeof MyAccountSecurityRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/savings/accounts": {
+      id: "/savings/accounts";
+      path: "/savings/accounts";
+      fullPath: "/savings/accounts";
+      preLoaderRoute: typeof SavingsAccountsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/savings/closing": {
@@ -545,6 +625,9 @@ const rootRouteChildren: RootRouteChildren = {
   BookkeepingReconciliationRoute: BookkeepingReconciliationRoute,
   BookkeepingReportsRoute: BookkeepingReportsRoute,
   BookkeepingWeeklyRoute: BookkeepingWeeklyRoute,
+  ClassSavingsBalancesRoute: ClassSavingsBalancesRoute,
+  ClassSavingsHistoryRoute: ClassSavingsHistoryRoute,
+  ClassSavingsRecapRoute: ClassSavingsRecapRoute,
   ConfigurationNumberingRoute: ConfigurationNumberingRoute,
   ConfigurationPoliciesRoute: ConfigurationPoliciesRoute,
   FinanceSavingsRoute: FinanceSavingsRoute,
@@ -553,6 +636,7 @@ const rootRouteChildren: RootRouteChildren = {
   MyAccountNotificationsRoute: MyAccountNotificationsRoute,
   MyAccountProfileRoute: MyAccountProfileRoute,
   MyAccountSecurityRoute: MyAccountSecurityRoute,
+  SavingsAccountsRoute: SavingsAccountsRoute,
   SavingsClosingRoute: SavingsClosingRoute,
   SavingsDeductionsRoute: SavingsDeductionsRoute,
   SavingsHandoversRoute: SavingsHandoversRoute,
