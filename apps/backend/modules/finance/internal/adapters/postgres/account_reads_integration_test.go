@@ -54,6 +54,14 @@ func TestAccountHistory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	other := tenancy.With(t.Context(), tenancy.Scope{Unit: value.NewID()})
+	foreign, err := r.FindAccounts(other, application.AccountFilter{ID: a.ID})
+	if err != nil || len(foreign) != 0 {
+		t.Fatalf("foreign accounts: %d, %v", len(foreign), err)
+	}
+	if page, err := r.History(other, a.LedgerAccountID, value.Date{}, value.Date{}, ledger.Page{}); err == nil || len(page.Items) != 0 {
+		t.Fatalf("foreign history: %d, %v", len(page.Items), err)
+	}
 	read := tenancy.With(t.Context(), tenancy.Scope{Unit: unit})
 	rows, err := r.FindAccounts(read, application.AccountFilter{ID: a.ID})
 	if err != nil || len(rows) != 1 || rows[0].Balance != 10000 {
@@ -65,6 +73,10 @@ func TestAccountHistory(t *testing.T) {
 	}
 	for i, want := range []value.Rupiah{10000, 15000, 10000, 5000} {
 		m := page.Items[i]
+		staff, _, _, err := r.MovementDetails(read, m)
+		if err != nil || staff == (value.ID{}) {
+			t.Fatalf("recorder %d: %v", i, err)
+		}
 		if m.BalanceAfter != want || (i == 0 && (m.Change != -5000 || m.Source != ledger.SourceReversal)) {
 			t.Fatalf("movement %d: %v", i, m)
 		}

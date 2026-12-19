@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
@@ -15,23 +16,33 @@ import (
 // FindAccounts prefers the scanned card, including a blocked card, over the active one.
 func (r *SavingsRepository) FindAccounts(ctx context.Context, q application.AccountFilter) ([]application.AccountView, error) {
 	var result []application.AccountView
-	err := db.InTenantBatch(ctx, r.pool, func(b *pgx.Batch) {
-		b.Queue(`SELECT a.id,a.student_id,a.ledger_account_id,a.status,a.version,a.opened_on,a.closed_on,a.frozen_reason,l.balance,
- coalesce(c.id,'00000000-0000-0000-0000-000000000000'::uuid),coalesce(c.status,''),coalesce(c.version,0)
+	err := r.write(ctx, func(tx pgx.Tx) error {
+		var deposits bool
+		if err := tx.QueryRow(ctx, `SELECT to_regclass('deposit_line') IS NOT NULL`).Scan(&deposits); err != nil {
+			return fmt.Errorf("find pending deposits: %w", err)
+		}
+		pending := "0::bigint"
+		if deposits {
+			pending = `(SELECT coalesce(sum(dl.amount),0)::bigint FROM deposit_line dl WHERE dl.account_id=a.id AND dl.status='pending')`
+		}
+		return db.InTenantBatch(ctx, tx, func(b *pgx.Batch) {
+			b.Queue(`SELECT a.id,a.student_id,a.ledger_account_id,a.status,a.version,a.opened_on,a.closed_on,a.frozen_reason,l.balance,
+ coalesce(c.id,'00000000-0000-0000-0000-000000000000'::uuid),coalesce(c.status,''),coalesce(c.version,0),`+pending+`
  FROM savings_account a JOIN ledger_account l ON (l.unit_id,l.id)=(a.unit_id,a.ledger_account_id)
  LEFT JOIN savings_card c ON (c.unit_id,c.account_id)=(a.unit_id,a.id)
  AND (($1='' AND c.status='active') OR c.code=$1)
  WHERE ($1='' OR c.id IS NOT NULL) AND ($2='' OR a.status=$2)
  AND ($3::uuid IS NULL OR a.id=$3) AND ($4::uuid IS NULL OR a.student_id=$4)`,
-			q.CardCode, q.Status, optionalID(q.ID), optionalID(q.Student)).Query(func(rows pgx.Rows) error {
-			for rows.Next() {
-				var a application.AccountView
-				if err := rows.Scan(&a.ID, &a.StudentID, &a.LedgerAccountID, &a.Status, &a.Version, &a.OpenedOn, &a.ClosedOn, &a.FrozenReason, &a.Balance, &a.CardID, &a.CardStatus, &a.CardVersion); err != nil {
-					return fmt.Errorf("read account: %w", err)
+				q.CardCode, q.Status, optionalID(q.ID), optionalID(q.Student)).Query(func(rows pgx.Rows) error {
+				for rows.Next() {
+					var a application.AccountView
+					if err := rows.Scan(&a.ID, &a.StudentID, &a.LedgerAccountID, &a.Status, &a.Version, &a.OpenedOn, &a.ClosedOn, &a.FrozenReason, &a.Balance, &a.CardID, &a.CardStatus, &a.CardVersion, &a.Pending); err != nil {
+						return fmt.Errorf("read account: %w", err)
+					}
+					result = append(result, a)
 				}
-				result = append(result, a)
-			}
-			return rows.Err()
+				return rows.Err()
+			})
 		})
 	})
 	return result, err
@@ -53,4 +64,35 @@ func (r *SavingsRepository) History(ctx context.Context, id value.ID, from, to v
 		return err
 	})
 	return page, err
+}
+
+// MovementDetails uses the original receipt for a reversing entry and the
+// current journal's recorder. Migration journals have no deposit slip.
+func (r *SavingsRepository) MovementDetails(ctx context.Context, m ledger.Movement) (value.ID, string, string, error) {
+	var staff value.ID
+	var receipt, channel string
+	err := r.write(ctx, func(tx pgx.Tx) error {
+		var deposits bool
+		if err := tx.QueryRow(ctx, `SELECT recorded_by, to_regclass('deposit_line') IS NOT NULL
+ FROM ledger_journal WHERE id=$1`, m.JournalID).Scan(&staff, &deposits); err != nil {
+			return fmt.Errorf("get journal recorder: %w", err)
+		}
+		if !deposits {
+			return nil
+		}
+		journal := m.JournalID
+		if m.ReversalOf != (value.ID{}) {
+			journal = m.ReversalOf
+		}
+		err := tx.QueryRow(ctx, `SELECT l.receipt_number,d.channel FROM deposit_line l
+ JOIN deposit d ON (d.unit_id,d.id)=(l.unit_id,l.deposit_id) WHERE l.journal_id=$1`, journal).Scan(&receipt, &channel)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("get deposit receipt: %w", err)
+		}
+		return nil
+	})
+	return staff, receipt, channel, err
 }

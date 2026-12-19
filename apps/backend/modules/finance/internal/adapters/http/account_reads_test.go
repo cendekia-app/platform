@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 
+	"pgregory.net/rapid"
+
 	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
@@ -26,4 +28,28 @@ func TestSavingsMovementDetails(t *testing.T) {
 	if err != nil || got.Kind != "correction_reversal" || got.Amount != -5000 || got.BalanceAfter != 10000 || got.Channel == nil || *got.Channel != "teller" || got.ReceiptNumber == nil || *got.ReceiptNumber != "TAB-1" || got.RecordedByName == nil || *got.RecordedByName != "Petugas A" {
 		t.Fatalf("incomplete movement: %v", err)
 	}
+}
+
+func TestMovementBalancePreserved(t *testing.T) {
+	t.Parallel()
+	h := &Savings{reads: &application.AccountReads{}}
+	rapid.Check(t, func(t *rapid.T) {
+		var sum value.Rupiah
+		for _, amount := range rapid.SliceOfN(rapid.Int64Range(1, 100_000_000), 1, 30).Draw(t, "deposits") {
+			for _, source := range []ledger.Source{ledger.SourceTellerDeposit, ledger.SourceReversal} {
+				delta := value.Rupiah(amount)
+				if source == ledger.SourceReversal {
+					delta = -delta
+				}
+				row, err := h.movement(t.Context(), ledger.Movement{Source: source, Change: delta, BalanceAfter: sum + delta})
+				if err != nil || value.Rupiah(row.Amount) != delta || value.Rupiah(row.BalanceAfter) != sum+delta {
+					t.Fatalf("movement %v: %v", source, err)
+				}
+				sum += value.Rupiah(row.Amount)
+			}
+			if sum != 0 {
+				t.Fatalf("reversal left %d", sum)
+			}
+		}
+	})
 }

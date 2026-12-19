@@ -14,7 +14,7 @@ var (
 	ErrAccountExists        = errors.New("rekening sudah ada")
 	ErrInvalidStatus        = errors.New("status rekening atau kartu tidak sesuai")
 	ErrAccountNotEmpty      = errors.New("saldo rekening belum kosong")
-	ErrAccountForbidden     = errors.New("Anda tidak punya akses ke rekening ini")
+	ErrAccountForbidden     = errors.New("akses ke rekening ini ditolak")
 	ErrStaleVersion         = errors.New("data telah berubah")
 	ErrPendingDeposit       = errors.New("masih ada setoran yang belum dihitung")
 )
@@ -30,7 +30,7 @@ type ChangeStatus struct {
 
 // ValidateChange checks the current version, role, transition and balance.
 func (a Account) ValidateChange(c ChangeStatus) error {
-	if c.Actor == (value.ID{}) || c.On.IsZero() || !(c.Treasurer || c.Principal) {
+	if c.Actor == (value.ID{}) || c.On.IsZero() || (!c.Treasurer && !c.Principal) {
 		return ErrAccountForbidden
 	}
 	if c.Version != a.Version {
@@ -39,6 +39,10 @@ func (a Account) ValidateChange(c ChangeStatus) error {
 	if a.Status == "closed" {
 		return ErrInvalidStatus
 	}
+	return a.validateTransition(c)
+}
+
+func (a Account) validateTransition(c ChangeStatus) error {
 	switch c.To {
 	case "frozen":
 		n := utf8.RuneCountInString(strings.TrimSpace(c.Reason))

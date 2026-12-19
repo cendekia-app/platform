@@ -12,6 +12,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster"
@@ -20,6 +21,7 @@ import (
 // AccountView includes the matching card even if it has been replaced.
 type AccountView struct {
 	domain.Account
+	Pending          value.Rupiah
 	Name, CardStatus string
 	Class, CardID    value.ID
 	CardVersion      int32
@@ -41,6 +43,7 @@ type ReadStore interface {
 type AccountReads struct {
 	Store   ReadStore
 	Access  access.Service
+	Audit   audit.Service
 	Roster  roster.Service
 	People  people.Service
 	Clock   value.Clock
@@ -148,4 +151,16 @@ func AccountPage(rows []AccountView, limit int32, cursor string) ([]AccountView,
 		return rows, "", nil
 	}
 	return rows[:limit], base64.RawURLEncoding.EncodeToString(rows[limit-1].ID[:]), nil
+}
+
+// RecordView logs only the accounts returned on this page.
+func (s AccountReads) RecordView(ctx context.Context, op string, rows []AccountView) error {
+	if len(rows) > 200 || s.Audit == nil {
+		return domain.ErrAccountForbidden
+	}
+	ids := make([]value.ID, len(rows))
+	for i, row := range rows {
+		ids[i] = row.ID
+	}
+	return s.Audit.RecordRead(ctx, audit.Read{Operation: op, Purpose: "view", TargetType: "finance.savings_account", TargetIDs: ids, TargetCount: int32(len(rows))})
 }

@@ -1,7 +1,10 @@
 import type { Repositories } from "~/api/repositories";
 
 import { createDemoAccount } from "./account";
+import { classSavingsOf } from "./class-savings";
 import { foundationOverviewOf, schoolOverviewOf } from "./dashboards";
+import { demoDeductions } from "./deductions";
+import { demoPurposes } from "./purposes";
 import { accountsOf, recordCollectiveDeposit } from "./savings";
 import { scenario } from "./scenario";
 import { createDemoShell } from "./shell";
@@ -22,9 +25,21 @@ export function createDemoRepositories(
     const home = data.units.find((u) => u.modules.finance?.includes("savings")) ?? data.units[0]!;
     return requested ?? home.id;
   };
+  const desks = new Map<string, ReturnType<NonNullable<Repositories["savingsDesk"]>>>();
   return {
+    savingsDesk(unitId) {
+      const key = unit(unitId);
+      let desk = desks.get(key);
+      if (!desk) {
+        const purposes = demoPurposes();
+        desk = { purposes, deductions: demoDeductions(purposes) };
+        desks.set(key, desk);
+      }
+      return desk;
+    },
     shell: createDemoShell(store),
     account: createDemoAccount(now),
+    classSavings: { snapshot: (unitId) => classSavingsOf(store.read(), unitId) },
     dashboards: {
       getSchoolOverview: async (unitId) => schoolOverviewOf(store.read(), unit(unitId), now()),
       getFoundationOverview: async () => foundationOverviewOf(store.read(), now()),

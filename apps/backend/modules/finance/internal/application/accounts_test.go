@@ -5,6 +5,8 @@ import (
 	"errors"
 	"testing"
 
+	"pgregory.net/rapid"
+
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
@@ -57,4 +59,19 @@ func TestRegisteredStudentsOnly(t *testing.T) {
 			t.Errorf("got %v want %v", err, tc.want)
 		}
 	}
+}
+func TestCloseRequiresZeroBalance(t *testing.T) {
+	t.Parallel()
+	c := domain.ChangeStatus{To: "closed", Treasurer: true, Actor: value.NewID(), On: value.Today(value.SystemClock{}), Version: 1}
+	rapid.Check(t, func(t *rapid.T) {
+		balance := value.Rupiah(rapid.Int64Range(0, 1_000_000_000_000).Draw(t, "balance"))
+		a := domain.Account{Status: rapid.SampledFrom([]string{"active", "frozen"}).Draw(t, "status"), Version: 1, Balance: balance}
+		var want error
+		if balance != 0 {
+			want = domain.ErrAccountNotEmpty
+		}
+		if err := a.ValidateChange(c); !errors.Is(err, want) {
+			t.Fatalf("close with balance %d: %v, want %v", balance, err, want)
+		}
+	})
 }

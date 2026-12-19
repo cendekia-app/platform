@@ -9,6 +9,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
@@ -78,6 +79,22 @@ func TestClassScopedAccounts(t *testing.T) {
 	if _, err = s.Detail(ctx, accounts[1].ID, permission); !errors.Is(err, domain.ErrAccountNotFound) {
 		t.Fatalf("foreign class: %v", err)
 	}
+	for _, tc := range []struct {
+		filter access.Filter
+		class  value.ID
+		want   int
+	}{
+		{access.Filter{}, value.ID{}, 0},
+		{access.Filter{ClassGroups: []value.ID{a}}, b, 0},
+		{access.Filter{ClassGroups: []value.ID{a}}, a, 1},
+		{access.Filter{All: true}, b, 1},
+	} {
+		policy.filter = tc.filter
+		got, err := s.Visible(ctx, application.AccountFilter{Class: tc.class}, permission)
+		if err != nil || len(got) != tc.want {
+			t.Fatalf("class filter returned %d, %v, want %d", len(got), err, tc.want)
+		}
+	}
 	policy.filter = access.Filter{All: true}
 	if _, err = s.Detail(ctx, accounts[1].ID, permission); err != nil {
 		t.Fatal(err)
@@ -96,5 +113,45 @@ func TestClassScopedAccounts(t *testing.T) {
 	}
 	if _, _, err = application.AccountPage(rows, 1, "invalid"); !errors.Is(err, ledger.ErrInvalidCursor) {
 		t.Fatalf("cursor %v", err)
+	}
+}
+
+type readLog struct {
+	audit.Service
+	entry audit.Read
+	err   error
+}
+
+func (l *readLog) RecordRead(_ context.Context, entry audit.Read) error {
+	l.entry = entry
+	return l.err
+}
+
+func TestAccountReadAudit(t *testing.T) {
+	t.Parallel()
+	rows := []application.AccountView{{Account: domain.Account{ID: value.NewID()}}}
+	s := application.AccountReads{}
+	if err := s.RecordView(t.Context(), "getSavingsAccount", rows); !errors.Is(err, domain.ErrAccountForbidden) {
+		t.Fatalf("missing audit: %v", err)
+	}
+	log := &readLog{err: errors.New("read log unavailable")}
+	s.Audit = log
+	if err := s.RecordView(t.Context(), "getSavingsAccount", rows); !errors.Is(err, log.err) {
+		t.Fatalf("audit failure: %v", err)
+	}
+	if log.entry.TargetCount != 1 || len(log.entry.TargetIDs) != 1 || log.entry.TargetIDs[0] != rows[0].ID {
+		t.Fatal("incorrect read audit targets")
+	}
+}
+
+func TestBoardCannotChangeAccounts(t *testing.T) {
+	t.Parallel()
+	ctx := tenancy.With(t.Context(), tenancy.Scope{Unit: value.NewID()})
+	s := application.Accounts{}
+	if _, err := s.Create(ctx, value.NewID(), "open"); !errors.Is(err, domain.ErrAccountForbidden) {
+		t.Fatalf("board create: %v", err)
+	}
+	if _, err := s.Change(ctx, domain.ChangeStatus{AccountID: value.NewID(), To: "closed"}); !errors.Is(err, domain.ErrAccountForbidden) {
+		t.Fatalf("board close: %v", err)
 	}
 }

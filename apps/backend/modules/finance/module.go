@@ -19,6 +19,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/event"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/http"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
@@ -35,7 +36,7 @@ var migrations embed.FS
 
 // Module is the finance module. It needs access for the tenant scope of its
 // routes.
-var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access", "roster", "people"}},
+var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access", "roster", "people", "audit"}},
 	fx.Provide(
 		fx.Private,
 		postgres.NewSavingsRepository,
@@ -118,16 +119,16 @@ type accountInputs struct {
 	Repo    *postgres.SavingsRepository
 	Savings *application.Savings
 	Clock   value.Clock
-	Access  access.Service              `optional:"true"`
-	People  people.Service              `optional:"true"`
-	Roster  roster.Service              `optional:"true"`
-	Details application.MovementDetails `optional:"true"`
-	Pending postgres.PendingCheck       `optional:"true"`
+	Access  access.Service        `optional:"true"`
+	People  people.Service        `optional:"true"`
+	Roster  roster.Service        `optional:"true"`
+	Audit   audit.Service         `optional:"true"`
+	Pending postgres.PendingCheck `optional:"true"`
 }
 
 func newHTTP(in accountInputs) *http.Savings {
 	in.Repo.Pending = in.Pending
-	return http.NewSavings(in.Savings).WithAccounts(&application.Accounts{Store: in.Repo, Clock: in.Clock, Roles: in.Access, People: in.People, Roster: in.Roster}).WithReads(&application.AccountReads{Store: in.Repo, Access: in.Access, People: in.People, Roster: in.Roster, Clock: in.Clock, Details: in.Details})
+	return http.NewSavings(in.Savings).WithAccounts(&application.Accounts{Store: in.Repo, Clock: in.Clock, Roles: in.Access, People: in.People, Roster: in.Roster}).WithReads(&application.AccountReads{Store: in.Repo, Access: in.Access, People: in.People, Roster: in.Roster, Clock: in.Clock, Details: in.Repo.MovementDetails, Audit: in.Audit})
 }
 
 type subscriptions struct {
@@ -140,4 +141,13 @@ func subscribeEnrolments(in subscriptions) {
 	if in.Bus != nil {
 		in.Bus.Subscribe(roster.EnrolmentChanged, in.Repo.Enrolled)
 	}
+}
+
+var errNotImplemented = errors.New("finance: not implemented")
+
+func (*service) RegionalClearance(context.Context, value.ID, value.Date) (value.ID, error) {
+	return value.ID{}, errNotImplemented
+}
+func (*service) SavingsCleared(context.Context, value.ID) (bool, error) {
+	return false, errNotImplemented
 }

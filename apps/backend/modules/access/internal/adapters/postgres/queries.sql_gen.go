@@ -17,6 +17,7 @@ SELECT m.read_only,
 FROM membership m
 LEFT JOIN membership_role r ON r.unit_id = m.unit_id AND r.subject = m.subject
 WHERE m.unit_id = $1 AND m.subject = tenancy.current_subject()
+  AND m.status = 'active'
 GROUP BY m.read_only
 `
 
@@ -36,8 +37,9 @@ func (q *Queries) MembershipOf(ctx context.Context, unitID uuid.UUID) (Membershi
 
 const rolesOf = `-- name: RolesOf :many
 SELECT DISTINCT role
-FROM membership_role
-WHERE subject = tenancy.current_subject()
+FROM membership_role r
+JOIN membership m USING (unit_id, subject)
+WHERE m.subject = tenancy.current_subject() AND m.status = 'active'
 ORDER BY role
 `
 

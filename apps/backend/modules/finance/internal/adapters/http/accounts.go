@@ -10,22 +10,24 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 )
 
 // SavingsAccount is one student's savings account.
 type SavingsAccount struct {
-	ID           value.ID            `json:"id" format:"uuid" maxLength:"36" example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69"`
-	StudentID    value.ID            `json:"studentId" format:"uuid" maxLength:"36" example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a70"`
-	Balance      int64               `json:"balance" minimum:"0" maximum:"1000000000000" example:"250000" doc:"Saldo dalam rupiah"`
-	StudentName  *string             `json:"studentName,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" nullable:"false" example:"Ahmad Fauzi"`
-	ClassGroupID *value.ID           `json:"classGroupId,omitempty" format:"uuid" maxLength:"36" nullable:"false" doc:"Class group on the open day." example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a77"`
-	Status       *string             `json:"status,omitempty" enum:"active,frozen,closed" nullable:"false" example:"active"`
-	FrozenReason *string             `json:"frozenReason,omitempty" minLength:"10" maxLength:"500" pattern:"^[^\\x00-\\x1f]*$" nullable:"false" example:"Kartu hilang dan diminta dibekukan sementara"`
-	OpenedOn     *value.Date         `json:"openedOn,omitempty" format:"date" maxLength:"10" nullable:"false" example:"2027-01-11"`
-	ClosedOn     *value.Date         `json:"closedOn,omitempty" format:"date" maxLength:"10" nullable:"false" example:"2027-06-30"`
-	Card         *SavingsCardSummary `json:"card,omitempty" nullable:"false" doc:"Present when cardCode matched or an active card exists."`
-	Version      *int32              `json:"version,omitempty" format:"int32" minimum:"1" maximum:"2147483647" nullable:"false" example:"1"`
+	ID            value.ID            `json:"id" format:"uuid" maxLength:"36" example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69"`
+	StudentID     value.ID            `json:"studentId" format:"uuid" maxLength:"36" example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a70"`
+	Balance       int64               `json:"balance" minimum:"0" maximum:"1000000000000" example:"250000" doc:"Saldo dalam rupiah"`
+	PendingAmount *value.Rupiah       `json:"pendingAmount,omitempty" minimum:"0" maximum:"1000000000000" nullable:"false" doc:"Deposits awaiting handover, excluded from the balance."`
+	StudentName   *string             `json:"studentName,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" nullable:"false" example:"Ahmad Fauzi"`
+	ClassGroupID  *value.ID           `json:"classGroupId,omitempty" format:"uuid" maxLength:"36" nullable:"false" doc:"Class group on the open day." example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a77"`
+	Status        *string             `json:"status,omitempty" enum:"active,frozen,closed" nullable:"false" example:"active"`
+	FrozenReason  *string             `json:"frozenReason,omitempty" minLength:"10" maxLength:"500" pattern:"^[^\\x00-\\x1f]*$" nullable:"false" example:"Kartu hilang dan diminta dibekukan sementara"`
+	OpenedOn      *value.Date         `json:"openedOn,omitempty" format:"date" maxLength:"10" nullable:"false" example:"2027-01-11"`
+	ClosedOn      *value.Date         `json:"closedOn,omitempty" format:"date" maxLength:"10" nullable:"false" example:"2027-06-30"`
+	Card          *SavingsCardSummary `json:"card,omitempty" nullable:"false" doc:"Present when cardCode matched or an active card exists."`
+	Version       *int32              `json:"version,omitempty" format:"int32" minimum:"1" maximum:"2147483647" nullable:"false" example:"1"`
 }
 
 // SchemaDescription describes the type in the OpenAPI document.
@@ -172,6 +174,9 @@ func (h *Savings) getAccount(ctx context.Context, in *getAccountInput) (*getAcco
 	if h.canRead() {
 		view, err := h.reads.Detail(ctx, in.AccountID, "finance.account.read")
 		if err != nil {
+			return nil, accountProblem(err)
+		}
+		if err := h.reads.RecordView(ctx, "getSavingsAccount", []application.AccountView{view}); err != nil {
 			return nil, accountProblem(err)
 		}
 		body := viewBody(view)
