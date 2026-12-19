@@ -71,7 +71,7 @@ func (h *Savings) registerDeposits(api huma.API) {
 		Description:   "One deposit for many students at once. Either every line is recorded or none is.",
 		RequestBody:   &huma.RequestBody{Description: "The deposit lines, at most one per student account."},
 		DefaultStatus: nethttp.StatusCreated,
-		Errors:        []int{nethttp.StatusBadRequest, nethttp.StatusUnauthorized, nethttp.StatusUnprocessableEntity},
+		Errors:        []int{nethttp.StatusBadRequest, nethttp.StatusUnauthorized, nethttp.StatusUnprocessableEntity, nethttp.StatusNotImplemented},
 		Metadata:      map[string]any{"permission": "finance.deposit.create"},
 	}, h.deposit)
 }
@@ -94,11 +94,17 @@ func (h *Savings) deposit(ctx context.Context, in *depositInput) (*depositOutput
 		return &depositOutput{Body: &result}, nil
 	}
 	rc, err := h.savings.Deposit(ctx, d)
+	if errors.Is(err, domain.ErrIdempotencyKeyReused) {
+		return nil, depositProblem(err)
+	}
 	if isValidation(err) {
 		return nil, app.Problem(nethttp.StatusUnprocessableEntity, "Setoran belum bisa dicatat", err)
 	}
 	if err != nil {
 		return nil, err
+	}
+	if rc.Replayed {
+		in.response.SetHeader("Idempotent-Replayed", "true")
 	}
 	return &depositOutput{Body: &CollectiveDeposit{
 		ID: rc.BatchID, Total: int64(rc.Total),

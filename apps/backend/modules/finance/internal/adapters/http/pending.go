@@ -33,9 +33,9 @@ func (h *Savings) suggestions(ctx context.Context, in *listDepositSuggestionsInp
 		page.NextCursor = &form.Next
 	}
 	for i, s := range form.Items {
-		item := DepositSuggestion{AccountID: s.Account, StudentID: s.Student, StudentName: s.Name, AccountStatus: s.Status, Basis: s.Basis, DepositedTodayAmount: int64(s.Today)}
+		item := DepositSuggestion{AccountID: s.Account, StudentID: s.Student, StudentName: s.Name, AccountStatus: s.Status, Basis: s.Basis, DepositedTodayAmount: s.Today}
 		if s.Amount > 0 {
-			v := int64(s.Amount)
+			v := s.Amount
 			item.SuggestedAmount = &v
 		}
 		page.Items[i] = item
@@ -59,7 +59,7 @@ func (h *Savings) record(ctx context.Context, response huma.Context, d domain.Su
 		out.Note = &r.Note
 	}
 	for i, l := range r.Lines {
-		out.Lines[i] = DepositLineRecord{AccountID: l.AccountID, DepositLineID: l.ID, JournalID: l.Journal, ReceiptID: l.Receipt, ReceiptNumber: l.Number, Amount: int64(l.Amount), Status: "pending"}
+		out.Lines[i] = DepositLineRecord{AccountID: l.AccountID, DepositLineID: l.ID, JournalID: l.Journal, ReceiptID: l.Receipt, ReceiptNumber: l.Number, Amount: l.Amount, Status: "pending"}
 		out.Count++
 		out.Total += int64(l.Amount)
 	}
