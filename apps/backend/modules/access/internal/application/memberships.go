@@ -70,6 +70,20 @@ func (m *Memberships) Resolve(ctx context.Context, subject string, unit value.ID
 	return m.unitScope(ctx, subject, unit, write && !a.ReadOnly)
 }
 
+// RequiresMFA checks roles across all active memberships before unit selection.
+func (m *Memberships) RequiresMFA(ctx context.Context, account value.ID) (bool, error) {
+	roles, err := m.repo.Roles(ctx, account.String())
+	if err != nil {
+		return false, fmt.Errorf("check MFA roles: %w", err)
+	}
+	for _, role := range roles {
+		if role.RequiresMFA() {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 func (m *Memberships) unitScope(ctx context.Context, subject string, unit value.ID, write bool) (tenancy.Scope, error) {
 	s := tenancy.Scope{Subject: subject, Unit: unit, Write: write}
 	if m.Directory != nil {
@@ -112,18 +126,4 @@ func (m *Memberships) ResolveFoundation(ctx context.Context, subject string, f v
 		return tenancy.Scope{}, tenancy.ErrForbidden
 	}
 	return s, nil
-}
-
-// RequiresMFA checks roles across all active memberships before unit selection.
-func (m *Memberships) RequiresMFA(ctx context.Context, account value.ID) (bool, error) {
-	roles, err := m.repo.Roles(ctx, account.String())
-	if err != nil {
-		return false, fmt.Errorf("check MFA roles: %w", err)
-	}
-	for _, role := range roles {
-		if role.RequiresMFA() {
-			return true, nil
-		}
-	}
-	return false, nil
 }

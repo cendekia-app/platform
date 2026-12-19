@@ -133,7 +133,7 @@ func TestFoundationScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkReadOnly(t, tenancy.With(ctx, board), pool, mi)
-	if _, err := d.Owner.Exec(ctx, "UPDATE access.membership SET status='revoked', revoked_at=now() WHERE subject='principal' AND unit_id=$1", mi); err != nil {
+	if _, err := d.Owner.Exec(ctx, "DELETE FROM access.membership WHERE subject='principal' AND unit_id=$1", mi); err != nil {
 		t.Fatal(err)
 	}
 	if rec := request("principal", "GET", "foundation/units", f, mi); rec.Code != 403 {
@@ -149,5 +149,40 @@ func checkReadOnly(t *testing.T, ctx context.Context, pool *pgxpool.Pool, unit v
 	var pgerr *pgconn.PgError
 	if !errors.As(err, &pgerr) || pgerr.Code != "42501" {
 		t.Fatalf("expected RLS denial, got %v", err)
+	}
+}
+
+// TestFoundationScopeSkipsRevokedMembership: a revoked membership grants no unit
+// in a foundation scope, even before any unit is selected.
+func TestFoundationScopeSkipsRevokedMembership(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	d := pg.NewDatabase(t)
+	migrate(t, d.OwnerURL, access.Module, org.Module)
+	f := value.NewID()
+	tk, mi := value.NewID(), value.NewID()
+	seedOrgUnits(t, d.Owner, f, tk, mi)
+	b := &pgx.Batch{}
+	for _, u := range []value.ID{tk, mi} {
+		b.Queue("INSERT INTO access.membership(unit_id,subject,read_only) VALUES($1,'principal',false)", u)
+		b.Queue("INSERT INTO access.membership_role(unit_id,subject,role) VALUES($1,'principal','principal')", u)
+	}
+	b.Queue("UPDATE access.membership SET status='revoked',revoked_at=now() WHERE unit_id=$1", tk)
+	if err := d.Owner.SendBatch(ctx, b).Close(); err != nil {
+		t.Fatal(err)
+	}
+	h := signedInHandler(t, d.AppURL, access.Module, org.Module)
+	req := httptest.NewRequestWithContext(ctx, "GET", "/api/v1/org/foundation/units", nil)
+	req.Header.Set(testSubject, "principal")
+	req.Header.Set(tenancy.FoundationHeader, f.String())
+	req.Header.Set(tenancy.Header, mi.String())
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	var page struct{ Items []org.UnitInfo }
+	if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &page) != nil {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if len(page.Items) != 1 || page.Items[0].ID != mi {
+		t.Fatalf("units %+v, want only %v", page.Items, mi)
 	}
 }

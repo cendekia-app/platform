@@ -90,7 +90,7 @@ func Handle[I, O any](c Contracts, scope, permission string, op huma.Operation, 
 	op.Errors = append(op.Errors, 400, 401, 403, 404, 422, 429, 501, 503)
 	DocumentVersionConflict(api, &op)
 	op.Middlewares = huma.Middlewares{func(ctx huma.Context, next func(huma.Context)) {
-		if _, ok := tenancy.SubjectFrom(ctx.Context()); !ok && !public {
+		if _, ok := tenancy.SubjectFrom(ctx.Context()); !ok && !public && !allowsUnlinked(ctx) {
 			_ = huma.WriteErr(api, ctx, http.StatusUnauthorized, "Silakan masuk terlebih dahulu")
 			return
 		}

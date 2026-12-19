@@ -84,7 +84,7 @@ func parseRoles(keys []string) ([]domain.Role, error) {
 
 var _ application.MembershipRepository = (*MembershipRepository)(nil)
 
-// MemberUnits reads only the caller's memberships before any unit is selected.
+// MemberUnits reads only the caller's active memberships before any unit is selected.
 func (r *MembershipRepository) MemberUnits(ctx context.Context, subject string) ([]value.ID, error) {
 	var ids []value.ID
 	b := &pgx.Batch{}
