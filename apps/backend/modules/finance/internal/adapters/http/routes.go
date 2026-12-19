@@ -77,6 +77,7 @@ func (h *Savings) RegisterContracts(c app.Contracts) {
 	registerReconciliationContracts(c)
 	h.registerAccountContracts(c)
 	registerCardContracts(c)
+	registerReportContracts(c)
 	registerDebitContracts(c)
 	registerCustodyContracts(c)
 	h.registerDepositContracts(c)
