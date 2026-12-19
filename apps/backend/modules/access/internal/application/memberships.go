@@ -3,8 +3,11 @@
 package application
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -20,7 +23,7 @@ type Access struct {
 
 // MembershipRepository reads memberships and their roles.
 type MembershipRepository interface {
-	MemberUnits(context.Context, string) ([]value.ID, error)
+	FoundationAccess(context.Context, string) (map[value.ID]Access, error)
 	// Membership reads the subject's access in one unit.
 	Membership(ctx context.Context, subject string, unit value.ID) (Access, error)
 	// Roles reads the roles the subject holds in any unit.
@@ -105,10 +108,11 @@ func (m *Memberships) ResolveFoundation(ctx context.Context, subject string, f v
 	if m.Directory == nil || subject == "" || f == (value.ID{}) {
 		return tenancy.Scope{}, tenancy.ErrForbidden
 	}
-	ids, err := m.repo.MemberUnits(ctx, subject)
+	members, err := m.repo.FoundationAccess(ctx, subject)
 	if err != nil {
 		return tenancy.Scope{}, err
 	}
+	ids := slices.SortedFunc(maps.Keys(members), func(a, b value.ID) int { return bytes.Compare(a[:], b[:]) })
 	if len(ids) == 0 {
 		return tenancy.Scope{}, tenancy.ErrForbidden
 	}
@@ -119,6 +123,9 @@ func (m *Memberships) ResolveFoundation(ctx context.Context, subject string, f v
 	s := tenancy.Scope{Subject: subject, Foundation: f}
 	for _, id := range ids {
 		if bindings[id] == f {
+			if m.seen != nil {
+				m.seen.put(subject, id, members[id])
+			}
 			s.Units = append(s.Units, id)
 		}
 	}
