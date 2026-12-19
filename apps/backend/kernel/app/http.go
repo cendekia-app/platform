@@ -204,6 +204,14 @@ func moduleGroup(api huma.API, module string, unit bool, mw *serving) *huma.Grou
 func mountAll(api huma.API, routes []Routes, mw *serving) error {
 	routes = slices.Clone(routes)
 	slices.SortFunc(routes, func(a, b Routes) int { return strings.Compare(a.Module, b.Module) })
+	// Write conventions cover the document up to the last participating module.
+	// Later modules keep their own response descriptions.
+	lastWithConventions := -1
+	for i, r := range routes {
+		if r.WriteConventions {
+			lastWithConventions = i
+		}
+	}
 	for i, r := range routes {
 		if r.Module == "" || (r.Register == nil && r.Contracts == nil) {
 			return fmt.Errorf("routes %d: module and route registration are required", i)
@@ -225,6 +233,9 @@ func mountAll(api huma.API, routes []Routes, mw *serving) error {
 				c.Allow = func(huma.Context, string) bool { return true }
 			}
 			r.Contracts(c)
+		}
+		if i == lastWithConventions {
+			server.DocumentConventions(api.OpenAPI())
 		}
 	}
 	return nil

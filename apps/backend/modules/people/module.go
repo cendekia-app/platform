@@ -26,8 +26,9 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 			Module: Name, Title: "Cendekia People API",
 			Description: "Students, guardians and staff of a unit. A person belongs to the foundation, " +
 				"and each unit sees only its own students, links and assignments.",
-			Tags:      []*huma.Tag{{Name: "people", Description: "Students, guardians and staff"}},
-			Contracts: http.RegisterContracts,
+			Tags:             []*huma.Tag{{Name: "people", Description: "Students, guardians and staff"}},
+			Contracts:        http.RegisterContracts,
+			WriteConventions: true,
 		}
 	}),
 	app.ProvideMigrations(Name, migrations),
