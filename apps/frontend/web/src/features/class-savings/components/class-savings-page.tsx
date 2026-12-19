@@ -3,7 +3,7 @@ import { Card } from "@cendekia/ui/components/card";
 import { useQuery } from "@tanstack/react-query";
 
 import { Page, PageHeader } from "~/components/page/page";
-import { useActiveUnit } from "~/hooks";
+import { useActiveUnit, useClassScope } from "~/hooks";
 import { useRepositories } from "~/providers/repositories";
 
 import { ClassHistoryPage } from "./class-history-page";
@@ -20,13 +20,15 @@ export function ClassSavingsPage({
 }) {
   const [unit] = useActiveUnit();
   const { classSavings } = useRepositories();
+  const scope = useClassScope();
+  const className = scope.chosen ? scope.className : null;
   const { data, isPending, error } = useQuery({
-    queryKey: ["class-savings", unit],
-    queryFn: () => (unit && classSavings ? classSavings.snapshot(unit) : null),
+    queryKey: ["class-savings", unit, className],
+    queryFn: () => (unit && classSavings ? classSavings.snapshot(unit, className) : null),
   });
   if (error) throw error;
   const Screen = pages[view];
-  if (data) return <Screen key={unit} data={data} canExport={canExport} />;
+  if (data) return <Screen key={`${unit}:${className}`} data={data} canExport={canExport} />;
   return (
     <Page>
       <PageHeader
