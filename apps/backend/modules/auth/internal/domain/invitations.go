@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -27,6 +28,7 @@ type Invitation struct {
 // Errors identify the caller-visible refusal without disclosing an address.
 var (
 	ErrAccountExists      = errors.New("account-exists")
+	ErrKeyReused          = errors.New("idempotency-key-reused")
 	ErrInvitationPending  = errors.New("invitation-pending")
 	ErrInvitationNotFound = errors.New("invitation-not-found")
 	ErrInvitationExpired  = errors.New("invitation-expired")
@@ -85,4 +87,16 @@ func (i Invitation) CheckAcceptance(now time.Time, account *value.ID, verifiedEm
 	default:
 		return false, ErrInvitationNotFound
 	}
+}
+
+// SameRequest compares the canonical invitation fields. Actor, unit and key
+// already identify the stored request. Role order carries no meaning.
+func (i Invitation) SameRequest(other Invitation) bool {
+	if i.StaffID != other.StaffID || i.Email != other.Email {
+		return false
+	}
+	left, right := slices.Clone(i.Roles), slices.Clone(other.Roles)
+	slices.Sort(left)
+	slices.Sort(right)
+	return slices.Equal(left, right)
 }
