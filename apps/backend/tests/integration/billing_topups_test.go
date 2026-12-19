@@ -488,3 +488,7 @@ VALUES ($1, 'sms', 'segment', 1000, '2027-01-01', 'console')`, value.NewID()); e
 		t.Fatalf("console entries = %d %s", w.Code, w.Body.String())
 	}
 }
+
+func (staticResolver) ResolveFoundation(context.Context, string, value.ID) (tenancy.Scope, error) {
+	return tenancy.Scope{}, tenancy.ErrForbidden
+}

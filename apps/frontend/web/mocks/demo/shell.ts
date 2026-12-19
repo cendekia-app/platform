@@ -17,6 +17,20 @@ import type { DemoStore } from "./store";
  * rules, 10 Dec 2026). Family and pupil views stay the families' own.
  */
 const person = "Hana Prameswari";
+type DemoPersona = "superadmin" | "guardian" | "student";
+
+function activeDemoPersona(): DemoPersona {
+  if (typeof window === "undefined") return "superadmin";
+  const raw = new URLSearchParams(window.location.search).get("persona");
+  if (raw === "guardian" || raw === "student") return raw;
+  return "superadmin";
+}
+
+function personForPersona(persona: DemoPersona): string {
+  if (persona === "guardian") return "Rina Putri";
+  if (persona === "student") return "Aisyah Putri";
+  return person;
+}
 const foundationTier = new Set([
   "foundation-org",
   "foundation-finance",
@@ -38,8 +52,34 @@ const foundationOnly = new Set([
 ]);
 const ownView = (id: string) => id.startsWith("family-") || id.startsWith("student-");
 
-/** What the superadmin may open in one unit, or at the foundation tier (null). */
-export function accessOf(unitId: string | null): Access {
+/** What the superadmin (or demo guardian/student persona) may open in one unit, or at the foundation tier (null). */
+export function accessOf(unitId: string | null, persona: DemoPersona = "superadmin"): Access {
+  if (persona === "guardian") {
+    const resources = sections
+      .filter((s) => s.id.startsWith("family-"))
+      .flatMap((s) => s.features.map((f) => f.permission));
+    return {
+      roles: ["guardian"],
+      readOnly: false,
+      permissions: [...new Set(resources)].map((resource) => ({
+        key: `${resource}.read`,
+        relation: "own",
+      })),
+    };
+  }
+  if (persona === "student") {
+    const resources = sections
+      .filter((s) => s.id.startsWith("student-"))
+      .flatMap((s) => s.features.map((f) => f.permission));
+    return {
+      roles: ["guardian"],
+      readOnly: false,
+      permissions: [...new Set(resources)].map((resource) => ({
+        key: `${resource}.read`,
+        relation: "own",
+      })),
+    };
+  }
   const opens = (id: string) =>
     unitId === null ? foundationTier.has(id) : !foundationOnly.has(id) && !ownView(id);
   const resources = sections
@@ -48,8 +88,15 @@ export function accessOf(unitId: string | null): Access {
   return {
     roles: ["superadmin"],
     readOnly: false,
-    permissions: [...new Set(resources)].map((resource) => ({
-      key: resource === "finance.report" ? "finance.report.export" : `${resource}.create`,
+    permissions: [
+      ...new Set(
+        resources.map((resource) =>
+          resource === "finance.report" ? "finance.report.export" : `${resource}.create`,
+        ),
+      ),
+      ...(unitId ? ["finance.account.update_status"] : []),
+    ].map((key) => ({
+      key,
       relation: "all",
     })),
   };
@@ -178,6 +225,7 @@ export function createDemoShell(store: DemoStore): ShellRepository {
   return {
     getWorkspace: async () => {
       const data = store.read();
+      const persona = activeDemoPersona();
       return {
         foundation: data.foundation,
         units: data.units.map((u) => ({
@@ -186,13 +234,14 @@ export function createDemoShell(store: DemoStore): ShellRepository {
           level: u.level.toUpperCase(),
           students: data.students.filter((s) => s.unitId === u.id).length,
         })),
-        acrossUnits: true,
-        person,
+        acrossUnits: persona === "superadmin",
+        person: personForPersona(persona),
         trial,
       };
     },
     getContext: async (unitId) => {
       const data = store.read();
+      const persona = activeDemoPersona();
       const units = data.units.filter((u) => unitId === null || u.id === unitId);
       // The foundation runs the Yayasan module itself, so the overview has it on top of its units' modules.
       const own: UnitEntitlement[] =
@@ -200,7 +249,7 @@ export function createDemoShell(store: DemoStore): ShellRepository {
       return {
         entitlements: [...entitlementsOf(units), ...own],
         flags: [{ key: "finance.teller_deposit", enabled: true }],
-        access: accessOf(unitId),
+        access: accessOf(unitId, persona),
       };
     },
     getNotices: async (unitId) =>

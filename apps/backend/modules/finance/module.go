@@ -16,6 +16,7 @@ import (
 	"go.uber.org/fx"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/kernel/event"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
@@ -38,8 +39,7 @@ var migrations embed.FS
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access", "roster", "people"}},
 	fx.Provide(
 		fx.Private,
-		postgres.NewSavingsRepository,
-		func(r *postgres.SavingsRepository) application.SavingsRepository { return r },
+		fx.Annotate(postgres.NewSavingsRepository, fx.As(new(application.SavingsRepository)), fx.As(fx.Self())),
 		application.NewSavings,
 		newHTTP,
 	),
@@ -64,10 +64,11 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []st
 type service struct {
 	savings *application.Savings
 	repo    *postgres.SavingsRepository
+	local   bool
 }
 
-func newService(s *application.Savings, r *postgres.SavingsRepository) *service {
-	return &service{savings: s, repo: r}
+func newService(s *application.Savings, r *postgres.SavingsRepository, c config.Config) *service {
+	return &service{savings: s, repo: r, local: c.IsLocal()}
 }
 
 func (s *service) SavingsBalance(ctx context.Context, account value.ID) (Balance, error) {
@@ -98,6 +99,10 @@ func (s *service) EnsureSavingsAccounts(ctx context.Context, accounts []EnsureSa
 }
 
 func (s *service) RecordCollectiveDeposit(ctx context.Context, in CollectiveDepositInput) (DepositReceipt, error) {
+	// The legacy in-process command is only for local opening-balance seeds.
+	if !s.local {
+		return DepositReceipt{}, domain.ErrUnavailable
+	}
 	lines := make([]domain.DepositLine, len(in.Lines))
 	for i, l := range in.Lines {
 		lines[i] = domain.DepositLine{AccountID: l.AccountID, Amount: l.Amount}
@@ -122,11 +127,15 @@ type accountInputs struct {
 	People  people.Service        `optional:"true"`
 	Roster  roster.Service        `optional:"true"`
 	Pending postgres.PendingCheck `optional:"true"`
+	Config  config.Config
 }
 
 func newHTTP(in accountInputs) *http.Savings {
 	in.Repo.Pending = in.Pending
-	return http.NewSavings(in.Savings).WithAccounts(&application.Accounts{Store: in.Repo, Clock: in.Clock, Roles: in.Access, People: in.People, Roster: in.Roster})
+	h := http.NewSavings(in.Savings).WithAccounts(&application.Accounts{Store: in.Repo, Clock: in.Clock, Roles: in.Access, People: in.People, Roster: in.Roster})
+	h.Deposits = application.Deposits{Store: postgres.PendingStore{Repo: in.Repo}}
+	h.LocalDemo = in.Config.IsLocal() && in.Config.ClerkSecretKey == ""
+	return h
 }
 
 type subscriptions struct {
@@ -148,4 +157,8 @@ func (*service) RegionalClearance(context.Context, value.ID, value.Date) (value.
 }
 func (*service) SavingsCleared(context.Context, value.ID) (bool, error) {
 	return false, errNotImplemented
+}
+
+func (*service) BusinessDay(context.Context) (BusinessDay, error) {
+	return BusinessDay{}, errNotImplemented
 }

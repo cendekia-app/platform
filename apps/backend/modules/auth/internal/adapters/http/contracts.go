@@ -7,6 +7,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/auth/internal/application"
 )
 
 type result[T any] struct{ Body T }
@@ -96,17 +97,27 @@ const (
 	consoleScope = "console" // console staff only, no unit
 )
 
-// RegisterContracts registers auth's operations (spec 0003, Contract).
-func RegisterContracts(c app.Contracts) {
-	registerSelf(c)
-	registerInvitations(c)
+// RegisterContracts registers auth's operations as contract stubs.
+func RegisterContracts(c app.Contracts) { Contracts(nil)(c) }
+
+// Contracts registers auth's operations (spec 0003, Contract). The invitation
+// operations of invitations run its use cases; a nil value keeps them stubs.
+func Contracts(invitations *application.StaffInvitations) func(app.Contracts) {
+	return func(c app.Contracts) {
+		registerContracts(c, invitationHandlers{uc: invitations})
+	}
+}
+
+func registerContracts(c app.Contracts, h invitationHandlers) {
+	registerSelf(c, h)
+	registerInvitations(c, h)
 	registerAccounts(c)
 	registerBoardInvitations(c)
 }
 
 // registerSelf registers the operations a Clerk user may call before they
 // have an account.
-func registerSelf(c app.Contracts) {
+func registerSelf(c app.Contracts, h invitationHandlers) {
 	declareInvitationToken(c.Global)
 	app.Handle[struct{}, result[MyAccount]](c, globalScope, "auth.me.read", huma.Operation{
 		OperationID: "getMyAccount", Method: nethttp.MethodGet, Path: "/me",
@@ -114,38 +125,38 @@ func registerSelf(c app.Contracts) {
 		Description: "Returns the caller's account and second-factor state, or linked: false when the Clerk user has no account yet. Every signed-in Clerk user may call it.",
 		Metadata:    map[string]any{app.AllowUnlinked: true},
 	}, getMyAccount)
-	app.Stub[inspectInvitationInput, result[InvitationPreview]](c, globalScope, "auth.invitation.inspect", huma.Operation{
+	app.Handle(c, globalScope, "auth.invitation.inspect", huma.Operation{
 		OperationID: "inspectInvitation", Method: nethttp.MethodPost, Path: "/invitations/inspect",
 		Summary:     "Lihat undangan",
 		Description: "Shows what an invitation link offers, without a session. The token travels in the X-Invitation-Token header, never in the path or query, so request logs never hold it. Problems: invitation-not-found.",
 		Security:    []map[string][]string{{invitationTokenScheme: {}}},
 		Metadata:    map[string]any{app.Public: true},
 		Errors:      bodyErrors,
-	})
-	app.Stub[acceptInvitationInput, keyed[AcceptedInvitation]](c, globalScope, "auth.invitation.accept", huma.Operation{
+	}, h.inspect)
+	app.Handle(c, globalScope, "auth.invitation.accept", huma.Operation{
 		OperationID: "acceptInvitation", Method: nethttp.MethodPost, Path: "/invitations/accept",
 		Summary:     "Terima undangan",
 		Description: "Creates or links the caller's account with the invited roles. Needs a Clerk session but no account; accepting twice gives one account. Problems: invitation-not-found, invitation-expired, invitation-revoked, invitation-used, invitation-email-mismatch, account-in-other-foundation, identity-provider-unavailable.",
 		RequestBody: &huma.RequestBody{Description: "The token from the invitation link."},
 		Metadata:    map[string]any{app.AllowUnlinked: true},
 		Errors:      append([]int{nethttp.StatusConflict}, bodyErrors...),
-	})
+	}, h.accept)
 }
 
-func registerInvitations(c app.Contracts) {
+func registerInvitations(c app.Contracts, h invitationHandlers) {
 	app.Stub[listInvitationsInput, result[InvitationPage]](c, unitScope, "auth.invitation.read", huma.Operation{
 		OperationID: "listInvitations", Method: nethttp.MethodGet, Path: "/invitations",
 		Summary:     "Daftar undangan",
 		Description: "Lists the unit's staff invitations ordered by createdAt descending, then id, filtered by status and staff record.",
 	})
-	app.Stub[createInvitationInput, keyed[Invitation]](c, unitScope, "auth.invitation.create", huma.Operation{
+	app.Handle(c, unitScope, "auth.invitation.create", huma.Operation{
 		OperationID: "createInvitation", Method: nethttp.MethodPost, Path: "/invitations",
 		Summary:       "Undang staf",
 		Description:   "Emails a staff record of the unit a single-use link to sign in with the named roles. Problems: account-exists, invitation-pending, role-not-grantable, identity-provider-unavailable.",
 		RequestBody:   &huma.RequestBody{Description: "The staff record, email address and roles to invite."},
 		DefaultStatus: nethttp.StatusCreated,
 		Errors:        append([]int{nethttp.StatusConflict}, bodyErrors...),
-	})
+	}, h.create)
 	app.Stub[resendInvitationInput, keyed[Invitation]](c, unitScope, "auth.invitation.resend", huma.Operation{
 		OperationID: "resendInvitation", Method: nethttp.MethodPost, Path: "/invitations/{invitationId}/resend",
 		Summary:       "Kirim ulang undangan",
