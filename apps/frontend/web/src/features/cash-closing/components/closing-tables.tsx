@@ -1,7 +1,9 @@
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
+import { Button } from "@cendekia/ui/components/button";
 import { Cell, Table } from "@cendekia/ui/components/table";
 import { cn } from "@cendekia/ui/lib/utils";
+import { Link } from "@tanstack/react-router";
 
 import { Money } from "~/components/dashboard/money";
 
@@ -45,8 +47,19 @@ export function DesksStep({ desks }: { desks: readonly DeskHandover[] }) {
 }
 
 export function EnvelopesStep({ envelopes }: { envelopes: readonly ClassEnvelope[] }) {
+  const hasReturned = envelopes.some((e) => e.status === "returned");
   return (
     <>
+      {hasReturned && (
+        <div className="mb-3 flex flex-wrap items-center gap-3 rounded-md bg-warning-soft/40 px-3 py-2 text-sm">
+          <p className="min-w-0 flex-1">{m.closing_returned_hint()}</p>
+          <Button variant="secondary" asChild>
+            <Link to="/savings/handovers" search={true}>
+              {m.closing_open_handovers()}
+            </Link>
+          </Button>
+        </div>
+      )}
       <div className="hidden @3xl:block">
         <Table
           caption={m.closing_step_envelopes()}

@@ -78,7 +78,7 @@ test("UX-006: class deposit actions keep their touch and keyboard order at 200%"
   const url = page.url();
   await setTextSize(page, "200%");
   await assertActionFits(add);
-  const account = page.getByLabel("ID rekening murid", { exact: true });
+  const account = page.getByLabel("Nama murid", { exact: true });
   const amount = page.getByLabel("Nominal", { exact: true });
   await account.first().focus();
   await page.keyboard.press("Tab");
@@ -96,8 +96,6 @@ test("UX-006: class deposit actions keep their touch and keyboard order at 200%"
   await expect(submit).toBeInViewport({ ratio: 1 });
   // The blank rows fail validation. Keep #636's linked explanation without making a deposit.
   await page.keyboard.press("Enter");
-  await expect(account.first()).toHaveAccessibleDescription(
-    "Masukkan ID rekening murid yang valid.",
-  );
+  await expect(account.first()).toHaveAccessibleDescription("Pilih murid dari daftar.");
   await expect(page).toHaveURL(url);
 });

@@ -37,6 +37,16 @@ describe("class savings", () => {
     fireEvent.change(input, { target: { value: data.students[0]!.name.toUpperCase() } });
     expect(screen.getAllByRole("row")).toHaveLength(2);
   });
+  it("links the class roll to recording a deposit", async () => {
+    const { repositories, sd } = fixture();
+    renderApp("/class-savings/balances?unit=" + sd.id, repositories);
+    const link = await screen.findByRole(
+      "link",
+      { name: m.cs_record_deposit() },
+      { timeout: 5000 },
+    );
+    expect(link).toHaveAttribute("href", expect.stringContaining("/finance/savings"));
+  });
   it("shows the pending envelope and all six days including the resolved difference", async () => {
     const { repositories, sd, data } = fixture();
     renderApp("/class-savings/history?unit=" + sd.id, repositories);

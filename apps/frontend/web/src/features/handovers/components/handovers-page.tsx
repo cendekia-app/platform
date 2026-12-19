@@ -6,7 +6,8 @@ import { Card } from "@cendekia/ui/components/card";
 import { Segmented } from "@cendekia/ui/components/segmented";
 import { Tag } from "@cendekia/ui/components/tag";
 import { ListBulletIcon, Squares2X2Icon } from "@heroicons/react/16/solid";
-import { FunnelIcon, PlusIcon } from "@heroicons/react/20/solid";
+import { ArrowRightIcon, FunnelIcon, PlusIcon } from "@heroicons/react/20/solid";
+import { Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 
 import { Block, Page, PageHeader } from "~/components/page/page";
@@ -95,6 +96,12 @@ export function Board({ repository, canAct }: { repository: HandoverRepository; 
             {m.nav_handovers()}
           </Button>
         )}
+        <Button variant="secondary" asChild>
+          <Link to="/savings/closing" search={true}>
+            {m.handover_close_day()}
+            <ArrowRightIcon />
+          </Link>
+        </Button>
       </>
     ),
     [rows, view, viewOptions, lateOnly, late.length, canAct],

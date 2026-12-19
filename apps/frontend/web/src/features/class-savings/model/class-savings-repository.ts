@@ -30,4 +30,4 @@ export interface ClassSavingsRepository {
    */
   snapshot(unitId: string, className?: string | null): ClassSavings | null;
 }
-export type ClassPageProps = { data: ClassSavings; canExport: boolean };
+export type ClassPageProps = { data: ClassSavings; canExport: boolean; canDeposit?: boolean };

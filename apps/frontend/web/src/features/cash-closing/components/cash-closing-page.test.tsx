@@ -1,3 +1,4 @@
+import { m } from "@cendekia/i18n/messages";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
@@ -5,6 +6,11 @@ import { afterEach, expect, it, vi } from "vitest";
 import { CashClosingPage } from "./cash-closing-page";
 
 vi.mock("~/hooks", () => ({ useActiveUnit: () => ["unit-a"] }));
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ children, to }: { children: React.ReactNode; to: string }) => (
+    <a href={to}>{children}</a>
+  ),
+}));
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -74,4 +80,15 @@ it("prevents locking for read-only roles", async () => {
   });
   fireEvent.click(screen.getByRole("button", { name: "Lanjut" }));
   expect(screen.getByRole("button", { name: "Kunci hari ini" })).toBeDisabled();
+});
+
+it("points a returned envelope back to the handovers", async () => {
+  vi.stubEnv("VITE_API_MOCK", "true");
+  renderPage({ canCount: true, canLock: true });
+  fireEvent.click(await screen.findByRole("button", { name: "Lanjut" }));
+  expect(screen.getByText(m.closing_returned_hint())).toBeVisible();
+  expect(screen.getByRole("link", { name: m.closing_open_handovers() })).toHaveAttribute(
+    "href",
+    "/savings/handovers",
+  );
 });
