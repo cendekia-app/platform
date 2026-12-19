@@ -13,6 +13,8 @@ var ErrNoSavingsAccount = errors.New("murid belum memiliki rekening tabungan")
 // Service is what other modules may ask of finance. It uses plain types only,
 // so an HTTP client can implement it if finance ever runs as its own service.
 type Service interface {
+	RegionalClearance(ctx context.Context, unit value.ID, on value.Date) (value.ID, error)
+	SavingsCleared(ctx context.Context, unit value.ID) (bool, error)
 	SavingsBalance(ctx context.Context, account value.ID) (Balance, error)
 	SavingsAccountOf(ctx context.Context, student value.ID) (SavingsAccountInfo, error)
 	EnsureSavingsAccounts(ctx context.Context, accounts []EnsureSavingsAccountInput) (int, error)
@@ -60,3 +62,6 @@ type DepositReceipt struct {
 	Total   value.Rupiah
 	Count   int
 }
+
+// ErrSavingsNotCleared means no eligible regional check covers the date.
+var ErrSavingsNotCleared = errors.New("tabungan belum diizinkan di wilayah ini")

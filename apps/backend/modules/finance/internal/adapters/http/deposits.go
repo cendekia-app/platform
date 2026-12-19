@@ -23,8 +23,9 @@ func (DepositLine) SchemaDescription() string { return "The amount one student d
 
 // CollectiveDepositRequest is a homeroom teacher's deposit for up to 60 students.
 type CollectiveDepositRequest struct {
-	Note  string        `json:"note,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" example:"Setoran Senin"`
-	Lines []DepositLine `json:"lines" minItems:"1" maxItems:"60"`
+	ClassGroupID *value.ID     `json:"classGroupId,omitempty" format:"uuid" maxLength:"36" doc:"Reserved for multi-class teachers. Returns 501 until class membership validation is available." nullable:"false"`
+	Note         string        `json:"note,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" example:"Setoran Senin"`
+	Lines        []DepositLine `json:"lines" minItems:"1" maxItems:"60"`
 }
 
 // SchemaDescription describes the type in the OpenAPI document.
@@ -34,6 +35,13 @@ func (CollectiveDepositRequest) SchemaDescription() string {
 
 // CollectiveDeposit is the recorded deposit batch.
 type CollectiveDeposit struct {
+	Channel      *string             `json:"channel,omitempty" enum:"collective,teller" nullable:"false"`
+	ClassGroupID *value.ID           `json:"classGroupId,omitempty" format:"uuid" maxLength:"36" nullable:"false"`
+	PostedOn     *value.Date         `json:"postedOn,omitempty" format:"date" maxLength:"10" nullable:"false"`
+	RecordedBy   *value.ID           `json:"recordedBy,omitempty" format:"uuid" maxLength:"36" doc:"StaffID." nullable:"false"`
+	Note         *string             `json:"note,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" nullable:"false"`
+	Lines        []DepositLineRecord `json:"lines,omitempty" minItems:"1" maxItems:"60" nullable:"false"`
+
 	ID    value.ID `json:"id" format:"uuid" maxLength:"36" example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a71"`
 	Total int64    `json:"total" minimum:"1" maximum:"6000000000" example:"10000"`
 	Count int32    `json:"count" minimum:"1" maximum:"60" example:"1"`
@@ -60,12 +68,16 @@ func (h *Savings) registerDeposits(api huma.API) {
 		Description:   "One deposit for many students at once. Either every line is recorded or none is.",
 		RequestBody:   &huma.RequestBody{Description: "The deposit lines, at most one per student account."},
 		DefaultStatus: nethttp.StatusCreated,
-		Errors:        []int{nethttp.StatusBadRequest, nethttp.StatusUnauthorized, nethttp.StatusUnprocessableEntity},
+		Errors:        []int{nethttp.StatusBadRequest, nethttp.StatusUnauthorized, nethttp.StatusUnprocessableEntity, nethttp.StatusNotImplemented},
 		Metadata:      map[string]any{"permission": "finance.deposit.create"},
 	}, h.deposit)
 }
 
 func (h *Savings) deposit(ctx context.Context, in *depositInput) (*depositOutput, error) {
+	// Do not post against an unverified class until roster validation is wired.
+	if in.Body.ClassGroupID != nil {
+		return nil, &app.ProblemDetails{Type: "https://cendekia.app/problems/not-implemented", Title: "Fitur ini belum tersedia", Status: nethttp.StatusNotImplemented}
+	}
 	d := domain.CollectiveDeposit{Key: in.IdempotencyKey, Note: in.Body.Note, Lines: make([]domain.DepositLine, len(in.Body.Lines))}
 	for i, l := range in.Body.Lines {
 		d.Lines[i] = domain.DepositLine{AccountID: l.AccountID, Amount: value.Rupiah(l.Amount)}

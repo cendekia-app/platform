@@ -70,4 +70,5 @@ func RegisterContracts(c app.Contracts) {
 	registerReconciliationContracts(c)
 	registerAccountContracts(c)
 	registerCardContracts(c)
+	registerDepositContracts(c)
 }
