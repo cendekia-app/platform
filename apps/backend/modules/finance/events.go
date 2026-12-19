@@ -48,3 +48,39 @@ const DepositCorrectionDecided = domain.DepositCorrectionDecided
 
 // RegionalCheckRecorded signals regional check recorded.
 const RegionalCheckRecorded = domain.RegionalCheckRecorded
+
+// HandoverSubmittedV1 is the public handover submitted payload.
+type HandoverSubmittedV1 = domain.HandoverSubmittedV1
+
+// HandoverClosedV1 is the public handover closed payload.
+type HandoverClosedV1 = domain.HandoverClosedV1
+
+// HandoverDisputedV1 is the public handover disputed payload.
+type HandoverDisputedV1 = domain.HandoverDisputedV1
+
+// DepositCorrectedV1 is the public deposit corrected payload.
+type DepositCorrectedV1 = domain.DepositCorrectedV1
+
+// ShortageRecordedV1 is the public shortage recorded payload.
+type ShortageRecordedV1 = domain.ShortageRecordedV1
+
+// DayClosedV1 is the public day closed payload.
+type DayClosedV1 = domain.DayClosedV1
+
+// HandoverSubmitted signals handover submitted.
+const HandoverSubmitted = domain.HandoverSubmitted
+
+// HandoverClosed signals handover closed.
+const HandoverClosed = domain.HandoverClosed
+
+// HandoverDisputed signals handover disputed.
+const HandoverDisputed = domain.HandoverDisputed
+
+// DepositCorrected signals deposit corrected.
+const DepositCorrected = domain.DepositCorrected
+
+// ShortageRecorded signals shortage recorded.
+const ShortageRecorded = domain.ShortageRecorded
+
+// DayClosed signals day closed.
+const DayClosed = domain.DayClosed

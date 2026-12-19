@@ -455,6 +455,10 @@ func (f *fakeFinanceService) SavingsAccountOf(context.Context, value.ID) (financ
 	return finance.SavingsAccountInfo{}, errors.New("not used by the seeder")
 }
 
+func (*fakeFinanceService) BusinessDay(context.Context) (finance.BusinessDay, error) {
+	return finance.BusinessDay{}, errors.New("not used by the seeder")
+}
+
 func (*fakeFinanceService) RegionalClearance(context.Context, value.ID, value.Date) (value.ID, error) {
 	return value.ID{}, errors.New("not used by the seeder")
 }
