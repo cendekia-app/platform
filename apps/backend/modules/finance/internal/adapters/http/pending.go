@@ -1,0 +1,98 @@
+package http
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
+	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
+)
+
+func (h *Savings) suggestions(ctx context.Context, in *listDepositSuggestionsInput) (*result[DepositSuggestionList], error) {
+	q := domain.Selection{Limit: in.Limit, Cursor: in.Cursor}
+	var err error
+	if in.ClassGroupID != "" {
+		q.Class, err = value.ParseID(in.ClassGroupID)
+	} else {
+		q.Account, err = value.ParseID(in.AccountID)
+	}
+	if err != nil {
+		return nil, depositProblem(domain.ErrClassRequired)
+	}
+	form, err := h.Deposits.Suggestions(ctx, q)
+	if err != nil {
+		return nil, depositProblem(err)
+	}
+	page := DepositSuggestionList{PostedOn: form.On, Items: make([]DepositSuggestion, len(form.Items))}
+	if form.Next != "" {
+		page.NextCursor = &form.Next
+	}
+	for i, s := range form.Items {
+		item := DepositSuggestion{AccountID: s.Account, StudentID: s.Student, StudentName: s.Name, AccountStatus: s.Status, Basis: s.Basis, DepositedTodayAmount: int64(s.Today)}
+		if s.Amount > 0 {
+			v := int64(s.Amount)
+			item.SuggestedAmount = &v
+		}
+		page.Items[i] = item
+	}
+	return &result[DepositSuggestionList]{Body: page}, nil
+}
+
+func (h *Savings) record(ctx context.Context, response huma.Context, d domain.Submission) (CollectiveDeposit, error) {
+	r, err := h.Deposits.Record(ctx, d)
+	if errors.Is(err, ledger.ErrBusy) {
+		response.SetHeader("Retry-After", "2")
+	}
+	if err != nil {
+		return CollectiveDeposit{}, depositProblem(err)
+	}
+	if r.Replayed {
+		response.SetHeader("Idempotent-Replayed", "true")
+	}
+	out := CollectiveDeposit{ID: r.ID, RecordedBy: &r.Staff, ClassGroupID: &r.Class, PostedOn: &r.On, Channel: &r.Channel, Lines: make([]DepositLineRecord, len(r.Lines))}
+	if r.Note != "" {
+		out.Note = &r.Note
+	}
+	for i, l := range r.Lines {
+		out.Lines[i] = DepositLineRecord{AccountID: l.AccountID, DepositLineID: l.ID, JournalID: l.Journal, ReceiptID: l.Receipt, ReceiptNumber: l.Number, Amount: int64(l.Amount), Status: "pending"}
+		out.Count++
+		out.Total += int64(l.Amount)
+	}
+	return out, nil
+}
+
+func depositProblem(err error) error {
+	problem := func(status int, kind, title string) *app.ProblemDetails {
+		return &app.ProblemDetails{Status: status, Type: "https://cendekia.app/problems/" + kind, Title: title}
+	}
+	var mismatch domain.ClassMismatch
+	switch {
+	case errors.As(err, &mismatch):
+		p := problem(422, "student-not-in-class", "Ada murid yang bukan anggota kelas ini")
+		p.Errors = []app.ProblemDetail{{Location: fmt.Sprintf("body.lines[%d].accountId", mismatch.Index), Message: p.Title}}
+		return p
+	case errors.Is(err, domain.ErrUnavailable):
+		return problem(501, "not-implemented", "Fitur ini belum tersedia")
+	case errors.Is(err, domain.ErrForbidden):
+		return problem(403, "forbidden", "Anda tidak punya akses")
+	case errors.Is(err, domain.ErrClosed), errors.Is(err, ledger.ErrAccountClosed):
+		return problem(422, "account-closed", "Rekening sudah ditutup")
+	case errors.Is(err, domain.ErrClassRequired):
+		return problem(422, "class-group-required", "Pilih kelas terlebih dahulu")
+	case errors.Is(err, domain.ErrCursor):
+		return problem(422, "invalid-cursor", "Muat ulang daftar murid")
+	case errors.Is(err, domain.ErrIdempotencyKeyReused):
+		return problem(422, "idempotency-key-reused", "Kunci sudah dipakai untuk setoran lain")
+	case errors.Is(err, ledger.ErrBusy):
+		return problem(503, "ledger-busy", "Sistem sedang sibuk. Coba lagi sebentar.")
+	case isValidation(err):
+		return problem(422, "validation-failed", "Periksa kembali setoran")
+	default:
+		return err
+	}
+}

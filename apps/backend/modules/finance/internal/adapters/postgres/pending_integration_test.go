@@ -1,0 +1,161 @@
+//go:build integration
+
+package postgres_test
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/postgres"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
+)
+
+type directory struct {
+	staff, class value.ID
+	failAt       int
+}
+
+func (f *directory) Authorize(context.Context, pgx.Tx, value.Date, domain.Selection, bool) (application.Access, error) {
+	return application.Access{Staff: f.staff, Role: "homeroom_teacher", Classes: []value.ID{f.class}}, nil
+}
+func (f *directory) Members(ctx context.Context, tx pgx.Tx, _ value.Date, _ domain.Selection, _ bool) ([]domain.Candidate, string, error) {
+	rows, err := tx.Query(ctx, `SELECT id,student_id,balance FROM savings_account ORDER BY id`)
+	if err != nil {
+		return nil, "", err
+	}
+	defer rows.Close()
+	var members []domain.Candidate
+	for rows.Next() {
+		m := domain.Candidate{Class: f.class, Status: "active"}
+		if err := rows.Scan(&m.Account, &m.Student, &m.Balance); err != nil {
+			return nil, "", err
+		}
+		members = append(members, m)
+	}
+	return members, "", rows.Err()
+}
+func (f *directory) NextNumber(ctx context.Context, tx pgx.Tx, _ string, _ value.Date) (string, error) {
+	var n int
+	if err := tx.QueryRow(ctx, "SELECT count(*) FROM ledger_journal").Scan(&n); err != nil {
+		return "", err
+	}
+	if n == f.failAt {
+		return "", domain.ErrUnavailable
+	}
+	return fmt.Sprintf("R-%d", n), nil
+}
+
+func TestPendingDeposit(t *testing.T) {
+	ctx, repo, _, owner, ids := setup(t, 30)
+	f := &directory{staff: value.NewID(), class: value.NewID(), failAt: 2}
+	store := postgres.PendingStore{Repo: repo, Directory: f, Numbers: f}
+	d := domain.Submission{CollectiveDeposit: deposit("one", ids), Class: f.class}
+	if _, err := store.Submit(ctx, d); !errors.Is(err, domain.ErrUnavailable) {
+		t.Fatalf("rollback: %v", err)
+	}
+	f.failAt = 0
+	var wg sync.WaitGroup
+	results := make(chan domain.RecordedDeposit, 2)
+	for range 2 {
+		wg.Go(func() {
+			out, err := store.Submit(ctx, d)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			results <- out
+		})
+	}
+	wg.Wait()
+	close(results)
+	a, b := <-results, <-results
+	if a.ID != b.ID || a.Replayed == b.Replayed || len(a.Lines) != 30 || len(b.Lines) != 30 {
+		t.Fatal("expected one replay")
+	}
+	for i, l := range a.Lines {
+		if l != b.Lines[i] || l.Number != fmt.Sprintf("R-%d", i+1) {
+			t.Fatal("unexpected receipt", i)
+		}
+	}
+	d.Note = "changed"
+	if _, err := store.Submit(ctx, d); !errors.Is(err, domain.ErrIdempotencyKeyReused) {
+		t.Fatal(err)
+	}
+	var journals, lines, events, balances, cash, clearing int
+	err := owner.QueryRow(ctx, `SELECT (SELECT count(*) FROM finance.ledger_journal),
+ (SELECT count(*) FROM finance.deposit_line WHERE status='pending' AND balance_after=0 AND pending_amount=5000),
+ (SELECT count(*) FROM finance.outbox WHERE jsonb_array_length(payload->'lines')=30 AND NOT payload::text LIKE '%name%'),
+ (SELECT sum(balance) FROM finance.savings_account),
+ (SELECT balance FROM finance.ledger_account WHERE kind='custody_cash'),
+ (SELECT balance FROM finance.ledger_account WHERE kind='deposit_clearing')`).Scan(&journals, &lines, &events, &balances, &cash, &clearing)
+	if err != nil || journals != 30 || lines != 30 || events != 1 || balances != 0 || cash != 150000 || clearing != cash {
+		t.Fatal(err, journals, lines, events, balances, cash, clearing)
+	}
+	other := tenancy.With(ctx, tenancy.Scope{Unit: value.NewID(), Write: true})
+	if _, err := store.Submit(other, d); !errors.As(err, new(domain.ClassMismatch)) {
+		t.Fatal(err)
+	}
+}
+
+func TestSuggestionAudit(t *testing.T) {
+	clock := &value.FixedClock{T: time.Date(2026, time.January, 5, 6, 0, 0, 0, time.UTC)}
+	ctx, repo, _, owner, ids := setupClock(t, 3, clock)
+	f := &directory{staff: value.NewID(), class: value.NewID()}
+	store := postgres.PendingStore{Repo: repo, Directory: f, Numbers: f}
+	form, err := store.Suggestions(ctx, domain.Selection{Class: f.class, Limit: 60})
+	if err != nil || len(form.Items) != 3 || form.Items[0].Basis != "none" {
+		t.Fatal(form, err)
+	}
+	for i, amount := range []value.Rupiah{99000, 5000, 7000, 5000, 10000} {
+		d := domain.Submission{CollectiveDeposit: deposit(fmt.Sprintf("week-%d", i), ids[:2])}
+		d.Lines[0].Amount = amount
+		d.Lines[1].Amount = 3000
+		if _, err := store.Submit(ctx, d); err != nil {
+			t.Fatal(err)
+		}
+		clock.T = clock.T.AddDate(0, 0, 7)
+	}
+	form, err = store.Suggestions(ctx, domain.Selection{Class: f.class, Limit: 60})
+	if err != nil || len(form.Items) != 3 {
+		t.Fatal(form, err)
+	}
+	if form.Items[0].Amount != 5000 || form.Items[0].Basis != "student_weekday_median" || form.Items[1].Amount != 3000 || form.Items[2].Basis != "class_median" || form.Items[2].Amount != 3000 {
+		t.Fatal(form)
+	}
+	d := domain.Submission{CollectiveDeposit: deposit("audit", ids[:2])}
+	d.Lines[1].Amount = 4000
+	out, err := store.Submit(ctx, d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var matches int
+	err = owner.QueryRow(ctx, `SELECT count(*) FROM finance.deposit_line l JOIN finance.deposit d ON d.id=l.deposit_id
+ WHERE d.id=$1 AND d.recorded_by=$2 AND l.actor_role='homeroom_teacher' AND d.channel='collective'
+ AND ((suggestion=5000 AND equals_suggestion) OR (suggestion=3000 AND NOT equals_suggestion))`, out.ID, f.staff).Scan(&matches)
+	if err != nil || matches != 2 {
+		t.Fatal(matches, err)
+	}
+}
+
+// BenchmarkCollective60 measures the database portion of AC-028 locally.
+// Staging still needs the complete HTTP journey and its own seeded volume.
+func BenchmarkCollective60(b *testing.B) {
+	ctx, repo, _, _, ids := setup(b, 60)
+	f := &directory{staff: value.NewID(), class: value.NewID()}
+	store := postgres.PendingStore{Repo: repo, Directory: f, Numbers: f}
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if _, err := store.Submit(ctx, domain.Submission{CollectiveDeposit: deposit(fmt.Sprintf("k-%d", i), ids)}); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
