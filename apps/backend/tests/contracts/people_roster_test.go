@@ -1,6 +1,7 @@
 package contracts
 
 import (
+	"context"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster"
 )
@@ -37,7 +39,11 @@ const (
 func schoolRouter(t *testing.T, grant func(huma.Context, string) bool) http.Handler {
 	t.Helper()
 	var routes app.RoutesIn
-	a := fx.New(fx.NopLogger, people.Module, roster.Module, fx.Populate(&routes))
+	a := fx.New(fx.NopLogger,
+		fx.Supply(config.Config{DatabaseURL: "postgres://unused:unused@127.0.0.1:1/unused", DBMaxConns: 1}),
+		fx.Provide(func() context.Context { return t.Context() }, func() value.Clock { return value.SystemClock{} }),
+		people.Module, roster.Module, fx.Populate(&routes))
+	t.Cleanup(func() { _ = a.Stop(context.Background()) })
 	if err := a.Err(); err != nil {
 		t.Fatal(err)
 	}
