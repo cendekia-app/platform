@@ -13,6 +13,7 @@ import { useMemo, useState } from "react";
 
 import { printTable } from "~/components/data-transfer/export-menu";
 import { Block, Page, PageHeader, updatedAt } from "~/components/page/page";
+import { compareRupiah } from "~/lib/rupiah";
 
 import type { ClassPageProps } from "../model/class-savings-repository";
 
@@ -25,9 +26,11 @@ export function ClassStudentsPage({ data, canExport }: ClassPageProps) {
     const matches = data.students.filter((s) =>
       s.name.toLowerCase().includes(q.trim().toLowerCase()),
     );
-    if (sort === "balance") return matches.toSorted((a, b) => b.balance - a.balance);
+    if (sort === "balance") return matches.toSorted((a, b) => compareRupiah(b.balance, a.balance));
     if (sort === "quiet")
-      return matches.toSorted((a, b) => a.amount - b.amount || a.balance - b.balance);
+      return matches.toSorted(
+        (a, b) => compareRupiah(a.amount, b.amount) || compareRupiah(a.balance, b.balance),
+      );
     return matches;
   }, [q, sort, data.students]);
 

@@ -46,7 +46,7 @@ describe("class savings", () => {
     expect(within(listCard).getByText(m.cs_pending())).toBeInTheDocument();
     expect(screen.getByText(m.cs_resolved({ amount: formatRupiah(5000) }))).toBeInTheDocument();
     expect(historyTable(data).rows[0]?.at(-1)).toBe(
-      data.students.reduce((sum, s) => sum + s.amount, 0),
+      Number(data.students.reduce((sum, s) => sum + BigInt(s.amount), 0n)),
     );
     expect(screen.getByRole("button", { name: m.cs_download_recap() })).toBeInTheDocument();
   });
@@ -78,7 +78,7 @@ describe("class savings", () => {
         const total =
           period === "week"
             ? snapshot.history[0].amount
-            : snapshot.history.reduce((sum, h) => sum + h.amount, 0);
+            : Number(snapshot.history.reduce((sum, h) => sum + BigInt(h.amount), 0n));
         expect(recapTable(snapshot, period, true).rows.at(-1)?.at(-1)).toBe(total);
         expect(recapTable(snapshot, period, false).rows[0]?.[3]).toBe(total);
       }

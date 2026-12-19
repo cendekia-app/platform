@@ -17,7 +17,13 @@ import { Money } from "~/components/dashboard/money";
 import { ExportMenu } from "~/components/data-transfer/export-menu";
 import { Block, Page, PageHeader } from "~/components/page/page";
 
-import { dayLabel, historyTable, monthLabel, statusLabel } from "../model/class-reports";
+import {
+  dayLabel,
+  historyTotals,
+  historyTable,
+  monthLabel,
+  statusLabel,
+} from "../model/class-reports";
 import type { ClassPageProps } from "../model/class-savings-repository";
 import { EnvelopeTrail } from "./envelope-trail";
 
@@ -119,12 +125,11 @@ export function ClassHistoryPage({ data, canExport }: ClassPageProps) {
 }
 
 function HistoryFigures({ history }: { history: ClassPageProps["data"]["history"] }) {
-  const total = history.reduce((sum, h) => sum + h.amount, 0);
+  const { total, average, difference, differenceCount } = historyTotals(history);
   const savers = history.reduce((sum, h) => sum + h.savers, 0);
-  const differences = history.filter((h) => h.difference > 0);
-  const diffFoot = differences.length
+  const diffFoot = differenceCount
     ? m.cs_resolved({
-        amount: formatRupiah(differences.reduce((sum, h) => sum + h.difference, 0)),
+        amount: formatRupiah(difference),
       })
     : null;
 
@@ -145,7 +150,7 @@ function HistoryFigures({ history }: { history: ClassPageProps["data"]["history"
           {
             icon: calendarIcon,
             label: m.cs_average(),
-            value: <Money value={Math.round(total / history.length)} size="lg" compact />,
+            value: <Money value={average} size="lg" compact />,
             foot: (
               <span className="text-xs text-muted-foreground">
                 {m.cs_daily_savers({ count: Math.round(savers / history.length) })}
@@ -157,7 +162,7 @@ function HistoryFigures({ history }: { history: ClassPageProps["data"]["history"
             label: m.cs_difference(),
             value: (
               <span className="text-2xl font-semibold tabular">
-                {differences.length}{" "}
+                {differenceCount}{" "}
                 <span className="text-base font-medium text-muted-foreground">{m.cs_times()}</span>
               </span>
             ),

@@ -1,4 +1,5 @@
 import type { ClassSavings, Handover } from "~/features/class-savings";
+import { asRupiah, rupiahNumber, sumRupiah } from "~/lib/rupiah";
 
 import { accountsOf, balanceOf } from "./savings";
 import type { DemoData } from "./seed";
@@ -22,17 +23,20 @@ export function classSavingsOf(data: DemoData, unitId: string): ClassSavings | n
   const students = accounts
     .filter((a) => a.classGroup === group)
     .map((a, i) => {
-      const base = usual[i % usual.length]! * 1000;
-      const amount = amounts[i % amounts.length]! * 1000;
+      const base = BigInt(usual[i % usual.length]!) * 1000n;
+      const amount = rupiahNumber(BigInt(amounts[i % amounts.length]!) * 1000n);
+      const week = BigInt(i % 3) * 5000n;
       return {
         monthDeposits: amount,
-        usage: { week: (i % 3) * 5000, month: (i % 3) * 5000 + (i % 5) * 10000 },
+        usage: { week: rupiahNumber(week), month: rupiahNumber(week + BigInt(i % 5) * 10000n) },
         nis: a.nis,
         name: a.studentName,
         balance: balanceOf(data, a.id),
         amount,
-        usual: base,
-        weeks: [3, 4, 5, 6].map((n) => (base / 10) * (6 + (((i + 2) * n) % 7))),
+        usual: rupiahNumber(base),
+        weeks: [3, 4, 5, 6].map((n) =>
+          rupiahNumber((base / 10n) * BigInt(6 + (((i + 2) * n) % 7))),
+        ),
       };
     });
   const posted = (
@@ -45,9 +49,13 @@ export function classSavingsOf(data: DemoData, unitId: string): ClassSavings | n
   ): Handover => {
     const savers = Math.min(count, students.length);
     // Allocate each synthetic handover in whole thousands, including its remainder.
-    const share = Math.floor(amount / 1000 / savers) * 1000;
+    const total = asRupiah(amount);
+    const share = (total / 1000n / BigInt(savers)) * 1000n;
+    const remainder = total - share * BigInt(savers);
     students.slice(0, savers).forEach((student, i) => {
-      student.monthDeposits += share + (i === 0 ? amount - share * savers : 0);
+      student.monthDeposits = rupiahNumber(
+        asRupiah(student.monthDeposits) + share + (i === 0 ? remainder : 0n),
+      );
     });
     return { id, date, at, amount, savers, difference, posted: true };
   };
@@ -60,7 +68,7 @@ export function classSavingsOf(data: DemoData, unitId: string): ClassSavings | n
         id: "ST-0187",
         date: "2026-11-09",
         at: "07.40",
-        amount: students.reduce((sum, s) => sum + s.amount, 0),
+        amount: sumRupiah(students.map((s) => s.amount)),
         savers: students.filter((s) => s.amount > 0).length,
         difference: 0,
         posted: false,

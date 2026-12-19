@@ -1,6 +1,7 @@
 import { m } from "@cendekia/i18n/messages";
 import { getLocale } from "@cendekia/i18n/runtime";
 
+import { asRupiah, rupiahNumber, sumRupiah } from "~/lib/rupiah";
 import type { ExportTable } from "~/lib/spreadsheet";
 
 import type { ClassSavings, Handover } from "./class-savings-repository";
@@ -25,6 +26,18 @@ export function dayLabel(date: string, short = false) {
   return weekday + " " + day;
 }
 export const statusLabel = (h: Handover) => (h.posted ? m.cs_posted() : m.cs_pending());
+export function historyTotals(history: readonly Pick<Handover, "amount" | "difference">[]) {
+  const total = sumRupiah(history.map((h) => h.amount));
+  const differences = history.filter((h) => h.difference > 0);
+  const days = BigInt(history.length);
+  return {
+    total,
+    average: days === 0n ? 0 : rupiahNumber((asRupiah(total) + days / 2n) / days),
+    difference: sumRupiah(differences.map((h) => h.difference)),
+    differenceCount: differences.length,
+  };
+}
+
 export function historyTable(data: ClassSavings): ExportTable {
   return {
     header: [
@@ -56,7 +69,7 @@ export function recapTable(data: ClassSavings, period: Period, individual: boole
   const scope = [data.unitName, data.group, period === "week" ? date : monthLabel(date)];
   const header = [m.cs_unit(), m.cs_group(), m.cs_period()];
   const deposits = data.students.map((s) => (period === "week" ? s.amount : s.monthDeposits));
-  const total = deposits.reduce((a, b) => a + b, 0);
+  const total = sumRupiah(deposits);
   if (!individual) {
     const savers = deposits.filter((n) => n > 0).length;
     return {
@@ -71,8 +84,8 @@ export function recapTable(data: ClassSavings, period: Period, individual: boole
       [
         ...scope,
         m.cs_sum(),
-        data.students.reduce((a, s) => a + s.balance, 0),
-        data.students.reduce((a, s) => a + s.usage[period], 0),
+        sumRupiah(data.students.map((s) => s.balance)),
+        sumRupiah(data.students.map((s) => s.usage[period])),
         total,
       ],
     ],
