@@ -1,16 +1,13 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import { selectSchool } from "./workspace-helpers";
+
 async function openDeposit(page: Page, width: number, theme: string) {
   await page.setViewportSize({ width, height: 900 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript((value) => localStorage.setItem("cendekia-theme", value), theme);
   await page.goto("/");
-  await page
-    .getByRole("button", { name: /Semua lembaga/ })
-    .filter({ visible: true })
-    .first()
-    .click();
-  await page.getByRole("menuitemradio", { name: "SD Bina Bangsa" }).click();
+  await selectSchool(page);
   if (width < 1024) await page.getByRole("button", { name: "Buka menu" }).click();
   await page
     .getByRole("button", { name: "Tabungan", exact: true })

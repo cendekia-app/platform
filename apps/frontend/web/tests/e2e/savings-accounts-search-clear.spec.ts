@@ -1,16 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { openSchoolHome, setTextLayout } from "./workspace-helpers";
+
 async function openAccountSearch(page: Page) {
-  await page.goto("/");
-  await page
-    .getByRole("button", { name: /Semua lembaga/ })
-    .filter({ visible: true })
-    .first()
-    .click();
-  await page.getByRole("menuitemradio", { name: "SD Bina Bangsa" }).click();
-  await expect(page).toHaveURL(/unit=/);
-  const unit = new URL(page.url()).searchParams.get("unit");
-  if (!unit) throw new Error("Expected the selected synthetic unit");
+  const unit = await openSchoolHome(page);
   await page.goto(`/finance/savings?unit=${encodeURIComponent(unit)}`);
   await expect(page.getByRole("table", { name: "Rekening" })).toBeVisible();
   const search = page.getByRole("textbox", { name: "Cari nama atau NIS", exact: true });
@@ -27,10 +20,7 @@ for (const [key, width, rtl] of [
   }) => {
     await page.setViewportSize({ width, height: 900 });
     const { search, clear } = await openAccountSearch(page);
-    await page.locator("html").evaluate((root, isRtl) => {
-      root.style.fontSize = "200%";
-      if (isRtl) root.setAttribute("dir", "rtl");
-    }, rtl);
+    await setTextLayout(page, 200, rtl);
 
     await search.focus();
     await page.keyboard.type("a");
@@ -71,10 +61,7 @@ for (const [width, rtl] of [
   test(`AC-005: narrow account search shows its full label at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     const { search, clear } = await openAccountSearch(page);
-    await page.locator("html").evaluate((root, isRtl) => {
-      root.style.fontSize = "200%";
-      if (isRtl) root.setAttribute("dir", "rtl");
-    }, rtl);
+    await setTextLayout(page, 200, rtl);
     await page.evaluate(() => document.fonts.ready);
     await expect(search).toHaveAccessibleName("Cari nama atau NIS");
 

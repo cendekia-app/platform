@@ -1,26 +1,14 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import { openSchoolHome, setTextLayout } from "./workspace-helpers";
+
 async function openAccounts(page: Page, width: number, text: number, rtl = false) {
   await page.setViewportSize({ width, height: 900 });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
-  await page
-    .getByRole("button", { name: /Semua lembaga/ })
-    .filter({ visible: true })
-    .first()
-    .click();
-  await page.getByRole("menuitemradio", { name: "SD Bina Bangsa" }).click();
-  await expect(page).toHaveURL(/unit=/);
-  const unit = new URL(page.url()).searchParams.get("unit")!;
+  const unit = await openSchoolHome(page);
   await page.goto(`/finance/savings?unit=${encodeURIComponent(unit)}`);
   await expect(page.getByRole("table", { name: "Rekening", exact: true })).toBeVisible();
-  await page.locator("html").evaluate(
-    (root, settings) => {
-      root.style.fontSize = `${settings.text}%`;
-      if (settings.rtl) root.setAttribute("dir", "rtl");
-    },
-    { text, rtl },
-  );
+  await setTextLayout(page, text, rtl);
   const button = page.getByRole("button", { name: "Ekspor", exact: true });
   return { button, menu: page.getByRole("menu") };
 }
@@ -32,6 +20,8 @@ async function applyClassFilter(page: Page) {
   await dialog.getByRole("combobox", { name: "Rombel" }).click();
   await page.getByRole("option", { name: "6C" }).click();
   await dialog.getByRole("button", { name: "Terapkan" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(filter).toBeFocused();
   await expect(filter).toHaveAttribute("aria-pressed", "true");
   return filter;
 }
