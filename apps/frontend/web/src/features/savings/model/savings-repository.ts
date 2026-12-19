@@ -17,10 +17,14 @@ export type SavingsAccountOption = {
  */
 export interface SavingsRepository {
   /**
-   * A unit's savings accounts (`unitId` null: the active unit), for picking one instead of typing its ID. Resolves to
-   * null when the source cannot list accounts yet, which is not the same as a unit without accounts.
+   * A unit's savings accounts (`unitId` null: the active unit), for picking one instead of typing its ID, limited to
+   * one class group when `classGroupId` is given. Resolves to null when the source cannot list accounts yet, which
+   * is not the same as a unit without accounts.
    */
-  listAccounts(unitId: string | null): Promise<SavingsAccountOption[] | null>;
+  listAccounts(
+    unitId: string | null,
+    classGroupId?: string | null,
+  ): Promise<SavingsAccountOption[] | null>;
   /**
    * Records every line or none in `unitId` (null: the active unit); a retry with the same key never records the
    * deposit twice.
