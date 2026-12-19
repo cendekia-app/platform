@@ -39,6 +39,18 @@ func (r *SavingsRepository) publish(ctx context.Context, tx pgx.Tx, name string,
 	return event.Publish(ctx, tx, "finance", e)
 }
 
+const currentAccountUnit = "a.unit_id = (SELECT tenancy.current_unit())"
+
+// db.ScopeTx sets only readable_units for a read-only unit. The kernel
+// supplies exactly that one ID when Scope.Unit is set.
+func accountReadUnit(ctx context.Context) string {
+	scope, _ := tenancy.From(ctx)
+	if scope.Unit != (value.ID{}) && !scope.Write {
+		return "a.unit_id = (SELECT (tenancy.readable_units())[1])"
+	}
+	return currentAccountUnit
+}
+
 const linkedAccount = `SELECT a.id,a.student_id,a.ledger_account_id,a.status,a.version,a.opened_on,a.closed_on,a.frozen_reason,l.balance
  FROM savings_account a JOIN ledger_account l ON (l.unit_id,l.id)=(a.unit_id,a.ledger_account_id)
  WHERE `
@@ -58,7 +70,7 @@ func scanAccount(row pgx.Row, a *domain.Account) error {
 func (r *SavingsRepository) AccountOf(ctx context.Context, student value.ID) (domain.Account, error) {
 	var a domain.Account
 	err := db.InTenantBatch(ctx, r.pool, func(b *pgx.Batch) {
-		b.Queue(linkedAccount+"a.student_id=$1", student).QueryRow(func(row pgx.Row) error { return scanAccount(row, &a) })
+		b.Queue(linkedAccount+accountReadUnit(ctx)+" AND a.student_id=$1", student).QueryRow(func(row pgx.Row) error { return scanAccount(row, &a) })
 	})
 	return a, err
 }
@@ -66,7 +78,7 @@ func (r *SavingsRepository) AccountOf(ctx context.Context, student value.ID) (do
 // LockAccount keeps status stable until the deposit transaction commits.
 func LockAccount(ctx context.Context, tx pgx.Tx, id value.ID) (domain.Account, error) {
 	var a domain.Account
-	err := scanAccount(tx.QueryRow(ctx, linkedAccount+"a.id=$1 FOR UPDATE OF a", id), &a)
+	err := scanAccount(tx.QueryRow(ctx, linkedAccount+currentAccountUnit+" AND a.id=$1 FOR UPDATE OF a", id), &a)
 	return a, err
 }
 
@@ -97,7 +109,7 @@ func (r *SavingsRepository) open(ctx context.Context, tx pgx.Tx, student value.I
 		if key == "" {
 			return domain.Account{}, domain.ErrAccountExists
 		}
-		err = scanAccount(tx.QueryRow(ctx, linkedAccount+"a.open_key=$1", key), &a)
+		err = scanAccount(tx.QueryRow(ctx, linkedAccount+currentAccountUnit+" AND a.open_key=$1", key), &a)
 		if errors.Is(err, domain.ErrAccountNotFound) {
 			return domain.Account{}, domain.ErrAccountExists
 		}
@@ -141,14 +153,14 @@ type PendingCheck func(context.Context, pgx.Tx, value.ID) (bool, error)
 // exists there are no pending lines. Query errors must still prevent closure.
 func hasPendingLines(ctx context.Context, tx pgx.Tx, account value.ID) (bool, error) {
 	var present bool
-	if err := tx.QueryRow(ctx, `SELECT to_regclass('deposit_line') IS NOT NULL`).Scan(&present); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT to_regclass('finance.deposit_line') IS NOT NULL`).Scan(&present); err != nil {
 		return false, fmt.Errorf("locate deposit lines: %w", err)
 	}
 	if !present {
 		return false, nil
 	}
 	var pending bool
-	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT FROM deposit_line WHERE account_id=$1 AND status='pending')`, account).Scan(&pending)
+	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT FROM finance.deposit_line WHERE account_id=$1 AND status='pending')`, account).Scan(&pending)
 	if err != nil {
 		return false, fmt.Errorf("check pending deposits: %w", err)
 	}

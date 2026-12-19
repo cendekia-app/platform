@@ -32,11 +32,23 @@ type Numbering interface {
 	NextNumber(context.Context, pgx.Tx, string, value.Date) (string, error)
 }
 
+// CardLocker reads the named card under a share lock until posting commits.
+type CardLocker interface {
+	LockCard(context.Context, pgx.Tx, value.ID) (domain.Card, error)
+}
+
+// Rollout defaults the teller feature to off.
+type Rollout interface {
+	Enabled(context.Context, string, value.ID, bool) (bool, error)
+}
+
 // PendingStore requires both ports before enabling money movement.
 type PendingStore struct {
 	Repo      *SavingsRepository
 	Directory Directory
 	Numbers   Numbering
+	Cards     CardLocker
+	Flags     Rollout
 }
 
 type session struct {
@@ -47,9 +59,30 @@ type session struct {
 	class  value.ID
 }
 
+func (s PendingStore) tellerEnabled(ctx context.Context) error {
+	scope, ok := tenancy.From(ctx)
+	if !ok || s.Flags == nil {
+		return domain.ErrUnavailable
+	}
+	enabled, err := s.Flags.Enabled(ctx, "finance.teller_deposit", scope.Unit, false)
+	if err != nil {
+		return err
+	}
+	if !enabled {
+		return domain.ErrChannelDisabled
+	}
+	return nil
+}
+
 func (s PendingStore) scoped(ctx context.Context, q domain.Selection, write bool, run func(session) error) error {
 	if s.Directory == nil || (write && s.Numbers == nil) {
 		return domain.ErrUnavailable
+	}
+	teller := q.Account != (value.ID{})
+	if teller {
+		if err := s.tellerEnabled(ctx); err != nil {
+			return err
+		}
 	}
 	err := pgx.BeginFunc(ctx, s.Repo.pool, func(tx pgx.Tx) error {
 		if err := db.InTenantBatch(ctx, tx, func(b *pgx.Batch) { b.Queue("SET LOCAL lock_timeout = '5s'") }); err != nil {
@@ -64,7 +97,12 @@ func (s PendingStore) scoped(ctx context.Context, q domain.Selection, write bool
 		if err != nil {
 			return err
 		}
-		class, err := access.Class(q.Class)
+		var class value.ID
+		if teller {
+			class, err = access.TellerClass()
+		} else {
+			class, err = access.Class(q.Class)
+		}
 		if err != nil {
 			return err
 		}
@@ -84,11 +122,32 @@ func (s PendingStore) scoped(ctx context.Context, q domain.Selection, write bool
 // together with the journals. No partially completed batch is visible.
 func (s PendingStore) Submit(ctx context.Context, d domain.Submission) (domain.RecordedDeposit, error) {
 	var out domain.RecordedDeposit
-	err := s.scoped(ctx, domain.Selection{Class: d.Class}, true, func(x session) error {
-		out = domain.RecordedDeposit{ID: value.NewID(), Class: x.class, Staff: x.access.Staff, On: x.on, Channel: "collective", Note: d.Note}
+	q := domain.Selection{Class: d.Class}
+	channel := "collective"
+	if d.Teller {
+		if len(d.Lines) != 1 || d.Lines[0].AccountID == (value.ID{}) {
+			return out, domain.ErrNotRegistered
+		}
+		q.Account = d.Lines[0].AccountID
+		channel = "teller"
+	}
+	err := s.scoped(ctx, q, true, func(x session) error {
+		out = domain.RecordedDeposit{ID: value.NewID(), Class: x.class, Staff: x.access.Staff, On: x.on, Channel: channel, Note: d.Note}
 		found, err := x.claim(ctx, d, &out)
 		if err != nil || found {
 			return err
+		}
+		if d.Teller && d.Card != nil {
+			if s.Cards == nil {
+				return domain.ErrUnavailable
+			}
+			card, err := s.Cards.LockCard(ctx, x.tx, *d.Card)
+			if err != nil {
+				return err
+			}
+			if err := card.Check(*d.Card, q.Account); err != nil {
+				return err
+			}
 		}
 		return s.post(ctx, x, d, &out)
 	})
@@ -174,7 +233,11 @@ func (s PendingStore) post(ctx context.Context, x session, d domain.Submission, 
 	if err != nil {
 		return err
 	}
-	members, _, err := s.Directory.Members(ctx, x.tx, x.on, domain.Selection{Class: x.class}, true)
+	q := domain.Selection{Class: x.class}
+	if d.Teller {
+		q.Account = d.Lines[0].AccountID
+	}
+	members, _, err := s.Directory.Members(ctx, x.tx, x.on, q, true)
 	if err != nil {
 		return err
 	}
@@ -185,7 +248,7 @@ func (s PendingStore) post(ctx context.Context, x session, d domain.Submission, 
 	if err := application.ValidateLines(d, x.class, accounts); err != nil {
 		return err
 	}
-	suggestions, err := x.history(ctx, members)
+	suggestions, err := x.history(ctx, members, d.Teller)
 	if err != nil {
 		return err
 	}

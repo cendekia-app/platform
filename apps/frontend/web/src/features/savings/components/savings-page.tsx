@@ -7,10 +7,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@cendekia/ui/components/card";
+import { useMemo } from "react";
 
 import { Block, Page, PageHeader, updatedAt } from "~/components/page/page";
 import { FeatureBoundary } from "~/components/states/feature-boundary";
-import { useActiveUnit } from "~/hooks";
+import { useActiveUnit, useClassScope } from "~/hooks";
 
 import { usePendingDeposits } from "../hooks/use-pending-deposits";
 import { useSavingsAccounts } from "../hooks/use-savings-accounts";
@@ -22,6 +23,14 @@ export function SavingsPage({ canDeposit }: { canDeposit: boolean }) {
   const [unit] = useActiveUnit();
   const pending = usePendingDeposits();
   const accounts = useSavingsAccounts();
+  const scope = useClassScope();
+  // TODO: the savings accounts endpoint takes no class filter yet; narrow here until it accepts a classGroupId.
+  const narrowedBy = scope.chosen ? scope.className : null;
+  const rows = accounts.data;
+  const inScope = useMemo(
+    () => (rows && narrowedBy ? rows.filter((a) => a.classGroup === narrowedBy) : rows),
+    [rows, narrowedBy],
+  );
   return (
     <FeatureBoundary>
       <Page>
@@ -51,7 +60,7 @@ export function SavingsPage({ canDeposit }: { canDeposit: boolean }) {
           {/* Search and Rombel belong to this directory; reusable column/density preferences keep their storage key. */}
           <AccountsCard
             key={unit ?? ""}
-            accounts={accounts.data ?? []}
+            accounts={inScope ?? []}
             unavailable={accounts.data === null}
             loading={accounts.isPending}
             error={accounts.isError}

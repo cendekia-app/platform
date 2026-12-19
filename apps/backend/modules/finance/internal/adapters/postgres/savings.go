@@ -100,7 +100,7 @@ func (r *SavingsRepository) RecordDeposit(ctx context.Context, d domain.Collecti
 			p.EntryIds, p.AccountIds, p.Amounts, p.Key, p.Note, p.BatchID,
 			p.EventID, p.EventName, p.OccurredAt, p.Payload,
 		).QueryRow(func(r pgx.Row) error {
-			return r.Scan(&row.Ok, &row.BatchID, &row.Replayed, &row.BodyMatches, &row.Updated, &row.Written, &row.Events)
+			return r.Scan(&row.Ok, &row.BatchID, &row.Replayed, &row.BodyMatches, &row.Written, &row.Events)
 		})
 	})
 	switch {
@@ -112,7 +112,7 @@ func (r *SavingsRepository) RecordDeposit(ctx context.Context, d domain.Collecti
 		return row.BatchID, true, nil
 	case !row.Ok:
 		return value.ID{}, false, domain.ErrAccountNotFound
-	case row.Written != int64(len(d.Lines)) || row.Updated != int64(len(d.Lines)) || row.Events != 1:
+	case row.Written != int64(len(d.Lines)) || row.Events != 1:
 		// A concurrent request claimed the same key between our snapshot and our insert.
 		return value.ID{}, false, fmt.Errorf("record deposit: key %q claimed concurrently, retry", d.Key)
 	}

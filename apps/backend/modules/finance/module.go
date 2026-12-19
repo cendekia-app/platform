@@ -18,6 +18,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/kernel/event"
+	"github.com/cendekia-app/platform/apps/backend/kernel/flag"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/http"
@@ -126,6 +127,7 @@ type accountInputs struct {
 	Access  access.Service        `optional:"true"`
 	People  people.Service        `optional:"true"`
 	Roster  roster.Service        `optional:"true"`
+	Flags   *flag.Store           `optional:"true"`
 	Pending postgres.PendingCheck `optional:"true"`
 	Config  config.Config
 }
@@ -133,7 +135,11 @@ type accountInputs struct {
 func newHTTP(in accountInputs) *http.Savings {
 	in.Repo.Pending = in.Pending
 	h := http.NewSavings(in.Savings).WithAccounts(&application.Accounts{Store: in.Repo, Clock: in.Clock, Roles: in.Access, People: in.People, Roster: in.Roster})
-	h.Deposits = application.Deposits{Store: postgres.PendingStore{Repo: in.Repo}}
+	store := postgres.PendingStore{Repo: in.Repo}
+	if in.Flags != nil {
+		store.Flags = in.Flags
+	}
+	h.Deposits = application.Deposits{Store: store}
 	h.LocalDemo = in.Config.IsLocal() && in.Config.ClerkSecretKey == ""
 	return h
 }
