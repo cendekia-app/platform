@@ -166,7 +166,7 @@ func TestSchoolYearLifecycle(t *testing.T) {
 	}
 	replay, err := uc.Create(ctx, y2026(t, "k1"))
 	if err != nil || replay.ID != created.ID || replay.Status != domain.Planned || replay.Version != 1 ||
-		replay.Semesters[1].Version != 1 || replay.Semesters[1].Period.Start.Value() != created.Semesters[1].Period.Start.Value() {
+		replay.Semesters[1].Version != 1 || replay.Semesters[1].Period.Start != created.Semesters[1].Period.Start {
 		t.Errorf("replay after changes must return the first response: %+v, %v", replay, err)
 	}
 }

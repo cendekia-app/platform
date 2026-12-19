@@ -66,7 +66,7 @@ func (c CreateStudent) request(nik *SealedNIK) ([]byte, error) {
 // student has since changed.
 func (u *Students) Create(ctx context.Context, c CreateStudent) (domain.Student, error) {
 	now := u.clock.Now()
-	today := domain.DayOf(now)
+	today := value.DayOf(now)
 	s, first, err := domain.NewStudent(c.Input, today)
 	if err != nil {
 		return domain.Student{}, err
@@ -111,7 +111,7 @@ func (u *Students) Create(ctx context.Context, c CreateStudent) (domain.Student,
 func (u *Students) insert(ctx context.Context, w StudentWriter, acknowledged bool,
 	s domain.Student, nik *SealedNIK, first domain.StatusEntry, now time.Time,
 ) (domain.Student, error) {
-	today := domain.DayOf(now)
+	today := value.DayOf(now)
 	if !acknowledged {
 		candidates, err := w.DuplicateCandidates(ctx, s.NameKey, s.BirthDate)
 		if err != nil {
@@ -176,7 +176,7 @@ func (u *Students) List(ctx context.Context, q, after string, limit int32) ([]do
 // Edit saves an active student's changed fields at the caller's version and
 // audits old and new values (FR-028, FR-058).
 func (u *Students) Edit(ctx context.Context, id value.ID, p domain.StudentPatch, version int32) (domain.Student, error) {
-	today := domain.DayOf(u.clock.Now())
+	today := value.DayOf(u.clock.Now())
 	var out domain.Student
 	err := u.store.Write(ctx, func(w StudentWriter) error {
 		s, err := w.Get(ctx, id)

@@ -180,7 +180,7 @@ func (w *writer) NIKDigest(ctx context.Context, id value.ID) ([]byte, error) {
 
 func (w *writer) DuplicateCandidates(ctx context.Context, nameKey string, birthDate domain.Day) ([]value.ID, error) {
 	ids, err := w.q.DuplicateCandidates(ctx, DuplicateCandidatesParams{
-		UnitID: w.unit, NameKey: nameKey, BirthDate: date(birthDate),
+		UnitID: w.unit, NameKey: nameKey, BirthDate: db.RequiredDate(birthDate),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("find possible duplicates: %w", err)
@@ -203,10 +203,10 @@ func (w *writer) Insert(ctx context.Context, s domain.Student, nik *application.
 	}
 	p := InsertStudentParams{
 		ID: s.ID, FoundationID: foundation, FullName: s.FullName, NameKey: s.NameKey,
-		Gender: string(s.Gender), BirthDate: date(s.BirthDate), BirthPlace: text(s.BirthPlace),
+		Gender: string(s.Gender), BirthDate: db.RequiredDate(s.BirthDate), BirthPlace: text(s.BirthPlace),
 		Nis: text(s.NIS), Nisn: text(s.NISN), Address: text(s.Address),
 		AdmissionKind: string(s.Admission.Kind), OriginSchoolName: text(s.Admission.OriginSchoolName),
-		OriginNpsn: text(s.Admission.OriginNPSN), Status: string(s.Status), StatusSince: date(s.StatusSince),
+		OriginNpsn: text(s.Admission.OriginNPSN), Status: string(s.Status), StatusSince: db.RequiredDate(s.StatusSince),
 		Version: s.Version,
 	}
 	if nik != nil {
@@ -222,10 +222,10 @@ func (w *writer) Insert(ctx context.Context, s domain.Student, nik *application.
 
 func (w *writer) Update(ctx context.Context, s domain.Student, previous int32, nik application.NIKChange) error {
 	n, err := w.q.UpdateStudent(ctx, UpdateStudentParams{
-		FullName: s.FullName, NameKey: s.NameKey, Gender: string(s.Gender), BirthDate: date(s.BirthDate),
+		FullName: s.FullName, NameKey: s.NameKey, Gender: string(s.Gender), BirthDate: db.RequiredDate(s.BirthDate),
 		BirthPlace: text(s.BirthPlace), Nis: text(s.NIS), Nisn: text(s.NISN), Address: text(s.Address),
 		OriginSchoolName: text(s.Admission.OriginSchoolName), OriginNpsn: text(s.Admission.OriginNPSN),
-		Status: string(s.Status), StatusSince: date(s.StatusSince), Version: s.Version,
+		Status: string(s.Status), StatusSince: db.RequiredDate(s.StatusSince), Version: s.Version,
 		UnitID: w.unit, ID: s.ID, Previous: previous,
 	})
 	if err != nil {
@@ -253,7 +253,7 @@ func (w *writer) AppendStatus(ctx context.Context, studentID value.ID, e domain.
 	id := value.NewID()
 	err := w.q.InsertStatusEntry(ctx, InsertStatusEntryParams{
 		ID: id, StudentID: studentID, Event: string(e.Event), FromStatus: text(string(e.From)),
-		ToStatus: string(e.To), EffectiveOn: date(e.EffectiveOn), WithdrawalReason: text(string(e.WithdrawalReason)),
+		ToStatus: string(e.To), EffectiveOn: db.RequiredDate(e.EffectiveOn), WithdrawalReason: text(string(e.WithdrawalReason)),
 		RecordedBy: w.subject,
 	})
 	if err != nil {
@@ -339,10 +339,10 @@ type created struct {
 func snapshot(s domain.Student) created {
 	return created{
 		ID: s.ID, FullName: s.FullName, NameKey: s.NameKey, Gender: string(s.Gender),
-		BirthDate: s.BirthDate.Value(), BirthPlace: s.BirthPlace, NIS: s.NIS, NISN: s.NISN,
+		BirthDate: studentDate(s.BirthDate), BirthPlace: s.BirthPlace, NIS: s.NIS, NISN: s.NISN,
 		MaskedNIK: domain.MaskNIK(s.NIK), Address: s.Address, AdmissionKind: string(s.Admission.Kind),
 		OriginSchoolName: s.Admission.OriginSchoolName, OriginNPSN: s.Admission.OriginNPSN,
-		Status: string(s.Status), StatusSince: s.StatusSince.Value(), Version: s.Version,
+		Status: string(s.Status), StatusSince: studentDate(s.StatusSince), Version: s.Version,
 	}
 }
 
@@ -382,13 +382,13 @@ func getStudent(ctx context.Context, q *Queries, unit, id value.ID) (domain.Stud
 func studentRow(r SearchStudentsRow) domain.Student {
 	s := domain.Student{
 		ID: r.ID, FullName: r.FullName, NameKey: r.NameKey, Gender: domain.Gender(r.Gender),
-		BirthDate: day(r.BirthDate), BirthPlace: r.BirthPlace.String, NIS: r.Nis.String, NISN: r.Nisn.String,
+		BirthDate: db.ReadDate(r.BirthDate), BirthPlace: r.BirthPlace.String, NIS: r.Nis.String, NISN: r.Nisn.String,
 		Address: r.Address.String,
 		Admission: domain.Admission{
 			Kind:             domain.AdmissionKind(r.AdmissionKind),
 			OriginSchoolName: r.OriginSchoolName.String, OriginNPSN: r.OriginNpsn.String,
 		},
-		Status: domain.StudentStatus(r.Status), StatusSince: day(r.StatusSince), Version: r.Version,
+		Status: domain.StudentStatus(r.Status), StatusSince: db.ReadDate(r.StatusSince), Version: r.Version,
 	}
 	if r.NikLastFour.Valid {
 		s.NIK = strings.Repeat("*", 12) + r.NikLastFour.String
@@ -446,9 +446,13 @@ func subject(ctx context.Context) string {
 
 func text(s string) pgtype.Text { return pgtype.Text{String: s, Valid: s != ""} }
 
-func date(d domain.Day) pgtype.Date { return pgtype.Date{Time: d.Time(), Valid: true} }
-
-func day(d pgtype.Date) domain.Day { return domain.DayFromTime(d.Time) }
+// Student snapshots treat the zero time (0001-01-01) as a missing date.
+func studentDate(d value.Date) value.Date {
+	if d.MidnightUTC().IsZero() {
+		return value.Date{}
+	}
+	return d
+}
 
 // mapError turns the constraints that back the domain rules into their errors,
 // for a writer that slips past the use case's check.

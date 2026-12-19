@@ -13,6 +13,23 @@ import (
 
 var jakartaLoc = loadJakarta()
 
+// School records use a fixed UTC+7 offset, including for historical dates.
+var schoolZone = time.FixedZone("WIB", 7*60*60)
+
+// DayOf returns the school calendar date of an instant.
+func DayOf(t time.Time) Date { return clampDate(t.In(schoolZone)) }
+
+// DateFromUTC reads the date part of a UTC timestamp.
+func DateFromUTC(t time.Time) Date { return clampDate(t.UTC()) }
+
+// MidnightUTC returns the date at midnight UTC, or zero for a missing date.
+func (d Date) MidnightUTC() time.Time {
+	if d.IsZero() {
+		return time.Time{}
+	}
+	return time.Date(d.year, d.month, d.day, 0, 0, 0, 0, time.UTC)
+}
+
 func loadJakarta() *time.Location {
 	loc, err := time.LoadLocation("Asia/Jakarta")
 	if err != nil {
@@ -188,7 +205,7 @@ func (d Date) DateValue() (pgtype.Date, error) {
 		return pgtype.Date{}, nil
 	}
 	return pgtype.Date{
-		Time:  time.Date(d.year, d.month, d.day, 0, 0, 0, 0, time.UTC),
+		Time:  d.MidnightUTC(),
 		Valid: true,
 	}, nil
 }

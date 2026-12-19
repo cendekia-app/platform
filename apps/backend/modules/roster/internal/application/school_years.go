@@ -184,7 +184,7 @@ func (s *SchoolYears) ChangeSemesterDates(ctx context.Context, id value.ID, vers
 // CurrentSemester returns the active year's semester that contains on, or
 // today in Asia/Jakarta when on is nil (FR-004).
 func (s *SchoolYears) CurrentSemester(ctx context.Context, on *domain.Day) (domain.SchoolYear, domain.Semester, error) {
-	day := domain.DayOf(s.clock.Now())
+	day := value.DayOf(s.clock.Now())
 	if on != nil {
 		day = *on
 	}

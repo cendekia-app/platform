@@ -215,7 +215,7 @@ func birthDate(raw value.Date, today Day, f *fields) Day {
 		f.add(ferr)
 	case d.After(today):
 		f.add(&FieldError{Location: "body.birthDate", Message: "Tanggal lahir tidak boleh setelah hari ini"})
-	case d.Before(today.AddYears(-maxStudentAgeYears)):
+	case d.MidnightUTC().Before(today.MidnightUTC().AddDate(-maxStudentAgeYears, 0, 0)):
 		f.add(&FieldError{Location: "body.birthDate", Message: "Tanggal lahir tidak boleh lebih dari 30 tahun yang lalu"})
 	default:
 		return d

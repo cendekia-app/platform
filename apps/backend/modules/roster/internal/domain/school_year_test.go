@@ -230,7 +230,7 @@ func TestCurrentSemester(t *testing.T) {
 func TestDayOfUsesJakarta(t *testing.T) {
 	t.Parallel()
 	// 18:30 UTC on 31 December is already 1 January in Jakarta.
-	got := domain.DayOf(time.Date(2026, 12, 31, 18, 30, 0, 0, time.UTC))
+	got := value.DayOf(time.Date(2026, 12, 31, 18, 30, 0, 0, time.UTC))
 	if got.String() != "2027-01-01" {
 		t.Errorf("DayOf = %s, want 2027-01-01", got)
 	}
