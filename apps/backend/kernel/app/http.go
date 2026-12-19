@@ -160,6 +160,7 @@ func moduleGroup(api huma.API, module string, unit bool, mw *serving) *huma.Grou
 	var grp *huma.Group
 	if mw != nil {
 		grp = huma.NewGroup(api, "/api/v1/"+module)
+		grp.UseMiddleware(checkSession(api))
 	} else {
 		grp = huma.NewGroup(api)
 	}
@@ -290,7 +291,7 @@ func permit(az authz.Authorizer, cat authz.Catalogue, log *slog.Logger, localDev
 		return func(ctx huma.Context, next func(huma.Context)) {
 			permission, _ := ctx.Operation().Metadata["permission"].(string)
 			subject, ok := tenancy.SubjectFrom(ctx.Context())
-			if !ok && !hasFlag(ctx.Operation(), Public) {
+			if !ok && !hasFlag(ctx.Operation(), Public) && !allowsUnlinked(ctx) {
 				_ = huma.WriteErr(api, ctx, http.StatusUnauthorized, "Silakan masuk terlebih dahulu")
 				return
 			}

@@ -1,17 +1,19 @@
 // Package http is auth's HTTP adapter: middleware that verifies Clerk session
-// tokens, and the auth operations of spec 0003. Until the use cases land,
-// every operation is a contract stub that answers 501.
+// tokens, and the auth operations of spec 0003.
 package http
 
 import (
+	"context"
 	"log/slog"
 	nethttp "net/http"
 
 	"github.com/clerk/clerk-sdk-go/v2"
 	clerkhttp "github.com/clerk/clerk-sdk-go/v2/http"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/server"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
+	"github.com/cendekia-app/platform/apps/backend/modules/auth/internal/application"
 )
 
 // Middleware verifies the session JWT against Clerk's JWKS. Verification is
@@ -20,7 +22,7 @@ import (
 // A request without an Authorization header passes on with no subject: the
 // kernel answers it 401 unless its operation is public (app.Public). A token
 // that is present but fails verification is refused here.
-func Middleware(secretKey string, log *slog.Logger) func(nethttp.Handler) nethttp.Handler {
+func Middleware(secretKey string, log *slog.Logger, sessions *application.Sessions) func(nethttp.Handler) nethttp.Handler {
 	if secretKey == "" {
 		log.Warn("CLERK_SECRET_KEY is empty: authentication is disabled")
 		return func(next nethttp.Handler) nethttp.Handler {
@@ -34,11 +36,11 @@ func Middleware(secretKey string, log *slog.Logger) func(nethttp.Handler) nethtt
 	return func(next nethttp.Handler) nethttp.Handler {
 		checked := verify(nethttp.HandlerFunc(func(w nethttp.ResponseWriter, r *nethttp.Request) {
 			claims, ok := clerk.SessionClaimsFromContext(r.Context())
-			if !ok {
+			if !ok || claims.Subject == "" {
 				server.WriteProblem(w, server.Problem{Status: nethttp.StatusUnauthorized, Title: "Silakan masuk terlebih dahulu"})
 				return
 			}
-			next.ServeHTTP(w, r.WithContext(tenancy.WithSubject(r.Context(), claims.Subject)))
+			serveVerified(w, r, next, sessions, claims)
 		}))
 		return nethttp.HandlerFunc(func(w nethttp.ResponseWriter, r *nethttp.Request) {
 			if r.Header.Get("Authorization") == "" {
@@ -48,4 +50,36 @@ func Middleware(secretKey string, log *slog.Logger) func(nethttp.Handler) nethtt
 			checked.ServeHTTP(w, r)
 		})
 	}
+}
+
+type callerKey struct{}
+
+func serveVerified(w nethttp.ResponseWriter, r *nethttp.Request, next nethttp.Handler, sessions *application.Sessions, claims *clerk.SessionClaims) {
+	verified := claims.FactorVerificationAge[1] >= 0
+	ctx := r.Context()
+	s, err := sessions.Lookup(ctx, claims.Subject, r.Method != nethttp.MethodGet && r.Method != nethttp.MethodHead)
+	if err != nil {
+		server.WriteProblem(w, server.Problem{Status: nethttp.StatusServiceUnavailable, Title: "Layanan sedang sibuk, coba lagi sebentar"})
+		return
+	}
+	me := MyAccount{Linked: s.Account != nil, MFA: MFAState{Required: s.Required, Verified: verified}}
+	if a := s.Account; a != nil {
+		if a.Status != "active" {
+			server.WriteProblem(w, server.Problem{Type: "https://cendekia.app/problems/account-deactivated", Status: nethttp.StatusForbidden, Title: "Akun Anda dinonaktifkan"})
+			return
+		}
+		ctx = tenancy.WithSubject(ctx, a.ID.String())
+		me.Account = &Account{ID: a.ID, Kind: a.Kind, Status: a.Status, StaffID: a.StaffID, FoundationID: a.FoundationID, CreatedAt: a.CreatedAt, Version: a.Version}
+	}
+	ctx = app.WithRestrictions(ctx, app.RestrictedSession{Unlinked: !me.Linked, MissingMFA: s.Required && !verified})
+	next.ServeHTTP(w, r.WithContext(context.WithValue(ctx, callerKey{}, me)))
+}
+
+func getMyAccount(ctx context.Context, _ *struct{}) (*result[MyAccount], error) {
+	me, ok := ctx.Value(callerKey{}).(MyAccount)
+	if !ok {
+		// Contract-only routers supply a subject without a verified session.
+		return nil, &app.ProblemDetails{Type: "https://cendekia.app/problems/not-implemented", Title: "Fitur ini belum tersedia", Status: nethttp.StatusNotImplemented}
+	}
+	return &result[MyAccount]{Body: me}, nil
 }
