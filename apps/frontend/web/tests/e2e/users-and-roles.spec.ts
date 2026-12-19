@@ -1,0 +1,22 @@
+import { expect, test } from "@playwright/test";
+
+test("the users page lists roles highest first and refuses to revoke the last operator", async ({
+  page,
+}) => {
+  await page.goto("/access/users");
+  await expect(page.getByRole("heading", { name: "Pengguna dan peran", level: 1 })).toBeVisible();
+  await expect(page.getByText("Peran, dari yang tertinggi")).toBeVisible();
+
+  const own = page.getByRole("row", { name: /Hana Prameswari/ });
+  await expect(own.getByText("Anda")).toBeVisible();
+  await expect(own.getByRole("button")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Cabut akses Dewi Lestari" }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Cabut akses", exact: true })
+    .click();
+  await expect(page.getByRole("alert")).toContainText(
+    "Unit harus punya setidaknya satu operator aktif",
+  );
+});
