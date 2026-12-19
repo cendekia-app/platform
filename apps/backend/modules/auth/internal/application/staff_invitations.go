@@ -32,6 +32,7 @@ type StaffInvitations struct {
 	Store       InvitationStore
 	Permissions InvitePermissions
 	Identity    IdentityProvider
+	Units       UnitNames
 	Clock       value.Clock
 	WebOrigin   string
 }
@@ -88,6 +89,26 @@ func (s StaffInvitations) Inspect(ctx context.Context, token string) (domain.Inv
 		i.Status = "expired"
 	}
 	return i, nil
+}
+
+// Preview is what the holder of an invitation link may see: the unit name and
+// the invitation's public fields, never the staff record or the full email.
+type Preview struct {
+	Invitation domain.Invitation
+	UnitName   string
+}
+
+// Preview inspects the invitation and names its unit.
+func (s StaffInvitations) Preview(ctx context.Context, token string) (Preview, error) {
+	inv, err := s.Inspect(ctx, token)
+	if err != nil {
+		return Preview{}, err
+	}
+	name, err := s.Units.UnitName(ctx, inv.UnitID)
+	if err != nil {
+		return Preview{}, fmt.Errorf("name invitation unit: %w", err)
+	}
+	return Preview{Invitation: inv, UnitName: name}, nil
 }
 
 // Accept uses the verified session identity only. The store resolves its
