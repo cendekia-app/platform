@@ -40,9 +40,11 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform},
 		fx.Private,
 		postgres.NewMembershipRepository,
 		func(repo *postgres.MembershipRepository) application.MembershipRepository { return repo },
-		func(repo application.MembershipRepository, cfg config.Config) *application.Memberships {
-			return application.NewMemberships(repo, cfg.Env == config.Local)
-		},
+		fx.Annotate(func(repo application.MembershipRepository, cfg config.Config, d tenancy.Directory) *application.Memberships {
+			m := application.NewMemberships(repo, cfg.Env == config.Local)
+			m.Directory = d
+			return m
+		}, fx.ParamTags("", "", `optional:"true"`)),
 	),
 	fx.Provide(
 		func(m *application.Memberships) MFARequirements { return m },
