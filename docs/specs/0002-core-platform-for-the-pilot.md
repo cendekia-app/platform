@@ -1,6 +1,6 @@
 # 0002. Pilot platform: delivery, operations and service levels
 
-Status: Draft
+Status: Approved by Fariz, 2026-12-19
 Owner: Fariz
 Lane: 3
 Release: v0.1.0
