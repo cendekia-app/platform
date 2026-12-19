@@ -1,3 +1,4 @@
+import { m } from "@cendekia/i18n/messages";
 import { CheckIcon } from "@heroicons/react/16/solid";
 import type { ReactNode } from "react";
 
@@ -16,7 +17,7 @@ export function Wizard({
   onStep,
   canNext = true,
   busy = false,
-  finishLabel = "Simpan",
+  finishLabel = m.wizard_save(),
   onFinish,
   children,
   className,
@@ -85,10 +86,10 @@ export function Wizard({
           disabled={current === 0}
           onClick={() => onStep(current - 1)}
         >
-          Kembali
+          {m.wizard_back()}
         </Button>
         <span className="text-xs text-muted-foreground tabular">
-          Langkah {current + 1} dari {steps.length}
+          {m.wizard_step({ step: current + 1, total: steps.length })}
         </span>
         {last ? (
           <Button
@@ -107,7 +108,7 @@ export function Wizard({
             disabled={!canNext}
             onClick={() => onStep(current + 1)}
           >
-            Lanjut
+            {m.wizard_next()}
           </Button>
         )}
       </div>

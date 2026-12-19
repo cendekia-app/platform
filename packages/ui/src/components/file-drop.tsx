@@ -1,3 +1,4 @@
+import { m } from "@cendekia/i18n/messages";
 import { ArrowUpTrayIcon, DocumentIcon, XMarkIcon } from "@heroicons/react/20/solid";
 import { useRef, useState } from "react";
 
@@ -8,7 +9,7 @@ export function FileDrop({
   files,
   onFiles,
   accept = "image/*,application/pdf",
-  hint = "PDF atau foto, maks. 5 MB",
+  hint = m.file_drop_hint(),
   disabled = false,
   className,
 }: {
@@ -48,7 +49,7 @@ export function FileDrop({
         )}
       >
         <ArrowUpTrayIcon className="size-5 text-faint-foreground" aria-hidden />
-        <span className="font-medium">Pilih atau seret berkas</span>
+        <span className="font-medium">{m.file_drop_select()}</span>
         <span className="text-xs text-muted-foreground">{hint}</span>
       </button>
       <input
@@ -75,7 +76,7 @@ export function FileDrop({
               </span>
               <button
                 type="button"
-                aria-label={`Hapus ${f.name}`}
+                aria-label={m.file_drop_remove({ name: f.name })}
                 disabled={disabled}
                 onClick={() => onFiles(files.filter((_, k) => k !== i))}
                 className="grid size-6 place-items-center rounded-sm text-muted-foreground hover:bg-muted disabled:opacity-50 [&_svg]:size-3.5"

@@ -12,15 +12,22 @@ import { useShell } from "./use-shell";
  * False until the scope's context loads, so a write action never flashes for a reader.
  */
 export function useCanAct(route: string, permission: string): boolean {
+  return usePageAccess(route, permission).canAct;
+}
+
+export function usePageAccess(route: string, permission: string) {
   const { context } = useShell();
   const [requested] = useQueryState("lens", parseAsString);
   const found = findFeature(route);
-  if (!context || !found) return false;
+  if (!context || !found) return { lens: undefined, canAct: false };
   const { section, feature } = found;
   const lens = pageLens(requested, lensesFor(feature, context.access), context.access);
-  if (!lens) return false;
-  return canAct(permission, lens, {
-    access: context.access,
-    state: moduleState(context.entitlements, section),
-  });
+  if (!lens) return { lens: undefined, canAct: false };
+  return {
+    lens,
+    canAct: canAct(permission, lens, {
+      access: context.access,
+      state: moduleState(context.entitlements, section),
+    }),
+  };
 }

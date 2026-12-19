@@ -1,5 +1,12 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
+  "wizard_back": "Kembali",
+  "wizard_next": "Lanjut",
+  "wizard_save": "Simpan",
+  "wizard_step": "Langkah {step} dari {total}",
+  "file_drop_select": "Pilih atau seret berkas",
+  "file_drop_hint": "PDF atau foto, maks. 5 MB",
+  "file_drop_remove": "Hapus {name}",
   "account_personal": "Data diri",
   "account_photo": "Ganti foto",
   "account_changed": "Foto diganti",

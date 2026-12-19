@@ -244,7 +244,7 @@ test("AC-020: resizing to desktop uses the page heading when the drawer close ha
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/tasks");
   const main = page.getByRole("main");
-  const heading = main.getByRole("heading", { level: 1 });
+  const heading = main.getByRole("heading", { level: 1, name: "Tugas", exact: true });
   await expect(heading).toBeVisible();
   await main.evaluate((scroller) => {
     const spacer = document.createElement("div");
