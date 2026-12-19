@@ -1,6 +1,8 @@
 import type { ClassSavingsRepository } from "~/features/class-savings";
 import { dashboardsApi, type DashboardRepository } from "~/features/dashboards";
+import type { DeductionRepository } from "~/features/deductions";
 import type { AccountRepository } from "~/features/my-account";
+import type { PurposeRepository } from "~/features/purposes";
 import { savingsApi, type SavingsRepository } from "~/features/savings";
 import { shellApi, type ShellRepository } from "~/features/shell";
 
@@ -8,6 +10,10 @@ import { shellApi, type ShellRepository } from "~/features/shell";
 export type Repositories = {
   account?: AccountRepository;
   classSavings: ClassSavingsRepository | null;
+  savingsDesk?: (unitId: string | null) => {
+    deductions: DeductionRepository;
+    purposes: PurposeRepository;
+  };
   shell: ShellRepository;
   savings: SavingsRepository;
   dashboards: DashboardRepository;
