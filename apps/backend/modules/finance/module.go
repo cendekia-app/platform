@@ -28,6 +28,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster"
+	"github.com/cendekia-app/platform/apps/backend/modules/setting"
 )
 
 // Name is the module's name: its schema, URL segment and fx module name.
@@ -38,7 +39,7 @@ var migrations embed.FS
 
 // Module is the finance module. It needs access for the tenant scope of its
 // routes.
-var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access", "roster", "people", "audit"}},
+var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access", "roster", "people", "audit", "setting"}},
 	fx.Provide(
 		fx.Private,
 		fx.Annotate(postgres.NewSavingsRepository, fx.As(new(application.SavingsRepository)), fx.As(fx.Self())),
@@ -129,6 +130,7 @@ type accountInputs struct {
 	People  people.Service        `optional:"true"`
 	Roster  roster.Service        `optional:"true"`
 	Audit   audit.Service         `optional:"true"`
+	Setting setting.Service       `optional:"true"`
 	Flags   *flag.Store           `optional:"true"`
 	Pending postgres.PendingCheck `optional:"true"`
 	Config  config.Config
@@ -141,6 +143,12 @@ func newHTTP(in accountInputs) *http.Savings {
 	store := postgres.PendingStore{Repo: in.Repo}
 	if in.Flags != nil {
 		store.Flags = in.Flags
+	}
+	// Deposits stay fail-closed (501) until every cross-module provider is present.
+	if in.Access != nil && in.People != nil && in.Roster != nil && in.Setting != nil {
+		store.Directory = postgres.ClassDirectory{Access: in.Access, Roster: in.Roster, People: in.People}
+		store.Numbers = in.Setting
+		store.Cards = in.Repo
 	}
 	h.Deposits = application.Deposits{Store: store}
 	h.LocalDemo = in.Config.IsLocal() && in.Config.ClerkSecretKey == ""

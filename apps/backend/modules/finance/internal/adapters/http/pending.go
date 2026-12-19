@@ -10,6 +10,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 )
 
@@ -84,6 +85,8 @@ func depositProblem(err error) error {
 		return p
 	case errors.Is(err, domain.ErrUnavailable):
 		return problem(501, "not-implemented", "Fitur ini belum tersedia")
+	case errors.Is(err, access.ErrNotFound):
+		return problem(404, "not-found", "Kelas tidak ditemukan")
 	case errors.Is(err, domain.ErrForbidden):
 		return problem(403, "forbidden", "Anda tidak punya akses")
 	case errors.Is(err, domain.ErrClosed), errors.Is(err, ledger.ErrAccountClosed):
