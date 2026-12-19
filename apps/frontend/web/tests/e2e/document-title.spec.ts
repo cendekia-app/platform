@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { openSavings } from "./workspace-helpers";
+
 test("the tab uses a short page title as workspace navigation changes", async ({
   page,
   isMobile,
@@ -9,17 +11,7 @@ test("the tab uses a short page title as workspace navigation changes", async ({
   await expect(page).toHaveTitle("Ringkasan | Cendekia");
   const documentStartedAt = await page.evaluate(() => performance.timeOrigin);
 
-  await page
-    .getByRole("button", { name: /Semua lembaga/ })
-    .filter({ visible: true })
-    .first()
-    .click();
-  await page.getByRole("menuitemradio", { name: "SD Bina Bangsa" }).click();
-  await expect(page).toHaveURL(/unit=/);
-  if (isMobile) await page.getByRole("button", { name: "Buka menu" }).click();
-  await page.getByRole("button", { name: "Tabungan" }).filter({ visible: true }).first().click();
-
-  await expect(page).toHaveURL(/\/finance\/savings/);
+  await openSavings(page, isMobile);
   await expect(page).toHaveTitle("Tabungan | Cendekia");
   expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStartedAt);
   // This is a same-document SPA back step, not a second page load.

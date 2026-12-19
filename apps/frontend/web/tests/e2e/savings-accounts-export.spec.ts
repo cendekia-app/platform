@@ -2,22 +2,14 @@ import { readFile } from "node:fs/promises";
 
 import { expect, test } from "@playwright/test";
 
+import { openSavings } from "./workspace-helpers";
+
 test("exports only the matching accounts from the unit after clearing an empty search", async ({
   page,
   isMobile,
 }) => {
   await page.goto("/");
-  await page
-    .getByRole("button", { name: /Semua lembaga/ })
-    .filter({ visible: true })
-    .first()
-    .click();
-  await page.getByRole("menuitemradio", { name: "SD Bina Bangsa" }).click();
-  await expect(page).toHaveURL(/unit=/);
-
-  if (isMobile) await page.getByRole("button", { name: "Buka menu" }).click();
-  await page.getByRole("button", { name: "Tabungan" }).filter({ visible: true }).first().click();
-  await expect(page).toHaveURL(/\/finance\/savings/);
+  await openSavings(page, isMobile);
 
   const table = page.getByRole("table", { name: "Rekening" });
   const bodyRows = table.locator("tbody tr");

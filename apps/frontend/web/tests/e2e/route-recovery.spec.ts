@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { openSchoolHome } from "./workspace-helpers";
+
 const savingsAsset = /\/assets\/savings-[^/]+\.js$/;
 
 test("AC-021: retry a failed route asset and keep the selected unit", async ({
@@ -33,14 +35,7 @@ test("AC-021: retry a failed route asset and keep the selected unit", async ({
     return route.continue();
   });
 
-  await page.goto("/");
-  await page
-    .getByRole("button", { name: /Semua lembaga/ })
-    .filter({ visible: true })
-    .first()
-    .click();
-  await page.getByRole("menuitemradio", { name: "SD Bina Bangsa" }).click();
-  await expect(page).toHaveURL(/unit=/);
+  await openSchoolHome(page);
   await expect(page.getByRole("heading", { level: 1, name: /^Selamat / })).toBeVisible();
   const selectedUnit = new URL(page.url()).search;
   const destination = new URL("/finance/savings", page.url());

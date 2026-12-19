@@ -1,27 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { openSchoolHome, setTextLayout } from "./workspace-helpers";
+
 async function openAccounts(page: Page, width: number, enlarged: boolean, rtl = false) {
   await page.setViewportSize({ width, height: 850 });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
-  await page
-    .getByRole("button", { name: /Semua lembaga/ })
-    .filter({ visible: true })
-    .first()
-    .click();
-  await page.getByRole("menuitemradio", { name: "SD Bina Bangsa" }).click();
-  await expect(page).toHaveURL(/unit=/);
-  const unit = new URL(page.url()).searchParams.get("unit")!;
+  const unit = await openSchoolHome(page);
   await page.goto(`/finance/savings?unit=${encodeURIComponent(unit)}`);
   const table = page.getByRole("table", { name: "Rekening", exact: true });
   await expect(table).toBeVisible();
-  await page.locator("html").evaluate(
-    (root, setup) => {
-      root.style.fontSize = setup.enlarged ? "200%" : "100%";
-      if (setup.rtl) root.setAttribute("dir", "rtl");
-    },
-    { enlarged, rtl },
-  );
+  await setTextLayout(page, enlarged ? 200 : 100, rtl);
   const trigger = page.getByRole("button", { name: "Tampilan", exact: true });
   await trigger.focus();
   await page.keyboard.press("Enter");
