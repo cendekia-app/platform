@@ -49,30 +49,28 @@ export const liveSavingsAccountsApi: SavingsAccountsRepository = {
   },
   async listLive(unitId, classGroupId) {
     const headers = unitId ? { "X-Unit-ID": unitId } : undefined;
-    const rows: LookupAccount[] = [];
     // Class names are a display nicety: a caller the roster refuses still gets the accounts.
     const groups = await listClassGroups({ limit: PAGE }, { headers }).catch(() => null);
     const classNames = new Map(
       groups?.status === 200 ? groups.data.items.map((g) => [g.id, g.name]) : [],
     );
-    let cursor: string | undefined;
+    const readPage = async (cursor: string | undefined, page: number): Promise<LookupAccount[]> => {
+      const res = await listSavingsAccounts(
+        { limit: PAGE, ...(classGroupId && { classGroupId }), ...(cursor && { cursor }) },
+        { headers },
+      );
+      if (res.status !== 200) throw new Error(`Unexpected status: ${res.status}`);
+      const items = res.data.items.map((a) => toAccountRecord(a, classNames));
+      const next = res.data.nextCursor;
+      return next && page + 1 < MAX_PAGES ? [...items, ...(await readPage(next, page + 1))] : items;
+    };
     try {
-      for (let page = 0; page < MAX_PAGES; page++) {
-        const res = await listSavingsAccounts(
-          { limit: PAGE, ...(classGroupId && { classGroupId }), ...(cursor && { cursor }) },
-          { headers },
-        );
-        if (res.status !== 200) throw new Error(`Unexpected status: ${res.status}`);
-        rows.push(...res.data.items.map((a) => toAccountRecord(a, classNames)));
-        cursor = res.data.nextCursor;
-        if (!cursor) break;
-      }
+      return await readPage(undefined, 0);
     } catch (error) {
       // 501 not-implemented: no list on the server yet; the page says so instead of showing an empty unit.
       if (error instanceof ApiError && error.status === 501) return null;
       throw error;
     }
-    return rows;
   },
   getHistory: () => [],
   setStatus: () => [],

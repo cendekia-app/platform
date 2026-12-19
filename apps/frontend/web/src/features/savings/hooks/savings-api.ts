@@ -52,17 +52,18 @@ async function listAllAccounts(unitId: string | null, classGroupId: string | nul
   const classNames = new Map(
     groups?.status === 200 ? groups.data.items.map((g) => [g.id, g.name]) : [],
   );
-  const options: SavingsAccountOption[] = [];
-  let cursor: string | undefined;
-  for (let page = 0; page < MAX_PAGES; page++) {
+  const readPage = async (
+    cursor: string | undefined,
+    page: number,
+  ): Promise<SavingsAccountOption[]> => {
     const res = await listSavingsAccounts(
       { limit: PAGE, ...(classGroupId && { classGroupId }), ...(cursor && { cursor }) },
       { headers },
     );
     if (res.status !== 200) throw new Error(`Unexpected status: ${res.status}`);
-    options.push(...res.data.items.map((a) => toOption(a, classNames)));
-    cursor = res.data.nextCursor;
-    if (!cursor) break;
-  }
-  return options;
+    const items = res.data.items.map((a) => toOption(a, classNames));
+    const next = res.data.nextCursor;
+    return next && page + 1 < MAX_PAGES ? [...items, ...(await readPage(next, page + 1))] : items;
+  };
+  return readPage(undefined, 0);
 }
