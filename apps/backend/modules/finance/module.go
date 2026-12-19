@@ -96,3 +96,10 @@ func (s *service) RecordCollectiveDeposit(ctx context.Context, in CollectiveDepo
 	}
 	return DepositReceipt{BatchID: rc.BatchID, Total: rc.Total, Count: rc.Count}, nil
 }
+
+func (*service) RegionalClearance(context.Context, value.ID, value.Date) (value.ID, error) {
+	return value.ID{}, errNotImplemented
+}
+func (*service) SavingsCleared(context.Context, value.ID) (bool, error) {
+	return false, errNotImplemented
+}

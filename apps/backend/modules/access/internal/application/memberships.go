@@ -4,6 +4,7 @@ package application
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -57,5 +58,26 @@ func (m *Memberships) Resolve(ctx context.Context, subject string, unit value.ID
 	if !a.Member {
 		return tenancy.Scope{}, tenancy.ErrForbidden
 	}
-	return tenancy.Scope{Subject: subject, Unit: unit, Write: !a.ReadOnly}, nil
+	write := false
+	for _, role := range a.Roles {
+		if !role.ReadOnly() {
+			write = true
+			break
+		}
+	}
+	return tenancy.Scope{Subject: subject, Unit: unit, Write: write && !a.ReadOnly}, nil
+}
+
+// RequiresMFA checks roles across all active memberships before unit selection.
+func (m *Memberships) RequiresMFA(ctx context.Context, account value.ID) (bool, error) {
+	roles, err := m.repo.Roles(ctx, account.String())
+	if err != nil {
+		return false, fmt.Errorf("check MFA roles: %w", err)
+	}
+	for _, role := range roles {
+		if role.RequiresMFA() {
+			return true, nil
+		}
+	}
+	return false, nil
 }

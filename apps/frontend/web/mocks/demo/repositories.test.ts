@@ -67,3 +67,15 @@ describe("demo repositories", () => {
     expect(changed).not.toHaveBeenCalled();
   });
 });
+
+it("retains a separate purpose catalog and deduction desk for each unit", () => {
+  const repositories = createDemoRepositories(createDemoStore(scenario.tenants[0]!));
+  const first = repositories.savingsDesk!("unit-a");
+  first.purposes.propose({ name: "Alat tulis", proposer: "Staff" });
+  const id = first.deductions.list()[0]!.id;
+  first.deductions.cancel(id, "Duplicate");
+  expect(repositories.savingsDesk!("unit-a").purposes.list()[0]?.name).toBe("Alat tulis");
+  expect(repositories.savingsDesk!("unit-a").deductions.list()[0]?.status).toBe("cancelled");
+  expect(repositories.savingsDesk!("unit-b").deductions.list()[0]?.status).toBe("pending");
+  expect(repositories.savingsDesk!("unit-b").purposes.list()[0]?.name).toBe("Buku paket semester");
+});
