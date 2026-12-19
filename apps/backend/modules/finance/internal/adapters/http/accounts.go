@@ -10,6 +10,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 )
 
@@ -87,7 +88,7 @@ type SavingsMovement struct {
 	JournalID      value.ID   `json:"journalId" format:"uuid" maxLength:"36" example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a79"`
 	PostedOn       value.Date `json:"postedOn" format:"date" maxLength:"10" example:"2027-01-11"`
 	RecordedAt     time.Time  `json:"recordedAt" format:"date-time" example:"2027-01-11T02:15:00Z"`
-	Kind           string     `json:"kind" enum:"deposit,deduction,withdrawal,payout,correction_reversal,correction_replacement,migration" example:"deposit"`
+	Kind           string     `json:"kind" enum:"deposit,deduction,withdrawal,payout,correction_reversal,correction_replacement,migration,other" example:"deposit"`
 	Channel        *string    `json:"channel,omitempty" enum:"collective,teller" nullable:"false" example:"collective"`
 	Amount         int64      `json:"amount" format:"int64" minimum:"-100000000" maximum:"100000000" doc:"Signed change to the student's balance; positive raises it." example:"10000"`
 	BalanceAfter   int64      `json:"balanceAfter" format:"int64" minimum:"0" maximum:"1000000000000" example:"260000"`
@@ -170,6 +171,20 @@ func (h *Savings) registerAccounts(api huma.API) {
 }
 
 func (h *Savings) getAccount(ctx context.Context, in *getAccountInput) (*getAccountOutput, error) {
+	if h.canRead() {
+		view, err := h.reads.Detail(ctx, in.AccountID, "finance.account.read")
+		if err != nil {
+			return nil, accountProblem(err)
+		}
+		if err := h.reads.RecordView(ctx, "getSavingsAccount", []application.AccountView{view}); err != nil {
+			return nil, accountProblem(err)
+		}
+		body := viewBody(view)
+		return &getAccountOutput{Body: &body}, nil
+	}
+	if !h.LocalDemo {
+		return nil, unavailable()
+	}
 	acc, err := h.savings.Account(ctx, in.AccountID)
 	if errors.Is(err, domain.ErrAccountNotFound) {
 		return nil, app.Problem(nethttp.StatusNotFound, domain.ErrAccountNotFound.Error(), nil)
@@ -188,7 +203,7 @@ func (h *Savings) registerAccountContracts(c app.Contracts) {
 		OperationID: "listSavingsAccounts", Method: nethttp.MethodGet, Path: "/savings/accounts",
 		Tags: []string{"savings"}, Summary: "Daftar rekening tabungan murid",
 		Description: "Lists student savings accounts in the unit ordered by student name then ID. A homeroom teacher reads only the accounts of their own class group (BR-006): without classGroupId the list holds that class, and another class group gives an empty list. Problems: invalid-cursor.",
-	}, h.scan)
+	}, h.listAccounts)
 	app.Handle[createSavingsAccountInput, result[SavingsAccount]](c, "unit", "finance.account.create", huma.Operation{
 		OperationID: "createSavingsAccount", Method: nethttp.MethodPost, Path: "/savings/accounts",
 		Tags: []string{"savings"}, Summary: "Buka rekening tabungan murid",
@@ -214,11 +229,11 @@ func (h *Savings) registerAccountContracts(c app.Contracts) {
 		Description: "Closes a zero-balance savings account and blocks any active card. Only a treasurer may close: any other holder of the permission gets 403 forbidden. Problems: invalid-status, account-not-empty.",
 		Errors:      ifMatchErrors(),
 	}, h.closeAccount)
-	app.Stub[listSavingsMovementsInput, result[SavingsMovementList]](c, "unit", "finance.account.read", huma.Operation{
+	app.Handle[listSavingsMovementsInput, result[SavingsMovementList]](c, "unit", "finance.account.read", huma.Operation{
 		OperationID: "listSavingsMovements", Method: nethttp.MethodGet, Path: "/savings/accounts/{accountId}/movements",
 		Tags: []string{"savings"}, Summary: "Daftar mutasi rekening tabungan",
 		Description: "Lists ledger movements for a savings account newest first. A homeroom teacher reads only accounts of students in their own class group (BR-006); any other account is not found. Problems: invalid-cursor.",
-	})
+	}, h.movements)
 	app.Stub[getSavingsPassbookInput, pdfOutput](c, "unit", "finance.passbook.read", huma.Operation{
 		OperationID: "getSavingsPassbook", Method: nethttp.MethodGet, Path: "/savings/accounts/{accountId}/passbook",
 		Tags: []string{"savings"}, Summary: "Cetak buku tabungan PDF",
