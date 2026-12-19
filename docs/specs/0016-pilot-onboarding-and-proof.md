@@ -1,6 +1,6 @@
 # 0016. Pilot onboarding and proof
 
-Status: Draft
+Status: Approved by Fariz, 2026-12-19
 Owner: Fariz
 Lane: 3
 Release: v0.2.0 (EP-19), v0.2.x (EP-20, EP-21, EP-22)

@@ -66,3 +66,19 @@ sql:
         overrides:
           - db_type: uuid
             go_type: github.com/google/uuid.UUID
+  - engine: postgresql
+    schema: modules/people/migrations
+    queries: modules/people/internal/adapters/postgres/queries.sql
+    gen:
+      go:
+        package: postgres
+        out: modules/people/internal/adapters/postgres
+        sql_package: pgx/v5
+        output_db_file_name: db_gen.go
+        output_models_file_name: models_gen.go
+        output_files_suffix: _gen
+        emit_interface: false
+        emit_empty_slices: true
+        overrides:
+          - db_type: uuid
+            go_type: github.com/google/uuid.UUID

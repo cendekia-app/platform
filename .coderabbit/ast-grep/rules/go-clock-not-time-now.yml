@@ -1,0 +1,15 @@
+id: go-clock-not-time-now
+language: go
+severity: warning
+message: Take the time from the injected value.Clock, not time.Now().
+note: AGENTS.md - time from an injected value.Clock, so tests and posting dates are deterministic (WIB).
+rule:
+  pattern: time.Now()
+files:
+  - "apps/backend/**/*.go"
+ignores:
+  - "**/*_test.go"
+  - "apps/backend/kernel/value/**"
+  - "apps/backend/tests/**"
+  - "apps/backend/kernel/server/**"
+  - "apps/backend/kernel/obs/**"

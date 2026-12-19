@@ -24,18 +24,47 @@ function documentTitleFor(
   return label ? `${titleCase(label)} | ${productTitle}` : productTitle;
 }
 
+function resolveAccess(
+  route: string,
+  context: Parameters<typeof routeAccess>[1] | undefined,
+  isPendingSwitch: boolean,
+) {
+  if (!isGatedRoute(route)) return "open";
+  if (isPendingSwitch || !context) return "pending";
+  return routeAccess(route, context);
+}
+
+function isPendingError(
+  switchRouteState: string | null | undefined,
+  context: unknown,
+  failed: boolean,
+): boolean {
+  return switchRouteState === "error" || (!switchRouteState && !context && failed);
+}
+
+function isHomeReady(
+  route: string,
+  context: unknown,
+  loading: boolean,
+  failed: boolean,
+  isPendingSwitch: boolean,
+): boolean {
+  return route !== "/" || (context !== undefined && !loading && !failed && !isPendingSwitch);
+}
+
 /**
  * Renders the page only when the unit and the person may open it, and the status screen otherwise (spec 0031
  * FR-006). A catalogue page or a Beranda topic dashboard waits for the navigation, so it never shows for a frame before a refusal.
  */
 export function RouteGate({ children }: { children: ReactNode }) {
-  const { context, failed, home, loading, retry } = useShell();
+  const { context, failed, home, loading, retry, switchRouteState } = useShell();
   const route = useCurrentRoute();
 
-  const access = !isGatedRoute(route) ? "open" : context ? routeAccess(route, context) : "pending";
+  const isPendingSwitch = switchRouteState === "loading" || switchRouteState === "error";
+  const access = resolveAccess(route, context, isPendingSwitch);
   const homeLabel = home[0]?.items.find((item) => item.route === "/")?.label;
   // Beranda can render its welcome before navigation. Its tab label still needs a resolved scope.
-  const homeReady = route !== "/" || (context !== undefined && !loading && !failed);
+  const homeReady = isHomeReady(route, context, loading, failed, isPendingSwitch);
   const title = documentTitleFor(route, access, homeLabel, homeReady);
   useEffect(() => {
     document.title = title;
@@ -45,7 +74,7 @@ export function RouteGate({ children }: { children: ReactNode }) {
   }, [title]);
 
   if (access === "pending") {
-    if (failed) return <ErrorState onRetry={retry} />;
+    if (isPendingError(switchRouteState, context, failed)) return <ErrorState onRetry={retry} />;
     return (
       <SkeletonGroup label={m.shell_nav_loading()} className="flex flex-col gap-4">
         <Skeleton className="h-7 w-48" />
@@ -53,8 +82,9 @@ export function RouteGate({ children }: { children: ReactNode }) {
       </SkeletonGroup>
     );
   }
-  if (access === "module-not-active") return <ForbiddenScreen reason="module-not-active" />;
-  if (access === "forbidden") return <ForbiddenScreen reason="forbidden" />;
+  if (access === "module-not-active" || access === "forbidden") {
+    return <ForbiddenScreen reason={access} />;
+  }
   if (access === "not-found") return <NotFoundScreen />;
   return children;
 }

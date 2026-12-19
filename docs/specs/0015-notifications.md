@@ -1,6 +1,6 @@
 # 0015. Notifications
 
-Status: Draft
+Status: Approved by Fariz, 2026-12-19
 Owner: Fariz
 Lane: 3
 Release: v0.2.0
@@ -154,15 +154,15 @@ hard bounce is flagged on the staff record.
 
 ### Operations (`notify`)
 
-| Operation                    | Method and path                             | Permission                                  | Idempotency | Success | Errors (codes)           | Covers                 |
-| ---------------------------- | ------------------------------------------- | ------------------------------------------- | ----------- | ------- | ------------------------ | ---------------------- |
-| `listNotifications`          | `GET /notifications`                        | `notify.notification.read` (own items)      | —           | 200     | —                        | FR-030, BR-003, UX-002 |
-| `countUnreadNotifications`   | `GET /notifications/unread-count`           | `notify.notification.read` (own items)      | —           | 200     | —                        | FR-033, UX-001         |
-| `readNotification`           | `POST /notifications/{notificationId}/read` | `notify.notification.update` (own items)    | —           | 200     | —                        | FR-031, FR-032         |
-| `readAllNotifications`       | `POST /notifications/read-all`              | `notify.notification.update` (own items)    | —           | 200     | —                        | FR-031                 |
-| `listEmailDeliveries`        | `GET /email-deliveries`                     | `notify.delivery.read`                      | —           | 200     | —                        | FR-014, FR-015, UX-003 |
-| `retryEmailDelivery`         | `POST /email-deliveries/{deliveryId}/retry` | `notify.delivery.retry`                     | key         | 201     | `delivery-not-retryable` | FR-020, FR-021         |
-| `receiveEmailProviderEvents` | `POST /provider-events`                     | none: provider signature checked by adapter | —           | 204     | `invalid-signature`      | FR-016, FR-017         |
+| Operation                    | Method and path                             | Permission                                           | Idempotency | Success | Errors (codes)           | Covers                 |
+| ---------------------------- | ------------------------------------------- | ---------------------------------------------------- | ----------- | ------- | ------------------------ | ---------------------- |
+| `listNotifications`          | `GET /notifications`                        | `notify.notification.read` (own items)               | —           | 200     | —                        | FR-030, BR-003, UX-002 |
+| `countUnreadNotifications`   | `GET /notifications/unread-count`           | `notify.notification.read` (own items)               | —           | 200     | —                        | FR-033, UX-001         |
+| `readNotification`           | `POST /notifications/{notificationId}/read` | `notify.notification.update` (own items)             | —           | 200     | —                        | FR-031, FR-032         |
+| `readAllNotifications`       | `POST /notifications/read-all`              | `notify.notification.update` (own items)             | —           | 200     | —                        | FR-031                 |
+| `listEmailDeliveries`        | `GET /email-deliveries`                     | `notify.delivery.read`                               | —           | 200     | —                        | FR-014, FR-015, UX-003 |
+| `retryEmailDelivery`         | `POST /email-deliveries/{deliveryId}/retry` | `notify.delivery.retry`                              | key         | 201     | `delivery-not-retryable` | FR-020, FR-021         |
+| `receiveEmailProviderEvents` | `POST /provider-events`                     | `notify.provider_event.receive` (provider signature) | —           | 204     | `invalid-signature`      | FR-016, FR-017         |
 
 - Roles (seeded by 0005): `notify.notification.read` and `.update` for every staff role; `notify.delivery.read` for
   operator and principal; `notify.delivery.retry` for operator. Tenant operations take `X-Unit-ID`.
@@ -344,18 +344,18 @@ components:
   schemas:
     EmailQueuedV1:
       type: object
-      required: [deliveryId, unitId]
+      required: [delivery_id, unit_id]
       properties:
-        deliveryId: { type: string, format: uuid }
-        unitId: { type: string, format: uuid }
+        delivery_id: { type: string, format: uuid }
+        unit_id: { type: string, format: uuid }
     EmailBouncedV1:
       type: object
-      required: [unitId, staffId, kind, occurredAt]
+      required: [unit_id, staff_id, kind, occurred_at]
       properties:
-        unitId: { type: string, format: uuid }
-        staffId: { type: string, format: uuid }
+        unit_id: { type: string, format: uuid }
+        staff_id: { type: string, format: uuid }
         kind: { type: string, enum: [hard_bounce, complaint] }
-        occurredAt: { type: string, format: date-time }
+        occurred_at: { type: string, format: date-time }
 ```
 
 ### Templates
