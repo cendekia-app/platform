@@ -333,5 +333,11 @@
   "tasks_cancel": "Cancel",
   "tasks_created": "Task created",
   "tasks_created_notified": "Assigned people were notified.",
-  "tasks_created_unassigned": "Not assigned yet."
+  "tasks_created_unassigned": "Not assigned yet.",
+  "appearance_card_title": "App appearance",
+  "appearance_theme": "Theme",
+  "appearance_light": "Light",
+  "appearance_dark": "Dark",
+  "appearance_device_only": "Applies only on this device",
+  "appearance_language": "Language"
 }
