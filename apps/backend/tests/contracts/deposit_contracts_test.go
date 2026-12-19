@@ -1,6 +1,7 @@
 package contracts
 
 import (
+	"encoding/json"
 	"net/http"
 	"testing"
 
@@ -55,4 +56,30 @@ func TestSavingsDepositContractsReturn501Problem(t *testing.T) {
 		{"recordRegionalCheck", "POST", "finance/console/units/" + testAccountID + "/savings-regional-checks", "console", "finance.regional_check.create", `{"checkedOn":"2027-01-11","reviewBy":"2027-06-01","region":"Kabupaten Uji","authority":"Catatan transaksi","scope":"school_held_voluntary_savings","outcome":"no_ban_found","sources":"Dokumen peraturan daerah"}`},
 		{"listRegionalChecks", "GET", "finance/console/units/" + testAccountID + "/savings-regional-checks", "console", "finance.regional_check.read", ``},
 	})
+}
+
+func TestDepositValidation(t *testing.T) {
+	t.Parallel()
+	h := financeRouter(t, allowFinance)
+	for _, query := range []string{"", "?accountId=" + testAccountID + "&classGroupId=" + testClassGroupID} {
+		w := callFinance(t, h, "treasurer", http.MethodGet, "finance/savings/deposit-suggestions"+query, testUnit)
+		var problem struct{ Type string }
+		if w.Code != http.StatusUnprocessableEntity || json.Unmarshal(w.Body.Bytes(), &problem) != nil || problem.Type != "https://cendekia.app/problems/class-group-required" {
+			t.Fatalf("invalid selectors got %d %s", w.Code, w.Body.String())
+		}
+	}
+	for _, action := range []string{"approve", "reject", "cancel"} {
+		body := ""
+		if action == "reject" {
+			body = `{"reason":"Catatan transaksi"}`
+		}
+		for version, want := range map[string]int{"": http.StatusPreconditionRequired, "bad": http.StatusUnprocessableEntity} {
+			headers := map[string]string{"Idempotency-Key": testIdempHeader, "If-Match": version}
+			w := callFinanceReq(t, h, "treasurer", http.MethodPost, "finance/savings/corrections/"+testAccountID+"/"+action, testUnit, headers, body)
+			if w.Code != want {
+				t.Errorf("%s with version %q got %d, want %d", action, version, w.Code, want)
+			}
+		}
+	}
+	assert501Problem(t, callFinanceReq(t, h, "treasurer", http.MethodGet, "finance/savings/receipts/"+testAccountID, testUnit, map[string]string{"Accept": "*/*"}, ""))
 }

@@ -36,7 +36,7 @@ type listDepositSuggestionsInput struct {
 
 func (in *listDepositSuggestionsInput) Resolve(huma.Context) []error {
 	if (in.ClassGroupID == "") == (in.AccountID == "") {
-		return []error{&huma.ErrorDetail{Location: "query.classGroupId", Message: "Pilih satu kelas atau satu rekening"}}
+		return []error{&app.ProblemDetails{Status: nethttp.StatusUnprocessableEntity, Type: "https://cendekia.app/problems/class-group-required", Title: "Pilih kelas terlebih dahulu"}}
 	}
 	return nil
 }
@@ -76,12 +76,12 @@ type listReceiptsInput struct {
 }
 
 type getReceiptInput struct {
-	Accept    string   `header:"Accept" enum:"application/json,application/pdf" default:"application/json" doc:"Requested representation."`
+	Accept    string   `header:"Accept" enum:"application/json,application/pdf,*/*" default:"application/json" doc:"Requested representation."`
 	ReceiptID value.ID `path:"receiptId" format:"uuid" maxLength:"36" doc:"Identifier of the receipt."`
 }
 
 type getDepositReceiptsInput struct {
-	Accept    string   `header:"Accept" enum:"application/pdf" default:"application/pdf" doc:"Requested representation."`
+	Accept    string   `header:"Accept" enum:"application/pdf,*/*" default:"application/pdf" doc:"Requested representation."`
 	DepositID value.ID `path:"depositId" format:"uuid" maxLength:"36" doc:"Identifier of the deposit."`
 }
 
