@@ -23,8 +23,9 @@ func (DepositLine) SchemaDescription() string { return "The amount one student d
 
 // CollectiveDepositRequest is a homeroom teacher's deposit for up to 60 students.
 type CollectiveDepositRequest struct {
-	Note  string        `json:"note,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" example:"Setoran Senin"`
-	Lines []DepositLine `json:"lines" minItems:"1" maxItems:"60"`
+	ClassGroupID *value.ID     `json:"classGroupId,omitempty" format:"uuid" maxLength:"36" doc:"Required only when the teacher is homeroom of more than one class group." nullable:"false"`
+	Note         string        `json:"note,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" example:"Setoran Senin"`
+	Lines        []DepositLine `json:"lines" minItems:"1" maxItems:"60"`
 }
 
 // SchemaDescription describes the type in the OpenAPI document.
@@ -34,6 +35,13 @@ func (CollectiveDepositRequest) SchemaDescription() string {
 
 // CollectiveDeposit is the recorded deposit batch.
 type CollectiveDeposit struct {
+	Channel      *string             `json:"channel,omitempty" enum:"collective,teller" nullable:"false"`
+	ClassGroupID *value.ID           `json:"classGroupId,omitempty" format:"uuid" maxLength:"36" nullable:"false"`
+	PostedOn     *value.Date         `json:"postedOn,omitempty" format:"date" maxLength:"10" nullable:"false"`
+	RecordedBy   *value.ID           `json:"recordedBy,omitempty" format:"uuid" maxLength:"36" doc:"StaffID." nullable:"false"`
+	Note         *string             `json:"note,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" nullable:"false"`
+	Lines        []DepositLineRecord `json:"lines,omitempty" minItems:"1" maxItems:"60" nullable:"false"`
+
 	ID    value.ID `json:"id" format:"uuid" maxLength:"36" example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a71"`
 	Total int64    `json:"total" minimum:"1" maximum:"6000000000" example:"10000"`
 	Count int32    `json:"count" minimum:"1" maximum:"60" example:"1"`

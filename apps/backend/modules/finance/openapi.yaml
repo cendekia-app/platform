@@ -21,6 +21,15 @@ components:
       additionalProperties: false
       description: "The recorded deposit batch: its ID, total and number of lines."
       properties:
+        channel:
+          enum:
+            - collective
+            - teller
+          type: string
+        classGroupId:
+          format: uuid
+          maxLength: 36
+          type: string
         count:
           examples:
             - 1
@@ -31,6 +40,25 @@ components:
         id:
           examples:
             - 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a71
+          format: uuid
+          maxLength: 36
+          type: string
+        lines:
+          items:
+            $ref: "#/components/schemas/DepositLineRecord"
+          maxItems: 60
+          minItems: 1
+          type: array
+        note:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        postedOn:
+          format: date
+          maxLength: 10
+          type: string
+        recordedBy:
+          description: StaffID.
           format: uuid
           maxLength: 36
           type: string
@@ -50,6 +78,11 @@ components:
       additionalProperties: false
       description: A homeroom teacher's deposit for up to 60 students, recorded all at once or not at all.
       properties:
+        classGroupId:
+          description: Required only when the teacher is homeroom of more than one class group.
+          format: uuid
+          maxLength: 36
+          type: string
         lines:
           items:
             $ref: "#/components/schemas/DepositLine"
@@ -65,6 +98,29 @@ components:
       required:
         - lines
       type: object
+    CreateDepositCorrectionRequest:
+      additionalProperties: false
+      description: Create deposit correction request.
+      properties:
+        correctedAmount:
+          description: Absent means the line is removed.
+          format: int64
+          maximum: 100000000
+          minimum: 1
+          type: integer
+        depositLineId:
+          format: uuid
+          maxLength: 36
+          type: string
+        reason:
+          maxLength: 500
+          minLength: 10
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - depositLineId
+        - reason
+      type: object
     CreateSavingsAccountRequest:
       additionalProperties: false
       description: Request body to open a savings account for a registered student.
@@ -77,6 +133,121 @@ components:
           type: string
       required:
         - studentId
+      type: object
+    DecisionRequest:
+      additionalProperties: false
+      description: Reason for rejecting the correction.
+      properties:
+        reason:
+          maxLength: 500
+          minLength: 10
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - reason
+      type: object
+    DepositCorrection:
+      additionalProperties: false
+      description: Correction request with its decision and any resulting journal and receipt.
+      properties:
+        accountId:
+          format: uuid
+          maxLength: 36
+          type: string
+        correctedAmount:
+          format: int64
+          maximum: 100000000
+          minimum: 1
+          type: integer
+        decidedAt:
+          format: date-time
+          maxLength: 40
+          type: string
+        decidedBy:
+          format: uuid
+          maxLength: 36
+          type: string
+        decisionReason:
+          maxLength: 500
+          minLength: 10
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        depositLineId:
+          format: uuid
+          maxLength: 36
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        originalAmount:
+          format: int64
+          maximum: 100000000
+          minimum: 1
+          type: integer
+        reason:
+          maxLength: 500
+          minLength: 10
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        receiptId:
+          format: uuid
+          maxLength: 36
+          type: string
+        replacementLineId:
+          format: uuid
+          maxLength: 36
+          type: string
+        requestedAt:
+          format: date-time
+          maxLength: 40
+          type: string
+        requestedBy:
+          format: uuid
+          maxLength: 36
+          type: string
+        reversalJournalId:
+          format: uuid
+          maxLength: 36
+          type: string
+        status:
+          enum:
+            - pending
+            - approved
+            - rejected
+            - cancelled
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - depositLineId
+        - accountId
+        - originalAmount
+        - reason
+        - status
+        - requestedBy
+        - requestedAt
+        - version
+      type: object
+    DepositCorrectionList:
+      additionalProperties: false
+      description: Deposit correction list.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/DepositCorrection"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[A-Za-z0-9_-]+$
+          type: string
+      required:
+        - items
       type: object
     DepositLine:
       additionalProperties: false
@@ -99,6 +270,138 @@ components:
       required:
         - accountId
         - amount
+      type: object
+    DepositLineRecord:
+      additionalProperties: false
+      description: One recorded deposit linked to its journal and numbered receipt.
+      properties:
+        accountId:
+          format: uuid
+          maxLength: 36
+          type: string
+        amount:
+          format: int64
+          maximum: 100000000
+          minimum: 1
+          type: integer
+        depositLineId:
+          format: uuid
+          maxLength: 36
+          type: string
+        journalId:
+          format: uuid
+          maxLength: 36
+          type: string
+        receiptId:
+          format: uuid
+          maxLength: 36
+          type: string
+        receiptNumber:
+          maxLength: 40
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        reversed:
+          type: boolean
+        status:
+          enum:
+            - pending
+            - credited
+            - voided
+            - corrected
+          type: string
+      required:
+        - depositLineId
+        - accountId
+        - amount
+        - journalId
+        - receiptId
+        - receiptNumber
+        - status
+      type: object
+    DepositList:
+      additionalProperties: false
+      description: Deposit list.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/CollectiveDeposit"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[A-Za-z0-9_-]+$
+          type: string
+      required:
+        - items
+      type: object
+    DepositSuggestion:
+      additionalProperties: false
+      description: Suggested amount and deposits already recorded on the open day.
+      properties:
+        accountId:
+          format: uuid
+          maxLength: 36
+          type: string
+        accountStatus:
+          enum:
+            - active
+            - frozen
+            - closed
+          type: string
+        basis:
+          enum:
+            - student_weekday_median
+            - class_median
+            - none
+          type: string
+        depositedTodayAmount:
+          description: Already deposited on the open day.
+          format: int64
+          maximum: 6000000000
+          minimum: 0
+          type: integer
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+        studentName:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        suggestedAmount:
+          format: int64
+          maximum: 100000000
+          minimum: 1
+          type: integer
+      required:
+        - accountId
+        - studentId
+        - studentName
+        - accountStatus
+        - basis
+        - depositedTodayAmount
+      type: object
+    DepositSuggestionList:
+      additionalProperties: false
+      description: Deposit suggestion list.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/DepositSuggestion"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[A-Za-z0-9_-]+$
+          type: string
+        postedOn:
+          description: The open day a deposit made now will carry.
+          format: date
+          maxLength: 10
+          type: string
+      required:
+        - postedOn
+        - items
       type: object
     FreezeSavingsAccountRequest:
       additionalProperties: false
@@ -234,6 +537,106 @@ components:
         - type
         - title
         - status
+      type: object
+    Receipt:
+      additionalProperties: false
+      description: Slip at issuance. Deposit slips include lineStatus and pendingAmount.
+      properties:
+        accountId:
+          format: uuid
+          maxLength: 36
+          type: string
+        amount:
+          description: Deposit amount, or for a correction the net change (corrected minus original).
+          format: int64
+          maximum: 100000000
+          minimum: -100000000
+          type: integer
+        balanceAfter:
+          description: The student's balance when the receipt is issued; a pending line does not change it.
+          format: int64
+          maximum: 1000000000000
+          minimum: 0
+          type: integer
+        channel:
+          enum:
+            - collective
+            - teller
+          type: string
+        className:
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        correctsReceiptNumber:
+          maxLength: 40
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        issuedOn:
+          format: date
+          maxLength: 10
+          type: string
+        kind:
+          enum:
+            - deposit
+            - correction
+          type: string
+        lineStatus:
+          description: Deposit receipts only; the line's status at issuance (FR-016).
+          enum:
+            - pending
+            - credited
+            - voided
+            - corrected
+          type: string
+        number:
+          maxLength: 40
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        pendingAmount:
+          description: Deposit receipts only; the account's pending amount at issuance (FR-016, BR-011).
+          format: int64
+          maximum: 1000000000000
+          minimum: 0
+          type: integer
+        recordedByName:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        studentName:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - id
+        - number
+        - kind
+        - accountId
+        - studentName
+        - amount
+        - balanceAfter
+        - issuedOn
+        - channel
+        - recordedByName
+      type: object
+    ReceiptList:
+      additionalProperties: false
+      description: Receipt list.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/Receipt"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[A-Za-z0-9_-]+$
+          type: string
+      required:
+        - items
       type: object
     ReconciliationDifference:
       additionalProperties: false
@@ -387,6 +790,145 @@ components:
       required:
         - items
       type: object
+    RecordRegionalCheckRequest:
+      additionalProperties: false
+      description: Record regional check request.
+      properties:
+        authority:
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        checkedOn:
+          format: date
+          maxLength: 10
+          type: string
+        evidenceUploadId:
+          description: PDF, PNG or JPEG from POST /console/uploads in document, at most 10 MiB.
+          format: uuid
+          maxLength: 36
+          type: string
+        outcome:
+          enum:
+            - no_ban_found
+            - ban_found
+            - unresolved
+          type: string
+        region:
+          description: Kabupaten or kota, for example Kabupaten Cirebon.
+          maxLength: 100
+          minLength: 2
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        reviewBy:
+          description: Exclusive end of eligibility.
+          format: date
+          maxLength: 10
+          type: string
+        scope:
+          enum:
+            - school_held_voluntary_savings
+          type: string
+        sources:
+          description: Regulations read and offices contacted.
+          maxLength: 2000
+          minLength: 20
+          pattern: ^[^\x00-\x08\x0e-\x1f]*$
+          type: string
+      required:
+        - checkedOn
+        - reviewBy
+        - authority
+        - scope
+        - region
+        - outcome
+        - sources
+      type: object
+    RegionalCheck:
+      additionalProperties: false
+      description: Regional savings clearance evidence and review deadline.
+      properties:
+        authority:
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        checkedOn:
+          format: date
+          maxLength: 10
+          type: string
+        evidenceUploadId:
+          format: uuid
+          maxLength: 36
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        outcome:
+          enum:
+            - no_ban_found
+            - ban_found
+            - unresolved
+          type: string
+        recordedAt:
+          format: date-time
+          maxLength: 40
+          type: string
+        recordedBy:
+          format: uuid
+          maxLength: 36
+          type: string
+        region:
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        reviewBy:
+          description: Exclusive end of eligibility.
+          format: date
+          maxLength: 10
+          type: string
+        scope:
+          enum:
+            - school_held_voluntary_savings
+          type: string
+        sources:
+          maxLength: 2000
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        unitId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - id
+        - unitId
+        - checkedOn
+        - reviewBy
+        - authority
+        - scope
+        - region
+        - outcome
+        - sources
+        - recordedBy
+        - recordedAt
+      type: object
+    RegionalCheckList:
+      additionalProperties: false
+      description: Regional check list.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/RegionalCheck"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[A-Za-z0-9_-]+$
+          type: string
+      required:
+        - items
+      type: object
     SavingsAccount:
       additionalProperties: false
       description: One student's savings account and its balance in rupiah.
@@ -434,6 +976,12 @@ components:
           format: date
           maxLength: 10
           type: string
+        pendingAmount:
+          description: Deposits awaiting handover, excluded from the balance.
+          format: int64
+          maximum: 1000000000000
+          minimum: 0
+          type: integer
         status:
           enum:
             - active
@@ -711,6 +1259,32 @@ components:
       required:
         - items
       type: object
+    TellerDepositRequest:
+      additionalProperties: false
+      description: Teller deposit request.
+      properties:
+        accountId:
+          format: uuid
+          maxLength: 36
+          type: string
+        amount:
+          format: int64
+          maximum: 100000000
+          minimum: 1
+          type: integer
+        cardId:
+          description: Card used to identify the account, when scanned.
+          format: uuid
+          maxLength: 36
+          type: string
+        note:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - accountId
+        - amount
+      type: object
     VersionConflict:
       additionalProperties: false
       description: An RFC 9457 version-conflict problem with the resource's current version.
@@ -885,6 +1459,206 @@ paths:
       tags:
         - finance
       x-permission: finance.reconciliation_run.read
+      x-scope: console
+  /console/units/{unitId}/savings-regional-checks:
+    get:
+      description: "List regional checks. Problems: invalid-cursor."
+      operationId: listRegionalChecks
+      parameters:
+        - description: Identifier of the unit.
+          in: path
+          name: unitId
+          required: true
+          schema:
+            description: Identifier of the unit.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token from the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token from the previous page.
+            maxLength: 200
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegionalCheckList"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Riwayat pemeriksaan aturan daerah
+      tags:
+        - savings
+      x-permission: finance.regional_check.read
+      x-scope: console
+    post:
+      description: Record regional check.
+      operationId: recordRegionalCheck
+      parameters:
+        - description: Reuse this key only for retries of the same submission.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: Reuse this key only for retries of the same submission.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: Identifier of the unit.
+          in: path
+          name: unitId
+          required: true
+          schema:
+            description: Identifier of the unit.
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordRegionalCheckRequest"
+        description: Record regional check request.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegionalCheck"
+          description: Created
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Catat pemeriksaan aturan daerah
+      tags:
+        - savings
+      x-permission: finance.regional_check.create
       x-scope: console
   /ledger/reconciliation:
     get:
@@ -2250,6 +3024,954 @@ paths:
         - savings
       x-permission: finance.savings_card.block
       x-scope: unit
+  /savings/corrections:
+    get:
+      description: "List deposit corrections. Problems: invalid-cursor."
+      operationId: listDepositCorrections
+      parameters:
+        - description: Filter by status.
+          explode: false
+          in: query
+          name: status
+          schema:
+            description: Filter by status.
+            enum:
+              - pending
+              - approved
+              - rejected
+              - cancelled
+            type: string
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token from the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token from the previous page.
+            maxLength: 200
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DepositCorrectionList"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Daftar koreksi setoran
+      tags:
+        - savings
+      x-permission: finance.correction.read
+      x-scope: unit
+    post:
+      description: "Create deposit correction. Problems: already-reversed, correction-pending, correction-no-change, savings-not-cleared."
+      operationId: createDepositCorrection
+      parameters:
+        - description: Reuse this key only for retries of the same submission.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: Reuse this key only for retries of the same submission.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateDepositCorrectionRequest"
+        description: Create deposit correction request.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DepositCorrection"
+          description: Created
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Ajukan koreksi setoran
+      tags:
+        - savings
+      x-permission: finance.correction.create
+      x-scope: unit
+  /savings/corrections/{correctionId}:
+    get:
+      description: Get deposit correction.
+      operationId: getDepositCorrection
+      parameters:
+        - description: Identifier of the correction.
+          in: path
+          name: correctionId
+          required: true
+          schema:
+            description: Identifier of the correction.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DepositCorrection"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Rincian koreksi setoran
+      tags:
+        - savings
+      x-permission: finance.correction.read
+      x-scope: unit
+  /savings/corrections/{correctionId}/approve:
+    post:
+      description: "Approve deposit correction. Problems: self-approval, correction-not-pending, already-reversed, correction-no-change, line-in-handover, insufficient-balance, insufficient-cash, ledger-busy."
+      operationId: approveDepositCorrection
+      parameters:
+        - description: Reuse this key only for retries of the same submission.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: Reuse this key only for retries of the same submission.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: Identifier of the correction.
+          in: path
+          name: correctionId
+          required: true
+          schema:
+            description: Identifier of the correction.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DepositCorrection"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflict"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Setujui koreksi setoran
+      tags:
+        - savings
+      x-permission: finance.correction.approve
+      x-scope: unit
+  /savings/corrections/{correctionId}/cancel:
+    post:
+      description: "Cancel deposit correction. Problems: correction-not-pending."
+      operationId: cancelDepositCorrection
+      parameters:
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: Identifier of the correction.
+          in: path
+          name: correctionId
+          required: true
+          schema:
+            description: Identifier of the correction.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DepositCorrection"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflict"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Batalkan koreksi setoran
+      tags:
+        - savings
+      x-permission: finance.correction.create
+      x-scope: unit
+  /savings/corrections/{correctionId}/reject:
+    post:
+      description: "Reject deposit correction. Problems: correction-not-pending."
+      operationId: rejectDepositCorrection
+      parameters:
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: Identifier of the correction.
+          in: path
+          name: correctionId
+          required: true
+          schema:
+            description: Identifier of the correction.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DecisionRequest"
+        description: Decision request.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DepositCorrection"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflict"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Tolak koreksi setoran
+      tags:
+        - savings
+      x-permission: finance.correction.approve
+      x-scope: unit
+  /savings/deposit-suggestions:
+    get:
+      description: "List deposit suggestions. Supply exactly one of classGroupId and accountId. Problems: class-group-required."
+      operationId: listDepositSuggestions
+      parameters:
+        - description: Filter by class group ID.
+          explode: false
+          in: query
+          name: classGroupId
+          schema:
+            description: Filter by class group ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Filter by account ID.
+          explode: false
+          in: query
+          name: accountId
+          schema:
+            description: Filter by account ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 60
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token from the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token from the previous page.
+            maxLength: 200
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DepositSuggestionList"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Saran setoran murid
+      tags:
+        - savings
+      x-permission: finance.deposit_suggestion.read
+      x-scope: unit
+  /savings/deposits:
+    get:
+      description: "List deposits. Problems: invalid-cursor."
+      operationId: listDeposits
+      parameters:
+        - description: Filter by class group ID.
+          explode: false
+          in: query
+          name: classGroupId
+          schema:
+            description: Filter by class group ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Filter by channel.
+          explode: false
+          in: query
+          name: channel
+          schema:
+            description: Filter by channel.
+            enum:
+              - collective
+              - teller
+            type: string
+        - description: Inclusive start date.
+          explode: false
+          in: query
+          name: from
+          schema:
+            description: Inclusive start date.
+            format: date
+            maxLength: 10
+            type: string
+        - description: Inclusive end date.
+          explode: false
+          in: query
+          name: to
+          schema:
+            description: Inclusive end date.
+            format: date
+            maxLength: 10
+            type: string
+        - description: Staff member who recorded the deposit.
+          explode: false
+          in: query
+          name: recordedBy
+          schema:
+            description: Staff member who recorded the deposit.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token from the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token from the previous page.
+            maxLength: 200
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DepositList"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Daftar setoran
+      tags:
+        - savings
+      x-permission: finance.deposit.read
+      x-scope: unit
   /savings/deposits/collective:
     post:
       description: One deposit for many students at once. Either every line is recorded or none is.
@@ -2319,6 +4041,550 @@ paths:
       summary: Setoran kolektif oleh wali kelas
       tags:
         - savings
+  /savings/deposits/teller:
+    post:
+      description: "Create teller deposit. Problems: channel-not-enabled, student-not-registered, card-blocked, account-closed, savings-not-cleared, ledger-busy."
+      operationId: createTellerDeposit
+      parameters:
+        - description: Reuse this key only for retries of the same submission.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: Reuse this key only for retries of the same submission.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TellerDepositRequest"
+        description: Teller deposit request.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectiveDeposit"
+          description: Created
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Catat setoran di loket
+      tags:
+        - savings
+      x-permission: finance.deposit.create
+      x-scope: unit
+  /savings/deposits/{depositId}:
+    get:
+      description: Get deposit.
+      operationId: getDeposit
+      parameters:
+        - description: Identifier of the deposit.
+          in: path
+          name: depositId
+          required: true
+          schema:
+            description: Identifier of the deposit.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectiveDeposit"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Rincian setoran
+      tags:
+        - savings
+      x-permission: finance.deposit.read
+      x-scope: unit
+  /savings/deposits/{depositId}/receipts:
+    get:
+      description: Get deposit receipts.
+      operationId: getDepositReceipts
+      parameters:
+        - description: Requested representation.
+          in: header
+          name: Accept
+          schema:
+            default: application/pdf
+            description: Requested representation.
+            enum:
+              - application/pdf
+            type: string
+        - description: Identifier of the deposit.
+          in: path
+          name: depositId
+          required: true
+          schema:
+            description: Identifier of the deposit.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/pdf:
+              schema:
+                contentMediaType: application/octet-stream
+                format: binary
+                maxLength: 10485760
+                type: string
+          description: PDF document
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Cetak bukti satu kelompok setoran
+      tags:
+        - savings
+      x-permission: finance.receipt.read
+      x-scope: unit
+  /savings/receipts:
+    get:
+      description: "List receipts. Problems: invalid-cursor."
+      operationId: listReceipts
+      parameters:
+        - description: Filter by account ID.
+          explode: false
+          in: query
+          name: accountId
+          schema:
+            description: Filter by account ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Filter by deposit ID.
+          explode: false
+          in: query
+          name: depositId
+          schema:
+            description: Filter by deposit ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Inclusive start date.
+          explode: false
+          in: query
+          name: from
+          schema:
+            description: Inclusive start date.
+            format: date
+            maxLength: 10
+            type: string
+        - description: Inclusive end date.
+          explode: false
+          in: query
+          name: to
+          schema:
+            description: Inclusive end date.
+            format: date
+            maxLength: 10
+            type: string
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token from the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token from the previous page.
+            maxLength: 200
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReceiptList"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Daftar bukti setoran
+      tags:
+        - savings
+      x-permission: finance.receipt.read
+      x-scope: unit
+  /savings/receipts/{receiptId}:
+    get:
+      description: Get receipt.
+      operationId: getReceipt
+      parameters:
+        - description: Requested representation.
+          in: header
+          name: Accept
+          schema:
+            default: application/json
+            description: Requested representation.
+            enum:
+              - application/json
+              - application/pdf
+            type: string
+        - description: Identifier of the receipt.
+          in: path
+          name: receiptId
+          required: true
+          schema:
+            description: Identifier of the receipt.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Receipt"
+            application/pdf:
+              schema:
+                contentMediaType: application/octet-stream
+                format: binary
+                maxLength: 10485760
+                type: string
+          description: JSON record or printable document
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Bukti setoran atau koreksi
+      tags:
+        - savings
+      x-permission: finance.receipt.read
+      x-scope: unit
 servers:
   - url: /api/v1/finance
 tags:
