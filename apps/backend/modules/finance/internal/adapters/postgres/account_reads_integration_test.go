@@ -54,6 +54,10 @@ func TestAccountHistory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	multi := tenancy.With(t.Context(), tenancy.Scope{Foundation: value.NewID(), Units: []value.ID{value.NewID(), unit}})
+	if got, err := r.FindAccounts(multi, application.AccountFilter{}); err != nil || len(got) != 0 {
+		t.Errorf("multi-unit list returned %d accounts: %v", len(got), err)
+	}
 	other := tenancy.With(t.Context(), tenancy.Scope{Unit: value.NewID()})
 	foreign, err := r.FindAccounts(other, application.AccountFilter{ID: a.ID})
 	if err != nil || len(foreign) != 0 {
@@ -66,6 +70,15 @@ func TestAccountHistory(t *testing.T) {
 	rows, err := r.FindAccounts(read, application.AccountFilter{ID: a.ID})
 	if err != nil || len(rows) != 1 || rows[0].Balance != 10000 {
 		t.Fatalf("balance: %v %v", rows, err)
+	}
+	for _, tc := range []struct {
+		student value.ID
+		want    int
+	}{{a.StudentID, 1}, {value.NewID(), 0}} {
+		got, err := r.FindAccounts(read, application.AccountFilter{Students: []value.ID{tc.student}})
+		if err != nil || len(got) != tc.want {
+			t.Fatalf("roster filter returned %d, want %d: %v", len(got), tc.want, err)
+		}
 	}
 	page, err := r.History(read, a.LedgerAccountID, value.Date{}, value.Date{}, ledger.Page{})
 	if err != nil || len(page.Items) != 4 {

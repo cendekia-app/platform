@@ -1,5 +1,6 @@
 import type { Repositories } from "~/api/repositories";
 
+import { createDemoAccess } from "./access";
 import { createDemoAccount } from "./account";
 import { classSavingsOf } from "./class-savings";
 import { foundationOverviewOf, schoolOverviewOf } from "./dashboards";
@@ -27,6 +28,7 @@ export function createDemoRepositories(
   };
   const desks = new Map<string, ReturnType<NonNullable<Repositories["savingsDesk"]>>>();
   return {
+    access: createDemoAccess(),
     savingsDesk(unitId) {
       const key = unit(unitId);
       let desk = desks.get(key);
@@ -39,7 +41,9 @@ export function createDemoRepositories(
     },
     shell: createDemoShell(store),
     account: createDemoAccount(now),
-    classSavings: { snapshot: (unitId) => classSavingsOf(store.read(), unitId) },
+    classSavings: {
+      snapshot: (unitId, className) => classSavingsOf(store.read(), unitId, className),
+    },
     dashboards: {
       getSchoolOverview: async (unitId) => schoolOverviewOf(store.read(), unit(unitId), now()),
       getFoundationOverview: async () => foundationOverviewOf(store.read(), now()),

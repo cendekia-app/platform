@@ -2,6 +2,7 @@ package tenancy_test
 
 import (
 	"context"
+	"reflect"
 	"testing"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
@@ -14,7 +15,7 @@ func TestScopeInContext(t *testing.T) {
 		t.Fatal("empty context has a scope")
 	}
 	want := tenancy.Scope{Subject: "u1", Unit: value.NewID(), Write: true}
-	if got, _ := tenancy.From(tenancy.With(context.Background(), want)); got != want {
+	if got, _ := tenancy.From(tenancy.With(context.Background(), want)); !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %+v, want %+v", got, want)
 	}
 	if _, ok := tenancy.SubjectFrom(tenancy.WithSubject(context.Background(), "")); ok {

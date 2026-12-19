@@ -48,3 +48,78 @@ const DepositCorrectionDecided = domain.DepositCorrectionDecided
 
 // RegionalCheckRecorded signals regional check recorded.
 const RegionalCheckRecorded = domain.RegionalCheckRecorded
+
+// HandoverSubmittedV1 is the public handover submitted payload.
+type HandoverSubmittedV1 = domain.HandoverSubmittedV1
+
+// HandoverClosedV1 is the public handover closed payload.
+type HandoverClosedV1 = domain.HandoverClosedV1
+
+// HandoverDisputedV1 is the public handover disputed payload.
+type HandoverDisputedV1 = domain.HandoverDisputedV1
+
+// DepositCorrectedV1 is the public deposit corrected payload.
+type DepositCorrectedV1 = domain.DepositCorrectedV1
+
+// ShortageRecordedV1 is the public shortage recorded payload.
+type ShortageRecordedV1 = domain.ShortageRecordedV1
+
+// DayClosedV1 is the public day closed payload.
+type DayClosedV1 = domain.DayClosedV1
+
+// HandoverSubmitted signals handover submitted.
+const HandoverSubmitted = domain.HandoverSubmitted
+
+// HandoverClosed signals handover closed.
+const HandoverClosed = domain.HandoverClosed
+
+// HandoverDisputed signals handover disputed.
+const HandoverDisputed = domain.HandoverDisputed
+
+// DepositCorrected signals deposit corrected.
+const DepositCorrected = domain.DepositCorrected
+
+// ShortageRecorded signals shortage recorded.
+const ShortageRecorded = domain.ShortageRecorded
+
+// DayClosed signals day closed.
+const DayClosed = domain.DayClosed
+
+// PurposeProposedV1 is the public purpose proposed payload.
+type PurposeProposedV1 = domain.PurposeProposedV1
+
+// WithdrawalRequestedV1 is the public withdrawal requested payload.
+type WithdrawalRequestedV1 = domain.WithdrawalRequestedV1
+
+// DeductionRequestedV1 is the public deduction requested payload.
+type DeductionRequestedV1 = domain.DeductionRequestedV1
+
+// DebitDecidedV1 is the public debit decided payload.
+type DebitDecidedV1 = domain.DebitDecidedV1
+
+// PurposePaymentPaidV1 is the public purpose payment paid payload.
+type PurposePaymentPaidV1 = domain.PurposePaymentPaidV1
+
+// PurposeProposed signals purpose proposed.
+const PurposeProposed = domain.PurposeProposed
+
+// DeductionRequested signals deduction requested.
+const DeductionRequested = domain.DeductionRequested
+
+// DeductionApproved signals deduction approved.
+const DeductionApproved = domain.DeductionApproved
+
+// DeductionDeclined signals deduction declined.
+const DeductionDeclined = domain.DeductionDeclined
+
+// DeductionExpired signals deduction expired.
+const DeductionExpired = domain.DeductionExpired
+
+// WithdrawalRequested signals withdrawal requested.
+const WithdrawalRequested = domain.WithdrawalRequested
+
+// WithdrawalPaid signals withdrawal paid.
+const WithdrawalPaid = domain.WithdrawalPaid
+
+// PurposePaymentPaid signals purpose payment paid.
+const PurposePaymentPaid = domain.PurposePaymentPaid

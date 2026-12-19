@@ -18,7 +18,7 @@ func (r *SavingsRepository) FindAccounts(ctx context.Context, q application.Acco
 	var result []application.AccountView
 	err := r.write(ctx, func(tx pgx.Tx) error {
 		var deposits bool
-		if err := tx.QueryRow(ctx, `SELECT to_regclass('deposit_line') IS NOT NULL`).Scan(&deposits); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT to_regclass('finance.deposit_line') IS NOT NULL`).Scan(&deposits); err != nil {
 			return fmt.Errorf("find pending deposits: %w", err)
 		}
 		pending := "0::bigint"
@@ -31,9 +31,10 @@ func (r *SavingsRepository) FindAccounts(ctx context.Context, q application.Acco
  FROM savings_account a JOIN ledger_account l ON (l.unit_id,l.id)=(a.unit_id,a.ledger_account_id)
  LEFT JOIN savings_card c ON (c.unit_id,c.account_id)=(a.unit_id,a.id)
  AND (($1='' AND c.status='active') OR c.code=$1)
- WHERE ($1='' OR c.id IS NOT NULL) AND ($2='' OR a.status=$2)
- AND ($3::uuid IS NULL OR a.id=$3) AND ($4::uuid IS NULL OR a.student_id=$4)`,
-				q.CardCode, q.Status, optionalID(q.ID), optionalID(q.Student)).Query(func(rows pgx.Rows) error {
+ WHERE `+accountReadUnit(ctx)+` AND ($1='' OR c.id IS NOT NULL) AND ($2='' OR a.status=$2)
+ AND ($3::uuid IS NULL OR a.id=$3) AND ($4::uuid IS NULL OR a.student_id=$4)
+ AND ($5::uuid[] IS NULL OR a.student_id = ANY($5))`,
+				q.CardCode, q.Status, optionalID(q.ID), optionalID(q.Student), q.Students).Query(func(rows pgx.Rows) error {
 				for rows.Next() {
 					var a application.AccountView
 					if err := rows.Scan(&a.ID, &a.StudentID, &a.LedgerAccountID, &a.Status, &a.Version, &a.OpenedOn, &a.ClosedOn, &a.FrozenReason, &a.Balance, &a.CardID, &a.CardStatus, &a.CardVersion, &a.Pending); err != nil {
@@ -73,7 +74,7 @@ func (r *SavingsRepository) MovementDetails(ctx context.Context, m ledger.Moveme
 	var receipt, channel string
 	err := r.write(ctx, func(tx pgx.Tx) error {
 		var deposits bool
-		if err := tx.QueryRow(ctx, `SELECT recorded_by, to_regclass('deposit_line') IS NOT NULL
+		if err := tx.QueryRow(ctx, `SELECT recorded_by, to_regclass('finance.deposit_line') IS NOT NULL
  FROM ledger_journal WHERE id=$1`, m.JournalID).Scan(&staff, &deposits); err != nil {
 			return fmt.Errorf("get journal recorder: %w", err)
 		}

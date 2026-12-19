@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"log/slog"
 	"slices"
 	"strings"
 
@@ -31,6 +32,7 @@ type AccountView struct {
 type AccountFilter struct {
 	ID, Student, Class value.ID
 	Status, CardCode   string
+	Students           []value.ID
 }
 
 // ReadStore supplies only ledger-backed accounts and postings.
@@ -53,11 +55,35 @@ type AccountReads struct {
 // MovementDetails resolves the receipt and recorder in the owning deposit store.
 type MovementDetails func(context.Context, ledger.Movement) (staff value.ID, receipt, channel string, err error)
 
-func (q AccountFilter) allowsClass(filter access.Filter, group value.ID) bool {
-	if q.Class != (value.ID{}) && q.Class != group {
-		return false
+// classMembers resolves each authorized class once before querying finance.
+// A nil map means the caller can see the unit without a class restriction.
+func (s AccountReads) classMembers(ctx context.Context, q AccountFilter, filter access.Filter, day value.Date) (map[value.ID]value.ID, error) {
+	groups := filter.ClassGroups
+	if q.Class != (value.ID{}) {
+		if !filter.All && !slices.Contains(groups, q.Class) {
+			return map[value.ID]value.ID{}, nil
+		}
+		groups = []value.ID{q.Class}
+	} else if filter.All {
+		return nil, nil
 	}
-	return filter.All || (group != (value.ID{}) && slices.Contains(filter.ClassGroups, group))
+	members := make(map[value.ID]value.ID)
+	for _, group := range groups {
+		if group == (value.ID{}) {
+			continue
+		}
+		ids, err := s.Roster.StudentsIn(ctx, group, day)
+		if errors.Is(err, roster.ErrNotFound) || errors.Is(err, roster.ErrNoCurrentSemester) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		for _, id := range ids {
+			members[id] = group
+		}
+	}
+	return members, nil
 }
 
 // Visible returns accounts ordered by student name and account ID.
@@ -67,22 +93,27 @@ func (s AccountReads) Visible(ctx context.Context, q AccountFilter, permission s
 	if err != nil {
 		return nil, err
 	}
-	if !filter.All && (len(filter.ClassGroups) == 0 || q.Class != (value.ID{}) && !slices.Contains(filter.ClassGroups, q.Class)) {
-		return nil, nil
+	members, err := s.classMembers(ctx, q, filter, day)
+	if err != nil {
+		return nil, err
+	}
+	if members != nil {
+		if len(members) == 0 {
+			return nil, nil
+		}
+		q.Students = make([]value.ID, 0, len(members))
+		for id := range members {
+			q.Students = append(q.Students, id)
+		}
 	}
 	rows, err := s.Store.FindAccounts(ctx, q)
 	if err != nil {
 		return nil, err
 	}
-	visible := make([]AccountView, 0, len(rows))
+	visible := rows[:0]
 	for _, a := range rows {
-		group, err := s.Roster.ClassGroupOf(ctx, a.StudentID, day)
-		if errors.Is(err, roster.ErrNotFound) || errors.Is(err, roster.ErrNoCurrentSemester) {
-			group = value.ID{}
-		} else if err != nil {
-			return nil, err
-		}
-		if !q.allowsClass(filter, group) {
+		group, ok := members[a.StudentID]
+		if members != nil && !ok {
 			continue
 		}
 		a.Class = group
@@ -91,6 +122,7 @@ func (s AccountReads) Visible(ctx context.Context, q AccountFilter, permission s
 	if err = s.names(ctx, visible); err != nil {
 		return nil, err
 	}
+	visible = slices.DeleteFunc(visible, func(a AccountView) bool { return a.Name == "" })
 	slices.SortFunc(visible, func(a, b AccountView) int {
 		if n := strings.Compare(a.Name, b.Name); n != 0 {
 			return n
@@ -119,10 +151,44 @@ func (s AccountReads) names(ctx context.Context, rows []AccountView) error {
 		}
 		for i, a := range chunk {
 			if names[a.StudentID] == "" {
-				return domain.ErrAccountNotFound
+				slog.WarnContext(ctx, "missing student name for savings account", "account_id", a.ID)
 			}
 			chunk[i].Name = names[a.StudentID]
 		}
+	}
+	return nil
+}
+
+// Page resolves class labels for unrestricted readers only after paging.
+func (s AccountReads) Page(ctx context.Context, q AccountFilter, limit int32, cursor string) ([]AccountView, string, error) {
+	rows, err := s.Visible(ctx, q, "finance.account.read")
+	if err != nil {
+		return nil, "", err
+	}
+	page, next, err := AccountPage(rows, limit, cursor)
+	if err != nil {
+		return nil, "", err
+	}
+	if err := s.classLabels(ctx, page); err != nil {
+		return nil, "", err
+	}
+	return page, next, nil
+}
+
+func (s AccountReads) classLabels(ctx context.Context, rows []AccountView) error {
+	day := value.Today(s.Clock)
+	for i, a := range rows {
+		if a.Class != (value.ID{}) {
+			continue
+		}
+		group, err := s.Roster.ClassGroupOf(ctx, a.StudentID, day)
+		if errors.Is(err, roster.ErrNotFound) || errors.Is(err, roster.ErrNoCurrentSemester) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		rows[i].Class = group
 	}
 	return nil
 }
@@ -138,6 +204,9 @@ func (s AccountReads) Detail(ctx context.Context, id value.ID, permission string
 	}
 	if len(rows) != 1 {
 		return AccountView{}, domain.ErrAccountNotFound
+	}
+	if err := s.classLabels(ctx, rows); err != nil {
+		return AccountView{}, err
 	}
 	return rows[0], nil
 }

@@ -33,6 +33,9 @@ func viewBody(a application.AccountView) SavingsAccount {
 }
 
 func (h *Savings) listAccounts(ctx context.Context, in *listSavingsAccountsInput) (*result[SavingsAccountList], error) {
+	if !h.canRead() && in.CardCode != "" && h.Cards != nil {
+		return h.scan(ctx, in)
+	}
 	if !h.canRead() {
 		return nil, unavailable()
 	}
@@ -52,11 +55,7 @@ func (h *Savings) listAccounts(ctx context.Context, in *listSavingsAccountsInput
 			*target.id = id
 		}
 	}
-	rows, err := h.reads.Visible(ctx, q, "finance.account.read")
-	if err != nil {
-		return nil, accountProblem(err)
-	}
-	rows, next, err := application.AccountPage(rows, in.Limit, in.Cursor)
+	rows, next, err := h.reads.Page(ctx, q, in.Limit, in.Cursor)
 	if err != nil {
 		return nil, accountProblem(err)
 	}
@@ -105,7 +104,7 @@ func (h *Savings) movement(ctx context.Context, m ledger.Movement) (SavingsMovem
 	row := SavingsMovement{ID: m.PostingID, JournalID: m.JournalID, PostedOn: m.On, RecordedAt: m.RecordedAt, Amount: int64(m.Change), BalanceAfter: int64(m.BalanceAfter)}
 	kind, channel, err := domain.MovementKind(m.Source)
 	if err != nil {
-		return row, err
+		kind = "other"
 	}
 	row.Kind = kind
 	if channel != "" {

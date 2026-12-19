@@ -81,6 +81,7 @@ func TestExistingSavingsHandlersStayCompatible(t *testing.T) {
 		batches:  make(map[string]value.ID),
 	}
 	savings := financehttp.NewSavings(application.NewSavings(repo))
+	savings.LocalDemo = true
 	h, err := app.NewHandler(app.HandlerIn{
 		Log:      slog.New(slog.DiscardHandler),
 		Resolver: staticResolver{unit: unitID},
@@ -114,6 +115,11 @@ func TestExistingSavingsHandlersStayCompatible(t *testing.T) {
 		return w
 	}
 
+	savings.LocalDemo = false
+	if got := call(nethttp.MethodGet, "/savings/accounts/"+accID.String(), "", ""); got.Code != nethttp.StatusNotImplemented {
+		t.Fatalf("unwired account detail returned %d, want 501", got.Code)
+	}
+	savings.LocalDemo = true
 	getRes := call(nethttp.MethodGet, "/savings/accounts/"+accID.String(), "", "")
 	if getRes.Code != nethttp.StatusOK {
 		t.Fatalf("getSavingsAccount status = %d: %s", getRes.Code, getRes.Body.String())
@@ -143,6 +149,11 @@ func TestExistingSavingsHandlersStayCompatible(t *testing.T) {
 		t.Fatalf("unexpected createCollectiveDeposit payload: %v", dep)
 	}
 
+	retry := call(nethttp.MethodPost, "/savings/deposits/collective", `{"note":"Setoran Senin","lines":[{"accountId":"`+accID.String()+`","amount":15000}]}`, "key-1")
+	if retry.Code != depRes.Code || retry.Header().Get("Idempotent-Replayed") != "true" || retry.Body.String() != depRes.Body.String() {
+		t.Fatal("retry must return the original deposit and mark it as replayed")
+	}
+
 	afterRes := call(nethttp.MethodGet, "/savings/accounts/"+accID.String(), "", "")
 	if afterRes.Code != nethttp.StatusOK {
 		t.Fatalf("getSavingsAccount after deposit status = %d: %s", afterRes.Code, afterRes.Body.String())
@@ -153,4 +164,8 @@ func TestExistingSavingsHandlersStayCompatible(t *testing.T) {
 	if got["balance"] != float64(40000) {
 		t.Fatalf("balance after deposit = %v, want 40000", got["balance"])
 	}
+}
+
+func (staticResolver) ResolveFoundation(context.Context, string, value.ID) (tenancy.Scope, error) {
+	return tenancy.Scope{}, tenancy.ErrForbidden
 }

@@ -88,7 +88,7 @@ type SavingsMovement struct {
 	JournalID      value.ID   `json:"journalId" format:"uuid" maxLength:"36" example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a79"`
 	PostedOn       value.Date `json:"postedOn" format:"date" maxLength:"10" example:"2027-01-11"`
 	RecordedAt     time.Time  `json:"recordedAt" format:"date-time" example:"2027-01-11T02:15:00Z"`
-	Kind           string     `json:"kind" enum:"deposit,deduction,withdrawal,payout,correction_reversal,correction_replacement,migration" example:"deposit"`
+	Kind           string     `json:"kind" enum:"deposit,deduction,withdrawal,payout,correction_reversal,correction_replacement,migration,other" example:"deposit"`
 	Channel        *string    `json:"channel,omitempty" enum:"collective,teller" nullable:"false" example:"collective"`
 	Amount         int64      `json:"amount" format:"int64" minimum:"-100000000" maximum:"100000000" doc:"Signed change to the student's balance; positive raises it." example:"10000"`
 	BalanceAfter   int64      `json:"balanceAfter" format:"int64" minimum:"0" maximum:"1000000000000" example:"260000"`
@@ -181,6 +181,9 @@ func (h *Savings) getAccount(ctx context.Context, in *getAccountInput) (*getAcco
 		}
 		body := viewBody(view)
 		return &getAccountOutput{Body: &body}, nil
+	}
+	if !h.LocalDemo {
+		return nil, unavailable()
 	}
 	acc, err := h.savings.Account(ctx, in.AccountID)
 	if errors.Is(err, domain.ErrAccountNotFound) {

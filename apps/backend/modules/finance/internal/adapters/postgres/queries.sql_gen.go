@@ -107,13 +107,6 @@ claim AS (
     ON CONFLICT (unit_id, key) DO NOTHING
     RETURNING batch_id
 ),
-balances AS (
-    UPDATE savings_account a
-    SET balance = a.balance + l.amount
-    FROM lines l
-    WHERE a.id = l.account_id AND EXISTS (SELECT 1 FROM claim)
-    RETURNING a.id
-),
 entries AS (
     INSERT INTO savings_entry (id, account_id, batch_id, kind, amount, note)
     SELECT l.entry_id, l.account_id, $6, 'deposit', l.amount, $5
@@ -132,7 +125,6 @@ SELECT
     COALESCE((SELECT batch_id FROM claim), (SELECT batch_id FROM prev))::uuid AS batch_id,
     (SELECT count(*) FROM prev) > 0 AS replayed,
     (SELECT body_matches FROM prev_match)::bool AS body_matches,
-    (SELECT count(*) FROM balances) AS updated,
     (SELECT count(*) FROM entries) AS written,
     (SELECT count(*) FROM event) AS events
 `
@@ -155,7 +147,6 @@ type RecordDepositRow struct {
 	BatchID     uuid.UUID
 	Replayed    bool
 	BodyMatches bool
-	Updated     int64
 	Written     int64
 	Events      int64
 }
@@ -163,6 +154,7 @@ type RecordDepositRow struct {
 // RecordDeposit records a whole collective deposit in one statement: every CTE sees the same snapshot, and nothing is
 // written unless every account is visible to this unit (ok) and the idempotency key is new. A replayed key returns the
 // earlier batch and writes nothing.
+// The entry trigger credits the unlinked account or aborts the statement.
 func (q *Queries) RecordDeposit(ctx context.Context, arg RecordDepositParams) (RecordDepositRow, error) {
 	row := q.db.QueryRow(ctx, recordDeposit,
 		arg.EntryIds,
@@ -182,7 +174,6 @@ func (q *Queries) RecordDeposit(ctx context.Context, arg RecordDepositParams) (R
 		&i.BatchID,
 		&i.Replayed,
 		&i.BodyMatches,
-		&i.Updated,
 		&i.Written,
 		&i.Events,
 	)

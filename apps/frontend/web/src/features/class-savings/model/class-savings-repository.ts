@@ -24,7 +24,10 @@ export type ClassSavings = {
   history: [Handover, ...Handover[]];
 };
 export interface ClassSavingsRepository {
-  /** The assigned class only. Null until a source can provide a scoped snapshot. */
-  snapshot(unitId: string): ClassSavings | null;
+  /**
+   * One class: the one named, or the first the caller may see. Null until a source can provide a scoped snapshot.
+   * TODO: the API takes no class filter yet; the demo adapter selects by `className`.
+   */
+  snapshot(unitId: string, className?: string | null): ClassSavings | null;
 }
 export type ClassPageProps = { data: ClassSavings; canExport: boolean };

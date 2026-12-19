@@ -53,3 +53,12 @@ func TestMovementBalancePreserved(t *testing.T) {
 		}
 	})
 }
+
+func TestUnknownMovement(t *testing.T) {
+	t.Parallel()
+	h := &Savings{reads: &application.AccountReads{}}
+	got, err := h.movement(t.Context(), ledger.Movement{Source: "future", Change: 100, BalanceAfter: 500})
+	if err != nil || got.Kind != "other" || got.Amount != 100 || got.BalanceAfter != 500 {
+		t.Fatalf("fallback movement %q: %v", got.Kind, err)
+	}
+}

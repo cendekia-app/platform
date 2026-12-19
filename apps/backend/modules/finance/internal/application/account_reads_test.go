@@ -34,6 +34,16 @@ func (g groups) ClassGroupOf(_ context.Context, id value.ID, _ value.Date) (valu
 	return g.byID[id], nil
 }
 
+func (g groups) StudentsIn(_ context.Context, group value.ID, _ value.Date) ([]value.ID, error) {
+	var students []value.ID
+	for id, class := range g.byID {
+		if class == group {
+			students = append(students, id)
+		}
+	}
+	return students, nil
+}
+
 type names struct {
 	people.Service
 	byID map[value.ID]string
@@ -153,5 +163,48 @@ func TestBoardCannotChangeAccounts(t *testing.T) {
 	}
 	if _, err := s.Change(ctx, domain.ChangeStatus{AccountID: value.NewID(), To: "closed"}); !errors.Is(err, domain.ErrAccountForbidden) {
 		t.Fatalf("board close: %v", err)
+	}
+}
+
+type batchGroups struct {
+	roster.Service
+	students      []value.ID
+	single, batch int
+}
+
+func (g *batchGroups) ClassGroupOf(context.Context, value.ID, value.Date) (value.ID, error) {
+	g.single++
+	return value.ID{}, nil
+}
+
+func (g *batchGroups) StudentsIn(context.Context, value.ID, value.Date) ([]value.ID, error) {
+	g.batch++
+	return g.students, nil
+}
+
+func TestBatchClassAndMissingNames(t *testing.T) {
+	t.Parallel()
+	ctx := tenancy.With(t.Context(), tenancy.Scope{Unit: value.NewID()})
+	first, second, outside := value.NewID(), value.NewID(), value.NewID()
+	group := value.NewID()
+	g := &batchGroups{students: []value.ID{first, second}}
+	rows := make([]application.AccountView, 0, 3)
+	for _, id := range []value.ID{first, second, outside} {
+		rows = append(rows, application.AccountView{Account: domain.Account{ID: value.NewID(), StudentID: id}})
+	}
+	policy := &readPolicy{filter: access.Filter{ClassGroups: []value.ID{group}}}
+	s := application.AccountReads{Store: readAccounts{rows: rows}, Access: policy, Roster: g, People: names{byID: map[value.ID]string{second: "B", outside: "C"}}, Clock: value.SystemClock{}}
+	got, err := s.Visible(ctx, application.AccountFilter{}, "finance.account.read")
+	if err != nil || len(got) != 1 || got[0].StudentID != second || got[0].Class != group || g.single != 0 || g.batch != 1 {
+		t.Errorf("class rows=%d single=%d batch=%d err=%v", len(got), g.single, g.batch, err)
+	}
+	policy.filter = access.Filter{All: true}
+	got, err = s.Visible(ctx, application.AccountFilter{}, "finance.account.read")
+	if err != nil || len(got) != 2 || g.single != 0 {
+		t.Errorf("unit rows=%d single=%d err=%v", len(got), g.single, err)
+	}
+	page, next, err := s.Page(ctx, application.AccountFilter{}, 1, "")
+	if err != nil || len(page) != 1 || next == "" || g.single != 1 {
+		t.Fatalf("page rows=%d single=%d err=%v", len(page), g.single, err)
 	}
 }

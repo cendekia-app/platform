@@ -83,3 +83,31 @@ func TestEnrolmentLifecycle(t *testing.T) {
 		t.Fatalf("unexpected lifecycle rows: %v", err)
 	}
 }
+
+func TestAccountUnitIsolation(t *testing.T) {
+	ctx, r, _, owner, _ := setup(t, 0)
+	scope, _ := tenancy.From(ctx)
+	student := value.NewID()
+	a, err := r.Open(ctx, student, value.Today(value.SystemClock{}), "open")
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := tenancy.With(ctx, tenancy.Scope{Unit: scope.Unit})
+	if got, err := r.AccountOf(read, student); err != nil || got.ID != a.ID {
+		t.Fatalf("read-only lookup: %v", err)
+	}
+	multi := tenancy.With(ctx, tenancy.Scope{Foundation: value.NewID(), Units: []value.ID{value.NewID(), scope.Unit}})
+	if _, err := r.AccountOf(multi, student); !errors.Is(err, domain.ErrAccountNotFound) {
+		t.Errorf("multi-unit lookup: %v", err)
+	}
+	if _, err := r.ChangeStatus(multi, domain.ChangeStatus{AccountID: a.ID}); !errors.Is(err, domain.ErrAccountNotFound) {
+		t.Errorf("multi-unit lock: %v", err)
+	}
+	var allowed bool
+	err = owner.QueryRow(ctx, `SELECT bool_and(has_column_privilege('cendekia_app', attrelid, attname, 'UPDATE')
+		= (attname IN ('status','frozen_reason','closed_on','version')))
+		FROM pg_attribute WHERE attrelid='finance.savings_account'::regclass AND attnum>0 AND NOT attisdropped`).Scan(&allowed)
+	if err != nil || !allowed {
+		t.Errorf("unexpected savings account update grants: %v", err)
+	}
+}
