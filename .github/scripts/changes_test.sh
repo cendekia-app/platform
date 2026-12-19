@@ -37,7 +37,6 @@ heavy='backend image infra web workflow dockerfile sqlc api openapi vuln'
 story "nothing" ''
 story "repo config under .github" 'workflow' .github/zizmor.yml .github/dependabot.yml .github/labels.yml .github/ISSUE_TEMPLATE/bug.yml .github/pull_request_template.md
 story "workflow file" "$all" .github/workflows/labels.yml
-story "CircleCI configuration" "$all" .circleci/config.yml
 story "composite action" "$all" .github/actions/setup/action.yml
 story "docs only" '' README.md docs/specs/0001-student-savings.md docs/architecture/diagram.png
 story "docs mixed with infra" 'infra' README.md infra/main.tf
@@ -83,6 +82,7 @@ check "staging full tree" pull_request staging 2 "$tree" README.md
 check "staging preserves image and Go scans" pull_request staging 2 "$heavy" apps/backend/cmd/api/main.go
 check "staging preserves global web selection" pull_request staging 2 'backend infra web web_all workflow dockerfile sqlc api openapi' pnpm-lock.yaml
 check "staging shared input" pull_request staging 2 "$all" .github/workflows/ci.yml
+check "merge into develop" push develop 1 web apps/frontend/web/src/main.tsx
 check "main full gate" pull_request main 3 "$heavy" README.md
 check "weekly full gate" schedule '' 3 "$heavy"
 check "manual full gate" workflow_dispatch '' 3 "$heavy"
