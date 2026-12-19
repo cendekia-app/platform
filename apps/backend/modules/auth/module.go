@@ -40,9 +40,10 @@ type identityIn struct {
 // (spec 0003) as contract stubs.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: []string{"access"}},
 	app.ProvideMigrations(Name, migrations),
+	fx.Provide(http.NewInvitationLimits),
 	fx.Provide(fx.Annotate(
-		func(cfg config.Config, log *slog.Logger, pool *pgxpool.Pool, roles access.MFARequirements, clock value.Clock) server.Middleware {
-			return http.Middleware(cfg.ClerkSecretKey, log, application.NewSessions(postgres.Accounts{Pool: pool}, roles, clock))
+		func(cfg config.Config, log *slog.Logger, pool *pgxpool.Pool, roles access.MFARequirements, clock value.Clock, limits *http.InvitationLimits) server.Middleware {
+			return limits.Middleware(cfg.ClerkSecretKey, log, application.NewSessions(postgres.Accounts{Pool: pool}, roles, clock))
 		},
 		fx.ResultTags(`group:"api_middleware"`),
 	)),
@@ -57,11 +58,11 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: [
 			Permissions: application.UnwiredPermissions{}, Identity: identity, Units: application.UnwiredUnits{}, Clock: clock,
 		}
 	}),
-	app.ProvideRoutes(func(invitations *application.StaffInvitations) app.Routes {
+	app.ProvideRoutes(func(invitations *application.StaffInvitations, limits *http.InvitationLimits) app.Routes {
 		return app.Routes{Module: Name, Title: "Cendekia Auth API",
 			Description: "Sign-in, invitations and accounts. Staff get into Cendekia from an emailed invitation; " +
 				"operators invite, deactivate and reset accounts of their unit.",
 			Tags:      []*huma.Tag{{Name: "auth", Description: "Akun, undangan dan masuk"}},
-			Contracts: http.Contracts(invitations)}
+			Contracts: limits.Contracts(invitations)}
 	}),
 )

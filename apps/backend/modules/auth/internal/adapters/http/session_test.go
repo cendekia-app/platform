@@ -76,7 +76,7 @@ func TestVerifiedSession(t *testing.T) {
 		if err := json.Unmarshal([]byte(raw), &claims); err != nil || claims.Subject != "user_test" {
 			t.Fatal("invalid test claims")
 		}
-		serveVerified(w, req, router, s, &claims)
+		NewInvitationLimits(clock, config.Config{}).serveVerified(w, req, router, s, &claims)
 		if w.Code != status || !strings.Contains(w.Body.String(), fragment) || strings.Contains(w.Body.String(), "user_test") {
 			t.Fatalf("%s %s: %d %s", method, path, w.Code, w.Body.String())
 		}
