@@ -33,8 +33,9 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 			Module: Name, Title: "Cendekia Roster API",
 			Description: "How a unit is organised in time: school years and semesters, grade levels, " +
 				"class groups (rombel) with homeroom teachers, and each student's class placement.",
-			Tags:      []*huma.Tag{{Name: "roster", Description: "School years, class groups and enrolments"}},
-			Contracts: http.RegisterContracts,
+			Tags:             []*huma.Tag{{Name: "roster", Description: "School years, class groups and enrolments"}},
+			Contracts:        http.RegisterContracts,
+			WriteConventions: true,
 		}
 	}),
 	app.ProvideMigrations(Name, migrations),

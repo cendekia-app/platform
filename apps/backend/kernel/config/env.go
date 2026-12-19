@@ -39,7 +39,9 @@ type Config struct {
 	ReqTimeout  time.Duration `env:"HTTP_REQUEST_TIMEOUT" envDefault:"15s"`
 	CORSOrigins []string      `env:"CORS_ORIGINS" envSeparator:","`
 
-	ClerkSecretKey string `env:"CLERK_SECRET_KEY"`
+	// CloudRunService is set by the runtime on services behind Google ingress.
+	CloudRunService string `env:"K_SERVICE"`
+	ClerkSecretKey  string `env:"CLERK_SECRET_KEY"`
 
 	OTLPEndpoint string `env:"OTEL_EXPORTER_OTLP_ENDPOINT"`
 	LogLevel     string `env:"LOG_LEVEL" envDefault:"info"`
@@ -82,7 +84,7 @@ func (c Config) validate() error {
 		errs = append(errs, errors.New("DATABASE_URL points at localhost"))
 	}
 	switch {
-	case c.ClerkSecretKey == "":
+	case strings.TrimSpace(c.ClerkSecretKey) == "":
 		// An empty key turns authentication off, which only a laptop may do.
 		errs = append(errs, errors.New("CLERK_SECRET_KEY is required"))
 	case c.Env == Production && strings.HasPrefix(c.ClerkSecretKey, "sk_test_"):
