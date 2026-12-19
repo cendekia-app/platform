@@ -1,6 +1,6 @@
 # 0015. Notifications
 
-Status: Draft
+Status: Approved by Fariz, 2026-12-19
 Owner: Fariz
 Lane: 3
 Release: v0.2.0
