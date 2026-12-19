@@ -49,21 +49,21 @@ story "workspace config" 'web web_all' pnpm-workspace.yaml
 story "Nx config" 'web web_all' nx.json
 story "route generator config" 'web web_all' apps/frontend/web/tsr.config.json
 story "new root input" 'web web_all' config.json
-story "backend module and API types" 'backend image api vuln' apps/backend/modules/finance/contract.go
-story "operation file" 'backend image api vuln' apps/backend/modules/finance/internal/adapters/http/operations.go
+story "backend module and API types" 'backend api vuln' apps/backend/modules/finance/contract.go
+story "operation file" 'backend api vuln' apps/backend/modules/finance/internal/adapters/http/operations.go
 story "backend unit test" 'backend vuln' apps/backend/modules/finance/internal/domain/deposit_test.go
 story "backend e2e harness" 'backend vuln' apps/backend/tests/e2e/main_test.go
 story "backend markdown" 'backend vuln' apps/backend/modules/finance/README.md
 story "backend project metadata" 'backend vuln' apps/backend/project.json
-story "OpenAPI contract" 'backend image web web_all api openapi vuln' apps/backend/modules/finance/openapi.yaml
+story "OpenAPI contract" 'backend web web_all api openapi vuln' apps/backend/modules/finance/openapi.yaml
 story "OpenAPI rules" 'backend openapi vuln' tools/openapi/ruleset.yaml
 story "modcheck tool" 'backend vuln' tools/modcheck/check.go
 story "Go linter config" 'backend vuln' .golangci.yml
 story "Go dependencies" 'backend image sqlc api openapi vuln' go.sum
 story "nested Go dependencies" 'backend vuln' tools/future/go.sum
-story "SQL query" 'backend image sqlc vuln' apps/backend/modules/finance/internal/adapters/postgres/queries.sql
-story "sqlc config" 'backend image sqlc vuln' apps/backend/sqlc.yaml
-story "checked-in sqlc output" 'backend image sqlc api vuln' apps/backend/modules/finance/internal/adapters/postgres/db_gen.go
+story "SQL query" 'backend sqlc vuln' apps/backend/modules/finance/internal/adapters/postgres/queries.sql
+story "sqlc config" 'backend sqlc vuln' apps/backend/sqlc.yaml
+story "checked-in sqlc output" 'backend sqlc api vuln' apps/backend/modules/finance/internal/adapters/postgres/db_gen.go
 story "Dockerfile" 'backend image dockerfile vuln' apps/backend/Dockerfile
 story "Docker context" 'backend image dockerfile vuln' apps/backend/Dockerfile.dockerignore
 story "root Docker context" 'image dockerfile' .dockerignore
@@ -71,7 +71,7 @@ story "Trivy config" 'image' trivy.yaml
 story "Trivy ignore rules" 'image' .trivyignore
 story "hadolint config" 'image dockerfile' .hadolint.yaml
 story "NUL-delimited filename" 'web' $'apps/frontend/web/src/hello\nworld.ts'
-story "multiple inputs" 'backend image infra web api vuln' README.md infra/main.tf apps/backend/cmd/api/main.go packages/ui/src/a.ts
+story "multiple inputs" 'backend infra web api vuln' README.md infra/main.tf apps/backend/cmd/api/main.go packages/ui/src/a.ts
 for shared in .github/workflows/ci.yml .github/workflows/labels.yml .github/actions/setup/action.yml \
   .github/scripts/changes.sh .tool-versions .nvmrc \
   apps/backend/kernel/value/clock.go apps/backend/engines/ledger/post.go; do
