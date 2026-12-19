@@ -33,7 +33,9 @@ type Selection struct {
 // Submission keeps the requested class distinct from the class inferred on the open day.
 type Submission struct {
 	CollectiveDeposit
-	Class value.ID
+	Class  value.ID
+	Teller bool
+	Card   *value.ID
 }
 
 // Candidate is the authorised account snapshot for the open day.

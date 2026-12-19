@@ -53,6 +53,7 @@ func ifMatchErrors() []int {
 
 // Savings serves the savings operations.
 type Savings struct {
+	Cards     application.CardReader
 	savings   *application.Savings
 	Deposits  application.Deposits
 	LocalDemo bool
@@ -70,7 +71,7 @@ func (h *Savings) Register(api huma.API) {
 // RegisterContracts registers finance's contract operations.
 func (h *Savings) RegisterContracts(c app.Contracts) {
 	registerReconciliationContracts(c)
-	registerAccountContracts(c)
+	h.registerAccountContracts(c)
 	registerCardContracts(c)
 	h.registerDepositContracts(c)
 }

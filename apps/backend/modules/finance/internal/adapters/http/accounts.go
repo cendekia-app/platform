@@ -180,12 +180,12 @@ func (h *Savings) getAccount(ctx context.Context, in *getAccountInput) (*getAcco
 	return &getAccountOutput{Body: &SavingsAccount{ID: acc.ID, StudentID: acc.StudentID, Balance: int64(acc.Balance)}}, nil
 }
 
-func registerAccountContracts(c app.Contracts) {
-	app.Stub[listSavingsAccountsInput, result[SavingsAccountList]](c, "unit", "finance.account.read", huma.Operation{
+func (h *Savings) registerAccountContracts(c app.Contracts) {
+	app.Handle[listSavingsAccountsInput, result[SavingsAccountList]](c, "unit", "finance.account.read", huma.Operation{
 		OperationID: "listSavingsAccounts", Method: nethttp.MethodGet, Path: "/savings/accounts",
 		Tags: []string{"savings"}, Summary: "Daftar rekening tabungan murid",
 		Description: "Lists student savings accounts in the unit ordered by student name then ID. A homeroom teacher reads only the accounts of their own class group (BR-006): without classGroupId the list holds that class, and another class group gives an empty list. Problems: invalid-cursor.",
-	})
+	}, h.scan)
 	app.Stub[createSavingsAccountInput, result[SavingsAccount]](c, "unit", "finance.account.create", huma.Operation{
 		OperationID: "createSavingsAccount", Method: nethttp.MethodPost, Path: "/savings/accounts",
 		Tags: []string{"savings"}, Summary: "Buka rekening tabungan murid",
