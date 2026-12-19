@@ -17,12 +17,16 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
+	"github.com/cendekia-app/platform/apps/backend/kernel/event"
 	"github.com/cendekia-app/platform/apps/backend/kernel/flag"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/http"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
+	"github.com/cendekia-app/platform/apps/backend/modules/people"
+	"github.com/cendekia-app/platform/apps/backend/modules/roster"
 )
 
 // Name is the module's name: its schema, URL segment and fx module name.
@@ -31,29 +35,16 @@ const Name = "finance"
 //go:embed migrations/*.sql
 var migrations embed.FS
 
-type rollout struct {
-	fx.In
-	Flags *flag.Store `optional:"true"`
-}
-
 // Module is the finance module. It needs access for the tenant scope of its
 // routes.
-var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access"}},
+var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access", "roster", "people"}},
 	fx.Provide(
 		fx.Private,
 		fx.Annotate(postgres.NewSavingsRepository, fx.As(new(application.SavingsRepository)), fx.As(fx.Self())),
 		application.NewSavings,
-		func(repo *postgres.SavingsRepository, s *application.Savings, c config.Config, flags rollout) *http.Savings {
-			h := http.NewSavings(s)
-			store := postgres.PendingStore{Repo: repo}
-			if flags.Flags != nil {
-				store.Flags = flags.Flags
-			}
-			h.Deposits = application.Deposits{Store: store}
-			h.LocalDemo = c.IsLocal() && c.ClerkSecretKey == ""
-			return h
-		},
+		newHTTP,
 	),
+	fx.Invoke(subscribeEnrolments),
 	fx.Provide(fx.Annotate(newService, fx.As(new(Service)))),
 	app.ProvideRoutes(func(h *http.Savings) app.Routes {
 		return app.Routes{Module: Name, Title: "Cendekia Finance API",
@@ -73,14 +64,13 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []st
 // service implements Service on top of the use cases.
 type service struct {
 	savings *application.Savings
+	repo    *postgres.SavingsRepository
 	local   bool
 }
 
-func newService(s *application.Savings, c config.Config) *service {
-	return &service{savings: s, local: c.IsLocal()}
+func newService(s *application.Savings, r *postgres.SavingsRepository, c config.Config) *service {
+	return &service{savings: s, repo: r, local: c.IsLocal()}
 }
-
-var errNotImplemented = errors.New("finance: not implemented")
 
 func (s *service) SavingsBalance(ctx context.Context, account value.ID) (Balance, error) {
 	acc, err := s.savings.Account(ctx, account)
@@ -90,8 +80,15 @@ func (s *service) SavingsBalance(ctx context.Context, account value.ID) (Balance
 	return Balance{AccountID: acc.ID, StudentID: acc.StudentID, Amount: acc.Balance}, nil
 }
 
-func (s *service) SavingsAccountOf(context.Context, value.ID) (SavingsAccountInfo, error) {
-	return SavingsAccountInfo{}, errNotImplemented
+func (s *service) SavingsAccountOf(ctx context.Context, student value.ID) (SavingsAccountInfo, error) {
+	a, err := s.repo.AccountOf(ctx, student)
+	if errors.Is(err, domain.ErrAccountNotFound) {
+		return SavingsAccountInfo{}, ErrNoSavingsAccount
+	}
+	if err != nil {
+		return SavingsAccountInfo{}, err
+	}
+	return SavingsAccountInfo{AccountID: a.ID, StudentID: a.StudentID, LedgerAccountID: a.LedgerAccountID, Status: a.Status, Balance: a.Balance}, nil
 }
 
 func (s *service) EnsureSavingsAccounts(ctx context.Context, accounts []EnsureSavingsAccountInput) (int, error) {
@@ -121,6 +118,45 @@ func (s *service) RecordCollectiveDeposit(ctx context.Context, in CollectiveDepo
 	}
 	return DepositReceipt{BatchID: rc.BatchID, Total: rc.Total, Count: rc.Count}, nil
 }
+
+type accountInputs struct {
+	fx.In
+	Repo    *postgres.SavingsRepository
+	Savings *application.Savings
+	Clock   value.Clock
+	Access  access.Service        `optional:"true"`
+	People  people.Service        `optional:"true"`
+	Roster  roster.Service        `optional:"true"`
+	Flags   *flag.Store           `optional:"true"`
+	Pending postgres.PendingCheck `optional:"true"`
+	Config  config.Config
+}
+
+func newHTTP(in accountInputs) *http.Savings {
+	in.Repo.Pending = in.Pending
+	h := http.NewSavings(in.Savings).WithAccounts(&application.Accounts{Store: in.Repo, Clock: in.Clock, Roles: in.Access, People: in.People, Roster: in.Roster})
+	store := postgres.PendingStore{Repo: in.Repo}
+	if in.Flags != nil {
+		store.Flags = in.Flags
+	}
+	h.Deposits = application.Deposits{Store: store}
+	h.LocalDemo = in.Config.IsLocal() && in.Config.ClerkSecretKey == ""
+	return h
+}
+
+type subscriptions struct {
+	fx.In
+	Bus  event.Bus `optional:"true"`
+	Repo *postgres.SavingsRepository
+}
+
+func subscribeEnrolments(in subscriptions) {
+	if in.Bus != nil {
+		in.Bus.Subscribe(roster.EnrolmentChanged, in.Repo.Enrolled)
+	}
+}
+
+var errNotImplemented = errors.New("finance: not implemented")
 
 func (*service) RegionalClearance(context.Context, value.ID, value.Date) (value.ID, error) {
 	return value.ID{}, errNotImplemented

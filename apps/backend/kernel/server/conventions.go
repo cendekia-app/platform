@@ -1,4 +1,4 @@
-package http
+package server
 
 import (
 	"reflect"
@@ -20,12 +20,12 @@ func (VersionConflictProblem) SchemaDescription() string {
 	return "An RFC 9457 version-conflict problem with the version now saved."
 }
 
-// documentConventions publishes the write conventions (docs/specs/conventions.md)
+// DocumentConventions publishes the write conventions (docs/specs/conventions.md)
 // on every operation: a 412 carries the current version, and a success that a
 // retry with the same Idempotency-Key replays may carry Idempotent-Replayed.
-func documentConventions(doc *huma.OpenAPI) {
-	conflict := conflictSchema(doc.Components.Schemas)
-	for _, op := range operations(doc) {
+func DocumentConventions(doc *huma.OpenAPI) {
+	conflict := doc.Components.Schemas.Schema(reflect.TypeFor[VersionConflictProblem](), true, "")
+	for _, op := range Operations(doc) {
 		if r := op.Responses["412"]; r != nil {
 			for _, media := range r.Content {
 				media.Schema = conflict
@@ -49,16 +49,6 @@ func documentConventions(doc *huma.OpenAPI) {
 	}
 }
 
-// conflictSchema reuses the version-conflict component when another module on
-// the same API registered it first: the shapes are identical, and Huma refuses
-// two types under one name.
-func conflictSchema(r huma.Registry) *huma.Schema {
-	if _, ok := r.Map()["VersionConflictProblem"]; ok {
-		return &huma.Schema{Ref: "#/components/schemas/VersionConflictProblem"}
-	}
-	return r.Schema(reflect.TypeFor[VersionConflictProblem](), true, "")
-}
-
 func keyed(op *huma.Operation) bool {
 	for _, p := range op.Parameters {
 		if p.In == "header" && p.Name == "Idempotency-Key" {
@@ -68,7 +58,8 @@ func keyed(op *huma.Operation) bool {
 	return false
 }
 
-func operations(doc *huma.OpenAPI) []*huma.Operation {
+// Operations lists the HTTP operations used in Cendekia contracts.
+func Operations(doc *huma.OpenAPI) []*huma.Operation {
 	var ops []*huma.Operation
 	for _, item := range doc.Paths {
 		for _, op := range []*huma.Operation{item.Get, item.Put, item.Post, item.Delete, item.Patch} {

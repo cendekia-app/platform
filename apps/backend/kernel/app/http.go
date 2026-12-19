@@ -38,7 +38,8 @@ type HandlerIn struct {
 	APIMiddleware []server.Middleware `group:"api_middleware"`
 	// Resolver decides each tenant request's scope; the access module provides
 	// it. The server does not start without one if any route is Tenant.
-	Resolver tenancy.Resolver `optional:"true"`
+	Resolver  tenancy.Resolver  `optional:"true"`
+	Directory tenancy.Directory `optional:"true"`
 	// Authorizer decides every operation's declared permission before its
 	// handler runs, and Catalogue lists the permissions that exist; the access
 	// module provides both. Without them, as in contract tests and document
@@ -51,6 +52,16 @@ type HandlerIn struct {
 // NewHandler returns the root handler: /health and /version, then every
 // module's operations under /api/v1/<module> behind the API middleware.
 func NewHandler(in HandlerIn) (http.Handler, error) {
+	// Config.Load supplies an explicit environment. Standalone contract tests
+	// also construct handlers directly with a zero-value configuration.
+	if in.Config.Env != "" && !in.Config.IsLocal() {
+		if strings.TrimSpace(in.Config.ClerkSecretKey) == "" {
+			return nil, errors.New("CLERK_SECRET_KEY is required outside local development")
+		}
+		if in.Directory == nil {
+			return nil, errors.New("tenancy.Directory is required outside local development (add org)")
+		}
+	}
 	router := server.NewRouter(server.Options{
 		Unit: "api", Version: in.Config.Version, Timeout: in.Config.ReqTimeout,
 		CORSOrigins: in.Config.CORSOrigins, Log: in.Log, APIMiddleware: in.APIMiddleware,
@@ -193,6 +204,14 @@ func moduleGroup(api huma.API, module string, unit bool, mw *serving) *huma.Grou
 func mountAll(api huma.API, routes []Routes, mw *serving) error {
 	routes = slices.Clone(routes)
 	slices.SortFunc(routes, func(a, b Routes) int { return strings.Compare(a.Module, b.Module) })
+	// Write conventions cover the document up to the last participating module.
+	// Later modules keep their own response descriptions.
+	lastWithConventions := -1
+	for i, r := range routes {
+		if r.WriteConventions {
+			lastWithConventions = i
+		}
+	}
 	for i, r := range routes {
 		if r.Module == "" || (r.Register == nil && r.Contracts == nil) {
 			return fmt.Errorf("routes %d: module and route registration are required", i)
@@ -214,6 +233,9 @@ func mountAll(api huma.API, routes []Routes, mw *serving) error {
 				c.Allow = func(huma.Context, string) bool { return true }
 			}
 			r.Contracts(c)
+		}
+		if i == lastWithConventions {
+			server.DocumentConventions(api.OpenAPI())
 		}
 	}
 	return nil

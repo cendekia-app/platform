@@ -267,7 +267,7 @@
   "purpose_payment_recorded_title": "Pembayaran dicatat",
   "purpose_payment_recorded_desc": "Menunggu persetujuan kepala sekolah.",
   "purpose_payment_empty": "Belum ada pembayaran keperluan bulan ini.",
-  "savings_accounts_live": "Daftar rekening, riwayat mutasi, cetak buku, dan aksi beku/buka langsung belum aktif di server. Anda dapat memeriksa saldo satu rekening lewat ID rekening di bawah.",
+  "savings_accounts_live": "Riwayat mutasi, cetak buku, dan aksi beku/buka belum aktif di server. Anda tetap bisa memeriksa saldo satu rekening lewat ID rekening di bawah.",
   "savings_accounts_lookup_title": "Periksa satu rekening",
   "savings_accounts_lookup_label": "ID rekening tabungan",
   "savings_accounts_lookup_placeholder": "Masukkan ID rekening",
