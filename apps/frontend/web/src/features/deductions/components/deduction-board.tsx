@@ -7,6 +7,8 @@ import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
 import { DetailHeader, FactGrid } from "@cendekia/ui/components/detail-header";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
+import { Field } from "@cendekia/ui/components/field";
+import { Input } from "@cendekia/ui/components/input";
 import {
   Sheet,
   SheetBody,
@@ -19,6 +21,7 @@ import { Tag, Facts } from "@cendekia/ui/components/tag";
 import { Toolbar } from "@cendekia/ui/components/toolbar";
 import { CheckIcon, PrinterIcon, ShieldCheckIcon, XMarkIcon } from "@heroicons/react/20/solid";
 import { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
 
 import { Money } from "~/components/dashboard/money";
@@ -26,6 +29,7 @@ import { Block } from "~/components/page/page";
 
 import {
   canApproveDeductionAtDesk,
+  type Decision,
   type DeductionPinResult,
   type DeductionRequest,
   type DeductionStatus,
@@ -60,10 +64,10 @@ type Props = {
   canCancel: boolean;
   maxPinAttempts: number;
   demoPinHint?: string;
-  onCancel: (id: string) => void;
+  onCancel: (id: string, reason: string) => void;
   onRestore: (id: string) => void;
-  onVerifyPin: (id: string, pin: string) => DeductionPinResult;
-  onDecline: (id: string) => void;
+  onVerifyPin: (id: string, pin: string, decision: Decision) => DeductionPinResult;
+  attemptsLeft: (id: string) => number;
 };
 
 export function DeductionBoard({
@@ -76,7 +80,7 @@ export function DeductionBoard({
   onCancel,
   onRestore,
   onVerifyPin,
-  onDecline,
+  attemptsLeft,
 }: Props) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("pending");
@@ -108,8 +112,8 @@ export function DeductionBoard({
       { value: "closed" as const, label: m.deduction_filter_closed(), count: closedCount },
     ],
   };
-  const handleCancel = (request: DeductionRequest) => {
-    onCancel(request.id);
+  const handleCancel = (request: DeductionRequest, reason: string) => {
+    onCancel(request.id, reason);
     setOpenId(null);
     toast(m.deduction_toast_cancelled(), {
       description: request.student,
@@ -139,7 +143,7 @@ export function DeductionBoard({
           canApprove={canApprove}
           canCancel={canCancel}
           onClose={() => setOpenId(null)}
-          onCancel={() => handleCancel(selected)}
+          onCancel={(reason) => handleCancel(selected, reason)}
           onOpenPin={() => setPinOpen(true)}
         />
       )}
@@ -147,19 +151,19 @@ export function DeductionBoard({
       {selected && (
         <DeductionPinDialog
           key={selected.id}
+          initialAttempts={attemptsLeft(selected.id)}
           request={selected}
           open={pinOpen}
           maxAttempts={maxPinAttempts}
           demoPinHint={demoPinHint}
           onOpenChange={setPinOpen}
-          onVerify={(pin) => onVerifyPin(selected.id, pin)}
+          onVerify={(pin, decision) => onVerifyPin(selected.id, pin, decision)}
           onApproved={(approved) => {
             toast.success(m.deduction_toast_approved(), {
               description: `${approved.student}, ${formatRupiah(approved.amount)}`,
             });
           }}
           onDeclined={(declined) => {
-            onDecline(declined.id);
             toast(m.deduction_toast_declined(), { description: declined.student });
           }}
         />
@@ -252,7 +256,7 @@ function DeductionDetailSheet({
   canApprove: boolean;
   canCancel: boolean;
   onClose: () => void;
-  onCancel: () => void;
+  onCancel: (reason: string) => void;
   onOpenPin: () => void;
 }) {
   const isSameRequester = request.status === "pending" && viewerName === request.requester;
@@ -326,7 +330,7 @@ function DeductionDetailSheet({
           </div>
         </SheetBody>
         <DetailSheetFooter
-          status={request.status}
+          request={request}
           canCancel={canCancel}
           canRunPin={canRunPin}
           onCancel={onCancel}
@@ -338,23 +342,40 @@ function DeductionDetailSheet({
 }
 
 function DetailSheetFooter({
-  status,
+  request,
   canCancel,
   canRunPin,
   onCancel,
   onOpenPin,
 }: {
-  status: DeductionStatus;
+  request: DeductionRequest;
   canCancel: boolean;
   canRunPin: boolean;
-  onCancel: () => void;
+  onCancel: (reason: string) => void;
   onOpenPin: () => void;
 }) {
+  const { status } = request;
+  const [reason, setReason] = useState<string | null>(null);
+  if (status === "pending" && canCancel && reason !== null) {
+    return (
+      <SheetFooter>
+        <Field label={m.deduction_cancel_reason()}>
+          <Input required value={reason} onChange={(event) => setReason(event.target.value)} />
+        </Field>
+        <Button variant="ghost" onClick={() => setReason(null)}>
+          {m.deduction_pin_back()}
+        </Button>
+        <Button variant="danger" disabled={!reason.trim()} onClick={() => onCancel(reason.trim())}>
+          {m.deduction_cancel()}
+        </Button>
+      </SheetFooter>
+    );
+  }
   if (status === "pending") {
     return (
       <SheetFooter>
         {canCancel && (
-          <Button variant="danger" onClick={onCancel}>
+          <Button variant="danger" onClick={() => setReason("")}>
             <XMarkIcon />
             {m.deduction_cancel()}
           </Button>
@@ -373,12 +394,44 @@ function DetailSheetFooter({
           <CheckIcon className="size-4 text-success" aria-hidden />
           {m.deduction_balance_updated()}
         </span>
-        <Button className="sm:ml-auto" onClick={() => window.print()}>
+        <Button className="sm:ml-auto" onClick={printReceipt}>
           <PrinterIcon />
           {m.deduction_print_receipt()}
         </Button>
+        {createPortal(
+          <article className="doc-print">
+            <div className="doc-sheet p-5">
+              <h1>
+                {m.deduction_receipt()} {request.id}
+              </h1>
+              <p>
+                {m.deduction_col_student()} — {request.student}, {request.classCode}
+              </p>
+              <p>
+                {m.deduction_col_purpose()} — {request.purpose}
+              </p>
+              <p>
+                {m.deduction_col_amount()} — {formatRupiah(request.amount)}
+              </p>
+              <p>
+                {m.deduction_fact_balance_after()} —{" "}
+                {formatRupiah(request.balance - request.amount)}
+              </p>
+            </div>
+          </article>,
+          document.body,
+        )}
       </SheetFooter>
     );
   }
   return null;
+}
+
+function printReceipt() {
+  document.body.classList.add("doc-printing");
+  try {
+    window.print();
+  } finally {
+    document.body.classList.remove("doc-printing");
+  }
 }

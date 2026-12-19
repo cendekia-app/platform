@@ -16,11 +16,13 @@ export type ClassStudent = {
   /** Whole rupiah integer balance. */
   balance: number;
   /** Present when the student cannot be charged (frozen account, transferred, etc.). */
-  skipReason?: string;
+  skipReason?: "frozen" | "transferred";
 };
 
 export type DeductionRequest = {
   id: string;
+  nis: string;
+  cancelReason?: string;
   student: string;
   classCode: string;
   guardian: string;
@@ -44,9 +46,10 @@ export type CreateDeductionBatchInput = {
   requester: string;
 };
 
+export type Decision = "approve" | "decline";
 export type DeductionPinResult =
   | { ok: true; rows: DeductionRequest[] }
-  | { ok: false; attemptsLeft: number; locked: boolean };
+  | { ok: false; reason: "pin" | "insufficient"; attemptsLeft: number; locked: boolean };
 
 export type DeductionAmountError = "empty" | "non_integer" | "exceeds_max";
 
@@ -60,10 +63,10 @@ export interface DeductionRepository {
     created: DeductionRequest[];
     rows: DeductionRequest[];
   };
-  cancel(id: string): DeductionRequest[];
+  cancel(id: string, reason: string): DeductionRequest[];
   restore(id: string): DeductionRequest[];
-  verifyPin(id: string, pin: string): DeductionPinResult;
-  decline(id: string): DeductionRequest[];
+  verifyPin(id: string, pin: string, decision: Decision): DeductionPinResult;
+  attemptsLeft(id: string): number;
 }
 
 export function validateDeductionAmount(
@@ -81,17 +84,22 @@ export function previewDeductionBatch(
   target: "class" | "student",
   nis: string | undefined,
   amount: number,
-): { charged: ClassStudent[]; skipped: (ClassStudent & { skipReason: string })[]; total: number } {
+): {
+  charged: ClassStudent[];
+  skipped: (ClassStudent & { skipReason: string })[];
+  total: number | null;
+} {
   const pool = target === "class" ? students : students.filter((student) => student.nis === nis);
   const charged = pool.filter((student) => !student.skipReason);
   const skipped = pool.filter((student): student is ClassStudent & { skipReason: string } =>
     Boolean(student.skipReason),
   );
   const safeAmount = Number.isSafeInteger(amount) && amount > 0 ? amount : 0;
+  const total = charged.length * safeAmount;
   return {
     charged,
     skipped,
-    total: charged.length * safeAmount,
+    total: Number.isSafeInteger(total) ? total : null,
   };
 }
 

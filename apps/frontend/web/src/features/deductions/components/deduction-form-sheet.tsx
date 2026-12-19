@@ -55,8 +55,15 @@ export function DeductionFormSheet({
   );
 
   const amountErrorCode = validateDeductionAmount(amount, purpose?.max);
-  const errorText = formatDeductionError(amountErrorCode, purpose?.max);
-  const canSubmit = Boolean(purpose) && amountErrorCode === null && preview.charged.length > 0;
+  const errorText =
+    preview.total === null
+      ? m.deduction_total_invalid()
+      : formatDeductionError(amountErrorCode, purpose?.max);
+  const canSubmit =
+    Boolean(purpose) &&
+    preview.total !== null &&
+    amountErrorCode === null &&
+    preview.charged.length > 0;
 
   const handlePurposeChange = (nextId: string) => {
     setPurposeId(nextId);
@@ -203,7 +210,7 @@ function BatchPreview({
   skipped,
 }: {
   chargedCount: number;
-  total: number;
+  total: number | null;
   skipped: (ClassStudent & { skipReason: string })[];
 }) {
   return (
@@ -215,7 +222,9 @@ function BatchPreview({
         </div>
         <div>
           <div className="text-sm text-muted-foreground">{m.deduction_form_total()}</div>
-          <div className="text-xl font-semibold tabular">{formatRupiah(total)}</div>
+          <div className="text-xl font-semibold tabular">
+            {total === null ? "—" : formatRupiah(total)}
+          </div>
         </div>
       </div>
       {skipped.length > 0 && (
@@ -227,7 +236,11 @@ function BatchPreview({
             {skipped.map((student) => (
               <li key={student.nis} className="flex justify-between gap-4">
                 <span>{student.name}</span>
-                <span>{student.skipReason}</span>
+                <span>
+                  {student.skipReason === "frozen"
+                    ? m.deduction_skip_frozen()
+                    : m.deduction_skip_transferred()}
+                </span>
               </li>
             ))}
           </ul>

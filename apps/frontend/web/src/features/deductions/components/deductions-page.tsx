@@ -7,12 +7,12 @@ import { toast } from "sonner";
 
 import { Block, Page, PageHeader } from "~/components/page/page";
 
-import { demoDeductions } from "../hooks/demo-deductions";
 import type { CreateDeductionBatchInput, DeductionRepository } from "../model/deduction-repository";
 import { DeductionBoard } from "./deduction-board";
 import { DeductionFormSheet } from "./deduction-form-sheet";
 
 type DeductionsPageProps = {
+  repository?: DeductionRepository;
   viewerName: string | null;
   canCreate: boolean;
   canApprove: boolean;
@@ -24,15 +24,12 @@ type DeductionsPageProps = {
  * an active purpose; each charge waits for its guardian's PIN at the desk before balances move.
  */
 export function DeductionsPage({
+  repository,
   viewerName,
   canCreate,
   canApprove,
   canCancel,
 }: DeductionsPageProps) {
-  const [repository] = useState<DeductionRepository | null>(() =>
-    import.meta.env.VITE_API_MOCK === "true" ? demoDeductions() : null,
-  );
-
   if (!repository) {
     return (
       <Page>
@@ -104,14 +101,14 @@ export function DeductionsDesk({
         canCancel={canCancel}
         maxPinAttempts={repository.maxPinAttempts}
         demoPinHint={repository.demoPinHint}
-        onCancel={(id) => setRows(repository.cancel(id))}
+        onCancel={(id, reason) => setRows(repository.cancel(id, reason))}
         onRestore={(id) => setRows(repository.restore(id))}
-        onVerifyPin={(id, pin) => {
-          const result = repository.verifyPin(id, pin);
+        onVerifyPin={(id, pin, decision) => {
+          const result = repository.verifyPin(id, pin, decision);
           if (result.ok) setRows(result.rows);
           return result;
         }}
-        onDecline={(id) => setRows(repository.decline(id))}
+        attemptsLeft={(id) => repository.attemptsLeft(id)}
       />
       {canCreate && (
         <DeductionFormSheet

@@ -14,7 +14,7 @@ import { cn } from "@cendekia/ui/lib/utils";
 import { DevicePhoneMobileIcon, LockClosedIcon } from "@heroicons/react/24/outline";
 import { useState } from "react";
 
-import type { DeductionPinResult, DeductionRequest } from "../model/deduction-repository";
+import type { Decision, DeductionPinResult, DeductionRequest } from "../model/deduction-repository";
 
 type Step = "review" | "pin" | "locked";
 
@@ -24,10 +24,11 @@ const PIN_SLOTS = [0, 1, 2, 3, 4, 5] as const;
 type Props = {
   request: DeductionRequest;
   open: boolean;
+  initialAttempts: number;
   maxAttempts: number;
   demoPinHint?: string;
   onOpenChange: (open: boolean) => void;
-  onVerify: (pin: string) => DeductionPinResult;
+  onVerify: (pin: string, decision: Decision) => DeductionPinResult;
   onApproved: (request: DeductionRequest) => void;
   onDeclined: (request: DeductionRequest) => void;
 };
@@ -35,6 +36,7 @@ type Props = {
 export function DeductionPinDialog({
   request,
   open,
+  initialAttempts,
   maxAttempts,
   demoPinHint,
   onOpenChange,
@@ -42,17 +44,24 @@ export function DeductionPinDialog({
   onApproved,
   onDeclined,
 }: Props) {
-  const [step, setStep] = useState<Step>("review");
+  const [step, setStep] = useState<Step>(initialAttempts === 0 ? "locked" : "review");
   const [pin, setPin] = useState("");
   const [invalid, setInvalid] = useState(false);
-  const [attemptsLeft, setAttemptsLeft] = useState(maxAttempts);
+  const [attemptsLeft, setAttemptsLeft] = useState(initialAttempts);
+  const [decision, setDecision] = useState<Decision>("approve");
+  const [insufficient, setInsufficient] = useState(false);
+  const chooseStep = (next: Step, action: Decision = "approve") => {
+    setDecision(action);
+    setPin("");
+    setInvalid(false);
+    setInsufficient(false);
+    setStep(next);
+  };
 
   const handleOpenChange = (nextOpen: boolean) => {
     onOpenChange(nextOpen);
     if (!nextOpen) {
-      setStep("review");
-      setPin("");
-      setInvalid(false);
+      chooseStep(attemptsLeft === 0 ? "locked" : "review");
     }
   };
 
@@ -62,10 +71,16 @@ export function DeductionPinDialog({
     setInvalid(false);
     if (digits.length < PIN_LENGTH) return;
 
-    const result = onVerify(digits);
+    const result = onVerify(digits, decision);
     if (result.ok) {
-      onApproved(request);
+      if (decision === "decline") onDeclined(request);
+      else onApproved(request);
       handleOpenChange(false);
+      return;
+    }
+    if (result.reason === "insufficient") {
+      chooseStep("review");
+      setInsufficient(true);
       return;
     }
     setAttemptsLeft(result.attemptsLeft);
@@ -78,7 +93,9 @@ export function DeductionPinDialog({
     step === "review"
       ? m.deduction_pin_review_title()
       : step === "pin"
-        ? m.deduction_pin_entry_title()
+        ? decision === "decline"
+          ? m.deduction_pin_decline_title()
+          : m.deduction_pin_entry_title()
         : m.deduction_pin_locked_title();
   const description =
     step === "review"
@@ -95,6 +112,7 @@ export function DeductionPinDialog({
           {description ? <DialogDescription>{description}</DialogDescription> : null}
         </DialogHeader>
         <DialogBody>
+          {insufficient && <p role="alert">{m.deduction_insufficient()}</p>}
           {step === "review" && <ReviewSummary request={request} />}
           {step === "pin" && (
             <MaskedPinEntry
@@ -120,11 +138,9 @@ export function DeductionPinDialog({
           <PinFooter
             step={step}
             onClose={() => handleOpenChange(false)}
-            onStepChange={setStep}
-            onDecline={() => {
-              onDeclined(request);
-              handleOpenChange(false);
-            }}
+            onStepChange={chooseStep}
+            declining={decision === "decline"}
+            onDecline={() => chooseStep("pin", "decline")}
           />
         </DialogFooter>
       </DialogContent>
@@ -170,7 +186,7 @@ function MaskedPinEntry({
 }) {
   return (
     <div className="flex flex-col items-center gap-3 py-2">
-      <div className="relative w-full">
+      <div className="relative w-full rounded-md focus-within:shadow-focus">
         <div aria-hidden className="grid grid-cols-6 gap-2">
           {PIN_SLOTS.map((index) => {
             const filled = index < pin.length;
@@ -216,11 +232,13 @@ function PinFooter({
   onClose,
   onStepChange,
   onDecline,
+  declining,
 }: {
   step: Step;
   onClose: () => void;
   onStepChange: (step: Step) => void;
   onDecline: () => void;
+  declining: boolean;
 }) {
   if (step === "review") {
     return (
@@ -238,9 +256,11 @@ function PinFooter({
   if (step === "pin") {
     return (
       <>
-        <Button variant="danger" onClick={onDecline}>
-          {m.deduction_pin_decline()}
-        </Button>
+        {!declining && (
+          <Button variant="danger" onClick={onDecline}>
+            {m.deduction_pin_decline()}
+          </Button>
+        )}
         <Button variant="ghost" className="sm:ml-auto" onClick={() => onStepChange("review")}>
           {m.deduction_pin_back()}
         </Button>

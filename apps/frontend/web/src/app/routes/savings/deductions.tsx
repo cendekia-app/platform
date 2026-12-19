@@ -8,7 +8,7 @@ import { useRepositories } from "~/providers/repositories";
 
 function DeductionsRoute() {
   const [unit] = useActiveUnit();
-  const { shell } = useRepositories();
+  const { shell, savingsDesk } = useRepositories();
   const { data } = useQuery({
     queryKey: [...shellQueryKey, "workspace"],
     queryFn: () => shell.getWorkspace(),
@@ -22,6 +22,7 @@ function DeductionsRoute() {
   return (
     <DeductionsPage
       key={unit}
+      repository={savingsDesk?.(unit ?? null).deductions}
       viewerName={data?.person ?? null}
       canCreate={canCreate}
       canApprove={canApprove || demoWrite}

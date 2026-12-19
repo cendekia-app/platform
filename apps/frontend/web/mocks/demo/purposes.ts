@@ -5,7 +5,7 @@ import {
   type PurposeAction,
   type PurposeRepository,
   type SavingsPurpose,
-} from "../model/purpose-repository";
+} from "~/features/purposes/model/purpose-repository";
 
 const initialPurposes = (): SavingsPurpose[] => [
   {
@@ -71,7 +71,10 @@ export function demoPurposes(): PurposeRepository {
   let rows = initialPurposes();
   let nextSeq = 7;
 
-  const snapshot = (): SavingsPurpose[] => rows.map((row) => ({ ...row }));
+  const snapshot = (): SavingsPurpose[] =>
+    rows
+      .map((row) => ({ ...row }))
+      .toSorted((a, b) => a.name.localeCompare(b.name, "id") || a.id.localeCompare(b.id));
 
   return {
     list: snapshot,

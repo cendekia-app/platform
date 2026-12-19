@@ -8,7 +8,7 @@ import { useRepositories } from "~/providers/repositories";
 
 function PurposesRoute() {
   const [unit] = useActiveUnit();
-  const { shell } = useRepositories();
+  const { shell, savingsDesk } = useRepositories();
   const { data } = useQuery({
     queryKey: [...shellQueryKey, "workspace"],
     queryFn: () => shell.getWorkspace(),
@@ -19,6 +19,7 @@ function PurposesRoute() {
   return (
     <PurposesPage
       key={unit}
+      repository={savingsDesk?.(unit ?? null).purposes}
       viewerName={data?.person ?? null}
       canPropose={canPropose || (import.meta.env.VITE_API_MOCK === "true" && demoWrite)}
     />

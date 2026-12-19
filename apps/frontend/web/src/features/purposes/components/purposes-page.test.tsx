@@ -2,7 +2,7 @@ import { m } from "@cendekia/i18n/messages";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { demoPurposes } from "../hooks/demo-purposes";
+import { demoPurposes } from "../../../../mocks/demo/purposes";
 import {
   activePurposesByUsage,
   isDuplicatePurposeName,

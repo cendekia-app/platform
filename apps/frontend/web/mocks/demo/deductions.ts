@@ -4,10 +4,15 @@ import {
   type ClassStudent,
   type CreateDeductionBatchInput,
   type DeductionPinResult,
-  type DeductionPurposeOption,
   type DeductionRepository,
   type DeductionRequest,
-} from "../model/deduction-repository";
+} from "~/features/deductions/model/deduction-repository";
+import {
+  activePurposesByUsage,
+  type PurposeRepository,
+} from "~/features/purposes/model/purpose-repository";
+
+import { demoPurposes } from "./purposes";
 
 const MAX_PIN_ATTEMPTS = 5;
 /** Synthetic demo-only PIN; real guardian PINs are verified server-side and never shown. */
@@ -16,12 +21,6 @@ const SYNTHETIC_DEMO_PIN = "135790";
 const DEDUCTION_PREFIX = ["P", "T"].join("");
 const deductionCode = (sequence: number) =>
   `${DEDUCTION_PREFIX}-${String(sequence).padStart(4, "0")}`;
-
-const initialPurposes = (): DeductionPurposeOption[] => [
-  { id: "kp-01", name: "Seragam olahraga", max: 150_000, uses: 214 },
-  { id: "kp-02", name: "Buku paket semester", max: 250_000, uses: 188 },
-  { id: "kp-03", name: "Study tour Museum Geologi", max: 100_000, uses: 96 },
-];
 
 const initialStudents = (): ClassStudent[] => [
   {
@@ -51,7 +50,7 @@ const initialStudents = (): ClassStudent[] => [
     classCode: "4B",
     guardian: "Hendra Prakoso (ayah)",
     balance: 340_000,
-    skipReason: "Rekening dibekukan",
+    skipReason: "frozen",
   },
   {
     nis: "2404136",
@@ -59,13 +58,14 @@ const initialStudents = (): ClassStudent[] => [
     classCode: "4B",
     guardian: "Dewi Sartika (ibu)",
     balance: 185_000,
-    skipReason: "Pindah sekolah 1 Nov",
+    skipReason: "transferred",
   },
 ];
 
 const initialRequests = (): DeductionRequest[] => [
   {
     id: deductionCode(231),
+    nis: "2404112",
     student: "Fikri Maulana",
     classCode: "4B",
     guardian: "Dedi Maulana (ayah)",
@@ -79,6 +79,7 @@ const initialRequests = (): DeductionRequest[] => [
   },
   {
     id: deductionCode(232),
+    nis: "2404119",
     student: "Salsa Ramadhani",
     classCode: "4B",
     guardian: "Wati Ramadhani (ibu)",
@@ -92,6 +93,7 @@ const initialRequests = (): DeductionRequest[] => [
   },
   {
     id: deductionCode(228),
+    nis: "2406100",
     student: "Rafa Sobari",
     classCode: "6A",
     guardian: "Asep Sobari (ayah)",
@@ -105,19 +107,35 @@ const initialRequests = (): DeductionRequest[] => [
   },
 ];
 
-export function demoDeductions(): DeductionRepository {
+export function demoDeductions(catalog: PurposeRepository = demoPurposes()): DeductionRepository {
   let rows = initialRequests();
-  let accounts = initialStudents();
-  const purposes = initialPurposes();
+  const accounts = initialStudents();
+  const activePurposes = () => activePurposesByUsage(catalog.list());
   let nextSeq = 233;
   const attemptsByRequest = new Map<string, number>();
 
-  const snapshot = (): DeductionRequest[] => rows.map((row) => ({ ...row }));
+  const attemptsLeft = (id: string) => attemptsByRequest.get(id) ?? MAX_PIN_ATTEMPTS;
+  const snapshot = (): DeductionRequest[] =>
+    rows.map((row) => ({
+      ...row,
+      balance:
+        row.status === "pending"
+          ? (accounts.find((student) => student.nis === row.nis)?.balance ?? row.balance)
+          : row.balance,
+    }));
 
-  const setStatus = (id: string, status: DeductionRequest["status"]): DeductionRequest[] => {
+  const setStatus = (
+    id: string,
+    status: DeductionRequest["status"],
+    cancelReason?: string,
+  ): DeductionRequest[] => {
     const nextRows: DeductionRequest[] = [];
-    for (const row of rows) {
-      nextRows.push(row.id === id ? { ...row, status } : row);
+    for (const row of snapshot()) {
+      nextRows.push(
+        row.id === id && row.status === (status === "pending" ? "cancelled" : "pending")
+          ? { ...row, status, cancelReason }
+          : row,
+      );
     }
     rows = nextRows;
     return snapshot();
@@ -127,19 +145,27 @@ export function demoDeductions(): DeductionRepository {
     maxPinAttempts: MAX_PIN_ATTEMPTS,
     demoPinHint: SYNTHETIC_DEMO_PIN,
     list: snapshot,
-    activePurposes: () => purposes.map((purpose) => ({ ...purpose })),
+    activePurposes,
+    attemptsLeft,
     students: () => accounts.map((student) => ({ ...student })),
     createBatch(input: CreateDeductionBatchInput) {
-      const purpose = purposes.find((item) => item.id === input.purposeId);
+      const purpose = activePurposes().find((item) => item.id === input.purposeId);
       if (!purpose) throw new Error("Unknown purpose");
       const err = validateDeductionAmount(input.amount, purpose.max);
       if (err) throw new Error(`Invalid deduction amount: ${err}`);
 
-      const { charged } = previewDeductionBatch(accounts, input.target, input.nis, input.amount);
+      const { charged, total } = previewDeductionBatch(
+        accounts,
+        input.target,
+        input.nis,
+        input.amount,
+      );
+      if (total === null) throw new Error("Unsafe deduction total");
       const created: DeductionRequest[] = [];
       for (const student of charged) {
         created.push({
           id: deductionCode(nextSeq),
+          nis: student.nis,
           student: student.name,
           classCode: student.classCode,
           guardian: student.guardian,
@@ -156,34 +182,35 @@ export function demoDeductions(): DeductionRepository {
       rows = [...created, ...rows];
       return { created, rows: snapshot() };
     },
-    cancel: (id) => setStatus(id, "cancelled"),
+    cancel: (id, reason) =>
+      reason.trim() ? setStatus(id, "cancelled", reason.trim()) : snapshot(),
     restore: (id) => setStatus(id, "pending"),
-    decline: (id) => setStatus(id, "declined"),
-    verifyPin(id: string, pin: string): DeductionPinResult {
+
+    verifyPin(id, pin, decision): DeductionPinResult {
       const target = rows.find((row) => row.id === id);
       if (!target || target.status !== "pending") {
-        return { ok: false, attemptsLeft: 0, locked: true };
+        return { ok: false, reason: "pin", attemptsLeft: 0, locked: true };
       }
-      const left = attemptsByRequest.get(id) ?? MAX_PIN_ATTEMPTS;
-      if (left <= 0) return { ok: false, attemptsLeft: 0, locked: true };
+      const left = attemptsLeft(id);
+      if (left <= 0) return { ok: false, reason: "pin", attemptsLeft: 0, locked: true };
 
       if (pin === SYNTHETIC_DEMO_PIN) {
-        attemptsByRequest.delete(id);
-        const nextAccounts: ClassStudent[] = [];
-        for (const student of accounts) {
-          nextAccounts.push(
-            student.name === target.student
-              ? { ...student, balance: student.balance - target.amount }
-              : student,
-          );
+        if (decision === "decline") {
+          attemptsByRequest.delete(id);
+          return { ok: true, rows: setStatus(id, "declined") };
         }
-        accounts = nextAccounts;
-        return { ok: true, rows: setStatus(id, "approved") };
+        const account = accounts.find((student) => student.nis === target.nis);
+        if (!account || account.balance < target.amount)
+          return { ok: false, reason: "insufficient", locked: false, attemptsLeft: left };
+        attemptsByRequest.delete(id);
+        setStatus(id, "approved");
+        account.balance -= target.amount;
+        return { ok: true, rows: snapshot() };
       }
 
       const remaining = Math.max(0, left - 1);
       attemptsByRequest.set(id, remaining);
-      return { ok: false, attemptsLeft: remaining, locked: remaining <= 0 };
+      return { ok: false, reason: "pin", attemptsLeft: remaining, locked: remaining <= 0 };
     },
   };
 }

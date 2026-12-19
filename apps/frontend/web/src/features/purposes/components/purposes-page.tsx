@@ -11,7 +11,6 @@ import { toast } from "sonner";
 import { Money } from "~/components/dashboard/money";
 import { Block, Page, PageHeader } from "~/components/page/page";
 
-import { demoPurposes } from "../hooks/demo-purposes";
 import type {
   ProposePurposeInput,
   PurposeAction,
@@ -35,6 +34,7 @@ function purposeActionLabel(action: PurposeAction): string {
 }
 
 type PurposesPageProps = {
+  repository?: PurposeRepository;
   viewerName: string | null;
   canPropose: boolean;
 };
@@ -44,11 +44,7 @@ type PurposesPageProps = {
  * The operator proposes adding, deactivating, or reactivating a purpose; the principal decides.
  * A purpose is never deleted or renamed (BR-005).
  */
-export function PurposesPage({ viewerName, canPropose }: PurposesPageProps) {
-  const [repository] = useState<PurposeRepository | null>(() =>
-    import.meta.env.VITE_API_MOCK === "true" ? demoPurposes() : null,
-  );
-
+export function PurposesPage({ repository, viewerName, canPropose }: PurposesPageProps) {
   if (!repository) {
     return (
       <Page>

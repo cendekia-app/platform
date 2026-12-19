@@ -375,7 +375,7 @@
   "deduction_pin_label": "رمز ولي الأمر من 6 أرقام",
   "deduction_pin_wrong": "الرمز غير صحيح. المحاولات المتبقية: {left}.",
   "deduction_pin_demo_hint": "بيانات تجريبية: الرمز {pin}.",
-  "deduction_pin_locked_heading": "تم قفل الرمز. حاول مرة أخرى بعد 30 دقيقة.",
+  "deduction_pin_locked_heading": "تم بلوغ الحد الأقصى لمحاولات الرمز.",
   "deduction_pin_locked_hint": "تتم إعادة تعيين الرمز في المدرسة فقط مع الموظف.",
   "purpose_live": "لم يتم ربط إدارة أغراض التوفير وموافقات مدير المدرسة بالخادم بعد. فعّل وضع البيانات التجريبية لمعاينة القائمة.",
   "purpose_demo": "بيانات تجريبية",
@@ -410,5 +410,12 @@
   "purpose_field_reason": "السبب",
   "purpose_field_reason_placeholder": "لمن يُستخدم ومتى.",
   "purpose_dialog_cancel": "إلغاء",
-  "purpose_dialog_submit": "إرسال الاقتراح"
+  "purpose_dialog_submit": "إرسال الاقتراح",
+  "deduction_pin_decline_title": "أدخل الرمز للرفض",
+  "deduction_cancel_reason": "سبب الإلغاء",
+  "deduction_skip_frozen": "الحساب مجمد",
+  "deduction_skip_transferred": "انتقل إلى مدرسة أخرى في 1 نوفمبر",
+  "deduction_insufficient": "الرصيد غير كافٍ لهذا الخصم.",
+  "deduction_total_invalid": "المجموع كبير جدًا. خفّض مبلغ الخصم.",
+  "deduction_receipt": "إيصال الخصم"
 }

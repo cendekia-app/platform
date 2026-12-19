@@ -384,7 +384,7 @@
   "deduction_pin_label": "6-digit guardian PIN",
   "deduction_pin_wrong": "Wrong PIN. Attempts left: {left}.",
   "deduction_pin_demo_hint": "Demo data: PIN {pin}.",
-  "deduction_pin_locked_heading": "PIN locked. Try again in 30 minutes.",
+  "deduction_pin_locked_heading": "The PIN attempt limit has been reached.",
   "deduction_pin_locked_hint": "PIN resets are handled only at school with staff.",
   "purpose_live": "Savings purpose management and principal approvals are not connected to the server yet. Enable demo mode to inspect the trial catalogue.",
   "purpose_demo": "Demo data",
@@ -419,5 +419,12 @@
   "purpose_field_reason": "Reason",
   "purpose_field_reason_placeholder": "Who it is for and when it is used.",
   "purpose_dialog_cancel": "Cancel",
-  "purpose_dialog_submit": "Send proposal"
+  "purpose_dialog_submit": "Send proposal",
+  "deduction_pin_decline_title": "Enter PIN to decline",
+  "deduction_cancel_reason": "Reason for cancellation",
+  "deduction_skip_frozen": "Account frozen",
+  "deduction_skip_transferred": "Transferred on Nov 1",
+  "deduction_insufficient": "Insufficient balance for this deduction.",
+  "deduction_total_invalid": "Total too large. Reduce the deduction amount.",
+  "deduction_receipt": "Deduction receipt"
 }

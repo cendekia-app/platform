@@ -2,7 +2,7 @@ import { m } from "@cendekia/i18n/messages";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { demoDeductions } from "../hooks/demo-deductions";
+import { demoDeductions } from "../../../../mocks/demo/deductions";
 import {
   canApproveDeductionAtDesk,
   previewDeductionBatch,
@@ -67,6 +67,16 @@ describe("DeductionsPage", () => {
     const pinInput = screen.getByLabelText(m.deduction_pin_label());
     fireEvent.change(pinInput, { target: { value: repo.demoPinHint ?? "" } });
     expect(screen.getByText(m.deduction_balance_updated())).toBeVisible();
+    const print = vi.spyOn(window, "print").mockImplementation(() => {
+      expect(document.body).toHaveClass("doc-printing");
+      const receipt = document.querySelector("body > .doc-print");
+      expect(receipt).toHaveTextContent("Fikri Maulana");
+      expect(receipt).not.toHaveTextContent("Salsa Ramadhani");
+    });
+    fireEvent.click(screen.getByRole("button", { name: m.deduction_print_receipt() }));
+    expect(print).toHaveBeenCalledOnce();
+    expect(document.body).not.toHaveClass("doc-printing");
+    print.mockRestore();
   });
 
   it("creates a class deduction batch showing skipped students before submission", () => {
@@ -85,4 +95,42 @@ describe("DeductionsPage", () => {
     fireEvent.click(screen.getByRole("button", { name: m.deduction_form_submit({ count: 3 }) }));
     expect(screen.getByRole("button", { name: /Aisyah Putri/ })).toBeVisible();
   });
+});
+const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+const cancel = () => screen.getByRole("button", { name: m.deduction_cancel() });
+
+it("authenticates a decline and keeps the dialog locked after reopening", () => {
+  const repository = demoDeductions();
+  render(
+    <DeductionsDesk repository={repository} viewerName="Checker" canCreate canApprove canCancel />,
+  );
+  click(/Fikri Maulana/);
+  click(m.deduction_pin_action());
+  click(m.deduction_pin_hand_device());
+  click(m.deduction_pin_decline());
+  expect(screen.getByText(m.deduction_pin_decline_title())).toBeVisible();
+  for (let i = 0; i < repository.maxPinAttempts; i++)
+    fireEvent.change(screen.getByLabelText(m.deduction_pin_label()), {
+      target: { value: "000000" },
+    });
+  fireEvent.click(screen.getByText(m.deduction_pin_close()));
+  click(m.deduction_pin_action());
+  expect(screen.getByText(m.deduction_pin_locked_heading())).toBeVisible();
+  expect(screen.queryByLabelText(m.deduction_pin_label())).toBeNull();
+  expect(repository.list()[0]?.status).toBe("pending");
+});
+
+it("requires a reason in the cancellation form", () => {
+  const repository = demoDeductions();
+  render(
+    <DeductionsDesk repository={repository} viewerName="Checker" canCreate canApprove canCancel />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: /Fikri Maulana/ }));
+  fireEvent.click(cancel());
+  expect(cancel()).toBeDisabled();
+  fireEvent.change(screen.getByLabelText(m.deduction_cancel_reason()), {
+    target: { value: "Duplicate" },
+  });
+  fireEvent.click(cancel());
+  expect(repository.list()[0]?.cancelReason).toBe("Duplicate");
 });
