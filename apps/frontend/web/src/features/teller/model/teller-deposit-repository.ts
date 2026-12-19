@@ -10,7 +10,7 @@ export type DeskStudent = Pick<
 export type TellerDepositInput = { accountId: string; amount: number; cardId?: string };
 
 /** The account a scanned card belongs to, with the card's own UUID and whether it is blocked. */
-export type ScannedCard = {
+type ScannedCard = {
   accountId: string;
   studentName: string;
   cardId: string;
