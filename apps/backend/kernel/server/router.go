@@ -200,7 +200,7 @@ func recoverer(log *slog.Logger) Middleware {
 					if err, ok := rec.(error); ok && errors.Is(err, http.ErrAbortHandler) {
 						panic(rec)
 					}
-					obs.ContextLogger(ctx, log).ErrorContext(ctx, "panic", "panic", fmt.Sprint(rec))
+					obs.ContextLogger(ctx, log).ErrorContext(ctx, "panic", "panic_type", fmt.Sprintf("%T", rec))
 					WriteProblem(w, Problem{Status: http.StatusInternalServerError, Title: "Terjadi kesalahan di server"})
 				}
 			}()
