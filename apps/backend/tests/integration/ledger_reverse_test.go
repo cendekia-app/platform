@@ -5,6 +5,7 @@ package integration
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -339,4 +340,37 @@ func (l *ledgerDB) waitForLockWait(t *testing.T, done <-chan error) {
 		time.Sleep(20 * time.Millisecond)
 	}
 	t.Fatal("LockThrough never waited on a lock")
+}
+
+// AC-009: the second requester must see the winning reversal after waiting
+// for the account locks, even when both approvals are valid.
+func TestLedgerConcurrentReversal(t *testing.T) {
+	t.Parallel()
+	l := newLedgerDB(t)
+	unit := value.NewID()
+	cash, student := accounts(t, l, unit)
+	id, err := l.post(t, unit, l.deposit(cash, student, 1000))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	var errs [2]error
+	start := make(chan struct{})
+	for i := range errs {
+		wg.Go(func() {
+			<-start
+			_, errs[i] = l.reverse(t, unit, id, reason, l.today, approval())
+		})
+	}
+	close(start)
+	wg.Wait()
+	if errs[0] != nil {
+		errs[0], errs[1] = errs[1], errs[0]
+	}
+	if errs[0] != nil || !errors.Is(errs[1], ledger.ErrAlreadyReversed) {
+		t.Fatalf("reversals returned %v, want one success and one ErrAlreadyReversed", errs)
+	}
+	if l.count(t, "ledger_journal") != 2 || l.account(t, unit, student).Balance != 0 || l.account(t, unit, cash).Balance != 0 {
+		t.Fatal("expected the deposit and exactly one offsetting reversal")
+	}
 }
