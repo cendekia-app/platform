@@ -11,6 +11,7 @@ import { cn } from "@cendekia/ui/lib/utils";
 import { PrinterIcon } from "@heroicons/react/20/solid";
 import { useMemo, useState } from "react";
 
+import { printTable } from "~/components/data-transfer/export-menu";
 import { Block, Page, PageHeader, updatedAt } from "~/components/page/page";
 
 import type { ClassPageProps } from "../model/class-savings-repository";
@@ -33,12 +34,12 @@ export function ClassStudentsPage({ data, canExport }: ClassPageProps) {
   const actions = useMemo(
     () =>
       canExport && (
-        <Button variant="secondary" onClick={() => window.print()}>
+        <Button variant="secondary" onClick={() => printRoster(data, rows)}>
           <PrinterIcon />
           {m.cs_print()}
         </Button>
       ),
-    [canExport],
+    [canExport, data, rows],
   );
 
   const status = useMemo(
@@ -96,6 +97,11 @@ export function ClassStudentsPage({ data, canExport }: ClassPageProps) {
                       <StudentIdentity name={s.name} nis={s.nis} />
                     </td>
                     <td>
+                      <span className="sr-only">
+                        {s.weeks
+                          .map((v, i) => m.cs_week_amount({ week: i + 1, amount: formatRupiah(v) }))
+                          .join(", ")}
+                      </span>
                       <MiniBars values={s.weeks} className="w-20 [&_span]:rounded-[3px]" />
                     </td>
                     <td className="text-right text-muted-foreground tabular">
@@ -139,4 +145,18 @@ function StudentIdentity({ name, nis }: { name: string; nis: string }) {
       </div>
     </div>
   );
+}
+
+function printRoster(data: ClassPageProps["data"], rows: ClassPageProps["data"]["students"]) {
+  printTable([data.unitName, m.cs_class({ group: data.group }), m.cs_balances()].join(" - "), {
+    header: [m.cs_no(), m.cs_student(), m.cs_weeks(), m.cs_usual(), m.cs_today(), m.cs_balance()],
+    rows: rows.map((s) => [
+      s.nis,
+      s.name,
+      s.weeks.map((v) => formatRupiah(v)).join(", "),
+      formatRupiah(s.usual),
+      formatRupiah(s.amount),
+      formatRupiah(s.balance),
+    ]),
+  });
 }

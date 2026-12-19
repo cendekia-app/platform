@@ -362,5 +362,8 @@
   "cs_period": "الفترة",
   "cs_rate": "المشاركة",
   "cs_sum": "المجموع",
-  "cs_individual_week": "رصيد كل طالب وإنفاقه خلال الأسبوع مع مجموع الصف."
+  "cs_individual_week": "رصيد كل طالب وإنفاقه خلال الأسبوع مع مجموع الصف.",
+  "cs_week_amount": "الأسبوع {week}: {amount}",
+  "cs_complete": "مكتمل",
+  "cs_waiting": "قيد الانتظار"
 }

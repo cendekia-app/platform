@@ -371,5 +371,8 @@
   "cs_period": "Period",
   "cs_rate": "Participation",
   "cs_sum": "Total",
-  "cs_individual_week": "Each student’s balance and spending this week, with class totals."
+  "cs_individual_week": "Each student’s balance and spending this week, with class totals.",
+  "cs_week_amount": "Week {week}: {amount}",
+  "cs_complete": "Completed",
+  "cs_waiting": "Pending"
 }

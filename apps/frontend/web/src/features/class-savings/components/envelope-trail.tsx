@@ -14,7 +14,11 @@ export function EnvelopeTrail({ today, count }: { today: Handover; count: number
   return (
     <ol className="flex flex-col">
       {trail.map((t, i) => (
-        <li key={t.label} className="relative flex gap-3 pb-5 last:pb-0">
+        <li
+          aria-current={t.current ? "step" : undefined}
+          key={t.label}
+          className="relative flex gap-3 pb-5 last:pb-0"
+        >
           {i < trail.length - 1 && (
             <span
               className={cn(
@@ -47,6 +51,7 @@ export function EnvelopeTrail({ today, count }: { today: Handover; count: number
               )}
             >
               {t.label}
+              <span className="sr-only"> {t.done ? m.cs_complete() : m.cs_waiting()}</span>
             </div>
             <div className="text-xs text-muted-foreground">
               <Facts>{t.meta}</Facts>

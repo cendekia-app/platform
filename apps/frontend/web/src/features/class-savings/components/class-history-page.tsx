@@ -135,7 +135,7 @@ function HistoryFigures({ history }: { history: ClassPageProps["data"]["history"
           {
             icon: archiveIcon,
             label: m.cs_total(),
-            value: <Money value={total} size="lg" />,
+            value: <Money value={total} size="lg" compact />,
             foot: (
               <span className="text-xs text-muted-foreground">
                 {m.cs_days({ count: history.length })}
@@ -145,7 +145,7 @@ function HistoryFigures({ history }: { history: ClassPageProps["data"]["history"
           {
             icon: calendarIcon,
             label: m.cs_average(),
-            value: <Money value={Math.round(total / history.length)} size="lg" />,
+            value: <Money value={Math.round(total / history.length)} size="lg" compact />,
             foot: (
               <span className="text-xs text-muted-foreground">
                 {m.cs_daily_savers({ count: Math.round(savers / history.length) })}

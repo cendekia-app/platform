@@ -371,5 +371,8 @@
   "cs_period": "Periode",
   "cs_rate": "Partisipasi",
   "cs_sum": "Total",
-  "cs_individual_week": "Saldo tiap murid dan pemakaian minggu ini, dengan total per kelas."
+  "cs_individual_week": "Saldo tiap murid dan pemakaian minggu ini, dengan total per kelas.",
+  "cs_week_amount": "Minggu {week}: {amount}",
+  "cs_complete": "Selesai",
+  "cs_waiting": "Menunggu"
 }
