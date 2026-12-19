@@ -64,6 +64,9 @@ func Stub[I, O any](c Contracts, scope, permission string, op huma.Operation) {
 // declares the operation exactly as Stub does, so a use case replaces a stub
 // by swapping the call and keeps the document unchanged.
 func Handle[I, O any](c Contracts, scope, permission string, op huma.Operation, handler func(context.Context, *I) (*O, error)) {
+	if scope == "foundation" && (op.Method != http.MethodGet || hasFlag(&op, Public)) {
+		panic(op.OperationID + ": a foundation operation must be a protected GET")
+	}
 	api := c.Global
 	if scope == "unit" {
 		api = c.Unit

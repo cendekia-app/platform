@@ -80,3 +80,7 @@ func TestCachedFreshSeesRemoval(t *testing.T) {
 		t.Fatalf("read after the fresh check: %v, want ErrForbidden", err)
 	}
 }
+
+func (*countingResolver) ResolveFoundation(context.Context, string, value.ID) (tenancy.Scope, error) {
+	return tenancy.Scope{}, tenancy.ErrForbidden
+}

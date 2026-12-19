@@ -22,6 +22,20 @@ type Institution struct {
 	CreatedAt    pgtype.Timestamptz
 }
 
+type OfficialAppointment struct {
+	ID             uuid.UUID
+	UnitID         uuid.UUID
+	Position       string
+	Name           string
+	StaffID        pgtype.UUID
+	IdentifierKind pgtype.Text
+	Identifier     pgtype.Text
+	EffectiveFrom  pgtype.Date
+	Status         string
+	Version        int32
+	CreatedAt      pgtype.Timestamptz
+}
+
 type Unit struct {
 	ID            uuid.UUID
 	InstitutionID uuid.UUID
@@ -29,4 +43,7 @@ type Unit struct {
 	Level         string
 	Npsn          pgtype.Text
 	CreatedAt     pgtype.Timestamptz
+	Nsm           pgtype.Text
+	TimeZone      string
+	Version       int32
 }

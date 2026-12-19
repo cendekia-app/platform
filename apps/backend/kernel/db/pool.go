@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/exaring/otelpgx"
@@ -69,12 +70,9 @@ func InTenantBatch(ctx context.Context, conn Batcher, fn func(b *pgx.Batch)) err
 	if !ok {
 		return ErrNoUnit
 	}
-	write := ""
-	if s.Write {
-		write = s.Unit.String()
-	}
+	write, read := unitSettings(s)
 	b := &pgx.Batch{}
-	b.Queue(setScope, write, s.Unit.String(), foundation(s))
+	b.Queue(setScope, write, read, foundation(s))
 	fn(b)
 	if err := conn.SendBatch(ctx, b).Close(); err != nil {
 		return fmt.Errorf("db: tenant batch: %w", err)
@@ -89,11 +87,8 @@ func ScopeTx(ctx context.Context, tx pgx.Tx) error {
 	if !ok {
 		return ErrNoUnit
 	}
-	write := ""
-	if s.Write {
-		write = s.Unit.String()
-	}
-	if _, err := tx.Exec(ctx, setScope, write, s.Unit.String(), foundation(s)); err != nil {
+	write, read := unitSettings(s)
+	if _, err := tx.Exec(ctx, setScope, write, read, foundation(s)); err != nil {
 		return fmt.Errorf("db: scope transaction: %w", err)
 	}
 	return nil
@@ -124,4 +119,19 @@ func InConsoleBatch(ctx context.Context, conn Batcher, fn func(b *pgx.Batch)) er
 		return fmt.Errorf("db: console batch: %w", err)
 	}
 	return nil
+}
+
+func unitSettings(s tenancy.Scope) (string, string) {
+	if s.Unit != (value.ID{}) {
+		id := s.Unit.String()
+		if s.Write {
+			return id, id
+		}
+		return "", id
+	}
+	ids := make([]string, len(s.Units))
+	for i, id := range s.Units {
+		ids[i] = id.String()
+	}
+	return "", strings.Join(ids, ",")
 }

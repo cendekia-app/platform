@@ -7,11 +7,13 @@ package org
 import (
 	"context"
 	"embed"
+	"errors"
 
 	"github.com/danielgtaylor/huma/v2"
 	"go.uber.org/fx"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/org/internal/adapters/http"
 	"github.com/cendekia-app/platform/apps/backend/modules/org/internal/adapters/postgres"
@@ -31,16 +33,20 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 	fx.Provide(
 		fx.Private,
 		fx.Annotate(postgres.NewConsoleRepository, fx.As(new(application.ConsoleRepository))),
-		application.NewConsole,
+		application.NewConsole, postgres.NewDirectory,
 	),
-	fx.Provide(fx.Annotate(newConsole, fx.As(new(Console)))),
-	app.ProvideRoutes(func() app.Routes {
+	fx.Provide(
+		func(d *postgres.Directory) tenancy.Directory { return d },
+		func(d *postgres.Directory) Service { return &service{d} },
+		fx.Annotate(newConsole, fx.As(new(Console))),
+	),
+	app.ProvideRoutes(func(d *postgres.Directory) app.Routes {
 		return app.Routes{
 			Module: Name, Title: "Cendekia Organisation API",
 			Description: "The organisation tree: a foundation (yayasan) runs institutions, and each institution runs units " +
 				"(TK, MI, MTs and so on). A unit is the tenant every other module's data belongs to.",
 			Tags:     []*huma.Tag{{Name: "org", Description: "Foundations, institutions and units"}},
-			Register: http.Register, Contracts: http.RegisterContracts,
+			Register: http.Register, Contracts: func(c app.Contracts) { http.RegisterContracts(c, d) },
 		}
 	}),
 	app.ProvideMigrations(Name, migrations),
@@ -84,4 +90,70 @@ func (s *consoleService) EnsureUnit(ctx context.Context, in CreateUnitInput) (Un
 		Level:         u.Level,
 		NPSN:          u.NPSN,
 	}, created, nil
+}
+
+type service struct{ d *postgres.Directory }
+
+func (s *service) Unit(ctx context.Context, id UnitID) (UnitInfo, error) {
+	units, err := s.Units(ctx, []UnitID{id})
+	if err != nil {
+		return UnitInfo{}, err
+	}
+	if len(units) == 0 {
+		return UnitInfo{}, ErrNotFound
+	}
+	return units[0], nil
+}
+
+func (s *service) Units(ctx context.Context, ids []UnitID) ([]UnitInfo, error) {
+	if len(ids) == 0 {
+		return []UnitInfo{}, nil
+	}
+	if len(ids) > 200 {
+		return nil, errors.New("org: at most 200 units")
+	}
+	return s.visible(ctx, ids, FoundationID{})
+}
+
+func (s *service) UnitsOfFoundation(ctx context.Context, f FoundationID) ([]UnitInfo, error) {
+	if f == (FoundationID{}) {
+		return nil, ErrNotFound
+	}
+	return s.visible(ctx, nil, f)
+}
+
+func (s *service) visible(ctx context.Context, ids []UnitID, f FoundationID) ([]UnitInfo, error) {
+	if _, ok := tenancy.From(ctx); !ok {
+		return nil, ErrNotFound
+	}
+	rows, err := s.d.Visible(ctx, ids, f)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]UnitInfo, len(rows))
+	for i, r := range rows {
+		out[i] = UnitInfo{ID: r.ID, InstitutionID: r.InstitutionID, FoundationID: r.FoundationID, Name: r.Name, Level: r.Level, NPSN: r.NPSN, NSM: r.NSM, TimeZone: r.TimeZone}
+	}
+	return out, nil
+}
+
+func (s *service) FoundationContacts(ctx context.Context, f FoundationID) (FoundationContacts, error) {
+	if !tenancy.IsConsole(ctx) {
+		return FoundationContacts{}, ErrNotFound
+	}
+	exists, err := s.d.FoundationExists(ctx, f)
+	if err != nil {
+		return FoundationContacts{}, err
+	}
+	if !exists {
+		return FoundationContacts{}, ErrNotFound
+	}
+	return FoundationContacts{}, nil
+}
+
+func (s *service) Letterhead(context.Context, UnitID) (Letterhead, error) {
+	return Letterhead{}, ErrNotFound
+}
+func (s *service) LetterheadOn(context.Context, UnitID, value.Date) (Letterhead, error) {
+	return Letterhead{}, ErrNotFound
 }

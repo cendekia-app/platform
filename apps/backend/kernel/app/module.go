@@ -33,6 +33,8 @@ type Routes struct {
 	// caller's tenancy.Scope and puts it in the request context for
 	// db.InTenantBatch.
 	Tenant bool
+	// Foundation requires a read-only foundation scope for every registered operation.
+	Foundation bool
 	// Register adds the module's operations to api. Paths are relative to the
 	// module's base path, for example "/savings/accounts/{accountId}".
 	Register func(api huma.API)

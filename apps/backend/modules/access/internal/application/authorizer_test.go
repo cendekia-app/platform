@@ -172,3 +172,23 @@ func TestAuthorizerCache(t *testing.T) {
 		t.Fatalf("a revoked role must not write, even with a warm cache: %v", err)
 	}
 }
+
+func TestFoundationPermission(t *testing.T) {
+	t.Parallel()
+	repo := &fakeMemberships{access: map[string]application.Access{"principal": member(false, domain.Principal)}}
+	az := application.NewAuthorizer(repo, nil, time.Minute, testClock, false)
+	scope := tenancy.Scope{Subject: "principal", Foundation: value.NewID(), Units: []value.ID{value.NewID(), value.NewID()}}
+	ctx := tenancy.With(tenancy.WithSubject(t.Context(), scope.Subject), scope)
+	if err := az.Authorize(ctx, "org.foundation_unit.read"); err != nil {
+		t.Fatal(err)
+	}
+	if repo.reads.Load() != 2 {
+		t.Fatalf("checked %d units, want both", repo.reads.Load())
+	}
+	if err := az.Authorize(ctx, "org.unit.update"); !errors.Is(err, authz.ErrForbidden) {
+		t.Fatalf("foundation write: %v", err)
+	}
+	if err := az.Authorize(tenancy.WithSubject(ctx, "other"), "org.foundation_unit.read"); !errors.Is(err, authz.ErrForbidden) {
+		t.Fatalf("wrong subject: %v", err)
+	}
+}

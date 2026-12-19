@@ -188,3 +188,7 @@ func TestReconciliationScopeAndQueryValidation(t *testing.T) {
 		})
 	}
 }
+
+func (testMemberships) ResolveFoundation(context.Context, string, value.ID) (tenancy.Scope, error) {
+	return tenancy.Scope{}, tenancy.ErrForbidden
+}

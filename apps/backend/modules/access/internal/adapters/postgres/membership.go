@@ -83,3 +83,22 @@ func parseRoles(keys []string) ([]domain.Role, error) {
 }
 
 var _ application.MembershipRepository = (*MembershipRepository)(nil)
+
+// MemberUnits reads only the caller's active memberships before any unit is selected.
+func (r *MembershipRepository) MemberUnits(ctx context.Context, subject string) ([]value.ID, error) {
+	var ids []value.ID
+	b := &pgx.Batch{}
+	b.Queue(setSubject, subject)
+	b.Queue("SELECT unit_id FROM membership WHERE subject=tenancy.current_subject() AND status='active' ORDER BY unit_id").Query(func(rows pgx.Rows) error {
+		var err error
+		ids, err = pgx.CollectRows(rows, pgx.RowTo[value.ID])
+		if err != nil {
+			return fmt.Errorf("collect units: %w", err)
+		}
+		return nil
+	})
+	if err := r.pool.SendBatch(ctx, b).Close(); err != nil {
+		return nil, fmt.Errorf("read member units: %w", err)
+	}
+	return ids, nil
+}

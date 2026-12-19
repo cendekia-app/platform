@@ -71,6 +71,9 @@ func (a *Authorizer) hold(ctx context.Context, permission string) (holding, erro
 		return holding{}, fmt.Errorf("%w: %s needs console staff", authz.ErrForbidden, permission)
 	}
 	scope, inUnit := tenancy.From(ctx)
+	if inUnit && len(scope.Units) > 0 {
+		return a.holdFoundation(ctx, scope, subject, permission)
+	}
 	acc, err := a.access(ctx, subject, scope.Unit, inUnit, domain.IsRead(permission))
 	if err != nil {
 		return holding{}, err
@@ -83,6 +86,23 @@ func (a *Authorizer) hold(ctx context.Context, permission string) (holding, erro
 		return holding{}, fmt.Errorf("%w: no role holds %s", authz.ErrForbidden, permission)
 	}
 	return h, nil
+}
+
+// Every readable unit must grant the permission independently.
+func (a *Authorizer) holdFoundation(ctx context.Context, scope tenancy.Scope, subject, permission string) (holding, error) {
+	if !domain.IsRead(permission) || scope.Subject != subject {
+		return holding{}, authz.ErrForbidden
+	}
+	for _, unit := range scope.Units {
+		acc, err := a.access(ctx, subject, unit, true, true)
+		if err != nil {
+			return holding{}, err
+		}
+		if h, held := holdingOf(acc.Roles, permission); !acc.Member || !held || !h.all {
+			return holding{}, authz.ErrForbidden
+		}
+	}
+	return holding{all: true}, nil
 }
 
 // holdingOf is how roles hold permission together; held is false when none

@@ -77,7 +77,8 @@ func TestPermissionMatrix(t *testing.T) {
 		mods = append(mods, m)
 	}
 	migrate(t, d.OwnerURL, mods...)
-	unit := value.NewID()
+	unit, f := value.NewID(), value.NewID()
+	seedOrgUnits(t, d.Owner, f, unit)
 	for _, role := range loginRoles {
 		if _, err := d.Owner.Exec(ctx, `INSERT INTO access.membership (unit_id, subject, read_only) VALUES ($1, $2, $3)`,
 			unit, role, role == "foundation_board"); err != nil {
@@ -108,6 +109,9 @@ func TestPermissionMatrix(t *testing.T) {
 			req := httptest.NewRequestWithContext(ctx, op.method, op.path, strings.NewReader("{}"))
 			req.Header.Set(testSubject, role)
 			req.Header.Set("Content-Type", "application/json")
+			if strings.Contains(op.path, "/foundation/") {
+				req.Header.Set(tenancy.FoundationHeader, f.String())
+			}
 			if op.unit {
 				req.Header.Set(tenancy.Header, unit.String())
 			}

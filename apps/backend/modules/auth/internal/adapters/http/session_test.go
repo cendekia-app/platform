@@ -36,6 +36,9 @@ func (a *accounts) ByClerkUser(context.Context, string) (*application.Account, e
 }
 
 func (*accounts) RequiresMFA(context.Context, value.ID) (bool, error) { return true, nil }
+func (*accounts) ResolveFoundation(context.Context, string, value.ID) (tenancy.Scope, error) {
+	return tenancy.Scope{}, tenancy.ErrForbidden
+}
 
 func (a *accounts) Resolve(_ context.Context, subject string, unit value.ID) (tenancy.Scope, error) {
 	a.subject = subject
