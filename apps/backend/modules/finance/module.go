@@ -118,15 +118,16 @@ type accountInputs struct {
 	Repo    *postgres.SavingsRepository
 	Savings *application.Savings
 	Clock   value.Clock
-	Access  access.Service        `optional:"true"`
-	People  people.Service        `optional:"true"`
-	Roster  roster.Service        `optional:"true"`
-	Pending postgres.PendingCheck `optional:"true"`
+	Access  access.Service              `optional:"true"`
+	People  people.Service              `optional:"true"`
+	Roster  roster.Service              `optional:"true"`
+	Details application.MovementDetails `optional:"true"`
+	Pending postgres.PendingCheck       `optional:"true"`
 }
 
 func newHTTP(in accountInputs) *http.Savings {
 	in.Repo.Pending = in.Pending
-	return http.NewSavings(in.Savings).WithAccounts(&application.Accounts{Store: in.Repo, Clock: in.Clock, Roles: in.Access, People: in.People, Roster: in.Roster})
+	return http.NewSavings(in.Savings).WithAccounts(&application.Accounts{Store: in.Repo, Clock: in.Clock, Roles: in.Access, People: in.People, Roster: in.Roster}).WithReads(&application.AccountReads{Store: in.Repo, Access: in.Access, People: in.People, Roster: in.Roster, Clock: in.Clock, Details: in.Details})
 }
 
 type subscriptions struct {

@@ -169,6 +169,14 @@ func (h *Savings) registerAccounts(api huma.API) {
 }
 
 func (h *Savings) getAccount(ctx context.Context, in *getAccountInput) (*getAccountOutput, error) {
+	if h.canRead() {
+		view, err := h.reads.Detail(ctx, in.AccountID, "finance.account.read")
+		if err != nil {
+			return nil, accountProblem(err)
+		}
+		body := viewBody(view)
+		return &getAccountOutput{Body: &body}, nil
+	}
 	acc, err := h.savings.Account(ctx, in.AccountID)
 	if errors.Is(err, domain.ErrAccountNotFound) {
 		return nil, app.Problem(nethttp.StatusNotFound, domain.ErrAccountNotFound.Error(), nil)
@@ -183,11 +191,11 @@ func (h *Savings) getAccount(ctx context.Context, in *getAccountInput) (*getAcco
 }
 
 func (h *Savings) registerAccountContracts(c app.Contracts) {
-	app.Stub[listSavingsAccountsInput, result[SavingsAccountList]](c, "unit", "finance.account.read", huma.Operation{
+	app.Handle[listSavingsAccountsInput, result[SavingsAccountList]](c, "unit", "finance.account.read", huma.Operation{
 		OperationID: "listSavingsAccounts", Method: nethttp.MethodGet, Path: "/savings/accounts",
 		Tags: []string{"savings"}, Summary: "Daftar rekening tabungan murid",
 		Description: "Lists student savings accounts in the unit ordered by student name then ID. A homeroom teacher reads only the accounts of their own class group (BR-006): without classGroupId the list holds that class, and another class group gives an empty list. Problems: invalid-cursor.",
-	})
+	}, h.listAccounts)
 	app.Handle[createSavingsAccountInput, result[SavingsAccount]](c, "unit", "finance.account.create", huma.Operation{
 		OperationID: "createSavingsAccount", Method: nethttp.MethodPost, Path: "/savings/accounts",
 		Tags: []string{"savings"}, Summary: "Buka rekening tabungan murid",
@@ -213,11 +221,11 @@ func (h *Savings) registerAccountContracts(c app.Contracts) {
 		Description: "Closes a zero-balance savings account and blocks any active card. Only a treasurer may close: any other holder of the permission gets 403 forbidden. Problems: invalid-status, account-not-empty.",
 		Errors:      ifMatchErrors(),
 	}, h.closeAccount)
-	app.Stub[listSavingsMovementsInput, result[SavingsMovementList]](c, "unit", "finance.account.read", huma.Operation{
+	app.Handle[listSavingsMovementsInput, result[SavingsMovementList]](c, "unit", "finance.account.read", huma.Operation{
 		OperationID: "listSavingsMovements", Method: nethttp.MethodGet, Path: "/savings/accounts/{accountId}/movements",
 		Tags: []string{"savings"}, Summary: "Daftar mutasi rekening tabungan",
 		Description: "Lists ledger movements for a savings account newest first. A homeroom teacher reads only accounts of students in their own class group (BR-006); any other account is not found. Problems: invalid-cursor.",
-	})
+	}, h.movements)
 	app.Stub[getSavingsPassbookInput, pdfOutput](c, "unit", "finance.passbook.read", huma.Operation{
 		OperationID: "getSavingsPassbook", Method: nethttp.MethodGet, Path: "/savings/accounts/{accountId}/passbook",
 		Tags: []string{"savings"}, Summary: "Cetak buku tabungan PDF",

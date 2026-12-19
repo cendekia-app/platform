@@ -55,6 +55,7 @@ func ifMatchErrors() []int {
 type Savings struct {
 	savings  *application.Savings
 	accounts *application.Accounts
+	reads    *application.AccountReads
 }
 
 // NewSavings returns the savings operations backed by the use cases.
