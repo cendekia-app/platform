@@ -10,6 +10,8 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./vitest.setup.ts"],
+    // Above the 5 s async query timeout in vitest.setup.ts, so a slow query fails on its own message.
+    testTimeout: 15_000,
     include: [
       "src/**/*.test.{ts,tsx}",
       "mocks/**/*.test.ts",
