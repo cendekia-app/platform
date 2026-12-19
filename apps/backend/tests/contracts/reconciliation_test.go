@@ -73,7 +73,7 @@ func financeRouter(t *testing.T, grant func(huma.Context, string) bool) http.Han
 		Log:      slog.New(slog.DiscardHandler),
 		Routes:   routes.All,
 		Resolver: testMemberships{},
-		Config:   config.Config{ReqTimeout: 5 * time.Second},
+		Config:   config.Config{Env: config.Local, ReqTimeout: 5 * time.Second},
 	})
 	if err != nil {
 		t.Fatal(err)

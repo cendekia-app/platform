@@ -100,7 +100,7 @@ func newPlanFixture(t *testing.T) *planFixture {
 		Log:      slog.New(slog.DiscardHandler),
 		Routes:   consoleRoutes.All,
 		Resolver: noopResolver{},
-		Config:   config.Config{ReqTimeout: 5 * time.Second},
+		Config:   config.Config{Env: config.Local, ReqTimeout: 5 * time.Second},
 	})
 	if err != nil {
 		t.Fatal(err)
