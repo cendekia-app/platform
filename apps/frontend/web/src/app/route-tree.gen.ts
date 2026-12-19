@@ -16,6 +16,9 @@ import { Route as GuardianRouteImport } from "./routes/guardian";
 import { Route as StudentRouteImport } from "./routes/student";
 import { Route as TasksRouteImport } from "./routes/tasks";
 import { Route as BookkeepingLedgerRouteImport } from "./routes/bookkeeping/ledger";
+import { Route as BookkeepingReconciliationRouteImport } from "./routes/bookkeeping/reconciliation";
+import { Route as BookkeepingReportsRouteImport } from "./routes/bookkeeping/reports";
+import { Route as BookkeepingWeeklyRouteImport } from "./routes/bookkeeping/weekly";
 import { Route as ConfigurationNumberingRouteImport } from "./routes/configuration/numbering";
 import { Route as ConfigurationPoliciesRouteImport } from "./routes/configuration/policies";
 import { Route as FamilyFeesInvoicesRouteImport } from "./routes/family-fees/invoices";
@@ -76,6 +79,22 @@ const TasksRoute = TasksRouteImport.update({
 const BookkeepingLedgerRoute = BookkeepingLedgerRouteImport.update({
   id: "/bookkeeping/ledger",
   path: "/bookkeeping/ledger",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const BookkeepingReconciliationRoute =
+  BookkeepingReconciliationRouteImport.update({
+    id: "/bookkeeping/reconciliation",
+    path: "/bookkeeping/reconciliation",
+    getParentRoute: () => rootRouteImport,
+  } as any);
+const BookkeepingReportsRoute = BookkeepingReportsRouteImport.update({
+  id: "/bookkeeping/reports",
+  path: "/bookkeeping/reports",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const BookkeepingWeeklyRoute = BookkeepingWeeklyRouteImport.update({
+  id: "/bookkeeping/weekly",
+  path: "/bookkeeping/weekly",
   getParentRoute: () => rootRouteImport,
 } as any);
 const ConfigurationNumberingRoute = ConfigurationNumberingRouteImport.update({
@@ -218,6 +237,9 @@ export interface FileRoutesByFullPath {
   "/student": typeof StudentRoute;
   "/tasks": typeof TasksRoute;
   "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
+  "/bookkeeping/reconciliation": typeof BookkeepingReconciliationRoute;
+  "/bookkeeping/reports": typeof BookkeepingReportsRoute;
+  "/bookkeeping/weekly": typeof BookkeepingWeeklyRoute;
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/family-fees/invoices": typeof FamilyFeesInvoicesRoute;
@@ -253,6 +275,9 @@ export interface FileRoutesByTo {
   "/student": typeof StudentRoute;
   "/tasks": typeof TasksRoute;
   "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
+  "/bookkeeping/reconciliation": typeof BookkeepingReconciliationRoute;
+  "/bookkeeping/reports": typeof BookkeepingReportsRoute;
+  "/bookkeeping/weekly": typeof BookkeepingWeeklyRoute;
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/family-fees/invoices": typeof FamilyFeesInvoicesRoute;
@@ -289,6 +314,9 @@ export interface FileRoutesById {
   "/student": typeof StudentRoute;
   "/tasks": typeof TasksRoute;
   "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
+  "/bookkeeping/reconciliation": typeof BookkeepingReconciliationRoute;
+  "/bookkeeping/reports": typeof BookkeepingReportsRoute;
+  "/bookkeeping/weekly": typeof BookkeepingWeeklyRoute;
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/family-fees/invoices": typeof FamilyFeesInvoicesRoute;
@@ -326,6 +354,9 @@ export interface FileRouteTypes {
     | "/student"
     | "/tasks"
     | "/bookkeeping/ledger"
+    | "/bookkeeping/reconciliation"
+    | "/bookkeeping/reports"
+    | "/bookkeeping/weekly"
     | "/configuration/numbering"
     | "/configuration/policies"
     | "/family-fees/invoices"
@@ -361,6 +392,9 @@ export interface FileRouteTypes {
     | "/student"
     | "/tasks"
     | "/bookkeeping/ledger"
+    | "/bookkeeping/reconciliation"
+    | "/bookkeeping/reports"
+    | "/bookkeeping/weekly"
     | "/configuration/numbering"
     | "/configuration/policies"
     | "/family-fees/invoices"
@@ -396,6 +430,9 @@ export interface FileRouteTypes {
     | "/student"
     | "/tasks"
     | "/bookkeeping/ledger"
+    | "/bookkeeping/reconciliation"
+    | "/bookkeeping/reports"
+    | "/bookkeeping/weekly"
     | "/configuration/numbering"
     | "/configuration/policies"
     | "/family-fees/invoices"
@@ -432,6 +469,9 @@ export interface RootRouteChildren {
   StudentRoute: typeof StudentRoute;
   TasksRoute: typeof TasksRoute;
   BookkeepingLedgerRoute: typeof BookkeepingLedgerRoute;
+  BookkeepingReconciliationRoute: typeof BookkeepingReconciliationRoute;
+  BookkeepingReportsRoute: typeof BookkeepingReportsRoute;
+  BookkeepingWeeklyRoute: typeof BookkeepingWeeklyRoute;
   ConfigurationNumberingRoute: typeof ConfigurationNumberingRoute;
   ConfigurationPoliciesRoute: typeof ConfigurationPoliciesRoute;
   FamilyFeesInvoicesRoute: typeof FamilyFeesInvoicesRoute;
@@ -509,6 +549,27 @@ declare module "@tanstack/react-router" {
       path: "/bookkeeping/ledger";
       fullPath: "/bookkeeping/ledger";
       preLoaderRoute: typeof BookkeepingLedgerRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/bookkeeping/reconciliation": {
+      id: "/bookkeeping/reconciliation";
+      path: "/bookkeeping/reconciliation";
+      fullPath: "/bookkeeping/reconciliation";
+      preLoaderRoute: typeof BookkeepingReconciliationRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/bookkeeping/reports": {
+      id: "/bookkeeping/reports";
+      path: "/bookkeeping/reports";
+      fullPath: "/bookkeeping/reports";
+      preLoaderRoute: typeof BookkeepingReportsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/bookkeeping/weekly": {
+      id: "/bookkeeping/weekly";
+      path: "/bookkeeping/weekly";
+      fullPath: "/bookkeeping/weekly";
+      preLoaderRoute: typeof BookkeepingWeeklyRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/configuration/numbering": {
@@ -704,6 +765,9 @@ const rootRouteChildren: RootRouteChildren = {
   StudentRoute: StudentRoute,
   TasksRoute: TasksRoute,
   BookkeepingLedgerRoute: BookkeepingLedgerRoute,
+  BookkeepingReconciliationRoute: BookkeepingReconciliationRoute,
+  BookkeepingReportsRoute: BookkeepingReportsRoute,
+  BookkeepingWeeklyRoute: BookkeepingWeeklyRoute,
   ConfigurationNumberingRoute: ConfigurationNumberingRoute,
   ConfigurationPoliciesRoute: ConfigurationPoliciesRoute,
   FamilyFeesInvoicesRoute: FamilyFeesInvoicesRoute,
