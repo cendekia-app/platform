@@ -35,7 +35,7 @@ describe("grantableRoles (spec 0005 FR-013)", () => {
   it.each([
     ["operator", ["operator", "treasurer", "teller", "homeroom_teacher"]],
     ["principal", ["principal", "operator", "treasurer", "teller", "homeroom_teacher"]],
-    ["superadmin", ["principal", "operator", "treasurer", "teller", "homeroom_teacher"]],
+    ["superadmin", []],
     ["treasurer", []],
     ["teller", []],
     ["homeroom_teacher", []],

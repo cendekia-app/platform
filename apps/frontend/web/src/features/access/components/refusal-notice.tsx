@@ -1,7 +1,5 @@
-import type { MembershipRefusal } from "../model/refusal";
-
 /** A refusal said in place, next to the action that caused it, so a toast is never the only place it appears. */
-export function RefusalNotice({ refusal }: { refusal: MembershipRefusal }) {
+export function RefusalNotice({ refusal }: { refusal: { title: string; hint: string | null } }) {
   return (
     <div
       role="alert"
