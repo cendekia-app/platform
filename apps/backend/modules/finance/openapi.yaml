@@ -1,6 +1,39 @@
 # Generated from the Go code by `api openapi`. Do not edit.
 components:
   schemas:
+    Approval:
+      additionalProperties: false
+      description: Approval.
+      properties:
+        channel:
+          description: guardian_app arrives in v0.4.0 (spec 0025). Clients show an unknown channel as "lainnya".
+          enum:
+            - teller_pin
+            - guardian_app
+          type: string
+        decidedAt:
+          format: date-time
+          maxLength: 40
+          type: string
+        decision:
+          enum:
+            - approved
+            - declined
+          type: string
+        deskStaffId:
+          description: Present for teller_pin.
+          format: uuid
+          maxLength: 36
+          type: string
+        guardianId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - channel
+        - guardianId
+        - decidedAt
+      type: object
     BlockSavingsCardRequest:
       additionalProperties: false
       description: Reason for blocking an active savings card.
@@ -40,6 +73,18 @@ components:
         - today
         - postingDate
         - todayLocked
+      type: object
+    CancelRequest:
+      additionalProperties: false
+      description: Cancel request.
+      properties:
+        reason:
+          maxLength: 200
+          minLength: 10
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - reason
       type: object
     CashDifference:
       additionalProperties: false
@@ -387,6 +432,79 @@ components:
         - businessDate
         - denominations
       type: object
+    CreateDeductionPurposeRequest:
+      additionalProperties: false
+      description: Create deduction purpose request.
+      properties:
+        maxAmount:
+          format: int64
+          maximum: 100000000
+          minimum: 1
+          type: integer
+        name:
+          maxLength: 60
+          minLength: 3
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - name
+      type: object
+    CreateDeductionsRequest:
+      additionalProperties: false
+      description: Exactly one of accountIds and classGroupId.
+      oneOf:
+        - properties:
+            accountIds:
+              items:
+                format: uuid
+                maxLength: 36
+                type: string
+              maxItems: 60
+              minItems: 1
+              type: array
+              uniqueItems: true
+          required:
+            - accountIds
+          type: object
+        - properties:
+            classGroupId:
+              format: uuid
+              maxLength: 36
+              type: string
+          required:
+            - classGroupId
+          type: object
+      properties:
+        accountIds:
+          items:
+            format: uuid
+            maxLength: 36
+            type: string
+          maxItems: 60
+          minItems: 1
+          type: array
+          uniqueItems: true
+        amount:
+          format: int64
+          maximum: 100000000
+          minimum: 1
+          type: integer
+        classGroupId:
+          format: uuid
+          maxLength: 36
+          type: string
+        note:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        purposeId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - purposeId
+        - amount
+      type: object
     CreateDepositCorrectionRequest:
       additionalProperties: false
       description: Create deposit correction request.
@@ -425,6 +543,41 @@ components:
       required:
         - custodyAccountId
       type: object
+    CreatePurposePaymentRequest:
+      additionalProperties: false
+      description: Create purpose payment request.
+      properties:
+        amount:
+          format: int64
+          maximum: 1000000000000
+          minimum: 1
+          type: integer
+        paidFromAccountId:
+          description: The safe or a bank account.
+          format: uuid
+          maxLength: 36
+          type: string
+        purposeId:
+          format: uuid
+          maxLength: 36
+          type: string
+        recipient:
+          maxLength: 100
+          minLength: 3
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        reference:
+          maxLength: 40
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - purposeId
+        - amount
+        - paidFromAccountId
+        - recipient
+        - reference
+      type: object
     CreateSavingsAccountRequest:
       additionalProperties: false
       description: Request body to open a savings account for a registered student.
@@ -437,6 +590,33 @@ components:
           type: string
       required:
         - studentId
+      type: object
+    CreateWithdrawalRequest:
+      additionalProperties: false
+      description: Create withdrawal request.
+      properties:
+        accountId:
+          format: uuid
+          maxLength: 36
+          type: string
+        amount:
+          format: int64
+          maximum: 100000000
+          minimum: 1
+          type: integer
+        note:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        paidFromAccountId:
+          description: The safe (treasurer) or the caller's own custody account (teller), from 0012.
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - accountId
+        - amount
+        - paidFromAccountId
       type: object
     CustodyAccount:
       additionalProperties: false
@@ -684,6 +864,247 @@ components:
           type: string
       required:
         - reason
+      type: object
+    Deduction:
+      additionalProperties: false
+      description: Deduction.
+      properties:
+        accountId:
+          format: uuid
+          maxLength: 36
+          type: string
+        amount:
+          format: int64
+          maximum: 100000000
+          minimum: 1
+          type: integer
+        approval:
+          $ref: "#/components/schemas/Approval"
+        batchId:
+          format: uuid
+          maxLength: 36
+          type: string
+        cancelReason:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        expiresAt:
+          format: date-time
+          maxLength: 40
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        postingDate:
+          description: Present when approved.
+          format: date
+          maxLength: 10
+          type: string
+        purposeId:
+          format: uuid
+          maxLength: 36
+          type: string
+        purposeName:
+          maxLength: 60
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        requestedAt:
+          format: date-time
+          maxLength: 40
+          type: string
+        requestedBy:
+          format: uuid
+          maxLength: 36
+          type: string
+        status:
+          enum:
+            - pending_approval
+            - approved
+            - declined
+            - expired
+            - cancelled
+          type: string
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+        studentName:
+          description: From the people contract
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - batchId
+        - accountId
+        - studentId
+        - purposeId
+        - amount
+        - status
+        - requestedBy
+        - requestedAt
+        - expiresAt
+        - version
+      type: object
+    DeductionBatch:
+      additionalProperties: false
+      description: Deduction batch.
+      properties:
+        amount:
+          format: int64
+          maximum: 100000000
+          minimum: 1
+          type: integer
+        classGroupId:
+          format: uuid
+          maxLength: 36
+          type: string
+        count:
+          format: int32
+          maximum: 60
+          minimum: 1
+          type: integer
+        deductions:
+          items:
+            $ref: "#/components/schemas/Deduction"
+          maxItems: 60
+          minItems: 1
+          type: array
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        purposeId:
+          format: uuid
+          maxLength: 36
+          type: string
+        skipped:
+          items:
+            $ref: "#/components/schemas/SkippedStudent"
+          maxItems: 60
+          type: array
+        total:
+          format: int64
+          maximum: 6000000000
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - purposeId
+        - amount
+        - count
+        - total
+        - deductions
+        - skipped
+      type: object
+    DeductionPage:
+      additionalProperties: false
+      description: One page of deduction records.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/Deduction"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - items
+      type: object
+    DeductionPurpose:
+      additionalProperties: false
+      description: Deduction purpose.
+      properties:
+        decidedAt:
+          format: date-time
+          maxLength: 40
+          type: string
+        decidedBy:
+          format: uuid
+          maxLength: 36
+          type: string
+        decisionReason:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        maxAmount:
+          description: Cap per deduction; absent if none.
+          format: int64
+          maximum: 1000000000000
+          minimum: 1
+          type: integer
+        name:
+          maxLength: 60
+          minLength: 3
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        payableBalance:
+          description: Collected and not yet paid out; present for treasurer and principal.
+          format: int64
+          maximum: 1000000000000
+          minimum: 0
+          type: integer
+        pendingAction:
+          enum:
+            - activate
+            - deactivate
+            - reactivate
+          type: string
+        proposedAt:
+          format: date-time
+          maxLength: 40
+          type: string
+        proposedBy:
+          format: uuid
+          maxLength: 36
+          type: string
+        status:
+          enum:
+            - proposed
+            - active
+            - rejected
+            - deactivated
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - name
+        - status
+        - proposedBy
+        - proposedAt
+        - version
+      type: object
+    DeductionPurposePage:
+      additionalProperties: false
+      description: One page of deduction purpose records.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/DeductionPurpose"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - items
       type: object
     DenominationCount:
       additionalProperties: false
@@ -966,6 +1387,30 @@ components:
         - postedOn
         - items
       type: object
+    DeskDecisionRequest:
+      additionalProperties: false
+      description: Desk decision request.
+      properties:
+        channel:
+          enum:
+            - teller_pin
+          type: string
+        guardianId:
+          format: uuid
+          maxLength: 36
+          type: string
+        pin:
+          description: Never echoed, logged or stored.
+          maxLength: 6
+          minLength: 6
+          pattern: ^[0-9]{6}$
+          type: string
+          writeOnly: true
+      required:
+        - channel
+        - guardianId
+        - pin
+      type: object
     FreezeSavingsAccountRequest:
       additionalProperties: false
       description: Reason for freezing a savings account.
@@ -1237,6 +1682,98 @@ components:
         - type
         - title
         - status
+      type: object
+    PurposePayment:
+      additionalProperties: false
+      description: Purpose payment.
+      properties:
+        amount:
+          format: int64
+          maximum: 1000000000000
+          minimum: 1
+          type: integer
+        decidedAt:
+          format: date-time
+          maxLength: 40
+          type: string
+        decidedBy:
+          format: uuid
+          maxLength: 36
+          type: string
+        decisionReason:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        paidFromAccountId:
+          format: uuid
+          maxLength: 36
+          type: string
+        postingDate:
+          format: date
+          maxLength: 10
+          type: string
+        purposeId:
+          format: uuid
+          maxLength: 36
+          type: string
+        recipient:
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        reference:
+          maxLength: 40
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        requestedAt:
+          format: date-time
+          maxLength: 40
+          type: string
+        requestedBy:
+          format: uuid
+          maxLength: 36
+          type: string
+        status:
+          enum:
+            - pending_approval
+            - paid
+            - rejected
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - purposeId
+        - amount
+        - paidFromAccountId
+        - recipient
+        - reference
+        - status
+        - requestedBy
+        - requestedAt
+        - version
+      type: object
+    PurposePaymentPage:
+      additionalProperties: false
+      description: One page of purpose payment records.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/PurposePayment"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - items
       type: object
     Receipt:
       additionalProperties: false
@@ -1652,6 +2189,18 @@ components:
           type: string
       required:
         - items
+      type: object
+    RejectRequest:
+      additionalProperties: false
+      description: Reject request.
+      properties:
+        reason:
+          maxLength: 200
+          minLength: 10
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - reason
       type: object
     ResolveHandoverRequest:
       additionalProperties: false
@@ -2112,6 +2661,24 @@ components:
       required:
         - amount
       type: object
+    SkippedStudent:
+      additionalProperties: false
+      description: Skipped student.
+      properties:
+        reason:
+          enum:
+            - no_account
+            - account_frozen
+            - account_closed
+          type: string
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - studentId
+        - reason
+      type: object
     StaffCustodyAtLock:
       additionalProperties: false
       description: Staff custody at lock.
@@ -2209,6 +2776,102 @@ components:
         - type
         - title
         - status
+      type: object
+    Withdrawal:
+      additionalProperties: false
+      description: Withdrawal.
+      properties:
+        accountId:
+          format: uuid
+          maxLength: 36
+          type: string
+        amount:
+          format: int64
+          maximum: 100000000
+          minimum: 1
+          type: integer
+        approval:
+          $ref: "#/components/schemas/Approval"
+        cancelReason:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        expiresAt:
+          format: date-time
+          maxLength: 40
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        note:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        paidFromAccountId:
+          format: uuid
+          maxLength: 36
+          type: string
+        postingDate:
+          format: date
+          maxLength: 10
+          type: string
+        requestedAt:
+          format: date-time
+          maxLength: 40
+          type: string
+        requestedBy:
+          format: uuid
+          maxLength: 36
+          type: string
+        status:
+          enum:
+            - pending_approval
+            - approved
+            - declined
+            - expired
+            - cancelled
+          type: string
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+        studentName:
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - accountId
+        - studentId
+        - amount
+        - paidFromAccountId
+        - status
+        - requestedBy
+        - requestedAt
+        - expiresAt
+        - version
+      type: object
+    WithdrawalPage:
+      additionalProperties: false
+      description: One page of withdrawal records.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/Withdrawal"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - items
       type: object
   securitySchemes:
     clerk:
@@ -6083,6 +6746,773 @@ paths:
         - savings
       x-permission: finance.day_close.create
       x-scope: unit
+  /savings/deductions:
+    get:
+      description: List deduction requests by status, account, batch, purpose or class.
+      operationId: listDeductions
+      parameters:
+        - description: Filter by status.
+          explode: true
+          in: query
+          name: status
+          schema:
+            description: Filter by status.
+            items:
+              enum:
+                - pending_approval
+                - approved
+                - declined
+                - expired
+                - cancelled
+              type: string
+            maxItems: 10
+            type: array
+        - description: Filter by account ID.
+          explode: false
+          in: query
+          name: accountId
+          schema:
+            description: Filter by account ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Filter by batch ID.
+          explode: false
+          in: query
+          name: batchId
+          schema:
+            description: Filter by batch ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Filter by purpose ID.
+          explode: false
+          in: query
+          name: purposeId
+          schema:
+            description: Filter by purpose ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Filter by class group ID.
+          explode: false
+          in: query
+          name: classGroupId
+          schema:
+            description: Filter by class group ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token from the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token from the previous page.
+            maxLength: 200
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeductionPage"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Daftar potongan
+      tags:
+        - savings
+      x-permission: finance.deduction.read
+      x-scope: unit
+    post:
+      description: "Create deductions. Problems: purpose-inactive, amount-above-purpose-limit, amount-above-deduction-limit, no-chargeable-students."
+      operationId: createDeductions
+      parameters:
+        - description: Reuse this key only for retries of the same submission.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: Reuse this key only for retries of the same submission.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateDeductionsRequest"
+        description: Create deductions request.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeductionBatch"
+          description: Created
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Ajukan potongan
+      tags:
+        - savings
+      x-permission: finance.deduction.create
+      x-scope: unit
+  /savings/deductions/{deductionId}:
+    get:
+      description: "Get deduction. Problems: not-approved (PDF only)."
+      operationId: getDeduction
+      parameters:
+        - description: Requested representation.
+          in: header
+          name: Accept
+          schema:
+            default: application/json
+            description: Requested representation.
+            enum:
+              - application/json
+              - application/pdf
+              - "*/*"
+            type: string
+        - description: Identifier of the deduction.
+          in: path
+          name: deductionId
+          required: true
+          schema:
+            description: Identifier of the deduction.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Deduction"
+            application/pdf:
+              schema:
+                contentMediaType: application/octet-stream
+                format: binary
+                maxLength: 10485760
+                type: string
+          description: JSON record or printable document
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Rincian potongan
+      tags:
+        - savings
+      x-permission: finance.deduction.read
+      x-scope: unit
+  /savings/deductions/{deductionId}/approve:
+    post:
+      description: "Approve deduction. Problems: pin-incorrect, pin-not-set, pin-locked, guardian-not-linked, insufficient-balance, account-not-active, purpose-inactive, request-expired, request-not-pending, same-person-refused."
+      operationId: approveDeduction
+      parameters:
+        - description: Reuse this key only for retries of the same submission.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: Reuse this key only for retries of the same submission.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: Identifier of the deduction.
+          in: path
+          name: deductionId
+          required: true
+          schema:
+            description: Identifier of the deduction.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeskDecisionRequest"
+        description: Desk decision request.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Deduction"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflict"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Setujui potongan
+      tags:
+        - savings
+      x-permission: finance.deduction.approve
+      x-scope: unit
+  /savings/deductions/{deductionId}/cancel:
+    post:
+      description: "Cancel deduction. Problems: request-not-pending."
+      operationId: cancelDeduction
+      parameters:
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: Identifier of the deduction.
+          in: path
+          name: deductionId
+          required: true
+          schema:
+            description: Identifier of the deduction.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancelRequest"
+        description: Cancel request.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Deduction"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflict"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Batalkan potongan
+      tags:
+        - savings
+      x-permission: finance.deduction.cancel
+      x-scope: unit
+  /savings/deductions/{deductionId}/decline:
+    post:
+      description: "Decline deduction. Problems: pin-incorrect, pin-not-set, pin-locked, guardian-not-linked, request-not-pending."
+      operationId: declineDeduction
+      parameters:
+        - description: Reuse this key only for retries of the same submission.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: Reuse this key only for retries of the same submission.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: Identifier of the deduction.
+          in: path
+          name: deductionId
+          required: true
+          schema:
+            description: Identifier of the deduction.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeskDecisionRequest"
+        description: Desk decision request.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Deduction"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflict"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Tolak potongan
+      tags:
+        - savings
+      x-permission: finance.deduction.approve
+      x-scope: unit
   /savings/deposit-suggestions:
     get:
       description: "List deposit suggestions. Supply exactly one of classGroupId and accountId. Problems: class-group-required."
@@ -7590,6 +9020,1179 @@ paths:
         - savings
       x-permission: finance.handover.resolve
       x-scope: unit
+  /savings/purpose-payments:
+    get:
+      description: List payments by purpose or status.
+      operationId: listPurposePayments
+      parameters:
+        - description: Filter by status.
+          explode: false
+          in: query
+          name: status
+          schema:
+            description: Filter by status.
+            enum:
+              - pending_approval
+              - paid
+              - rejected
+            type: string
+        - description: Filter by purpose ID.
+          explode: false
+          in: query
+          name: purposeId
+          schema:
+            description: Filter by purpose ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token from the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token from the previous page.
+            maxLength: 200
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurposePaymentPage"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Daftar pembayaran tujuan
+      tags:
+        - savings
+      x-permission: finance.purpose_payment.read
+      x-scope: unit
+    post:
+      description: "Create purpose payment. Problems: purpose-state-invalid, transfer-pair-not-allowed."
+      operationId: createPurposePayment
+      parameters:
+        - description: Reuse this key only for retries of the same submission.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: Reuse this key only for retries of the same submission.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePurposePaymentRequest"
+        description: Create purpose payment request.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurposePayment"
+          description: Created
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Ajukan pembayaran tujuan
+      tags:
+        - savings
+      x-permission: finance.purpose_payment.create
+      x-scope: unit
+  /savings/purpose-payments/{paymentId}/approve:
+    post:
+      description: "Approve purpose payment. Problems: exceeds-payable, insufficient-cash, request-not-pending, same-person-refused."
+      operationId: approvePurposePayment
+      parameters:
+        - description: Reuse this key only for retries of the same submission.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: Reuse this key only for retries of the same submission.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: Identifier of the payment.
+          in: path
+          name: paymentId
+          required: true
+          schema:
+            description: Identifier of the payment.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurposePayment"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflict"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Setujui pembayaran tujuan
+      tags:
+        - savings
+      x-permission: finance.purpose_payment.approve
+      x-scope: unit
+  /savings/purpose-payments/{paymentId}/reject:
+    post:
+      description: "Reject purpose payment. Problems: request-not-pending, same-person-refused."
+      operationId: rejectPurposePayment
+      parameters:
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: Identifier of the payment.
+          in: path
+          name: paymentId
+          required: true
+          schema:
+            description: Identifier of the payment.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RejectRequest"
+        description: Reject request.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurposePayment"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflict"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Tolak pembayaran tujuan
+      tags:
+        - savings
+      x-permission: finance.purpose_payment.approve
+      x-scope: unit
+  /savings/purposes:
+    get:
+      description: List deduction purposes by status.
+      operationId: listDeductionPurposes
+      parameters:
+        - description: Filter by status.
+          explode: true
+          in: query
+          name: status
+          schema:
+            description: Filter by status.
+            items:
+              enum:
+                - proposed
+                - active
+                - rejected
+                - deactivated
+              type: string
+            maxItems: 10
+            type: array
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 200
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token from the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token from the previous page.
+            maxLength: 200
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeductionPurposePage"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Daftar tujuan potongan
+      tags:
+        - savings
+      x-permission: finance.purpose.read
+      x-scope: unit
+    post:
+      description: "Create deduction purpose. Problems: purpose-name-taken."
+      operationId: createDeductionPurpose
+      parameters:
+        - description: Reuse this key only for retries of the same submission.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: Reuse this key only for retries of the same submission.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateDeductionPurposeRequest"
+        description: Create deduction purpose request.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeductionPurpose"
+          description: Created
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Ajukan tujuan potongan
+      tags:
+        - savings
+      x-permission: finance.purpose.propose
+      x-scope: unit
+  /savings/purposes/{purposeId}/approve:
+    post:
+      description: "Approve purpose change. Problems: no-pending-change, same-person-refused."
+      operationId: approvePurposeChange
+      parameters:
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: Identifier of the purpose.
+          in: path
+          name: purposeId
+          required: true
+          schema:
+            description: Identifier of the purpose.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeductionPurpose"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflict"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Setujui perubahan tujuan
+      tags:
+        - savings
+      x-permission: finance.purpose.approve
+      x-scope: unit
+  /savings/purposes/{purposeId}/deactivate:
+    post:
+      description: "Request purpose deactivation. Problems: purpose-change-pending, purpose-state-invalid."
+      operationId: requestPurposeDeactivation
+      parameters:
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: Identifier of the purpose.
+          in: path
+          name: purposeId
+          required: true
+          schema:
+            description: Identifier of the purpose.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeductionPurpose"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflict"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Ajukan penonaktifan tujuan
+      tags:
+        - savings
+      x-permission: finance.purpose.propose
+      x-scope: unit
+  /savings/purposes/{purposeId}/reactivate:
+    post:
+      description: "Request purpose reactivation. Problems: purpose-change-pending, purpose-state-invalid, purpose-name-taken."
+      operationId: requestPurposeReactivation
+      parameters:
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: Identifier of the purpose.
+          in: path
+          name: purposeId
+          required: true
+          schema:
+            description: Identifier of the purpose.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeductionPurpose"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflict"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Ajukan pengaktifan kembali tujuan
+      tags:
+        - savings
+      x-permission: finance.purpose.propose
+      x-scope: unit
+  /savings/purposes/{purposeId}/reject:
+    post:
+      description: "Reject purpose change. Problems: no-pending-change, same-person-refused."
+      operationId: rejectPurposeChange
+      parameters:
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: Identifier of the purpose.
+          in: path
+          name: purposeId
+          required: true
+          schema:
+            description: Identifier of the purpose.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RejectRequest"
+        description: Reject request.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeductionPurpose"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflict"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Tolak perubahan tujuan
+      tags:
+        - savings
+      x-permission: finance.purpose.approve
+      x-scope: unit
   /savings/receipts:
     get:
       description: "List receipts. Problems: invalid-cursor."
@@ -7937,6 +10540,743 @@ paths:
       tags:
         - savings
       x-permission: finance.task.read
+      x-scope: unit
+  /savings/withdrawals:
+    get:
+      description: List withdrawals by status or savings account.
+      operationId: listWithdrawals
+      parameters:
+        - description: Filter by status.
+          explode: false
+          in: query
+          name: status
+          schema:
+            description: Filter by status.
+            enum:
+              - pending_approval
+              - approved
+              - declined
+              - expired
+              - cancelled
+            type: string
+        - description: Filter by account ID.
+          explode: false
+          in: query
+          name: accountId
+          schema:
+            description: Filter by account ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token from the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token from the previous page.
+            maxLength: 200
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WithdrawalPage"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Daftar penarikan
+      tags:
+        - savings
+      x-permission: finance.withdrawal.read
+      x-scope: unit
+    post:
+      description: "Create withdrawal. Problems: withdrawals-not-allowed, amount-above-withdrawal-limit, account-not-active, custody-account-not-yours."
+      operationId: createWithdrawal
+      parameters:
+        - description: Reuse this key only for retries of the same submission.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: Reuse this key only for retries of the same submission.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateWithdrawalRequest"
+        description: Create withdrawal request.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Withdrawal"
+          description: Created
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Ajukan penarikan
+      tags:
+        - savings
+      x-permission: finance.withdrawal.create
+      x-scope: unit
+  /savings/withdrawals/{withdrawalId}:
+    get:
+      description: "Get withdrawal. Problems: not-approved (PDF only)."
+      operationId: getWithdrawal
+      parameters:
+        - description: Requested representation.
+          in: header
+          name: Accept
+          schema:
+            default: application/json
+            description: Requested representation.
+            enum:
+              - application/json
+              - application/pdf
+              - "*/*"
+            type: string
+        - description: Identifier of the withdrawal.
+          in: path
+          name: withdrawalId
+          required: true
+          schema:
+            description: Identifier of the withdrawal.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Withdrawal"
+            application/pdf:
+              schema:
+                contentMediaType: application/octet-stream
+                format: binary
+                maxLength: 10485760
+                type: string
+          description: JSON record or printable document
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Rincian penarikan
+      tags:
+        - savings
+      x-permission: finance.withdrawal.read
+      x-scope: unit
+  /savings/withdrawals/{withdrawalId}/approve:
+    post:
+      description: "Approve withdrawal. Problems: as approveDeduction without purpose-inactive, plus insufficient-cash."
+      operationId: approveWithdrawal
+      parameters:
+        - description: Reuse this key only for retries of the same submission.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: Reuse this key only for retries of the same submission.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: Identifier of the withdrawal.
+          in: path
+          name: withdrawalId
+          required: true
+          schema:
+            description: Identifier of the withdrawal.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeskDecisionRequest"
+        description: Desk decision request.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Withdrawal"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflict"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Setujui penarikan
+      tags:
+        - savings
+      x-permission: finance.withdrawal.approve
+      x-scope: unit
+  /savings/withdrawals/{withdrawalId}/cancel:
+    post:
+      description: "Cancel withdrawal. Problems: request-not-pending."
+      operationId: cancelWithdrawal
+      parameters:
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: Identifier of the withdrawal.
+          in: path
+          name: withdrawalId
+          required: true
+          schema:
+            description: Identifier of the withdrawal.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancelRequest"
+        description: Cancel request.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Withdrawal"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflict"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Batalkan penarikan
+      tags:
+        - savings
+      x-permission: finance.withdrawal.cancel
+      x-scope: unit
+  /savings/withdrawals/{withdrawalId}/decline:
+    post:
+      description: "Decline withdrawal. Problems: as declineDeduction."
+      operationId: declineWithdrawal
+      parameters:
+        - description: Reuse this key only for retries of the same submission.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: Reuse this key only for retries of the same submission.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: Identifier of the withdrawal.
+          in: path
+          name: withdrawalId
+          required: true
+          schema:
+            description: Identifier of the withdrawal.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeskDecisionRequest"
+        description: Desk decision request.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Withdrawal"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflict"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Tolak penarikan
+      tags:
+        - savings
+      x-permission: finance.withdrawal.approve
       x-scope: unit
 servers:
   - url: /api/v1/finance
