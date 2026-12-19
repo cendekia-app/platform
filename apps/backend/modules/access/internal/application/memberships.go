@@ -19,6 +19,7 @@ type Access struct {
 
 // MembershipRepository reads memberships and their roles.
 type MembershipRepository interface {
+	MemberUnits(context.Context, string) ([]value.ID, error)
 	// Membership reads the subject's access in one unit.
 	Membership(ctx context.Context, subject string, unit value.ID) (Access, error)
 	// Roles reads the roles the subject holds in any unit.
@@ -28,7 +29,8 @@ type MembershipRepository interface {
 // Memberships decides request scopes from memberships. It implements
 // tenancy.Resolver.
 type Memberships struct {
-	repo MembershipRepository
+	repo      MembershipRepository
+	Directory tenancy.Directory
 	// seen, when set, keeps every answer read so the authorizer that shares
 	// it needs no second query for the same request.
 	seen *accessCache
@@ -45,7 +47,7 @@ func NewMemberships(repo MembershipRepository, localDev bool) *Memberships {
 // Resolve implements tenancy.Resolver.
 func (m *Memberships) Resolve(ctx context.Context, subject string, unit value.ID) (tenancy.Scope, error) {
 	if m.localDev && subject == tenancy.LocalSubject {
-		return tenancy.Scope{Subject: subject, Unit: unit, Write: true}, nil
+		return m.unitScope(ctx, subject, unit, true)
 	}
 	a, err := m.repo.Membership(ctx, subject, unit)
 	if err != nil {
@@ -57,5 +59,49 @@ func (m *Memberships) Resolve(ctx context.Context, subject string, unit value.ID
 	if !a.Member {
 		return tenancy.Scope{}, tenancy.ErrForbidden
 	}
-	return tenancy.Scope{Subject: subject, Unit: unit, Write: !a.ReadOnly}, nil
+	return m.unitScope(ctx, subject, unit, !a.ReadOnly)
+}
+
+func (m *Memberships) unitScope(ctx context.Context, subject string, unit value.ID, write bool) (tenancy.Scope, error) {
+	s := tenancy.Scope{Subject: subject, Unit: unit, Write: write}
+	if m.Directory != nil {
+		bindings, err := m.Directory.Bindings(tenancy.With(ctx, tenancy.Scope{Subject: subject, Unit: unit}))
+		if err != nil {
+			return tenancy.Scope{}, err
+		}
+		s.Foundation = bindings[unit]
+		if s.Foundation == (value.ID{}) {
+			return tenancy.Scope{}, tenancy.ErrForbidden
+		}
+	}
+	return s, nil
+}
+
+// ResolveFoundation intersects the subject's memberships with org's stored
+// ancestry. The header alone never grants visibility to a unit.
+func (m *Memberships) ResolveFoundation(ctx context.Context, subject string, f value.ID) (tenancy.Scope, error) {
+	if m.Directory == nil || subject == "" || f == (value.ID{}) {
+		return tenancy.Scope{}, tenancy.ErrForbidden
+	}
+	ids, err := m.repo.MemberUnits(ctx, subject)
+	if err != nil {
+		return tenancy.Scope{}, err
+	}
+	if len(ids) == 0 {
+		return tenancy.Scope{}, tenancy.ErrForbidden
+	}
+	bindings, err := m.Directory.Bindings(tenancy.With(ctx, tenancy.Scope{Subject: subject, Units: ids}))
+	if err != nil {
+		return tenancy.Scope{}, err
+	}
+	s := tenancy.Scope{Subject: subject, Foundation: f}
+	for _, id := range ids {
+		if bindings[id] == f {
+			s.Units = append(s.Units, id)
+		}
+	}
+	if len(s.Units) == 0 {
+		return tenancy.Scope{}, tenancy.ErrForbidden
+	}
+	return s, nil
 }

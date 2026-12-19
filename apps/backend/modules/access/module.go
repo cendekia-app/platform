@@ -39,9 +39,11 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform},
 	fx.Provide(
 		fx.Private,
 		fx.Annotate(postgres.NewMembershipRepository, fx.As(new(application.MembershipRepository))),
-		func(repo application.MembershipRepository, cfg config.Config) *application.Memberships {
-			return application.NewMemberships(repo, cfg.Env == config.Local)
-		},
+		fx.Annotate(func(repo application.MembershipRepository, cfg config.Config, d tenancy.Directory) *application.Memberships {
+			m := application.NewMemberships(repo, cfg.Env == config.Local)
+			m.Directory = d
+			return m
+		}, fx.ParamTags("", "", `optional:"true"`)),
 	),
 	fx.Provide(
 		func(m *application.Memberships, clock value.Clock) tenancy.Resolver {

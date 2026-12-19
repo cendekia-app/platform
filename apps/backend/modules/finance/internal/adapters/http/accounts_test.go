@@ -149,3 +149,7 @@ func TestExistingSavingsHandlersStayCompatible(t *testing.T) {
 		t.Fatalf("balance after deposit = %v, want 40000", got["balance"])
 	}
 }
+
+func (staticResolver) ResolveFoundation(context.Context, string, value.ID) (tenancy.Scope, error) {
+	return tenancy.Scope{}, tenancy.ErrForbidden
+}
