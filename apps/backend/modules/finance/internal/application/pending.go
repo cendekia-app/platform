@@ -25,6 +25,9 @@ func (s Deposits) Record(ctx context.Context, d domain.Submission) (domain.Recor
 	if s.Store == nil {
 		return domain.RecordedDeposit{}, domain.ErrUnavailable
 	}
+	if d.Teller && (len(d.Lines) != 1 || d.Lines[0].AccountID == (value.ID{})) {
+		return domain.RecordedDeposit{}, domain.ErrNotRegistered
+	}
 	return s.Store.Submit(ctx, d)
 }
 
@@ -70,6 +73,9 @@ func ValidateLines(d domain.Submission, class value.ID, accounts map[value.ID]do
 	for i, l := range d.Lines {
 		c, ok := accounts[l.AccountID]
 		if !ok || c.Class != class {
+			if d.Teller {
+				return domain.ErrNotRegistered
+			}
 			return domain.ClassMismatch{Index: i}
 		}
 		switch c.Status {
@@ -85,6 +91,10 @@ func ValidateLines(d domain.Submission, class value.ID, accounts map[value.ID]do
 
 // PendingJournal never increases a student's spendable balance before handover.
 func PendingJournal(d domain.RecordedDeposit, line domain.RecordedLine, cash, clearing value.ID) ledger.Journal {
-	return ledger.Journal{Source: ledger.SourceCollectiveDeposit, SourceRef: line.ID, On: d.On, RecordedBy: d.Staff,
+	source := ledger.SourceCollectiveDeposit
+	if d.Channel == "teller" {
+		source = ledger.SourceTellerDeposit
+	}
+	return ledger.Journal{Source: source, SourceRef: line.ID, On: d.On, RecordedBy: d.Staff,
 		Postings: []ledger.Posting{{Account: cash, Amount: line.Amount}, {Account: clearing, Amount: -line.Amount}}}
 }
