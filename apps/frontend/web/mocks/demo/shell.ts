@@ -199,7 +199,7 @@ export function createDemoShell(store: DemoStore): ShellRepository {
         unitId === null && data.foundation ? [{ module: "consolidation", state: "active" }] : [];
       return {
         entitlements: [...entitlementsOf(units), ...own],
-        flags: [],
+        flags: [{ key: "finance.teller_deposit", enabled: true }],
         access: accessOf(unitId),
       };
     },
