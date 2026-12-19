@@ -1044,8 +1044,8 @@ Given a `disputed` handover on today's business date, when the treasurer recount
 
 Covers: FR-011
 Given T recorded Rp15.000 for student S but S deposited Rp5.000, and a `disputed` handover with expected Rp485.000 and
-latest count Rp475.000, when T corrects that line to Rp5.000 with a reason, then S's balance falls by Rp10.000, the
-expected amount becomes Rp475.000, the handover is `closed`, and `finance.deposit_corrected` with old 15000 and new 5000
+latest count Rp475.000, when T corrects that line to Rp5.000 with a reason, then S's balance is unchanged (the line is
+still `pending` and is credited at Rp5.000 when the handover closes, as in AC-043), the expected amount becomes Rp475.000, the handover is `closed`, and `finance.deposit_corrected` with old 15000 and new 5000
 is in the outbox.
 
 ### AC-016: C8 notice: guardian receives a new receipt for a correction
