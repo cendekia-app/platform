@@ -27,3 +27,4 @@ export {
   type NavItem,
   type NavSystem,
 } from "./model/navigation";
+export { ALL_CLASSES } from "./model/class-scope";

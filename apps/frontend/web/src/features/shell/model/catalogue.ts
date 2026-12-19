@@ -335,6 +335,8 @@ export type Feature = {
   permission: PermissionResource;
   /** Lenses available on this page, from the prototype's lens matrix (ST-73.10). */
   lenses: readonly Lens[];
+  /** True when the page lists records per class group, so the header offers the class selector (also implied by the Kelas lens). */
+  classScoped?: boolean;
   /** The rollout flag that hides the page until its flow is released. */
   flag?: FlagKey;
   /** Lists the page in another system's group; its module, access and flag stay with its section. */
@@ -2467,3 +2469,7 @@ export function findFeature(route: string): { section: Section; feature: Feature
   }
   return undefined;
 }
+
+/** True when the page lists records per class group: marked, or reached through the Kelas lens. */
+export const isClassScoped = (feature: Pick<Feature, "classScoped" | "lenses">): boolean =>
+  feature.classScoped ?? feature.lenses.includes("kelas");

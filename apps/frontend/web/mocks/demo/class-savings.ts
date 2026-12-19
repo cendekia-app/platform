@@ -14,11 +14,17 @@ const usual = [
   50, 50, 50,
 ];
 
-export function classSavingsOf(data: DemoData, unitId: string): ClassSavings | null {
+export function classSavingsOf(
+  data: DemoData,
+  unitId: string,
+  className?: string | null,
+): ClassSavings | null {
   const unit = data.units.find((u) => u.id === unitId);
   if (!unit) return null;
   const accounts = accountsOf(data, unitId);
-  const group = accounts.find((a) => a.classGroup === "4B")?.classGroup ?? accounts[0]?.classGroup;
+  const wanted = className ?? "4B";
+  const group =
+    accounts.find((a) => a.classGroup === wanted)?.classGroup ?? accounts[0]?.classGroup;
   if (!group) return null;
   const students = accounts
     .filter((a) => a.classGroup === group)

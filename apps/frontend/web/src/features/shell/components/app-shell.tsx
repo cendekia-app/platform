@@ -2,6 +2,7 @@ import { m } from "@cendekia/i18n/messages";
 import { Sheet, SheetContent, SheetTitle } from "@cendekia/ui/components/sheet";
 import { type ReactNode, useEffect, useRef } from "react";
 
+import { ClassScopeProvider } from "../hooks/use-class-scope";
 import { useConversation } from "../hooks/use-conversation";
 import { useMediaQuery } from "../hooks/use-media-query";
 import { ShellProvider, useShell } from "../hooks/use-shell";
@@ -20,7 +21,9 @@ const mainId = "main-content";
 export function AppShell({ children }: { children: ReactNode }) {
   return (
     <ShellProvider>
-      <ShellFrame>{children}</ShellFrame>
+      <ClassScopeProvider>
+        <ShellFrame>{children}</ShellFrame>
+      </ClassScopeProvider>
     </ShellProvider>
   );
 }
