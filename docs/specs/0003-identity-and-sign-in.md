@@ -1,6 +1,6 @@
 # 0003. Identity and sign-in
 
-Status: Draft
+Status: Approved by Fariz, 2026-12-19
 Owner: Fariz
 Lane: 3
 Release: v0.1.0

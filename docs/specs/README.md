@@ -3,37 +3,37 @@
 Use the [spec conventions](conventions.md) and [template](template.md) to write a spec.
 See the [release briefs](briefs/README.md) for later releases and the [roadmap](../ROADMAP.md#epics-and-their-specs) for delivery order.
 
-| Number | Title                                                                                          | Release        | Epics                      | Status |
-| ------ | ---------------------------------------------------------------------------------------------- | -------------- | -------------------------- | ------ |
-| 0001   | [Student savings: accounts and collection](0001-student-savings.md)                            | v0.2.0         | EP-12, EP-13, EP-18        | Draft  |
-| 0002   | [Pilot platform: delivery, operations and service levels](0002-core-platform-for-the-pilot.md) | v0.1.0         | EP-01, EP-10               | Draft  |
-| 0003   | [Identity and sign-in](0003-identity-and-sign-in.md)                                           | v0.1.0         | EP-02                      | Draft  |
-| 0004   | [Organisation and tenancy](0004-organisation-and-tenancy.md)                                   | v0.1.0         | EP-03                      | Draft  |
-| 0005   | [Roles and permissions](0005-roles-and-permissions.md)                                         | v0.1.0         | EP-04                      | Draft  |
-| 0006   | [Entitlement and feature flags](0006-entitlement-and-feature-flags.md)                         | v0.1.0         | EP-05                      | Draft  |
-| 0007   | [School structure and people](0007-school-structure-and-people.md)                             | v0.1.0         | EP-06                      | Draft  |
-| 0008   | [Import and export](0008-import-and-export.md)                                                 | v0.1.0         | EP-07                      | Draft  |
-| 0009   | [Audit and privacy](0009-audit-and-privacy.md)                                                 | v0.1.0         | EP-08                      | Draft  |
-| 0010   | [Settings and numbering](0010-settings-and-numbering.md)                                       | v0.1.0         | EP-09                      | Draft  |
-| 0011   | [Ledger engine](0011-ledger-engine.md)                                                         | v0.2.0         | EP-11                      | Draft  |
-| 0012   | [Cash custody and daily close](0012-cash-custody-and-daily-close.md)                           | v0.2.0         | EP-14                      | Draft  |
-| 0013   | [Deductions, guardian approval and withdrawals](0013-deductions-approval-and-withdrawals.md)   | v0.2.0         | EP-15                      | Draft  |
-| 0014   | [Savings reports and reconciliation](0014-savings-reports-and-reconciliation.md)               | v0.2.0         | EP-16                      | Draft  |
-| 0015   | [Notifications](0015-notifications.md)                                                         | v0.2.0         | EP-17                      | Draft  |
-| 0016   | [Pilot onboarding and proof](0016-pilot-onboarding-and-proof.md)                               | v0.2.0, v0.2.x | EP-19, EP-20, EP-21, EP-22 | Draft  |
-| 0017   | [Self-serve sign-up](0017-self-serve-sign-up.md)                                               | v0.3.0         | EP-24                      | Draft  |
-| 0018   | [Billing and metering](0018-billing-and-metering.md)                                           | v0.3.0         | EP-25                      | Draft  |
-| 0019   | [Student fees (SPP)](0019-student-fees.md)                                                     | v0.3.0         | EP-26                      | Draft  |
-| 0020   | [Payment collection](0020-payment-collection.md)                                               | v0.3.0         | EP-27                      | Draft  |
-| 0021   | [Exit export](0021-exit-export.md)                                                             | v0.3.0         | EP-34                      | Draft  |
-| 0022   | [Attendance](0022-attendance.md)                                                               | v0.4.0         | EP-28                      | Draft  |
-| 0023   | [Communication](0023-communication.md)                                                         | v0.4.0         | EP-29                      | Draft  |
-| 0024   | [Admissions (SPMB)](0024-admissions-spmb.md)                                                   | v0.4.0         | EP-30                      | Draft  |
-| 0025   | [Mobile app](0025-mobile-app.md)                                                               | v0.4.0         | EP-31                      | Draft  |
-| 0026   | [Digital cards](0026-digital-cards.md)                                                         | v0.4.0         | EP-32                      | Draft  |
-| 0027   | [Search and task inbox](0027-search-and-task-inbox.md)                                         | v0.4.0         | EP-33                      | Draft  |
-| 0028   | [Year rollover](0028-year-rollover.md)                                                         | v0.5.0         | EP-35                      | Draft  |
-| 0029   | [Savings payout](0029-savings-payout.md)                                                       | v0.5.0         | EP-36                      | Draft  |
-| 0030   | [Scale to 1,000 students and Help centre](0030-scale-and-help-centre.md)                       | v0.5.0         | EP-37, EP-23               | Draft  |
-| 0031   | [Web design system and app shell](0031-web-design-system-and-app-shell.md)                     | v0.1.0         | EP-73                      | Draft  |
-| 0032   | [Plans and prepaid credits](0032-plans-and-prepaid-credits.md)                                 | v0.2.0         | EP-75                      | Draft  |
+| Number | Title                                                                                          | Release        | Epics                      | Status   |
+| ------ | ---------------------------------------------------------------------------------------------- | -------------- | -------------------------- | -------- |
+| 0001   | [Student savings: accounts and collection](0001-student-savings.md)                            | v0.2.0         | EP-12, EP-13, EP-18        | Approved |
+| 0002   | [Pilot platform: delivery, operations and service levels](0002-core-platform-for-the-pilot.md) | v0.1.0         | EP-01, EP-10               | Approved |
+| 0003   | [Identity and sign-in](0003-identity-and-sign-in.md)                                           | v0.1.0         | EP-02                      | Approved |
+| 0004   | [Organisation and tenancy](0004-organisation-and-tenancy.md)                                   | v0.1.0         | EP-03                      | Approved |
+| 0005   | [Roles and permissions](0005-roles-and-permissions.md)                                         | v0.1.0         | EP-04                      | Approved |
+| 0006   | [Entitlement and feature flags](0006-entitlement-and-feature-flags.md)                         | v0.1.0         | EP-05                      | Approved |
+| 0007   | [School structure and people](0007-school-structure-and-people.md)                             | v0.1.0         | EP-06                      | Approved |
+| 0008   | [Import and export](0008-import-and-export.md)                                                 | v0.1.0         | EP-07                      | Approved |
+| 0009   | [Audit and privacy](0009-audit-and-privacy.md)                                                 | v0.1.0         | EP-08                      | Approved |
+| 0010   | [Settings and numbering](0010-settings-and-numbering.md)                                       | v0.1.0         | EP-09                      | Approved |
+| 0011   | [Ledger engine](0011-ledger-engine.md)                                                         | v0.2.0         | EP-11                      | Approved |
+| 0012   | [Cash custody and daily close](0012-cash-custody-and-daily-close.md)                           | v0.2.0         | EP-14                      | Approved |
+| 0013   | [Deductions, guardian approval and withdrawals](0013-deductions-approval-and-withdrawals.md)   | v0.2.0         | EP-15                      | Approved |
+| 0014   | [Savings reports and reconciliation](0014-savings-reports-and-reconciliation.md)               | v0.2.0         | EP-16                      | Approved |
+| 0015   | [Notifications](0015-notifications.md)                                                         | v0.2.0         | EP-17                      | Approved |
+| 0016   | [Pilot onboarding and proof](0016-pilot-onboarding-and-proof.md)                               | v0.2.0, v0.2.x | EP-19, EP-20, EP-21, EP-22 | Approved |
+| 0017   | [Self-serve sign-up](0017-self-serve-sign-up.md)                                               | v0.3.0         | EP-24                      | Draft    |
+| 0018   | [Billing and metering](0018-billing-and-metering.md)                                           | v0.3.0         | EP-25                      | Draft    |
+| 0019   | [Student fees (SPP)](0019-student-fees.md)                                                     | v0.3.0         | EP-26                      | Draft    |
+| 0020   | [Payment collection](0020-payment-collection.md)                                               | v0.3.0         | EP-27                      | Draft    |
+| 0021   | [Exit export](0021-exit-export.md)                                                             | v0.3.0         | EP-34                      | Draft    |
+| 0022   | [Attendance](0022-attendance.md)                                                               | v0.4.0         | EP-28                      | Draft    |
+| 0023   | [Communication](0023-communication.md)                                                         | v0.4.0         | EP-29                      | Draft    |
+| 0024   | [Admissions (SPMB)](0024-admissions-spmb.md)                                                   | v0.4.0         | EP-30                      | Draft    |
+| 0025   | [Mobile app](0025-mobile-app.md)                                                               | v0.4.0         | EP-31                      | Draft    |
+| 0026   | [Digital cards](0026-digital-cards.md)                                                         | v0.4.0         | EP-32                      | Draft    |
+| 0027   | [Search and task inbox](0027-search-and-task-inbox.md)                                         | v0.4.0         | EP-33                      | Draft    |
+| 0028   | [Year rollover](0028-year-rollover.md)                                                         | v0.5.0         | EP-35                      | Draft    |
+| 0029   | [Savings payout](0029-savings-payout.md)                                                       | v0.5.0         | EP-36                      | Draft    |
+| 0030   | [Scale to 1,000 students and Help centre](0030-scale-and-help-centre.md)                       | v0.5.0         | EP-37, EP-23               | Draft    |
+| 0031   | [Web design system and app shell](0031-web-design-system-and-app-shell.md)                     | v0.1.0         | EP-73                      | Approved |
+| 0032   | [Plans and prepaid credits](0032-plans-and-prepaid-credits.md)                                 | v0.2.0         | EP-75                      | Approved |

@@ -1,6 +1,6 @@
 # 0010. Settings and numbering
 
-Status: Draft
+Status: Approved by Fariz, 2026-12-19
 Owner: Fariz
 Lane: 3
 Release: v0.1.0
@@ -864,8 +864,8 @@ Assets: the school's money rules; the receipt sequence auditors rely on; record 
 ### AC-001: C1 happy path: the registry holds every Pilot key
 
 Covers: FR-001, BR-002
-Given the application starts with the finance key declarations, when `listPolicies` is called, then it returns the ten
-registry keys with type, constraints, money flag and default, and each value is plain data (no member names code or
+Given the application starts with the finance key declarations, when `listPolicies` is called, then it returns the twelve
+registry keys used from v0.2.0 with type, constraints, money flag and default, and each value is plain data (no member names code or
 an expression); a second declaration of `finance.day_close_time` stops
 start-up with an error naming the key.
 

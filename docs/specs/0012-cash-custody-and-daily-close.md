@@ -1,6 +1,6 @@
 # 0012. Cash custody and daily close
 
-Status: Draft
+Status: Approved by Fariz, 2026-12-19
 Owner: Fariz
 Lane: 3
 Release: v0.2.0
@@ -1044,9 +1044,10 @@ Given a `disputed` handover on today's business date, when the treasurer recount
 
 Covers: FR-011
 Given T recorded Rp15.000 for student S but S deposited Rp5.000, and a `disputed` handover with expected Rp485.000 and
-latest count Rp475.000, when T corrects that line to Rp5.000 with a reason, then S's balance falls by Rp10.000, the
-expected amount becomes Rp475.000, the handover is `closed`, and `finance.deposit_corrected` with old 15000 and new 5000
-is in the outbox.
+latest count Rp475.000, when T corrects that line to Rp5.000 with a reason, then the correcting journal leaves S's
+balance unchanged and the line `pending`, the expected amount becomes Rp475.000, the handover is `closed` in the same
+transaction, that close credits the line at Rp5.000 so S's balance rises by Rp5.000, and `finance.deposit_corrected`
+with old 15000 and new 5000 is in the outbox.
 
 ### AC-016: C8 notice: guardian receives a new receipt for a correction
 
@@ -1305,9 +1306,6 @@ recorded in the release notes for the threshold decision (no pass or fail until 
   default list in 0010; the unit adds a value in `finance.cash_denominations` if needed.
 - [NON-BLOCKING] School week per Pilot unit (five or six days)? Default assumed: Monday to Saturday until onboarding
   confirms each unit.
-- [NON-BLOCKING] Should a downward deposit correction (which lowers a student's balance) need the principal's approval
-  in addition to the new guardian receipt? Default assumed: no, as 0001/R5 grants the teacher a same-day correction; the
-  weekly report (0014) lists every correction per staff member.
 - [NON-BLOCKING] How is a shortage written off when a staff member leaves without settling, and how is a surplus in
   suspense released? Default assumed: neither exists in v0.2.0; both stay visible until a later spec decides with the
   foundation.
