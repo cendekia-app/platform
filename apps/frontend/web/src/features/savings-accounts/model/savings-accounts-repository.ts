@@ -20,6 +20,8 @@ export type AccountRecord = {
   last: string;
   status: AccountStatus;
   canteenLimit: number;
+  opening?: { actor: string; date: string };
+  card?: { number: string; printedOn: string };
   frozenReason?: string;
   events?: { status: "active" | "frozen"; reason: string; actor: string; date?: string }[];
 };

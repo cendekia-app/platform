@@ -1,4 +1,4 @@
-import { formatRupiah } from "@cendekia/i18n";
+import { formatDate, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { getLocale } from "@cendekia/i18n/runtime";
 
@@ -10,7 +10,9 @@ import { formatSignedRupiah } from "./account-status-badge";
 export function accountDate(day: string) {
   if (day === "today") return m.savings_movement_today();
   if (day === "—") return day;
-  return new Intl.DateTimeFormat(getLocale(), { dateStyle: "medium", timeZone: "UTC" }).format(
+  const locale = getLocale();
+  if (locale === "id") return formatDate(new Date(day), { month: "short" });
+  return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(
     new Date(day),
   );
 }

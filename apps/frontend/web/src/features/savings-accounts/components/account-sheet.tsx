@@ -191,12 +191,16 @@ function SummaryTab({ account }: { account: AccountRecord }) {
               note: event.reason,
               tone: event.status === "frozen" ? ("warning" as const) : ("success" as const),
             })),
-            {
-              key: "opened",
-              who: "Fadilah",
-              what: m.savings_accounts_trail_opened(),
-              when: accountDate("2025-07-15"),
-            },
+            ...(account.opening
+              ? [
+                  {
+                    key: "opened",
+                    who: account.opening.actor,
+                    what: m.savings_accounts_trail_opened(),
+                    when: accountDate(account.opening.date),
+                  },
+                ]
+              : []),
           ]}
         />
       </section>
@@ -253,10 +257,14 @@ function CardTab({ account }: { account: AccountRecord }) {
         <QrCodeIcon aria-hidden className="size-12 shrink-0" />
         <div className="min-w-0 flex-1">
           <div className="text-sm font-medium">{m.savings_accounts_card_title()}</div>
-          <div className="mt-1 flex flex-wrap gap-1">
-            <Tag>No. 0412-{account.nis}</Tag>
-            <Tag>{m.savings_accounts_card_printed()}</Tag>
-          </div>
+          {account.card && (
+            <div className="mt-1 flex flex-wrap gap-1">
+              <Tag>{m.savings_accounts_card_number({ number: account.card.number })}</Tag>
+              <Tag>
+                {m.savings_accounts_card_printed({ date: accountDate(account.card.printedOn) })}
+              </Tag>
+            </div>
+          )}
         </div>
         <Badge tone={blocked ? "warning" : "success"}>
           {blocked ? m.savings_accounts_card_blocked() : m.savings_accounts_status_active()}

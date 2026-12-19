@@ -203,6 +203,8 @@ export function demoSavingsAccounts(
 ): SavingsAccountsRepository {
   let rows: AccountRecord[] = structuredClone(INITIAL_ACCOUNTS);
   for (const account of rows) {
+    account.opening = { actor: "Fadilah", date: "2025-07-15" };
+    account.card = { number: `0412-${account.nis}`, printedOn: "2025-07-15" };
     if (account.status === "frozen") {
       account.frozenReason = m.savings_lost_card();
       account.events = [

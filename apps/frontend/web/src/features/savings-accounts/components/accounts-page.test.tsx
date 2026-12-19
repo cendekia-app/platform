@@ -1,4 +1,4 @@
-import { formatRupiah } from "@cendekia/i18n";
+import { formatDate, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -60,6 +60,17 @@ describe("AccountsPage", () => {
       screen.getByRole("table", { name: m.savings_accounts_overview_by_class() }),
     ).toBeVisible();
     expect(screen.getByText(m.savings_accounts_overview_closing())).toBeVisible();
+  });
+
+  it("renders the opening actor and date supplied by the repository", () => {
+    const repository = demoSavingsAccounts("principal");
+    const account = repository.list()![0]!;
+    account.opening = { actor: "Bu Rini", date: "2024-08-02" };
+    render(<AccountsScreen repository={repository} lens="kelola" canAct />);
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(account.name) }));
+    const sheet = within(screen.getByRole("dialog"));
+    expect(sheet.getByText("Bu Rini")).toBeVisible();
+    expect(sheet.getByText(formatDate(new Date("2024-08-02"), { month: "short" }))).toBeVisible();
   });
 
   it("filters accounts, opens passbook sheet, and allows freezing when writer submits a reason", () => {

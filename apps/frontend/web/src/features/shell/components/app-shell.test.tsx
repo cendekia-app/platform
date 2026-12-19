@@ -109,20 +109,22 @@ describe("AppShell", () => {
   });
 
   it("lists every page the person may open, and one not built yet opens a page that says so", async () => {
-    const withUnbuilt: Access = {
+    const withBilling: Access = {
       ...depositor,
-      permissions: [...depositor.permissions, { key: "finance.purpose.create", relation: "all" }],
+      permissions: [
+        ...depositor.permissions,
+        { key: "finance.fee_plan.read", relation: "all" },
+        { key: "finance.fee_invoice.read", relation: "all" },
+      ],
     };
-    const { router } = renderApp("/finance/savings", repositories(withUnbuilt));
-    await classDeposits();
-    // Keep Pos tabungan (finance.purpose) in the menu for permitted users, with a placeholder until its screen is built.
-    fireEvent.click(screen.getByRole("link", { name: m.nav_purposes() }));
-    await waitFor(() => expect(router.state.location.pathname).toBe("/savings/purposes"));
+    const { router } = renderApp("/billing/fees", repositories(withBilling));
+    fireEvent.click(await screen.findByRole("link", { name: m.nav_invoicing() }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/billing/invoices"));
     expect(
-      await screen.findByRole("heading", { level: 1, name: m.nav_purposes() }),
+      await screen.findByRole("heading", { level: 1, name: m.nav_invoicing() }),
     ).toBeInTheDocument();
     expect(screen.getByText(m.shell_upcoming())).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: m.nav_purposes() })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: m.nav_invoicing() })).toHaveAttribute(
       "aria-current",
       "page",
     );

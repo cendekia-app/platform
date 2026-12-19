@@ -109,3 +109,13 @@ it("rejects class totals outside the safe rupiah range", () => {
   );
   expect(() => groupActiveByClass([{ ...row, balance: 1.5 }])).toThrow(RangeError);
 });
+
+it("truncates odd class averages to whole rupiah and excludes inactive balances", () => {
+  const rows = [{ ...sample[0]!, balance: 25001 }, ...sample.slice(1)];
+  expect(totalActiveBalance(rows)).toBe(45001);
+  expect(groupActiveByClass(rows)).toEqual([
+    { classCode: "4B", count: 2, totalBalance: 45001, averageBalance: 22500, lowCount: 1 },
+  ]);
+  expect(totalActiveBalance([])).toBe(0);
+  expect(groupActiveByClass([])).toEqual([]);
+});
