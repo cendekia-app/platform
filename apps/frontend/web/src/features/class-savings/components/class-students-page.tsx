@@ -36,24 +36,8 @@ export function ClassStudentsPage({ data, canExport, canDeposit }: ClassPageProp
   }, [q, sort, data.students]);
 
   const actions = useMemo(
-    () => (
-      <>
-        {canExport && (
-          <Button variant="secondary" onClick={() => printRoster(data, rows)}>
-            <PrinterIcon />
-            {m.cs_print()}
-          </Button>
-        )}
-        {canDeposit && (
-          <Button variant="primary" asChild>
-            <Link to="/finance/savings" search={true}>
-              {m.cs_record_deposit()}
-            </Link>
-          </Button>
-        )}
-      </>
-    ),
-    [canExport, canDeposit, data, rows],
+    () => <RosterActions data={data} rows={rows} canExport={canExport} canDeposit={canDeposit} />,
+    [data, rows, canExport, canDeposit],
   );
 
   const status = useMemo(
@@ -144,6 +128,33 @@ export function ClassStudentsPage({ data, canExport, canDeposit }: ClassPageProp
         </Card>
       </Block>
     </Page>
+  );
+}
+
+function RosterActions({
+  data,
+  rows,
+  canExport,
+  canDeposit,
+}: Pick<ClassPageProps, "data" | "canExport" | "canDeposit"> & {
+  rows: ClassPageProps["data"]["students"];
+}) {
+  return (
+    <>
+      {canExport && (
+        <Button variant="secondary" onClick={() => printRoster(data, rows)}>
+          <PrinterIcon />
+          {m.cs_print()}
+        </Button>
+      )}
+      {canDeposit && (
+        <Button variant="primary" asChild>
+          <Link to="/finance/savings" search={true}>
+            {m.cs_record_deposit()}
+          </Link>
+        </Button>
+      )}
+    </>
   );
 }
 
