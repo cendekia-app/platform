@@ -104,6 +104,11 @@ func RegisterContracts(c app.Contracts) { Contracts(nil)(c) }
 // operations of invitations run its use cases; a nil value keeps them stubs.
 func Contracts(invitations *application.StaffInvitations) func(app.Contracts) {
 	return func(c app.Contracts) {
+		var clock value.Clock = value.SystemClock{}
+		if invitations != nil && invitations.Clock != nil {
+			clock = invitations.Clock
+		}
+		c.Global.UseMiddleware(invitationLimit(c.Global, clock))
 		registerContracts(c, invitationHandlers{uc: invitations})
 	}
 }
