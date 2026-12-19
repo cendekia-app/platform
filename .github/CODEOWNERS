@@ -8,6 +8,8 @@
 /.github/                          @frzxw
 /.tool-versions                    @frzxw
 /lefthook.yml                      @frzxw
+/.coderabbit.yaml                  @frzxw
+/.coderabbit/                      @frzxw
 
 # Money, identity and tenant isolation
 /apps/backend/**/migrations/       @frzxw

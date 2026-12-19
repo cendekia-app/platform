@@ -1,6 +1,6 @@
 # 0011. Ledger engine
 
-Status: Draft
+Status: Approved by Fariz, 2026-12-19
 Owner: Fariz
 Lane: 3
 Release: v0.2.0
@@ -131,6 +131,10 @@ code path outside the engine writes a ledger row.
   touch; the database enforces it with foreign keys that include `unit_id`.
 - BR-006: Every reversal carries an approval in which the requester and approver are different staff members; the
   caller proves the approver holds the principal's permission before it calls `Reverse` (0005 maker-checker).
+  Exception: the holder's same-day correction of a `pending` deposit line in a `disputed` handover (0012 FR-011) is a
+  new correcting journal between the holder's custody account and `deposit_clearing`, not a reversal, and needs no
+  principal approval; nothing has been credited to the student yet, and the treasurer's blind count, the guardian's
+  new receipt and the audit entry are its controls (Fariz, 2026-12-19).
 - BR-007: The engine never posts into a locked day; a journal's date is between the day after the locked-through day
   and the open day, where the open day is the later of today in Asia/Jakarta and the day after the locked-through day.
 - BR-008: Only `engines/ledger` writes the ledger tables. A module's own SQL may read them; the module boundary check
@@ -1128,9 +1132,6 @@ ST-11.7 changes infrastructure and a database role; Fariz approves and applies i
 
 - [NON-BLOCKING] Should a reconciliation difference automatically stop new postings for the affected unit until
   support clears it? Default assumed: no; alert only, support follows the runbook within the support hours of 0002.
-- [NON-BLOCKING] 0012's same-day handover correction (was 0001/R5: "the teacher may ... correct a recording error the
-  same day") needs a reversal; must it also carry the principal's approval? Default assumed: yes, every reversal
-  carries an approval (BR-006); 0012 asks for a change to this spec if the school's workflow needs a lighter path.
 - [NON-BLOCKING] Who besides Fariz receives reconciliation alerts during the Pilot? Default assumed: Fariz's email and
   phone as the only on-call contact (0002).
 - [NON-BLOCKING] NFR-002 to NFR-006 thresholds are proposed in this draft. Default assumed: accepted at approval and

@@ -27,7 +27,9 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/auth"
 	"github.com/cendekia-app/platform/apps/backend/modules/billing"
 	"github.com/cendekia-app/platform/apps/backend/modules/document"
+	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance"
+	"github.com/cendekia-app/platform/apps/backend/modules/notify"
 	"github.com/cendekia-app/platform/apps/backend/modules/org"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
 	"github.com/cendekia-app/platform/apps/backend/modules/privacy"
@@ -39,9 +41,10 @@ import (
 // fails when another module starts to, so it is added here.
 var servingModules = map[string]fx.Option{
 	access.Name: access.Module, audit.Name: audit.Module, auth.Name: auth.Module,
-	billing.Name: billing.Module, document.Name: document.Module, finance.Name: finance.Module,
-	org.Name: org.Module, people.Name: people.Module, privacy.Name: privacy.Module,
-	roster.Name: roster.Module, setting.Name: setting.Module,
+	billing.Name: billing.Module, document.Name: document.Module, entitlement.Name: entitlement.Module,
+	finance.Name: finance.Module, notify.Name: notify.Module, org.Name: org.Module,
+	people.Name: people.Module, privacy.Name: privacy.Module, roster.Name: roster.Module,
+	setting.Name: setting.Module,
 }
 
 // loginRoles are spec 0005's seven login roles (NFR-003); the board's
@@ -51,7 +54,7 @@ var loginRoles = []string{"operator", "treasurer", "teller", "homeroom_teacher",
 // implicitPermissions belong to every signed-in account (spec 0005).
 var implicitPermissions = []string{
 	"auth.me.read", "auth.invitation.inspect", "auth.invitation.accept",
-	"org.me.read", "org.level.read", "access.me.read",
+	"org.me.read", "org.level.read", "access.me.read", "notify.provider_event.receive",
 }
 
 type matrixOperation struct {
@@ -86,6 +89,14 @@ func TestPermissionMatrix(t *testing.T) {
 		}
 	}
 	router := signedInHandler(t, d.AppURL, mods...)
+	// The signed webhook uses a provider identity, never a staff session.
+	req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/api/v1/notify/provider-events", strings.NewReader("[]"))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotImplemented {
+		t.Errorf("provider webhook without a session: status %d, want 501", rec.Code)
+	}
 	held := rolePermissions(t, router)
 	ops := matrixOperations(t)
 
