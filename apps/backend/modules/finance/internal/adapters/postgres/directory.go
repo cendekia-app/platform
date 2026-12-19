@@ -60,6 +60,30 @@ func (d ClassDirectory) Authorize(ctx context.Context, tx pgx.Tx, day value.Date
 	if err != nil {
 		return application.Access{}, fmt.Errorf("find recorder: %w", err)
 	}
+	granted, err := d.grant(ctx, staff, day, q.Class)
+	if err != nil {
+		return application.Access{}, err
+	}
+	if q.Account == (value.ID{}) {
+		return granted, nil
+	}
+	student, err := accountStudent(ctx, tx, q.Account)
+	if err != nil {
+		return application.Access{}, err
+	}
+	class, err := d.Roster.ClassGroupOf(ctx, student, day)
+	if errors.Is(err, roster.ErrNotFound) || errors.Is(err, roster.ErrNoCurrentSemester) {
+		return application.Access{}, domain.ErrNotRegistered
+	}
+	if err != nil {
+		return application.Access{}, fmt.Errorf("find placement: %w", err)
+	}
+	granted.Classes = []value.ID{class}
+	return granted, nil
+}
+
+// grant maps the caller's deposit relation to a role and the classes it covers.
+func (d ClassDirectory) grant(ctx context.Context, staff value.ID, day value.Date, class value.ID) (application.Access, error) {
 	filter, err := d.Access.Filter(ctx, depositPermission, day)
 	if errors.Is(err, access.ErrForbidden) {
 		return application.Access{}, domain.ErrForbidden
@@ -81,27 +105,12 @@ func (d ClassDirectory) Authorize(ctx context.Context, tx pgx.Tx, day value.Date
 	case len(filter.ClassGroups) > 0:
 		granted.Role = "homeroom_teacher"
 		granted.Classes = filter.ClassGroups
-		if q.Class != (value.ID{}) && !slices.Contains(filter.ClassGroups, q.Class) {
+		if class != (value.ID{}) && !slices.Contains(filter.ClassGroups, class) {
 			return application.Access{}, access.ErrNotFound
 		}
 	default:
 		return application.Access{}, domain.ErrForbidden
 	}
-	if q.Account == (value.ID{}) {
-		return granted, nil
-	}
-	student, err := accountStudent(ctx, tx, q.Account)
-	if err != nil {
-		return application.Access{}, err
-	}
-	class, err := d.Roster.ClassGroupOf(ctx, student, day)
-	if errors.Is(err, roster.ErrNotFound) || errors.Is(err, roster.ErrNoCurrentSemester) {
-		return application.Access{}, domain.ErrNotRegistered
-	}
-	if err != nil {
-		return application.Access{}, fmt.Errorf("find placement: %w", err)
-	}
-	granted.Classes = []value.ID{class}
 	return granted, nil
 }
 

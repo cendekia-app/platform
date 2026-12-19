@@ -48,9 +48,10 @@ func TestAuthorizeRoles(t *testing.T) {
 }
 
 func TestPage(t *testing.T) {
-	var ms []domain.Candidate
-	for _, n := range []string{"Citra", "Ayu", "Budi"} {
-		ms = append(ms, domain.Candidate{Account: value.NewID(), Name: n})
+	names := []string{"Citra", "Ayu", "Budi"}
+	ms := make([]domain.Candidate, len(names))
+	for i, n := range names {
+		ms[i] = domain.Candidate{Account: value.NewID(), Name: n}
 	}
 	first, next, err := page(ms, domain.Selection{Limit: 2})
 	if err != nil || len(first) != 2 || first[0].Name != "Ayu" || next != "2" {
