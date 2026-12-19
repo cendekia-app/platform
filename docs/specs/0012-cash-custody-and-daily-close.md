@@ -1306,9 +1306,6 @@ recorded in the release notes for the threshold decision (no pass or fail until 
   default list in 0010; the unit adds a value in `finance.cash_denominations` if needed.
 - [NON-BLOCKING] School week per Pilot unit (five or six days)? Default assumed: Monday to Saturday until onboarding
   confirms each unit.
-- [NON-BLOCKING] Should a downward deposit correction (which lowers a student's balance) need the principal's approval
-  in addition to the new guardian receipt? Default assumed: no, as 0001/R5 grants the teacher a same-day correction; the
-  weekly report (0014) lists every correction per staff member.
 - [NON-BLOCKING] How is a shortage written off when a staff member leaves without settling, and how is a surplus in
   suspense released? Default assumed: neither exists in v0.2.0; both stay visible until a later spec decides with the
   foundation.
