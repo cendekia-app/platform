@@ -19,6 +19,7 @@
     ],
     "go": [
       "{projectRoot}/**/*.go",
+      "{projectRoot}/**/*.sql",
       "{workspaceRoot}/apps/backend/cmd/job/scenario.json",
       "{workspaceRoot}/go.mod",
       "{workspaceRoot}/go.sum"
