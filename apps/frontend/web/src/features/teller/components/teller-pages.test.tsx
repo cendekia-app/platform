@@ -84,3 +84,9 @@ it("simulates scanning and blocks a mismatched handover", async () => {
   expect(await screen.findByText(/Sudah diserahkan/)).toBeVisible();
   expect(screen.queryByRole("button")).toBeNull();
 });
+it("includes opening change and hides unavailable shortcuts", () => {
+  renderDesk();
+  expect(screen.getByText("555.000")).toBeVisible();
+  expect(screen.queryByText("Mutasi saya")).toBeNull();
+  expect(screen.queryByText("Hitung dan serahkan")).toBeNull();
+});

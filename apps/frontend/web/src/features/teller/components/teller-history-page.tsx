@@ -13,7 +13,7 @@ import { CashLink, DeskLayout, Transactions } from "./desk-layout";
 
 const clockIcon = <ClockIcon />;
 
-export function TellerHistoryPage() {
+export function TellerHistoryPage({ canHand }: { canHand?: boolean }) {
   const session = useDesk();
   if (!session) return <DeskLayout title={m.teller_mine()} />;
   const { rows, sent } = session.desk;
@@ -40,7 +40,7 @@ export function TellerHistoryPage() {
               label: m.teller_qr(),
               value: (
                 <span className="text-2xl font-semibold tabular">
-                  {sum.qr} dari {rows.length}
+                  {sum.qr} {m.teller_of()} {rows.length}
                 </span>
               ),
               meter: qrPercent,
@@ -57,12 +57,12 @@ export function TellerHistoryPage() {
               label: m.teller_hand(),
               value: (
                 <span className="text-2xl font-semibold tabular">
-                  {sent ? m.teller_sent() : "14.00"}
+                  {sent ? m.teller_sent() : session.desk.due}
                 </span>
               ),
               foot: (
                 <span className="text-xs text-muted-foreground">
-                  {sent ? m.teller_pending() : m.teller_due()}
+                  {sent ? m.teller_pending() : m.teller_due({ time: session.desk.due })}
                 </span>
               ),
             },
@@ -80,7 +80,7 @@ export function TellerHistoryPage() {
                 {formatRupiah(sum.deposit)}
               </span>
             </span>
-            <CashLink primary />
+            {canHand && <CashLink primary />}
           </CardFooter>
         </Card>
       </Block>

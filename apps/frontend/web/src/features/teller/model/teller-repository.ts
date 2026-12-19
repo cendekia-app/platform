@@ -20,7 +20,8 @@ export type Desk = {
   sent: boolean;
   pending: number;
   opening: number;
-  previous: { day: string; count: number; at: string; amount: number; repaid: boolean }[];
+  due: string;
+  previous: { day: string; count: number; at: string; amount: number; repaid: number }[];
 };
 export type Deposit = { nis: string; qr: boolean; amount: number };
 export type Counts = Record<number, number>;

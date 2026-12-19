@@ -68,12 +68,22 @@ const actions = (
   </Button>
 );
 
-export function TellerPage({ canWrite }: { canWrite: boolean }) {
+export function TellerPage({
+  canWrite,
+  canMine,
+  canHand,
+  canWithdraw,
+}: {
+  canWrite: boolean;
+  canMine?: boolean;
+  canHand?: boolean;
+  canWithdraw?: boolean;
+}) {
   const session = useDesk();
   if (!session) return <DeskLayout title={m.teller_deposit()} />;
   const { desk } = session;
   return (
-    <DeskLayout title={m.teller_deposit()} actions={actions}>
+    <DeskLayout title={m.teller_deposit()} actions={canMine && actions}>
       <Block className="grid gap-3 @5xl:grid-cols-12">
         {canWrite && !desk.sent ? (
           <DepositCard key={session.unit} session={session} />
@@ -92,42 +102,44 @@ export function TellerPage({ canWrite }: { canWrite: boolean }) {
             <CardHeader
               icon={drawerIcon}
               title={m.teller_drawer()}
-              description={desk.sent ? m.teller_sent() : "Belum diserahkan"}
+              description={desk.sent ? m.teller_sent() : m.teller_unsent()}
             />
             <div className="flex flex-col gap-1 px-5 pt-2 pb-4">
-              <Money value={desk.sent ? 0 : totals(desk.rows).deposit} size="xl" />
+              <Money value={desk.opening + (desk.sent ? 0 : totals(desk.rows).deposit)} size="xl" />
               <span className="text-sm text-muted-foreground">
-                {desk.sent ? m.teller_pending() : m.teller_due()}
+                {desk.sent ? m.teller_pending() : m.teller_due({ time: desk.due })}
               </span>
             </div>
-            <CardFooter>
-              <CashLink />
-            </CardFooter>
+            {canHand && (
+              <CardFooter>
+                <CashLink />
+              </CardFooter>
+            )}
           </Card>
-          <Card>
-            <CardHeader
-              icon={withdrawIcon}
-              title={m.teller_withdraw()}
-              description={m.teller_pin()}
-            />
-            <div className="flex flex-col gap-1 px-5 pt-2 pb-4">
-              <span className="text-2xl font-semibold tabular">{desk.pending}</span>
-              <span className="text-sm text-muted-foreground">
-                Uang keluar dari laci setelah wali mengetik PIN
-              </span>
-            </div>
-            <CardFooter>
-              <RouteLink
-                className="w-full text-left transition-colors hover:text-foreground"
-                route="/savings/withdrawals"
-              >
-                {m.teller_withdraw()}
-              </RouteLink>
-            </CardFooter>
-          </Card>
+          {canWithdraw && (
+            <Card>
+              <CardHeader
+                icon={withdrawIcon}
+                title={m.teller_withdraw()}
+                description={m.teller_pin()}
+              />
+              <div className="flex flex-col gap-1 px-5 pt-2 pb-4">
+                <span className="text-2xl font-semibold tabular">{desk.pending}</span>
+                <span className="text-sm text-muted-foreground">{m.teller_pin_rule()}</span>
+              </div>
+              <CardFooter>
+                <RouteLink
+                  className="w-full text-left transition-colors hover:text-foreground"
+                  route="/savings/withdrawals"
+                >
+                  {m.teller_withdraw()}
+                </RouteLink>
+              </CardFooter>
+            </Card>
+          )}
           {canWrite && !desk.sent && (
             <Card className="@3xl:col-span-2 @5xl:col-span-1">
-              <CardHeader icon={clockIcon} title={m.teller_recent()} description="Hari ini" />
+              <CardHeader icon={clockIcon} title={m.teller_recent()} description={m.teller_day()} />
               <Transactions compact rows={desk.rows.slice(0, 5)} />
             </Card>
           )}
@@ -201,7 +213,7 @@ function StudentSummary({ student }: { student: Student }) {
           <span>{m.teller_canteen()}</span>
           <span className="tabular">
             <span className="font-medium text-foreground">{formatRupiah(student.canteen)}</span>{" "}
-            dari {formatRupiah(student.limit)}
+            {m.teller_of()} {formatRupiah(student.limit)}
           </span>
         </div>
         <Progress

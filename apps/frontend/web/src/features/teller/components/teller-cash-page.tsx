@@ -24,7 +24,7 @@ const clockIcon = <ClockIcon />;
 export function TellerCashPage({ canWrite }: { canWrite: boolean }) {
   const session = useDesk();
   return (
-    <DeskLayout title={m.teller_cash()}>
+    <DeskLayout title={m.teller_cash()} due={session?.desk.due}>
       {session && <Drawer key={session.unit} session={session} canWrite={canWrite} />}
     </DeskLayout>
   );
@@ -42,13 +42,17 @@ function Drawer({ session, canWrite }: { session: Session; canWrite: boolean }) 
   const cash = totals(desk.rows).deposit;
   const expected = desk.opening + cash;
   const total = counted(counts);
-  const diff = total - expected;
+  const diff = Number.isSafeInteger(total) ? total - expected : Number.NaN;
   const edit = canWrite && !desk.sent;
 
   return (
     <Block className="grid gap-3 @5xl:grid-cols-12">
       <Card className="@5xl:col-span-7">
-        <CardHeader icon={banknotesIcon} title={m.teller_notes()} description="Per pecahan" />
+        <CardHeader
+          icon={banknotesIcon}
+          title={m.teller_notes()}
+          description={m.teller_denomination()}
+        />
         {edit ? (
           <>
             <ul className="flex flex-col p-3">
@@ -118,7 +122,9 @@ function Drawer({ session, canWrite }: { session: Session; canWrite: boolean }) 
         ) : (
           <div className="p-5">
             <p aria-live="polite" className="text-sm text-muted-foreground">
-              {desk.sent ? m.teller_sent() + " · " + m.teller_pending() : m.teller_due()}
+              {desk.sent
+                ? m.teller_sent() + " · " + m.teller_pending()
+                : m.teller_due({ time: desk.due })}
             </p>
           </div>
         )}
@@ -160,7 +166,11 @@ function ExpectedCard({
         </div>
       </dl>
       <CardFooter>
-        {diff === 0 ? (
+        {desk.sent ? (
+          <Badge>{m.teller_pending()}</Badge>
+        ) : !Number.isSafeInteger(diff) ? (
+          m.teller_limit()
+        ) : diff === 0 ? (
           <Badge tone="success">{m.teller_match()}</Badge>
         ) : (
           <Badge tone="warning">
@@ -188,7 +198,9 @@ function Previous({ desk }: { desk: Session["desk"] }) {
           { label: m.teller_value(), width: "w-24", align: "right", strong: true },
         ]}
         rows={desk.previous.map((h) => {
-          const status = h.repaid ? m.teller_fixed() : m.teller_match();
+          const status = h.repaid
+            ? m.teller_fixed({ amount: formatRupiah(h.repaid) })
+            : m.teller_match();
           return {
             key: h.day,
             tone: h.repaid ? ("warning" as const) : undefined,

@@ -130,13 +130,14 @@ export function demoDesk(owner = "desk-a"): TellerRepository {
     students,
     rows: transactions.filter((row) => row.owner === owner),
     opening: 200000,
+    due: "14.00",
     pending: 2,
     sent: false,
     previous: [
-      { day: "2026-11-06", amount: 410000, count: 9, at: "14.05", repaid: false },
-      { day: "2026-11-05", amount: 285000, count: 7, at: "13.58", repaid: false },
-      { day: "2026-11-04", amount: 520000, count: 12, at: "14.10", repaid: true },
-      { day: "2026-11-03", amount: 190000, count: 5, at: "13.40", repaid: false },
+      { day: "2026-11-06", amount: 410000, count: 9, at: "14.05", repaid: 0 },
+      { day: "2026-11-05", amount: 285000, count: 7, at: "13.58", repaid: 0 },
+      { day: "2026-11-04", amount: 520000, count: 12, at: "14.10", repaid: 2000 },
+      { day: "2026-11-03", amount: 190000, count: 5, at: "13.40", repaid: 0 },
     ],
   };
   return {
