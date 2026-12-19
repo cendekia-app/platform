@@ -1,18 +1,25 @@
-# One job named ci serves all three gates. Story PRs into develop check the changed inputs. Release PRs into
-# staging check the whole tree and run the scans and browser tests selected by the release diff. PRs into main
-# run the whole tree, all scans and browser tests, and rerun every Go test. Weekly and manual runs use the main
-# gate. Runs on develop warm shared caches. Drafts wait for review, and releases merge only after a green run
-# on a PR up to date with its base. See ADR 0016 for the checks at each gate.
+# One required check named ci serves all three gates. Story PRs into develop check the changed inputs. Release PRs into
+# staging check the whole tree and run the scans and browser tests selected by the release diff. PRs into main run the
+# whole tree, all scans and browser tests, and rerun every Go test. Weekly and manual runs use the main gate. See ADR
+# 0016 for the checks at each gate.
+#
+# Speed and cost: a small `changes` job picks what to run, then quality, web, backend, image and infra run as parallel
+# jobs, each only when its inputs changed, and `ci` sums them up. Every merge into develop checks its own diff and
+# saves the Go, Nx, pnpm, Playwright and Trivy caches, so pull request runs start warm and Go reruns only the packages
+# whose inputs changed. A newer push to a pull request cancels its older run. Drafts do not run.
 name: ci
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review, edited]
+  push:
+    branches: [develop]
   schedule:
     - cron: "0 22 * * 0" # Monday 05:00 Asia/Jakarta
   workflow_dispatch:
 
-# A newer push to the same pull request supersedes its older run; scheduled and manual runs always finish. An edit
-# that will not rerun the checks (see the job's `if`) gets a group of its own, so it never cancels a real run.
+# A newer push to the same pull request supersedes its older run; merges, scheduled and manual runs always finish. An
+# edit that will not rerun the checks (see the `changes` job's `if`) gets a group of its own, so it never cancels a
+# real run.
 concurrency:
   group: >-
     ci-${{ github.event.pull_request.number || github.ref }}${{ (github.event.action == 'edited' &&
@@ -28,11 +35,12 @@ env:
   NX_DAEMON: "false"
   NX_CACHE_DIRECTORY: .nx/cache
   NX_NO_CLOUD: "true"
+  # Runs on develop (merges, weekly, manual) save the shared caches; pull request runs only restore them.
   WARM_CACHES: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/develop' }}
 
 jobs:
-  ci:
-    name: ci
+  changes:
+    name: Select checks
     # A body edit does not rerun the checks. A new title does (commitlint), and so does a new base of staging or main
     # (a stricter gate). Moving between story bases, such as a stacked PR retargeted to develop when the PR below it
     # merges, keeps the gate and the tested tree, so it does not rerun.
@@ -41,30 +49,61 @@ jobs:
       (github.event.action != 'edited' || github.event.changes.title ||
       (github.event.changes.base && contains(fromJSON('["staging","main"]'), github.event.pull_request.base.ref))))
     runs-on: ubuntu-latest
-    timeout-minutes: 40
-    defaults:
-      run:
-        shell: bash
+    timeout-minutes: 5
+    outputs:
+      stage: ${{ steps.changes.outputs.stage }}
+      full: ${{ steps.changes.outputs.full }}
+      backend: ${{ steps.changes.outputs.backend }}
+      image: ${{ steps.changes.outputs.image }}
+      infra: ${{ steps.changes.outputs.infra }}
+      web: ${{ steps.changes.outputs.web }}
+      web_all: ${{ steps.changes.outputs.web_all }}
+      workflow: ${{ steps.changes.outputs.workflow }}
+      dockerfile: ${{ steps.changes.outputs.dockerfile }}
+      sqlc: ${{ steps.changes.outputs.sqlc }}
+      api: ${{ steps.changes.outputs.api }}
+      openapi: ${{ steps.changes.outputs.openapi }}
+      vuln: ${{ steps.changes.outputs.vuln }}
+      base: ${{ steps.changes.outputs.base }}
+      head: ${{ steps.changes.outputs.head }}
+      sqlc_version: ${{ steps.versions.outputs.sqlc }}
+      vacuum_version: ${{ steps.versions.outputs.vacuum }}
     steps:
       - name: Checkout with history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
-
       - name: Select the gate and changed inputs
         id: changes
         env:
           EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          REF_NAME: ${{ github.ref_name }}
           BASE_REF: ${{ github.base_ref }}
-          BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          # Compare the tested merge tree to its base. Include both sides of renames.
-          if [ "$EVENT" = pull_request ]; then
-            git diff --no-renames --name-only -z "$BASE" HEAD
-          fi | .github/scripts/changes.sh "$EVENT" "$BASE_REF" >> "$GITHUB_OUTPUT"
+          # Compare the tested tree to its base. Include both sides of renames.
+          base='' head="$(git rev-parse HEAD)" gate_base="$BASE_REF"
+          case "$EVENT" in
+            pull_request) base="$PR_BASE" head="$PR_HEAD" ;;
+            push)
+              gate_base="$REF_NAME"
+              # A new branch or a force push without a known parent falls back to the previous commit.
+              if [ -n "$PUSH_BEFORE" ] && git cat-file -e "$PUSH_BEFORE^{commit}" 2>/dev/null &&
+                [ "$PUSH_BEFORE" != 0000000000000000000000000000000000000000 ]; then
+                base="$PUSH_BEFORE"
+              else
+                base="$(git rev-parse HEAD~1)"
+              fi
+              ;;
+          esac
+          if [ -n "$base" ]; then
+            git diff --no-renames --name-only -z "$base" HEAD
+          fi | .github/scripts/changes.sh "$EVENT" "$gate_base" >> "$GITHUB_OUTPUT"
+          printf 'base=%s\nhead=%s\n' "$base" "$head" >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
-
       - name: Node and Go versions match .tool-versions
         id: versions
         run: |
@@ -76,31 +115,43 @@ jobs:
           got="$(awk '/^toolchain /{print $2}' go.mod)"
           [ "$got" = "$want" ] || { echo "go.mod: toolchain $got, .tool-versions wants $want"; exit 1; }
 
-      # Repository linters. Versions come from .tool-versions, the same pins developers install with `mise install`;
-      # mise verifies each download through the aqua registry and caches the binaries.
+  quality:
+    name: Repository quality
+    needs: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout with history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # Versions come from .tool-versions, the same pins developers install with `mise install`; mise verifies each
+      # download through the aqua registry and caches the binaries.
       - name: Install repository linters
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           cache_save: ${{ env.WARM_CACHES }}
           install_args: >-
             gitleaks typos
-            ${{ steps.changes.outputs.workflow == 'true' && 'actionlint zizmor shellcheck' || '' }}
-            ${{ steps.changes.outputs.dockerfile == 'true' && 'hadolint' || '' }}
-            ${{ steps.changes.outputs.sqlc == 'true' && format('sqlc@{0}', steps.versions.outputs.sqlc) || '' }}
-            ${{ steps.changes.outputs.openapi == 'true' && format('vacuum@{0}', steps.versions.outputs.vacuum) || '' }}
+            ${{ needs.changes.outputs.workflow == 'true' && 'actionlint zizmor shellcheck' || '' }}
+            ${{ needs.changes.outputs.dockerfile == 'true' && 'hadolint' || '' }}
       - name: Secrets (gitleaks)
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
-          STAGE: ${{ steps.changes.outputs.stage }}
+          BASE: ${{ needs.changes.outputs.base }}
+          HEAD: ${{ needs.changes.outputs.head }}
+          STAGE: ${{ needs.changes.outputs.stage }}
         run: |
-          if [ "$STAGE" = 3 ]; then
+          if [ "$STAGE" = 3 ] || [ -z "$BASE" ]; then
             gitleaks git --redact --no-banner --config .gitleaks.toml
           else
             gitleaks git --redact --no-banner --config .gitleaks.toml --log-opts="$BASE..$HEAD"
           fi
       - name: Workflows (actionlint with shellcheck, zizmor)
-        if: steps.changes.outputs.workflow == 'true'
+        if: needs.changes.outputs.workflow == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -109,11 +160,10 @@ jobs:
           shellcheck .github/scripts/*.sh
           .github/scripts/changes_test.sh
       - name: Dockerfile (hadolint)
-        if: steps.changes.outputs.dockerfile == 'true'
+        if: needs.changes.outputs.dockerfile == 'true'
         run: hadolint apps/backend/Dockerfile
       - name: Spelling (typos)
         run: typos
-
       - name: Setup Node and pnpm
         uses: ./.github/actions/setup
         with:
@@ -133,8 +183,28 @@ jobs:
       # Every Mermaid diagram in Markdown, with Mermaid's own parser (about 2 s).
       - name: Diagrams (Mermaid)
         run: pnpm lint:diagrams
+      - name: Every npm advisory
+        if: needs.changes.outputs.stage == '3'
+        run: pnpm audit --audit-level low
+
+  web:
+    name: Web
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout with history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Setup Node and pnpm
+        uses: ./.github/actions/setup
       - name: Restore Nx cache
-        if: steps.changes.outputs.web == 'true'
         id: nx-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -145,30 +215,31 @@ jobs:
           key: nx-ci-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.tool-versions', 'pnpm-lock.yaml') }}-${{ github.sha }}
           restore-keys: nx-ci-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.tool-versions', 'pnpm-lock.yaml') }}-
       - name: Generate TypeScript code (routes, i18n, API client)
-        if: steps.changes.outputs.web == 'true'
         env:
-          NX_SKIP_NX_CACHE: ${{ steps.changes.outputs.web_all == 'true' || steps.changes.outputs.full == 'true' }}
+          NX_SKIP_NX_CACHE: ${{ needs.changes.outputs.web_all == 'true' || needs.changes.outputs.full == 'true' }}
         run: pnpm nx run-many -t gen --exclude=backend,tools
       - name: Lint and unused code (oxlint, knip)
-        if: steps.changes.outputs.web == 'true'
         run: |
           pnpm exec oxlint --deny-warnings
           pnpm exec knip
       - name: Web projects (typecheck, test, build)
-        if: steps.changes.outputs.web == 'true'
         id: web
         env:
-          NX_BASE: ${{ github.event.pull_request.base.sha }}
+          NX_BASE: ${{ needs.changes.outputs.base }}
           NX_HEAD: ${{ github.sha }}
           # Project hashes do not cover every workspace-level input (such as the generated API contracts).
-          NX_SKIP_NX_CACHE: ${{ steps.changes.outputs.web_all == 'true' || steps.changes.outputs.full == 'true' }}
-          WEB_ALL: ${{ steps.changes.outputs.web_all }}
-          FULL: ${{ steps.changes.outputs.full }}
-          STAGE: ${{ steps.changes.outputs.stage }}
+          NX_SKIP_NX_CACHE: ${{ needs.changes.outputs.web_all == 'true' || needs.changes.outputs.full == 'true' }}
+          WEB_ALL: ${{ needs.changes.outputs.web_all }}
+          FULL: ${{ needs.changes.outputs.full }}
+          STAGE: ${{ needs.changes.outputs.stage }}
         run: |
-          if [ "$WEB_ALL" = true ] || [ "$FULL" = true ] || [ "$STAGE" -ge 2 ]; then cmd=run-many; else cmd=affected; fi
+          if [ "$WEB_ALL" = true ] || [ "$FULL" = true ] || [ "$STAGE" -ge 2 ] || [ -z "$NX_BASE" ]; then
+            cmd=run-many
+          else
+            cmd=affected
+          fi
           pnpm nx "$cmd" -t typecheck test build --exclude=backend,tools
-          if [ "$STAGE" = 3 ] || [ "$FULL" = true ] || [ "$WEB_ALL" = true ]; then
+          if [ "$STAGE" = 3 ] || [ "$FULL" = true ] || [ "$WEB_ALL" = true ] || [ -z "$NX_BASE" ]; then
             echo "e2e=true" >> "$GITHUB_OUTPUT"
           else
             e2e="$(pnpm -s nx show projects --affected -t e2e --exclude=backend,tools --json)"
@@ -195,20 +266,46 @@ jobs:
           name: playwright-report
           path: apps/frontend/web/playwright-report
           retention-days: 7
+      - name: Save Nx cache on develop
+        if: ${{ !cancelled() && env.WARM_CACHES == 'true' && steps.nx-cache.outcome == 'success' && steps.nx-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .nx/cache
+            .nx/workspace-data/*-v*.db
+          key: ${{ steps.nx-cache.outputs.cache-primary-key }}
+      - name: Save Playwright browsers on develop
+        if: ${{ !cancelled() && env.WARM_CACHES == 'true' && steps.playwright-cache.outcome == 'success' && steps.playwright-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.playwright-cache.outputs.cache-primary-key }}
+
+  backend:
+    name: Backend
+    needs: changes
+    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.vuln == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Go
-        if: steps.changes.outputs.backend == 'true'
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: false
       - name: Locate Go caches
-        if: steps.changes.outputs.backend == 'true'
         id: go-paths
         run: |
           echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
           echo "modules=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
       - name: Restore Go modules, builds and test results
-        if: steps.changes.outputs.backend == 'true'
         id: go-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -219,11 +316,19 @@ jobs:
           restore-keys: |
             go-ci-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.tool-versions') }}-${{ hashFiles('**/go.mod', '**/go.sum') }}-
             go-ci-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.tool-versions') }}-
+      - name: Install sqlc and vacuum
+        if: needs.changes.outputs.sqlc == 'true' || needs.changes.outputs.openapi == 'true'
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          cache_save: ${{ env.WARM_CACHES }}
+          install_args: >-
+            ${{ needs.changes.outputs.sqlc == 'true' && format('sqlc@{0}', needs.changes.outputs.sqlc_version) || '' }}
+            ${{ needs.changes.outputs.openapi == 'true' && format('vacuum@{0}', needs.changes.outputs.vacuum_version) || '' }}
       - name: Generated sqlc code is up to date
-        if: steps.changes.outputs.sqlc == 'true'
+        if: needs.changes.outputs.sqlc == 'true'
         working-directory: apps/backend
         env:
-          SQLC: ${{ steps.versions.outputs.sqlc }}
+          SQLC: ${{ needs.changes.outputs.sqlc_version }}
         run: |
           mise exec "sqlc@$SQLC" -- sqlc generate
           if [ -n "$(git status --porcelain --untracked-files=all -- '*_gen.go')" ]; then
@@ -232,11 +337,11 @@ jobs:
             exit 1
           fi
       - name: Build every backend command
-        if: steps.changes.outputs.backend == 'true'
+        if: needs.changes.outputs.backend == 'true'
         working-directory: apps/backend
         run: CGO_ENABLED=0 go build -trimpath -o bin/ ./cmd/...
       - name: Generated OpenAPI contracts are up to date
-        if: steps.changes.outputs.api == 'true'
+        if: needs.changes.outputs.api == 'true'
         working-directory: apps/backend
         run: |
           go generate ./...
@@ -257,42 +362,56 @@ jobs:
               { echo "::error::Run pnpm nx run backend:gen and commit the result"; exit 1; }
           done
       - name: golangci-lint (includes gosec)
-        if: steps.changes.outputs.backend == 'true'
+        if: needs.changes.outputs.backend == 'true'
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
           version-file: .tool-versions
           args: --build-tags=integration,e2e
           skip-save-cache: ${{ env.WARM_CACHES != 'true' }}
       - name: Module rules (modcheck)
-        if: steps.changes.outputs.backend == 'true'
+        if: needs.changes.outputs.backend == 'true'
         run: go run ./tools/modcheck apps/backend
       - name: OpenAPI rules (vacuum)
-        if: steps.changes.outputs.openapi == 'true'
+        if: needs.changes.outputs.openapi == 'true'
         working-directory: tools/openapi
         env:
-          VACUUM: ${{ steps.versions.outputs.vacuum }}
+          VACUUM: ${{ needs.changes.outputs.vacuum_version }}
         run: mise exec "vacuum@$VACUUM" -- vacuum lint -r ruleset.yaml -d ../../apps/backend/modules/*/openapi.yaml
+      # Go caches test results per package, so with the develop cache only packages whose inputs changed rerun.
       - name: Unit, property, integration and e2e tests (Postgres via Testcontainers)
-        if: steps.changes.outputs.backend == 'true'
+        if: needs.changes.outputs.backend == 'true'
         env:
-          STAGE: ${{ steps.changes.outputs.stage }}
+          STAGE: ${{ needs.changes.outputs.stage }}
         run: |
           flags=()
           if [ "$STAGE" = 3 ]; then flags+=(-count=1); fi
           go test -race "${flags[@]}" -tags=integration,e2e ./...
-      - name: Warm unit and property test results
-        if: env.WARM_CACHES == 'true'
-        # Seed only untagged results. PRs execute the Postgres and command suites against the tested tree.
-        run: go test -race ./...
       - name: Known vulnerabilities in reachable code (govulncheck)
-        if: steps.changes.outputs.vuln == 'true'
+        if: needs.changes.outputs.vuln == 'true'
         run: go tool govulncheck ./...
+      - name: Save Go modules, builds and test results on develop
+        if: ${{ !cancelled() && env.WARM_CACHES == 'true' && steps.go-cache.outcome == 'success' && steps.go-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.go-paths.outputs.build }}
+            ${{ steps.go-paths.outputs.modules }}
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}
 
+  image:
+    name: Backend image scan
+    needs: changes
+    if: needs.changes.outputs.image == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Buildx
-        if: steps.changes.outputs.image == 'true'
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Backend image
-        if: steps.changes.outputs.image == 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -305,7 +424,6 @@ jobs:
           cache-from: type=gha
           cache-to: ${{ env.WARM_CACHES == 'true' && 'type=gha,mode=max' || '' }}
       - name: Restore Trivy vulnerability database
-        if: steps.changes.outputs.image == 'true'
         id: trivy-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -315,7 +433,6 @@ jobs:
       # Fails on a HIGH or CRITICAL finding that has a fix.
       - name: Image scan (Trivy)
         id: trivy
-        if: steps.changes.outputs.image == 'true'
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: cendekia-backend:ci
@@ -324,53 +441,51 @@ jobs:
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: "1"
-
-      - name: OpenTofu version from .tool-versions
-        if: steps.changes.outputs.infra == 'true'
-        id: tofu
-        run: echo "version=$(awk '/^opentofu /{print $2}' .tool-versions)" >> "$GITHUB_OUTPUT"
-      - name: OpenTofu
-        if: steps.changes.outputs.infra == 'true'
-        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
-        with:
-          tofu_version: ${{ steps.tofu.outputs.version }}
-      - name: OpenTofu (fmt, validate)
-        if: steps.changes.outputs.infra == 'true'
-        working-directory: infra
-        run: |
-          tofu fmt -check -recursive
-          tofu init -backend=false
-          tofu validate
-
-      - name: Save Go modules, builds and test results on develop
-        if: ${{ !cancelled() && env.WARM_CACHES == 'true' && steps.go-cache.outcome == 'success' && steps.go-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ${{ steps.go-paths.outputs.build }}
-            ${{ steps.go-paths.outputs.modules }}
-          key: ${{ steps.go-cache.outputs.cache-primary-key }}
-      - name: Save Nx cache on develop
-        if: ${{ !cancelled() && env.WARM_CACHES == 'true' && steps.nx-cache.outcome == 'success' && steps.nx-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          # Nx 24 indexes these artifacts in its workspace SQLite database.
-          path: |
-            .nx/cache
-            .nx/workspace-data/*-v*.db
-          key: ${{ steps.nx-cache.outputs.cache-primary-key }}
-      - name: Save Playwright browsers on develop
-        if: ${{ !cancelled() && env.WARM_CACHES == 'true' && steps.playwright-cache.outcome == 'success' && steps.playwright-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ steps.playwright-cache.outputs.cache-primary-key }}
       - name: Save Trivy vulnerability database on develop
         if: ${{ !cancelled() && env.WARM_CACHES == 'true' && steps.trivy.outcome == 'success' && steps.trivy-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/ci-trivy/db
           key: ${{ steps.trivy-cache.outputs.cache-primary-key }}
-      - name: Every npm advisory
-        if: steps.changes.outputs.stage == '3'
-        run: pnpm audit --audit-level low
+
+  infra:
+    name: Infrastructure
+    needs: changes
+    if: needs.changes.outputs.infra == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: OpenTofu version from .tool-versions
+        id: tofu
+        run: echo "version=$(awk '/^opentofu /{print $2}' .tool-versions)" >> "$GITHUB_OUTPUT"
+      - name: OpenTofu
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: ${{ steps.tofu.outputs.version }}
+      - name: OpenTofu (fmt, validate)
+        working-directory: infra
+        run: |
+          tofu fmt -check -recursive
+          tofu init -backend=false
+          tofu validate
+
+  # The required check. It passes only when every selected job passed; jobs whose inputs did not change are skipped.
+  ci:
+    name: ci
+    needs: [changes, quality, web, backend, image, infra]
+    if: ${{ always() && needs.changes.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Every selected job passed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          printf '%s\n' "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          printf '%s\n' "$RESULTS" |
+            jq -e '.changes.result == "success" and .quality.result == "success" and
+              ([.[] | .result] | all(. == "success" or . == "skipped"))' > /dev/null
