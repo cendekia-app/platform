@@ -40,6 +40,8 @@ type Routes struct {
 	Register func(api huma.API)
 	// Contracts registers protected placeholders alongside live operations.
 	Contracts func(Contracts)
+	// WriteConventions documents version conflicts and idempotent replays.
+	WriteConventions bool
 }
 
 // Migration is one schema's goose migrations.
