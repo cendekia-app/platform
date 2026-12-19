@@ -5,6 +5,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/server"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
@@ -54,7 +55,7 @@ type CreateFoundationRequest struct {
 func (CreateFoundationRequest) SchemaDescription() string { return "Name of the new foundation." }
 
 type UpdateNameRequest struct {
-	Name patchValue[string] `json:"name,omitzero" pattern:"^[^\\x00-\\x1f]*$" minLength:"1" maxLength:"200"`
+	Name server.PatchValue[string] `json:"name,omitzero" pattern:"^[^\\x00-\\x1f]*$" minLength:"1" maxLength:"200"`
 }
 
 func (UpdateNameRequest) SchemaDescription() string {
@@ -122,13 +123,13 @@ func (UnitSummaryPage) SchemaDescription() string {
 
 // CreateUnitRequest is the create unit request wire format.
 type CreateUnitRequest struct {
-	IdentifierChecks []UnitIdentifierCheck `json:"identifierChecks,omitempty" minItems:"1" maxItems:"2"`
-	InstitutionID    value.ID              `json:"institutionId" format:"uuid" maxLength:"36"`
-	Name             string                `json:"name" pattern:"^[^\\x00-\\x1f]*$" minLength:"1" maxLength:"200"`
-	Level            UnitLevel             `json:"level"`
-	NPSN             patchValue[string]    `json:"npsn,omitzero" pattern:"^[0-9A-Z]{8}$" minLength:"8" maxLength:"8"`
-	NSM              patchValue[string]    `json:"nsm,omitzero" pattern:"^[0-9]{12}$" minLength:"12" maxLength:"12"`
-	TimeZone         patchValue[string]    `json:"timeZone,omitzero" enum:"Asia/Jakarta,Asia/Makassar,Asia/Jayapura" doc:"WIB, WITA, WIT. Used to display instants. Asia/Jakarta when omitted."`
+	IdentifierChecks []UnitIdentifierCheck     `json:"identifierChecks,omitempty" minItems:"1" maxItems:"2"`
+	InstitutionID    value.ID                  `json:"institutionId" format:"uuid" maxLength:"36"`
+	Name             string                    `json:"name" pattern:"^[^\\x00-\\x1f]*$" minLength:"1" maxLength:"200"`
+	Level            UnitLevel                 `json:"level"`
+	NPSN             server.PatchValue[string] `json:"npsn,omitzero" pattern:"^[0-9A-Z]{8}$" minLength:"8" maxLength:"8"`
+	NSM              server.PatchValue[string] `json:"nsm,omitzero" pattern:"^[0-9]{12}$" minLength:"12" maxLength:"12"`
+	TimeZone         server.PatchValue[string] `json:"timeZone,omitzero" enum:"Asia/Jakarta,Asia/Makassar,Asia/Jayapura" doc:"WIB, WITA, WIT. Used to display instants. Asia/Jakarta when omitted."`
 }
 
 func (CreateUnitRequest) SchemaDescription() string {
@@ -143,10 +144,10 @@ func (*CreateUnitRequest) TransformSchema(_ huma.Registry, s *huma.Schema) *huma
 
 // UpdateUnitIdentityRequest Level is not accepted (BR-004). Removing the last school number is refused (BR-003).
 type UpdateUnitIdentityRequest struct {
-	IdentifierChecks patchValue[[]UnitIdentifierCheck] `json:"identifierChecks,omitzero" minItems:"1" maxItems:"2"`
-	Name             patchValue[string]                `json:"name,omitzero" pattern:"^[^\\x00-\\x1f]*$" minLength:"1" maxLength:"200"`
-	NPSN             clearable[string]                 `json:"npsn,omitzero" pattern:"^[0-9A-Z]{8}$" minLength:"8" maxLength:"8"`
-	NSM              clearable[string]                 `json:"nsm,omitzero" pattern:"^[0-9]{12}$" minLength:"12" maxLength:"12"`
+	IdentifierChecks server.PatchValue[[]UnitIdentifierCheck] `json:"identifierChecks,omitzero" minItems:"1" maxItems:"2"`
+	Name             server.PatchValue[string]                `json:"name,omitzero" pattern:"^[^\\x00-\\x1f]*$" minLength:"1" maxLength:"200"`
+	NPSN             server.Clearable[string]                 `json:"npsn,omitzero" pattern:"^[0-9A-Z]{8}$" minLength:"8" maxLength:"8"`
+	NSM              server.Clearable[string]                 `json:"nsm,omitzero" pattern:"^[0-9]{12}$" minLength:"12" maxLength:"12"`
 }
 
 func (UpdateUnitIdentityRequest) SchemaDescription() string {
@@ -206,13 +207,13 @@ func (UnitProfile) SchemaDescription() string {
 
 // UpdateUnitProfileRequest Fields set to null are cleared.
 type UpdateUnitProfileRequest struct {
-	Address           clearable[Address]  `json:"address,omitzero"`
-	Phone             clearable[string]   `json:"phone,omitzero" pattern:"^\\+62[1-9][0-9]{7,11}$" maxLength:"15" doc:"Stored in international form."`
-	Email             clearable[string]   `json:"email,omitzero" format:"email" maxLength:"254"`
-	Website           clearable[website]  `json:"website,omitzero"`
-	LetterheadTagline clearable[string]   `json:"letterheadTagline,omitzero" pattern:"^[^\\x00-\\x1f]*$" maxLength:"200"`
-	LogoUploadID      clearable[value.ID] `json:"logoUploadId,omitzero" format:"uuid" maxLength:"36"`
-	TimeZone          patchValue[string]  `json:"timeZone,omitzero" enum:"Asia/Jakarta,Asia/Makassar,Asia/Jayapura" doc:"WIB, WITA, WIT. Used to display instants."`
+	Address           server.Clearable[Address]  `json:"address,omitzero"`
+	Phone             server.Clearable[string]   `json:"phone,omitzero" pattern:"^\\+62[1-9][0-9]{7,11}$" maxLength:"15" doc:"Stored in international form."`
+	Email             server.Clearable[string]   `json:"email,omitzero" format:"email" maxLength:"254"`
+	Website           server.Clearable[website]  `json:"website,omitzero"`
+	LetterheadTagline server.Clearable[string]   `json:"letterheadTagline,omitzero" pattern:"^[^\\x00-\\x1f]*$" maxLength:"200"`
+	LogoUploadID      server.Clearable[value.ID] `json:"logoUploadId,omitzero" format:"uuid" maxLength:"36"`
+	TimeZone          server.PatchValue[string]  `json:"timeZone,omitzero" enum:"Asia/Jakarta,Asia/Makassar,Asia/Jayapura" doc:"WIB, WITA, WIT. Used to display instants."`
 }
 
 func (UpdateUnitProfileRequest) SchemaDescription() string {
@@ -260,12 +261,12 @@ func (OfficialAppointmentPage) SchemaDescription() string {
 }
 
 type CreateOfficialAppointmentRequest struct {
-	IdentifierEvidenceRef patchValue[value.ID]           `json:"identifierEvidenceRef,omitzero" format:"uuid" maxLength:"36"`
-	Position              string                         `json:"position" enum:"principal,treasurer"`
-	Name                  string                         `json:"name" pattern:"^[^\\x00-\\x1f]*$" minLength:"1" maxLength:"200"`
-	StaffID               patchValue[value.ID]           `json:"staffId,omitzero" format:"uuid" maxLength:"36" doc:"A staff record of the current unit (spec 0007)."`
-	Identifier            patchValue[OfficialIdentifier] `json:"identifier,omitzero"`
-	EffectiveFrom         value.Date                     `json:"effectiveFrom" format:"date" maxLength:"10"`
+	IdentifierEvidenceRef server.PatchValue[value.ID]           `json:"identifierEvidenceRef,omitzero" format:"uuid" maxLength:"36"`
+	Position              string                                `json:"position" enum:"principal,treasurer"`
+	Name                  string                                `json:"name" pattern:"^[^\\x00-\\x1f]*$" minLength:"1" maxLength:"200"`
+	StaffID               server.PatchValue[value.ID]           `json:"staffId,omitzero" format:"uuid" maxLength:"36" doc:"A staff record of the current unit (spec 0007)."`
+	Identifier            server.PatchValue[OfficialIdentifier] `json:"identifier,omitzero"`
+	EffectiveFrom         value.Date                            `json:"effectiveFrom" format:"date" maxLength:"10"`
 }
 
 func (CreateOfficialAppointmentRequest) SchemaDescription() string {
@@ -273,17 +274,17 @@ func (CreateOfficialAppointmentRequest) SchemaDescription() string {
 }
 
 // TransformSchema keeps the identifier a reference, as in the response; the
-// patchValue wrapper would otherwise inline it.
+// server.PatchValue wrapper would otherwise inline it.
 func (*CreateOfficialAppointmentRequest) TransformSchema(_ huma.Registry, s *huma.Schema) *huma.Schema {
 	s.Properties["identifier"] = &huma.Schema{Ref: "#/components/schemas/OfficialIdentifier"}
 	return s
 }
 
 type UpdateOfficialAppointmentRequest struct {
-	IdentifierEvidenceRef patchValue[value.ID]          `json:"identifierEvidenceRef,omitzero" format:"uuid" maxLength:"36"`
-	Name                  patchValue[string]            `json:"name,omitzero" pattern:"^[^\\x00-\\x1f]*$" minLength:"1" maxLength:"200"`
-	Identifier            clearable[OfficialIdentifier] `json:"identifier,omitzero"`
-	EffectiveFrom         patchValue[value.Date]        `json:"effectiveFrom,omitzero" format:"date" maxLength:"10" doc:"Accepted only while the appointment is in the future."`
+	IdentifierEvidenceRef server.PatchValue[value.ID]          `json:"identifierEvidenceRef,omitzero" format:"uuid" maxLength:"36"`
+	Name                  server.PatchValue[string]            `json:"name,omitzero" pattern:"^[^\\x00-\\x1f]*$" minLength:"1" maxLength:"200"`
+	Identifier            server.Clearable[OfficialIdentifier] `json:"identifier,omitzero"`
+	EffectiveFrom         server.PatchValue[value.Date]        `json:"effectiveFrom,omitzero" format:"date" maxLength:"10" doc:"Accepted only while the appointment is in the future."`
 }
 
 func (UpdateOfficialAppointmentRequest) SchemaDescription() string {
