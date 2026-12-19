@@ -115,6 +115,11 @@ func TestExistingSavingsHandlersStayCompatible(t *testing.T) {
 		return w
 	}
 
+	savings.LocalDemo = false
+	if got := call(nethttp.MethodGet, "/savings/accounts/"+accID.String(), "", ""); got.Code != nethttp.StatusNotImplemented {
+		t.Fatalf("unwired account detail returned %d, want 501", got.Code)
+	}
+	savings.LocalDemo = true
 	getRes := call(nethttp.MethodGet, "/savings/accounts/"+accID.String(), "", "")
 	if getRes.Code != nethttp.StatusOK {
 		t.Fatalf("getSavingsAccount status = %d: %s", getRes.Code, getRes.Body.String())
