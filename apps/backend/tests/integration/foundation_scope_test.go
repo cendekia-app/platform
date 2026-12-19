@@ -76,7 +76,7 @@ func TestFoundationScope(t *testing.T) {
 		if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &page) != nil {
 			t.Fatalf("%s: %d %s", role, rec.Code, rec.Body)
 		}
-		var got []value.ID
+		got := make([]value.ID, 0, len(page.Items))
 		for _, item := range page.Items {
 			if item.FoundationID != f || item.TimeZone != "Asia/Jakarta" {
 				t.Fatalf("wrong summary: %+v", item)
