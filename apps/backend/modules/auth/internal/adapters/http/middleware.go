@@ -22,7 +22,7 @@ import (
 // A request without an Authorization header passes on with no subject: the
 // kernel answers it 401 unless its operation is public (app.Public). A token
 // that is present but fails verification is refused here.
-func Middleware(secretKey string, log *slog.Logger, sessions *application.Sessions) func(nethttp.Handler) nethttp.Handler {
+func (l *InvitationLimits) Middleware(secretKey string, log *slog.Logger, sessions *application.Sessions) func(nethttp.Handler) nethttp.Handler {
 	if secretKey == "" {
 		log.Warn("CLERK_SECRET_KEY is empty: authentication is disabled")
 		return func(next nethttp.Handler) nethttp.Handler {
@@ -40,7 +40,7 @@ func Middleware(secretKey string, log *slog.Logger, sessions *application.Sessio
 				server.WriteProblem(w, server.Problem{Status: nethttp.StatusUnauthorized, Title: "Silakan masuk terlebih dahulu"})
 				return
 			}
-			serveVerified(w, r, next, sessions, claims)
+			l.serveVerified(w, r, next, sessions, claims)
 		}))
 		return nethttp.HandlerFunc(func(w nethttp.ResponseWriter, r *nethttp.Request) {
 			if r.Header.Get("Authorization") == "" {
@@ -58,9 +58,23 @@ type callerKey struct{}
 // needs to accept an invitation. It is never serialised.
 type clerkUserKey struct{}
 
-func serveVerified(w nethttp.ResponseWriter, r *nethttp.Request, next nethttp.Handler, sessions *application.Sessions, claims *clerk.SessionClaims) {
+func (l *InvitationLimits) serveVerified(w nethttp.ResponseWriter, r *nethttp.Request, next nethttp.Handler, sessions *application.Sessions, claims *clerk.SessionClaims) {
 	verified := claims.FactorVerificationAge[1] >= 0
 	ctx := r.Context()
+	// Reject repeated attempts before loading the account. Huma also checks
+	// the matched operation for anonymous callers and alternate path encodings.
+	if r.Method == nethttp.MethodPost && (r.URL.Path == "/api/v1/auth/invitations/inspect" || r.URL.Path == "/api/v1/auth/invitations/accept") {
+		var forwarded string
+		if values := r.Header.Values("X-Forwarded-For"); len(values) > 0 {
+			forwarded = values[len(values)-1]
+		}
+		if retry := l.retryAfter(r.RemoteAddr, forwarded, claims.Subject); retry != "" {
+			w.Header().Set("Retry-After", retry)
+			server.WriteProblem(w, server.Problem{Type: problemBase + "rate-limited", Status: 429, Title: limitTitle})
+			return
+		}
+		ctx = context.WithValue(ctx, limitedKey{}, true)
+	}
 	s, err := sessions.Lookup(ctx, claims.Subject, r.Method != nethttp.MethodGet && r.Method != nethttp.MethodHead)
 	if err != nil {
 		server.WriteProblem(w, server.Problem{Status: nethttp.StatusServiceUnavailable, Title: "Layanan sedang sibuk, coba lagi sebentar"})
