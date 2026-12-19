@@ -5,6 +5,7 @@ import { useFormatForDisplay } from "@tanstack/react-hotkeys";
 
 import { useShell } from "../hooks/use-shell";
 import { AssistantButton } from "./assistant-button";
+import { ClassScopeSelect } from "./class-scope-select";
 import { CommandPalette } from "./command-palette";
 import { MoonMini, SunMini } from "./heroicons";
 import { LensSwitcher } from "./lens-switcher";
@@ -61,6 +62,7 @@ export function SiteHeader() {
         <span className="mr-1 hidden h-5 w-px bg-border lg:block" aria-hidden />
         <WorkspaceSwitcher />
         <LensSwitcher />
+        <ClassScopeSelect />
 
         <div className="flex-1" />
 

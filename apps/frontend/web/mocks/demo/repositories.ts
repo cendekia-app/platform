@@ -41,7 +41,9 @@ export function createDemoRepositories(
     },
     shell: createDemoShell(store),
     account: createDemoAccount(now),
-    classSavings: { snapshot: (unitId) => classSavingsOf(store.read(), unitId) },
+    classSavings: {
+      snapshot: (unitId, className) => classSavingsOf(store.read(), unitId, className),
+    },
     dashboards: {
       getSchoolOverview: async (unitId) => schoolOverviewOf(store.read(), unit(unitId), now()),
       getFoundationOverview: async () => foundationOverviewOf(store.read(), now()),
