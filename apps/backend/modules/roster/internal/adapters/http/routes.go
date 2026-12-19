@@ -162,7 +162,6 @@ func RegisterContracts(c app.Contracts) {
 	registerGradeLevels(c)
 	registerClassGroups(c)
 	registerEnrolments(c)
-	documentConventions(c.Unit.OpenAPI())
 }
 
 func registerCalendar(c app.Contracts) {
