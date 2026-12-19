@@ -66,10 +66,16 @@ func authDoc(t *testing.T) huma.API {
 	return moduleDoc(t, auth.Module, auth.Name)
 }
 
+// invitationOps run their use cases, so they no longer answer a fixed 501.
+var invitationOps = map[string]bool{"createInvitation": true, "inspectInvitation": true, "acceptInvitation": true}
+
 func TestAuthContractsReturn501Problem(t *testing.T) {
 	t.Parallel()
 	doc := authDoc(t)
 	for _, c := range authCalls {
+		if invitationOps[c.op] {
+			continue // wired to use cases; invitation_handlers_test.go covers them, fail-closed 501 included
+		}
 		t.Run(c.op, func(t *testing.T) {
 			t.Parallel()
 			var asked []string
@@ -126,12 +132,16 @@ func TestAuthWithoutSession(t *testing.T) {
 	for _, c := range authCalls {
 		t.Run(c.op, func(t *testing.T) {
 			t.Parallel()
-			want := http.StatusUnauthorized
+			w := c.do(t, h, "")
 			if c.op == "inspectInvitation" {
-				want = http.StatusNotImplemented
+				// Public: it reaches the use case, which needs a database this test lacks.
+				if w.Code == http.StatusUnauthorized {
+					t.Fatalf("inspectInvitation must not need a session: %s", w.Body.String())
+				}
+				return
 			}
-			if w := c.do(t, h, ""); w.Code != want {
-				t.Fatalf("got %d, want %d: %s", w.Code, want, w.Body.String())
+			if w.Code != http.StatusUnauthorized {
+				t.Fatalf("got %d, want 401: %s", w.Code, w.Body.String())
 			}
 		})
 	}

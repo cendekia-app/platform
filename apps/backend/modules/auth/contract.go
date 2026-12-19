@@ -6,6 +6,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/auth/internal/application"
 )
 
 // AccountID identifies a Cendekia account. It is also the request subject
@@ -66,3 +67,16 @@ func Subject(ctx context.Context) (AccountID, bool) {
 	id, err := value.ParseID(s)
 	return id, err == nil
 }
+
+// IdentityProvider is implemented by the Clerk adapter in the composition root.
+type IdentityProvider = application.IdentityProvider
+
+// ClerkInvitation is the private result of issuing an invitation.
+type ClerkInvitation = application.ClerkInvitation
+
+// Errors exposed to identity providers.
+var (
+	ErrEmailExists         = application.ErrEmailExists
+	ErrEmailUnverified     = application.ErrEmailUnverified
+	ErrIdentityUnavailable = application.ErrIdentityUnavailable
+)
