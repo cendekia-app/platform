@@ -31,6 +31,9 @@ import { Route as SavingsHandoversRouteImport } from "./routes/savings/handovers
 import { Route as SavingsPurposePaymentsRouteImport } from "./routes/savings/purpose-payments";
 import { Route as SavingsPurposesRouteImport } from "./routes/savings/purposes";
 import { Route as SavingsWithdrawalsRouteImport } from "./routes/savings/withdrawals";
+import { Route as TellerDeskDepositRouteImport } from "./routes/teller-desk/deposit";
+import { Route as TellerDeskHandoverRouteImport } from "./routes/teller-desk/handover";
+import { Route as TellerDeskMineRouteImport } from "./routes/teller-desk/mine";
 
 const IndexRoute = IndexRouteImport.update({
   id: "/",
@@ -143,6 +146,21 @@ const SavingsWithdrawalsRoute = SavingsWithdrawalsRouteImport.update({
   path: "/savings/withdrawals",
   getParentRoute: () => rootRouteImport,
 } as any);
+const TellerDeskDepositRoute = TellerDeskDepositRouteImport.update({
+  id: "/teller-desk/deposit",
+  path: "/teller-desk/deposit",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const TellerDeskHandoverRoute = TellerDeskHandoverRouteImport.update({
+  id: "/teller-desk/handover",
+  path: "/teller-desk/handover",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const TellerDeskMineRoute = TellerDeskMineRouteImport.update({
+  id: "/teller-desk/mine",
+  path: "/teller-desk/mine",
+  getParentRoute: () => rootRouteImport,
+} as any);
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
@@ -167,6 +185,9 @@ export interface FileRoutesByFullPath {
   "/savings/purpose-payments": typeof SavingsPurposePaymentsRoute;
   "/savings/purposes": typeof SavingsPurposesRoute;
   "/savings/withdrawals": typeof SavingsWithdrawalsRoute;
+  "/teller-desk/deposit": typeof TellerDeskDepositRoute;
+  "/teller-desk/handover": typeof TellerDeskHandoverRoute;
+  "/teller-desk/mine": typeof TellerDeskMineRoute;
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
@@ -191,6 +212,9 @@ export interface FileRoutesByTo {
   "/savings/purpose-payments": typeof SavingsPurposePaymentsRoute;
   "/savings/purposes": typeof SavingsPurposesRoute;
   "/savings/withdrawals": typeof SavingsWithdrawalsRoute;
+  "/teller-desk/deposit": typeof TellerDeskDepositRoute;
+  "/teller-desk/handover": typeof TellerDeskHandoverRoute;
+  "/teller-desk/mine": typeof TellerDeskMineRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
@@ -216,6 +240,9 @@ export interface FileRoutesById {
   "/savings/purpose-payments": typeof SavingsPurposePaymentsRoute;
   "/savings/purposes": typeof SavingsPurposesRoute;
   "/savings/withdrawals": typeof SavingsWithdrawalsRoute;
+  "/teller-desk/deposit": typeof TellerDeskDepositRoute;
+  "/teller-desk/handover": typeof TellerDeskHandoverRoute;
+  "/teller-desk/mine": typeof TellerDeskMineRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
@@ -241,7 +268,10 @@ export interface FileRouteTypes {
     | "/savings/handovers"
     | "/savings/purpose-payments"
     | "/savings/purposes"
-    | "/savings/withdrawals";
+    | "/savings/withdrawals"
+    | "/teller-desk/deposit"
+    | "/teller-desk/handover"
+    | "/teller-desk/mine";
   fileRoutesByTo: FileRoutesByTo;
   to:
     | "/"
@@ -265,7 +295,10 @@ export interface FileRouteTypes {
     | "/savings/handovers"
     | "/savings/purpose-payments"
     | "/savings/purposes"
-    | "/savings/withdrawals";
+    | "/savings/withdrawals"
+    | "/teller-desk/deposit"
+    | "/teller-desk/handover"
+    | "/teller-desk/mine";
   id:
     | "__root__"
     | "/"
@@ -289,7 +322,10 @@ export interface FileRouteTypes {
     | "/savings/handovers"
     | "/savings/purpose-payments"
     | "/savings/purposes"
-    | "/savings/withdrawals";
+    | "/savings/withdrawals"
+    | "/teller-desk/deposit"
+    | "/teller-desk/handover"
+    | "/teller-desk/mine";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
@@ -315,6 +351,9 @@ export interface RootRouteChildren {
   SavingsPurposePaymentsRoute: typeof SavingsPurposePaymentsRoute;
   SavingsPurposesRoute: typeof SavingsPurposesRoute;
   SavingsWithdrawalsRoute: typeof SavingsWithdrawalsRoute;
+  TellerDeskDepositRoute: typeof TellerDeskDepositRoute;
+  TellerDeskHandoverRoute: typeof TellerDeskHandoverRoute;
+  TellerDeskMineRoute: typeof TellerDeskMineRoute;
 }
 
 declare module "@tanstack/react-router" {
@@ -473,6 +512,27 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof SavingsWithdrawalsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/teller-desk/deposit": {
+      id: "/teller-desk/deposit";
+      path: "/teller-desk/deposit";
+      fullPath: "/teller-desk/deposit";
+      preLoaderRoute: typeof TellerDeskDepositRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/teller-desk/handover": {
+      id: "/teller-desk/handover";
+      path: "/teller-desk/handover";
+      fullPath: "/teller-desk/handover";
+      preLoaderRoute: typeof TellerDeskHandoverRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/teller-desk/mine": {
+      id: "/teller-desk/mine";
+      path: "/teller-desk/mine";
+      fullPath: "/teller-desk/mine";
+      preLoaderRoute: typeof TellerDeskMineRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
   }
 }
 
@@ -499,6 +559,9 @@ const rootRouteChildren: RootRouteChildren = {
   SavingsPurposePaymentsRoute: SavingsPurposePaymentsRoute,
   SavingsPurposesRoute: SavingsPurposesRoute,
   SavingsWithdrawalsRoute: SavingsWithdrawalsRoute,
+  TellerDeskDepositRoute: TellerDeskDepositRoute,
+  TellerDeskHandoverRoute: TellerDeskHandoverRoute,
+  TellerDeskMineRoute: TellerDeskMineRoute,
 };
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
