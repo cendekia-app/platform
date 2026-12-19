@@ -14,9 +14,11 @@ const pages = { balances: ClassStudentsPage, history: ClassHistoryPage, recap: C
 export function ClassSavingsPage({
   view,
   canExport,
+  canDeposit = false,
 }: {
   view: keyof typeof pages;
   canExport: boolean;
+  canDeposit?: boolean;
 }) {
   const [unit] = useActiveUnit();
   const { classSavings } = useRepositories();
@@ -28,7 +30,15 @@ export function ClassSavingsPage({
   });
   if (error) throw error;
   const Screen = pages[view];
-  if (data) return <Screen key={`${unit}:${className}`} data={data} canExport={canExport} />;
+  if (data)
+    return (
+      <Screen
+        key={`${unit}:${className}`}
+        data={data}
+        canExport={canExport}
+        canDeposit={canDeposit}
+      />
+    );
   return (
     <Page>
       <PageHeader

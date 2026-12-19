@@ -6,6 +6,11 @@ import { it, expect, vi, afterEach } from "vitest";
 import { demoHandovers } from "../hooks/demo-handovers";
 import { Board, HandoversPage } from "./handovers-page";
 
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ children, to }: { children: React.ReactNode; to: string }) => (
+    <a href={to}>{children}</a>
+  ),
+}));
 afterEach(() => vi.unstubAllEnvs());
 const clickClass = () => fireEvent.click(screen.getByRole("button", { name: /Kelas 4B/ }));
 it("keeps live custody unavailable even for a writer", () => {
@@ -76,4 +81,11 @@ it("adds a temporary manual envelope without exposing the recorded amount", () =
   fireEvent.click(sheet.getByText(m.handover_add()));
   expect(screen.getByRole("button", { name: /Kelas 7A/ })).toHaveTextContent(m.handover_hidden());
   expect(screen.queryByText(formatRupiah(123000))).toBeNull();
+});
+it("leads from the board to closing the day, also for a reader", () => {
+  render(<Board repository={demoHandovers()} canAct={false} />);
+  expect(screen.getByRole("link", { name: m.handover_close_day() })).toHaveAttribute(
+    "href",
+    "/savings/closing",
+  );
 });

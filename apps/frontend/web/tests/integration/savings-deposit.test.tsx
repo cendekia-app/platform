@@ -150,9 +150,7 @@ describe("collective deposit", () => {
     fireEvent.change(amount, { target: { value: "0" } });
     fireEvent.click(submit());
 
-    await waitFor(() =>
-      expect(account).toHaveAccessibleDescription("Masukkan ID rekening murid yang valid."),
-    );
+    await waitFor(() => expect(account).toHaveAccessibleDescription(m.deposit_account_invalid()));
     expect(amount).toHaveAccessibleDescription(/Masukkan nominal antara.*100\.000\.000/);
     expect(account).toHaveAttribute("aria-invalid", "true");
     expect(amount).toHaveAttribute("aria-invalid", "true");
