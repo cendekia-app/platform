@@ -257,7 +257,7 @@
   "purpose_payment_recorded_title": "تم تسجيل الدفعة",
   "purpose_payment_recorded_desc": "بانتظار موافقة مدير المدرسة.",
   "purpose_payment_empty": "لا توجد مدفوعات أغراض هذا الشهر.",
-  "savings_accounts_live": "قائمة الحسابات وسجل الحركات وطباعة الدفتر وإجراءات التجميد غير مفعلة على الخادم بعد. يمكنك فحص رصيد حساب واحد باستخدام معرف الحساب أدناه.",
+  "savings_accounts_live": "سجل الحركات وطباعة الدفتر وإجراءات التجميد غير مفعّلة على الخادم بعد. يمكنك فحص رصيد حساب واحد باستخدام معرف الحساب أدناه.",
   "savings_accounts_lookup_title": "فحص حساب واحد",
   "savings_accounts_lookup_label": "معرف حساب الادخار",
   "savings_accounts_lookup_placeholder": "أدخل معرف الحساب",

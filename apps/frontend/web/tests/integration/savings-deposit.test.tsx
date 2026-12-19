@@ -75,10 +75,54 @@ describe("collective deposit", () => {
     expect(screen.queryByRole("button", { name: m.deposit_submit() })).not.toBeInTheDocument();
   });
 
-  it("says the account list is unavailable on the API instead of showing an empty unit", async () => {
+  it("says the account list is unavailable on a 501 instead of showing an empty unit", async () => {
+    queryClient.clear();
+    server.use(
+      http.get("*/savings/accounts", () =>
+        HttpResponse.json(
+          {
+            status: 501,
+            type: "https://cendekia.app/problems/not-implemented",
+            title: "Fitur ini belum tersedia",
+          },
+          { status: 501, headers: { "Content-Type": "application/problem+json" } },
+        ),
+      ),
+    );
     render(page(apiRepositories));
     expect(await screen.findByText(m.savings_accounts_unavailable())).toBeInTheDocument();
     expect(screen.queryByText(m.savings_accounts_empty())).not.toBeInTheDocument();
+  });
+
+  it("lists the unit's accounts from the API, narrowed by class id", async () => {
+    queryClient.clear();
+    server.use(
+      http.get("*/savings/accounts", () =>
+        HttpResponse.json({
+          items: [{ id: ACCOUNT, studentId: "s1", studentName: "Aisyah Putri", balance: 1000 }],
+        }),
+      ),
+    );
+    render(page(apiRepositories));
+    expect(await screen.findByText("Aisyah Putri")).toBeInTheDocument();
+  });
+
+  it("shows the access state when the API refuses the account list", async () => {
+    queryClient.clear();
+    server.use(
+      http.get("*/savings/accounts", () =>
+        HttpResponse.json(
+          {
+            status: 403,
+            type: "https://cendekia.app/problems/forbidden",
+            title: "Anda tidak punya akses",
+          },
+          { status: 403, headers: { "Content-Type": "application/problem+json" } },
+        ),
+      ),
+    );
+    render(page(apiRepositories));
+    expect(await screen.findByText(m.status_forbidden_title())).toBeInTheDocument();
   });
 
   it("confirms a saved deposit with its count", async () => {

@@ -7,8 +7,10 @@ import {
   CardHeader,
   CardTitle,
 } from "@cendekia/ui/components/card";
+import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { useMemo } from "react";
 
+import { refusalOf } from "~/api/errors";
 import { Block, Page, PageHeader, updatedAt } from "~/components/page/page";
 import { FeatureBoundary } from "~/components/states/feature-boundary";
 import { useActiveUnit, useClassScope } from "~/hooks";
@@ -22,15 +24,26 @@ import { DepositForm } from "./deposit-form";
 export function SavingsPage({ canDeposit }: { canDeposit: boolean }) {
   const [unit] = useActiveUnit();
   const pending = usePendingDeposits();
-  const accounts = useSavingsAccounts();
   const scope = useClassScope();
-  // TODO: the savings accounts endpoint takes no class filter yet; narrow here until it accepts a classGroupId.
+  // The API narrows by class group id; a source that ignores it (the demo) is narrowed here by class name.
+  const accounts = useSavingsAccounts(scope.classGroupId);
   const narrowedBy = scope.chosen ? scope.className : null;
   const rows = accounts.data;
   const inScope = useMemo(
     () => (rows && narrowedBy ? rows.filter((a) => a.classGroup === narrowedBy) : rows),
     [rows, narrowedBy],
   );
+  if (accounts.error && refusalOf(accounts.error) === "forbidden") {
+    return (
+      <Page>
+        <PageHeader title={m.savings_title()} />
+        <EmptyState
+          title={m.status_forbidden_title()}
+          description={m.status_forbidden_description()}
+        />
+      </Page>
+    );
+  }
   return (
     <FeatureBoundary>
       <Page>

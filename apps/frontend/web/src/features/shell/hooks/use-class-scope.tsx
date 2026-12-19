@@ -5,7 +5,7 @@ import { createContext, type ReactNode, use, useMemo } from "react";
 import { ClassScopeContext } from "~/hooks";
 
 import { findFeature, isClassScoped } from "../model/catalogue";
-import { type ClassScope, classScope, type ScopeChild } from "../model/class-scope";
+import { ALL_CLASSES, type ClassScope, classScope, type ScopeChild } from "../model/class-scope";
 import { pageLens } from "../model/page-lens";
 import { useCurrentRoute } from "./use-current-route";
 import { useShell } from "./use-shell";
@@ -69,8 +69,15 @@ function useResolvedScope(): UsedScope {
 export function ClassScopeProvider({ children }: { children: ReactNode }) {
   const scope = useResolvedScope();
   const page = useMemo(
-    () => ({ chosen: scope.chosen, className: scope.className }),
-    [scope.chosen, scope.className],
+    () => ({
+      chosen: scope.chosen,
+      className: scope.className,
+      classGroupId:
+        scope.chosen && scope.kind === "class" && scope.selected !== ALL_CLASSES
+          ? scope.selected
+          : null,
+    }),
+    [scope.chosen, scope.className, scope.kind, scope.selected],
   );
   return (
     <SelectorContext value={scope}>
