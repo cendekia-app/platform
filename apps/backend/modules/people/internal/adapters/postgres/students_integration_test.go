@@ -367,3 +367,34 @@ func TestStudentIsolation(t *testing.T) {
 		t.Error("a read-only scope created a student")
 	}
 }
+
+func TestGraduateAndSearchIsolation(t *testing.T) {
+	uc, _, _ := setup(t)
+	unit := value.NewID()
+	ctx := scope(unit, true)
+	c := student(t, "register", "Synthetic Pupil", "2016-05-12")
+	c.Input.NIS = "011122"
+	s, err := uc.Create(ctx, c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{"PUPIL", "0111"} {
+		for _, tc := range []struct {
+			unit value.ID
+			want int
+		}{{unit, 1}, {value.NewID(), 0}} {
+			page, _, err := uc.List(scope(tc.unit, false), q, "", 10)
+			if err != nil || len(page) != tc.want {
+				t.Fatalf("search count %d: %v", len(page), err)
+			}
+		}
+	}
+	on := date(t, "2027-02-01")
+	g, err := uc.Graduate(ctx, s.ID, on, s.Version)
+	if err != nil || g.Status != "graduated" {
+		t.Fatalf("graduate: %v", err)
+	}
+	if _, err := uc.Withdraw(ctx, s.ID, on, "moved_away", g.Version); !errors.Is(err, domain.ErrStudentReadOnly) {
+		t.Fatalf("withdraw after graduation: %v", err)
+	}
+}
