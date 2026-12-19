@@ -15,7 +15,7 @@ export type Member = {
 };
 
 /** The unit's active members and which of them is the caller. */
-export type MemberList = { members: Member[]; selfId: string | null };
+type MemberList = { members: Member[]; selfId: string | null };
 
 /** The access repository port (spec 0005 `listMemberships`, `updateMembership`, `revokeMembership`). */
 export interface AccessRepository {
