@@ -33,7 +33,9 @@ func viewBody(a application.AccountView) SavingsAccount {
 }
 
 func (h *Savings) listAccounts(ctx context.Context, in *listSavingsAccountsInput) (*result[SavingsAccountList], error) {
-	if !h.canRead() && in.CardCode != "" && h.Cards != nil {
+	// The unfiltered card scan skips the class filter and the audit read, so it
+	// serves only the local demo; elsewhere a card code goes through the reads.
+	if !h.canRead() && h.LocalDemo && in.CardCode != "" && h.Cards != nil {
 		return h.scan(ctx, in)
 	}
 	if !h.canRead() {

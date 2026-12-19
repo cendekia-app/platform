@@ -43,12 +43,3 @@ func (h *Savings) scan(ctx context.Context, in *listSavingsAccountsInput) (*resu
 	out.Body.Items = []SavingsAccount{{ID: m.Account, StudentID: m.Student, StudentName: &m.Name, ClassGroupID: &m.Class, Status: &m.Status, Balance: int64(m.Balance), PendingAmount: &pending, Card: &SavingsCardSummary{ID: c.ID, Status: c.Status, Version: c.Version}}}
 	return out, nil
 }
-
-// listOrScan serves listSavingsAccounts: a card code is a teller scan, anything
-// else is the class-scoped account list.
-func (h *Savings) listOrScan(ctx context.Context, in *listSavingsAccountsInput) (*result[SavingsAccountList], error) {
-	if in.CardCode != "" {
-		return h.scan(ctx, in)
-	}
-	return h.listAccounts(ctx, in)
-}
