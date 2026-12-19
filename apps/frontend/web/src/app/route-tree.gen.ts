@@ -14,6 +14,9 @@ import { Route as SplatRouteImport } from "./routes/$";
 import { Route as ApprovalsRouteImport } from "./routes/approvals";
 import { Route as TasksRouteImport } from "./routes/tasks";
 import { Route as BookkeepingLedgerRouteImport } from "./routes/bookkeeping/ledger";
+import { Route as BookkeepingReconciliationRouteImport } from "./routes/bookkeeping/reconciliation";
+import { Route as BookkeepingReportsRouteImport } from "./routes/bookkeeping/reports";
+import { Route as BookkeepingWeeklyRouteImport } from "./routes/bookkeeping/weekly";
 import { Route as ConfigurationNumberingRouteImport } from "./routes/configuration/numbering";
 import { Route as ConfigurationPoliciesRouteImport } from "./routes/configuration/policies";
 import { Route as FinanceSavingsRouteImport } from "./routes/finance/savings";
@@ -23,9 +26,14 @@ import { Route as MyAccountNotificationsRouteImport } from "./routes/my-account/
 import { Route as MyAccountProfileRouteImport } from "./routes/my-account/profile";
 import { Route as MyAccountSecurityRouteImport } from "./routes/my-account/security";
 import { Route as SavingsClosingRouteImport } from "./routes/savings/closing";
+import { Route as SavingsDeductionsRouteImport } from "./routes/savings/deductions";
 import { Route as SavingsHandoversRouteImport } from "./routes/savings/handovers";
 import { Route as SavingsPurposePaymentsRouteImport } from "./routes/savings/purpose-payments";
+import { Route as SavingsPurposesRouteImport } from "./routes/savings/purposes";
 import { Route as SavingsWithdrawalsRouteImport } from "./routes/savings/withdrawals";
+import { Route as TellerDeskDepositRouteImport } from "./routes/teller-desk/deposit";
+import { Route as TellerDeskHandoverRouteImport } from "./routes/teller-desk/handover";
+import { Route as TellerDeskMineRouteImport } from "./routes/teller-desk/mine";
 
 const IndexRoute = IndexRouteImport.update({
   id: "/",
@@ -50,6 +58,22 @@ const TasksRoute = TasksRouteImport.update({
 const BookkeepingLedgerRoute = BookkeepingLedgerRouteImport.update({
   id: "/bookkeeping/ledger",
   path: "/bookkeeping/ledger",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const BookkeepingReconciliationRoute =
+  BookkeepingReconciliationRouteImport.update({
+    id: "/bookkeeping/reconciliation",
+    path: "/bookkeeping/reconciliation",
+    getParentRoute: () => rootRouteImport,
+  } as any);
+const BookkeepingReportsRoute = BookkeepingReportsRouteImport.update({
+  id: "/bookkeeping/reports",
+  path: "/bookkeeping/reports",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const BookkeepingWeeklyRoute = BookkeepingWeeklyRouteImport.update({
+  id: "/bookkeeping/weekly",
+  path: "/bookkeeping/weekly",
   getParentRoute: () => rootRouteImport,
 } as any);
 const ConfigurationNumberingRoute = ConfigurationNumberingRouteImport.update({
@@ -97,6 +121,11 @@ const SavingsClosingRoute = SavingsClosingRouteImport.update({
   path: "/savings/closing",
   getParentRoute: () => rootRouteImport,
 } as any);
+const SavingsDeductionsRoute = SavingsDeductionsRouteImport.update({
+  id: "/savings/deductions",
+  path: "/savings/deductions",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const SavingsHandoversRoute = SavingsHandoversRouteImport.update({
   id: "/savings/handovers",
   path: "/savings/handovers",
@@ -107,9 +136,29 @@ const SavingsPurposePaymentsRoute = SavingsPurposePaymentsRouteImport.update({
   path: "/savings/purpose-payments",
   getParentRoute: () => rootRouteImport,
 } as any);
+const SavingsPurposesRoute = SavingsPurposesRouteImport.update({
+  id: "/savings/purposes",
+  path: "/savings/purposes",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const SavingsWithdrawalsRoute = SavingsWithdrawalsRouteImport.update({
   id: "/savings/withdrawals",
   path: "/savings/withdrawals",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const TellerDeskDepositRoute = TellerDeskDepositRouteImport.update({
+  id: "/teller-desk/deposit",
+  path: "/teller-desk/deposit",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const TellerDeskHandoverRoute = TellerDeskHandoverRouteImport.update({
+  id: "/teller-desk/handover",
+  path: "/teller-desk/handover",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const TellerDeskMineRoute = TellerDeskMineRouteImport.update({
+  id: "/teller-desk/mine",
+  path: "/teller-desk/mine",
   getParentRoute: () => rootRouteImport,
 } as any);
 
@@ -119,6 +168,9 @@ export interface FileRoutesByFullPath {
   "/approvals": typeof ApprovalsRoute;
   "/tasks": typeof TasksRoute;
   "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
+  "/bookkeeping/reconciliation": typeof BookkeepingReconciliationRoute;
+  "/bookkeeping/reports": typeof BookkeepingReportsRoute;
+  "/bookkeeping/weekly": typeof BookkeepingWeeklyRoute;
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
@@ -128,9 +180,14 @@ export interface FileRoutesByFullPath {
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
   "/savings/closing": typeof SavingsClosingRoute;
+  "/savings/deductions": typeof SavingsDeductionsRoute;
   "/savings/handovers": typeof SavingsHandoversRoute;
   "/savings/purpose-payments": typeof SavingsPurposePaymentsRoute;
+  "/savings/purposes": typeof SavingsPurposesRoute;
   "/savings/withdrawals": typeof SavingsWithdrawalsRoute;
+  "/teller-desk/deposit": typeof TellerDeskDepositRoute;
+  "/teller-desk/handover": typeof TellerDeskHandoverRoute;
+  "/teller-desk/mine": typeof TellerDeskMineRoute;
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
@@ -138,6 +195,9 @@ export interface FileRoutesByTo {
   "/approvals": typeof ApprovalsRoute;
   "/tasks": typeof TasksRoute;
   "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
+  "/bookkeeping/reconciliation": typeof BookkeepingReconciliationRoute;
+  "/bookkeeping/reports": typeof BookkeepingReportsRoute;
+  "/bookkeeping/weekly": typeof BookkeepingWeeklyRoute;
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
@@ -147,9 +207,14 @@ export interface FileRoutesByTo {
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
   "/savings/closing": typeof SavingsClosingRoute;
+  "/savings/deductions": typeof SavingsDeductionsRoute;
   "/savings/handovers": typeof SavingsHandoversRoute;
   "/savings/purpose-payments": typeof SavingsPurposePaymentsRoute;
+  "/savings/purposes": typeof SavingsPurposesRoute;
   "/savings/withdrawals": typeof SavingsWithdrawalsRoute;
+  "/teller-desk/deposit": typeof TellerDeskDepositRoute;
+  "/teller-desk/handover": typeof TellerDeskHandoverRoute;
+  "/teller-desk/mine": typeof TellerDeskMineRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
@@ -158,6 +223,9 @@ export interface FileRoutesById {
   "/approvals": typeof ApprovalsRoute;
   "/tasks": typeof TasksRoute;
   "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
+  "/bookkeeping/reconciliation": typeof BookkeepingReconciliationRoute;
+  "/bookkeeping/reports": typeof BookkeepingReportsRoute;
+  "/bookkeeping/weekly": typeof BookkeepingWeeklyRoute;
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
@@ -167,9 +235,14 @@ export interface FileRoutesById {
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
   "/savings/closing": typeof SavingsClosingRoute;
+  "/savings/deductions": typeof SavingsDeductionsRoute;
   "/savings/handovers": typeof SavingsHandoversRoute;
   "/savings/purpose-payments": typeof SavingsPurposePaymentsRoute;
+  "/savings/purposes": typeof SavingsPurposesRoute;
   "/savings/withdrawals": typeof SavingsWithdrawalsRoute;
+  "/teller-desk/deposit": typeof TellerDeskDepositRoute;
+  "/teller-desk/handover": typeof TellerDeskHandoverRoute;
+  "/teller-desk/mine": typeof TellerDeskMineRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
@@ -179,6 +252,9 @@ export interface FileRouteTypes {
     | "/approvals"
     | "/tasks"
     | "/bookkeeping/ledger"
+    | "/bookkeeping/reconciliation"
+    | "/bookkeeping/reports"
+    | "/bookkeeping/weekly"
     | "/configuration/numbering"
     | "/configuration/policies"
     | "/finance/savings"
@@ -188,9 +264,14 @@ export interface FileRouteTypes {
     | "/my-account/profile"
     | "/my-account/security"
     | "/savings/closing"
+    | "/savings/deductions"
     | "/savings/handovers"
     | "/savings/purpose-payments"
-    | "/savings/withdrawals";
+    | "/savings/purposes"
+    | "/savings/withdrawals"
+    | "/teller-desk/deposit"
+    | "/teller-desk/handover"
+    | "/teller-desk/mine";
   fileRoutesByTo: FileRoutesByTo;
   to:
     | "/"
@@ -198,6 +279,9 @@ export interface FileRouteTypes {
     | "/approvals"
     | "/tasks"
     | "/bookkeeping/ledger"
+    | "/bookkeeping/reconciliation"
+    | "/bookkeeping/reports"
+    | "/bookkeeping/weekly"
     | "/configuration/numbering"
     | "/configuration/policies"
     | "/finance/savings"
@@ -207,9 +291,14 @@ export interface FileRouteTypes {
     | "/my-account/profile"
     | "/my-account/security"
     | "/savings/closing"
+    | "/savings/deductions"
     | "/savings/handovers"
     | "/savings/purpose-payments"
-    | "/savings/withdrawals";
+    | "/savings/purposes"
+    | "/savings/withdrawals"
+    | "/teller-desk/deposit"
+    | "/teller-desk/handover"
+    | "/teller-desk/mine";
   id:
     | "__root__"
     | "/"
@@ -217,6 +306,9 @@ export interface FileRouteTypes {
     | "/approvals"
     | "/tasks"
     | "/bookkeeping/ledger"
+    | "/bookkeeping/reconciliation"
+    | "/bookkeeping/reports"
+    | "/bookkeeping/weekly"
     | "/configuration/numbering"
     | "/configuration/policies"
     | "/finance/savings"
@@ -226,9 +318,14 @@ export interface FileRouteTypes {
     | "/my-account/profile"
     | "/my-account/security"
     | "/savings/closing"
+    | "/savings/deductions"
     | "/savings/handovers"
     | "/savings/purpose-payments"
-    | "/savings/withdrawals";
+    | "/savings/purposes"
+    | "/savings/withdrawals"
+    | "/teller-desk/deposit"
+    | "/teller-desk/handover"
+    | "/teller-desk/mine";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
@@ -237,6 +334,9 @@ export interface RootRouteChildren {
   ApprovalsRoute: typeof ApprovalsRoute;
   TasksRoute: typeof TasksRoute;
   BookkeepingLedgerRoute: typeof BookkeepingLedgerRoute;
+  BookkeepingReconciliationRoute: typeof BookkeepingReconciliationRoute;
+  BookkeepingReportsRoute: typeof BookkeepingReportsRoute;
+  BookkeepingWeeklyRoute: typeof BookkeepingWeeklyRoute;
   ConfigurationNumberingRoute: typeof ConfigurationNumberingRoute;
   ConfigurationPoliciesRoute: typeof ConfigurationPoliciesRoute;
   FinanceSavingsRoute: typeof FinanceSavingsRoute;
@@ -246,9 +346,14 @@ export interface RootRouteChildren {
   MyAccountProfileRoute: typeof MyAccountProfileRoute;
   MyAccountSecurityRoute: typeof MyAccountSecurityRoute;
   SavingsClosingRoute: typeof SavingsClosingRoute;
+  SavingsDeductionsRoute: typeof SavingsDeductionsRoute;
   SavingsHandoversRoute: typeof SavingsHandoversRoute;
   SavingsPurposePaymentsRoute: typeof SavingsPurposePaymentsRoute;
+  SavingsPurposesRoute: typeof SavingsPurposesRoute;
   SavingsWithdrawalsRoute: typeof SavingsWithdrawalsRoute;
+  TellerDeskDepositRoute: typeof TellerDeskDepositRoute;
+  TellerDeskHandoverRoute: typeof TellerDeskHandoverRoute;
+  TellerDeskMineRoute: typeof TellerDeskMineRoute;
 }
 
 declare module "@tanstack/react-router" {
@@ -286,6 +391,27 @@ declare module "@tanstack/react-router" {
       path: "/bookkeeping/ledger";
       fullPath: "/bookkeeping/ledger";
       preLoaderRoute: typeof BookkeepingLedgerRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/bookkeeping/reconciliation": {
+      id: "/bookkeeping/reconciliation";
+      path: "/bookkeeping/reconciliation";
+      fullPath: "/bookkeeping/reconciliation";
+      preLoaderRoute: typeof BookkeepingReconciliationRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/bookkeeping/reports": {
+      id: "/bookkeeping/reports";
+      path: "/bookkeeping/reports";
+      fullPath: "/bookkeeping/reports";
+      preLoaderRoute: typeof BookkeepingReportsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/bookkeeping/weekly": {
+      id: "/bookkeeping/weekly";
+      path: "/bookkeeping/weekly";
+      fullPath: "/bookkeeping/weekly";
+      preLoaderRoute: typeof BookkeepingWeeklyRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/configuration/numbering": {
@@ -351,6 +477,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof SavingsClosingRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/savings/deductions": {
+      id: "/savings/deductions";
+      path: "/savings/deductions";
+      fullPath: "/savings/deductions";
+      preLoaderRoute: typeof SavingsDeductionsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/savings/handovers": {
       id: "/savings/handovers";
       path: "/savings/handovers";
@@ -365,11 +498,39 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof SavingsPurposePaymentsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/savings/purposes": {
+      id: "/savings/purposes";
+      path: "/savings/purposes";
+      fullPath: "/savings/purposes";
+      preLoaderRoute: typeof SavingsPurposesRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/savings/withdrawals": {
       id: "/savings/withdrawals";
       path: "/savings/withdrawals";
       fullPath: "/savings/withdrawals";
       preLoaderRoute: typeof SavingsWithdrawalsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/teller-desk/deposit": {
+      id: "/teller-desk/deposit";
+      path: "/teller-desk/deposit";
+      fullPath: "/teller-desk/deposit";
+      preLoaderRoute: typeof TellerDeskDepositRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/teller-desk/handover": {
+      id: "/teller-desk/handover";
+      path: "/teller-desk/handover";
+      fullPath: "/teller-desk/handover";
+      preLoaderRoute: typeof TellerDeskHandoverRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/teller-desk/mine": {
+      id: "/teller-desk/mine";
+      path: "/teller-desk/mine";
+      fullPath: "/teller-desk/mine";
+      preLoaderRoute: typeof TellerDeskMineRouteImport;
       parentRoute: typeof rootRouteImport;
     };
   }
@@ -381,6 +542,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApprovalsRoute: ApprovalsRoute,
   TasksRoute: TasksRoute,
   BookkeepingLedgerRoute: BookkeepingLedgerRoute,
+  BookkeepingReconciliationRoute: BookkeepingReconciliationRoute,
+  BookkeepingReportsRoute: BookkeepingReportsRoute,
+  BookkeepingWeeklyRoute: BookkeepingWeeklyRoute,
   ConfigurationNumberingRoute: ConfigurationNumberingRoute,
   ConfigurationPoliciesRoute: ConfigurationPoliciesRoute,
   FinanceSavingsRoute: FinanceSavingsRoute,
@@ -390,9 +554,14 @@ const rootRouteChildren: RootRouteChildren = {
   MyAccountProfileRoute: MyAccountProfileRoute,
   MyAccountSecurityRoute: MyAccountSecurityRoute,
   SavingsClosingRoute: SavingsClosingRoute,
+  SavingsDeductionsRoute: SavingsDeductionsRoute,
   SavingsHandoversRoute: SavingsHandoversRoute,
   SavingsPurposePaymentsRoute: SavingsPurposePaymentsRoute,
+  SavingsPurposesRoute: SavingsPurposesRoute,
   SavingsWithdrawalsRoute: SavingsWithdrawalsRoute,
+  TellerDeskDepositRoute: TellerDeskDepositRoute,
+  TellerDeskHandoverRoute: TellerDeskHandoverRoute,
+  TellerDeskMineRoute: TellerDeskMineRoute,
 };
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

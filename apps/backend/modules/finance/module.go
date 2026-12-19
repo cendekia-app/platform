@@ -140,3 +140,12 @@ func subscribeEnrolments(in subscriptions) {
 		in.Bus.Subscribe(roster.EnrolmentChanged, in.Repo.Enrolled)
 	}
 }
+
+var errNotImplemented = errors.New("finance: not implemented")
+
+func (*service) RegionalClearance(context.Context, value.ID, value.Date) (value.ID, error) {
+	return value.ID{}, errNotImplemented
+}
+func (*service) SavingsCleared(context.Context, value.ID) (bool, error) {
+	return false, errNotImplemented
+}

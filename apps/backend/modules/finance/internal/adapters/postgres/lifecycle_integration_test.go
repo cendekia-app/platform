@@ -64,10 +64,11 @@ func TestEnrolmentLifecycle(t *testing.T) {
 		t.Fatalf("unfreeze %v %v", a, err)
 	}
 	c.Treasurer, c.Principal, c.Version, c.To = true, false, 3, "closed"
+	r.Pending = func(context.Context, pgx.Tx, value.ID) (bool, error) { return true, nil }
 	if _, err = r.ChangeStatus(ctx, c); !errors.Is(err, domain.ErrPendingDeposit) {
 		t.Fatalf("pending: %v", err)
 	}
-	r.Pending = func(context.Context, pgx.Tx, value.ID) (bool, error) { return false, nil }
+	r.Pending = nil
 	if a, err = r.ChangeStatus(ctx, c); err != nil || a.Status != "closed" || a.Version != 4 {
 		t.Fatalf("close %v %v", a, err)
 	}

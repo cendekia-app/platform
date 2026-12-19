@@ -48,7 +48,10 @@ func scanAccount(row pgx.Row, a *domain.Account) error {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.ErrAccountNotFound
 	}
-	return err
+	if err != nil {
+		return fmt.Errorf("scan savings account: %w", err)
+	}
+	return nil
 }
 
 // AccountOf returns the linked account of a student in this unit.
@@ -134,6 +137,24 @@ func (r *SavingsRepository) Enrolled(ctx context.Context, e event.Event) error {
 // PendingCheck runs under the account lock shared with deposit writers.
 type PendingCheck func(context.Context, pgx.Tx, value.ID) (bool, error)
 
+// The deposit module ships after the lifecycle migration. Until its table
+// exists there are no pending lines. Query errors must still prevent closure.
+func hasPendingLines(ctx context.Context, tx pgx.Tx, account value.ID) (bool, error) {
+	var present bool
+	if err := tx.QueryRow(ctx, `SELECT to_regclass('deposit_line') IS NOT NULL`).Scan(&present); err != nil {
+		return false, fmt.Errorf("locate deposit lines: %w", err)
+	}
+	if !present {
+		return false, nil
+	}
+	var pending bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT FROM deposit_line WHERE account_id=$1 AND status='pending')`, account).Scan(&pending)
+	if err != nil {
+		return false, fmt.Errorf("check pending deposits: %w", err)
+	}
+	return pending, nil
+}
+
 // ChangeStatus serializes a transition with deposits, ledger closure and card blocking.
 func (r *SavingsRepository) ChangeStatus(ctx context.Context, c domain.ChangeStatus) (domain.Account, error) {
 	var a domain.Account
@@ -147,10 +168,11 @@ func (r *SavingsRepository) ChangeStatus(ctx context.Context, c domain.ChangeSta
 			return err
 		}
 		if c.To == "closed" {
-			if r.Pending == nil {
-				return domain.ErrPendingDeposit
+			check := r.Pending
+			if check == nil {
+				check = hasPendingLines
 			}
-			exists, err := r.Pending(ctx, tx, a.ID)
+			exists, err := check(ctx, tx, a.ID)
 			if err != nil {
 				return err
 			}
@@ -163,7 +185,7 @@ func (r *SavingsRepository) ChangeStatus(ctx context.Context, c domain.ChangeSta
 				return err
 			}
 			if _, err = tx.Exec(ctx, `UPDATE savings_card SET status='blocked',blocked_at=$2,blocked_reason='account_closed',version=version+1 WHERE account_id=$1 AND status='active'`, a.ID, r.clock.Now()); err != nil {
-				return err
+				return fmt.Errorf("block savings card: %w", err)
 			}
 		}
 		from := a.Status
@@ -171,7 +193,7 @@ func (r *SavingsRepository) ChangeStatus(ctx context.Context, c domain.ChangeSta
  frozen_reason=CASE WHEN $2='frozen' THEN $3::text END,closed_on=CASE WHEN $2='closed' THEN $4::date END
  WHERE id=$1 RETURNING status,version,frozen_reason,closed_on`, a.ID, c.To, c.Reason, c.On).Scan(&a.Status, &a.Version, &a.FrozenReason, &a.ClosedOn)
 		if err != nil {
-			return err
+			return fmt.Errorf("change savings status: %w", err)
 		}
 		scope, _ := tenancy.From(ctx)
 		return r.publish(ctx, tx, domain.SavingsAccountStatusChanged, domain.SavingsAccountStatusChangedV1{SchemaVersion: 1, AccountID: a.ID, UnitID: scope.Unit, From: from, To: c.To, ChangedBy: c.Actor})
