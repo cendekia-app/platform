@@ -6,8 +6,16 @@ export type DeskStudent = Pick<
   "accountId" | "accountStatus" | "studentName" | "suggestedAmount" | "depositedTodayAmount"
 >;
 
-/** What the desk needs to record one deposit: the account, the amount and, when a card was scanned, its code. */
-export type TellerDepositInput = { accountId: string; amount: number; cardCode?: string };
+/** What the desk needs to record one deposit: the account, the amount and, when a card was scanned, the card's UUID. */
+export type TellerDepositInput = { accountId: string; amount: number; cardId?: string };
+
+/** The account a scanned card belongs to, with the card's own UUID and whether it is blocked. */
+export type ScannedCard = {
+  accountId: string;
+  studentName: string;
+  cardId: string;
+  blocked: boolean;
+};
 
 /**
  * The teller desk's repository port for the live deposit: who can be served and recording the deposit. The
@@ -16,6 +24,15 @@ export type TellerDepositInput = { accountId: string; amount: number; cardCode?:
 export interface TellerDepositRepository {
   /** The unit's students with an account, or null when the source cannot list them yet (not the same as none). */
   listStudents(unitId: string | null): Promise<DeskStudent[] | null>;
-  /** Records one deposit; the answer carries its receipt. */
-  deposit(input: TellerDepositInput, unitId: string | null): Promise<CollectiveDeposit>;
+  /** The account and card behind a printed card code, or null when no card has that code. */
+  scanCard(code: string, unitId: string | null): Promise<ScannedCard | null>;
+  /**
+   * Records one deposit; the answer carries its receipt. A retry of the same submission passes the same
+   * `idempotencyKey`, so it never records twice.
+   */
+  deposit(
+    input: TellerDepositInput,
+    idempotencyKey: string,
+    unitId: string | null,
+  ): Promise<CollectiveDeposit>;
 }

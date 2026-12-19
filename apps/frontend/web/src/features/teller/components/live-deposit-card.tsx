@@ -10,22 +10,30 @@ import { Input } from "@cendekia/ui/components/input";
 import { RupiahInput } from "@cendekia/ui/components/rupiah-input";
 import { Tag } from "@cendekia/ui/components/tag";
 import { UserIcon } from "@heroicons/react/24/outline";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 
 import { errorMessage, refusalOf } from "~/api/errors";
 import { Money } from "~/components/dashboard/money";
 
-import { useDeskStudents, useTellerDeposit } from "../hooks/use-live-desk";
+import { useDeskStudents, useScanCard, useTellerDeposit } from "../hooks/use-live-desk";
+import { keyFor, type HeldKey } from "../model/submission-key";
 import type { DeskStudent } from "../model/teller-deposit-repository";
 import { tellerProblemOf } from "../model/teller-problem";
 import { CashLink } from "./desk-layout";
 
 const userIcon = <UserIcon />;
 
+/** Who the desk takes a deposit for: a listed student, or the owner of a scanned card (with the card's UUID). */
+type DeskPick = Pick<DeskStudent, "accountId" | "studentName"> & {
+  suggestedAmount?: number;
+  depositedTodayAmount?: number;
+  cardId?: string;
+};
+
 /** The desk on the real API: pick a student from the day's suggestions, record the deposit, show its receipt. */
 export function LiveDepositCard({ canHand }: { canHand: boolean }) {
   const students = useDeskStudents();
-  const [pick, setPick] = useState<DeskStudent>();
+  const [pick, setPick] = useState<DeskPick>();
   const [receipt, setReceipt] = useState<CollectiveDeposit>();
   const clearPick = useCallback(() => setPick(undefined), []);
 
@@ -70,7 +78,7 @@ function StudentList({
   onPick,
 }: {
   students: DeskStudent[];
-  onPick: (student: DeskStudent) => void;
+  onPick: (student: DeskPick) => void;
 }) {
   const [query, setQuery] = useState("");
   const term = query.trim().toLowerCase();
@@ -80,6 +88,7 @@ function StudentList({
     <Card>
       <CardHeader icon={userIcon} title={m.teller_student()} />
       <div className="flex flex-col gap-3 p-5">
+        <CardScan onPick={onPick} />
         <Input
           aria-label={m.teller_search_name()}
           placeholder={m.teller_search_name()}
@@ -120,18 +129,70 @@ function StudentList({
   );
 }
 
+function CardScan({ onPick }: { onPick: (pick: DeskPick) => void }) {
+  const scan = useScanCard();
+  const [code, setCode] = useState("");
+  const [note, setNote] = useState<string | null>(null);
+  return (
+    <form
+      className="flex flex-col gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        setNote(null);
+        scan.mutate(code.trim().toUpperCase(), {
+          onSuccess: (card) => {
+            if (!card) setNote(m.teller_card_unknown());
+            // A blocked card is told here, before any deposit is tried: the balance stays safe.
+            else if (card.blocked) setNote(m.teller_card_blocked());
+            else
+              onPick({
+                accountId: card.accountId,
+                studentName: card.studentName,
+                cardId: card.cardId,
+              });
+          },
+          onError: (error) => setNote(tellerProblemOf(error) ?? errorMessage(error)),
+        });
+      }}
+    >
+      <Field label={m.teller_card_code()} hint={m.teller_card_hint()}>
+        <Input
+          value={code}
+          maxLength={26}
+          autoComplete="off"
+          onChange={(e) => setCode(e.target.value)}
+        />
+      </Field>
+      {note && (
+        <p role="alert" className="text-sm text-destructive-ink">
+          {note}
+        </p>
+      )}
+      <Button
+        type="submit"
+        variant="secondary"
+        className="self-start"
+        loading={scan.isPending}
+        disabled={code.trim().length !== 26}
+      >
+        {m.teller_scan_card()}
+      </Button>
+    </form>
+  );
+}
+
 function LiveDepositForm({
   student,
   onChange,
   onRecorded,
 }: {
-  student: DeskStudent;
+  student: DeskPick;
   onChange: () => void;
   onRecorded: (deposit: CollectiveDeposit) => void;
 }) {
   const deposit = useTellerDeposit();
   const [amount, setAmount] = useState(student.suggestedAmount ?? 0);
-  const [cardCode, setCardCode] = useState("");
+  const held = useRef<HeldKey>(undefined);
   const [problem, setProblem] = useState<string | null>(null);
   const valid = amount > 0 && Number.isSafeInteger(amount);
   const formId = "teller-live-form";
@@ -153,8 +214,15 @@ function LiveDepositForm({
           e.preventDefault();
           if (!valid || deposit.isPending) return;
           setProblem(null);
+          const input = {
+            accountId: student.accountId,
+            amount,
+            ...(student.cardId && { cardId: student.cardId }),
+          };
+          // One key per submission: a retry of the same deposit reuses it, a changed amount gets a new one.
+          held.current = keyFor(held.current, JSON.stringify(input), () => crypto.randomUUID());
           deposit.mutate(
-            { accountId: student.accountId, amount, cardCode: cardCode.trim() },
+            { input, key: held.current.key },
             {
               onSuccess: onRecorded,
               // The refusal is told here, beside the form, in plain words; the toast of the query client stays too.
@@ -170,8 +238,10 @@ function LiveDepositForm({
               {student.studentName}
             </strong>
             <span className="text-xs text-muted-foreground">
-              {student.depositedTodayAmount > 0 &&
-                m.teller_deposited_today({ amount: formatRupiah(student.depositedTodayAmount) })}
+              {(student.depositedTodayAmount ?? 0) > 0 &&
+                m.teller_deposited_today({
+                  amount: formatRupiah(student.depositedTodayAmount ?? 0),
+                })}
             </span>
           </div>
         </div>
@@ -184,14 +254,6 @@ function LiveDepositForm({
           }
         >
           <RupiahInput value={amount} onValueChange={setAmount} />
-        </Field>
-        <Field label={m.teller_card_code()} hint={m.teller_card_hint()}>
-          <Input
-            value={cardCode}
-            maxLength={36}
-            autoComplete="off"
-            onChange={(e) => setCardCode(e.target.value)}
-          />
         </Field>
         {problem && (
           <p role="alert" className="text-sm text-destructive-ink">

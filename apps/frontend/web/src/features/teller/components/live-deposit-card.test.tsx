@@ -1,6 +1,6 @@
 import { m } from "@cendekia/i18n/messages";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
@@ -60,47 +60,121 @@ async function pickStudent() {
   fireEvent.click(await screen.findByRole("button", { name: /Aisyah Putri/ }));
 }
 
+const CARD = "0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a77";
+const CODE = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".slice(0, 26);
+const KEY = /^[A-Za-z0-9_-]{1,64}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+type Sent = { key: string | null; body: { cardId?: string; amount: number } };
+
+/** A deposit endpoint that records what it was sent; the contract needs an Idempotency-Key and a UUID cardId. */
+function recordDeposits(sent: Sent[], answer: () => Response) {
+  return http.post("*/savings/deposits/teller", async ({ request }) => {
+    sent.push({
+      key: request.headers.get("Idempotency-Key"),
+      body: (await request.json()) as Sent["body"],
+    });
+    return answer();
+  });
+}
+
+const created = () =>
+  HttpResponse.json(
+    { id: "d1", count: 1, total: 10_000, lines: [{ receiptNumber: "RC-0042", amount: 10_000 }] },
+    { status: 201 },
+  );
+
+const scanned = (status: "active" | "blocked") =>
+  http.get("*/savings/accounts", ({ request }) => {
+    expect(new URL(request.url).searchParams.get("cardCode")).toBe(CODE);
+    return HttpResponse.json({
+      items: [
+        {
+          id: ACCOUNT,
+          studentId: "s1",
+          studentName: "Aisyah Putri",
+          balance: 0,
+          card: { id: CARD, status, version: 1 },
+        },
+      ],
+    });
+  });
+
+const recordButton = () => screen.getByRole("button", { name: m.teller_record() });
+
+async function scanCard() {
+  fireEvent.change(await screen.findByLabelText(m.teller_card_code()), { target: { value: CODE } });
+  fireEvent.click(screen.getByRole("button", { name: m.teller_scan_card() }));
+}
+
 describe("live teller desk", () => {
-  it("finds a student, records the deposit and shows the receipt from the answer", async () => {
-    const sent: unknown[] = [];
+  it("records a manual deposit under an Idempotency-Key, without a card", async () => {
+    const sent: Sent[] = [];
+    server.use(students, recordDeposits(sent, created));
+    renderCard();
+    await pickStudent();
+    fireEvent.click(screen.getByRole("button", { name: m.teller_record() }));
+    expect(await screen.findByText("RC-0042")).toBeVisible();
+    expect(sent[0]?.key).toMatch(KEY);
+    expect(sent[0]?.body.cardId).toBeUndefined();
+  });
+
+  it("scans the card code, then sends the card's UUID as cardId under an Idempotency-Key", async () => {
+    const sent: Sent[] = [];
+    server.use(students, scanned("active"), recordDeposits(sent, created));
+    renderCard();
+    await scanCard();
+    expect(await screen.findByText("Aisyah Putri", { selector: "strong" })).toBeVisible();
+    fireEvent.change(screen.getByLabelText(m.teller_amount()), { target: { value: "10000" } });
+    fireEvent.click(screen.getByRole("button", { name: m.teller_record() }));
+    expect(await screen.findByText("RC-0042")).toBeVisible();
+    expect(sent[0]?.key).toMatch(KEY);
+    expect(sent[0]?.body.cardId).toMatch(UUID);
+    expect(sent[0]?.body.cardId).toBe(CARD);
+  });
+
+  it("says a blocked card before any deposit is sent", async () => {
+    const sent: Sent[] = [];
+    server.use(students, scanned("blocked"), recordDeposits(sent, created));
+    renderCard();
+    await scanCard();
+    expect(await screen.findByRole("alert")).toHaveTextContent(m.teller_card_blocked());
+    expect(screen.queryByRole("button", { name: m.teller_record() })).toBeNull();
+    expect(sent).toEqual([]);
+  });
+
+  it("retries a lost answer under the same key, and a changed amount under a new one", async () => {
+    const sent: Sent[] = [];
+    let n = 0;
     server.use(
       students,
-      http.post("*/savings/deposits/teller", async ({ request }) => {
-        sent.push(await request.json());
-        return HttpResponse.json(
-          {
-            id: "d1",
-            count: 1,
-            total: 10_000,
-            lines: [{ receiptNumber: "RC-0042", amount: 10_000 }],
-          },
-          { status: 201 },
-        );
-      }),
+      recordDeposits(sent, () => (++n < 3 ? HttpResponse.error() : created())),
     );
     renderCard();
     await pickStudent();
-    fireEvent.change(screen.getByLabelText(m.teller_card_code()), { target: { value: "CARD-1" } });
-    fireEvent.click(screen.getByRole("button", { name: m.teller_record() }));
+    fireEvent.click(recordButton());
+    await screen.findByRole("alert");
+    fireEvent.click(recordButton());
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]?.key).toBe(sent[0]?.key);
+    fireEvent.change(screen.getByLabelText(m.teller_amount()), { target: { value: "20000" } });
+    fireEvent.click(recordButton());
     expect(await screen.findByText("RC-0042")).toBeVisible();
-    expect(sent).toEqual([{ accountId: ACCOUNT, amount: 10_000, cardId: "CARD-1" }]);
+    expect(sent[2]?.key).not.toBe(sent[0]?.key);
   });
 
-  it("says a blocked card in plain words and keeps the form", async () => {
+  it("says a blocked card in plain words when the deposit itself is refused", async () => {
     server.use(
       students,
-      http.post("*/savings/deposits/teller", () =>
-        problem(409, "card-blocked", "Kartu diblokir. Saldo tetap aman."),
-      ),
+      recordDeposits([], () => problem(409, "card-blocked", "Kartu diblokir. Saldo tetap aman.")),
     );
     renderCard();
     await pickStudent();
     fireEvent.click(screen.getByRole("button", { name: m.teller_record() }));
     expect(await screen.findByRole("alert")).toHaveTextContent(m.teller_card_blocked());
-    expect(screen.getByLabelText(m.teller_card_code())).toBeVisible();
   });
 
-  it("says the list is unavailable on 501 and the access state on 403", async () => {
+  it("says the list is unavailable on 501", async () => {
     server.use(
       http.get("*/savings/deposit-suggestions", () =>
         problem(501, "not-implemented", "Fitur ini belum tersedia"),

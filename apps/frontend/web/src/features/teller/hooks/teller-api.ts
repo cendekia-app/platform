@@ -1,5 +1,9 @@
 import { ApiError } from "@cendekia/api-client";
-import { createTellerDeposit, listDepositSuggestions } from "@cendekia/api-client/finance";
+import {
+  createTellerDeposit,
+  listDepositSuggestions,
+  listSavingsAccounts,
+} from "@cendekia/api-client/finance";
 
 import type { DeskStudent, TellerDepositRepository } from "../model/teller-deposit-repository";
 
@@ -32,11 +36,26 @@ export const tellerApi: TellerDepositRepository = {
       throw error;
     }
   },
-  async deposit({ accountId, amount, cardCode }, unitId) {
-    // The contract names the scanned card `cardId`; the desk passes the code the card shows as it is.
-    const res = await createTellerDeposit(
-      { accountId, amount, ...(cardCode && { cardId: cardCode }) },
+  async scanCard(code, unitId) {
+    const res = await listSavingsAccounts(
+      { cardCode: code, limit: 1 },
       { headers: unitHeaders(unitId) },
+    );
+    if (res.status !== 200) throw new Error(`Unexpected status: ${res.status}`);
+    const account = res.data.items[0];
+    if (!account?.card) return null;
+    return {
+      accountId: account.id,
+      studentName: account.studentName ?? account.studentId,
+      cardId: account.card.id,
+      blocked: account.card.status === "blocked",
+    };
+  },
+  async deposit({ accountId, amount, cardId }, idempotencyKey, unitId) {
+    // The contract's cardId is the card's UUID, taken from the scan, never the printed code.
+    const res = await createTellerDeposit(
+      { accountId, amount, ...(cardId && { cardId }) },
+      { headers: { "Idempotency-Key": idempotencyKey, ...unitHeaders(unitId) } },
     );
     // apiFetch throws ApiError for any non-2xx status, so this is always 201.
     if (res.status !== 201) throw new Error(`Unexpected status: ${res.status}`);

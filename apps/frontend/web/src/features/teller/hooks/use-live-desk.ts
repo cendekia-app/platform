@@ -21,7 +21,15 @@ export function useTellerDeposit() {
   const { tellerDeposits } = useRepositories();
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (input: TellerDepositInput) => tellerDeposits.deposit(input, unit),
+    mutationFn: ({ input, key }: { input: TellerDepositInput; key: string }) =>
+      tellerDeposits.deposit(input, key, unit),
     onSuccess: () => client.invalidateQueries({ queryKey: ["teller", "students", unit] }),
   });
+}
+
+/** Looks up the card a teller scanned; nothing is recorded by it. */
+export function useScanCard() {
+  const [unit] = useActiveUnit();
+  const { tellerDeposits } = useRepositories();
+  return useMutation({ mutationFn: (code: string) => tellerDeposits.scanCard(code, unit) });
 }
