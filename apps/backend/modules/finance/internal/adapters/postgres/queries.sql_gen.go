@@ -39,15 +39,17 @@ func (q *Queries) EnsureAccounts(ctx context.Context, arg EnsureAccountsParams) 
 
 const getAccount = `-- name: GetAccount :one
 
-SELECT id, student_id, balance
-FROM savings_account
-WHERE id = $1
+SELECT a.id, a.student_id, COALESCE(l.balance, a.balance)::bigint AS balance, (a.ledger_account_id IS NOT NULL)::boolean AS linked
+FROM savings_account a
+LEFT JOIN ledger_account l ON (a.unit_id, a.ledger_account_id) = (l.unit_id, l.id)
+WHERE a.id = $1
 `
 
 type GetAccountRow struct {
 	ID        uuid.UUID
 	StudentID uuid.UUID
 	Balance   int64
+	Linked    bool
 }
 
 // Every query runs after db.InTenantBatch has set the scope: row-level security limits reads to the scope's unit, and
@@ -55,7 +57,12 @@ type GetAccountRow struct {
 func (q *Queries) GetAccount(ctx context.Context, id uuid.UUID) (GetAccountRow, error) {
 	row := q.db.QueryRow(ctx, getAccount, id)
 	var i GetAccountRow
-	err := row.Scan(&i.ID, &i.StudentID, &i.Balance)
+	err := row.Scan(
+		&i.ID,
+		&i.StudentID,
+		&i.Balance,
+		&i.Linked,
+	)
 	return i, err
 }
 
@@ -68,7 +75,7 @@ WITH lines AS (
 valid AS (
     SELECT count(*) = cardinality($2::uuid[]) AS ok
     FROM savings_account
-    WHERE id = ANY ($2::uuid[])
+    WHERE id = ANY ($2::uuid[]) AND ledger_account_id IS NULL
 ),
 prev AS (
     SELECT i.batch_id FROM idempotency i WHERE i.key = $4
@@ -100,13 +107,6 @@ claim AS (
     ON CONFLICT (unit_id, key) DO NOTHING
     RETURNING batch_id
 ),
-balances AS (
-    UPDATE savings_account a
-    SET balance = a.balance + l.amount
-    FROM lines l
-    WHERE a.id = l.account_id AND EXISTS (SELECT 1 FROM claim)
-    RETURNING a.id
-),
 entries AS (
     INSERT INTO savings_entry (id, account_id, batch_id, kind, amount, note)
     SELECT l.entry_id, l.account_id, $6, 'deposit', l.amount, $5
@@ -125,7 +125,6 @@ SELECT
     COALESCE((SELECT batch_id FROM claim), (SELECT batch_id FROM prev))::uuid AS batch_id,
     (SELECT count(*) FROM prev) > 0 AS replayed,
     (SELECT body_matches FROM prev_match)::bool AS body_matches,
-    (SELECT count(*) FROM balances) AS updated,
     (SELECT count(*) FROM entries) AS written,
     (SELECT count(*) FROM event) AS events
 `
@@ -148,7 +147,6 @@ type RecordDepositRow struct {
 	BatchID     uuid.UUID
 	Replayed    bool
 	BodyMatches bool
-	Updated     int64
 	Written     int64
 	Events      int64
 }
@@ -156,6 +154,7 @@ type RecordDepositRow struct {
 // RecordDeposit records a whole collective deposit in one statement: every CTE sees the same snapshot, and nothing is
 // written unless every account is visible to this unit (ok) and the idempotency key is new. A replayed key returns the
 // earlier batch and writes nothing.
+// The entry trigger credits the unlinked account or aborts the statement.
 func (q *Queries) RecordDeposit(ctx context.Context, arg RecordDepositParams) (RecordDepositRow, error) {
 	row := q.db.QueryRow(ctx, recordDeposit,
 		arg.EntryIds,
@@ -175,7 +174,6 @@ func (q *Queries) RecordDeposit(ctx context.Context, arg RecordDepositParams) (R
 		&i.BatchID,
 		&i.Replayed,
 		&i.BodyMatches,
-		&i.Updated,
 		&i.Written,
 		&i.Events,
 	)

@@ -17,7 +17,14 @@ var ErrAccountNotFound = errors.New("rekening tabungan tidak ditemukan")
 
 // Account is a student's savings account.
 type Account struct {
-	ID        value.ID
-	StudentID value.ID
-	Balance   value.Rupiah
+	ID              value.ID
+	StudentID       value.ID
+	Balance         value.Rupiah
+	LedgerAccountID value.ID
+	Linked          bool
+	Status          string
+	Version         int32
+	OpenedOn        value.Date
+	ClosedOn        *value.Date
+	FrozenReason    *string
 }
