@@ -26,6 +26,8 @@ const RECONCILIATION: ReconciliationSnapshot = {
   suspense: 0,
   safeCounted: 3_860_000,
   bank: 162_790_000,
+  staffCash: 0,
+  staffReceivables: 0,
   dormantAccounts: [],
 };
 
@@ -42,6 +44,7 @@ const WEEKLY: WeeklyReportSnapshot = {
       corrections: 0,
       mismatches: 0,
       lateHandovers: 0,
+      pinFailures: 0,
     },
     {
       id: "s-2",
@@ -52,6 +55,7 @@ const WEEKLY: WeeklyReportSnapshot = {
       corrections: 1,
       mismatches: 1,
       lateHandovers: 0,
+      pinFailures: 0,
     },
     {
       id: "s-3",
@@ -62,6 +66,7 @@ const WEEKLY: WeeklyReportSnapshot = {
       corrections: 1,
       mismatches: 0,
       lateHandovers: 0,
+      pinFailures: 0,
     },
   ],
 };
@@ -138,7 +143,28 @@ describe("reports model", () => {
       },
     };
     expect(buildDailyPreviewExportTable(snapshot).header).toEqual(["Pos", "Keterangan", "Nominal"]);
-    expect(buildReconciliationExportTable(RECONCILIATION).rows).toHaveLength(8);
+    expect(buildReconciliationExportTable(RECONCILIATION).rows).toHaveLength(10);
     expect(buildWeeklyReportExportTable(WEEKLY).rows[0]?.[0]).toBe("Budi Santoso");
   });
+});
+
+it("balances staff assets with the safe and bank (AC-009)", () => {
+  const snapshot = {
+    ...RECONCILIATION,
+    savings: 5000000,
+    payables: 300000,
+    suspense: 5000,
+    safeCounted: 1200000,
+    bank: 3900000,
+    staffCash: 195000,
+    staffReceivables: 10000,
+  };
+  expect(computeReconciliationTotals(snapshot).difference).toBe(0);
+  expect(buildReconciliationExportTable(snapshot).rows).toHaveLength(10);
+});
+
+it("counts PIN failures even without other staff signals", () => {
+  const row = { ...WEEKLY.rows[0]!, pinFailures: 2 };
+  expect(countStaffSignals(row)).toBe(2);
+  expect(buildWeeklyReportExportTable({ ...WEEKLY, rows: [row] }).rows[0]?.at(-1)).toBe(2);
 });

@@ -94,6 +94,10 @@ function WeeklyReportView({
               <dt className="font-medium text-foreground">{m.weekly_report_col_late()}</dt>
               <dd>{m.weekly_report_desc_late()}</dd>
             </div>
+            <div>
+              <dt className="font-medium text-foreground">{m.weekly_report_col_pin()}</dt>
+              <dd>{m.weekly_report_desc_pin()}</dd>
+            </div>
           </dl>
         </Card>
       </Block>
@@ -112,6 +116,7 @@ function WeeklyStaffTable({ rows }: { rows: readonly WeeklyStaffRow[] }) {
           { label: m.weekly_report_col_corrections(), align: "right" },
           { label: m.weekly_report_col_mismatches(), align: "right" },
           { label: m.weekly_report_col_late(), align: "right" },
+          { label: m.weekly_report_col_pin(), align: "right" },
         ]}
       >
         {rows.map((r) => {
@@ -145,6 +150,7 @@ function WeeklyStaffTable({ rows }: { rows: readonly WeeklyStaffRow[] }) {
               <Cell align="right">{r.corrections}</Cell>
               <Cell align="right">{r.mismatches}</Cell>
               <Cell align="right">{r.lateHandovers}</Cell>
+              <Cell align="right">{r.pinFailures}</Cell>
             </tr>
           );
         })}

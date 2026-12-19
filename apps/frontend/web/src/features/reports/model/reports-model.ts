@@ -1,4 +1,5 @@
 import { formatRupiah } from "@cendekia/i18n";
+import { m } from "@cendekia/i18n/messages";
 
 import type { ExportTable } from "~/lib/spreadsheet";
 
@@ -39,18 +40,19 @@ export interface ReconciliationTotals {
   readonly balanced: boolean;
 }
 
-/** Reconciliation invariant (spec 0014 FR-007): held (safe + bank) minus owed (savings + payables + suspense). */
+/** Reconciliation invariant (spec 0014 FR-007): held (safe + bank + staff assets) minus owed (savings + payables + suspense). */
 export function computeReconciliationTotals(
   snapshot: ReconciliationSnapshot,
 ): ReconciliationTotals {
   const owed = snapshot.savings + snapshot.payables + snapshot.suspense;
-  const held = snapshot.safeCounted + snapshot.bank;
+  const held =
+    snapshot.safeCounted + snapshot.bank + snapshot.staffCash + snapshot.staffReceivables;
   const difference = held - owed;
   return { owed, held, difference, balanced: difference === 0 };
 }
 
 export function countStaffSignals(row: WeeklyStaffRow): number {
-  return row.reversals + row.corrections + row.mismatches + row.lateHandovers;
+  return row.reversals + row.corrections + row.mismatches + row.lateHandovers + row.pinFailures;
 }
 
 /** Spec 0014 UX-004: staff with any signal come first, most signals on top. */
@@ -61,15 +63,15 @@ export function sortWeeklyRows(rows: readonly WeeklyStaffRow[]): WeeklyStaffRow[
 export function buildDailyPreviewExportTable(snapshot: ReportsSnapshot): ExportTable {
   const expected = computeDailyExpected(snapshot.openingBalance, snapshot.dailyLines);
   return {
-    header: ["Pos", "Keterangan", "Nominal"],
+    header: [m.reports_item(), m.reports_detail(), m.reports_amount()],
     rows: [
-      ["Saldo awal brankas", snapshot.openingHint, formatRupiah(snapshot.openingBalance)],
+      [m.reports_daily_opening(), snapshot.openingHint, formatRupiah(snapshot.openingBalance)],
       ...snapshot.dailyLines.map((line) => [
         line.label,
         line.hint,
         formatSignedRupiah(line.amount),
       ]),
-      ["Seharusnya di brankas", snapshot.todayLabel, formatRupiah(expected)],
+      [m.reports_daily_expected(), snapshot.todayLabel, formatRupiah(expected)],
     ],
   };
 }
@@ -77,18 +79,28 @@ export function buildDailyPreviewExportTable(snapshot: ReportsSnapshot): ExportT
 export function buildReconciliationExportTable(snapshot: ReconciliationSnapshot): ExportTable {
   const totals = computeReconciliationTotals(snapshot);
   return {
-    header: ["Kelompok", "Pos", "Nominal"],
+    header: [m.reports_group(), m.reports_item(), m.reports_amount()],
     rows: [
-      ["Kewajiban", "Tabungan murid", formatRupiah(snapshot.savings)],
-      ["Kewajiban", "Terkumpul untuk keperluan", formatRupiah(snapshot.payables)],
-      ["Kewajiban", "Belum jelas (suspense)", formatRupiah(snapshot.suspense)],
-      ["Kewajiban", "Jumlah kewajiban", formatRupiah(totals.owed)],
-      ["Dipegang", "Brankas, hasil hitung", formatRupiah(snapshot.safeCounted)],
-      ["Dipegang", "Rekening bank", formatRupiah(snapshot.bank)],
-      ["Dipegang", "Jumlah dipegang", formatRupiah(totals.held)],
+      [m.reconciliation_owed(), m.reconciliation_owed_savings(), formatRupiah(snapshot.savings)],
+      [m.reconciliation_owed(), m.reconciliation_owed_payables(), formatRupiah(snapshot.payables)],
+      [m.reconciliation_owed(), m.reconciliation_owed_suspense(), formatRupiah(snapshot.suspense)],
+      [m.reconciliation_owed(), m.reconciliation_owed_total(), formatRupiah(totals.owed)],
+      [m.reconciliation_held(), m.reconciliation_held_safe(), formatRupiah(snapshot.safeCounted)],
+      [m.reconciliation_held(), m.reconciliation_held_bank(), formatRupiah(snapshot.bank)],
       [
-        "Selisih",
-        totals.balanced ? "Seimbang" : "Ada selisih",
+        m.reconciliation_held(),
+        m.reconciliation_held_staff_cash(),
+        formatRupiah(snapshot.staffCash),
+      ],
+      [
+        m.reconciliation_held(),
+        m.reconciliation_held_staff_receivables(),
+        formatRupiah(snapshot.staffReceivables),
+      ],
+      [m.reconciliation_held(), m.reconciliation_held_total(), formatRupiah(totals.held)],
+      [
+        m.reconciliation_difference(),
+        totals.balanced ? m.reconciliation_balanced() : m.reconciliation_unbalanced(),
         formatSignedRupiah(totals.difference),
       ],
     ],
@@ -98,13 +110,14 @@ export function buildReconciliationExportTable(snapshot: ReconciliationSnapshot)
 export function buildWeeklyReportExportTable(snapshot: WeeklyReportSnapshot): ExportTable {
   return {
     header: [
-      "Petugas",
-      "Peran",
-      "Pembatalan",
-      "Nominal pembatalan",
-      "Koreksi setoran",
-      "Selisih amplop",
-      "Serah terlambat",
+      m.weekly_report_col_staff(),
+      m.weekly_report_role(),
+      m.weekly_report_col_reversals(),
+      m.weekly_report_reversal_amount(),
+      m.weekly_report_col_corrections(),
+      m.weekly_report_col_mismatches(),
+      m.weekly_report_col_late(),
+      m.weekly_report_col_pin(),
     ],
     rows: sortWeeklyRows(snapshot.rows).map((r) => [
       r.staffName,
@@ -114,6 +127,7 @@ export function buildWeeklyReportExportTable(snapshot: WeeklyReportSnapshot): Ex
       r.corrections,
       r.mismatches,
       r.lateHandovers,
+      r.pinFailures,
     ]),
   };
 }

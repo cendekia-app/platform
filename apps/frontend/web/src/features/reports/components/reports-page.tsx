@@ -114,7 +114,7 @@ function ReportsView({
           ...(unitLabel ? [unitLabel] : []),
           m.reports_updated({ time: snapshot.updatedTime }),
         ]}
-        actions={periodSwitch}
+        actions={showSummary ? periodSwitch : undefined}
       />
 
       {showSummary && (
@@ -208,7 +208,7 @@ function ReportCatalogCard({
           {m.reports_updated({ time: item.updatedAt })}
         </p>
       </div>
-      {canExport && (
+      {canExport && item.id === "daily" && (
         <CardFooter actions className="mt-auto">
           <ExportMenu
             subject={item.title.toLowerCase()}

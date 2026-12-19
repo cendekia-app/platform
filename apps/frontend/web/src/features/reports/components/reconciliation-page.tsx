@@ -113,6 +113,8 @@ function ReconciliationView({
           rows={[
             [m.reconciliation_held_safe(), snapshot.safeCounted],
             [m.reconciliation_held_bank(), snapshot.bank],
+            [m.reconciliation_held_staff_cash(), snapshot.staffCash],
+            [m.reconciliation_held_staff_receivables(), snapshot.staffReceivables],
           ]}
           total={[m.reconciliation_held_total(), totals.held]}
         />

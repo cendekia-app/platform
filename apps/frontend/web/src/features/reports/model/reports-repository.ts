@@ -60,6 +60,8 @@ export interface ReconciliationSnapshot {
   readonly suspense: number;
   readonly safeCounted: number;
   readonly bank: number;
+  readonly staffCash: number;
+  readonly staffReceivables: number;
   readonly dormantAccounts: readonly DormantAccountRow[];
 }
 
@@ -72,6 +74,7 @@ export interface WeeklyStaffRow {
   readonly corrections: number;
   readonly mismatches: number;
   readonly lateHandovers: number;
+  readonly pinFailures: number;
 }
 
 export interface WeeklyReportSnapshot {

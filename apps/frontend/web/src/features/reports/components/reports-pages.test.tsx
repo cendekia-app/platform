@@ -68,3 +68,11 @@ it("renders WeeklyReportPage sorted by staff signals in demo mode", async () => 
   expect(screen.getAllByText("4 catatan").length).toBeGreaterThan(0);
   expect(screen.queryByRole("button", { name: /Unduh/ })).toBeNull();
 });
+
+it("offers only the daily download and hides the period picker without a summary", async () => {
+  vi.stubEnv("VITE_API_MOCK", "true");
+  renderWithQuery(<ReportsPage canExport />);
+  await screen.findByText("Laporan kas harian");
+  expect(screen.getAllByRole("button", { name: /Unduh/ })).toHaveLength(1);
+  expect(screen.queryByRole("tab", { name: "Minggu ini" })).toBeNull();
+});
