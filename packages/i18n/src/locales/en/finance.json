@@ -266,7 +266,7 @@
   "purpose_payment_recorded_title": "Payment recorded",
   "purpose_payment_recorded_desc": "Awaiting principal approval.",
   "purpose_payment_empty": "No purpose payments this month.",
-  "savings_accounts_live": "Live account lists, history, passbook printing, and freeze/reopen actions are not active on the server yet. You can check a single account balance by ID below.",
+  "savings_accounts_live": "Movement history, passbook printing, and freeze/reopen actions are not active on the server yet. You can still check a single account balance by ID below.",
   "savings_accounts_lookup_title": "Look up one account",
   "savings_accounts_lookup_label": "Savings account ID",
   "savings_accounts_lookup_placeholder": "Enter account ID",

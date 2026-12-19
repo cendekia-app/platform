@@ -49,6 +49,11 @@ export interface SavingsAccountsRepository {
   updatedAt: string;
   role?: "principal" | "treasurer";
   list(): AccountRecord[] | null;
+  /**
+   * Live mode: the unit's accounts, limited to one class group by id when given. Null when the server has no account
+   * list (501). Rejects with the API's refusal (403 included) for the page to show.
+   */
+  listLive?(unitId: string | null, classGroupId: string | null): Promise<LookupAccount[] | null>;
   getAccount(accountId: string, unitId?: string): Promise<LookupAccount | null>;
   getHistory(account: AccountRecord): AccountMovement[];
   setStatus(nis: string, nextStatus: "active" | "frozen", reason: string): AccountRecord[];
