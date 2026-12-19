@@ -84,3 +84,42 @@ const ShortageRecorded = domain.ShortageRecorded
 
 // DayClosed signals day closed.
 const DayClosed = domain.DayClosed
+
+// PurposeProposedV1 is the public purpose proposed payload.
+type PurposeProposedV1 = domain.PurposeProposedV1
+
+// WithdrawalRequestedV1 is the public withdrawal requested payload.
+type WithdrawalRequestedV1 = domain.WithdrawalRequestedV1
+
+// DeductionRequestedV1 is the public deduction requested payload.
+type DeductionRequestedV1 = domain.DeductionRequestedV1
+
+// DebitDecidedV1 is the public debit decided payload.
+type DebitDecidedV1 = domain.DebitDecidedV1
+
+// PurposePaymentPaidV1 is the public purpose payment paid payload.
+type PurposePaymentPaidV1 = domain.PurposePaymentPaidV1
+
+// PurposeProposed signals purpose proposed.
+const PurposeProposed = domain.PurposeProposed
+
+// DeductionRequested signals deduction requested.
+const DeductionRequested = domain.DeductionRequested
+
+// DeductionApproved signals deduction approved.
+const DeductionApproved = domain.DeductionApproved
+
+// DeductionDeclined signals deduction declined.
+const DeductionDeclined = domain.DeductionDeclined
+
+// DeductionExpired signals deduction expired.
+const DeductionExpired = domain.DeductionExpired
+
+// WithdrawalRequested signals withdrawal requested.
+const WithdrawalRequested = domain.WithdrawalRequested
+
+// WithdrawalPaid signals withdrawal paid.
+const WithdrawalPaid = domain.WithdrawalPaid
+
+// PurposePaymentPaid signals purpose payment paid.
+const PurposePaymentPaid = domain.PurposePaymentPaid
