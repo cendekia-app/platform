@@ -13,6 +13,7 @@ var ErrNoSavingsAccount = errors.New("murid belum memiliki rekening tabungan")
 // Service is what other modules may ask of finance. It uses plain types only,
 // so an HTTP client can implement it if finance ever runs as its own service.
 type Service interface {
+	BusinessDay(ctx context.Context) (BusinessDay, error)
 	RegionalClearance(ctx context.Context, unit value.ID, on value.Date) (value.ID, error)
 	SavingsCleared(ctx context.Context, unit value.ID) (bool, error)
 	SavingsBalance(ctx context.Context, account value.ID) (Balance, error)
@@ -65,3 +66,11 @@ type DepositReceipt struct {
 
 // ErrSavingsNotCleared means no eligible regional check covers the date.
 var ErrSavingsNotCleared = errors.New("tabungan belum diizinkan di wilayah ini")
+
+// BusinessDay is the posting calendar for the scoped unit.
+type BusinessDay struct {
+	Today              value.Date
+	PostingDate        value.Date
+	TodayLocked        bool
+	OldestUnlockedDate *value.Date
+}

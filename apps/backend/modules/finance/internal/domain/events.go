@@ -111,3 +111,89 @@ type DepositEventLine struct {
 	Amount    value.Rupiah `json:"amount"`
 	ReceiptID value.ID     `json:"receipt_id"`
 }
+
+const (
+	// HandoverSubmitted signals handover submitted.
+	HandoverSubmitted = "finance.handover_submitted"
+	// HandoverClosed signals handover closed.
+	HandoverClosed = "finance.handover_closed"
+	// HandoverDisputed signals handover disputed.
+	HandoverDisputed = "finance.handover_disputed"
+	// DepositCorrected signals deposit corrected.
+	DepositCorrected = "finance.deposit_corrected"
+	// ShortageRecorded signals shortage recorded.
+	ShortageRecorded = "finance.shortage_recorded"
+	// DayClosed signals day closed.
+	DayClosed = "finance.day_closed"
+)
+
+// HandoverSubmittedV1 describes handover submitted.
+type HandoverSubmittedV1 struct {
+	SchemaVersion    int32      `json:"schema_version"`
+	UnitID           value.ID   `json:"unit_id"`
+	HandoverID       value.ID   `json:"handover_id"`
+	CustodyAccountID value.ID   `json:"custody_account_id"`
+	HolderStaffID    value.ID   `json:"holder_staff_id"`
+	BusinessDate     value.Date `json:"business_date"`
+}
+
+// HandoverClosedV1 describes handover closed.
+type HandoverClosedV1 struct {
+	SchemaVersion  int32        `json:"schema_version"`
+	UnitID         value.ID     `json:"unit_id"`
+	HandoverID     value.ID     `json:"handover_id"`
+	HolderStaffID  value.ID     `json:"holder_staff_id"`
+	Status         string       `json:"status"`
+	ExpectedAmount value.Rupiah `json:"expected_amount"`
+	CountedAmount  value.Rupiah `json:"counted_amount"`
+}
+
+// HandoverDisputedV1 describes handover disputed.
+type HandoverDisputedV1 struct {
+	SchemaVersion  int32        `json:"schema_version"`
+	UnitID         value.ID     `json:"unit_id"`
+	HandoverID     value.ID     `json:"handover_id"`
+	HolderStaffID  value.ID     `json:"holder_staff_id"`
+	CountedBy      value.ID     `json:"counted_by"`
+	ExpectedAmount value.Rupiah `json:"expected_amount"`
+	CountedAmount  value.Rupiah `json:"counted_amount"`
+}
+
+// DepositCorrectedV1 describes deposit corrected.
+type DepositCorrectedV1 struct {
+	SchemaVersion int32        `json:"schema_version"`
+	UnitID        value.ID     `json:"unit_id"`
+	CorrectionID  value.ID     `json:"correction_id"`
+	DepositLineID value.ID     `json:"deposit_line_id"`
+	AccountID     value.ID     `json:"account_id"`
+	StudentID     value.ID     `json:"student_id"`
+	OldAmount     value.Rupiah `json:"old_amount"`
+	NewAmount     value.Rupiah `json:"new_amount"`
+	BalanceAfter  value.Rupiah `json:"balance_after"`
+	CorrectedBy   value.ID     `json:"corrected_by"`
+	BusinessDate  value.Date   `json:"business_date"`
+}
+
+// ShortageRecordedV1 describes shortage recorded.
+type ShortageRecordedV1 struct {
+	SchemaVersion int32        `json:"schema_version"`
+	UnitID        value.ID     `json:"unit_id"`
+	DifferenceID  value.ID     `json:"difference_id"`
+	Source        string       `json:"source"`
+	SourceID      value.ID     `json:"source_id"`
+	HolderStaffID value.ID     `json:"holder_staff_id"`
+	Amount        value.Rupiah `json:"amount"`
+}
+
+// DayClosedV1 describes day closed.
+type DayClosedV1 struct {
+	SchemaVersion    int32        `json:"schema_version"`
+	UnitID           value.ID     `json:"unit_id"`
+	DayCloseID       value.ID     `json:"day_close_id"`
+	BusinessDate     value.Date   `json:"business_date"`
+	ExpectedAmount   value.Rupiah `json:"expected_amount"`
+	CountedAmount    value.Rupiah `json:"counted_amount"`
+	DifferenceAmount value.Rupiah `json:"difference_amount"`
+	ReportNumber     string       `json:"report_number"`
+	LockedBy         value.ID     `json:"locked_by"`
+}
