@@ -91,6 +91,14 @@ jobs:
               esac
               printf 'export CI_CHECK_%s=%q\n' "${key^^}" "$value" >> "$BASH_ENV"
             done < <(printf '%s\n' "$flags")
+            # Caches roll weekly so they pick up fresh upstream state without growing forever.
+            date -u +%G-%V > /tmp/ci-cache-week
+      - restore_cache:
+          name: Restore toolchain, dependency and build caches
+          keys:
+            - v1-deps-{{ arch }}-{{ checksum ".tool-versions" }}-{{ checksum "pnpm-lock.yaml" }}-{{ checksum "go.sum" }}-{{ checksum "/tmp/ci-cache-week" }}
+            - v1-deps-{{ arch }}-{{ checksum ".tool-versions" }}-{{ checksum "pnpm-lock.yaml" }}-{{ checksum "go.sum" }}-
+            - v1-deps-{{ arch }}-{{ checksum ".tool-versions" }}-
       - run:
           name: Install pinned toolchain
           command: |
@@ -243,6 +251,17 @@ jobs:
               go test -race "${flags[@]}" -tags=integration,e2e ./...
             fi
             if [ "$CI_CHECK_VULN" = true ]; then go tool govulncheck ./...; fi
+      - save_cache:
+          name: Save toolchain, dependency and build caches
+          when: always
+          key: v1-deps-{{ arch }}-{{ checksum ".tool-versions" }}-{{ checksum "pnpm-lock.yaml" }}-{{ checksum "go.sum" }}-{{ checksum "/tmp/ci-cache-week" }}
+          paths:
+            - ~/.local/share/mise/installs
+            - ~/.local/share/mise/downloads
+            - ~/.local/share/pnpm/store
+            - ~/.cache/ms-playwright
+            - ~/go/pkg/mod
+            - ~/.cache/go-build
       - run:
           name: Scan the locally built backend image
           no_output_timeout: 15m
