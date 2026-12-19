@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 import { demoDesk } from "../hooks/demo-desk";
 import { counted, totals } from "./teller-repository";
 it("limits history to the teller and excludes charges from cash", () => {
+  expect(demoDesk().mine().due).toBe("13.00");
   expect(demoDesk("desk-b").mine().rows).toEqual([]);
   expect(totals(demoDesk().mine().rows)).toEqual({
     deposit: 355000,

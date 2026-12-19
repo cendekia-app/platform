@@ -130,7 +130,7 @@ export function demoDesk(owner = "desk-a"): TellerRepository {
     students,
     rows: transactions.filter((row) => row.owner === owner),
     opening: 200000,
-    due: "14.00",
+    due: "13.00",
     pending: 2,
     sent: false,
     previous: [
