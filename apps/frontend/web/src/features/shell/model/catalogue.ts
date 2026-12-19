@@ -2087,6 +2087,14 @@ export const sections: readonly Section[] = [
         lenses: ["kelola", "pantau"],
       },
       {
+        key: "support-access",
+        label: m.nav_support_access,
+        icon: LifebuoyIcon,
+        route: "/access/support",
+        permission: "access.support_grant",
+        lenses: ["kelola"],
+      },
+      {
         key: "roles",
         label: m.nav_roles,
         icon: KeyIcon,

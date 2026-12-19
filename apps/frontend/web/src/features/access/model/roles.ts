@@ -98,12 +98,11 @@ const operatorGrants: readonly MemberRole[] = [
 
 /**
  * The roles the caller may give (spec 0005 FR-013): an operator gives operator, bendahara, petugas kas and wali
- * kelas; a principal (and the foundation's superadmin) also gives principal. Anyone else gives none. The server
+ * kelas; a principal also gives principal. Anyone else gives none. The server
  * still decides; this only keeps the picker to what it will accept.
  */
 export function grantableRoles(callerRoles: readonly string[]): MemberRole[] {
-  const wide = callerRoles.includes("principal") || callerRoles.includes("superadmin");
-  if (wide) return sortRoles(membershipRoles);
+  if (callerRoles.includes("principal")) return sortRoles(membershipRoles);
   if (callerRoles.includes("operator")) return sortRoles(operatorGrants);
   return [];
 }
