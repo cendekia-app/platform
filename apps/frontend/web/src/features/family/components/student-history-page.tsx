@@ -12,12 +12,13 @@ import { Block, Page, PageHeader } from "~/components/page/page";
 import { CHILD_LEDGER } from "../hooks/demo-family";
 import type { PassbookKind } from "../model/family-repository";
 import { FamilyLiveGate } from "./family-live-gate";
+import { categoryLabel } from "./transaction-labels";
 
 const CLOCK_ICON = <ClockIcon />;
 const HISTORY_KIND_OPTIONS: { value: PassbookKind; label: string }[] = [
-  { value: "all", label: "Semua" },
-  { value: "in", label: "Menabung" },
-  { value: "out", label: "Dipakai" },
+  { value: "all", label: m.portal_all() },
+  { value: "in", label: m.portal_saved() },
+  { value: "out", label: m.portal_used() },
 ];
 
 export function StudentHistoryPage() {
@@ -45,13 +46,13 @@ export function StudentHistoryView() {
       <PageHeader title={m.family_passbook_subtitle()} />
       <Block>
         <Card>
-          <CardHeader icon={CLOCK_ICON} title="Uangku" actions={kindSwitch} />
+          <CardHeader icon={CLOCK_ICON} title={m.portal_my_money()} actions={kindSwitch} />
           <ul className="divide-y">
             {rows.map((tx) => (
               <li key={`${tx.day}-${tx.at}`} className="flex items-center gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm text-foreground">{tx.title}</div>
-                  <Tags items={[tx.day, tx.at, tx.category]} />
+                  <Tags items={[tx.day, tx.at, categoryLabel(tx.category)]} />
                 </div>
                 <span
                   className={cn(

@@ -1,3 +1,4 @@
+import { formatDate, formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { BarCompare } from "@cendekia/ui/charts/bar-compare";
 import { Button } from "@cendekia/ui/components/button";
@@ -15,7 +16,7 @@ import {
   SheetTitle,
 } from "@cendekia/ui/components/sheet";
 import { Textarea } from "@cendekia/ui/components/textarea";
-import { WeekGrid } from "@cendekia/ui/components/week-grid";
+import { type Slot, WeekGrid } from "@cendekia/ui/components/week-grid";
 import {
   CalendarIcon,
   DocumentTextIcon,
@@ -30,6 +31,7 @@ import { StatusWord } from "~/components/display/status-word";
 import { Notice } from "~/components/feedback/notice";
 import { Block, Page, PageHeader } from "~/components/page/page";
 
+import { CHILD_GRADES, CHILD_SCHEDULE, demoFamilyData, useFamilyState } from "../hooks/demo-family";
 import { FamilyLiveGate } from "./family-live-gate";
 import { MonthGrid } from "./month-grid";
 
@@ -38,15 +40,17 @@ const FINGERPRINT_ICON = <FingerPrintIcon />;
 const CALENDAR_ICON = <CalendarIcon />;
 const MEGAPHONE_ICON = <MegaphoneIcon />;
 
-export const FAMILY_GRADES = [
-  { label: "PAI", value: 88 },
-  { label: "B. Indo", value: 84 },
-  { label: "MTK", value: 76 },
-  { label: "IPAS", value: 81 },
-  { label: "PPKn", value: 79 },
-  { label: "PJOK", value: 90 },
-];
-
+export const FAMILY_GRADES = CHILD_GRADES.map(({ subject, score }) => ({
+  label: subject,
+  value: score,
+}));
+const { child } = demoFamilyData();
+export function reportTable() {
+  return {
+    header: [m.portal_subject(), m.portal_score()],
+    rows: FAMILY_GRADES.map(({ label, value }) => [label, value]),
+  };
+}
 export function FamilyReportCardPage({ onNavigate }: { onNavigate?: (route: string) => void }) {
   if (import.meta.env.VITE_API_MOCK !== "true") {
     return <FamilyLiveGate title={m.nav_report_cards()} />;
@@ -57,35 +61,37 @@ export function FamilyReportCardPage({ onNavigate }: { onNavigate?: (route: stri
 function FamilyReportCardView({ onNavigate }: { onNavigate: (route: string) => void }) {
   return (
     <Page>
-      <PageHeader title={m.nav_report_cards()} meta={["Tengah semester ganjil"]} />
+      <PageHeader title={m.nav_report_cards()} meta={[m.portal_first_semester_midterm()]} />
       <Block className="grid gap-3 @5xl:grid-cols-12">
         <Card className="@5xl:col-span-7">
           <CardHeader
             icon={DOC_ICON}
-            title="Nilai Raka per mapel"
-            description="Rapor tengah semester, terbit 21 Nov"
+            title={m.portal_student_grades({ name: child.name })}
+            description={m.portal_midterm_report_issued_nov_21()}
           />
           <CardBody>
             <BarCompare
               data={FAMILY_GRADES}
               current="value"
-              names={{ value: "Nilai" }}
-              format={(value) => String(value)}
-              labelFormat={(value) => value.toLocaleString("id-ID")}
+              names={{ value: m.portal_score() }}
+              format={formatNumber}
+              labelFormat={formatNumber}
               height={240}
             />
           </CardBody>
         </Card>
         <Card className="@5xl:col-span-5">
-          <CardHeader title="Catatan wali kelas" description="Siti Aminah" />
+          <CardHeader title={m.portal_homeroom_note()} description={child.homeroom} />
           <CardBody>
-            <p className="text-sm">
-              Raka rajin bertanya dan senang membantu teman. Perlu berlatih soal pecahan di rumah,
-              10 menit sehari sudah cukup.
-            </p>
+            <p className="text-sm">{m.portal_teacher_note({ name: child.name })}</p>
           </CardBody>
           <CardFooter actions>
-            <ExportMenu subject="rapor" label={m.family_download()} kind="document" />
+            <ExportMenu
+              subject={m.portal_report_card()}
+              label={m.family_download()}
+              kind="document"
+              table={reportTable}
+            />
             <Button variant="ghost" onClick={() => onNavigate("/messages/inbox")}>
               {m.family_ask_homeroom()}
             </Button>
@@ -116,39 +122,39 @@ export function FamilyAttendancePage() {
 }
 
 export function FamilyAttendanceView() {
-  const [leave, setLeave] = useState<string | null>(null);
+  const { leave, repo } = useFamilyState();
   const [asking, setAsking] = useState(false);
 
   return (
     <Page>
-      <PageHeader title={m.nav_attendance_record()} meta={["November 2026"]} />
+      <PageHeader title={m.nav_attendance_record()} meta={[m.portal_november_2026()]} />
       <Block className="grid gap-3 @4xl:grid-cols-2">
         <Card>
-          <CardHeader icon={FINGERPRINT_ICON} title="November" />
+          <CardHeader icon={FINGERPRINT_ICON} title={m.portal_november()} />
           <CardBody>
             <MonthGrid
               year={2026}
               month={10}
               today={9}
-              label="Kehadiran Raka November"
+              label={m.portal_attendance_label({ name: child.name })}
               tone={ATTENDANCE_TONES}
             />
           </CardBody>
         </Card>
         <Card>
-          <CardHeader title="Izin tidak masuk" description="Ajukan sebelum 07.00" />
+          <CardHeader
+            title={m.portal_absence_request()}
+            description={m.portal_submit_before_07_00()}
+          />
           <CardBody>
             <div className="flex flex-col gap-2 text-sm">
               {leave ? (
                 <span className="flex items-center gap-2">
-                  <StatusWord>Menunggu</StatusWord>
+                  <StatusWord>{m.portal_waiting()}</StatusWord>
                   {leave}
                 </span>
               ) : (
-                <span>
-                  Pilih sakit atau izin, lampirkan foto surat bila ada. Wali kelas langsung
-                  menerima.
-                </span>
+                <span>{m.portal_leave_hint()}</span>
               )}
             </div>
           </CardBody>
@@ -162,7 +168,7 @@ export function FamilyAttendanceView() {
           <LeaveRequestSheet
             open={asking}
             onOpenChange={setAsking}
-            onSaved={(summary) => setLeave(summary)}
+            onSaved={(summary) => repo.save({ leave: summary })}
           />
         </Card>
       </Block>
@@ -179,15 +185,15 @@ function LeaveRequestSheet({
   onOpenChange: (open: boolean) => void;
   onSaved: (summary: string) => void;
 }) {
-  const [kind, setKind] = useState("Sakit");
+  const [kind, setKind] = useState<string>(m.portal_sick_leave());
   const [date, setDate] = useState("2026-11-10");
   const [note, setNote] = useState("");
   const [files, setFiles] = useState<File[]>([]);
 
   const submit = () => {
     if (!date) return;
-    onSaved(`${kind}, ${date}`);
-    toast.success("Pengajuan izin terkirim ke wali kelas");
+    onSaved(`${kind}, ${formatDate(new Date(date))}`);
+    toast.success(m.portal_leave_sent());
     onOpenChange(false);
   };
 
@@ -199,26 +205,31 @@ function LeaveRequestSheet({
         </SheetHeader>
         <SheetBody>
           <div className="flex flex-col gap-4">
-            <Field label="Alasan">
+            <Field label={m.portal_reason()}>
               <Select
-                aria-label="Alasan"
+                aria-label={m.portal_reason()}
                 value={kind}
                 onValueChange={setKind}
                 options={[
-                  { value: "Sakit", label: "Sakit" },
-                  { value: "Izin keluarga", label: "Izin keluarga" },
-                  { value: "Lainnya", label: "Lainnya" },
+                  { value: m.portal_sick_leave(), label: m.portal_sick_leave() },
+                  { value: m.portal_family_leave(), label: m.portal_family_leave() },
+                  { value: m.portal_other(), label: m.portal_other() },
                 ]}
               />
             </Field>
-            <Field label="Tanggal">
-              <DatePicker label="Tanggal" value={date} onChange={setDate} today="2026-11-09" />
+            <Field label={m.portal_date()}>
+              <DatePicker
+                label={m.portal_date()}
+                value={date}
+                onChange={setDate}
+                today="2026-11-09"
+              />
             </Field>
-            <Field label="Keterangan" hint="Opsional">
+            <Field label={m.portal_details()} hint={m.portal_optional()}>
               <Textarea rows={3} value={note} onChange={(event) => setNote(event.target.value)} />
             </Field>
-            <Field label="Foto surat" hint="Opsional">
-              <FileDrop files={files} onFiles={setFiles} hint="Foto atau PDF, maks. 5 MB" />
+            <Field label={m.portal_photo_of_the_note()} hint={m.portal_optional()}>
+              <FileDrop files={files} onFiles={setFiles} hint={m.portal_photo_or_pdf_up_to()} />
             </Field>
           </div>
         </SheetBody>
@@ -235,42 +246,13 @@ function LeaveRequestSheet({
   );
 }
 
-const slot = (
-  title: string,
-  tone: "blue" | "teal" | "amber" | "violet" | "pink" | "green" | "orange" | "muted",
-) => ({ title, tone });
-
-const WEEK_SLOTS = [
-  [
-    slot("PAI", "green"),
-    slot("MTK", "blue"),
-    slot("B. Indo", "amber"),
-    slot("IPAS", "teal"),
-    slot("PPKn", "violet"),
-  ],
-  [
-    slot("MTK", "blue"),
-    slot("B. Indo", "amber"),
-    slot("PJOK", "orange"),
-    slot("MTK", "blue"),
-    slot("PAI", "green"),
-  ],
-  [
-    slot("Istirahat", "muted"),
-    slot("Istirahat", "muted"),
-    slot("Istirahat", "muted"),
-    slot("Istirahat", "muted"),
-    slot("Istirahat", "muted"),
-  ],
-  [
-    slot("IPAS", "teal"),
-    slot("B. Sunda", "pink"),
-    slot("B. Indo", "amber"),
-    slot("SBdP", "pink"),
-    slot("Pramuka", "orange"),
-  ],
+const WEEK_REST = [
+  ["MTK", "B. Indo", "IPAS", "PPKn"],
+  ["B. Indo", "PJOK", "MTK", "PAI"],
+  ["B. Sunda", "B. Indo", "SBdP", "Pramuka"],
+  ["PJOK", "IPAS", "PAI", "B. Indo"],
+  ["IPAS", "MTK", "PPKn", "SBdP"],
 ];
-
 export function FamilySchedulePage() {
   if (import.meta.env.VITE_API_MOCK !== "true") {
     return <FamilyLiveGate title={m.nav_schedule()} />;
@@ -284,25 +266,35 @@ export function FamilyScheduleView() {
       <PageHeader title={m.nav_schedule()} />
       <Block>
         <Card>
-          <CardHeader icon={CALENDAR_ICON} title="Kelas 5B" description={m.family_semester()} />
+          <CardHeader
+            icon={CALENDAR_ICON}
+            title={m.portal_class_label({ code: child.classCode })}
+            description={m.family_semester()}
+          />
           <div className="px-3 pb-3">
             <WeekGrid
-              days={["Sen", "Sel", "Rab", "Kam", "Jum"]}
-              today={0}
-              now={[1, 0]}
-              periods={[
-                { time: "07.00" },
-                { time: "08.10" },
-                { time: "09.20", break: true },
-                { time: "09.40" },
+              days={[
+                m.portal_mon(),
+                m.portal_tue(),
+                m.portal_wed(),
+                m.portal_thu(),
+                m.portal_fri(),
               ]}
-              slots={WEEK_SLOTS}
+              today={0}
+              now={[CHILD_SCHEDULE.findIndex((item) => item.state === "now"), 0]}
+              periods={CHILD_SCHEDULE.map(({ time }) => ({ time }))}
+              slots={CHILD_SCHEDULE.map(({ title, meta }, index) => {
+                const row: Slot[] = [{ title, sub: meta, tone: "blue" }];
+                for (const subject of WEEK_REST[index] ?? [])
+                  row.push({ title: subject, tone: "teal" });
+                return row;
+              })}
             />
           </div>
         </Card>
       </Block>
       <Block>
-        <Notice title="Besok bawa baju olahraga." />
+        <Notice title={m.portal_bring_your_pe_kit_tomorrow()} />
       </Block>
     </Page>
   );
@@ -310,14 +302,14 @@ export function FamilyScheduleView() {
 
 const OTHER_ANNOUNCEMENTS = [
   {
-    title: "Libur Maulid Nabi",
-    when: "Kemarin",
-    body: "Kamis, 12 Nov sekolah libur. Kegiatan belajar kembali Jumat.",
+    title: m.portal_mawlid_holiday(),
+    when: m.portal_yesterday(),
+    body: m.portal_school_is_closed_thursday_nov(),
   },
   {
-    title: "Jadwal STS ganjil",
-    when: "6 Nov",
-    body: "STS kelas 4–6 berlangsung 16–20 Nov. Kisi-kisi ada di menu Ujian anak.",
+    title: m.portal_first_semester_midterm_schedule(),
+    when: m.portal_nov_6(),
+    body: m.portal_grades_4_6_have_midterms(),
   },
 ] as const;
 
@@ -329,7 +321,8 @@ export function FamilyAnnouncementsPage() {
 }
 
 export function FamilyAnnouncementsView() {
-  const [rsvp, setRsvp] = useState<string | null>(null);
+  const { rsvp, repo } = useFamilyState();
+  const setRsvp = (reply: string) => repo.save({ rsvp: reply });
 
   return (
     <Page>
@@ -338,24 +331,21 @@ export function FamilyAnnouncementsView() {
         <Card>
           <CardHeader
             icon={MEGAPHONE_ICON}
-            title="Pengambilan rapor tengah semester"
-            description="Dari sekolah · Senin 07.00"
+            title={m.portal_midterm_report_collection()}
+            description={m.portal_from_school_monday_07_00()}
           />
           <CardBody>
-            <p className="text-sm">
-              Rapor tengah semester dibagikan Sabtu, 21 Nov pukul 08.00–11.00 di kelas
-              masing-masing.
-            </p>
+            <p className="text-sm">{m.portal_collection_details()}</p>
           </CardBody>
           <CardFooter actions>
             {rsvp ? (
               <StatusWord>{rsvp}</StatusWord>
             ) : (
               <>
-                <Button variant="primary" onClick={() => setRsvp("Hadir")}>
+                <Button variant="primary" onClick={() => setRsvp(m.portal_attending())}>
                   {m.family_rsvp_yes()}
                 </Button>
-                <Button variant="ghost" onClick={() => setRsvp("Tidak bisa")}>
+                <Button variant="ghost" onClick={() => setRsvp(m.portal_unable_to_attend())}>
                   {m.family_rsvp_no()}
                 </Button>
               </>

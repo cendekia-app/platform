@@ -11,16 +11,17 @@ import { demoFamilyData } from "../hooks/demo-family";
 import { openChargesTotal, type ChildChargeState } from "../model/family-repository";
 import { ChildHeader } from "./child-header";
 import { FamilyLiveGate } from "./family-live-gate";
+import { categoryLabel } from "./transaction-labels";
 
 const CALENDAR_ICON = <CalendarDaysIcon />;
 const INBOX_ICON = <InboxIcon />;
 const CLOCK_ICON = <ClockIcon />;
 
 const CHARGE_STATE: Record<ChildChargeState, { label: string; tone: BadgeTone }> = {
-  approve: { label: "Menunggu PIN Anda", tone: "warning" },
-  auto: { label: "Disetujui", tone: "info" },
-  done: { label: "Terpotong", tone: "success" },
-  declined: { label: "Ditolak", tone: "neutral" },
+  approve: { label: m.portal_awaiting_your_pin(), tone: "warning" },
+  auto: { label: m.portal_approved(), tone: "info" },
+  done: { label: m.portal_deducted(), tone: "success" },
+  declined: { label: m.portal_declined(), tone: "neutral" },
 };
 
 /** Deduction requests for the child; guardian decides at the school desk with their PIN. */
@@ -46,19 +47,19 @@ export function GuardianChargesView({ unitName }: { unitName?: string | null }) 
         <Card className="@5xl:col-span-8">
           <CardHeader
             icon={CALENDAR_ICON}
-            title="Akan dipotong"
+            title={m.portal_upcoming_deductions()}
             description={
               open.some((charge) => charge.state === "approve")
-                ? "Perlu PIN wali di meja tabungan"
-                : `${open.length} tagihan`
+                ? m.portal_guardian_pin_required_at_the()
+                : m.portal_count_bills({ count: open.length })
             }
           />
           <DataList
             columns={[
-              { label: "Tagihan", main: true },
-              { label: "Tanggal", width: "w-20", hide: "@lg" },
-              { label: "Status", width: "w-32", hide: "@md" },
-              { label: "Jumlah", width: "w-24", align: "right", strong: true },
+              { label: m.portal_bills(), main: true },
+              { label: m.portal_date(), width: "w-20", hide: "@lg" },
+              { label: m.portal_status(), width: "w-32", hide: "@md" },
+              { label: m.portal_amount(), width: "w-24", align: "right", strong: true },
             ]}
             rows={open.map((charge) => ({
               key: charge.id,
@@ -75,7 +76,7 @@ export function GuardianChargesView({ unitName }: { unitName?: string | null }) 
             }))}
           />
           <CardFooter>
-            <span>Total</span>
+            <span>{m.portal_total()}</span>
             <span className="ml-auto font-medium text-foreground tabular">
               {formatRupiah(total)}
             </span>
@@ -83,27 +84,27 @@ export function GuardianChargesView({ unitName }: { unitName?: string | null }) 
         </Card>
 
         <Card className="@5xl:col-span-4">
-          <CardHeader icon={INBOX_ICON} title="Setelah dipotong" />
+          <CardHeader icon={INBOX_ICON} title={m.portal_after_deductions()} />
           <div className="flex flex-1 flex-col gap-4 p-4">
             <div className="flex flex-col gap-1">
               <span className="text-2xl font-semibold text-foreground tabular">
                 {formatRupiah(child.balance - total)}
               </span>
               <span className="text-sm text-muted-foreground">
-                Sisa saldo, sebelum jajan kantin
+                {m.portal_remaining_balance_before_canteen_spending()}
               </span>
             </div>
             <dl className="mt-auto flex flex-col divide-y text-sm">
               <div className="flex items-center justify-between py-2">
-                <dt className="text-muted-foreground">Saldo sekarang</dt>
+                <dt className="text-muted-foreground">{m.portal_current_balance()}</dt>
                 <dd className="tabular">{formatRupiah(child.balance)}</dd>
               </div>
               <div className="flex items-center justify-between py-2">
-                <dt className="text-muted-foreground">Akan dipotong</dt>
+                <dt className="text-muted-foreground">{m.portal_upcoming_deductions()}</dt>
                 <dd className="tabular">{formatRupiah(total)}</dd>
               </div>
               <div className="flex items-center justify-between py-2 font-medium">
-                <dt>Sisa</dt>
+                <dt>{m.portal_remaining()}</dt>
                 <dd className="tabular">{formatRupiah(child.balance - total)}</dd>
               </div>
             </dl>
@@ -111,14 +112,14 @@ export function GuardianChargesView({ unitName }: { unitName?: string | null }) 
         </Card>
 
         <Card className="@5xl:col-span-12">
-          <CardHeader icon={CLOCK_ICON} title="Sebelumnya" />
+          <CardHeader icon={CLOCK_ICON} title={m.portal_previous()} />
           <DataList
             columns={[
-              { label: "Tagihan", main: true },
-              { label: "Jenis", width: "w-36", hide: "@2xl" },
-              { label: "Tanggal", width: "w-20", hide: "@lg" },
-              { label: "Status", width: "w-28", hide: "@md" },
-              { label: "Jumlah", width: "w-24", align: "right", strong: true },
+              { label: m.portal_bills(), main: true },
+              { label: m.portal_type(), width: "w-36", hide: "@2xl" },
+              { label: m.portal_date(), width: "w-20", hide: "@lg" },
+              { label: m.portal_status(), width: "w-28", hide: "@md" },
+              { label: m.portal_amount(), width: "w-24", align: "right", strong: true },
             ]}
             rows={past.map((charge) => ({
               key: charge.id,
@@ -126,7 +127,7 @@ export function GuardianChargesView({ unitName }: { unitName?: string | null }) 
                 <span key="t" className="truncate" title={charge.note}>
                   {charge.title}
                 </span>,
-                charge.category,
+                categoryLabel(charge.category),
                 charge.date.split(" ").slice(1).join(" "),
                 <Badge key="b" tone={CHARGE_STATE[charge.state].tone}>
                   {CHARGE_STATE[charge.state].label}

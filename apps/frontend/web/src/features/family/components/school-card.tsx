@@ -1,10 +1,12 @@
+import { m } from "@cendekia/i18n/messages";
 import { Avatar } from "@cendekia/ui/components/avatar";
 import { BrandMark } from "@cendekia/ui/components/brand-mark";
 import { cn } from "@cendekia/ui/lib/utils";
 import { LockClosedIcon, WifiIcon } from "@heroicons/react/24/outline";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
-import { qrCells, type StudentCard } from "../model/family-repository";
+import { demoFamilyData } from "../hooks/demo-family";
+import { canPay, qrCells, type StudentCard } from "../model/family-repository";
 
 const CODE_TTL = 60;
 const QR_SIZE = 21;
@@ -51,11 +53,19 @@ function Face({ className, children }: { className?: string; children: ReactNode
   );
 }
 
+export function cardStatusLabel(status: StudentCard["status"]) {
+  return status === "Aktif"
+    ? m.portal_active()
+    : status === "Dibekukan"
+      ? m.portal_frozen()
+      : m.portal_blocked();
+}
+
 function StatusOverlay({ status }: { status: StudentCard["status"] }) {
   return (
     <span className="absolute top-12 right-4 inline-flex items-center gap-1.5 rounded-full bg-white/12 px-2.5 py-1 text-xs font-medium text-white ring-1 ring-white/20 @xs:top-14 @xs:right-6">
       <LockClosedIcon className="size-3.5" aria-hidden />
-      {status}
+      {cardStatusLabel(status)}
     </span>
   );
 }
@@ -74,7 +84,7 @@ export function SchoolCard({
   side: "front" | "back";
   className?: string;
 }) {
-  const off = card.status !== "Aktif";
+  const off = !canPay(card, demoFamilyData().child.canteen.today);
   const { seed, left } = useRotatingCode(side === "back" && !off);
   const filledRects = useMemo(() => {
     const matrix = qrCells(seed, QR_SIZE);
@@ -105,7 +115,7 @@ export function SchoolCard({
             <span className="min-w-0 flex-1 truncate text-sm font-medium">{card.school}</span>
             <WifiIcon
               className="size-5 shrink-0 rotate-90 text-white/60"
-              aria-label="Bisa ditempel"
+              aria-label={m.portal_contactless()}
             />
           </div>
           <div className="mt-auto flex items-end gap-4">
@@ -117,16 +127,16 @@ export function SchoolCard({
                 {card.number}
               </span>
               <div className="mt-3 grid grid-cols-3 gap-3 @xs:mt-5">
-                <Pair label="Kelas" value={card.classCode} />
+                <Pair label={m.portal_class()} value={card.classCode} />
                 <Pair label="NIS" value={card.nis} />
-                <Pair label="Berlaku s.d." value={card.validUntil} />
+                <Pair label={m.portal_valid_until()} value={card.validUntil} />
               </div>
             </div>
             <span className="hidden shrink-0 rounded-full ring-2 ring-white/20 @sm:inline-flex">
               <Avatar name={card.holder} size="xl" />
             </span>
           </div>
-          {off && <StatusOverlay status={card.status} />}
+          {card.status !== "Aktif" && <StatusOverlay status={card.status} />}
         </Face>
 
         <Face className="rotate-y-180">
@@ -138,9 +148,9 @@ export function SchoolCard({
                 <svg
                   viewBox={`0 0 ${String(QR_SIZE)} ${String(QR_SIZE)}`}
                   className="size-full text-ink"
-                  aria-label="Kode bayar kartu"
+                  aria-label={m.portal_card_payment_code()}
                 >
-                  <title>Kode bayar kartu</title>
+                  <title>{m.portal_card_payment_code()}</title>
                   <rect width={QR_SIZE} height={QR_SIZE} fill="#ffffff" />
                   {filledRects.map((rect) => (
                     <rect
@@ -157,12 +167,14 @@ export function SchoolCard({
             </div>
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <span className="text-sm font-medium @xs:text-base">
-                {off ? "Kode bayar mati" : "Pindai untuk bayar"}
+                {off ? m.portal_payment_code_disabled() : m.portal_scan_to_pay()}
               </span>
               <span className="text-xs text-white/60 tabular @xs:text-sm">
                 {off
-                  ? `Kartu ${card.status.toLowerCase()}`
-                  : `Kode baru dalam 0:${String(left).padStart(2, "0")}`}
+                  ? m.portal_no_payment()
+                  : m.portal_countdown({
+                      time: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`,
+                    })}
               </span>
               <span className="mt-auto pt-3 text-xs text-white/60 tabular @xs:text-sm">
                 {card.number}

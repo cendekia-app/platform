@@ -2,12 +2,13 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
 import { GuardianHomePage } from "~/features/family";
-import { shellQueryKey } from "~/features/shell";
+import { shellQueryKey, useHomeContext } from "~/features/shell";
 import { useActiveUnit } from "~/hooks";
 import { useRepositories } from "~/providers/repositories";
 
 function GuardianHomeRoute() {
   const [unit] = useActiveUnit();
+  const { home } = useHomeContext();
   const navigate = useNavigate();
   const { shell } = useRepositories();
   const { data } = useQuery({
@@ -21,6 +22,7 @@ function GuardianHomeRoute() {
     <GuardianHomePage
       key={`${unit ?? "none"}:${activeUnitName ?? ""}`}
       unitName={activeUnitName}
+      isOn={home?.isOn}
       onNavigate={(route) => {
         void navigate({ to: route as never });
       }}

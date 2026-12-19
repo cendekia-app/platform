@@ -4,26 +4,38 @@ import { Card, CardBody, CardFooter, CardHeader } from "@cendekia/ui/components/
 import { Facts } from "@cendekia/ui/components/tag";
 import { CheckIcon } from "@heroicons/react/20/solid";
 import { DocumentTextIcon } from "@heroicons/react/24/outline";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { toast } from "sonner";
 
 import { Money } from "~/components/dashboard/money";
 import { StatusWord } from "~/components/display/status-word";
 import { Block, Page, PageHeader } from "~/components/page/page";
 
+import { demoFamilyData, useFamilyState } from "../hooks/demo-family";
 import { FamilyLiveGate } from "./family-live-gate";
 
 const DOC_ICON = <DocumentTextIcon />;
 
 const PAST_INVOICES = [
-  { title: "Infak Oktober", meta: "Dibayar 8 Okt · QRIS", amount: 150_000 },
-  { title: "Kegiatan tahunan", meta: "Dibayar 20 Agu · VA BSI", amount: 600_000 },
-  { title: "Buku LKS ganjil", meta: "Dibayar 15 Jul · tunai", amount: 120_000 },
+  { title: m.portal_october_contribution(), meta: m.portal_paid_oct_8_via_qris(), amount: 150_000 },
+  { title: m.portal_annual_activities(), meta: m.portal_paid_aug_20_via_bsi(), amount: 600_000 },
+  {
+    title: m.portal_first_semester_workbooks(),
+    meta: m.portal_paid_july_15_in_cash(),
+    amount: 120_000,
+  },
 ] as const;
 
-function copyVa() {
-  void navigator.clipboard?.writeText("8808 0012 4021 0012");
-  toast.success("Nomor virtual account disalin", { description: "BNI 8808 0012 4021 0012" });
+async function copyVa() {
+  try {
+    await navigator.clipboard.writeText("8808 0012 4021 0012");
+  } catch {
+    toast.error(m.portal_copy_error(), { description: "BNI 8808 0012 4021 0012" });
+    return;
+  }
+  toast.success(m.portal_virtual_account_number_copied(), {
+    description: "BNI 8808 0012 4021 0012",
+  });
 }
 
 export function FamilyInvoicesPage() {
@@ -34,9 +46,12 @@ export function FamilyInvoicesPage() {
 }
 
 export function FamilyInvoicesView() {
-  const [paid, setPaid] = useState(false);
+  const { paid, repo } = useFamilyState();
 
-  const statusBadge = useMemo(() => <StatusWord>{paid ? "Lunas" : "Menunggu"}</StatusWord>, [paid]);
+  const statusBadge = useMemo(
+    () => <StatusWord>{paid ? m.portal_paid() : m.portal_waiting()}</StatusWord>,
+    [paid],
+  );
 
   return (
     <Page>
@@ -45,8 +60,8 @@ export function FamilyInvoicesView() {
         <Card>
           <CardHeader
             icon={DOC_ICON}
-            title="Infak November"
-            description="Raka Pratama · jatuh tempo Selasa, 10 Nov"
+            title={m.portal_november_contribution()}
+            description={m.portal_invoice_due({ name: demoFamilyData().child.name })}
             actions={statusBadge}
           />
           <CardBody>
@@ -57,29 +72,29 @@ export function FamilyInvoicesView() {
               variant="primary"
               disabled={paid}
               onClick={() => {
-                setPaid(true);
-                toast.success("Pembayaran diterima", {
-                  description: "Kuitansi dikirim ke aplikasi.",
+                repo.save({ paid: true });
+                toast.success(m.portal_payment_received(), {
+                  description: m.portal_receipt_sent_to_the_app(),
                 });
               }}
             >
               {paid ? (
                 <>
                   <CheckIcon aria-hidden />
-                  Lunas
+                  {m.portal_paid()}
                 </>
               ) : (
                 m.family_pay_qris()
               )}
             </Button>
-            <Button variant="ghost" onClick={copyVa}>
+            <Button variant="ghost" onClick={() => void copyVa()}>
               {m.family_copy_va()}
             </Button>
           </CardFooter>
         </Card>
 
         <Card>
-          <CardHeader title="Riwayat" />
+          <CardHeader title={m.portal_history()} />
           <ul className="flex flex-col divide-y divide-border px-5 pb-2">
             {PAST_INVOICES.map((invoice) => (
               <li key={invoice.title} className="flex items-center gap-3 py-2.5">

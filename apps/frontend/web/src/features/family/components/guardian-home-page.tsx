@@ -12,10 +12,14 @@ import { Bento } from "~/components/page/bento";
 import { Block, Page, PageHeader } from "~/components/page/page";
 
 import { demoFamilyData } from "../hooks/demo-family";
+import type { ChildCharge } from "../model/family-repository";
 import {
   AttendanceCard,
   BillsCard,
   buildFamilyStats,
+  portalVisibility,
+  visibleCards,
+  type IsOn,
   CanteenCard,
   ExamsCard,
   GradesCard,
@@ -27,22 +31,26 @@ import { FamilyLiveGate } from "./family-live-gate";
 
 export function GuardianHomePage({
   unitName,
+  isOn,
   onNavigate,
 }: {
   unitName?: string | null;
+  isOn?: IsOn;
   onNavigate?: (route: string) => void;
 }) {
   if (import.meta.env.VITE_API_MOCK !== "true") {
     return <FamilyLiveGate title={m.nav_child_school()} />;
   }
-  return <GuardianHomeView unitName={unitName} onNavigate={onNavigate ?? (() => {})} />;
+  return <GuardianHomeView isOn={isOn} unitName={unitName} onNavigate={onNavigate ?? (() => {})} />;
 }
 
 function GuardianHomeView({
   unitName,
+  isOn,
   onNavigate,
 }: {
   unitName?: string | null;
+  isOn?: IsOn;
   onNavigate: (route: string) => void;
 }) {
   const { child, charges } = demoFamilyData(unitName);
@@ -50,7 +58,8 @@ function GuardianHomeView({
   const upcoming = charges.filter(
     (charge) => charge.state === "approve" || charge.state === "auto",
   );
-  const stats = buildFamilyStats("guardian", child);
+  const visible = portalVisibility("guardian", isOn);
+  const stats = buildFamilyStats("guardian", child, visible);
 
   const noticeAction = useMemo(
     () => (
@@ -65,96 +74,112 @@ function GuardianHomeView({
     <Page>
       <PageHeader title={child.name} meta={[m.family_semester()]} />
 
-      {pending && (
+      {visible.upcoming && pending && (
         <Block>
           <Notice
             tone="warning"
             title={`${pending.title}, ${formatRupiah(pending.amount)}`}
             action={noticeAction}
           >
-            Setujui atau tolak dengan PIN wali di meja tabungan. Acara {pending.date}.
+            {m.portal_notice({ date: pending.date })}
           </Notice>
         </Block>
       )}
 
-      <Block className="grid grid-cols-2 gap-3 @5xl:grid-cols-4">{stats}</Block>
+      {stats.length > 0 && (
+        <Block className="grid grid-cols-2 gap-3 @5xl:grid-cols-4">{stats}</Block>
+      )}
 
       <Bento
-        items={[
-          { key: "news", size: "wide", render: (c) => <NewsCard key="news" className={c} /> },
-          {
-            key: "attendance",
-            size: "narrow",
-            render: (c) => <AttendanceCard key="attendance" className={c} />,
-          },
-          {
-            key: "grades",
-            size: "narrow",
-            render: (c) => <GradesCard key="grades" className={c} />,
-          },
-          {
-            key: "exams",
-            size: "narrow",
-            render: (c) => <ExamsCard key="exams" className={c} />,
-          },
-          {
-            key: "canteen",
-            size: "narrow",
-            render: (c) => <CanteenCard key="canteen" who="guardian" child={child} className={c} />,
-          },
-          { key: "bills", size: "wide", render: (c) => <BillsCard key="bills" className={c} /> },
-          {
-            key: "upcoming",
-            size: "narrow",
-            render: (c) => (
-              <ChartCard
-                key="upcoming"
-                className={c}
-                icon={CalendarDaysIcon}
-                title="Akan dipotong"
-                figure={upcoming.length}
-                all="/family-savings/charges"
-              >
-                <DataList
-                  columns={[
-                    { label: "Potongan", main: true },
-                    { label: "PIN", width: "w-24" },
-                    { label: "Jumlah", width: "w-20", align: "right", strong: true },
-                  ]}
-                  rows={upcoming.map((charge) => ({
-                    key: charge.id,
-                    cells: [
-                      <span key="t" className="truncate" title={charge.date}>
-                        {charge.title}
-                      </span>,
-                      charge.state === "approve" ? (
-                        <Badge key="b" tone="warning">
-                          Menunggu
-                        </Badge>
-                      ) : (
-                        <Badge key="b" tone="success">
-                          Disetujui
-                        </Badge>
-                      ),
-                      formatRupiah(charge.amount),
-                    ],
-                  }))}
-                />
-              </ChartCard>
-            ),
-          },
-          {
-            key: "savings",
-            size: "wide",
-            render: (c) => <SavingsCard key="savings" child={child} className={c} />,
-          },
-          {
-            key: "recent",
-            size: "narrow",
-            render: (c) => <RecentCard key="recent" who="guardian" className={c} />,
-          },
-        ]}
+        items={visibleCards(
+          [
+            { key: "news", size: "wide", render: (c) => <NewsCard key="news" className={c} /> },
+            {
+              key: "attendance",
+              size: "narrow",
+              render: (c) => <AttendanceCard key="attendance" className={c} />,
+            },
+            {
+              key: "grades",
+              size: "narrow",
+              render: (c) => <GradesCard key="grades" className={c} />,
+            },
+            {
+              key: "exams",
+              size: "narrow",
+              render: (c) => <ExamsCard guardian key="exams" className={c} />,
+            },
+            {
+              key: "canteen",
+              size: "narrow",
+              render: (c) => (
+                <CanteenCard key="canteen" who="guardian" child={child} className={c} />
+              ),
+            },
+            { key: "bills", size: "wide", render: (c) => <BillsCard key="bills" className={c} /> },
+            {
+              key: "upcoming",
+              size: "narrow",
+              render: (c) => <UpcomingCard key="upcoming" className={c} upcoming={upcoming} />,
+            },
+            {
+              key: "savings",
+              size: "wide",
+              render: (c) => <SavingsCard key="savings" child={child} className={c} />,
+            },
+            {
+              key: "recent",
+              size: "narrow",
+              render: (c) => <RecentCard key="recent" who="guardian" className={c} />,
+            },
+          ],
+          visible,
+        )}
       />
     </Page>
+  );
+}
+
+function UpcomingCard({
+  className,
+  upcoming,
+}: {
+  className: string;
+  upcoming: readonly ChildCharge[];
+}) {
+  return (
+    <ChartCard
+      className={className}
+      icon={CalendarDaysIcon}
+      title={m.portal_upcoming_deductions()}
+      figure={upcoming.length}
+      all="/family-savings/charges"
+    >
+      <DataList
+        columns={[
+          { label: m.portal_deduction(), main: true },
+          { label: "PIN", width: "w-24" },
+          { label: m.portal_amount(), width: "w-20", align: "right", strong: true },
+        ]}
+        rows={upcoming.map((charge) => ({
+          key: charge.id,
+          cells: [
+            <span key="t" className="truncate" title={charge.date}>
+              {charge.title}
+            </span>,
+            charge.state === "approve" ? (
+              <Badge key="b" tone="warning">
+                {m.portal_waiting()}
+              </Badge>
+            ) : (
+              <Badge key="b" tone="success">
+                {m.portal_approved()}
+              </Badge>
+            ),
+            formatRupiah(charge.amount),
+          ],
+        }))}
+      />
+    </ChartCard>
   );
 }

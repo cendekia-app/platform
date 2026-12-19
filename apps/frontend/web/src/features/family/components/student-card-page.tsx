@@ -26,10 +26,15 @@ import { toast } from "sonner";
 import { DataList } from "~/components/common/data-list";
 import { Block, Page, PageHeader } from "~/components/page/page";
 
-import { CHILD_LEDGER, studentCardActions, useStudentCardState } from "../hooks/demo-family";
-import type { CardLogEntry, CardStatus, StudentCard } from "../model/family-repository";
+import { CHILD_LEDGER, useFamilyState } from "../hooks/demo-family";
+import type {
+  FamilyRepository,
+  CardLogEntry,
+  CardStatus,
+  StudentCard,
+} from "../model/family-repository";
 import { FamilyLiveGate } from "./family-live-gate";
-import { SchoolCard } from "./school-card";
+import { SchoolCard, cardStatusLabel } from "./school-card";
 
 const STATUS_TONE: Record<CardStatus, BadgeTone> = {
   Aktif: "success",
@@ -46,25 +51,25 @@ const CARD_USES = CHILD_LEDGER.filter(
   (tx) => tx.category === "Kantin" || tx.title.includes("meja tabungan"),
 );
 
-function freezeCard() {
-  studentCardActions.update({ status: "Dibekukan" }, "membekukan kartu");
-  toast.success("Kartu dibekukan", {
-    description: "Kantin dan meja tabungan menolak kartu ini. Saldo tetap utuh.",
+function freezeCard(repo: FamilyRepository) {
+  const id = repo.update({ status: "Dibekukan" }, m.portal_froze_the_card());
+  toast.success(m.portal_card_frozen(), {
+    description: m.portal_freeze_hint(),
     action: {
-      label: "Urungkan",
-      onClick: () => studentCardActions.update({ status: "Aktif" }, "mengaktifkan kartu lagi"),
+      label: m.portal_undo(),
+      onClick: () => repo.undoFreeze(id),
     },
   });
 }
 
-function unfreezeCard() {
-  studentCardActions.update({ status: "Aktif" }, "mengaktifkan kartu lagi");
-  toast.success("Kartu aktif lagi");
+function unfreezeCard(repo: FamilyRepository) {
+  repo.update({ status: "Aktif" }, m.portal_reactivated_the_card());
+  toast.success(m.portal_card_reactivated());
 }
 
-function cancelLostReport() {
-  studentCardActions.update({ status: "Aktif" }, "membatalkan laporan hilang");
-  toast.success("Laporan dibatalkan", { description: "Kartu bisa dipakai lagi." });
+function cancelLostReport(repo: FamilyRepository) {
+  repo.update({ status: "Aktif" }, m.portal_cancelled_the_loss_report());
+  toast.success(m.portal_report_cancelled(), { description: m.portal_usable_again() });
 }
 
 function DetailRow({ label, children }: { label: string; children: ReactNode }) {
@@ -87,7 +92,7 @@ export function StudentCardPage({ unitName }: { unitName?: string | null }) {
 }
 
 export function StudentCardDesk({ unitName }: { unitName?: string | null }) {
-  const { card, log } = useStudentCardState(unitName);
+  const { card, log, repo } = useFamilyState(unitName);
   const [side, setSide] = useState<"front" | "back">("front");
   const [reportOpen, setReportOpen] = useState(false);
 
@@ -108,9 +113,9 @@ export function StudentCardDesk({ unitName }: { unitName?: string | null }) {
 
   const blockCard = () => {
     setReportOpen(false);
-    studentCardActions.update({ status: "Diblokir" }, "melaporkan kartu hilang");
-    toast.success("Kartu diblokir", {
-      description: "Operator sekolah dapat kabar untuk mencetak kartu baru.",
+    repo.update({ status: "Diblokir" }, m.portal_reported_the_card_lost());
+    toast.success(m.portal_card_blocked(), {
+      description: m.portal_replacement_notice(),
     });
   };
 
@@ -120,12 +125,14 @@ export function StudentCardDesk({ unitName }: { unitName?: string | null }) {
 
       <Block className="grid gap-3 @5xl:grid-cols-12">
         <Card className="@5xl:col-span-7">
-          <CardHeader icon={CARD_ICON} title="Kartu tabungan" actions={sideSwitch} />
+          <CardHeader icon={CARD_ICON} title={m.portal_savings_card()} actions={sideSwitch} />
           <div className="mx-4 grid flex-1 place-items-center rounded-xl bg-card-stage px-4 py-8 ring-hairline @md:py-12">
             <button
               type="button"
               onClick={() => setSide(side === "front" ? "back" : "front")}
-              aria-label={side === "front" ? "Balik kartu ke kode bayar" : "Balik kartu ke depan"}
+              aria-label={
+                side === "front" ? m.portal_flip_to_payment_code() : m.portal_flip_to_front()
+              }
               className="w-full max-w-md rounded-2xl text-left outline-none focus-visible:shadow-focus"
             >
               <SchoolCard card={card} side={side} />
@@ -133,17 +140,17 @@ export function StudentCardDesk({ unitName }: { unitName?: string | null }) {
           </div>
           <CardFooter actions>
             {card.status === "Diblokir" ? (
-              <Button variant="ghost" onClick={cancelLostReport}>
+              <Button variant="ghost" onClick={() => cancelLostReport(repo)}>
                 {m.family_card_cancel_report()}
               </Button>
             ) : (
               <>
                 {card.status === "Aktif" ? (
-                  <Button variant="secondary" onClick={freezeCard}>
+                  <Button variant="secondary" onClick={() => freezeCard(repo)}>
                     {m.family_card_freeze()}
                   </Button>
                 ) : (
-                  <Button variant="primary" onClick={unfreezeCard}>
+                  <Button variant="primary" onClick={() => unfreezeCard(repo)}>
                     {m.family_card_unfreeze()}
                   </Button>
                 )}
@@ -162,15 +169,15 @@ export function StudentCardDesk({ unitName }: { unitName?: string | null }) {
         <Card>
           <CardHeader
             icon={RECEIPT_ICON}
-            title="Pemakaian kartu"
-            description={`${CARD_USES.length} transaksi bulan ini`}
+            title={m.portal_card_use()}
+            description={m.portal_uses({ count: CARD_USES.length })}
           />
           <DataList
             columns={[
-              { label: "Tanggal", width: "w-28" },
-              { label: "Jam", width: "w-14", hide: "@md" },
-              { label: "Keterangan", main: true },
-              { label: "Jumlah", width: "w-24", align: "right", strong: true },
+              { label: m.portal_date(), width: "w-28" },
+              { label: m.portal_time(), width: "w-14", hide: "@md" },
+              { label: m.portal_details(), main: true },
+              { label: m.portal_amount(), width: "w-24", align: "right", strong: true },
             ]}
             rows={CARD_USES.map((tx) => ({
               key: `${tx.day}-${tx.at}`,
@@ -210,14 +217,13 @@ function ReportLostDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="sm">
         <DialogHeader>
-          <DialogTitle>Laporkan kartu hilang?</DialogTitle>
-          <DialogDescription>
-            Kartu diblokir dan operator sekolah mencetak kartu baru. Saldo tetap utuh dan pindah ke
-            kartu baru.
-          </DialogDescription>
+          <DialogTitle>{m.portal_report_a_lost_card()}</DialogTitle>
+          <DialogDescription>{m.portal_lost_hint()}</DialogDescription>
         </DialogHeader>
         <DialogBody>
-          <p className="text-sm text-muted-foreground tabular">Nomor kartu {cardNumber}</p>
+          <p className="text-sm text-muted-foreground tabular">
+            {m.portal_card_number()} {cardNumber}
+          </p>
         </DialogBody>
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
@@ -242,31 +248,33 @@ function StudentCardDetailsColumn({
   return (
     <div className="flex flex-col gap-3 @5xl:col-span-5">
       <Card>
-        <CardHeader icon={ID_ICON} title="Detail kartu" />
+        <CardHeader icon={ID_ICON} title={m.portal_card_details()} />
         <dl className="divide-y px-4 pb-2">
-          <DetailRow label="Status">
-            <Badge tone={STATUS_TONE[card.status]}>{card.status}</Badge>
+          <DetailRow label={m.portal_status()}>
+            <Badge tone={STATUS_TONE[card.status]}>{cardStatusLabel(card.status)}</Badge>
           </DetailRow>
-          <DetailRow label="Nomor kartu">{card.number}</DetailRow>
-          <DetailRow label="Diterbitkan">{card.issued}</DetailRow>
-          <DetailRow label="Berlaku sampai">{card.validUntil}</DetailRow>
-          <DetailRow label="Batas jajan per hari">
+          <DetailRow label={m.portal_card_number()}>{card.number}</DetailRow>
+          <DetailRow label={m.portal_issued()}>{card.issued}</DetailRow>
+          <DetailRow label={m.portal_expires()}>{card.validUntil}</DetailRow>
+          <DetailRow label={m.portal_daily_spending_limit()}>
             {formatRupiah(card.limit)}
-            <Tag>diatur wali</Tag>
+            <Tag>{m.portal_set_by_guardian()}</Tag>
           </DetailRow>
-          <DetailRow label="Dipakai di">
-            {card.places.map((place) => (
-              <Tag key={place}>{place}</Tag>
-            ))}
+          <DetailRow label={m.portal_accepted_at()}>
+            {card.places
+              .filter((place) => card.canteenAllowed || place !== m.portal_canteen())
+              .map((place) => (
+                <Tag key={place}>{place}</Tag>
+              ))}
           </DetailRow>
         </dl>
       </Card>
       <Card className="flex-1">
-        <CardHeader icon={CLOCK_ICON} title="Riwayat kartu" />
+        <CardHeader icon={CLOCK_ICON} title={m.portal_card_history()} />
         <ol className="flex flex-col px-4 pb-4">
           {log.map((entry) => (
             <li
-              key={`${entry.who}-${entry.what}-${entry.at}`}
+              key={entry.id}
               className="flex items-baseline justify-between gap-4 border-b py-2.5 text-sm last:border-0"
             >
               <span className="min-w-0 text-foreground">
@@ -276,7 +284,7 @@ function StudentCardDetailsColumn({
             </li>
           ))}
           <li className="flex items-baseline justify-between gap-4 py-2.5 text-sm">
-            <span className="text-foreground">Kartu diterbitkan</span>
+            <span className="text-foreground">{m.portal_card_issued()}</span>
             <span className="shrink-0 text-xs text-muted-foreground">{card.issued}</span>
           </li>
         </ol>

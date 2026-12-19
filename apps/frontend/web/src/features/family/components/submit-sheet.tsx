@@ -29,37 +29,46 @@ export function SubmitSheet({
   const [text, setText] = useState("");
   const [files, setFiles] = useState<File[]>([]);
 
+  const [error, setError] = useState<string>();
+  const close = (next: boolean) => {
+    if (!next) {
+      setText("");
+      setFiles([]);
+      setError(undefined);
+    }
+    onOpenChange(next);
+  };
+  const handleFiles = (next: File[]) => {
+    const valid = next.filter((file) => file.size <= 5 * 1024 * 1024);
+    setError(valid.length === next.length ? undefined : m.portal_oversize());
+    setFiles(valid);
+  };
   const handleSubmit = () => {
     if (!text.trim() && files.length === 0) return;
     onSave();
-    toast.success("Terkirim ke guru", { description: title });
-    setText("");
-    setFiles([]);
-    onOpenChange(false);
+    toast.success(m.portal_sent_to_the_teacher(), { description: title });
+
+    close(false);
   };
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet open={open} onOpenChange={close}>
       <SheetContent>
         <SheetHeader>
           <SheetTitle>{title}</SheetTitle>
         </SheetHeader>
         <SheetBody>
           <div className="flex flex-col gap-4">
-            <Field label="Jawaban">
+            <Field label={m.portal_answer()}>
               <Textarea value={text} onChange={(event) => setText(event.target.value)} rows={6} />
             </Field>
-            <Field label="Berkas" hint="Opsional">
-              <FileDrop
-                files={files}
-                onFiles={setFiles}
-                hint="Foto, PDF, atau dokumen, maks. 5 MB"
-              />
+            <Field label={m.portal_files()} error={error} hint={m.portal_optional()}>
+              <FileDrop files={files} onFiles={handleFiles} hint={m.portal_attachment_hint()} />
             </Field>
           </div>
         </SheetBody>
         <SheetFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+          <Button variant="ghost" onClick={() => close(false)}>
             {m.family_cancel()}
           </Button>
           <Button

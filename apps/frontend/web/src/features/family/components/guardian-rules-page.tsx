@@ -25,11 +25,11 @@ import { toast } from "sonner";
 
 import { Block, Page } from "~/components/page/page";
 
-import { demoFamilyData, studentCardActions, useStudentCardState } from "../hooks/demo-family";
+import { demoFamilyData, useFamilyState } from "../hooks/demo-family";
 import type { CardStatus, ChildProfile, StudentCard } from "../model/family-repository";
 import { ChildHeader } from "./child-header";
 import { FamilyLiveGate } from "./family-live-gate";
-import { SchoolCard } from "./school-card";
+import { SchoolCard, cardStatusLabel } from "./school-card";
 
 const LIMIT_STEPS = [5_000, 10_000, 15_000];
 const CARD_TONE: Record<CardStatus, BadgeTone> = {
@@ -73,14 +73,14 @@ export function GuardianRulesPage({ unitName }: { unitName?: string | null }) {
 
 export function GuardianRulesView({ unitName }: { unitName?: string | null }) {
   const { child } = demoFamilyData(unitName);
-  const { card } = useStudentCardState(unitName);
+  const { card, repo } = useFamilyState(unitName);
   const [blockOpen, setBlockOpen] = useState(false);
 
   const confirmBlock = () => {
     setBlockOpen(false);
-    studentCardActions.update({ status: "Diblokir" }, "memblokir kartu");
-    toast.success("Kartu diblokir", {
-      description: "Operator sekolah dapat kabar untuk cetak ulang.",
+    repo.update({ status: "Diblokir" }, m.portal_blocked_the_card());
+    toast.success(m.portal_card_blocked(), {
+      description: m.portal_reprint_notice(),
     });
   };
 
@@ -97,14 +97,13 @@ export function GuardianRulesView({ unitName }: { unitName?: string | null }) {
       <Dialog open={blockOpen} onOpenChange={setBlockOpen}>
         <DialogContent size="sm">
           <DialogHeader>
-            <DialogTitle>Blokir kartu Aisyah?</DialogTitle>
-            <DialogDescription>
-              Kartu tidak bisa dipakai di kantin dan meja tabungan sampai dicetak ulang. Saldo tetap
-              utuh.
-            </DialogDescription>
+            <DialogTitle>{m.portal_block_prompt({ name: child.name })}</DialogTitle>
+            <DialogDescription>{m.portal_blocked_hint()}</DialogDescription>
           </DialogHeader>
           <DialogBody>
-            <p className="text-sm text-muted-foreground">Nomor kartu {card.number}.</p>
+            <p className="text-sm text-muted-foreground">
+              {m.portal_card_number()} {card.number}.
+            </p>
           </DialogBody>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setBlockOpen(false)}>
@@ -128,14 +127,18 @@ function GuardianCanteenStack({
   initialLimit: number;
 }) {
   const [limit, setLimit] = useState(initialLimit);
-  const [canteen, setCanteen] = useState(true);
+  const { card, repo } = useFamilyState();
+  const [canteen, setCanteen] = useState(card.canteenAllowed);
   const [lowAlert, setLowAlert] = useState(true);
   const [dailyAlert, setDailyAlert] = useState(false);
 
   const saveLimit = () => {
-    studentCardActions.update({ limit }, `mengubah batas jajan ke ${formatRupiah(limit)}`);
-    toast.success("Batas jajan disimpan", {
-      description: `${formatRupiah(limit)} per hari, berlaku besok.`,
+    repo.update(
+      { limit, canteenAllowed: canteen },
+      m.portal_limit_change({ amount: formatRupiah(limit) }),
+    );
+    toast.success(m.portal_spending_limit_saved(), {
+      description: m.portal_limit_saved({ amount: formatRupiah(limit) }),
     });
   };
 
@@ -144,18 +147,22 @@ function GuardianCanteenStack({
       <Card>
         <CardHeader
           icon={SHOPPING_ICON}
-          title="Jajan di kantin"
-          description={`Batas sekolah ${formatRupiah(child.canteen.schoolLimit)} per hari`}
+          title={m.portal_canteen_spending()}
+          description={m.portal_school_limit({ amount: formatRupiah(child.canteen.schoolLimit) })}
         />
         <div className="flex flex-col gap-4 p-4">
           <RuleRow
-            title="Boleh bayar pakai kartu"
-            description="Jika mati, Aisyah membayar tunai di kantin"
+            title={m.portal_allow_card_payments()}
+            description={m.portal_cash({ name: child.name })}
           >
-            <Switch checked={canteen} onCheckedChange={setCanteen} aria-label="Kantin" />
+            <Switch
+              checked={canteen}
+              onCheckedChange={setCanteen}
+              aria-label={m.portal_canteen()}
+            />
           </RuleRow>
           <div className={cn("flex flex-col gap-2", !canteen && "opacity-50")}>
-            <span className="text-sm text-foreground">Batas per hari</span>
+            <span className="text-sm text-foreground">{m.portal_daily_limit()}</span>
             <div className="grid grid-cols-3 gap-2">
               {LIMIT_STEPS.map((amount) => (
                 <button
@@ -175,7 +182,10 @@ function GuardianCanteenStack({
               ))}
             </div>
             <span className="text-xs text-muted-foreground">
-              Rata-rata Aisyah jajan Rp 6.000 per hari bulan ini.
+              {m.portal_allowance_avg({
+                name: child.name,
+                amount: formatRupiah(child.canteen.today),
+              })}
             </span>
           </div>
         </div>
@@ -187,19 +197,26 @@ function GuardianCanteenStack({
       </Card>
 
       <Card className="flex-1">
-        <CardHeader icon={BELL_ICON} title="Kabar untuk saya" />
+        <CardHeader icon={BELL_ICON} title={m.portal_my_notifications()} />
         <div className="divide-y px-4">
-          <RuleRow title="Saldo di bawah Rp 25.000" description="Lewat WhatsApp">
-            <Switch checked={lowAlert} onCheckedChange={setLowAlert} aria-label="Saldo menipis" />
+          <RuleRow
+            title={m.portal_low({ amount: formatRupiah(25000) })}
+            description={m.portal_via_whatsapp()}
+          >
+            <Switch
+              checked={lowAlert}
+              onCheckedChange={setLowAlert}
+              aria-label={m.portal_low_balance()}
+            />
           </RuleRow>
           <RuleRow
-            title="Setiap transaksi kantin"
-            description="Bisa ramai, 1 sampai 2 pesan per hari"
+            title={m.portal_every_canteen_transaction()}
+            description={m.portal_one_or_two_messages_per()}
           >
             <Switch
               checked={dailyAlert}
               onCheckedChange={setDailyAlert}
-              aria-label="Transaksi kantin"
+              aria-label={m.portal_canteen_transactions()}
             />
           </RuleRow>
         </div>
@@ -215,23 +232,28 @@ function GuardianCardStack({
   card: StudentCard;
   onRequestBlock: () => void;
 }) {
+  const { repo } = useFamilyState();
   const cardStatusBadge = useMemo(
-    () => <Badge tone={CARD_TONE[card.status]}>{card.status}</Badge>,
+    () => <Badge tone={CARD_TONE[card.status]}>{cardStatusLabel(card.status)}</Badge>,
     [card.status],
   );
 
   return (
     <div className="flex flex-col gap-3">
       <Card>
-        <CardHeader icon={CARD_ICON} title="Kartu Aisyah" actions={cardStatusBadge} />
+        <CardHeader
+          icon={CARD_ICON}
+          title={m.portal_owner({ name: card.holder })}
+          actions={cardStatusBadge}
+        />
         <div className="flex flex-col items-center gap-3 p-4">
           <SchoolCard card={card} side="front" className="max-w-xs" />
           <span className="text-center text-xs text-muted-foreground">
-            Kartu hilang? Blokir dulu supaya saldo aman, lalu minta cetak ulang ke operator sekolah.
+            {m.portal_block_advice()}
           </span>
         </div>
         <CardFooter actions>
-          {card.status === "Aktif" && (
+          {card.status !== "Diblokir" && (
             <Button variant="secondary" className="ml-auto" onClick={onRequestBlock}>
               {m.family_card_block()}
             </Button>
@@ -240,9 +262,7 @@ function GuardianCardStack({
             <Button
               variant="secondary"
               className="ml-auto"
-              onClick={() =>
-                studentCardActions.update({ status: "Aktif" }, "mengaktifkan kartu lagi")
-              }
+              onClick={() => repo.update({ status: "Aktif" }, m.portal_reactivated_the_card())}
             >
               {m.family_card_unfreeze()}
             </Button>
@@ -256,15 +276,15 @@ function GuardianCardStack({
       </Card>
 
       <Card className="flex-1">
-        <CardHeader icon={ADJUST_ICON} title="Persetujuan potongan" />
+        <CardHeader icon={ADJUST_ICON} title={m.portal_deduction_approval()} />
         <div className="divide-y px-4">
           <RuleRow
-            title="Setiap potongan perlu PIN Anda"
-            description="Iuran, seragam, buku, dan kegiatan. Setujui atau tolak di meja tabungan sekolah."
+            title={m.portal_each_deduction_requires_your_pin()}
+            description={m.portal_fees_uniforms_books_and_activities()}
           >
-            <Switch checked disabled aria-label="Persetujuan potongan" />
+            <Switch checked disabled aria-label={m.portal_deduction_approval()} />
           </RuleRow>
-          <RuleRow title="Lupa PIN" description="Atur ulang PIN hanya di sekolah dengan petugas." />
+          <RuleRow title={m.portal_forgot_pin()} description={m.portal_pin_reset()} />
         </div>
       </Card>
     </div>

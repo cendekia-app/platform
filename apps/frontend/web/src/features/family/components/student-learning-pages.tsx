@@ -19,6 +19,7 @@ import { MeterList } from "~/components/dashboard/meter-list";
 import { StatusWord } from "~/components/display/status-word";
 import { Block, Page, PageHeader } from "~/components/page/page";
 
+import { useFamilyState, taskStatus } from "../hooks/demo-family";
 import { FamilyLiveGate } from "./family-live-gate";
 import { FAMILY_GRADES } from "./family-school-pages";
 import { SubmitSheet } from "./submit-sheet";
@@ -27,21 +28,7 @@ const TASKS_ICON = <ClipboardDocumentCheckIcon />;
 const EXAM_ICON = <RectangleStackIcon />;
 const CALENDAR_ICON = <CalendarIcon />;
 const CHART_ICON = <ChartBarIcon />;
-const COUNTDOWN_BADGE = <Badge tone="info">6 hari lagi</Badge>;
-
-type StudentTaskItem = {
-  title: string;
-  subject: string;
-  due: string;
-  status: string;
-};
-
-const INITIAL_STUDENT_TASKS: readonly StudentTaskItem[] = [
-  { title: "Latihan pecahan senilai", subject: "MTK", due: "Besok", status: "Belum" },
-  { title: "Menulis teks eksposisi", subject: "B. Indo", due: "Jum, 13 Nov", status: "Belum" },
-  { title: "Poster siklus air", subject: "IPAS", due: "Selesai", status: "Diterima" },
-  { title: "Hafalan Al-Mulk 1–10", subject: "PAI", due: "Selesai", status: "Revisi" },
-];
+const COUNTDOWN_BADGE = <Badge tone="info">{m.portal_6_days_left()}</Badge>;
 
 export function StudentTasksPage() {
   if (import.meta.env.VITE_API_MOCK !== "true") {
@@ -52,7 +39,7 @@ export function StudentTasksPage() {
 
 export function StudentTasksView() {
   const [tab, setTab] = useState<"Belum" | "Selesai">("Belum");
-  const [tasks, setTasks] = useState<StudentTaskItem[]>(() => [...INITIAL_STUDENT_TASKS]);
+  const { tasks, repo } = useFamilyState();
   const [doing, setDoing] = useState<string | null>(null);
 
   const pendingCount = tasks.filter((task) => task.status === "Belum").length;
@@ -67,8 +54,8 @@ export function StudentTasksView() {
         value={tab}
         onChange={setTab}
         options={[
-          { value: "Belum", label: "Belum", count: pendingCount },
-          { value: "Selesai", label: "Selesai" },
+          { value: "Belum", label: m.portal_pending_task(), count: pendingCount },
+          { value: "Selesai", label: m.portal_done_task() },
         ]}
       />
     ),
@@ -80,7 +67,7 @@ export function StudentTasksView() {
       <PageHeader title={m.nav_assignments()} />
       <Block>
         <Card>
-          <CardHeader icon={TASKS_ICON} title="Tugasku" actions={tabSwitch} />
+          <CardHeader icon={TASKS_ICON} title={m.portal_my_assignments()} actions={tabSwitch} />
           <ul className="flex flex-col gap-2 p-3">
             {rows.map((task) => (
               <li key={task.title} className="flex items-center gap-3 rounded-lg bg-subtle p-3">
@@ -93,23 +80,28 @@ export function StudentTasksView() {
                     {m.family_work_on()}
                   </Button>
                 ) : (
-                  <StatusWord>{task.status}</StatusWord>
+                  <StatusWord>{taskStatus(task.status)}</StatusWord>
                 )}
               </li>
             ))}
           </ul>
+          {rows.length === 0 && tab === "Belum" && (
+            <CardBody>
+              <p>{m.portal_all_done()}</p>
+              <Button variant="secondary" onClick={() => setTab("Selesai")}>
+                {m.portal_show_done()}
+              </Button>
+            </CardBody>
+          )}
           <SubmitSheet
+            key={doing}
             open={Boolean(doing)}
             onOpenChange={(open) => {
               if (!open) setDoing(null);
             }}
             title={doing ?? ""}
             onSave={() => {
-              setTasks((current) =>
-                current.map((task) =>
-                  task.title === doing ? { ...task, status: "Terkirim", due: "Hari ini" } : task,
-                ),
-              );
+              if (doing) repo.submit(doing);
             }}
           />
         </Card>
@@ -121,39 +113,39 @@ export function StudentTasksView() {
 const EXAMS = [
   {
     day: 16,
-    wd: "Sen",
+    wd: m.portal_mon(),
     subject: "Matematika",
     time: "07.30–08.30",
-    room: "Lab komputer, kursi 12",
+    room: m.portal_computer_lab_seat_12(),
     count: 40,
-    state: "Berikutnya",
+    state: m.portal_next(),
   },
   {
     day: 17,
-    wd: "Sel",
+    wd: m.portal_tue(),
     subject: "Bahasa Indonesia",
     time: "07.30–08.30",
-    room: "Lab komputer, kursi 12",
+    room: m.portal_computer_lab_seat_12(),
     count: 35,
-    state: "Terjadwal",
+    state: m.portal_scheduled(),
   },
   {
     day: 18,
-    wd: "Rab",
+    wd: m.portal_wed(),
     subject: "IPAS",
     time: "07.30–08.30",
-    room: "Ruang 4B, ujian kertas",
+    room: m.portal_room_4b_paper_exam(),
     count: 30,
-    state: "Terjadwal",
+    state: m.portal_scheduled(),
   },
   {
     day: 19,
-    wd: "Kam",
+    wd: m.portal_thu(),
     subject: "PAI dan Bahasa Arab",
     time: "07.30–09.00",
-    room: "Lab komputer, kursi 12",
+    room: m.portal_computer_lab_seat_12(),
     count: 50,
-    state: "Terjadwal",
+    state: m.portal_scheduled(),
   },
 ] as const;
 
@@ -174,40 +166,40 @@ export function StudentExamsPage() {
 
 export function StudentExamsView() {
   const next = EXAMS[0];
-  const [practiced, setPracticed] = useState(false);
+  const { practiced, repo } = useFamilyState();
   const [doing, setDoing] = useState(false);
 
   return (
     <Page>
-      <PageHeader title={m.nav_exams()} meta={["STS 16–19 Nov"]} />
+      <PageHeader title={m.nav_exams()} meta={[m.portal_midterms_nov_16_19()]} />
       <Block className="grid gap-3 @5xl:grid-cols-12">
         <Card className="@5xl:col-span-7">
           <CardHeader
             icon={EXAM_ICON}
-            title={`STS ${next.subject}`}
-            description="Sumatif tengah semester ganjil"
+            title={m.portal_exam({ subject: next.subject })}
+            description={m.portal_first_semester_midterm_assessment()}
             actions={COUNTDOWN_BADGE}
           />
           <CardBody>
             <div className="flex flex-col gap-5">
               <div className="flex items-end gap-6">
                 <div>
-                  <div className="text-xs text-muted-foreground">Mulai</div>
+                  <div className="text-xs text-muted-foreground">{m.portal_starts()}</div>
                   <div className="text-4xl leading-none font-semibold tracking-tight tabular">
                     07.30
                   </div>
                 </div>
                 <div className="pb-0.5 text-sm text-muted-foreground">
-                  Senin, 16 November 2026
+                  {m.portal_monday_november_16_2026()}
                   <br />
                   {next.room}
                 </div>
               </div>
               <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-xl bg-border text-sm">
                 {[
-                  ["Soal", `${next.count} butir`],
-                  ["Waktu", "60 menit"],
-                  ["Token", "dari pengawas"],
+                  [m.portal_questions(), m.portal_question_count({ count: next.count })],
+                  [m.portal_duration(), m.portal_60_minutes()],
+                  [m.portal_token(), m.portal_from_the_proctor()],
                 ].map(([label, value]) => (
                   <div key={label} className="bg-subtle px-3.5 py-2.5">
                     <dt className="text-xs text-muted-foreground">{label}</dt>
@@ -218,9 +210,7 @@ export function StudentExamsView() {
             </div>
           </CardBody>
           <CardFooter actions>
-            <span className="text-xs text-muted-foreground">
-              Ruang ujian terbuka Senin, 16 Nov pukul 07.15
-            </span>
+            <span className="text-xs text-muted-foreground">{m.portal_exam_open()}</span>
           </CardFooter>
         </Card>
 
@@ -231,8 +221,8 @@ export function StudentExamsView() {
         <Card className="@5xl:col-span-7">
           <CardHeader
             icon={CALENDAR_ICON}
-            title="Jadwal STS"
-            description="16–19 November · 4 mata pelajaran"
+            title={m.portal_midterm_schedule()}
+            description={m.portal_november_16_19_4_subjects()}
           />
           <ul className="flex flex-col gap-2 px-5 pt-2 pb-5">
             {EXAMS.map((exam, index) => (
@@ -261,7 +251,7 @@ export function StudentExamsView() {
                   <Tags items={[exam.time, exam.room]} />
                 </span>
                 <span className="hidden text-xs text-muted-foreground tabular @lg:inline">
-                  {exam.count} soal
+                  {m.portal_question_count({ count: exam.count })}
                 </span>
                 <Badge tone={index === 0 ? "info" : "neutral"}>{exam.state}</Badge>
               </li>
@@ -270,7 +260,11 @@ export function StudentExamsView() {
         </Card>
 
         <Card className="@5xl:col-span-5">
-          <CardHeader icon={CHART_ICON} title="Hasil terakhir" description="Garis KKTP 75" />
+          <CardHeader
+            icon={CHART_ICON}
+            title={m.portal_latest_results()}
+            description={m.portal_target_score_75()}
+          />
           <CardBody>
             <MeterList
               rows={PAST_RESULTS.map((result) => ({
@@ -287,8 +281,8 @@ export function StudentExamsView() {
       <SubmitSheet
         open={doing}
         onOpenChange={setDoing}
-        title="Paket latihan 3"
-        onSave={() => setPracticed(true)}
+        title={m.portal_practice_set_3()}
+        onSave={() => repo.save({ practiced: true })}
       />
     </Page>
   );
@@ -302,12 +296,16 @@ function ExamReadinessCard({
   onPractice: () => void;
 }) {
   const checks = [
-    { title: "Kartu peserta", sub: "Nomor 4B-012", ok: true },
-    { title: "Perangkat lab diuji", sub: "Komputer 12 lolos, Jumat 13 Nov", ok: true },
-    { title: "Kamera saat ujian", sub: "Diizinkan wali, tidak direkam", ok: true },
+    { title: m.portal_exam_admission_card(), sub: m.portal_number_4b_012(), ok: true },
     {
-      title: "Latihan soal",
-      sub: practiced ? "3 dari 3 paket latihan selesai" : "2 dari 3 paket latihan selesai",
+      title: m.portal_lab_equipment_tested(),
+      sub: m.portal_computer_12_passed_on_friday(),
+      ok: true,
+    },
+    { title: m.portal_exam_camera(), sub: m.portal_guardian_approved_no_recording(), ok: true },
+    {
+      title: m.portal_practice_questions(),
+      sub: practiced ? m.portal_3_of_3_practice_sets() : m.portal_2_of_3_practice_sets(),
       ok: practiced,
     },
   ];
@@ -316,8 +314,8 @@ function ExamReadinessCard({
     <Card className="@5xl:col-span-5">
       <CardHeader
         icon={TASKS_ICON}
-        title="Kesiapan ujian"
-        description={practiced ? "4 dari 4 sudah siap" : "3 dari 4 sudah siap"}
+        title={m.portal_exam_readiness()}
+        description={practiced ? m.portal_4_of_4_ready() : m.portal_3_of_4_ready()}
       />
       <CardBody>
         <Progress value={practiced ? 100 : 75} className="mb-4" />
@@ -338,7 +336,9 @@ function ExamReadinessCard({
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-medium">
                   {item.title}
-                  <span className="sr-only">{item.ok ? ", siap" : ", belum"}</span>
+                  <span className="sr-only">
+                    {item.ok ? m.portal_ready() : m.portal_pending_belum()}
+                  </span>
                 </span>
                 <span className="block truncate text-xs text-muted-foreground">
                   <Facts>{item.sub}</Facts>
@@ -373,10 +373,14 @@ export function StudentGradesPage() {
 export function StudentGradesView() {
   return (
     <Page>
-      <PageHeader title={m.nav_grades()} meta={["Semester ganjil"]} />
+      <PageHeader title={m.nav_grades()} meta={[m.portal_first_semester()]} />
       <Block className="grid gap-3 @5xl:grid-cols-12">
         <Card className="@5xl:col-span-7">
-          <CardHeader icon={CHART_ICON} title="Nilaiku" description="Garis KKTP 70" />
+          <CardHeader
+            icon={CHART_ICON}
+            title={m.portal_my_grades()}
+            description={m.portal_target_score_70()}
+          />
           <CardBody>
             <MeterList
               rows={FAMILY_GRADES.map((grade) => ({
@@ -389,7 +393,7 @@ export function StudentGradesView() {
           </CardBody>
         </Card>
         <Card className="@5xl:col-span-5">
-          <CardHeader title="Penilaian terbaru" />
+          <CardHeader title={m.portal_recent_assessments()} />
           <ul className="flex flex-col divide-y divide-border px-5 pb-2">
             {RECENT_GRADES.map((item) => (
               <li key={item.title} className="flex items-center gap-3 py-2.5">

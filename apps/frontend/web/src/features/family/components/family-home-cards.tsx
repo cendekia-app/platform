@@ -1,4 +1,5 @@
-import { formatCompact, formatRupiah } from "@cendekia/i18n";
+import { formatNumber, formatCompact, formatRupiah } from "@cendekia/i18n";
+import { m } from "@cendekia/i18n/messages";
 import { BarCompare } from "@cendekia/ui/charts/bar-compare";
 import { RadialGoal } from "@cendekia/ui/charts/radial-goal";
 import { Progress } from "@cendekia/ui/components/progress";
@@ -23,6 +24,7 @@ import { MeterList } from "~/components/dashboard/meter-list";
 import { StatCard } from "~/components/dashboard/stat-card";
 import { Timeline } from "~/components/dashboard/timeline";
 import { StatusWord } from "~/components/display/status-word";
+import type { BentoItem } from "~/components/page/bento";
 
 import {
   CHILD_ATTENDANCE,
@@ -34,13 +36,38 @@ import {
   CHILD_MONTHLY,
   CHILD_NEWS,
   CHILD_SCHEDULE,
-  CHILD_TASKS,
+  useFamilyState,
+  taskStatus,
 } from "../hooks/demo-family";
-import type { ChildProfile } from "../model/family-repository";
+import { type FamilySnapshot, monthlyChange, type ChildProfile } from "../model/family-repository";
+import { categoryLabel, transactionStatus } from "./transaction-labels";
 
 export type FamilyAudience = "guardian" | "student";
 
-const PENDING_TASKS = CHILD_TASKS.filter((task) => task.status === "Belum").length;
+export type IsOn = (ref: { module: string; part?: string }) => boolean;
+export function portalVisibility(who: FamilyAudience, isOn?: IsOn) {
+  const enabled = (module: string, part?: string) => isOn?.({ module, part }) ?? false;
+  const savings = enabled("finance", "savings");
+  const learning = enabled("learning");
+  return {
+    attendance: enabled("attendance"),
+    grades: who === "guardian" ? enabled("grading") : learning,
+    bills: enabled("finance", "fees"),
+    news: enabled("communication"),
+    tasks: learning,
+    schedule: learning,
+    exams: learning,
+    savings,
+    recent: savings,
+    upcoming: savings,
+    canteen: savings && enabled("canteen"),
+  };
+}
+type Visibility = ReturnType<typeof portalVisibility>;
+export function visibleCards(items: BentoItem[], visible: Visibility) {
+  return items.filter((item) => visible[item.key as keyof Visibility]);
+}
+
 const TASKS_ICON = <ClipboardDocumentCheckIcon />;
 const BILLS_ICON = <BanknotesIcon />;
 const NEWS_ICON = <MegaphoneIcon />;
@@ -56,70 +83,92 @@ const TX_CODE: Record<string, string> = {
 const pageRoute = (who: FamilyAudience, guardianRoute: string, studentRoute: string) =>
   who === "guardian" ? guardianRoute : studentRoute;
 
-export function buildFamilyStats(who: FamilyAudience, child: ChildProfile): ReactNode[] {
+export function buildFamilyStats(
+  who: FamilyAudience,
+  child: ChildProfile,
+  visible: Visibility,
+  tasks: FamilySnapshot["tasks"] = [],
+): ReactNode[] {
   return [
-    <StatCard
-      key="att"
-      icon={FingerPrintIcon}
-      title="Hadir bulan ini"
-      value={`${CHILD_ATTENDANCE.present} / ${CHILD_ATTENDANCE.days}`}
-      of="hari"
-      facts={[
-        { label: "Sakit, izin", value: CHILD_ATTENDANCE.sick + CHILD_ATTENDANCE.permit },
-        { label: "Terlambat", value: CHILD_ATTENDANCE.late },
-      ]}
-      route={pageRoute(who, "/family-school/attendance", "/student-learning/schedule")}
-    />,
-    <StatCard
-      key="grade"
-      icon={AcademicCapIcon}
-      title="Rata-rata nilai"
-      value={CHILD_GRADE_AVG.toLocaleString("id-ID")}
-      change={2.1}
-      facts={[
-        { label: "Tertinggi", value: "B. Inggris" },
-        { label: "Perlu latihan", value: "MTK" },
-      ]}
-      route={pageRoute(who, "/family-school/report-card", "/student-learning/grades")}
-    />,
-    who === "guardian" ? (
+    visible.attendance && (
       <StatCard
-        key="bill"
-        icon={BanknotesIcon}
-        title="Tagihan berjalan"
-        money={CHILD_BILLS.due}
+        key="att"
+        icon={FingerPrintIcon}
+        title={m.portal_present_this_month()}
+        value={`${CHILD_ATTENDANCE.present} / ${CHILD_ATTENDANCE.days}`}
+        of={m.portal_days()}
         facts={[
-          { label: "Jatuh tempo", value: CHILD_BILLS.dueDate },
-          { label: "Item", value: 2 },
+          {
+            label: m.portal_sick_or_excused(),
+            value: CHILD_ATTENDANCE.sick + CHILD_ATTENDANCE.permit,
+          },
+          { label: m.portal_late(), value: CHILD_ATTENDANCE.late },
         ]}
-        route="/family-fees/invoices"
-      />
-    ) : (
-      <StatCard
-        key="task"
-        icon={ClipboardDocumentCheckIcon}
-        title="Tugas aktif"
-        value={PENDING_TASKS}
-        of="belum dikumpul"
-        facts={[
-          { label: "Terdekat", value: "Hari ini" },
-          { label: "Dinilai", value: 1 },
-        ]}
-        route="/student-learning/tasks"
+        route={who === "guardian" ? "/family-school/attendance" : undefined}
       />
     ),
-    <StatCard
-      key="savings"
-      icon={WalletIcon}
-      title={who === "guardian" ? "Saldo tabungan" : "Saldoku"}
-      money={child.balance}
-      facts={[
-        { label: "Masuk", value: formatRupiah(child.month.deposits) },
-        { label: "Terpakai", value: formatRupiah(child.month.spent) },
-      ]}
-      route={pageRoute(who, "/family-savings/passbook", "/student-savings/history")}
-    />,
-  ];
+    visible.grades && (
+      <StatCard
+        key="grade"
+        icon={AcademicCapIcon}
+        title={m.portal_average_grade()}
+        value={formatNumber(CHILD_GRADE_AVG)}
+        change={2.1}
+        facts={[
+          { label: m.portal_highest(), value: "B. Inggris" },
+          { label: m.portal_needs_practice(), value: "MTK" },
+        ]}
+        route={pageRoute(who, "/family-school/report-card", "/student-learning/grades")}
+      />
+    ),
+    who === "guardian"
+      ? visible.bills && (
+          <StatCard
+            key="bill"
+            icon={BanknotesIcon}
+            title={m.portal_current_bills()}
+            money={CHILD_BILLS.due}
+            facts={[
+              { label: m.portal_due_date(), value: CHILD_BILLS.dueDate },
+              { label: m.portal_items(), value: 2 },
+            ]}
+            route="/family-fees/invoices"
+          />
+        )
+      : visible.tasks && (
+          <StatCard
+            key="task"
+            icon={ClipboardDocumentCheckIcon}
+            title={m.portal_active_assignments()}
+            value={tasks.filter((task) => task.status === "Belum").length}
+            of={m.portal_pending()}
+            facts={[
+              {
+                label: m.portal_next_due(),
+                value: tasks.find((task) => task.status === "Belum")?.due ?? "—",
+              },
+              {
+                label: m.portal_graded(),
+                value: tasks.filter((task) => task.status === "Dinilai").length,
+              },
+            ]}
+            route="/student-learning/tasks"
+          />
+        ),
+    visible.savings && (
+      <StatCard
+        key="savings"
+        icon={WalletIcon}
+        title={who === "guardian" ? m.portal_savings_balance() : m.portal_my_balance()}
+        money={child.balance}
+        facts={[
+          { label: m.portal_in(), value: formatRupiah(child.month.deposits) },
+          { label: m.portal_spent(), value: formatRupiah(child.month.spent) },
+        ]}
+        route={pageRoute(who, "/family-savings/passbook", "/student-savings/history")}
+      />
+    ),
+  ].filter(Boolean);
 }
 
 export function ScheduleCard({ className }: { className?: string }) {
@@ -127,7 +176,7 @@ export function ScheduleCard({ className }: { className?: string }) {
     <ChartCard
       className={className}
       icon={CalendarDaysIcon}
-      title="Jadwal hari ini"
+      title={m.portal_today_s_schedule()}
       figure={CHILD_SCHEDULE.length}
     >
       <Timeline
@@ -145,17 +194,18 @@ export function ScheduleCard({ className }: { className?: string }) {
 }
 
 export function TasksCard({ className }: { className?: string }) {
+  const { tasks } = useFamilyState();
   return (
     <RowsCard
       className={className}
       icon={TASKS_ICON}
-      title="Tugas"
+      title={m.portal_assignments()}
       all="/student-learning/tasks"
-      rows={CHILD_TASKS.map((task) => ({
+      rows={tasks.map((task) => ({
         lead: task.subject,
         eyebrow: task.due,
         title: task.title,
-        meta: <StatusWord>{task.status}</StatusWord>,
+        meta: <StatusWord>{taskStatus(task.status)}</StatusWord>,
         value: task.score || undefined,
         route: "/student-learning/tasks",
       }))}
@@ -168,8 +218,8 @@ export function GradesCard({ className }: { className?: string }) {
     <ChartCard
       className={className}
       icon={ChartBarIcon}
-      title="Nilai per mapel"
-      figure={CHILD_GRADE_AVG.toLocaleString("id-ID")}
+      title={m.portal_grades_by_subject()}
+      figure={formatNumber(CHILD_GRADE_AVG)}
       change={2.1}
     >
       <MeterList
@@ -190,13 +240,13 @@ export function AttendanceCard({ className }: { className?: string }) {
     <ChartCard
       className={className}
       icon={FingerPrintIcon}
-      title="Kehadiran"
+      title={m.portal_attendance()}
       figure={`${Math.round(pct)}%`}
     >
       <RadialGoal
         value={pct}
         height={180}
-        label={`${CHILD_ATTENDANCE.streak} hari berturut-turut`}
+        label={m.portal_streak({ count: CHILD_ATTENDANCE.streak })}
       />
     </ChartCard>
   );
@@ -216,7 +266,9 @@ export function CanteenCard({
     <ChartCard
       className={className}
       icon={ShoppingBagIcon}
-      title={who === "guardian" ? "Jajan hari ini" : "Sisa jajanku"}
+      title={
+        who === "guardian" ? m.portal_canteen_spending_today() : m.portal_my_remaining_allowance()
+      }
       money={left}
     >
       <div className="flex flex-col gap-3">
@@ -225,7 +277,7 @@ export function CanteenCard({
           rows={child.spending
             .filter((item) => item.amount > 0)
             .map((item) => ({
-              label: item.name,
+              label: categoryLabel(item.name),
               value: (item.amount / child.month.spent) * 100,
               reading: formatRupiah(item.amount),
             }))}
@@ -240,14 +292,14 @@ export function SavingsCard({ child, className }: { child: ChildProfile; classNa
     <ChartCard
       className={className}
       icon={WalletIcon}
-      title="Saldo tiap bulan"
+      title={m.portal_monthly_balance()}
       money={child.balance}
-      change={11}
+      change={monthlyChange(CHILD_MONTHLY)}
     >
       <BarCompare
         data={[...CHILD_MONTHLY]}
         current="value"
-        names={{ value: "Saldo" }}
+        names={{ value: m.portal_balance() }}
         format={formatRupiah}
         labelFormat={formatCompact}
         height={220}
@@ -256,24 +308,43 @@ export function SavingsCard({ child, className }: { child: ChildProfile; classNa
   );
 }
 
-export function ExamsCard({ className }: { className?: string }) {
+export function ExamsCard({
+  className,
+  guardian = false,
+}: {
+  className?: string;
+  guardian?: boolean;
+}) {
   return (
     <ChartCard
       className={className}
       icon={RectangleStackIcon}
-      title="Ujian berikutnya"
+      title={m.portal_upcoming_exams()}
       figure={CHILD_EXAMS.length}
     >
-      <Timeline
-        current="e1"
-        items={CHILD_EXAMS.map((exam) => ({
-          id: exam.id,
-          time: exam.time,
-          title: exam.title,
-          meta: exam.meta,
-          route: "/student-learning/exams",
-        }))}
-      />
+      {guardian ? (
+        <ul className="flex flex-col gap-3">
+          {CHILD_EXAMS.map((exam) => (
+            <li key={exam.id}>
+              <p>{exam.title}</p>
+              <p className="text-sm text-muted-foreground">
+                {exam.time} {exam.meta}
+              </p>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Timeline
+          current="e1"
+          items={CHILD_EXAMS.map((exam) => ({
+            id: exam.id,
+            time: exam.time,
+            title: exam.title,
+            meta: exam.meta,
+            route: "/student-learning/exams",
+          }))}
+        />
+      )}
     </ChartCard>
   );
 }
@@ -283,13 +354,15 @@ export function BillsCard({ className }: { className?: string }) {
     <RowsCard
       className={className}
       icon={BILLS_ICON}
-      title="Tagihan"
+      title={m.portal_bills()}
       all="/family-fees/invoices"
       rows={CHILD_BILLS.items.map((bill) => ({
         lead: bill.code,
         eyebrow: bill.date,
         title: bill.title,
-        meta: <StatusWord>{bill.status}</StatusWord>,
+        meta: (
+          <StatusWord>{bill.status === "Lunas" ? m.portal_paid() : m.portal_waiting()}</StatusWord>
+        ),
         value: formatRupiah(bill.amount),
         route: "/family-fees/invoices",
       }))}
@@ -302,13 +375,13 @@ export function NewsCard({ className }: { className?: string }) {
     <RowsCard
       className={className}
       icon={NEWS_ICON}
-      title="Pengumuman"
+      title={m.portal_announcements()}
       all="/family-school/announcements"
       rows={CHILD_NEWS.map((item) => ({
         lead: item.code,
         eyebrow: item.date,
         title: item.title,
-        meta: <StatusWord>{item.status}</StatusWord>,
+        meta: <StatusWord>{item.status === "Baru" ? m.portal_new() : m.portal_info()}</StatusWord>,
         route: "/family-school/announcements",
       }))}
     />
@@ -321,13 +394,13 @@ export function RecentCard({ who, className }: { who: FamilyAudience; className?
     <RowsCard
       className={className}
       icon={RECENT_ICON}
-      title={who === "guardian" ? "Gerak tabungan" : "Uangku terbaru"}
+      title={who === "guardian" ? m.portal_savings_activity() : m.portal_my_recent_transactions()}
       all={route}
       rows={CHILD_LEDGER.slice(0, 4).map((tx) => ({
         lead: TX_CODE[tx.category] ?? tx.category.slice(0, 3).toUpperCase(),
         eyebrow: `${tx.day}, ${tx.at}`,
         title: tx.title,
-        meta: tx.status ? <StatusWord>{tx.status}</StatusWord> : undefined,
+        meta: tx.status ? <StatusWord>{transactionStatus(tx.status)}</StatusWord> : undefined,
         value: `${tx.amount > 0 ? "+" : "−"}${formatRupiah(Math.abs(tx.amount))}`,
         route,
       }))}

@@ -1,3 +1,4 @@
+import { m } from "@cendekia/i18n/messages";
 import { Avatar } from "@cendekia/ui/components/avatar";
 import { Facts, Tags } from "@cendekia/ui/components/tag";
 
@@ -16,7 +17,11 @@ export function ChildHeader({ child, subtitle }: { child: ChildProfile; subtitle
           </div>
         ) : (
           <Tags
-            items={[`Kelas ${child.classCode}`, child.school, `Wali kelas ${child.homeroom}`]}
+            items={[
+              m.portal_class_label({ code: child.classCode }),
+              child.school,
+              m.portal_teacher({ name: child.homeroom }),
+            ]}
           />
         )}
       </div>

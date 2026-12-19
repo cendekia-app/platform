@@ -10,6 +10,7 @@ export type StudentCard = {
   issued: string;
   validUntil: string;
   status: CardStatus;
+  canteenAllowed: boolean;
   /** Daily canteen limit set by the guardian, in whole rupiah. */
   limit: number;
   /** Where the card is accepted. */
@@ -17,6 +18,7 @@ export type StudentCard = {
 };
 
 export type CardLogEntry = {
+  id: number;
   who: string;
   what: string;
   at: string;
@@ -68,8 +70,11 @@ export type FamilyPortalData = {
 };
 
 /** A card can be paid with only when it is active and the canteen allowance is not used up. */
-export function canPay(card: Pick<StudentCard, "status" | "limit">, spentToday: number): boolean {
-  return card.status === "Aktif" && spentToday < card.limit;
+export function canPay(
+  card: Pick<StudentCard, "status" | "limit"> & { canteenAllowed?: boolean },
+  spentToday: number,
+): boolean {
+  return card.status === "Aktif" && card.canteenAllowed !== false && spentToday < card.limit;
 }
 
 /** Filters passbook rows by month and movement direction. */
@@ -115,4 +120,33 @@ export function qrCells(seed: number, size = 21): boolean[] {
     const hash = Math.sin(x * 12.9898 + y * 78.233 + seed * 3.1) * 43758.5453;
     return hash - Math.floor(hash) < 0.48;
   });
+}
+
+type FamilyProgress = {
+  paid: boolean;
+  leave: string | null;
+  rsvp: string | null;
+  practiced: boolean;
+};
+
+export type FamilySnapshot = FamilyProgress & {
+  card: StudentCard;
+  log: CardLogEntry[];
+  tasks: { title: string; subject: string; due: string; status: string; score: string }[];
+};
+
+export interface FamilyRepository {
+  read(this: void): FamilySnapshot;
+  subscribe(this: void, listener: () => void): () => void;
+  save(progress: Partial<FamilyProgress>): void;
+  submit(title: string): void;
+  update(patch: Partial<StudentCard>, what: string): number;
+  undoFreeze(id: number): void;
+}
+
+export function monthlyChange(series: FamilyPortalData["monthly"]) {
+  const current = series.at(-1)?.value;
+  const previous = series.at(-2)?.value;
+  if (current === undefined || !previous) return undefined;
+  return Math.round(((current - previous) / previous) * 1000) / 10;
 }

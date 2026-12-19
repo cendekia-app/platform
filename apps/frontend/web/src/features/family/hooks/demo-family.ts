@@ -1,7 +1,11 @@
+import { m } from "@cendekia/i18n/messages";
 import { useSyncExternalStore } from "react";
 
+import { useActiveUnit } from "~/hooks";
+
 import type {
-  CardLogEntry,
+  FamilySnapshot,
+  FamilyRepository,
   ChildCharge,
   ChildProfile,
   ChildTx,
@@ -229,7 +233,7 @@ export const CHILD_SCHEDULE = [
   { id: "s5", time: "12.30", title: "Pramuka", meta: "Lapangan", state: "next" as const },
 ];
 
-export const CHILD_TASKS = [
+const CHILD_TASKS = [
   {
     subject: "MTK",
     title: "Latihan pecahan senilai",
@@ -358,12 +362,6 @@ export function demoFamilyData(unitName?: string | null): FamilyPortalData {
   };
 }
 
-// Shared reactive student card store so guardian rules and student card stay in sync.
-type CardStateSnapshot = {
-  card: StudentCard;
-  log: CardLogEntry[];
-};
-
 const initialCard = (): StudentCard => ({
   id: "card-4B-01",
   number: "6011 0409 0001",
@@ -374,44 +372,83 @@ const initialCard = (): StudentCard => ({
   issued: "Juli 2026",
   validUntil: "Juli 2029",
   status: "Aktif",
+  canteenAllowed: true,
   limit: 10_000,
-  places: ["Kantin", "Meja tabungan", "Perpustakaan"],
+  places: [m.portal_canteen(), m.portal_desk(), m.portal_library()],
 });
 
-let cardSnapshot: CardStateSnapshot = { card: initialCard(), log: [] };
-const cardListeners = new Set<() => void>();
-
-function notifyCardListeners() {
-  for (const listener of cardListeners) listener();
-}
-
-function subscribeCard(listener: () => void) {
-  cardListeners.add(listener);
-  return () => {
-    cardListeners.delete(listener);
+function createFamilyRepository(): FamilyRepository {
+  let snapshot: FamilySnapshot = {
+    card: initialCard(),
+    log: [],
+    tasks: CHILD_TASKS,
+    paid: false,
+    leave: null,
+    rsvp: null,
+    practiced: false,
   };
-}
-
-export function useStudentCardState(unitName?: string | null): CardStateSnapshot {
-  const snapshot = useSyncExternalStore(subscribeCard, () => cardSnapshot);
-  const school = schoolNameOf(unitName);
-  if (snapshot.card.school === school) return snapshot;
+  const listeners = new Set<() => void>();
+  let sequence = 0;
+  function save(patch: Partial<FamilySnapshot>) {
+    snapshot = { ...snapshot, ...patch };
+    for (const listener of listeners) listener();
+  }
+  function update(patch: Partial<StudentCard>, what: string) {
+    const id = ++sequence;
+    save({
+      card: { ...snapshot.card, ...patch },
+      log: [{ id, who: m.portal_you(), what, at: m.portal_now() }, ...snapshot.log],
+    });
+    return id;
+  }
   return {
-    card: { ...snapshot.card, school },
-    log: snapshot.log,
+    read: () => snapshot,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    save,
+    update,
+    undoFreeze(id) {
+      if (snapshot.card.status === "Dibekukan" && snapshot.log[0]?.id === id)
+        update({ status: "Aktif" }, m.portal_reactivated_the_card());
+    },
+    submit(title) {
+      const tasks = snapshot.tasks.slice();
+      const index = tasks.findIndex((task) => task.title === title && task.status === "Belum");
+      if (index < 0) return;
+      tasks[index] = { ...tasks[index]!, status: "Terkirim" };
+      save({ tasks });
+    },
   };
 }
 
-export const studentCardActions = {
-  update(patch: Partial<StudentCard>, what: string, who = "Anda") {
-    cardSnapshot = {
-      card: { ...cardSnapshot.card, ...patch },
-      log: [{ who, what, at: "Baru saja" }, ...cardSnapshot.log],
-    };
-    notifyCardListeners();
-  },
-  reset() {
-    cardSnapshot = { card: initialCard(), log: [] };
-    notifyCardListeners();
-  },
-};
+const units = new Map<string | null, FamilyRepository>();
+export function familyRepository(unit: string | null): FamilyRepository {
+  let repo = units.get(unit);
+  if (!repo) {
+    repo = createFamilyRepository();
+    units.set(unit, repo);
+  }
+  return repo;
+}
+
+export function useFamilyState(unitName?: string | null) {
+  const [unit] = useActiveUnit();
+  const repo = familyRepository(unit);
+  const snapshot = useSyncExternalStore(repo.subscribe, repo.read);
+  return { ...snapshot, card: { ...snapshot.card, school: schoolNameOf(unitName) }, repo };
+}
+
+export function resetFamilyDemo() {
+  units.clear();
+}
+
+export function taskStatus(status: string) {
+  if (status === "Belum") return m.portal_pending_task();
+  if (status === "Terkumpul") return m.portal_received();
+  if (status === "Dinilai") return m.portal_graded();
+  return m.portal_submitted();
+}
