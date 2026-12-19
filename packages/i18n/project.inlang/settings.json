@@ -9,6 +9,7 @@
       "./src/locales/{locale}/errors.json",
       "./src/locales/{locale}/admin.json",
       "./src/locales/{locale}/finance.json",
+      "./src/locales/{locale}/portal.json",
       "./src/locales/{locale}/nav.json"
     ]
   }

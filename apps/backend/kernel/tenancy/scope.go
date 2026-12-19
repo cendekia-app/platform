@@ -15,9 +15,12 @@ import (
 // Header names the unit a request acts on.
 const Header = "X-Unit-ID"
 
+// FoundationHeader selects a read-only foundation scope.
+const FoundationHeader = "X-Foundation-ID"
+
 // LocalSubject is the subject of every request when sign-in is turned off,
 // which config allows only with APP_ENV=local.
-const LocalSubject = "local-dev"
+const LocalSubject = "00000000-0000-7000-8000-000000000001"
 
 // Scope is what one request may do: who is asking, the unit it acts on, the
 // foundation that unit belongs to, and whether it may write there. A read-only
@@ -30,14 +33,21 @@ type Scope struct {
 	Unit       value.ID
 	Foundation value.ID
 	Write      bool
+	Units      []value.ID // Readable units for a foundation request. Unit is unset.
 }
 
 // ErrForbidden is returned by a Resolver when the subject may not act on the
 // unit, including when the unit does not exist, so unit IDs cannot be probed.
 var ErrForbidden = errors.New("tenancy: subject may not act on this unit")
 
-// Resolver decides the Scope of a subject acting on a unit.
+// Directory returns stored unit-to-foundation bindings visible under RLS.
+type Directory interface {
+	Bindings(context.Context) (map[value.ID]value.ID, error)
+}
+
+// Resolver decides both unit and read-only foundation scopes.
 type Resolver interface {
+	ResolveFoundation(ctx context.Context, subject string, foundation value.ID) (Scope, error)
 	Resolve(ctx context.Context, subject string, unit value.ID) (Scope, error)
 }
 

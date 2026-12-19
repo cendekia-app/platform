@@ -69,3 +69,8 @@ type freshKey struct{}
 func WithFresh(ctx context.Context) context.Context { return context.WithValue(ctx, freshKey{}, true) }
 
 func isFresh(ctx context.Context) bool { v, _ := ctx.Value(freshKey{}).(bool); return v }
+
+// ResolveFoundation always rechecks the membership set.
+func (c *cache) ResolveFoundation(ctx context.Context, subject string, f value.ID) (Scope, error) {
+	return c.next.ResolveFoundation(ctx, subject, f)
+}

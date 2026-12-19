@@ -1,11 +1,16 @@
 import "@testing-library/jest-dom/vitest";
 import { configureApi } from "@cendekia/api-client";
+import { configure } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll } from "vitest";
 
 import { server } from "./mocks/server";
 
 // Every request a test makes is answered by the generated mocks; one nobody mocked fails the test.
 configureApi({ baseUrl: "http://localhost" });
+
+// Integration tests render the whole app with lazy routes; on a shared 2-vCPU CI runner the first screen can take
+// longer than the 1 s default, so findBy*/waitFor get 5 s before they fail.
+configure({ asyncUtilTimeout: 5000 });
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());

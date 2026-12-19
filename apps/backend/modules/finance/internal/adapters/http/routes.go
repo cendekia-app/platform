@@ -53,7 +53,9 @@ func ifMatchErrors() []int {
 
 // Savings serves the savings operations.
 type Savings struct {
-	savings *application.Savings
+	savings   *application.Savings
+	Deposits  application.Deposits
+	LocalDemo bool
 }
 
 // NewSavings returns the savings operations backed by the use cases.
@@ -65,12 +67,12 @@ func (h *Savings) Register(api huma.API) {
 	h.registerDeposits(api)
 }
 
-// RegisterContracts registers finance's contract stubs without enabling them.
-func RegisterContracts(c app.Contracts) {
+// RegisterContracts registers finance's contract operations.
+func (h *Savings) RegisterContracts(c app.Contracts) {
 	registerReconciliationContracts(c)
 	registerAccountContracts(c)
 	registerCardContracts(c)
 	registerDebitContracts(c)
 	registerCustodyContracts(c)
-	registerDepositContracts(c)
+	h.registerDepositContracts(c)
 }

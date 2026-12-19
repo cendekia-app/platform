@@ -1,0 +1,219 @@
+package postgres
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
+	"github.com/cendekia-app/platform/apps/backend/kernel/db"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
+)
+
+// Directory checks entitlement, clearance, channel policy, staff permission
+// and dated roster relations. Members returns only enrolled accounts and
+// locks the account snapshots for a write, including their pending totals.
+type Directory interface {
+	Authorize(context.Context, pgx.Tx, value.Date, domain.Selection, bool) (application.Access, error)
+	Members(context.Context, pgx.Tx, value.Date, domain.Selection, bool) ([]domain.Candidate, string, error)
+}
+
+// Numbering is the transaction-bound subset of setting.Service.
+type Numbering interface {
+	NextNumber(context.Context, pgx.Tx, string, value.Date) (string, error)
+}
+
+// PendingStore requires both ports before enabling money movement.
+type PendingStore struct {
+	Repo      *SavingsRepository
+	Directory Directory
+	Numbers   Numbering
+}
+
+type session struct {
+	tx     pgx.Tx
+	book   *ledger.Book
+	on     value.Date
+	access application.Access
+	class  value.ID
+}
+
+func (s PendingStore) scoped(ctx context.Context, q domain.Selection, write bool, run func(session) error) error {
+	if s.Directory == nil || (write && s.Numbers == nil) {
+		return domain.ErrUnavailable
+	}
+	err := pgx.BeginFunc(ctx, s.Repo.pool, func(tx pgx.Tx) error {
+		if err := db.InTenantBatch(ctx, tx, func(b *pgx.Batch) { b.Queue("SET LOCAL lock_timeout = '5s'") }); err != nil {
+			return err
+		}
+		book := ledger.NewBook(s.Repo.pool, s.Repo.clock)
+		day, err := book.OpenDay(ctx, tx)
+		if err != nil {
+			return err
+		}
+		access, err := s.Directory.Authorize(ctx, tx, day, q, write)
+		if err != nil {
+			return err
+		}
+		class, err := access.Class(q.Class)
+		if err != nil {
+			return err
+		}
+		return run(session{tx, book, day, access, class})
+	})
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "55P03" {
+		return ledger.ErrBusy
+	}
+	if err != nil {
+		return fmt.Errorf("deposit transaction: %w", err)
+	}
+	return nil
+}
+
+// Submit serializes retries on the unit key and saves the receipt snapshots
+// together with the journals. No partially completed batch is visible.
+func (s PendingStore) Submit(ctx context.Context, d domain.Submission) (domain.RecordedDeposit, error) {
+	var out domain.RecordedDeposit
+	err := s.scoped(ctx, domain.Selection{Class: d.Class}, true, func(x session) error {
+		out = domain.RecordedDeposit{ID: value.NewID(), Class: x.class, Staff: x.access.Staff, On: x.on, Channel: "collective", Note: d.Note}
+		found, err := x.claim(ctx, d, &out)
+		if err != nil || found {
+			return err
+		}
+		return s.post(ctx, x, d, &out)
+	})
+	if err != nil {
+		return domain.RecordedDeposit{}, fmt.Errorf("submit deposit: %w", err)
+	}
+	return out, nil
+}
+
+func (x session) claim(ctx context.Context, d domain.Submission, out *domain.RecordedDeposit) (bool, error) {
+	body, err := json.Marshal([]any{out.Staff, out.Channel, d})
+	if err != nil {
+		return false, fmt.Errorf("encode submission: %w", err)
+	}
+	hash := sha256.Sum256(body)
+	tag, err := x.tx.Exec(ctx, "INSERT INTO idempotency(key,batch_id) VALUES ($1,$2) ON CONFLICT DO NOTHING", d.Key, out.ID)
+	if err != nil {
+		return false, fmt.Errorf("reserve deposit: %w", err)
+	}
+	if tag.RowsAffected() == 1 {
+		_, err = x.tx.Exec(ctx, `INSERT INTO deposit(id,request_hash,channel,class_group_id,recorded_by,posted_on,note)
+ VALUES ($1,$2,$3,$4,$5,$6,$7)`, out.ID, hash[:], out.Channel, out.Class, out.Staff, out.On, out.Note)
+		if err != nil {
+			return false, fmt.Errorf("save deposit: %w", err)
+		}
+		return false, nil
+	}
+	var saved []byte
+	err = x.tx.QueryRow(ctx, `SELECT d.id,d.request_hash,d.posted_on,d.class_group_id FROM idempotency i
+ JOIN deposit d ON (d.unit_id,d.id)=(i.unit_id,i.batch_id) WHERE i.key=$1`, d.Key).Scan(&out.ID, &saved, &out.On, &out.Class)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, domain.ErrIdempotencyKeyReused
+	}
+	if err != nil {
+		return false, fmt.Errorf("find deposit: %w", err)
+	}
+	if !bytes.Equal(saved, hash[:]) {
+		return false, domain.ErrIdempotencyKeyReused
+	}
+	if out.Class != x.class {
+		return false, domain.ErrForbidden
+	}
+	rows, err := x.tx.Query(ctx, `SELECT id,account_id,amount,journal_id,receipt_id,receipt_number
+ FROM deposit_line WHERE deposit_id=$1 ORDER BY position`, out.ID)
+	if err != nil {
+		return false, fmt.Errorf("read slips: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var l domain.RecordedLine
+		if err := rows.Scan(&l.ID, &l.AccountID, &l.Amount, &l.Journal, &l.Receipt, &l.Number); err != nil {
+			return false, fmt.Errorf("scan slip: %w", err)
+		}
+		out.Lines = append(out.Lines, l)
+	}
+	if err := rows.Err(); err != nil {
+		return false, fmt.Errorf("iterate slips: %w", err)
+	}
+	out.Replayed = true
+	return true, nil
+}
+
+func (x session) lock(ctx context.Context) (value.ID, value.ID, error) {
+	cash, err := x.book.EnsureAccount(ctx, x.tx, ledger.AccountSpec{Kind: ledger.KindCustodyCash, Holder: ledger.HolderStaff, HolderID: x.access.Staff})
+	if err != nil {
+		return cash, value.ID{}, err
+	}
+	clearing, err := x.book.EnsureAccount(ctx, x.tx, ledger.AccountSpec{Kind: ledger.KindDepositClearing, Holder: ledger.HolderUnit})
+	if err != nil {
+		return cash, clearing, err
+	}
+	// Spec 0001 orders custody before clearing, regardless of UUID order.
+	for _, id := range []value.ID{cash, clearing} {
+		if _, err := x.tx.Exec(ctx, "SELECT id FROM ledger_account WHERE id=$1 FOR NO KEY UPDATE", id); err != nil {
+			return cash, clearing, fmt.Errorf("lock ledger account: %w", err)
+		}
+	}
+	return cash, clearing, nil
+}
+
+func (s PendingStore) post(ctx context.Context, x session, d domain.Submission, out *domain.RecordedDeposit) error {
+	cash, clearing, err := x.lock(ctx)
+	if err != nil {
+		return err
+	}
+	members, _, err := s.Directory.Members(ctx, x.tx, x.on, domain.Selection{Class: x.class}, true)
+	if err != nil {
+		return err
+	}
+	accounts := make(map[value.ID]domain.Candidate, len(members))
+	for _, m := range members {
+		accounts[m.Account] = m
+	}
+	if err := application.ValidateLines(d, x.class, accounts); err != nil {
+		return err
+	}
+	suggestions, err := x.history(ctx, members)
+	if err != nil {
+		return err
+	}
+	scope, _ := tenancy.From(ctx)
+	event := domain.DepositCreatedV1{SchemaVersion: 1, UnitID: &scope.Unit, BatchID: out.ID, Channel: &out.Channel, PostedOn: &out.On, RecordedBy: &out.Staff, ClassGroupID: &out.Class, Total: d.Total(), Count: len(d.Lines)}
+	batch := &pgx.Batch{}
+	for i, line := range d.Lines {
+		l := domain.RecordedLine{DepositLine: line, ID: value.NewID(), Receipt: value.NewID()}
+		l.Journal, err = x.book.Post(ctx, x.tx, application.PendingJournal(*out, l, cash, clearing))
+		if err != nil {
+			return err
+		}
+		l.Number, err = s.Numbers.NextNumber(ctx, x.tx, "finance.receipt", x.on)
+		if err != nil {
+			return err
+		}
+		a := accounts[l.AccountID]
+		suggestion := suggestions[l.AccountID]
+		batch.Queue(`INSERT INTO deposit_line(id,deposit_id,position,account_id,student_id,journal_id,amount,
+ receipt_id,receipt_number,balance_after,pending_amount,actor_role,basis,suggestion)
+ VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,NULLIF($14::bigint,0))`,
+			l.ID, out.ID, i+1, l.AccountID, a.Student, l.Journal, l.Amount, l.Receipt, l.Number, a.Balance, a.Pending+l.Amount, x.access.Role, suggestion.Basis, suggestion.Amount)
+		out.Lines = append(out.Lines, l)
+		event.Lines = append(event.Lines, domain.DepositEventLine{LineID: l.ID, AccountID: l.AccountID, StudentID: a.Student, Amount: l.Amount, ReceiptID: l.Receipt})
+	}
+	batch.Queue("INSERT INTO outbox(id,name,occurred_at,payload) VALUES ($1,$2,$3,$4)", value.NewID(), domain.DepositCreated, s.Repo.clock.Now(), event)
+	if err := x.tx.SendBatch(ctx, batch).Close(); err != nil {
+		return fmt.Errorf("issue receipts: %w", err)
+	}
+	return nil
+}

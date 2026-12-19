@@ -215,7 +215,7 @@ func moduleRoutes(t *testing.T, module fx.Option) app.RoutesIn {
 	var routes app.RoutesIn
 	a := fx.New(fx.NopLogger,
 		fx.Supply(config.Config{DatabaseURL: "postgres://unused:unused@127.0.0.1:1/unused", DBMaxConns: 1}),
-		fx.Provide(func() value.Clock { return value.SystemClock{} }),
+		fx.Provide(func() value.Clock { return value.SystemClock{} }, func() context.Context { return t.Context() }),
 		module, fx.Populate(&routes))
 	if err := a.Err(); err != nil {
 		t.Fatal(err)

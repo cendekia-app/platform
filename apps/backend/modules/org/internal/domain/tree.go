@@ -67,9 +67,7 @@ func ValidateInstitution(id, foundationID value.ID, name string) (Institution, e
 	return Institution{ID: id, FoundationID: foundationID, Name: name}, nil
 }
 
-// ValidateUnit validates a unit before persistence. The current org.unit schema
-// makes npsn optional and has no nsm column yet (spec 0004 is Draft); demo
-// units intentionally omit national school identifiers (spec 0031 BR-001).
+// ValidateUnit accepts demo units without national school identifiers (spec 0031 BR-001).
 func ValidateUnit(u Unit) (Unit, error) {
 	if u.ID == (value.ID{}) || u.InstitutionID == (value.ID{}) {
 		return Unit{}, ErrInvalidID
@@ -91,4 +89,11 @@ func validateName(name string) error {
 		return ErrInvalidName
 	}
 	return nil
+}
+
+// Summary describes one visible unit and its stored parent.
+type Summary struct {
+	ID, InstitutionID, FoundationID  value.ID
+	Name, Level, NPSN, NSM, TimeZone string
+	Version                          int32
 }

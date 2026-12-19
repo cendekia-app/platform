@@ -20,6 +20,7 @@ func TestKindRules(t *testing.T) {
 		{ledger.KindCustodyCash, ledger.Debit},
 		{ledger.KindBank, ledger.Debit},
 		{ledger.KindSuspense, ledger.Credit},
+		{ledger.KindDepositClearing, ledger.Credit},
 		{ledger.KindStaffReceivable, ledger.Debit},
 		{ledger.KindPayableRecipient, ledger.Credit},
 	}
@@ -57,6 +58,8 @@ func TestAccountSpecValid(t *testing.T) {
 		{"custody_cash/safe with id", ledger.AccountSpec{Kind: ledger.KindCustodyCash, Holder: ledger.HolderSafe, HolderID: id}, false},
 		{"bank/bank_account", ledger.AccountSpec{Kind: ledger.KindBank, Holder: ledger.HolderBankAccount, HolderID: id}, true},
 		{"suspense/unit", ledger.AccountSpec{Kind: ledger.KindSuspense, Holder: ledger.HolderUnit}, true},
+		{"clearing/unit", ledger.AccountSpec{Kind: ledger.KindDepositClearing, Holder: ledger.HolderUnit}, true},
+		{"clearing/staff", ledger.AccountSpec{Kind: ledger.KindDepositClearing, Holder: ledger.HolderStaff, HolderID: id}, false},
 		{"suspense/unit with id", ledger.AccountSpec{Kind: ledger.KindSuspense, Holder: ledger.HolderUnit, HolderID: id}, false},
 		{"staff_receivable/staff", ledger.AccountSpec{Kind: ledger.KindStaffReceivable, Holder: ledger.HolderStaff, HolderID: id}, true},
 		{"payable_recipient/recipient", ledger.AccountSpec{Kind: ledger.KindPayableRecipient, Holder: ledger.HolderRecipient, HolderID: id}, true},

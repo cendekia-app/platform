@@ -64,6 +64,9 @@ func Stub[I, O any](c Contracts, scope, permission string, op huma.Operation) {
 // declares the operation exactly as Stub does, so a use case replaces a stub
 // by swapping the call and keeps the document unchanged.
 func Handle[I, O any](c Contracts, scope, permission string, op huma.Operation, handler func(context.Context, *I) (*O, error)) {
+	if scope == "foundation" && (op.Method != http.MethodGet || hasFlag(&op, Public)) {
+		panic(op.OperationID + ": a foundation operation must be a protected GET")
+	}
 	api := c.Global
 	if scope == "unit" {
 		api = c.Unit
@@ -87,7 +90,7 @@ func Handle[I, O any](c Contracts, scope, permission string, op huma.Operation, 
 	op.Errors = append(op.Errors, 400, 401, 403, 404, 422, 429, 501, 503)
 	DocumentVersionConflict(api, &op)
 	op.Middlewares = huma.Middlewares{func(ctx huma.Context, next func(huma.Context)) {
-		if _, ok := tenancy.SubjectFrom(ctx.Context()); !ok && !public {
+		if _, ok := tenancy.SubjectFrom(ctx.Context()); !ok && !public && !allowsUnlinked(ctx) {
 			_ = huma.WriteErr(api, ctx, http.StatusUnauthorized, "Silakan masuk terlebih dahulu")
 			return
 		}
