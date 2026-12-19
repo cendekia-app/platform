@@ -6,7 +6,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { queryClient } from "~/api/query-client";
 import { apiRepositories, type Repositories } from "~/api/repositories";
@@ -19,6 +19,14 @@ import { accountsOf, balanceOf } from "../../mocks/demo/savings";
 import { scenario } from "../../mocks/demo/scenario";
 import { createDemoStore } from "../../mocks/demo/store";
 import { server } from "../../mocks/server";
+
+// The receipt links to the handovers page, which needs no router here.
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  Link: ({ children }: { children: React.ReactNode }) => (
+    <a href="/savings/handovers">{children}</a>
+  ),
+}));
 
 // Synthetic account id; the page is rendered with the app's real query client and toaster.
 const ACCOUNT = "0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69";
@@ -173,6 +181,59 @@ describe("collective deposit", () => {
     expect(amount).toHaveValue("");
     expect(account).not.toHaveAccessibleDescription();
     expect(amount).not.toHaveAccessibleDescription();
+  });
+
+  it("shows the receipt from the response with the next step to the treasurer", async () => {
+    server.use(
+      http.post("*/savings/deposits/collective", () =>
+        HttpResponse.json(
+          {
+            id: "deposit-1",
+            count: 1,
+            total: 10_000,
+            lines: [
+              {
+                accountId: ACCOUNT,
+                amount: 10_000,
+                depositLineId: "l1",
+                journalId: "j1",
+                receiptId: "r1",
+                receiptNumber: "RC-0007",
+                status: "pending",
+              },
+            ],
+          },
+          { status: 201 },
+        ),
+      ),
+    );
+    submitDeposit("10000");
+    expect(await screen.findByText(m.deposit_receipt_title())).toBeInTheDocument();
+    expect(screen.getByText(m.deposit_receipt_number({ number: "RC-0007" }))).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: m.deposit_next_step() })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText(m.deposit_account())).toHaveValue(""));
+    fireEvent.click(screen.getByRole("button", { name: m.deposit_another() }));
+    expect(screen.queryByText(m.deposit_receipt_title())).toBeNull();
+  });
+
+  it("names the line of a student outside the class", async () => {
+    server.use(
+      http.post("*/savings/deposits/collective", () =>
+        HttpResponse.json(
+          {
+            status: 422,
+            type: "https://cendekia.app/problems/student-not-in-class",
+            title: "Ada murid yang bukan anggota kelas ini",
+            errors: [{ location: "body.lines[0].accountId", message: "x" }],
+          },
+          { status: 422, headers: { "Content-Type": "application/problem+json" } },
+        ),
+      ),
+    );
+    submitDeposit("10000");
+    const account = screen.getByLabelText(m.deposit_account());
+    await waitFor(() => expect(account).toHaveAccessibleDescription(m.deposit_not_in_class()));
+    expect(account).toHaveAttribute("aria-invalid", "true");
   });
 
   it("shows the server's reason when the deposit is refused, and keeps the form", async () => {

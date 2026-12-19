@@ -27,6 +27,7 @@ import { Block } from "~/components/page/page";
 import { useDesk, type Session } from "../hooks/use-desk";
 import { totals, validAmount, type Student, type Transaction } from "../model/teller-repository";
 import { CashLink, day, DeskLayout, Transactions } from "./desk-layout";
+import { LiveDepositCard } from "./live-deposit-card";
 
 const userIcon = <UserIcon />;
 const drawerIcon = <ArrowDownLeftIcon />;
@@ -80,10 +81,17 @@ export function TellerPage({
   canWithdraw?: boolean;
 }) {
   const session = useDesk();
-  if (!session) return <DeskLayout title={m.teller_deposit()} />;
+  // Without the demo desk (a real build) the deposit runs on the API; the day's list and handover are not live yet.
+  if (!session) {
+    return (
+      <DeskLayout title={m.teller_deposit()}>
+        {canWrite ? <LiveDepositCard canHand={!!canHand} /> : null}
+      </DeskLayout>
+    );
+  }
   const { desk } = session;
   return (
-    <DeskLayout title={m.teller_deposit()} actions={canMine && actions}>
+    <DeskLayout title={m.teller_deposit()} actions={canMine && actions} sample>
       <Block className="grid gap-3 @5xl:grid-cols-12">
         {canWrite && !desk.sent ? (
           <DepositCard key={session.unit} session={session} />

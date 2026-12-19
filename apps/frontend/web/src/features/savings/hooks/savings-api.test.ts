@@ -86,3 +86,105 @@ describe("savingsApi.listAccounts", () => {
     });
   });
 });
+
+describe("savingsApi.recordCollectiveDeposit", () => {
+  const form = { classGroupId: CLASS_A, lines: [{ accountId: ACCOUNT, amount: 10_000 }] };
+  const recorded = {
+    id: "deposit-1",
+    count: 1,
+    total: 10_000,
+    lines: [
+      {
+        accountId: ACCOUNT,
+        amount: 10_000,
+        depositLineId: "l1",
+        journalId: "j1",
+        receiptId: "r1",
+        receiptNumber: "RC-0001",
+        status: "pending",
+      },
+    ],
+  };
+
+  it("sends the class, the unit and one Idempotency-Key, and answers with the receipt", async () => {
+    const seen: { key: string | null; unit: string | null; body: unknown }[] = [];
+    server.use(
+      http.post("*/savings/deposits/collective", async ({ request }) => {
+        seen.push({
+          key: request.headers.get("Idempotency-Key"),
+          unit: request.headers.get("X-Unit-ID"),
+          body: await request.json(),
+        });
+        return HttpResponse.json(recorded, { status: 201 });
+      }),
+    );
+    const res = await savingsApi.recordCollectiveDeposit(form, "key-1", "unit-1");
+    expect(res.lines?.[0]?.receiptNumber).toBe("RC-0001");
+    expect(seen).toEqual([{ key: "key-1", unit: "unit-1", body: form }]);
+  });
+
+  it("replays a retry under the same key and gets the same deposit back", async () => {
+    const keys: (string | null)[] = [];
+    server.use(
+      http.post("*/savings/deposits/collective", ({ request }) => {
+        keys.push(request.headers.get("Idempotency-Key"));
+        return HttpResponse.json(recorded, { status: 201 });
+      }),
+    );
+    const first = await savingsApi.recordCollectiveDeposit(form, "key-1", null);
+    const again = await savingsApi.recordCollectiveDeposit(form, "key-1", null);
+    expect(again).toEqual(first);
+    expect(keys).toEqual(["key-1", "key-1"]);
+  });
+
+  it("keeps the problem type and the line errors of a class mismatch", async () => {
+    server.use(
+      http.post("*/savings/deposits/collective", () =>
+        HttpResponse.json(
+          {
+            status: 422,
+            type: "https://cendekia.app/problems/student-not-in-class",
+            title: "Ada murid yang bukan anggota kelas ini",
+            errors: [{ location: "body.lines[2].accountId", message: "x" }],
+          },
+          { status: 422, headers: { "Content-Type": "application/problem+json" } },
+        ),
+      ),
+    );
+    await expect(savingsApi.recordCollectiveDeposit(form, "key-2", null)).rejects.toMatchObject({
+      status: 422,
+      type: "https://cendekia.app/problems/student-not-in-class",
+      errors: [{ location: "body.lines[2].accountId" }],
+    });
+  });
+
+  it("rejects with the problem when the key was used for another deposit (409)", async () => {
+    server.use(
+      http.post("*/savings/deposits/collective", () =>
+        problem(409, "idempotency-key-reused", "Kunci sudah dipakai untuk setoran lain"),
+      ),
+    );
+    await expect(savingsApi.recordCollectiveDeposit(form, "key-3", null)).rejects.toMatchObject({
+      status: 409,
+    });
+  });
+
+  it("rejects with the refusal on 501 and 403", async () => {
+    server.use(
+      http.post("*/savings/deposits/collective", () =>
+        problem(501, "not-implemented", "Fitur ini belum tersedia"),
+      ),
+    );
+    await expect(savingsApi.recordCollectiveDeposit(form, "k", null)).rejects.toMatchObject({
+      status: 501,
+    });
+    server.use(
+      http.post("*/savings/deposits/collective", () =>
+        problem(403, "forbidden", "Anda tidak punya akses"),
+      ),
+    );
+    await expect(savingsApi.recordCollectiveDeposit(form, "k", null)).rejects.toMatchObject({
+      status: 403,
+    });
+  });
+});

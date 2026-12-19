@@ -7,7 +7,13 @@ import type { DepositForm } from "../model/deposit";
  * The key is bound to those lines and that unit for good: the server may already have recorded them, so nothing else
  * is ever sent under it, and never to another unit.
  */
-type PendingDeposit = { key: string; lines: DepositForm["lines"]; unit: Unit };
+type PendingDeposit = {
+  key: string;
+  lines: DepositForm["lines"];
+  unit: Unit;
+  /** The class the deposit was made for, bound to the key like the lines. */
+  classGroupId: string | null;
+};
 
 /** A unit's ID, or null for the active unit before the shell has chosen one. */
 type Unit = string | null;
@@ -23,7 +29,7 @@ export type PendingDeposits = {
    * The deposit to send for the unit: the pending one when there is one, unchanged, otherwise `lines` under a new key.
    * A pending payload is never replaced.
    */
-  send: (unit: Unit, lines: DepositForm["lines"]) => PendingDeposit;
+  send: (unit: Unit, lines: DepositForm["lines"], classGroupId?: string | null) => PendingDeposit;
   /** Releases the unit's key after a refusal: the server recorded nothing under it, so the lines can be corrected. */
   release: (unit: Unit) => void;
   /**
@@ -55,10 +61,10 @@ export function PendingDepositsProvider({ children }: { children: ReactNode }) {
     };
     return {
       of: (unit) => pending.current.get(unit),
-      send: (unit, lines) => {
+      send: (unit, lines, classGroupId = null) => {
         const held = pending.current.get(unit);
         if (held) return held;
-        const deposit = { key: crypto.randomUUID(), lines, unit };
+        const deposit = { key: crypto.randomUUID(), lines, unit, classGroupId };
         pending.current.set(unit, deposit);
         changed();
         return deposit;

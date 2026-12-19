@@ -20,11 +20,14 @@ export function DeskLayout({
   title,
   actions,
   due,
+  sample,
   children,
 }: {
   title: string;
   actions?: ReactNode;
   due?: string;
+  /** The desk shows demo data (mock mode only), which it says openly. */
+  sample?: boolean;
   children?: ReactNode;
 }) {
   return (
@@ -32,7 +35,11 @@ export function DeskLayout({
       <PageHeader
         title={title}
         actions={actions}
-        meta={children ? [day, due ? m.teller_due({ time: due }) : null] : []}
+        meta={
+          children
+            ? [day, due ? m.teller_due({ time: due }) : null, sample ? m.teller_sample() : null]
+            : []
+        }
       />
       {children ?? <Card className="p-5">{m.teller_offline()}</Card>}
     </Page>

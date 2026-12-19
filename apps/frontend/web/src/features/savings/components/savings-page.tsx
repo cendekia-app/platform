@@ -64,7 +64,12 @@ export function SavingsPage({ canDeposit }: { canDeposit: boolean }) {
               </CardHeader>
               <CardContent>
                 {/* One form per unit: accounts belong to one unit, so a switch starts with that unit's own lines. */}
-                <DepositForm key={unit ?? ""} unit={unit} pending={pending} />
+                <DepositForm
+                  key={unit ?? ""}
+                  unit={unit}
+                  pending={pending}
+                  classGroupId={scope.classGroupId}
+                />
               </CardContent>
             </Card>
           </Block>

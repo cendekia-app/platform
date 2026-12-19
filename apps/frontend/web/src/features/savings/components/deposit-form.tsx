@@ -1,3 +1,4 @@
+import type { CollectiveDeposit } from "@cendekia/api-client/finance";
 import {
   createCollectiveDepositBodyLinesItemAmountMax,
   createCollectiveDepositBodyLinesItemAmountMin,
@@ -11,20 +12,80 @@ import { Input } from "@cendekia/ui/components/input";
 import { PlusIcon } from "@phosphor-icons/react";
 import { useForm } from "@tanstack/react-form";
 import { useIsMutating } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import { collectiveDepositKey, useCollectiveDeposit } from "../hooks/use-collective-deposit";
 import { useDepositDefaults } from "../hooks/use-deposit-defaults";
 import type { PendingDeposits } from "../hooks/use-pending-deposits";
 import { useSavingsAccounts } from "../hooks/use-savings-accounts";
-import { depositFormSchema, emptyLine, sameLines } from "../model/deposit";
+import { type DepositForm, depositFormSchema, emptyLine, sameLines } from "../model/deposit";
 import { isKnownRefusal } from "../model/deposit-outcome";
+import { depositProblemOf, type DepositProblem } from "../model/deposit-problem";
 import type { SavingsAccountOption } from "../model/savings-repository";
+import { DepositReceipt } from "./deposit-receipt";
 
 // At larger text sizes the form can be narrower than either action's single-line label.
 const actionClass =
   "h-auto min-h-9 max-w-full self-start py-1.5 whitespace-normal [&>span]:min-w-0";
+
+type DepositSend = { form: DepositForm; key: string; unit: string | null };
+
+/**
+ * Sends the unit's deposit and settles it. A pending deposit is resent exactly as first sent, under its key, unit and
+ * class; otherwise these lines get a new key. A known refusal recorded nothing, so it releases the key and leaves the
+ * lines to correct (and rethrows for the form to describe); any other failure keeps the deposit locked to its key.
+ */
+async function sendDeposit(
+  input: {
+    pending: PendingDeposits;
+    unit: string | null;
+    classGroupId: string | null;
+    lines: DepositForm["lines"];
+  },
+  mutate: (args: DepositSend) => Promise<CollectiveDeposit>,
+) {
+  const { pending, unit } = input;
+  const firstAttempt = pending.of(unit) === undefined;
+  const sent = pending.send(unit, input.lines, input.classGroupId);
+  let res: CollectiveDeposit;
+  try {
+    res = await mutate({
+      form: { lines: sent.lines, ...(sent.classGroupId && { classGroupId: sent.classGroupId }) },
+      key: sent.key,
+      unit: sent.unit,
+    });
+  } catch (error) {
+    if (isKnownRefusal(error, { firstAttempt })) pending.release(sent.unit);
+    throw error;
+  }
+  toast.success(m.deposit_saved({ count: res.count }), { description: formatRupiah(res.total) });
+  // Settling clears this form, and any other form of the unit on screen holding the same lines.
+  pending.settle(sent.unit);
+  return res;
+}
+
+/**
+ * A confirmation since this form opened clears it when it still holds the confirmed lines, also after the person
+ * touched them: sending them again would need a new key and record the deposit twice. Lines changed into another
+ * deposit are kept. The form keeps its defaults through the reset, so a later render, which passes the same
+ * defaults, never puts lines back that were corrected and then recorded.
+ */
+function useClearOnSettled(
+  form: {
+    state: { values: DepositForm };
+    reset: (values: DepositForm, options: { keepDefaultValues: boolean }) => void;
+  },
+  settled: ReturnType<PendingDeposits["settled"]>,
+) {
+  const seen = useRef(settled);
+  useEffect(() => {
+    if (!settled || settled === seen.current) return;
+    seen.current = settled;
+    if (sameLines(form.state.values.lines, settled.lines))
+      form.reset({ lines: [emptyLine] }, { keepDefaultValues: true });
+  }, [settled, form]);
+}
 
 /**
  * The collective deposit form for one unit. The page mounts one instance per unit, so a switch starts a fresh form.
@@ -32,7 +93,16 @@ const actionClass =
  * retry under the same key. When a deposit of the unit is confirmed, whichever form of the unit is on screen clears
  * its lines, also a form restored after the deposit was sent, so confirmed lines are never sent again under a new key.
  */
-export function DepositForm({ unit, pending }: { unit: string | null; pending: PendingDeposits }) {
+export function DepositForm({
+  unit,
+  pending,
+  classGroupId = null,
+}: {
+  unit: string | null;
+  pending: PendingDeposits;
+  /** The class chosen in the header; sent with a first attempt, and a resend keeps the class it was made for. */
+  classGroupId?: string | null;
+}) {
   const deposit = useCollectiveDeposit();
   // Any collective deposit in flight, also one sent from the previous unit's form, blocks a second submission.
   const depositing = useIsMutating({ mutationKey: collectiveDepositKey }) > 0;
@@ -42,44 +112,27 @@ export function DepositForm({ unit, pending }: { unit: string | null; pending: P
   // A deposit whose outcome is not known yet locks the form on the lines sent under its key.
   const held = useSyncExternalStore(pending.subscribe, () => pending.of(unit));
   const locked = held !== undefined;
+  const [problem, setProblem] = useState<DepositProblem | null>(null);
+  const [receipt, setReceipt] = useState<CollectiveDeposit | null>(null);
 
   const defaultValues = useDepositDefaults(pending, unit, settled);
   const form = useForm({
     defaultValues,
     validators: { onSubmit: depositFormSchema },
     onSubmit: async ({ value }) => {
-      // A pending deposit is resent exactly as first sent, under its key and to its unit; otherwise these lines get a
-      // new key.
-      const firstAttempt = pending.of(unit) === undefined;
-      const sent = pending.send(unit, value.lines);
-      // On failure the query client shows the reason. A known refusal recorded nothing, so it releases the key and
-      // leaves the lines to correct; any other failure keeps the deposit locked to its key until it is resent.
-      const res = await deposit
-        .mutateAsync({ form: { lines: sent.lines }, key: sent.key, unit: sent.unit })
-        .catch((error: unknown) => {
-          if (isKnownRefusal(error, { firstAttempt })) pending.release(sent.unit);
-          return null;
-        });
-      if (!res) return;
-      toast.success(m.deposit_saved({ count: res.count }), {
-        description: formatRupiah(res.total),
+      setProblem(null);
+      setReceipt(null);
+      const res = await sendDeposit({ pending, unit, classGroupId, lines: value.lines }, (args) =>
+        deposit.mutateAsync(args),
+      ).catch((error: unknown) => {
+        setProblem(depositProblemOf(error));
+        return null;
       });
-      // Settling clears this form, and any other form of the unit on screen holding the same lines (below).
-      pending.settle(sent.unit);
+      if (res) setReceipt(res);
     },
   });
 
-  // A confirmation since this form opened clears it when it still holds the confirmed lines, also after the person
-  // touched them: sending them again would need a new key and record the deposit twice. Lines changed into another
-  // deposit are kept. The form keeps its defaults through the reset, so a later render, which passes the same
-  // defaults, never puts lines back that were corrected and then recorded.
-  const seen = useRef(settled);
-  useEffect(() => {
-    if (!settled || settled === seen.current) return;
-    seen.current = settled;
-    if (sameLines(form.state.values.lines, settled.lines))
-      form.reset({ lines: [emptyLine] }, { keepDefaultValues: true });
-  }, [settled, form]);
+  useClearOnSettled(form, settled);
 
   return (
     <form
@@ -89,6 +142,7 @@ export function DepositForm({ unit, pending }: { unit: string | null; pending: P
         void form.handleSubmit();
       }}
     >
+      {receipt && <DepositReceipt deposit={receipt} onDismiss={() => setReceipt(null)} />}
       <form.Field name="lines" mode="array">
         {(lines) => (
           <div className="flex flex-col gap-3">
@@ -102,7 +156,9 @@ export function DepositForm({ unit, pending }: { unit: string | null; pending: P
                       htmlFor={field.name}
                       label={m.deposit_account()}
                       error={
-                        field.state.meta.errors.length > 0 ? m.deposit_account_invalid() : null
+                        field.state.meta.errors.length > 0
+                          ? m.deposit_account_invalid()
+                          : (problem?.lines.get(i) ?? null)
                       }
                     >
                       <Input
@@ -141,19 +197,16 @@ export function DepositForm({ unit, pending }: { unit: string | null; pending: P
               </div>
             ))}
             {!locked && lines.state.value.length < createCollectiveDepositBodyLinesMax && (
-              <Button
-                type="button"
-                variant="ghost"
-                className={`${actionClass} flex-wrap`}
-                onClick={() => lines.pushValue(emptyLine)}
-              >
-                <PlusIcon aria-hidden />
-                <span className="min-w-0 wrap-anywhere">{m.deposit_add_line()}</span>
-              </Button>
+              <AddLineButton onAdd={() => lines.pushValue(emptyLine)} />
             )}
           </div>
         )}
       </form.Field>
+      {problem?.summary && (
+        <p role="alert" className="text-sm text-destructive-ink">
+          {problem.summary}
+        </p>
+      )}
       <AccountOptions id={accountList} accounts={accounts} />
       <form.Subscribe selector={(s) => s.isSubmitting}>
         {(submitting) => (
@@ -165,6 +218,15 @@ export function DepositForm({ unit, pending }: { unit: string | null; pending: P
         )}
       </form.Subscribe>
     </form>
+  );
+}
+
+function AddLineButton({ onAdd }: { onAdd: () => void }) {
+  return (
+    <Button type="button" variant="ghost" className={`${actionClass} flex-wrap`} onClick={onAdd}>
+      <PlusIcon aria-hidden />
+      <span className="min-w-0 wrap-anywhere">{m.deposit_add_line()}</span>
+    </Button>
   );
 }
 
