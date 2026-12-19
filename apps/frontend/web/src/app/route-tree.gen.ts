@@ -15,6 +15,7 @@ import { Route as ApprovalsRouteImport } from "./routes/approvals";
 import { Route as GuardianRouteImport } from "./routes/guardian";
 import { Route as StudentRouteImport } from "./routes/student";
 import { Route as TasksRouteImport } from "./routes/tasks";
+import { Route as AccessUsersRouteImport } from "./routes/access/users";
 import { Route as BookkeepingLedgerRouteImport } from "./routes/bookkeeping/ledger";
 import { Route as BookkeepingReconciliationRouteImport } from "./routes/bookkeeping/reconciliation";
 import { Route as BookkeepingReportsRouteImport } from "./routes/bookkeeping/reports";
@@ -83,6 +84,11 @@ const StudentRoute = StudentRouteImport.update({
 const TasksRoute = TasksRouteImport.update({
   id: "/tasks",
   path: "/tasks",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const AccessUsersRoute = AccessUsersRouteImport.update({
+  id: "/access/users",
+  path: "/access/users",
   getParentRoute: () => rootRouteImport,
 } as any);
 const BookkeepingLedgerRoute = BookkeepingLedgerRouteImport.update({
@@ -290,6 +296,7 @@ export interface FileRoutesByFullPath {
   "/guardian": typeof GuardianRoute;
   "/student": typeof StudentRoute;
   "/tasks": typeof TasksRoute;
+  "/access/users": typeof AccessUsersRoute;
   "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
   "/bookkeeping/reconciliation": typeof BookkeepingReconciliationRoute;
   "/bookkeeping/reports": typeof BookkeepingReportsRoute;
@@ -337,6 +344,7 @@ export interface FileRoutesByTo {
   "/guardian": typeof GuardianRoute;
   "/student": typeof StudentRoute;
   "/tasks": typeof TasksRoute;
+  "/access/users": typeof AccessUsersRoute;
   "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
   "/bookkeeping/reconciliation": typeof BookkeepingReconciliationRoute;
   "/bookkeeping/reports": typeof BookkeepingReportsRoute;
@@ -385,6 +393,7 @@ export interface FileRoutesById {
   "/guardian": typeof GuardianRoute;
   "/student": typeof StudentRoute;
   "/tasks": typeof TasksRoute;
+  "/access/users": typeof AccessUsersRoute;
   "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
   "/bookkeeping/reconciliation": typeof BookkeepingReconciliationRoute;
   "/bookkeeping/reports": typeof BookkeepingReportsRoute;
@@ -434,6 +443,7 @@ export interface FileRouteTypes {
     | "/guardian"
     | "/student"
     | "/tasks"
+    | "/access/users"
     | "/bookkeeping/ledger"
     | "/bookkeeping/reconciliation"
     | "/bookkeeping/reports"
@@ -481,6 +491,7 @@ export interface FileRouteTypes {
     | "/guardian"
     | "/student"
     | "/tasks"
+    | "/access/users"
     | "/bookkeeping/ledger"
     | "/bookkeeping/reconciliation"
     | "/bookkeeping/reports"
@@ -528,6 +539,7 @@ export interface FileRouteTypes {
     | "/guardian"
     | "/student"
     | "/tasks"
+    | "/access/users"
     | "/bookkeeping/ledger"
     | "/bookkeeping/reconciliation"
     | "/bookkeeping/reports"
@@ -576,6 +588,7 @@ export interface RootRouteChildren {
   GuardianRoute: typeof GuardianRoute;
   StudentRoute: typeof StudentRoute;
   TasksRoute: typeof TasksRoute;
+  AccessUsersRoute: typeof AccessUsersRoute;
   BookkeepingLedgerRoute: typeof BookkeepingLedgerRoute;
   BookkeepingReconciliationRoute: typeof BookkeepingReconciliationRoute;
   BookkeepingReportsRoute: typeof BookkeepingReportsRoute;
@@ -659,6 +672,13 @@ declare module "@tanstack/react-router" {
       path: "/tasks";
       fullPath: "/tasks";
       preLoaderRoute: typeof TasksRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/access/users": {
+      id: "/access/users";
+      path: "/access/users";
+      fullPath: "/access/users";
+      preLoaderRoute: typeof AccessUsersRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/bookkeeping/ledger": {
@@ -944,6 +964,7 @@ const rootRouteChildren: RootRouteChildren = {
   GuardianRoute: GuardianRoute,
   StudentRoute: StudentRoute,
   TasksRoute: TasksRoute,
+  AccessUsersRoute: AccessUsersRoute,
   BookkeepingLedgerRoute: BookkeepingLedgerRoute,
   BookkeepingReconciliationRoute: BookkeepingReconciliationRoute,
   BookkeepingReportsRoute: BookkeepingReportsRoute,
