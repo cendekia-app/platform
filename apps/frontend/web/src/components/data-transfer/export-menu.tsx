@@ -101,6 +101,7 @@ export function ExportMenu({
   kind = "data",
   label = m.kit_export(),
   filtered,
+  compact = false,
   table,
 }: {
   /** What is exported, for the file name and the toast ("rekap presensi"). */
@@ -109,6 +110,7 @@ export function ExportMenu({
   label?: string;
   /** Offer "Tampilan ini" next to "Semua data" when the page has filters. */
   filtered?: boolean;
+  compact?: boolean;
   table?: (filtered: boolean) => ExportTable;
 }) {
   const origin = useRef<Element | null>(null);
@@ -133,7 +135,12 @@ export function ExportMenu({
   return (
     <Menu>
       <MenuTrigger asChild>
-        <Button onPointerDown={mark} onKeyDown={mark}>
+        <Button
+          variant={compact ? "ghost" : "secondary"}
+          size={compact ? "xs" : "sm"}
+          onPointerDown={mark}
+          onKeyDown={mark}
+        >
           <ArrowDownTrayIcon />
           {label}
           <ChevronDownIcon className="-mr-1 text-faint-foreground" />

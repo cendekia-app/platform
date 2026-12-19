@@ -16,7 +16,7 @@ import (
 // then refuses it unless the operation is public), and that a token which does
 // not verify never does.
 func TestMiddlewareLeavesUnsignedRequestsToTheKernel(t *testing.T) {
-	mw := authhttp.Middleware("not-a-real-key", slog.New(slog.DiscardHandler))
+	mw := authhttp.Middleware("not-a-real-key", slog.New(slog.DiscardHandler), nil)
 	for _, tc := range []struct {
 		name, header string
 		want         int
@@ -47,7 +47,7 @@ func TestMiddlewareLeavesUnsignedRequestsToTheKernel(t *testing.T) {
 // as the fixed local subject when no Clerk key is set.
 func TestMiddlewareWithoutAKeyIsTheLocalSubject(t *testing.T) {
 	var got string
-	h := authhttp.Middleware("", slog.New(slog.DiscardHandler))(nethttp.HandlerFunc(func(_ nethttp.ResponseWriter, r *nethttp.Request) {
+	h := authhttp.Middleware("", slog.New(slog.DiscardHandler), nil)(nethttp.HandlerFunc(func(_ nethttp.ResponseWriter, r *nethttp.Request) {
 		got, _ = tenancy.SubjectFrom(r.Context())
 	}))
 	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), nethttp.MethodGet, "/", nil))

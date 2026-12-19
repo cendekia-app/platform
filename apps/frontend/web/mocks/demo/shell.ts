@@ -49,7 +49,11 @@ export function accessOf(unitId: string | null): Access {
     roles: ["superadmin"],
     readOnly: false,
     permissions: [
-      ...new Set(resources.map((resource) => `${resource}.create`)),
+      ...new Set(
+        resources.map((resource) =>
+          resource === "finance.report" ? "finance.report.export" : `${resource}.create`,
+        ),
+      ),
       ...(unitId ? ["finance.account.update_status"] : []),
     ].map((key) => ({
       key,
