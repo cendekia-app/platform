@@ -21,6 +21,7 @@ import { Route as ConfigurationNumberingRouteImport } from "./routes/configurati
 import { Route as ConfigurationPoliciesRouteImport } from "./routes/configuration/policies";
 import { Route as FinanceSavingsRouteImport } from "./routes/finance/savings";
 import { Route as InstitutionUnitsRouteImport } from "./routes/institution/units";
+import { Route as MyAccountAppearanceRouteImport } from "./routes/my-account/appearance";
 import { Route as MyAccountNotificationsRouteImport } from "./routes/my-account/notifications";
 import { Route as MyAccountProfileRouteImport } from "./routes/my-account/profile";
 import { Route as MyAccountSecurityRouteImport } from "./routes/my-account/security";
@@ -90,6 +91,11 @@ const InstitutionUnitsRoute = InstitutionUnitsRouteImport.update({
   path: "/institution/units",
   getParentRoute: () => rootRouteImport,
 } as any);
+const MyAccountAppearanceRoute = MyAccountAppearanceRouteImport.update({
+  id: "/my-account/appearance",
+  path: "/my-account/appearance",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const MyAccountNotificationsRoute = MyAccountNotificationsRouteImport.update({
   id: "/my-account/notifications",
   path: "/my-account/notifications",
@@ -139,6 +145,7 @@ export interface FileRoutesByFullPath {
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
+  "/my-account/appearance": typeof MyAccountAppearanceRoute;
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
@@ -160,6 +167,7 @@ export interface FileRoutesByTo {
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
+  "/my-account/appearance": typeof MyAccountAppearanceRoute;
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
@@ -182,6 +190,7 @@ export interface FileRoutesById {
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
+  "/my-account/appearance": typeof MyAccountAppearanceRoute;
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
@@ -205,6 +214,7 @@ export interface FileRouteTypes {
     | "/configuration/policies"
     | "/finance/savings"
     | "/institution/units"
+    | "/my-account/appearance"
     | "/my-account/notifications"
     | "/my-account/profile"
     | "/my-account/security"
@@ -226,6 +236,7 @@ export interface FileRouteTypes {
     | "/configuration/policies"
     | "/finance/savings"
     | "/institution/units"
+    | "/my-account/appearance"
     | "/my-account/notifications"
     | "/my-account/profile"
     | "/my-account/security"
@@ -247,6 +258,7 @@ export interface FileRouteTypes {
     | "/configuration/policies"
     | "/finance/savings"
     | "/institution/units"
+    | "/my-account/appearance"
     | "/my-account/notifications"
     | "/my-account/profile"
     | "/my-account/security"
@@ -269,6 +281,7 @@ export interface RootRouteChildren {
   ConfigurationPoliciesRoute: typeof ConfigurationPoliciesRoute;
   FinanceSavingsRoute: typeof FinanceSavingsRoute;
   InstitutionUnitsRoute: typeof InstitutionUnitsRoute;
+  MyAccountAppearanceRoute: typeof MyAccountAppearanceRoute;
   MyAccountNotificationsRoute: typeof MyAccountNotificationsRoute;
   MyAccountProfileRoute: typeof MyAccountProfileRoute;
   MyAccountSecurityRoute: typeof MyAccountSecurityRoute;
@@ -364,6 +377,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof InstitutionUnitsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/my-account/appearance": {
+      id: "/my-account/appearance";
+      path: "/my-account/appearance";
+      fullPath: "/my-account/appearance";
+      preLoaderRoute: typeof MyAccountAppearanceRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/my-account/notifications": {
       id: "/my-account/notifications";
       path: "/my-account/notifications";
@@ -429,6 +449,7 @@ const rootRouteChildren: RootRouteChildren = {
   ConfigurationPoliciesRoute: ConfigurationPoliciesRoute,
   FinanceSavingsRoute: FinanceSavingsRoute,
   InstitutionUnitsRoute: InstitutionUnitsRoute,
+  MyAccountAppearanceRoute: MyAccountAppearanceRoute,
   MyAccountNotificationsRoute: MyAccountNotificationsRoute,
   MyAccountProfileRoute: MyAccountProfileRoute,
   MyAccountSecurityRoute: MyAccountSecurityRoute,
