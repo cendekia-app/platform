@@ -27,10 +27,10 @@ func TestSavingsReportContractsReturn501Problem(t *testing.T) {
 func TestFoundationReportFormats(t *testing.T) {
 	t.Parallel()
 	h := financeRouter(t, func(ctx huma.Context, permission string) bool {
-		return ctx.Header("X-Foundation-ID") == testUnit && permission == "finance.foundation_report.read"
+		return ctx.Header("X-Foundation-ID") == foundation && permission == "finance.foundation_report.read"
 	})
 	for _, format := range []string{"application/pdf", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "*/*"} {
-		headers := map[string]string{"X-Foundation-ID": testUnit, "Accept": format}
+		headers := map[string]string{"X-Foundation-ID": foundation, "Accept": format}
 		assert501Problem(t, callFinanceReq(t, h, "board", http.MethodGet, "finance/foundation/savings/reports", "", headers, ""))
 	}
 }

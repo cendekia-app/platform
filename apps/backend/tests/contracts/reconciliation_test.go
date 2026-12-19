@@ -26,7 +26,7 @@ const (
 	otherTestUnit = "0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a70"
 )
 
-type testMemberships struct{}
+type testMemberships struct{ memberships }
 
 func (testMemberships) Resolve(_ context.Context, subject string, id value.ID) (tenancy.Scope, error) {
 	if (subject != "treasurer" && subject != "board") || id.String() != testUnit {
@@ -187,8 +187,4 @@ func TestReconciliationScopeAndQueryValidation(t *testing.T) {
 			}
 		})
 	}
-}
-
-func (testMemberships) ResolveFoundation(context.Context, string, value.ID) (tenancy.Scope, error) {
-	return tenancy.Scope{}, tenancy.ErrForbidden
 }
