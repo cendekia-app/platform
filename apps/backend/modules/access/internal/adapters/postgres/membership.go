@@ -84,21 +84,34 @@ func parseRoles(keys []string) ([]domain.Role, error) {
 
 var _ application.MembershipRepository = (*MembershipRepository)(nil)
 
-// MemberUnits reads only the caller's active memberships before any unit is selected.
-func (r *MembershipRepository) MemberUnits(ctx context.Context, subject string) ([]value.ID, error) {
-	var ids []value.ID
+// FoundationAccess loads the active memberships and roles visible to the
+// subject in one round trip, before org filters them by foundation.
+func (r *MembershipRepository) FoundationAccess(ctx context.Context, subject string) (map[value.ID]application.Access, error) {
+	members := make(map[value.ID]application.Access)
 	b := &pgx.Batch{}
 	b.Queue(setSubject, subject)
-	b.Queue("SELECT unit_id FROM membership WHERE subject=tenancy.current_subject() AND status='active' ORDER BY unit_id").Query(func(rows pgx.Rows) error {
-		var err error
-		ids, err = pgx.CollectRows(rows, pgx.RowTo[value.ID])
-		if err != nil {
-			return fmt.Errorf("collect units: %w", err)
+	b.Queue(`SELECT m.unit_id,m.read_only,
+ coalesce(array_agg(r.role ORDER BY r.role) FILTER (WHERE r.role IS NOT NULL), '{}')::text[]
+ FROM membership m LEFT JOIN membership_role r USING (unit_id,subject)
+ WHERE m.subject=tenancy.current_subject() AND m.status='active'
+ GROUP BY m.unit_id,m.read_only`).Query(func(rows pgx.Rows) error {
+		for rows.Next() {
+			var id value.ID
+			var readOnly bool
+			var keys []string
+			if err := rows.Scan(&id, &readOnly, &keys); err != nil {
+				return fmt.Errorf("scan foundation membership: %w", err)
+			}
+			roles, err := parseRoles(keys)
+			if err != nil {
+				return err
+			}
+			members[id] = application.Access{Member: true, ReadOnly: readOnly, Roles: roles}
 		}
-		return nil
+		return rows.Err()
 	})
 	if err := r.pool.SendBatch(ctx, b).Close(); err != nil {
-		return nil, fmt.Errorf("read member units: %w", err)
+		return nil, fmt.Errorf("read foundation memberships: %w", err)
 	}
-	return ids, nil
+	return members, nil
 }

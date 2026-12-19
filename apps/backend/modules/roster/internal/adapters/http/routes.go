@@ -1,12 +1,10 @@
 package http
 
 import (
-	"net/url"
-	"unicode/utf8"
-
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/server"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
@@ -37,22 +35,7 @@ type SearchQuery struct {
 	Q string `query:"q" minLength:"2" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$" doc:"Search by name."`
 }
 
-// Resolve checks the URL because Huma skips ?q=, reads bare ?q as "true" and
-// drops a malformed pair such as ?q=%ZZ.
-func (*SearchQuery) Resolve(ctx huma.Context) []error {
-	u := ctx.URL()
-	query, err := url.ParseQuery(u.RawQuery)
-	if err != nil {
-		return []error{&huma.ErrorDetail{Location: "query.q", Message: "Kata kunci pencarian tidak valid"}}
-	}
-	if query.Has("q") && query.Get("q") == "" {
-		return []error{&huma.ErrorDetail{Location: "query.q", Message: "Masukkan minimal dua karakter"}}
-	}
-	if !utf8.ValidString(query.Get("q")) {
-		return []error{&huma.ErrorDetail{Location: "query.q", Message: "Kata kunci pencarian tidak valid"}}
-	}
-	return nil
-}
+func (*SearchQuery) Resolve(ctx huma.Context) []error { return server.ResolveSearch(ctx) }
 
 type created[B any] struct {
 	CreationHeaders
@@ -81,7 +64,7 @@ type updateSchoolYearInput struct {
 }
 
 type listSemestersInput struct {
-	PageParams
+	server.PageParams
 	SchoolYearID string `query:"schoolYearId" format:"uuid" maxLength:"36" doc:"Only semesters of this school year."`
 }
 
@@ -96,7 +79,7 @@ type updateSemesterInput struct {
 }
 
 type listGradeLevelsInput struct {
-	PageParams
+	server.PageParams
 	IncludeArchived bool `query:"includeArchived" default:"false" doc:"Include archived grade levels."`
 }
 
@@ -107,7 +90,7 @@ type updateGradeLevelInput struct {
 }
 
 type listClassGroupsInput struct {
-	PageParams
+	server.PageParams
 	SearchQuery
 	SchoolYearID    string `query:"schoolYearId" format:"uuid" maxLength:"36" doc:"School year. Defaults to the active year."`
 	GradeLevelID    string `query:"gradeLevelId" format:"uuid" maxLength:"36" doc:"Only class groups of this grade level."`
@@ -128,11 +111,11 @@ type assignHomeroomInput struct {
 
 type listHomeroomInput struct {
 	ClassGroupPath
-	PageParams
+	server.PageParams
 }
 
 type listEnrolmentsInput struct {
-	PageParams
+	server.PageParams
 	SearchQuery
 	SemesterID   string `query:"semesterId" format:"uuid" maxLength:"36" doc:"Semester. Defaults to the current semester."`
 	ClassGroupID string `query:"classGroupId" format:"uuid" maxLength:"36" doc:"Only enrolments in this class group."`
@@ -153,7 +136,7 @@ type cancelEnrolmentInput struct {
 
 type classHistoryInput struct {
 	StudentPath
-	PageParams
+	server.PageParams
 }
 
 // RegisterContracts describes the roster operations without enabling them.
@@ -162,11 +145,10 @@ func RegisterContracts(c app.Contracts) {
 	registerGradeLevels(c)
 	registerClassGroups(c)
 	registerEnrolments(c)
-	documentConventions(c.Unit.OpenAPI())
 }
 
 func registerCalendar(c app.Contracts) {
-	app.Stub[PageParams, result[SchoolYearPage]](c, "unit", "roster.school_year.read", huma.Operation{
+	app.Stub[server.PageParams, result[SchoolYearPage]](c, "unit", "roster.school_year.read", huma.Operation{
 		OperationID: "listSchoolYears", Method: "GET", Path: "/school-years",
 		Summary: "List school years", Description: "Newest start date first, then ID.",
 	})
