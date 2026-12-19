@@ -6,7 +6,6 @@ import (
 	"errors"
 	"io/fs"
 	"log/slog"
-	"slices"
 	"testing"
 	"testing/fstest"
 
@@ -26,9 +25,8 @@ func TestAccountScopes(t *testing.T) {
 	d := pg.NewDatabase(t)
 	migrate(t, d.OwnerURL, access.Module)
 	var resolver tenancy.Resolver
-	var foundations access.FoundationMemberships
 	var mfa access.MFARequirements
-	a := fx.New(app.Kernel(t.Context(), testConfig(d.AppURL), slog.New(slog.DiscardHandler)), access.Module, fx.Populate(&resolver, &foundations, &mfa))
+	a := fx.New(app.Kernel(t.Context(), testConfig(d.AppURL), slog.New(slog.DiscardHandler)), access.Module, fx.Populate(&resolver, &mfa))
 	if err := a.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -45,19 +43,9 @@ func TestAccountScopes(t *testing.T) {
 			t.Fatal(err)
 		}
 		s, err := resolver.Resolve(ctx, account.String(), units[i])
-		if err != nil || s.Write != (i == 0) || s.Foundation != foundation {
+		if err != nil || s.Write != (i == 0) {
 			t.Fatalf("scope %d = %+v, %v", i, s, err)
 		}
-	}
-	got, err := foundations.FoundationUnits(ctx, account, foundation)
-	if err != nil || !slices.Equal(got, units) {
-		t.Fatalf("units = %v, %v", got, err)
-	}
-	if _, err = foundations.FoundationUnits(ctx, value.NewID(), foundation); !errors.Is(err, tenancy.ErrForbidden) {
-		t.Fatalf("foreign account: %v", err)
-	}
-	if _, err = foundations.FoundationUnits(ctx, account, value.NewID()); !errors.Is(err, tenancy.ErrForbidden) {
-		t.Fatalf("foreign foundation: %v", err)
 	}
 	checkMFA := func(want bool) {
 		t.Helper()
@@ -66,20 +54,16 @@ func TestAccountScopes(t *testing.T) {
 		}
 	}
 	checkMFA(false)
-	if _, err = d.Owner.Exec(ctx, `INSERT INTO access.membership_role(unit_id,account_id,role) VALUES ($1,$2,'treasurer')`, units[0], account); err != nil {
+	if _, err := d.Owner.Exec(ctx, `INSERT INTO access.membership_role(unit_id,account_id,role) VALUES ($1,$2,'treasurer')`, units[0], account); err != nil {
 		t.Fatal(err)
 	}
 	checkMFA(true)
-	if _, err = d.Owner.Exec(ctx, `UPDATE access.membership SET status='revoked',revoked_at=now() WHERE unit_id=$1`, units[0]); err != nil {
+	if _, err := d.Owner.Exec(ctx, `UPDATE access.membership SET status='revoked',revoked_at=now() WHERE unit_id=$1`, units[0]); err != nil {
 		t.Fatal(err)
 	}
 	checkMFA(false)
-	if _, err = resolver.Resolve(tenancy.WithFresh(ctx), account.String(), units[0]); !errors.Is(err, tenancy.ErrForbidden) {
+	if _, err := resolver.Resolve(tenancy.WithFresh(ctx), account.String(), units[0]); !errors.Is(err, tenancy.ErrForbidden) {
 		t.Fatalf("revoked membership: %v", err)
-	}
-	got, err = foundations.FoundationUnits(ctx, account, foundation)
-	if err != nil || !slices.Equal(got, units[1:]) {
-		t.Fatalf("remaining units = %v, %v", got, err)
 	}
 }
 

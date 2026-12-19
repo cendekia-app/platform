@@ -14,7 +14,6 @@ import (
 // Access is what a subject holds in one unit: whether it is a member there,
 // whether that membership is read-only (BR-003) and its roles.
 type Access struct {
-	Foundation       value.ID
 	Member, ReadOnly bool
 	Roles            []domain.Role
 }
@@ -66,7 +65,7 @@ func (m *Memberships) Resolve(ctx context.Context, subject string, unit value.ID
 			break
 		}
 	}
-	return tenancy.Scope{Subject: subject, Unit: unit, Foundation: a.Foundation, Write: write && !a.ReadOnly}, nil
+	return tenancy.Scope{Subject: subject, Unit: unit, Write: write && !a.ReadOnly}, nil
 }
 
 // RequiresMFA checks roles across all active memberships before unit selection.

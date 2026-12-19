@@ -45,7 +45,6 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform},
 		},
 	),
 	fx.Provide(
-		func(repo *postgres.MembershipRepository) FoundationMemberships { return repo },
 		func(m *application.Memberships) MFARequirements { return m },
 		func(m *application.Memberships, clock value.Clock) tenancy.Resolver {
 			return tenancy.Cached(m, scopeTTL, clock)

@@ -42,11 +42,14 @@ UPDATE membership SET account_id = subject::uuid
 WHERE subject ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
 UPDATE membership_role r SET account_id = m.account_id
 FROM membership m WHERE m.unit_id = r.unit_id AND m.subject = r.subject AND m.account_id IS NOT NULL;
+CREATE INDEX membership_active_account ON membership (account_id) WHERE status = 'active';
 CREATE INDEX membership_active_foundation ON membership (account_id, foundation_id) WHERE status = 'active';
 REVOKE DELETE ON membership FROM cendekia_app;
 
 -- +goose Down
 GRANT DELETE ON membership TO cendekia_app;
+DROP INDEX membership_active_account;
+DROP INDEX membership_active_foundation;
 DROP TRIGGER sync_role ON membership_role;
 DROP TRIGGER sync_member ON membership;
 DROP FUNCTION sync_account_subject();
