@@ -455,6 +455,14 @@ func (f *fakeFinanceService) SavingsAccountOf(context.Context, value.ID) (financ
 	return finance.SavingsAccountInfo{}, errors.New("not used by the seeder")
 }
 
+func (*fakeFinanceService) RegionalClearance(context.Context, value.ID, value.Date) (value.ID, error) {
+	return value.ID{}, errors.New("not used by the seeder")
+}
+
+func (*fakeFinanceService) SavingsCleared(context.Context, value.ID) (bool, error) {
+	return false, errors.New("not used by the seeder")
+}
+
 func (f *fakeFinanceService) EnsureSavingsAccounts(ctx context.Context, accounts []finance.EnsureSavingsAccountInput) (int, error) {
 	s, ok := tenancy.From(ctx)
 	if !ok || !s.Write {

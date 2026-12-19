@@ -95,3 +95,24 @@ func TestCheckRealBackend(t *testing.T) {
 		t.Fatalf("backend violates module rules:\n%s", strings.Join(problems, "\n"))
 	}
 }
+
+func TestLedgerInsertBoundary(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		sql    string
+		reject bool
+	}{
+		{"INSERT INTO ledger_posting DEFAULT VALUES", true},
+		{"insert\n into -- note\n \"finance\".\"ledger_journal\" (id) VALUES ($1)", true},
+		{"WITH rows AS (INSERT INTO ledger_account DEFAULT VALUES RETURNING *) SELECT * FROM rows", true},
+		{"-- INSERT INTO ledger_posting\nSELECT * FROM ledger_posting", false},
+		{"INSERT INTO savings_entry DEFAULT VALUES", false},
+	} {
+		dir := t.TempDir()
+		write(t, filepath.Join(dir, "internal/adapters/postgres/queries.sql"), tc.sql)
+		problems, err := checkSQL(dir, "finance", nil)
+		if err != nil || (len(problems) > 0) != tc.reject {
+			t.Errorf("%q: problems %v, err %v, want rejection %t", tc.sql, problems, err, tc.reject)
+		}
+	}
+}
