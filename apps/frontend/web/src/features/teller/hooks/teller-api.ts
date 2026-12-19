@@ -15,11 +15,11 @@ const unitHeaders = (unitId: string | null) => (unitId ? { "X-Unit-ID": unitId }
 
 /** The teller desk's deposit repository on the finance API. */
 export const tellerApi: TellerDepositRepository = {
-  async listStudents(unitId) {
+  async listStudents(unitId, classGroupId) {
     const headers = unitHeaders(unitId);
     const readPage = async (cursor: string | undefined, page: number): Promise<DeskStudent[]> => {
       const res = await listDepositSuggestions(
-        { limit: PAGE, ...(cursor && { cursor }) },
+        { classGroupId, limit: PAGE, ...(cursor && { cursor }) },
         { headers },
       );
       if (res.status !== 200) throw new Error(`Unexpected status: ${res.status}`);
@@ -44,12 +44,29 @@ export const tellerApi: TellerDepositRepository = {
     if (res.status !== 200) throw new Error(`Unexpected status: ${res.status}`);
     const account = res.data.items[0];
     if (!account?.card) return null;
-    return {
+    const scanned = {
       accountId: account.id,
       studentName: account.studentName ?? account.studentId,
       cardId: account.card.id,
       blocked: account.card.status === "blocked",
     };
+    if (scanned.blocked) return scanned;
+    // The usual amount is a convenience: the server asks for the account alone here, never for a class.
+    const hint = await listDepositSuggestions(
+      { accountId: account.id, limit: 1 },
+      { headers: unitHeaders(unitId) },
+    ).catch((error: unknown) => {
+      if (error instanceof ApiError) return null;
+      throw error;
+    });
+    const found = hint?.status === 200 ? hint.data.items[0] : undefined;
+    return found
+      ? {
+          ...scanned,
+          suggestedAmount: found.suggestedAmount,
+          depositedTodayAmount: found.depositedTodayAmount,
+        }
+      : scanned;
   },
   async deposit({ accountId, amount, cardId }, idempotencyKey, unitId) {
     // The contract's cardId is the card's UUID, taken from the scan, never the printed code.

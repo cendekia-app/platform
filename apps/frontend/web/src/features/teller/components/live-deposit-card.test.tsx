@@ -2,7 +2,7 @@ import { m } from "@cendekia/i18n/messages";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { apiRepositories } from "~/api/repositories";
 import { RepositoriesProvider } from "~/providers/repositories";
@@ -10,7 +10,13 @@ import { RepositoriesProvider } from "~/providers/repositories";
 import { server } from "../../../../mocks/server";
 import { LiveDepositCard } from "./live-deposit-card";
 
-vi.mock("~/hooks", () => ({ useActiveUnit: () => ["unit-a"] }));
+const CLASS = "0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a11";
+let scope: { chosen: boolean; className: string | null; classGroupId: string | null } = {
+  chosen: true,
+  className: "4A",
+  classGroupId: CLASS,
+};
+vi.mock("~/hooks", () => ({ useActiveUnit: () => ["unit-a"], useClassScope: () => scope }));
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   Link: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
@@ -24,22 +30,26 @@ const problem = (status: number, type: string, title: string) =>
     { status, headers: { "Content-Type": "application/problem+json" } },
   );
 
-const students = http.get("*/savings/deposit-suggestions", () =>
-  HttpResponse.json({
-    postedOn: "2026-12-20",
-    items: [
-      {
-        accountId: ACCOUNT,
-        accountStatus: "active",
-        basis: "student_weekday_median",
-        depositedTodayAmount: 0,
-        studentId: "s1",
-        studentName: "Aisyah Putri",
-        suggestedAmount: 10_000,
-      },
-    ],
-  }),
-);
+const aisyah = {
+  accountId: ACCOUNT,
+  accountStatus: "active",
+  basis: "student_weekday_median",
+  depositedTodayAmount: 0,
+  studentId: "s1",
+  studentName: "Aisyah Putri",
+  suggestedAmount: 10_000,
+};
+
+/** The backend's rule: exactly one of classGroupId and accountId, else 422 class-group-required. */
+const suggestionsFor = (seen: URLSearchParams[] = []) =>
+  http.get("*/savings/deposit-suggestions", ({ request }) => {
+    const q = new URL(request.url).searchParams;
+    seen.push(q);
+    if (!q.get("classGroupId") === !q.get("accountId"))
+      return problem(422, "class-group-required", "Pilih kelas terlebih dahulu");
+    return HttpResponse.json({ postedOn: "2026-12-20", items: [aisyah] });
+  });
+const students = suggestionsFor();
 
 function renderCard() {
   render(
@@ -106,6 +116,10 @@ async function scanCard() {
   fireEvent.change(await screen.findByLabelText(m.teller_card_code()), { target: { value: CODE } });
   fireEvent.click(screen.getByRole("button", { name: m.teller_scan_card() }));
 }
+
+afterEach(() => {
+  scope = { chosen: true, className: "4A", classGroupId: CLASS };
+});
 
 describe("live teller desk", () => {
   it("records a manual deposit under an Idempotency-Key, without a card", async () => {
@@ -182,5 +196,59 @@ describe("live teller desk", () => {
     );
     renderCard();
     expect(await screen.findByText(m.teller_unavailable())).toBeVisible();
+  });
+
+  it("asks for a class first and requests nothing without one", async () => {
+    scope = { chosen: false, className: null, classGroupId: null };
+    const seen: URLSearchParams[] = [];
+    server.use(suggestionsFor(seen));
+    renderCard();
+    expect(await screen.findByText(m.teller_choose_class())).toBeVisible();
+    expect(seen).toEqual([]);
+  });
+
+  it("lists the chosen class and nothing else", async () => {
+    const seen: URLSearchParams[] = [];
+    server.use(suggestionsFor(seen));
+    renderCard();
+    await pickStudent();
+    expect(seen.map((q) => [q.get("classGroupId"), q.get("accountId")])).toEqual([[CLASS, null]]);
+  });
+
+  it("keeps the receipt when the list fails to refresh after an accepted deposit", async () => {
+    let calls = 0;
+    server.use(
+      http.get("*/savings/deposit-suggestions", () =>
+        ++calls === 1
+          ? HttpResponse.json({ postedOn: "2026-12-20", items: [aisyah] })
+          : problem(500, "internal", "Gagal"),
+      ),
+      recordDeposits([], created),
+    );
+    renderCard();
+    await pickStudent();
+    fireEvent.click(recordButton());
+    expect(await screen.findByText("RC-0042")).toBeVisible();
+    await waitFor(() => expect(calls).toBeGreaterThan(1));
+    expect(screen.getByText("RC-0042")).toBeVisible();
+  });
+
+  it("reuses the key when the teller changes student and picks the same deposit again", async () => {
+    const sent: Sent[] = [];
+    let n = 0;
+    server.use(
+      students,
+      recordDeposits(sent, () => (++n === 1 ? HttpResponse.error() : created())),
+    );
+    renderCard();
+    await pickStudent();
+    fireEvent.click(recordButton());
+    await screen.findByRole("alert");
+    fireEvent.click(screen.getByRole("button", { name: m.teller_change() }));
+    await pickStudent();
+    fireEvent.click(recordButton());
+    expect(await screen.findByText("RC-0042")).toBeVisible();
+    expect(sent).toHaveLength(2);
+    expect(sent[1]?.key).toBe(sent[0]?.key);
   });
 });

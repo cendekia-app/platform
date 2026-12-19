@@ -13,6 +13,7 @@ import { apiRepositories, type Repositories } from "~/api/repositories";
 import { PendingDepositsProvider, SavingsPage } from "~/features/savings";
 import { accountChoices } from "~/features/savings/model/account-options";
 import type { DepositForm } from "~/features/savings/model/deposit";
+import { ClassScopeContext } from "~/hooks";
 import { RepositoriesProvider } from "~/providers/repositories";
 
 import { createDemoRepositories } from "../../mocks/demo/repositories";
@@ -65,6 +66,14 @@ function fillAndSubmit() {
   fireEvent.change(screen.getByLabelText(m.deposit_account()), { target: { value: ACCOUNT } });
   fireEvent.change(screen.getByLabelText(m.deposit_amount()), { target: { value: "10000" } });
   fireEvent.click(submit());
+}
+
+function scoped(classGroupId: string) {
+  return (
+    <ClassScopeContext value={{ chosen: true, className: "x", classGroupId }}>
+      {page(apiRepositories)}
+    </ClassScopeContext>
+  );
 }
 
 function submitDeposit(
@@ -247,6 +256,16 @@ describe("collective deposit", () => {
     fireEvent.click(submit());
     expect(await screen.findByText(m.deposit_receipt_title())).toBeInTheDocument();
     expect(sent).toEqual([{ lines: [{ accountId: ACCOUNT, amount: 10_000 }] }]);
+  });
+
+  it("drops unsent lines when the class changes, so class A's lines never post as class B's", async () => {
+    queryClient.clear();
+    const { rerender } = render(scoped("0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a11"));
+    fireEvent.change(screen.getByLabelText(m.deposit_account()), { target: { value: ACCOUNT } });
+    fireEvent.change(screen.getByLabelText(m.deposit_amount()), { target: { value: "10000" } });
+    rerender(scoped("0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a12"));
+    expect(screen.getByLabelText(m.deposit_account())).toHaveValue("");
+    expect(screen.getByLabelText(m.deposit_amount())).toHaveValue("");
   });
 
   it("names the line of a student outside the class", async () => {

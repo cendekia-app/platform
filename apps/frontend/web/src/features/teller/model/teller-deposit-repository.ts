@@ -15,6 +15,9 @@ type ScannedCard = {
   studentName: string;
   cardId: string;
   blocked: boolean;
+  /** The usual amount and what the student already deposited today, when the server has them. */
+  suggestedAmount?: number;
+  depositedTodayAmount?: number;
 };
 
 /**
@@ -22,8 +25,8 @@ type ScannedCard = {
  * composition root plugs in the API adapter; the demo desk (`useDesk`) stays separate until the desk's reads exist.
  */
 export interface TellerDepositRepository {
-  /** The unit's students with an account, or null when the source cannot list them yet (not the same as none). */
-  listStudents(unitId: string | null): Promise<DeskStudent[] | null>;
+  /** One class's students with an account, or null when the source cannot list them yet (not the same as none). */
+  listStudents(unitId: string | null, classGroupId: string): Promise<DeskStudent[] | null>;
   /** The account and card behind a printed card code, or null when no card has that code. */
   scanCard(code: string, unitId: string | null): Promise<ScannedCard | null>;
   /**

@@ -10,10 +10,11 @@ import { Input } from "@cendekia/ui/components/input";
 import { RupiahInput } from "@cendekia/ui/components/rupiah-input";
 import { Tag } from "@cendekia/ui/components/tag";
 import { UserIcon } from "@heroicons/react/24/outline";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { errorMessage, refusalOf } from "~/api/errors";
 import { Money } from "~/components/dashboard/money";
+import { useClassScope } from "~/hooks";
 
 import { useDeskStudents, useScanCard, useTellerDeposit } from "../hooks/use-live-desk";
 import { keyFor, type HeldKey } from "../model/submission-key";
@@ -32,24 +33,15 @@ type DeskPick = Pick<DeskStudent, "accountId" | "studentName"> & {
 
 /** The desk on the real API: pick a student from the day's suggestions, record the deposit, show its receipt. */
 export function LiveDepositCard({ canHand }: { canHand: boolean }) {
-  const students = useDeskStudents();
+  const { classGroupId } = useClassScope();
+  const students = useDeskStudents(classGroupId);
   const [pick, setPick] = useState<DeskPick>();
   const [receipt, setReceipt] = useState<CollectiveDeposit>();
+  // Unresolved submissions outlive the pick: changing student and picking the same deposit again reuses its key.
+  const [keys] = useState(() => new Map<string, HeldKey>());
   const clearPick = useCallback(() => setPick(undefined), []);
 
-  if (students.error) {
-    if (refusalOf(students.error) === "forbidden") {
-      return (
-        <EmptyState
-          title={m.status_forbidden_title()}
-          description={m.status_forbidden_description()}
-        />
-      );
-    }
-    throw students.error;
-  }
-  if (students.isPending) return <Card className="p-5">{m.cs_loading()}</Card>;
-  if (students.data === null) return <Card className="p-5">{m.teller_unavailable()}</Card>;
+  // The receipt comes first: a failed refresh of the list after an accepted deposit must never discard it.
   if (receipt) {
     return (
       <LiveReceipt
@@ -62,15 +54,32 @@ export function LiveDepositCard({ canHand }: { canHand: boolean }) {
       />
     );
   }
-  if (!pick) return <StudentList students={students.data} onPick={setPick} />;
-  return (
-    <LiveDepositForm
-      key={pick.accountId}
-      student={pick}
-      onChange={clearPick}
-      onRecorded={setReceipt}
-    />
-  );
+  if (pick) {
+    return (
+      <LiveDepositForm
+        key={pick.accountId}
+        student={pick}
+        keys={keys}
+        onChange={clearPick}
+        onRecorded={setReceipt}
+      />
+    );
+  }
+  if (students.error) {
+    if (refusalOf(students.error) === "forbidden") {
+      return (
+        <EmptyState
+          title={m.status_forbidden_title()}
+          description={m.status_forbidden_description()}
+        />
+      );
+    }
+    throw students.error;
+  }
+  if (!classGroupId) return <Card className="p-5">{m.teller_choose_class()}</Card>;
+  if (students.isPending) return <Card className="p-5">{m.cs_loading()}</Card>;
+  if (students.data === null) return <Card className="p-5">{m.teller_unavailable()}</Card>;
+  return <StudentList students={students.data} onPick={setPick} />;
 }
 
 function StudentList({
@@ -183,16 +192,18 @@ function CardScan({ onPick }: { onPick: (pick: DeskPick) => void }) {
 
 function LiveDepositForm({
   student,
+  keys,
   onChange,
   onRecorded,
 }: {
   student: DeskPick;
+  /** The unresolved submissions by account, kept above this form so they survive "Ganti murid". */
+  keys: Map<string, HeldKey>;
   onChange: () => void;
   onRecorded: (deposit: CollectiveDeposit) => void;
 }) {
   const deposit = useTellerDeposit();
   const [amount, setAmount] = useState(student.suggestedAmount ?? 0);
-  const held = useRef<HeldKey>(undefined);
   const [problem, setProblem] = useState<string | null>(null);
   const valid = amount > 0 && Number.isSafeInteger(amount);
   const formId = "teller-live-form";
@@ -220,11 +231,18 @@ function LiveDepositForm({
             ...(student.cardId && { cardId: student.cardId }),
           };
           // One key per submission: a retry of the same deposit reuses it, a changed amount gets a new one.
-          held.current = keyFor(held.current, JSON.stringify(input), () => crypto.randomUUID());
+          const held = keyFor(keys.get(student.accountId), JSON.stringify(input), () =>
+            crypto.randomUUID(),
+          );
+          keys.set(student.accountId, held);
           deposit.mutate(
-            { input, key: held.current.key },
+            { input, key: held.key },
             {
-              onSuccess: onRecorded,
+              onSuccess: (recorded) => {
+                // Acknowledged: the key is spent. Anything else leaves it for the retry.
+                keys.delete(student.accountId);
+                onRecorded(recorded);
+              },
               // The refusal is told here, beside the form, in plain words; the toast of the query client stays too.
               onError: (error) => setProblem(tellerProblemOf(error) ?? errorMessage(error)),
             },

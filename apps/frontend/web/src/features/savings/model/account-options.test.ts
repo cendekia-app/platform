@@ -26,4 +26,15 @@ describe("accountChoices", () => {
       accountChoices([account("a", "Budi"), account("b", "Budi")]).map((c) => c.label),
     ).toEqual(["Budi · 4A", "Budi · 4A (2)"]);
   });
+
+  it("never emits one label twice, even when a numbered label is taken by another student", () => {
+    const labels = accountChoices([
+      account("a", "Budi", "", ""),
+      account("b", "Budi", "", ""),
+      account("c", "Budi (2)", "", ""),
+      account("d", "Budi", "", ""),
+    ]).map((c) => c.label);
+    expect(new Set(labels).size).toBe(labels.length);
+    expect(labels[0]).toBe("Budi");
+  });
 });

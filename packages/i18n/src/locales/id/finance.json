@@ -16,6 +16,7 @@
   "teller_card_hint": "26 huruf dan angka di kartu murid. Bisa juga cari nama di bawah.",
   "teller_scan_card": "Pindai kartu",
   "teller_card_unknown": "Kartu tidak dikenal. Periksa kodenya atau cari nama murid.",
+  "teller_choose_class": "Pilih kelas di bagian atas halaman untuk melihat murid dan mencatat setoran.",
   "teller_frozen": "Rekening dibekukan",
   "teller_closed": "Rekening ditutup",
   "teller_deposited_today": "Sudah menyetor hari ini {amount}",

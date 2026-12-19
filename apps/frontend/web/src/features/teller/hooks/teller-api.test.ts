@@ -12,6 +12,8 @@ const problem = (status: number, type: string, title: string) =>
     { status, headers: { "Content-Type": "application/problem+json" } },
   );
 
+const CLASS = "0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a11";
+
 const suggestion = (id: string, name: string) => ({
   accountId: id,
   accountStatus: "active",
@@ -21,20 +23,38 @@ const suggestion = (id: string, name: string) => ({
   studentName: name,
 });
 
+/** The suggestions endpoint as the backend has it: exactly one of classGroupId and accountId, else 422. */
+const suggestions = (
+  answer: (q: URLSearchParams) => Record<string, unknown>,
+  seen: URLSearchParams[] = [],
+) =>
+  http.get("*/savings/deposit-suggestions", ({ request }) => {
+    const q = new URL(request.url).searchParams;
+    seen.push(q);
+    if (!q.get("classGroupId") === !q.get("accountId"))
+      return problem(422, "class-group-required", "Pilih kelas terlebih dahulu");
+    return HttpResponse.json(answer(q));
+  });
+
 describe("tellerApi.listStudents", () => {
-  it("reads every page of suggestions", async () => {
+  it("asks for the chosen class only and reads every page", async () => {
+    const seen: URLSearchParams[] = [];
     server.use(
-      http.get("*/savings/deposit-suggestions", ({ request }) => {
-        const first = !new URL(request.url).searchParams.get("cursor");
-        return HttpResponse.json({
+      suggestions((q) => {
+        const first = !q.get("cursor");
+        return {
           items: [first ? suggestion("a1", "Aisyah") : suggestion("a2", "Budi")],
           postedOn: "2026-12-20",
           ...(first && { nextCursor: "next" }),
-        });
-      }),
+        };
+      }, seen),
     );
-    const rows = await tellerApi.listStudents("unit-1");
+    const rows = await tellerApi.listStudents("unit-1", CLASS);
     expect(rows?.map((r) => r.studentName)).toEqual(["Aisyah", "Budi"]);
+    expect(seen.map((q) => [q.get("classGroupId"), q.get("accountId")])).toEqual([
+      [CLASS, null],
+      [CLASS, null],
+    ]);
   });
 
   it("answers null on 501 and rejects with the refusal on 403", async () => {
@@ -43,13 +63,13 @@ describe("tellerApi.listStudents", () => {
         problem(501, "not-implemented", "Fitur ini belum tersedia"),
       ),
     );
-    await expect(tellerApi.listStudents(null)).resolves.toBeNull();
+    await expect(tellerApi.listStudents(null, CLASS)).resolves.toBeNull();
     server.use(
       http.get("*/savings/deposit-suggestions", () =>
         problem(403, "forbidden", "Anda tidak punya akses"),
       ),
     );
-    await expect(tellerApi.listStudents(null)).rejects.toMatchObject({ status: 403 });
+    await expect(tellerApi.listStudents(null, CLASS)).rejects.toMatchObject({ status: 403 });
   });
 });
 
@@ -84,6 +104,48 @@ describe("tellerApi.scanCard", () => {
       cardId: CARD,
       blocked: true,
     });
+  });
+
+  it("then asks the suggestions by the account, never by class, for the usual amount", async () => {
+    const asked: URLSearchParams[] = [];
+    server.use(
+      http.get("*/savings/accounts", () =>
+        HttpResponse.json({
+          items: [
+            {
+              id: ACCOUNT,
+              studentId: "s1",
+              studentName: "Aisyah",
+              balance: 0,
+              card: { id: CARD, status: "active", version: 1 },
+            },
+          ],
+        }),
+      ),
+      suggestions(
+        () => ({
+          items: [
+            {
+              ...suggestion(ACCOUNT, "Aisyah"),
+              suggestedAmount: 12_000,
+              depositedTodayAmount: 3_000,
+            },
+          ],
+          postedOn: "2026-12-20",
+        }),
+        asked,
+      ),
+    );
+    const scan = await tellerApi.scanCard(CODE, "unit-1");
+    expect(scan).toMatchObject({
+      cardId: CARD,
+      blocked: false,
+      suggestedAmount: 12_000,
+      depositedTodayAmount: 3_000,
+    });
+    expect(asked.map((q) => [q.get("accountId"), q.get("classGroupId")])).toEqual([
+      [ACCOUNT, null],
+    ]);
   });
 
   it("answers null for a card nobody holds", async () => {

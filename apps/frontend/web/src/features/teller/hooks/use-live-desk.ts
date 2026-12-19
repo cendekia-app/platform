@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useActiveUnit } from "~/hooks";
 import { useRepositories } from "~/providers/repositories";
@@ -6,12 +6,13 @@ import { useRepositories } from "~/providers/repositories";
 import type { TellerDepositInput } from "../model/teller-deposit-repository";
 
 /** The students the desk can serve in the active unit; null data means the server cannot list them yet. */
-export function useDeskStudents() {
+export function useDeskStudents(classGroupId: string | null) {
   const [unit] = useActiveUnit();
   const { tellerDeposits } = useRepositories();
   return useQuery({
-    queryKey: ["teller", "students", unit],
-    queryFn: () => tellerDeposits.listStudents(unit),
+    queryKey: ["teller", "students", unit, classGroupId],
+    // The server lists suggestions for one class (or one account), so nothing is asked before a class is chosen.
+    queryFn: classGroupId ? () => tellerDeposits.listStudents(unit, classGroupId) : skipToken,
   });
 }
 
