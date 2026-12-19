@@ -6,12 +6,14 @@ SELECT m.read_only,
 FROM membership m
 LEFT JOIN membership_role r ON r.unit_id = m.unit_id AND r.subject = m.subject
 WHERE m.unit_id = @unit_id AND m.subject = tenancy.current_subject()
+  AND m.status = 'active'
 GROUP BY m.read_only;
 
 -- RolesOf is every role the subject holds in any unit, for operations that name no unit. It runs after
 -- set_config('app.subject', ...) like MembershipOf.
 -- name: RolesOf :many
 SELECT DISTINCT role
-FROM membership_role
-WHERE subject = tenancy.current_subject()
+FROM membership_role r
+JOIN membership m USING (unit_id, subject)
+WHERE m.subject = tenancy.current_subject() AND m.status = 'active'
 ORDER BY role;

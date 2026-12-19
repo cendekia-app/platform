@@ -10,10 +10,16 @@ import (
 )
 
 type Membership struct {
-	UnitID    uuid.UUID
-	Subject   string
-	ReadOnly  bool
-	CreatedAt pgtype.Timestamptz
+	UnitID       uuid.UUID
+	Subject      string
+	ReadOnly     bool
+	CreatedAt    pgtype.Timestamptz
+	AccountID    pgtype.UUID
+	FoundationID pgtype.UUID
+	Status       string
+	RevokedAt    pgtype.Timestamptz
+	Version      int32
+	CreatedBy    uuid.UUID
 }
 
 type MembershipRole struct {
@@ -21,4 +27,5 @@ type MembershipRole struct {
 	Subject   string
 	Role      string
 	CreatedAt pgtype.Timestamptz
+	AccountID pgtype.UUID
 }

@@ -17,7 +17,7 @@ const Header = "X-Unit-ID"
 
 // LocalSubject is the subject of every request when sign-in is turned off,
 // which config allows only with APP_ENV=local.
-const LocalSubject = "local-dev"
+const LocalSubject = "00000000-0000-7000-8000-000000000001"
 
 // Scope is what one request may do: who is asking, the unit it acts on, the
 // foundation that unit belongs to, and whether it may write there. A read-only
