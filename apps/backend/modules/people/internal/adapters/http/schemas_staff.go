@@ -3,6 +3,7 @@ package http
 import (
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/server"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
@@ -34,15 +35,15 @@ func (FirstAssignment) SchemaDescription() string {
 }
 
 type CreateStaffRequest struct {
-	IdentifierChecks patchValue[[]StaffIdentifierCheck] `json:"identifierChecks,omitzero" maxItems:"2"`
-	FullName         string                             `json:"fullName" minLength:"1" maxLength:"150" pattern:"^[^\\x00-\\x1f\\x7f]+$"`
-	Gender           Gender                             `json:"gender"`
-	NIK              patchValue[string]                 `json:"nik,omitzero" maxLength:"16" pattern:"^[0-9]{16}$"`
-	NIP              patchValue[string]                 `json:"nip,omitzero" maxLength:"18" pattern:"^[0-9]{18}$"`
-	NUPTK            patchValue[string]                 `json:"nuptk,omitzero" maxLength:"16" pattern:"^[0-9]{16}$"`
-	Email            patchValue[string]                 `json:"email,omitzero" format:"email" maxLength:"254"`
-	Phone            patchValue[string]                 `json:"phone,omitzero" maxLength:"15" pattern:"^\\+62[1-9][0-9]{7,11}$"`
-	Assignment       FirstAssignment                    `json:"assignment"`
+	IdentifierChecks server.PatchValue[[]StaffIdentifierCheck] `json:"identifierChecks,omitzero" maxItems:"2"`
+	FullName         string                                    `json:"fullName" minLength:"1" maxLength:"150" pattern:"^[^\\x00-\\x1f\\x7f]+$"`
+	Gender           Gender                                    `json:"gender"`
+	NIK              server.PatchValue[string]                 `json:"nik,omitzero" maxLength:"16" pattern:"^[0-9]{16}$"`
+	NIP              server.PatchValue[string]                 `json:"nip,omitzero" maxLength:"18" pattern:"^[0-9]{18}$"`
+	NUPTK            server.PatchValue[string]                 `json:"nuptk,omitzero" maxLength:"16" pattern:"^[0-9]{16}$"`
+	Email            server.PatchValue[string]                 `json:"email,omitzero" format:"email" maxLength:"254"`
+	Phone            server.PatchValue[string]                 `json:"phone,omitzero" maxLength:"15" pattern:"^\\+62[1-9][0-9]{7,11}$"`
+	Assignment       FirstAssignment                           `json:"assignment"`
 }
 
 func (CreateStaffRequest) SchemaDescription() string {
@@ -51,14 +52,14 @@ func (CreateStaffRequest) SchemaDescription() string {
 
 // UpdateStaffRequest changes a staff member. A null optional field clears it.
 type UpdateStaffRequest struct {
-	IdentifierChecks patchValue[[]StaffIdentifierCheck] `json:"identifierChecks,omitzero" maxItems:"2"`
-	FullName         patchValue[string]                 `json:"fullName,omitzero" minLength:"1" maxLength:"150" pattern:"^[^\\x00-\\x1f\\x7f]+$"`
-	Gender           patchValue[Gender]                 `json:"gender,omitzero"`
-	NIK              clearable[string]                  `json:"nik,omitzero" maxLength:"16" pattern:"^[0-9]{16}$"`
-	NIP              clearable[string]                  `json:"nip,omitzero" maxLength:"18" pattern:"^[0-9]{18}$"`
-	NUPTK            clearable[string]                  `json:"nuptk,omitzero" maxLength:"16" pattern:"^[0-9]{16}$"`
-	Email            clearable[string]                  `json:"email,omitzero" format:"email" maxLength:"254"`
-	Phone            clearable[string]                  `json:"phone,omitzero" maxLength:"15" pattern:"^\\+62[1-9][0-9]{7,11}$"`
+	IdentifierChecks server.PatchValue[[]StaffIdentifierCheck] `json:"identifierChecks,omitzero" maxItems:"2"`
+	FullName         server.PatchValue[string]                 `json:"fullName,omitzero" minLength:"1" maxLength:"150" pattern:"^[^\\x00-\\x1f\\x7f]+$"`
+	Gender           server.PatchValue[Gender]                 `json:"gender,omitzero"`
+	NIK              server.Clearable[string]                  `json:"nik,omitzero" maxLength:"16" pattern:"^[0-9]{16}$"`
+	NIP              server.Clearable[string]                  `json:"nip,omitzero" maxLength:"18" pattern:"^[0-9]{18}$"`
+	NUPTK            server.Clearable[string]                  `json:"nuptk,omitzero" maxLength:"16" pattern:"^[0-9]{16}$"`
+	Email            server.Clearable[string]                  `json:"email,omitzero" format:"email" maxLength:"254"`
+	Phone            server.Clearable[string]                  `json:"phone,omitzero" maxLength:"15" pattern:"^\\+62[1-9][0-9]{7,11}$"`
 }
 
 func (UpdateStaffRequest) SchemaDescription() string {
@@ -117,10 +118,10 @@ func (Staff) SchemaDescription() string {
 }
 
 type StaffMatchRequest struct {
-	NIK   patchValue[string] `json:"nik,omitzero" maxLength:"16" pattern:"^[0-9]{16}$"`
-	NIP   patchValue[string] `json:"nip,omitzero" maxLength:"18" pattern:"^[0-9]{18}$"`
-	NUPTK patchValue[string] `json:"nuptk,omitzero" maxLength:"16" pattern:"^[0-9]{16}$"`
-	Email patchValue[string] `json:"email,omitzero" format:"email" maxLength:"254"`
+	NIK   server.PatchValue[string] `json:"nik,omitzero" maxLength:"16" pattern:"^[0-9]{16}$"`
+	NIP   server.PatchValue[string] `json:"nip,omitzero" maxLength:"18" pattern:"^[0-9]{18}$"`
+	NUPTK server.PatchValue[string] `json:"nuptk,omitzero" maxLength:"16" pattern:"^[0-9]{16}$"`
+	Email server.PatchValue[string] `json:"email,omitzero" format:"email" maxLength:"254"`
 }
 
 func (StaffMatchRequest) SchemaDescription() string { return "Exactly one exact identifier." }
@@ -153,10 +154,10 @@ type StaffMatch struct {
 func (StaffMatch) SchemaDescription() string { return "One staff member of the foundation, masked." }
 
 type CreateStaffAssignmentRequest struct {
-	StaffID    patchValue[value.ID] `json:"staffId,omitzero" format:"uuid" maxLength:"36"`
-	MatchToken patchValue[string]   `json:"matchToken,omitzero" minLength:"20" maxLength:"512" pattern:"^[A-Za-z0-9_.-]+$"`
-	Position   Position             `json:"position"`
-	StartsOn   value.Date           `json:"startsOn" format:"date" maxLength:"10"`
+	StaffID    server.PatchValue[value.ID] `json:"staffId,omitzero" format:"uuid" maxLength:"36"`
+	MatchToken server.PatchValue[string]   `json:"matchToken,omitzero" minLength:"20" maxLength:"512" pattern:"^[A-Za-z0-9_.-]+$"`
+	Position   Position                    `json:"position"`
+	StartsOn   value.Date                  `json:"startsOn" format:"date" maxLength:"10"`
 }
 
 func (CreateStaffAssignmentRequest) SchemaDescription() string {
@@ -177,7 +178,7 @@ func (r *CreateStaffAssignmentRequest) Resolve(_ huma.Context) []error {
 }
 
 type UpdateStaffAssignmentRequest struct {
-	Position patchValue[Position] `json:"position,omitzero"`
+	Position server.PatchValue[Position] `json:"position,omitzero"`
 }
 
 func (UpdateStaffAssignmentRequest) SchemaDescription() string {
