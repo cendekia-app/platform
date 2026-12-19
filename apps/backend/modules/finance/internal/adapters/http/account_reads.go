@@ -6,6 +6,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
+	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
@@ -42,7 +43,10 @@ func (h *Savings) listAccounts(ctx context.Context, in *listSavingsAccountsInput
 	}{{in.ClassGroupID, &q.Class}, {in.StudentID, &q.Student}} {
 		if target.s != "" {
 			id, err := uuid.Parse(target.s)
-			if err != nil || id == uuid.Nil {
+			if err != nil {
+				return nil, app.Problem(422, "ID kelas atau murid tidak valid", nil)
+			}
+			if id == uuid.Nil {
 				return &result[SavingsAccountList]{Body: SavingsAccountList{Items: []SavingsAccount{}}}, nil
 			}
 			*target.id = id

@@ -53,6 +53,13 @@ type AccountReads struct {
 // MovementDetails resolves the receipt and recorder in the owning deposit store.
 type MovementDetails func(context.Context, ledger.Movement) (staff value.ID, receipt, channel string, err error)
 
+func (q AccountFilter) allowsClass(filter access.Filter, group value.ID) bool {
+	if q.Class != (value.ID{}) && q.Class != group {
+		return false
+	}
+	return filter.All || (group != (value.ID{}) && slices.Contains(filter.ClassGroups, group))
+}
+
 // Visible returns accounts ordered by student name and account ID.
 func (s AccountReads) Visible(ctx context.Context, q AccountFilter, permission string) ([]AccountView, error) {
 	day := value.Today(s.Clock)
@@ -75,7 +82,7 @@ func (s AccountReads) Visible(ctx context.Context, q AccountFilter, permission s
 		} else if err != nil {
 			return nil, err
 		}
-		if (q.Class != (value.ID{}) && group != q.Class) || (!filter.All && (group == (value.ID{}) || !slices.Contains(filter.ClassGroups, group))) {
+		if !q.allowsClass(filter, group) {
 			continue
 		}
 		a.Class = group
@@ -158,9 +165,11 @@ func (s AccountReads) RecordView(ctx context.Context, op string, rows []AccountV
 	if len(rows) > 200 || s.Audit == nil {
 		return domain.ErrAccountForbidden
 	}
+	var count int32
 	ids := make([]value.ID, len(rows))
 	for i, row := range rows {
+		count++
 		ids[i] = row.ID
 	}
-	return s.Audit.RecordRead(ctx, audit.Read{Operation: op, Purpose: "view", TargetType: "finance.savings_account", TargetIDs: ids, TargetCount: int32(len(rows))})
+	return s.Audit.RecordRead(ctx, audit.Read{Operation: op, Purpose: "view", TargetType: "finance.savings_account", TargetIDs: ids, TargetCount: count})
 }
