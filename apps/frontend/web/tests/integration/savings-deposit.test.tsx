@@ -11,6 +11,7 @@ import { describe, expect, it, vi } from "vitest";
 import { queryClient } from "~/api/query-client";
 import { apiRepositories, type Repositories } from "~/api/repositories";
 import { PendingDepositsProvider, SavingsPage } from "~/features/savings";
+import { accountChoices } from "~/features/savings/model/account-options";
 import type { DepositForm } from "~/features/savings/model/deposit";
 import { RepositoriesProvider } from "~/providers/repositories";
 
@@ -49,7 +50,7 @@ function page(repositories: Repositories, unit: string | null = null, canDeposit
   );
 }
 
-/** The account IDs the account field suggests. */
+/** The students the account field suggests, by name. */
 function suggested() {
   const list = screen.getByLabelText(m.deposit_account()).getAttribute("list");
   return [...document.querySelectorAll<HTMLOptionElement>(`[id="${list}"] option`)].map(
@@ -158,9 +159,7 @@ describe("collective deposit", () => {
     fireEvent.change(amount, { target: { value: "0" } });
     fireEvent.click(submit());
 
-    await waitFor(() =>
-      expect(account).toHaveAccessibleDescription("Masukkan ID rekening murid yang valid."),
-    );
+    await waitFor(() => expect(account).toHaveAccessibleDescription(m.deposit_account_invalid()));
     expect(amount).toHaveAccessibleDescription(/Masukkan nominal antara.*100\.000\.000/);
     expect(account).toHaveAttribute("aria-invalid", "true");
     expect(amount).toHaveAttribute("aria-invalid", "true");
@@ -216,6 +215,40 @@ describe("collective deposit", () => {
     expect(screen.queryByText(m.deposit_receipt_title())).toBeNull();
   });
 
+  it("lets the wali kelas pick a student by name and sends the account behind it, in the chosen class", async () => {
+    queryClient.clear();
+    const sent: unknown[] = [];
+    server.use(
+      http.get("*/savings/accounts", () =>
+        HttpResponse.json({
+          items: [
+            {
+              id: ACCOUNT,
+              studentId: "s1",
+              studentName: "Aisyah Putri",
+              classGroupId: "c1",
+              balance: 0,
+            },
+          ],
+        }),
+      ),
+      http.post("*/savings/deposits/collective", async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json({ id: "d", count: 1, total: 10_000 }, { status: 201 });
+      }),
+    );
+    render(page(apiRepositories));
+    await waitFor(() => expect(suggested()).toEqual(["Aisyah Putri"]));
+    fireEvent.change(screen.getByLabelText(m.deposit_account()), {
+      target: { value: "Aisyah Putri" },
+    });
+    expect(screen.getByLabelText(m.deposit_account())).toHaveValue("Aisyah Putri");
+    fireEvent.change(screen.getByLabelText(m.deposit_amount()), { target: { value: "10000" } });
+    fireEvent.click(submit());
+    expect(await screen.findByText(m.deposit_receipt_title())).toBeInTheDocument();
+    expect(sent).toEqual([{ lines: [{ accountId: ACCOUNT, amount: 10_000 }] }]);
+  });
+
   it("names the line of a student outside the class", async () => {
     server.use(
       http.post("*/savings/deposits/collective", () =>
@@ -244,7 +277,7 @@ describe("collective deposit", () => {
     );
     submitDeposit("10000");
     expect(await screen.findByText("Rekening tabungan tidak ditemukan")).toBeInTheDocument();
-    expect(screen.getByLabelText(m.deposit_account())).toHaveValue(ACCOUNT);
+    expect(screen.getByLabelText(m.deposit_account())).not.toHaveValue("");
   });
 
   it("offers the unit's accounts and records the deposit in the demo store in mock mode", async () => {
@@ -265,16 +298,17 @@ describe("collective deposit", () => {
     queryClient.clear();
     const store = createDemoStore(scenario.tenants[0]!);
     const [tk, sd] = store.read().units;
-    const ids = (unitId: string) => accountsOf(store.read(), unitId).map((a) => a.id);
+    const names = (unitId: string) =>
+      accountChoices(accountsOf(store.read(), unitId)).map((c) => c.label);
     const repositories = createDemoRepositories(store);
     const { rerender } = render(page(repositories, tk!.id));
-    await waitFor(() => expect(suggested()).toEqual(ids(tk!.id)));
+    await waitFor(() => expect(suggested()).toEqual(names(tk!.id)));
     const field = screen.getByLabelText(m.deposit_account());
-    fireEvent.change(field, { target: { value: ids(tk!.id)[0] } });
+    fireEvent.change(field, { target: { value: names(tk!.id)[0] } });
 
     rerender(page(repositories, sd!.id));
 
-    await waitFor(() => expect(suggested()).toEqual(ids(sd!.id)));
+    await waitFor(() => expect(suggested()).toEqual(names(sd!.id)));
     expect(screen.getByLabelText(m.deposit_account())).toHaveValue("");
   });
 

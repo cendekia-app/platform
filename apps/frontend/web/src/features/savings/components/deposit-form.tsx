@@ -12,13 +12,13 @@ import { Input } from "@cendekia/ui/components/input";
 import { PlusIcon } from "@phosphor-icons/react";
 import { useForm } from "@tanstack/react-form";
 import { useIsMutating } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import { collectiveDepositKey, useCollectiveDeposit } from "../hooks/use-collective-deposit";
 import { useDepositDefaults } from "../hooks/use-deposit-defaults";
 import type { PendingDeposits } from "../hooks/use-pending-deposits";
-import { useSavingsAccounts } from "../hooks/use-savings-accounts";
+import { type AccountChoice, accountChoices } from "../model/account-options";
 import { type DepositForm, depositFormSchema, emptyLine, sameLines } from "../model/deposit";
 import { isKnownRefusal } from "../model/deposit-outcome";
 import { depositProblemOf, type DepositProblem } from "../model/deposit-problem";
@@ -97,16 +97,19 @@ export function DepositForm({
   unit,
   pending,
   classGroupId = null,
+  accounts,
 }: {
   unit: string | null;
   pending: PendingDeposits;
   /** The class chosen in the header; sent with a first attempt, and a resend keeps the class it was made for. */
   classGroupId?: string | null;
+  /** The students to pick from: the class chosen in the header, or the unit's accounts. */
+  accounts: readonly SavingsAccountOption[];
 }) {
   const deposit = useCollectiveDeposit();
   // Any collective deposit in flight, also one sent from the previous unit's form, blocks a second submission.
   const depositing = useIsMutating({ mutationKey: collectiveDepositKey }) > 0;
-  const accounts = useSavingsAccounts().data ?? [];
+  const choices = useMemo(() => accountChoices(accounts), [accounts]);
   const accountList = useId();
   const settled = useSyncExternalStore(pending.subscribe, () => pending.settled(unit));
   // A deposit whose outcome is not known yet locks the form on the lines sent under its key.
@@ -161,14 +164,13 @@ export function DepositForm({
                           : (problem?.lines.get(i) ?? null)
                       }
                     >
-                      <Input
+                      <StudentInput
                         value={field.state.value}
+                        choices={choices}
                         readOnly={locked}
+                        list={choices.length > 0 ? accountList : undefined}
                         onBlur={field.handleBlur}
-                        onChange={(e) => {
-                          if (!locked) field.handleChange(e.target.value);
-                        }}
-                        list={accounts.length > 0 ? accountList : undefined}
+                        onChange={field.handleChange}
                       />
                     </Field>
                   )}
@@ -207,7 +209,7 @@ export function DepositForm({
           {problem.summary}
         </p>
       )}
-      <AccountOptions id={accountList} accounts={accounts} />
+      <AccountOptions id={accountList} choices={choices} />
       <form.Subscribe selector={(s) => s.isSubmitting}>
         {(submitting) => (
           <SubmitRow
@@ -237,20 +239,37 @@ function amountError() {
   });
 }
 
-/** The browser suggests the unit's accounts by student, so nobody types an account ID. */
-function AccountOptions({
-  id,
-  accounts,
-}: {
-  id: string;
-  accounts: readonly SavingsAccountOption[];
+/** The student field: shows a picked student by name while the form keeps the account behind it. */
+function StudentInput(props: {
+  value: string;
+  choices: readonly AccountChoice[];
+  readOnly: boolean;
+  list: string | undefined;
+  onBlur: () => void;
+  onChange: (accountId: string) => void;
 }) {
+  const { value, choices, readOnly, list, onBlur, onChange } = props;
+  return (
+    <Input
+      value={choices.find((c) => c.id === value)?.label ?? value}
+      readOnly={readOnly}
+      autoComplete="off"
+      list={list}
+      onBlur={onBlur}
+      onChange={(e) => {
+        if (!readOnly)
+          onChange(choices.find((c) => c.label === e.target.value)?.id ?? e.target.value);
+      }}
+    />
+  );
+}
+
+/** The browser suggests the class's students by name, so nobody types an account ID. */
+function AccountOptions({ id, choices }: { id: string; choices: readonly AccountChoice[] }) {
   return (
     <datalist id={id}>
-      {accounts.map((a) => (
-        <option key={a.id} value={a.id}>
-          {m.deposit_account_option({ name: a.studentName, classGroup: a.classGroup, nis: a.nis })}
-        </option>
+      {choices.map((c) => (
+        <option key={c.id} value={c.label} aria-label={c.label} />
       ))}
     </datalist>
   );
