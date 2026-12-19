@@ -5,6 +5,7 @@ import { useCanAct } from "~/features/shell";
 
 function ClassRoute() {
   const canExport = useCanAct("/class-savings/balances", "finance.report.export");
-  return <ClassSavingsPage view="balances" canExport={canExport} />;
+  const canDeposit = useCanAct("/finance/savings", "finance.deposit.create");
+  return <ClassSavingsPage view="balances" canExport={canExport} canDeposit={canDeposit} />;
 }
 export const Route = createFileRoute("/class-savings/balances")({ component: ClassRoute });
