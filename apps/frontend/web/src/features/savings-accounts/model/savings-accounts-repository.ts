@@ -1,4 +1,7 @@
 import { getLocale } from "@cendekia/i18n/runtime";
+
+import { asRupiah, compareRupiah, rupiahNumber, sumRupiah } from "~/lib/rupiah";
+
 export const LOW_BALANCE_THRESHOLD = 25000;
 
 export type AccountStatus = "active" | "frozen" | "closed";
@@ -64,17 +67,21 @@ export function filterAccounts(
     .filter((a) =>
       needle ? `${a.name} ${a.nis} ${a.classCode}`.toLowerCase().includes(needle) : true,
     )
-    .toSorted((a, b) => b.balance - a.balance);
+    .toSorted((a, b) => compareRupiah(b.balance, a.balance));
+}
+
+export function totalActiveBalance(rows: readonly AccountRecord[]) {
+  return sumRupiah(rows.filter((a) => a.status === "active").map((a) => a.balance));
 }
 
 export function groupActiveByClass(rows: readonly AccountRecord[]): ClassBalanceGroup[] {
-  const map = new Map<string, { count: number; totalBalance: number; lowCount: number }>();
+  const map = new Map<string, { count: number; totalBalance: bigint; lowCount: number }>();
   for (const a of rows) {
-    if (a.status !== "active" || !Number.isSafeInteger(a.balance)) continue;
-    const prev = map.get(a.classCode) ?? { count: 0, totalBalance: 0, lowCount: 0 };
+    if (a.status !== "active") continue;
+    const prev = map.get(a.classCode) ?? { count: 0, totalBalance: 0n, lowCount: 0 };
     map.set(a.classCode, {
       count: prev.count + 1,
-      totalBalance: prev.totalBalance + a.balance,
+      totalBalance: prev.totalBalance + asRupiah(a.balance),
       lowCount: prev.lowCount + (a.balance < LOW_BALANCE_THRESHOLD ? 1 : 0),
     });
   }
@@ -83,9 +90,9 @@ export function groupActiveByClass(rows: readonly AccountRecord[]): ClassBalance
     .map(([classCode, v]) => ({
       classCode,
       count: v.count,
-      totalBalance: v.totalBalance,
+      totalBalance: rupiahNumber(v.totalBalance),
       lowCount: v.lowCount,
-      averageBalance: v.count > 0 ? Math.trunc(v.totalBalance / v.count) : 0,
+      averageBalance: rupiahNumber(v.totalBalance / BigInt(v.count)),
     }));
 }
 
@@ -96,14 +103,15 @@ export function balanceTrend(account: Pick<AccountRecord, "balance">): {
 }[] {
   const formatter = new Intl.DateTimeFormat(getLocale(), { month: "short", timeZone: "UTC" });
   const months = Array.from({ length: 6 }, (_, i) => formatter.format(Date.UTC(2026, 5 + i, 1)));
-  const step = Math.trunc((account.balance * 12) / 100 / 1000) * 1000;
+  const balance = asRupiah(account.balance);
+  const step = ((balance * 12n) / 100000n) * 1000n;
   return months.map((label, index) => {
     const isLast = index === months.length - 1;
-    const offset = step * (months.length - 1 - index);
-    const wave = !isLast && index % 2 === 1 ? Math.trunc(step / 3) : 0;
+    const offset = step * BigInt(months.length - 1 - index);
+    const wave = !isLast && index % 2 === 1 ? step / 3n : 0n;
     return {
       label,
-      saldo: Math.max(0, account.balance - offset + wave),
+      saldo: rupiahNumber(balance - offset + wave),
     };
   });
 }

@@ -1,5 +1,7 @@
 import { m } from "@cendekia/i18n/messages";
 
+import { asRupiah, rupiahNumber } from "~/lib/rupiah";
+
 import type {
   AccountMovement,
   AccountRecord,
@@ -218,7 +220,7 @@ export function demoSavingsAccounts(
     },
     getHistory(account) {
       if (account.nis === STAR_NIS) return AISYAH_HISTORY;
-      const deposit = Math.min(25000, account.balance);
+      const deposit = account.balance < 25000 ? account.balance : 25000;
       const movements: AccountMovement[] = [];
       if (deposit > 0)
         movements.push({
@@ -234,7 +236,7 @@ export function demoSavingsAccounts(
           day: "2026-10-31",
           at: "—",
           title: "opening",
-          amount: account.balance - deposit,
+          amount: rupiahNumber(asRupiah(account.balance) - asRupiah(deposit)),
           status: "carried",
         },
       ];

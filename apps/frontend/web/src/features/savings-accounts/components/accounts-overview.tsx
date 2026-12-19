@@ -12,6 +12,7 @@ import { Block, Page, PageHeader } from "~/components/page/page";
 
 import {
   groupActiveByClass,
+  totalActiveBalance,
   isLowBalance,
   LOW_BALANCE_THRESHOLD,
   type AccountRecord,
@@ -29,7 +30,7 @@ export function AccountsOverview({
   updatedAt: string;
 }) {
   const active = useMemo(() => rows.filter((a) => a.status === "active"), [rows]);
-  const totalBalance = useMemo(() => active.reduce((sum, a) => sum + a.balance, 0), [active]);
+  const totalBalance = useMemo(() => totalActiveBalance(rows), [rows]);
   const lowCount = useMemo(() => active.filter((a) => isLowBalance(a)).length, [active]);
   const byClass = useMemo(() => groupActiveByClass(rows), [rows]);
 

@@ -4,6 +4,7 @@ import {
   balanceTrend,
   filterAccounts,
   groupActiveByClass,
+  totalActiveBalance,
   isLowBalance,
   LOW_BALANCE_THRESHOLD,
   type AccountRecord,
@@ -59,7 +60,7 @@ const sample: AccountRecord[] = [
 
 describe("savings-accounts-repository", () => {
   it("flags only active accounts below threshold as low balance", () => {
-    expect(isLowBalance({ status: "active", balance: LOW_BALANCE_THRESHOLD - 1 })).toBe(true);
+    expect(isLowBalance({ status: "active", balance: 24999 })).toBe(true);
     expect(isLowBalance({ status: "active", balance: LOW_BALANCE_THRESHOLD })).toBe(false);
     expect(isLowBalance({ status: "frozen", balance: 0 })).toBe(false);
     expect(isLowBalance({ status: "closed", balance: 0 })).toBe(false);
@@ -95,4 +96,16 @@ describe("savings-accounts-repository", () => {
     }
     expect(trend[trend.length - 1]?.saldo).toBe(470000);
   });
+});
+
+it("rejects class totals outside the safe rupiah range", () => {
+  const row = sample[0]!;
+  expect(totalActiveBalance(sample)).toBe(490000);
+  expect(() => totalActiveBalance([{ ...row, balance: Number.MAX_SAFE_INTEGER }, row])).toThrow(
+    RangeError,
+  );
+  expect(() => groupActiveByClass([{ ...row, balance: Number.MAX_SAFE_INTEGER }, row])).toThrow(
+    RangeError,
+  );
+  expect(() => groupActiveByClass([{ ...row, balance: 1.5 }])).toThrow(RangeError);
 });

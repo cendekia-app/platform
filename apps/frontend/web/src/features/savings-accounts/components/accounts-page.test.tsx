@@ -150,7 +150,9 @@ it("reconciles each demo balance without counting pending deposits", () => {
   const repo = demoSavingsAccounts();
   for (const account of repo.list()!) {
     const posted = repo.getHistory(account).filter((item) => item.status !== "pending");
-    expect(posted.reduce((sum, item) => sum + item.amount, 0)).toBe(account.balance);
+    expect(posted.reduce((sum, item) => sum + BigInt(item.amount), 0n)).toBe(
+      BigInt(account.balance),
+    );
   }
 });
 
