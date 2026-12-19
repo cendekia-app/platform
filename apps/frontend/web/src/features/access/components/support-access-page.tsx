@@ -61,22 +61,7 @@ export function SupportAccessPage({ canWrite }: { canWrite: boolean }) {
           </Card>
         ) : current ? (
           <Card>
-            <CardHeader
-              title={m.access_support_active_title()}
-              actions={
-                canWrite && (
-                  <Button
-                    variant="danger"
-                    onClick={() => {
-                      setRefusal(null);
-                      setConfirming(true);
-                    }}
-                  >
-                    {m.access_support_revoke()}
-                  </Button>
-                )
-              }
-            />
+            <CardHeader title={m.access_support_active_title()} />
             <div className="flex flex-col gap-2 text-sm">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge tone="warning">{remainingText(current.expiresAt, now)}</Badge>
@@ -90,6 +75,19 @@ export function SupportAccessPage({ canWrite }: { canWrite: boolean }) {
               <p className="text-muted-foreground">
                 {m.access_support_until({ time: formatDateTime(current.expiresAt) })}
               </p>
+              {canWrite && (
+                <div>
+                  <Button
+                    variant="danger"
+                    onClick={() => {
+                      setRefusal(null);
+                      setConfirming(true);
+                    }}
+                  >
+                    {m.access_support_revoke()}
+                  </Button>
+                </div>
+              )}
             </div>
           </Card>
         ) : (
