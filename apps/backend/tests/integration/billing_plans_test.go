@@ -342,3 +342,7 @@ func TestBillingTariffsIntegration(t *testing.T) {
 		}
 	}
 }
+
+func (noopResolver) ResolveFoundation(context.Context, string, value.ID) (tenancy.Scope, error) {
+	return tenancy.Scope{}, tenancy.ErrForbidden
+}

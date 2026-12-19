@@ -57,7 +57,7 @@ func allow(ctx huma.Context, permission string) bool {
 func router(t *testing.T, grant func(huma.Context, string) bool) http.Handler {
 	t.Helper()
 	var routes app.RoutesIn
-	a := fx.New(fx.NopLogger, org.Module, document.Module, fx.Populate(&routes))
+	a := fx.New(fx.NopLogger, fx.Supply(config.Config{DatabaseURL: "postgres://localhost/unused", DBMaxConns: 1}), fx.Provide(func() context.Context { return t.Context() }), org.Module, document.Module, fx.Populate(&routes))
 	if err := a.Err(); err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestContracts(t *testing.T) {
 		{"operator", "POST", "org/officials", "org.official.create", `{"position":"principal","name":"Contoh","effectiveFrom":"2027-01-01"}`},
 		{"operator", "PATCH", "org/officials/" + unit, "org.official.update", name},
 		{"operator", "POST", "org/officials/" + unit + "/cancel", "org.official.cancel", ""},
-		{"board", "GET", "org/foundation/units", "org.foundation_unit.read", ""},
+		// listFoundationUnits is exercised against Postgres in TestFoundationScope.
 		{"console", "GET", "org/console/foundations?q=AB", "org.foundation.read", ""},
 		{"console", "POST", "org/console/foundations", "org.foundation.create", name},
 		{"console", "GET", "org/console/foundations/" + foundation, "org.foundation.read", ""},
@@ -155,6 +155,9 @@ func TestContracts(t *testing.T) {
 
 func TestScopes(t *testing.T) {
 	h := router(t, allow)
+	if w := call(t, router(t, nil), "board", "GET", "org/foundation/units", "", "", foundation); w.Code != 403 {
+		t.Fatalf("foundation without authorizer: %d", w.Code)
+	}
 	for _, tc := range []struct {
 		subject, method, path, u, f string
 		status                      int
@@ -422,4 +425,12 @@ func TestWebsiteRequiresHost(t *testing.T) {
 			t.Errorf("%s: got %d", site, w.Code)
 		}
 	}
+}
+
+func (memberships) ResolveFoundation(_ context.Context, subject string, f value.ID) (tenancy.Scope, error) {
+	if subject != "board" || f.String() != foundation {
+		return tenancy.Scope{}, tenancy.ErrForbidden
+	}
+	id, _ := value.ParseID(unit)
+	return tenancy.Scope{Subject: subject, Foundation: f, Units: []value.ID{id}}, nil
 }

@@ -15,6 +15,7 @@ import (
 // fakeMemberships holds each subject's access, the same in every unit, and
 // counts the reads.
 type fakeMemberships struct {
+	ids    []value.ID
 	access map[string]application.Access
 	reads  atomic.Int32
 }
@@ -78,5 +79,24 @@ func TestResolve(t *testing.T) {
 	}
 	if _, err := application.NewMemberships(repo, false).Resolve(t.Context(), "broken", unit); err == nil || errors.Is(err, tenancy.ErrForbidden) {
 		t.Fatalf("a database error must not read as forbidden: %v", err)
+	}
+}
+
+func (f *fakeMemberships) MemberUnits(context.Context, string) ([]value.ID, error) { return f.ids, nil }
+
+type directory map[value.ID]value.ID
+
+func (d directory) Bindings(context.Context) (map[value.ID]value.ID, error) { return d, nil }
+func TestResolveFoundation(t *testing.T) {
+	t.Parallel()
+	a, b, f := value.NewID(), value.NewID(), value.NewID()
+	m := application.NewMemberships(&fakeMemberships{ids: []value.ID{a, b}}, false)
+	m.Directory = directory{a: f, b: value.NewID(), value.NewID(): f}
+	s, err := m.ResolveFoundation(t.Context(), "principal", f)
+	if err != nil || s.Write || s.Unit != (value.ID{}) || s.Foundation != f || len(s.Units) != 1 || s.Units[0] != a {
+		t.Fatalf("scope %+v, %v", s, err)
+	}
+	if _, err = m.ResolveFoundation(t.Context(), "principal", value.NewID()); !errors.Is(err, tenancy.ErrForbidden) {
+		t.Fatal(err)
 	}
 }

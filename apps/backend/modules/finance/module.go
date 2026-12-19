@@ -128,3 +128,7 @@ func (*service) RegionalClearance(context.Context, value.ID, value.Date) (value.
 func (*service) SavingsCleared(context.Context, value.ID) (bool, error) {
 	return false, errNotImplemented
 }
+
+func (*service) BusinessDay(context.Context) (BusinessDay, error) {
+	return BusinessDay{}, errNotImplemented
+}

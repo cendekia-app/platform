@@ -54,6 +54,10 @@ func Middleware(secretKey string, log *slog.Logger, sessions *application.Sessio
 
 type callerKey struct{}
 
+// clerkUserKey carries the verified Clerk user ID, which an unlinked caller
+// needs to accept an invitation. It is never serialised.
+type clerkUserKey struct{}
+
 func serveVerified(w nethttp.ResponseWriter, r *nethttp.Request, next nethttp.Handler, sessions *application.Sessions, claims *clerk.SessionClaims) {
 	verified := claims.FactorVerificationAge[1] >= 0
 	ctx := r.Context()
@@ -72,7 +76,8 @@ func serveVerified(w nethttp.ResponseWriter, r *nethttp.Request, next nethttp.Ha
 		me.Account = &Account{ID: a.ID, Kind: a.Kind, Status: a.Status, StaffID: a.StaffID, FoundationID: a.FoundationID, CreatedAt: a.CreatedAt, Version: a.Version}
 	}
 	ctx = app.WithRestrictions(ctx, app.RestrictedSession{Unlinked: !me.Linked, MissingMFA: s.Required && !verified})
-	next.ServeHTTP(w, r.WithContext(context.WithValue(ctx, callerKey{}, me)))
+	ctx = context.WithValue(ctx, callerKey{}, me)
+	next.ServeHTTP(w, r.WithContext(context.WithValue(ctx, clerkUserKey{}, claims.Subject)))
 }
 
 func getMyAccount(ctx context.Context, _ *struct{}) (*result[MyAccount], error) {
