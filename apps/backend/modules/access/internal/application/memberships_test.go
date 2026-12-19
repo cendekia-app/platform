@@ -82,7 +82,13 @@ func TestResolve(t *testing.T) {
 	}
 }
 
-func (f *fakeMemberships) MemberUnits(context.Context, string) ([]value.ID, error) { return f.ids, nil }
+func (f *fakeMemberships) FoundationAccess(_ context.Context, subject string) (map[value.ID]application.Access, error) {
+	out := make(map[value.ID]application.Access, len(f.ids))
+	for _, id := range f.ids {
+		out[id] = f.access[subject]
+	}
+	return out, nil
+}
 
 type directory map[value.ID]value.ID
 
