@@ -9,6 +9,37 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type Deposit struct {
+	UnitID       uuid.UUID
+	ID           uuid.UUID
+	RequestHash  []byte
+	Channel      string
+	ClassGroupID uuid.UUID
+	RecordedBy   uuid.UUID
+	PostedOn     pgtype.Date
+	Note         string
+}
+
+type DepositLine struct {
+	UnitID           uuid.UUID
+	ID               uuid.UUID
+	DepositID        uuid.UUID
+	Position         int16
+	AccountID        uuid.UUID
+	StudentID        uuid.UUID
+	JournalID        uuid.UUID
+	Amount           int64
+	ReceiptID        uuid.UUID
+	ReceiptNumber    string
+	BalanceAfter     int64
+	PendingAmount    int64
+	Status           string
+	ActorRole        string
+	Basis            string
+	Suggestion       pgtype.Int8
+	EqualsSuggestion pgtype.Bool
+}
+
 type Idempotency struct {
 	UnitID    uuid.UUID
 	Key       string

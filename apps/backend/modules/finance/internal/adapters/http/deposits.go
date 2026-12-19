@@ -23,7 +23,7 @@ func (DepositLine) SchemaDescription() string { return "The amount one student d
 
 // CollectiveDepositRequest is a homeroom teacher's deposit for up to 60 students.
 type CollectiveDepositRequest struct {
-	ClassGroupID *value.ID     `json:"classGroupId,omitempty" format:"uuid" maxLength:"36" doc:"Reserved for multi-class teachers. Returns 501 until class membership validation is available." nullable:"false"`
+	ClassGroupID *value.ID     `json:"classGroupId,omitempty" format:"uuid" maxLength:"36" doc:"Required only when the teacher is homeroom of more than one class group." nullable:"false"`
 	Note         string        `json:"note,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" example:"Setoran Senin"`
 	Lines        []DepositLine `json:"lines" minItems:"1" maxItems:"60"`
 }
@@ -53,9 +53,12 @@ func (CollectiveDeposit) SchemaDescription() string {
 }
 
 type depositInput struct {
+	response       huma.Context
 	IdempotencyKey string `header:"Idempotency-Key" required:"true" minLength:"1" maxLength:"64" pattern:"^[A-Za-z0-9_-]+$" doc:"One key per form submission, so a retry never records the deposit twice." example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69"`
 	Body           CollectiveDepositRequest
 }
+
+func (in *depositInput) Resolve(ctx huma.Context) []error { in.response = ctx; return nil }
 
 type depositOutput struct {
 	Body *CollectiveDeposit
@@ -74,20 +77,34 @@ func (h *Savings) registerDeposits(api huma.API) {
 }
 
 func (h *Savings) deposit(ctx context.Context, in *depositInput) (*depositOutput, error) {
-	// Do not post against an unverified class until roster validation is wired.
-	if in.Body.ClassGroupID != nil {
-		return nil, &app.ProblemDetails{Type: "https://cendekia.app/problems/not-implemented", Title: "Fitur ini belum tersedia", Status: nethttp.StatusNotImplemented}
-	}
 	d := domain.CollectiveDeposit{Key: in.IdempotencyKey, Note: in.Body.Note, Lines: make([]domain.DepositLine, len(in.Body.Lines))}
 	for i, l := range in.Body.Lines {
 		d.Lines[i] = domain.DepositLine{AccountID: l.AccountID, Amount: value.Rupiah(l.Amount)}
 	}
+	// Keep the original unsigned local demo journey separate from signed-in deposits.
+	if !h.LocalDemo || in.Body.ClassGroupID != nil {
+		request := domain.Submission{CollectiveDeposit: d}
+		if in.Body.ClassGroupID != nil {
+			request.Class = *in.Body.ClassGroupID
+		}
+		result, err := h.record(ctx, in.response, request)
+		if err != nil {
+			return nil, err
+		}
+		return &depositOutput{Body: &result}, nil
+	}
 	rc, err := h.savings.Deposit(ctx, d)
+	if errors.Is(err, domain.ErrIdempotencyKeyReused) {
+		return nil, depositProblem(err)
+	}
 	if isValidation(err) {
 		return nil, app.Problem(nethttp.StatusUnprocessableEntity, "Setoran belum bisa dicatat", err)
 	}
 	if err != nil {
 		return nil, err
+	}
+	if rc.Replayed {
+		in.response.SetHeader("Idempotent-Replayed", "true")
 	}
 	return &depositOutput{Body: &CollectiveDeposit{
 		ID: rc.BatchID, Total: int64(rc.Total),

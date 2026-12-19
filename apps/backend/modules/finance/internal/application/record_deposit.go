@@ -12,9 +12,9 @@ func (s *Savings) Deposit(ctx context.Context, d domain.CollectiveDeposit) (doma
 	if err := d.Validate(); err != nil {
 		return domain.Receipt{}, err
 	}
-	batch, _, err := s.repo.RecordDeposit(ctx, d)
+	batch, replayed, err := s.repo.RecordDeposit(ctx, d)
 	if err != nil {
 		return domain.Receipt{}, fmt.Errorf("record deposit: %w", err)
 	}
-	return domain.Receipt{BatchID: batch, Total: d.Total(), Count: len(d.Lines)}, nil
+	return domain.Receipt{Replayed: replayed, BatchID: batch, Total: d.Total(), Count: len(d.Lines)}, nil
 }

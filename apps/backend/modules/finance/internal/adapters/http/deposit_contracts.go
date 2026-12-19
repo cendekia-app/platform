@@ -127,14 +127,14 @@ type listRegionalChecksInput struct {
 	SavingsPageParams
 }
 
-func registerDepositContracts(c app.Contracts) {
+func (h *Savings) registerDepositContracts(c app.Contracts) {
 	registerCorrectionContracts(c)
 	registerRegionalCheckContracts(c)
-	app.Stub[listDepositSuggestionsInput, result[DepositSuggestionList]](c, "unit", "finance.deposit_suggestion.read", huma.Operation{
+	app.Handle[listDepositSuggestionsInput, result[DepositSuggestionList]](c, "unit", "finance.deposit_suggestion.read", huma.Operation{
 		OperationID: "listDepositSuggestions", Method: nethttp.MethodGet, Path: "/savings/deposit-suggestions",
 		Tags: []string{"savings"}, Summary: "Saran setoran murid",
 		Description: "List deposit suggestions. Supply exactly one of classGroupId and accountId. Problems: class-group-required.",
-	})
+	}, h.suggestions)
 	app.Stub[createTellerDepositInput, result[CollectiveDeposit]](c, "unit", "finance.deposit.create", huma.Operation{
 		OperationID: "createTellerDeposit", Method: nethttp.MethodPost, Path: "/savings/deposits/teller",
 		Tags: []string{"savings"}, Summary: "Catat setoran di loket",

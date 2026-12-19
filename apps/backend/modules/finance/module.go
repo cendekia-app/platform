@@ -16,6 +16,7 @@ import (
 	"go.uber.org/fx"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/http"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/postgres"
@@ -34,9 +35,14 @@ var migrations embed.FS
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access"}},
 	fx.Provide(
 		fx.Private,
-		fx.Annotate(postgres.NewSavingsRepository, fx.As(new(application.SavingsRepository))),
+		fx.Annotate(postgres.NewSavingsRepository, fx.As(new(application.SavingsRepository)), fx.As(fx.Self())),
 		application.NewSavings,
-		http.NewSavings,
+		func(repo *postgres.SavingsRepository, s *application.Savings, c config.Config) *http.Savings {
+			h := http.NewSavings(s)
+			h.Deposits = application.Deposits{Store: postgres.PendingStore{Repo: repo}}
+			h.LocalDemo = c.IsLocal() && c.ClerkSecretKey == ""
+			return h
+		},
 	),
 	fx.Provide(fx.Annotate(newService, fx.As(new(Service)))),
 	app.ProvideRoutes(func(h *http.Savings) app.Routes {
@@ -48,16 +54,21 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []st
 				{Name: "savings", Description: "Tabungan murid"},
 				{Name: Name, Description: "Keuangan dan rekonsiliasi buku besar"},
 			},
-			Tenant: true, Register: h.Register, Contracts: http.RegisterContracts}
+			Tenant: true, Register: h.Register, Contracts: h.RegisterContracts}
 	}),
 	app.ProvideMigrations(Name, migrations),
 	app.ProvideOutbox(Name),
 )
 
 // service implements Service on top of the use cases.
-type service struct{ savings *application.Savings }
+type service struct {
+	savings *application.Savings
+	local   bool
+}
 
-func newService(s *application.Savings) *service { return &service{savings: s} }
+func newService(s *application.Savings, c config.Config) *service {
+	return &service{savings: s, local: c.IsLocal()}
+}
 
 var errNotImplemented = errors.New("finance: not implemented")
 
@@ -82,6 +93,10 @@ func (s *service) EnsureSavingsAccounts(ctx context.Context, accounts []EnsureSa
 }
 
 func (s *service) RecordCollectiveDeposit(ctx context.Context, in CollectiveDepositInput) (DepositReceipt, error) {
+	// The legacy in-process command is only for local opening-balance seeds.
+	if !s.local {
+		return DepositReceipt{}, domain.ErrUnavailable
+	}
 	lines := make([]domain.DepositLine, len(in.Lines))
 	for i, l := range in.Lines {
 		lines[i] = domain.DepositLine{AccountID: l.AccountID, Amount: l.Amount}

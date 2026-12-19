@@ -74,7 +74,8 @@ func (d CollectiveDeposit) Total() value.Rupiah {
 
 // Receipt is the result of a recorded collective deposit.
 type Receipt struct {
-	BatchID value.ID
-	Total   value.Rupiah
-	Count   int
+	Replayed bool
+	BatchID  value.ID
+	Total    value.Rupiah
+	Count    int
 }

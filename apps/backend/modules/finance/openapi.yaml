@@ -263,7 +263,7 @@ components:
       description: A homeroom teacher's deposit for up to 60 students, recorded all at once or not at all.
       properties:
         classGroupId:
-          description: Reserved for multi-class teachers. Returns 501 until class membership validation is available.
+          description: Required only when the teacher is homeroom of more than one class group.
           format: uuid
           maxLength: 36
           type: string
