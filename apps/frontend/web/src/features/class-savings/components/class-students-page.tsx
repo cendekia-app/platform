@@ -9,6 +9,7 @@ import { Facts } from "@cendekia/ui/components/tag";
 import { Toolbar } from "@cendekia/ui/components/toolbar";
 import { cn } from "@cendekia/ui/lib/utils";
 import { PrinterIcon } from "@heroicons/react/20/solid";
+import { Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 
 import { printTable } from "~/components/data-transfer/export-menu";
@@ -19,7 +20,7 @@ import type { ClassPageProps } from "../model/class-savings-repository";
 
 type Sort = "name" | "balance" | "quiet";
 
-export function ClassStudentsPage({ data, canExport }: ClassPageProps) {
+export function ClassStudentsPage({ data, canExport, canDeposit }: ClassPageProps) {
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<Sort>("name");
   const rows = useMemo(() => {
@@ -35,14 +36,24 @@ export function ClassStudentsPage({ data, canExport }: ClassPageProps) {
   }, [q, sort, data.students]);
 
   const actions = useMemo(
-    () =>
-      canExport && (
-        <Button variant="secondary" onClick={() => printRoster(data, rows)}>
-          <PrinterIcon />
-          {m.cs_print()}
-        </Button>
-      ),
-    [canExport, data, rows],
+    () => (
+      <>
+        {canExport && (
+          <Button variant="secondary" onClick={() => printRoster(data, rows)}>
+            <PrinterIcon />
+            {m.cs_print()}
+          </Button>
+        )}
+        {canDeposit && (
+          <Button variant="primary" asChild>
+            <Link to="/finance/savings" search={true}>
+              {m.cs_record_deposit()}
+            </Link>
+          </Button>
+        )}
+      </>
+    ),
+    [canExport, canDeposit, data, rows],
   );
 
   const status = useMemo(

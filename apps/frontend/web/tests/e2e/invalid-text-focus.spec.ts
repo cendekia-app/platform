@@ -27,7 +27,7 @@ for (const theme of ["light", "dark"]) {
     await expect(page).toHaveURL(/unit=/);
     await page.goto(`/finance/savings${new URL(page.url()).search}`);
 
-    const account = page.getByLabel("ID rekening murid", { exact: true });
+    const account = page.getByLabel("Nama murid", { exact: true });
     const amount = page.getByLabel("Nominal", { exact: true });
     const submit = page.getByRole("button", { name: "Catat setoran" });
     await expect(account).toBeVisible();
