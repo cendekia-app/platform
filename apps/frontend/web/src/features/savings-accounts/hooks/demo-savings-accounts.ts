@@ -1,3 +1,5 @@
+import { m } from "@cendekia/i18n/messages";
+
 import type {
   AccountMovement,
   AccountRecord,
@@ -7,41 +9,41 @@ import type {
 const STAR_NIS = "2401001";
 
 const AISYAH_HISTORY: AccountMovement[] = [
-  { day: "Hari ini", at: "09.52", title: "Kantin", amount: -6000, status: "Terpotong" },
+  { day: "today", at: "09.52", title: "canteen", amount: -6000, status: "debit" },
   {
-    day: "Hari ini",
+    day: "today",
     at: "07.40",
-    title: "Setoran lewat wali kelas",
+    title: "deposit",
     amount: 50000,
-    status: "Menunggu dihitung",
+    status: "pending",
   },
   {
-    day: "Jumat 6 Nov",
+    day: "2026-11-06",
     at: "11.20",
-    title: "Setoran lewat wali kelas",
+    title: "deposit",
     amount: 50000,
-    status: "Masuk saldo",
+    status: "credit",
   },
   {
-    day: "Rabu 4 Nov",
+    day: "2026-11-04",
     at: "10.15",
-    title: "Setoran lewat wali kelas",
+    title: "deposit",
     amount: 50000,
-    status: "Masuk saldo",
+    status: "credit",
   },
   {
-    day: "Senin 2 Nov",
+    day: "2026-11-02",
     at: "08.10",
-    title: "LKS semester ganjil",
+    title: "books",
     amount: -24000,
-    status: "Terpotong",
+    status: "debit",
   },
   {
-    day: "Sabtu 31 Okt",
+    day: "2026-10-31",
     at: "—",
-    title: "Saldo akhir bulan",
-    amount: 348000,
-    status: "Pindahan saldo bulan lalu",
+    title: "opening",
+    amount: 400000,
+    status: "carried",
   },
 ];
 
@@ -53,8 +55,8 @@ const INITIAL_ACCOUNTS: AccountRecord[] = [
     name: "Aisyah Putri",
     classCode: "4B",
     balance: 470000,
-    spent: 48000,
-    last: "Hari ini",
+    spent: 30000,
+    last: "today",
     status: "active",
     canteenLimit: 10000,
   },
@@ -66,7 +68,7 @@ const INITIAL_ACCOUNTS: AccountRecord[] = [
     classCode: "4B",
     balance: 20000,
     spent: 96000,
-    last: "Hari ini",
+    last: "today",
     status: "active",
     canteenLimit: 15000,
   },
@@ -78,7 +80,7 @@ const INITIAL_ACCOUNTS: AccountRecord[] = [
     classCode: "5A",
     balance: 830000,
     spent: 118000,
-    last: "Hari ini",
+    last: "today",
     status: "active",
     canteenLimit: 15000,
   },
@@ -90,7 +92,7 @@ const INITIAL_ACCOUNTS: AccountRecord[] = [
     classCode: "6A",
     balance: 450000,
     spent: 61000,
-    last: "Jumat",
+    last: "2026-11-06",
     status: "active",
     canteenLimit: 15000,
   },
@@ -102,7 +104,7 @@ const INITIAL_ACCOUNTS: AccountRecord[] = [
     classCode: "3B",
     balance: 640000,
     spent: 35000,
-    last: "Kamis",
+    last: "2026-11-05",
     status: "active",
     canteenLimit: 15000,
   },
@@ -114,7 +116,7 @@ const INITIAL_ACCOUNTS: AccountRecord[] = [
     classCode: "6C",
     balance: 610000,
     spent: 87000,
-    last: "Selasa",
+    last: "2026-11-03",
     status: "active",
     canteenLimit: 15000,
   },
@@ -126,7 +128,7 @@ const INITIAL_ACCOUNTS: AccountRecord[] = [
     classCode: "2A",
     balance: 195000,
     spent: 27000,
-    last: "Hari ini",
+    last: "today",
     status: "active",
     canteenLimit: 15000,
   },
@@ -138,10 +140,9 @@ const INITIAL_ACCOUNTS: AccountRecord[] = [
     classCode: "1B",
     balance: 12000,
     spent: 45000,
-    last: "Rabu",
+    last: "2026-11-04",
     status: "frozen",
     canteenLimit: 15000,
-    frozenReason: "Kartu dilaporkan hilang oleh wali.",
   },
   {
     id: "acc-2401009",
@@ -151,7 +152,7 @@ const INITIAL_ACCOUNTS: AccountRecord[] = [
     classCode: "5B",
     balance: 700000,
     spent: 74000,
-    last: "Hari ini",
+    last: "today",
     status: "active",
     canteenLimit: 15000,
   },
@@ -163,7 +164,7 @@ const INITIAL_ACCOUNTS: AccountRecord[] = [
     classCode: "3D",
     balance: 285000,
     spent: 31000,
-    last: "Hari ini",
+    last: "today",
     status: "active",
     canteenLimit: 15000,
   },
@@ -187,16 +188,28 @@ const INITIAL_ACCOUNTS: AccountRecord[] = [
     classCode: "6B",
     balance: 905000,
     spent: 143000,
-    last: "Hari ini",
+    last: "today",
     status: "active",
     canteenLimit: 15000,
   },
 ];
 
 /** Demo-only repository scoped to the current page instance; never used when live mode is active. */
-export function demoSavingsAccounts(): SavingsAccountsRepository {
+export function demoSavingsAccounts(
+  role?: SavingsAccountsRepository["role"],
+  actor = "",
+): SavingsAccountsRepository {
   let rows: AccountRecord[] = structuredClone(INITIAL_ACCOUNTS);
+  for (const account of rows) {
+    if (account.status === "frozen") {
+      account.frozenReason = m.savings_lost_card();
+      account.events = [
+        { status: "frozen", reason: account.frozenReason, actor: "Sri Rahayu", date: "2026-11-04" },
+      ];
+    }
+  }
   return {
+    role,
     mode: "demo",
     updatedAt: "13.42",
     list: () => rows,
@@ -205,33 +218,39 @@ export function demoSavingsAccounts(): SavingsAccountsRepository {
     },
     getHistory(account) {
       if (account.nis === STAR_NIS) return AISYAH_HISTORY;
-      return [
-        {
+      const deposit = Math.min(25000, account.balance);
+      const movements: AccountMovement[] = [];
+      if (deposit > 0)
+        movements.push({
           day: account.last,
           at: "10.12",
-          title: "Setoran lewat wali kelas",
-          amount: 25000,
-          status: "Masuk saldo",
-        },
+          title: "deposit",
+          amount: deposit,
+          status: "credit",
+        });
+      return [
+        ...movements,
         {
-          day: "Sabtu 31 Okt",
+          day: "2026-10-31",
           at: "—",
-          title: "Saldo awal November",
-          amount: Math.max(0, account.balance - 25000),
-          status: "Saldo awal",
+          title: "opening",
+          amount: account.balance - deposit,
+          status: "carried",
         },
       ];
     },
     setStatus(nis, nextStatus, reason) {
+      if (!role || (nextStatus === "active" && role !== "principal")) return rows;
       const trimmed = reason.trim();
       if (trimmed.length < 5) return rows;
       const updated = rows.slice();
       const index = rows.findIndex((row) => row.nis === nis);
       const row = rows[index];
-      if (!row || row.status === "closed") return rows;
+      if (!row || row.status === nextStatus || row.status === "closed") return rows;
       updated[index] = {
         ...row,
         status: nextStatus,
+        events: [{ status: nextStatus, reason: trimmed, actor }, ...(row.events ?? [])],
         frozenReason: nextStatus === "frozen" ? trimmed : undefined,
       };
       rows = updated;

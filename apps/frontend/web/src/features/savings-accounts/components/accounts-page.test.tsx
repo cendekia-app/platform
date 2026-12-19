@@ -63,7 +63,7 @@ describe("AccountsPage", () => {
   });
 
   it("filters accounts, opens passbook sheet, and allows freezing when writer submits a reason", () => {
-    render(<AccountsScreen repository={demoSavingsAccounts()} lens="kelola" canAct />);
+    render(<AccountsScreen repository={demoSavingsAccounts("principal")} lens="kelola" canAct />);
 
     fireEvent.change(screen.getByRole("textbox", { name: m.savings_accounts_search_by_class() }), {
       target: { value: "Aisyah" },
@@ -97,4 +97,68 @@ describe("AccountsPage", () => {
     const sheet = within(screen.getByRole("dialog"));
     expect(sheet.queryByRole("button", { name: m.savings_accounts_freeze() })).toBeNull();
   });
+});
+
+it("keeps closed passbooks printable and blocks their cards", () => {
+  render(<AccountsScreen repository={demoSavingsAccounts()} canAct />);
+  fireEvent.click(screen.getByRole("tab", { name: /Tutup/ }));
+  fireEvent.click(screen.getByRole("button", { name: /Nayla/ }));
+  const sheet = within(screen.getByRole("dialog"));
+  expect(sheet.getByRole("button", { name: m.savings_accounts_print_full() })).toBeVisible();
+  expect(sheet.queryByRole("button", { name: m.savings_accounts_reopen() })).toBeNull();
+  fireEvent.mouseDown(sheet.getByRole("tab", { name: m.savings_accounts_tab_card() }));
+  expect(sheet.getByText(m.savings_accounts_card_blocked())).toBeVisible();
+});
+
+it("prints every movement from the summary without unrelated accounts", () => {
+  const repo = demoSavingsAccounts();
+  const doc = document.implementation.createHTMLDocument();
+  const print = vi.fn<Window["print"]>();
+  const popup = {
+    document: doc,
+    print,
+    addEventListener: vi.fn<Window["addEventListener"]>(),
+  } as unknown as Window;
+  const open = vi.spyOn(window, "open").mockReturnValue(popup);
+  try {
+    render(<AccountsScreen repository={repo} canAct={false} />);
+    fireEvent.click(screen.getByRole("button", { name: /Aisyah Putri/ }));
+    fireEvent.click(screen.getByRole("button", { name: m.savings_accounts_print_full() }));
+    expect(print).toHaveBeenCalledOnce();
+    expect(doc.body.textContent).toContain("Aisyah Putri");
+    expect(doc.body.textContent).not.toContain("Dimas");
+    expect(doc.querySelectorAll("tbody tr")).toHaveLength(repo.getHistory(repo.list()![0]!).length);
+  } finally {
+    open.mockRestore();
+  }
+});
+
+it("keeps freeze and reopen reasons in order and restricts reopening to principals", () => {
+  for (const role of ["treasurer", "principal"] as const) {
+    const repo = demoSavingsAccounts(role);
+    const nis = "2401001";
+    repo.setStatus(nis, "frozen", "Lost card");
+    const row = repo.setStatus(nis, "active", "Found card").find((a) => a.nis === nis);
+    expect(row?.status).toBe(role === "principal" ? "active" : "frozen");
+    expect(row?.events?.map((e) => e.reason)).toEqual(
+      role === "principal" ? ["Found card", "Lost card"] : ["Lost card"],
+    );
+  }
+});
+
+it("reconciles each demo balance without counting pending deposits", () => {
+  const repo = demoSavingsAccounts();
+  for (const account of repo.list()!) {
+    const posted = repo.getHistory(account).filter((item) => item.status !== "pending");
+    expect(posted.reduce((sum, item) => sum + item.amount, 0)).toBe(account.balance);
+  }
+});
+
+it("does not expose reopening to a treasurer with update permission", () => {
+  render(<AccountsScreen repository={demoSavingsAccounts("treasurer")} canAct />);
+  fireEvent.click(screen.getByRole("tab", { name: /Beku/ }));
+  fireEvent.click(screen.getByRole("button", { name: /Galih/ }));
+  const sheet = within(screen.getByRole("dialog"));
+  expect(sheet.getByText(m.savings_lost_card())).toBeVisible();
+  expect(sheet.queryByRole("button", { name: m.savings_accounts_reopen() })).toBeNull();
 });

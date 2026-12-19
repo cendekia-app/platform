@@ -1,3 +1,4 @@
+import { getLocale } from "@cendekia/i18n/runtime";
 export const LOW_BALANCE_THRESHOLD = 25000;
 
 export type AccountStatus = "active" | "frozen" | "closed";
@@ -17,15 +18,16 @@ export type AccountRecord = {
   status: AccountStatus;
   canteenLimit: number;
   frozenReason?: string;
+  events?: { status: "active" | "frozen"; reason: string; actor: string; date?: string }[];
 };
 
 export type AccountMovement = {
   day: string;
   at: string;
-  title: string;
+  title: "canteen" | "deposit" | "books" | "opening";
   /** Signed integer rupiah. */
   amount: number;
-  status: string;
+  status: "credit" | "debit" | "pending" | "carried";
 };
 
 export type ClassBalanceGroup = {
@@ -36,11 +38,13 @@ export type ClassBalanceGroup = {
   averageBalance: number;
 };
 
+export type LookupAccount = Omit<AccountRecord, "status"> & { status?: AccountStatus };
 export interface SavingsAccountsRepository {
   mode: "demo" | "live";
   updatedAt: string;
+  role?: "principal" | "treasurer";
   list(): AccountRecord[] | null;
-  getAccount(accountId: string, unitId?: string): Promise<AccountRecord | null>;
+  getAccount(accountId: string, unitId?: string): Promise<LookupAccount | null>;
   getHistory(account: AccountRecord): AccountMovement[];
   setStatus(nis: string, nextStatus: "active" | "frozen", reason: string): AccountRecord[];
 }
@@ -90,7 +94,8 @@ export function balanceTrend(account: Pick<AccountRecord, "balance">): {
   label: string;
   saldo: number;
 }[] {
-  const months = ["Jun", "Jul", "Agu", "Sep", "Okt", "Nov"];
+  const formatter = new Intl.DateTimeFormat(getLocale(), { month: "short", timeZone: "UTC" });
+  const months = Array.from({ length: 6 }, (_, i) => formatter.format(Date.UTC(2026, 5 + i, 1)));
   const step = Math.trunc((account.balance * 12) / 100 / 1000) * 1000;
   return months.map((label, index) => {
     const isLast = index === months.length - 1;

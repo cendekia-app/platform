@@ -29,18 +29,24 @@ import { AccountSheet } from "./account-sheet";
 import { AccountStatusBadge, accountStatusLabel } from "./account-status-badge";
 import { AccountsLiveLookup } from "./accounts-live-lookup";
 import { AccountsOverview } from "./accounts-overview";
-
+import { accountDate, printPassbooks } from "./passbook";
 export function AccountsPage({
+  role,
+  actor,
   unitId,
   lens = "kelola",
   canAct,
 }: {
+  role?: SavingsAccountsRepository["role"];
+  actor?: string;
   unitId?: string;
   lens?: "kelola" | "pantau";
   canAct: boolean;
 }) {
   const [repository] = useState<SavingsAccountsRepository>(() =>
-    import.meta.env.VITE_API_MOCK === "true" ? demoSavingsAccounts() : liveSavingsAccountsApi,
+    import.meta.env.VITE_API_MOCK === "true"
+      ? demoSavingsAccounts(role, actor)
+      : liveSavingsAccountsApi,
   );
   return <AccountsScreen repository={repository} unitId={unitId} lens={lens} canAct={canAct} />;
 }
@@ -97,14 +103,23 @@ function AccountsList({
   const bulkActions = useMemo(
     () => (
       <>
-        <Button size="sm" variant="ghost" onClick={() => window.print()}>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() =>
+            printPassbooks(
+              rows.filter((row) => selected.has(row.nis)),
+              (account) => repository.getHistory(account),
+            )
+          }
+        >
           <PrinterIcon />
           {m.savings_accounts_print_passbook()}
         </Button>
         <AccountsExport rows={rows.filter((row) => selected.has(row.nis))} />
       </>
     ),
-    [rows, selected],
+    [rows, selected, repository],
   );
 
   return (
@@ -139,7 +154,11 @@ function AccountsList({
       <AccountSheet
         account={openAccount}
         history={openAccount ? repository.getHistory(openAccount) : []}
-        canAct={canAct}
+        canAct={
+          canAct &&
+          (repository.role === "principal" ||
+            (repository.role === "treasurer" && openAccount?.status === "active"))
+        }
         onClose={() => setOpenNis(null)}
         onStatusChange={(nis, nextStatus, reason) =>
           setRows(repository.setStatus(nis, nextStatus, reason))
@@ -264,7 +283,7 @@ function AccountsListCard({
             </span>,
             a.classCode,
             a.spent ? formatRupiah(a.spent) : "—",
-            a.last,
+            accountDate(a.last),
             formatRupiah(a.balance),
             <AccountStatusBadge key="status" status={a.status} />,
           ],
@@ -295,7 +314,7 @@ function AccountsExport({ rows, shown }: { rows: AccountRecord[]; shown?: Accoun
         a.nis,
         a.classCode,
         a.spent ? formatRupiah(a.spent) : "—",
-        a.last,
+        accountDate(a.last),
         formatRupiah(a.balance),
         accountStatusLabel(a.status),
       ]),

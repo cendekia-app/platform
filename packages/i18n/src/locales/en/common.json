@@ -1,5 +1,12 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
+  "wizard_back": "Back",
+  "wizard_next": "Next",
+  "wizard_save": "Save",
+  "wizard_step": "Step {step} of {total}",
+  "file_drop_select": "Choose or drag files",
+  "file_drop_hint": "PDF or photo, up to 5 MB",
+  "file_drop_remove": "Remove {name}",
   "account_personal": "Personal details",
   "account_photo": "Change photo",
   "account_changed": "Photo changed",

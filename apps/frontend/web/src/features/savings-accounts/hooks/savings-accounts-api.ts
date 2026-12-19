@@ -1,17 +1,11 @@
 import { getSavingsAccount, type SavingsAccount } from "@cendekia/api-client/finance";
 
 import type {
-  AccountRecord,
-  AccountStatus,
+  LookupAccount,
   SavingsAccountsRepository,
 } from "../model/savings-accounts-repository";
 
-function mapStatus(status: SavingsAccount["status"]): AccountStatus {
-  if (status === "frozen" || status === "closed") return status;
-  return "active";
-}
-
-function toAccountRecord(account: SavingsAccount): AccountRecord {
+function toAccountRecord(account: SavingsAccount): LookupAccount {
   return {
     id: account.id,
     nis: account.studentId,
@@ -20,7 +14,7 @@ function toAccountRecord(account: SavingsAccount): AccountRecord {
     balance: Number.isSafeInteger(account.balance) ? account.balance : 0,
     spent: 0,
     last: account.openedOn ?? "—",
-    status: mapStatus(account.status),
+    status: account.status,
     canteenLimit: 15000,
     frozenReason: account.frozenReason,
   };

@@ -10,7 +10,7 @@ import { useState, type FormEvent } from "react";
 import { Block, Page, PageHeader } from "~/components/page/page";
 
 import type {
-  AccountRecord,
+  LookupAccount,
   SavingsAccountsRepository,
 } from "../model/savings-accounts-repository";
 import { AccountStatusBadge } from "./account-status-badge";
@@ -25,7 +25,7 @@ export function AccountsLiveLookup({
   const [accountId, setAccountId] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [account, setAccount] = useState<AccountRecord | null>(null);
+  const [account, setAccount] = useState<LookupAccount | null>(null);
 
   const handleLookup = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -84,7 +84,7 @@ export function AccountsLiveLookup({
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold text-foreground">{account.name}</span>
-                    <AccountStatusBadge status={account.status} />
+                    {account.status && <AccountStatusBadge status={account.status} />}
                   </div>
                   <div className="flex flex-wrap items-center gap-1">
                     <Tag>{account.id}</Tag>

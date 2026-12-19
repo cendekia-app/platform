@@ -1,19 +1,26 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { parseAsString, useQueryState } from "nuqs";
 
 import { AccountsPage } from "~/features/savings-accounts";
-import { useCanAct } from "~/features/shell";
+import { useAccountIdentity, usePageAccess } from "~/features/shell";
 import { useActiveUnit } from "~/hooks";
 
 function SavingsAccountsRoute() {
   const [unit] = useActiveUnit();
-  const [lens] = useQueryState("lens", parseAsString);
-  const canAct = useCanAct("/savings/accounts", "finance.account.update_status");
+  const { roles, name } = useAccountIdentity();
+  const { lens, canAct } = usePageAccess("/savings/accounts", "finance.account.update_status");
+  const role = roles.some((r) => r.key === "principal")
+    ? "principal"
+    : roles.some((r) => r.key === "treasurer")
+      ? "treasurer"
+      : undefined;
+  if (lens !== "pantau" && lens !== "kelola") return null;
   return (
     <AccountsPage
-      key={unit}
+      key={JSON.stringify([unit, role, name])}
+      role={role}
+      actor={name}
       unitId={unit ?? undefined}
-      lens={lens === "pantau" ? "pantau" : "kelola"}
+      lens={lens}
       canAct={canAct}
     />
   );

@@ -37,6 +37,7 @@ import {
   type AccountRecord,
 } from "../model/savings-accounts-repository";
 import { AccountStatusBadge, formatSignedRupiah } from "./account-status-badge";
+import { accountDate, movementLabels, printPassbooks } from "./passbook";
 
 type SheetTab = "summary" | "history" | "card";
 
@@ -117,26 +118,29 @@ export function AccountSheet({
             </TabsContent>
           </Tabs>
         </SheetBody>
-        {account.status !== "closed" && (
-          <SheetFooter>
-            {canAct &&
-              (account.status === "active" ? (
-                <Button variant="danger" onClick={() => setDialogOpen(true)}>
-                  <LockClosedIcon />
-                  {m.savings_accounts_freeze()}
-                </Button>
-              ) : (
-                <Button onClick={() => setDialogOpen(true)}>
-                  <LockOpenIcon />
-                  {m.savings_accounts_reopen()}
-                </Button>
-              ))}
-            <Button variant="primary" className="sm:ml-auto" onClick={() => window.print()}>
-              <PrinterIcon />
-              {m.savings_accounts_print_full()}
-            </Button>
-          </SheetFooter>
-        )}
+        <SheetFooter>
+          {canAct &&
+            account.status !== "closed" &&
+            (account.status === "active" ? (
+              <Button variant="danger" onClick={() => setDialogOpen(true)}>
+                <LockClosedIcon />
+                {m.savings_accounts_freeze()}
+              </Button>
+            ) : (
+              <Button onClick={() => setDialogOpen(true)}>
+                <LockOpenIcon />
+                {m.savings_accounts_reopen()}
+              </Button>
+            ))}
+          <Button
+            variant="primary"
+            className="sm:ml-auto"
+            onClick={() => printPassbooks([account], () => history)}
+          >
+            <PrinterIcon />
+            {m.savings_accounts_print_full()}
+          </Button>
+        </SheetFooter>
       </SheetContent>
       <FreezeDialog
         open={dialogOpen}
@@ -164,7 +168,7 @@ function SummaryTab({ account }: { account: AccountRecord }) {
       <FactGrid
         items={[
           { label: m.savings_accounts_fact_spent(), value: formatRupiah(account.spent) },
-          { label: m.savings_accounts_fact_last(), value: account.last },
+          { label: m.savings_accounts_fact_last(), value: accountDate(account.last) },
           { label: m.savings_accounts_fact_canteen(), value: formatRupiah(account.canteenLimit) },
           {
             label: m.savings_accounts_fact_guardian(),
@@ -176,23 +180,22 @@ function SummaryTab({ account }: { account: AccountRecord }) {
         <h3 className="mb-3 text-sm font-medium">{m.savings_accounts_trail_heading()}</h3>
         <Trail
           entries={[
-            ...(account.status === "frozen"
-              ? [
-                  {
-                    key: "frozen",
-                    who: "Sri Rahayu",
-                    what: m.savings_accounts_trail_frozen(),
-                    when: "Rabu 09.10",
-                    note: account.frozenReason,
-                    tone: "warning" as const,
-                  },
-                ]
-              : []),
+            ...(account.events ?? []).map((event, index) => ({
+              key: String(index),
+              who: event.actor,
+              what:
+                event.status === "frozen"
+                  ? m.savings_accounts_trail_frozen()
+                  : m.savings_accounts_trail_reopened(),
+              when: event.date ? accountDate(event.date) : m.savings_current_session(),
+              note: event.reason,
+              tone: event.status === "frozen" ? ("warning" as const) : ("success" as const),
+            })),
             {
               key: "opened",
               who: "Fadilah",
               what: m.savings_accounts_trail_opened(),
-              when: "15 Jul 2025",
+              when: accountDate("2025-07-15"),
             },
           ]}
         />
@@ -213,34 +216,37 @@ function HistoryTab({ history }: { history: readonly AccountMovement[] }) {
         { label: m.savings_accounts_history_status() },
       ]}
     >
-      {history.map((item, idx) => (
-        <tr key={`${item.day}-${item.at}-${String(idx)}`}>
-          <Cell strong>{item.title}</Cell>
-          <Cell muted>{item.at === "—" ? item.day : `${item.day} ${item.at}`}</Cell>
-          <Cell align="right" strong>
-            {formatSignedRupiah(item.amount)}
-          </Cell>
-          <Cell>
-            <Badge
-              tone={
-                item.status === "Masuk saldo" || item.status === "Terpotong"
-                  ? "success"
-                  : item.status.startsWith("Menunggu")
-                    ? "warning"
-                    : "neutral"
-              }
-            >
-              {item.status}
-            </Badge>
-          </Cell>
-        </tr>
-      ))}
+      {history.map((item, idx) => {
+        const labels = movementLabels(item);
+        return (
+          <tr key={`${item.day}-${item.at}-${String(idx)}`}>
+            <Cell strong>{labels.title}</Cell>
+            <Cell muted>{labels.date}</Cell>
+            <Cell align="right" strong>
+              {formatSignedRupiah(item.amount)}
+            </Cell>
+            <Cell>
+              <Badge
+                tone={
+                  item.status === "credit" || item.status === "debit"
+                    ? "success"
+                    : item.status === "pending"
+                      ? "warning"
+                      : "neutral"
+                }
+              >
+                {labels.status}
+              </Badge>
+            </Cell>
+          </tr>
+        );
+      })}
     </Table>
   );
 }
 
 function CardTab({ account }: { account: AccountRecord }) {
-  const blocked = account.status === "frozen";
+  const blocked = account.status !== "active";
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-4 rounded-lg bg-subtle p-4">
@@ -262,7 +268,7 @@ function CardTab({ account }: { account: AccountRecord }) {
             label: m.savings_accounts_card_used_at(),
             value: m.savings_accounts_card_used_places(),
           },
-          { label: m.savings_accounts_card_last_scan(), value: account.last },
+          { label: m.savings_accounts_card_last_scan(), value: accountDate(account.last) },
         ]}
       />
     </div>
