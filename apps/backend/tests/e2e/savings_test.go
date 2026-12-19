@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
@@ -21,9 +23,17 @@ func TestSavingsJourney(t *testing.T) {
 
 	unitA, unitB := value.NewID(), value.NewID()
 	accA, accB := value.NewID(), value.NewID()
-	if _, err := d.Owner.Exec(t.Context(),
-		`INSERT INTO finance.savings_account (id, unit_id, student_id) VALUES ($1, $2, $3), ($4, $5, $6)`,
-		accA, unitA, value.NewID(), accB, unitB, value.NewID()); err != nil {
+	// Tenant resolution checks the directory before the account lookup.
+	// Both units must exist so the 404 exercises account isolation.
+	foundation, institution := value.NewID(), value.NewID()
+	seed := &pgx.Batch{}
+	seed.Queue(`INSERT INTO org.foundation (id, name) VALUES ($1, 'Yayasan Contoh')`, foundation)
+	seed.Queue(`INSERT INTO org.institution (id, foundation_id, name) VALUES ($1, $2, 'Lembaga Contoh')`, institution, foundation)
+	seed.Queue(`INSERT INTO org.unit (id, institution_id, name, level)
+		VALUES ($1, $3, 'TK', 'tk'), ($2, $3, 'MI', 'mi')`, unitA, unitB, institution)
+	seed.Queue(`INSERT INTO finance.savings_account (id, unit_id, student_id) VALUES ($1, $2, $3), ($4, $5, $6)`,
+		accA, unitA, value.NewID(), accB, unitB, value.NewID())
+	if err := d.Owner.SendBatch(t.Context(), seed).Close(); err != nil {
 		t.Fatal(err)
 	}
 
