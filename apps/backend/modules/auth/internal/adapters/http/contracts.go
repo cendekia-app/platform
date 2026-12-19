@@ -96,9 +96,7 @@ const (
 	consoleScope = "console" // console staff only, no unit
 )
 
-// RegisterContracts registers auth's operations (spec 0003, Contract). Every
-// one is a stub that answers 501 after the permission check until its use
-// case replaces it.
+// RegisterContracts registers auth's operations (spec 0003, Contract).
 func RegisterContracts(c app.Contracts) {
 	registerSelf(c)
 	registerInvitations(c)
@@ -110,12 +108,12 @@ func RegisterContracts(c app.Contracts) {
 // have an account.
 func registerSelf(c app.Contracts) {
 	declareInvitationToken(c.Global)
-	app.Stub[struct{}, result[MyAccount]](c, globalScope, "auth.me.read", huma.Operation{
+	app.Handle[struct{}, result[MyAccount]](c, globalScope, "auth.me.read", huma.Operation{
 		OperationID: "getMyAccount", Method: nethttp.MethodGet, Path: "/me",
 		Summary:     "Akun saya",
 		Description: "Returns the caller's account and second-factor state, or linked: false when the Clerk user has no account yet. Every signed-in Clerk user may call it.",
 		Metadata:    map[string]any{app.AllowUnlinked: true},
-	})
+	}, getMyAccount)
 	app.Stub[inspectInvitationInput, result[InvitationPreview]](c, globalScope, "auth.invitation.inspect", huma.Operation{
 		OperationID: "inspectInvitation", Method: nethttp.MethodPost, Path: "/invitations/inspect",
 		Summary:     "Lihat undangan",
