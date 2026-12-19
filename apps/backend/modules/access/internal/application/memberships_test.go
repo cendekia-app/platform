@@ -43,8 +43,11 @@ func member(readOnly bool, roles ...domain.Role) application.Access {
 func TestResolve(t *testing.T) {
 	t.Parallel()
 	repo := &fakeMemberships{access: map[string]application.Access{
-		"teacher": member(false, domain.HomeroomTeacher),
-		"board":   member(true, domain.FoundationBoard),
+		"teacher":     member(false, domain.HomeroomTeacher),
+		"board":       member(true, domain.FoundationBoard),
+		"board-write": member(false, domain.FoundationBoard),
+		"principal":   member(false, domain.FoundationBoard, domain.Principal),
+		"restricted":  member(true, domain.Principal),
 	}}
 	unit := value.NewID()
 	for _, tc := range []struct {
@@ -55,6 +58,9 @@ func TestResolve(t *testing.T) {
 		wantErr   error
 	}{
 		{"member writes", "teacher", false, true, nil},
+		{"board role never writes", "board-write", false, false, nil},
+		{"principal with board role writes", "principal", false, true, nil},
+		{"explicit read only wins", "restricted", false, false, nil},
 		{"read-only member reads", "board", false, false, nil},
 		{"stranger is refused", "stranger", false, false, tenancy.ErrForbidden},
 		{"local subject outside local dev is a stranger", tenancy.LocalSubject, false, false, tenancy.ErrForbidden},

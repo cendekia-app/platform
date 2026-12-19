@@ -134,7 +134,7 @@ func TestFoundationScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkReadOnly(t, tenancy.With(ctx, board), pool, mi)
-	if _, err := d.Owner.Exec(ctx, "DELETE FROM access.membership WHERE subject='principal' AND unit_id=$1", mi); err != nil {
+	if _, err := d.Owner.Exec(ctx, "UPDATE access.membership SET status='revoked', revoked_at=now() WHERE subject='principal' AND unit_id=$1", mi); err != nil {
 		t.Fatal(err)
 	}
 	if rec := request("principal", "GET", "foundation/units", f, mi); rec.Code != 403 {

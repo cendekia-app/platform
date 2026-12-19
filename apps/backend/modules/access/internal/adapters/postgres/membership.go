@@ -89,7 +89,7 @@ func (r *MembershipRepository) MemberUnits(ctx context.Context, subject string) 
 	var ids []value.ID
 	b := &pgx.Batch{}
 	b.Queue(setSubject, subject)
-	b.Queue("SELECT unit_id FROM membership WHERE subject=tenancy.current_subject() ORDER BY unit_id").Query(func(rows pgx.Rows) error {
+	b.Queue("SELECT unit_id FROM membership WHERE subject=tenancy.current_subject() AND status='active' ORDER BY unit_id").Query(func(rows pgx.Rows) error {
 		var err error
 		ids, err = pgx.CollectRows(rows, pgx.RowTo[value.ID])
 		if err != nil {
