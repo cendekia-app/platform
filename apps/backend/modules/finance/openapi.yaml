@@ -2934,6 +2934,7 @@ components:
             - correction_reversal
             - correction_replacement
             - migration
+            - other
           examples:
             - deposit
           type: string
