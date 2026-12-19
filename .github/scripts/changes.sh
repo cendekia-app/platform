@@ -10,7 +10,7 @@ case "${1:-}:${2:-}" in
   *) echo "Expected an event and, for a pull request, its base branch" >&2; exit 2 ;;
 esac
 
-full=false backend=false image=false infra=false web=false web_all=false
+full=false backend=false image=false image_src=false infra=false web=false web_all=false
 workflow=false dockerfile=false sqlc=false api=false openapi=false
 while IFS= read -r -d '' path; do
   case "$path" in
@@ -30,7 +30,8 @@ while IFS= read -r -d '' path; do
       dockerfile=true image=true ;;
     go.mod | go.sum | trivy.yaml | trivy.yml | .trivyignore*) image=true ;;
     apps/backend/tests/* | apps/backend/*_test.go | apps/backend/*.md | apps/backend/project.json) ;;
-    apps/backend/*) image=true ;;
+    # Backend source alone rebuilds the image only on release gates; story PRs scan when the base or Go deps change.
+    apps/backend/*) image_src=true ;;
   esac
 
   case "$path" in
@@ -72,6 +73,7 @@ vuln=$backend
 if [ "$full" = true ] || [ "$stage" = 3 ]; then
   image=true vuln=true
 fi
+if [ "$stage" -ge 2 ] && [ "$image_src" = true ]; then image=true; fi
 if [ "$full" = true ] || [ "$stage" -ge 2 ]; then
   backend=true infra=true web=true workflow=true dockerfile=true
   sqlc=true api=true openapi=true
