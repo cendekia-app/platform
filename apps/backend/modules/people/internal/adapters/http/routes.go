@@ -1,12 +1,10 @@
 package http
 
 import (
-	"net/url"
-	"unicode/utf8"
-
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/server"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
@@ -29,25 +27,10 @@ type SearchQuery struct {
 	Q string `query:"q" minLength:"2" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$" doc:"Search by name or identifier."`
 }
 
-// Resolve checks the URL because Huma skips ?q=, reads bare ?q as "true" and
-// drops a malformed pair such as ?q=%ZZ.
-func (*SearchQuery) Resolve(ctx huma.Context) []error {
-	u := ctx.URL()
-	query, err := url.ParseQuery(u.RawQuery)
-	if err != nil {
-		return []error{&huma.ErrorDetail{Location: "query.q", Message: "Kata kunci pencarian tidak valid"}}
-	}
-	if query.Has("q") && query.Get("q") == "" {
-		return []error{&huma.ErrorDetail{Location: "query.q", Message: "Masukkan minimal dua karakter"}}
-	}
-	if !utf8.ValidString(query.Get("q")) {
-		return []error{&huma.ErrorDetail{Location: "query.q", Message: "Kata kunci pencarian tidak valid"}}
-	}
-	return nil
-}
+func (*SearchQuery) Resolve(ctx huma.Context) []error { return server.ResolveSearch(ctx) }
 
 type listStudentsInput struct {
-	PageParams
+	server.PageParams
 	SearchQuery
 	Status string `query:"status" enum:"active,transferred_out,graduated,withdrawn" default:"active" doc:"Only students with this status."`
 }
@@ -65,7 +48,7 @@ type updateStudentInput struct {
 
 type listStatusHistoryInput struct {
 	StudentPath
-	PageParams
+	server.PageParams
 }
 
 type versionedStudent[B any] struct {
@@ -75,7 +58,7 @@ type versionedStudent[B any] struct {
 }
 
 type listIncomingTransfersInput struct {
-	PageParams
+	server.PageParams
 	Status string `query:"status" enum:"pending,accepted,declined,expired,cancelled" default:"pending" doc:"Only offers with this status."`
 }
 
@@ -92,7 +75,7 @@ type declineTransferInput struct {
 }
 
 type listGuardiansInput struct {
-	PageParams
+	server.PageParams
 	SearchQuery
 }
 
@@ -111,7 +94,7 @@ type matchGuardiansInput struct{ Body GuardianMatchRequest }
 
 type listStudentGuardiansInput struct {
 	StudentPath
-	PageParams
+	server.PageParams
 	IncludeEnded bool `query:"includeEnded" default:"false" doc:"Include ended links."`
 }
 
@@ -140,7 +123,7 @@ type pinInput[B any] struct {
 }
 
 type listStaffInput struct {
-	PageParams
+	server.PageParams
 	SearchQuery
 	Position     string `query:"position" enum:"principal,vice_principal,teacher,treasurer,administration,operator,counselor,librarian,support,other" doc:"Only staff with this active position."`
 	IncludeEnded bool   `query:"includeEnded" default:"false" doc:"Include staff whose assignments all ended."`
