@@ -27,7 +27,7 @@ func checkSavingsStubs(t *testing.T, cases []savingsStub) {
 			}
 			if tc.scope == "foundation" {
 				subject, unit = "board", ""
-				headers["X-Foundation-ID"] = testUnit
+				headers["X-Foundation-ID"] = foundation
 			}
 			if w := callFinanceReq(t, closed, subject, tc.method, tc.path, unit, headers, tc.body); w.Code != http.StatusForbidden {
 				t.Fatalf("without a permission grant got %d, want 403", w.Code)
