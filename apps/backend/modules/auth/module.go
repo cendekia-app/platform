@@ -5,28 +5,38 @@
 package auth
 
 import (
+	"embed"
 	"log/slog"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/fx"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/kernel/server"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth/internal/adapters/http"
+	"github.com/cendekia-app/platform/apps/backend/modules/auth/internal/adapters/postgres"
+	"github.com/cendekia-app/platform/apps/backend/modules/auth/internal/application"
 )
 
 // Name is the module's name: its schema, URL segment and fx module name.
 const Name = "auth"
 
+//go:embed migrations/*.sql
+var migrations embed.FS
+
 // Module is the auth module. It puts session verification in front of every
 // route under /api/. With an empty CLERK_SECRET_KEY (local development) every
-// request passes and a warning is logged once. It documents its operations
+// request passes and a warning is logged once. It serves the caller account and documents remaining operations
 // (spec 0003) as contract stubs.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: []string{"access"}},
+	app.ProvideMigrations(Name, migrations),
 	fx.Provide(fx.Annotate(
-		func(cfg config.Config, log *slog.Logger) server.Middleware {
-			return http.Middleware(cfg.ClerkSecretKey, log)
+		func(cfg config.Config, log *slog.Logger, pool *pgxpool.Pool, roles access.MFARequirements, clock value.Clock) server.Middleware {
+			return http.Middleware(cfg.ClerkSecretKey, log, application.NewSessions(postgres.Accounts{Pool: pool}, roles, clock))
 		},
 		fx.ResultTags(`group:"api_middleware"`),
 	)),
