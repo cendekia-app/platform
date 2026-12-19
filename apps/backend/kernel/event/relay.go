@@ -70,7 +70,7 @@ func (r *Relay) drain(ctx context.Context, schema string) (int, error) {
 	for _, e := range events {
 		scoped := tenancy.With(ctx, tenancy.Scope{Subject: RelaySubject, Unit: e.UnitID, Write: true})
 		if err := r.Bus.Dispatch(scoped, e); err != nil {
-			r.Log.ErrorContext(ctx, "dispatch event", "event", e.Name, "id", e.ID, "error", err)
+			r.Log.ErrorContext(ctx, "dispatch event", "event", e.Name, "id", e.ID, "error_type", fmt.Sprintf("%T", err))
 			break
 		}
 		published = append(published, e.ID)
@@ -94,7 +94,7 @@ func (r *Relay) Run(ctx context.Context, interval time.Duration) {
 	for {
 		n, err := r.RunOnce(ctx)
 		if err != nil && ctx.Err() == nil {
-			r.Log.ErrorContext(ctx, "relay pass", "error", err)
+			r.Log.ErrorContext(ctx, "relay pass", "error_type", fmt.Sprintf("%T", err))
 		}
 		if n >= relayBatch {
 			continue

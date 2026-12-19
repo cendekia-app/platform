@@ -66,7 +66,7 @@ func router(t *testing.T, grant func(huma.Context, string) bool) http.Handler {
 			routes.All[i].Contracts = func(c app.Contracts) { c.Allow = grant; r.Contracts(c) }
 		}
 	}
-	h, err := app.NewHandler(app.HandlerIn{Log: slog.New(slog.DiscardHandler), Routes: routes.All, Resolver: memberships{}, Config: config.Config{ReqTimeout: 5 * time.Second}})
+	h, err := app.NewHandler(app.HandlerIn{Log: slog.New(slog.DiscardHandler), Routes: routes.All, Resolver: memberships{}, Config: config.Config{Env: config.Local, ReqTimeout: 5 * time.Second}})
 	if err != nil {
 		t.Fatal(err)
 	}

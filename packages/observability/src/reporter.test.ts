@@ -45,3 +45,21 @@ describe("createReporter", () => {
     expect(sent).toHaveLength(1);
   });
 });
+
+it("omits URL queries in all error fields and nested context", () => {
+  const sent: ErrorReport[] = [];
+  const url = "/lookup?cardCode=SYNTHETIC_CARD_SENTINEL&more=private";
+  const reporter = createReporter({
+    release: "v1",
+    env: "test",
+    transport: (report) => sent.push(report),
+    path: () => url,
+  });
+  const error = new Error(`GET https://example.test${url} failed`);
+  error.name = `Request ${url}`;
+  error.stack = `at https://example.test${url}\nat ${url}`;
+  reporter.capture(error, { nested: [url], cardCode: "SYNTHETIC_CARD_SENTINEL" });
+  expect(JSON.stringify(sent)).not.toContain("SYNTHETIC_CARD_SENTINEL");
+  expect(sent[0]?.path).toBe("/lookup");
+  expect(sent[0]?.message).toBe("GET https://example.test/lookup failed");
+});

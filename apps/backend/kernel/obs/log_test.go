@@ -3,6 +3,7 @@ package obs_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -49,5 +50,16 @@ func TestLoggerAddsTraceIDs(t *testing.T) {
 	log.Info("no span")
 	if strings.Contains(buf.String(), "trace_id") {
 		t.Fatalf("trace_id without a span: %s", buf.String())
+	}
+}
+
+func TestErrorAttributesHideQuery(t *testing.T) {
+	t.Parallel()
+	var buf bytes.Buffer
+	log := obs.NewLogger(&buf, "info")
+	err := errors.New("GET /lookup?cardCode=SYNTHETIC_CARD_SENTINEL")
+	log.Error("failed", "err", err, "error", err, "panic", err.Error(), "status", 403)
+	if strings.Contains(buf.String(), "SYNTHETIC_CARD_SENTINEL") || !strings.Contains(buf.String(), `"status":403`) {
+		t.Fatal("unsafe error attributes or missing status")
 	}
 }

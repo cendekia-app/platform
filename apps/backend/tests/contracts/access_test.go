@@ -52,7 +52,7 @@ func moduleRouter(t *testing.T, module fx.Option, grant func(huma.Context, strin
 		Log:      slog.New(slog.DiscardHandler),
 		Routes:   routes.All,
 		Resolver: testMemberships{},
-		Config:   config.Config{ReqTimeout: 5 * time.Second},
+		Config:   config.Config{Env: config.Local, ReqTimeout: 5 * time.Second},
 	})
 	if err != nil {
 		t.Fatal(err)

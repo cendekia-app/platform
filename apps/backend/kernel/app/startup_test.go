@@ -13,7 +13,7 @@ import (
 
 func TestNonlocalStartup(t *testing.T) {
 	t.Parallel()
-	for _, env := range []string{config.Development, config.Staging, config.Production} {
+	for _, env := range []string{"", config.Development, config.Staging, config.Production} {
 		for _, tc := range []struct{ key, want string }{{"", "CLERK_SECRET_KEY"}, {"   ", "CLERK_SECRET_KEY"}, {"configured", "tenancy.Directory"}} {
 			_, err := app.NewHandler(app.HandlerIn{Log: slog.New(slog.DiscardHandler), Config: config.Config{Env: env, ClerkSecretKey: tc.key}})
 			if err == nil || !strings.Contains(err.Error(), tc.want) {

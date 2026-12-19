@@ -199,6 +199,6 @@ func handlerWith(routes []app.Routes, az authz.Authorizer, cat authz.Catalogue) 
 		Resolver:   testMemberships{},
 		Authorizer: az,
 		Catalogue:  cat,
-		Config:     config.Config{ReqTimeout: 5 * time.Second},
+		Config:     config.Config{Env: config.Local, ReqTimeout: 5 * time.Second},
 	})
 }

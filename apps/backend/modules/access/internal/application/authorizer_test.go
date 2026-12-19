@@ -192,3 +192,23 @@ func TestFoundationPermission(t *testing.T) {
 		t.Fatalf("wrong subject: %v", err)
 	}
 }
+
+func TestMembershipExpiresAfterTTL(t *testing.T) {
+	t.Parallel()
+	clock := &value.FixedClock{T: time.Unix(100, 0)}
+	repo := &fakeMemberships{access: map[string]application.Access{"treasurer": member(false, domain.Treasurer)}}
+	az := application.NewAuthorizer(repo, nil, time.Minute, clock, false)
+	ctx := inUnit("treasurer", value.NewID(), true)
+	if err := az.Authorize(ctx, "finance.deposit.read"); err != nil {
+		t.Fatal(err)
+	}
+	repo.access["treasurer"] = member(false)
+	clock.T = clock.T.Add(59 * time.Second)
+	if err := az.Authorize(ctx, "finance.deposit.read"); err != nil {
+		t.Fatalf("cache expired early: %v", err)
+	}
+	clock.T = clock.T.Add(2 * time.Second)
+	if err := az.Authorize(ctx, "finance.deposit.read"); !errors.Is(err, authz.ErrForbidden) || repo.reads.Load() != 2 {
+		t.Fatalf("expired read: %v, queries %d", err, repo.reads.Load())
+	}
+}

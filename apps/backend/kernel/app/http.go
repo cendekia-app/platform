@@ -52,9 +52,7 @@ type HandlerIn struct {
 // NewHandler returns the root handler: /health and /version, then every
 // module's operations under /api/v1/<module> behind the API middleware.
 func NewHandler(in HandlerIn) (http.Handler, error) {
-	// Config.Load supplies an explicit environment. Standalone contract tests
-	// also construct handlers directly with a zero-value configuration.
-	if in.Config.Env != "" && !in.Config.IsLocal() {
+	if !in.Config.IsLocal() {
 		if strings.TrimSpace(in.Config.ClerkSecretKey) == "" {
 			return nil, errors.New("CLERK_SECRET_KEY is required outside local development")
 		}
@@ -322,7 +320,7 @@ func tenant(r tenancy.Resolver, log *slog.Logger) groupMiddleware {
 				_ = huma.WriteErr(api, ctx, http.StatusForbidden, "Anda tidak memiliki akses ke unit ini")
 				return
 			case err != nil:
-				log.ErrorContext(ctx.Context(), "resolve tenancy scope", "error", err)
+				log.ErrorContext(ctx.Context(), "resolve tenancy scope", "error_type", fmt.Sprintf("%T", err))
 				_ = huma.WriteErr(api, ctx, http.StatusServiceUnavailable, "Layanan sedang sibuk, coba lagi sebentar")
 				return
 			case !scope.Write && write:
@@ -362,7 +360,7 @@ func permit(az authz.Authorizer, cat authz.Catalogue, log *slog.Logger, localDev
 				_ = huma.WriteErr(api, ctx, http.StatusForbidden, "Anda tidak punya akses")
 				return
 			case err != nil:
-				log.ErrorContext(ctx.Context(), "authorize", "permission", permission, "error", err)
+				log.ErrorContext(ctx.Context(), "authorize", "permission", permission, "error_type", fmt.Sprintf("%T", err))
 				_ = huma.WriteErr(api, ctx, http.StatusServiceUnavailable, "Layanan sedang sibuk, coba lagi sebentar")
 				return
 			}
@@ -425,7 +423,7 @@ func serveHTTP(lc fx.Lifecycle, h http.Handler, cfg config.Config, log *slog.Log
 func guardRole(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	err := db.CheckRole(ctx, cfg.DatabaseURL)
 	if errors.Is(err, db.ErrUnsafeRole) && cfg.IsLocal() {
-		log.WarnContext(ctx, "serving with a role that bypasses tenant isolation; allowed only with APP_ENV=local", "error", err)
+		log.WarnContext(ctx, "serving with a role that bypasses tenant isolation; allowed only with APP_ENV=local", "error_type", fmt.Sprintf("%T", err))
 		return nil
 	}
 	return err
@@ -451,7 +449,7 @@ func foundation(r tenancy.Resolver, log *slog.Logger) groupMiddleware {
 			s, err := r.ResolveFoundation(ctx.Context(), subject, f)
 			switch {
 			case err != nil && !errors.Is(err, tenancy.ErrForbidden):
-				log.ErrorContext(ctx.Context(), "resolve foundation", "error", err)
+				log.ErrorContext(ctx.Context(), "resolve foundation", "error_type", fmt.Sprintf("%T", err))
 				_ = huma.WriteErr(api, ctx, http.StatusServiceUnavailable, "Layanan sedang sibuk, coba lagi sebentar")
 			case err != nil || s.Write || s.Unit != (value.ID{}) || s.Subject != subject || s.Foundation != f || len(s.Units) == 0:
 				_ = huma.WriteErr(api, ctx, http.StatusForbidden, "", &ProblemDetails{Status: http.StatusForbidden, Title: "Anda tidak memiliki akses ke yayasan ini", Type: "https://cendekia.app/problems/no-membership"})

@@ -55,7 +55,7 @@ func (q *LocalQueue) Enqueue(ctx context.Context, kind string, payload any) erro
 	}
 	q.wg.Go(func() {
 		if err := h(context.WithoutCancel(ctx), raw); err != nil {
-			q.log.ErrorContext(ctx, "job failed", "kind", kind, "err", err)
+			q.log.ErrorContext(ctx, "job failed", "kind", kind, "error_type", fmt.Sprintf("%T", err))
 		}
 	})
 	return nil

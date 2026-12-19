@@ -85,7 +85,7 @@ func TestExistingSavingsHandlersStayCompatible(t *testing.T) {
 	h, err := app.NewHandler(app.HandlerIn{
 		Log:      slog.New(slog.DiscardHandler),
 		Resolver: staticResolver{unit: unitID},
-		Config:   config.Config{ReqTimeout: 5 * time.Second},
+		Config:   config.Config{Env: config.Local, ReqTimeout: 5 * time.Second},
 		Routes: []app.Routes{{
 			Module: "finance",
 			Title:  "Cendekia Finance API",

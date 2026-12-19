@@ -16,6 +16,8 @@ const SENSITIVE = new Set([
   "password",
   "pin",
   "token",
+  "cardcode",
+  "card_code",
   "authorization",
   "birth_date",
   "birthdate",
@@ -23,8 +25,14 @@ const SENSITIVE = new Set([
 
 const REDACTED = "[redacted]";
 
+/** Strip query strings from embedded URLs while retaining surrounding diagnostics. */
+export function stripQuery(text: string): string {
+  return text.replace(/\?[^\s]*/gu, "");
+}
+
 /** Returns a copy of value with every sensitive key's value replaced, at any depth. */
 export function redact(value: unknown, seen = new WeakSet<object>()): unknown {
+  if (typeof value === "string") return stripQuery(value);
   if (value === null || typeof value !== "object") return value;
   if (seen.has(value)) return "[circular]";
   seen.add(value);

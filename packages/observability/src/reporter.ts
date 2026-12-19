@@ -1,4 +1,4 @@
-import { redact } from "./redact";
+import { redact, stripQuery } from "./redact";
 
 /** One error, ready to send: redacted, with where and in which build it happened. */
 export interface ErrorReport {
@@ -45,10 +45,10 @@ export function createReporter({
     const err = error instanceof Error ? error : new Error(String(error));
     const p = path();
     transport({
-      name: err.name,
-      message: err.message,
-      ...(err.stack ? { stack: err.stack } : {}),
-      ...(p ? { path: p } : {}),
+      name: stripQuery(err.name),
+      message: stripQuery(err.message),
+      ...(err.stack ? { stack: stripQuery(err.stack) } : {}),
+      ...(p ? { path: stripQuery(p) } : {}),
       context: redact(context) as Record<string, unknown>,
       release,
       env,

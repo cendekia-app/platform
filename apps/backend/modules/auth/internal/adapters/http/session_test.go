@@ -53,7 +53,7 @@ func TestVerifiedSession(t *testing.T) {
 	clock := &value.FixedClock{}
 	first := application.NewSessions(repo, repo, clock)
 	second := application.NewSessions(repo, repo, clock)
-	router, err := app.NewHandler(app.HandlerIn{Log: slog.New(slog.DiscardHandler), Config: config.Config{ReqTimeout: time.Second}, Resolver: repo, Routes: []app.Routes{{Module: "auth", Contracts: func(c app.Contracts) {
+	router, err := app.NewHandler(app.HandlerIn{Log: slog.New(slog.DiscardHandler), Config: config.Config{Env: config.Local, ReqTimeout: time.Second}, Resolver: repo, Routes: []app.Routes{{Module: "auth", Contracts: func(c app.Contracts) {
 		c.Allow = func(huma.Context, string) bool { return true }
 		RegisterContracts(c)
 	}}}})
