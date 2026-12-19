@@ -72,6 +72,12 @@ func depositProblem(err error) error {
 	}
 	var mismatch domain.ClassMismatch
 	switch {
+	case errors.Is(err, domain.ErrChannelDisabled):
+		return problem(422, "channel-not-enabled", "Cara setoran ini tidak dipakai di sekolah ini")
+	case errors.Is(err, domain.ErrNotRegistered):
+		return problem(422, "student-not-registered", "Murid belum terdaftar di sekolah ini")
+	case errors.Is(err, domain.ErrCardBlocked):
+		return problem(409, "card-blocked", "Kartu diblokir. Saldo tetap aman.")
 	case errors.As(err, &mismatch):
 		p := problem(422, "student-not-in-class", "Ada murid yang bukan anggota kelas ini")
 		p.Errors = []app.ProblemDetail{{Location: fmt.Sprintf("body.lines[%d].accountId", mismatch.Index), Message: p.Title}}

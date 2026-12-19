@@ -49,7 +49,10 @@ func documentResponses() map[string]*huma.Response {
 	return responses
 }
 
+func (in *createTellerDepositInput) Resolve(ctx huma.Context) []error { in.response = ctx; return nil }
+
 type createTellerDepositInput struct {
+	response huma.Context
 	SubmissionKey
 	Body TellerDepositRequest
 }
@@ -135,14 +138,14 @@ func (h *Savings) registerDepositContracts(c app.Contracts) {
 		Tags: []string{"savings"}, Summary: "Saran setoran murid",
 		Description: "List deposit suggestions. Supply exactly one of classGroupId and accountId. Problems: class-group-required.",
 	}, h.suggestions)
-	app.Stub[createTellerDepositInput, result[CollectiveDeposit]](c, "unit", "finance.deposit.create", huma.Operation{
+	app.Handle[createTellerDepositInput, result[CollectiveDeposit]](c, "unit", "finance.deposit.create", huma.Operation{
 		OperationID: "createTellerDeposit", Method: nethttp.MethodPost, Path: "/savings/deposits/teller",
 		Tags: []string{"savings"}, Summary: "Catat setoran di loket",
 		Description:   "Create teller deposit. Problems: channel-not-enabled, student-not-registered, card-blocked, account-closed, savings-not-cleared, ledger-busy.",
 		DefaultStatus: nethttp.StatusCreated,
 		RequestBody:   &huma.RequestBody{Description: "Teller deposit request."},
 		Errors:        []int{nethttp.StatusConflict},
-	})
+	}, h.teller)
 	app.Stub[listDepositsInput, result[DepositList]](c, "unit", "finance.deposit.read", huma.Operation{
 		OperationID: "listDeposits", Method: nethttp.MethodGet, Path: "/savings/deposits",
 		Tags: []string{"savings"}, Summary: "Daftar setoran",

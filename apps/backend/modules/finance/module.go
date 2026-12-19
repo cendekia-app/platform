@@ -17,6 +17,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
+	"github.com/cendekia-app/platform/apps/backend/kernel/flag"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/http"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/postgres"
@@ -30,6 +31,11 @@ const Name = "finance"
 //go:embed migrations/*.sql
 var migrations embed.FS
 
+type rollout struct {
+	fx.In
+	Flags *flag.Store `optional:"true"`
+}
+
 // Module is the finance module. It needs access for the tenant scope of its
 // routes.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access"}},
@@ -37,9 +43,13 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []st
 		fx.Private,
 		fx.Annotate(postgres.NewSavingsRepository, fx.As(new(application.SavingsRepository)), fx.As(fx.Self())),
 		application.NewSavings,
-		func(repo *postgres.SavingsRepository, s *application.Savings, c config.Config) *http.Savings {
+		func(repo *postgres.SavingsRepository, s *application.Savings, c config.Config, flags rollout) *http.Savings {
 			h := http.NewSavings(s)
-			h.Deposits = application.Deposits{Store: postgres.PendingStore{Repo: repo}}
+			store := postgres.PendingStore{Repo: repo}
+			if flags.Flags != nil {
+				store.Flags = flags.Flags
+			}
+			h.Deposits = application.Deposits{Store: store}
 			h.LocalDemo = c.IsLocal() && c.ClerkSecretKey == ""
 			return h
 		},

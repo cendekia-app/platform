@@ -18,7 +18,7 @@ func (s PendingStore) Suggestions(ctx context.Context, q domain.Selection) (doma
 		if err != nil {
 			return err
 		}
-		suggestions, err := x.history(ctx, members)
+		suggestions, err := x.history(ctx, members, q.Account != (value.ID{}))
 		if err != nil {
 			return err
 		}
@@ -61,14 +61,18 @@ SELECT a.account_id,coalesce(p.median,f.median,0),coalesce(t.total,0),
 FROM unnest($1::uuid[]) a(account_id) CROSS JOIN fallback f
 LEFT JOIN personal p USING(account_id) LEFT JOIN today t USING(account_id)`
 
-func (x session) history(ctx context.Context, members []domain.Candidate) (map[value.ID]domain.Suggestion, error) {
+func (x session) history(ctx context.Context, members []domain.Candidate, teller bool) (map[value.ID]domain.Suggestion, error) {
 	ids := make([]value.ID, len(members))
 	result := make(map[value.ID]domain.Suggestion, len(members))
 	for i, m := range members {
 		ids[i] = m.Account
 		result[m.Account] = domain.Suggestion{Candidate: m}
 	}
-	rows, err := x.tx.Query(ctx, historySQL, ids, x.class, x.on)
+	var fallback *value.ID
+	if !teller {
+		fallback = &x.class
+	}
+	rows, err := x.tx.Query(ctx, historySQL, ids, fallback, x.on)
 	if err != nil {
 		return nil, fmt.Errorf("query deposit history: %w", err)
 	}
