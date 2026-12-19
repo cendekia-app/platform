@@ -109,16 +109,22 @@ describe("AppShell", () => {
   });
 
   it("lists every page the person may open, and one not built yet opens a page that says so", async () => {
-    const { router } = renderApp("/finance/savings", repositories());
-    await classDeposits();
-    // Keep Rekening (finance.account) in the menu for permitted users, with a placeholder until its screen is built.
-    fireEvent.click(screen.getByRole("link", { name: m.nav_accounts() }));
-    await waitFor(() => expect(router.state.location.pathname).toBe("/savings/accounts"));
+    const withBilling: Access = {
+      ...depositor,
+      permissions: [
+        ...depositor.permissions,
+        { key: "finance.fee_plan.read", relation: "all" },
+        { key: "finance.fee_invoice.read", relation: "all" },
+      ],
+    };
+    const { router } = renderApp("/billing/fees", repositories(withBilling));
+    fireEvent.click(await screen.findByRole("link", { name: m.nav_invoicing() }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/billing/invoices"));
     expect(
-      await screen.findByRole("heading", { level: 1, name: m.nav_accounts() }),
+      await screen.findByRole("heading", { level: 1, name: m.nav_invoicing() }),
     ).toBeInTheDocument();
     expect(screen.getByText(m.shell_upcoming())).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: m.nav_accounts() })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: m.nav_invoicing() })).toHaveAttribute(
       "aria-current",
       "page",
     );
@@ -172,7 +178,7 @@ describe("AppShell", () => {
     const gate = Promise.withResolvers<void>();
     const started = Promise.withResolvers<void>();
     // The test router shares the generated route definitions. Restore both options after this fixture.
-    const options = router.routesById["/$"].options;
+    const options = router.routesById["/savings/accounts"].options;
     const previous = { loader: Reflect.get(options, "loader"), pendingMs: options.pendingMs };
     Object.assign(options, {
       loader: async () => {
