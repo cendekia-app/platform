@@ -28,6 +28,8 @@ var errNotImplemented = problem(nethttp.StatusNotImplemented, "not-implemented",
 // text, which may hold an address.
 func invitationProblem(err error) error {
 	switch {
+	case errors.Is(err, domain.ErrKeyReused):
+		return problem(nethttp.StatusUnprocessableEntity, "idempotency-key-reused", "Kunci permintaan sudah dipakai untuk undangan lain")
 	case errors.Is(err, domain.ErrAccountExists):
 		return problem(nethttp.StatusConflict, "account-exists", "Staf ini sudah punya akun")
 	case errors.Is(err, domain.ErrInvitationPending):

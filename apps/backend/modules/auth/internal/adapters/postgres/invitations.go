@@ -92,13 +92,6 @@ func (r Invitations) Create(ctx context.Context, key string, i domain.Invitation
 		if err := db.ScopeTx(ctx, tx); err != nil {
 			return err
 		}
-		exists, err := r.Effects.HasAccount(ctx, i.StaffID)
-		if err != nil {
-			return err
-		}
-		if exists {
-			return domain.ErrAccountExists
-		}
 		tag, err := tx.Exec(ctx, `INSERT INTO invitation(id,purpose,staff_id,email,roles,token_hash,expires_at,invited_by,created_at,create_key)
  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT DO NOTHING`, i.ID, i.Purpose, i.StaffID, i.Email, i.Roles, i.TokenHash[:], i.ExpiresAt, i.InvitedBy, i.CreatedAt, key)
 		if err != nil {
@@ -112,8 +105,18 @@ func (r Invitations) Create(ctx context.Context, key string, i domain.Invitation
 			if err != nil {
 				return err
 			}
+			if !old.SameRequest(i) {
+				return domain.ErrKeyReused
+			}
 			i, replay = old, true
 			return nil
+		}
+		exists, err := r.Effects.HasAccount(ctx, i.StaffID)
+		if err != nil {
+			return err
+		}
+		if exists {
+			return domain.ErrAccountExists
 		}
 		ticket, err := issue()
 		if err != nil {

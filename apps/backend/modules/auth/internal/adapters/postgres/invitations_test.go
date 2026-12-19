@@ -7,6 +7,7 @@ import (
 	"errors"
 	"log/slog"
 	"os"
+
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -77,6 +78,22 @@ func TestAcceptRace(t *testing.T) {
 		})
 		if err != nil || replay != want {
 			t.Fatalf("create: replay=%v err=%v", replay, err)
+		}
+	}
+	for _, change := range []func(*domain.Invitation){
+		func(v *domain.Invitation) { v.StaffID = value.NewID() },
+		func(v *domain.Invitation) { v.Email = "other@example.test" },
+		func(v *domain.Invitation) { v.Roles = []string{"principal"} },
+	} {
+		changed := i
+		changed.ID = value.NewID()
+		change(&changed)
+		_, replay, err := store.Create(scope, "create", changed, func() (application.ClerkInvitation, error) {
+			t.Fatal("issued a second invitation")
+			return application.ClerkInvitation{}, nil
+		})
+		if replay || !errors.Is(err, domain.ErrKeyReused) {
+			t.Errorf("changed request replay=%v, error=%v", replay, err)
 		}
 	}
 	if f.mail.Load() != 1 {
