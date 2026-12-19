@@ -14,6 +14,9 @@ import { Route as SplatRouteImport } from "./routes/$";
 import { Route as ApprovalsRouteImport } from "./routes/approvals";
 import { Route as TasksRouteImport } from "./routes/tasks";
 import { Route as BookkeepingLedgerRouteImport } from "./routes/bookkeeping/ledger";
+import { Route as BookkeepingReconciliationRouteImport } from "./routes/bookkeeping/reconciliation";
+import { Route as BookkeepingReportsRouteImport } from "./routes/bookkeeping/reports";
+import { Route as BookkeepingWeeklyRouteImport } from "./routes/bookkeeping/weekly";
 import { Route as ConfigurationNumberingRouteImport } from "./routes/configuration/numbering";
 import { Route as ConfigurationPoliciesRouteImport } from "./routes/configuration/policies";
 import { Route as FinanceSavingsRouteImport } from "./routes/finance/savings";
@@ -52,6 +55,22 @@ const TasksRoute = TasksRouteImport.update({
 const BookkeepingLedgerRoute = BookkeepingLedgerRouteImport.update({
   id: "/bookkeeping/ledger",
   path: "/bookkeeping/ledger",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const BookkeepingReconciliationRoute =
+  BookkeepingReconciliationRouteImport.update({
+    id: "/bookkeeping/reconciliation",
+    path: "/bookkeeping/reconciliation",
+    getParentRoute: () => rootRouteImport,
+  } as any);
+const BookkeepingReportsRoute = BookkeepingReportsRouteImport.update({
+  id: "/bookkeeping/reports",
+  path: "/bookkeeping/reports",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const BookkeepingWeeklyRoute = BookkeepingWeeklyRouteImport.update({
+  id: "/bookkeeping/weekly",
+  path: "/bookkeeping/weekly",
   getParentRoute: () => rootRouteImport,
 } as any);
 const ConfigurationNumberingRoute = ConfigurationNumberingRouteImport.update({
@@ -131,6 +150,9 @@ export interface FileRoutesByFullPath {
   "/approvals": typeof ApprovalsRoute;
   "/tasks": typeof TasksRoute;
   "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
+  "/bookkeeping/reconciliation": typeof BookkeepingReconciliationRoute;
+  "/bookkeeping/reports": typeof BookkeepingReportsRoute;
+  "/bookkeeping/weekly": typeof BookkeepingWeeklyRoute;
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
@@ -152,6 +174,9 @@ export interface FileRoutesByTo {
   "/approvals": typeof ApprovalsRoute;
   "/tasks": typeof TasksRoute;
   "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
+  "/bookkeeping/reconciliation": typeof BookkeepingReconciliationRoute;
+  "/bookkeeping/reports": typeof BookkeepingReportsRoute;
+  "/bookkeeping/weekly": typeof BookkeepingWeeklyRoute;
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
@@ -174,6 +199,9 @@ export interface FileRoutesById {
   "/approvals": typeof ApprovalsRoute;
   "/tasks": typeof TasksRoute;
   "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
+  "/bookkeeping/reconciliation": typeof BookkeepingReconciliationRoute;
+  "/bookkeeping/reports": typeof BookkeepingReportsRoute;
+  "/bookkeeping/weekly": typeof BookkeepingWeeklyRoute;
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
@@ -197,6 +225,9 @@ export interface FileRouteTypes {
     | "/approvals"
     | "/tasks"
     | "/bookkeeping/ledger"
+    | "/bookkeeping/reconciliation"
+    | "/bookkeeping/reports"
+    | "/bookkeeping/weekly"
     | "/configuration/numbering"
     | "/configuration/policies"
     | "/finance/savings"
@@ -218,6 +249,9 @@ export interface FileRouteTypes {
     | "/approvals"
     | "/tasks"
     | "/bookkeeping/ledger"
+    | "/bookkeeping/reconciliation"
+    | "/bookkeeping/reports"
+    | "/bookkeeping/weekly"
     | "/configuration/numbering"
     | "/configuration/policies"
     | "/finance/savings"
@@ -239,6 +273,9 @@ export interface FileRouteTypes {
     | "/approvals"
     | "/tasks"
     | "/bookkeeping/ledger"
+    | "/bookkeeping/reconciliation"
+    | "/bookkeeping/reports"
+    | "/bookkeeping/weekly"
     | "/configuration/numbering"
     | "/configuration/policies"
     | "/finance/savings"
@@ -261,6 +298,9 @@ export interface RootRouteChildren {
   ApprovalsRoute: typeof ApprovalsRoute;
   TasksRoute: typeof TasksRoute;
   BookkeepingLedgerRoute: typeof BookkeepingLedgerRoute;
+  BookkeepingReconciliationRoute: typeof BookkeepingReconciliationRoute;
+  BookkeepingReportsRoute: typeof BookkeepingReportsRoute;
+  BookkeepingWeeklyRoute: typeof BookkeepingWeeklyRoute;
   ConfigurationNumberingRoute: typeof ConfigurationNumberingRoute;
   ConfigurationPoliciesRoute: typeof ConfigurationPoliciesRoute;
   FinanceSavingsRoute: typeof FinanceSavingsRoute;
@@ -312,6 +352,27 @@ declare module "@tanstack/react-router" {
       path: "/bookkeeping/ledger";
       fullPath: "/bookkeeping/ledger";
       preLoaderRoute: typeof BookkeepingLedgerRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/bookkeeping/reconciliation": {
+      id: "/bookkeeping/reconciliation";
+      path: "/bookkeeping/reconciliation";
+      fullPath: "/bookkeeping/reconciliation";
+      preLoaderRoute: typeof BookkeepingReconciliationRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/bookkeeping/reports": {
+      id: "/bookkeeping/reports";
+      path: "/bookkeeping/reports";
+      fullPath: "/bookkeeping/reports";
+      preLoaderRoute: typeof BookkeepingReportsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/bookkeeping/weekly": {
+      id: "/bookkeeping/weekly";
+      path: "/bookkeeping/weekly";
+      fullPath: "/bookkeeping/weekly";
+      preLoaderRoute: typeof BookkeepingWeeklyRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/configuration/numbering": {
@@ -421,6 +482,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApprovalsRoute: ApprovalsRoute,
   TasksRoute: TasksRoute,
   BookkeepingLedgerRoute: BookkeepingLedgerRoute,
+  BookkeepingReconciliationRoute: BookkeepingReconciliationRoute,
+  BookkeepingReportsRoute: BookkeepingReportsRoute,
+  BookkeepingWeeklyRoute: BookkeepingWeeklyRoute,
   ConfigurationNumberingRoute: ConfigurationNumberingRoute,
   ConfigurationPoliciesRoute: ConfigurationPoliciesRoute,
   FinanceSavingsRoute: FinanceSavingsRoute,
