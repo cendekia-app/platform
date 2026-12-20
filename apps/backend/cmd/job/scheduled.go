@@ -68,10 +68,11 @@ func reconcile(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	if _, err := n.Run(ctx); err != nil {
 		return fmt.Errorf("reconcile: %w", err)
 	}
+	notifyErr := notify.Retain(ctx, cfg.DatabaseURL, value.SystemClock{})
 	consoleErr := billing.Retain(ctx, cfg.ConsoleDatabaseURL, value.SystemClock{})
 	if errors.Is(consoleErr, billing.ErrConsoleUnconfigured) {
 		log.WarnContext(ctx, billing.ErrConsoleUnconfigured.Error())
 		consoleErr = nil
 	}
-	return errors.Join(notify.Retain(ctx, cfg.DatabaseURL, value.SystemClock{}), consoleErr)
+	return errors.Join(notifyErr, consoleErr)
 }
