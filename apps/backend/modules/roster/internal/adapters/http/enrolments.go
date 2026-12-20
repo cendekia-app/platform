@@ -53,8 +53,12 @@ func (h *Groups) enrolStudent(ctx context.Context, in *created[EnrolStudentReque
 	return h.writeEnrolment(ctx, "create", application.EnrolmentChange{Student: b.StudentID, Semester: b.SemesterID, Group: b.ClassGroupID, From: b.EffectiveFrom, Key: in.Key})
 }
 
-func (h *Groups) moveEnrolment(ctx context.Context, in *moveEnrolmentInput) (*result[Enrolment], error) {
-	return h.writeEnrolment(ctx, "move", application.EnrolmentChange{ID: in.EnrolmentID, Version: version(in.IfMatch), From: in.Body.EffectiveFrom, Group: in.Body.ClassGroupID})
+func (h *Groups) moveEnrolment(ctx context.Context, in *moveEnrolmentInput) (*result[MovedEnrolment], error) {
+	current, err := h.writeEnrolment(ctx, "move", application.EnrolmentChange{ID: in.EnrolmentID, Version: version(in.IfMatch), From: in.Body.EffectiveFrom, Group: in.Body.ClassGroupID})
+	if err != nil {
+		return nil, err
+	}
+	return &result[MovedEnrolment]{Body: MovedEnrolment{Enrolment: current.Body}}, nil
 }
 func (h *Groups) cancelEnrolment(ctx context.Context, in *cancelEnrolmentInput) (*result[Enrolment], error) {
 	return h.writeEnrolment(ctx, "cancel", application.EnrolmentChange{ID: in.EnrolmentID, Version: version(in.IfMatch), Note: in.Body.Note})
