@@ -34,7 +34,7 @@ func (f *desk) LockCard(context.Context, pgx.Tx, value.ID) (domain.Card, error) 
 func TestTellerDeposit(t *testing.T) {
 	ctx, repo, _, owner, ids := setup(t, 1)
 	f := &desk{directory: &directory{staff: value.NewID(), class: value.NewID()}, card: domain.Card{ID: value.NewID(), Account: ids[0], Status: "blocked"}}
-	store := postgres.PendingStore{Repo: repo, Directory: f, Numbers: f, Cards: f, Flags: f}
+	store := postgres.PendingStore{ReceiptNames: receiptNames, Repo: repo, Directory: f, Numbers: f, Cards: f, Flags: f}
 	d := domain.Submission{CollectiveDeposit: deposit("scan", ids), Teller: true, Card: &f.card.ID}
 	d.Lines[0].Amount = 10000
 	if _, err := store.Submit(ctx, d); !errors.Is(err, domain.ErrChannelDisabled) {

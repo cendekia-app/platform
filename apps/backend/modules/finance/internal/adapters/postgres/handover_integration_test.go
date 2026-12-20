@@ -75,7 +75,7 @@ func cashSetupClock(t *testing.T, clock value.Clock) cashFixture {
 		t.Fatal(err)
 	}
 	f := &directory{staff: value.NewID(), class: value.NewID(), failAt: -1}
-	pending := postgres.PendingStore{Repo: r, Directory: f, Numbers: f}
+	pending := postgres.PendingStore{ReceiptNames: receiptNames, Repo: r, Directory: f, Numbers: f}
 	d := domain.Submission{CollectiveDeposit: deposit("pending", []value.ID{a.ID}), Class: f.class}
 	d.Lines[0].Amount = 15000
 	if _, err = pending.Submit(ctx, d); err != nil {

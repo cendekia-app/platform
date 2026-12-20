@@ -79,7 +79,7 @@ type listReceiptsInput struct {
 }
 
 type getReceiptInput struct {
-	Accept    string   `header:"Accept" enum:"application/json,application/pdf,*/*" default:"application/json" doc:"Requested representation."`
+	Accept    string   `header:"Accept" enum:"application/json,*/*" default:"application/json" doc:"Requested representation."`
 	ReceiptID value.ID `path:"receiptId" format:"uuid" maxLength:"36" doc:"Identifier of the receipt."`
 }
 
@@ -156,23 +156,22 @@ func (h *Savings) registerDepositContracts(c app.Contracts) {
 		Tags: []string{"savings"}, Summary: "Rincian setoran",
 		Description: "Get deposit.",
 	})
-	app.Stub[listReceiptsInput, result[ReceiptList]](c, "unit", "finance.receipt.read", huma.Operation{
+	app.Handle[listReceiptsInput, result[ReceiptList]](c, "unit", "finance.receipt.read", huma.Operation{
 		OperationID: "listReceipts", Method: nethttp.MethodGet, Path: "/savings/receipts",
 		Tags: []string{"savings"}, Summary: "Daftar bukti setoran",
-		Description: "List receipts. Problems: invalid-cursor.",
-	})
-	app.Stub[getReceiptInput, result[Receipt]](c, "unit", "finance.receipt.read", huma.Operation{
+		Description: "List receipts the caller may see: a homeroom teacher reads only the receipts of their own class groups. Problems: invalid-cursor.",
+	}, h.listReceipts)
+	app.Handle[getReceiptInput, result[Receipt]](c, "unit", "finance.receipt.read", huma.Operation{
 		OperationID: "getReceipt", Method: nethttp.MethodGet, Path: "/savings/receipts/{receiptId}",
 		Tags: []string{"savings"}, Summary: "Bukti setoran atau koreksi",
-		Description: "Get receipt.",
-		Responses:   documentResponses(),
-	})
-	app.Stub[getDepositReceiptsInput, pdfOutput](c, "unit", "finance.receipt.read", huma.Operation{
+		Description: "Get one receipt as JSON. A receipt outside the caller's class is not found.",
+	}, h.getReceipt)
+	app.Handle[getDepositReceiptsInput, pdfOutput](c, "unit", "finance.receipt.read", huma.Operation{
 		OperationID: "getDepositReceipts", Method: nethttp.MethodGet, Path: "/savings/deposits/{depositId}/receipts",
 		Tags: []string{"savings"}, Summary: "Cetak bukti satu kelompok setoran",
-		Description: "Get deposit receipts.",
+		Description: "Prints the receipt slips of one deposit, eight to an A4 page. The first print of a receipt is the original; every later print marks it SALINAN. Each print is logged as a read, and a deposit outside the caller's class is not found.",
 		Responses:   pdfResponse(),
-	})
+	}, h.getDepositReceipts)
 
 }
 

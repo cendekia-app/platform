@@ -231,17 +231,7 @@ func newHTTP(in accountInputs) *http.Savings {
 	if in.Access != nil && in.Audit != nil {
 		h.Documents = &application.Documents{Statements: in.Repo, Cards: cards, Reads: reads, Org: in.Org, Classes: in.Classes}
 	}
-	store := postgres.PendingStore{Repo: in.Repo}
-	if in.Flags != nil {
-		store.Flags = in.Flags
-	}
-	in.Repo.Week = in.schoolWeek
-	// Deposits stay fail-closed (501) until every cross-module provider is present.
-	if in.Access != nil && in.People != nil && in.Roster != nil && in.Setting != nil {
-		store.Directory = postgres.ClassDirectory{Access: in.Access, Roster: in.Roster, People: in.People}
-		store.Numbers = in.Setting
-		store.Cards = in.Repo
-	}
+	store := in.depositStore()
 	cash := postgres.CashStore{Settings: in.Setting, Repo: in.Repo, Audit: in.Audit, Entitlement: in.Entitlement, Clearance: in.Repo.RequireClearance}
 	if in.Flags != nil {
 		cash.Flags = in.Flags
@@ -259,6 +249,7 @@ func newHTTP(in accountInputs) *http.Savings {
 	h.Org = in.Org
 	h.DayCloses = application.DayCloses{Audit: in.Audit, Roles: in.Access, Store: cash, Denominations: denominations{in.Setting}, Clock: in.Clock}
 	h.Deposits = application.Deposits{Store: store}
+	h.Receipts = application.Receipts{Classes: in.Classes, Store: in.Repo, Access: in.Access, Audit: in.Audit, People: in.People, Clock: in.Clock}
 	h.LocalDemo = in.Config.IsLocal() && in.Config.ClerkSecretKey == ""
 	return h
 }
@@ -286,6 +277,34 @@ var errNotImplemented = errors.New("finance: not implemented")
 
 func (*service) BusinessDay(context.Context) (BusinessDay, error) {
 	return BusinessDay{}, errNotImplemented
+}
+
+func (in accountInputs) depositStore() postgres.PendingStore {
+	store := postgres.PendingStore{Repo: in.Repo}
+	if in.People != nil && in.Classes != nil {
+		store.ReceiptNames = func(ctx context.Context, staff, class value.ID, on value.Date) (string, string, error) {
+			info, err := in.People.Staff(ctx, staff, on)
+			if err != nil {
+				return "", "", fmt.Errorf("receipt staff: %w", err)
+			}
+			name, err := in.Classes.ClassName(ctx, class)
+			if err != nil {
+				return "", "", fmt.Errorf("receipt class: %w", err)
+			}
+			return info.FullName, name, nil
+		}
+	}
+	if in.Flags != nil {
+		store.Flags = in.Flags
+	}
+	in.Repo.Week = in.schoolWeek
+	// Deposits stay fail-closed (501) until every cross-module provider is present.
+	if in.Access != nil && in.People != nil && in.Roster != nil && in.Setting != nil && store.ReceiptNames != nil {
+		store.Directory = postgres.ClassDirectory{Access: in.Access, Roster: in.Roster, People: in.People}
+		store.Numbers = in.Setting
+		store.Cards = in.Repo
+	}
+	return store
 }
 
 type repositoryInputs struct {

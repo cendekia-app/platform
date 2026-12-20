@@ -86,7 +86,7 @@ func seed(t *testing.T, perClass int) (context.Context, postgres.PendingStore, *
 	scope, _ := tenancy.From(ctx)
 	s.unit = scope.Unit
 	s.filter = access.Filter{ClassGroups: []value.ID{classA}}
-	store := postgres.PendingStore{Repo: repo, Flags: cashFlags{on: true}, Directory: postgres.ClassDirectory{Access: s, Roster: s, People: s}, Numbers: s}
+	store := postgres.PendingStore{ReceiptNames: receiptNames, Repo: repo, Flags: cashFlags{on: true}, Directory: postgres.ClassDirectory{Access: s, Roster: s, People: s}, Numbers: s}
 	return ctx, store, s, accounts, owner
 }
 
