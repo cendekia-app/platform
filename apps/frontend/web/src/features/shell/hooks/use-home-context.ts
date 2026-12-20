@@ -27,6 +27,10 @@ export function useHomeContext() {
     return {
       person: workspace.person,
       foundationTier: scope.kind === "foundation",
+      canReadLedger:
+        scope.kind !== "foundation" &&
+        isOn({ module: "finance" }) &&
+        context.access.permissions.some((p) => p.key === "finance.reconciliation.read"),
       leads: context.access.roles.some((r) => OVERVIEW_ROLES.has(r)),
       isOn,
     };
