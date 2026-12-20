@@ -78,6 +78,34 @@ func (v *Vault) Seal(ctx context.Context, student value.ID, nik string) (applica
 	return application.SealedNIK{Digest: digest, KeyVersion: 1, LastFour: nik[12:], Ciphertext: v.encrypt([]byte(nik), []byte(nikPurpose(scope.Unit, student)))}, nil
 }
 
+// Staff identifiers are bound to the unit that registered the staff row and to its ID, so an edit from another unit
+// seals under the same purpose and a ciphertext moved to another row never opens.
+func staffNIKPurpose(unit, staff value.ID) string {
+	return "staff.nik:" + unit.String() + ":" + staff.String()
+}
+func staffPhonePurpose(unit, staff value.ID) string {
+	return "staff.phone:" + unit.String() + ":" + staff.String()
+}
+
+// sealed is one value as the staff table keeps it.
+type sealed struct {
+	ciphertext []byte
+	version    int16
+	digest     []byte
+}
+
+// sealStaff encrypts plain under purpose and adds a keyed digest of label and plain for exact lookup.
+func (v *Vault) sealStaff(label, purpose, plain string) (sealed, error) {
+	if v == nil || v.aead == nil {
+		return sealed{}, application.ErrUnavailable
+	}
+	digest, err := v.Digest(label + plain)
+	if err != nil {
+		return sealed{}, err
+	}
+	return sealed{ciphertext: v.encrypt([]byte(plain), []byte(purpose)), version: 1, digest: digest}, nil
+}
+
 func (v *Vault) open(version int16, data []byte, purpose string) (string, error) {
 	if version != 1 || v == nil || v.aead == nil {
 		return "", application.ErrUnavailable

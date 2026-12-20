@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -38,7 +39,7 @@ var migrations embed.FS
 
 // Module serves students. Guardian, transfer and staff operations follow in their stories.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires: []string{"access", "org", "audit", "setting", "entitlement"}},
-	fx.Provide(fx.Private, postgres.NewVault, newStore, newHTTP),
+	fx.Provide(fx.Private, postgres.NewVault, newStore, newStaffStore, newHTTP),
 	fx.Provide(fx.Annotate(newService, fx.As(new(Service)))),
 	app.ProvideOutbox(Name),
 	app.ProvideRoutes(func(h *http.Students) app.Routes {
@@ -72,8 +73,13 @@ func newStore(in inputs) *postgres.StudentStore {
 	return s
 }
 
-func newHTTP(in inputs, s *postgres.StudentStore) *http.Students {
-	return &http.Students{Use: application.NewStudents(s, in.Vault, nil, in, in.Clock), Directory: s, Access: in.Access, Audit: in.Audit, Core: in.Quota}
+func newStaffStore(s *postgres.StudentStore) *postgres.StaffStore { return postgres.NewStaffStore(s) }
+
+func newHTTP(in inputs, s *postgres.StudentStore, staff *postgres.StaffStore) *http.Students {
+	return &http.Students{
+		Use: application.NewStudents(s, in.Vault, nil, in, in.Clock), Directory: s, Access: in.Access, Audit: in.Audit, Core: in.Quota,
+		Staff: application.NewStaff(staff, in.Vault, in, in.Clock), Clock: in.Clock,
+	}
 }
 
 // FoundationOf uses the authenticated unit binding supplied by tenancy.
@@ -103,6 +109,9 @@ func (in inputs) Record(ctx context.Context, tx pgx.Tx, a application.AuditEntry
 		return application.ErrAudit
 	}
 	e := audit.Entry{Action: a.Permission, TargetType: "people.student", TargetID: a.TargetID}
+	if strings.HasPrefix(a.Permission, "people.staff") {
+		e.TargetType = "people.staff"
+	}
 	for _, c := range a.Changes {
 		old, err := json.Marshal(c.Old)
 		if err != nil {
@@ -133,14 +142,26 @@ func (inputs) StudentCreated(ctx context.Context, s domain.Student, admission st
 	return event.New(StudentCreated, scope.Unit, at, StudentCreatedV1{StudentID: s.ID, UnitID: scope.Unit, FoundationID: scope.Foundation, Admission: admission, OccurredOn: s.StatusSince})
 }
 
+// AssignmentEnded publishes the staff member's remaining active assignments in this unit for roster (FR-055).
+func (inputs) AssignmentEnded(ctx context.Context, a domain.StaffAssignment, staff value.ID, left int32, at time.Time) (event.Event, error) {
+	scope, _ := tenancy.From(ctx)
+	return event.New(StaffAssignmentEnded, scope.Unit, at, StaffAssignmentEndedV1{AssignmentID: a.ID, StaffID: staff, UnitID: scope.Unit, Position: a.Position, EndsOn: a.EndsOn, ActiveAssignmentsLeft: left})
+}
+
 func (inputs) StudentStatusChanged(ctx context.Context, s domain.Student, e domain.StatusEntry, id value.ID, at time.Time) (event.Event, error) {
 	scope, _ := tenancy.From(ctx)
 	return event.New(StudentStatusChanged, scope.Unit, at, StudentStatusChangedV1{StudentID: s.ID, UnitID: scope.Unit, Event: string(e.Event), FromStatus: string(e.From), ToStatus: string(e.To), EffectiveOn: e.EffectiveOn, StatusEntryID: id})
 }
 
-type service struct{ store *postgres.StudentStore }
+type service struct {
+	store *postgres.StudentStore
+	staff *postgres.StaffStore
+	clock value.Clock
+}
 
-func newService(store *postgres.StudentStore) *service { return &service{store} }
+func newService(store *postgres.StudentStore, staff *postgres.StaffStore, clock value.Clock) *service {
+	return &service{store, staff, clock}
+}
 
 func (s *service) Student(ctx context.Context, id StudentID) (StudentInfo, error) {
 	rows, err := s.StudentsByIDs(ctx, []StudentID{id})
@@ -190,12 +211,29 @@ func (*service) VerifyGuardianPINFor(context.Context, GuardianID, string, Purpos
 	return pending("ST-06.8")
 }
 
-func (*service) Staff(context.Context, StaffID, value.Date) (StaffInfo, error) {
-	return StaffInfo{}, pending("ST-06.5")
+// Staff returns the staff member with the positions active in the scoped unit on the date.
+func (s *service) Staff(ctx context.Context, id StaffID, on value.Date) (StaffInfo, error) {
+	st, err := s.staff.Get(ctx, id)
+	if errors.Is(err, domain.ErrNotFound) {
+		return StaffInfo{}, ErrNotFound
+	}
+	if err != nil {
+		return StaffInfo{}, fmt.Errorf("staff %s: %w", id, err)
+	}
+	return StaffInfo{ID: st.ID, FullName: st.FullName, Positions: st.Positions(on)}, nil
 }
 
-func (*service) StaffAssignable(context.Context, StaffID, value.Date) error {
-	return pending("ST-06.5")
+// StaffAssignable is nil only when the staff member holds an active assignment in the scoped unit on the date, so a
+// departed teacher cannot be given a homeroom.
+func (s *service) StaffAssignable(ctx context.Context, id StaffID, on value.Date) error {
+	info, err := s.Staff(ctx, id, on)
+	if err != nil {
+		return err
+	}
+	if len(info.Positions) == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 func (*service) ActiveStudentsInFoundation(context.Context, value.ID) (int32, error) {
