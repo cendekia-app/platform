@@ -118,9 +118,6 @@ export function DepositForm({
   const held = useSyncExternalStore(pending.subscribe, () => pending.of(unit));
   const locked = held !== undefined;
   const [problem, setProblem] = useState<DepositProblem | null>(null);
-  const receipt = useSyncExternalStore(pending.subscribe, () =>
-    pending.recorded(unit, classGroupId),
-  );
 
   const defaultValues = useDepositDefaults(pending, unit, settled);
   const form = useForm({
@@ -147,9 +144,7 @@ export function DepositForm({
         void form.handleSubmit();
       }}
     >
-      {receipt && (
-        <DepositReceipt deposit={receipt} onDismiss={() => pending.dismiss(unit, classGroupId)} />
-      )}
+      <RecordedReceipt pending={pending} unit={unit} classGroupId={classGroupId} />
       <form.Field name="lines" mode="array">
         {(lines) => (
           <div className="flex flex-col gap-3">
@@ -225,6 +220,20 @@ export function DepositForm({
       </form.Subscribe>
     </form>
   );
+}
+
+/** The receipt the server gave for this unit and class, kept above the form so a switch in flight never loses it. */
+function RecordedReceipt(props: {
+  pending: PendingDeposits;
+  unit: string | null;
+  classGroupId: string | null;
+}) {
+  const { pending, unit, classGroupId } = props;
+  const receipt = useSyncExternalStore(pending.subscribe, () =>
+    pending.recorded(unit, classGroupId),
+  );
+  if (!receipt) return null;
+  return <DepositReceipt deposit={receipt} onDismiss={() => pending.dismiss(unit, classGroupId)} />;
 }
 
 function AddLineButton({ onAdd }: { onAdd: () => void }) {

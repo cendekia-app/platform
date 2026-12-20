@@ -87,6 +87,12 @@ function submitDeposit(
   fireEvent.click(submit());
 }
 
+/** A promise settled from outside, to hold a response until the test lets it go. */
+function deferred() {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  return { promise, release: resolve };
+}
+
 describe("collective deposit", () => {
   it("shows a reader the page without the deposit form", () => {
     render(page(apiRepositories, null, false));
@@ -272,10 +278,7 @@ describe("collective deposit", () => {
     queryClient.clear();
     const CLASS_A = "0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a11";
     const CLASS_B = "0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a12";
-    let release: () => void = () => undefined;
-    const answer = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const { promise: answer, release } = deferred();
     server.use(
       http.post("*/savings/deposits/collective", async () => {
         await answer;

@@ -118,6 +118,12 @@ async function scanCard() {
   fireEvent.click(screen.getByRole("button", { name: m.teller_scan_card() }));
 }
 
+/** A promise settled from outside, to hold a response until the test lets it go. */
+function deferred() {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  return { promise, release: resolve };
+}
+
 afterEach(() => {
   scope = { chosen: true, className: "4A", classGroupId: CLASS };
 });
@@ -301,10 +307,7 @@ describe("live teller desk", () => {
   });
 
   it("cannot change student while a deposit is being sent, so the receipt is always shown", async () => {
-    let release: () => void = () => undefined;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const { promise: gate, release } = deferred();
     server.use(
       students,
       http.post("*/savings/deposits/teller", async () => {
