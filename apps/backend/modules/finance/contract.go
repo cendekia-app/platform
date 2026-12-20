@@ -76,5 +76,10 @@ type BusinessDay struct {
 	OldestUnlockedDate *value.Date
 }
 
+// CleanWeeks reports whether an activated unit has met spec 0016 BR-003.
+type CleanWeeks interface {
+	HasCleanWeek(ctx context.Context, unit value.ID, since, through value.Date) (bool, error)
+}
+
 // SeedRegion is the synthetic jurisdiction shared by the local unit and its review.
 const SeedRegion = "Kabupaten Contoh"
