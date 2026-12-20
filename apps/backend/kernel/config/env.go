@@ -33,13 +33,14 @@ const (
 // Config holds every setting the backend reads at startup. Secrets come from
 // Secret Manager in the cloud and from .env (via compose) locally.
 type Config struct {
-	Env         string        `env:"APP_ENV" envDefault:"local"`
-	Version     string        `env:"APP_VERSION" envDefault:"dev"`
-	Port        int           `env:"PORT" envDefault:"8080"`
-	DatabaseURL string        `env:"DATABASE_URL"`
-	DBMaxConns  int32         `env:"DB_MAX_CONNS_PER_MODULE" envDefault:"4"`
-	ReqTimeout  time.Duration `env:"HTTP_REQUEST_TIMEOUT" envDefault:"15s"`
-	CORSOrigins []string      `env:"CORS_ORIGINS" envSeparator:","`
+	Env                string        `env:"APP_ENV" envDefault:"local"`
+	Version            string        `env:"APP_VERSION" envDefault:"dev"`
+	Port               int           `env:"PORT" envDefault:"8080"`
+	DatabaseURL        string        `env:"DATABASE_URL"`
+	ConsoleDatabaseURL string        `env:"CONSOLE_DATABASE_URL"`
+	DBMaxConns         int32         `env:"DB_MAX_CONNS_PER_MODULE" envDefault:"4"`
+	ReqTimeout         time.Duration `env:"HTTP_REQUEST_TIMEOUT" envDefault:"15s"`
+	CORSOrigins        []string      `env:"CORS_ORIGINS" envSeparator:","`
 
 	// CloudRunService is set by the runtime on services behind Google ingress.
 	CloudRunService       string `env:"K_SERVICE"`

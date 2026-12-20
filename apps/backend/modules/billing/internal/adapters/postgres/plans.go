@@ -20,9 +20,6 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/billing/internal/domain"
 )
 
-const setConsoleScopeSQL = "SELECT set_config('app.console', 'on', true), set_config('app.unit_id', '', true), " +
-	"set_config('app.unit_ids', '', true), set_config('app.foundation_id', '', true)"
-
 // Plans is the PostgreSQL implementation of application.PlanRepository.
 type Plans struct {
 	pool  *pgxpool.Pool
@@ -206,24 +203,7 @@ func (r *Plans) UpdatePlan(ctx context.Context, id value.ID, expectedVersion int
 }
 
 func inConsoleTx(ctx context.Context, pool *pgxpool.Pool, fn func(tx pgx.Tx) error) error {
-	if !tenancy.IsConsole(ctx) {
-		return db.ErrNoConsole
-	}
-	tx, err := pool.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("begin console tx: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	if _, err := tx.Exec(ctx, setConsoleScopeSQL); err != nil {
-		return fmt.Errorf("set console scope: %w", err)
-	}
-	if err := fn(tx); err != nil {
-		return err
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("commit console tx: %w", err)
-	}
-	return nil
+	return db.InConsoleTx(ctx, pool, fn)
 }
 
 func recordPlatformAudit(ctx context.Context, tx pgx.Tx, svc audit.Service, rec domain.AuditRecord) error {

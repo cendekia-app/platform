@@ -151,3 +151,15 @@ func (r *MembershipRepository) Members(ctx context.Context) ([]Member, error) {
 func (r *MembershipRepository) Invalidate(ctx context.Context, e event.Event, drop func()) error {
 	return event.Once(ctx, r.pool, "access.relations", e, func(context.Context, pgx.Tx) error { drop(); return nil })
 }
+
+// ConsoleMember reads the authenticated account's own operations grant.
+func (r *MembershipRepository) ConsoleMember(ctx context.Context, subject string) (bool, error) {
+	var ok bool
+	b := &pgx.Batch{}
+	b.Queue(setSubject, subject)
+	b.Queue("SELECT EXISTS(SELECT FROM console_member WHERE account_id=$1)", subject).QueryRow(func(row pgx.Row) error { return row.Scan(&ok) })
+	if err := r.pool.SendBatch(ctx, b).Close(); err != nil {
+		return false, fmt.Errorf("read console membership: %w", err)
+	}
+	return ok, nil
+}

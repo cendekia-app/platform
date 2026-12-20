@@ -80,11 +80,21 @@ type Actor struct {
 
 // With returns a context carrying s.
 func With(ctx context.Context, s Scope) context.Context {
-	return context.WithValue(ctx, scopeKey{}, s)
+	return context.WithValue(context.WithValue(ctx, consoleKey{}, false), scopeKey{}, s)
 }
 
-// From returns the Scope stored by With.
+// HasTenantOrigin preserves staff attribution for audit even when console
+// database work masks the original scope. It grants no access to that scope.
+func HasTenantOrigin(ctx context.Context) bool {
+	_, ok := ctx.Value(scopeKey{}).(Scope)
+	return ok
+}
+
+// From returns the active tenant scope. Console work cannot use it.
 func From(ctx context.Context) (Scope, bool) {
+	if IsConsole(ctx) {
+		return Scope{}, false
+	}
 	s, ok := ctx.Value(scopeKey{}).(Scope)
 	return s, ok
 }
@@ -121,4 +131,18 @@ func WithActor(ctx context.Context, a Actor) context.Context {
 func ActorFrom(ctx context.Context) (Actor, bool) {
 	a, ok := ctx.Value(actorKey{}).(Actor)
 	return a, ok && a.Kind != "" && a.Subject != ""
+}
+
+// Console identity is set by authentication for a verified console account.
+// It grants no permission. Access still checks the current console membership.
+type consoleIdentityKey struct{}
+
+func WithConsoleIdentity(ctx context.Context) context.Context {
+	subject, _ := SubjectFrom(ctx)
+	return context.WithValue(ctx, consoleIdentityKey{}, subject)
+}
+
+func IsConsoleIdentity(ctx context.Context) bool {
+	subject, ok := SubjectFrom(ctx)
+	return ok && ctx.Value(consoleIdentityKey{}) == subject
 }

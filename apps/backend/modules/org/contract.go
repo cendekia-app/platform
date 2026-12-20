@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
@@ -103,4 +105,9 @@ type ConsoleOwnership interface {
 // Jurisdiction reads the current kabupaten or kota. An empty region means unknown.
 type Jurisdiction interface {
 	Regency(context.Context, UnitID) (string, error)
+}
+
+// ConsoleTargets checks a foundation and optional unit in the caller's console transaction.
+type ConsoleTargets interface {
+	CheckTarget(context.Context, pgx.Tx, FoundationID, *UnitID) (bool, error)
 }

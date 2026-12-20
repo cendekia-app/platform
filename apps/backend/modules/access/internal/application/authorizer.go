@@ -11,6 +11,11 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/access/internal/domain"
 )
 
+// Console membership is always read fresh. Tenant roles never grant it.
+type ConsoleMembership interface {
+	ConsoleMember(context.Context, string) (bool, error)
+}
+
 // Authorizer decides permissions from the role × permission matrix (spec 0005).
 // It implements authz.Authorizer.
 //
@@ -18,11 +23,8 @@ import (
 // a unit, the roles the caller holds in any unit. Reads use answers up to ttl
 // old, so a warm cache costs no query (NFR-002); every other permission reads
 // the roles again, so a revoked role never writes.
-//
-// Support grants (sR, sW) and console membership arrive with ST-04.7: until
-// then those cells refuse, and console-only permissions are held by nobody
-// outside local development.
 type Authorizer struct {
+	Console  ConsoleMembership
 	repo     MembershipRepository
 	cache    *accessCache
 	localDev bool
@@ -69,7 +71,7 @@ func (a *Authorizer) hold(ctx context.Context, permission string) (holding, erro
 		return holding{all: true}, nil
 	}
 	if domain.ConsoleOnly(permission) {
-		return holding{}, fmt.Errorf("%w: %s needs console staff", authz.ErrForbidden, permission)
+		return a.consoleAccess(ctx, subject, permission)
 	}
 	scope, inUnit := tenancy.From(ctx)
 	if inUnit && len(scope.Units) > 0 {
@@ -167,3 +169,16 @@ func (Catalogue) Declared(permission string) bool {
 func (Catalogue) ConsoleOnly(permission string) bool { return domain.ConsoleOnly(permission) }
 
 var _ authz.Catalogue = Catalogue{}
+
+func (a *Authorizer) consoleAccess(ctx context.Context, subject, permission string) (holding, error) {
+	if tenancy.IsConsoleIdentity(ctx) && a.Console != nil {
+		ok, err := a.Console.ConsoleMember(ctx, subject)
+		if err != nil {
+			return holding{}, fmt.Errorf("check console membership: %w", err)
+		}
+		if ok {
+			return holding{all: true, fresh: true}, nil
+		}
+	}
+	return holding{}, fmt.Errorf("%w: %s needs console staff", authz.ErrForbidden, permission)
+}

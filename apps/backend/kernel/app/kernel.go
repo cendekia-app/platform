@@ -34,6 +34,13 @@ func Kernel(ctx context.Context, cfg config.Config, log *slog.Logger) fx.Option 
 		}),
 		fx.Supply(cfg, log, fx.Annotate(ctx, fx.As(new(context.Context)))),
 		fx.Provide(
+			func(ctx context.Context, lc fx.Lifecycle, c config.Config) (db.ConsolePool, error) {
+				pool, err := db.OpenConsolePool(ctx, c.ConsoleDatabaseURL, c.DBMaxConns)
+				if err == nil && pool.Pool != nil {
+					lc.Append(fx.StopHook(pool.Pool.Close))
+				}
+				return pool, err
+			},
 			func() value.Clock { return value.SystemClock{} },
 			fx.Annotate(event.NewLocalBus, fx.As(new(event.Bus))),
 			fx.Annotate(job.NewLocalQueue, fx.As(new(job.Queue))),

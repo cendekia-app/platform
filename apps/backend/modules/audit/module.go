@@ -89,18 +89,13 @@ func actor(ctx context.Context) (application.Actor, error) {
 	switch {
 	case a.Kind == tenancy.ActorSystem:
 		out.Kind = "system"
-	case tenancy.IsConsole(ctx) && !inScope(ctx):
+	case tenancy.IsConsole(ctx) && !tenancy.HasTenantOrigin(ctx):
 		// A tenant scope wins over the console flag: the entry is staff work in that unit.
 		out.Kind = "console"
 	default:
 		out.Kind = "staff"
 	}
 	return out, nil
-}
-
-func inScope(ctx context.Context) bool {
-	_, ok := tenancy.From(ctx)
-	return ok
 }
 
 // Record appends e in tx. In a tenant scope the entry joins the scope unit's chain whatever e.Unit says (FR-004).
@@ -115,7 +110,7 @@ func (s *service) Record(ctx context.Context, tx pgx.Tx, e Entry) error {
 	}
 	var unit *value.ID
 	// A tenant transaction always writes to its scope unit's chain; only console and system writes may name a unit.
-	if _, tenant := tenancy.From(ctx); e.Unit != nil && !tenant {
+	if e.Unit != nil && !tenancy.HasTenantOrigin(ctx) {
 		u := *e.Unit
 		unit = &u
 	}

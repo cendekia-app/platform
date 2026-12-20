@@ -130,3 +130,20 @@ Request the class card sheet or the account passbook with `Accept: application/p
 only active cards. Passbooks cover up to 366 calendar days inclusive and use the ledger balance at the end
 of the requested period. A homeroom teacher can print passbooks only for students in their own class.
 Both documents record a print audit before the API sends the PDF.
+
+## Console support tickets
+
+Set `CONSOLE_DATABASE_URL` through the environment with a separate login that inherits
+`cendekia_console`. The login must have no application role, table ownership, superuser or
+RLS bypass privileges. Leaving the setting empty disables ticket storage. The tenant pool
+cannot serve as a fallback.
+
+Before enabling the console, verify Cloudflare Access at the perimeter. The API requires
+an active Clerk-linked console account with verified MFA and an active `access.console_member`
+record. Requests must omit both tenant headers. Each ticket transaction sets console scope
+locally and clears tenant context. Run `TestConsoleIsolation`, `TestConsoleSupport` and
+`TestPermissionMatrix` after changes to the role grants or tenant inventory.
+
+Review the national holidays and joint leave in `kernel/value/working_days.go` before each
+new year. Add the published calendar and boundary tests before support times cross into an
+unlisted year. The helpers return -1 for durations outside the calendar.

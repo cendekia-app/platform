@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -110,4 +111,34 @@ func TestVerifiedSession(t *testing.T) {
 	repo.fail = true
 	call(second, "POST", "invitations/accept", true, 503, "Layanan")
 	call(second, "GET", "me", true, 503, "Layanan")
+}
+
+func TestConsoleIdentityRequiresVerifiedSecondFactor(t *testing.T) {
+	t.Parallel()
+	clock := &value.FixedClock{}
+	for _, tc := range []struct {
+		kind, factors string
+		want          bool
+	}{
+		{"staff", "[1,1]", false}, {"console", "[1,-1]", false}, {"console", "[1,0]", true},
+	} {
+		repo := &accounts{account: &application.Account{ID: value.NewID(), Kind: tc.kind, Status: "active"}}
+		sessions := application.NewSessions(repo, repo, clock)
+		var claims clerk.SessionClaims
+		if err := json.Unmarshal([]byte(`{"sub":"test","fva":`+tc.factors+`}`), &claims); err != nil {
+			t.Fatal(err)
+		}
+		called := false
+		next := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+			called = true
+			if tenancy.IsConsoleIdentity(r.Context()) != tc.want || tenancy.IsConsole(r.Context()) {
+				t.Errorf("unexpected console identity for %s %s", tc.kind, tc.factors)
+			}
+		})
+		req := httptest.NewRequestWithContext(t.Context(), "GET", "/api/v1/billing/console/support-tickets", nil)
+		NewInvitationLimits(clock, config.Config{}).serveVerified(httptest.NewRecorder(), req, next, sessions, &claims)
+		if !called {
+			t.Fatal("verified handler was not called")
+		}
+	}
 }
