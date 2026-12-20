@@ -68,6 +68,12 @@ func (h *Savings) record(ctx context.Context, response huma.Context, d domain.Su
 }
 
 func depositProblem(err error) error {
+	if unsafeAmount(err) {
+		return cashError(422, "amount-out-of-range", "Nilai rupiah melebihi batas")
+	}
+	return depositFailure(err)
+}
+func depositFailure(err error) error {
 	problem := func(status int, kind, title string) *app.ProblemDetails {
 		return &app.ProblemDetails{Status: status, Type: "https://cendekia.app/problems/" + kind, Title: title}
 	}

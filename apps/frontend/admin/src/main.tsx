@@ -1,7 +1,9 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { ActivationPage } from "./features/activation/activation-page";
+import { RunsPage } from "./features/reconciliation/runs";
 
 import "./app/globals.css";
 
@@ -15,6 +17,12 @@ if (!root) throw new Error("#root not found");
 
 createRoot(root).render(
   <StrictMode>
-    <ActivationPage />
+    {window.location.pathname === "/reconciliation-runs" ? (
+      <QueryClientProvider client={new QueryClient()}>
+        <RunsPage />
+      </QueryClientProvider>
+    ) : (
+      <ActivationPage />
+    )}
   </StrictMode>,
 );

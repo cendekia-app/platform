@@ -9,6 +9,7 @@ import { dashboardsApi, type DashboardRepository } from "~/features/dashboards";
 import type { DeductionRepository } from "~/features/deductions";
 import type { AccountRepository } from "~/features/my-account";
 import type { PurposeRepository } from "~/features/purposes";
+import { ledgerApi, type LedgerRepository } from "~/features/reports";
 import { savingsApi, type SavingsRepository } from "~/features/savings";
 import {
   liveSavingsAccountsApi,
@@ -32,6 +33,7 @@ export type Repositories = {
   savings: SavingsRepository;
   tellerDeposits: TellerDepositRepository;
   dashboards: DashboardRepository;
+  ledger: LedgerRepository;
 };
 
 /** The adapters on the real API: the default everywhere but mock mode. */
@@ -44,4 +46,5 @@ export const apiRepositories: Repositories = {
   savings: savingsApi,
   tellerDeposits: tellerApi,
   dashboards: dashboardsApi,
+  ledger: ledgerApi,
 };

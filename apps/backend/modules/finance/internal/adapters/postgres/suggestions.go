@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 )
@@ -83,6 +84,9 @@ func (x session) history(ctx context.Context, members []domain.Candidate, teller
 		var basis string
 		if err := rows.Scan(&id, &amount, &today, &basis); err != nil {
 			return nil, fmt.Errorf("scan suggestion: %w", err)
+		}
+		if _, err := ledger.ExactSum(0, today); err != nil {
+			return nil, err
 		}
 		s := result[id]
 		s.Amount, s.Today, s.Basis = amount, today, basis

@@ -43,6 +43,9 @@ func (r *SavingsRepository) FindAccounts(ctx context.Context, q application.Acco
 					if err := rows.Scan(&a.ID, &a.StudentID, &a.LedgerAccountID, &a.Status, &a.Version, &a.OpenedOn, &a.ClosedOn, &a.FrozenReason, &a.Balance, &a.CardID, &a.CardStatus, &a.CardVersion, &a.Pending); err != nil {
 						return fmt.Errorf("read account: %w", err)
 					}
+					if err := exactAccountAmounts(a.Balance, a.Pending); err != nil {
+						return err
+					}
 					result = append(result, a)
 				}
 				return rows.Err()
@@ -99,4 +102,12 @@ func (r *SavingsRepository) MovementDetails(ctx context.Context, m ledger.Moveme
 		return nil
 	})
 	return staff, receipt, channel, err
+}
+
+func exactAccountAmounts(balance, pending value.Rupiah) error {
+	if _, err := ledger.ExactSum(0, balance); err != nil {
+		return err
+	}
+	_, err := ledger.ExactSum(0, pending)
+	return err
 }
