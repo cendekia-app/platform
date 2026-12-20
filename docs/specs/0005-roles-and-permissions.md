@@ -166,9 +166,9 @@ record the caller holds or made (FR-024).
 | `document.upload.create`             | 0004 | Y   | —   | —   | —   | —   | —   | sW  | per purpose, see 0004                                        |
 | `access.role.read`                   | 0005 | Y   | —   | —   | —   | Y   | —   | sR  |                                                              |
 | `access.membership.read`             | 0005 | Y   | —   | —   | —   | Y   | Y   | sR  |                                                              |
-| `access.membership.create`           | 0005 | Y   | —   | —   | —   | Y   | —   | sW  | FR-013 grantable roles                                       |
-| `access.membership.update`           | 0005 | Y   | —   | —   | —   | Y   | —   | sW  | not own (FR-014)                                             |
-| `access.membership.revoke`           | 0005 | Y   | —   | —   | —   | Y   | —   | sW  | not own (FR-014)                                             |
+| `access.membership.create`           | 0005 | Y   | —   | —   | —   | Y   | —   | —   | FR-013 grantable roles                                       |
+| `access.membership.update`           | 0005 | Y   | —   | —   | —   | Y   | —   | —   | not own (FR-014)                                             |
+| `access.membership.revoke`           | 0005 | Y   | —   | —   | —   | Y   | —   | —   | not own (FR-014)                                             |
 | `access.me.read`                     | 0005 | —   | —   | —   | —   | —   | —   | —   | implicit for the caller’s own access summary                 |
 | `access.support_grant.read`          | 0005 | Y   | —   | —   | —   | Y   | Y   | sR  |                                                              |
 | `access.support_grant.create`        | 0005 | —   | —   | —   | —   | Y   | —   | —   |                                                              |

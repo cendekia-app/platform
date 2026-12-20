@@ -37,7 +37,7 @@ func TestStaffIsolation(t *testing.T) {
 		}
 		defer func() { _ = tx.Rollback(ctx) }()
 		if _, err := tx.Exec(ctx, `SELECT set_config('app.unit_id', $1, true), set_config('app.unit_ids', $1, true),
- set_config('app.foundation_id', $2, true)`, unit.String(), found.String()); err != nil {
+ set_config('app.tenant_foundation_id', $2, true)`, unit.String(), found.String()); err != nil {
 			t.Fatal(err)
 		}
 		if err := fn(tx); err != nil {

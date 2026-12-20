@@ -21,7 +21,7 @@ func (UnwiredEffects) Enqueue(context.Context, pgx.Tx, domain.Invitation, string
 }
 
 // GrantFromInvitation stands in for access.Service.GrantFromInvitation.
-func (UnwiredEffects) GrantFromInvitation(context.Context, pgx.Tx, value.ID, value.ID, []string) error {
+func (UnwiredEffects) GrantFromInvitation(context.Context, pgx.Tx, value.ID, value.ID, value.ID, []string) error {
 	return application.ErrUnavailable
 }
 

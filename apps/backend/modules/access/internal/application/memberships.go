@@ -33,6 +33,9 @@ type MembershipRepository interface {
 // Memberships decides request scopes from memberships. It implements
 // tenancy.Resolver.
 type Memberships struct {
+	Support interface {
+		Support(context.Context, string, value.ID) (tenancy.Scope, error)
+	}
 	repo      MembershipRepository
 	Directory tenancy.Directory
 	// seen, when set, keeps every answer read so the authorizer that shares
@@ -50,6 +53,21 @@ func NewMemberships(repo MembershipRepository, localDev bool) *Memberships {
 
 // Resolve implements tenancy.Resolver.
 func (m *Memberships) Resolve(ctx context.Context, subject string, unit value.ID) (tenancy.Scope, error) {
+	if tenancy.IsConsoleIdentity(ctx) {
+		if m.Support == nil {
+			return tenancy.Scope{}, tenancy.ErrForbidden
+		}
+		grant, err := m.Support.Support(ctx, subject, unit)
+		if err != nil {
+			return tenancy.Scope{}, err
+		}
+		scope, err := m.unitScope(ctx, subject, unit, grant.Write)
+		if err != nil {
+			return tenancy.Scope{}, err
+		}
+		scope.Support, scope.SupportGrantID = grant.Support, grant.SupportGrantID
+		return scope, nil
+	}
 	if m.localDev && subject == tenancy.LocalSubject {
 		return m.unitScope(ctx, subject, unit, true)
 	}

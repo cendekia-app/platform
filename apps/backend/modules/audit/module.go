@@ -5,9 +5,13 @@ package audit
 import (
 	"context"
 	"embed"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
+	"strings"
+
+	"github.com/cendekia-app/platform/apps/backend/modules/access"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
@@ -31,7 +35,7 @@ var migrations embed.FS
 
 // Module is the audit module. Its operations are contract stubs until ST-08.1 and ST-08.6 land.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: []string{"access", "org"}},
-	fx.Provide(newService),
+	fx.Provide(newService, func(s Service) access.Auditor { return accessAudit{s} }),
 	app.ProvideRoutes(func() app.Routes {
 		return app.Routes{
 			Module: Name, Title: "Cendekia Audit API",
@@ -71,6 +75,9 @@ func newService(pool *pgxpool.Pool) Service {
 	for _, action := range []string{"handover.create", "handover.count", "handover.correct", "handover.resolve", "handover.cancel", "day_close.create", "day_close.recount", "day_close.lock", "shortage.settle", "bank_account.create", "cash_transfer.create"} {
 		fields["finance."+action] = []string{"status", "version"}
 	}
+	for _, op := range []string{"create", "update", "revoke", "expire"} {
+		fields["access.membership."+op] = []string{"roles"}
+	}
 	return &service{recorder: application.NewRecorder(application.NewPolicy(fields)), pool: pool}
 }
 
@@ -89,7 +96,7 @@ func actor(ctx context.Context) (application.Actor, error) {
 	switch {
 	case a.Kind == tenancy.ActorSystem:
 		out.Kind = "system"
-	case tenancy.IsConsole(ctx) && !tenancy.HasTenantOrigin(ctx):
+	case tenancy.IsConsoleIdentity(ctx) || tenancy.IsConsole(ctx) && !tenancy.HasTenantOrigin(ctx):
 		// A tenant scope wins over the console flag: the entry is staff work in that unit.
 		out.Kind = "console"
 	default:
@@ -174,4 +181,22 @@ func (s *service) RecordRead(ctx context.Context, r Read) error {
 		return fmt.Errorf("record read %s: %w", r.Operation, err)
 	}
 	return nil
+}
+
+type accessAudit struct{ Service }
+
+func (a accessAudit) RecordAccess(ctx context.Context, tx pgx.Tx, action string, id value.ID, before, after []string) error {
+	entry := Entry{Action: action, TargetType: action[:strings.LastIndexByte(action, '.')], TargetID: id}
+	if before != nil || after != nil {
+		old, err := json.Marshal(before)
+		if err != nil {
+			return fmt.Errorf("encode old roles: %w", err)
+		}
+		next, err := json.Marshal(after)
+		if err != nil {
+			return fmt.Errorf("encode new roles: %w", err)
+		}
+		entry.Changes = []Change{{Field: "roles", Old: old, New: next}}
+	}
+	return a.Record(ctx, tx, entry)
 }

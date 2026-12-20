@@ -24,3 +24,8 @@ type SupportGrantCreatedV1 = domain.SupportGrantCreatedV1
 
 // SupportGrantRevokedV1 is version 1 of SupportGrantRevoked's payload.
 type SupportGrantRevokedV1 = domain.SupportGrantRevokedV1
+
+// OperatorExpiryRefused alerts administrators that ending a membership would leave no operator.
+const OperatorExpiryRefused = domain.OperatorExpiryRefused
+
+type OperatorExpiryRefusedV1 = domain.OperatorExpiryRefusedV1

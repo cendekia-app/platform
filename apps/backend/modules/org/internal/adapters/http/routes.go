@@ -3,6 +3,8 @@ package http
 import (
 	"net/url"
 
+	"github.com/cendekia-app/platform/apps/backend/modules/access"
+
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
@@ -151,11 +153,16 @@ type moveUnitInput struct {
 }
 
 // RegisterContracts describes the new operations without enabling them.
-func RegisterContracts(c app.Contracts, d Directory) {
-	app.Stub[listMyUnitsInput, result[MyUnitPage]](c, "account", "org.me.read", huma.Operation{
+func RegisterContracts(c app.Contracts, d Directory, roles access.Service) {
+	op := huma.Operation{
 		OperationID: "listMyUnits", Method: "GET", Path: "/me/units",
 		Summary: "List my units", Description: "Ordered by foundation name, level order, unit name and ID.",
-	})
+	}
+	if roles == nil {
+		app.Stub[listMyUnitsInput, result[MyUnitPage]](c, "account", "org.me.read", op)
+	} else {
+		app.Handle(c, "account", "org.me.read", op, myUnits(d, roles))
+	}
 	app.Stub[struct{}, result[UnitProfile]](c, "unit", "org.unit.read", huma.Operation{
 		OperationID: "getUnitProfile", Method: "GET", Path: "/unit",
 		Summary: "Get unit profile", Description: "Get unit profile.",

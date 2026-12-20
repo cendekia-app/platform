@@ -1603,7 +1603,7 @@ paths:
       x-scope: unit
   /invitations/accept:
     post:
-      description: "Creates or links the caller's account with the invited roles. Needs a Clerk session but no account; accepting twice gives one account. Problems: invitation-not-found, invitation-expired, invitation-revoked, invitation-used, invitation-email-mismatch, account-in-other-foundation, identity-provider-unavailable."
+      description: "Creates or links the caller's account with the invited roles. Needs a Clerk session but no account; accepting twice gives one account. The inviter must still be allowed to grant every role. Problems: invitation-no-longer-valid, invitation-not-found, invitation-expired, invitation-revoked, invitation-used, invitation-email-mismatch, account-in-other-foundation, identity-provider-unavailable."
       operationId: acceptInvitation
       parameters:
         - description: One unique key per submission. Reuse it for retries.

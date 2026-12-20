@@ -81,6 +81,7 @@ type Relations struct {
 }
 
 type staffKey struct {
+	on      value.Date
 	subject string
 	unit    value.ID
 }
@@ -270,7 +271,7 @@ func (r *Relations) callerStaff(ctx context.Context, fresh bool) (value.ID, bool
 	}
 	subject, _ := tenancy.SubjectFrom(ctx)
 	scope, _ := tenancy.From(ctx)
-	e, err := r.staffOf.load(staffKey{subject, scope.Unit}, fresh, func() (staffEntry, error) {
+	e, err := r.staffOf.load(staffKey{on: value.Today(r.clock), subject: subject, unit: scope.Unit}, fresh, func() (staffEntry, error) {
 		id, ok, err := r.staff.StaffOf(ctx, subject)
 		if err != nil {
 			return staffEntry{}, fmt.Errorf("staff of caller: %w", err)

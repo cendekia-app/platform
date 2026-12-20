@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 
+	"github.com/cendekia-app/platform/apps/backend/modules/access/internal/adapters/postgres"
+	"github.com/cendekia-app/platform/apps/backend/modules/access/internal/application"
+
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/event"
@@ -43,11 +46,12 @@ type Membership struct {
 
 // Errors returned through Service. Callers map them to problems as noted.
 var (
-	ErrForbidden        = errors.New("access: forbidden")           // role lacks the permission → 403 forbidden
-	ErrNotFound         = errors.New("access: not found")           // outside the relation → 404 not-found (BR-005)
-	ErrSamePerson       = errors.New("access: same person refused") // → 422 same-person-refused (FR-024)
-	ErrRoleNotGrantable = errors.New("access: role not grantable")  // → 422 role-not-grantable (FR-013)
-	ErrLastOperator     = errors.New("access: last operator")       // → 422 last-operator (FR-015)
+	ErrInvitationInvalid = application.ErrInvalidInvitation
+	ErrForbidden         = errors.New("access: forbidden")           // role lacks the permission → 403 forbidden
+	ErrNotFound          = errors.New("access: not found")           // outside the relation → 404 not-found (BR-005)
+	ErrSamePerson        = errors.New("access: same person refused") // → 422 same-person-refused (FR-024)
+	ErrRoleNotGrantable  = errors.New("access: role not grantable")  // → 422 role-not-grantable (FR-013)
+	ErrLastOperator      = errors.New("access: last operator")       // → 422 last-operator (FR-015)
 )
 
 // Service is what other modules may ask of access. Every method works in the
@@ -86,7 +90,7 @@ type Service interface {
 	IsLastOperator(ctx context.Context, account value.ID) (bool, error)
 	// GrantFromInvitation creates the membership of an accepted invitation in
 	// the acceptance transaction (FR-016).
-	GrantFromInvitation(ctx context.Context, tx pgx.Tx, unit, account value.ID, roles []string) error
+	GrantFromInvitation(ctx context.Context, tx pgx.Tx, unit, account, inviter value.ID, roles []string) error
 	// GrantBoard creates read-only foundation_board memberships in every unit
 	// of foundation in the board invitation's transaction (FR-017).
 	GrantBoard(ctx context.Context, tx pgx.Tx, foundation, account value.ID) error
@@ -110,3 +114,9 @@ type RelationBinder interface {
 	Bind(RelationSource)
 	Invalidate(context.Context, event.Event, []value.ID, *value.ID) error
 }
+
+// Inbound contracts supplied by the modules owning accounts, audit and the organisation tree.
+type Accounts = postgres.Accounts
+type Account = application.Account
+type Auditor = postgres.Auditor
+type BoardDirectory = application.BoardDirectory

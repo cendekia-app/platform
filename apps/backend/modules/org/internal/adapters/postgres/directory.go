@@ -43,8 +43,8 @@ func (d *Directory) Bindings(ctx context.Context) (map[value.ID]value.ID, error)
 func (d *Directory) Visible(ctx context.Context, ids []value.ID, foundation value.ID) ([]domain.Summary, error) {
 	var out []domain.Summary
 	err := db.InTenantBatch(ctx, d.pool, func(b *pgx.Batch) {
-		b.Queue(`SELECT u.id,u.institution_id,i.foundation_id,u.name,u.level,coalesce(u.npsn,''),coalesce(u.nsm,''),u.time_zone,u.version
- FROM unit u JOIN institution i ON i.id=u.institution_id
+		b.Queue(`SELECT u.id,u.institution_id,i.foundation_id,u.name,u.level,coalesce(u.npsn,''),coalesce(u.nsm,''),u.time_zone,u.version,f.name
+ FROM unit u JOIN institution i ON i.id=u.institution_id JOIN foundation f ON f.id=i.foundation_id
  WHERE u.id=ANY(tenancy.readable_units()) AND ($1::uuid[] IS NULL OR u.id=ANY($1)) AND ($2::uuid IS NULL OR i.foundation_id=$2)
  ORDER BY array_position($3::text[],u.level),u.name,u.id`, ids, nullableID(foundation), domain.Levels).Query(func(rows pgx.Rows) error {
 			var err error
@@ -99,4 +99,26 @@ func (d *Directory) Regency(ctx context.Context, unit value.ID) (string, bool, e
 		})
 	})
 	return region, found, err
+}
+
+// BoardDirectory reads only the unit IDs needed to fan out a foundation grant.
+type BoardDirectory struct{ Console db.ConsolePool }
+
+func (d BoardDirectory) BoardUnits(ctx context.Context, foundation value.ID) ([]value.ID, error) {
+	if d.Console.Pool == nil || tenancy.HasTenantOrigin(ctx) {
+		return nil, tenancy.ErrForbidden
+	}
+	var ids []value.ID
+	err := db.InConsoleTx(tenancy.WithConsole(ctx), d.Console.Pool, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, "SELECT u.id FROM org.unit u JOIN org.institution i ON i.id=u.institution_id WHERE i.foundation_id=$1 ORDER BY u.id", foundation)
+		if err != nil {
+			return fmt.Errorf("read board units: %w", err)
+		}
+		ids, err = pgx.CollectRows(rows, pgx.RowTo[value.ID])
+		if err != nil {
+			return fmt.Errorf("collect board units: %w", err)
+		}
+		return nil
+	})
+	return ids, err
 }

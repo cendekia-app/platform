@@ -1,10 +1,13 @@
 package http
 
 import (
+	"context"
 	"math"
 	nethttp "net/http"
 	"strconv"
 	"strings"
+
+	"github.com/cendekia-app/platform/apps/backend/modules/access/internal/application"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -131,97 +134,105 @@ const (
 )
 
 // RegisterContracts registers access's operations (spec 0005, Contract).
-// listRoles is served; the others are stubs that answer 501 after the
-// permission check until their use cases replace them.
-func RegisterContracts(c app.Contracts) {
-	registerMyAccess(c)
-	registerMemberships(c)
-	registerSupportGrants(c)
-	registerBoard(c)
+func RegisterContracts(c app.Contracts, store application.Administration) {
+	h := handler{store: store}
+	h.registerMyAccess(c)
+	h.registerMemberships(c)
+	h.registerSupportGrants(c)
+	h.registerBoard(c)
 }
 
-func registerMyAccess(c app.Contracts) {
-	app.Stub[struct{}, result[MyAccess]](c, unitScope, "access.me.read", huma.Operation{
+func (h handler) registerMyAccess(c app.Contracts) {
+	bind[struct{}, result[MyAccess]](h, c, unitScope, "access.me.read", huma.Operation{
 		OperationID: "getMyAccess", Method: nethttp.MethodGet, Path: "/me/access",
 		Summary:     "Akses saya di unit ini",
 		Description: "Returns the caller's roles, read-only state and every permission they hold in the unit with its relation (all or own). Every signed-in member may read their own access.",
-	})
+	}, h.getMyAccess)
 	registerRoles(c)
 }
 
-func registerMemberships(c app.Contracts) {
-	app.Stub[listMembershipsInput, result[MembershipPage]](c, unitScope, "access.membership.read", huma.Operation{
+func (h handler) registerMemberships(c app.Contracts) {
+	bind[listMembershipsInput, result[MembershipPage]](h, c, unitScope, "access.membership.read", huma.Operation{
 		OperationID: "listMemberships", Method: nethttp.MethodGet, Path: "/memberships",
 		Summary:     "Daftar pengguna dan peran",
 		Description: "Lists the unit's memberships ordered by createdAt, then accountId, filtered by role and status (default active).",
-	})
-	app.Stub[AccountPath, result[Membership]](c, unitScope, "access.membership.read", huma.Operation{
+	}, h.listMemberships)
+	bind[AccountPath, result[Membership]](h, c, unitScope, "access.membership.read", huma.Operation{
 		OperationID: "getMembership", Method: nethttp.MethodGet, Path: "/memberships/{accountId}",
 		Summary:     "Akses satu pengguna",
 		Description: "Returns one account's membership in the unit, including a revoked one.",
-	})
-	app.Stub[createMembershipInput, created[Membership]](c, unitScope, "access.membership.create", huma.Operation{
+	}, h.getMembership)
+	bind[createMembershipInput, created[Membership]](h, c, unitScope, "access.membership.create", huma.Operation{
 		OperationID: "createMembership", Method: nethttp.MethodPost, Path: "/memberships",
 		Summary:       "Beri akses",
 		Description:   "Grants unit roles to an existing staff account of the same foundation. Problems: role-not-grantable, membership-exists, account-in-other-foundation.",
 		RequestBody:   &huma.RequestBody{Description: "The account and the unit roles to grant it."},
 		DefaultStatus: nethttp.StatusCreated,
 		Errors:        append([]int{nethttp.StatusConflict}, bodyErrors...),
-	})
-	app.Stub[updateMembershipInput, result[Membership]](c, unitScope, "access.membership.update", huma.Operation{
+	}, h.createMembership)
+	bind[updateMembershipInput, result[Membership]](h, c, unitScope, "access.membership.update", huma.Operation{
 		OperationID: "updateMembership", Method: nethttp.MethodPatch, Path: "/memberships/{accountId}",
 		Summary:     "Ubah peran",
 		Description: "Replaces the membership's roles at the given version. Problems: role-not-grantable, same-person-refused, last-operator, membership-revoked.",
 		RequestBody: &huma.RequestBody{Description: "The full new set of unit roles."},
 		Errors:      append([]int{nethttp.StatusConflict, nethttp.StatusPreconditionFailed, nethttp.StatusPreconditionRequired}, bodyErrors...),
-	})
-	app.Stub[revokeMembershipInput, result[Membership]](c, unitScope, "access.membership.revoke", huma.Operation{
+	}, h.updateMembership)
+	bind[revokeMembershipInput, result[Membership]](h, c, unitScope, "access.membership.revoke", huma.Operation{
 		OperationID: "revokeMembership", Method: nethttp.MethodPost, Path: "/memberships/{accountId}/revoke",
 		Summary:     "Cabut akses",
 		Description: "Revokes the membership at the given version; it stays readable for audit. Problems: same-person-refused, last-operator, membership-revoked.",
 		Errors:      []int{nethttp.StatusConflict, nethttp.StatusPreconditionFailed, nethttp.StatusPreconditionRequired},
-	})
+	}, h.revokeMembership)
 }
 
-func registerSupportGrants(c app.Contracts) {
-	app.Stub[PageParams, result[SupportGrantPage]](c, unitScope, "access.support_grant.read", huma.Operation{
+func (h handler) registerSupportGrants(c app.Contracts) {
+	bind[PageParams, result[SupportGrantPage]](h, c, unitScope, "access.support_grant.read", huma.Operation{
 		OperationID: "listSupportGrants", Method: nethttp.MethodGet, Path: "/support-grants",
 		Summary:     "Daftar akses dukungan Cendekia",
 		Description: "Lists the unit's support and onboarding grants ordered by startsAt descending, then id.",
-	})
-	app.Stub[createSupportGrantInput, created[SupportGrant]](c, unitScope, "access.support_grant.create", huma.Operation{
+	}, h.listSupportGrants)
+	bind[createSupportGrantInput, created[SupportGrant]](h, c, unitScope, "access.support_grant.create", huma.Operation{
 		OperationID: "createSupportGrant", Method: nethttp.MethodPost, Path: "/support-grants",
 		Summary:       "Beri akses dukungan Cendekia",
 		Description:   "Lets Cendekia support act in the unit for 1 to 72 hours at the chosen access level. Support never gets finance writes or approvals. Problems: support-grant-active.",
 		RequestBody:   &huma.RequestBody{Description: "The access level, duration and reason for the support grant."},
 		DefaultStatus: nethttp.StatusCreated,
 		Errors:        append([]int{nethttp.StatusConflict}, bodyErrors...),
-	})
-	app.Stub[revokeSupportGrantInput, result[SupportGrant]](c, unitScope, "access.support_grant.revoke", huma.Operation{
+	}, h.createSupportGrant)
+	bind[revokeSupportGrantInput, result[SupportGrant]](h, c, unitScope, "access.support_grant.revoke", huma.Operation{
 		OperationID: "revokeSupportGrant", Method: nethttp.MethodPost, Path: "/support-grants/{grantId}/revoke",
 		Summary:     "Cabut akses dukungan Cendekia",
 		Description: "Ends an active support or onboarding grant now. Problems: support-grant-ended.",
 		Errors:      []int{nethttp.StatusConflict},
-	})
-	app.Stub[createOnboardingGrantInput, created[SupportGrant]](c, consoleScope, "access.onboarding_grant.create", huma.Operation{
+	}, h.revokeSupportGrant)
+	bind[createOnboardingGrantInput, created[SupportGrant]](h, c, consoleScope, "access.onboarding_grant.create", huma.Operation{
 		OperationID: "createOnboardingGrant", Method: nethttp.MethodPost, Path: "/console/units/{unitId}/onboarding-grants",
 		Summary:       "Beri akses penyiapan unit",
 		Description:   "Creates a write grant of at most 14 days for a unit that has no operator or principal membership yet. Problems: unit-has-staff, support-grant-active.",
 		RequestBody:   &huma.RequestBody{Description: "The duration and reason for the onboarding grant."},
 		DefaultStatus: nethttp.StatusCreated,
 		Errors:        append([]int{nethttp.StatusConflict}, bodyErrors...),
-	})
+	}, h.createOnboardingGrant)
 }
 
-func registerBoard(c app.Contracts) {
-	app.Stub[listBoardMembersInput, result[BoardMemberPage]](c, consoleScope, "access.board_member.read", huma.Operation{
+func (h handler) registerBoard(c app.Contracts) {
+	bind[listBoardMembersInput, result[BoardMemberPage]](h, c, consoleScope, "access.board_member.read", huma.Operation{
 		OperationID: "listBoardMembers", Method: nethttp.MethodGet, Path: "/console/foundations/{foundationId}/board-members",
 		Summary:     "Daftar pengurus yayasan",
 		Description: "Lists the foundation's board accounts ordered by createdAt, then accountId. A board grant is created by accepting a board invitation.",
-	})
-	app.Stub[revokeBoardMemberInput, result[BoardMember]](c, consoleScope, "access.board_member.revoke", huma.Operation{
+	}, h.listBoardMembers)
+	bind[revokeBoardMemberInput, result[BoardMember]](h, c, consoleScope, "access.board_member.revoke", huma.Operation{
 		OperationID: "revokeBoardMember", Method: nethttp.MethodPost, Path: "/console/foundations/{foundationId}/board-members/{accountId}/revoke",
 		Summary:     "Cabut akses pengurus yayasan",
 		Description: "Revokes the board grant and the read-only memberships it created in every unit of the foundation.",
-	})
+	}, h.revokeBoardMember)
+}
+
+// A standalone contract export has no audit writer. It cannot serve data.
+func bind[I, O any](h handler, c app.Contracts, scope, permission string, op huma.Operation, fn func(context.Context, *I) (*O, error)) {
+	if h.store == nil {
+		app.Stub[I, O](c, scope, permission, op)
+		return
+	}
+	app.Handle(c, scope, permission, op, fn)
 }

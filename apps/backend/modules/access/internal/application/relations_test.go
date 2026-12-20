@@ -498,3 +498,22 @@ func TestAccountAndStaffOwnership(t *testing.T) {
 		t.Error("own notification refused", err)
 	}
 }
+
+func TestStaffReadAtDateBoundary(t *testing.T) {
+	t.Parallel()
+	clock := &value.FixedClock{T: time.Date(2027, 1, 4, 16, 59, 59, 0, time.UTC)}
+	s := newSchool(t, clock)
+	staff := fakeStaff{"teacher-a": s.teacherA}
+	az := application.NewAuthorizer(s.memberships, nil, time.Minute, clock, false)
+	r := application.NewRelations(az, staff, s.roster, time.Minute, clock)
+	ctx := s.as("teacher-a")
+	target := application.Target{ClassGroupID: ptr(s.class7A)}
+	if err := r.Can(ctx, "finance.account.read", target); err != nil {
+		t.Fatal(err)
+	}
+	delete(staff, "teacher-a")
+	clock.T = clock.T.Add(time.Second)
+	if err := r.Can(ctx, "finance.account.read", target); err == nil {
+		t.Fatal("yesterday's staff assignment still authorizes a read")
+	}
+}

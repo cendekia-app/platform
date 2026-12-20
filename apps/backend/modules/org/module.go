@@ -9,6 +9,9 @@ import (
 	"embed"
 	"errors"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/db"
+	"github.com/cendekia-app/platform/apps/backend/modules/access"
+
 	"github.com/danielgtaylor/huma/v2"
 	"go.uber.org/fx"
 
@@ -36,6 +39,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 		application.NewConsole, postgres.NewDirectory,
 	),
 	fx.Provide(
+		fx.Annotate(func(c db.ConsolePool) access.BoardDirectory { return postgres.BoardDirectory{Console: c} }, fx.ParamTags(`optional:"true"`)),
 		func(d *postgres.Directory) tenancy.Directory { return d },
 		func(d *postgres.Directory) Jurisdiction { return &service{d} },
 		func(d *postgres.Directory) Service { return &service{d} },
@@ -43,13 +47,13 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 		fx.Annotate(postgres.NewConsoleRepository, fx.As(new(ConsoleOwnership))),
 		fx.Annotate(postgres.NewConsoleRepository, fx.As(new(ConsoleTargets))),
 	),
-	app.ProvideRoutes(func(d *postgres.Directory) app.Routes {
+	app.ProvideRoutes(func(d *postgres.Directory, in accessIn) app.Routes {
 		return app.Routes{
 			Module: Name, Title: "Cendekia Organisation API",
 			Description: "The organisation tree: a foundation (yayasan) runs institutions, and each institution runs units " +
 				"(TK, MI, MTs and so on). A unit is the tenant every other module's data belongs to.",
 			Tags:     []*huma.Tag{{Name: "org", Description: "Foundations, institutions and units"}},
-			Register: http.Register, Contracts: func(c app.Contracts) { http.RegisterContracts(c, d) },
+			Register: http.Register, Contracts: func(c app.Contracts) { http.RegisterContracts(c, d, in.Roles) },
 		}
 	}),
 	app.ProvideMigrations(Name, migrations),
@@ -168,4 +172,9 @@ func (s *service) Regency(ctx context.Context, unit UnitID) (string, error) {
 		return "", ErrNotFound
 	}
 	return region, err
+}
+
+type accessIn struct {
+	fx.In
+	Roles access.Service `optional:"true"`
 }

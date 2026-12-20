@@ -10,9 +10,10 @@ import (
 
 // Event names access publishes (spec 0005, Events).
 const (
-	MembershipChanged   = "access.membership_changed"
-	SupportGrantCreated = "access.support_grant_created"
-	SupportGrantRevoked = "access.support_grant_revoked"
+	OperatorExpiryRefused = "access.operator_expiry_refused"
+	MembershipChanged     = "access.membership_changed"
+	SupportGrantCreated   = "access.support_grant_created"
+	SupportGrantRevoked   = "access.support_grant_revoked"
 )
 
 // MembershipChange says what happened to a membership.
@@ -53,4 +54,11 @@ type SupportGrantRevokedV1 struct {
 	UnitID        value.ID  `json:"unit_id"`
 	GrantID       value.ID  `json:"grant_id"`
 	RevokedAt     time.Time `json:"revoked_at"`
+}
+
+// OperatorExpiryRefusedV1 identifies the membership that needs a replacement operator.
+type OperatorExpiryRefusedV1 struct {
+	UnitID    value.ID   `json:"unitId"`
+	AccountID value.ID   `json:"accountId"`
+	EndsOn    value.Date `json:"endsOn"`
 }

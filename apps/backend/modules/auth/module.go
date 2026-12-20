@@ -40,9 +40,11 @@ var migrations embed.FS
 
 // identityIn takes the Clerk adapter when the composition root provides one.
 type identityIn struct {
+	Roles access.Service `optional:"true"`
 	fx.In
-	Mailer   InvitationMailer             `optional:"true"`
-	Identity application.IdentityProvider `optional:"true"`
+	Directory tenancy.Directory            `optional:"true"`
+	Identity  application.IdentityProvider `optional:"true"`
+	Mailer    InvitationMailer             `optional:"true"`
 }
 
 // Module is the auth module. It puts session verification in front of every
@@ -51,7 +53,7 @@ type identityIn struct {
 // (spec 0003) as contract stubs.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: []string{"access"}},
 	app.ProvideMigrations(Name, migrations),
-	fx.Provide(http.NewInvitationLimits),
+	fx.Provide(http.NewInvitationLimits, func() access.Accounts { return postgres.Accounts{} }),
 	fx.Provide(fx.Annotate(newDirectory, fx.As(new(Service)))),
 	fx.Provide(fx.Annotate(
 		func(cfg config.Config, log *slog.Logger, pool *pgxpool.Pool, roles access.MFARequirements, clock value.Clock, limits *http.InvitationLimits) server.Middleware {
@@ -66,7 +68,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: [
 		}
 		// Unconfigured account, role and identity ports still fail closed.
 		return &application.StaffInvitations{
-			Store:       postgres.Invitations{Pool: pool, Effects: invitationEffects{mail: in.Mailer}, Clock: clock},
+			Store:       postgres.Invitations{Pool: pool, Effects: invitationEffects{AccessEffects: postgres.AccessEffects{Roles: in.Roles, Directory: in.Directory}, mail: in.Mailer}, Clock: clock},
 			Permissions: application.UnwiredPermissions{}, Identity: identity, Units: application.UnwiredUnits{}, Clock: clock,
 		}
 	}),
@@ -152,7 +154,7 @@ func (*directory) VerifiedEmail(context.Context, AccountID) (string, error) {
 }
 
 type invitationEffects struct {
-	postgres.UnwiredEffects
+	postgres.AccessEffects
 	mail InvitationMailer
 }
 

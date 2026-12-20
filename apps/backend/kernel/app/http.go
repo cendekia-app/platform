@@ -336,7 +336,7 @@ func tenant(r tenancy.Resolver, log *slog.Logger) groupMiddleware {
 				_ = huma.WriteErr(api, ctx, http.StatusUnauthorized, "Silakan masuk terlebih dahulu")
 				return
 			}
-			if tenancy.IsConsoleIdentity(ctx.Context()) {
+			if _, parseErr := value.ParseID(ctx.Header(tenancy.Header)); tenancy.IsConsoleIdentity(ctx.Context()) && parseErr != nil {
 				_ = huma.WriteErr(api, ctx, http.StatusForbidden, "", &ProblemDetails{Status: 403, Title: "Anda tidak memiliki akses ke unit ini", Type: "https://cendekia.app/problems/no-membership"})
 				return
 			}
@@ -351,6 +351,9 @@ func tenant(r tenancy.Resolver, log *slog.Logger) groupMiddleware {
 				rctx = tenancy.WithFresh(rctx) // a removed member never writes, even within the cache TTL
 			}
 			scope, err := r.Resolve(rctx, subject, unit)
+			if err == nil && tenancy.IsConsoleIdentity(rctx) && (scope.Support == "" || scope.SupportGrantID == (value.ID{})) {
+				err = tenancy.ErrForbidden
+			}
 			switch {
 			case errors.Is(err, tenancy.ErrForbidden):
 				_ = huma.WriteErr(api, ctx, http.StatusForbidden, "", &ProblemDetails{Status: 403, Title: "Anda tidak memiliki akses ke unit ini", Type: "https://cendekia.app/problems/no-membership"})

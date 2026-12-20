@@ -21,11 +21,14 @@ import (
 const setSubject = "SELECT set_config('app.subject', $1, true)"
 
 // MembershipRepository reads memberships from access's pool.
-type MembershipRepository struct{ pool *pgxpool.Pool }
+type MembershipRepository struct {
+	pool  *pgxpool.Pool
+	clock value.Clock
+}
 
 // NewMembershipRepository returns a MembershipRepository.
-func NewMembershipRepository(pool *pgxpool.Pool) *MembershipRepository {
-	return &MembershipRepository{pool: pool}
+func NewMembershipRepository(pool *pgxpool.Pool, clock value.Clock) *MembershipRepository {
+	return &MembershipRepository{pool: pool, clock: clock}
 }
 
 // Membership implements application.MembershipRepository: one round trip, before
@@ -34,7 +37,7 @@ func (r *MembershipRepository) Membership(ctx context.Context, subject string, u
 	var row MembershipOfRow
 	b := &pgx.Batch{}
 	b.Queue(setSubject, subject)
-	b.Queue(membershipOf, unit).QueryRow(func(pr pgx.Row) error { return pr.Scan(&row.ReadOnly, &row.Roles) })
+	b.Queue(membershipOf, unit, value.Today(r.clock)).QueryRow(func(pr pgx.Row) error { return pr.Scan(&row.ReadOnly, &row.Roles) })
 	err := r.pool.SendBatch(ctx, b).Close()
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
@@ -55,7 +58,7 @@ func (r *MembershipRepository) Roles(ctx context.Context, subject string) ([]dom
 	var keys []string
 	b := &pgx.Batch{}
 	b.Queue(setSubject, subject)
-	b.Queue(rolesOf).Query(func(rows pgx.Rows) error {
+	b.Queue(rolesOf, value.Today(r.clock)).Query(func(rows pgx.Rows) error {
 		var err error
 		keys, err = pgx.CollectRows(rows, pgx.RowTo[string])
 		if err != nil {
@@ -95,8 +98,8 @@ func (r *MembershipRepository) FoundationAccess(ctx context.Context, subject str
 	b.Queue(`SELECT m.unit_id,m.read_only,
  coalesce(array_agg(r.role ORDER BY r.role) FILTER (WHERE r.role IS NOT NULL), '{}')::text[]
  FROM membership m LEFT JOIN membership_role r USING (unit_id,subject)
- WHERE m.subject=tenancy.current_subject() AND m.status='active'
- GROUP BY m.unit_id,m.read_only`).Query(func(rows pgx.Rows) error {
+ WHERE m.subject=tenancy.current_subject() AND m.status='active' AND (m.ends_on IS NULL OR m.ends_on>$1)
+ GROUP BY m.unit_id,m.read_only`, value.Today(r.clock)).Query(func(rows pgx.Rows) error {
 		for rows.Next() {
 			var id value.ID
 			var readOnly bool
@@ -131,9 +134,9 @@ func (r *MembershipRepository) Members(ctx context.Context) ([]Member, error) {
 		b.Queue(`SELECT m.unit_id,m.account_id,m.read_only,
  coalesce(array_agg(r.role ORDER BY r.role) FILTER (WHERE r.role IS NOT NULL),'{}')::text[]
  FROM membership m LEFT JOIN membership_role r USING(unit_id,account_id)
- WHERE m.status='active' AND m.account_id IS NOT NULL
+ WHERE m.status='active' AND (m.ends_on IS NULL OR m.ends_on>$1) AND m.account_id IS NOT NULL
  AND (m.unit_id=tenancy.current_unit() OR m.unit_id=ANY(tenancy.readable_units()))
- GROUP BY m.unit_id,m.account_id,m.read_only ORDER BY m.unit_id,m.account_id`).Query(func(rows pgx.Rows) error {
+ GROUP BY m.unit_id,m.account_id,m.read_only ORDER BY m.unit_id,m.account_id`, value.Today(r.clock)).Query(func(rows pgx.Rows) error {
 			var err error
 			members, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Member])
 			if err != nil {
