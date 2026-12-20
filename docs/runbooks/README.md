@@ -29,3 +29,4 @@ Never put secrets, real personal data, or customer names in a runbook; refer to 
 | [Seed console membership](seed-console-membership.md)           | Grant or remove approved console access                          | Not yet     |
 | [Replay a dead-lettered event](replay-a-dead-lettered-event.md) | —                                                                | Not yet     |
 | [Investigate a ledger difference](ledger-difference.md)         | Triage a failed check or ledger mismatch                         | Not yet     |
+| [Purge superseded identifiers](purge-identifiers.md)            | Retry retention after failure or restore                         | Not yet     |

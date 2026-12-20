@@ -1532,6 +1532,12 @@ polymorphic candidate subject exists and is writable through the unit’s active
 assignment. Allocate the next revision under a lock on that subject and namespace. Do not cache or match pending
 values. After disposal, keep their typed provenance and immutable verification history without the encrypted value.
 
+Under [D10](../plans/decisions.md#d10), the nightly reconcile job clears candidate ciphertext and key version
+90 days (2,160 hours) after the first newer revision of the same unit, subject kind, subject and namespace.
+Require an issuer decision on the old revision. Keep unchecked revisions pending, even after replacement.
+Never clear the latest revision or change the verified identifier. Record the first purge time and preserve
+the candidate, recorder and issuer checks on every retry. See [backup expiry](../runbooks/purge-identifiers.md).
+
 ```sql
 CREATE TABLE people.identifier_candidate (
     id uuid PRIMARY KEY,

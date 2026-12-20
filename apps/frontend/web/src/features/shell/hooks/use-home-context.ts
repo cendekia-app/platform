@@ -27,14 +27,14 @@ export function useHomeContext() {
     return {
       person: workspace.person,
       foundationTier: scope.kind === "foundation",
+      approvalsRoute:
+        groups.flatMap((group) => group.items).find((item) => item.route === "/approvals")?.route ??
+        null,
       canReadLedger:
         scope.kind !== "foundation" &&
         isOn({ module: "finance" }) &&
         context.access.permissions.some((p) => p.key === "finance.reconciliation.read"),
       leads: context.access.roles.some((r) => OVERVIEW_ROLES.has(r)),
-      approvalsRoute:
-        groups.flatMap((group) => group.items).find((item) => item.route === "/approvals")?.route ??
-        null,
       isOn,
     };
   }, [workspace, scope, context, groups, isOn]);
