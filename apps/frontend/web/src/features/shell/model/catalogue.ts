@@ -1065,7 +1065,7 @@ export const sections: readonly Section[] = [
         icon: ArrowsLeftRightIcon,
         route: "/savings/handovers",
         permission: "finance.handover",
-        lenses: ["kelola", "kelas", "pantau"],
+        lenses: ["kelola", "pantau", "kelas"],
         place: { system: "savings", group: "cash" },
       },
       {
@@ -1125,7 +1125,7 @@ export const sections: readonly Section[] = [
         icon: BankIcon,
         route: "/savings/custody",
         permission: "finance.custody",
-        lenses: ["kelola", "kelas", "pantau"],
+        lenses: ["kelola", "pantau", "kelas"],
         place: { system: "savings", group: "cash" },
       },
       {
@@ -1134,7 +1134,7 @@ export const sections: readonly Section[] = [
         icon: ListChecksIcon,
         route: "/savings/tasks",
         permission: "finance.task",
-        lenses: ["kelola", "pantau"],
+        lenses: ["pantau"],
         place: { system: "savings", group: "cash" },
       },
       {

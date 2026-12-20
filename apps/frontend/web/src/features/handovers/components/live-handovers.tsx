@@ -91,23 +91,7 @@ function Envelope({
     <Card className="min-w-0 gap-3 p-4 wrap-anywhere">
       <h2 className="font-semibold">{holder.data ?? m.cash_ref({ id: row.id })}</h2>
       <p>{formatDate(new Date(row.businessDate))}</p>
-      {disputed && (
-        <>
-          {row.differenceAmount !== undefined && (
-            <strong>{cashDifference(row.differenceAmount)}</strong>
-          )}
-          {row.expectedAmount !== undefined && (
-            <p>
-              {m.cash_expected()} · {formatRupiah(row.expectedAmount)}
-            </p>
-          )}
-          {row.counts.map((c, i) => (
-            <p key={c.countedAt}>
-              {m.cash_count_number({ number: i + 1 })} · {formatRupiah(c.countedAmount)}
-            </p>
-          ))}
-        </>
-      )}
+      {disputed && <Dispute row={row} />}
       <fieldset disabled={write.busy} className="grid min-w-0 gap-4">
         {actions.canAct && (row.status === "open" || (disputed && current)) && (
           <form
@@ -182,5 +166,25 @@ function Envelope({
       </fieldset>
       <CashWriteState write={write} />
     </Card>
+  );
+}
+
+function Dispute({ row }: { row: Handover }) {
+  return (
+    <>
+      {row.differenceAmount !== undefined && (
+        <strong>{cashDifference(row.differenceAmount)}</strong>
+      )}
+      {row.expectedAmount !== undefined && (
+        <p>
+          {m.cash_expected()} · {formatRupiah(row.expectedAmount)}
+        </p>
+      )}
+      {row.counts.map((c, i) => (
+        <p key={c.countedAt}>
+          {m.cash_count_number({ number: i + 1 })} · {formatRupiah(c.countedAmount)}
+        </p>
+      ))}
+    </>
   );
 }

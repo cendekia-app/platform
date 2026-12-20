@@ -124,3 +124,36 @@ test("the task list and custody accounts fit at 360px", async ({ page }) => {
   await expect(page.getByText("Brankas", { exact: true })).toBeVisible();
   await fits(page, "custody");
 });
+
+test("a teller hands over their own custody account without a demo balance", async ({ page }) => {
+  await page.route("**/me/access", (route) =>
+    route.fulfill({
+      json: {
+        unitId: unit,
+        roles: ["teller"],
+        readOnly: false,
+        permissions: ["custody.read", "handover.read", "handover.create"].map((key) => ({
+          key: "finance." + key,
+          relation: "own",
+        })),
+      },
+    }),
+  );
+  await page.route("**/custody-accounts", (route) =>
+    route.fulfill({
+      json: {
+        items: [{ id: unit, label: "Kas loket", kind: "staff", status: "active", balance: 7000 }],
+      },
+    }),
+  );
+  await page.route("**/handovers", (route) => route.fulfill({ status: 201, json: handover }));
+  await page.goto("/teller-desk/handover?unit=" + unit);
+  await expect(page.getByText("Kas loket")).toBeVisible();
+  const request = page.waitForRequest(
+    (req) => req.url().endsWith("/handovers") && req.method() === "POST",
+  );
+  await page.getByRole("button", { name: "Serahkan kas" }).click();
+  const submission = await request;
+  expect(submission.headers()["x-unit-id"]).toBe(unit);
+  expect(submission.postDataJSON()).toEqual({ custodyAccountId: unit });
+});

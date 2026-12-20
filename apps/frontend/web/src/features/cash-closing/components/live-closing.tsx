@@ -109,39 +109,15 @@ function CountForm({
               <legend className="pb-3 font-semibold">
                 {row ? m.closing_count_recount() : m.closing_recon_blind_title()}
               </legend>
-              {count.items.map((d) => {
-                const key = denominationKey(d);
-                const label =
-                  d.form === "note"
-                    ? m.closing_count_label_note({ value: formatRupiah(d.value) })
-                    : m.closing_count_label_coin({ value: formatRupiah(d.value) });
-                return (
-                  <div
-                    key={key}
-                    className="grid min-w-0 grid-cols-[minmax(0,1fr)_6rem] items-center gap-1 text-sm"
-                  >
-                    <label htmlFor={key}>{label}</label>
-                    <Input
-                      id={key}
-                      type="number"
-                      inputMode="numeric"
-                      min={0}
-                      max={100000}
-                      step={1}
-                      placeholder="0"
-                      value={d.quantity || ""}
-                      onChange={(event) => {
-                        const n = Number(event.target.value);
-                        if (Number.isInteger(n) && n >= 0 && n <= 100000)
-                          setCounts({ ...counts, [key]: n });
-                      }}
-                    />
-                    <span className="col-span-2 text-right tabular">
-                      {formatRupiah(d.subtotal)}
-                    </span>
-                  </div>
-                );
-              })}
+              {count.items.map((d) => (
+                <CountRow
+                  key={denominationKey(d)}
+                  d={d}
+                  onQuantity={(quantity) =>
+                    setCounts({ ...counts, [denominationKey(d)]: quantity })
+                  }
+                />
+              ))}
               <output className="font-semibold tabular">
                 {m.closing_count_total()} · {formatRupiah(count.total)}
               </output>
@@ -209,6 +185,40 @@ function CountForm({
         </Card>
       )}
       <CashWriteState write={write} />
+    </div>
+  );
+}
+
+function CountRow({
+  d,
+  onQuantity,
+}: {
+  d: ReturnType<typeof physicalCount>["items"][number];
+  onQuantity: (value: number) => void;
+}) {
+  const key = denominationKey(d);
+  const label =
+    d.form === "note"
+      ? m.closing_count_label_note({ value: formatRupiah(d.value) })
+      : m.closing_count_label_coin({ value: formatRupiah(d.value) });
+  return (
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_6rem] items-center gap-1 text-sm">
+      <label htmlFor={key}>{label}</label>
+      <Input
+        id={key}
+        type="number"
+        inputMode="numeric"
+        min={0}
+        max={100000}
+        step={1}
+        placeholder="0"
+        value={d.quantity || ""}
+        onChange={(event) => {
+          const n = Number(event.target.value);
+          if (Number.isInteger(n) && n >= 0 && n <= 100000) onQuantity(n);
+        }}
+      />
+      <span className="col-span-2 text-right tabular">{formatRupiah(d.subtotal)}</span>
     </div>
   );
 }

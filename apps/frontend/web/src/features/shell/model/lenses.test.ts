@@ -175,6 +175,12 @@ it("offers custody management for related grants and keeps oversight read-only",
       { key: "finance.bank_account.create", relation: "all" },
     ],
   };
+  expect(
+    lensesFor(custody, {
+      ...access,
+      permissions: [{ key: "finance.custody.create", relation: "all" }],
+    }),
+  ).toEqual([]);
   expect(lensesFor(custody, access)).toEqual(["kelola", "pantau"]);
   expect(lensesFor(custody, { ...access, readOnly: true })).toEqual(["pantau"]);
   expect(lensesFor(custody, { ...access, permissions: access.permissions.slice(1) })).toEqual([]);
