@@ -58,6 +58,8 @@ func (d *Documents) Passbook(ctx context.Context, id value.ID, from, to value.Da
 
 func movementLabel(m ledger.Movement) string {
 	switch m.Source {
+	case ledger.SourceDayCloseDifference:
+		return "Selisih tutup kas"
 	case ledger.SourceMigration:
 		return "Saldo pindahan"
 	case ledger.SourceCollectiveDeposit:
