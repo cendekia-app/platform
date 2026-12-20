@@ -118,6 +118,21 @@ VALUES($1,$2,$3,$4,'2000-01-01','2100-01-01','test')`, value.NewID(), agreementI
 	ops := matrixOperations(t)
 
 	for _, op := range ops {
+		if op.unit {
+			for _, header := range []string{"", unit.String()} {
+				req := httptest.NewRequestWithContext(tenancy.WithConsoleIdentity(tenancy.WithSubject(ctx, "console_staff")), op.method, op.path, strings.NewReader("{}"))
+				req.Header.Set(testSubject, "console_staff")
+				req.Header.Set("Content-Type", "application/json")
+				if header != "" {
+					req.Header.Set(tenancy.Header, header)
+				}
+				rec := httptest.NewRecorder()
+				router.ServeHTTP(rec, req)
+				if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "no-membership") {
+					t.Errorf("%s console identity with unit header %t: status %d, want 403 no-membership", op.id, header != "", rec.Code)
+				}
+			}
+		}
 		for _, role := range loginRoles {
 			_, holds := held[role][op.permission]
 			want := slices.Contains(implicitPermissions, op.permission) ||

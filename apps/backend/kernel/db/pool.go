@@ -31,10 +31,42 @@ var ErrNoConsole = errors.New("db: no console scope in context")
 // until the first query, and idle connections close after a minute so a quiet
 // service lets Neon scale to zero.
 func OpenPool(ctx context.Context, url, schema string, maxConns int32) (*pgxpool.Pool, error) {
+	return openPool(ctx, url, schema, maxConns, nil)
+}
+
+// ConsolePool uses a separate login. An unset URL disables console tickets.
+type ConsolePool struct{ Pool *pgxpool.Pool }
+
+func OpenConsolePool(ctx context.Context, url string, maxConns int32) (ConsolePool, error) {
+	if url == "" {
+		return ConsolePool{}, nil
+	}
+	pool, err := openPool(ctx, url, "public", maxConns, checkConsoleLogin)
+	return ConsolePool{Pool: pool}, err
+}
+
+func checkConsoleLogin(ctx context.Context, conn *pgx.Conn) error {
+	var safe bool
+	err := conn.QueryRow(ctx, `SELECT NOT rolsuper AND NOT rolbypassrls
+ AND pg_has_role('cendekia_console','USAGE') AND NOT pg_has_role('cendekia_app','MEMBER')
+ AND NOT EXISTS (SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+ WHERE c.relkind IN ('r','p') AND n.nspname NOT IN ('pg_catalog','information_schema') AND pg_has_role(c.relowner,'USAGE'))
+ FROM pg_roles WHERE rolname=current_user`).Scan(&safe)
+	if err != nil {
+		return fmt.Errorf("verify console login: %w", err)
+	}
+	if !safe {
+		return ErrUnsafeRole
+	}
+	return nil
+}
+
+func openPool(ctx context.Context, url, schema string, maxConns int32, check func(context.Context, *pgx.Conn) error) (*pgxpool.Pool, error) {
 	cfg, err := pgxpool.ParseConfig(url)
 	if err != nil {
 		return nil, fmt.Errorf("db: parse url: %w", err)
 	}
+	cfg.AfterConnect = check
 	cfg.MaxConns = maxConns
 	cfg.MinConns = 0
 	cfg.MaxConnIdleTime = time.Minute
@@ -94,7 +126,7 @@ func ScopeTx(ctx context.Context, tx pgx.Tx) error {
 	return nil
 }
 
-const setConsoleScope = "SELECT set_config('app.console', 'on', true), set_config('app.unit_id', '', true), " +
+const setConsoleScope = "SELECT set_config('app.console', 'on', true), set_config('app.subject','',true), set_config('app.unit_id', '', true), " +
 	"set_config('app.unit_ids', '', true), set_config('app.foundation_id', '', true)"
 
 // foundation is the scope's foundation as a setting value, empty when unset.
@@ -134,4 +166,21 @@ func unitSettings(s tenancy.Scope) (string, string) {
 		ids[i] = id.String()
 	}
 	return "", strings.Join(ids, ",")
+}
+
+// InConsoleTx scopes dependent operations and their audit in a single transaction.
+func InConsoleTx(ctx context.Context, pool *pgxpool.Pool, fn func(pgx.Tx) error) error {
+	if !tenancy.IsConsole(ctx) || pool == nil {
+		return ErrNoConsole
+	}
+	err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, setConsoleScope); err != nil {
+			return fmt.Errorf("set console scope: %w", err)
+		}
+		return fn(tx)
+	})
+	if err != nil {
+		return fmt.Errorf("console transaction: %w", err)
+	}
+	return nil
 }

@@ -336,6 +336,10 @@ func tenant(r tenancy.Resolver, log *slog.Logger) groupMiddleware {
 				_ = huma.WriteErr(api, ctx, http.StatusUnauthorized, "Silakan masuk terlebih dahulu")
 				return
 			}
+			if tenancy.IsConsoleIdentity(ctx.Context()) {
+				_ = huma.WriteErr(api, ctx, http.StatusForbidden, "", &ProblemDetails{Status: 403, Title: "Anda tidak memiliki akses ke unit ini", Type: "https://cendekia.app/problems/no-membership"})
+				return
+			}
 			unit, err := value.ParseID(ctx.Header(tenancy.Header))
 			if err != nil {
 				_ = huma.WriteErr(api, ctx, http.StatusBadRequest, "Unit belum dipilih")
@@ -381,8 +385,12 @@ func permit(az authz.Authorizer, cat authz.Catalogue, log *slog.Logger, localDev
 				writeForbidden(api, ctx)
 				return
 			}
-			// Tenant grants cannot authorize a console operation sharing the same
-			// permission. Console membership is not wired until ST-04.7.
+			// Console requests never select a tenant through headers.
+			if isConsolePath(ctx.Operation().Path) && (ctx.Header(tenancy.Header) != "" || ctx.Header(tenancy.FoundationHeader) != "") {
+				writeForbidden(api, ctx)
+				return
+			}
+			// Tenant grants cannot authorize a shared console permission.
 			if isConsolePath(ctx.Operation().Path) && !cat.ConsoleOnly(permission) && (!localDev || subject != tenancy.LocalSubject) {
 				writeForbidden(api, ctx)
 				return

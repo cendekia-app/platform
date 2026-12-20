@@ -19,6 +19,7 @@ func TestSupportContract(t *testing.T) {
 		{"POST", item + "/respond", `{"respondedAt":"2027-01-04T02:40:00Z"}`, 501},
 		{"POST", item + "/resolve", `{"resolution":"Fixed import"}`, 501}, {"POST", item + "/reopen", "", 501},
 		{"GET", list + "?limit=201", "", 422}, {"POST", list, "{}", 422}, {"PATCH", item, `{"category":"bad"}`, 422},
+		{"PATCH", item, "{}", 422},
 	} {
 		w := doConsoleReq(t, mux, tc.method, tc.path, tc.body, map[string]string{"Idempotency-Key": "test", "If-Match": `"1"`})
 		if w.Code != tc.status || (tc.status == 501 && (!strings.Contains(w.Body.String(), "not-implemented") || !strings.Contains(w.Header().Get("Content-Type"), "application/problem+json"))) {

@@ -59,8 +59,10 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform},
 		func(m *application.Memberships, clock value.Clock) tenancy.Resolver {
 			return tenancy.Cached(m, scopeTTL, clock)
 		},
-		func(repo application.MembershipRepository, m *application.Memberships, clock value.Clock, cfg config.Config) *application.Authorizer {
-			return application.NewAuthorizer(repo, m, scopeTTL, clock, cfg.Env == config.Local)
+		func(repo *postgres.MembershipRepository, m *application.Memberships, clock value.Clock, cfg config.Config) *application.Authorizer {
+			a := application.NewAuthorizer(repo, m, scopeTTL, clock, cfg.Env == config.Local)
+			a.Console = repo
+			return a
 		},
 		func(a *application.Authorizer) authz.Authorizer { return a },
 		newService,
