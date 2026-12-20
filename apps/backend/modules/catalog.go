@@ -104,5 +104,5 @@ var All = func() fx.Option {
 	for i, u := range Catalog {
 		opts[i] = u
 	}
-	return fx.Options(opts...)
+	return fx.Options(fx.Options(opts...), BindRelations)
 }()

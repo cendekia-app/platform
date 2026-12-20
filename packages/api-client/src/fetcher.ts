@@ -34,6 +34,8 @@ export class ApiError extends Error {
     readonly title: string,
     readonly detail?: string,
     readonly type?: string,
+    /** Field problems of a validation refusal: `location` is a path such as `body.lines[2].accountId`. */
+    readonly errors: readonly { location?: string; message?: string }[] = [],
   ) {
     super(detail ?? title);
     this.name = "ApiError";
@@ -58,8 +60,19 @@ export async function apiFetch<T>(url: string, init: RequestInit = {}): Promise<
         : await res.json().catch(() => undefined);
   }
   if (!res.ok) {
-    const p = (body ?? {}) as { title?: string; detail?: string; type?: string };
-    throw new ApiError(res.status, p.title ?? "Terjadi kesalahan", p.detail, p.type);
+    const p = (body ?? {}) as {
+      title?: string;
+      detail?: string;
+      type?: string;
+      errors?: { location?: string; message?: string }[];
+    };
+    throw new ApiError(
+      res.status,
+      p.title ?? "Terjadi kesalahan",
+      p.detail,
+      p.type,
+      Array.isArray(p.errors) ? p.errors : [],
+    );
   }
   return { data: body, status: res.status, headers: res.headers } as T;
 }
