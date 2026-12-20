@@ -35,6 +35,7 @@ func NewConsole(plans *application.Plans, tariffs *application.Tariffs, topUps *
 // RegisterContracts registers all billing tenant and console operations.
 func (h *Console) RegisterContracts(c app.Contracts) {
 	h.registerActivations(c)
+	h.registerSupport(c)
 	h.registerTenantReads(c)
 	h.registerTenantTopUps(c)
 	h.registerPlansAndTariffs(c)
