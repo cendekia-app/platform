@@ -305,6 +305,15 @@ type Enrolment struct {
 
 func (Enrolment) SchemaDescription() string { return "A student's placement for a semester." }
 
+type MovedEnrolment struct {
+	Enrolment
+	Planned *MoveEnrolmentRequest `json:"planned,omitempty" nullable:"false" doc:"The requested placement when it has not yet taken effect."`
+}
+
+func (MovedEnrolment) SchemaDescription() string {
+	return "The current enrolment and any newly scheduled move."
+}
+
 type EnrolmentPage struct {
 	Items      []Enrolment `json:"items" maxItems:"200"`
 	NextCursor *string     `json:"nextCursor,omitempty" maxLength:"200" nullable:"false" pattern:"^[^\\x00-\\x1f]*$"`
