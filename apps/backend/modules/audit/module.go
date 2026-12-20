@@ -58,10 +58,16 @@ type service struct {
 	pool     *pgxpool.Pool
 }
 
-// Keep custody state transitions and counters only. Personal fields and
-// free text remain redacted by default (0009 FR-005).
+// Keep activation evidence, counts and custody state changes. Free text and personal
+// fields remain redacted by default (0009 FR-005).
 func newService(pool *pgxpool.Pool) Service {
-	fields := map[string][]string{}
+	fields := map[string][]string{
+		"billing.activation_record.create": {
+			"id", "unitId", "foundationId", "activatedOn", "studentsSubmitted", "studentsRecorded",
+			"classGroupsSubmitted", "classGroupsRecorded", "studentCompleteness", "classGroupCompleteness",
+			"regionalCheckId", "deploymentEvidenceId", "signedDocumentUploadId", "supersedes", "recordedBy", "createdAt",
+		},
+	}
 	for _, action := range []string{"handover.create", "handover.count", "handover.correct", "handover.resolve", "handover.cancel", "day_close.create", "day_close.recount", "day_close.lock", "shortage.settle", "bank_account.create", "cash_transfer.create"} {
 		fields["finance."+action] = []string{"status", "version"}
 	}

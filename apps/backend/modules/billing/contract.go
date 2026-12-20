@@ -90,3 +90,9 @@ type Credits interface {
 	// Release returns a reservation in full, or ErrReservationSettled.
 	Release(ctx context.Context, reservation value.ID, evidenceRef string) (Settlement, error)
 }
+
+// DeploymentApprovals returns the current eligible decision under the foundation
+// lock shared by activation and deployment readiness changes (spec 0002).
+type DeploymentApprovals interface {
+	DeploymentClearance(ctx context.Context, foundation, unit value.ID) (value.ID, error)
+}
