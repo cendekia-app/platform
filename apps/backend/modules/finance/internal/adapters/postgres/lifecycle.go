@@ -167,14 +167,14 @@ type PendingCheck func(context.Context, pgx.Tx, value.ID) (bool, error)
 // exists there are no pending lines. Query errors must still prevent closure.
 func hasPendingLines(ctx context.Context, tx pgx.Tx, account value.ID) (bool, error) {
 	var present bool
-	if err := tx.QueryRow(ctx, `SELECT to_regclass('finance.deposit_line') IS NOT NULL`).Scan(&present); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT to_regclass('finance.effective_deposit_line') IS NOT NULL`).Scan(&present); err != nil {
 		return false, fmt.Errorf("locate deposit lines: %w", err)
 	}
 	if !present {
 		return false, nil
 	}
 	var pending bool
-	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT FROM finance.deposit_line WHERE account_id=$1 AND status='pending')`, account).Scan(&pending)
+	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT FROM finance.effective_deposit_line WHERE account_id=$1 AND status='pending')`, account).Scan(&pending)
 	if err != nil {
 		return false, fmt.Errorf("check pending deposits: %w", err)
 	}

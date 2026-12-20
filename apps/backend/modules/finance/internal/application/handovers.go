@@ -1,0 +1,91 @@
+package application
+
+import (
+	"context"
+	"slices"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
+)
+
+type CashFilter struct {
+	ID, Cash, After value.ID
+	From, To        value.Date
+	States          []string
+	Limit           int32
+}
+
+type HandoverStore interface {
+	ChangeHandover(context.Context, domain.CashActor, domain.HandoverCommand) (domain.Handover, bool, error)
+	Handovers(context.Context, domain.CashActor, CashFilter) ([]domain.Handover, error)
+}
+
+type Handovers struct {
+	Roles AccountRoles
+	Store HandoverStore
+}
+
+func CashCaller(ctx context.Context, roles AccountRoles, write bool) (domain.CashActor, error) {
+	var a domain.CashActor
+	if roles == nil {
+		return a, domain.ErrUnavailable
+	}
+	scope, ok := tenancy.From(ctx)
+	if !ok || scope.Unit == (value.ID{}) || (write && !scope.Write) {
+		return a, domain.ErrForbidden
+	}
+	staff, err := roles.CurrentStaff(ctx)
+	if err != nil {
+		return a, err
+	}
+	if staff == (value.ID{}) {
+		return a, domain.ErrForbidden
+	}
+	a.Staff = staff
+	for role, flag := range map[string]*bool{"homeroom_teacher": &a.Collector, "teller": &a.Collector, "treasurer": &a.Treasurer, "principal": &a.Principal, "foundation_board": &a.Board} {
+		ids, err := roles.MembersWithRole(ctx, role)
+		if err != nil {
+			return a, err
+		}
+		*flag = *flag || slices.Contains(ids, staff)
+	}
+	return a, nil
+}
+
+func (s Handovers) Change(ctx context.Context, c domain.HandoverCommand) (domain.Handover, domain.CashActor, bool, error) {
+	a, err := CashCaller(ctx, s.Roles, true)
+	if err != nil {
+		return domain.Handover{}, a, false, err
+	}
+	if !canChange(a, c.Action) {
+		return domain.Handover{}, a, false, domain.ErrForbidden
+	}
+	h, replay, err := s.Store.ChangeHandover(ctx, a, c)
+	return h, a, replay, err
+}
+
+func (s Handovers) List(ctx context.Context, q CashFilter) ([]domain.Handover, domain.CashActor, error) {
+	a, err := CashCaller(ctx, s.Roles, false)
+	if err != nil {
+		return nil, a, err
+	}
+	if !a.Treasurer && !a.Board && !a.Principal && !a.Collector {
+		return nil, a, domain.ErrForbidden
+	}
+	rows, err := s.Store.Handovers(ctx, a, q)
+	return rows, a, err
+}
+
+func canChange(a domain.CashActor, action string) bool {
+	switch action {
+	case "count":
+		return a.Treasurer || a.Principal
+	case "correct":
+		return a.Collector
+	case "create", "cancel":
+		return a.Collector || a.Treasurer
+	default:
+		return false
+	}
+}

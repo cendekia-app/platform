@@ -23,6 +23,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
+	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/http"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
@@ -43,7 +44,7 @@ const ReceiptSeries = "finance.receipt"
 
 // Module is the finance module. It needs access for the tenant scope of its
 // routes.
-var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access", "roster", "people", "audit", "setting"}},
+var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access", "roster", "people", "audit", "setting", "entitlement"}},
 	fx.Provide(
 		fx.Private,
 		fx.Annotate(postgres.NewSavingsRepository, fx.As(new(application.SavingsRepository)), fx.As(fx.Self())),
@@ -131,16 +132,50 @@ func (s *service) RecordCollectiveDeposit(ctx context.Context, in CollectiveDepo
 
 type accountInputs struct {
 	fx.In
-	Repo    *postgres.SavingsRepository
-	Savings *application.Savings
-	Clock   value.Clock
-	Access  access.Service        `optional:"true"`
-	People  people.Service        `optional:"true"`
-	Roster  roster.Service        `optional:"true"`
-	Audit   audit.Service         `optional:"true"`
-	Flags   *flag.Store           `optional:"true"`
-	Pending postgres.PendingCheck `optional:"true"`
-	Config  config.Config
+	Finance     Service
+	Entitlement entitlement.Service `optional:"true"`
+	Repo        *postgres.SavingsRepository
+	Savings     *application.Savings
+	Clock       value.Clock
+	Access      access.Service        `optional:"true"`
+	People      people.Service        `optional:"true"`
+	Roster      roster.Service        `optional:"true"`
+	Audit       audit.Service         `optional:"true"`
+	Flags       *flag.Store           `optional:"true"`
+	Pending     postgres.PendingCheck `optional:"true"`
+	Config      config.Config
+}
+
+// canOnHolder asks access whether the caller holds permission on a custody holder's record.
+func (in accountInputs) canOnHolder(ctx context.Context, permission string, holder value.ID) error {
+	err := in.Access.Can(ctx, permission, access.Target{HolderStaff: &holder})
+	switch {
+	case errors.Is(err, access.ErrSamePerson):
+		return domain.ErrSelfCount
+	case errors.Is(err, access.ErrNotFound):
+		return domain.ErrCashMissing
+	case errors.Is(err, access.ErrForbidden):
+		return domain.ErrForbidden
+	}
+	return err
+}
+
+func (in accountInputs) clearance(ctx context.Context, unit value.ID, on value.Date) error {
+	if in.Finance == nil {
+		return domain.ErrUnavailable
+	}
+	id, err := in.Finance.RegionalClearance(ctx, unit, on)
+	switch {
+	case errors.Is(err, errNotImplemented):
+		return domain.ErrUnavailable
+	case errors.Is(err, ErrSavingsNotCleared):
+		return domain.ErrNotCleared
+	case err != nil:
+		return err
+	case id == (value.ID{}):
+		return domain.ErrNotCleared
+	}
+	return nil
 }
 
 func newHTTP(in accountInputs) *http.Savings {
@@ -151,6 +186,14 @@ func newHTTP(in accountInputs) *http.Savings {
 	if in.Flags != nil {
 		store.Flags = in.Flags
 	}
+	cash := postgres.CashStore{Repo: in.Repo, Audit: in.Audit, Entitlement: in.Entitlement, Clearance: in.clearance}
+	if in.Flags != nil {
+		cash.Flags = in.Flags
+	}
+	if in.Access != nil {
+		cash.Can = in.canOnHolder
+	}
+	h.Handovers = application.Handovers{Roles: in.Access, Store: cash}
 	h.Deposits = application.Deposits{Store: store}
 	h.LocalDemo = in.Config.IsLocal() && in.Config.ClerkSecretKey == ""
 	return h

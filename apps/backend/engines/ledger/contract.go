@@ -158,11 +158,14 @@ type Source string
 
 // Sources in v0.2.0. Owners add theirs here in the same PR as their spec.
 const (
-	SourceCollectiveDeposit Source = "finance.collective_deposit" // 0001
-	SourceTellerDeposit     Source = "finance.teller_deposit"     // 0001
-	SourceDepositCorrection Source = "finance.deposit_correction" // 0001 replacement after a reversal
-	SourceMigration         Source = "finance.migration"          // backfill in 0011
-	SourceReversal          Source = "ledger.reversal"            // set by Reverse only
+	SourceCollectiveDeposit  Source = "finance.collective_deposit" // 0001
+	SourceTellerDeposit      Source = "finance.teller_deposit"     // 0001
+	SourceDepositCorrection  Source = "finance.deposit_correction" // 0001 replacement after a reversal
+	SourceHandover           Source = "finance.handover"
+	SourceDepositCredit      Source = "finance.deposit_credit"
+	SourceHandoverCorrection Source = "finance.handover_correction"
+	SourceMigration          Source = "finance.migration" // backfill in 0011
+	SourceReversal           Source = "ledger.reversal"   // set by Reverse only
 )
 
 // Journal is one balanced business transaction. Journals are never updated or

@@ -23,7 +23,10 @@ func (r *SavingsRepository) FindAccounts(ctx context.Context, q application.Acco
 		}
 		pending := "0::bigint"
 		if deposits {
-			pending = `(SELECT coalesce(sum(dl.amount),0)::bigint FROM deposit_line dl WHERE dl.account_id=a.id AND dl.status='pending')`
+			// Corrected amounts count, credited lines do not, and lines under an open handover are hidden so
+			// per-student sums never reveal the expected amount of a blind count (FR-007, BR-002).
+			pending = `(SELECT coalesce(sum(dl.amount),0)::bigint FROM effective_deposit_line dl WHERE dl.account_id=a.id AND dl.status='pending'
+ AND NOT EXISTS (SELECT FROM handover_line hl JOIN handover h ON (h.unit_id,h.id)=(hl.unit_id,hl.handover_id) WHERE hl.deposit_line_id=dl.id AND h.status='open'))`
 		}
 		return db.InTenantBatch(ctx, tx, func(b *pgx.Batch) {
 			b.Queue(`SELECT a.id,a.student_id,a.ledger_account_id,a.status,a.version,a.opened_on,a.closed_on,a.frozen_reason,l.balance,
