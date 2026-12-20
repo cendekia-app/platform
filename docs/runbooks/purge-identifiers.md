@@ -6,13 +6,17 @@
 
 ## Impact
 
-Nightly reconciliation clears encrypted values and key versions from superseded, reviewed candidates after
+When enabled, nightly reconciliation clears encrypted values and key versions from superseded, reviewed candidates after
 [90 days](../specs/0007-school-structure-and-people.md). Current values, pending reviews and issuer decisions
 stay available. The operation needs no downtime. Cleared values cannot be recovered from the live database.
 
 ## Before you start
 
-Confirm data-owner sign-off on [D10](../plans/decisions.md#d10) before rollout. Use the target environment’s
+The purge is off by default. The job logs `identifier purge disabled` and continues reconciliation and other
+retention work. Only Fariz enables `PEOPLE_IDENTIFIER_PURGE_ENABLED=true` on the reconcile job after approving
+[D10](../plans/decisions.md#d10), confirming data-owner sign-off and verifying both R2 lifecycle rules below.
+
+Use the target environment’s
 reconcile job identity and its existing database secret. Never copy a connection string into a command or log.
 Use a read-only operations session for the checks below. Inspect counts only.
 
@@ -51,5 +55,5 @@ expiry for each class. Run retention again on any restored copy before serving t
 
 ## Rollback
 
-Redeploy the previous job image to stop further purges. Verify the revision before the next scheduled run.
+Set `PEOPLE_IDENTIFIER_PURGE_ENABLED=false` on the reconcile job to stop further purges. Verify the revision before the next scheduled run.
 Keep the migration in place. Do not restore deleted identifiers to reverse a purge.

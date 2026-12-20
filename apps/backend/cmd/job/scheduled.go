@@ -70,8 +70,16 @@ func reconcile(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		return fmt.Errorf("reconcile: %w", err)
 	}
 	return errors.Join(
-		people.PurgeIdentifiers(ctx, cfg.DatabaseURL),
+		purgeIdentifiers(ctx, cfg, log, people.PurgeIdentifiers),
 		notify.Retain(ctx, cfg.DatabaseURL, value.SystemClock{}),
 		billing.Retain(ctx, cfg.ConsoleDatabaseURL, value.SystemClock{}),
 	)
+}
+
+func purgeIdentifiers(ctx context.Context, cfg config.Config, log *slog.Logger, purge func(context.Context, string) error) error {
+	if !cfg.PeopleIdentifierPurgeEnabled {
+		log.InfoContext(ctx, "identifier purge disabled")
+		return nil
+	}
+	return purge(ctx, cfg.DatabaseURL)
 }
