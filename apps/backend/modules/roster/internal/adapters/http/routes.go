@@ -267,7 +267,7 @@ func (h *Groups) registerEnrolments(c app.Contracts) {
 		Errors: []int{409}, DefaultStatus: 201,
 		RequestBody: &huma.RequestBody{Description: "Enrol student."},
 	}, h.enrolStudent)
-	app.Handle[moveEnrolmentInput, result[Enrolment]](c, "unit", "roster.enrolment.move", huma.Operation{
+	app.Handle[moveEnrolmentInput, result[MovedEnrolment]](c, "unit", "roster.enrolment.move", huma.Operation{
 		OperationID: "moveEnrolment", Method: "POST", Path: "/enrolments/{enrolmentId}/move",
 		Summary: "Move enrolment",
 		Description: "Move enrolment. Problems: effective-date-outside-semester, placement-date-invalid, " +

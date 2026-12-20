@@ -5184,7 +5184,7 @@ paths:
       x-scope: unit
   /savings/accounts/{accountId}/passbook:
     get:
-      description: "Renders a PDF passbook for the savings account across a date range of at most 366 days. A homeroom teacher reads only accounts of students in their own class group (BR-006); any other account is not found. Problems: range-too-long."
+      description: "Renders a PDF passbook for the savings account across at most 366 days and 1,000 transactions. Exceeding either limit returns 422 range-too-long. A homeroom teacher reads only accounts of students in their own class group (BR-006); any other account is not found. Problems: range-too-long."
       operationId: getSavingsPassbook
       parameters:
         - description: ID of the savings account.

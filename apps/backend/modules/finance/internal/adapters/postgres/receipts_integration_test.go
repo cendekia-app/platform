@@ -194,3 +194,42 @@ func TestReceiptsDepositPages(t *testing.T) {
 		}
 	}
 }
+
+func TestConcurrentFirstPrint(t *testing.T) {
+	ctx, repo, _, _, ids := setup(t, 2)
+	ctx = tenancy.WithSubject(ctx, "teacher")
+	d := &directory{staff: value.NewID(), class: value.NewID()}
+	first, err := (postgres.PendingStore{ReceiptNames: receiptNames, Repo: repo, Directory: d, Numbers: d}).Submit(ctx, domain.Submission{CollectiveDeposit: deposit("a", ids), Class: d.class})
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := make(chan struct{})
+	type result struct {
+		slips []application.Slip
+		err   error
+	}
+	results := make(chan result, 2)
+	for range 2 {
+		go func() {
+			use := application.Receipts{Store: repo, Access: relation{filter: access.Filter{All: true}}, Audit: &readTrail{}, People: directoryNames{}, Clock: value.SystemClock{}}
+			<-start
+			slips, err := use.Slips(ctx, first.ID)
+			results <- result{slips, err}
+		}()
+	}
+	close(start)
+	originals := 0
+	for range 2 {
+		r := <-results
+		if r.err != nil || len(r.slips) != 2 || r.slips[0].Copy != r.slips[1].Copy {
+			t.Errorf("inconsistent print: %d slips, %v", len(r.slips), r.err)
+			continue
+		}
+		if !r.slips[0].Copy {
+			originals++
+		}
+	}
+	if originals != 1 {
+		t.Errorf("got %d original batches, want 1", originals)
+	}
+}
