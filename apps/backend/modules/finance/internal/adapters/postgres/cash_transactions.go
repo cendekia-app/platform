@@ -20,10 +20,37 @@ import (
 
 // CashStore shares the transaction with the ledger, outbox and audit log.
 type CashStore struct {
-	Clearance   func(context.Context, value.ID, value.Date) error
-	Repo        *SavingsRepository
+	Clearance func(context.Context, value.ID, value.Date) error
+	Repo      *SavingsRepository
+	// Flags gates the custody writes (finance.cash_custody, default off).
+	Flags Rollout
+	// Can asks access whether the caller holds permission on a custody holder's record.
+	Can         func(ctx context.Context, permission string, holder value.ID) error
 	Audit       audit.Service
 	Entitlement entitlement.Service
+}
+
+func (s CashStore) custodyEnabled(ctx context.Context) error {
+	scope, ok := tenancy.From(ctx)
+	if !ok || s.Flags == nil {
+		return domain.ErrUnavailable
+	}
+	enabled, err := s.Flags.Enabled(ctx, "finance.cash_custody", scope.Unit, false)
+	if err != nil {
+		return fmt.Errorf("read cash custody flag: %w", err)
+	}
+	if !enabled {
+		return domain.ErrCustodyDisabled
+	}
+	return nil
+}
+
+// permit applies the access relation of permission to the record's holder.
+func (x *cashTx) permit(ctx context.Context, permission string, holder value.ID) error {
+	if x.store.Can == nil {
+		return nil
+	}
+	return x.store.Can(ctx, permission, holder)
 }
 
 func (s CashStore) guard(ctx context.Context, write bool) error {

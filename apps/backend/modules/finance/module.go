@@ -146,6 +146,20 @@ type accountInputs struct {
 	Config      config.Config
 }
 
+// canOnHolder asks access whether the caller holds permission on a custody holder's record.
+func (in accountInputs) canOnHolder(ctx context.Context, permission string, holder value.ID) error {
+	err := in.Access.Can(ctx, permission, access.Target{HolderStaff: &holder})
+	switch {
+	case errors.Is(err, access.ErrSamePerson):
+		return domain.ErrSelfCount
+	case errors.Is(err, access.ErrNotFound):
+		return domain.ErrCashMissing
+	case errors.Is(err, access.ErrForbidden):
+		return domain.ErrForbidden
+	}
+	return err
+}
+
 func (in accountInputs) clearance(ctx context.Context, unit value.ID, on value.Date) error {
 	if in.Finance == nil {
 		return domain.ErrUnavailable
@@ -173,6 +187,12 @@ func newHTTP(in accountInputs) *http.Savings {
 		store.Flags = in.Flags
 	}
 	cash := postgres.CashStore{Repo: in.Repo, Audit: in.Audit, Entitlement: in.Entitlement, Clearance: in.clearance}
+	if in.Flags != nil {
+		cash.Flags = in.Flags
+	}
+	if in.Access != nil {
+		cash.Can = in.canOnHolder
+	}
 	h.Handovers = application.Handovers{Roles: in.Access, Store: cash}
 	h.Deposits = application.Deposits{Store: store}
 	h.LocalDemo = in.Config.IsLocal() && in.Config.ClerkSecretKey == ""

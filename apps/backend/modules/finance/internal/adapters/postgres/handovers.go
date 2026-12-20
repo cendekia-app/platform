@@ -69,12 +69,18 @@ func cashDate(d value.Date) any {
 }
 
 func (s CashStore) ChangeHandover(ctx context.Context, a domain.CashActor, c domain.HandoverCommand) (domain.Handover, bool, error) {
+	if err := s.custodyEnabled(ctx); err != nil {
+		return domain.Handover{}, false, err
+	}
 	return cashWrite(ctx, s, a, c.Key, c, func(x *cashTx) (domain.Handover, error) {
 		if c.Action == "create" {
 			return x.submit(ctx, c)
 		}
 		h, err := scanHandover(x.QueryRow(ctx, handoverSelect+"h.id=$1 FOR UPDATE OF h", c.ID))
 		if err != nil {
+			return h, err
+		}
+		if err = x.permit(ctx, "finance.handover."+c.Action, h.Holder); err != nil {
 			return h, err
 		}
 		if err = h.Check(a, c, x.day); err != nil {
@@ -117,6 +123,9 @@ func (x *cashTx) submit(ctx context.Context, c domain.HandoverCommand) (domain.H
 	}
 	if !staff {
 		return h, domain.ErrNotStaffCash
+	}
+	if err = x.permit(ctx, "finance.handover.create", h.Holder); err != nil {
+		return h, err
 	}
 	if h.Holder != x.actor.Staff && !x.actor.Treasurer {
 		return h, domain.ErrForbidden

@@ -3,6 +3,7 @@ package domain
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
@@ -28,7 +29,8 @@ func TestHandoverChecks(t *testing.T) {
 		{"correct", "disputed", holder, day.AddDays(1), ErrWindow},
 		{"correct", "open", holder, day, ErrWindow},
 		{"cancel", "disputed", holder, day, ErrNotOpen},
-		{"cancel", "open", counter, day, ErrForbidden},
+		{"cancel", "open", counter, day, nil},
+		{"cancel", "open", CashActor{Staff: value.NewID(), Collector: true}, day, ErrForbidden},
 		{"cancel", "open", holder, day, nil},
 	} {
 		h := Handover{Holder: holder.Staff, On: day, State: tc.state, Version: 1, Expected: 5000}
@@ -42,5 +44,14 @@ func TestHandoverChecks(t *testing.T) {
 				t.Errorf("visibility %s for %+v", h.State, a)
 			}
 		}
+	}
+}
+
+// A downward correction larger than the expected amount would overdraw custody (BR-005).
+func TestHandoverCorrectionCannotOverdraw(t *testing.T) {
+	h := Handover{Expected: 5000, State: "disputed", Version: 2, Counts: []CashCount{{Amount: 1000}}}
+	err := h.Apply(CashActor{}, HandoverCommand{Action: "correct", Amount: 0}, 9000, time.Time{})
+	if !errors.Is(err, ErrCashShort) || h.Expected != 5000 {
+		t.Fatalf("overdraw %v expected %d", err, h.Expected)
 	}
 }

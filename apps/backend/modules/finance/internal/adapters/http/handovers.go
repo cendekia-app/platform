@@ -26,6 +26,8 @@ func cashProblem(err error) error {
 		return cashError(403, "module-not-active", "Modul belum aktif")
 	case errors.Is(err, entitlement.ErrModuleReadOnly):
 		return cashError(403, "module-read-only", "Modul hanya bisa dibaca")
+	case errors.Is(err, domain.ErrCustodyDisabled):
+		return cashError(403, "cash-custody-disabled", "Serah terima kas belum diaktifkan")
 	case errors.Is(err, domain.ErrNotCleared):
 		return cashError(409, "savings-not-cleared", "Tabungan belum diizinkan di wilayah ini")
 	}

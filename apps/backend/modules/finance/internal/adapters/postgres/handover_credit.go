@@ -64,12 +64,13 @@ type studentCredit struct {
 	account, ledger value.ID
 	amount          value.Rupiah
 	lines           []value.ID
+	amounts         []value.Rupiah
 }
 
 // credit groups a holder's lines by student, including corrections to zero.
 // The immutable credit links are the current state of the original slips.
 func (x *cashTx) credit(ctx context.Context, h domain.Handover) error {
-	rows, err := x.Query(ctx, `SELECT l.account_id,a.ledger_account_id,sum(l.amount)::bigint,array_agg(l.id ORDER BY l.id)
+	rows, err := x.Query(ctx, `SELECT l.account_id,a.ledger_account_id,sum(l.amount)::bigint,array_agg(l.id ORDER BY l.id),array_agg(l.amount ORDER BY l.id)
  FROM handover_line hl JOIN effective_deposit_line l ON hl.deposit_line_id=l.id
  JOIN savings_account a ON a.id=l.account_id WHERE hl.handover_id=$1 AND l.status='pending'
  GROUP BY l.account_id,a.ledger_account_id ORDER BY l.account_id`, h.ID)
@@ -78,7 +79,7 @@ func (x *cashTx) credit(ctx context.Context, h domain.Handover) error {
 	}
 	credits, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (studentCredit, error) {
 		var c studentCredit
-		err := row.Scan(&c.account, &c.ledger, &c.amount, &c.lines)
+		err := row.Scan(&c.account, &c.ledger, &c.amount, &c.lines, &c.amounts)
 		if err != nil {
 			return c, fmt.Errorf("scan student credit: %w", err)
 		}
@@ -142,8 +143,13 @@ func (x *cashTx) postCredits(ctx context.Context, h domain.Handover, clearing va
 		if err != nil {
 			return err
 		}
-		for lines := range slices.Chunk(c.lines, 200) {
-			e := domain.DepositCreditedV1{SchemaVersion: 1, UnitID: x.unit, AccountID: c.account, JournalID: journal, HandoverID: h.ID, Amount: c.amount, BalanceAfter: a.Balance, LineIDs: lines}
+		for at := 0; at < len(c.lines); at += 200 {
+			end := min(at+200, len(c.lines))
+			var chunk value.Rupiah
+			for _, amount := range c.amounts[at:end] {
+				chunk += amount
+			}
+			e := domain.DepositCreditedV1{SchemaVersion: 1, UnitID: x.unit, AccountID: c.account, JournalID: journal, HandoverID: h.ID, Amount: chunk, BalanceAfter: a.Balance, LineIDs: c.lines[at:end]}
 			if err = x.store.Repo.publish(ctx, x.Tx, domain.DepositCredited, e); err != nil {
 				return err
 			}

@@ -24,6 +24,8 @@ var (
 	ErrNotOpen      = errors.New("handover-not-open")
 	ErrCashShort    = errors.New("insufficient-cash")
 	ErrCashInvalid  = errors.New("validation-failed")
+	// ErrCustodyDisabled means finance.cash_custody is off for the unit.
+	ErrCustodyDisabled = errors.New("cash-custody-disabled")
 )
 
 // CashActor contains only roles established for the current unit.
@@ -74,29 +76,14 @@ func (h Handover) Check(a CashActor, c HandoverCommand, on value.Date) error {
 	}
 	switch c.Action {
 	case "cancel":
-		if a.Staff != h.Creator && a.Staff != h.Holder {
-			return ErrForbidden
-		}
-		if h.State != "open" {
-			return ErrNotOpen
-		}
+		return h.checkCancel(a)
 	case "count":
 		return h.checkCount(a, c, on)
 	case "correct":
-		if a.Staff != h.Holder {
-			return ErrForbidden
-		}
-		if h.State != "disputed" || on != h.On {
-			return ErrWindow
-		}
-		n := utf8.RuneCountInString(strings.TrimSpace(c.Note))
-		if c.Amount < 0 || c.Amount > 100_000_000 || n < 10 || n > 200 {
-			return ErrCashInvalid
-		}
+		return h.checkCorrect(a, c, on)
 	default:
 		return ErrCashInvalid
 	}
-	return nil
 }
 
 // Apply changes the expectation only by the pending line's delta. Deposits
@@ -145,6 +132,31 @@ func (h Handover) checkCount(a CashActor, c HandoverCommand, on value.Date) erro
 		return ErrWindow
 	}
 	if c.Amount < 0 || c.Amount > 1_000_000_000_000 {
+		return ErrCashInvalid
+	}
+	return nil
+}
+
+// checkCancel lets the creator, the holder or a treasurer cancel an open handover.
+func (h Handover) checkCancel(a CashActor) error {
+	if a.Staff != h.Creator && a.Staff != h.Holder && !a.Treasurer {
+		return ErrForbidden
+	}
+	if h.State != "open" {
+		return ErrNotOpen
+	}
+	return nil
+}
+
+func (h Handover) checkCorrect(a CashActor, c HandoverCommand, on value.Date) error {
+	if a.Staff != h.Holder {
+		return ErrForbidden
+	}
+	if h.State != "disputed" || on != h.On {
+		return ErrWindow
+	}
+	n := utf8.RuneCountInString(strings.TrimSpace(c.Note))
+	if c.Amount < 0 || c.Amount > 100_000_000 || n < 10 || n > 200 {
 		return ErrCashInvalid
 	}
 	return nil
