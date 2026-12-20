@@ -50,7 +50,7 @@ type Slip struct {
 // fails closed when the audit log or a directory is missing.
 type Receipts struct {
 	Classes interface {
-		ClassGroupName(context.Context, value.ID) (string, error)
+		ClassName(context.Context, value.ID) (string, error)
 	}
 	Store  ReceiptStore
 	Access access.Service
@@ -248,7 +248,7 @@ func (r Receipts) fillNames(ctx context.Context, rows []domain.ReceiptSlip, stud
 		}
 		if row.ClassName == "" && row.Class != (value.ID{}) && r.Classes != nil {
 			if _, ok := classes[row.Class]; !ok {
-				name, err := r.Classes.ClassGroupName(ctx, row.Class)
+				name, err := r.Classes.ClassName(ctx, row.Class)
 				if err != nil {
 					return fmt.Errorf("receipt class: %w", err)
 				}

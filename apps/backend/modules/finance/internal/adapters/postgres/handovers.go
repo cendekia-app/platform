@@ -72,7 +72,7 @@ func (s CashStore) ChangeHandover(ctx context.Context, a domain.CashActor, c dom
 	if err := s.custodyEnabled(ctx); err != nil {
 		return domain.Handover{}, false, err
 	}
-	return cashWrite(ctx, s, a, c.Key, c, func(x *cashTx) (domain.Handover, error) {
+	return cashWrite(ctx, s, a, c.Key, c, true, func(x *cashTx) (domain.Handover, error) {
 		if c.Action == "create" {
 			return x.submit(ctx, c)
 		}

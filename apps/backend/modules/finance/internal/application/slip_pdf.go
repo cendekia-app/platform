@@ -72,7 +72,7 @@ func SlipsPDF(slips []SlipText) []byte {
 
 // pageContent draws up to eight slips, each in a box, left to right and top to bottom.
 func pageContent(slips []SlipText) []byte {
-	var b bytes.Buffer
+	var b page
 	for i, s := range slips {
 		x := slipMargin + (i%slipCols)*slipCellW
 		top := slipPageH - slipMargin - (i/slipCols)*slipCellH
@@ -88,15 +88,15 @@ func pageContent(slips []SlipText) []byte {
 		} {
 			y := top - slipPad - slipTitleSize - 24 - n*slipLineH
 			slipText(&b, x+slipPad, y, slipBodySize, l[0])
-			slipText(&b, x+slipPad+68, y, slipBodySize, l[1])
+			b.fit(x+slipPad+68, y, slipBodySize, slipCellW-2*slipPad-68, l[1])
 		}
-		b.WriteString("Q\n")
+		_, _ = b.WriteString("Q\n")
 	}
 	return b.Bytes()
 }
 
-func slipText(b *bytes.Buffer, x, y, size int, s string) {
-	fmt.Fprintf(b, "BT /F1 %d Tf %d %d Td (%s) Tj ET\n", size, x, y, escapePDF(s))
+func slipText(b *page, x, y, size int, s string) {
+	fmt.Fprintf(b, "BT /F1 %d Tf 100 Tz %d %d Td (%s) Tj ET\n", size, x, y, escapePDF(s))
 }
 
 // WinAnsi uses Windows-1252 for printable characters outside ASCII.

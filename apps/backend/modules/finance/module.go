@@ -28,6 +28,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
+	"github.com/cendekia-app/platform/apps/backend/modules/org"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster"
 	"github.com/cendekia-app/platform/apps/backend/modules/setting"
@@ -44,7 +45,7 @@ const ReceiptSeries = "finance.receipt"
 
 // Module is the finance module. It needs access for the tenant scope of its
 // routes.
-var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access", "roster", "people", "audit", "setting", "entitlement"}},
+var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access", "roster", "people", "audit", "setting", "entitlement", "org"}},
 	fx.Provide(
 		fx.Private,
 		fx.Annotate(postgres.NewSavingsRepository, fx.As(new(application.SavingsRepository)), fx.As(fx.Self())),
@@ -54,6 +55,8 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []st
 	// Every guardian receipt takes its number from this series (spec 0010, number series registry).
 	setting.ProvideSeries(setting.SeriesDef{
 		Code: ReceiptSeries, Title: "Kuitansi", DefaultFormat: "KW/{YYYY}/{SEQ:6}", DefaultReset: "yearly",
+	}, setting.SeriesDef{
+		Code: postgres.ClosingReportSeries, Title: "Berita acara tutup kas", DefaultFormat: "BA/{YYYY}/{SEQ:4}", DefaultReset: "yearly",
 	}),
 	fx.Invoke(subscribeEnrolments),
 	fx.Provide(fx.Annotate(newService, fx.As(new(Service)))),
@@ -133,7 +136,10 @@ func (s *service) RecordCollectiveDeposit(ctx context.Context, in CollectiveDepo
 type accountInputs struct {
 	fx.In
 	Finance     Service
+	Org         org.Service         `optional:"true"`
+	Classes     roster.ClassNames   `optional:"true"`
 	Entitlement entitlement.Service `optional:"true"`
+	Setting     setting.Service     `optional:"true"`
 	Repo        *postgres.SavingsRepository
 	Savings     *application.Savings
 	Clock       value.Clock
@@ -178,27 +184,51 @@ func (in accountInputs) clearance(ctx context.Context, unit value.ID, on value.D
 	return nil
 }
 
+// schoolWeek reads finance.school_week; until the setting is served, the default week applies.
+func (in accountInputs) schoolWeek(ctx context.Context) []int32 {
+	if in.Setting == nil {
+		return nil
+	}
+	var week []int32
+	if err := in.Setting.Policy(ctx, "finance.school_week", value.Today(in.Clock), &week); err != nil {
+		return nil
+	}
+	return week
+}
+
+// denominations reads finance.cash_denominations. A day close is refused while the setting is not served, so a
+// count is never checked against a guess.
+type denominations struct{ setting setting.Service }
+
+func (d denominations) Denominations(ctx context.Context, on value.Date) ([]domain.Denomination, error) {
+	if d.setting == nil {
+		return nil, domain.ErrUnavailable
+	}
+	var list []setting.Denomination
+	err := d.setting.Policy(ctx, "finance.cash_denominations", on, &list)
+	if errors.Is(err, setting.ErrNotImplemented) {
+		return nil, domain.ErrUnavailable
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read cash denominations: %w", err)
+	}
+	out := make([]domain.Denomination, len(list))
+	for i, v := range list {
+		out[i] = domain.Denomination{Value: v.Value, Form: v.Form}
+	}
+	return out, nil
+}
+
 func newHTTP(in accountInputs) *http.Savings {
 	in.Repo.Pending = in.Pending
 	h := http.NewSavings(in.Savings).WithAccounts(&application.Accounts{Store: in.Repo, Clock: in.Clock, Roles: in.Access, People: in.People, Roster: in.Roster})
-	h.WithReads(&application.AccountReads{Store: in.Repo, Access: in.Access, People: in.People, Roster: in.Roster, Clock: in.Clock, Details: in.Repo.MovementDetails, Audit: in.Audit})
-	store := postgres.PendingStore{Repo: in.Repo}
-	if in.People != nil && in.Roster != nil {
-		store.ReceiptNames = func(ctx context.Context, staff, class value.ID, on value.Date) (string, string, error) {
-			info, err := in.People.Staff(ctx, staff, on)
-			if err != nil {
-				return "", "", fmt.Errorf("receipt staff: %w", err)
-			}
-			name, err := in.Roster.ClassGroupName(ctx, class)
-			if err != nil {
-				return "", "", fmt.Errorf("receipt class: %w", err)
-			}
-			return info.FullName, name, nil
-		}
+	reads := &application.AccountReads{Store: in.Repo, Access: in.Access, People: in.People, Roster: in.Roster, Clock: in.Clock, Details: in.Repo.MovementDetails, Audit: in.Audit}
+	h.WithReads(reads)
+	cards := postgres.CardStore{Repo: in.Repo, Audit: in.Audit}
+	if in.Access != nil && in.Audit != nil {
+		h.Documents = &application.Documents{Statements: in.Repo, Cards: cards, Reads: reads, Org: in.Org, Classes: in.Classes}
 	}
-	if in.Flags != nil {
-		store.Flags = in.Flags
-	}
+	store := in.depositStore()
 	cash := postgres.CashStore{Repo: in.Repo, Audit: in.Audit, Entitlement: in.Entitlement, Clearance: in.clearance}
 	if in.Flags != nil {
 		cash.Flags = in.Flags
@@ -206,9 +236,13 @@ func newHTTP(in accountInputs) *http.Savings {
 	if in.Access != nil {
 		cash.Can = in.canOnHolder
 	}
+	if in.Setting != nil {
+		cash.Numbers = in.Setting
+	}
 	h.Handovers = application.Handovers{Roles: in.Access, Store: cash}
+	h.DayCloses = application.DayCloses{Roles: in.Access, Store: cash, Denominations: denominations{in.Setting}, Clock: in.Clock}
 	h.Deposits = application.Deposits{Store: store}
-	h.Receipts = application.Receipts{Classes: in.Roster, Store: in.Repo, Access: in.Access, Audit: in.Audit, People: in.People, Clock: in.Clock}
+	h.Receipts = application.Receipts{Classes: in.Classes, Store: in.Repo, Access: in.Access, Audit: in.Audit, People: in.People, Clock: in.Clock}
 	h.LocalDemo = in.Config.IsLocal() && in.Config.ClerkSecretKey == ""
 	return h
 }
@@ -240,4 +274,32 @@ func (*service) SavingsCleared(context.Context, value.ID) (bool, error) {
 
 func (*service) BusinessDay(context.Context) (BusinessDay, error) {
 	return BusinessDay{}, errNotImplemented
+}
+
+func (in accountInputs) depositStore() postgres.PendingStore {
+	store := postgres.PendingStore{Repo: in.Repo}
+	if in.People != nil && in.Classes != nil {
+		store.ReceiptNames = func(ctx context.Context, staff, class value.ID, on value.Date) (string, string, error) {
+			info, err := in.People.Staff(ctx, staff, on)
+			if err != nil {
+				return "", "", fmt.Errorf("receipt staff: %w", err)
+			}
+			name, err := in.Classes.ClassName(ctx, class)
+			if err != nil {
+				return "", "", fmt.Errorf("receipt class: %w", err)
+			}
+			return info.FullName, name, nil
+		}
+	}
+	if in.Flags != nil {
+		store.Flags = in.Flags
+	}
+	in.Repo.Week = in.schoolWeek
+	// Deposits stay fail-closed (501) until every cross-module provider is present.
+	if in.Access != nil && in.People != nil && in.Roster != nil && in.Setting != nil && store.ReceiptNames != nil {
+		store.Directory = postgres.ClassDirectory{Access: in.Access, Roster: in.Roster, People: in.People}
+		store.Numbers = in.Setting
+		store.Cards = in.Repo
+	}
+	return store
 }

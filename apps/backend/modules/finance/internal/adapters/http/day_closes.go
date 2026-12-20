@@ -1,0 +1,148 @@
+package http
+
+import (
+	"context"
+	"errors"
+	"strconv"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
+)
+
+// dayCloseProblem names the day close refusals; everything else is a cash or deposit problem.
+func dayCloseProblem(err error) error {
+	var denomination domain.DenominationError
+	if errors.As(err, &denomination) {
+		p := &app.ProblemDetails{Status: 422, Type: "https://cendekia.app/problems/denomination-unknown", Title: "Pecahan uang tidak dikenal",
+			Errors: []app.ProblemDetail{{Message: "pecahan ini tidak ada di pengaturan unit", Location: "body.denominations[" + strconv.Itoa(denomination.Index) + "].value"}}}
+		return p
+	}
+	if errors.Is(err, domain.ErrDayOrder) {
+		p := &app.ProblemDetails{Status: 409, Type: "https://cendekia.app/problems/day-close-out-of-order", Title: "Tutup kas hari sebelumnya belum dikunci", Detail: err.Error()}
+		return p
+	}
+	for _, p := range []struct {
+		err    error
+		status int
+		title  string
+	}{
+		{domain.ErrDayFuture, 422, "Tanggal tutup kas belum tiba"},
+		{domain.ErrDayClosed, 409, "Hari ini sudah ditutup"},
+		{domain.ErrHandoversPending, 409, "Masih ada serah terima yang belum selesai"},
+		{domain.ErrNoteRequired, 422, "Selisih perlu diberi catatan"},
+		{domain.ErrUnmappedSource, 501, "Fitur ini belum tersedia"},
+	} {
+		if errors.Is(err, p.err) {
+			return cashError(p.status, p.err.Error(), p.title)
+		}
+	}
+	return cashProblem(err)
+}
+
+func dayCloseBody(d domain.DayClose) DayClose {
+	out := DayClose{ID: d.ID, BusinessDate: d.Date, Status: d.Status, OpeningAmount: d.Opening, ExpectedAmount: d.Expected, CountedAmount: d.Counted,
+		DifferenceAmount: d.Difference(), CountAttempts: d.Attempts, CreatedBy: d.CreatedBy, CreatedAt: d.Created, Version: d.Version,
+		Lines: []DayCloseLine{}, Denominations: []DenominationCount{}}
+	for _, l := range d.Lines {
+		out.Lines = append(out.Lines, DayCloseLine(l))
+	}
+	for _, c := range d.Denominations {
+		out.Denominations = append(out.Denominations, DenominationCount{Value: c.Value, Form: c.Form, Quantity: c.Quantity})
+	}
+	if d.Note != "" {
+		out.Note = &d.Note
+	}
+	if d.Status == "locked" {
+		out.ReportNumber, out.LockedBy, out.LockedAt = &d.Report, &d.LockedBy, d.Locked
+		out.StaffCustodyAtLock = []StaffCustodyAtLock{}
+		for _, h := range d.Custody {
+			out.StaffCustodyAtLock = append(out.StaffCustodyAtLock, StaffCustodyAtLock{CustodyAccountID: h.Account, HolderStaffID: h.Staff, Amount: h.Amount})
+		}
+	}
+	return out
+}
+
+func domainCounts(in []DenominationCount) []domain.DenominationCount {
+	out := make([]domain.DenominationCount, len(in))
+	for i, c := range in {
+		out[i] = domain.DenominationCount{Denomination: domain.Denomination{Value: c.Value, Form: c.Form}, Quantity: c.Quantity}
+	}
+	return out
+}
+
+func (h *Savings) changeDayClose(ctx context.Context, c application.DayCloseCommand, response huma.Context) (*result[DayClose], error) {
+	row, replay, err := h.DayCloses.Change(ctx, c)
+	if err != nil {
+		return nil, dayCloseProblem(err)
+	}
+	if replay && response != nil {
+		response.SetHeader("Idempotent-Replayed", "true")
+	}
+	return &result[DayClose]{Body: dayCloseBody(row)}, nil
+}
+
+func (h *Savings) createDayClose(ctx context.Context, in *createDayCloseInput) (*result[DayClose], error) {
+	return h.changeDayClose(ctx, application.DayCloseCommand{Action: "create", Key: in.IdempotencyKey, Date: in.Body.BusinessDate, Counts: domainCounts(in.Body.Denominations)}, in.response)
+}
+
+func (h *Savings) recountDayClose(ctx context.Context, in *recountDayCloseInput) (*result[DayClose], error) {
+	return h.changeDayClose(ctx, application.DayCloseCommand{Action: "recount", Key: in.IdempotencyKey, ID: in.DayCloseID, Version: cashVersion(in.IfMatch), Counts: domainCounts(in.Body.Denominations)}, in.response)
+}
+
+func (h *Savings) lockDayClose(ctx context.Context, in *lockDayCloseInput) (*result[DayClose], error) {
+	c := application.DayCloseCommand{Action: "lock", Key: in.IdempotencyKey, ID: in.DayCloseID, Version: cashVersion(in.IfMatch)}
+	if in.Body.Note != nil {
+		c.Note = *in.Body.Note
+	}
+	return h.changeDayClose(ctx, c, in.response)
+}
+
+func (h *Savings) getDayClose(ctx context.Context, in *getDayCloseInput) (*result[DayClose], error) {
+	if in.Accept == "application/pdf" {
+		return nil, cashError(501, "not-implemented", "Fitur ini belum tersedia")
+	}
+	rows, err := h.DayCloses.List(ctx, application.DayCloseFilter{ID: in.DayCloseID, Limit: 1})
+	if err != nil {
+		return nil, dayCloseProblem(err)
+	}
+	if len(rows) == 0 {
+		return nil, cashProblem(domain.ErrCashMissing)
+	}
+	return &result[DayClose]{Body: dayCloseBody(rows[0])}, nil
+}
+
+func (h *Savings) listDayCloses(ctx context.Context, in *listDayClosesInput) (*result[DayClosePage], error) {
+	q := application.DayCloseFilter{From: in.BusinessDateFrom, To: in.BusinessDateTo, Status: in.Status, Limit: in.Limit}
+	if in.Cursor != "" {
+		before, err := value.ParseDate(in.Cursor)
+		if err != nil {
+			return nil, cashProblem(domain.ErrCursor)
+		}
+		q.Before = before
+	}
+	rows, err := h.DayCloses.List(ctx, q)
+	if err != nil {
+		return nil, dayCloseProblem(err)
+	}
+	out := DayClosePage{Items: []DayClose{}}
+	for i, row := range rows {
+		if i == int(q.Limit) {
+			out.NextCursor = new(rows[i-1].Date.String())
+			break
+		}
+		out.Items = append(out.Items, dayCloseBody(row))
+	}
+	return &result[DayClosePage]{Body: out}, nil
+}
+
+func (h *Savings) businessDay(ctx context.Context, _ *struct{}) (*result[BusinessDay], error) {
+	day, err := h.DayCloses.Day(ctx)
+	if err != nil {
+		return nil, dayCloseProblem(err)
+	}
+	return &result[BusinessDay]{Body: BusinessDay{Today: day.Today, PostingDate: day.Posting, TodayLocked: day.TodayLocked, OldestUnlockedDate: day.OldestUnlocked}}, nil
+}

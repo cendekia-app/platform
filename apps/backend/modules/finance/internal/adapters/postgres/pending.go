@@ -15,6 +15,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 )
@@ -89,8 +90,8 @@ func (s PendingStore) scoped(ctx context.Context, q domain.Selection, write bool
 		if err := db.InTenantBatch(ctx, tx, func(b *pgx.Batch) { b.Queue("SET LOCAL lock_timeout = '5s'") }); err != nil {
 			return err
 		}
-		book := ledger.NewBook(s.Repo.pool, s.Repo.clock)
-		day, err := book.OpenDay(ctx, tx)
+		book := s.Repo.book()
+		day, err := book.OpenDayShared(ctx, tx)
 		if err != nil {
 			return err
 		}
@@ -247,6 +248,13 @@ func (s PendingStore) post(ctx context.Context, x session, d domain.Submission, 
 		accounts[m.Account] = m
 	}
 	if err := application.ValidateLines(d, x.class, accounts); err != nil {
+		// Keep the failing line internally, but hide accounts outside the authorised roster.
+		var mismatch domain.ClassMismatch
+		if errors.As(err, &mismatch) {
+			if _, visible := accounts[d.Lines[mismatch.Index].AccountID]; !visible {
+				return errors.Join(access.ErrNotFound, err)
+			}
+		}
 		return err
 	}
 	suggestions, err := x.history(ctx, members, d.Teller)

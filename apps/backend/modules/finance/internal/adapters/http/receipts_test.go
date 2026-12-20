@@ -84,7 +84,7 @@ func (l readLog) RecordRead(context.Context, audit.Read) error {
 
 type namesOnly struct{ people.Service }
 
-func (namesOnly) ClassGroupName(context.Context, value.ID) (string, error) { return "7A", nil }
+func (namesOnly) ClassName(context.Context, value.ID) (string, error) { return "7A", nil }
 
 func (namesOnly) StudentsByIDs(ctx context.Context, ids []value.ID) ([]people.StudentInfo, error) {
 	scope, _ := tenancy.From(ctx)
