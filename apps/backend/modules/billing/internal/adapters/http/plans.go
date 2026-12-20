@@ -21,10 +21,11 @@ const problemPrefix = "https://cendekia.app/problems/"
 
 // Console serves billing's tenant and console HTTP operations.
 type Console struct {
-	plans   *application.Plans
-	tariffs *application.Tariffs
-	topUps  *application.TopUps
-	reads   *application.CreditReads
+	activations *application.Activations
+	plans       *application.Plans
+	tariffs     *application.Tariffs
+	topUps      *application.TopUps
+	reads       *application.CreditReads
 }
 
 func NewConsole(plans *application.Plans, tariffs *application.Tariffs, topUps *application.TopUps, reads *application.CreditReads) *Console {

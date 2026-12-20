@@ -1,8 +1,9 @@
 package domain
 
 import (
-	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"time"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
 type CreateActivationRecordRequest struct {

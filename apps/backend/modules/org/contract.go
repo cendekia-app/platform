@@ -93,3 +93,8 @@ type Unit struct {
 	Level         string
 	NPSN          string
 }
+
+// ConsoleOwnership resolves a unit without exposing names or identifiers of people.
+type ConsoleOwnership interface {
+	FoundationOf(ctx context.Context, unit UnitID) (FoundationID, error)
+}

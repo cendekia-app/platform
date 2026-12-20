@@ -74,3 +74,8 @@ type BusinessDay struct {
 	TodayLocked        bool
 	OldestUnlockedDate *value.Date
 }
+
+// CleanWeeks reports whether an activated unit has met spec 0016 BR-003.
+type CleanWeeks interface {
+	HasCleanWeek(ctx context.Context, unit value.ID, since, through value.Date) (bool, error)
+}

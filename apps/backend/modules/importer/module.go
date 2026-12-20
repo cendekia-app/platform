@@ -9,4 +9,4 @@ const Name = "importer"
 
 // Module is the importer module. pnpm new:resource adds its layers and routes,
 // pnpm new:migration its tables.
-var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation})
+var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires: []string{"org"}})

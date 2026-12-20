@@ -10,13 +10,19 @@ import (
 	"errors"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/fx"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/billing/internal/adapters/http"
 	"github.com/cendekia-app/platform/apps/backend/modules/billing/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/billing/internal/application"
+	"github.com/cendekia-app/platform/apps/backend/modules/document"
+	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance"
+	"github.com/cendekia-app/platform/apps/backend/modules/importer"
 	"github.com/cendekia-app/platform/apps/backend/modules/org"
 )
 
@@ -28,7 +34,7 @@ var migrations embed.FS
 
 // Module provides credit and plan contracts to other modules and serves
 // all billing tenant and console operations (spec 0032).
-var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: []string{"access", "org", "audit"}},
+var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: []string{"access", "org", "audit", "finance", "document", "entitlement", "importer"}},
 	app.ProvideMigrations(Name, migrations),
 	app.ProvideOutbox(Name),
 	fx.Provide(
@@ -44,12 +50,14 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: [
 		fx.Annotate(application.NewTopUps, fx.ParamTags("", `optional:"true"`, "")),
 		application.NewCreditReads,
 		http.NewConsole,
+		newActivations,
 	),
 	fx.Provide(
 		fx.Annotate(application.NewCredits, fx.As(new(Credits))),
 		fx.Annotate(newPlansContract, fx.As(new(Plans))),
 	),
-	app.ProvideRoutes(func(h *http.Console) app.Routes {
+	app.ProvideRoutes(func(h *http.Console, records *application.Activations) app.Routes {
+		h.WithActivations(records)
 		return app.Routes{
 			Module: Name, Title: "Cendekia Billing API",
 			Description: "Plans and prepaid credit. A foundation's credit pays for AI, WhatsApp and SMS at cost; schools " +
@@ -100,4 +108,25 @@ func (l *orgFoundationLookup) Exists(ctx context.Context, foundationID value.ID)
 		return false, err
 	}
 	return true, nil
+}
+
+type activationInputs struct {
+	fx.In
+	Pool       *pgxpool.Pool
+	Clock      value.Clock
+	Ownership  org.ConsoleOwnership          `optional:"true"`
+	Audit      audit.Service                 `optional:"true"`
+	Finance    finance.Service               `optional:"true"`
+	Weeks      finance.CleanWeeks            `optional:"true"`
+	Documents  document.Service              `optional:"true"`
+	Imports    importer.Service              `optional:"true"`
+	Deployment DeploymentApprovals           `optional:"true"`
+	Guards     []entitlement.ActivationGuard `group:"activationGuards"`
+}
+
+func newActivations(in activationInputs) *application.Activations {
+	return &application.Activations{
+		Store: &postgres.Activations{Pool: in.Pool, Ownership: in.Ownership, Documents: in.Documents, Audit: in.Audit},
+		Clock: in.Clock, Imports: in.Imports, Finance: in.Finance, Weeks: in.Weeks, Deployment: in.Deployment, Guards: in.Guards,
+	}
 }
