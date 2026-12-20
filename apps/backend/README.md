@@ -119,3 +119,14 @@ The `--entitlements` command grants module access only. It does not record regio
 Before opening accounts or taking deposits, verify the unit’s regency and record the regional check
 in the console. The review date is the first day the approval no longer applies. Record an
 `unresolved` decision when the authority or rules change, then append a new review once verified.
+
+## Savings documents
+
+A treasurer issues a savings card with an idempotency key. Reissuing blocks the previous card in the same
+transaction. Send the current card version in `If-Match` when blocking a lost or damaged card. A blocked
+card cannot be used for a teller deposit. The account remains available for deposits by name.
+
+Request the class card sheet or the account passbook with `Accept: application/pdf`. Class sheets contain
+only active cards. Passbooks cover up to 366 calendar days inclusive and use the ledger balance at the end
+of the requested period. A homeroom teacher can print passbooks only for students in their own class.
+Both documents record a print audit before the API sends the PDF.

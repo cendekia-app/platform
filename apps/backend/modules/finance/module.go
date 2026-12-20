@@ -58,6 +58,8 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []st
 	// Every guardian receipt takes its number from this series (spec 0010, number series registry).
 	setting.ProvideSeries(setting.SeriesDef{
 		Code: ReceiptSeries, Title: "Kuitansi", DefaultFormat: "KW/{YYYY}/{SEQ:6}", DefaultReset: "yearly",
+	}, setting.SeriesDef{
+		Code: postgres.ClosingReportSeries, Title: "Berita acara tutup kas", DefaultFormat: "BA/{YYYY}/{SEQ:4}", DefaultReset: "yearly",
 	}),
 	fx.Invoke(subscribeEnrolments),
 	fx.Provide(fx.Annotate(newActivationGuard, fx.ResultTags(`group:"entitlement.guards"`))),
@@ -138,7 +140,10 @@ func (s *service) RecordCollectiveDeposit(ctx context.Context, in CollectiveDepo
 
 type accountInputs struct {
 	fx.In
+	Org         org.Service         `optional:"true"`
+	Classes     roster.ClassNames   `optional:"true"`
 	Entitlement entitlement.Service `optional:"true"`
+	Setting     setting.Service     `optional:"true"`
 	Repo        *postgres.SavingsRepository
 	Savings     *application.Savings
 	Clock       value.Clock
@@ -146,7 +151,6 @@ type accountInputs struct {
 	People      people.Service        `optional:"true"`
 	Roster      roster.Service        `optional:"true"`
 	Audit       audit.Service         `optional:"true"`
-	Setting     setting.Service       `optional:"true"`
 	Flags       *flag.Store           `optional:"true"`
 	Pending     postgres.PendingCheck `optional:"true"`
 	Config      config.Config
@@ -166,17 +170,58 @@ func (in accountInputs) canOnHolder(ctx context.Context, permission string, hold
 	return err
 }
 
+// schoolWeek reads finance.school_week; until the setting is served, the default week applies.
+func (in accountInputs) schoolWeek(ctx context.Context) []int32 {
+	if in.Setting == nil {
+		return nil
+	}
+	var week []int32
+	if err := in.Setting.Policy(ctx, "finance.school_week", value.Today(in.Clock), &week); err != nil {
+		return nil
+	}
+	return week
+}
+
+// denominations reads finance.cash_denominations. A day close is refused while the setting is not served, so a
+// count is never checked against a guess.
+type denominations struct{ setting setting.Service }
+
+func (d denominations) Denominations(ctx context.Context, on value.Date) ([]domain.Denomination, error) {
+	if d.setting == nil {
+		return nil, domain.ErrUnavailable
+	}
+	var list []setting.Denomination
+	err := d.setting.Policy(ctx, "finance.cash_denominations", on, &list)
+	if errors.Is(err, setting.ErrNotImplemented) {
+		return nil, domain.ErrUnavailable
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read cash denominations: %w", err)
+	}
+	out := make([]domain.Denomination, len(list))
+	for i, v := range list {
+		out[i] = domain.Denomination{Value: v.Value, Form: v.Form}
+	}
+	return out, nil
+}
+
 func newHTTP(in accountInputs) *http.Savings {
 	in.Repo.Pending = in.Pending
 	h := http.NewSavings(in.Savings).WithAccounts(&application.Accounts{Store: in.Repo, Clock: in.Clock, Roles: in.Access, People: in.People, Roster: in.Roster})
-	h.WithReads(&application.AccountReads{Store: in.Repo, Access: in.Access, People: in.People, Roster: in.Roster, Clock: in.Clock, Details: in.Repo.MovementDetails, Audit: in.Audit})
+	reads := &application.AccountReads{Store: in.Repo, Access: in.Access, People: in.People, Roster: in.Roster, Clock: in.Clock, Details: in.Repo.MovementDetails, Audit: in.Audit}
+	h.WithReads(reads)
 	if in.Repo.Region != nil && in.Audit != nil {
 		h.Checks = in.Repo
+	}
+	cards := postgres.CardStore{Repo: in.Repo, Audit: in.Audit}
+	if in.Access != nil && in.Audit != nil {
+		h.Documents = &application.Documents{Statements: in.Repo, Cards: cards, Reads: reads, Org: in.Org, Classes: in.Classes}
 	}
 	store := postgres.PendingStore{Repo: in.Repo}
 	if in.Flags != nil {
 		store.Flags = in.Flags
 	}
+	in.Repo.Week = in.schoolWeek
 	// Deposits stay fail-closed (501) until every cross-module provider is present.
 	if in.Access != nil && in.People != nil && in.Roster != nil && in.Setting != nil {
 		store.Directory = postgres.ClassDirectory{Access: in.Access, Roster: in.Roster, People: in.People}
@@ -190,7 +235,11 @@ func newHTTP(in accountInputs) *http.Savings {
 	if in.Access != nil {
 		cash.Can = in.canOnHolder
 	}
+	if in.Setting != nil {
+		cash.Numbers = in.Setting
+	}
 	h.Handovers = application.Handovers{Roles: in.Access, Store: cash}
+	h.DayCloses = application.DayCloses{Roles: in.Access, Store: cash, Denominations: denominations{in.Setting}, Clock: in.Clock}
 	h.Deposits = application.Deposits{Store: store}
 	h.LocalDemo = in.Config.IsLocal() && in.Config.ClerkSecretKey == ""
 	return h

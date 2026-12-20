@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
@@ -30,6 +31,8 @@ type SavingsRepository struct {
 	pool      *pgxpool.Pool
 	clock     value.Clock
 	Pending   PendingCheck
+	// Week returns the unit's school weekdays (ISO, 1 is Monday); nil means the default.
+	Week func(context.Context) []int32
 }
 
 var _ application.SavingsRepository = (*SavingsRepository)(nil)
@@ -37,6 +40,19 @@ var _ application.SavingsRepository = (*SavingsRepository)(nil)
 // NewSavingsRepository returns a SavingsRepository backed by finance's pool.
 func NewSavingsRepository(pool *pgxpool.Pool, clock value.Clock) *SavingsRepository {
 	return &SavingsRepository{pool: pool, clock: clock}
+}
+
+// book returns a ledger book that dates postings by the unit's school week (FR-018).
+func (r *SavingsRepository) book() *ledger.Book {
+	b := ledger.NewBook(r.pool, r.clock)
+	b.SetNextPostingDay(func(ctx context.Context, locked value.Date) (value.Date, error) {
+		var week []int32
+		if r.Week != nil {
+			week = r.Week(ctx)
+		}
+		return domain.NextSchoolDay(locked, week), nil
+	})
+	return b
 }
 
 // Account implements application.SavingsRepository.
