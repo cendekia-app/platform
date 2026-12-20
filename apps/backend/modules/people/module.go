@@ -220,7 +220,7 @@ func (s *service) Staff(ctx context.Context, id StaffID, on value.Date) (StaffIn
 	if err != nil {
 		return StaffInfo{}, fmt.Errorf("staff %s: %w", id, err)
 	}
-	return StaffInfo{ID: st.ID, FullName: st.FullName, Positions: st.Positions(on)}, nil
+	return StaffInfo{ID: st.ID, FullName: st.FullName, Email: st.Email, Positions: st.Positions(on)}, nil
 }
 
 // StaffAssignable is nil only when the staff member holds an active assignment in the scoped unit on the date, so a

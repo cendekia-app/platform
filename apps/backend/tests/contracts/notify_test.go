@@ -1,6 +1,7 @@
 package contracts
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -19,7 +20,7 @@ import (
 func notifyRouter(t *testing.T, grant func(huma.Context, string) bool) http.Handler {
 	t.Helper()
 	var routes app.RoutesIn
-	a := fx.New(fx.NopLogger, notify.Module, fx.Populate(&routes))
+	a := fx.New(fx.NopLogger, fx.Supply(config.Config{DatabaseURL: "postgres://localhost/unused", DBMaxConns: 1}), fx.Provide(func() context.Context { return t.Context() }), notify.Module, fx.Populate(&routes))
 	if err := a.Err(); err != nil {
 		t.Fatal(err)
 	}

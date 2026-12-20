@@ -3,6 +3,9 @@ package auth
 import (
 	"context"
 	"errors"
+	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -80,3 +83,14 @@ var (
 	ErrEmailUnverified     = application.ErrEmailUnverified
 	ErrIdentityUnavailable = application.ErrIdentityUnavailable
 )
+
+// InvitationMail carries the one-time link only within the issuing transaction.
+type InvitationMail struct {
+	ID, UnitID               value.ID
+	Address, RoleLabel, Link string
+	ExpiresAt                time.Time
+	Reset                    bool
+}
+
+// InvitationMailer queues an invitation or sign-in reset before the account change commits.
+type InvitationMailer func(context.Context, pgx.Tx, InvitationMail) error

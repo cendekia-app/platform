@@ -363,6 +363,8 @@ describe("AppShell", () => {
     fireEvent.click(bell);
     expect(await screen.findByText("Setoran kelas tercatat")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: m.shell_mark_read() }));
+    const confirm = await screen.findByRole("alertdialog");
+    fireEvent.click(within(confirm).getByRole("button", { name: m.shell_mark_read() }));
     expect(await screen.findByRole("button", { name: m.shell_notifications() })).toHaveTextContent(
       "",
     );
