@@ -28,6 +28,9 @@ export function ActivationPage() {
     <main className="mx-auto grid max-w-6xl gap-5 p-4 sm:p-6 lg:p-8">
       <header className="grid gap-1">
         <p className="text-sm text-muted-foreground">{m.console_title()}</p>
+        <a href="/reconciliation-runs" className="text-sm underline">
+          {m.runs_title()}
+        </a>
         <h1 ref={title} tabIndex={-1} className="text-2xl font-semibold">
           {m.activation_title()}
         </h1>

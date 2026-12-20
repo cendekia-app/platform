@@ -25,6 +25,7 @@ import (
 
 // SavingsRepository is the PostgreSQL application.SavingsRepository.
 type SavingsRepository struct {
+	Console   db.ConsolePool
 	Region    func(context.Context, value.ID) (string, error)
 	Audit     audit.Service
 	Documents document.Service
@@ -67,6 +68,9 @@ func (r *SavingsRepository) Account(ctx context.Context, id value.ID) (domain.Ac
 		return domain.Account{}, domain.ErrAccountNotFound
 	}
 	if err != nil {
+		return domain.Account{}, err
+	}
+	if _, err := ledger.ExactSum(0, value.Rupiah(row.Balance)); err != nil {
 		return domain.Account{}, err
 	}
 	return domain.Account{ID: row.ID, StudentID: row.StudentID, Balance: value.Rupiah(row.Balance), Linked: row.Linked}, nil

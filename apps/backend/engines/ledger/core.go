@@ -43,9 +43,9 @@ func apply(accounts map[AccountID]accountState, postings []Posting) ([]value.Rup
 			return nil, ErrAccountClosed
 		}
 		c := change(a.Kind, p.Amount)
-		next := a.Balance + c
-		if (c > 0 && next < a.Balance) || (c < 0 && next > a.Balance) {
-			return nil, ErrAmountOutOfRange // the balance would overflow int64
+		next, err := ExactSum(a.Balance, c)
+		if err != nil {
+			return nil, err
 		}
 		if next < 0 && !a.Kind.AllowsNegative() {
 			return nil, &InsufficientBalanceError{Account: a.ID, Balance: a.Balance, Shortfall: -next}

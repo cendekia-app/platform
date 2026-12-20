@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"slices"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
@@ -268,5 +270,37 @@ func TestNightlyRunIsolation(t *testing.T) {
 				t.Fatalf("%s read: %v", role, err)
 			}
 		}
+	}
+}
+
+// A difference cannot become visible between the close's check and its commit.
+func TestNightlyReconcileWaitsForClose(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	n := newNightlyDB(t)
+	unit, student := n.unitWithDeposit(t)
+	n.tamper(t, `UPDATE finance.ledger_account SET balance=balance+1 WHERE id=$1`, student)
+	tx, err := n.owner.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err = tx.Exec(ctx, `SELECT 1 FROM finance.ledger_period WHERE unit_id=$1 FOR UPDATE`, unit); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = n.job.Exec(ctx, `SET lock_timeout='200ms'`); err != nil {
+		t.Fatal(err)
+	}
+	_, err = n.nightly().Run(ctx)
+	var e *pgconn.PgError
+	if !errors.As(err, &e) || e.Code != "55P03" {
+		t.Fatalf("expected period lock timeout, got %v", err)
+	}
+	if err = tx.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+	run, err := n.nightly().Run(ctx)
+	if err != nil || run.Difference != 1 {
+		t.Fatal(run, err)
 	}
 }

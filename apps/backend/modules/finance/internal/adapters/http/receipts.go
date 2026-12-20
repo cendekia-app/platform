@@ -18,6 +18,9 @@ import (
 )
 
 func receiptProblem(err error) error {
+	if unsafeAmount(err) {
+		return depositProblem(err)
+	}
 	for _, p := range []struct {
 		err    error
 		status int

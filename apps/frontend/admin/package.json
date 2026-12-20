@@ -13,8 +13,10 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@cendekia/api-client": "workspace:*",
     "@cendekia/i18n": "workspace:*",
     "@cendekia/ui": "workspace:*",
+    "@tanstack/react-query": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:"
   },

@@ -163,23 +163,7 @@ func (b *Book) Movements(ctx context.Context, tx pgx.Tx, id AccountID, from, to 
 	if err != nil {
 		return MovementPage{}, mapErr("movements", err)
 	}
-	items, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Movement, error) {
-		var (
-			m               Movement
-			source          string
-			amount, running int64
-			reversalOf      *value.ID
-		)
-		if err := r.Scan(&m.PostingID, &m.JournalID, &m.On, &m.RecordedAt, &amount, &source, &m.SourceRef,
-			&reversalOf, &running); err != nil {
-			return Movement{}, fmt.Errorf("scan movement: %w", err)
-		}
-		m.Account, m.Source = id, Source(source)
-		m.Change = change(acct.Kind, value.Rupiah(amount))
-		m.BalanceAfter = change(acct.Kind, value.Rupiah(running))
-		m.ReversalOf = deref(reversalOf)
-		return m, nil
-	})
+	items, err := pgx.CollectRows(rows, scanMovement(id, acct.Kind))
 	if err != nil {
 		return MovementPage{}, mapErr("movements", err)
 	}
@@ -228,7 +212,7 @@ func (b *Book) Balance(ctx context.Context, id AccountID, on value.Date) (value.
 	if !found {
 		return 0, ErrAccountNotFound
 	}
-	return change(Kind(kind), value.Rupiah(total)), nil
+	return ExactSum(0, change(Kind(kind), value.Rupiah(total)))
 }
 
 func nullDate(d value.Date) any {
@@ -236,4 +220,30 @@ func nullDate(d value.Date) any {
 		return nil
 	}
 	return d
+}
+
+func scanMovement(id AccountID, kind Kind) pgx.RowToFunc[Movement] {
+	return func(r pgx.CollectableRow) (Movement, error) {
+		var (
+			m               Movement
+			source          string
+			amount, running int64
+			reversalOf      *value.ID
+		)
+		if err := r.Scan(&m.PostingID, &m.JournalID, &m.On, &m.RecordedAt, &amount, &source, &m.SourceRef,
+			&reversalOf, &running); err != nil {
+			return Movement{}, fmt.Errorf("scan movement: %w", err)
+		}
+		m.Account, m.Source = id, Source(source)
+		if _, err := ExactSum(0, value.Rupiah(amount)); err != nil {
+			return Movement{}, err
+		}
+		m.Change = change(kind, value.Rupiah(amount))
+		if _, err := ExactSum(0, value.Rupiah(running)); err != nil {
+			return Movement{}, err
+		}
+		m.BalanceAfter = change(kind, value.Rupiah(running))
+		m.ReversalOf = deref(reversalOf)
+		return m, nil
+	}
 }

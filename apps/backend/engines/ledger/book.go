@@ -340,6 +340,9 @@ func postingsOf(ctx context.Context, tx pgx.Tx, id JournalID) ([]Posting, error)
 		if err := r.Scan(&p.Account, &amt); err != nil {
 			return Posting{}, fmt.Errorf("scan posting: %w", err)
 		}
+		if _, err := ExactSum(0, value.Rupiah(amt)); err != nil {
+			return Posting{}, err
+		}
 		p.Amount = value.Rupiah(amt)
 		return p, nil
 	})
@@ -516,6 +519,9 @@ func scanAccount(row pgx.Row) (Account, error) {
 	if err != nil {
 		return Account{}, mapErr("account", err)
 	}
+	if _, err := ExactSum(0, value.Rupiah(balance)); err != nil {
+		return Account{}, err
+	}
 	a.Kind, a.Holder, a.Status, a.Balance = Kind(kind), HolderKind(holder), AccountStatus(status), value.Rupiah(balance)
 	if holderID != nil {
 		a.HolderID = *holderID
@@ -580,6 +586,12 @@ func journalView(ctx context.Context, tx pgx.Tx, row pgx.Row) (JournalView, erro
 			return Movement{}, fmt.Errorf("scan movement: %w", err)
 		}
 		m.JournalID, m.Source, m.SourceRef, m.On, m.RecordedAt, m.ReversalOf = v.ID, v.Source, v.SourceRef, v.On, v.RecordedAt, v.ReversalOf
+		if _, err := ExactSum(0, value.Rupiah(amt)); err != nil {
+			return Movement{}, err
+		}
+		if _, err := ExactSum(0, value.Rupiah(bal)); err != nil {
+			return Movement{}, err
+		}
 		m.Change, m.BalanceAfter = change(Kind(kind), value.Rupiah(amt)), value.Rupiah(bal)
 		return m, nil
 	})
@@ -732,6 +744,8 @@ func mapErr(op string, err error) error {
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) {
 		switch pg.Code {
+		case "22003":
+			return ErrAmountOutOfRange
 		case "55P03", "57014", "40001", "40P01": // 57014: the budget's statement_timeout
 			return ErrBusy
 		}
