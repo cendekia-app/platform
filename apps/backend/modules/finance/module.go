@@ -189,7 +189,7 @@ func newHTTP(in accountInputs) *http.Savings {
 	h.WithReads(reads)
 	cards := postgres.CardStore{Repo: in.Repo, Audit: in.Audit}
 	if in.Access != nil && in.Audit != nil {
-		h.Documents = &application.Documents{Cards: cards, Reads: reads, Org: in.Org, Classes: in.Classes}
+		h.Documents = &application.Documents{Statements: in.Repo, Cards: cards, Reads: reads, Org: in.Org, Classes: in.Classes}
 	}
 	store := postgres.PendingStore{Repo: in.Repo}
 	if in.Flags != nil {

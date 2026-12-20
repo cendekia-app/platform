@@ -20,10 +20,11 @@ type CardRepository interface {
 }
 
 type Documents struct {
-	Cards   CardRepository
-	Reads   *AccountReads
-	Org     org.Service
-	Classes roster.ClassNames
+	Statements StatementStore
+	Cards      CardRepository
+	Reads      *AccountReads
+	Org        org.Service
+	Classes    roster.ClassNames
 }
 
 func (d *Documents) allow(ctx context.Context, permission string, target access.Target) error {
