@@ -2,8 +2,10 @@ package http
 
 import (
 	"encoding/json"
+	"errors"
 	"testing"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 )
@@ -30,5 +32,14 @@ func TestHandoverBlindResponse(t *testing.T) {
 	body := handoverBody(h, domain.CashActor{Treasurer: true})
 	if body.ExpectedAmount == nil || *body.ExpectedAmount != 485000 || body.DifferenceAmount == nil || *body.DifferenceAmount != -10000 {
 		t.Fatal(body)
+	}
+}
+
+func TestSettlementProblems(t *testing.T) {
+	for _, err := range []error{domain.ErrNotShortage, domain.ErrOverpayment} {
+		var p *app.ProblemDetails
+		if !errors.As(cashProblem(err), &p) || p.Status != 422 || p.Type != "https://cendekia.app/problems/"+err.Error() {
+			t.Fatalf("problem %+v", p)
+		}
 	}
 }

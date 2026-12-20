@@ -16,6 +16,9 @@ var (
 	ErrNothing      = errors.New("nothing-to-hand-over")
 	ErrAlreadyOpen  = errors.New("handover-already-open")
 	ErrNotStaffCash = errors.New("custody-account-not-staff")
+	ErrNotDisputed  = errors.New("handover-not-disputed")
+	ErrNotShortage  = errors.New("not-a-shortage")
+	ErrOverpayment  = errors.New("settlement-exceeds-shortage")
 	ErrNotCountable = errors.New("handover-not-countable")
 	ErrSelfCount    = errors.New("same-person-refused")
 	ErrWindow       = errors.New("correction-window-closed")
@@ -42,6 +45,7 @@ type CashCount struct {
 
 type Handover struct {
 	ID, Cash, Holder, Creator value.ID
+	DifferenceID              *value.ID
 	On                        value.Date
 	State                     string
 	Expected                  value.Rupiah
@@ -75,6 +79,20 @@ func (h Handover) Check(a CashActor, c HandoverCommand, on value.Date) error {
 		return ErrStaleVersion
 	}
 	switch c.Action {
+	case "resolve":
+		if a.Staff == h.Holder {
+			return ErrSelfCount
+		}
+		if !a.Treasurer && !a.Principal {
+			return ErrForbidden
+		}
+		if h.State != "disputed" || len(h.Counts) == 0 || h.Difference() == 0 {
+			return ErrNotDisputed
+		}
+		if n := utf8.RuneCountInString(strings.TrimSpace(c.Note)); n < 10 || n > 200 {
+			return ErrCashInvalid
+		}
+		return nil
 	case "cancel":
 		return h.checkCancel(a)
 	case "count":
@@ -90,6 +108,18 @@ func (h Handover) Check(a CashActor, c HandoverCommand, on value.Date) error {
 // made after submission are excluded from both this count and its transfer.
 func (h *Handover) Apply(a CashActor, c HandoverCommand, old value.Rupiah, at time.Time) error {
 	switch c.Action {
+	case "resolve":
+		if len(h.Counts) == 0 || h.Difference() == 0 {
+			return ErrNotDisputed
+		}
+		h.State = "closed_short"
+		if h.Difference() < 0 {
+			h.State = "closed_over"
+		}
+		h.Version++
+		h.Closed = &at
+		h.DifferenceID = new(value.NewID())
+		return nil
 	case "cancel":
 		h.State = "cancelled"
 	case "count":

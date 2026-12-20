@@ -2,6 +2,7 @@ package http
 
 import (
 	nethttp "net/http"
+	"reflect"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -21,6 +22,7 @@ type getCustodyAccountInput struct {
 }
 
 type createBankAccountInput struct {
+	response huma.Context
 	SubmissionKey
 	Body CreateBankAccountRequest
 }
@@ -60,6 +62,7 @@ type correctHandoverDepositInput struct {
 }
 
 type resolveHandoverInput struct {
+	response huma.Context
 	SubmissionKey
 	ExpectedVersion
 	HandoverID value.ID `path:"handoverId" format:"uuid" maxLength:"36" doc:"Identifier of the handover."`
@@ -79,6 +82,7 @@ type listCashDifferencesInput struct {
 }
 
 type createShortageSettlementInput struct {
+	response huma.Context
 	SubmissionKey
 	ExpectedVersion
 	DifferenceID value.ID `path:"differenceId" format:"uuid" maxLength:"36" doc:"Identifier of the difference."`
@@ -86,6 +90,7 @@ type createShortageSettlementInput struct {
 }
 
 type createCashTransferInput struct {
+	response huma.Context
 	SubmissionKey
 	Body CreateCashTransferRequest
 }
@@ -136,30 +141,30 @@ type listSavingsTasksInput struct {
 
 func (h *Savings) registerCustodyContracts(c app.Contracts) {
 	h.registerHandoverContracts(c)
-	registerCashMovementContracts(c)
+	h.registerCashMovementContracts(c)
 	h.registerDayCloseContracts(c)
 	app.Handle[struct{}, result[BusinessDay]](c, "unit", "finance.business_day.read", huma.Operation{
 		OperationID: "getBusinessDay", Method: nethttp.MethodGet, Path: "/savings/business-day",
 		Tags: []string{"savings"}, Summary: "Tanggal pembukuan",
 		Description: "Get business day.",
 	}, h.businessDay)
-	app.Stub[listCustodyAccountsInput, result[CustodyAccountPage]](c, "unit", "finance.custody.read", huma.Operation{
+	app.Handle[listCustodyAccountsInput, result[CustodyAccountPage]](c, "unit", "finance.custody.read", huma.Operation{
 		OperationID: "listCustodyAccounts", Method: nethttp.MethodGet, Path: "/savings/custody-accounts",
 		Tags: []string{"savings"}, Summary: "Daftar rekening kas",
 		Description: "List custody accounts.",
-	})
-	app.Stub[getCustodyAccountInput, result[CustodyAccount]](c, "unit", "finance.custody.read", huma.Operation{
+	}, h.listCustodyAccounts)
+	app.Handle[getCustodyAccountInput, result[CustodyAccount]](c, "unit", "finance.custody.read", huma.Operation{
 		OperationID: "getCustodyAccount", Method: nethttp.MethodGet, Path: "/savings/custody-accounts/{custodyAccountId}",
 		Tags: []string{"savings"}, Summary: "Rincian rekening kas",
 		Description: "Get custody account.",
-	})
-	app.Stub[createBankAccountInput, result[CustodyAccount]](c, "unit", "finance.bank_account.create", huma.Operation{
+	}, h.getCustodyAccount)
+	app.Handle[createBankAccountInput, result[CustodyAccount]](c, "unit", "finance.bank_account.create", huma.Operation{
 		OperationID: "createBankAccount", Method: nethttp.MethodPost, Path: "/savings/bank-accounts",
 		Tags: []string{"savings"}, Summary: "Tambah rekening bank",
 		Description:   "Create bank account.",
 		DefaultStatus: nethttp.StatusCreated,
 		RequestBody:   &huma.RequestBody{Description: "Create bank account request."},
-	})
+	}, h.createBankAccount)
 
 }
 
@@ -196,13 +201,13 @@ func (h *Savings) registerHandoverContracts(c app.Contracts) {
 		RequestBody: &huma.RequestBody{Description: "Correct handover deposit request."},
 		Errors:      ifMatchErrors(),
 	}, h.correctHandoverDeposit)
-	app.Stub[resolveHandoverInput, result[Handover]](c, "unit", "finance.handover.resolve", huma.Operation{
+	app.Handle[resolveHandoverInput, result[Handover]](c, "unit", "finance.handover.resolve", huma.Operation{
 		OperationID: "resolveHandover", Method: nethttp.MethodPost, Path: "/savings/handovers/{handoverId}/resolve",
 		Tags: []string{"savings"}, Summary: "Selesaikan selisih serah terima",
 		Description: "Resolve handover. Problems: handover-not-disputed, same-person-refused.",
 		RequestBody: &huma.RequestBody{Description: "Resolve handover request."},
 		Errors:      ifMatchErrors(),
-	})
+	}, h.resolveHandover)
 	app.Handle[cancelHandoverInput, result[Handover]](c, "unit", "finance.handover.cancel", huma.Operation{
 		OperationID: "cancelHandover", Method: nethttp.MethodPost, Path: "/savings/handovers/{handoverId}/cancel",
 		Tags: []string{"savings"}, Summary: "Batalkan serah terima",
@@ -212,33 +217,33 @@ func (h *Savings) registerHandoverContracts(c app.Contracts) {
 
 }
 
-func registerCashMovementContracts(c app.Contracts) {
-	app.Stub[listCashDifferencesInput, result[CashDifferencePage]](c, "unit", "finance.cash_difference.read", huma.Operation{
+func (h *Savings) registerCashMovementContracts(c app.Contracts) {
+	app.Handle[listCashDifferencesInput, result[CashDifferencePage]](c, "unit", "finance.cash_difference.read", huma.Operation{
 		OperationID: "listCashDifferences", Method: nethttp.MethodGet, Path: "/savings/cash-differences",
 		Tags: []string{"savings"}, Summary: "Daftar selisih kas",
 		Description: "List cash differences.",
-	})
-	app.Stub[createShortageSettlementInput, result[ShortageSettlement]](c, "unit", "finance.shortage.settle", huma.Operation{
+	}, h.listCashDifferences)
+	app.Handle[createShortageSettlementInput, result[ShortageSettlement]](c, "unit", "finance.shortage.settle", huma.Operation{
 		OperationID: "createShortageSettlement", Method: nethttp.MethodPost, Path: "/savings/cash-differences/{differenceId}/settlements",
 		Tags: []string{"savings"}, Summary: "Catat pelunasan kekurangan kas",
 		Description:   "Create shortage settlement. Problems: settlement-exceeds-shortage, not-a-shortage.",
 		DefaultStatus: nethttp.StatusCreated,
 		RequestBody:   &huma.RequestBody{Description: "Shortage settlement request."},
 		Errors:        ifMatchErrors(),
-	})
-	app.Stub[createCashTransferInput, result[CashTransfer]](c, "unit", "finance.cash_transfer.create", huma.Operation{
+	}, h.createShortageSettlement)
+	app.Handle[createCashTransferInput, result[CashTransfer]](c, "unit", "finance.cash_transfer.create", huma.Operation{
 		OperationID: "createCashTransfer", Method: nethttp.MethodPost, Path: "/savings/cash-transfers",
 		Tags: []string{"savings"}, Summary: "Catat pemindahan kas",
 		Description:   "Create cash transfer. Problems: insufficient-cash, transfer-pair-not-allowed, custody-account-closed.",
 		DefaultStatus: nethttp.StatusCreated,
 		RequestBody:   &huma.RequestBody{Description: "Create cash transfer request."},
 		Errors:        []int{nethttp.StatusConflict},
-	})
-	app.Stub[listCashTransfersInput, result[CashTransferPage]](c, "unit", "finance.cash_transfer.read", huma.Operation{
+	}, h.createCashTransfer)
+	app.Handle[listCashTransfersInput, result[CashTransferPage]](c, "unit", "finance.cash_transfer.read", huma.Operation{
 		OperationID: "listCashTransfers", Method: nethttp.MethodGet, Path: "/savings/cash-transfers",
 		Tags: []string{"savings"}, Summary: "Daftar pemindahan kas",
 		Description: "List cash transfers.",
-	})
+	}, h.listCashTransfers)
 
 }
 
@@ -270,18 +275,20 @@ func (h *Savings) registerDayCloseContracts(c app.Contracts) {
 		Tags: []string{"savings"}, Summary: "Riwayat tutup kas",
 		Description: "List day closes.",
 	}, h.listDayCloses)
-	app.Handle[getDayCloseInput, result[DayClose]](c, "unit", "finance.day_close.read", huma.Operation{
+	responses := documentResponses()
+	responses["200"].Content["application/json"].Schema = c.Unit.OpenAPI().Components.Schemas.Schema(reflect.TypeFor[DayClose](), true, "")
+	app.Handle[getDayCloseInput, pdfOutput](c, "unit", "finance.day_close.read", huma.Operation{
 		OperationID: "getDayClose", Method: nethttp.MethodGet, Path: "/savings/day-closes/{dayCloseId}",
 		Tags: []string{"savings"}, Summary: "Rincian tutup kas",
 		Description: "Get day close. Problems: day-close-not-locked (PDF only).",
-		Errors:      []int{nethttp.StatusConflict},
-		Responses:   documentResponses(),
+		Errors:      []int{nethttp.StatusConflict, nethttp.StatusServiceUnavailable},
+		Responses:   responses,
 	}, h.getDayClose)
-	app.Stub[listSavingsTasksInput, result[SavingsTaskPage]](c, "unit", "finance.task.read", huma.Operation{
+	app.Handle[listSavingsTasksInput, result[SavingsTaskPage]](c, "unit", "finance.task.read", huma.Operation{
 		OperationID: "listSavingsTasks", Method: nethttp.MethodGet, Path: "/savings/tasks",
 		Tags: []string{"savings"}, Summary: "Tugas tabungan",
 		Description: "List savings tasks.",
-	})
+	}, h.listSavingsTasks)
 }
 
 func (in *createHandoverInput) Resolve(ctx huma.Context) []error { in.response = ctx; return nil }
@@ -306,4 +313,10 @@ func (in *recountDayCloseInput) Resolve(ctx huma.Context) []error {
 func (in *lockDayCloseInput) Resolve(ctx huma.Context) []error {
 	in.response = ctx
 	return requireIfMatch(in.IfMatch)
+}
+
+func (in *resolveHandoverInput) Resolve(ctx huma.Context) []error { in.response = ctx; return nil }
+func (in *createShortageSettlementInput) Resolve(ctx huma.Context) []error {
+	in.response = ctx
+	return nil
 }

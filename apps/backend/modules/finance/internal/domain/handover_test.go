@@ -55,3 +55,20 @@ func TestHandoverCorrectionCannotOverdraw(t *testing.T) {
 		t.Fatalf("overdraw %v expected %d", err, h.Expected)
 	}
 }
+
+func TestResolveRequiresDisputeAndNote(t *testing.T) {
+	h := Handover{Holder: value.NewID(), State: "disputed", Expected: 100, Counts: []CashCount{{Amount: 90}}, Version: 2}
+	a := CashActor{Staff: value.NewID(), Treasurer: true}
+	c := HandoverCommand{Action: "resolve", Version: 2, Note: "          "}
+	if err := h.Check(a, c, h.On); !errors.Is(err, ErrCashInvalid) {
+		t.Fatal(err)
+	}
+	c.Note = "Jumlah telah diperiksa"
+	if err := h.Check(CashActor{Staff: value.NewID(), Collector: true}, c, h.On); !errors.Is(err, ErrForbidden) {
+		t.Fatal(err)
+	}
+	h.State = "open"
+	if err := h.Check(a, c, h.On); !errors.Is(err, ErrNotDisputed) {
+		t.Fatal(err)
+	}
+}

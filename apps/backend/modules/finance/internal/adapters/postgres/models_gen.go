@@ -9,6 +9,47 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type BankAccount struct {
+	UnitID             uuid.UUID
+	ID                 uuid.UUID
+	LedgerAccountID    uuid.UUID
+	Label              string
+	BankName           string
+	AccountNumberLast4 string
+	CreatedBy          uuid.UUID
+	CreatedAt          pgtype.Timestamptz
+}
+
+type CashDifference struct {
+	UnitID           uuid.UUID
+	ID               uuid.UUID
+	Kind             string
+	Source           string
+	SourceID         uuid.UUID
+	CustodyAccountID uuid.UUID
+	HolderStaffID    pgtype.UUID
+	Amount           int64
+	BusinessDate     pgtype.Date
+	JournalID        uuid.UUID
+	Note             string
+	CreatedBy        uuid.UUID
+	CreatedAt        pgtype.Timestamptz
+}
+
+type CashTransfer struct {
+	UnitID        uuid.UUID
+	ID            uuid.UUID
+	Kind          string
+	FromAccountID uuid.UUID
+	ToAccountID   uuid.UUID
+	Amount        int64
+	Reference     string
+	BusinessDate  pgtype.Date
+	JournalID     uuid.UUID
+	CreatedBy     uuid.UUID
+	CreatedAt     pgtype.Timestamptz
+}
+
 type DayClose struct {
 	UnitID              uuid.UUID
 	ID                  uuid.UUID
@@ -296,4 +337,16 @@ type SavingsEntry struct {
 	Amount    int64
 	Note      pgtype.Text
 	CreatedAt pgtype.Timestamptz
+}
+
+type ShortageSettlement struct {
+	UnitID       uuid.UUID
+	ID           uuid.UUID
+	DifferenceID uuid.UUID
+	Amount       int64
+	Note         pgtype.Text
+	BusinessDate pgtype.Date
+	JournalID    uuid.UUID
+	CreatedBy    uuid.UUID
+	CreatedAt    pgtype.Timestamptz
 }

@@ -49,6 +49,7 @@ var relations = map[string]Relation{
 	"finance.handover.correct":        RelationCustody, // holder only
 	"finance.handover.cancel":         RelationCustody,
 	"finance.cash_difference.read":    RelationCustody,
+	"finance.shortage.settle":         RelationCustody,
 	"finance.deduction.read":          RelationClass,
 	"finance.withdrawal.read":         RelationClass,
 	"finance.correction.read":         RelationClass,
