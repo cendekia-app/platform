@@ -23,6 +23,8 @@ type Students struct {
 	Access    access.Service
 	Core      entitlement.Service
 	Audit     audit.Service
+	Staff     *application.Staff
+	Clock     value.Clock
 }
 
 func (p *PossibleDuplicateProblem) Error() string { return p.Title }
@@ -42,7 +44,13 @@ func studentError(err error) error {
 	}{
 		{application.ErrAudit, 503, "audit-unavailable", "Pencatatan aktivitas belum tersedia"},
 		{application.ErrUnavailable, 501, "not-implemented", "Fitur ini belum tersedia"},
-		{domain.ErrNotFound, 404, "not-found", "Siswa tidak ditemukan"},
+		{domain.ErrNotFound, 404, "not-found", "Data tidak ditemukan"},
+		{domain.ErrStaffExists, 409, "staff-exists", "Pegawai sudah terdaftar di yayasan ini"},
+		{domain.ErrAssignmentExists, 409, "assignment-exists", "Pegawai sudah punya jabatan ini di unit ini"},
+		{domain.ErrAssignmentEnded, 409, "assignment-ended", "Tugas pegawai sudah berakhir"},
+		{domain.ErrNoStaffMatch, 404, "no-staff-match", "Pegawai tidak ditemukan"},
+		{domain.ErrMatchTokenInvalid, 422, "match-token-invalid", "Hasil pencarian sudah kedaluwarsa, cari ulang"},
+		{application.ErrRateLimited, 429, "rate-limited", "Terlalu banyak pencarian, coba lagi nanti"},
 		{access.ErrNotFound, 404, "not-found", "Siswa tidak ditemukan"},
 		{access.ErrForbidden, 403, "forbidden", "Anda tidak punya akses"},
 		{entitlement.ErrModuleNotActive, 403, "module-not-active", "Modul belum aktif"},
@@ -66,7 +74,7 @@ func studentError(err error) error {
 		invalid = &domain.ValidationError{Fields: []*domain.FieldError{field}}
 	}
 	if invalid != nil || errors.As(err, &invalid) {
-		p := &app.ProblemDetails{Type: "https://cendekia.app/problems/validation-failed", Title: "Periksa kembali data siswa", Status: 422}
+		p := &app.ProblemDetails{Type: "https://cendekia.app/problems/validation-failed", Title: "Periksa kembali data yang diisi", Status: 422}
 		for _, f := range invalid.Fields {
 			p.Errors = append(p.Errors, app.ProblemDetail{Location: f.Location, Message: f.Message})
 		}
@@ -290,3 +298,5 @@ func (h *Students) listStudentStatusHistory(ctx context.Context, in *listStatusH
 	}
 	return &result[StatusEntryPage]{StatusEntryPage{Items: items, NextCursor: next}}, nil
 }
+
+func isRateLimited(err error) bool { return errors.Is(err, application.ErrRateLimited) }
