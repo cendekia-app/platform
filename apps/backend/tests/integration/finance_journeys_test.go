@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -15,6 +16,7 @@ import (
 
 	"go.uber.org/fx"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules"
@@ -25,16 +27,7 @@ import (
 // providers. Staff, students, class groups, enrolments, memberships and savings accounts are made through the
 // operations of the owning modules. Five things have no live operation yet and are inserted as the owner: the
 // organisation, the memberships (createMembership is 501), the first operator, the school year with its semesters and grade level (ST-06.12), and the
-// sign-in accounts, which Clerk creates in production. Entitlement has no provider yet (ST-05.1), so a permissive
-// one stands in for it.
-// openEntitlements allows every module and any number of students, until the entitlement provider lands (ST-05.1).
-type openEntitlements struct{ entitlement.Service }
-
-func (openEntitlements) Check(context.Context, string, bool) error { return nil }
-func (openEntitlements) CheckStudentQuota(context.Context, int32, int32, value.Date) error {
-	return nil
-}
-
+// sign-in accounts, which Clerk creates in production. The console seeds the entitlements through entitlement.Seeder.
 type savingsWorld struct {
 	t        *testing.T
 	router   http.Handler
@@ -101,6 +94,16 @@ func newSavingsWorld(t *testing.T) *savingsWorld {
 			t.Fatal(err)
 		}
 	}
+	// The console seeds the unit's agreement and module activations.
+	var seeder entitlement.Seeder
+	seed := fx.New(app.Kernel(t.Context(), testConfig(d.ConsoleURL), slog.New(slog.DiscardHandler)), entitlement.Module, fx.Populate(&seeder))
+	if err := seed.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = seed.Stop(context.WithoutCancel(t.Context())) })
+	if err := seeder.Seed(tenancy.WithConsole(t.Context()), foundation, w.unit); err != nil {
+		t.Fatal(err)
+	}
 	w.exec(`INSERT INTO access.membership (unit_id, subject, read_only) VALUES ($1, 'operator', false)`, w.unit)
 	w.exec(`INSERT INTO access.membership_role (unit_id, subject, role) VALUES ($1, 'operator', 'operator')`, w.unit)
 	year, semester, grade := value.NewID(), value.NewID(), value.NewID()
@@ -111,7 +114,7 @@ func newSavingsWorld(t *testing.T) *savingsWorld {
 	clock := value.FixedClock{T: time.Date(2027, 2, 12, 3, 0, 0, 0, time.UTC)}
 	w.router = signedInHandler(t, d.AppURL, append(mods, modules.BindRelations,
 		fx.Replace(fx.Annotate(clock, fx.As(new(value.Clock)))),
-		fx.Provide(func() entitlement.Service { return openEntitlements{} }))...)
+	)...)
 
 	w.subjects["operator"] = "operator" // the console grants the first operator; they then act as their own account
 	// Staff, each with a sign-in account and a membership for their role.

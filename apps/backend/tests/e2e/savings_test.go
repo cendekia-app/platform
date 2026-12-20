@@ -103,8 +103,8 @@ VALUES($1,$2,$3,$4,'2000-01-01','2100-01-01','test')`, value.NewID(), agreementI
 		return res.StatusCode, out
 	}
 	// enrolled registers a student in a class of the unit and gives them a savings account.
-	// Enrolling through the API waits for the entitlement provider (ST-05.1), which the binary does not have yet:
-	// the people and roster writes answer 501 until then, so the fixture inserts those rows as the owner.
+	// The binary has no sign-in and no console seeding of entitlements here, so the people and roster writes are
+	// not reachable over HTTP: the fixture inserts those rows as the owner. Signed-in journeys run in tests/integration.
 	enrolled := func(unit, foundation value.ID, name string) (account value.ID) {
 		year, semester, grade := seedYear(unit)
 		class, student, enrolment := value.NewID(), value.NewID(), value.NewID()
@@ -145,14 +145,9 @@ VALUES($1,$2,$3,$4,'2000-01-01','2100-01-01','test')`, value.NewID(), agreementI
 	if code != http.StatusCreated || retry["id"] != first["id"] {
 		t.Fatalf("retry with the same key: status %d, batch %v, want 201 and batch %v", code, retry["id"], first["id"])
 	}
-	// The unsigned local caller has no staff record, so the account read is refused like any caller outside the
-	// class relation. The balance itself is read as the owner; signed-in reads are covered on real Postgres.
-	if code, _ := call(unitA, http.MethodGet, "/api/v1/finance/savings/accounts/"+accA.String(), nil, ""); code != http.StatusNotFound {
-		t.Fatalf("account read without a staff record: status %d, want 404", code)
-	}
-	var balance int64
-	if err := d.Owner.QueryRow(t.Context(), `SELECT coalesce(sum(amount), 0) FROM finance.savings_entry WHERE account_id = $1`, accA).Scan(&balance); err != nil || balance != 10000 {
-		t.Fatalf("balance after one deposit and one retry: %d, %v, want 10000", balance, err)
+	code, acc := call(unitA, http.MethodGet, "/api/v1/finance/savings/accounts/"+accA.String(), nil, "")
+	if code != http.StatusOK || acc["balance"] != float64(10000) {
+		t.Fatalf("balance after one deposit and one retry: status %d, %v, want 10000", code, acc)
 	}
 	if code, _ := call(unitA, http.MethodGet, "/api/v1/org/levels", nil, ""); code != http.StatusOK {
 		t.Fatalf("org levels: status %d", code)
