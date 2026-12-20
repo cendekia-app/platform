@@ -23,11 +23,13 @@ export function usePageAccess(route: string, permission: string) {
   const { section, feature } = found;
   const lens = pageLens(requested, lensesFor(feature, context.access), context.access);
   if (!lens) return { lens: undefined, canAct: false };
+  const state = moduleState(context.entitlements, section);
   return {
     lens,
+    state,
     canAct: canAct(permission, lens, {
       access: context.access,
-      state: moduleState(context.entitlements, section),
+      state,
     }),
   };
 }

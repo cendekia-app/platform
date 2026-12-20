@@ -46,7 +46,17 @@ describe("Beranda", () => {
     expect(await screen.findByText(m.dashboard_waiting_decision())).toBeVisible();
     expect(screen.getByText(m.dashboard_attendance())).toBeVisible();
     expect(screen.getAllByText(m.dashboard_billing_paid()).length).toBeGreaterThan(0);
-    expect(screen.getByRole("button", { name: /^Periode:/ })).toBeVisible();
+    expect(screen.getByRole("button", { name: /^Periode kehadiran:/i })).toBeVisible();
+    expect(screen.getByText("Periode kehadiran")).toBeVisible();
+  });
+
+  it("hides the attendance picker when the unit does not have attendance", async () => {
+    const store = createDemoStore(sdWithout("attendance"));
+    renderApp(`/?unit=${sdOf(store)}`, createDemoRepositories(store));
+
+    expect(await screen.findByText(m.dashboard_waiting_decision())).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Periode/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(m.dashboard_attendance())).not.toBeInTheDocument();
   });
 
   it("drops every block of a module the unit has not bought", async () => {

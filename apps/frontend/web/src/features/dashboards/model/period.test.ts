@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { firstName, greetingFor, periodLabel, pickRangeDay, validRange } from "./period";
+import { firstName, greetingFor, periodLabel, pickRangeDay } from "./period";
 
 describe("periodLabel", () => {
   it("names a preset and a custom range", () => {
@@ -16,12 +16,6 @@ describe("periodLabel", () => {
 });
 
 describe("custom range", () => {
-  it("is valid only with both ends in order", () => {
-    expect(validRange("2026-12-01", "2026-12-09")).toBe(true);
-    expect(validRange("2026-12-09", "2026-12-01")).toBe(false);
-    expect(validRange("2026-12-01", "")).toBe(false);
-  });
-
   it("starts over on the first pick and orders the second", () => {
     expect(pickRangeDay("", "", "2026-12-05")).toEqual({ from: "2026-12-05", to: "" });
     expect(pickRangeDay("2026-12-05", "", "2026-12-01")).toEqual({

@@ -1,8 +1,12 @@
 import { expect, test } from "@playwright/test";
 
 test("clearing a page search never activates its selected result", async ({ page, isMobile }) => {
-  if (isMobile) await page.setViewportSize({ width: 320, height: 780 });
+  await page.setViewportSize({ width: isMobile ? 320 : 360, height: 780 });
   await page.goto("/");
+  if (!isMobile)
+    await page.locator("html").evaluate((root) => {
+      root.style.fontSize = "200%";
+    });
   const original = page.url();
   const trigger = page.getByRole("button", { name: "Cari", exact: true });
   await trigger.focus();
@@ -49,6 +53,10 @@ test("clearing works by tap at 320px with enlarged text", async ({ page, isMobil
   test.skip(!isMobile, "This check uses a touch-enabled browser profile.");
   await page.setViewportSize({ width: 320, height: 780 });
   await page.goto("/");
+  if (!isMobile)
+    await page.locator("html").evaluate((root) => {
+      root.style.fontSize = "200%";
+    });
   const original = page.url();
   await page.getByRole("button", { name: "Cari", exact: true }).tap();
   const dialog = page.getByRole("dialog", { name: "Cari halaman" });

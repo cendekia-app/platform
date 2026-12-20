@@ -1,3 +1,5 @@
+import type { Period } from "./period";
+
 /** What a dashboard block depends on: a module key, and optionally one part of it sold on its own. */
 export type BlockModule = { module: string; part?: string };
 
@@ -26,6 +28,18 @@ type AgendaItem = {
   place: string;
 };
 
+export type SchoolAttendance = {
+  today: { present: number; total: number; sick: number; permit: number; absent: number };
+  /** The range's attendance change in percentage points; it does not describe today's snapshot. */
+  trendChange: Change;
+  /** The period the series covers; null for an undated demo snapshot. */
+  period: Period | null;
+  /** Per day of the period. Null when the requested trend cannot be produced. */
+  daily: { label: string; value: number; prior: number | null }[] | null;
+  /** This month's rate per rombel, by tingkat. */
+  byClass: { grade: string; rombels: { mark: string; value: number }[] }[];
+};
+
 /**
  * One unit's whole-school picture for the principal's Ringkasan (prototype "PrincipalDashboard"): every block names
  * the module its figures come from, so a school that has not bought it does not see it.
@@ -33,14 +47,8 @@ type AgendaItem = {
 export type SchoolOverview = {
   /** Month the money figures cover, ISO "YYYY-MM". */
   month: string;
-  attendance: {
-    today: { present: number; total: number; sick: number; permit: number; absent: number };
-    change: Change;
-    /** Per school day of the period, against the same day of the period before. */
-    daily: { label: string; value: number; prior: number }[];
-    /** This month's rate per rombel, by tingkat. */
-    byClass: { grade: string; rombels: { mark: string; value: number }[] }[];
-  };
+  /** Null when the unit has no attendance entitlement; it is not an available zero. */
+  attendance: SchoolAttendance | null;
   billing: { billed: number; paid: number; overdue60: number; paidCount: number; change: Change };
   reportCards: { ready: number; classes: number; publish: string };
   staff: { present: number; total: number; leave: number; duty: number };
@@ -77,16 +85,24 @@ export type InstitutionPulse = {
   closedAt: string | null;
 };
 
+/** The academic term named by a report-card readiness snapshot, not its query or comparison period. */
+export type ReportCardTerm = { schoolYear: string; semester: 1 | 2 };
+
 /** The foundation's Ringkasan (prototype "FoundationDashboard"): every institution on the same few measures. */
 export type FoundationOverview = {
+  /** Jakarta civil date of the source snapshot, ISO "YYYY-MM-DD"; null when its date is unknown. */
+  snapshotOn: string | null;
+  /** Month the billing snapshot covers, ISO "YYYY-MM". */
   month: string;
+  /** The shared term of the available report-card counts, if the source identifies it. */
+  reportCardTerm: ReportCardTerm | null;
   institutions: InstitutionPulse[];
   balanceChange: Change;
   billingChange: Change;
   studentsChange: Change;
   /** Time by which every institution closes its day. */
   closeBy: string;
-  /** Balance per institution at the end of each of the last months, in rupiah, keyed by institution id. */
+  /** Demo balance illustration keyed by institution; its newest column is the snapshot, not a closed month. */
   monthly: ({ label: string } & Record<string, number | string>)[];
   certifiedTeachers: { certified: number; total: number };
 };
@@ -97,6 +113,7 @@ export type FoundationOverview = {
  */
 export interface DashboardRepository {
   /** The unit's overview; `unitId` null reads the active unit. */
-  getSchoolOverview(unitId: string | null): Promise<SchoolOverview | null>;
+  getSchoolOverview(unitId: string | null, period: Period): Promise<SchoolOverview | null>;
+  /** Dated snapshot only; there is no foundation attendance range read or comparison yet. */
   getFoundationOverview(): Promise<FoundationOverview | null>;
 }

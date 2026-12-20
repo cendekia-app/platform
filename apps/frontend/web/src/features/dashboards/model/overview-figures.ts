@@ -1,6 +1,11 @@
-import { formatNumber, formatRupiah } from "@cendekia/i18n";
+import { formatMonthYear, formatNumber, formatRupiah } from "@cendekia/i18n";
 
-import type { FoundationOverview, InstitutionPulse, SchoolOverview } from "./dashboard-repository";
+import type {
+  FoundationOverview,
+  InstitutionPulse,
+  SchoolAttendance,
+  SchoolOverview,
+} from "./dashboard-repository";
 
 /** a as a share of b, in percent with one decimal; 0 when b is 0. */
 export const pct = (a: number, b: number) => (b ? Math.round((a / b) * 1000) / 10 : 0);
@@ -10,26 +15,22 @@ export const formatPct = (v: number) =>
   `${v.toLocaleString("id-ID", { maximumFractionDigits: 1 })}%`;
 
 /** The heatmap rows for attendance per rombel: one row per tingkat, one cell per rombel. */
-export const attendanceHeat = (o: SchoolOverview) =>
-  o.attendance.byClass.map((g) => ({
+export const attendanceHeat = (o: SchoolAttendance) =>
+  o.byClass.map((g) => ({
     name: g.grade,
     data: g.rombels.map((r) => ({ x: r.mark, y: r.value })),
   }));
 
-export const rombelCount = (o: SchoolOverview) =>
-  o.attendance.byClass.reduce((t, g) => t + g.rombels.length, 0);
+export const rombelCount = (o: SchoolAttendance) =>
+  o.byClass.reduce((t, g) => t + g.rombels.length, 0);
 
 /** The mean of the per-tingkat averages, rounded; 0 without grades. */
 export const schoolAverage = (o: SchoolOverview) =>
   o.grades.length ? Math.round(o.grades.reduce((t, g) => t + g.value, 0) / o.grades.length) : 0;
 
 /** The period's mean daily attendance, one decimal. */
-export const meanAttendance = (o: SchoolOverview) => {
-  const days = o.attendance.daily;
-  return days.length
-    ? Math.round((days.reduce((t, d) => t + d.value, 0) / days.length) * 10) / 10
-    : 0;
-};
+export const meanAttendance = (days: NonNullable<SchoolAttendance["daily"]>) =>
+  days.length ? Math.round((days.reduce((t, d) => t + d.value, 0) / days.length) * 10) / 10 : 0;
 
 /** How many items wait across the queue rows shown. */
 export const waitingCount = (queue: readonly { count: number }[]) =>
@@ -108,11 +109,19 @@ export const monthName = (isoMonth: string) =>
     new Date(`${isoMonth}-01`),
   );
 
+/** "November 2026" for an ISO civil month, without changing its calendar zone. */
+export const monthYearName = (isoMonth: string) =>
+  formatMonthYear(new Date(`${isoMonth}-01T00:00:00Z`), { timeZone: "UTC" });
+
+// An ISO civil day is parsed at UTC midnight. Keep UTC here after scope resolves the Jakarta day.
+const shortDay = new Intl.DateTimeFormat("id-ID", {
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+
 /** "19 Des" for an ISO date. */
-export const shortDate = (isoDate: string) =>
-  new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", timeZone: "UTC" }).format(
-    new Date(isoDate),
-  );
+export const shortDate = (isoDate: string) => shortDay.format(new Date(isoDate));
 
 /** "Kamis" for an ISO date. */
 export const weekdayName = (isoDate: string) =>

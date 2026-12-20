@@ -82,6 +82,7 @@
   "teller_of": "dari",
   "teller_group": "Kelas",
   "teller_denomination": "Per pecahan",
+  "savings_module_expired": "Masa aktif modul ini sudah berakhir. Setoran baru tidak dapat dicatat.",
   "savings_title": "Tabungan",
   "deposit_card_title": "Setoran kolektif",
   "deposit_card_description": "Catat uang tabungan satu kelas sekaligus. Pilih murid, isi jumlahnya, lalu catat. Satu setoran hanya untuk satu kelas.",

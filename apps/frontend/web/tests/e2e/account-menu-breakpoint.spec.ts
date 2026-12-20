@@ -64,7 +64,10 @@ for (const keepPageFocus of [true, false]) {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.goto("/");
     const url = page.url();
-    const mainControl = page.locator("main button[aria-label^='Periode:']");
+    const mainControl = page
+      .getByRole("main")
+      .getByRole("link", { name: "Lembaga", exact: true })
+      .first();
     await expect(mainControl).toBeVisible();
     const profile = page
       .getByRole("complementary")

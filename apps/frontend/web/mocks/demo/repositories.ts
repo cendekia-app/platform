@@ -49,7 +49,8 @@ export function createDemoRepositories(
       snapshot: (unitId, className) => classSavingsOf(store.read(), unitId, className),
     },
     dashboards: {
-      getSchoolOverview: async (unitId) => schoolOverviewOf(store.read(), unit(unitId), now()),
+      getSchoolOverview: async (unitId, period) =>
+        schoolOverviewOf(store.read(), unit(unitId), now(), period),
       getFoundationOverview: async () => foundationOverviewOf(store.read(), now()),
     },
     savings: {

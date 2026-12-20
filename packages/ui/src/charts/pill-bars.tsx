@@ -10,14 +10,18 @@ export type PillRow = { label: string; value: number; tag: string; lead?: ReactN
  */
 export function PillBars({ rows, max = 100 }: { rows: PillRow[]; max?: number }) {
   return (
-    <ul className="flex flex-col gap-3.5">
+    <ul className="@container flex flex-col gap-3.5">
       {rows.map((r, i) => (
-        <li key={r.label} className="grid grid-cols-label-bar items-center gap-3 text-sm">
-          <span className="truncate text-muted-foreground">{r.label}</span>
-          <div className="relative h-9 rounded-full bg-chart-bar">
+        // Keep the label beside the track only when 4.5rem + 0.75rem gap + 7rem track can fit.
+        <li
+          key={r.label}
+          className="grid grid-cols-1 items-center gap-x-3 gap-y-1.5 text-sm @[12.25rem]:grid-cols-label-bar"
+        >
+          <span className="min-w-0 wrap-anywhere text-muted-foreground">{r.label}</span>
+          <div className="relative h-9 min-w-0 rounded-full bg-chart-bar">
             <div
               className={cn(
-                "flex h-full w-(--w) min-w-28 items-center gap-2 rounded-full pr-3 pl-1.5",
+                "flex h-full w-(--w) max-w-full min-w-[min(100%,7rem)] items-center gap-2 rounded-full pr-3 pl-1.5",
                 i === 0
                   ? "bg-primary-layered text-primary-foreground shadow-primary"
                   : "bg-primary-soft text-primary-ink",
