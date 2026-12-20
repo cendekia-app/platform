@@ -4,7 +4,6 @@ package postgres_test
 
 import (
 	"errors"
-	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 	"testing"
 	"time"
 
@@ -15,6 +14,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/postgres"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 )
 
 func TestStatementSnapshot(t *testing.T) {

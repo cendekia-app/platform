@@ -183,8 +183,12 @@ type serving struct {
 
 // Foundation registrations receive their scope in registerGroup. Operations
 // on a mixed global group must declare it individually.
-func (mw *serving) requiresScope(module string, unit, foundation bool) bool {
-	return mw != nil && mw.keys[module] != "" && !unit && !foundation
+func (mw *serving) scopedGroup(api huma.API, module string, unit, foundation bool) *huma.Group {
+	grp := moduleGroup(api, module, unit, mw)
+	if mw != nil && mw.keys[module] != "" && !unit && !foundation {
+		grp.UseSimpleModifier(requireEntitlementScope)
+	}
+	return grp
 }
 
 // moduleGroup is one module's route group: unit groups document X-Unit-ID
@@ -245,13 +249,7 @@ func mountAll(api huma.API, routes []Routes, mw *serving) error {
 		if i > 0 && routes[i-1].Module == r.Module {
 			return fmt.Errorf("routes: module %q registered twice", r.Module)
 		}
-		group := func(unit, foundation bool) *huma.Group {
-			grp := moduleGroup(api, r.Module, unit, mw)
-			if mw.requiresScope(r.Module, unit, foundation) {
-				grp.UseSimpleModifier(requireEntitlementScope)
-			}
-			return grp
-		}
+		group := func(unit, foundation bool) *huma.Group { return mw.scopedGroup(api, r.Module, unit, foundation) }
 		if r.Register != nil {
 			if err := registerGroup(group(r.Tenant, r.Foundation), r); err != nil {
 				return err
