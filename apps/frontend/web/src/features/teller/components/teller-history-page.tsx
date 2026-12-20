@@ -21,7 +21,7 @@ export function TellerHistoryPage({ canHand }: { canHand?: boolean }) {
   const qrPercent = rows.length > 0 ? (sum.qr / rows.length) * 100 : 0;
 
   return (
-    <DeskLayout title={m.teller_mine()}>
+    <DeskLayout title={m.teller_mine()} sample>
       <Block>
         <KpiStrip
           items={[

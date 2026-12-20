@@ -160,58 +160,59 @@ type endStaffAssignmentInput struct {
 }
 
 // RegisterContracts describes the people operations without enabling them.
-func RegisterContracts(c app.Contracts) {
-	registerStudents(c)
+func RegisterContracts(c app.Contracts) { (&Students{}).RegisterContracts(c) }
+func (h *Students) RegisterContracts(c app.Contracts) {
+	h.registerStudents(c)
 	registerTransfers(c)
 	registerGuardians(c)
 	registerStaff(c)
 	documentProblems(c.Unit)
 }
 
-func registerStudents(c app.Contracts) {
-	app.Stub[listStudentsInput, result[StudentSummaryPage]](c, "unit", "people.student.list", huma.Operation{
+func (h *Students) registerStudents(c app.Contracts) {
+	app.Handle[listStudentsInput, result[StudentSummaryPage]](c, "unit", "people.student.list", huma.Operation{
 		OperationID: "listStudents", Method: "GET", Path: "/students",
 		Summary: "List students", Description: "Active students by default, ordered by normalized name and ID.",
-	})
-	app.Stub[createStudentInput, result[Student]](c, "unit", "people.student.create", huma.Operation{
+	}, h.listStudents)
+	app.Handle[createStudentInput, result[StudentSummary]](c, "unit", "people.student.create", huma.Operation{
 		OperationID: "createStudent", Method: "POST", Path: "/students",
 		Summary:     "Create student",
 		Description: "Create student. Problems: duplicate-nisn, duplicate-nis, possible-duplicate, student-quota-exceeded.",
 		Errors:      []int{409}, DefaultStatus: 201,
 		RequestBody: &huma.RequestBody{Description: "Create student."},
-	})
-	app.Stub[StudentPath, result[Student]](c, "unit", "people.student.read", huma.Operation{
+	}, h.createStudent)
+	app.Handle[StudentPath, result[Student]](c, "unit", "people.student.read", huma.Operation{
 		OperationID: "getStudent", Method: "GET", Path: "/students/{studentId}",
 		Summary: "Get student", Description: "A sensitive read, audited before it returns. Problems: audit-unavailable.",
-	})
-	app.Stub[StudentPath, result[StudentNIK]](c, "unit", "people.student.reveal", huma.Operation{
+	}, h.getStudent)
+	app.Handle[StudentPath, result[StudentNIK]](c, "unit", "people.student.reveal", huma.Operation{
 		OperationID: "revealStudentNik", Method: "GET", Path: "/students/{studentId}/nik",
 		Summary: "Reveal student NIK", Description: "Audited before it returns. Problems: audit-unavailable.",
-	})
-	app.Stub[updateStudentInput, result[Student]](c, "unit", "people.student.update", huma.Operation{
+	}, h.revealStudentNik)
+	app.Handle[updateStudentInput, result[StudentSummary]](c, "unit", "people.student.update", huma.Operation{
 		OperationID: "updateStudent", Method: "PATCH", Path: "/students/{studentId}",
 		Summary: "Update student", Description: "Update student. Problems: student-read-only, duplicate-nisn, duplicate-nis.",
 		Errors: versioned(), RequestBody: &huma.RequestBody{Description: "Update student."},
-	})
-	app.Stub[listStatusHistoryInput, result[StatusEntryPage]](c, "unit", "people.student.read", huma.Operation{
+	}, h.updateStudent)
+	app.Handle[listStatusHistoryInput, result[StatusEntryPage]](c, "unit", "people.student.read", huma.Operation{
 		OperationID: "listStudentStatusHistory", Method: "GET", Path: "/students/{studentId}/status-history",
 		Summary: "List student status history", Description: "Newest effective date first, then newest entry, then ID.",
-	})
+	}, h.listStudentStatusHistory)
 	app.Stub[versionedStudent[TransferOutRequest], result[Student]](c, "unit", "people.student.transfer", huma.Operation{
 		OperationID: "transferStudentOut", Method: "POST", Path: "/students/{studentId}/transfer-out",
 		Summary: "Transfer student out", Description: "Transfer student out. Problems: student-read-only, destination-unit-invalid.",
 		Errors: versioned(), RequestBody: &huma.RequestBody{Description: "Transfer student out."},
 	})
-	app.Stub[versionedStudent[GraduateRequest], result[Student]](c, "unit", "people.student.graduate", huma.Operation{
+	app.Handle[versionedStudent[GraduateRequest], result[StudentSummary]](c, "unit", "people.student.graduate", huma.Operation{
 		OperationID: "graduateStudent", Method: "POST", Path: "/students/{studentId}/graduate",
 		Summary: "Graduate student", Description: "Graduate student. Problems: student-read-only.",
 		Errors: versioned(), RequestBody: &huma.RequestBody{Description: "Graduate student."},
-	})
-	app.Stub[versionedStudent[WithdrawRequest], result[Student]](c, "unit", "people.student.withdraw", huma.Operation{
+	}, h.graduateStudent)
+	app.Handle[versionedStudent[WithdrawRequest], result[StudentSummary]](c, "unit", "people.student.withdraw", huma.Operation{
 		OperationID: "withdrawStudent", Method: "POST", Path: "/students/{studentId}/withdraw",
 		Summary: "Withdraw student", Description: "Withdraw student. Problems: student-read-only.",
 		Errors: versioned(), RequestBody: &huma.RequestBody{Description: "Withdraw student."},
-	})
+	}, h.withdrawStudent)
 	app.Stub[versionedStudent[ReinstateRequest], result[Student]](c, "unit", "people.student.reinstate", huma.Operation{
 		OperationID: "reinstateStudent", Method: "POST", Path: "/students/{studentId}/reinstate",
 		Summary:     "Reinstate student",

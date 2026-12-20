@@ -26,7 +26,7 @@ func TestNoOneChecksTheirOwnRecord(t *testing.T) {
 		other.String():  member(false, domain.Teller),
 	}}
 	az := application.NewAuthorizer(memberships, nil, time.Minute, testClock, false)
-	r := application.NewRelations(az, fakeStaff{}, &fakeRoster{}, time.Minute, testClock)
+	r := application.NewRelations(az, fakeStaff{p.String(): value.NewID(), q.String(): value.NewID(), teller.String(): value.NewID(), other.String(): value.NewID()}, &fakeRoster{}, time.Minute, testClock)
 
 	for _, tc := range []struct {
 		name       string
