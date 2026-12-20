@@ -221,7 +221,7 @@ func registerRegionalCheckContracts(c app.Contracts) {
 	app.Stub[recordRegionalCheckInput, result[RegionalCheck]](c, "console", "finance.regional_check.create", huma.Operation{
 		OperationID: "recordRegionalCheck", Method: nethttp.MethodPost, Path: "/console/units/{unitId}/savings-regional-checks",
 		Tags: []string{"savings"}, Summary: "Catat pemeriksaan aturan daerah",
-		Description:   "Record regional check.",
+		Description:   "Append a regional check for school-held voluntary savings. Review eligibility ends before reviewBy.",
 		DefaultStatus: nethttp.StatusCreated,
 		RequestBody:   &huma.RequestBody{Description: "Record regional check request."},
 	})
