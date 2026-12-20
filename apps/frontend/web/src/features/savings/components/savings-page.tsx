@@ -69,6 +69,7 @@ export function SavingsPage({ canDeposit }: { canDeposit: boolean }) {
                   unit={unit}
                   pending={pending}
                   classGroupId={scope.classGroupId}
+                  className={scope.chosen ? scope.className : null}
                   accounts={inScope ?? []}
                 />
               </CardContent>
