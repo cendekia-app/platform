@@ -9,10 +9,26 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type BoardGrant struct {
+	FoundationID uuid.UUID
+	AccountID    uuid.UUID
+	CreatedAt    pgtype.Timestamptz
+	RevokedAt    pgtype.Timestamptz
+}
+
 type ConsoleMember struct {
 	AccountID uuid.UUID
 	CreatedBy uuid.UUID
 	CreatedAt pgtype.Timestamptz
+}
+
+type Creation struct {
+	UnitID    uuid.UUID
+	Actor     uuid.UUID
+	Operation string
+	Key       string
+	Request   []byte
+	Response  []byte
 }
 
 type Inbox struct {
@@ -33,6 +49,7 @@ type Membership struct {
 	RevokedAt    pgtype.Timestamptz
 	Version      int32
 	CreatedBy    uuid.UUID
+	EndsOn       pgtype.Date
 }
 
 type MembershipRole struct {
@@ -41,4 +58,18 @@ type MembershipRole struct {
 	Role      string
 	CreatedAt pgtype.Timestamptz
 	AccountID pgtype.UUID
+}
+
+type SupportGrant struct {
+	UnitID         uuid.UUID
+	ID             uuid.UUID
+	Kind           string
+	Access         string
+	Reason         string
+	StartsAt       pgtype.Timestamptz
+	ExpiresAt      pgtype.Timestamptz
+	GrantedBy      uuid.UUID
+	RevokedAt      pgtype.Timestamptz
+	RevokedBy      pgtype.UUID
+	ExpiryRecorded bool
 }

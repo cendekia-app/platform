@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 
+	"github.com/cendekia-app/platform/apps/backend/modules/access/internal/adapters/postgres"
+	"github.com/cendekia-app/platform/apps/backend/modules/access/internal/application"
+
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/event"
@@ -110,3 +113,9 @@ type RelationBinder interface {
 	Bind(RelationSource)
 	Invalidate(context.Context, event.Event, []value.ID, *value.ID) error
 }
+
+// Inbound contracts supplied by the modules owning accounts, audit and the organisation tree.
+type Accounts = postgres.Accounts
+type Account = application.Account
+type Auditor = postgres.Auditor
+type BoardDirectory = application.BoardDirectory

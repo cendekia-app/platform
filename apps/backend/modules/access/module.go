@@ -9,13 +9,12 @@ import (
 	"context"
 	"embed"
 	"errors"
-	"fmt"
 	"slices"
 	"sync"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/fx"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
@@ -33,34 +32,34 @@ import (
 // Name is the module's name: its database schema, URL segment and log field.
 const Name = "access"
 
-// scopeTTL is how long a membership or role answer is remembered for reads: a
-// removed member or role loses read access within it. Writes always read again.
+// Only dated relation answers are cached. Resolve memberships and roles on every request.
 const scopeTTL = time.Minute
 
 //go:embed migrations/*.sql
 var migrations embed.FS
 
 // Module is the access module. It provides the kernel's tenancy.Resolver,
-// authz.Authorizer and authz.Catalogue, and documents its operations (spec
-// 0005) as contract stubs.
+// authz.Authorizer and authz.Catalogue, and implements spec
+// 0005.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform},
 	fx.Provide(
 		fx.Private,
-		postgres.NewMembershipRepository,
+		postgres.NewMembershipRepository, newAdministration,
 		func(repo *postgres.MembershipRepository) application.MembershipRepository { return repo },
-		fx.Annotate(func(repo application.MembershipRepository, cfg config.Config, d tenancy.Directory) *application.Memberships {
+		func(repo application.MembershipRepository, cfg config.Config, admin *postgres.Administration) *application.Memberships {
 			m := application.NewMemberships(repo, cfg.Env == config.Local)
-			m.Directory = d
+			m.Directory = admin.Directory
+			m.Support = admin
 			return m
-		}, fx.ParamTags("", "", `optional:"true"`)),
+		},
 	),
 	fx.Provide(
 		func(m *application.Memberships) MFARequirements { return m },
-		func(m *application.Memberships, clock value.Clock) tenancy.Resolver {
-			return tenancy.Cached(m, scopeTTL, clock)
+		func(m *application.Memberships) tenancy.Resolver {
+			return m
 		},
 		func(repo *postgres.MembershipRepository, m *application.Memberships, clock value.Clock, cfg config.Config) *application.Authorizer {
-			a := application.NewAuthorizer(repo, m, scopeTTL, clock, cfg.Env == config.Local)
+			a := application.NewAuthorizer(repo, m, 0, clock, cfg.Env == config.Local)
 			a.Console = repo
 			return a
 		},
@@ -70,26 +69,31 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform},
 		func(s *service) RelationBinder { return s },
 		func() authz.Catalogue { return application.Catalogue{} },
 	),
-	app.ProvideRoutes(func() app.Routes {
+	app.ProvideRoutes(func(admin *postgres.Administration) app.Routes {
+		var store application.Administration
+		if admin.Audit != nil {
+			store = admin
+		}
 		return app.Routes{Module: Name, Title: "Cendekia Access API",
 			Description: "Roles, permissions and who holds them where. A member's access in a unit drives what the web app " +
 				"shows; operators and principals grant roles; principals let Cendekia support act in their unit for a limited time.",
 			Tags:      []*huma.Tag{{Name: "access", Description: "Peran, akses pengguna dan akses dukungan"}},
-			Contracts: http.RegisterContracts}
+			Contracts: func(c app.Contracts) { http.RegisterContracts(c, store) }}
 	}),
-	app.ProvideMigrations(Name, migrations),
+	app.ProvideMigrations(Name, migrations), fx.Invoke(subscribe),
 )
 
 type service struct {
 	*application.Memberships
+	*postgres.Administration
 	repo      *postgres.MembershipRepository
 	relations *application.Relations
 	source    RelationSource
 	bind      sync.Once
 }
 
-func newService(m *application.Memberships, repo *postgres.MembershipRepository, a *application.Authorizer, clock value.Clock) *service {
-	return &service{Memberships: m, repo: repo, relations: application.NewRelations(a, nil, nil, scopeTTL, clock)}
+func newService(admin *postgres.Administration, m *application.Memberships, repo *postgres.MembershipRepository, a *application.Authorizer, clock value.Clock) *service {
+	return &service{Administration: admin, Memberships: m, repo: repo, relations: application.NewRelations(a, nil, nil, scopeTTL, clock)}
 }
 
 func (s *service) Bind(source RelationSource) {
@@ -205,7 +209,7 @@ func (s *service) BoardAccounts(ctx context.Context, foundation value.ID) ([]val
 
 func (s *service) MembershipsOf(ctx context.Context, account value.ID) ([]Membership, error) {
 	subject, ok := tenancy.SubjectFrom(ctx)
-	if !ok || subject != account.String() || s.Directory == nil {
+	if !ok || subject != account.String() || s.Memberships.Directory == nil {
 		return nil, ErrForbidden
 	}
 	rows, err := s.repo.FoundationAccess(ctx, subject)
@@ -322,10 +326,36 @@ func (s *service) IsLastOperator(ctx context.Context, account value.ID) (bool, e
 	return found, nil
 }
 
-// Invitation acceptance and transactional board grants belong to ST-04.6.
-func (*service) GrantFromInvitation(context.Context, pgx.Tx, value.ID, value.ID, []string) error {
-	return fmt.Errorf("ST-04.6 invitation grants: %w", ErrForbidden)
+type inputs struct {
+	fx.In
+	Audit     Auditor           `optional:"true"`
+	Accounts  Accounts          `optional:"true"`
+	Directory tenancy.Directory `optional:"true"`
+	Units     BoardDirectory    `optional:"true"`
+	Bus       event.Bus         `optional:"true"`
 }
-func (*service) GrantBoard(context.Context, pgx.Tx, value.ID, value.ID) error {
-	return fmt.Errorf("ST-04.6 board grants: %w", ErrForbidden)
+
+func newAdministration(repo *postgres.MembershipRepository, clock value.Clock, in inputs) *postgres.Administration {
+	return &postgres.Administration{MembershipRepository: repo, Clock: clock, Audit: in.Audit, Accounts: in.Accounts, Directory: in.Directory, Units: in.Units}
+}
+
+type eventResources struct {
+	fx.In
+	Pool  *pgxpool.Pool `optional:"true"`
+	Clock value.Clock   `optional:"true"`
+}
+
+// Migration-only applications collect the schema without a bus, pool or clock.
+func subscribe(in inputs, resources eventResources) error {
+	if in.Bus == nil {
+		return nil
+	}
+	if resources.Pool == nil || resources.Clock == nil {
+		return errors.New("access event handlers require a database and clock")
+	}
+	r := newAdministration(postgres.NewMembershipRepository(resources.Pool, resources.Clock), resources.Clock, in)
+	if err := in.Bus.Subscribe("org.unit_created", "access.extend_board", r.UnitCreated); err != nil {
+		return err
+	}
+	return in.Bus.Subscribe("people.staff_assignment_ended", "access.end_assignment", r.AssignmentEnded)
 }
