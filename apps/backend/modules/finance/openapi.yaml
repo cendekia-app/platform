@@ -431,6 +431,28 @@ components:
         - correctAmount
         - reason
       type: object
+    CorrectionLine:
+      additionalProperties: false
+      description: A pending line on the holder's disputed handover.
+      properties:
+        amount:
+          format: int64
+          maximum: 100000000
+          minimum: 0
+          type: integer
+        depositLineId:
+          format: uuid
+          maxLength: 36
+          type: string
+        receiptNumber:
+          maxLength: 40
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - depositLineId
+        - receiptNumber
+        - amount
+      type: object
     CountHandoverRequest:
       additionalProperties: false
       description: Count handover request.
@@ -1680,6 +1702,12 @@ components:
           maximum: 2147483647
           minimum: 0
           type: integer
+        correctionLines:
+          description: Pending lines visible only to the disputed handover's holder.
+          items:
+            $ref: "#/components/schemas/CorrectionLine"
+          maxItems: 9000
+          type: array
         counts:
           items:
             $ref: "#/components/schemas/HandoverCount"
@@ -1709,6 +1737,10 @@ components:
           maximum: 1000000000000
           minimum: 0
           type: integer
+        holderName:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
         holderStaffId:
           format: uuid
           maxLength: 36
@@ -3926,7 +3958,7 @@ paths:
       x-permission: finance.regional_check.read
       x-scope: console
     post:
-      description: Record regional check.
+      description: Append a regional check for school-held voluntary savings. Review eligibility ends before reviewBy.
       operationId: recordRegionalCheck
       parameters:
         - description: Reuse this key only for retries of the same submission.
@@ -5152,7 +5184,7 @@ paths:
       x-scope: unit
   /savings/accounts/{accountId}/passbook:
     get:
-      description: "Renders a PDF passbook for the savings account across a date range of at most 366 days. A homeroom teacher reads only accounts of students in their own class group (BR-006); any other account is not found. Problems: range-too-long."
+      description: "Renders a PDF passbook for the savings account across at most 366 days and 1,000 transactions. Exceeding either limit returns 422 range-too-long. A homeroom teacher reads only accounts of students in their own class group (BR-006); any other account is not found. Problems: range-too-long."
       operationId: getSavingsPassbook
       parameters:
         - description: ID of the savings account.
@@ -9123,7 +9155,7 @@ paths:
       x-scope: unit
   /savings/deposits/{depositId}/receipts:
     get:
-      description: Get deposit receipts.
+      description: Prints the receipt slips of one deposit, eight to an A4 page. The first print of a receipt is the original; every later print marks it SALINAN. Each print is logged as a read, and a deposit outside the caller's class is not found.
       operationId: getDepositReceipts
       parameters:
         - description: Requested representation.
@@ -11264,7 +11296,7 @@ paths:
       x-scope: unit
   /savings/receipts:
     get:
-      description: "List receipts. Problems: invalid-cursor."
+      description: "List receipts the caller may see: a homeroom teacher reads only the receipts of their own class groups. Problems: invalid-cursor."
       operationId: listReceipts
       parameters:
         - description: Filter by account ID.
@@ -11402,7 +11434,7 @@ paths:
       x-scope: unit
   /savings/receipts/{receiptId}:
     get:
-      description: Get receipt.
+      description: Get one receipt as JSON. A receipt outside the caller's class is not found.
       operationId: getReceipt
       parameters:
         - description: Requested representation.
@@ -11413,7 +11445,6 @@ paths:
             description: Requested representation.
             enum:
               - application/json
-              - application/pdf
               - "*/*"
             type: string
         - description: Identifier of the receipt.
@@ -11440,13 +11471,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Receipt"
-            application/pdf:
-              schema:
-                contentMediaType: application/octet-stream
-                format: binary
-                maxLength: 10485760
-                type: string
-          description: JSON record or printable document
+          description: OK
         "400":
           content:
             application/problem+json:

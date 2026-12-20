@@ -29,7 +29,7 @@ func cashProblem(err error) error {
 	case errors.Is(err, domain.ErrCustodyDisabled):
 		return cashError(403, "cash-custody-disabled", "Serah terima kas belum diaktifkan")
 	case errors.Is(err, domain.ErrNotCleared):
-		return cashError(409, "savings-not-cleared", "Tabungan belum diizinkan di wilayah ini")
+		return cashError(409, "savings-not-cleared", "Tabungan belum dapat digunakan di sekolah ini")
 	}
 	for _, p := range []struct {
 		err    error
@@ -40,12 +40,17 @@ func cashProblem(err error) error {
 		{domain.ErrNothing, 422, "Tidak ada uang yang perlu diserahkan"},
 		{domain.ErrAlreadyOpen, 409, "Serah terima sebelumnya belum selesai"},
 		{domain.ErrNotStaffCash, 422, "Akun kas ini bukan milik petugas"},
+		{domain.ErrNotDisputed, 409, "Serah terima ini tidak dalam status selisih"},
+		{domain.ErrOverpayment, 422, "Pelunasan melebihi sisa kekurangan"},
+		{domain.ErrNotShortage, 422, "Hanya kekurangan yang bisa dilunasi"},
 		{domain.ErrNotCountable, 409, "Serah terima ini tidak bisa dihitung lagi"},
 		{domain.ErrSelfCount, 422, "Pemegang uang tidak boleh menghitung sendiri"},
 		{domain.ErrWindow, 409, "Koreksi hanya bisa pada hari yang sama"},
 		{domain.ErrWrongLine, 422, "Setoran ini bukan bagian dari serah terima"},
 		{domain.ErrUnchanged, 422, "Jumlah koreksi sama dengan jumlah tercatat"},
 		{domain.ErrNotOpen, 409, "Serah terima ini sudah dihitung"},
+		{domain.ErrTransferPair, 422, "Pemindahan ini tidak diizinkan"},
+		{domain.ErrCustodyClosed, 409, "Akun kas sudah ditutup"},
 		{domain.ErrCashShort, 422, "Uang di kas tidak cukup"},
 		{domain.ErrCashInvalid, 422, "Periksa kembali data kas"},
 	} {
@@ -58,7 +63,13 @@ func cashProblem(err error) error {
 
 func handoverBody(row domain.Handover, a domain.CashActor) Handover {
 	expected, difference := row.VisibleAmounts(a)
-	out := Handover{ID: row.ID, CustodyAccountID: row.Cash, HolderStaffID: row.Holder, BusinessDate: row.On, Status: row.State, ExpectedAmount: expected, DifferenceAmount: difference, Counts: []HandoverCount{}, CorrectionCount: row.Corrections, CreatedAt: row.Created, CreatedBy: row.Creator, ClosedAt: row.Closed, Version: row.Version}
+	out := Handover{CashDifferenceID: row.DifferenceID, ID: row.ID, CustodyAccountID: row.Cash, HolderStaffID: row.Holder, BusinessDate: row.On, Status: row.State, ExpectedAmount: expected, DifferenceAmount: difference, Counts: []HandoverCount{}, CorrectionCount: row.Corrections, CreatedAt: row.Created, CreatedBy: row.Creator, ClosedAt: row.Closed, Version: row.Version}
+	out.HolderName = row.HolderName
+	if row.State == "disputed" && row.Holder == a.Staff && a.Collector {
+		for _, l := range row.CorrectionLines {
+			out.CorrectionLines = append(out.CorrectionLines, CorrectionLine{DepositLineID: l.ID, ReceiptNumber: l.Receipt, Amount: l.Amount})
+		}
+	}
 	for _, c := range row.Counts[max(0, len(row.Counts)-20):] {
 		out.Counts = append(out.Counts, HandoverCount{CountedAmount: c.Amount, CountedBy: c.Staff, CountedAt: c.At})
 	}

@@ -9,6 +9,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
@@ -173,9 +174,8 @@ func (h *Savings) registerAccounts(api huma.API) {
 func (h *Savings) getAccount(ctx context.Context, in *getAccountInput) (*getAccountOutput, error) {
 	if h.canRead() {
 		view, err := h.reads.Detail(ctx, in.AccountID, "finance.account.read")
-		// The local seed still has accounts without a ledger link. The
-		// ledger-backed detail query cannot return these after a deposit.
-		if h.LocalDemo && errors.Is(err, domain.ErrAccountNotFound) {
+		// Local seed accounts predate ledger links and are absent from the scoped ledger query.
+		if subject, _ := tenancy.SubjectFrom(ctx); h.LocalDemo && subject == tenancy.LocalSubject && errors.Is(err, domain.ErrAccountNotFound) {
 			return h.demoAccount(ctx, in)
 		}
 		if err != nil {
@@ -249,7 +249,7 @@ func (h *Savings) registerAccountContracts(c app.Contracts) {
 	app.Handle[getSavingsPassbookInput, pdfOutput](c, "unit", "finance.passbook.read", huma.Operation{
 		OperationID: "getSavingsPassbook", Method: nethttp.MethodGet, Path: "/savings/accounts/{accountId}/passbook",
 		Tags: []string{"savings"}, Summary: "Cetak buku tabungan PDF",
-		Description: "Renders a PDF passbook for the savings account across a date range of at most 366 days. A homeroom teacher reads only accounts of students in their own class group (BR-006); any other account is not found. Problems: range-too-long.",
+		Description: "Renders a PDF passbook for the savings account across at most 366 days and 1,000 transactions. Exceeding either limit returns 422 range-too-long. A homeroom teacher reads only accounts of students in their own class group (BR-006); any other account is not found. Problems: range-too-long.",
 		Responses:   pdfResponse(),
 	}, h.passbook)
 }

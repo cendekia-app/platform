@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/org/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/org/internal/domain"
 )
@@ -78,7 +79,7 @@ func (r *ConsoleRepository) EnsureUnit(ctx context.Context, u domain.Unit) (doma
 	npsn := pgtype.Text{String: u.NPSN, Valid: u.NPSN != ""}
 	err := retryOnNoRows(func() error {
 		return db.InConsoleBatch(ctx, r.pool, func(b *pgx.Batch) {
-			b.Queue(ensureUnit, u.ID, u.InstitutionID, u.Name, u.Level, npsn).QueryRow(func(r pgx.Row) error {
+			b.Queue(ensureUnit, u.ID, u.InstitutionID, u.Name, u.Level, npsn, pgtype.Text{String: u.Regency, Valid: u.Regency != ""}).QueryRow(func(r pgx.Row) error {
 				return r.Scan(&row.ID, &row.InstitutionID, &row.Name, &row.Level, &row.Npsn, &row.Created)
 			})
 		})
@@ -93,4 +94,15 @@ func (r *ConsoleRepository) EnsureUnit(ctx context.Context, u domain.Unit) (doma
 		Level:         row.Level,
 		NPSN:          row.Npsn.String,
 	}, row.Created, nil
+}
+
+func (r *ConsoleRepository) FoundationOf(ctx context.Context, unit value.ID) (value.ID, error) {
+	var id value.ID
+	err := db.InConsoleBatch(ctx, r.pool, func(b *pgx.Batch) {
+		b.Queue("SELECT i.foundation_id FROM org.unit u JOIN org.institution i ON i.id=u.institution_id WHERE u.id=$1", unit).QueryRow(func(row pgx.Row) error { return row.Scan(&id) })
+	})
+	if err != nil {
+		return value.ID{}, fmt.Errorf("resolve unit foundation: %w", err)
+	}
+	return id, nil
 }

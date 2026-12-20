@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 )
 
@@ -41,6 +42,7 @@ type Denominations interface {
 
 // DayCloses is the treasurer's daily count (spec 0012, FR-019 to FR-024).
 type DayCloses struct {
+	Audit         audit.Service
 	Roles         AccountRoles
 	Store         DayCloseStore
 	Denominations Denominations

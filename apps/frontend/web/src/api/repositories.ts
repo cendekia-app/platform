@@ -10,6 +10,10 @@ import type { DeductionRepository } from "~/features/deductions";
 import type { AccountRepository } from "~/features/my-account";
 import type { PurposeRepository } from "~/features/purposes";
 import { savingsApi, type SavingsRepository } from "~/features/savings";
+import {
+  liveSavingsAccountsApi,
+  type SavingsAccountsRepository,
+} from "~/features/savings-accounts";
 import { shellApi, type ShellRepository } from "~/features/shell";
 import { tellerApi, type TellerDepositRepository } from "~/features/teller";
 
@@ -18,6 +22,7 @@ export type Repositories = {
   access: AccessRepository;
   supportAccess: SupportAccessRepository;
   account?: AccountRepository;
+  classBalances?: SavingsAccountsRepository;
   classSavings: ClassSavingsRepository | null;
   savingsDesk?: (unitId: string | null) => {
     deductions: DeductionRepository;
@@ -33,6 +38,7 @@ export type Repositories = {
 export const apiRepositories: Repositories = {
   access: accessApi,
   supportAccess: supportAccessApi,
+  classBalances: liveSavingsAccountsApi,
   classSavings: null,
   shell: shellApi,
   savings: savingsApi,

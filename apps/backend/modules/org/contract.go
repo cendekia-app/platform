@@ -78,6 +78,7 @@ type Institution struct {
 
 // CreateUnitInput describes a unit to create idempotently.
 type CreateUnitInput struct {
+	Regency       string
 	ID            value.ID
 	InstitutionID value.ID
 	Name          string
@@ -92,4 +93,14 @@ type Unit struct {
 	Name          string
 	Level         string
 	NPSN          string
+}
+
+// ConsoleOwnership resolves a unit without exposing names or identifiers of people.
+type ConsoleOwnership interface {
+	FoundationOf(ctx context.Context, unit UnitID) (FoundationID, error)
+}
+
+// Jurisdiction reads the current kabupaten or kota. An empty region means unknown.
+type Jurisdiction interface {
+	Regency(context.Context, UnitID) (string, error)
 }

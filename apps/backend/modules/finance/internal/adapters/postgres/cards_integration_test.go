@@ -51,7 +51,7 @@ func TestIssueReplaceBlock(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := &desk{directory: &directory{staff: value.NewID(), class: value.NewID()}, enabled: true}
-	store := postgres.PendingStore{Repo: r, Directory: f, Numbers: f, Cards: r, Flags: f}
+	store := postgres.PendingStore{ReceiptNames: receiptNames, Repo: r, Directory: f, Numbers: f, Cards: r, Flags: f}
 	d := domain.Submission{CollectiveDeposit: deposit("blocked", ids[:1]), Teller: true, Card: &second.ID}
 	d.Lines[0].Amount = 10000
 	if _, err := store.Submit(ctx, d); !errors.Is(err, domain.ErrCardBlocked) {

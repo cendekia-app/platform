@@ -6,7 +6,9 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
+	"github.com/cendekia-app/platform/apps/backend/modules/people"
 )
 
 type CashFilter struct {
@@ -22,8 +24,9 @@ type HandoverStore interface {
 }
 
 type Handovers struct {
-	Roles AccountRoles
-	Store HandoverStore
+	People people.Service
+	Roles  AccountRoles
+	Store  HandoverStore
 }
 
 func CashCaller(ctx context.Context, roles AccountRoles, write bool) (domain.CashActor, error) {
@@ -34,6 +37,17 @@ func CashCaller(ctx context.Context, roles AccountRoles, write bool) (domain.Cas
 	scope, ok := tenancy.From(ctx)
 	if !ok || scope.Unit == (value.ID{}) || (write && !scope.Write) {
 		return a, domain.ErrForbidden
+	}
+	// Board members read through a unit membership and have no staff record.
+	if directory, ok := roles.(access.Service); ok && !scope.Write {
+		filter, err := directory.Filter(ctx, "finance.custody.read", value.Date{})
+		if err != nil {
+			return a, err
+		}
+		if !filter.All {
+			return a, domain.ErrForbidden
+		}
+		return domain.CashActor{Board: true}, nil
 	}
 	staff, err := roles.CurrentStaff(ctx)
 	if err != nil {
@@ -74,12 +88,27 @@ func (s Handovers) List(ctx context.Context, q CashFilter) ([]domain.Handover, d
 		return nil, a, domain.ErrForbidden
 	}
 	rows, err := s.Store.Handovers(ctx, a, q)
-	return rows, a, err
+	if err != nil || s.People == nil {
+		return rows, a, err
+	}
+	// Resolve only staff on the authorized page, once per holder.
+	names := make(map[value.ID]string)
+	for i, row := range rows {
+		name, ok := names[row.Holder]
+		if !ok {
+			if staff, lookupErr := s.People.Staff(ctx, row.Holder, row.On); lookupErr == nil {
+				name = staff.FullName
+			}
+			names[row.Holder] = name
+		}
+		rows[i].HolderName = name
+	}
+	return rows, a, nil
 }
 
 func canChange(a domain.CashActor, action string) bool {
 	switch action {
-	case "count":
+	case "count", "resolve":
 		return a.Treasurer || a.Principal
 	case "correct":
 		return a.Collector

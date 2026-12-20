@@ -75,13 +75,13 @@ func cashSetupClock(t *testing.T, clock value.Clock) cashFixture {
 		t.Fatal(err)
 	}
 	f := &directory{staff: value.NewID(), class: value.NewID(), failAt: -1}
-	pending := postgres.PendingStore{Repo: r, Directory: f, Numbers: f}
+	pending := postgres.PendingStore{ReceiptNames: receiptNames, Repo: r, Directory: f, Numbers: f}
 	d := domain.Submission{CollectiveDeposit: deposit("pending", []value.ID{a.ID}), Class: f.class}
 	d.Lines[0].Amount = 15000
 	if _, err = pending.Submit(ctx, d); err != nil {
 		t.Fatal(err)
 	}
-	x := cashFixture{ctx: ctx, owner: owner, store: postgres.CashStore{Repo: r, Clearance: func(context.Context, value.ID, value.Date) error { return nil }, Audit: cashAudit{}, Entitlement: cashAccess{}, Flags: cashFlags{on: true}}, pending: pending, account: a.ID, class: f.class, holder: domain.CashActor{Staff: f.staff}, counter: domain.CashActor{Staff: value.NewID(), Treasurer: true}}
+	x := cashFixture{ctx: ctx, owner: owner, store: postgres.CashStore{Repo: r, Clearance: r.RequireClearance, Audit: cashAudit{}, Entitlement: cashAccess{}, Flags: cashFlags{on: true}}, pending: pending, account: a.ID, class: f.class, holder: domain.CashActor{Staff: f.staff}, counter: domain.CashActor{Staff: value.NewID(), Treasurer: true}}
 	if err = owner.QueryRow(ctx, `SELECT id,(SELECT id FROM finance.deposit_line) FROM finance.ledger_account WHERE kind='custody_cash' AND holder_kind='staff'`).Scan(&x.cash, &x.line); err != nil {
 		t.Fatal(err)
 	}
@@ -114,6 +114,20 @@ func TestHandoverCorrection(t *testing.T) {
 	h, _, err := x.store.ChangeHandover(x.ctx, x.counter, count)
 	if err != nil || h.State != "disputed" {
 		t.Fatalf("count %+v %v", h, err)
+	}
+	for _, actor := range []domain.CashActor{x.holder, x.counter} {
+		rows, readErr := x.store.Handovers(x.ctx, actor, application.CashFilter{ID: h.ID, Limit: 1})
+		if readErr != nil || len(rows) != 1 {
+			t.Fatalf("read dispute: %v", readErr)
+		}
+		lines := rows[0].CorrectionLines
+		if actor.Staff == h.Holder {
+			if len(lines) != 1 || lines[0].ID != x.line || lines[0].Receipt == "" || lines[0].Amount != 15000 {
+				t.Fatalf("wrong correction lines: %+v", lines)
+			}
+		} else if len(lines) != 0 {
+			t.Fatal("counter received deposit lines")
+		}
 	}
 	fix := domain.HandoverCommand{Action: "correct", Key: "fix", ID: h.ID, Line: x.line, Amount: 5000, Note: "Jumlah keliru", Version: 2}
 	failed := x.store

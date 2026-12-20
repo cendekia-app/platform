@@ -95,7 +95,9 @@ func setupClock(t testing.TB, n int, clock value.Clock) (context.Context, *postg
 	if err := pool.Ping(ctx); err != nil { // connect before counting
 		t.Fatal(err)
 	}
-	return tenancy.With(ctx, tenancy.Scope{Subject: "teacher", Unit: unit, Write: true}), postgres.NewSavingsRepository(pool, clock), rt, d.Owner, accounts
+	repo := postgres.NewSavingsRepository(pool, clock)
+	clearFixture(t, d.Owner, unit, repo)
+	return tenancy.With(ctx, tenancy.Scope{Subject: "teacher", Unit: unit, Write: true}), repo, rt, d.Owner, accounts
 }
 
 func deposit(key string, accounts []value.ID) domain.CollectiveDeposit {

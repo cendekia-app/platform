@@ -24,25 +24,13 @@ func (p *page) fit(x, y, size, width int, s string) {
 	p.scaled(x, y, size, scale, s)
 }
 
-// Amounts must remain complete even when the column is narrow.
-func (p *page) amount(x, y, size, width int, s string) {
+// Amounts, receipt numbers and statuses must remain complete even when the column is narrow.
+func (p *page) fitComplete(x, y, size, width int, s string) {
 	p.scaled(x, y, size, min(100, 100*width/max(1, utf8.RuneCountInString(s)*size)), s)
 }
 
 func (p *page) scaled(x, y, size, scale int, s string) {
-	fmt.Fprintf(p, "BT /F1 %d Tf %d Tz %d %d Td (", size, scale, x, y)
-	for _, r := range s {
-		switch {
-		case r == '(' || r == ')' || r == '\\':
-			_ = p.WriteByte('\\')
-		case r < 32 || r == 127:
-			r = ' '
-		case r > 255:
-			r = '?'
-		}
-		_ = p.WriteByte(byte(r))
-	}
-	_, _ = p.WriteString(") Tj ET\n")
+	fmt.Fprintf(p, "BT /F1 %d Tf %d Tz %d %d Td (%s) Tj ET\n", size, scale, x, y, escapePDF(s))
 }
 
 // A4 pages share one built-in font. The cross-reference offsets count bytes.

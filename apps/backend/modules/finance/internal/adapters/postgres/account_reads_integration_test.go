@@ -28,6 +28,7 @@ func TestAccountHistory(t *testing.T) {
 	clock := value.SystemClock{}
 	day := value.Today(clock)
 	r := postgres.NewSavingsRepository(pool, clock)
+	clearFixture(t, d.Owner, unit, r)
 	a, err := r.Open(ctx, value.NewID(), day, "open")
 	if err != nil {
 		t.Fatal(err)

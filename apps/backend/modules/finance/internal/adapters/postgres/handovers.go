@@ -16,13 +16,22 @@ import (
 
 const handoverSelect = `SELECT h.id,h.custody_account_id,h.holder_staff_id,h.created_by,h.business_date,h.status,h.expected_amount,
  h.created_at,h.closed_at,h.version,h.correction_count,
+ (SELECT id FROM cash_difference WHERE source='handover' AND source_id=h.id),
  coalesce((SELECT jsonb_agg(jsonb_build_object('Amount',c.counted_amount,'Staff',c.counted_by,'At',c.counted_at) ORDER BY c.version)
  FROM handover_count c WHERE c.handover_id=h.id),'[]'::jsonb)
- FROM handover h WHERE `
+`
+
+// Only the holder can select a line for correction. The count stays blind
+// and writes do not copy deposit details into the idempotency response.
+const handoverRead = handoverSelect + `, CASE WHEN h.status='disputed' AND h.holder_staff_id=$2 THEN
+ (SELECT jsonb_agg(jsonb_build_object('ID',l.id,'Receipt',r.receipt_number,'Amount',l.amount) ORDER BY r.receipt_number)
+ FROM handover_line hl JOIN effective_deposit_line l ON l.id=hl.deposit_line_id
+ JOIN deposit_line r ON r.id=l.id
+ WHERE hl.handover_id=h.id AND l.status='pending') END FROM handover h WHERE `
 
 func scanHandover(row pgx.Row) (domain.Handover, error) {
 	var h domain.Handover
-	err := row.Scan(&h.ID, &h.Cash, &h.Holder, &h.Creator, &h.On, &h.State, &h.Expected, &h.Created, &h.Closed, &h.Version, &h.Corrections, &h.Counts)
+	err := row.Scan(&h.ID, &h.Cash, &h.Holder, &h.Creator, &h.On, &h.State, &h.Expected, &h.Created, &h.Closed, &h.Version, &h.Corrections, &h.DifferenceID, &h.Counts, &h.CorrectionLines)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return h, domain.ErrCashMissing
 	}
@@ -38,10 +47,10 @@ func (s CashStore) Handovers(ctx context.Context, a domain.CashActor, q applicat
 	}
 	var out []domain.Handover
 	err := db.InTenantBatch(ctx, s.Repo.pool, func(b *pgx.Batch) {
-		b.Queue(handoverSelect+`($1 OR holder_staff_id=$2) AND ($3::uuid IS NULL OR id=$3)
+		b.Queue(handoverRead+`($1 OR holder_staff_id=$2) AND ($3::uuid IS NULL OR id=$3)
  AND ($4::uuid IS NULL OR custody_account_id=$4) AND ($5::date IS NULL OR business_date >= $5)
  AND ($6::date IS NULL OR business_date <= $6) AND (coalesce(cardinality($7::text[]),0)=0 OR status=ANY($7))
- AND ($8::uuid IS NULL OR id<$8) ORDER BY id DESC LIMIT $9`, a.Principal || a.Treasurer || a.Board, a.Staff, cashID(q.ID), cashID(q.Cash), cashDate(q.From), cashDate(q.To), q.States, cashID(q.After), q.Limit+1).Query(func(rows pgx.Rows) error {
+ AND ($8::uuid IS NULL OR id<$8) ORDER BY h.id DESC LIMIT $9`, a.Principal || a.Treasurer || a.Board, a.Staff, cashID(q.ID), cashID(q.Cash), cashDate(q.From), cashDate(q.To), q.States, cashID(q.After), q.Limit+1).Query(func(rows pgx.Rows) error {
 			for rows.Next() {
 				h, err := scanHandover(rows)
 				if err != nil {
@@ -76,7 +85,7 @@ func (s CashStore) ChangeHandover(ctx context.Context, a domain.CashActor, c dom
 		if c.Action == "create" {
 			return x.submit(ctx, c)
 		}
-		h, err := scanHandover(x.QueryRow(ctx, handoverSelect+"h.id=$1 FOR UPDATE OF h", c.ID))
+		h, err := scanHandover(x.QueryRow(ctx, handoverSelect+", NULL::jsonb FROM handover h WHERE h.id=$1 FOR UPDATE OF h", c.ID))
 		if err != nil {
 			return h, err
 		}
@@ -107,7 +116,7 @@ func (s CashStore) ChangeHandover(ctx context.Context, a domain.CashActor, c dom
 		if err = x.finish(ctx, h, c); err != nil {
 			return h, err
 		}
-		return h, x.record(ctx, "handover", c.Action, h.ID, from, h.State)
+		return h, x.record(ctx, "handover", c.Action, h.ID, from, h.State, h.Version)
 	})
 }
 
@@ -149,7 +158,7 @@ func (x *cashTx) submit(ctx context.Context, c domain.HandoverCommand) (domain.H
 	if err != nil {
 		return h, fmt.Errorf("attach pending lines: %w", err)
 	}
-	if err = x.record(ctx, "handover", "create", h.ID, "", h.State); err != nil {
+	if err = x.record(ctx, "handover", "create", h.ID, "", h.State, h.Version); err != nil {
 		return h, err
 	}
 	return h, x.store.Repo.publish(ctx, x.Tx, domain.HandoverSubmitted, domain.HandoverSubmittedV1{SchemaVersion: 1, UnitID: x.unit, HandoverID: h.ID, CustodyAccountID: h.Cash, HolderStaffID: h.Holder, BusinessDate: h.On})
@@ -158,8 +167,8 @@ func (x *cashTx) submit(ctx context.Context, c domain.HandoverCommand) (domain.H
 func (x *cashTx) finish(ctx context.Context, h domain.Handover, c domain.HandoverCommand) error {
 	var journal value.ID
 	var err error
-	if h.State == "closed" {
-		journal, err = x.closeHandover(ctx, h)
+	if h.Closed != nil {
+		journal, err = x.closeHandover(ctx, h, c.Note)
 		if err != nil {
 			return err
 		}
@@ -176,17 +185,24 @@ func (x *cashTx) finish(ctx context.Context, h domain.Handover, c domain.Handove
 	return nil
 }
 
-func (x *cashTx) closeHandover(ctx context.Context, h domain.Handover) (value.ID, error) {
+func (x *cashTx) closeHandover(ctx context.Context, h domain.Handover, note string) (value.ID, error) {
 	safe, err := x.book.EnsureAccount(ctx, x.Tx, ledger.AccountSpec{Kind: ledger.KindCustodyCash, Holder: ledger.HolderSafe})
 	if err != nil {
 		return value.ID{}, err
 	}
-	journal, err := x.transfer(ctx, ledger.SourceHandover, h.ID, h.Cash, safe, h.Expected, h.On)
+	counted := h.Counts[len(h.Counts)-1].Amount
+	var journal value.ID
+	if h.DifferenceID != nil {
+		h.On = x.day // Post both the resolution and credits on the current open day.
+		journal, err = x.resolve(ctx, h, safe, note)
+	} else {
+		journal, err = x.transfer(ctx, ledger.SourceHandover, h.ID, h.Cash, safe, counted, h.On)
+	}
 	if err != nil {
 		return journal, err
 	}
 	if err = x.credit(ctx, h); err != nil {
 		return journal, err
 	}
-	return journal, x.store.Repo.publish(ctx, x.Tx, domain.HandoverClosed, domain.HandoverClosedV1{SchemaVersion: 1, UnitID: x.unit, HandoverID: h.ID, HolderStaffID: h.Holder, Status: h.State, ExpectedAmount: h.Expected, CountedAmount: h.Expected})
+	return journal, x.store.Repo.publish(ctx, x.Tx, domain.HandoverClosed, domain.HandoverClosedV1{SchemaVersion: 1, UnitID: x.unit, HandoverID: h.ID, HolderStaffID: h.Holder, Status: h.State, ExpectedAmount: h.Expected, CountedAmount: counted})
 }

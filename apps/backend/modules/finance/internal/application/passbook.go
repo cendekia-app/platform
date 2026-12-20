@@ -58,6 +58,12 @@ func (d *Documents) Passbook(ctx context.Context, id value.ID, from, to value.Da
 
 func movementLabel(m ledger.Movement) string {
 	switch m.Source {
+	case ledger.SourceCashTransfer:
+		return "Transfer kas"
+	case ledger.SourceShortageSettlement:
+		return "Pelunasan kekurangan kas"
+	case ledger.SourceDayCloseDifference:
+		return "Selisih tutup kas"
 	case ledger.SourceMigration:
 		return "Saldo pindahan"
 	case ledger.SourceCollectiveDeposit:
@@ -70,8 +76,6 @@ func movementLabel(m ledger.Movement) string {
 		return "Koreksi setoran"
 	case ledger.SourceDepositCredit, ledger.SourceHandover:
 		return "Setoran"
-	case ledger.SourceDayCloseDifference:
-		// Posts between the safe, a staff receivable and suspense, never to a student account; label it by direction.
 	}
 	if m.Change < 0 {
 		return "Pengeluaran"
@@ -102,13 +106,13 @@ func passbookPDF(head org.Letterhead, name string, from, to value.Date, opening 
 			label = "Saldo sebelumnya"
 		}
 		p.text(128, 632, 10, label)
-		p.amount(421, 632, 10, 136, balance.String())
+		p.fitComplete(421, 632, 10, 136, balance.String())
 		for j, m := range rows[i*perPage : min((i+1)*perPage, len(rows))] {
 			y := 614 - j*17
 			p.text(36, y, 10, m.On.String())
 			p.text(128, y, 10, movementLabel(m))
-			p.amount(281, y, 10, 134, m.Change.String())
-			p.amount(421, y, 10, 136, m.BalanceAfter.String())
+			p.fitComplete(281, y, 10, 134, m.Change.String())
+			p.fitComplete(421, y, 10, 136, m.BalanceAfter.String())
 			balance = m.BalanceAfter
 		}
 		_, _ = p.WriteString("36 72 m 559 72 l S\n")
@@ -117,7 +121,7 @@ func passbookPDF(head org.Letterhead, name string, from, to value.Date, opening 
 			label = "Saldo akhir"
 		}
 		p.text(128, 54, 10, label)
-		p.amount(421, 54, 10, 136, balance.String())
+		p.fitComplete(421, 54, 10, 136, balance.String())
 		p.text(36, 28, 9, fmt.Sprintf("Halaman %d dari %d", i+1, len(pages)))
 	}
 	return savingsPDF(pages)

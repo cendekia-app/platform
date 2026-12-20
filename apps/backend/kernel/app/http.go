@@ -378,18 +378,18 @@ func permit(az authz.Authorizer, cat authz.Catalogue, log *slog.Logger, localDev
 				return
 			}
 			if permission == "" { // checkPermissions refuses to start with one; refuse anyway
-				_ = huma.WriteErr(api, ctx, http.StatusForbidden, "Anda tidak punya akses")
+				writeForbidden(api, ctx)
 				return
 			}
 			// Tenant grants cannot authorize a console operation sharing the same
 			// permission. Console membership is not wired until ST-04.7.
 			if isConsolePath(ctx.Operation().Path) && !cat.ConsoleOnly(permission) && (!localDev || subject != tenancy.LocalSubject) {
-				_ = huma.WriteErr(api, ctx, http.StatusForbidden, "Anda tidak punya akses")
+				writeForbidden(api, ctx)
 				return
 			}
 			switch err := az.Authorize(ctx.Context(), permission); {
 			case errors.Is(err, authz.ErrForbidden):
-				_ = huma.WriteErr(api, ctx, http.StatusForbidden, "Anda tidak punya akses")
+				writeForbidden(api, ctx)
 				return
 			case err != nil:
 				log.ErrorContext(ctx.Context(), "authorize", "permission", permission, "error_type", fmt.Sprintf("%T", err))

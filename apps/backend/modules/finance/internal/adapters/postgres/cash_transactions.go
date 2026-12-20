@@ -16,11 +16,13 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
+	"github.com/cendekia-app/platform/apps/backend/modules/setting"
 )
 
 // CashStore shares the transaction with the ledger, outbox and audit log.
 type CashStore struct {
-	Clearance func(context.Context, value.ID, value.Date) error
+	Settings  setting.Service
+	Clearance func(context.Context, pgx.Tx, value.Date) error
 	Repo      *SavingsRepository
 	// Flags gates the custody writes (finance.cash_custody, default off).
 	Flags Rollout
@@ -124,7 +126,7 @@ func cashWrite[T any](ctx context.Context, s CashStore, a domain.CashActor, key 
 		if err != nil {
 			return err
 		}
-		if err = s.Clearance(ctx, x.unit, x.day); err != nil {
+		if err = s.Clearance(ctx, tx, x.day); err != nil {
 			return err
 		}
 		result, err = apply(x)
@@ -168,7 +170,7 @@ func (x *cashTx) replay(ctx context.Context, key string, digest [32]byte, result
 	return true, nil
 }
 
-func (x *cashTx) record(ctx context.Context, kind, action string, id value.ID, from, to string) error {
+func (x *cashTx) record(ctx context.Context, kind, action string, id value.ID, from, to string, version int32) error {
 	old, err := json.Marshal(from)
 	if err != nil {
 		return fmt.Errorf("encode prior state: %w", err)
@@ -177,7 +179,11 @@ func (x *cashTx) record(ctx context.Context, kind, action string, id value.ID, f
 	if err != nil {
 		return fmt.Errorf("encode state: %w", err)
 	}
-	return x.store.Audit.Record(ctx, x.Tx, audit.Entry{Action: "finance." + kind + "." + action, TargetType: "finance." + kind, TargetID: id, Changes: []audit.Change{{Field: "status", Old: old, New: next}}})
+	changes := []audit.Change{{Field: "status", Old: old, New: next}}
+	if version > 1 {
+		changes = append(changes, audit.Change{Field: "version", Old: json.RawMessage(fmt.Sprint(version - 1)), New: json.RawMessage(fmt.Sprint(version))})
+	}
+	return x.store.Audit.Record(ctx, x.Tx, audit.Entry{Action: "finance." + kind + "." + action, TargetType: "finance." + kind, TargetID: id, Changes: changes})
 }
 
 func (x *cashTx) transfer(ctx context.Context, source ledger.Source, ref, from, to value.ID, amount value.Rupiah, on value.Date) (value.ID, error) {
