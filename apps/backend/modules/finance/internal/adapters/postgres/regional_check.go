@@ -5,18 +5,20 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"log/slog"
 	"reflect"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/event"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
+	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
-	"github.com/cendekia-app/platform/apps/backend/modules/org"
 )
 
 const checkFields = `id,unit_id,checked_on,review_by,authority,scope,region,outcome,sources,evidence_upload_id,recorded_by,recorded_at`
@@ -30,6 +32,12 @@ func scanCheck(row pgx.Row, c *domain.RegionalCheck) error {
 
 // RegionalClearance evaluates the last decision recorded, even if its check date was earlier.
 func (r *SavingsRepository) RegionalClearance(ctx context.Context, unit value.ID, on value.Date) (value.ID, error) {
+	if tx := entitlement.ActivationTx(ctx); tx != nil {
+		if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock_shared(hashtextextended($1::text,18))", unit.String()); err != nil {
+			return value.ID{}, fmt.Errorf("lock activation decision: %w", err)
+		}
+		return r.clearance(ctx, tx, unit, on)
+	}
 	return r.clearance(ctx, r.pool, unit, on)
 }
 
@@ -49,18 +57,12 @@ func (r *SavingsRepository) clearance(ctx context.Context, conn db.Batcher, unit
 	} else {
 		return value.ID{}, domain.ErrNotCleared
 	}
-	if r.Region == nil {
-		return value.ID{}, domain.ErrNotCleared
-	}
-	region, err := r.Region(ctx, unit)
-	if errors.Is(err, org.ErrNotFound) {
-		return value.ID{}, domain.ErrNotCleared
-	}
+	region, err := r.jurisdiction(ctx, unit)
 	if err != nil {
-		return value.ID{}, fmt.Errorf("read jurisdiction: %w", err)
+		return value.ID{}, err
 	}
 	err = batch(ctx, conn, func(b *pgx.Batch) {
-		b.Queue("SELECT "+checkFields+" FROM regional_check WHERE "+predicate+" ORDER BY recorded_at DESC,id DESC LIMIT 1", args...).QueryRow(func(row pgx.Row) error { return scanCheck(row, &c) })
+		b.Queue("SELECT "+checkFields+" FROM finance.regional_check WHERE "+predicate+" ORDER BY recorded_at DESC,id DESC LIMIT 1", args...).QueryRow(func(row pgx.Row) error { return scanCheck(row, &c) })
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return value.ID{}, domain.ErrNotCleared
@@ -68,22 +70,51 @@ func (r *SavingsRepository) clearance(ctx context.Context, conn db.Batcher, unit
 	if err != nil {
 		return value.ID{}, fmt.Errorf("read regional check: %w", err)
 	}
-	if c.UnitID != unit || !c.Covers(on, region) {
+	if c.UnitID != unit || !c.Covers(on, region) || !c.Covers(value.Today(r.clock), region) {
 		return value.ID{}, domain.ErrNotCleared
 	}
 	return c.ID, nil
 }
 
-// RequireClearance holds a shared lock through posting so a concurrent recheck cannot overtake this write.
+func (r *SavingsRepository) jurisdiction(ctx context.Context, unit value.ID) (string, error) {
+	if r.Region == nil {
+		return "", domain.ErrNotCleared
+	}
+	region, err := r.Region(ctx, unit)
+	if err != nil {
+		slog.WarnContext(ctx, "regional lookup failed", "error_type", fmt.Sprintf("%T", err))
+		return "", domain.ErrNotCleared
+	}
+	return region, nil
+}
+
+// RequireClearance holds the decision lock through posting.
 func (r *SavingsRepository) RequireClearance(ctx context.Context, tx pgx.Tx, on value.Date) error {
+	return r.clearedBatch(ctx, tx, on, nil)
+}
+
+// The legacy batch is one implicit transaction. A server-side refusal aborts
+// queued writes too, before the client receives any row callbacks.
+func (r *SavingsRepository) clearedBatch(ctx context.Context, conn db.Batcher, on value.Date, write func(*pgx.Batch)) error {
 	scope, ok := tenancy.From(ctx)
 	if !ok || !scope.Write {
 		return domain.ErrNotCleared
 	}
-	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock_shared(hashtextextended(tenancy.current_unit()::text,18))"); err != nil {
-		return fmt.Errorf("lock regional check: %w", err)
+	region, err := r.jurisdiction(ctx, scope.Unit)
+	if err != nil {
+		return err
 	}
-	_, err := r.clearance(ctx, tx, scope.Unit, on)
+	err = db.InTenantBatch(ctx, conn, func(b *pgx.Batch) {
+		b.Queue("SELECT pg_advisory_xact_lock_shared(hashtextextended(tenancy.current_unit()::text,18))")
+		b.Queue("SELECT finance.require_clearance($1,$2,$3)", region, on, value.Today(r.clock))
+		if write != nil {
+			write(b)
+		}
+	})
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "P1801" {
+		return domain.ErrNotCleared
+	}
 	return err
 }
 

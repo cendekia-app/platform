@@ -23,11 +23,6 @@ func (s *Savings) EnsureAccounts(ctx context.Context, accounts []domain.Account)
 			return 0, ErrInvalidAccount
 		}
 	}
-	if s.Clearance != nil {
-		if err := s.Clearance(ctx); err != nil {
-			return 0, err
-		}
-	}
 	created, err := s.repo.EnsureAccounts(ctx, accounts)
 	if err != nil {
 		return 0, fmt.Errorf("ensure savings accounts: %w", err)

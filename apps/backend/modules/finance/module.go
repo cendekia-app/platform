@@ -52,7 +52,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []st
 	fx.Provide(
 		fx.Private,
 		fx.Annotate(newRepository, fx.As(new(application.SavingsRepository)), fx.As(fx.Self())),
-		newSavings,
+		application.NewSavings,
 		newHTTP,
 	),
 	// Every guardian receipt takes its number from this series (spec 0010, number series registry).
@@ -146,6 +146,7 @@ type accountInputs struct {
 	People      people.Service        `optional:"true"`
 	Roster      roster.Service        `optional:"true"`
 	Audit       audit.Service         `optional:"true"`
+	Setting     setting.Service       `optional:"true"`
 	Flags       *flag.Store           `optional:"true"`
 	Pending     postgres.PendingCheck `optional:"true"`
 	Config      config.Config
@@ -175,6 +176,12 @@ func newHTTP(in accountInputs) *http.Savings {
 	store := postgres.PendingStore{Repo: in.Repo}
 	if in.Flags != nil {
 		store.Flags = in.Flags
+	}
+	// Deposits stay fail-closed (501) until every cross-module provider is present.
+	if in.Access != nil && in.People != nil && in.Roster != nil && in.Setting != nil {
+		store.Directory = postgres.ClassDirectory{Access: in.Access, Roster: in.Roster, People: in.People}
+		store.Numbers = in.Setting
+		store.Cards = in.Repo
 	}
 	cash := postgres.CashStore{Repo: in.Repo, Audit: in.Audit, Entitlement: in.Entitlement, Clearance: in.Repo.RequireClearance}
 	if in.Flags != nil {
@@ -227,16 +234,6 @@ func newRepository(in repositoryInputs) *postgres.SavingsRepository {
 	}
 	r.Audit, r.Documents = in.Audit, in.Documents
 	return r
-}
-
-func newSavings(r *postgres.SavingsRepository, clock value.Clock) *application.Savings {
-	s := application.NewSavings(r)
-	s.Clearance = func(ctx context.Context) error {
-		scope, _ := tenancy.From(ctx)
-		_, err := r.RegionalClearance(ctx, scope.Unit, value.Today(clock))
-		return err
-	}
-	return s
 }
 
 func (s *service) RegionalClearance(ctx context.Context, unit value.ID, on value.Date) (value.ID, error) {

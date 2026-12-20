@@ -113,7 +113,7 @@ Rerunning it does not extend access. Production seeding remains disabled.
 ## Regional clearance for savings
 
 The regular local seed assigns a synthetic regency to new scenario units and records a matching
-regional check for units with savings. Repeating the seed leaves later decisions in force.
+regional check for every scenario unit before finance activation. Repeating the seed leaves later decisions in force.
 The `--entitlements` command grants module access only. It does not record regional clearance.
 
 Before opening accounts or taking deposits, verify the unit’s regency and record the regional check

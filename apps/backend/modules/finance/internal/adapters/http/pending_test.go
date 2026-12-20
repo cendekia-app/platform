@@ -46,6 +46,7 @@ func TestDepositResponses(t *testing.T) {
 		status int
 		kind   string
 	}{
+		{domain.ErrClosed, 409, "account-closed"},
 		{domain.ErrForbidden, 403, "forbidden"},
 		{domain.ErrIdempotencyKeyReused, 422, "idempotency-key-reused"},
 		{domain.ClassMismatch{Index: 0}, 422, "student-not-in-class"},

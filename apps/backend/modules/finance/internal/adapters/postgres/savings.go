@@ -64,7 +64,7 @@ func (r *SavingsRepository) EnsureAccounts(ctx context.Context, accounts []domai
 		ids[i], studentIDs[i] = a.ID, a.StudentID
 	}
 	var created int64
-	err := db.InTenantBatch(ctx, r.pool, func(b *pgx.Batch) {
+	err := r.clearedBatch(ctx, r.pool, value.Today(r.clock), func(b *pgx.Batch) {
 		b.Queue(ensureAccounts, ids, studentIDs).QueryRow(func(r pgx.Row) error {
 			return r.Scan(&created)
 		})
@@ -100,7 +100,7 @@ func (r *SavingsRepository) RecordDeposit(ctx context.Context, d domain.Collecti
 	p.Payload = payload
 
 	var row RecordDepositRow
-	err = db.InTenantBatch(ctx, r.pool, func(b *pgx.Batch) {
+	err = r.clearedBatch(ctx, r.pool, value.Today(r.clock), func(b *pgx.Batch) {
 		b.Queue(recordDeposit,
 			p.EntryIds, p.AccountIds, p.Amounts, p.Key, p.Note, p.BatchID,
 			p.EventID, p.EventName, p.OccurredAt, p.Payload,
