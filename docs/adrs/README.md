@@ -1,6 +1,6 @@
 # Architecture Decision Records
 
-How decisions are recorded: [0001](0001-record-architecture-decisions.md). Start a new one from [template.md](template.md).
+How decisions are recorded: [0001](0001-record-architecture-decisions.md). Run `pnpm new:adr "Decision title"` to create a record from the [template](template.md).
 
 | No.                                                                                | Decision                                                              | Status   |
 | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------- | -------- |
