@@ -9,7 +9,7 @@ AGENTS.md with package-specific detail; the nearest one to the file you edit app
 ```sh
 pnpm install                         # dependencies and git hooks
 pnpm db:up && pnpm db:migrate        # local Postgres 18, every module's schema
-pnpm dev                             # api on :8080 (live reload) and web on :5173
+pnpm nx run-many -t dev --projects=backend,web  # api on :8080 (live reload) and web on :5173
 pnpm gen                             # regenerate: sqlc, openapi.yaml, API client, route tree, i18n
 pnpm check                           # format check, then lint, typecheck, test and build of affected projects
 pnpm nx run backend:test                 # Go unit and property tests (-race)
@@ -33,20 +33,20 @@ pnpm new:adr "Use Valkey for sessions"              # also new:spec and new:runb
 
 ## Stack
 
-| Path                     | What                                             | Stack                                                    |
-| ------------------------ | ------------------------------------------------ | -------------------------------------------------------- |
-| `apps/backend`           | Every module; `cmd/api`, `cmd/worker`, `cmd/job` | Go 1.27, fx, Huma v2, pgx v5, sqlc, goose, PostgreSQL 18 |
-| `apps/frontend/web`      | Web app for every school role                    | Vite, React 19, TanStack Router/Query/Form, Tailwind 4   |
-| `apps/frontend/admin`    | The Cendekia team's internal console (scaffold)  | Vite, React 19, Tailwind 4                               |
-| `packages/api-client`    | TanStack Query hooks from each `openapi.yaml`    | orval, TanStack Query                                    |
-| `packages/contracts`     | zod schemas from each `openapi.yaml`             | orval, zod                                               |
-| `packages/i18n`          | Messages, Indonesian date/number/rupiah format   | Paraglide                                                |
-| `packages/ui`            | Shared components and design tokens              | shadcn, Radix, Tailwind 4                                |
-| `packages/core`          | National identifiers, levels, school years       | TypeScript, zod                                          |
-| `packages/observability` | Frontend error reporting, personal data redacted | TypeScript                                               |
-| `packages/config`        | Shared tsconfig presets                          | TypeScript                                               |
-| `tools`                  | Nx generators and `modcheck`                     | Node 24, Go                                              |
-| `infra`                  | Cloud Run, Neon, Cloudflare R2 in Singapore      | OpenTofu                                                 |
+| Path                     | What                                                          | Stack                                                    |
+| ------------------------ | ------------------------------------------------------------- | -------------------------------------------------------- |
+| `apps/backend`           | Every module; `cmd/api`, `cmd/worker`, `cmd/job`              | Go 1.27, fx, Huma v2, pgx v5, sqlc, goose, PostgreSQL 18 |
+| `apps/frontend/web`      | Web app for every school role                                 | Vite, React 19, TanStack Router/Query/Form, Tailwind 4   |
+| `apps/frontend/admin`    | Internal console for module activation and activation history | Vite, React 19, Tailwind 4                               |
+| `packages/api-client`    | TanStack Query hooks from each `openapi.yaml`                 | orval, TanStack Query                                    |
+| `packages/contracts`     | zod schemas from each `openapi.yaml`                          | orval, zod                                               |
+| `packages/i18n`          | Messages, Indonesian date/number/rupiah format                | Paraglide                                                |
+| `packages/ui`            | Shared components and design tokens                           | shadcn, Radix, Tailwind 4                                |
+| `packages/core`          | National identifiers, levels, school years                    | TypeScript, zod                                          |
+| `packages/observability` | Frontend error reporting, personal data redacted              | TypeScript                                               |
+| `packages/config`        | Shared tsconfig presets                                       | TypeScript                                               |
+| `tools`                  | Nx generators and `modcheck`                                  | Node 24, Go                                              |
+| `infra`                  | Cloud Run, Neon, Cloudflare R2 in Singapore                   | OpenTofu                                                 |
 
 Nx projects: `backend`, `web`, `admin`, `ui`, `api-client`, `contracts`, `i18n`, `core`, `observability`, `config`, `tools`, tagged by type (`app`, `ui`, `data-access`, `util`, `config`, `tool`). Tool versions are pinned in `.tool-versions`. New apps and packages come only from the registry in
 [ADR 0018](docs/adrs/0018-name-packages-for-what-they-hold-and-add-them-on-a-second-consumer.md), the v1.0.0 layout.
@@ -81,7 +81,7 @@ func (s *Savings) Deposit(w http.ResponseWriter, r *http.Request, pool *pgxpool.
   children's data, infra); the lanes and gates are in the [roadmap](docs/ROADMAP.md#how-work-flows).
 - Lane 2 and 3 work starts from an approved spec. Build its contract story (`ST-nn.0`: 501 stubs, `pnpm gen`) first;
   backend and web stories then run in parallel against the generated client.
-- One PR closes one issue and lists the acceptance criteria (`AC-nnn`) it proves. Only Fariz approves a spec or a
+- List the acceptance criteria (`AC-nnn`) each PR proves. Follow the [PR workflow](CONTRIBUTING.md#workflow) for grouping stories and linking issues. Only Fariz approves a spec or a
   production release.
 
 ## Testing

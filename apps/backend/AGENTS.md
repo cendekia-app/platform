@@ -9,10 +9,20 @@ One Go codebase, one image, a binary per deploy unit (`cmd/api`, `cmd/worker`, `
 pnpm nx run backend:dev                 # air live reload of the api on :8080
 pnpm nx run backend:gen                 # sqlc, then every module's openapi.yaml
 pnpm nx run backend:test                # go test -race ./... (includes the boot-alone test)
-pnpm nx run backend:test-integration    # -tags integration, Testcontainers Postgres
+pnpm nx run backend:test-integration    # tests/integration only, Testcontainers Postgres
 pnpm nx run backend:test-e2e            # -tags e2e, builds and drives the real commands
 pnpm nx run backend:lint                # golangci-lint, modcheck, vacuum
-go run ./cmd/api | ./cmd/worker | ./cmd/job <migrate|backup|reconcile|restore-drill>
+```
+
+From `apps/backend`, run module-local integration tests as well when changing a database adapter. For example,
+`go test -race -tags=integration ./modules/finance/internal/adapters/postgres` covers the savings store.
+
+Run each binary separately from the same directory.
+
+```sh
+go run ./cmd/api
+go run ./cmd/worker
+go run ./cmd/job version  # or migrate, seed, backup, reconcile, restore-drill
 ```
 
 ## Layout
@@ -20,7 +30,7 @@ go run ./cmd/api | ./cmd/worker | ./cmd/job <migrate|backup|reconcile|restore-dr
 | Folder          | Holds                                                                               | May import                                 |
 | --------------- | ----------------------------------------------------------------------------------- | ------------------------------------------ |
 | `cmd/`          | `api`, `worker`, `job`                                                              | anything                                   |
-| `kernel/`       | config, db, tenancy, server, event, job, obs, value, flag, app                      | stdlib, libraries                          |
+| `kernel/`       | authz, config, db, tenancy, server, event, job, obs, value, flag, app               | stdlib, libraries                          |
 | `engines/`      | Shared business engines without endpoints (`ledger`)                                | `kernel/`                                  |
 | `modules/<m>/`  | Every module, flat, one per sellable unit (ADR 0019); `module.go` declares its kind | `kernel/`, `engines/`, other modules' root |
 | `adapters/<x>/` | Outside systems                                                                     | `kernel/`                                  |

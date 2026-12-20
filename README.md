@@ -19,21 +19,21 @@ Cendekia covers savings (tabungan), attendance, grading, exams, finance, and oth
 
 ## Repository layout
 
-| Path                                               | Contents                                                                   | Stack                                                  |
-| -------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------ |
-| [`apps/backend`](apps/backend)                     | Every module; the api, worker and job commands in one image                | Go 1.27, fx, Huma, net/http, pgx, sqlc, goose          |
-| [`apps/frontend/web`](apps/frontend/web)           | Web app for every school role                                              | Vite, React 19, TanStack Router/Query/Form, Tailwind 4 |
-| [`apps/frontend/admin`](apps/frontend/admin)       | The Cendekia team's internal console (scaffold; first screen in spec 0002) | Vite, React 19, Tailwind 4                             |
-| [`packages/api-client`](packages/api-client)       | TanStack Query hooks generated from each `openapi.yaml`                    | orval, TanStack Query                                  |
-| [`packages/contracts`](packages/contracts)         | zod schemas generated from each `openapi.yaml`                             | orval, zod                                             |
-| [`packages/i18n`](packages/i18n)                   | Shared messages and Indonesian date, number and rupiah formatting          | Paraglide                                              |
-| [`packages/ui`](packages/ui)                       | shadcn components and design tokens                                        | Tailwind 4, Radix, Phosphor                            |
-| [`packages/core`](packages/core)                   | Rules: national identifiers, levels, school years, rupiah input            | TypeScript, zod                                        |
-| [`packages/observability`](packages/observability) | Error reporting with personal data redacted                                | TypeScript                                             |
-| [`packages/config`](packages/config)               | Shared tsconfig presets                                                    | TypeScript                                             |
-| [`infra`](infra)                                   | Cloud Run, Neon, Cloudflare R2                                             | OpenTofu                                               |
-| [`tools`](tools)                                   | Nx generators and `modcheck` (module boundaries)                           | Node, Go                                               |
-| [`docs`](docs)                                     | ADRs, specs and runbooks                                                   | Markdown                                               |
+| Path                                               | Contents                                                          | Stack                                                  |
+| -------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------ |
+| [`apps/backend`](apps/backend)                     | Every module; the api, worker and job commands in one image       | Go 1.27, fx, Huma, net/http, pgx, sqlc, goose          |
+| [`apps/frontend/web`](apps/frontend/web)           | Web app for every school role                                     | Vite, React 19, TanStack Router/Query/Form, Tailwind 4 |
+| [`apps/frontend/admin`](apps/frontend/admin)       | Internal console for module activation and activation history     | Vite, React 19, Tailwind 4                             |
+| [`packages/api-client`](packages/api-client)       | TanStack Query hooks generated from each `openapi.yaml`           | orval, TanStack Query                                  |
+| [`packages/contracts`](packages/contracts)         | zod schemas generated from each `openapi.yaml`                    | orval, zod                                             |
+| [`packages/i18n`](packages/i18n)                   | Shared messages and Indonesian date, number and rupiah formatting | Paraglide                                              |
+| [`packages/ui`](packages/ui)                       | shadcn components and design tokens                               | Tailwind 4, Radix, Phosphor                            |
+| [`packages/core`](packages/core)                   | Rules: national identifiers, levels, school years, rupiah input   | TypeScript, zod                                        |
+| [`packages/observability`](packages/observability) | Error reporting with personal data redacted                       | TypeScript                                             |
+| [`packages/config`](packages/config)               | Shared tsconfig presets                                           | TypeScript                                             |
+| [`infra`](infra)                                   | Cloud Run, Neon, Cloudflare R2                                    | OpenTofu                                               |
+| [`tools`](tools)                                   | Nx generators and `modcheck` (module boundaries)                  | Node, Go                                               |
+| [`docs`](docs)                                     | ADRs, specs and runbooks                                          | Markdown                                               |
 
 ## Prerequisites
 
@@ -70,27 +70,29 @@ cp apps/frontend/web/.env.example apps/frontend/web/.env.local
 
 pnpm db:up                      # local Postgres 18 in Docker
 pnpm db:migrate                 # create every module's schema and tables
-pnpm dev                        # api on :8080 (live reload), web on :5173
+pnpm nx run-many -t dev --projects=backend,web  # api on :8080 (live reload), web on :5173
 ```
 
-Without `CLERK_SECRET_KEY` and `VITE_CLERK_PUBLISHABLE_KEY`, sign-in is disabled so you can try the app locally right away.
+The root `pnpm dev` script selects `api` and `web`. Use the command above to include the Nx project named `backend`.
+
+In local development, without `CLERK_SECRET_KEY` and `VITE_CLERK_PUBLISHABLE_KEY`, sign-in is disabled so you can try the app locally right away.
 
 ## Common tasks
 
-| Command                                | What it does                                                                   |
-| -------------------------------------- | ------------------------------------------------------------------------------ |
-| `pnpm dev`                             | Run the backend and the web app                                                |
-| `pnpm gen`                             | Generate code: sqlc and openapi.yaml (Go), orval (API client), routes and i18n |
-| `pnpm lint`                            | oxlint, golangci-lint, and modcheck                                            |
-| `pnpm typecheck`                       | Type-check every TypeScript project                                            |
-| `pnpm test`                            | Unit tests for every project                                                   |
-| `pnpm nx run backend:test-integration` | Tests against a real Postgres (testcontainers, needs Docker)                   |
-| `pnpm nx run web:e2e`                  | Playwright end-to-end tests                                                    |
-| `pnpm format`                          | Format every file with oxfmt                                                   |
-| `pnpm knip`                            | Find unused files, exports, and dependencies                                   |
-| `pnpm affected`                        | Lint, type-check, test, and build only the projects that changed               |
-| `pnpm check`                           | Format check, then `affected`: the core checks CI runs                         |
-| `pnpm graph`                           | Open the project dependency graph                                              |
+| Command                                          | What it does                                                                   |
+| ------------------------------------------------ | ------------------------------------------------------------------------------ |
+| `pnpm nx run-many -t dev --projects=backend,web` | Run the backend and the web app                                                |
+| `pnpm gen`                                       | Generate code: sqlc and openapi.yaml (Go), orval (API client), routes and i18n |
+| `pnpm lint`                                      | oxlint, golangci-lint, and modcheck                                            |
+| `pnpm typecheck`                                 | Type-check every TypeScript project                                            |
+| `pnpm test`                                      | Unit tests for every project                                                   |
+| `pnpm nx run backend:test-integration`           | Postgres tests in `apps/backend/tests/integration` (requires Docker)           |
+| `pnpm nx run web:e2e`                            | Playwright end-to-end tests                                                    |
+| `pnpm format`                                    | Format every file with oxfmt                                                   |
+| `pnpm knip`                                      | Find unused files, exports, and dependencies                                   |
+| `pnpm affected`                                  | Lint, type-check, test, and build only the projects that changed               |
+| `pnpm check`                                     | Format check, then `affected`: the core checks CI runs                         |
+| `pnpm graph`                                     | Open the project dependency graph                                              |
 
 ### Generators
 

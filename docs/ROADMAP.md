@@ -32,11 +32,11 @@ Five rules hold for every release:
 
 ## Horizons
 
-| Horizon   | Releases        | Outcome                                                         | Confidence                                  |
-| --------- | --------------- | --------------------------------------------------------------- | ------------------------------------------- |
-| **Now**   | v0.1.0 – v0.2.x | The Pilot runs savings daily with zero unexplained differences  | Committed: scoped by contract and spec 0001 |
-| **Next**  | v0.3.0 – v0.5.0 | A school can sign up, pay and run its daily operations alone    | Planned: epics known, specs to be written   |
-| **Later** | v0.6.0 – v1.0.0 | Any Indonesian school or foundation can run its whole year here | Directional: order may change with evidence |
+| Horizon   | Releases        | Outcome                                                         | Confidence                                              |
+| --------- | --------------- | --------------------------------------------------------------- | ------------------------------------------------------- |
+| **Now**   | v0.1.0 – v0.2.x | The Pilot runs savings daily with zero unexplained differences  | Committed: scoped by contract and spec 0001             |
+| **Next**  | v0.3.0 – v0.5.0 | A school can sign up, pay and run its daily operations alone    | [Draft specs 0017–0030](specs/README.md) await approval |
+| **Later** | v0.6.0 – v1.0.0 | Any Indonesian school or foundation can run its whole year here | Directional: order may change with evidence             |
 
 ### School calendar anchors
 
@@ -356,11 +356,11 @@ Process matches risk. Every change gets a lane before work starts:
    until the sprint before they start.
 2. **Contract story** (`ST-nn.0`). Operations as stubs returning 501, then `pnpm gen`. When it merges, backend and web
    stories of the epic start in parallel against the generated client.
-3. **Stories.** One branch and one pull request each, closing its issue, listing the ACs it proves and pasting each
-   check's result ([pull-request workflow](../CONTRIBUTING.md#workflow)).
+3. **Stories.** Follow the [pull-request workflow](../CONTRIBUTING.md#workflow) for grouping stories and linking issues.
+   List the ACs each PR proves and paste each check's result.
 4. **Review.** A reviewer that has not seen the build checks the diff against the spec's ACs; Lane 3 also gets the
    security review ([review criteria](#definition-of-done-a-story-is-done-when)).
-5. **Release.** A tag deploys to staging; Fariz approves production ([spec 0002](specs/0002-core-platform-for-the-pilot.md)).
+5. **Release.** Follow the [release PR sequence](../CONTRIBUTING.md#releases). Fariz approves production.
 
 #### Case matrix
 
@@ -436,6 +436,9 @@ during the current sprint, so each sprint starts with ready stories.
   - Triage: `needs-triage`, `good first issue`, `help wanted`, `question`, `duplicate`, `wontfix`.
 
 #### Epics and their specs
+
+[EP-74 (#533)](https://github.com/cendekia-app/platform/issues/533) tracks web prototype parity in v0.1.0.
+Use [0031](specs/0031-web-design-system-and-app-shell.md) for the shell and each feature spec for its behaviour.
 
 | Release       | Epics and specs                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
