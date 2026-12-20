@@ -60,6 +60,28 @@ type MembershipRole struct {
 	AccountID pgtype.UUID
 }
 
+type Outbox struct {
+	ID          uuid.UUID
+	Name        string
+	UnitID      uuid.UUID
+	OccurredAt  pgtype.Timestamptz
+	Payload     []byte
+	PublishedAt pgtype.Timestamptz
+}
+
+type OutboxFailure struct {
+	EventID       uuid.UUID
+	Handler       string
+	EventName     string
+	UnitID        uuid.UUID
+	Attempts      int32
+	ErrorClass    string
+	FirstFailedAt pgtype.Timestamptz
+	LastFailedAt  pgtype.Timestamptz
+	NextAttemptAt pgtype.Timestamptz
+	DeadAt        pgtype.Timestamptz
+}
+
 type SupportGrant struct {
 	UnitID         uuid.UUID
 	ID             uuid.UUID

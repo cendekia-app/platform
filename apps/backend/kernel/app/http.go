@@ -351,7 +351,7 @@ func tenant(r tenancy.Resolver, log *slog.Logger) groupMiddleware {
 				rctx = tenancy.WithFresh(rctx) // a removed member never writes, even within the cache TTL
 			}
 			scope, err := r.Resolve(rctx, subject, unit)
-			if tenancy.IsConsoleIdentity(rctx) && (scope.Support == "" || scope.SupportGrantID == (value.ID{})) {
+			if err == nil && tenancy.IsConsoleIdentity(rctx) && (scope.Support == "" || scope.SupportGrantID == (value.ID{})) {
 				err = tenancy.ErrForbidden
 			}
 			switch {

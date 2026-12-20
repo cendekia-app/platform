@@ -20,7 +20,7 @@ import (
 // InvitationEffects joins the caller's transaction for mail and membership.
 type InvitationEffects interface {
 	Enqueue(context.Context, pgx.Tx, domain.Invitation, string) error
-	GrantFromInvitation(context.Context, pgx.Tx, value.ID, value.ID, []string) error
+	GrantFromInvitation(context.Context, pgx.Tx, value.ID, value.ID, value.ID, []string) error
 	Foundation(context.Context, value.ID) (value.ID, error)
 	HasAccount(context.Context, value.ID) (bool, error)
 }
@@ -206,7 +206,7 @@ func (r Invitations) grant(ctx context.Context, tx pgx.Tx, i domain.Invitation, 
 	if tag.RowsAffected() != 1 {
 		return domain.ErrAccountExists
 	}
-	if err := r.Effects.GrantFromInvitation(ctx, tx, unit, a.ID, i.Roles); err != nil {
+	if err := r.Effects.GrantFromInvitation(ctx, tx, unit, a.ID, i.InvitedBy, i.Roles); err != nil {
 		return err
 	}
 	updated, err := tx.Exec(ctx, `UPDATE invitation SET status='accepted',account_id=$1,accepted_at=$2,version=version+1,accept_key=$3 WHERE id=$4`, a.ID, now, key, i.ID)

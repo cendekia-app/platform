@@ -17,25 +17,25 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/access/internal/domain"
 )
 
-func (r *Administration) GrantFromInvitation(ctx context.Context, tx pgx.Tx, unit, account value.ID, roles []string) error {
+func (r *Administration) GrantFromInvitation(ctx context.Context, tx pgx.Tx, unit, account, inviter value.ID, roles []string) error {
 	s, ok := tenancy.From(ctx)
 	subject, _ := tenancy.SubjectFrom(ctx)
 	if !ok || !s.Write || s.Unit != unit || unit == (value.ID{}) || s.Foundation == (value.ID{}) {
 		return application.Denied
 	}
-	return r.accept(ctx, tx, s, subject, account, roles)
+	return r.accept(ctx, tx, s, subject, account, inviter, roles)
 }
-func (r *Administration) accept(ctx context.Context, tx pgx.Tx, s tenancy.Scope, subject string, account value.ID, roles []string) error {
+func (r *Administration) accept(ctx context.Context, tx pgx.Tx, s tenancy.Scope, subject string, account, inviter value.ID, roles []string) error {
 	if s.Subject != subject || account.String() != subject {
 		return application.Denied
-	}
-	if err := application.AllowRoles([]string{"principal"}, roles); err != nil {
-		return err
 	}
 	if err := db.ScopeTx(ctx, tx); err != nil {
 		return err
 	}
 	if err := lockUnit(ctx, tx); err != nil {
+		return err
+	}
+	if err := r.checkInviter(ctx, tx, inviter, roles); err != nil {
 		return err
 	}
 	a, err := r.account(ctx, tx, account)
@@ -51,6 +51,42 @@ func (r *Administration) accept(ctx context.Context, tx pgx.Tx, s tenancy.Scope,
 	return r.record(ctx, tx, "access.membership.create", account, nil, roles)
 }
 
+func (r *Administration) checkInviter(ctx context.Context, tx pgx.Tx, inviter value.ID, roles []string) error {
+	if inviter == (value.ID{}) || len(roles) == 0 {
+		return application.InvalidInvitation
+	}
+	members, err := r.members(ctx, tx, "", "", inviter)
+	if err != nil {
+		return err
+	}
+	if len(members) == 0 {
+		member, err := r.ConsoleMember(ctx, inviter.String())
+		if err != nil {
+			return err
+		}
+		if !member {
+			return application.InvalidInvitation
+		}
+		return r.onboardingInvite(ctx, tx, inviter, roles)
+	}
+	actor, err := r.account(ctx, tx, inviter)
+	if errors.Is(err, application.Missing) {
+		return application.InvalidInvitation
+	}
+	if err != nil {
+		return err
+	}
+	scope, _ := tenancy.From(ctx)
+	if actor.Status != "active" || actor.Kind != "staff" || actor.Foundation != scope.Foundation {
+		return application.InvalidInvitation
+	}
+	m := members[0]
+	if m.Status != "active" || m.ReadOnly || application.AllowRoles(m.Roles, roles) != nil {
+		return application.InvalidInvitation
+	}
+	return nil
+}
+
 // Board changes and unit-created deliveries serialize on the foundation
 // before taking any unit locks. A new unit cannot miss a concurrent grant.
 func boardScope(ctx context.Context, tx pgx.Tx, f value.ID) error {
@@ -64,7 +100,8 @@ func boardScope(ctx context.Context, tx pgx.Tx, f value.ID) error {
 }
 
 func (r *Administration) GrantBoard(ctx context.Context, tx pgx.Tx, f, id value.ID) error {
-	if tenancy.HasTenantOrigin(ctx) || r.Units == nil {
+	subject, _ := tenancy.SubjectFrom(ctx)
+	if subject != id.String() || tenancy.HasTenantOrigin(ctx) || r.Units == nil {
 		return application.Denied
 	}
 	if err := boardScope(ctx, tx, f); err != nil {
@@ -272,6 +309,7 @@ func (r *Administration) AssignmentEnded(ctx context.Context, e event.Event) err
 		if err != nil {
 			return err
 		}
+
 		for _, m := range members {
 			if slices.Contains(m.Roles, "foundation_board") {
 				continue
@@ -283,11 +321,38 @@ func (r *Administration) AssignmentEnded(ctx context.Context, e event.Event) err
 			if a.Staff == nil || *a.Staff != p.Staff {
 				continue
 			}
-			if _, err := tx.Exec(ctx, `UPDATE access.membership SET ends_on=least(ends_on,$1),version=version+1 WHERE account_id=$2 AND unit_id=tenancy.current_unit()`, p.Ends, m.AccountID); err != nil {
-				return fmt.Errorf("end assignment: %w", err)
-			}
-			return r.record(ctx, tx, "access.membership.expire", m.AccountID, m.Roles, nil)
+			return r.expireAssignment(ctx, tx, m, p.Unit, p.Ends)
 		}
 		return nil
 	})
+}
+
+func (r *Administration) refuseExpiry(ctx context.Context, tx pgx.Tx, p domain.OperatorExpiryRefusedV1) error {
+	if err := r.record(ctx, tx, "access.membership.expiry_refused", p.AccountID, nil, nil); err != nil {
+		return err
+	}
+	alert, err := event.New(domain.OperatorExpiryRefused, p.UnitID, r.Clock.Now(), p)
+	if err != nil {
+		return err
+	}
+	return event.Publish(ctx, tx, "access", alert)
+}
+
+func (r *Administration) expireAssignment(ctx context.Context, tx pgx.Tx, m domain.Membership, unit value.ID, ends value.Date) error {
+	end := ends.AddDays(1)
+	if slices.Contains(m.Roles, "operator") {
+		on := end
+		if today := value.Today(r.Clock); on.Before(today) {
+			on = today
+		}
+		if err := checkOtherOperator(ctx, tx, m.AccountID, on); errors.Is(err, application.LastOperator) {
+			return r.refuseExpiry(ctx, tx, domain.OperatorExpiryRefusedV1{UnitID: unit, AccountID: m.AccountID, EndsOn: ends})
+		} else if err != nil {
+			return err
+		}
+	}
+	if _, err := tx.Exec(ctx, `UPDATE access.membership SET ends_on=least(ends_on,$1),version=version+1 WHERE account_id=$2 AND unit_id=tenancy.current_unit()`, end, m.AccountID); err != nil {
+		return fmt.Errorf("end assignment: %w", err)
+	}
+	return r.record(ctx, tx, "access.membership.expire", m.AccountID, m.Roles, nil)
 }

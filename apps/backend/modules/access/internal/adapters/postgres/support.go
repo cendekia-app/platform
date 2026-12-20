@@ -158,14 +158,38 @@ func (r *Administration) RevokeGrant(ctx context.Context, id value.ID) (domain.S
 	return out, err
 }
 
-func (r *Administration) validSupport(ctx context.Context, tx pgx.Tx, s tenancy.Scope) (bool, error) {
-	var ok bool
-	err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM access.support_grant WHERE id=$1 AND access=$2 AND
- starts_at<=$3 AND expires_at>$3 AND revoked_at IS NULL)`, s.SupportGrantID, s.Support, r.Clock.Now()).Scan(&ok)
-	if err != nil {
-		return false, fmt.Errorf("verify support grant: %w", err)
+// CanOnboard checks the sole support exception at issue time. Acceptance
+// checks it again under the same unit lock as membership changes.
+func (r *Administration) CanOnboard(ctx context.Context, roles []string) error {
+	subject, _ := tenancy.SubjectFrom(ctx)
+	id, err := value.ParseID(subject)
+	if err != nil || !tenancy.IsConsoleIdentity(ctx) {
+		return application.Denied
 	}
-	return ok, nil
+	return r.transaction(ctx, true, func(tx pgx.Tx) error { return r.onboardingInvite(ctx, tx, id, roles) })
+}
+
+func (r *Administration) onboardingInvite(ctx context.Context, tx pgx.Tx, inviter value.ID, roles []string) error {
+	if len(roles) != 1 || roles[0] != "operator" {
+		return application.InvalidInvitation
+	}
+	var active bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM access.support_grant WHERE kind='onboarding'
+ AND unit_id=tenancy.current_unit() AND granted_by=$1 AND starts_at<=$2 AND expires_at>$2 AND revoked_at IS NULL)`, inviter, r.Clock.Now()).Scan(&active)
+	if err != nil {
+		return fmt.Errorf("check onboarding grant: %w", err)
+	}
+	if !active {
+		return application.InvalidInvitation
+	}
+	staffed, err := r.staffed(ctx, tx)
+	if err != nil {
+		return err
+	}
+	if staffed {
+		return application.InvalidInvitation
+	}
+	return nil
 }
 
 // Support never returns a scope until the audit transaction commits.

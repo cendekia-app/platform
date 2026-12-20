@@ -4,6 +4,7 @@ package integration
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -110,7 +111,7 @@ func TestAuthoritativeAccess(t *testing.T) {
 	}
 	check(call(revoked, u, "GET", "me/access", ""), 403, "no-membership")
 	check(call(console, u, "GET", "memberships", ""), 403, "no-membership")
-	grant := "{\"access\":\"read\",\"hours\":1,\"reason\":\"Periksa data\"}"
+	grant := "{\"access\":\"write\",\"hours\":1,\"reason\":\"Periksa data\"}"
 	check(call(principal, u, "POST", "support-grants", grant), 201, "active")
 	check(call(console, other, "GET", "memberships", ""), 403, "no-membership")
 	check(call(console, u, "GET", "memberships", ""), 200, "operator")
@@ -120,6 +121,8 @@ func TestAuthoritativeAccess(t *testing.T) {
 	}
 	check(call(console, u, "GET", "support-grants", ""), 200, "Periksa data")
 	check(call(console, u, "POST", "memberships", "{}"), 403, "")
+	check(call(console, u, "PATCH", "memberships/"+principal.String(), `{"roles":["operator"]}`), 403, "")
+	check(call(console, u, "POST", "memberships/"+principal.String()+"/revoke", ""), 403, "")
 	clock.T = clock.T.Add(time.Hour)
 	check(call(console, u, "GET", "memberships", ""), 403, "no-membership")
 
@@ -132,6 +135,14 @@ func TestAuthoritativeAccess(t *testing.T) {
 	onboard := `{"days":1,"reason":"Menyiapkan unit"}`
 	check(call(console, none, "POST", "console/units/"+u.String()+"/onboarding-grants", onboard), 409, "unit-has-staff")
 	check(call(console, none, "POST", "console/units/"+other.String()+"/onboarding-grants", onboard), 201, "onboarding")
+	support := tenancy.WithConsoleIdentity(tenancy.WithSubject(ctx, console.String()))
+	support = tenancy.With(support, tenancy.Scope{Unit: other, Subject: console.String(), Write: true, Support: "write"})
+	if err := svc.CanGrant(support, []string{"operator"}); err != nil {
+		t.Fatalf("onboarding first operator: %v", err)
+	}
+	if err := svc.CanGrant(support, []string{"principal"}); !errors.Is(err, access.ErrRoleNotGrantable) {
+		t.Fatalf("onboarding principal: %v", err)
+	}
 	pool, err := db.OpenPool(ctx, d.AppURL, "access", 2)
 	if err != nil {
 		t.Fatal(err)
@@ -161,7 +172,15 @@ func TestAuthoritativeAccess(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if err := svc.GrantFromInvitation(invitation, tx, u, invitee, []string{"teller"}); err != nil {
+	if err := svc.GrantFromInvitation(invitation, tx, u, invitee, revoked, []string{"teller"}); !errors.Is(err, access.ErrInvitationInvalid) {
+		t.Fatalf("revoked inviter: %v", err)
+	}
+	for _, actor := range []value.ID{first, second} {
+		if err := svc.GrantFromInvitation(invitation, tx, u, invitee, actor, []string{"principal"}); !errors.Is(err, access.ErrInvitationInvalid) {
+			t.Fatalf("stale role ceiling: %v", err)
+		}
+	}
+	if err := svc.GrantFromInvitation(invitation, tx, u, invitee, principal, []string{"teller"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := tx.Rollback(ctx); err != nil {
@@ -185,7 +204,39 @@ func TestAuthoritativeAccess(t *testing.T) {
 	check(call(principal, u, "PATCH", "memberships/"+principal.String(), `{"roles":["operator"]}`), 422, "same-person-refused")
 	board := value.NewID()
 	exec("INSERT INTO auth.account(id,clerk_user_id,kind,foundation_id) VALUES($1,$1::uuid::text,'board',$2)", board, f)
+	if err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		return svc.GrantBoard(tenancy.WithSubject(ctx, principal.String()), tx, f, board)
+	}); err == nil {
+		t.Fatal("board account mismatch")
+	}
 	if err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error { return svc.GrantBoard(tenancy.WithSubject(ctx, board.String()), tx, f, board) }); err != nil {
+		t.Fatal(err)
+	}
+	unitCtx := tenancy.With(ctx, tenancy.Scope{Unit: u, Foundation: f, Write: true})
+	if err := pgx.BeginFunc(unitCtx, pool, func(tx pgx.Tx) error {
+		if err := db.ScopeTx(unitCtx, tx); err != nil {
+			return err
+		}
+		var visible bool
+		if err := tx.QueryRow(unitCtx, "SELECT nullif(current_setting('app.foundation_id',true),'') IS NOT NULL OR EXISTS(SELECT FROM access.board_grant)").Scan(&visible); err != nil {
+			return err
+		}
+		if visible {
+			return errors.New("unit sees board scope")
+		}
+		for _, foundation := range []value.ID{f, value.NewID()} {
+			if _, err := tx.Exec(ctx, "SELECT set_config('app.foundation_id',$1,true)", foundation.String()); err != nil {
+				return err
+			}
+			if err := tx.QueryRow(ctx, "SELECT EXISTS(SELECT FROM access.board_grant)").Scan(&visible); err != nil {
+				return err
+			}
+			if visible != (foundation == f) {
+				return errors.New("board grant crossed foundations")
+			}
+		}
+		return nil
+	}); err != nil {
 		t.Fatal(err)
 	}
 	check(call(board, u, "GET", "me/access", ""), 200, "foundation_board")
@@ -211,8 +262,41 @@ func TestAuthoritativeAccess(t *testing.T) {
 	check(call(console, none, "GET", path, ""), 200, board.String())
 	check(call(console, none, "POST", path+"/"+board.String()+"/revoke", ""), 200, board.String())
 	check(call(board, added, "GET", "me/access", ""), 403, "no-membership")
+	// Race two inclusive assignment ends. Exactly one operator must remain.
+	exec("UPDATE access.membership SET status='active',revoked_at=NULL WHERE account_id=$1", revoked)
+	ended := make(chan error, 2)
+	for _, id := range []value.ID{first, second} {
+		e, err := event.New(people.StaffAssignmentEnded, u, clock.Now(), people.StaffAssignmentEndedV1{UnitID: u, StaffID: staff[id], EndsOn: value.Today(clock)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		go func() {
+			err := bus.Dispatch(ctx, e)
+			if err == nil {
+				err = bus.Dispatch(ctx, e)
+			}
+			ended <- err
+		}()
+	}
+	for range 2 {
+		if err := <-ended; err != nil {
+			t.Fatal(err)
+		}
+	}
+	var retained, alerts, refusals int
+	if err := d.Owner.QueryRow(ctx, `SELECT (SELECT count(*) FROM access.membership WHERE account_id IN ($1,$2) AND ends_on IS NULL),
+ (SELECT count(*) FROM access.outbox WHERE name=$3),(SELECT count(*) FROM audit.entry WHERE action='access.membership.expiry_refused')`, first, second, access.OperatorExpiryRefused).Scan(&retained, &alerts, &refusals); err != nil || retained != 1 || alerts != 1 || refusals != 1 {
+		t.Fatalf("retained %d alerts %d refusals %d: %v", retained, alerts, refusals, err)
+	}
 	dispatch(people.StaffAssignmentEnded, u, people.StaffAssignmentEndedV1{UnitID: u, StaffID: staff[principal], EndsOn: value.Today(clock).AddDays(1)})
 	check(call(principal, u, "GET", "memberships/"+principal.String(), ""), 200, `"version":2`)
 	clock.T = clock.T.Add(24 * time.Hour)
+	check(call(principal, u, "GET", "me/access", ""), 200, "principal")
+	clock.T = clock.T.Add(24 * time.Hour)
+	if err := pgx.BeginFunc(invitation, pool, func(tx pgx.Tx) error {
+		return svc.GrantFromInvitation(invitation, tx, u, invitee, principal, []string{"teller"})
+	}); !errors.Is(err, access.ErrInvitationInvalid) {
+		t.Fatalf("expired inviter: %v", err)
+	}
 	check(call(principal, u, "GET", "me/access", ""), 403, "no-membership")
 }

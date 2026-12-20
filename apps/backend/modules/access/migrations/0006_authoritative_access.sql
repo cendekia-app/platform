@@ -56,7 +56,7 @@ ALTER TABLE board_grant FORCE ROW LEVEL SECURITY;
 CREATE POLICY board_foundation ON board_grant TO cendekia_app
     USING (foundation_id = NULLIF(current_setting('app.foundation_id',true),'')::uuid)
     WITH CHECK (foundation_id = NULLIF(current_setting('app.foundation_id',true),'')::uuid);
-GRANT SELECT, INSERT, UPDATE ON board_grant TO cendekia_app;
+GRANT SELECT, INSERT, UPDATE (created_at, revoked_at) ON board_grant TO cendekia_app;
 
 -- +goose Down
 DROP TABLE board_grant, creation, support_grant;

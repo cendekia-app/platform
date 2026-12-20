@@ -145,14 +145,7 @@ func (r *Administration) actor(ctx context.Context, tx pgx.Tx, principal bool) (
 	if err != nil || id == (value.ID{}) {
 		return id, nil, application.ErrNoSession
 	}
-	if !principal && scope.Support == "write" && tenancy.IsConsoleIdentity(ctx) {
-		ok, err := r.validSupport(ctx, tx, scope)
-		if err != nil {
-			return id, nil, err
-		}
-		if ok {
-			return id, []string{"operator"}, nil
-		}
+	if scope.Support != "" || tenancy.IsConsoleIdentity(ctx) {
 		return id, nil, application.Denied
 	}
 	rows, err := r.members(ctx, tx, "active", "", id)
@@ -335,13 +328,23 @@ func (r *Administration) checkTarget(ctx context.Context, tx pgx.Tx, c applicati
 		return a, application.InvalidRole
 	}
 	if m.Status == "active" && slices.Contains(m.Roles, "operator") && !slices.Contains(c.Roles, "operator") {
-		others, err := r.members(ctx, tx, "active", "operator", value.ID{})
-		if err != nil {
-			return a, err
-		}
-		if len(others) < 2 {
-			return a, application.LastOperator
-		}
+		return a, checkOtherOperator(ctx, tx, c.Account, value.Today(r.Clock))
 	}
 	return a, nil
+}
+
+// Both mutation paths hold the unit lock until the write or refusal commits.
+func checkOtherOperator(ctx context.Context, tx pgx.Tx, account value.ID, on value.Date) error {
+	var found bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM access.membership m
+ JOIN access.membership_role r USING(unit_id,account_id)
+ WHERE m.unit_id=tenancy.current_unit() AND m.account_id<>$1 AND m.status='active'
+ AND NOT m.read_only AND r.role='operator' AND (m.ends_on IS NULL OR m.ends_on>$2))`, account, on).Scan(&found)
+	if err != nil {
+		return fmt.Errorf("check remaining operators: %w", err)
+	}
+	if !found {
+		return application.LastOperator
+	}
+	return nil
 }

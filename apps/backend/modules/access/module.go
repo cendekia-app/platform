@@ -80,7 +80,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform},
 			Tags:      []*huma.Tag{{Name: "access", Description: "Peran, akses pengguna dan akses dukungan"}},
 			Contracts: func(c app.Contracts) { http.RegisterContracts(c, store) }}
 	}),
-	app.ProvideMigrations(Name, migrations), fx.Invoke(subscribe),
+	app.ProvideMigrations(Name, migrations), app.ProvideOutbox(Name), fx.Invoke(subscribe),
 )
 
 type service struct {
@@ -293,6 +293,12 @@ func (s *service) HoldersOf(ctx context.Context, permission string, t Target) ([
 }
 
 func (s *service) CanGrant(ctx context.Context, roles []string) error {
+	if tenancy.IsConsoleIdentity(ctx) {
+		if err := s.CanOnboard(ctx, roles); err != nil {
+			return ErrRoleNotGrantable
+		}
+		return nil
+	}
 	a, err := s.relations.Active(ctx, false)
 	if err != nil || len(roles) == 0 {
 		return ErrRoleNotGrantable

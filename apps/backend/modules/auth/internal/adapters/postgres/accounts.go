@@ -98,11 +98,11 @@ type AccessEffects struct {
 	Directory tenancy.Directory
 }
 
-func (e AccessEffects) GrantFromInvitation(ctx context.Context, tx pgx.Tx, unit, id value.ID, roles []string) error {
+func (e AccessEffects) GrantFromInvitation(ctx context.Context, tx pgx.Tx, unit, id, inviter value.ID, roles []string) error {
 	if e.Roles == nil {
 		return application.ErrUnavailable
 	}
-	return e.Roles.GrantFromInvitation(ctx, tx, unit, id, roles)
+	return e.Roles.GrantFromInvitation(ctx, tx, unit, id, inviter, roles)
 }
 func (e AccessEffects) Foundation(ctx context.Context, unit value.ID) (value.ID, error) {
 	if e.Directory == nil {
