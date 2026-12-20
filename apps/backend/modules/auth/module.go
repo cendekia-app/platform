@@ -5,7 +5,10 @@
 package auth
 
 import (
+	"context"
 	"embed"
+	"errors"
+	"fmt"
 	"log/slog"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -15,6 +18,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/kernel/server"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth/internal/adapters/http"
@@ -41,6 +45,7 @@ type identityIn struct {
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: []string{"access"}},
 	app.ProvideMigrations(Name, migrations),
 	fx.Provide(http.NewInvitationLimits),
+	fx.Provide(fx.Annotate(newDirectory, fx.As(new(Service)))),
 	fx.Provide(fx.Annotate(
 		func(cfg config.Config, log *slog.Logger, pool *pgxpool.Pool, roles access.MFARequirements, clock value.Clock, limits *http.InvitationLimits) server.Middleware {
 			return limits.Middleware(cfg.ClerkSecretKey, log, application.NewSessions(postgres.Accounts{Pool: pool}, roles, clock))
@@ -66,3 +71,74 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: [
 			Contracts: limits.Contracts(invitations)}
 	}),
 )
+
+type directory struct {
+	accounts postgres.Accounts
+	access   access.Service
+}
+
+func newDirectory(pool *pgxpool.Pool, permissions access.Service) *directory {
+	return &directory{accounts: postgres.Accounts{Pool: pool}, access: permissions}
+}
+
+func (d *directory) lookup(ctx context.Context, ids []value.ID, staff *value.ID) ([]AccountInfo, error) {
+	self, ok := Subject(ctx)
+	if !ok {
+		return nil, ErrNotFound
+	}
+	var allowed []value.ID
+	if scope, scoped := tenancy.From(ctx); scoped && (staff != nil || len(ids) != 1 || ids[0] != self) {
+		units := scope.Units
+		if scope.Unit != (value.ID{}) {
+			units = []value.ID{scope.Unit}
+		}
+		var err error
+		allowed, err = d.access.AccountsInUnits(ctx, units)
+		if err != nil {
+			return nil, fmt.Errorf("account scope: %w", err)
+		}
+	}
+	rows, err := d.accounts.Visible(ctx, self, allowed, ids, staff)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]AccountInfo, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, AccountInfo{ID: r.ID, Kind: AccountKind(r.Kind), Status: AccountStatus(r.Status), StaffID: r.StaffID, FoundationID: r.FoundationID})
+	}
+	return out, nil
+}
+
+func (d *directory) Accounts(ctx context.Context, ids []AccountID) ([]AccountInfo, error) {
+	if len(ids) > 200 {
+		return nil, errors.New("auth: at most 200 accounts")
+	}
+	if len(ids) == 0 {
+		return []AccountInfo{}, nil
+	}
+	return d.lookup(ctx, ids, nil)
+}
+
+func (d *directory) Account(ctx context.Context, id AccountID) (AccountInfo, error) {
+	return one(d.lookup(ctx, []value.ID{id}, nil))
+}
+
+func (d *directory) AccountOfStaff(ctx context.Context, staff value.ID) (AccountInfo, error) {
+	return one(d.lookup(ctx, nil, &staff))
+}
+
+func one(rows []AccountInfo, err error) (AccountInfo, error) {
+	if err != nil {
+		return AccountInfo{}, err
+	}
+	if len(rows) != 1 {
+		return AccountInfo{}, ErrNotFound
+	}
+	return rows[0], nil
+}
+
+var errNotImplemented = errors.New("auth: not implemented")
+
+func (*directory) VerifiedEmail(context.Context, AccountID) (string, error) {
+	return "", fmt.Errorf("ST-02.4 verified account email: %w", errNotImplemented)
+}

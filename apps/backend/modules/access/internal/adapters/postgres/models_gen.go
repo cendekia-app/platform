@@ -9,6 +9,13 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type Inbox struct {
+	EventID     uuid.UUID
+	Handler     string
+	UnitID      uuid.UUID
+	ProcessedAt pgtype.Timestamptz
+}
+
 type Membership struct {
 	UnitID       uuid.UUID
 	Subject      string

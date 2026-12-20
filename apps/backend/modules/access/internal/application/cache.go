@@ -86,7 +86,12 @@ func (c *ttlCache[K, V]) get(k K) (V, bool) {
 // drop while read runs may be the change that makes its answer stale, so the
 // answer is then read again rather than stored; after three such races the
 // last answer is returned without being remembered.
-func (c *ttlCache[K, V]) load(k K, read func() (V, error)) (V, error) {
+func (c *ttlCache[K, V]) load(k K, fresh bool, read func() (V, error)) (V, error) {
+	// API reads rely on TTL alone. Relay notifications are local to workers.
+	// Writes must neither read from nor populate the relation caches.
+	if fresh {
+		return read()
+	}
 	if v, ok := c.get(k); ok {
 		return v, nil
 	}

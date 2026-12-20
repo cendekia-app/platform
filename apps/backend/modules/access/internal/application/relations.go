@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/authz"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access/internal/domain"
@@ -123,7 +124,7 @@ func (r *Relations) Can(ctx context.Context, permission string, t Target) error 
 	if err != nil {
 		return err
 	}
-	maker, err := isMaker(ctx, permission, t)
+	maker, err := r.isMaker(ctx, permission, t)
 	if err != nil {
 		return err
 	}
@@ -135,7 +136,7 @@ func (r *Relations) Can(ctx context.Context, permission string, t Target) error 
 	}
 	on := r.day(t.On)
 	for _, rel := range h.relations {
-		ok, err := r.holds(ctx, rel, t, on)
+		ok, err := r.holds(ctx, rel, t, on, h.fresh)
 		if err != nil {
 			return err
 		}
@@ -160,13 +161,13 @@ func (r *Relations) Filter(ctx context.Context, permission string, on value.Date
 	for _, rel := range h.relations {
 		switch rel {
 		case domain.RelationClass:
-			groups, err := r.ledByCaller(ctx, on)
+			groups, err := r.ledByCaller(ctx, on, h.fresh)
 			if err != nil {
 				return Filter{}, err
 			}
 			f.ClassGroups = append(f.ClassGroups, groups...)
 		case domain.RelationCustody:
-			staff, ok, err := r.callerStaff(ctx)
+			staff, ok, err := r.callerStaff(ctx, h.fresh)
 			if err != nil {
 				return Filter{}, err
 			}
@@ -191,52 +192,63 @@ func (r *Relations) EnrolmentChanged(student value.ID) {
 	r.classOf.drop(func(k dayKey) bool { return k.id == student })
 }
 
-func (r *Relations) holds(ctx context.Context, rel domain.Relation, t Target, on value.Date) (bool, error) {
+func (r *Relations) holds(ctx context.Context, rel domain.Relation, t Target, on value.Date, fresh bool) (bool, error) {
 	switch rel {
 	case domain.RelationNone:
-		return true, nil
+		subject, ok := tenancy.SubjectFrom(ctx)
+		return t.Maker == nil || (ok && subject == t.Maker.String()), nil
 	case domain.RelationCustody:
 		if t.HolderStaff == nil {
 			return false, nil
 		}
-		staff, ok, err := r.callerStaff(ctx)
+		staff, ok, err := r.callerStaff(ctx, fresh)
 		return ok && staff == *t.HolderStaff, err
 	case domain.RelationClass:
-		group, ok, err := r.groupOf(ctx, t, on)
+		group, ok, err := r.groupOf(ctx, t, on, fresh)
 		if err != nil || !ok {
 			return false, err
 		}
-		groups, err := r.ledByCaller(ctx, on)
+		groups, err := r.ledByCaller(ctx, on, fresh)
 		return slices.Contains(groups, group), err
 	}
 	return false, nil
 }
 
 // groupOf is the class group the target belongs to on day on.
-func (r *Relations) groupOf(ctx context.Context, t Target, on value.Date) (value.ID, bool, error) {
+func (r *Relations) groupOf(ctx context.Context, t Target, on value.Date, fresh bool) (value.ID, bool, error) {
 	switch {
-	case t.ClassGroupID != nil:
+	case t.ClassGroupID != nil && t.StudentID == nil:
 		return *t.ClassGroupID, true, nil
 	case t.StudentID != nil:
-		e, err := r.classOf.load(dayKey{unitOf(ctx), *t.StudentID, on}, func() (classEntry, error) {
+		if r.roster == nil {
+			return value.ID{}, false, ErrNotFound
+		}
+		e, err := r.classOf.load(dayKey{unitOf(ctx), *t.StudentID, on}, fresh, func() (classEntry, error) {
 			g, ok, err := r.roster.ClassGroupOf(ctx, *t.StudentID, on)
 			if err != nil {
 				return classEntry{}, fmt.Errorf("class group of student: %w", err)
 			}
 			return classEntry{g, ok}, nil
 		})
-		return e.group, e.ok, err
+		return e.group, e.ok && (t.ClassGroupID == nil || e.group == *t.ClassGroupID), err
 	}
 	return value.ID{}, false, nil
 }
 
 // ledByCaller lists the class groups the caller leads on day on.
-func (r *Relations) ledByCaller(ctx context.Context, on value.Date) ([]value.ID, error) {
-	staff, ok, err := r.callerStaff(ctx)
+func (r *Relations) ledByCaller(ctx context.Context, on value.Date, fresh bool) ([]value.ID, error) {
+	staff, ok, err := r.callerStaff(ctx, fresh)
 	if err != nil || !ok {
 		return nil, err
 	}
-	return r.led.load(dayKey{unitOf(ctx), staff, on}, func() ([]value.ID, error) {
+	return r.groups(ctx, staff, on, fresh)
+}
+
+func (r *Relations) groups(ctx context.Context, staff value.ID, on value.Date, fresh bool) ([]value.ID, error) {
+	if r.roster == nil {
+		return nil, ErrNotFound
+	}
+	return r.led.load(dayKey{unitOf(ctx), staff, on}, fresh, func() ([]value.ID, error) {
 		groups, err := r.roster.ClassGroupsLedBy(ctx, staff, on)
 		if err != nil {
 			return nil, fmt.Errorf("class groups led: %w", err)
@@ -252,10 +264,13 @@ func unitOf(ctx context.Context) value.ID {
 }
 
 // callerStaff is the caller's staff record in the scoped unit.
-func (r *Relations) callerStaff(ctx context.Context) (value.ID, bool, error) {
+func (r *Relations) callerStaff(ctx context.Context, fresh bool) (value.ID, bool, error) {
+	if r.staff == nil {
+		return value.ID{}, false, ErrNotFound
+	}
 	subject, _ := tenancy.SubjectFrom(ctx)
 	scope, _ := tenancy.From(ctx)
-	e, err := r.staffOf.load(staffKey{subject, scope.Unit}, func() (staffEntry, error) {
+	e, err := r.staffOf.load(staffKey{subject, scope.Unit}, fresh, func() (staffEntry, error) {
 		id, ok, err := r.staff.StaffOf(ctx, subject)
 		if err != nil {
 			return staffEntry{}, fmt.Errorf("staff of caller: %w", err)
@@ -271,7 +286,7 @@ func (r *Relations) callerStaff(ctx context.Context) (value.ID, bool, error) {
 // ST-02.3); a subject that is not one cannot be compared with the maker, so
 // the check fails closed with ErrSubjectNotAccount instead of letting the
 // maker approve their own record.
-func isMaker(ctx context.Context, permission string, t Target) (bool, error) {
+func (r *Relations) isMaker(ctx context.Context, permission string, t Target) (bool, error) {
 	if t.Maker == nil || !domain.ExcludesMaker(permission) {
 		return false, nil
 	}
@@ -280,7 +295,18 @@ func isMaker(ctx context.Context, permission string, t Target) (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("%w: %s needs the maker check", ErrSubjectNotAccount, permission)
 	}
-	return caller == *t.Maker, nil
+	if caller == *t.Maker {
+		return true, nil
+	}
+	staff, ok, err := r.callerStaff(ctx, true)
+	if err != nil || !ok {
+		return false, authz.ErrForbidden
+	}
+	maker, ok, err := r.staff.StaffOf(ctx, t.Maker.String())
+	if err != nil || !ok {
+		return false, authz.ErrForbidden
+	}
+	return staff == maker, nil
 }
 
 func (r *Relations) day(on value.Date) value.Date {
@@ -288,4 +314,97 @@ func (r *Relations) day(on value.Date) value.Date {
 		return value.Today(r.clock)
 	}
 	return on
+}
+
+// Bind installs the contract adapters once at application startup.
+func (r *Relations) Bind(source interface {
+	StaffDirectory
+	RosterRelations
+}) {
+	r.staff = source
+	r.roster = source
+}
+
+// Active requires a caller in the current unit. Only reads can use cached membership.
+func (r *Relations) Active(ctx context.Context, read bool) (Access, error) {
+	scope, ok := tenancy.From(ctx)
+	subject, signed := tenancy.SubjectFrom(ctx)
+	if !ok || !signed || scope.Unit == (value.ID{}) || scope.Subject != subject || (!read && !scope.Write) {
+		return Access{}, authz.ErrForbidden
+	}
+	a, err := r.authz.access(ctx, subject, scope.Unit, true, read)
+	if err != nil || !a.Member || (!read && a.ReadOnly) {
+		return Access{}, authz.ErrForbidden
+	}
+	return a, nil
+}
+
+func (r *Relations) CurrentStaff(ctx context.Context) (value.ID, error) {
+	a, err := r.Active(ctx, true)
+	if err != nil || a.ReadOnly {
+		return value.ID{}, authz.ErrForbidden
+	}
+	id, ok, err := r.callerStaff(ctx, true)
+	if err != nil || !ok {
+		return value.ID{}, authz.ErrForbidden
+	}
+	return id, nil
+}
+
+func (r *Relations) ClassGroupsOf(ctx context.Context, staff value.ID) ([]value.ID, error) {
+	if _, err := r.Active(ctx, true); err != nil {
+		return nil, err
+	}
+	ids, err := r.groups(ctx, staff, r.day(value.Date{}), false)
+	return slices.Clone(ids), err
+}
+
+// Holder checks a candidate without changing the caller's tenant or subject.
+func (r *Relations) Holder(ctx context.Context, account, staff value.ID, keys []string, permission string, t Target) (bool, error) {
+	if t.Maker != nil && *t.Maker == account && domain.ExcludesMaker(permission) {
+		return false, nil
+	}
+	var roles []domain.Role
+	for _, key := range keys {
+		if role, ok := domain.ParseRole(key); ok {
+			roles = append(roles, role)
+		}
+	}
+	h, held := holdingOf(roles, permission)
+	h.fresh = !domain.IsRead(permission)
+	if !held || h.all {
+		return h.all, nil
+	}
+	return r.matches(ctx, account, staff, h, t)
+}
+
+func (r *Relations) matches(ctx context.Context, account, staff value.ID, h holding, t Target) (bool, error) {
+	on := r.day(t.On)
+	for _, rel := range h.relations {
+		switch rel {
+		case domain.RelationCustody:
+			if t.HolderStaff != nil && *t.HolderStaff == staff {
+				return true, nil
+			}
+		case domain.RelationClass:
+			group, ok, err := r.groupOf(ctx, t, on, h.fresh)
+			if err != nil {
+				return false, err
+			}
+			if ok {
+				groups, err := r.groups(ctx, staff, on, h.fresh)
+				if err != nil {
+					return false, err
+				}
+				if slices.Contains(groups, group) {
+					return true, nil
+				}
+			}
+		case domain.RelationNone:
+			if t.Maker != nil && *t.Maker == account {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
 }

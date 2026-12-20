@@ -47,6 +47,7 @@ func (a *Authorizer) Authorize(ctx context.Context, permission string) error {
 // holding is how the caller holds a permission: through every record of the
 // unit, or only through the relations of their own cells.
 type holding struct {
+	fresh     bool
 	all       bool
 	relations []domain.Relation
 }
@@ -74,14 +75,16 @@ func (a *Authorizer) hold(ctx context.Context, permission string) (holding, erro
 	if inUnit && len(scope.Units) > 0 {
 		return a.holdFoundation(ctx, scope, subject, permission)
 	}
-	acc, err := a.access(ctx, subject, scope.Unit, inUnit, domain.IsRead(permission))
+	fresh := !domain.IsRead(permission)
+	acc, err := a.access(ctx, subject, scope.Unit, inUnit, !fresh)
 	if err != nil {
 		return holding{}, err
 	}
-	if inUnit && (!acc.Member || (acc.ReadOnly && !domain.IsRead(permission))) {
+	if inUnit && (!acc.Member || (acc.ReadOnly && fresh)) {
 		return holding{}, fmt.Errorf("%w: %s in this unit", authz.ErrForbidden, permission)
 	}
 	h, held := holdingOf(acc.Roles, permission)
+	h.fresh = fresh
 	if !held {
 		return holding{}, fmt.Errorf("%w: no role holds %s", authz.ErrForbidden, permission)
 	}
