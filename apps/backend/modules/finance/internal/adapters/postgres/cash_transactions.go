@@ -1,0 +1,147 @@
+package postgres
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit"
+	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
+)
+
+// CashStore shares the transaction with the ledger, outbox and audit log.
+type CashStore struct {
+	Clearance   func(context.Context, value.ID, value.Date) error
+	Repo        *SavingsRepository
+	Audit       audit.Service
+	Entitlement entitlement.Service
+}
+
+func (s CashStore) guard(ctx context.Context, write bool) error {
+	scope, ok := tenancy.From(ctx)
+	if !ok || scope.Unit == (value.ID{}) || (write && !scope.Write) {
+		return domain.ErrForbidden
+	}
+	if s.Entitlement == nil || (write && (s.Audit == nil || s.Clearance == nil)) {
+		return domain.ErrUnavailable
+	}
+	return s.Entitlement.Check(ctx, "finance", write)
+}
+
+type cashTx struct {
+	pgx.Tx
+	store CashStore
+	book  *ledger.Book
+	actor domain.CashActor
+	unit  value.ID
+	day   value.Date
+}
+
+// All cash commands reserve the same unit-scoped key namespace as deposits.
+// Serialize identical keys before checking versions, including after closure.
+func cashWrite[T any](ctx context.Context, s CashStore, a domain.CashActor, key string, cmd any, apply func(*cashTx) (T, error)) (T, bool, error) {
+	var result T
+	if err := s.guard(ctx, true); err != nil {
+		return result, false, err
+	}
+	if a.Staff == (value.ID{}) {
+		return result, false, domain.ErrForbidden
+	}
+	scope, _ := tenancy.From(ctx)
+	var replay bool
+	err := s.Repo.write(ctx, func(tx pgx.Tx) error {
+		x := &cashTx{Tx: tx, store: s, actor: a, unit: scope.Unit, book: ledger.NewBook(s.Repo.pool, s.Repo.clock)}
+		var digest [32]byte
+		if key != "" {
+			raw, err := json.Marshal([]any{a.Staff, cmd})
+			if err != nil {
+				return fmt.Errorf("encode cash request: %w", err)
+			}
+			digest = sha256.Sum256(raw)
+			hit, err := x.replay(ctx, key, digest, &result)
+			if err != nil || hit {
+				replay = hit
+				return err
+			}
+		}
+		var err error
+		x.day, err = x.book.OpenDay(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if err = s.Clearance(ctx, x.unit, x.day); err != nil {
+			return err
+		}
+		result, err = apply(x)
+		if err != nil || key == "" {
+			return err
+		}
+		raw, err := json.Marshal(result)
+		if err != nil {
+			return fmt.Errorf("encode cash response: %w", err)
+		}
+		tag, err := tx.Exec(ctx, `INSERT INTO idempotency(key,batch_id,request_hash,response) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING`, key, value.NewID(), digest[:], raw)
+		if err != nil {
+			return fmt.Errorf("store cash response: %w", err)
+		}
+		if tag.RowsAffected() != 1 {
+			return domain.ErrIdempotencyKeyReused
+		}
+		return nil
+	})
+	return result, replay, err
+}
+
+func (x *cashTx) replay(ctx context.Context, key string, digest [32]byte, result any) (bool, error) {
+	if _, err := x.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended(tenancy.current_unit()::text || $1,0))`, key); err != nil {
+		return false, fmt.Errorf("lock submission: %w", err)
+	}
+	var saved, raw []byte
+	err := x.QueryRow(ctx, `SELECT request_hash,response FROM idempotency WHERE key=$1`, key).Scan(&saved, &raw)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("load cash response: %w", err)
+	}
+	if !bytes.Equal(saved, digest[:]) {
+		return false, domain.ErrIdempotencyKeyReused
+	}
+	if err := json.Unmarshal(raw, result); err != nil {
+		return false, fmt.Errorf("decode cash response: %w", err)
+	}
+	return true, nil
+}
+
+func (x *cashTx) record(ctx context.Context, kind, action string, id value.ID, from, to string) error {
+	old, err := json.Marshal(from)
+	if err != nil {
+		return fmt.Errorf("encode prior state: %w", err)
+	}
+	next, err := json.Marshal(to)
+	if err != nil {
+		return fmt.Errorf("encode state: %w", err)
+	}
+	return x.store.Audit.Record(ctx, x.Tx, audit.Entry{Action: "finance." + kind + "." + action, TargetType: "finance." + kind, TargetID: id, Changes: []audit.Change{{Field: "status", Old: old, New: next}}})
+}
+
+func (x *cashTx) transfer(ctx context.Context, source ledger.Source, ref, from, to value.ID, amount value.Rupiah, on value.Date) (value.ID, error) {
+	if amount == 0 {
+		return value.ID{}, nil
+	}
+	id, err := x.book.Post(ctx, x.Tx, ledger.Journal{Source: source, SourceRef: ref, RecordedBy: x.actor.Staff, On: on, Postings: []ledger.Posting{{Account: from, Amount: -amount}, {Account: to, Amount: amount}}})
+	var insufficient *ledger.InsufficientBalanceError
+	if errors.As(err, &insufficient) {
+		return id, domain.ErrCashShort
+	}
+	return id, err
+}
