@@ -58,6 +58,49 @@ type Outbox struct {
 	PublishedAt pgtype.Timestamptz
 }
 
+type Staff struct {
+	ID            uuid.UUID
+	UnitID        uuid.UUID
+	FoundationID  uuid.UUID
+	FullName      string
+	NameKey       string
+	Gender        string
+	NikCiphertext []byte
+	NikKeyVersion pgtype.Int2
+	NikDigest     []byte
+	NikLastFour   pgtype.Text
+	Nip           pgtype.Text
+	Nuptk         pgtype.Text
+	Email         pgtype.Text
+	Phone         pgtype.Text
+	Version       int32
+	CreatedAt     pgtype.Timestamptz
+	UpdatedAt     pgtype.Timestamptz
+}
+
+type StaffAssignment struct {
+	ID           uuid.UUID
+	UnitID       uuid.UUID
+	FoundationID uuid.UUID
+	StaffID      uuid.UUID
+	Position     string
+	StartsOn     pgtype.Date
+	EndsOn       pgtype.Date
+	Version      int32
+	CreatedAt    pgtype.Timestamptz
+	UpdatedAt    pgtype.Timestamptz
+}
+
+type StaffMatch struct {
+	ID          uuid.UUID
+	UnitID      uuid.UUID
+	Subject     string
+	StaffID     uuid.UUID
+	TokenDigest []byte
+	CreatedAt   pgtype.Timestamptz
+	ExpiresAt   pgtype.Timestamptz
+}
+
 type Student struct {
 	ID               uuid.UUID
 	UnitID           uuid.UUID
