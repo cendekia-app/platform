@@ -28,6 +28,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster"
+	"github.com/cendekia-app/platform/apps/backend/modules/setting"
 )
 
 // Name is the module's name: its schema, URL segment and fx module name.
@@ -36,15 +37,22 @@ const Name = "finance"
 //go:embed migrations/*.sql
 var migrations embed.FS
 
+// ReceiptSeries is the number series every guardian receipt is numbered from.
+const ReceiptSeries = "finance.receipt"
+
 // Module is the finance module. It needs access for the tenant scope of its
 // routes.
-var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access", "roster", "people", "audit"}},
+var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access", "roster", "people", "audit", "setting"}},
 	fx.Provide(
 		fx.Private,
 		fx.Annotate(postgres.NewSavingsRepository, fx.As(new(application.SavingsRepository)), fx.As(fx.Self())),
 		application.NewSavings,
 		newHTTP,
 	),
+	// Every guardian receipt takes its number from this series (spec 0010, number series registry).
+	setting.ProvideSeries(setting.SeriesDef{
+		Code: ReceiptSeries, Title: "Kuitansi", DefaultFormat: "KW/{YYYY}/{SEQ:6}", DefaultReset: "yearly",
+	}),
 	fx.Invoke(subscribeEnrolments),
 	fx.Provide(fx.Annotate(newService, fx.As(new(Service)))),
 	app.ProvideRoutes(func(h *http.Savings) app.Routes {

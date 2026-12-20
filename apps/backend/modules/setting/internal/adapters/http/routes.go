@@ -108,11 +108,12 @@ type listIssuedInput struct {
 	Period string `query:"period" required:"true" maxLength:"7" pattern:"^([0-9]{4}(-[0-9]{2})?|all)$" doc:"The series period, e.g. 2027, 2027-03 or all."`
 }
 
-// RegisterContracts describes the setting operations without enabling them.
-func RegisterContracts(c app.Contracts) {
+// RegisterContracts describes the policy and custom field operations without enabling them (ST-09.1, ST-09.6) and
+// serves the number series operations (ST-09.2).
+func (h *Numbering) RegisterContracts(c app.Contracts) {
 	registerPolicies(c)
 	registerCustomFields(c)
-	registerNumberSeries(c)
+	h.registerNumberSeries(c)
 }
 
 func registerPolicies(c app.Contracts) {
@@ -174,22 +175,5 @@ func registerCustomFields(c app.Contracts) {
 	app.Stub[FieldPath, result[CustomField]](c, "unit", "setting.custom_field.update", huma.Operation{
 		OperationID: "archiveCustomField", Method: "POST", Path: "/custom-fields/{fieldId}/archive",
 		Summary: "Arsipkan kolom tambahan", Description: "Stored values stay. Problems: already-archived.", Errors: []int{409},
-	})
-}
-
-func registerNumberSeries(c app.Contracts) {
-	app.Stub[listSeriesInput, result[NumberSeriesList]](c, "unit", "setting.numbering.read", huma.Operation{
-		OperationID: "listNumberSeries", Method: "GET", Path: "/number-series",
-		Summary: "Daftar seri penomoran", Description: "Ordered by code.",
-	})
-	app.Stub[updateSeriesInput, result[NumberSeries]](c, "unit", "setting.numbering.update", huma.Operation{
-		OperationID: "updateNumberSeries", Method: "PATCH", Path: "/number-series/{seriesId}",
-		Summary: "Ubah seri penomoran", Description: "Problems: invalid-number-format, series-in-use.",
-		Errors:      []int{409, 412, 428},
-		RequestBody: &huma.RequestBody{Description: "The changed fields."},
-	})
-	app.Stub[listIssuedInput, result[IssuedNumberList]](c, "unit", "setting.numbering.read", huma.Operation{
-		OperationID: "listIssuedNumbers", Method: "GET", Path: "/number-series/{seriesId}/issued",
-		Summary: "Daftar nomor yang terbit", Description: "Ordered by sequence.",
 	})
 }

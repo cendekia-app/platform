@@ -7,16 +7,27 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"go.uber.org/fx"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/setting/internal/domain"
 )
 
 var (
 	// ErrUnknownKey means the policy key is not in the registry.
 	ErrUnknownKey = errors.New("setting: unknown key")
 	// ErrUnknownSeries means the number series code is not in the registry.
-	ErrUnknownSeries = errors.New("setting: unknown series")
+	ErrUnknownSeries = domain.ErrUnknownSeries
 )
+
+// ErrNotImplemented wraps every Service method whose story has not landed; the message names the story.
+var ErrNotImplemented = errors.New("setting: not implemented")
+
+// ProvideSeries registers the number series a module issues from. Add it to the module's fx options; a series with
+// an invalid default format stops the application at start-up.
+func ProvideSeries(defs ...SeriesDef) fx.Option {
+	return fx.Provide(fx.Annotate(func() []SeriesDef { return defs }, fx.ResultTags(`group:"setting.series,flatten"`)))
+}
 
 // Type is a policy's value type: "choice", "choices", "amount_limit", "time_of_day", "dates", "denominations",
 // "weekdays", "integer" or "boolean".
