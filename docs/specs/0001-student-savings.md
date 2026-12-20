@@ -118,8 +118,9 @@ Accounts (EP-12)
 - FR-004: When a permitted user opens an account, the system shall show its balance from the ledger, its pending
   amount (BR-011) with its `pending` lines, and its movements newest first, each with day,
   kind, channel, staff member, signed amount, balance after and receipt number.
-- FR-005: When a permitted user requests a passbook for a range of at most 366 days, the system shall return a PDF with
-  the unit letterhead, the student, the opening balance, every movement in the range and the closing balance.
+- FR-005: When a permitted user requests a passbook for up to 366 days and 1,000 movements, the system shall
+  return a PDF with the unit letterhead, the student, the opening balance, every movement in the range and the closing
+  balance. If the dates are reversed or either limit is exceeded, the system shall return `422 range-too-long` without a PDF.
 - FR-006: When a treasurer issues a card for an active account, the system shall create a card with a new random code,
   block the account's previous active card, and return the card.
 - FR-007: When a teller scans a card code, the system shall return the account with the card's status; it shall refuse
@@ -758,24 +759,25 @@ Use `getDepositReceipts` with `Accept: application/pdf` to print the slips for a
 The ledger codes `insufficient-balance`, `account-closed`, `day-locked`, `already-reversed`, `ledger-busy` and
 `invalid-cursor` are defined in 0011, and `insufficient-cash` in 0012.
 
-| Code                     | Status | Title (shown to users)                                     | When                                                                                 |
-| ------------------------ | ------ | ---------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `student-not-registered` | 422    | Murid belum terdaftar di sekolah ini                       | Student not registered or not enrolled in the unit on the open day                   |
-| `account-exists`         | 409    | Murid ini sudah punya rekening tabungan                    | `createSavingsAccount` for a student with an account in the unit                     |
-| `invalid-status`         | 409    | Status rekening atau kartu tidak memungkinkan tindakan ini | Transition not allowed by the state machine                                          |
-| `account-not-empty`      | 409    | Saldo harus nol sebelum rekening ditutup                   | Close with a balance above 0                                                         |
-| `deposit-pending`        | 409    | Masih ada setoran yang menunggu dihitung bendahara         | Close while the account has `pending` deposit lines (FR-003)                         |
-| `range-too-long`         | 422    | Rentang tanggal paling lama satu tahun                     | Passbook range over 366 days, `to` before `from` or more than 1,000 movements        |
-| `card-blocked`           | 409    | Kartu diblokir. Saldo tetap aman.                          | Teller deposit naming a blocked card                                                 |
-| `channel-not-enabled`    | 422    | Cara setoran ini tidak dipakai di sekolah ini              | Channel off in `finance.collection_channels`                                         |
-| `class-group-required`   | 422    | Pilih kelas terlebih dahulu                                | Teacher is homeroom of several class groups and none was given                       |
-| `student-not-in-class`   | 422    | Ada murid yang bukan anggota kelas ini                     | A line's account is not of a student of the class group (or not visible)             |
-| `correction-pending`     | 409    | Koreksi untuk setoran ini sedang menunggu persetujuan      | A pending correction exists for the line                                             |
-| `correction-no-change`   | 422    | Jumlah koreksi sama dengan jumlah setoran                  | The corrected amount equals the line's effective or credited amount (FR-018, FR-027) |
-| `correction-not-pending` | 409    | Koreksi ini sudah diputuskan                               | Approve, reject or cancel of a non-pending correction                                |
-| `self-approval`          | 403    | Koreksi tidak dapat disetujui oleh pengaju                 | Approver is the requester                                                            |
-| `line-in-handover`       | 409    | Setoran ini sedang dalam serah terima kas                  | Approval of a correction for a line in an `open` or `disputed` handover (FR-020)     |
-| `savings-not-cleared`    | 409    | Tabungan belum dapat digunakan di sekolah ini              | Regional clearance absent, stale, unresolved, prohibited or out of scope (FR-023)    |
+| Code                     | Status | Title (shown to users)                                               | When                                                                                 |
+| ------------------------ | ------ | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `student-not-registered` | 422    | Murid belum terdaftar di sekolah ini                                 | Student not registered or not enrolled in the unit on the open day                   |
+| `account-exists`         | 409    | Murid ini sudah punya rekening tabungan                              | `createSavingsAccount` for a student with an account in the unit                     |
+| `invalid-status`         | 409    | Status rekening atau kartu tidak memungkinkan tindakan ini           | Transition not allowed by the state machine                                          |
+| `account-not-empty`      | 409    | Saldo harus nol sebelum rekening ditutup                             | Close with a balance above 0                                                         |
+| `deposit-pending`        | 409    | Masih ada setoran yang menunggu dihitung bendahara                   | Close while the account has `pending` deposit lines (FR-003)                         |
+| `range-too-long`         | 422    | Rentang tanggal paling lama satu tahun                               | Passbook range over 366 days or `to` before `from`                                   |
+| `range-too-long`         | 422    | Lebih dari 1.000 transaksi. Pilih rentang tanggal yang lebih pendek. | Passbook range includes more than 1,000 movements                                    |
+| `card-blocked`           | 409    | Kartu diblokir. Saldo tetap aman.                                    | Teller deposit naming a blocked card                                                 |
+| `channel-not-enabled`    | 422    | Cara setoran ini tidak dipakai di sekolah ini                        | Channel off in `finance.collection_channels`                                         |
+| `class-group-required`   | 422    | Pilih kelas terlebih dahulu                                          | Teacher is homeroom of several class groups and none was given                       |
+| `student-not-in-class`   | 422    | Ada murid yang bukan anggota kelas ini                               | A line's account is not of a student of the class group (or not visible)             |
+| `correction-pending`     | 409    | Koreksi untuk setoran ini sedang menunggu persetujuan                | A pending correction exists for the line                                             |
+| `correction-no-change`   | 422    | Jumlah koreksi sama dengan jumlah setoran                            | The corrected amount equals the line's effective or credited amount (FR-018, FR-027) |
+| `correction-not-pending` | 409    | Koreksi ini sudah diputuskan                                         | Approve, reject or cancel of a non-pending correction                                |
+| `self-approval`          | 403    | Koreksi tidak dapat disetujui oleh pengaju                           | Approver is the requester                                                            |
+| `line-in-handover`       | 409    | Setoran ini sedang dalam serah terima kas                            | Approval of a correction for a line in an `open` or `disputed` handover (FR-020)     |
+| `savings-not-cleared`    | 409    | Tabungan belum dapat digunakan di sekolah ini                        | Regional clearance absent, stale, unresolved, prohibited or out of scope (FR-023)    |
 
 ### Events
 
