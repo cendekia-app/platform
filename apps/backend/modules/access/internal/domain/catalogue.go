@@ -191,3 +191,9 @@ func Permissions(r Role) []Grant {
 	}
 	return out
 }
+
+// Supports limits console staff to the explicit support cells of the matrix.
+func Supports(level, permission string) bool {
+	cell := Holds(ConsoleStaff, permission)
+	return (level == "read" || level == "write") && cell == CellSupportRead || level == "write" && cell == CellSupportWrite
+}

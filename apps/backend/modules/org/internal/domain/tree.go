@@ -97,4 +97,5 @@ type Summary struct {
 	ID, InstitutionID, FoundationID  value.ID
 	Name, Level, NPSN, NSM, TimeZone string
 	Version                          int32
+	FoundationName                   string
 }

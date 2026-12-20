@@ -30,11 +30,13 @@ const LocalSubject = "00000000-0000-7000-8000-000000000001"
 // foundation stays set, so it still reads what the foundation owns. A zero
 // Foundation leaves tenancy.current_foundation() null, which matches no row.
 type Scope struct {
-	Subject    string
-	Unit       value.ID
-	Foundation value.ID
-	Write      bool
-	Units      []value.ID // Readable units for a foundation request. Unit is unset.
+	Support        string
+	SupportGrantID value.ID
+	Subject        string
+	Unit           value.ID
+	Foundation     value.ID
+	Write          bool
+	Units          []value.ID // Readable units for a foundation request. Unit is unset.
 }
 
 // ErrForbidden is returned by a Resolver when the subject may not act on the

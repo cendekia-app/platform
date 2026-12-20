@@ -43,7 +43,7 @@ func (f *effects) Enqueue(context.Context, pgx.Tx, domain.Invitation, string) er
 	f.mail.Add(1)
 	return nil
 }
-func (f *effects) GrantFromInvitation(context.Context, pgx.Tx, value.ID, value.ID, []string) error {
+func (f *effects) GrantFromInvitation(context.Context, pgx.Tx, value.ID, value.ID, value.ID, []string) error {
 	if f.fail {
 		return errors.New("grant failed")
 	}
