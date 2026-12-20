@@ -3926,7 +3926,7 @@ paths:
       x-permission: finance.regional_check.read
       x-scope: console
     post:
-      description: Record regional check.
+      description: Append a regional check for school-held voluntary savings. Review eligibility ends before reviewBy.
       operationId: recordRegionalCheck
       parameters:
         - description: Reuse this key only for retries of the same submission.

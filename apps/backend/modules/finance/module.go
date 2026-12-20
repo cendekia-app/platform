@@ -15,15 +15,18 @@ import (
 	"slices"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/fx"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/kernel/event"
 	"github.com/cendekia-app/platform/apps/backend/kernel/flag"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
+	"github.com/cendekia-app/platform/apps/backend/modules/document"
 	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/http"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/postgres"
@@ -46,10 +49,10 @@ const ReceiptSeries = "finance.receipt"
 
 // Module is the finance module. It needs access for the tenant scope of its
 // routes.
-var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access", "roster", "people", "audit", "setting", "entitlement", "org"}},
+var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access", "roster", "people", "audit", "setting", "entitlement", "org", "document"}},
 	fx.Provide(
 		fx.Private,
-		fx.Annotate(postgres.NewSavingsRepository, fx.As(new(application.SavingsRepository)), fx.As(fx.Self())),
+		fx.Annotate(newRepository, fx.As(new(application.SavingsRepository)), fx.As(fx.Self())),
 		application.NewSavings,
 		newHTTP,
 	),
@@ -60,6 +63,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []st
 		Code: postgres.ClosingReportSeries, Title: "Berita acara tutup kas", DefaultFormat: "BA/{YYYY}/{SEQ:4}", DefaultReset: "yearly",
 	}),
 	fx.Invoke(subscribeEnrolments),
+	fx.Provide(fx.Annotate(newActivationGuard, fx.ResultTags(`group:"entitlement.guards"`))),
 	fx.Provide(fx.Annotate(newService, fx.As(new(Service)))),
 	app.ProvideRoutes(func(h *http.Savings) app.Routes {
 		return app.Routes{Module: Name, Title: "Cendekia Finance API",
@@ -81,10 +85,11 @@ type service struct {
 	savings *application.Savings
 	repo    *postgres.SavingsRepository
 	local   bool
+	clock   value.Clock
 }
 
-func newService(s *application.Savings, r *postgres.SavingsRepository, c config.Config) *service {
-	return &service{savings: s, repo: r, local: c.IsLocal()}
+func newService(s *application.Savings, r *postgres.SavingsRepository, c config.Config, clock value.Clock) *service {
+	return &service{savings: s, repo: r, local: c.IsLocal(), clock: clock}
 }
 
 func (s *service) SavingsBalance(ctx context.Context, account value.ID) (Balance, error) {
@@ -136,7 +141,6 @@ func (s *service) RecordCollectiveDeposit(ctx context.Context, in CollectiveDepo
 
 type accountInputs struct {
 	fx.In
-	Finance     Service
 	Org         org.Service         `optional:"true"`
 	Classes     roster.ClassNames   `optional:"true"`
 	Entitlement entitlement.Service `optional:"true"`
@@ -180,24 +184,6 @@ func (in accountInputs) canOnHolder(ctx context.Context, permission string, hold
 	return err
 }
 
-func (in accountInputs) clearance(ctx context.Context, unit value.ID, on value.Date) error {
-	if in.Finance == nil {
-		return domain.ErrUnavailable
-	}
-	id, err := in.Finance.RegionalClearance(ctx, unit, on)
-	switch {
-	case errors.Is(err, errNotImplemented):
-		return domain.ErrUnavailable
-	case errors.Is(err, ErrSavingsNotCleared):
-		return domain.ErrNotCleared
-	case err != nil:
-		return err
-	case id == (value.ID{}):
-		return domain.ErrNotCleared
-	}
-	return nil
-}
-
 // schoolWeek reads finance.school_week; until the setting is served, the default week applies.
 func (in accountInputs) schoolWeek(ctx context.Context) []int32 {
 	if in.Setting == nil {
@@ -238,6 +224,9 @@ func newHTTP(in accountInputs) *http.Savings {
 	h := http.NewSavings(in.Savings).WithAccounts(&application.Accounts{Store: in.Repo, Clock: in.Clock, Roles: in.Access, People: in.People, Roster: in.Roster})
 	reads := &application.AccountReads{Store: in.Repo, Access: in.Access, People: in.People, Roster: in.Roster, Clock: in.Clock, Details: in.Repo.MovementDetails, Audit: in.Audit}
 	h.WithReads(reads)
+	if in.Repo.Region != nil && in.Audit != nil {
+		h.Checks = in.Repo
+	}
 	cards := postgres.CardStore{Repo: in.Repo, Audit: in.Audit}
 	if in.Access != nil && in.Audit != nil {
 		h.Documents = &application.Documents{Statements: in.Repo, Cards: cards, Reads: reads, Org: in.Org, Classes: in.Classes}
@@ -253,7 +242,7 @@ func newHTTP(in accountInputs) *http.Savings {
 		store.Numbers = in.Setting
 		store.Cards = in.Repo
 	}
-	cash := postgres.CashStore{Settings: in.Setting, Repo: in.Repo, Audit: in.Audit, Entitlement: in.Entitlement, Clearance: in.clearance}
+	cash := postgres.CashStore{Settings: in.Setting, Repo: in.Repo, Audit: in.Audit, Entitlement: in.Entitlement, Clearance: in.Repo.RequireClearance}
 	if in.Flags != nil {
 		cash.Flags = in.Flags
 	}
@@ -295,13 +284,70 @@ func subscribeEnrolments(in subscriptions) error {
 
 var errNotImplemented = errors.New("finance: not implemented")
 
-func (*service) RegionalClearance(context.Context, value.ID, value.Date) (value.ID, error) {
-	return value.ID{}, errNotImplemented
-}
-func (*service) SavingsCleared(context.Context, value.ID) (bool, error) {
-	return false, errNotImplemented
-}
-
 func (*service) BusinessDay(context.Context) (BusinessDay, error) {
 	return BusinessDay{}, errNotImplemented
+}
+
+type repositoryInputs struct {
+	fx.In
+	Pool      *pgxpool.Pool
+	Clock     value.Clock
+	Units     org.Jurisdiction `optional:"true"`
+	Audit     audit.Service    `optional:"true"`
+	Documents document.Service `optional:"true"`
+}
+
+func newRepository(in repositoryInputs) *postgres.SavingsRepository {
+	r := postgres.NewSavingsRepository(in.Pool, in.Clock)
+	if in.Units != nil {
+		r.Region = in.Units.Regency
+	}
+	r.Audit, r.Documents = in.Audit, in.Documents
+	return r
+}
+
+func (s *service) RegionalClearance(ctx context.Context, unit value.ID, on value.Date) (value.ID, error) {
+	id, err := s.repo.RegionalClearance(ctx, unit, on)
+	if errors.Is(err, domain.ErrNotCleared) {
+		return value.ID{}, ErrSavingsNotCleared
+	}
+	return id, err
+}
+
+func (s *service) SavingsCleared(ctx context.Context, unit value.ID) (bool, error) {
+	_, err := s.RegionalClearance(ctx, unit, value.Today(s.clock))
+	if errors.Is(err, ErrSavingsNotCleared) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+type activationGuard struct{ finance Service }
+
+func newActivationGuard(s Service) entitlement.ActivationGuard { return activationGuard{s} }
+func (activationGuard) Module() string                         { return Name }
+func (g activationGuard) Allow(ctx context.Context, unit value.ID, on value.Date) error {
+	id, err := g.finance.RegionalClearance(ctx, unit, on)
+	if errors.Is(err, ErrSavingsNotCleared) || (err == nil && id == (value.ID{})) {
+		return &entitlement.GuardRefusal{Code: "savings-not-cleared"}
+	}
+	return err
+}
+
+// SeedRegionalCheck is restricted to the local system seeder. A rerun never supersedes a later refusal.
+func (s *service) SeedRegionalCheck(ctx context.Context, unit value.ID) error {
+	actor, ok := tenancy.ActorFrom(ctx)
+	if !s.local || !ok || actor.Kind != tenancy.ActorSystem || actor.Subject != "seeder" || !tenancy.IsConsole(ctx) {
+		return tenancy.ErrForbidden
+	}
+	recorder, err := value.ParseID(tenancy.LocalSubject)
+	if err != nil {
+		return err
+	}
+	day, err := value.ParseDate("2026-01-01")
+	if err != nil {
+		return err
+	}
+	_, err = s.repo.RecordRegionalCheck(ctx, domain.RegionalCheck{UnitID: unit, CheckedOn: day, ReviewBy: day.AddDays(3650), Authority: "Dinas Pendidikan Contoh", Region: SeedRegion, Scope: domain.VoluntarySavings, Outcome: "no_ban_found", Sources: "Contoh aturan tabungan sukarela untuk data uji", RecordedBy: recorder}, "seed-regional-v1")
+	return err
 }

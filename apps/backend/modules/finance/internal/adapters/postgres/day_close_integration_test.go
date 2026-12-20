@@ -274,7 +274,9 @@ func TestDayCloseTenantIsolation(t *testing.T) {
 	d := x.dayClose(t, application.DayCloseCommand{Action: "create", Key: "close", Date: today, Counts: closeCounts(0)})
 	x.dayClose(t, application.DayCloseCommand{Action: "lock", Key: "lock", ID: d.ID, Version: d.Version})
 
-	foreign := tenancy.With(x.ctx, tenancy.Scope{Unit: value.NewID(), Write: true})
+	other := value.NewID()
+	clearFixture(t, x.owner, other, x.store.Repo)
+	foreign := tenancy.With(x.ctx, tenancy.Scope{Unit: other, Write: true})
 	if rows, err := x.store.DayCloses(foreign, application.DayCloseFilter{Limit: 5}); err != nil || len(rows) != 0 {
 		t.Fatalf("another unit reads %d day closes: %v", len(rows), err)
 	}

@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/org/internal/domain"
 )
@@ -79,4 +80,23 @@ func (d *Directory) FoundationExists(ctx context.Context, id value.ID) (bool, er
 		})
 	})
 	return exists, err
+}
+
+// Regency distinguishes an unknown jurisdiction from a unit outside the caller's scope.
+func (d *Directory) Regency(ctx context.Context, unit value.ID) (string, bool, error) {
+	batch := db.InTenantBatch
+	if tenancy.IsConsole(ctx) {
+		batch = db.InConsoleBatch
+	}
+	var region string
+	var found bool
+	err := batch(ctx, d.pool, func(b *pgx.Batch) {
+		b.Queue("SELECT coalesce(max(regency),''),count(*)=1 FROM unit WHERE id=$1", unit).QueryRow(func(row pgx.Row) error {
+			if err := row.Scan(&region, &found); err != nil {
+				return fmt.Errorf("read unit regency: %w", err)
+			}
+			return nil
+		})
+	})
+	return region, found, err
 }

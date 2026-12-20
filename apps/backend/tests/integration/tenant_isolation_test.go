@@ -14,6 +14,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance"
+	"github.com/cendekia-app/platform/apps/backend/modules/org"
 )
 
 // TestTenantIsolation proves through the public HTTP API that one unit can
@@ -23,8 +24,9 @@ func TestTenantIsolation(t *testing.T) {
 	ctx := context.Background()
 	d := pg.NewDatabase(t)
 
-	migrate(t, d.OwnerURL, access.Module, finance.Module)
+	migrate(t, d.OwnerURL, access.Module, finance.Module, org.Module)
 	unitA, unitB := value.NewID(), value.NewID()
+	seedOrgUnits(t, d.Owner, value.NewID(), unitA, unitB)
 	accA, accB := value.NewID(), value.NewID()
 	if _, err := d.Owner.Exec(ctx,
 		`INSERT INTO finance.savings_account (id, unit_id, student_id) VALUES ($1, $2, $3), ($4, $5, $6)`,
@@ -38,7 +40,7 @@ func TestTenantIsolation(t *testing.T) {
 	if _, err := d.Owner.Exec(ctx, `INSERT INTO access.membership_role (unit_id, subject, role) VALUES ($1, 'teacher-a', 'treasurer')`, unitA); err != nil {
 		t.Fatal(err)
 	}
-	router := handler(t, d.AppURL, access.Module, finance.Module)
+	router := handler(t, d.AppURL, access.Module, finance.Module, org.Module)
 
 	asA := func(method, path string, body any, key string) *httptest.ResponseRecorder {
 		t.Helper()
@@ -69,6 +71,10 @@ func TestTenantIsolation(t *testing.T) {
 	if rec := asA(http.MethodGet, "/api/v1/finance/savings/accounts/"+accB.String(), nil, ""); rec.Code != http.StatusNotFound {
 		t.Fatalf("A reading B's account: status %d, want 404", rec.Code)
 	}
+	if rec := asA(http.MethodPost, "/api/v1/finance/savings/deposits/collective", deposit(accA, 2500), "y"); rec.Code != http.StatusConflict || !bytes.Contains(rec.Body.Bytes(), []byte("savings-not-cleared")) {
+		t.Fatalf("deposit without clearance: %d %s", rec.Code, rec.Body.String())
+	}
+	d.ClearSavings(t, unitA)
 	if rec := asA(http.MethodPost, "/api/v1/finance/savings/deposits/collective", deposit(accB, 1000), "x"); rec.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("A depositing into B's account: status %d, want 422", rec.Code)
 	}

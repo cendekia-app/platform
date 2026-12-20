@@ -29,7 +29,7 @@ func cashProblem(err error) error {
 	case errors.Is(err, domain.ErrCustodyDisabled):
 		return cashError(403, "cash-custody-disabled", "Serah terima kas belum diaktifkan")
 	case errors.Is(err, domain.ErrNotCleared):
-		return cashError(409, "savings-not-cleared", "Tabungan belum diizinkan di wilayah ini")
+		return cashError(409, "savings-not-cleared", "Tabungan belum dapat digunakan di sekolah ini")
 	}
 	for _, p := range []struct {
 		err    error

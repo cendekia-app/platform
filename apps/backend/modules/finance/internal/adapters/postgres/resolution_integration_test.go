@@ -125,7 +125,10 @@ func TestSettlementIsolationAndRace(t *testing.T) {
 	x := cashSetup(t)
 	h := x.resolveDispute(t, 0, nil)
 	c := application.SettlementCommand{ID: *h.DifferenceID, Version: 1, Amount: 10000, Key: "other"}
-	foreign := tenancy.With(x.ctx, tenancy.Scope{Unit: value.NewID(), Write: true})
+	// Clear the other unit too, so the refusal below comes from tenant isolation, not the regional gate.
+	other := value.NewID()
+	clearFixture(t, x.owner, other, x.store.Repo)
+	foreign := tenancy.With(x.ctx, tenancy.Scope{Unit: other, Write: true})
 	if _, _, err := x.store.Settle(foreign, x.counter, c); !errors.Is(err, domain.ErrCashMissing) {
 		t.Fatal(err)
 	}
