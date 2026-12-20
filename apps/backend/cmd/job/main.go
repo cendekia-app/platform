@@ -1,7 +1,7 @@
 // Command job runs one task to completion and exits (Cloud Run Jobs).
 //
 //	job migrate         apply every module's migrations (before each deploy)
-//	job erase-address <unit-id> <approved-request-id>  read one address from protected stdin
+//	job erase-address <unit-id> <receipt-ref>  read one address from protected stdin
 //	job seed            seed local, development or staging from the demo scenario
 //	job seed --entitlements <unit-id>  seed only the agreement and activations for an existing unit
 //	job <name>          run a scheduled job: backup, reconcile, restore-drill
@@ -23,7 +23,7 @@ import (
 // version is set at build time with -ldflags "-X main.version=...".
 var version = "dev"
 
-const usage = "usage: job <migrate|seed|erase-address|backup|reconcile|restore-drill|version>"
+const usage = "usage: job <migrate|seed|erase-address|backup|reconcile|restore-drill|version>\njob erase-address <unit-id> <receipt-ref> reads one address from protected stdin. Run once per unit holding the address. Use the support ticket UUID as the receipt reference"
 
 func main() {
 	if err := run(context.Background(), os.Args[1:]); err != nil {

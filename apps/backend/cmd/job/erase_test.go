@@ -34,7 +34,7 @@ func TestEraseNotificationAddress(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg.DatabaseURL = d.AppURL
-	unit, other, request := value.NewID(), value.NewID(), value.NewID()
+	unit, other, receipt := value.NewID(), value.NewID(), value.NewID()
 	const address = "staff@example.invalid"
 	for _, id := range []value.ID{unit, other} {
 		if _, err := d.Owner.Exec(ctx, `WITH delivery AS (
@@ -45,7 +45,7 @@ func TestEraseNotificationAddress(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	args := []string{unit.String(), request.String()}
+	args := []string{unit.String(), receipt.String()}
 	if err := eraseAddress(ctx, cfg, log, args, strings.NewReader(address+"\n"+address)); err == nil {
 		t.Fatal("accepted two addresses")
 	}
@@ -58,7 +58,7 @@ func TestEraseNotificationAddress(t *testing.T) {
 	if err := d.Owner.QueryRow(ctx, "SELECT (SELECT unit_id FROM notify.email_delivery)=$1 AND (SELECT unit_id FROM notify.email_suppression)=$1", other).Scan(&ok); err != nil || !ok {
 		t.Fatalf("erasure isolation: %v", err)
 	}
-	if strings.Contains(logs.String(), address) || !strings.Contains(logs.String(), request.String()) {
+	if strings.Contains(logs.String(), address) || strings.Contains(logs.String(), unit.String()) || !strings.Contains(logs.String(), "receipt_ref="+receipt.String()) {
 		t.Fatal("unsafe or missing receipt")
 	}
 }
