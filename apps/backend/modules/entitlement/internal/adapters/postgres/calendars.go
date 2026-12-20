@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/entitlement/internal/application"
 )
@@ -19,20 +20,39 @@ type Store struct{ pool *pgxpool.Pool }
 func New(pool *pgxpool.Pool) *Store { return &Store{pool: pool} }
 
 func (s *Store) Load(ctx context.Context) ([]application.Activation, error) {
+	scope, ok := tenancy.From(ctx)
+	if !ok || scope.Unit == (value.ID{}) {
+		return nil, tenancy.ErrForbidden
+	}
 	var result []application.Activation
-	err := db.InTenantBatch(ctx, s.pool, func(b *pgx.Batch) {
-		b.Queue(`SELECT a.id, g.id, g.foundation_id, a.module, a.starts_on, a.ends_on, g.student_quota
+	load := func(conn db.Batcher) error {
+		return db.InTenantBatch(tenancy.With(ctx, scope), conn, func(b *pgx.Batch) {
+			b.Queue(`SELECT a.id, g.id, g.foundation_id, a.module, a.starts_on, a.ends_on, g.student_quota
 FROM activation a JOIN agreement g ON g.id=a.agreement_id
-WHERE a.starts_on >= g.starts_on AND a.ends_on <= g.ends_on`).Query(func(rows pgx.Rows) error {
-			var err error
-			result, err = pgx.CollectRows(rows, pgx.RowToStructByPos[application.Activation])
-			if err != nil {
-				return fmt.Errorf("load activation calendar: %w", err)
-			}
-			return nil
+WHERE a.unit_id = tenancy.current_unit()
+ AND a.starts_on >= g.starts_on AND a.ends_on <= g.ends_on`).Query(func(rows pgx.Rows) error {
+				var err error
+				result, err = pgx.CollectRows(rows, pgx.RowToStructByPos[application.Activation])
+				if err != nil {
+					return fmt.Errorf("load activation calendar: %w", err)
+				}
+				return nil
+			})
 		})
+	}
+	if scope.Write {
+		err := load(s.pool)
+		return result, err
+	}
+	// Bind current_unit only inside a transaction that PostgreSQL forbids from writing.
+	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+		scope.Write = true
+		return load(tx)
 	})
-	return result, err
+	if err != nil {
+		return nil, fmt.Errorf("read activation calendar: %w", err)
+	}
+	return result, nil
 }
 
 func (s *Store) Record(ctx context.Context, id value.ID, active, adding int32, allowed bool) error {

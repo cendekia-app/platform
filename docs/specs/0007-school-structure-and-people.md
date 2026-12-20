@@ -494,6 +494,12 @@ components:
       type: object
       required: [note]
       properties: { note: { $ref: "#/components/schemas/Reason" } }
+    MovedEnrolment: # moveEnrolment response
+      allOf:
+        - { $ref: "#/components/schemas/Enrolment" }
+        - type: object
+          properties:
+            planned: { $ref: "#/components/schemas/MoveEnrolmentRequest" } # only for a future move
     EnrolmentEndReason:
       { type: string, enum: [transferred_out, graduated, withdrawn, entered_in_error] }
     Enrolment:

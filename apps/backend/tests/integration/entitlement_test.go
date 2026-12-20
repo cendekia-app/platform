@@ -49,6 +49,17 @@ func TestUnitEntitlements(t *testing.T) {
 	scope := func(unit value.ID) context.Context {
 		return tenancy.With(ctx, tenancy.Scope{Unit: unit, Write: true, Foundation: f})
 	}
+	// The local owner can bypass RLS. Loading an empty unit first must not cache its sibling's finance activation.
+	var owner entitlement.Service
+	start(d.OwnerURL, &owner)
+	for _, tc := range []struct {
+		unit value.ID
+		want entitlement.State
+	}{{v, entitlement.NotActive}, {u, entitlement.Active}, {v, entitlement.NotActive}} {
+		if got, err := owner.State(scope(tc.unit), tc.unit, "finance", day); err != nil || got != tc.want {
+			t.Errorf("owner calendar: %s, want %s (%v)", got, tc.want, err)
+		}
+	}
 	state, err := svc.State(scope(u), u, "finance", day)
 	if err != nil || state != entitlement.Active {
 		t.Fatalf("finance: %s %v", state, err)

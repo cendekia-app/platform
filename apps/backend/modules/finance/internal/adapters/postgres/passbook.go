@@ -10,6 +10,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 )
 
 // Statement holds a single snapshot across pages so a concurrent backdated
@@ -28,6 +29,9 @@ func (r *SavingsRepository) Statement(ctx context.Context, id value.ID, from, to
 			batch, err := book.Movements(ctx, tx, id, from, to, p)
 			if err != nil {
 				return err
+			}
+			if len(rows)+len(batch.Items) > domain.MaxPassbookRows || (len(rows)+len(batch.Items) == domain.MaxPassbookRows && batch.NextCursor != "") {
+				return domain.ErrPassbookRows
 			}
 			rows = append(rows, batch.Items...)
 			if batch.NextCursor == "" {

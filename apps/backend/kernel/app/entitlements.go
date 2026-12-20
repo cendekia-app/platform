@@ -3,6 +3,8 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
+	"log/slog"
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -35,7 +37,7 @@ func EntitlementKeys(ms []Manifest) map[string]string {
 	return keys
 }
 
-func entitled(api huma.API, g EntitlementGuard, key string, unit bool) func(huma.Context, func(huma.Context)) {
+func entitled(api huma.API, g EntitlementGuard, key string, unit bool, log *slog.Logger) func(huma.Context, func(huma.Context)) {
 	return func(ctx huma.Context, next func(huma.Context)) {
 		if !unit && ctx.Operation().Extensions["x-scope"] != "foundation" {
 			next(ctx)
@@ -59,6 +61,7 @@ func entitled(api huma.API, g EntitlementGuard, key string, unit bool) func(huma
 		case errors.Is(err, ErrModuleReadOnly):
 			_ = huma.WriteErr(api, ctx, 403, "", &ProblemDetails{Status: 403, Title: "Masa aktif modul ini sudah berakhir; data hanya bisa dilihat", Type: "https://cendekia.app/problems/module-read-only"})
 		default:
+			log.ErrorContext(ctx.Context(), "entitlement check failed", "error_type", fmt.Sprintf("%T", err))
 			_ = huma.WriteErr(api, ctx, 503, "Layanan sedang sibuk, coba lagi sebentar")
 		}
 	}
@@ -85,4 +88,15 @@ func filterUnits(ctx context.Context, g EntitlementGuard, key string) (tenancy.S
 	}
 	s.Units = allowed
 	return s, nil
+}
+
+func requireEntitlementScope(op *huma.Operation) {
+	if hasFlag(op, Public) {
+		return
+	}
+	switch op.Extensions["x-scope"] {
+	case "account", "console", "foundation":
+	default:
+		panic(op.OperationID + ": checked operation needs an explicit scope")
+	}
 }

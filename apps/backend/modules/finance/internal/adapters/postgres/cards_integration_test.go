@@ -62,3 +62,27 @@ func TestIssueReplaceBlock(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestCardFoundationScope(t *testing.T) {
+	ctx, r, _, owner, ids := setup(t, 1)
+	unit, _ := tenancy.From(ctx)
+	s := postgres.CardStore{Repo: r, Audit: cashAudit{}}
+	foundation := tenancy.With(ctx, tenancy.Scope{Foundation: value.NewID(), Units: []value.ID{value.NewID(), unit.Unit}})
+	if _, err := s.Issue(foundation, ids[0], "foreign"); !errors.Is(err, domain.ErrAccountNotFound) {
+		t.Errorf("foundation issue: %v", err)
+	}
+	var n int
+	if err := owner.QueryRow(ctx, "SELECT count(*) FROM finance.savings_card").Scan(&n); err != nil || n != 0 {
+		t.Fatalf("foundation wrote cards: %d, %v", n, err)
+	}
+	card, err := s.Issue(ctx, ids[0], "own")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Block(foundation, card.ID, 1, "lost"); !errors.Is(err, domain.ErrAccountNotFound) {
+		t.Errorf("foundation block: %v", err)
+	}
+	if err := owner.QueryRow(ctx, "SELECT count(*) FROM finance.savings_card WHERE status='active'").Scan(&n); err != nil || n != 1 {
+		t.Fatalf("foundation changed card: %d, %v", n, err)
+	}
+}

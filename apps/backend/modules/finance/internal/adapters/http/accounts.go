@@ -249,7 +249,7 @@ func (h *Savings) registerAccountContracts(c app.Contracts) {
 	app.Handle[getSavingsPassbookInput, pdfOutput](c, "unit", "finance.passbook.read", huma.Operation{
 		OperationID: "getSavingsPassbook", Method: nethttp.MethodGet, Path: "/savings/accounts/{accountId}/passbook",
 		Tags: []string{"savings"}, Summary: "Cetak buku tabungan PDF",
-		Description: "Renders a PDF passbook for the savings account across a date range of at most 366 days. A homeroom teacher reads only accounts of students in their own class group (BR-006); any other account is not found. Problems: range-too-long.",
+		Description: "Renders a PDF passbook for the savings account across at most 366 days and 1,000 transactions. Exceeding either limit returns 422 range-too-long. A homeroom teacher reads only accounts of students in their own class group (BR-006); any other account is not found. Problems: range-too-long.",
 		Responses:   pdfResponse(),
 	}, h.passbook)
 }
@@ -265,6 +265,9 @@ func (h *Savings) passbook(ctx context.Context, in *getSavingsPassbookInput) (*p
 		return nil, unavailable()
 	}
 	data, err := h.Documents.Passbook(ctx, in.AccountID, in.From, in.To)
+	if errors.Is(err, domain.ErrPassbookRows) {
+		return nil, &app.ProblemDetails{Type: "https://cendekia.app/problems/range-too-long", Status: 422, Title: "Lebih dari 1.000 transaksi. Pilih rentang tanggal yang lebih pendek."}
+	}
 	if errors.Is(err, domain.ErrPassbookRange) {
 		return nil, &app.ProblemDetails{Type: "https://cendekia.app/problems/range-too-long", Status: 422, Title: "Rentang tanggal paling lama satu tahun"}
 	}

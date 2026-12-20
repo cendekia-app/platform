@@ -34,8 +34,12 @@ func (startupDirectory) Bindings(context.Context) (map[value.ID]value.ID, error)
 
 func TestHostedStartupWithDirectory(t *testing.T) {
 	t.Parallel()
-	_, err := app.NewHandler(app.HandlerIn{Log: slog.New(slog.DiscardHandler), Config: config.Config{Env: config.Staging, ClerkSecretKey: "configured"}, Directory: startupDirectory{}})
+	_, err := app.NewHandler(app.HandlerIn{Log: slog.New(slog.DiscardHandler), Config: config.Config{Env: config.Staging, ClerkSecretKey: "configured"}, Directory: startupDirectory{}, Guard: startupGuard{}})
 	if err != nil {
 		t.Fatal(err)
 	}
 }
+
+type startupGuard struct{}
+
+func (startupGuard) Check(context.Context, string, bool) error { return nil }
