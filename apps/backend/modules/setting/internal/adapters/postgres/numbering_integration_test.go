@@ -50,10 +50,35 @@ func date(t testing.TB, s string) value.Date {
 	return d
 }
 
+// trail is the audit of a test: what was recorded, the series version the auditor saw inside the caller's
+// transaction, and an error to fail with.
+type trail struct {
+	mu       sync.Mutex
+	entries  []postgres.SeriesAudit
+	versions []int32
+	fail     error
+}
+
+func (a *trail) record(ctx context.Context, tx pgx.Tx, e postgres.SeriesAudit) error {
+	var v int32
+	if err := tx.QueryRow(ctx, `SELECT version FROM number_series WHERE id = $1`, e.SeriesID).Scan(&v); err != nil {
+		return err
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.fail != nil {
+		return a.fail
+	}
+	a.entries = append(a.entries, e)
+	a.versions = append(a.versions, v)
+	return nil
+}
+
 type env struct {
 	store *postgres.Numbering
 	pool  *pgxpool.Pool
 	owner *pgxpool.Pool
+	audit *trail
 }
 
 func setup(t testing.TB) env {
@@ -75,7 +100,9 @@ func setup(t testing.TB) env {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	return env{store: postgres.NewNumbering(pool, value.SystemClock{}, defs), pool: pool, owner: d.Owner}
+	audit := &trail{}
+	store := postgres.NewNumbering(pool, value.SystemClock{}, defs).WithAudit(audit.record)
+	return env{store: store, pool: pool, owner: d.Owner, audit: audit}
 }
 
 func unitCtx(ctx context.Context) context.Context {
@@ -316,5 +343,75 @@ func TestUpdateRefusesBadFormatAndStaleVersion(t *testing.T) {
 	}
 	if _, err := e.store.UpdateSeries(ctx, s.ID, s.Version+5, domain.SeriesChange{StartAt: ptr(int64(3))}, on); !errors.Is(err, domain.ErrStaleVersion) {
 		t.Fatalf("stale: %v", err)
+	}
+}
+
+// An operator's change is audited in the same transaction, with the old and new values; a failed or absent audit
+// fails the change and leaves the series as it was.
+func TestUpdateIsAudited(t *testing.T) {
+	t.Parallel()
+	e := setup(t)
+	ctx := unitCtx(t.Context())
+	on := date(t, "2027-01-11")
+	s := e.series(t, ctx, receipt)
+
+	got, err := e.store.UpdateSeries(ctx, s.ID, s.Version, domain.SeriesChange{Format: ptr("KWT/{ROM}/{YYYY}/{SEQ:5}"), StartAt: ptr(int64(20))}, on)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(e.audit.entries) != 1 {
+		t.Fatalf("audit entries = %d, want 1", len(e.audit.entries))
+	}
+	a := e.audit.entries[0]
+	if a.SeriesID != s.ID || a.Code != receipt || e.audit.versions[0] != got.Version {
+		t.Fatalf("audit = %+v seen at version %d, series is at %d", a, e.audit.versions[0], got.Version)
+	}
+	want := map[string][2]any{"format": {"KW/{YYYY}/{SEQ:6}", "KWT/{ROM}/{YYYY}/{SEQ:5}"}, "startAt": {int64(1), int64(20)}}
+	if len(a.Changes) != len(want) {
+		t.Fatalf("changes = %+v", a.Changes)
+	}
+	for _, c := range a.Changes {
+		if w, ok := want[c.Field]; !ok || c.Old != w[0] || c.New != w[1] {
+			t.Fatalf("change %+v, want %v", c, want[c.Field])
+		}
+	}
+
+	e.audit.fail = errors.New("audit down")
+	if _, err = e.store.UpdateSeries(ctx, s.ID, got.Version, domain.SeriesChange{StartAt: ptr(int64(30))}, on); err == nil {
+		t.Fatal("update succeeded although the audit failed")
+	}
+	if after := e.series(t, ctx, receipt); after.Version != got.Version || after.StartAt != 20 {
+		t.Fatalf("a failed audit left %+v", after)
+	}
+}
+
+func TestUpdateWithoutAuditFails(t *testing.T) {
+	t.Parallel()
+	e := setup(t)
+	bare := postgres.NewNumbering(e.pool, value.SystemClock{}, defs)
+	ctx := unitCtx(t.Context())
+	s := e.series(t, ctx, receipt)
+	if _, err := bare.UpdateSeries(ctx, s.ID, s.Version, domain.SeriesChange{StartAt: ptr(int64(5))}, date(t, "2027-01-11")); !errors.Is(err, domain.ErrAuditUnavailable) {
+		t.Fatalf("update without an audit: %v", err)
+	}
+	if after := e.series(t, ctx, receipt); after.Version != s.Version {
+		t.Fatalf("an unaudited update left %+v", after)
+	}
+}
+
+// A foundation scope reads several units, but a unit's numbers are only its own: nothing of another unit shows.
+func TestReadableUnitsDoNotLeakNumbers(t *testing.T) {
+	t.Parallel()
+	e := setup(t)
+	on := date(t, "2027-01-11")
+	unitA, unitB := value.NewID(), value.NewID()
+	ctxB := tenancy.With(t.Context(), tenancy.Scope{Subject: "treasurer", Unit: unitB, Write: true})
+	if _, err := e.next(ctxB, receipt, on, true); err != nil {
+		t.Fatal(err)
+	}
+	seriesB := e.series(t, ctxB, receipt)
+	board := tenancy.With(t.Context(), tenancy.Scope{Subject: "board", Units: []value.ID{unitA, unitB}})
+	if _, err := e.store.ListIssued(board, seriesB.ID, "2027", 0, 50); !errors.Is(err, domain.ErrSeriesNotFound) {
+		t.Fatalf("a foundation scope read unit B's numbers: %v", err)
 	}
 }

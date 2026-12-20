@@ -16,6 +16,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/setting/internal/adapters/http"
 	"github.com/cendekia-app/platform/apps/backend/modules/setting/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/setting/internal/application"
@@ -34,7 +35,30 @@ type numberingIn struct {
 	fx.In
 	Pool   *pgxpool.Pool
 	Clock  value.Clock
-	Series []SeriesDef `group:"setting.series"`
+	Series []SeriesDef   `group:"setting.series"`
+	Audit  audit.Service `optional:"true"`
+}
+
+// auditor records a series change in the audit trail, in the transaction that makes it.
+func auditor(svc audit.Service) postgres.Auditor {
+	return func(ctx context.Context, tx pgx.Tx, a postgres.SeriesAudit) error {
+		e := audit.Entry{Action: "setting.numbering.update", TargetType: "setting.number_series", TargetID: a.SeriesID, Note: a.Code}
+		for _, c := range a.Changes {
+			old, err := json.Marshal(c.Old)
+			if err != nil {
+				return fmt.Errorf("marshal old %s: %w", c.Field, err)
+			}
+			next, err := json.Marshal(c.New)
+			if err != nil {
+				return fmt.Errorf("marshal new %s: %w", c.Field, err)
+			}
+			e.Changes = append(e.Changes, audit.Change{Field: c.Field, Old: old, New: next})
+		}
+		if err := svc.Record(ctx, tx, e); err != nil {
+			return fmt.Errorf("record audit: %w", err)
+		}
+		return nil
+	}
 }
 
 // newNumbering checks the registered series once at start-up, then serves them.
@@ -51,7 +75,11 @@ func newNumbering(in numberingIn) (*postgres.Numbering, error) {
 		}
 		defs = append(defs, domain.SeriesDef{Code: d.Code, Title: d.Title, DefaultFormat: d.DefaultFormat, DefaultReset: domain.Reset(d.DefaultReset)})
 	}
-	return postgres.NewNumbering(in.Pool, in.Clock, defs), nil
+	store := postgres.NewNumbering(in.Pool, in.Clock, defs)
+	if in.Audit != nil {
+		store.WithAudit(auditor(in.Audit))
+	}
+	return store, nil
 }
 
 // Module is the setting module. Number series are served (ST-09.2); its policy and custom field operations are

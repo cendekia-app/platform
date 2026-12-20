@@ -14,6 +14,8 @@ var (
 	ErrSeriesNotFound = errors.New("number series not found")
 	// ErrSeriesInUse means the change would alter numbers that were already issued (FR-020).
 	ErrSeriesInUse = errors.New("number series in use")
+	// ErrAuditUnavailable means a change was refused because it could not be written to the audit trail.
+	ErrAuditUnavailable = errors.New("audit trail unavailable")
 	// ErrStaleVersion means the series changed since the caller read it.
 	ErrStaleVersion = errors.New("number series version is stale")
 )

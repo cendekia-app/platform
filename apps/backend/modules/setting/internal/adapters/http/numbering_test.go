@@ -107,6 +107,7 @@ func TestUpdateNumberSeriesProblems(t *testing.T) {
 	}{
 		{"in use", domain.ErrSeriesInUse, `"1"`, `{"startAt":5}`, nethttp.StatusConflict, "series-in-use"},
 		{"stale", domain.ErrStaleVersion, `"1"`, `{"startAt":5}`, nethttp.StatusPreconditionFailed, "version-mismatch"},
+		{"audit down", fmt.Errorf("record: %w", domain.ErrAuditUnavailable), `"1"`, `{"startAt":5}`, nethttp.StatusServiceUnavailable, "audit-unavailable"},
 		{"missing", domain.ErrSeriesNotFound, `"1"`, `{"startAt":5}`, nethttp.StatusNotFound, "not-found"},
 		{"bad format", fmt.Errorf("check: %w", domain.Invalid("harus ada satu {SEQ:n}")), `"1"`, `{"format":"KW/{YYYY}"}`, nethttp.StatusUnprocessableEntity, "invalid-number-format"},
 	}

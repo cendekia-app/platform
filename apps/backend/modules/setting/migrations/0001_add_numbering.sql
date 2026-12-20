@@ -78,4 +78,3 @@ DROP TABLE issued_number;
 DROP FUNCTION issued_number_append_only();
 DROP TABLE number_counter;
 DROP TABLE number_series;
-REVOKE USAGE ON SCHEMA setting FROM cendekia_app;

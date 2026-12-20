@@ -36,6 +36,8 @@ func numberingProblem(err error) error {
 		return problem(nethttp.StatusConflict, "series-in-use", "Seri ini sudah dipakai. Aturan periode dan awal urutan tidak bisa diubah.")
 	case errors.Is(err, domain.ErrStaleVersion):
 		return problem(nethttp.StatusPreconditionFailed, "version-mismatch", "Seri sudah berubah. Muat ulang halaman, lalu coba lagi.")
+	case errors.Is(err, domain.ErrAuditUnavailable):
+		return problem(nethttp.StatusServiceUnavailable, "audit-unavailable", "Perubahan belum bisa dicatat. Coba lagi sebentar lagi.")
 	case errors.Is(err, domain.ErrSeriesNotFound):
 		return problem(nethttp.StatusNotFound, "not-found", "Seri penomoran tidak ditemukan")
 	default:
