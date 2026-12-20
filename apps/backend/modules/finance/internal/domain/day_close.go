@@ -79,6 +79,15 @@ type CloseLine struct {
 // unlisted source is refused so the lines can never fall out of step with the
 // expected amount.
 func CloseKind(source string, inflow bool) (string, error) {
+	if source == "finance.cash_transfer" {
+		if inflow {
+			return "bank_to_safe", nil
+		}
+		return "safe_to_bank", nil
+	}
+	if source == "finance.shortage_settlement" && inflow {
+		return "shortage_settlement_in", nil
+	}
 	if source == "finance.handover" && inflow {
 		return "handover_in", nil
 	}

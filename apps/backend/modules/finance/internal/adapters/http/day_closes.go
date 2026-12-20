@@ -2,6 +2,7 @@ package http
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strconv"
 
@@ -9,6 +10,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 )
@@ -101,10 +103,7 @@ func (h *Savings) lockDayClose(ctx context.Context, in *lockDayCloseInput) (*res
 	return h.changeDayClose(ctx, c, in.response)
 }
 
-func (h *Savings) getDayClose(ctx context.Context, in *getDayCloseInput) (*result[DayClose], error) {
-	if in.Accept == "application/pdf" {
-		return nil, cashError(501, "not-implemented", "Fitur ini belum tersedia")
-	}
+func (h *Savings) getDayClose(ctx context.Context, in *getDayCloseInput) (*pdfOutput, error) {
 	rows, err := h.DayCloses.List(ctx, application.DayCloseFilter{ID: in.DayCloseID, Limit: 1})
 	if err != nil {
 		return nil, dayCloseProblem(err)
@@ -112,7 +111,36 @@ func (h *Savings) getDayClose(ctx context.Context, in *getDayCloseInput) (*resul
 	if len(rows) == 0 {
 		return nil, cashProblem(domain.ErrCashMissing)
 	}
-	return &result[DayClose]{Body: dayCloseBody(rows[0])}, nil
+	d := rows[0]
+	content := "application/json"
+	var body []byte
+	if in.Accept == "application/pdf" {
+		if d.Status != "locked" {
+			return nil, cashError(409, "day-close-not-locked", "Berita acara tersedia setelah kas ditutup")
+		}
+		content = in.Accept
+		body, err = h.closingReport(ctx, d)
+		if err == nil {
+			read := audit.Read{Operation: "getDayClose", Purpose: "print", TargetType: "finance.day_close", TargetCount: 1, TargetIDs: []value.ID{d.ID}}
+			if h.DayCloses.Audit == nil || h.DayCloses.Audit.RecordRead(ctx, read) != nil {
+				return nil, app.Problem(503, "Berita acara belum dapat dicetak. Coba lagi sebentar.", nil)
+			}
+		}
+	} else {
+		body, err = json.Marshal(dayCloseBody(d))
+	}
+	if err != nil {
+		return nil, dayCloseProblem(err)
+	}
+	return &pdfOutput{Body: func(c huma.Context) {
+		c.SetHeader("Content-Type", content)
+		c.SetHeader("Cache-Control", "private, no-store")
+		c.SetHeader("Vary", "Accept")
+		if content == "application/pdf" {
+			c.SetHeader("Content-Disposition", "inline; filename=tutup-kas-"+d.Date.String()+".pdf")
+		}
+		_, _ = c.BodyWriter().Write(body)
+	}}, nil
 }
 
 func (h *Savings) listDayCloses(ctx context.Context, in *listDayClosesInput) (*result[DayClosePage], error) {
