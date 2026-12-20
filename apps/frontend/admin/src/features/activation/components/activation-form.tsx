@@ -94,15 +94,14 @@ export function ActivationForm({ correction, onCancel, onSaved, onBusy, onEdit, 
                 </p>
               )}
             </div>
-            {correction ? (
+            {correction && (
               <Field label={m.activation_reason()} hint={m.activation_reason_hint()}>
                 <Input name="reason" minLength={20} maxLength={500} required />
               </Field>
-            ) : (
-              <Field label={m.activation_override()} hint={m.activation_reason_hint()} optional>
-                <Input name="override" minLength={20} maxLength={500} />
-              </Field>
             )}
+            <Field label={m.activation_override()} hint={m.activation_reason_hint()} optional>
+              <Input name="override" minLength={20} maxLength={500} />
+            </Field>
             <p className="text-sm text-muted-foreground">{m.activation_pending()}</p>
             {failure && (
               <p role="alert" className="text-sm text-destructive-ink">

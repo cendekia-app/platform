@@ -19,7 +19,7 @@ type PriorUnit struct {
 }
 
 type ActivationStore interface {
-	Append(context.Context, string, domain.ActivationRecord, ValidateActivation) (domain.ActivationRecord, error)
+	Append(context.Context, string, domain.ActivationRecord, ValidateActivation) (domain.ActivationRecord, bool, error)
 	List(context.Context, value.ID, string, int) (domain.ActivationRecordPage, error)
 }
 
@@ -37,10 +37,10 @@ type Activations struct {
 	Guards     []entitlement.ActivationGuard
 }
 
-func (s *Activations) Create(ctx context.Context, actor value.ID, key string, request domain.CreateActivationRecordRequest) (domain.ActivationRecord, error) {
+func (s *Activations) Create(ctx context.Context, actor value.ID, key string, request domain.CreateActivationRecordRequest) (domain.ActivationRecord, bool, error) {
 	r := domain.ActivationRecord{CreateActivationRecordRequest: request, ActivationFacts: domain.ActivationFacts{RecordedBy: actor}}
 	if key == "" || actor == (value.ID{}) {
-		return domain.ActivationRecord{}, domain.ErrInvalidActivation
+		return domain.ActivationRecord{}, false, domain.ErrInvalidActivation
 	}
 	return s.Store.Append(ctx, key, r, s.validate)
 }

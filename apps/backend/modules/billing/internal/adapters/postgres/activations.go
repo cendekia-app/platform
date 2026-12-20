@@ -19,10 +19,11 @@ import (
 )
 
 type Activations struct {
-	Pool      *pgxpool.Pool
-	Ownership org.ConsoleOwnership
-	Documents document.Service
-	Audit     audit.Service
+	Environment string
+	Pool        *pgxpool.Pool
+	Ownership   org.ConsoleOwnership
+	Documents   document.Service
+	Audit       audit.Service
 }
 
 const activationFields = `id,foundation_id,unit_id,activated_on,students_submitted,students_recorded,
@@ -93,9 +94,11 @@ func activationLock(ctx context.Context, tx pgx.Tx, key string) error {
 	return nil
 }
 
-func (s *Activations) Append(ctx context.Context, key string, r domain.ActivationRecord, validate application.ValidateActivation) (domain.ActivationRecord, error) {
+func (s *Activations) Append(ctx context.Context, key string, r domain.ActivationRecord, validate application.ValidateActivation) (domain.ActivationRecord, bool, error) {
+	var replayed bool
 	err := inConsoleTx(ctx, s.Pool, func(tx pgx.Tx) error {
-		replayed, err := replayActivation(ctx, tx, key, &r)
+		var err error
+		replayed, err = replayActivation(ctx, tx, key, &r)
 		if replayed || err != nil {
 			return err
 		}
@@ -109,8 +112,8 @@ func (s *Activations) Append(ctx context.Context, key string, r domain.Activatio
 		if err != nil || r.FoundationID == (value.ID{}) {
 			return domain.ErrInvalidActivation
 		}
-		if err := activationLock(ctx, tx, "deployment:"+r.FoundationID.String()); err != nil {
-			return err
+		if _, err := tx.Exec(ctx, "SELECT billing.lock_deployment($1,$2)", r.FoundationID, s.Environment); err != nil {
+			return fmt.Errorf("lock deployment: %w", err)
 		}
 		prior, err := priorUnits(ctx, tx, r)
 		if err != nil {
@@ -132,7 +135,7 @@ func (s *Activations) Append(ctx context.Context, key string, r domain.Activatio
 		}
 		return s.auditRecord(ctx, tx, r)
 	})
-	return r, err
+	return r, replayed, err
 }
 
 func replayActivation(ctx context.Context, tx pgx.Tx, key string, r *domain.ActivationRecord) (bool, error) {
@@ -163,21 +166,24 @@ func sameRequest(a, b domain.CreateActivationRecordRequest) bool {
 func priorUnits(ctx context.Context, tx pgx.Tx, r domain.ActivationRecord) ([]application.PriorUnit, error) {
 	var head, foundation value.ID
 	err := tx.QueryRow(ctx, "SELECT record_id,foundation_id FROM billing.activation_current WHERE unit_id=$1", r.UnitID).Scan(&head, &foundation)
-	if err == nil {
+	switch {
+	case err == nil:
 		if foundation != r.FoundationID || r.Supersedes == nil || *r.Supersedes != head {
 			return nil, domain.ErrActivationExists
 		}
-		// A correction does not introduce another unit.
-		return nil, nil
-	}
-	if !errors.Is(err, pgx.ErrNoRows) {
+	case !errors.Is(err, pgx.ErrNoRows):
 		return nil, fmt.Errorf("activation head: %w", err)
-	}
-	if r.Supersedes != nil {
+	case r.Supersedes != nil:
 		return nil, domain.ErrActivationExists
 	}
+	// Corrections must re-establish clean-week proof for the new effective date.
+	// Only units that went live before this unit's original admission qualify.
 	rows, err := tx.Query(ctx, `SELECT c.unit_id,r.activated_on FROM billing.activation_current c
- JOIN billing.activation_record r ON r.id=c.record_id WHERE c.foundation_id=$1`, r.FoundationID)
+ JOIN billing.activation_record r ON r.id=c.record_id
+ JOIN billing.activation_record root ON root.unit_id=c.unit_id AND root.supersedes IS NULL
+ LEFT JOIN billing.activation_record own ON own.unit_id=$2 AND own.supersedes IS NULL
+ WHERE c.foundation_id=$1 AND c.unit_id<>$2
+ AND (own.id IS NULL OR (root.created_at,root.id)<(own.created_at,own.id))`, r.FoundationID, r.UnitID)
 	if err != nil {
 		return nil, fmt.Errorf("prior units: %w", err)
 	}
@@ -192,7 +198,7 @@ func (s *Activations) claim(ctx context.Context, tx pgx.Tx, r domain.ActivationR
 	var approved bool
 	err := tx.QueryRow(ctx, `SELECT decision='approved' AND review_by >= $3 AND NOT EXISTS (
  SELECT FROM billing.deployment_evidence n WHERE n.foundation_id=d.foundation_id AND n.environment=d.environment AND n.version>d.version)
- FROM billing.deployment_evidence d WHERE id=$1 AND foundation_id=$2`, r.DeploymentEvidenceID, r.FoundationID, r.ActivatedOn).Scan(&approved)
+ FROM billing.deployment_evidence d WHERE id=$1 AND foundation_id=$2 AND environment=$4`, r.DeploymentEvidenceID, r.FoundationID, r.ActivatedOn, s.Environment).Scan(&approved)
 	if err != nil || !approved {
 		return domain.ErrDeployment
 	}

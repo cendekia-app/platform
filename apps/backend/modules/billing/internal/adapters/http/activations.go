@@ -46,7 +46,12 @@ func (h *Console) listActivations(ctx context.Context, in *activationQuery) (*re
 	return &result[domain.ActivationRecordPage]{Body: page}, nil
 }
 
-func (h *Console) createActivation(ctx context.Context, in *activationInput) (*result[domain.ActivationRecord], error) {
+type activationResponse struct {
+	IdempotentReplayed string `header:"Idempotent-Replayed" enum:"true" doc:"True when returning a stored response."`
+	Body               domain.ActivationRecord
+}
+
+func (h *Console) createActivation(ctx context.Context, in *activationInput) (*activationResponse, error) {
 	if h.activations == nil {
 		return nil, namedProblem(501, "not-implemented", "Fitur ini belum tersedia", nil)
 	}
@@ -55,11 +60,15 @@ func (h *Console) createActivation(ctx context.Context, in *activationInput) (*r
 	if err != nil {
 		return nil, namedProblem(403, "forbidden", "Anda tidak punya akses", nil)
 	}
-	r, err := h.activations.Create(consoleContext(ctx), actor, in.Key, in.Body)
+	r, replayed, err := h.activations.Create(consoleContext(ctx), actor, in.Key, in.Body)
 	if err != nil {
 		return nil, activationProblem(err)
 	}
-	return &result[domain.ActivationRecord]{Body: r}, nil
+	out := &activationResponse{Body: r}
+	if replayed {
+		out.IdempotentReplayed = "true"
+	}
+	return out, nil
 }
 
 func activationProblem(err error) error {
@@ -78,7 +87,7 @@ func activationProblem(err error) error {
 	case errors.Is(err, domain.ErrEvidence):
 		return namedProblem(422, "upload-not-found", "Dokumen belum terunggah", nil)
 	case errors.Is(err, domain.ErrActivationKey):
-		return namedProblem(409, "idempotency-key-reused", "Kunci permintaan sudah digunakan", nil)
+		return namedProblem(422, "idempotency-key-reused", "Kunci permintaan sudah digunakan", nil)
 	case errors.Is(err, domain.ErrInvalidCursor), errors.Is(err, domain.ErrInvalidActivation):
 		return namedProblem(422, "validation-error", "Periksa satuan pendidikan, tanggal aktivasi, dan alasan", nil)
 	default:

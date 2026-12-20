@@ -69,6 +69,28 @@ CREATE TABLE billing.activation_current (
         REFERENCES billing.activation_record (foundation_id, unit_id, id)
 );
 
+-- Both the activation gate and every publisher of a readiness revision take
+-- this transaction lock. A competing INSERT cannot revoke an in-flight decision.
+-- +goose StatementBegin
+CREATE FUNCTION billing.lock_deployment(foundation uuid, environment text)
+RETURNS void LANGUAGE sql AS $$
+    SELECT pg_advisory_xact_lock(hashtextextended('deployment:' || foundation::text || ':' || environment, 0));
+$$;
+-- +goose StatementEnd
+REVOKE ALL ON FUNCTION billing.lock_deployment(uuid, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION billing.lock_deployment(uuid, text) TO cendekia_console;
+
+-- +goose StatementBegin
+CREATE FUNCTION billing.lock_deployment_insert() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    PERFORM billing.lock_deployment(NEW.foundation_id, NEW.environment);
+    RETURN NEW;
+END
+$$;
+-- +goose StatementEnd
+CREATE TRIGGER serialize_deployment BEFORE INSERT ON billing.deployment_evidence
+    FOR EACH ROW EXECUTE FUNCTION billing.lock_deployment_insert();
+
 CREATE TRIGGER immutable_evidence BEFORE UPDATE OR DELETE OR TRUNCATE ON billing.deployment_evidence
     FOR EACH STATEMENT EXECUTE FUNCTION billing.refuse_credit_change();
 CREATE TRIGGER immutable_activation BEFORE UPDATE OR DELETE OR TRUNCATE ON billing.activation_record
@@ -87,6 +109,21 @@ CREATE POLICY current_console ON billing.activation_current TO cendekia_console
 GRANT SELECT, INSERT, UPDATE (record_id) ON billing.activation_current TO cendekia_console;
 
 -- +goose Down
+-- Roll back the binaries only after the first write. Never detach audit
+-- entries or document claims from their immutable evidence.
+LOCK TABLE billing.deployment_evidence, billing.activation_record IN ACCESS EXCLUSIVE MODE;
+SET LOCAL row_security = off;
+-- +goose StatementBegin
+DO $$
+BEGIN
+    IF EXISTS (SELECT FROM billing.deployment_evidence) OR EXISTS (SELECT FROM billing.activation_record) THEN
+        RAISE EXCEPTION 'billing evidence exists; roll back the application and retain the schema';
+    END IF;
+END
+$$;
+-- +goose StatementEnd
 DROP TABLE billing.activation_current;
 DROP TABLE billing.activation_record;
 DROP TABLE billing.deployment_evidence;
+DROP FUNCTION billing.lock_deployment_insert();
+DROP FUNCTION billing.lock_deployment(uuid, text);

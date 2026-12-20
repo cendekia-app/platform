@@ -34,7 +34,8 @@ import (
 )
 
 type activationFixture struct {
-	uploadUnit value.ID
+	replayHeader string
+	uploadUnit   value.ID
 	finance.Service
 	tenantURL, consoleURL                                         string
 	owner                                                         *pgxpool.Pool
@@ -169,6 +170,7 @@ func (f *activationFixture) request(t *testing.T, actor, key, body, query string
 	req.Header.Set("Idempotency-Key", key)
 	w := httptest.NewRecorder()
 	f.mux.ServeHTTP(w, req)
+	f.replayHeader = w.Header().Get("Idempotent-Replayed")
 	if w.Code != status || !strings.Contains(w.Body.String(), want) {
 		t.Fatalf("%s: want %d %s, got %d %s", key, status, want, w.Code, w.Body.String())
 	}
@@ -229,7 +231,7 @@ func TestActivationHistory(t *testing.T) {
 	f.request(t, actor, "duplicate", body, "", 409, "activation-exists")
 	f.upload = value.NewID()
 	correction := strings.Replace(f.body(f.unit, `,"supersedes":"`+r.ID+`","supersedeReason":"Tanggal yang benar sudah diperiksa"`), "01-02", "01-03", 1)
-	f.request(t, actor, "create", correction, "", 409, "idempotency-key-reused")
+	f.request(t, actor, "create", correction, "", 422, "idempotency-key-reused")
 	f.request(t, actor, "fix", correction, "", 201, r.ID)
 	f.request(t, actor, "stale", correction, "", 409, "activation-exists")
 	if original != f.request(t, actor, "create", body, "", 201, r.ID) {
@@ -312,4 +314,69 @@ func TestActivationRejectsAnotherUnitsRegionalCheck(t *testing.T) {
 	f.request(t, f.actor.String(), "", "", "", 200, `"items":[]`)
 	f.uploadUnit = f.unit
 	f.request(t, f.actor.String(), "right-region", f.body(f.unit, ""), "", 201, "9740")
+}
+
+func TestActivationReplayHeader(t *testing.T) {
+	f := newActivationFixture(t)
+	body := f.body(f.unit, "")
+	for _, want := range []string{"", "true"} {
+		f.request(t, f.actor.String(), "same", body, "", 201, "9740")
+		if f.replayHeader != want {
+			t.Fatalf("Idempotent-Replayed = %q, want %q", f.replayHeader, want)
+		}
+	}
+}
+
+func TestActivationDeploymentEnvironment(t *testing.T) {
+	f := newActivationFixture(t)
+	f.deployment = value.NewID()
+	_, err := f.owner.Exec(t.Context(), `INSERT INTO billing.deployment_evidence VALUES ($1,$2,'staging',1,'private','C','P',NULL,'registered','R','A','{}','[]','{}',decode(repeat('00',32),'hex'),'2027-12-31','approved',$3,$4,now())`, f.deployment, f.foundation, f.upload, f.actor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.request(t, f.actor.String(), "other-env", f.body(f.unit, ""), "", 409, "deployment-not-cleared")
+}
+
+func TestActivationCorrectionRequiresEvidence(t *testing.T) {
+	f := newActivationFixture(t)
+	actor := f.actor.String()
+	f.request(t, actor, "original", f.body(f.unit, ""), "", 201, "9740")
+	f.uploadUnit, f.upload = f.second, value.NewID()
+	body := f.body(f.second, `,"overrideReason":"Persetujuan tertulis dari yayasan"`)
+	var prior struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal([]byte(f.request(t, actor, "next", body, "", 201, "9740")), &prior); err != nil {
+		t.Fatal(err)
+	}
+	f.upload = value.NewID()
+	extra := `,"supersedes":"` + prior.ID + `","supersedeReason":"Tanggal sudah diperiksa kembali"`
+	f.request(t, actor, "correction", f.body(f.second, extra), "", 422, "first-unit-not-proven")
+	f.request(t, actor, "correction", f.body(f.second, extra+`,"overrideReason":"Persetujuan tertulis masih berlaku"`), "", 201, "9740")
+}
+
+func TestActivationPublicationLock(t *testing.T) {
+	f := newActivationFixture(t)
+	ctx := t.Context()
+	activation, err := f.owner.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = activation.Rollback(ctx) }()
+	if _, err := activation.Exec(ctx, "SELECT billing.lock_deployment($1,'development')", f.foundation); err != nil {
+		t.Fatal(err)
+	}
+	publisher, err := f.owner.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = publisher.Rollback(ctx) }()
+	if _, err := publisher.Exec(ctx, "SET LOCAL lock_timeout='150ms'"); err != nil {
+		t.Fatal(err)
+	}
+	_, err = publisher.Exec(ctx, `INSERT INTO billing.deployment_evidence VALUES ($1,$2,'development',2,'private','C','P',NULL,'registered','R','A','{}','[]','{}',decode(repeat('00',32),'hex'),'2027-12-31','refused',$3,$4,now())`, value.NewID(), f.foundation, f.upload, f.actor)
+	var blocked *pgconn.PgError
+	if !errors.As(err, &blocked) || blocked.Code != "55P03" {
+		t.Fatalf("expected publisher to wait for activation transaction, got %v", err)
+	}
 }

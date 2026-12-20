@@ -1231,6 +1231,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActivationRecord"
           description: Created
+          headers:
+            Idempotent-Replayed:
+              schema:
+                description: True when returning a stored response.
+                enum:
+                  - "true"
+                type: string
         "400":
           content:
             application/problem+json:

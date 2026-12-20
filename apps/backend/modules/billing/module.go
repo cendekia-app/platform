@@ -14,6 +14,7 @@ import (
 	"go.uber.org/fx"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/billing/internal/adapters/http"
@@ -112,6 +113,7 @@ func (l *orgFoundationLookup) Exists(ctx context.Context, foundationID value.ID)
 
 type activationInputs struct {
 	fx.In
+	Config     config.Config
 	Pool       *pgxpool.Pool
 	Clock      value.Clock
 	Ownership  org.ConsoleOwnership          `optional:"true"`
@@ -125,8 +127,12 @@ type activationInputs struct {
 }
 
 func newActivations(in activationInputs) *application.Activations {
+	env := in.Config.Env
+	if in.Config.IsLocal() {
+		env = config.Development
+	}
 	return &application.Activations{
-		Store: &postgres.Activations{Pool: in.Pool, Ownership: in.Ownership, Documents: in.Documents, Audit: in.Audit},
+		Store: &postgres.Activations{Environment: env, Pool: in.Pool, Ownership: in.Ownership, Documents: in.Documents, Audit: in.Audit},
 		Clock: in.Clock, Imports: in.Imports, Finance: in.Finance, Weeks: in.Weeks, Deployment: in.Deployment, Guards: in.Guards,
 	}
 }
