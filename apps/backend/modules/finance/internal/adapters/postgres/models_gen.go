@@ -138,6 +138,7 @@ type OutboxFailure struct {
 	ErrorClass    string
 	FirstFailedAt pgtype.Timestamptz
 	LastFailedAt  pgtype.Timestamptz
+	NextAttemptAt pgtype.Timestamptz
 	DeadAt        pgtype.Timestamptz
 }
 

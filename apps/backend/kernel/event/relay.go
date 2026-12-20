@@ -21,8 +21,22 @@ const RelaySubject = "system:relay"
 // relayBatch is how many events one claim takes from one outbox.
 const relayBatch = 100
 
-// defaultMaxAttempts is how many times a handler may fail on one event before the relay gives up on it.
-const defaultMaxAttempts = 10
+const (
+	// defaultMaxAttempts is how many times a handler may fail on one event before the relay may give up on it.
+	defaultMaxAttempts = 10
+	// defaultDeadAfter is how long a handler must have been failing before the relay may give up on it: an outage of
+	// the database or the network must not dead-letter events that would succeed once it is over.
+	defaultDeadAfter = time.Hour
+	maxBackoff       = 10 * time.Minute
+)
+
+// defaultBackoff waits one second after the first failure, doubling after each, up to ten minutes.
+func defaultBackoff(attempts int) time.Duration {
+	if attempts > 10 {
+		return maxBackoff
+	}
+	return min(time.Second<<(attempts-1), maxBackoff)
+}
 
 // Relay moves events from each module's outbox to the bus. Several workers can
 // run it at once: each claims rows with FOR UPDATE SKIP LOCKED, so no event is
@@ -34,8 +48,10 @@ const defaultMaxAttempts = 10
 // failures of each (event, handler) in the module's outbox_failure table. A
 // handler error marked with Poison, one no retry can cure, is dead-lettered at
 // once; any other error is transient: it stops the outbox's batch and the event
-// is retried on the next pass, until the handler has failed MaxAttempts times
-// and is dead-lettered too. A dead letter keeps the handler, the event's ID,
+// is retried after a backoff (one second, doubling, up to ten minutes). A
+// transient failure is dead-lettered only when the handler has failed
+// MaxAttempts times and has been failing for DeadAfter, so an outage never
+// dead-letters events. A shutdown (a cancelled context) counts as no attempt. A dead letter keeps the handler, the event's ID,
 // name and unit and the error's class, never the payload or the error text, and
 // is logged at error level for an alert. The event then counts as finished, the
 // dead-lettered handler is skipped from then on, and the events after it flow.
@@ -46,9 +62,29 @@ type Relay struct {
 	Schemas []string
 	Bus     Bus
 	Log     *slog.Logger
-	// MaxAttempts is how many failures of one handler on one event are retried
-	// before it is dead-lettered. Zero means 10.
+	// MaxAttempts is how many failures of one handler on one event are needed
+	// before it may be dead-lettered. Zero means 10.
 	MaxAttempts int
+	// DeadAfter is how long a handler must have been failing on an event, on
+	// top of MaxAttempts, before it is dead-lettered. Zero means one hour.
+	DeadAfter time.Duration
+	// Backoff is the wait before a handler that has failed attempts times is
+	// tried again. Nil means one second doubling to ten minutes.
+	Backoff func(attempts int) time.Duration
+}
+
+func (r *Relay) deadAfter() time.Duration {
+	if r.DeadAfter > 0 {
+		return r.DeadAfter
+	}
+	return defaultDeadAfter
+}
+
+func (r *Relay) backoff(attempts int) time.Duration {
+	if r.Backoff != nil {
+		return r.Backoff(attempts)
+	}
+	return defaultBackoff(attempts)
 }
 
 func (r *Relay) maxAttempts() int {
@@ -123,6 +159,7 @@ func (r *Relay) drain(ctx context.Context, schema string) (int, error) {
 type handlerHistory struct {
 	attempts map[string]int
 	dead     []string
+	waiting  bool // a failed handler is still backing off
 }
 
 // loadFailures reads the failure records of the claimed events.
@@ -135,7 +172,7 @@ func (r *Relay) loadFailures(ctx context.Context, tx pgx.Tx, outbox string, even
 	for i, e := range events {
 		ids[i] = e.ID
 	}
-	rows, err := tx.Query(ctx, `SELECT event_id, handler, attempts, dead_at IS NOT NULL FROM `+failureTable(outbox)+`
+	rows, err := tx.Query(ctx, `SELECT event_id, handler, attempts, dead_at IS NOT NULL, dead_at IS NULL AND next_attempt_at > now() FROM `+failureTable(outbox)+`
 		WHERE event_id = ANY($1)`, ids)
 	if err != nil {
 		return nil, fmt.Errorf("read failures: %w", err)
@@ -147,8 +184,9 @@ func (r *Relay) loadFailures(ctx context.Context, tx pgx.Tx, outbox string, even
 			handler  string
 			attempts int
 			dead     bool
+			waiting  bool
 		)
-		if err := rows.Scan(&id, &handler, &attempts, &dead); err != nil {
+		if err := rows.Scan(&id, &handler, &attempts, &dead, &waiting); err != nil {
 			return nil, fmt.Errorf("read failures: %w", err)
 		}
 		h := history[id]
@@ -157,6 +195,7 @@ func (r *Relay) loadFailures(ctx context.Context, tx pgx.Tx, outbox string, even
 			history[id] = h
 		}
 		h.attempts[handler] = attempts
+		h.waiting = h.waiting || waiting
 		if dead {
 			h.dead = append(h.dead, handler)
 		}
@@ -178,6 +217,9 @@ func (r *Relay) deliver(ctx context.Context, tx pgx.Tx, outbox string, e Event, 
 	if h == nil {
 		h = &handlerHistory{attempts: map[string]int{}}
 	}
+	if h.waiting { // a handler is backing off: wait for it, keeping the order
+		return false, nil
+	}
 	scoped := tenancy.With(ctx, tenancy.Scope{Subject: RelaySubject, Unit: e.UnitID, Write: true})
 	if len(h.dead) > 0 {
 		scoped = WithSkipped(scoped, h.dead)
@@ -195,16 +237,28 @@ func (r *Relay) deliver(ctx context.Context, tx pgx.Tx, outbox string, e Event, 
 	if !errors.As(err, &d) { // a bus that does not say which handler failed
 		d = &DispatchError{Event: e.Name, Failures: []HandlerFailure{{Handler: "unknown", Err: err}}}
 	}
+	if cerr := ctx.Err(); cerr != nil { // shutting down: the handler was cut off, which says nothing about the event
+		return false, fmt.Errorf("dispatch %s: %w", e.Name, cerr)
+	}
 	retry := false
 	for _, f := range d.Failures {
+		if errors.Is(f.Err, context.Canceled) {
+			retry = true
+			continue
+		}
 		attempts := h.attempts[f.Handler] + 1
-		dead := IsPoison(f.Err) || attempts >= r.maxAttempts()
-		if _, err := tx.Exec(ctx, `INSERT INTO `+failureTable(outbox)+`
-			(event_id, handler, event_name, unit_id, attempts, error_class, dead_at)
-			VALUES ($1, $2, $3, $4, $5, $6, CASE WHEN $7 THEN now() END)
+		var dead bool
+		if err := tx.QueryRow(ctx, `INSERT INTO `+failureTable(outbox)+` AS f
+			(event_id, handler, event_name, unit_id, attempts, error_class, next_attempt_at, dead_at)
+			VALUES ($1, $2, $3, $4, $5::int, $6, now() + make_interval(secs => $7::float8),
+				CASE WHEN $8::bool OR ($5::int >= $9::int AND $10::float8 <= 0) THEN now() END)
 			ON CONFLICT (event_id, handler) DO UPDATE SET attempts = EXCLUDED.attempts,
-				error_class = EXCLUDED.error_class, last_failed_at = now(), dead_at = EXCLUDED.dead_at`,
-			e.ID, f.Handler, e.Name, e.UnitID, attempts, ErrorClass(f.Err), dead); err != nil {
+				error_class = EXCLUDED.error_class, last_failed_at = now(), next_attempt_at = EXCLUDED.next_attempt_at,
+				dead_at = CASE WHEN $8::bool OR (EXCLUDED.attempts >= $9::int AND now() - f.first_failed_at >= make_interval(secs => $10::float8))
+					THEN now() END
+			RETURNING dead_at IS NOT NULL`,
+			e.ID, f.Handler, e.Name, e.UnitID, attempts, ErrorClass(f.Err), r.backoff(attempts).Seconds(),
+			IsPoison(f.Err), r.maxAttempts(), r.deadAfter().Seconds()).Scan(&dead); err != nil {
 			return false, fmt.Errorf("record failure: %w", err)
 		}
 		if dead {

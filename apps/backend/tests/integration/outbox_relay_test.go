@@ -53,7 +53,7 @@ func TestOutboxRelay(t *testing.T) {
 		fail  = true
 	)
 	bus := event.NewLocalBus()
-	bus.Subscribe(finance.DepositCreated, func(ctx context.Context, e event.Event) error {
+	mustSubscribe(t, bus, "test.deliver", func(ctx context.Context, e event.Event) error {
 		mu.Lock()
 		defer mu.Unlock()
 		if fail {
@@ -76,7 +76,7 @@ func TestOutboxRelay(t *testing.T) {
 		t.Fatalf("application role relayed %d events, want 0", n)
 	}
 
-	relay := &event.Relay{Pool: pool(d.WorkerURL), Schemas: []string{finance.Name}, Bus: bus, Log: log}
+	relay := &event.Relay{Pool: pool(d.WorkerURL), Schemas: []string{finance.Name}, Bus: bus, Log: log, Backoff: func(int) time.Duration { return 0 }}
 	if n, err := relay.RunOnce(ctx); err != nil || n != 0 {
 		t.Fatalf("first pass with a failing handler: %d published (%v), want 0", n, err)
 	}
@@ -140,6 +140,13 @@ func TestInboxOnce(t *testing.T) {
 	}
 }
 
+func mustSubscribe(t *testing.T, bus event.Bus, handler string, h event.Handler) {
+	t.Helper()
+	if err := bus.Subscribe(finance.DepositCreated, handler, h); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // relayEnv is a finance outbox with a relay on the worker role, and the dead-letter records it leaves.
 type relayEnv struct {
 	d      *testpg.Database
@@ -165,6 +172,8 @@ func newRelayEnv(t *testing.T, max int) *relayEnv {
 	bus := event.NewLocalBus()
 	return &relayEnv{d: d, bus: bus, nextAt: time.Now().Add(-time.Hour), relay: &event.Relay{
 		Pool: p, Schemas: []string{finance.Name}, Bus: bus, Log: slog.New(slog.DiscardHandler), MaxAttempts: max,
+		DeadAfter: time.Nanosecond,                      // the window has its own test
+		Backoff:   func(int) time.Duration { return 0 }, // passes run back to back; the backoff has its own test
 	}}
 }
 
@@ -217,7 +226,7 @@ func TestRelayDeadLettersPoison(t *testing.T) {
 	t.Parallel()
 	r := newRelayEnv(t, 5)
 	var seen []string
-	r.bus.Subscribe(finance.DepositCreated, func(_ context.Context, e event.Event) error {
+	mustSubscribe(t, r.bus, "test.decode", func(_ context.Context, e event.Event) error {
 		var p struct {
 			Amount int `json:"amount"`
 		}
@@ -258,7 +267,7 @@ func TestRelayRetriesTransientErrors(t *testing.T) {
 	t.Parallel()
 	r := newRelayEnv(t, 3)
 	var calls, delivered int
-	r.bus.Subscribe(finance.DepositCreated, func(_ context.Context, e event.Event) error {
+	mustSubscribe(t, r.bus, "test.flaky", func(_ context.Context, e event.Event) error {
 		if strings.Contains(string(e.Payload), "flaky") {
 			calls++
 			if calls < 3 {
@@ -298,7 +307,7 @@ func TestRelayDeadLettersAfterMaxAttempts(t *testing.T) {
 	t.Parallel()
 	r := newRelayEnv(t, 3)
 	var delivered []string
-	r.bus.Subscribe(finance.DepositCreated, func(_ context.Context, e event.Event) error {
+	mustSubscribe(t, r.bus, "test.stuck", func(_ context.Context, e event.Event) error {
 		if strings.Contains(string(e.Payload), "stuck") {
 			return errors.New("constraint will never pass")
 		}
@@ -330,11 +339,11 @@ func TestRelaySkipsADeadLetteredHandler(t *testing.T) {
 	t.Parallel()
 	r := newRelayEnv(t, 5)
 	var poisonRuns, flakyRuns int
-	r.bus.Subscribe(finance.DepositCreated, func(context.Context, event.Event) error {
+	mustSubscribe(t, r.bus, "test.poison", func(context.Context, event.Event) error {
 		poisonRuns++
 		return event.Poison(errors.New("bad input"))
 	})
-	r.bus.Subscribe(finance.DepositCreated, func(context.Context, event.Event) error {
+	mustSubscribe(t, r.bus, "test.flaky", func(context.Context, event.Event) error {
 		flakyRuns++
 		if flakyRuns == 1 {
 			return errors.New("timeout")
@@ -359,5 +368,137 @@ func TestRelaySkipsADeadLetteredHandler(t *testing.T) {
 	}
 	if dead != 1 || !r.published(t, id) {
 		t.Fatalf("dead letters = %d, published = %v", dead, r.published(t, id))
+	}
+}
+
+// TestRelayOutageNeverDeadLetters proves a database or network outage cannot dead-letter events: a transient handler
+// that fails far more often than MaxAttempts, within the minimum window, stays retryable and is delivered once it
+// recovers. Only Poison dead-letters at once.
+func TestRelayOutageNeverDeadLetters(t *testing.T) {
+	t.Parallel()
+	r := newRelayEnv(t, 3)
+	r.relay.DeadAfter = time.Hour
+	down := true
+	delivered := 0
+	mustSubscribe(t, r.bus, "test.outage", func(context.Context, event.Event) error {
+		if down {
+			return errors.New("connection refused")
+		}
+		delivered++
+		return nil
+	})
+	id := r.add(t, `{}`)
+	for range 10 {
+		if n, err := r.relay.RunOnce(t.Context()); err != nil || n != 0 {
+			t.Fatalf("a pass during the outage finished %d (%v)", n, err)
+		}
+	}
+	got := r.failures(t, id)
+	if len(got) != 1 || got[0].Dead || got[0].Attempts != 10 {
+		t.Fatalf("after 10 failures inside the window: %+v", got)
+	}
+	down = false
+	if n, err := r.relay.RunOnce(t.Context()); err != nil || n != 1 || delivered != 1 {
+		t.Fatalf("after recovery: %d finished (%v), delivered %d", n, err, delivered)
+	}
+}
+
+// TestRelayBacksOff proves a failed handler is not tried again before its backoff has passed, so a brief outage
+// does not burn through its attempts in seconds.
+func TestRelayBacksOff(t *testing.T) {
+	t.Parallel()
+	r := newRelayEnv(t, 3)
+	r.relay.Backoff = nil // the default: one second, doubling, capped at ten minutes
+	calls := 0
+	mustSubscribe(t, r.bus, "test.down", func(context.Context, event.Event) error {
+		calls++
+		return errors.New("timeout")
+	})
+	id := r.add(t, `{}`)
+	for range 3 {
+		if _, err := r.relay.RunOnce(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if calls != 1 {
+		t.Fatalf("handler ran %d times in three immediate passes, want 1 (the rest wait for the backoff)", calls)
+	}
+	if got := r.failures(t, id); len(got) != 1 || got[0].Attempts != 1 {
+		t.Fatalf("failures = %+v", got)
+	}
+}
+
+// TestRelayCancelledContextIsNoAttempt proves a shutdown mid-dispatch is not counted against the event.
+func TestRelayCancelledContextIsNoAttempt(t *testing.T) {
+	t.Parallel()
+	r := newRelayEnv(t, 3)
+	ctx, cancel := context.WithCancel(t.Context())
+	mustSubscribe(t, r.bus, "test.shutdown", func(ctx context.Context, _ event.Event) error {
+		cancel()
+		return ctx.Err()
+	})
+	id := r.add(t, `{}`)
+	_, _ = r.relay.RunOnce(ctx)
+	if got := r.failures(t, id); len(got) != 0 {
+		t.Fatalf("a cancelled dispatch counted as an attempt: %+v", got)
+	}
+	if r.published(t, id) {
+		t.Fatal("a cancelled dispatch published the event")
+	}
+}
+
+// TestRelayRedeliveryIsProtectedByOnce proves a handler that runs again after its sibling failed does not repeat its
+// effect, because it records itself with event.Once.
+func TestRelayRedeliveryIsProtectedByOnce(t *testing.T) {
+	t.Parallel()
+	r := newRelayEnv(t, 5)
+	ctx := t.Context()
+	if _, err := r.d.Owner.Exec(ctx, `
+		CREATE SCHEMA consumer;
+		CREATE TABLE consumer.inbox (
+			event_id uuid NOT NULL, handler text NOT NULL,
+			unit_id uuid NOT NULL DEFAULT tenancy.current_unit(),
+			processed_at timestamptz NOT NULL DEFAULT now(),
+			PRIMARY KEY (event_id, handler));
+		ALTER TABLE consumer.inbox ENABLE ROW LEVEL SECURITY;
+		ALTER TABLE consumer.inbox FORCE ROW LEVEL SECURITY;
+		CREATE POLICY inbox_tenant ON consumer.inbox USING (unit_id = (SELECT tenancy.current_unit()))
+			WITH CHECK (unit_id = (SELECT tenancy.current_unit()));
+		GRANT USAGE ON SCHEMA consumer TO cendekia_app;
+		GRANT SELECT, INSERT ON consumer.inbox TO cendekia_app;`); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := pgxpool.ParseConfig(r.d.AppURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.ConnConfig.RuntimeParams["search_path"] = "consumer"
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	effects, flakyCalls := 0, 0
+	mustSubscribe(t, r.bus, "test.once", func(ctx context.Context, e event.Event) error {
+		return event.Once(ctx, pool, "test.once", e, func(context.Context, pgx.Tx) error {
+			effects++
+			return nil
+		})
+	})
+	mustSubscribe(t, r.bus, "test.sibling", func(context.Context, event.Event) error {
+		flakyCalls++
+		if flakyCalls == 1 {
+			return errors.New("timeout")
+		}
+		return nil
+	})
+	r.add(t, `{}`)
+	for range 2 {
+		if _, err := r.relay.RunOnce(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if flakyCalls != 2 || effects != 1 {
+		t.Fatalf("sibling ran %d times (want 2), the Once handler's effect %d times (want 1)", flakyCalls, effects)
 	}
 }

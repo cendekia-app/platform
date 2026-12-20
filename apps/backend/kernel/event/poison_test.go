@@ -48,11 +48,11 @@ func TestDispatchReportsEachHandler(t *testing.T) {
 	t.Parallel()
 	bus := event.NewLocalBus()
 	var ran []string
-	bus.Subscribe("x.y_z", func(context.Context, event.Event) error {
+	mustSubscribe(t, bus, "bad", func(context.Context, event.Event) error {
 		ran = append(ran, "bad")
 		return event.Poison(errors.New("malformed"))
 	})
-	bus.Subscribe("x.y_z", func(context.Context, event.Event) error {
+	mustSubscribe(t, bus, "good", func(context.Context, event.Event) error {
 		ran = append(ran, "good")
 		return nil
 	})
@@ -74,5 +74,30 @@ func TestDispatchReportsEachHandler(t *testing.T) {
 	}
 	if len(ran) != 1 || ran[0] != "good" {
 		t.Fatalf("handlers run = %v, want only good", ran)
+	}
+}
+
+func mustSubscribe(t *testing.T, bus *event.LocalBus, handler string, h event.Handler) {
+	t.Helper()
+	if err := bus.Subscribe("x.y_z", handler, h); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSubscribeRefusesADuplicateName(t *testing.T) {
+	t.Parallel()
+	bus := event.NewLocalBus()
+	h := func(context.Context, event.Event) error { return nil }
+	if err := bus.Subscribe("x.y_z", "mod.once", h); err != nil {
+		t.Fatal(err)
+	}
+	if err := bus.Subscribe("x.y_z", "mod.once", h); err == nil {
+		t.Fatal("the same handler name was accepted twice for one event")
+	}
+	if err := bus.Subscribe("x.other", "mod.once", h); err != nil {
+		t.Fatalf("the same name for another event: %v", err)
+	}
+	if err := bus.Subscribe("x.y_z", "", h); err == nil {
+		t.Fatal("an unnamed handler was accepted")
 	}
 }

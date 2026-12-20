@@ -1,6 +1,6 @@
 -- +goose Up
 -- What the worker's relay (kernel/event.Relay) learned about handlers that failed on an event of this outbox: how many
--- times each (event, handler) failed and, once it is given up on, when. A row with dead_at set is the dead letter. It
+-- times each (event, handler) failed, when it may be tried again and, once it is given up on, when. A row with dead_at set is the dead letter. It
 -- holds the handler, the event's ID, name and unit, and the error's class: never the payload or the error text.
 CREATE TABLE outbox_failure (
     event_id        uuid        NOT NULL,
@@ -11,6 +11,7 @@ CREATE TABLE outbox_failure (
     error_class     text        NOT NULL,
     first_failed_at timestamptz NOT NULL DEFAULT now(),
     last_failed_at  timestamptz NOT NULL DEFAULT now(),
+    next_attempt_at timestamptz NOT NULL DEFAULT now(),
     dead_at         timestamptz,
     PRIMARY KEY (event_id, handler)
 );

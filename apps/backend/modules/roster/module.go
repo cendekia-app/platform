@@ -84,10 +84,14 @@ type subscriptions struct {
 	Store *postgres.GroupStore
 }
 
-func subscribe(in subscriptions) {
-	if in.Bus != nil {
-		in.Bus.Subscribe(people.StaffAssignmentEnded, in.Store.StaffEnded)
+func subscribe(in subscriptions) error {
+	if in.Bus == nil {
+		return nil
 	}
+	if err := in.Bus.Subscribe(people.StaffAssignmentEnded, "roster.end_homerooms", in.Store.StaffEnded); err != nil {
+		return fmt.Errorf("subscribe roster: %w", err)
+	}
+	return nil
 }
 
 type service struct {

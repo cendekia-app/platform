@@ -6,8 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"reflect"
-	"runtime"
 	"slices"
 	"sync"
 	"time"
@@ -34,7 +32,9 @@ type Handler func(ctx context.Context, e Event) error
 
 // Bus delivers events to subscribers.
 type Bus interface {
-	Subscribe(name string, h Handler)
+	// Subscribe registers h for events called name. handler is its stable name, "<module>.<what it does>", kept in
+	// failure records and dead letters; a name used twice for one event is an error.
+	Subscribe(name, handler string, h Handler) error
 	// Dispatch runs every handler of e, except those named by WithSkipped. When handlers fail it returns a
 	// *DispatchError that lists each failure with its handler.
 	Dispatch(ctx context.Context, e Event) error
@@ -91,19 +91,19 @@ type subscription struct {
 // NewLocalBus returns an empty LocalBus.
 func NewLocalBus() *LocalBus { return &LocalBus{handlers: map[string][]subscription{}} }
 
-// Subscribe registers h for events called name. The handler is known by its function's name, for example
-// "roster.(*Store).Enrolled-fm", which stays the same from one pass of the relay to the next.
-func (b *LocalBus) Subscribe(name string, h Handler) {
+// Subscribe registers h for events called name under the stable handler name. A second handler with the same name
+// for the same event is refused, so a name always means one handler.
+func (b *LocalBus) Subscribe(name, handler string, h Handler) error {
+	if handler == "" || h == nil {
+		return fmt.Errorf("subscribe %s: a handler needs a name and a function", name)
+	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	b.handlers[name] = append(b.handlers[name], subscription{name: handlerName(h), fn: h})
-}
-
-func handlerName(h Handler) string {
-	if f := runtime.FuncForPC(reflect.ValueOf(h).Pointer()); f != nil {
-		return f.Name()
+	if slices.ContainsFunc(b.handlers[name], func(s subscription) bool { return s.name == handler }) {
+		return fmt.Errorf("subscribe %s: handler %q is already registered", name, handler)
 	}
-	return "unknown"
+	b.handlers[name] = append(b.handlers[name], subscription{name: handler, fn: h})
+	return nil
 }
 
 // Dispatch calls every handler subscribed to e.Name that is not skipped, and returns a *DispatchError for the ones

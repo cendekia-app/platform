@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 
 	"go.uber.org/fx"
@@ -31,15 +32,20 @@ type relationInputs struct {
 	Bus      event.Bus `optional:"true"`
 }
 
-func bindRelations(in relationInputs) {
+func bindRelations(in relationInputs) error {
 	in.Binder.Bind(in)
 	// Contract-only applications have no relay or event bus.
 	if in.Bus == nil {
-		return
+		return nil
 	}
 	// Only worker processes relay events. API instances must rely on the read TTL.
-	in.Bus.Subscribe(roster.HomeroomAssigned, in.homeroom)
-	in.Bus.Subscribe(roster.EnrolmentChanged, in.enrolment)
+	if err := in.Bus.Subscribe(roster.HomeroomAssigned, "access.invalidate_homeroom", in.homeroom); err != nil {
+		return fmt.Errorf("bind relations: %w", err)
+	}
+	if err := in.Bus.Subscribe(roster.EnrolmentChanged, "access.invalidate_enrolment", in.enrolment); err != nil {
+		return fmt.Errorf("bind relations: %w", err)
+	}
+	return nil
 }
 
 func (in relationInputs) StaffOf(ctx context.Context, subject string) (value.ID, bool, error) {
