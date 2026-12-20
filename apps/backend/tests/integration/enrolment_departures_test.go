@@ -337,6 +337,10 @@ func TestPlannedMoveResponses(t *testing.T) {
 		ID, ClassGroupID value.ID
 		EffectiveFrom    string
 		Version          int
+		Planned          *struct {
+			ClassGroupID  value.ID
+			EffectiveFrom string
+		}
 	}
 	if w := create(); w.Code != 201 || json.Unmarshal(w.Body.Bytes(), &row) != nil {
 		t.Fatalf("create: %d", w.Code)
@@ -350,6 +354,10 @@ func TestPlannedMoveResponses(t *testing.T) {
 		}
 	}
 	check("move", f.do("POST", path+"/move", fmt.Sprintf(`{"classGroupId":"%s","effectiveFrom":"2027-04-01"}`, f.b), `"1"`), 200, 2)
+	if row.Planned == nil || row.Planned.ClassGroupID != f.b || row.Planned.EffectiveFrom != "2027-04-01" {
+		t.Error("missing planned class and date")
+	}
+	row.Planned = nil
 	check("retry", create(), 201, 2)
 	if f.inClass(student, "2027-04-01") != f.b {
 		t.Error("planned class missing")
@@ -409,4 +417,44 @@ func TestPlannedMoveExitReason(t *testing.T) {
 		t.Fatal(err)
 	}
 	check("reinstatement")
+}
+
+func TestFoundationSiblingPlacements(t *testing.T) {
+	f := newRosterFixture(t)
+	scope, _ := tenancy.From(f.ctx)
+	sibling, other := value.NewID(), value.NewID()
+	ctx := tenancy.With(f.ctx, tenancy.Scope{Foundation: scope.Foundation, Units: []value.ID{f.unit, sibling}})
+	on := value.Today(f.clock)
+	for _, unit := range []value.ID{f.unit, sibling, other} {
+		foundation := scope.Foundation
+		if unit == other {
+			foundation = value.NewID()
+		}
+		year, semester, grade, group, student, enrolment := value.NewID(), value.NewID(), value.NewID(), value.NewID(), value.NewID(), value.NewID()
+		if unit == f.unit {
+			student = f.newStudent()
+			group = f.a
+			f.enrol(student, f.semester, group, "2027-01-04")
+		} else {
+			f.exec("INSERT INTO roster.school_year(id,unit_id,name,starts_on,ends_on,status) VALUES ($1,$2,'2026/2027','2026-07-01','2027-06-30','active')", year, unit)
+			f.exec("INSERT INTO roster.semester(id,unit_id,school_year_id,number,starts_on,ends_on) VALUES ($1,$2,$3,2,'2027-01-04','2027-06-30')", semester, unit, year)
+			f.exec("INSERT INTO roster.grade_level(id,unit_id,code,name,position) VALUES ($1,$2,'seven','Seven',7)", grade, unit)
+			f.exec("INSERT INTO roster.class_group(id,unit_id,school_year_id,grade_level_id,name) VALUES ($1,$2,$3,$4,'7A')", group, unit, year, grade)
+			f.exec("INSERT INTO people.student(id,unit_id,foundation_id,full_name,name_key,gender,birth_date,admission_kind,status,status_since) VALUES ($1,$2,$3,'Student Example','student example','male','2014-01-01','new','active','2027-01-01')", student, unit, foundation)
+			f.exec("INSERT INTO roster.enrolment(id,unit_id,student_id,semester_id) VALUES ($1,$2,$3,$4)", enrolment, unit, student, semester)
+			f.exec("INSERT INTO roster.placement(id,unit_id,enrolment_id,class_group_id,effective_from,recorded_by) VALUES ($1,$2,$3,$4,'2027-01-04','operator')", value.NewID(), unit, enrolment, group)
+		}
+		members, err := f.svc.StudentsIn(ctx, group, on)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := f.svc.ClassGroupOf(ctx, student, on)
+		if unit == other {
+			if len(members) != 0 || !errors.Is(err, roster.ErrNotFound) {
+				t.Error("foreign placement visible")
+			}
+		} else if len(members) != 1 || members[0] != student || err != nil || got != group {
+			t.Error("missing sibling placement")
+		}
+	}
 }
