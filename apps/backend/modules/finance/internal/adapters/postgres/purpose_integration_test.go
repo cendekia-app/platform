@@ -4,10 +4,11 @@ package postgres_test
 
 import (
 	"errors"
+	"testing"
+
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
-	"testing"
 )
 
 func purpose(t *testing.T, x cashFixture) domain.DeductionPurpose {
@@ -27,6 +28,7 @@ func purpose(t *testing.T, x cashFixture) domain.DeductionPurpose {
 	}
 	return p
 }
+
 func TestPurposeLifecycle(t *testing.T) {
 	x := cashSetup(t)
 	p := purpose(t, x)
@@ -66,4 +68,40 @@ func TestPurposeLifecycle(t *testing.T) {
 	}
 	assertCashIsolation(t, x, "deduction_purpose")
 	assertCashIsolation(t, x, "purpose_event")
+}
+
+func TestPurposeOrder(t *testing.T) {
+	x := cashSetup(t)
+	s := debitStore(x)
+	for _, name := range []string{"Zebra", "Atlas", "Buku", "Peta"} {
+		p, _, err := s.Purpose(x.ctx, x.counter, domain.PurposeChange{Name: name, Action: "propose", Key: name})
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, _, err = s.Purpose(x.ctx, x.holder, domain.PurposeChange{ID: p.ID, Version: 1, Action: "approve"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if name != "Peta" {
+			continue
+		}
+		if _, _, err = s.Purpose(x.ctx, x.counter, domain.PurposeChange{ID: p.ID, Version: 2, Action: "deactivate"}); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err = s.Purpose(x.ctx, x.holder, domain.PurposeChange{ID: p.ID, Version: 3, Action: "approve"}); err != nil {
+			t.Fatal(err)
+		}
+		_, _, err = s.Deductions(x.ctx, x.counter, "inactive", domain.CreateDeductionsRequest{AccountIDs: []value.ID{x.account}, PurposeID: p.ID, Amount: 5000})
+		if !errors.Is(err, domain.Refusal("purpose-inactive")) {
+			t.Fatal(err)
+		}
+	}
+	rows, err := s.Purposes(x.ctx, x.counter, []string{"active"}, 2, "")
+	if err != nil || len(rows.Items) != 2 || rows.Items[0].Name != "Atlas" || rows.Items[1].Name != "Buku" || rows.NextCursor == nil {
+		t.Fatal(rows, err)
+	}
+	rest, err := s.Purposes(x.ctx, x.counter, []string{"active"}, 2, *rows.NextCursor)
+	if err != nil || len(rest.Items) != 1 || rest.Items[0].Name != "Zebra" || rest.NextCursor != nil {
+		t.Fatal(rest, err)
+	}
 }

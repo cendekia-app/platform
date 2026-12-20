@@ -3,13 +3,16 @@ package application
 import (
 	"context"
 	"errors"
+
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
+	"github.com/cendekia-app/platform/apps/backend/modules/people"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster"
 )
 
 type DebitStore interface {
+	DebitTasks(context.Context, domain.CashActor, int32, string) ([]domain.DebitTask, error)
 	Payment(context.Context, domain.CashActor, domain.PaymentCommand) (domain.PurposePayment, bool, error)
 	Payments(context.Context, string, string, int32, string) (domain.PurposePaymentPage, error)
 	Withdrawal(context.Context, domain.CashActor, string, domain.CreateWithdrawalRequest) (domain.DebitRequest, bool, error)
@@ -20,7 +23,9 @@ type DebitStore interface {
 	Purpose(context.Context, domain.CashActor, domain.PurposeChange) (domain.DeductionPurpose, bool, error)
 	Purposes(context.Context, domain.CashActor, []string, int32, string) (domain.DeductionPurposePage, error)
 }
+
 type Debits struct {
+	People people.Service
 	Roster roster.Service
 	Store  DebitStore
 	Roles  access.Service
@@ -41,6 +46,7 @@ func (d Debits) Caller(ctx context.Context, permission string, write bool) (doma
 	}
 	return a, err
 }
+
 func (d Debits) List(ctx context.Context, q domain.DebitFilter) ([]domain.DebitRequest, error) {
 	if d.Store == nil || d.Roles == nil {
 		return nil, domain.ErrUnavailable

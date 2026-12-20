@@ -4,16 +4,18 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+
 	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster"
 	"github.com/cendekia-app/platform/apps/backend/modules/setting"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
-	"strings"
-	"unicode/utf8"
 )
 
 type Debits struct {
@@ -35,8 +37,12 @@ func scanPurpose(row pgx.Row, a domain.CashActor) (domain.DeductionPurpose, erro
 	if errors.Is(err, pgx.ErrNoRows) {
 		return p, domain.ErrCashMissing
 	}
-	return p, err
+	if err != nil {
+		return p, fmt.Errorf("read purposes: %w", err)
+	}
+	return p, nil
 }
+
 func cursorID(token string) (any, error) {
 	if token == "" {
 		return nil, nil
@@ -47,6 +53,7 @@ func cursorID(token string) (any, error) {
 	}
 	return id, nil
 }
+
 func (s Debits) Purposes(ctx context.Context, a domain.CashActor, status []string, limit int32, cursor string) (domain.DeductionPurposePage, error) {
 	page := domain.DeductionPurposePage{Items: []domain.DeductionPurpose{}}
 	if err := s.guard(ctx, false); err != nil {
@@ -78,6 +85,7 @@ func (s Debits) Purposes(ctx context.Context, a domain.CashActor, status []strin
 	})
 	return page, err
 }
+
 func (s Debits) Purpose(ctx context.Context, a domain.CashActor, c domain.PurposeChange) (domain.DeductionPurpose, bool, error) {
 	p, replay, err := cashWrite(ctx, s.CashStore, a, c.Key, c, true, func(x *cashTx) (domain.DeductionPurpose, error) {
 		var row domain.DeductionPurpose
@@ -133,6 +141,7 @@ func (s Debits) Purpose(ctx context.Context, a domain.CashActor, c domain.Purpos
 	}
 	return p, replay, err
 }
+
 func (x *cashTx) updatePurpose(ctx context.Context, p domain.DeductionPurpose) error {
 	var payable *value.ID
 	if p.Status == "active" {

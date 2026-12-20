@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+
+	"github.com/jackc/pgx/v5"
+
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 	"github.com/cendekia-app/platform/apps/backend/modules/setting"
-	"github.com/jackc/pgx/v5"
 )
 
 func (s Debits) policy(ctx context.Context, on value.Date, key string, out any) error {
@@ -20,6 +22,7 @@ func (s Debits) policy(ctx context.Context, on value.Date, key string, out any) 
 	}
 	return err
 }
+
 func (s Debits) limit(ctx context.Context, on value.Date, kind string, amount value.Rupiah) error {
 	cap := setting.AmountLimit{NoLimit: true}
 	if err := s.policy(ctx, on, kind+"_max_amount", &cap); err != nil {
@@ -30,6 +33,7 @@ func (s Debits) limit(ctx context.Context, on value.Date, kind string, amount va
 	}
 	return nil
 }
+
 func (s Debits) Deductions(ctx context.Context, a domain.CashActor, key string, c domain.CreateDeductionsRequest) (domain.DeductionBatch, bool, error) {
 	return cashWrite(ctx, s.CashStore, a, key, c, true, func(x *cashTx) (domain.DeductionBatch, error) {
 		b := domain.DeductionBatch{ID: value.NewID(), PurposeID: c.PurposeID, ClassGroupID: c.ClassGroupID, Amount: c.Amount, Skipped: []domain.SkippedStudent{}}
@@ -37,21 +41,9 @@ func (s Debits) Deductions(ctx context.Context, a domain.CashActor, key string, 
 		if err != nil {
 			return b, err
 		}
-		if p.Status != "active" {
-			return b, domain.Refusal("purpose-inactive")
-		}
-		if p.MaxAmount != nil && c.Amount > *p.MaxAmount {
-			return b, domain.Refusal("amount-above-purpose-limit")
-		}
-		if err = s.limit(ctx, x.day, "deduction", c.Amount); err != nil {
+		days, err := s.deductionDays(ctx, x.day, p, c.Amount)
+		if err != nil {
 			return b, err
-		}
-		days := int32(14)
-		if err = s.policy(ctx, x.day, "deduction_expiry_days", &days); err != nil {
-			return b, err
-		}
-		if days < 1 || days > 60 {
-			return b, domain.ErrCashInvalid
 		}
 		ids := c.AccountIDs
 		if c.ClassGroupID != nil {
@@ -98,6 +90,7 @@ func (s Debits) Deductions(ctx context.Context, a domain.CashActor, key string, 
 		return b, s.Repo.publish(ctx, x, domain.DeductionRequested, e)
 	})
 }
+
 func (x *cashTx) debitAccount(ctx context.Context, d *domain.DebitRequest, id value.ID, class bool) (string, error) {
 	var status string
 	err := x.QueryRow(ctx, `SELECT id,student_id,status FROM savings_account WHERE CASE WHEN $2 THEN student_id=$1 ELSE id=$1 END FOR SHARE`, id, class).Scan(&d.AccountID, &d.StudentID, &status)
@@ -118,6 +111,7 @@ func (x *cashTx) debitAccount(ctx context.Context, d *domain.DebitRequest, id va
 	}
 	return "", nil
 }
+
 func (x *cashTx) insertDebit(ctx context.Context, d *domain.DebitRequest) error {
 	d.ID = value.NewID()
 	d.RequestedBy = x.actor.Staff
@@ -129,4 +123,24 @@ func (x *cashTx) insertDebit(ctx context.Context, d *domain.DebitRequest) error 
 		return fmt.Errorf("create debit: %w", err)
 	}
 	return x.record(ctx, d.Kind, "create", d.ID, "", d.Status)
+}
+
+func (s Debits) deductionDays(ctx context.Context, day value.Date, p domain.DeductionPurpose, amount value.Rupiah) (int32, error) {
+	if p.Status != "active" {
+		return 0, domain.Refusal("purpose-inactive")
+	}
+	if p.MaxAmount != nil && amount > *p.MaxAmount {
+		return 0, domain.Refusal("amount-above-purpose-limit")
+	}
+	if err := s.limit(ctx, day, "deduction", amount); err != nil {
+		return 0, err
+	}
+	days := int32(14)
+	if err := s.policy(ctx, day, "deduction_expiry_days", &days); err != nil {
+		return 0, err
+	}
+	if days < 1 || days > 60 {
+		return 0, domain.ErrCashInvalid
+	}
+	return days, nil
 }

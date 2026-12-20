@@ -4,11 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
 	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
-	"github.com/jackc/pgx/v5"
 )
 
 func (s Debits) verify(ctx context.Context, x *cashTx, d domain.DebitRequest, c domain.DeskDecision, pin string) error {
@@ -44,6 +47,7 @@ func (s Debits) verify(ctx context.Context, x *cashTx, d domain.DebitRequest, c 
 	}
 	return domain.Refusal("guardian-not-linked")
 }
+
 func pinOutcome(err error) string {
 	var incorrect *people.ErrPINIncorrect
 	var locked *people.ErrPINLocked
@@ -92,8 +96,9 @@ func (s Debits) Decide(ctx context.Context, a domain.CashActor, c domain.DeskDec
 		return d, err
 	})
 	if outcome := pinOutcome(err); outcome != "" {
-		failure := s.Repo.write(context.WithoutCancel(ctx), func(tx pgx.Tx) error {
-			ctx := context.WithoutCancel(ctx)
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		failure := s.Repo.write(ctx, func(tx pgx.Tx) error {
 			_, e := tx.Exec(ctx, `INSERT INTO pin_failure(id,request_id,guardian_id,desk_staff_id,outcome,at) VALUES($1,$2,$3,$4,$5,$6)`, value.NewID(), c.ID, c.Guardian, a.Staff, outcome, s.Repo.clock.Now())
 			if e != nil {
 				return fmt.Errorf("record desk failure: %w", e)
@@ -110,6 +115,7 @@ func (s Debits) Decide(ctx context.Context, a domain.CashActor, c domain.DeskDec
 	}
 	return row, replay, err
 }
+
 func (x *cashTx) postDebit(ctx context.Context, d domain.DebitRequest) (value.ID, error) {
 	var from value.ID
 	var status string
@@ -134,8 +140,13 @@ func (x *cashTx) postDebit(ctx context.Context, d domain.DebitRequest) (value.ID
 	}
 	return x.postOutflow(ctx, d.Kind, d.ID, from, to, d.Amount)
 }
+
 func (x *cashTx) postOutflow(ctx context.Context, kind string, ref, liability, other value.ID, n value.Rupiah) (value.ID, error) {
-	id, err := x.book.Post(ctx, x.Tx, ledger.Journal{Source: ledger.Source("finance." + kind), SourceRef: ref, RecordedBy: x.actor.Staff, On: x.day, Postings: []ledger.Posting{{Account: liability, Amount: n}, {Account: other, Amount: -n}}})
+	journal, err := domain.Outflow(kind, ref, x.actor.Staff, liability, other, x.day, n)
+	if err != nil {
+		return value.ID{}, err
+	}
+	id, err := x.book.Post(ctx, x.Tx, journal)
 	var short *ledger.InsufficientBalanceError
 	if errors.As(err, &short) {
 		if short.Account == liability {

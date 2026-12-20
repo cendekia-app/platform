@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+
+	"github.com/jackc/pgx/v5"
+
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
-	"github.com/jackc/pgx/v5"
 )
 
 const debitSelect = `SELECT d.id,d.kind,d.batch_id,d.account_id,d.student_id,d.purpose_id,p.name,d.paid_from_account_id,d.amount,d.status,d.requested_by,d.requested_at,d.expires_at,d.posting_date,d.cancel_reason,d.version,d.note,a.guardian_id,coalesce(a.channel,''),a.desk_staff_id,a.decision,coalesce(a.decided_at,d.requested_at) FROM debit_request d
@@ -26,8 +28,12 @@ func scanDebit(row pgx.Row) (domain.DebitRequest, error) {
 		a.GuardianID = *guardian
 		d.Approval = &a
 	}
-	return d, err
+	if err != nil {
+		return d, fmt.Errorf("read debit_requests: %w", err)
+	}
+	return d, nil
 }
+
 func (x *cashTx) pending(ctx context.Context, id value.ID, kind string, v int32) (domain.DebitRequest, error) {
 	d, err := scanDebit(x.QueryRow(ctx, debitSelect+" WHERE d.id=$1 AND d.kind=$2 FOR UPDATE OF d", id, kind))
 	if err != nil {
@@ -35,6 +41,7 @@ func (x *cashTx) pending(ctx context.Context, id value.ID, kind string, v int32)
 	}
 	return d, d.Pending(v, x.store.Repo.clock.Now())
 }
+
 func (s Debits) Requests(ctx context.Context, q domain.DebitFilter) ([]domain.DebitRequest, error) {
 	if err := s.guard(ctx, false); err != nil {
 		return nil, err
@@ -69,6 +76,7 @@ func (s Debits) Requests(ctx context.Context, q domain.DebitFilter) ([]domain.De
 	}
 	return items, err
 }
+
 func (s Debits) Cancel(ctx context.Context, a domain.CashActor, c domain.CancelDebit) (domain.DebitRequest, bool, error) {
 	return cashWrite(ctx, s.CashStore, a, "", c, true, func(x *cashTx) (domain.DebitRequest, error) {
 		d, err := x.pending(ctx, c.ID, c.Kind, c.Version)
@@ -83,6 +91,7 @@ func (s Debits) Cancel(ctx context.Context, a domain.CashActor, c domain.CancelD
 		return d, err
 	})
 }
+
 func (x *cashTx) finishDebit(ctx context.Context, d *domain.DebitRequest, state string, journal *value.ID) error {
 	_, err := x.Exec(ctx, `UPDATE debit_request SET status=$2,version=version+1,decided_at=$3,cancel_reason=$4,journal_id=$5,posting_date=$6 WHERE id=$1`, d.ID, state, x.store.Repo.clock.Now(), d.CancelReason, journal, d.PostingDate)
 	if err != nil {
@@ -104,6 +113,7 @@ func (x *cashTx) finishDebit(ctx context.Context, d *domain.DebitRequest, state 
 	}
 	return x.store.Repo.publish(ctx, x, topic, e)
 }
+
 func (s Debits) Expire(ctx context.Context) error {
 	scope, ok := tenancy.From(ctx)
 	if !ok || !scope.Write || s.Audit == nil {

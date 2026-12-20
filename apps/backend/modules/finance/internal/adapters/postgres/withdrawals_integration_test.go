@@ -5,10 +5,12 @@ package postgres_test
 import (
 	"context"
 	"errors"
+	"testing"
+	"time"
+
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 	"github.com/cendekia-app/platform/apps/backend/modules/setting"
-	"testing"
 )
 
 type withdrawalPolicy struct {
@@ -25,6 +27,7 @@ func (w withdrawalPolicy) Policy(_ context.Context, key string, _ value.Date, ou
 	}
 	return nil
 }
+
 func credit(t *testing.T, x cashFixture) value.ID {
 	t.Helper()
 	h := x.submit(t)
@@ -37,6 +40,7 @@ func credit(t *testing.T, x cashFixture) value.ID {
 	}
 	return safe
 }
+
 func TestWithdrawal(t *testing.T) {
 	x := cashSetup(t)
 	safe := credit(t, x)
@@ -83,5 +87,39 @@ func TestWithdrawal(t *testing.T) {
 	dec.Approve = false
 	if row, _, err = s.Decide(x.ctx, x.counter, dec, ""); err != nil || row.Status != "declined" {
 		t.Fatal(row, err)
+	}
+}
+
+func TestWithdrawalLifecycle(t *testing.T) {
+	clock := &stepClock{now: at("2027-01-13", 14)}
+	x := cashSetupClock(t, clock)
+	s := debitStore(x)
+	x.holder.Collector = true
+	c := domain.CreateWithdrawalRequest{AccountID: x.account, Amount: 5000, PaidFromAccountID: x.cash}
+	for i := range 2 {
+		d, _, err := s.Withdrawal(x.ctx, x.holder, value.NewID().String(), c)
+		if err != nil || !d.ExpiresAt.Equal(time.Date(2027, 1, 13, 16, 59, 59, 0, time.UTC)) {
+			t.Fatal(d.ExpiresAt, err)
+		}
+		if i == 0 {
+			cancelled, _, err := s.Cancel(x.ctx, x.holder, domain.CancelDebit{ID: d.ID, Kind: d.Kind, Version: 1, Reason: "Tidak jadi menarik"})
+			if err != nil || cancelled.Status != "cancelled" {
+				t.Fatal(cancelled, err)
+			}
+		}
+	}
+	if _, err := x.owner.Exec(x.ctx, `UPDATE finance.savings_account SET status='closed',closed_on='2027-01-13'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.Withdrawal(x.ctx, x.holder, "closed", c); !errors.Is(err, domain.Refusal("account-not-active")) {
+		t.Fatal(err)
+	}
+	clock.now = at("2027-01-14", 1)
+	if err := s.Expire(x.ctx); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := s.Requests(x.ctx, domain.DebitFilter{Kind: "withdrawal", Status: []string{"expired"}, Limit: 2})
+	if err != nil || len(rows) != 1 {
+		t.Fatal(rows, err)
 	}
 }

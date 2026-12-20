@@ -3,9 +3,10 @@ package postgres
 import (
 	"context"
 	"errors"
+	"time"
+
 	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
-	"time"
 )
 
 func (s Debits) Withdrawal(ctx context.Context, a domain.CashActor, key string, c domain.CreateWithdrawalRequest) (domain.DebitRequest, bool, error) {
@@ -31,9 +32,7 @@ func (s Debits) Withdrawal(ctx context.Context, a domain.CashActor, key string, 
 		if err != nil {
 			return d, err
 		}
-		own := cash.Holder == ledger.HolderStaff && cash.HolderID == a.Staff && a.Collector
-		safe := cash.Holder == ledger.HolderSafe && a.Treasurer
-		if cash.Kind != ledger.KindCustodyCash || cash.Status != ledger.AccountOpen || (!own && !safe) {
+		if !canWithdraw(a, cash) {
 			return d, domain.Refusal("custody-account-not-yours")
 		}
 		if _, err = x.debitAccount(ctx, &d, c.AccountID, false); err != nil {
@@ -44,4 +43,10 @@ func (s Debits) Withdrawal(ctx context.Context, a domain.CashActor, key string, 
 		}
 		return d, s.Repo.publish(ctx, x, domain.WithdrawalRequested, domain.WithdrawalRequestedV1{SchemaVersion: 1, UnitID: x.unit, RequestID: d.ID, RequestedBy: a.Staff, AccountID: d.AccountID, Amount: d.Amount})
 	})
+}
+
+func canWithdraw(a domain.CashActor, cash ledger.Account) bool {
+	own := cash.Holder == ledger.HolderStaff && cash.HolderID == a.Staff && a.Collector
+	safe := cash.Holder == ledger.HolderSafe && a.Treasurer
+	return cash.Kind == ledger.KindCustodyCash && cash.Status == ledger.AccountOpen && (own || safe)
 }

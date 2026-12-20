@@ -5,13 +5,14 @@ package postgres_test
 import (
 	"context"
 	"errors"
+	"testing"
+	"time"
+
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster"
 	"github.com/cendekia-app/platform/apps/backend/modules/setting"
-	"testing"
-	"time"
 )
 
 type debitPolicy struct{ setting.Service }
@@ -28,9 +29,11 @@ type classList struct {
 func (c classList) StudentsIn(context.Context, value.ID, value.Date) ([]value.ID, error) {
 	return c.ids, nil
 }
+
 func debitStore(x cashFixture) postgres.Debits {
 	return postgres.Debits{CashStore: x.store, Setting: debitPolicy{}}
 }
+
 func request(t *testing.T, x cashFixture, s postgres.Debits, p value.ID, n value.Rupiah) domain.Deduction {
 	t.Helper()
 	b, _, err := s.Deductions(x.ctx, x.counter, value.NewID().String(), domain.CreateDeductionsRequest{PurposeID: p, AccountIDs: []value.ID{x.account}, Amount: n})
@@ -39,11 +42,13 @@ func request(t *testing.T, x cashFixture, s postgres.Debits, p value.ID, n value
 	}
 	return b.Deductions[0]
 }
+
 func TestDeductionBatch(t *testing.T) {
 	x := cashSetup(t)
 	p := purpose(t, x)
 	s := debitStore(x)
-	ids := []value.ID{value.NewID()}
+	ids := make([]value.ID, 1, 30)
+	ids[0] = value.NewID()
 	var accounts []value.ID
 	for i := range 29 {
 		id := value.NewID()

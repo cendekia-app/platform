@@ -1,8 +1,9 @@
 package domain
 
 import (
-	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"time"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
 type DebitRequest struct {
@@ -38,6 +39,7 @@ type DebitFilter struct {
 	Students                               []value.ID
 	Limit                                  int32
 }
+
 type CancelDebit struct {
 	ID           value.ID
 	Kind, Reason string
@@ -127,4 +129,11 @@ type DeskDecision struct {
 	Kind, Key    string
 	Version      int32
 	Approve      bool
+}
+
+type DebitTask struct {
+	Kind   string
+	ID     value.ID
+	Since  time.Time
+	Amount *value.Rupiah
 }

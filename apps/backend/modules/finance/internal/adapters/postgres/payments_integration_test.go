@@ -4,10 +4,11 @@ package postgres_test
 
 import (
 	"errors"
+	"testing"
+
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
-	"testing"
 )
 
 func TestPurposePayment(t *testing.T) {

@@ -2,6 +2,7 @@ package http
 
 import (
 	"context"
+
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 )
 
@@ -16,6 +17,7 @@ func (h *Savings) createWithdrawal(ctx context.Context, in *createWithdrawalInpu
 	}
 	return debitResult(d.Withdrawal(), r, in.response, nil)
 }
+
 func (h *Savings) listWithdrawals(ctx context.Context, in *listWithdrawalsInput) (*result[WithdrawalPage], error) {
 	q := domain.DebitFilter{Kind: "withdrawal", Account: in.AccountID, Limit: in.Limit, Cursor: in.Cursor}
 	if in.Status != "" {
@@ -35,13 +37,15 @@ func (h *Savings) listWithdrawals(ctx context.Context, in *listWithdrawalsInput)
 	}
 	return &result[WithdrawalPage]{Body: page}, nil
 }
-func (h *Savings) getWithdrawal(ctx context.Context, in *getWithdrawalInput) (*result[Withdrawal], error) {
+
+func (h *Savings) getWithdrawal(ctx context.Context, in *getWithdrawalInput) (*pdfOutput, error) {
 	rows, err := h.Debits.List(ctx, domain.DebitFilter{Kind: "withdrawal", ID: in.WithdrawalID, Limit: 1})
 	if err != nil {
 		return nil, debitProblem(err)
 	}
-	return &result[Withdrawal]{Body: rows[0].Withdrawal()}, nil
+	return h.debitDocument(ctx, rows[0], in.Accept)
 }
+
 func (h *Savings) cancelWithdrawal(ctx context.Context, in *cancelWithdrawalInput) (*result[Withdrawal], error) {
 	a, err := h.Debits.Caller(ctx, "withdrawal.cancel", true)
 	if err != nil {

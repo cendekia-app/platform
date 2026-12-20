@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+
+	"github.com/jackc/pgx/v5"
+
 	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
-	"github.com/jackc/pgx/v5"
 )
 
 const paymentSelect = `SELECT id,purpose_id,amount,paid_from_account_id,recipient,reference,status,posting_date,decision_reason,requested_by,requested_at,decided_by,decided_at,version FROM purpose_payment `
@@ -23,6 +25,7 @@ func scanPayment(row pgx.Row) (domain.PurposePayment, error) {
 	}
 	return p, nil
 }
+
 func (s Debits) Payments(ctx context.Context, status, purpose string, limit int32, cursor string) (domain.PurposePaymentPage, error) {
 	page := domain.PurposePaymentPage{Items: []domain.PurposePayment{}}
 	if err := s.guard(ctx, false); err != nil {
@@ -54,6 +57,7 @@ func (s Debits) Payments(ctx context.Context, status, purpose string, limit int3
 	})
 	return page, err
 }
+
 func (s Debits) Payment(ctx context.Context, a domain.CashActor, c domain.PaymentCommand) (domain.PurposePayment, bool, error) {
 	return cashWrite(ctx, s.CashStore, a, c.Key, c, true, func(x *cashTx) (domain.PurposePayment, error) {
 		if c.Action == "create" {
@@ -106,6 +110,7 @@ func (s Debits) Payment(ctx context.Context, a domain.CashActor, c domain.Paymen
 		return p, x.record(ctx, "purpose_payment", c.Action, p.ID, "pending_approval", p.Status)
 	})
 }
+
 func (x *cashTx) payable(ctx context.Context, id value.ID) (value.ID, error) {
 	var account *value.ID
 	err := x.QueryRow(ctx, "SELECT payable_account_id FROM deduction_purpose WHERE id=$1 FOR SHARE", id).Scan(&account)
@@ -120,6 +125,7 @@ func (x *cashTx) payable(ctx context.Context, id value.ID) (value.ID, error) {
 	}
 	return *account, nil
 }
+
 func (x *cashTx) newPayment(ctx context.Context, c domain.CreatePurposePaymentRequest) (domain.PurposePayment, error) {
 	p := domain.PurposePayment{ID: value.NewID(), PurposeID: c.PurposeID, Amount: c.Amount, PaidFromAccountID: c.PaidFromAccountID, Recipient: c.Recipient, Reference: c.Reference, Status: "pending_approval", RequestedBy: x.actor.Staff, RequestedAt: x.store.Repo.clock.Now(), Version: 1}
 	if _, err := x.payable(ctx, p.PurposeID); err != nil {

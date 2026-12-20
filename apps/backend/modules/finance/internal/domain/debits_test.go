@@ -2,9 +2,10 @@ package domain_test
 
 import (
 	"errors"
-	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 	"testing"
 	"time"
+
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 )
 
 func TestDebitPending(t *testing.T) {

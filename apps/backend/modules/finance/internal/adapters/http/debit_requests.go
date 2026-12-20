@@ -206,12 +206,12 @@ func (h *Savings) registerDeductionContracts(c app.Contracts) {
 		Tags: []string{"savings"}, Summary: "Daftar potongan",
 		Description: "List deduction requests by status, account, batch, purpose or class.",
 	}, h.listDeductions)
-	app.Handle[getDeductionInput, result[Deduction]](c, "unit", "finance.deduction.read", huma.Operation{
+	app.Handle[getDeductionInput, pdfOutput](c, "unit", "finance.deduction.read", huma.Operation{
 		OperationID: "getDeduction", Method: nethttp.MethodGet, Path: "/savings/deductions/{deductionId}",
 		Tags: []string{"savings"}, Summary: "Rincian potongan",
 		Description: "Get deduction. Problems: not-approved (PDF only).",
 		Errors:      []int{nethttp.StatusConflict},
-		Responses:   documentResponses(),
+		Responses:   debitResponses[Deduction](c),
 	}, h.getDeduction)
 	app.Handle[approveDeductionInput, result[Deduction]](c, "unit", "finance.deduction.approve", huma.Operation{
 		OperationID: "approveDeduction", Method: nethttp.MethodPost, Path: "/savings/deductions/{deductionId}/approve",
@@ -251,12 +251,12 @@ func (h *Savings) registerWithdrawalContracts(c app.Contracts) {
 		Tags: []string{"savings"}, Summary: "Daftar penarikan",
 		Description: "List withdrawals by status or savings account.",
 	}, h.listWithdrawals)
-	app.Handle[getWithdrawalInput, result[Withdrawal]](c, "unit", "finance.withdrawal.read", huma.Operation{
+	app.Handle[getWithdrawalInput, pdfOutput](c, "unit", "finance.withdrawal.read", huma.Operation{
 		OperationID: "getWithdrawal", Method: nethttp.MethodGet, Path: "/savings/withdrawals/{withdrawalId}",
 		Tags: []string{"savings"}, Summary: "Rincian penarikan",
 		Description: "Get withdrawal. Problems: not-approved (PDF only).",
 		Errors:      []int{nethttp.StatusConflict},
-		Responses:   documentResponses(),
+		Responses:   debitResponses[Withdrawal](c),
 	}, h.getWithdrawal)
 	app.Handle[approveWithdrawalInput, result[Withdrawal]](c, "unit", "finance.withdrawal.approve", huma.Operation{
 		OperationID: "approveWithdrawal", Method: nethttp.MethodPost, Path: "/savings/withdrawals/{withdrawalId}/approve",
