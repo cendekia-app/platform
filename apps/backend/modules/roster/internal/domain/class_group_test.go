@@ -150,3 +150,26 @@ func TestClassGroupChangeAndArchive(t *testing.T) {
 		t.Error("changed archived group")
 	}
 }
+
+func TestDeparturePreservesLaterReplacement(t *testing.T) {
+	y := ac001Year(t)
+	a, b := value.NewID(), value.NewID()
+	g, err := domain.NewClassGroup(y, groupDetails(), a, y.Period.Start, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	future := day(t, "2027-04-15")
+	for _, staff := range []value.ID{a, b} {
+		g, err = g.Assign(y.Period, staff, future)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	cleared, ok := g.ClearHomeroom(a, day(t, "2027-03-31"))
+	if !ok {
+		t.Fatal("expected clearance")
+	}
+	if h, ok := cleared.Homeroom(future); !ok || *h.StaffID != b {
+		t.Fatal("lost same-day replacement")
+	}
+}

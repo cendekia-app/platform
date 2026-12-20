@@ -201,7 +201,14 @@ func (s *GroupStore) StaffEnded(ctx context.Context, e event.Event) error {
 		return fmt.Errorf("decode staff departure: %w", err)
 	}
 	scope, ok := tenancy.From(ctx)
-	if !ok || scope.Unit != e.UnitID || scope.Unit != ended.UnitID || ended.EndsOn.IsZero() || ended.StaffID == (value.ID{}) {
+	if !ok || !scope.Write || scope.Unit == (value.ID{}) {
+		return tenancy.ErrForbidden
+	}
+	if scope.Unit != e.UnitID || scope.Unit != ended.UnitID {
+		// Record the rejection in the trusted relay scope without touching either roster.
+		return event.Once(ctx, s.pool, "roster.staff_ended.unit_mismatch", e, func(context.Context, pgx.Tx) error { return nil })
+	}
+	if ended.EndsOn.IsZero() || ended.StaffID == (value.ID{}) {
 		return errors.New("invalid staff departure")
 	}
 	if ended.ActiveAssignmentsLeft != 0 {
@@ -217,8 +224,11 @@ func (s *GroupStore) StaffEnded(ctx context.Context, e event.Event) error {
 			return err
 		}
 		for _, g := range state.Groups {
-			if cleared, changed := g.ClearHomeroom(ended.StaffID, ended.EndsOn); changed {
-				if err := s.save(ctx, q, cleared, "roster.staff_ended", true); err != nil {
+			cleared, _ := g.ClearHomeroom(ended.StaffID, ended.EndsOn)
+			for _, h := range cleared.History[len(g.History):] {
+				g.History = append(g.History, h)
+				g.Version++
+				if err := s.save(ctx, q, g, "roster.staff_ended", true); err != nil {
 					return err
 				}
 			}

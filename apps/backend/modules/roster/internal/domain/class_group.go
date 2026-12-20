@@ -126,15 +126,23 @@ func (g ClassGroup) Assign(year Period, staff value.ID, from Day) (ClassGroup, e
 	return g.appendAssignment(&staff, from), nil
 }
 
-// ClearHomeroom handles a last assignment ending. A delayed event must
-// preserve a replacement already scheduled for the following day.
+// ClearHomeroom cancels each period the departing teacher would still lead.
+// Resolve the winner on each date so a later replacement is never cleared.
 func (g ClassGroup) ClearHomeroom(staff value.ID, ended Day) (ClassGroup, bool) {
 	next := ended.AddDays(1)
-	h, ok := g.Homeroom(next)
-	if !ok || *h.StaffID != staff {
-		return g, false
+	dates := []Day{next}
+	for _, h := range g.History {
+		if h.EffectiveFrom.After(next) && h.StaffID != nil && *h.StaffID == staff {
+			dates = append(dates, h.EffectiveFrom)
+		}
 	}
-	return g.appendAssignment(nil, next), true
+	previous := g.Version
+	for _, date := range dates {
+		if h, ok := g.Homeroom(date); ok && *h.StaffID == staff {
+			g = g.appendAssignment(nil, date)
+		}
+	}
+	return g, g.Version != previous
 }
 
 func (g ClassGroup) appendAssignment(staff *value.ID, from Day) ClassGroup {

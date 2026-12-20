@@ -127,6 +127,35 @@ func TestHomeroomHistory(t *testing.T) {
 	if ids, err := api.ClassGroupsLedBy(read, b, feb); err != nil || len(ids) != 1 || ids[0] != g.ID {
 		t.Fatalf("groups led: %v", err)
 	}
+	t.Run("future assignment cannot restore access", func(t *testing.T) {
+		for _, d := range []string{"2027-05-01", "2027-05-12"} {
+			if _, err := svc.Change(ctx, application.GroupChange{ID: g.ID, Key: "schedule-" + d, Staff: a, From: day(t, d)}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		departure, err := event.New(people.StaffAssignmentEnded, unit, clock.Now(), people.StaffAssignmentEndedV1{UnitID: unit, StaffID: a, EndsOn: day(t, "2027-04-10")})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for range 2 {
+			if err := store.StaffEnded(ctx, departure); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, d := range []string{"2027-04-11", "2027-05-01", "2027-05-11", "2027-05-12", "2027-06-01"} {
+			on := day(t, d)
+			if _, err := api.HomeroomOf(read, g.ID, on); !errors.Is(err, roster.ErrNotFound) {
+				t.Errorf("homeroom on %s: %v", d, err)
+			}
+			if ids, err := api.ClassGroupsLedBy(read, a, on); err != nil || len(ids) != 0 {
+				t.Errorf("departed teacher has access on %s: %v", d, err)
+			}
+		}
+	})
+	g, err = svc.Get(ctx, g.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
 	student := value.NewID()
 	if _, err := api.StudentsIn(read, g.ID, feb); !errors.Is(err, roster.ErrNotImplemented) {
 		t.Fatalf("students: %v", err)
@@ -167,5 +196,24 @@ GRANT SELECT ON roster.enrolment,roster.placement TO cendekia_app`)
 	}
 	if _, err := svc.Change(ctx, application.GroupChange{ID: g.ID, Version: g.Version, Archive: true}); !errors.Is(err, domain.ErrClassGroupNotEmpty) {
 		t.Fatalf("future placement: %v", err)
+	}
+}
+
+func TestMismatchedDeparture(t *testing.T) {
+	pool, owner := migrate(t)
+	unit := value.NewID()
+	store := postgres.NewGroupStore(pool, value.SystemClock{})
+	e, err := event.New(people.StaffAssignmentEnded, unit, value.SystemClock{}.Now(), people.StaffAssignmentEndedV1{UnitID: value.NewID(), StaffID: value.NewID(), EndsOn: day(t, "2027-03-01")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := store.StaffEnded(scope(unit, true), e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var n int
+	if err := owner.QueryRow(t.Context(), "SELECT count(*) FROM roster.inbox WHERE event_id=$1 AND unit_id=$2 AND handler='roster.staff_ended.unit_mismatch'", e.ID, unit).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("discarded events: %d, %v", n, err)
 	}
 }
