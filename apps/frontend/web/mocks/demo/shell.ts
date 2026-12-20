@@ -82,16 +82,18 @@ export function accessOf(unitId: string | null, persona: DemoPersona = "superadm
   }
   const opens = (id: string) =>
     unitId === null ? foundationTier.has(id) : !foundationOnly.has(id) && !ownView(id);
-  const resources = sections
-    .filter((s) => opens(s.id))
-    .flatMap((s) => s.features.map((f) => f.permission));
+  const features = sections.filter((s) => opens(s.id)).flatMap((s) => s.features);
+  // Pages check reads (custody, tasks) as well as writes and their named actions, so grant all three.
   return {
     roles: ["superadmin"],
     readOnly: false,
     permissions: [
       ...new Set(
-        resources.map((resource) =>
-          resource === "finance.report" ? "finance.report.export" : `${resource}.create`,
+        features.flatMap((f) =>
+          [
+            `${f.permission}.read`,
+            f.permission === "finance.report" ? "finance.report.export" : `${f.permission}.create`,
+          ].concat(f.actions ?? []),
         ),
       ),
       ...(unitId ? ["finance.account.update_status"] : []),
