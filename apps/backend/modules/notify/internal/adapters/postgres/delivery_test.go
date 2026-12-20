@@ -455,6 +455,9 @@ func TestHourlyBudgetAndHardBounce(t *testing.T) {
 	if err := f.db.Owner.QueryRow(f.ctx, "SELECT count(*) FROM notify.email_suppression").Scan(&count); err != nil || count != 0 {
 		t.Fatalf("suppression remaining %d: %v", count, err)
 	}
+	if got := len(f.deliveries(t, "")); got != 1 {
+		t.Fatalf("expected only replacement delivery, got %d", got)
+	}
 }
 
 func TestInboxLatency(t *testing.T) {
@@ -629,4 +632,85 @@ func TestEventRetention(t *testing.T) {
 	if err := f.db.Owner.QueryRow(f.ctx, "SELECT NOT EXISTS(SELECT FROM notify.inbox) AND (SELECT count(*) FROM notify.outbox)=1 AND EXISTS(SELECT FROM notify.outbox WHERE published_at IS NULL)").Scan(&ok); err != nil || !ok {
 		t.Fatalf("event retention: %v", err)
 	}
+}
+
+func TestEventRetentionIsolation(t *testing.T) {
+	f := setup(t)
+	other := value.NewID()
+	for _, u := range []value.ID{f.unit, other} {
+		old := time.Now().Add(-181 * 24 * time.Hour)
+		if _, err := f.db.Owner.Exec(f.ctx, "INSERT INTO notify.inbox(unit_id,event_id,handler,processed_at) VALUES ($1,$2,'handler',$3)", u, value.NewID(), old); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.db.Owner.Exec(f.ctx, "INSERT INTO notify.outbox(unit_id,id,name,payload,occurred_at,published_at) VALUES ($1,$2,'published','{}',$3,$3)", u, value.NewID(), old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pool, err := db.OpenPool(f.ctx, f.db.ReconcileURL, notify.Name, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if err := pgx.BeginFunc(f.ctx, pool, func(tx pgx.Tx) error {
+		if err := db.ScopeTx(f.ctx, tx); err != nil {
+			return err
+		}
+		_, err := tx.Exec(f.ctx, "SELECT notify.purge_events(now())")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var ok bool
+	if err := f.db.Owner.QueryRow(f.ctx, "SELECT (SELECT unit_id FROM notify.inbox)=$1 AND (SELECT unit_id FROM notify.outbox)=$1", other).Scan(&ok); err != nil || !ok {
+		t.Fatalf("purge isolation: %v", err)
+	}
+}
+
+type refusalDirectory struct {
+	peer, operator value.ID
+	permissions
+}
+
+func (d refusalDirectory) FoundationPeers(context.Context) ([]value.ID, error) {
+	return []value.ID{d.peer}, nil
+}
+func (d refusalDirectory) MembersWithRole(ctx context.Context, role string) ([]value.ID, error) {
+	scope, _ := tenancy.From(ctx)
+	if role != "operator" || scope.Unit != d.peer {
+		return nil, errors.New("unexpected role or scope")
+	}
+	return []value.ID{d.id, d.operator}, nil
+}
+
+func TestOperatorExpiryRefused(t *testing.T) {
+	f := setup(t)
+	d := refusalDirectory{value.NewID(), value.NewID(), permissions{id: f.staff}}
+	f.Access = d
+	c := postgres.Consumers{Store: f.Store, Org: refusalOrg{}, Peers: d}
+	p := access.OperatorExpiryRefusedV1{UnitID: f.unit, AccountID: value.NewID(), EndsOn: value.Today(f.clock)}
+	e, err := event.New(access.OperatorExpiryRefused, f.unit, f.clock.T, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bus := event.NewLocalBus()
+	if err := c.Subscribe(bus); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := bus.Dispatch(f.ctx, e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var ok bool
+	if err := f.db.Owner.QueryRow(f.ctx, `SELECT count(*)=2 AND count(*) FILTER(WHERE unit_id=$1 AND recipient_staff_id=$2)=1
+ AND count(*) FILTER(WHERE unit_id=$3 AND recipient_staff_id=$4)=1 AND bool_and(body LIKE $5)
+ AND NOT EXISTS(SELECT FROM notify.email_delivery) FROM notify.notification`, f.unit, f.staff, d.peer, d.operator, "%"+f.unit.String()+"%"+p.AccountID.String()+"%"+p.EndsOn.String()+"%").Scan(&ok); err != nil || !ok {
+		t.Fatalf("refusal notices: %v", err)
+	}
+}
+
+type refusalOrg struct{ org.Service }
+
+func (refusalOrg) Unit(context.Context, value.ID) (org.UnitInfo, error) {
+	return org.UnitInfo{FoundationID: value.NewID()}, nil
 }

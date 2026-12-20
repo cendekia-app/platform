@@ -89,6 +89,8 @@ hard bounce is flagged on the staff record.
   the delivery as `no_address` without calling the provider.
 - FR-016: The system shall update a delivery's status from the provider's signed webhook, within the unit named in the
   message metadata, when the provider reports `delivered`, `bounced` (hard or soft) or `complained`.
+  Direct Cloud Run uses the final forwarded IP for rate limiting. Behind an external Application Load Balancer, set
+  `CLOUD_RUN_BALANCER_IP` to its forwarding rule IP. Only that exact final hop selects the preceding client IP.
 - FR-017: If a webhook's signature is invalid, then the system shall answer `401 invalid-signature`; if its delivery ID and
   unit match no sent delivery, it shall answer `204` without change; both record a counter metric.
 - FR-018: When a hard bounce or complaint arrives, the system shall suppress the address in that unit and publish
@@ -331,6 +333,7 @@ Consumed (names owned by the publishing spec; notify maps each to a template and
 | `finance.weekly_report_ready`          | 0014  | `weekly_report_ready`  | Principal with `finance.weekly_report.read`                       |
 | `auth.account_deactivated`             | 0003  | —                      | Cancel the account’s queued deliveries                            |
 | `access.membership_changed`            | 0005  | `work_status`          | Affected staff account if it can still read its inbox in the unit |
+| `access.operator_expiry_refused`       | 0005  | `work_status`          | Unit admins and foundation operators, once per staff ID           |
 | `roster.homeroom_assigned`             | 0007  | `work_status`          | Assigned staff with `roster.class_group.read`                     |
 | `people.guardian_pin_locked`           | 0007  | `work_status`          | Operators with `people.guardian.reset_pin`                        |
 | `importer.export_completed`            | 0008  | `work_status`          | Staff requester with `importer.export.read`                       |
@@ -557,6 +560,7 @@ and `FORCE ROW LEVEL SECURITY`, the tenancy policy, grants to `cendekia_app` as 
 
 `address_hash` is HMAC-SHA-256 of the lowercased, trimmed address with a per-environment key from Secret Manager.
 `DELETE` exists only for the retention step (FR-042) and suppression expiry or approved erasure requests.
+An [approved address erasure](../runbooks/erase-notification-address.md) immediately deletes matching delivery rows, including queued mail and address hashes, together with suppression in the approved unit. The 90-day limit applies to ordinary retention.
 
 The `incident_notice` email fulfils the processor’s separate 24-hour foundation escalation (0002, 0009).
 Its provider status is delivery evidence for that escalation only. The controller records the written statutory

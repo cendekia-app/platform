@@ -119,6 +119,7 @@ func TestConsoleSupport(t *testing.T) {
 	check(call("GET", base+"?status=open&receivedFrom=2027-01-04&receivedTo=2027-01-04", "", ""), 200, ticket.ID)
 	check(call("POST", item+"/reopen", "", "\"1\""), 409, "ticket-open")
 	const patch = `{"category":"other"}`
+	check(call("PATCH", item, fmt.Sprintf(`{"unitId":"%s"}`, other), `"1"`), 422, "unit-not-in-foundation")
 	check(call("PATCH", item, patch, ""), 428, "precondition-required")
 	one, two := pair("PATCH", item, patch, `"1"`)
 	if one.Code == 412 {
@@ -153,5 +154,11 @@ func TestConsoleSupport(t *testing.T) {
 		if err := d.Owner.QueryRow(ctx, "SELECT count(*) FROM billing.console_idempotency").Scan(&got); err != nil || got != tc.want {
 			t.Fatalf("day %d replay keys %d: %v", tc.day, got, err)
 		}
+	}
+}
+
+func TestConsoleRetentionMissingURL(t *testing.T) {
+	if err := billing.Retain(t.Context(), "", value.SystemClock{}); err == nil || !strings.Contains(err.Error(), "CONSOLE_DATABASE_URL") {
+		t.Fatalf("missing console database: %v", err)
 	}
 }
