@@ -67,6 +67,10 @@ func (d ClassDirectory) Authorize(ctx context.Context, tx pgx.Tx, day value.Date
 	if q.Account == (value.ID{}) {
 		return granted, nil
 	}
+	// The teller path names an account, so it must not tell a homeroom teacher whether the account exists.
+	if granted.Role != "teller" && granted.Role != "treasurer" {
+		return application.Access{}, domain.ErrForbidden
+	}
 	student, err := accountStudent(ctx, tx, q.Account)
 	if err != nil {
 		return application.Access{}, err
@@ -126,7 +130,7 @@ func accountStudent(ctx context.Context, tx pgx.Tx, account value.ID) (value.ID,
 	return student, nil
 }
 
-// Members lists the open accounts of the selected class or desk account that
+// Members lists the accounts of the selected class or desk account that
 // are placed there on day, ordered by student name then account ID. A write
 // takes FOR SHARE on every account row in ascending ID so a concurrent close
 // waits for the deposit (FR-003); a read pages by offset.
@@ -135,6 +139,7 @@ func (d ClassDirectory) Members(ctx context.Context, tx pgx.Tx, day value.Date, 
 	if err != nil || len(students) == 0 {
 		return nil, "", err
 	}
+	// A write also sees closed accounts so ValidateLines can refuse them; a read lists only open ones.
 	lock := ""
 	if write {
 		lock = " FOR SHARE OF a"
@@ -142,8 +147,8 @@ func (d ClassDirectory) Members(ctx context.Context, tx pgx.Tx, day value.Date, 
 	rows, err := tx.Query(ctx, `SELECT a.id,a.student_id,a.status,l.balance,
  (SELECT coalesce(sum(dl.amount),0)::bigint FROM deposit_line dl WHERE dl.account_id=a.id AND dl.status='pending')
  FROM savings_account a JOIN ledger_account l ON (l.unit_id,l.id)=(a.unit_id,a.ledger_account_id)
- WHERE a.student_id = ANY($1) AND ($2::uuid IS NULL OR a.id=$2) AND a.status IN ('active','frozen')
- ORDER BY a.id`+lock, students, optionalID(q.Account))
+ WHERE a.student_id = ANY($1) AND ($2::uuid IS NULL OR a.id=$2) AND (a.status IN ('active','frozen') OR ($3 AND a.status='closed'))
+ ORDER BY a.id`+lock, students, optionalID(q.Account), write)
 	if err != nil {
 		return nil, "", fmt.Errorf("list class accounts: %w", err)
 	}

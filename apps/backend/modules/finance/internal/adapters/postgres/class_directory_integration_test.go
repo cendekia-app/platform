@@ -17,6 +17,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/postgres"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
 )
@@ -29,7 +30,6 @@ type school struct {
 	students map[value.ID][]value.ID // class -> students
 	names    map[value.ID]string
 	unit     value.ID
-	hook     func() // called while a deposit holds its account locks
 }
 
 func (s *school) CurrentStaff(context.Context) (value.ID, error) { return s.staff, nil }
@@ -55,9 +55,6 @@ func (s *school) StudentsByIDs(_ context.Context, ids []value.ID) ([]people.Stud
 
 // NextNumber runs after the directory locked the accounts, inside the deposit's transaction.
 func (s *school) NextNumber(ctx context.Context, tx pgx.Tx, _ string, _ value.Date) (string, error) {
-	if s.hook != nil {
-		s.hook()
-	}
 	var n int
 	if err := tx.QueryRow(ctx, "SELECT count(*) FROM ledger_journal").Scan(&n); err != nil {
 		return "", fmt.Errorf("count journals: %w", err)
@@ -89,7 +86,7 @@ func seed(t *testing.T, perClass int) (context.Context, postgres.PendingStore, *
 	scope, _ := tenancy.From(ctx)
 	s.unit = scope.Unit
 	s.filter = access.Filter{ClassGroups: []value.ID{classA}}
-	store := postgres.PendingStore{Repo: repo, Directory: postgres.ClassDirectory{Access: s, Roster: s, People: s}, Numbers: s}
+	store := postgres.PendingStore{Repo: repo, Flags: cashFlags{on: true}, Directory: postgres.ClassDirectory{Access: s, Roster: s, People: s}, Numbers: s}
 	return ctx, store, s, accounts, owner
 }
 
@@ -106,7 +103,7 @@ func classes(s *school) (a, b value.ID) {
 
 // BR-005: a homeroom teacher deposits for their own class and is refused for another class.
 func TestHomeroomDepositsOnlyForOwnClass(t *testing.T) {
-	ctx, store, s, accounts, _ := seed(t, 2)
+	ctx, store, s, accounts, owner := seed(t, 2)
 	a, b := classes(s)
 	own := domain.Submission{CollectiveDeposit: deposit("own", accounts[a]), Class: a}
 	if r, err := store.Submit(ctx, own); err != nil || len(r.Lines) != 2 {
@@ -118,70 +115,152 @@ func TestHomeroomDepositsOnlyForOwnClass(t *testing.T) {
 	}
 	// An own-class deposit that names another class's student is refused too.
 	mixed := domain.Submission{CollectiveDeposit: deposit("mixed", append([]value.ID{accounts[a][0]}, accounts[b][0])), Class: a}
-	if _, err := store.Submit(ctx, mixed); err == nil {
-		t.Fatal("a line for another class's student was accepted")
+	if _, err := store.Submit(ctx, mixed); !errors.Is(err, access.ErrNotFound) {
+		t.Fatalf("a line for another class's student: %v, want access.ErrNotFound", err)
+	}
+	// All or nothing: the own-class line of the refused deposit was not recorded either.
+	if journals, lines := recorded(t, owner); journals != 2 || lines != 2 {
+		t.Fatalf("after the refused deposit: %d journals, %d pending lines in total, want 2 and 2", journals, lines)
 	}
 }
 
-// A closed account takes no deposit, on the class path and on the teller path.
+// recorded counts the journals in the unit and the deposit lines in the test database.
+func recorded(t *testing.T, owner *pgxpool.Pool) (journals, lines int) {
+	t.Helper()
+	if err := owner.QueryRow(context.Background(), "SELECT count(*) FROM finance.ledger_journal").Scan(&journals); err != nil {
+		t.Fatal(err)
+	}
+	if err := owner.QueryRow(context.Background(), "SELECT count(*) FROM finance.deposit_line").Scan(&lines); err != nil {
+		t.Fatal(err)
+	}
+	return journals, lines
+}
+
+// A closed account takes no deposit, on the class path and on the teller path: the refusal is domain.ErrClosed
+// (409 account-closed) and nothing is recorded.
 func TestClosedAccountTakesNoDeposit(t *testing.T) {
 	ctx, store, s, accounts, owner := seed(t, 2)
 	a, _ := classes(s)
-	if _, err := owner.Exec(ctx, "UPDATE finance.savings_account SET status='closed', closed_on=current_date WHERE id=$1", accounts[a][0]); err != nil {
+	if err := closeAccount(ctx, store, accounts[a][0]); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Submit(ctx, domain.Submission{CollectiveDeposit: deposit("closed", accounts[a][:1]), Class: a}); err == nil {
-		t.Fatal("a closed account took a collective deposit")
+	if _, err := store.Submit(ctx, domain.Submission{CollectiveDeposit: deposit("closed", accounts[a][:1]), Class: a}); !errors.Is(err, domain.ErrClosed) {
+		t.Fatalf("collective deposit into a closed account: %v, want ErrClosed", err)
 	}
 	s.filter = access.Filter{All: true}
 	desk := domain.Submission{CollectiveDeposit: deposit("desk", accounts[a][:1]), Teller: true}
-	if _, err := store.Submit(ctx, desk); err == nil {
-		t.Fatal("a closed account took a teller deposit")
+	if _, err := store.Submit(ctx, desk); !errors.Is(err, domain.ErrClosed) {
+		t.Fatalf("teller deposit into a closed account: %v, want ErrClosed", err)
+	}
+	if journals, lines := recorded(t, owner); journals != 0 || lines != 0 {
+		t.Fatalf("a refused deposit left %d journals and %d lines", journals, lines)
 	}
 }
 
-// FR-003: a deposit holds FOR SHARE on its account rows, so a close waits for it, and concurrent deposits that
-// overlap lock in ascending ID order and never deadlock.
-func TestCloseWaitsForDeposit(t *testing.T) {
-	ctx, store, s, accounts, owner := seed(t, 3)
+// A homeroom teacher cannot probe the teller path: an unknown and a real account answer the same.
+func TestTellerPathRefusesHomeroomBeforeLookup(t *testing.T) {
+	ctx, store, s, accounts, _ := seed(t, 1)
 	a, _ := classes(s)
-	locked, release := make(chan struct{}), make(chan struct{})
-	var once, releaseOnce sync.Once
-	// A failed assertion must not leave the deposit waiting for ever.
-	t.Cleanup(func() { releaseOnce.Do(func() { close(release) }) })
-	s.hook = func() {
-		once.Do(func() { close(locked) })
-		<-release
-	}
-	deposited := make(chan error, 1)
-	go func() {
-		_, err := store.Submit(ctx, domain.Submission{CollectiveDeposit: deposit("hold", accounts[a]), Class: a})
-		deposited <- err
-	}()
-	<-locked
-	closed := make(chan error, 1)
-	go func() {
-		_, err := owner.Exec(ctx, "UPDATE finance.savings_account SET status='closed', closed_on=current_date WHERE id=$1", accounts[a][1])
-		closed <- err
-	}()
-	select {
-	case err := <-closed:
-		t.Fatalf("the close finished while a deposit held the account (%v)", err)
-	case <-time.After(400 * time.Millisecond):
-	}
-	releaseOnce.Do(func() { close(release) })
-	if err := <-deposited; err != nil {
-		t.Fatal(err)
-	}
-	select {
-	case err := <-closed: // the close went through once the deposit committed
-		if err != nil {
-			t.Fatal(err)
+	for name, id := range map[string]value.ID{"real": accounts[a][0], "unknown": value.NewID()} {
+		_, err := store.Submit(ctx, domain.Submission{CollectiveDeposit: deposit("probe-"+name, []value.ID{id}), Teller: true})
+		if !errors.Is(err, domain.ErrForbidden) {
+			t.Errorf("%s account on the teller path as homeroom: %v, want ErrForbidden", name, err)
 		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("the close never finished")
 	}
 }
+
+type treasurer struct{ staff value.ID }
+
+func (r treasurer) CurrentStaff(context.Context) (value.ID, error) { return r.staff, nil }
+func (r treasurer) MembersWithRole(_ context.Context, role string) ([]value.ID, error) {
+	if role == "treasurer" {
+		return []value.ID{r.staff}, nil
+	}
+	return nil, nil
+}
+
+func closeAccount(ctx context.Context, store postgres.PendingStore, target value.ID) error {
+	service := application.Accounts{Store: store.Repo, Roles: treasurer{value.NewID()}, Clock: value.SystemClock{}}
+	_, err := service.Change(ctx, domain.ChangeStatus{AccountID: target, Version: 1, To: "closed"})
+	return err
+}
+
+// Observe the actual lock chain in this test's database. A slow goroutine alone cannot prove blocking.
+func blockedBy(t *testing.T, owner *pgxpool.Pool, pid uint32, done <-chan error) uint32 {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Second)
+	defer cancel()
+	for {
+		select {
+		case err := <-done:
+			t.Fatalf("operation finished before waiting for blocker %d: %v", pid, err)
+		default:
+		}
+		var waiting uint32
+		err := owner.QueryRow(ctx, `SELECT pid FROM pg_stat_activity
+ WHERE datname=current_database() AND $1::int=ANY(pg_blocking_pids(pid))`, pid).Scan(&waiting)
+		if err == nil {
+			return waiting
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
+			t.Fatalf("waiting for blocker %d: %v", pid, err)
+		}
+	}
+}
+
+// FR-003 (#793). Pause the first writer at a table it updates after locking the account.
+// PostgreSQL must show the second writer blocked by the first before either can finish.
+func orderedWrites(t *testing.T, depositFirst bool) {
+	t.Helper()
+	ctx, store, s, accounts, owner := seed(t, 2)
+	a, _ := classes(s)
+	target := accounts[a][0]
+	hold, err := owner.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = hold.Rollback(ctx) }()
+	lock := "LOCK TABLE finance.savings_card IN SHARE MODE"
+	if depositFirst {
+		lock = "LOCK TABLE finance.deposit_line IN SHARE MODE"
+	}
+	if _, err := hold.Exec(ctx, lock); err != nil {
+		t.Fatal(err)
+	}
+	deposited, closed := make(chan error, 1), make(chan error, 1)
+	submit := func() {
+		_, err := store.Submit(ctx, domain.Submission{CollectiveDeposit: deposit("hold", accounts[a]), Class: a})
+		deposited <- err
+	}
+	shut := func() { closed <- closeAccount(ctx, store, target) }
+	first, second := shut, submit
+	winner, loser := closed, deposited
+	want, count := domain.ErrClosed, 0
+	if depositFirst {
+		first, second = submit, shut
+		winner, loser = deposited, closed
+		want, count = domain.ErrPendingDeposit, len(accounts[a])
+	}
+	go first()
+	pid := blockedBy(t, owner, hold.Conn().PgConn().PID(), winner)
+	go second()
+	blockedBy(t, owner, pid, loser)
+	if err := hold.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-winner; err != nil {
+		t.Fatal(err)
+	}
+	if err := <-loser; !errors.Is(err, want) {
+		t.Fatalf("second writer: %v, want %v", err, want)
+	}
+	if journals, lines := recorded(t, owner); journals != count || lines != count {
+		t.Fatalf("got %d journals and %d lines, want %d of each", journals, lines, count)
+	}
+}
+
+func TestCloseWaitsForDeposit(t *testing.T) { orderedWrites(t, true) }
+func TestDepositWaitsForClose(t *testing.T) { orderedWrites(t, false) }
 
 func TestOverlappingDepositsDoNotDeadlock(t *testing.T) {
 	ctx, store, s, accounts, _ := seed(t, 6)

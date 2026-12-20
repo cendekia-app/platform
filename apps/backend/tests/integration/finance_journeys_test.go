@@ -193,6 +193,8 @@ func TestSavingsDepositsByRole(t *testing.T) {
 	w.must(w.call(homeroom, "POST", "/finance/savings/deposits/collective", own), 201)
 	other := fmt.Sprintf(`{"classGroupId":"%s","lines":[{"accountId":"%s","amount":10000}]}`, w.classes["homeroom_b"], w.accounts["b1"])
 	w.must(w.call(homeroom, "POST", "/finance/savings/deposits/collective", other), 404)
+	mixed := strings.Replace(own, w.accounts["a2"].String(), w.accounts["b1"].String(), 1)
+	w.must(w.call(homeroom, "POST", "/finance/savings/deposits/collective", mixed), http.StatusNotFound)
 	// A class deposit waits for the treasurer's count (FR-016): the balance stays and the amount is pending.
 	a1 := w.must(w.call(treasurer, "GET", "/finance/savings/accounts/"+w.accounts["a1"].String(), ""), 200)
 	if a1["balance"] != float64(0) || a1["pendingAmount"] != float64(10000) {
@@ -216,7 +218,7 @@ func TestSavingsDepositsByRole(t *testing.T) {
 	}
 	w.must(w.call(treasurer, "POST", "/finance/savings/accounts/"+w.accounts["b1"].String()+"/close", "", "If-Match", `"1"`), 200)
 	closed := w.call(teller, "POST", "/finance/savings/deposits/teller", fmt.Sprintf(`{"accountId":"%s","amount":7000}`, w.accounts["b1"]))
-	if closed.Code < 400 || closed.Code >= 500 {
+	if w.must(closed, http.StatusConflict)["type"] != "https://cendekia.app/problems/account-closed" {
 		t.Errorf("closed account via the teller: %d %s", closed.Code, closed.Body)
 	}
 	if got := w.must(w.call(treasurer, "GET", "/finance/savings/accounts/"+w.accounts["b1"].String(), ""), 200); got["status"] != "closed" || got["pendingAmount"] != float64(0) {
