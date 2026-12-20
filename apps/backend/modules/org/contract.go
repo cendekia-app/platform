@@ -111,3 +111,8 @@ type Jurisdiction interface {
 type ConsoleTargets interface {
 	CheckTarget(context.Context, pgx.Tx, FoundationID, *UnitID) (bool, error)
 }
+
+// RelayDirectory lists only IDs in the current unit's foundation for worker fan-out.
+type RelayDirectory interface {
+	FoundationPeers(context.Context) ([]value.ID, error)
+}

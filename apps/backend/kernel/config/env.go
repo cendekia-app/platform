@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"net"
 	"strings"
 	"time"
 
@@ -44,6 +45,7 @@ type Config struct {
 
 	// CloudRunService is set by the runtime on services behind Google ingress.
 	CloudRunService       string `env:"K_SERVICE"`
+	CloudRunBalancerIP    string `env:"CLOUD_RUN_BALANCER_IP"`
 	ClerkSecretKey        string `env:"CLERK_SECRET_KEY"`
 	PeopleDigestKey       string `env:"PEOPLE_DIGEST_KEY"`
 	PeopleEncryptionKeyV1 string `env:"PEOPLE_ENCRYPTION_KEY_V1"`
@@ -59,6 +61,9 @@ func Load() (Config, error) {
 	var c Config
 	if err := env.Parse(&c); err != nil {
 		return Config{}, fmt.Errorf("config: %w", err)
+	}
+	if c.CloudRunBalancerIP != "" && net.ParseIP(c.CloudRunBalancerIP) == nil {
+		return Config{}, errors.New("CLOUD_RUN_BALANCER_IP must be an IP address")
 	}
 	if c.IsLocal() {
 		if c.DatabaseURL == "" {

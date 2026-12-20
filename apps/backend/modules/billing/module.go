@@ -142,11 +142,16 @@ func newActivations(in activationInputs) *application.Activations {
 	}
 }
 
+var ErrConsoleUnconfigured = errors.New("billing: ticket retention requires CONSOLE_DATABASE_URL")
+
 // Retain expires ticket replay keys on installations with console access.
 func Retain(ctx context.Context, url string, clock value.Clock) error {
 	pool, err := db.OpenConsolePool(ctx, url, 1)
-	if err != nil || pool.Pool == nil {
+	if err != nil {
 		return err
+	}
+	if pool.Pool == nil {
+		return ErrConsoleUnconfigured
 	}
 	defer pool.Pool.Close()
 	return postgres.ExpireTicketKeys(ctx, pool, clock)
