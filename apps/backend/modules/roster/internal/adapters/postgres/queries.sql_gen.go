@@ -12,6 +12,100 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const appendAssignment = `-- name: AppendAssignment :one
+INSERT INTO homeroom_assignment (id,class_group_id,staff_id,effective_from,reason,recorded_by,created_at)
+VALUES ($1,$2,$3,$4,$5,$6,clock_timestamp())
+RETURNING created_at
+`
+
+type AppendAssignmentParams struct {
+	ID            uuid.UUID
+	ClassGroupID  uuid.UUID
+	StaffID       pgtype.UUID
+	EffectiveFrom pgtype.Date
+	Reason        string
+	RecordedBy    string
+}
+
+func (q *Queries) AppendAssignment(ctx context.Context, arg AppendAssignmentParams) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, appendAssignment,
+		arg.ID,
+		arg.ClassGroupID,
+		arg.StaffID,
+		arg.EffectiveFrom,
+		arg.Reason,
+		arg.RecordedBy,
+	)
+	var created_at pgtype.Timestamptz
+	err := row.Scan(&created_at)
+	return created_at, err
+}
+
+const assignments = `-- name: Assignments :many
+SELECT id, unit_id, class_group_id, staff_id, effective_from, reason, recorded_by, created_at FROM homeroom_assignment WHERE unit_id = $1
+ORDER BY effective_from,created_at,id DESC
+`
+
+func (q *Queries) Assignments(ctx context.Context, unitID uuid.UUID) ([]HomeroomAssignment, error) {
+	rows, err := q.db.Query(ctx, assignments, unitID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []HomeroomAssignment{}
+	for rows.Next() {
+		var i HomeroomAssignment
+		if err := rows.Scan(
+			&i.ID,
+			&i.UnitID,
+			&i.ClassGroupID,
+			&i.StaffID,
+			&i.EffectiveFrom,
+			&i.Reason,
+			&i.RecordedBy,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const changeGroup = `-- name: ChangeGroup :execrows
+UPDATE class_group SET grade_level_id = $1,name = $2,capacity=$3,
+archived_at=CASE WHEN $4::boolean THEN coalesce(archived_at,now()) ELSE NULL END,
+version=version+1,updated_at=now()
+WHERE id = $5 AND version = $6
+`
+
+type ChangeGroupParams struct {
+	GradeLevelID uuid.UUID
+	Name         string
+	Capacity     pgtype.Int2
+	Archived     bool
+	ID           uuid.UUID
+	Previous     int32
+}
+
+func (q *Queries) ChangeGroup(ctx context.Context, arg ChangeGroupParams) (int64, error) {
+	result, err := q.db.Exec(ctx, changeGroup,
+		arg.GradeLevelID,
+		arg.Name,
+		arg.Capacity,
+		arg.Archived,
+		arg.ID,
+		arg.Previous,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const findKey = `-- name: FindKey :one
 
 SELECT request_hash, response FROM idempotency
@@ -102,6 +196,45 @@ func (q *Queries) GradeLevels(ctx context.Context, arg GradeLevelsParams) ([]Gra
 	return items, nil
 }
 
+const groups = `-- name: Groups :many
+SELECT c.id, c.unit_id, c.school_year_id, c.grade_level_id, c.name, c.name_key, c.capacity, c.archived_at, c.version, c.created_at, c.updated_at FROM class_group c
+JOIN grade_level g ON (g.unit_id,g.id)=(c.unit_id,c.grade_level_id)
+WHERE c.unit_id = $1
+ORDER BY g.position,c.name_key,c.id
+`
+
+func (q *Queries) Groups(ctx context.Context, unitID uuid.UUID) ([]ClassGroup, error) {
+	rows, err := q.db.Query(ctx, groups, unitID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ClassGroup{}
+	for rows.Next() {
+		var i ClassGroup
+		if err := rows.Scan(
+			&i.ID,
+			&i.UnitID,
+			&i.SchoolYearID,
+			&i.GradeLevelID,
+			&i.Name,
+			&i.NameKey,
+			&i.Capacity,
+			&i.ArchivedAt,
+			&i.Version,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const insertGradeLevel = `-- name: InsertGradeLevel :exec
 INSERT INTO grade_level (id, code, name, position, version) VALUES ($1, $2, $3, $4, $5)
 `
@@ -121,6 +254,30 @@ func (q *Queries) InsertGradeLevel(ctx context.Context, arg InsertGradeLevelPara
 		arg.Name,
 		arg.Position,
 		arg.Version,
+	)
+	return err
+}
+
+const insertGroup = `-- name: InsertGroup :exec
+INSERT INTO class_group (id,school_year_id,grade_level_id,name,capacity)
+VALUES ($1,$2,$3,$4,$5)
+`
+
+type InsertGroupParams struct {
+	ID           uuid.UUID
+	SchoolYearID uuid.UUID
+	GradeLevelID uuid.UUID
+	Name         string
+	Capacity     pgtype.Int2
+}
+
+func (q *Queries) InsertGroup(ctx context.Context, arg InsertGroupParams) error {
+	_, err := q.db.Exec(ctx, insertGroup,
+		arg.ID,
+		arg.SchoolYearID,
+		arg.GradeLevelID,
+		arg.Name,
+		arg.Capacity,
 	)
 	return err
 }
