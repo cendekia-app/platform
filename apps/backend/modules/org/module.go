@@ -40,6 +40,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 		func(d *postgres.Directory) Jurisdiction { return &service{d} },
 		func(d *postgres.Directory) Service { return &service{d} },
 		fx.Annotate(newConsole, fx.As(new(Console))),
+		fx.Annotate(postgres.NewConsoleRepository, fx.As(new(ConsoleOwnership))),
 	),
 	app.ProvideRoutes(func(d *postgres.Directory) app.Routes {
 		return app.Routes{
