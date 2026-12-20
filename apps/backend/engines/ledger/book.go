@@ -458,6 +458,21 @@ func (b *Book) OpenDay(ctx context.Context, tx pgx.Tx) (value.Date, error) {
 	return b.openDay(ctx, lockedThrough, locked)
 }
 
+// OpenDayShared is OpenDay that also holds the period row FOR SHARE until tx
+// ends. A daily close waits for the transaction, so it cannot lock the day
+// between choosing the posting day and posting on it (FR-018, BR-006).
+func (b *Book) OpenDayShared(ctx context.Context, tx pgx.Tx) (value.Date, error) {
+	l, err := startLocks(ctx, tx)
+	if err != nil {
+		return value.Date{}, err
+	}
+	lockedThrough, locked, err := b.sharePeriod(ctx, tx, l)
+	if err = l.done(ctx, tx, err); err != nil {
+		return value.Date{}, err
+	}
+	return b.openDay(ctx, lockedThrough, locked)
+}
+
 // LockedThrough returns the unit's locked-through day, or false if never locked.
 func (b *Book) LockedThrough(ctx context.Context, tx pgx.Tx) (value.Date, bool, error) {
 	return readPeriod(ctx, tx, "")

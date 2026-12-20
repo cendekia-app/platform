@@ -89,8 +89,8 @@ func (s PendingStore) scoped(ctx context.Context, q domain.Selection, write bool
 		if err := db.InTenantBatch(ctx, tx, func(b *pgx.Batch) { b.Queue("SET LOCAL lock_timeout = '5s'") }); err != nil {
 			return err
 		}
-		book := ledger.NewBook(s.Repo.pool, s.Repo.clock)
-		day, err := book.OpenDay(ctx, tx)
+		book := s.Repo.book()
+		day, err := book.OpenDayShared(ctx, tx)
 		if err != nil {
 			return err
 		}

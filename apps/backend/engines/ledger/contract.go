@@ -164,6 +164,7 @@ const (
 	SourceHandover           Source = "finance.handover"
 	SourceDepositCredit      Source = "finance.deposit_credit"
 	SourceHandoverCorrection Source = "finance.handover_correction"
+	SourceDayCloseDifference Source = "finance.day_close_difference"
 	SourceMigration          Source = "finance.migration" // backfill in 0011
 	SourceReversal           Source = "ledger.reversal"   // set by Reverse only
 )

@@ -9,6 +9,39 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type DayClose struct {
+	UnitID              uuid.UUID
+	ID                  uuid.UUID
+	BusinessDate        pgtype.Date
+	Status              string
+	OpeningAmount       int64
+	ExpectedAmount      int64
+	CountedAmount       int64
+	Lines               []byte
+	JournalMark         int64
+	CountAttempts       int32
+	Note                pgtype.Text
+	ReportNumber        pgtype.Text
+	DifferenceJournalID pgtype.UUID
+	StaffCustody        []byte
+	CreatedBy           uuid.UUID
+	CreatedAt           pgtype.Timestamptz
+	LockedBy            pgtype.UUID
+	LockedAt            pgtype.Timestamptz
+	Version             int32
+}
+
+type DayCloseCount struct {
+	UnitID        uuid.UUID
+	ID            uuid.UUID
+	DayCloseID    uuid.UUID
+	Attempt       int32
+	Denominations []byte
+	CountedAmount int64
+	CountedBy     uuid.UUID
+	CountedAt     pgtype.Timestamptz
+}
+
 type Deposit struct {
 	UnitID       uuid.UUID
 	ID           uuid.UUID

@@ -97,11 +97,13 @@ type listCashTransfersInput struct {
 }
 
 type createDayCloseInput struct {
+	response huma.Context
 	SubmissionKey
 	Body CreateDayCloseRequest
 }
 
 type recountDayCloseInput struct {
+	response huma.Context
 	SubmissionKey
 	ExpectedVersion
 	DayCloseID value.ID `path:"dayCloseId" format:"uuid" maxLength:"36" doc:"Identifier of the day close."`
@@ -109,6 +111,7 @@ type recountDayCloseInput struct {
 }
 
 type lockDayCloseInput struct {
+	response huma.Context
 	SubmissionKey
 	ExpectedVersion
 	DayCloseID value.ID `path:"dayCloseId" format:"uuid" maxLength:"36" doc:"Identifier of the day close."`
@@ -134,12 +137,12 @@ type listSavingsTasksInput struct {
 func (h *Savings) registerCustodyContracts(c app.Contracts) {
 	h.registerHandoverContracts(c)
 	registerCashMovementContracts(c)
-	registerDayCloseContracts(c)
-	app.Stub[struct{}, result[BusinessDay]](c, "unit", "finance.business_day.read", huma.Operation{
+	h.registerDayCloseContracts(c)
+	app.Handle[struct{}, result[BusinessDay]](c, "unit", "finance.business_day.read", huma.Operation{
 		OperationID: "getBusinessDay", Method: nethttp.MethodGet, Path: "/savings/business-day",
 		Tags: []string{"savings"}, Summary: "Tanggal pembukuan",
 		Description: "Get business day.",
-	})
+	}, h.businessDay)
 	app.Stub[listCustodyAccountsInput, result[CustodyAccountPage]](c, "unit", "finance.custody.read", huma.Operation{
 		OperationID: "listCustodyAccounts", Method: nethttp.MethodGet, Path: "/savings/custody-accounts",
 		Tags: []string{"savings"}, Summary: "Daftar rekening kas",
@@ -239,41 +242,41 @@ func registerCashMovementContracts(c app.Contracts) {
 
 }
 
-func registerDayCloseContracts(c app.Contracts) {
-	app.Stub[createDayCloseInput, result[DayClose]](c, "unit", "finance.day_close.create", huma.Operation{
+func (h *Savings) registerDayCloseContracts(c app.Contracts) {
+	app.Handle[createDayCloseInput, result[DayClose]](c, "unit", "finance.day_close.create", huma.Operation{
 		OperationID: "createDayClose", Method: nethttp.MethodPost, Path: "/savings/day-closes",
 		Tags: []string{"savings"}, Summary: "Catat hitungan tutup kas",
 		Description:   "Create day close. Problems: day-close-in-future, day-already-closed, day-close-out-of-order, handovers-pending, denomination-unknown.",
 		DefaultStatus: nethttp.StatusCreated,
 		RequestBody:   &huma.RequestBody{Description: "Create day close request."},
 		Errors:        []int{nethttp.StatusConflict},
-	})
-	app.Stub[recountDayCloseInput, result[DayClose]](c, "unit", "finance.day_close.create", huma.Operation{
+	}, h.createDayClose)
+	app.Handle[recountDayCloseInput, result[DayClose]](c, "unit", "finance.day_close.create", huma.Operation{
 		OperationID: "recountDayClose", Method: nethttp.MethodPost, Path: "/savings/day-closes/{dayCloseId}/recount",
 		Tags: []string{"savings"}, Summary: "Hitung ulang kas",
 		Description: "Recount day close. Problems: day-already-closed, denomination-unknown.",
 		RequestBody: &huma.RequestBody{Description: "Recount day close request."},
 		Errors:      ifMatchErrors(),
-	})
-	app.Stub[lockDayCloseInput, result[DayClose]](c, "unit", "finance.day_close.lock", huma.Operation{
+	}, h.recountDayClose)
+	app.Handle[lockDayCloseInput, result[DayClose]](c, "unit", "finance.day_close.lock", huma.Operation{
 		OperationID: "lockDayClose", Method: nethttp.MethodPost, Path: "/savings/day-closes/{dayCloseId}/lock",
 		Tags: []string{"savings"}, Summary: "Kunci tutup kas",
 		Description: "Lock day close. Problems: day-already-closed, difference-note-required, handovers-pending.",
 		RequestBody: &huma.RequestBody{Description: "Lock day close request."},
 		Errors:      ifMatchErrors(),
-	})
-	app.Stub[listDayClosesInput, result[DayClosePage]](c, "unit", "finance.day_close.read", huma.Operation{
+	}, h.lockDayClose)
+	app.Handle[listDayClosesInput, result[DayClosePage]](c, "unit", "finance.day_close.read", huma.Operation{
 		OperationID: "listDayCloses", Method: nethttp.MethodGet, Path: "/savings/day-closes",
 		Tags: []string{"savings"}, Summary: "Riwayat tutup kas",
 		Description: "List day closes.",
-	})
-	app.Stub[getDayCloseInput, result[DayClose]](c, "unit", "finance.day_close.read", huma.Operation{
+	}, h.listDayCloses)
+	app.Handle[getDayCloseInput, result[DayClose]](c, "unit", "finance.day_close.read", huma.Operation{
 		OperationID: "getDayClose", Method: nethttp.MethodGet, Path: "/savings/day-closes/{dayCloseId}",
 		Tags: []string{"savings"}, Summary: "Rincian tutup kas",
 		Description: "Get day close. Problems: day-close-not-locked (PDF only).",
 		Errors:      []int{nethttp.StatusConflict},
 		Responses:   documentResponses(),
-	})
+	}, h.getDayClose)
 	app.Stub[listSavingsTasksInput, result[SavingsTaskPage]](c, "unit", "finance.task.read", huma.Operation{
 		OperationID: "listSavingsTasks", Method: nethttp.MethodGet, Path: "/savings/tasks",
 		Tags: []string{"savings"}, Summary: "Tugas tabungan",
@@ -289,6 +292,18 @@ func (in *countHandoverInput) Resolve(ctx huma.Context) []error {
 }
 
 func (in *correctHandoverDepositInput) Resolve(ctx huma.Context) []error {
+	in.response = ctx
+	return requireIfMatch(in.IfMatch)
+}
+
+func (in *createDayCloseInput) Resolve(ctx huma.Context) []error { in.response = ctx; return nil }
+
+func (in *recountDayCloseInput) Resolve(ctx huma.Context) []error {
+	in.response = ctx
+	return requireIfMatch(in.IfMatch)
+}
+
+func (in *lockDayCloseInput) Resolve(ctx huma.Context) []error {
 	in.response = ctx
 	return requireIfMatch(in.IfMatch)
 }
