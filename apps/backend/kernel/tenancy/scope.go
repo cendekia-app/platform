@@ -8,6 +8,7 @@ package tenancy
 import (
 	"context"
 	"errors"
+	"net/netip"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
@@ -70,8 +71,11 @@ const (
 
 // Actor identifies who performs an operation for audit attribution.
 type Actor struct {
-	Kind    ActorKind
-	Subject string
+	Kind      ActorKind
+	Subject   string
+	Role      string     // the role the permission was granted under, when known
+	IP        netip.Addr // the caller's address, zero when unknown
+	UserAgent string
 }
 
 // With returns a context carrying s.
