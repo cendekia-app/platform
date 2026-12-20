@@ -6,12 +6,14 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { queryClient } from "~/api/query-client";
 import { apiRepositories, type Repositories } from "~/api/repositories";
 import { PendingDepositsProvider, SavingsPage } from "~/features/savings";
+import { accountChoices } from "~/features/savings/model/account-options";
 import type { DepositForm } from "~/features/savings/model/deposit";
+import { ClassScopeContext } from "~/hooks";
 import { RepositoriesProvider } from "~/providers/repositories";
 
 import { createDemoRepositories } from "../../mocks/demo/repositories";
@@ -19,6 +21,14 @@ import { accountsOf, balanceOf } from "../../mocks/demo/savings";
 import { scenario } from "../../mocks/demo/scenario";
 import { createDemoStore } from "../../mocks/demo/store";
 import { server } from "../../mocks/server";
+
+// The receipt links to the handovers page, which needs no router here.
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  Link: ({ children }: { children: React.ReactNode }) => (
+    <a href="/savings/handovers">{children}</a>
+  ),
+}));
 
 // Synthetic account id; the page is rendered with the app's real query client and toaster.
 const ACCOUNT = "0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69";
@@ -41,7 +51,7 @@ function page(repositories: Repositories, unit: string | null = null, canDeposit
   );
 }
 
-/** The account IDs the account field suggests. */
+/** The students the account field suggests, by name. */
 function suggested() {
   const list = screen.getByLabelText(m.deposit_account()).getAttribute("list");
   return [...document.querySelectorAll<HTMLOptionElement>(`[id="${list}"] option`)].map(
@@ -58,6 +68,14 @@ function fillAndSubmit() {
   fireEvent.click(submit());
 }
 
+function scoped(classGroupId: string) {
+  return (
+    <ClassScopeContext value={{ chosen: true, className: "x", classGroupId }}>
+      {page(apiRepositories)}
+    </ClassScopeContext>
+  );
+}
+
 function submitDeposit(
   amount: string,
   repositories: Repositories = apiRepositories,
@@ -67,6 +85,12 @@ function submitDeposit(
   fireEvent.change(screen.getByLabelText(m.deposit_account()), { target: { value: account } });
   fireEvent.change(screen.getByLabelText(m.deposit_amount()), { target: { value: amount } });
   fireEvent.click(submit());
+}
+
+/** A promise settled from outside, to hold a response until the test lets it go. */
+function deferred() {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  return { promise, release: resolve };
 }
 
 describe("collective deposit", () => {
@@ -173,6 +197,146 @@ describe("collective deposit", () => {
     expect(amount).not.toHaveAccessibleDescription();
   });
 
+  it("shows the receipt from the response with the next step to the treasurer", async () => {
+    server.use(
+      http.post("*/savings/deposits/collective", () =>
+        HttpResponse.json(
+          {
+            id: "deposit-1",
+            count: 1,
+            total: 10_000,
+            lines: [
+              {
+                accountId: ACCOUNT,
+                amount: 10_000,
+                depositLineId: "l1",
+                journalId: "j1",
+                receiptId: "r1",
+                receiptNumber: "RC-0007",
+                status: "pending",
+              },
+            ],
+          },
+          { status: 201 },
+        ),
+      ),
+    );
+    submitDeposit("10000");
+    expect(await screen.findByText(m.deposit_receipt_title())).toBeInTheDocument();
+    expect(screen.getByText(m.deposit_receipt_number({ number: "RC-0007" }))).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: m.deposit_next_step() })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText(m.deposit_account())).toHaveValue(""));
+    fireEvent.click(screen.getByRole("button", { name: m.deposit_another() }));
+    expect(screen.queryByText(m.deposit_receipt_title())).toBeNull();
+  });
+
+  it("lets the wali kelas pick a student by name and sends the account behind it, in the chosen class", async () => {
+    queryClient.clear();
+    const sent: unknown[] = [];
+    server.use(
+      http.get("*/savings/accounts", () =>
+        HttpResponse.json({
+          items: [
+            {
+              id: ACCOUNT,
+              studentId: "s1",
+              studentName: "Aisyah Putri",
+              classGroupId: "c1",
+              balance: 0,
+            },
+          ],
+        }),
+      ),
+      http.post("*/savings/deposits/collective", async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json({ id: "d", count: 1, total: 10_000 }, { status: 201 });
+      }),
+    );
+    render(page(apiRepositories));
+    await waitFor(() => expect(suggested()).toEqual(["Aisyah Putri"]));
+    fireEvent.change(screen.getByLabelText(m.deposit_account()), {
+      target: { value: "Aisyah Putri" },
+    });
+    expect(screen.getByLabelText(m.deposit_account())).toHaveValue("Aisyah Putri");
+    fireEvent.change(screen.getByLabelText(m.deposit_amount()), { target: { value: "10000" } });
+    fireEvent.click(submit());
+    expect(await screen.findByText(m.deposit_receipt_title())).toBeInTheDocument();
+    expect(sent).toEqual([{ lines: [{ accountId: ACCOUNT, amount: 10_000 }] }]);
+  });
+
+  it("drops unsent lines when the class changes, so class A's lines never post as class B's", async () => {
+    queryClient.clear();
+    const { rerender } = render(scoped("0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a11"));
+    fireEvent.change(screen.getByLabelText(m.deposit_account()), { target: { value: ACCOUNT } });
+    fireEvent.change(screen.getByLabelText(m.deposit_amount()), { target: { value: "10000" } });
+    rerender(scoped("0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a12"));
+    expect(screen.getByLabelText(m.deposit_account())).toHaveValue("");
+    expect(screen.getByLabelText(m.deposit_amount())).toHaveValue("");
+  });
+
+  it("keeps the receipt of a deposit that was recorded while the class was switched, for its own class only", async () => {
+    queryClient.clear();
+    const CLASS_A = "0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a11";
+    const CLASS_B = "0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a12";
+    const { promise: answer, release } = deferred();
+    server.use(
+      http.post("*/savings/deposits/collective", async () => {
+        await answer;
+        return HttpResponse.json(
+          {
+            id: "deposit-1",
+            count: 1,
+            total: 10_000,
+            classGroupId: CLASS_A,
+            lines: [
+              {
+                accountId: ACCOUNT,
+                amount: 10_000,
+                depositLineId: "l1",
+                journalId: "j1",
+                receiptId: "r1",
+                receiptNumber: "RC-0099",
+                status: "pending",
+              },
+            ],
+          },
+          { status: 201 },
+        );
+      }),
+    );
+    const { rerender } = render(scoped(CLASS_A));
+    fireEvent.change(screen.getByLabelText(m.deposit_account()), { target: { value: ACCOUNT } });
+    fireEvent.change(screen.getByLabelText(m.deposit_amount()), { target: { value: "10000" } });
+    fireEvent.click(submit());
+    rerender(scoped(CLASS_B));
+    release();
+    await waitFor(() => expect(screen.getByLabelText(m.deposit_account())).toHaveValue(""));
+    // Class B never sees class A's receipt; coming back to class A shows it.
+    expect(screen.queryByText(m.deposit_receipt_title())).toBeNull();
+    rerender(scoped(CLASS_A));
+    expect(await screen.findByText(m.deposit_receipt_number({ number: "RC-0099" }))).toBeVisible();
+  });
+
+  it("names the line of a student outside the class", async () => {
+    server.use(
+      http.post("*/savings/deposits/collective", () =>
+        HttpResponse.json(
+          {
+            status: 422,
+            type: "https://cendekia.app/problems/student-not-in-class",
+            title: "Ada murid yang bukan anggota kelas ini",
+            errors: [{ location: "body.lines[0].accountId", message: "x" }],
+          },
+          { status: 422, headers: { "Content-Type": "application/problem+json" } },
+        ),
+      ),
+    );
+    submitDeposit("10000");
+    const account = screen.getByLabelText(m.deposit_account());
+    await waitFor(() => expect(account).toHaveAccessibleDescription(m.deposit_not_in_class()));
+    expect(account).toHaveAttribute("aria-invalid", "true");
+  });
+
   it("shows the server's reason when the deposit is refused, and keeps the form", async () => {
     server.use(
       http.post("*/savings/deposits/collective", () =>
@@ -181,7 +345,7 @@ describe("collective deposit", () => {
     );
     submitDeposit("10000");
     expect(await screen.findByText("Rekening tabungan tidak ditemukan")).toBeInTheDocument();
-    expect(screen.getByLabelText(m.deposit_account())).toHaveValue(ACCOUNT);
+    expect(screen.getByLabelText(m.deposit_account())).not.toHaveValue("");
   });
 
   it("offers the unit's accounts and records the deposit in the demo store in mock mode", async () => {
@@ -202,16 +366,17 @@ describe("collective deposit", () => {
     queryClient.clear();
     const store = createDemoStore(scenario.tenants[0]!);
     const [tk, sd] = store.read().units;
-    const ids = (unitId: string) => accountsOf(store.read(), unitId).map((a) => a.id);
+    const names = (unitId: string) =>
+      accountChoices(accountsOf(store.read(), unitId)).map((c) => c.label);
     const repositories = createDemoRepositories(store);
     const { rerender } = render(page(repositories, tk!.id));
-    await waitFor(() => expect(suggested()).toEqual(ids(tk!.id)));
+    await waitFor(() => expect(suggested()).toEqual(names(tk!.id)));
     const field = screen.getByLabelText(m.deposit_account());
-    fireEvent.change(field, { target: { value: ids(tk!.id)[0] } });
+    fireEvent.change(field, { target: { value: names(tk!.id)[0] } });
 
     rerender(page(repositories, sd!.id));
 
-    await waitFor(() => expect(suggested()).toEqual(ids(sd!.id)));
+    await waitFor(() => expect(suggested()).toEqual(names(sd!.id)));
     expect(screen.getByLabelText(m.deposit_account())).toHaveValue("");
   });
 

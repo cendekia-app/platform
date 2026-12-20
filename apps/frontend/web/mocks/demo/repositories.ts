@@ -1,4 +1,4 @@
-import type { Repositories } from "~/api/repositories";
+import { apiRepositories, type Repositories } from "~/api/repositories";
 
 import { createDemoAccess } from "./access";
 import { createDemoAccount } from "./account";
@@ -41,6 +41,8 @@ export function createDemoRepositories(
       }
       return desk;
     },
+    // The demo desk keeps its own state (useDesk); its live deposit port is never reached in mock mode.
+    tellerDeposits: apiRepositories.tellerDeposits,
     shell: createDemoShell(store),
     account: createDemoAccount(now),
     classSavings: {

@@ -7,32 +7,46 @@ import { Card } from "@cendekia/ui/components/card";
 import { Facts } from "@cendekia/ui/components/tag";
 import { ArrowsRightLeftIcon } from "@heroicons/react/20/solid";
 import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
 import { DataList } from "~/components/common/data-list";
 import { Page, PageHeader } from "~/components/page/page";
 
 import type { Transaction } from "../model/teller-repository";
 
+/** The fixed day of the demo desk (sample data only). */
 export const day = formatDate(new Date("2026-11-09"), { weekday: true });
 
 export function DeskLayout({
   title,
   actions,
   due,
+  sample,
   children,
 }: {
   title: string;
   actions?: ReactNode;
   due?: string;
+  /** The desk shows demo data (mock mode only), which it says openly. */
+  sample?: boolean;
   children?: ReactNode;
 }) {
+  // The live desk shows the day it is opened on; only the demo desk has a fixed one.
+  const [today] = useState(() => formatDate(new Date(), { weekday: true }));
   return (
     <Page className="text-sm wrap-anywhere">
       <PageHeader
         title={title}
         actions={actions}
-        meta={children ? [day, due ? m.teller_due({ time: due }) : null] : []}
+        meta={
+          children
+            ? [
+                sample ? day : today,
+                due ? m.teller_due({ time: due }) : null,
+                sample ? m.teller_sample() : null,
+              ]
+            : []
+        }
       />
       {children ?? <Card className="p-5">{m.teller_offline()}</Card>}
     </Page>

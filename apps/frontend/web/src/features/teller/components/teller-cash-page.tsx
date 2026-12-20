@@ -24,7 +24,7 @@ const clockIcon = <ClockIcon />;
 export function TellerCashPage({ canWrite }: { canWrite: boolean }) {
   const session = useDesk();
   return (
-    <DeskLayout title={m.teller_cash()} due={session?.desk.due}>
+    <DeskLayout title={m.teller_cash()} due={session?.desk.due} sample={!!session}>
       {session && <Drawer key={session.unit} session={session} canWrite={canWrite} />}
     </DeskLayout>
   );

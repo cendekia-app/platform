@@ -2,12 +2,16 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
+import { apiRepositories } from "~/api/repositories";
+import { RepositoriesProvider } from "~/providers/repositories";
+
 import { TellerCashPage } from "./teller-cash-page";
 import { TellerHistoryPage } from "./teller-history-page";
 import { TellerPage } from "./teller-page";
 
 vi.mock("~/hooks", () => ({ useActiveUnit: () => ["unit-a"] }));
-vi.mock("@tanstack/react-router", () => ({
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   Link: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
 }));
 afterEach(() => {
@@ -18,7 +22,9 @@ function renderDesk(mock = true, write = true) {
   vi.stubEnv("VITE_API_MOCK", String(mock));
   const client = new QueryClient();
   const view = (page: React.ReactNode) => (
-    <QueryClientProvider client={client}>{page}</QueryClientProvider>
+    <QueryClientProvider client={client}>
+      <RepositoriesProvider repositories={apiRepositories}>{page}</RepositoriesProvider>
+    </QueryClientProvider>
   );
   const { rerender } = render(view(<TellerPage canWrite={write} />));
   return {
@@ -26,9 +32,8 @@ function renderDesk(mock = true, write = true) {
     cash: () => rerender(view(<TellerCashPage canWrite={write} />)),
   };
 }
-it("keeps all three live screens unavailable", () => {
-  const pages = renderDesk(false);
-  expect(screen.getByText(/Layanan kasir belum/)).toBeVisible();
+it("keeps the day's list and the cash handover unavailable on the real API", () => {
+  const pages = renderDesk(false, false);
   pages.mine();
   expect(screen.getByText(/Layanan kasir belum/)).toBeVisible();
   pages.cash();

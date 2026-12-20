@@ -1,3 +1,4 @@
+import type { CollectiveDeposit } from "@cendekia/api-client/finance";
 import {
   createCollectiveDepositBodyLinesItemAmountMax,
   createCollectiveDepositBodyLinesItemAmountMin,
@@ -11,68 +12,74 @@ import { Input } from "@cendekia/ui/components/input";
 import { PlusIcon } from "@phosphor-icons/react";
 import { useForm } from "@tanstack/react-form";
 import { useIsMutating } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useSyncExternalStore } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import { collectiveDepositKey, useCollectiveDeposit } from "../hooks/use-collective-deposit";
 import { useDepositDefaults } from "../hooks/use-deposit-defaults";
 import type { PendingDeposits } from "../hooks/use-pending-deposits";
-import { useSavingsAccounts } from "../hooks/use-savings-accounts";
-import { depositFormSchema, emptyLine, sameLines } from "../model/deposit";
+import { type AccountChoice, accountChoices } from "../model/account-options";
+import { type DepositForm, depositFormSchema, emptyLine, sameLines } from "../model/deposit";
 import { isKnownRefusal } from "../model/deposit-outcome";
+import { depositProblemOf, type DepositProblem } from "../model/deposit-problem";
 import type { SavingsAccountOption } from "../model/savings-repository";
+import { DepositReceipt } from "./deposit-receipt";
 
 // At larger text sizes the form can be narrower than either action's single-line label.
 const actionClass =
   "h-auto min-h-9 max-w-full self-start py-1.5 whitespace-normal [&>span]:min-w-0";
 
+type DepositSend = { form: DepositForm; key: string; unit: string | null };
+
 /**
- * The collective deposit form for one unit. The page mounts one instance per unit, so a switch starts a fresh form.
- * Unconfirmed deposits live above the shell, so coming back to a unit shows its unconfirmed lines again, ready to
- * retry under the same key. When a deposit of the unit is confirmed, whichever form of the unit is on screen clears
- * its lines, also a form restored after the deposit was sent, so confirmed lines are never sent again under a new key.
+ * Sends the unit's deposit and settles it. A pending deposit is resent exactly as first sent, under its key, unit and
+ * class; otherwise these lines get a new key. A known refusal recorded nothing, so it releases the key and leaves the
+ * lines to correct (and rethrows for the form to describe); any other failure keeps the deposit locked to its key.
  */
-export function DepositForm({ unit, pending }: { unit: string | null; pending: PendingDeposits }) {
-  const deposit = useCollectiveDeposit();
-  // Any collective deposit in flight, also one sent from the previous unit's form, blocks a second submission.
-  const depositing = useIsMutating({ mutationKey: collectiveDepositKey }) > 0;
-  const accounts = useSavingsAccounts().data ?? [];
-  const accountList = useId();
-  const settled = useSyncExternalStore(pending.subscribe, () => pending.settled(unit));
-  // A deposit whose outcome is not known yet locks the form on the lines sent under its key.
-  const held = useSyncExternalStore(pending.subscribe, () => pending.of(unit));
-  const locked = held !== undefined;
+async function sendDeposit(
+  input: {
+    pending: PendingDeposits;
+    unit: string | null;
+    classGroupId: string | null;
+    lines: DepositForm["lines"];
+  },
+  mutate: (args: DepositSend) => Promise<CollectiveDeposit>,
+) {
+  const { pending, unit } = input;
+  const firstAttempt = pending.of(unit) === undefined;
+  const sent = pending.send(unit, input.lines, input.classGroupId);
+  let res: CollectiveDeposit;
+  try {
+    res = await mutate({
+      form: { lines: sent.lines, ...(sent.classGroupId && { classGroupId: sent.classGroupId }) },
+      key: sent.key,
+      unit: sent.unit,
+    });
+  } catch (error) {
+    if (isKnownRefusal(error, { firstAttempt })) pending.release(sent.unit);
+    throw error;
+  }
+  toast.success(m.deposit_saved({ count: res.count }), { description: formatRupiah(res.total) });
+  // The receipt is kept above the form, for the unit and class the deposit went to, so a switch while it was in
+  // flight never loses it. Settling then clears this form, and any other form of the unit holding the same lines.
+  pending.record(sent.unit, sent.classGroupId, res);
+  pending.settle(sent.unit);
+  return res;
+}
 
-  const defaultValues = useDepositDefaults(pending, unit, settled);
-  const form = useForm({
-    defaultValues,
-    validators: { onSubmit: depositFormSchema },
-    onSubmit: async ({ value }) => {
-      // A pending deposit is resent exactly as first sent, under its key and to its unit; otherwise these lines get a
-      // new key.
-      const firstAttempt = pending.of(unit) === undefined;
-      const sent = pending.send(unit, value.lines);
-      // On failure the query client shows the reason. A known refusal recorded nothing, so it releases the key and
-      // leaves the lines to correct; any other failure keeps the deposit locked to its key until it is resent.
-      const res = await deposit
-        .mutateAsync({ form: { lines: sent.lines }, key: sent.key, unit: sent.unit })
-        .catch((error: unknown) => {
-          if (isKnownRefusal(error, { firstAttempt })) pending.release(sent.unit);
-          return null;
-        });
-      if (!res) return;
-      toast.success(m.deposit_saved({ count: res.count }), {
-        description: formatRupiah(res.total),
-      });
-      // Settling clears this form, and any other form of the unit on screen holding the same lines (below).
-      pending.settle(sent.unit);
-    },
-  });
-
-  // A confirmation since this form opened clears it when it still holds the confirmed lines, also after the person
-  // touched them: sending them again would need a new key and record the deposit twice. Lines changed into another
-  // deposit are kept. The form keeps its defaults through the reset, so a later render, which passes the same
-  // defaults, never puts lines back that were corrected and then recorded.
+/**
+ * A confirmation since this form opened clears it when it still holds the confirmed lines, also after the person
+ * touched them: sending them again would need a new key and record the deposit twice. Lines changed into another
+ * deposit are kept. The form keeps its defaults through the reset, so a later render, which passes the same
+ * defaults, never puts lines back that were corrected and then recorded.
+ */
+function useClearOnSettled(
+  form: {
+    state: { values: DepositForm };
+    reset: (values: DepositForm, options: { keepDefaultValues: boolean }) => void;
+  },
+  settled: ReturnType<PendingDeposits["settled"]>,
+) {
   const seen = useRef(settled);
   useEffect(() => {
     if (!settled || settled === seen.current) return;
@@ -80,6 +87,54 @@ export function DepositForm({ unit, pending }: { unit: string | null; pending: P
     if (sameLines(form.state.values.lines, settled.lines))
       form.reset({ lines: [emptyLine] }, { keepDefaultValues: true });
   }, [settled, form]);
+}
+
+/**
+ * The collective deposit form for one unit. The page mounts one instance per unit, so a switch starts a fresh form.
+ * Unconfirmed deposits live above the shell, so coming back to a unit shows its unconfirmed lines again, ready to
+ * retry under the same key. When a deposit of the unit is confirmed, whichever form of the unit is on screen clears
+ * its lines, also a form restored after the deposit was sent, so confirmed lines are never sent again under a new key.
+ */
+export function DepositForm({
+  unit,
+  pending,
+  classGroupId = null,
+  accounts,
+}: {
+  unit: string | null;
+  pending: PendingDeposits;
+  /** The class chosen in the header; sent with a first attempt, and a resend keeps the class it was made for. */
+  classGroupId?: string | null;
+  /** The students to pick from: the class chosen in the header, or the unit's accounts. */
+  accounts: readonly SavingsAccountOption[];
+}) {
+  const deposit = useCollectiveDeposit();
+  // Any collective deposit in flight, also one sent from the previous unit's form, blocks a second submission.
+  const depositing = useIsMutating({ mutationKey: collectiveDepositKey }) > 0;
+  const choices = useMemo(() => accountChoices(accounts), [accounts]);
+  const accountList = useId();
+  const settled = useSyncExternalStore(pending.subscribe, () => pending.settled(unit));
+  // A deposit whose outcome is not known yet locks the form on the lines sent under its key.
+  const held = useSyncExternalStore(pending.subscribe, () => pending.of(unit));
+  const locked = held !== undefined;
+  const [problem, setProblem] = useState<DepositProblem | null>(null);
+
+  const defaultValues = useDepositDefaults(pending, unit, settled);
+  const form = useForm({
+    defaultValues,
+    validators: { onSubmit: depositFormSchema },
+    onSubmit: async ({ value }) => {
+      setProblem(null);
+      pending.dismiss(unit, classGroupId);
+      await sendDeposit({ pending, unit, classGroupId, lines: value.lines }, (args) =>
+        deposit.mutateAsync(args),
+      ).catch((error: unknown) => {
+        setProblem(depositProblemOf(error));
+      });
+    },
+  });
+
+  useClearOnSettled(form, settled);
 
   return (
     <form
@@ -89,6 +144,7 @@ export function DepositForm({ unit, pending }: { unit: string | null; pending: P
         void form.handleSubmit();
       }}
     >
+      <RecordedReceipt pending={pending} unit={unit} classGroupId={classGroupId} />
       <form.Field name="lines" mode="array">
         {(lines) => (
           <div className="flex flex-col gap-3">
@@ -102,17 +158,18 @@ export function DepositForm({ unit, pending }: { unit: string | null; pending: P
                       htmlFor={field.name}
                       label={m.deposit_account()}
                       error={
-                        field.state.meta.errors.length > 0 ? m.deposit_account_invalid() : null
+                        field.state.meta.errors.length > 0
+                          ? m.deposit_account_invalid()
+                          : (problem?.lines.get(i) ?? null)
                       }
                     >
-                      <Input
+                      <StudentInput
                         value={field.state.value}
+                        choices={choices}
                         readOnly={locked}
+                        list={choices.length > 0 ? accountList : undefined}
                         onBlur={field.handleBlur}
-                        onChange={(e) => {
-                          if (!locked) field.handleChange(e.target.value);
-                        }}
-                        list={accounts.length > 0 ? accountList : undefined}
+                        onChange={field.handleChange}
                       />
                     </Field>
                   )}
@@ -141,20 +198,17 @@ export function DepositForm({ unit, pending }: { unit: string | null; pending: P
               </div>
             ))}
             {!locked && lines.state.value.length < createCollectiveDepositBodyLinesMax && (
-              <Button
-                type="button"
-                variant="ghost"
-                className={`${actionClass} flex-wrap`}
-                onClick={() => lines.pushValue(emptyLine)}
-              >
-                <PlusIcon aria-hidden />
-                <span className="min-w-0 wrap-anywhere">{m.deposit_add_line()}</span>
-              </Button>
+              <AddLineButton onAdd={() => lines.pushValue(emptyLine)} />
             )}
           </div>
         )}
       </form.Field>
-      <AccountOptions id={accountList} accounts={accounts} />
+      {problem?.summary && (
+        <p role="alert" className="text-sm text-destructive-ink">
+          {problem.summary}
+        </p>
+      )}
+      <AccountOptions id={accountList} choices={choices} />
       <form.Subscribe selector={(s) => s.isSubmitting}>
         {(submitting) => (
           <SubmitRow
@@ -168,6 +222,29 @@ export function DepositForm({ unit, pending }: { unit: string | null; pending: P
   );
 }
 
+/** The receipt the server gave for this unit and class, kept above the form so a switch in flight never loses it. */
+function RecordedReceipt(props: {
+  pending: PendingDeposits;
+  unit: string | null;
+  classGroupId: string | null;
+}) {
+  const { pending, unit, classGroupId } = props;
+  const receipt = useSyncExternalStore(pending.subscribe, () =>
+    pending.recorded(unit, classGroupId),
+  );
+  if (!receipt) return null;
+  return <DepositReceipt deposit={receipt} onDismiss={() => pending.dismiss(unit, classGroupId)} />;
+}
+
+function AddLineButton({ onAdd }: { onAdd: () => void }) {
+  return (
+    <Button type="button" variant="ghost" className={`${actionClass} flex-wrap`} onClick={onAdd}>
+      <PlusIcon aria-hidden />
+      <span className="min-w-0 wrap-anywhere">{m.deposit_add_line()}</span>
+    </Button>
+  );
+}
+
 function amountError() {
   return m.deposit_amount_invalid({
     minimum: formatRupiah(createCollectiveDepositBodyLinesItemAmountMin),
@@ -175,20 +252,37 @@ function amountError() {
   });
 }
 
-/** The browser suggests the unit's accounts by student, so nobody types an account ID. */
-function AccountOptions({
-  id,
-  accounts,
-}: {
-  id: string;
-  accounts: readonly SavingsAccountOption[];
+/** The student field: shows a picked student by name while the form keeps the account behind it. */
+function StudentInput(props: {
+  value: string;
+  choices: readonly AccountChoice[];
+  readOnly: boolean;
+  list: string | undefined;
+  onBlur: () => void;
+  onChange: (accountId: string) => void;
 }) {
+  const { value, choices, readOnly, list, onBlur, onChange } = props;
+  return (
+    <Input
+      value={choices.find((c) => c.id === value)?.label ?? value}
+      readOnly={readOnly}
+      autoComplete="off"
+      list={list}
+      onBlur={onBlur}
+      onChange={(e) => {
+        if (!readOnly)
+          onChange(choices.find((c) => c.label === e.target.value)?.id ?? e.target.value);
+      }}
+    />
+  );
+}
+
+/** The browser suggests the class's students by name, so nobody types an account ID. */
+function AccountOptions({ id, choices }: { id: string; choices: readonly AccountChoice[] }) {
   return (
     <datalist id={id}>
-      {accounts.map((a) => (
-        <option key={a.id} value={a.id}>
-          {m.deposit_account_option({ name: a.studentName, classGroup: a.classGroup, nis: a.nis })}
-        </option>
+      {choices.map((c) => (
+        <option key={c.id} value={c.label} aria-label={c.label} />
       ))}
     </datalist>
   );

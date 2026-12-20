@@ -1179,6 +1179,8 @@ export const sections: readonly Section[] = [
         route: "/teller-desk/deposit",
         permission: "finance.deposit",
         lenses: ["kelola", "pantau"],
+        // The server lists deposit suggestions for one class, so the desk chooses it in the header selector.
+        classScoped: true,
         flag: "finance.teller_deposit",
         place: { system: "savings", group: "transactions" },
       },
