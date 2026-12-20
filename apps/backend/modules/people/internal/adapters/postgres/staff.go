@@ -32,12 +32,16 @@ var _ application.StaffStore = (*StaffStore)(nil)
 func NewStaffStore(s *StudentStore) *StaffStore { return &StaffStore{s} }
 
 const staffColumns = `s.id, s.full_name, s.name_key, s.gender, coalesce(s.nip,''), coalesce(s.nuptk,''),
- coalesce(s.email,''), coalesce(s.phone,''), coalesce(s.nik_last_four,''), s.version`
+ coalesce(s.email,''), coalesce(s.nik_last_four,''), s.version`
+
+// activeAssignment is the assignment test for a unit that may read contact details and edit the shared identity: not
+// ended on the school calendar day in Jakarta. It matches the staff_edit policy.
+const activeAssignment = `(a.ends_on IS NULL OR a.ends_on >= (now() AT TIME ZONE 'Asia/Jakarta')::date)`
 
 func scanStaff(row pgx.Row) (domain.Staff, error) {
 	var s domain.Staff
 	var gender string
-	err := row.Scan(&s.ID, &s.FullName, &s.NameKey, &gender, &s.NIP, &s.NUPTK, &s.Email, &s.Phone, &s.NIKLastFour, &s.Version)
+	err := row.Scan(&s.ID, &s.FullName, &s.NameKey, &gender, &s.NIP, &s.NUPTK, &s.Email, &s.NIKLastFour, &s.Version)
 	s.Gender = domain.Gender(gender)
 	if err != nil {
 		return s, fmt.Errorf("scan staff: %w", err)
@@ -74,20 +78,34 @@ func assignments(ctx context.Context, tx pgx.Tx, unit value.ID, staff []domain.S
 	return rows.Err() //nolint:wrapcheck // pgx's own iteration error
 }
 
-func getStaff(ctx context.Context, tx pgx.Tx, unit, id value.ID, lock bool) (domain.Staff, error) {
+// getStaff reads one staff member for a unit that holds an active assignment, with the contact details sealed in the row.
+func (s *StaffStore) getStaff(ctx context.Context, tx pgx.Tx, unit, id value.ID, lock bool) (domain.Staff, error) {
 	suffix := ""
 	if lock {
 		suffix = " FOR UPDATE OF s"
 	}
-	s, err := scanStaff(tx.QueryRow(ctx, `SELECT `+staffColumns+` FROM staff s WHERE s.id = $1
- AND EXISTS (SELECT 1 FROM staff_assignment a WHERE a.staff_id = s.id AND a.unit_id = $2)`+suffix, id, unit))
+	var registrar value.ID
+	var phone []byte
+	var phoneVersion *int16
+	row := tx.QueryRow(ctx, `SELECT `+staffColumns+`, s.unit_id, s.phone_ciphertext, s.phone_key_version FROM staff s WHERE s.id = $1
+ AND EXISTS (SELECT 1 FROM staff_assignment a WHERE a.staff_id = s.id AND a.unit_id = $2 AND `+activeAssignment+`)`+suffix, id, unit)
+	var st domain.Staff
+	var gender string
+	err := row.Scan(&st.ID, &st.FullName, &st.NameKey, &gender, &st.NIP, &st.NUPTK, &st.Email, &st.NIKLastFour, &st.Version,
+		&registrar, &phone, &phoneVersion)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Staff{}, domain.ErrNotFound
 	}
 	if err != nil {
-		return domain.Staff{}, err
+		return domain.Staff{}, fmt.Errorf("scan staff: %w", err)
 	}
-	list := []domain.Staff{s}
+	st.Gender = domain.Gender(gender)
+	if phoneVersion != nil {
+		if st.Phone, err = s.Vault.open(*phoneVersion, phone, staffPhonePurpose(registrar, id)); err != nil {
+			return domain.Staff{}, err
+		}
+	}
+	list := []domain.Staff{st}
 	if err := assignments(ctx, tx, unit, list); err != nil {
 		return domain.Staff{}, err
 	}
@@ -99,7 +117,7 @@ func (s *StaffStore) Get(ctx context.Context, id value.ID) (domain.Staff, error)
 	var out domain.Staff
 	err := s.inTx(ctx, func(tx pgx.Tx, unit value.ID) error {
 		var err error
-		out, err = getStaff(ctx, tx, unit, id, false)
+		out, err = s.getStaff(ctx, tx, unit, id, false)
 		return err
 	})
 	return out, err
@@ -154,6 +172,32 @@ func (s *StaffStore) List(ctx context.Context, q application.StaffQuery) ([]doma
 	return page, next, nil
 }
 
+// Attempt implements application.StaffStore. One advisory lock per unit serializes the count and the insert, so
+// concurrent probes cannot pass the limit together.
+func (s *StaffStore) Attempt(ctx context.Context, a application.Attempts, check, record bool) error {
+	return s.inTx(ctx, func(tx pgx.Tx, unit value.ID) error {
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('people.staff_attempt:' || $1::text, 0))`, unit); err != nil {
+			return fmt.Errorf("lock staff attempts: %w", err)
+		}
+		if check {
+			var mine, all int
+			if err := tx.QueryRow(ctx, `SELECT count(*) FILTER (WHERE subject = $2), count(*) FROM staff_attempt
+ WHERE unit_id = $1 AND created_at > $3`, unit, a.Subject, a.Since).Scan(&mine, &all); err != nil {
+				return fmt.Errorf("count staff attempts: %w", err)
+			}
+			if mine >= a.PerSubject || all >= a.PerUnit {
+				return application.ErrRateLimited
+			}
+		}
+		if record {
+			if _, err := tx.Exec(ctx, `INSERT INTO staff_attempt (id, subject) VALUES ($1, $2)`, value.NewID(), a.Subject); err != nil {
+				return fmt.Errorf("record staff attempt: %w", err)
+			}
+		}
+		return nil
+	})
+}
+
 // Write implements application.StaffStore.
 func (s *StaffStore) Write(ctx context.Context, fn func(application.StaffWriter) error) error {
 	return s.inTx(ctx, func(tx pgx.Tx, unit value.ID) error {
@@ -168,7 +212,7 @@ type staffWriter struct {
 }
 
 func (w *staffWriter) Get(ctx context.Context, id value.ID) (domain.Staff, error) {
-	return getStaff(ctx, w.tx, w.unit, id, true)
+	return w.store.getStaff(ctx, w.tx, w.unit, id, true)
 }
 
 func (w *staffWriter) OwnerOf(ctx context.Context, assignment value.ID) (value.ID, error) {
@@ -190,32 +234,66 @@ func nilIfEmpty(s string) any {
 	return s
 }
 
-func (w *staffWriter) Insert(ctx context.Context, s domain.Staff, nik *application.SealedNIK) error {
-	var ciphertext, digest any
-	var version, last any
-	if nik != nil {
-		ciphertext, digest, version, last = nik.Ciphertext, nik.Digest, nik.KeyVersion, nik.LastFour
+func (w *staffWriter) Insert(ctx context.Context, s domain.Staff, nik string) error {
+	var nikSeal, phoneSeal sealed
+	var lastFour any
+	var err error
+	if nik != "" {
+		if nikSeal, err = w.store.Vault.sealStaff("", staffNIKPurpose(w.unit, s.ID), nik); err != nil {
+			return fmt.Errorf("seal staff nik: %w", err)
+		}
+		lastFour = s.NIKLastFour
+	}
+	if s.Phone != "" {
+		if phoneSeal, err = w.store.Vault.sealStaff("staff.phone:", staffPhonePurpose(w.unit, s.ID), s.Phone); err != nil {
+			return fmt.Errorf("seal staff phone: %w", err)
+		}
 	}
 	if _, err := w.tx.Exec(ctx, `INSERT INTO staff (id, full_name, name_key, gender, nik_ciphertext, nik_key_version, nik_digest,
- nik_last_four, nip, nuptk, email, phone) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
-		s.ID, s.FullName, s.NameKey, string(s.Gender), ciphertext, version, digest, last,
-		nilIfEmpty(s.NIP), nilIfEmpty(s.NUPTK), nilIfEmpty(s.Email), nilIfEmpty(s.Phone)); err != nil {
+ nik_last_four, nip, nuptk, email, phone_ciphertext, phone_key_version, phone_digest)
+ VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+		s.ID, s.FullName, s.NameKey, string(s.Gender), nikSeal.ciphertext, nilIf(nikSeal.version), nikSeal.digest, lastFour,
+		nilIfEmpty(s.NIP), nilIfEmpty(s.NUPTK), nilIfEmpty(s.Email), phoneSeal.ciphertext, nilIf(phoneSeal.version), phoneSeal.digest); err != nil {
 		return mapStaffError(err)
 	}
 	return w.AddAssignment(ctx, s.ID, s.Assignments[0])
 }
 
-func (w *staffWriter) Update(ctx context.Context, s domain.Staff, previous int32, nik application.NIKChange) error {
-	args := []any{s.ID, previous, s.Version, s.FullName, s.NameKey, string(s.Gender), nilIfEmpty(s.NIP), nilIfEmpty(s.NUPTK),
-		nilIfEmpty(s.Email), nilIfEmpty(s.Phone), nik.Changed, nil, nil, nil, nil}
-	if nik.New != nil {
-		args[11], args[12], args[13], args[14] = nik.New.Ciphertext, nik.New.KeyVersion, nik.New.Digest, nik.New.LastFour
+// nilIf stores a zero key version as NULL.
+func nilIf(version int16) any {
+	if version == 0 {
+		return nil
+	}
+	return version
+}
+
+func (w *staffWriter) Update(ctx context.Context, s domain.Staff, previous int32, nik application.StaffNIKChange) error {
+	// Sealed values stay bound to the unit that registered the staff member, whichever assigned unit edits them.
+	var registrar value.ID
+	if err := w.tx.QueryRow(ctx, `SELECT unit_id FROM staff WHERE id = $1`, s.ID).Scan(&registrar); err != nil {
+		return fmt.Errorf("find registering unit: %w", err)
+	}
+	var nikSeal, phoneSeal sealed
+	var lastFour any
+	var err error
+	if nik.Changed && nik.New != "" {
+		if nikSeal, err = w.store.Vault.sealStaff("", staffNIKPurpose(registrar, s.ID), nik.New); err != nil {
+			return fmt.Errorf("seal staff nik: %w", err)
+		}
+		lastFour = s.NIKLastFour
+	}
+	if s.Phone != "" {
+		if phoneSeal, err = w.store.Vault.sealStaff("staff.phone:", staffPhonePurpose(registrar, s.ID), s.Phone); err != nil {
+			return fmt.Errorf("seal staff phone: %w", err)
+		}
 	}
 	tag, err := w.tx.Exec(ctx, `UPDATE staff SET version = $3, full_name = $4, name_key = $5, gender = $6, nip = $7, nuptk = $8,
- email = $9, phone = $10, updated_at = now(),
- nik_ciphertext = CASE WHEN $11 THEN $12 ELSE nik_ciphertext END, nik_key_version = CASE WHEN $11 THEN $13 ELSE nik_key_version END,
- nik_digest = CASE WHEN $11 THEN $14 ELSE nik_digest END, nik_last_four = CASE WHEN $11 THEN $15 ELSE nik_last_four END
- WHERE id = $1 AND version = $2`, args...)
+ email = $9, phone_ciphertext = $10, phone_key_version = $11, phone_digest = $12, updated_at = now(),
+ nik_ciphertext = CASE WHEN $13 THEN $14 ELSE nik_ciphertext END, nik_key_version = CASE WHEN $13 THEN $15 ELSE nik_key_version END,
+ nik_digest = CASE WHEN $13 THEN $16 ELSE nik_digest END, nik_last_four = CASE WHEN $13 THEN $17 ELSE nik_last_four END
+ WHERE id = $1 AND version = $2`, s.ID, previous, s.Version, s.FullName, s.NameKey, string(s.Gender), nilIfEmpty(s.NIP),
+		nilIfEmpty(s.NUPTK), nilIfEmpty(s.Email), phoneSeal.ciphertext, nilIf(phoneSeal.version), phoneSeal.digest,
+		nik.Changed, nikSeal.ciphertext, nilIf(nikSeal.version), nikSeal.digest, lastFour)
 	if err != nil {
 		return mapStaffError(err)
 	}
@@ -279,7 +357,7 @@ func (w *staffWriter) IssueMatch(ctx context.Context, subject string, staff valu
 
 func (w *staffWriter) RedeemMatch(ctx context.Context, subject string, digest []byte, now time.Time) (value.ID, error) {
 	var staff value.ID
-	err := w.tx.QueryRow(ctx, `SELECT staff_id FROM staff_match WHERE token_digest = $1 AND subject = $2 AND expires_at > $3`,
+	err := w.tx.QueryRow(ctx, `DELETE FROM staff_match WHERE token_digest = $1 AND subject = $2 AND expires_at > $3 RETURNING staff_id`,
 		digest, subject, now).Scan(&staff)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return value.ID{}, domain.ErrMatchTokenInvalid
@@ -288,14 +366,6 @@ func (w *staffWriter) RedeemMatch(ctx context.Context, subject string, digest []
 		return value.ID{}, fmt.Errorf("redeem match token: %w", err)
 	}
 	return staff, nil
-}
-
-func (w *staffWriter) MatchesSince(ctx context.Context, subject string, since time.Time) (int, error) {
-	var n int
-	if err := w.tx.QueryRow(ctx, `SELECT count(*) FROM staff_match WHERE subject = $1 AND created_at > $2`, subject, since).Scan(&n); err != nil {
-		return 0, fmt.Errorf("count matches: %w", err)
-	}
-	return n, nil
 }
 
 func (w *staffWriter) Replay(ctx context.Context, key string, request []byte) (value.ID, bool, error) {
@@ -328,7 +398,7 @@ func (w *staffWriter) Remember(ctx context.Context, key string, request []byte, 
 		return fmt.Errorf("save idempotency key: %w", err)
 	}
 	if tag.RowsAffected() == 0 {
-		return errors.New("save idempotency key: key is still live")
+		return application.ErrKeyInFlight
 	}
 	return nil
 }

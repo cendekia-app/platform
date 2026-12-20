@@ -150,9 +150,18 @@ func (h *Students) matchStaff(ctx context.Context, in *matchStaffInput) (*result
 	if err := h.allowStaff(ctx, "people.staff.match", true); err != nil {
 		return nil, err
 	}
-	subject, _ := tenancy.SubjectFrom(ctx)
+	subject, ok := tenancy.SubjectFrom(ctx)
+	if !ok {
+		return nil, studentError(application.ErrUnavailable)
+	}
 	b := in.Body
-	m, err := h.Staff.Match(ctx, subject, application.MatchInput{NIK: get(b.NIK), NIP: get(b.NIP), NUPTK: get(b.NUPTK), Email: get(b.Email)})
+	record := func(ctx context.Context, id value.ID) error {
+		if h.Audit == nil || h.Audit.RecordRead(ctx, audit.Read{Operation: "matchStaff", Purpose: "view", TargetType: "people.staff", TargetIDs: []value.ID{id}, TargetCount: 1}) != nil {
+			return application.ErrAudit
+		}
+		return nil
+	}
+	m, err := h.Staff.Match(ctx, subject, application.MatchInput{NIK: get(b.NIK), NIP: get(b.NIP), NUPTK: get(b.NUPTK), Email: get(b.Email)}, record)
 	if err != nil {
 		if in.response != nil && isRateLimited(err) {
 			in.response.SetHeader("Retry-After", "300")
@@ -167,7 +176,10 @@ func (h *Students) createStaffAssignment(ctx context.Context, in *createStaffAss
 		return nil, err
 	}
 	b := in.Body
-	subject, _ := tenancy.SubjectFrom(ctx)
+	subject, ok := tenancy.SubjectFrom(ctx)
+	if !ok {
+		return nil, studentError(application.ErrUnavailable)
+	}
 	a, err := h.Staff.AddAssignment(ctx, in.Key, subject, b.StaffID.Value, get(b.MatchToken), string(b.Position), b.StartsOn)
 	if err != nil {
 		return nil, studentError(err)

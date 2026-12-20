@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,6 +12,7 @@ import (
 	"time"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/event"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/people/internal/domain"
 )
@@ -27,10 +27,29 @@ const (
 	matchTokenLifetime  = 15 * time.Minute
 	matchesPerHour      = 30
 	matchTokenRandBytes = 24
+	attemptsPerUnit     = 200
+	attemptWindow       = time.Hour
 )
 
 // ErrRateLimited means the caller matched too many staff identifiers in the last hour (FR-054).
 var ErrRateLimited = errors.New("people: too many staff matches")
+
+// ErrKeyInFlight means another request holds the idempotency key right now; the caller reads its result on a retry.
+var ErrKeyInFlight = errors.New("people: idempotency key in flight")
+
+// StaffNIKChange says what an edit does to the stored staff NIK; New is the plaintext to seal, empty to clear.
+type StaffNIKChange struct {
+	Changed bool
+	New     string
+}
+
+// Attempts is the limit an identifier probe is held to: PerSubject for one operator, PerUnit for the whole unit,
+// both counted since Since.
+type Attempts struct {
+	Subject             string
+	Since               time.Time
+	PerSubject, PerUnit int
+}
 
 // StaffQuery is one page of the unit's staff list (FR-056).
 type StaffQuery struct {
@@ -55,6 +74,10 @@ type StaffStore interface {
 	Get(ctx context.Context, id value.ID) (domain.Staff, error)
 	// List pages the unit's staff by name key then ID.
 	List(ctx context.Context, q StaffQuery) (page []domain.Staff, next string, err error)
+	// Attempt limits identifier probes. It runs in its own committed transaction, serialized per unit, so a probe that
+	// the caller's request later rolls back still counts. With check it returns ErrRateLimited when a limit is
+	// reached; with record it stores one attempt (after the check, when both are set).
+	Attempt(ctx context.Context, a Attempts, check, record bool) error
 	// Write runs fn in one transaction scoped to the unit; fn's error rolls it back.
 	Write(ctx context.Context, fn func(StaffWriter) error) error
 }
@@ -64,22 +87,24 @@ type StaffWriter interface {
 	Get(ctx context.Context, id value.ID) (domain.Staff, error)
 	// OwnerOf returns the staff member of an assignment in this unit, or domain.ErrNotFound.
 	OwnerOf(ctx context.Context, assignment value.ID) (value.ID, error)
-	// Insert stores the staff member and the first assignment; domain.ErrStaffExists when an identifier is taken.
-	Insert(ctx context.Context, s domain.Staff, nik *SealedNIK) error
-	// Update stores the identity fields at the previous version; domain.ErrStaffExists when an identifier is taken.
-	Update(ctx context.Context, s domain.Staff, previous int32, nik NIKChange) error
+	// Insert stores the staff member and the first assignment, sealing the NIK (empty for none) and the phone;
+	// domain.ErrStaffExists when an identifier is taken.
+	Insert(ctx context.Context, s domain.Staff, nik string) error
+	// Update stores the identity fields at the previous version, sealing the new NIK and phone under the purpose of the
+	// unit that registered the staff member; domain.ErrStaffExists when an identifier is taken.
+	Update(ctx context.Context, s domain.Staff, previous int32, nik StaffNIKChange) error
 	// AddAssignment stores a new assignment; domain.ErrAssignmentExists on the unit's active-position index.
 	AddAssignment(ctx context.Context, staff value.ID, a domain.StaffAssignment) error
 	// SaveAssignment stores the position and end date at the previous version.
 	SaveAssignment(ctx context.Context, a domain.StaffAssignment, previous int32) error
 	Match(ctx context.Context, nikDigest []byte, nip, nuptk, email string) ([]StaffMatchRow, error)
 	IssueMatch(ctx context.Context, subject string, staff value.ID, digest []byte, expires time.Time) error
+	// RedeemMatch spends the token: it is deleted, so a second redemption finds nothing.
 	RedeemMatch(ctx context.Context, subject string, digest []byte, now time.Time) (value.ID, error)
-	MatchesSince(ctx context.Context, subject string, since time.Time) (int, error)
 	// Replay returns what an earlier request with key created, found false for a new key, or
 	// domain.ErrIdempotencyKeyReused when the key belongs to a different request.
 	Replay(ctx context.Context, key string, request []byte) (created value.ID, found bool, err error)
-	// Remember records that key created id.
+	// Remember records that key created id; ErrKeyInFlight when another request holds the key.
 	Remember(ctx context.Context, key string, request []byte, id value.ID) error
 	Audit(ctx context.Context, a AuditEntry) error
 	Publish(ctx context.Context, e event.Event) error
@@ -115,27 +140,57 @@ func (u *Staff) List(ctx context.Context, q StaffQuery) ([]domain.Staff, string,
 	return u.store.List(ctx, q)
 }
 
+// subjectOf is the operator a request runs as; without one the sensitive staff operations fail closed.
+func subjectOf(ctx context.Context) (string, error) {
+	subject, ok := tenancy.SubjectFrom(ctx)
+	if !ok {
+		return "", ErrUnavailable
+	}
+	return subject, nil
+}
+
+func (u *Staff) attempts(subject string) Attempts {
+	return Attempts{Subject: subject, Since: u.clock.Now().Add(-attemptWindow), PerSubject: matchesPerHour, PerUnit: attemptsPerUnit}
+}
+
+// probed counts a create or update that hit a taken identifier: the refusal tells the caller the identifier exists
+// in the foundation, so it weighs like a match (FR-053, FR-054).
+func (u *Staff) probed(ctx context.Context, subject string, err error) {
+	if errors.Is(err, domain.ErrStaffExists) {
+		_ = u.store.Attempt(ctx, u.attempts(subject), false, true)
+	}
+}
+
+// once runs a write and, when another request held its idempotency key, runs it again so it replays that result.
+func (u *Staff) once(ctx context.Context, fn func(StaffWriter) error) error {
+	err := u.store.Write(ctx, fn)
+	if errors.Is(err, ErrKeyInFlight) {
+		err = u.store.Write(ctx, fn)
+	}
+	return err
+}
+
 // Create records the person for the foundation and the first assignment for the unit (FR-052, FR-053).
 func (u *Staff) Create(ctx context.Context, key string, in domain.StaffInput) (domain.Staff, error) {
+	subject, err := subjectOf(ctx)
+	if err != nil {
+		return domain.Staff{}, err
+	}
 	s, nik, err := domain.NewStaff(in)
 	if err != nil {
 		return domain.Staff{}, err
 	}
-	var sealed *SealedNIK
 	if nik != "" {
-		v, err := u.sealer.Seal(ctx, s.ID, nik)
-		if err != nil {
-			return domain.Staff{}, fmt.Errorf("seal staff nik: %w", err)
-		}
-		sealed = &v
-		s.NIKLastFour = v.LastFour
-		in.NIK = hex.EncodeToString(v.Digest) // the fingerprint never holds a NIK
+		s.NIKLastFour = nik[12:]
 	}
-	req, err := fingerprint(in)
+	req, err := u.fingerprint(in)
 	if err != nil {
 		return domain.Staff{}, err
 	}
-	err = u.store.Write(ctx, func(w StaffWriter) error {
+	if err := u.store.Attempt(ctx, u.attempts(subject), true, false); err != nil {
+		return domain.Staff{}, fmt.Errorf("create staff: %w", err)
+	}
+	err = u.once(ctx, func(w StaffWriter) error {
 		if id, found, err := w.Replay(ctx, key, req); err != nil || found {
 			if err == nil {
 				s, err = w.Get(ctx, id)
@@ -145,12 +200,13 @@ func (u *Staff) Create(ctx context.Context, key string, in domain.StaffInput) (d
 		if err := w.Remember(ctx, key, req, s.ID); err != nil {
 			return err
 		}
-		if err := w.Insert(ctx, s, sealed); err != nil {
+		if err := w.Insert(ctx, s, nik); err != nil {
 			return err
 		}
 		return w.Audit(ctx, AuditEntry{Permission: PermStaffCreate, TargetID: s.ID, Changes: []domain.Change{{Field: "assignment.position", New: s.Assignments[0].Position}}})
 	})
 	if err != nil {
+		u.probed(ctx, subject, err)
 		return domain.Staff{}, fmt.Errorf("create staff: %w", err)
 	}
 	return s, nil
@@ -158,8 +214,15 @@ func (u *Staff) Create(ctx context.Context, key string, in domain.StaffInput) (d
 
 // Update edits the identity fields at the caller's version.
 func (u *Staff) Update(ctx context.Context, id value.ID, p domain.StaffPatch, version int32) (domain.Staff, error) {
+	subject, err := subjectOf(ctx)
+	if err != nil {
+		return domain.Staff{}, err
+	}
+	if err := u.store.Attempt(ctx, u.attempts(subject), true, false); err != nil {
+		return domain.Staff{}, fmt.Errorf("update staff: %w", err)
+	}
 	var out domain.Staff
-	err := u.store.Write(ctx, func(w StaffWriter) error {
+	err = u.store.Write(ctx, func(w StaffWriter) error {
 		s, err := w.Get(ctx, id)
 		if err != nil {
 			return err
@@ -172,20 +235,13 @@ func (u *Staff) Update(ctx context.Context, id value.ID, p domain.StaffPatch, ve
 		if len(edit.Changes) == 0 {
 			return nil
 		}
-		change := NIKChange{Changed: edit.NIKChanged}
-		if edit.NIKChanged && edit.NewNIK != "" {
-			v, err := u.sealer.Seal(ctx, s.ID, edit.NewNIK)
-			if err != nil {
-				return fmt.Errorf("seal staff nik: %w", err)
-			}
-			change.New = &v
-		}
-		if err := w.Update(ctx, s, version, change); err != nil {
+		if err := w.Update(ctx, s, version, StaffNIKChange{Changed: edit.NIKChanged, New: edit.NewNIK}); err != nil {
 			return err
 		}
 		return w.Audit(ctx, AuditEntry{Permission: PermStaffUpdate, TargetID: s.ID, Changes: edit.Changes})
 	})
 	if err != nil {
+		u.probed(ctx, subject, err)
 		return domain.Staff{}, fmt.Errorf("update staff: %w", err)
 	}
 	return out, nil
@@ -202,8 +258,12 @@ type Matched struct {
 type MatchInput struct{ NIK, NIP, NUPTK, Email string }
 
 // Match finds one staff member of the foundation by an exact identifier. The caller never sees the unmasked name or
-// any other detail until they hold an assignment.
-func (u *Staff) Match(ctx context.Context, subject string, in MatchInput) (Matched, error) {
+// any other detail until they hold an assignment. Every call counts toward the limit before anything is looked up. A
+// match is a sensitive read: record runs before the token is stored, and its failure leaves no token behind.
+func (u *Staff) Match(ctx context.Context, subject string, in MatchInput, record func(context.Context, value.ID) error) (Matched, error) {
+	if subject == "" {
+		return Matched{}, ErrUnavailable
+	}
 	var digest []byte
 	if in.NIK != "" {
 		d, err := u.sealer.Digest(in.NIK)
@@ -212,22 +272,21 @@ func (u *Staff) Match(ctx context.Context, subject string, in MatchInput) (Match
 		}
 		digest = d
 	}
+	if err := u.store.Attempt(ctx, u.attempts(subject), true, true); err != nil {
+		return Matched{}, fmt.Errorf("match staff: %w", err)
+	}
 	now := u.clock.Now()
 	var out Matched
 	err := u.store.Write(ctx, func(w StaffWriter) error {
-		n, err := w.MatchesSince(ctx, subject, now.Add(-time.Hour))
-		if err != nil {
-			return err
-		}
-		if n >= matchesPerHour {
-			return ErrRateLimited
-		}
 		rows, err := w.Match(ctx, digest, in.NIP, in.NUPTK, strings.ToLower(in.Email))
 		if err != nil {
 			return err
 		}
 		if len(rows) != 1 {
 			return domain.ErrNoStaffMatch
+		}
+		if err := record(ctx, rows[0].ID); err != nil {
+			return err
 		}
 		raw := make([]byte, matchTokenRandBytes)
 		if _, err := rand.Read(raw); err != nil {
@@ -242,14 +301,18 @@ func (u *Staff) Match(ctx context.Context, subject string, in MatchInput) (Match
 	return out, nil
 }
 
-// fingerprint binds an idempotency key to the request it first came with.
-func fingerprint(v any) ([]byte, error) {
+// fingerprint binds an idempotency key to the request it first came with. It is a keyed digest of the whole request,
+// so what is stored reveals nothing about the NIP, NUPTK, phone or email in it.
+func (u *Staff) fingerprint(v any) ([]byte, error) {
 	b, err := json.Marshal(v)
 	if err != nil {
 		return nil, fmt.Errorf("staff request: %w", err)
 	}
-	sum := sha256.Sum256(b)
-	return sum[:], nil
+	sum, err := u.sealer.Digest("staff.request:" + string(b))
+	if err != nil {
+		return nil, fmt.Errorf("staff request: %w", err)
+	}
+	return sum, nil
 }
 
 func tokenDigest(token string) []byte {
@@ -260,11 +323,14 @@ func tokenDigest(token string) []byte {
 // AddAssignment gives a staff member visible in this unit, or found by a match token, a position (FR-055).
 func (u *Staff) AddAssignment(ctx context.Context, key, subject string, staff *value.ID, token, position string, starts value.Date) (domain.StaffAssignment, error) {
 	var out domain.StaffAssignment
-	req, err := fingerprint([]any{staff, token, position, starts})
+	if subject == "" {
+		return domain.StaffAssignment{}, ErrUnavailable
+	}
+	req, err := u.fingerprint([]any{staff, token, position, starts})
 	if err != nil {
 		return domain.StaffAssignment{}, err
 	}
-	err = u.store.Write(ctx, func(w StaffWriter) error {
+	err = u.once(ctx, func(w StaffWriter) error {
 		if id, found, err := w.Replay(ctx, key, req); err != nil || found {
 			if err == nil {
 				out, err = replayedAssignment(ctx, w, id)

@@ -29,12 +29,16 @@ import (
 
 // staffTrail is an audit.Service that checks the staff row is visible inside the write's transaction.
 type staffTrail struct {
-	fail    bool
-	entries []audit.Entry
-	reads   []audit.Read
+	fail     bool
+	readFail bool
+	entries  []audit.Entry
+	reads    []audit.Read
 }
 
 func (a *staffTrail) RecordRead(_ context.Context, r audit.Read) error {
+	if a.readFail {
+		return errors.New("unavailable")
+	}
 	a.reads = append(a.reads, r)
 	return nil
 }
@@ -183,7 +187,7 @@ func TestStaffHTTP(t *testing.T) {
 	if len(detail.Assignments) != 1 || detail.Assignments[0].ID == staff.Assignments[0].ID {
 		t.Fatalf("the MTs sees %d assignments, want only its own", len(detail.Assignments))
 	}
-	if len(trail.reads) != 1 || trail.reads[0].Operation != "getStaff" {
+	if len(trail.reads) != 2 || trail.reads[0].Operation != "matchStaff" || trail.reads[1].Operation != "getStaff" {
 		t.Fatalf("sensitive read not logged: %+v", trail.reads)
 	}
 
