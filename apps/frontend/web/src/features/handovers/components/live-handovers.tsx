@@ -65,6 +65,10 @@ export function LiveHandovers({ unit, ...actions }: Actions & { unit: string }) 
   );
 }
 
+function canCount(row: Handover, current: boolean) {
+  return row.status === "open" || (row.status === "disputed" && current);
+}
+
 function Envelope({
   unit,
   row,
@@ -93,7 +97,7 @@ function Envelope({
       <p>{formatDate(new Date(row.businessDate))}</p>
       {disputed && <Dispute row={row} />}
       <fieldset disabled={write.busy} className="grid min-w-0 gap-4">
-        {actions.canAct && (row.status === "open" || (disputed && current)) && (
+        {actions.canAct && canCount(row, current) && (
           <form
             className="grid gap-3"
             onSubmit={(e) => {
