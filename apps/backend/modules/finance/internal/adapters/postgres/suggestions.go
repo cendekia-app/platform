@@ -38,8 +38,8 @@ func (s PendingStore) Suggestions(ctx context.Context, q domain.Selection) (doma
 const historySQL = `
 WITH eligible AS (
  SELECT l.account_id,l.amount,l.id,d.posted_on,d.class_group_id
- FROM deposit_line l JOIN deposit d ON (d.unit_id,d.id)=(l.unit_id,l.deposit_id)
- WHERE (l.account_id=ANY($1::uuid[]) OR d.class_group_id=$2)
+ FROM effective_deposit_line l JOIN deposit d ON (d.unit_id,d.id)=(l.unit_id,l.deposit_id)
+ WHERE l.amount>0 AND (l.account_id=ANY($1::uuid[]) OR d.class_group_id=$2)
  AND d.posted_on <= $3::date AND extract(isodow FROM d.posted_on)=extract(isodow FROM $3::date)
  AND NOT EXISTS (SELECT FROM ledger_journal j WHERE j.reversal_of=l.journal_id)
 ), prior AS (

@@ -189,6 +189,9 @@ func TestDownDropsGradeReplays(t *testing.T) {
 	if !ok {
 		t.Fatal("0002 has no Down section")
 	}
+	// Later migrations hold foreign keys to class_group, so the table drops at the
+	// end of Down cannot run on the full schema; this test covers the replay delete.
+	down, _, _ = strings.Cut(down, "DROP TABLE outbox;")
 	if _, err := owner.Exec(t.Context(), "SET search_path TO roster;\n"+down); err != nil {
 		t.Fatal(err)
 	}

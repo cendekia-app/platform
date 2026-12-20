@@ -40,11 +40,79 @@ type DepositLine struct {
 	EqualsSuggestion pgtype.Bool
 }
 
-type Idempotency struct {
+type EffectiveDepositLine struct {
+	ID        uuid.UUID
 	UnitID    uuid.UUID
-	Key       string
-	BatchID   uuid.UUID
-	CreatedAt pgtype.Timestamptz
+	AccountID uuid.UUID
+	StudentID uuid.UUID
+	DepositID uuid.UUID
+	JournalID uuid.UUID
+	Amount    int64
+	Status    string
+}
+
+type Handover struct {
+	UnitID           uuid.UUID
+	ID               uuid.UUID
+	CustodyAccountID uuid.UUID
+	HolderStaffID    uuid.UUID
+	CreatedBy        uuid.UUID
+	BusinessDate     pgtype.Date
+	Status           string
+	ExpectedAmount   int64
+	CreatedAt        pgtype.Timestamptz
+	ClosedAt         pgtype.Timestamptz
+	Version          int32
+	CorrectionCount  int32
+	Note             string
+	JournalID        pgtype.UUID
+}
+
+type HandoverCorrection struct {
+	UnitID        uuid.UUID
+	ID            uuid.UUID
+	HandoverID    uuid.UUID
+	DepositLineID uuid.UUID
+	OldAmount     int64
+	NewAmount     int64
+	Reason        string
+	JournalID     uuid.UUID
+	CreatedBy     uuid.UUID
+	CreatedAt     pgtype.Timestamptz
+	Version       int32
+}
+
+type HandoverCount struct {
+	UnitID         uuid.UUID
+	ID             uuid.UUID
+	HandoverID     uuid.UUID
+	CountedAmount  int64
+	ExpectedAmount int64
+	CountedBy      uuid.UUID
+	CountedAt      pgtype.Timestamptz
+	Version        int32
+}
+
+type HandoverCredit struct {
+	UnitID        uuid.UUID
+	DepositLineID uuid.UUID
+	HandoverID    uuid.UUID
+	JournalID     pgtype.UUID
+}
+
+type HandoverLine struct {
+	UnitID        uuid.UUID
+	HandoverID    uuid.UUID
+	DepositLineID uuid.UUID
+}
+
+type Idempotency struct {
+	UnitID      uuid.UUID
+	Key         string
+	BatchID     uuid.UUID
+	CreatedAt   pgtype.Timestamptz
+	RequestHash []byte
+	Response    []byte
 }
 
 type Inbox struct {

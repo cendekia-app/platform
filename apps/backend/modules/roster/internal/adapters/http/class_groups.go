@@ -11,13 +11,16 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/server"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
+	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster/internal/domain"
 )
 
 type Groups struct {
-	Use    *application.ClassGroups
-	Access access.Service
+	Enrolments application.Enrolments
+	Core       entitlement.Service
+	Use        *application.ClassGroups
+	Access     access.Service
 }
 
 func groupProblem(err error) error {
@@ -26,6 +29,16 @@ func groupProblem(err error) error {
 		status      int
 		code, title string
 	}{
+		{application.ErrAudit, 503, "audit-unavailable", "Pencatatan aktivitas belum tersedia"},
+		{entitlement.ErrModuleReadOnly, 403, "module-read-only", "Modul hanya bisa dibaca"},
+		{entitlement.ErrModuleNotActive, 403, "module-not-active", "Modul belum aktif"},
+		{domain.ErrNoCurrentSemester, 404, "no-current-semester", "Belum ada semester berjalan"},
+		{domain.ErrInactiveStudent, 409, "student-not-active", "Siswa tidak aktif"},
+		{domain.ErrAlreadyEnrolled, 409, "student-already-enrolled", "Siswa sudah punya rombel di semester ini"},
+		{domain.ErrWrongYear, 422, "class-group-wrong-year", "Rombel bukan dari tahun ajaran semester ini"},
+		{domain.ErrOutsideSemester, 422, "effective-date-outside-semester", "Tanggal di luar semester"},
+		{domain.ErrPlacementDate, 422, "placement-date-invalid", "Tanggal pindah rombel harus setelah penempatan terakhir"},
+		{domain.ErrEnded, 409, "enrolment-ended", "Penempatan siswa sudah berakhir"},
 		{application.ErrUnavailable, 501, "not-implemented", "Fitur ini belum tersedia"},
 		{domain.ErrNotFound, 404, "not-found", "Data tidak ditemukan"},
 		{access.ErrNotFound, 404, "not-found", "Data tidak ditemukan"},

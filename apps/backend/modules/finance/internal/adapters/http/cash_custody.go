@@ -26,6 +26,7 @@ type createBankAccountInput struct {
 }
 
 type createHandoverInput struct {
+	response huma.Context
 	SubmissionKey
 	Body CreateHandoverRequest
 }
@@ -43,6 +44,7 @@ type getHandoverInput struct {
 }
 
 type countHandoverInput struct {
+	response huma.Context
 	SubmissionKey
 	ExpectedVersion
 	HandoverID value.ID `path:"handoverId" format:"uuid" maxLength:"36" doc:"Identifier of the handover."`
@@ -50,6 +52,7 @@ type countHandoverInput struct {
 }
 
 type correctHandoverDepositInput struct {
+	response huma.Context
 	SubmissionKey
 	ExpectedVersion
 	HandoverID value.ID `path:"handoverId" format:"uuid" maxLength:"36" doc:"Identifier of the handover."`
@@ -128,8 +131,8 @@ type listSavingsTasksInput struct {
 	SavingsPageParams
 }
 
-func registerCustodyContracts(c app.Contracts) {
-	registerHandoverContracts(c)
+func (h *Savings) registerCustodyContracts(c app.Contracts) {
+	h.registerHandoverContracts(c)
 	registerCashMovementContracts(c)
 	registerDayCloseContracts(c)
 	app.Stub[struct{}, result[BusinessDay]](c, "unit", "finance.business_day.read", huma.Operation{
@@ -157,39 +160,39 @@ func registerCustodyContracts(c app.Contracts) {
 
 }
 
-func registerHandoverContracts(c app.Contracts) {
-	app.Stub[createHandoverInput, result[Handover]](c, "unit", "finance.handover.create", huma.Operation{
+func (h *Savings) registerHandoverContracts(c app.Contracts) {
+	app.Handle[createHandoverInput, result[Handover]](c, "unit", "finance.handover.create", huma.Operation{
 		OperationID: "createHandover", Method: nethttp.MethodPost, Path: "/savings/handovers",
 		Tags: []string{"savings"}, Summary: "Ajukan serah terima kas",
 		Description:   "Create handover. Problems: nothing-to-hand-over, handover-already-open, custody-account-not-staff.",
 		DefaultStatus: nethttp.StatusCreated,
 		RequestBody:   &huma.RequestBody{Description: "Create handover request."},
 		Errors:        []int{nethttp.StatusConflict},
-	})
-	app.Stub[listHandoversInput, result[HandoverPage]](c, "unit", "finance.handover.read", huma.Operation{
+	}, h.createHandover)
+	app.Handle[listHandoversInput, result[HandoverPage]](c, "unit", "finance.handover.read", huma.Operation{
 		OperationID: "listHandovers", Method: nethttp.MethodGet, Path: "/savings/handovers",
 		Tags: []string{"savings"}, Summary: "Daftar serah terima kas",
 		Description: "List handovers.",
-	})
-	app.Stub[getHandoverInput, result[Handover]](c, "unit", "finance.handover.read", huma.Operation{
+	}, h.listHandovers)
+	app.Handle[getHandoverInput, result[Handover]](c, "unit", "finance.handover.read", huma.Operation{
 		OperationID: "getHandover", Method: nethttp.MethodGet, Path: "/savings/handovers/{handoverId}",
 		Tags: []string{"savings"}, Summary: "Rincian serah terima kas",
 		Description: "Get handover.",
-	})
-	app.Stub[countHandoverInput, result[Handover]](c, "unit", "finance.handover.count", huma.Operation{
+	}, h.getHandover)
+	app.Handle[countHandoverInput, result[Handover]](c, "unit", "finance.handover.count", huma.Operation{
 		OperationID: "countHandover", Method: nethttp.MethodPost, Path: "/savings/handovers/{handoverId}/count",
 		Tags: []string{"savings"}, Summary: "Hitung uang yang diserahkan",
 		Description: "Count handover. Problems: handover-not-countable, same-person-refused, correction-window-closed.",
 		RequestBody: &huma.RequestBody{Description: "Count handover request."},
 		Errors:      ifMatchErrors(),
-	})
-	app.Stub[correctHandoverDepositInput, result[Handover]](c, "unit", "finance.handover.correct", huma.Operation{
+	}, h.countHandover)
+	app.Handle[correctHandoverDepositInput, result[Handover]](c, "unit", "finance.handover.correct", huma.Operation{
 		OperationID: "correctHandoverDeposit", Method: nethttp.MethodPost, Path: "/savings/handovers/{handoverId}/corrections",
 		Tags: []string{"savings"}, Summary: "Koreksi setoran saat serah terima",
 		Description: "Correct handover deposit. Problems: deposit-not-in-handover, correction-window-closed, correction-unchanged.",
 		RequestBody: &huma.RequestBody{Description: "Correct handover deposit request."},
 		Errors:      ifMatchErrors(),
-	})
+	}, h.correctHandoverDeposit)
 	app.Stub[resolveHandoverInput, result[Handover]](c, "unit", "finance.handover.resolve", huma.Operation{
 		OperationID: "resolveHandover", Method: nethttp.MethodPost, Path: "/savings/handovers/{handoverId}/resolve",
 		Tags: []string{"savings"}, Summary: "Selesaikan selisih serah terima",
@@ -197,12 +200,12 @@ func registerHandoverContracts(c app.Contracts) {
 		RequestBody: &huma.RequestBody{Description: "Resolve handover request."},
 		Errors:      ifMatchErrors(),
 	})
-	app.Stub[cancelHandoverInput, result[Handover]](c, "unit", "finance.handover.cancel", huma.Operation{
+	app.Handle[cancelHandoverInput, result[Handover]](c, "unit", "finance.handover.cancel", huma.Operation{
 		OperationID: "cancelHandover", Method: nethttp.MethodPost, Path: "/savings/handovers/{handoverId}/cancel",
 		Tags: []string{"savings"}, Summary: "Batalkan serah terima",
 		Description: "Cancel handover. Problems: handover-not-open.",
 		Errors:      ifMatchErrors(),
-	})
+	}, h.cancelHandover)
 
 }
 
@@ -276,4 +279,16 @@ func registerDayCloseContracts(c app.Contracts) {
 		Tags: []string{"savings"}, Summary: "Tugas tabungan",
 		Description: "List savings tasks.",
 	})
+}
+
+func (in *createHandoverInput) Resolve(ctx huma.Context) []error { in.response = ctx; return nil }
+
+func (in *countHandoverInput) Resolve(ctx huma.Context) []error {
+	in.response = ctx
+	return requireIfMatch(in.IfMatch)
+}
+
+func (in *correctHandoverDepositInput) Resolve(ctx huma.Context) []error {
+	in.response = ctx
+	return requireIfMatch(in.IfMatch)
 }

@@ -144,7 +144,7 @@ func (h *Groups) RegisterContracts(c app.Contracts) {
 	registerCalendar(c)
 	registerGradeLevels(c)
 	h.registerClassGroups(c)
-	registerEnrolments(c)
+	h.registerEnrolments(c)
 }
 
 func registerCalendar(c app.Contracts) {
@@ -254,33 +254,33 @@ func (h *Groups) registerClassGroups(c app.Contracts) {
 	}, h.archive)
 }
 
-func registerEnrolments(c app.Contracts) {
-	app.Stub[listEnrolmentsInput, result[EnrolmentPage]](c, "unit", "roster.enrolment.read", huma.Operation{
+func (h *Groups) registerEnrolments(c app.Contracts) {
+	app.Handle[listEnrolmentsInput, result[EnrolmentPage]](c, "unit", "roster.enrolment.read", huma.Operation{
 		OperationID: "listEnrolments", Method: "GET", Path: "/enrolments",
 		Summary: "List enrolments", Description: "The current semester by default, ordered by student name and ID. Problems: no-current-semester.",
-	})
-	app.Stub[created[EnrolStudentRequest], result[Enrolment]](c, "unit", "roster.enrolment.create", huma.Operation{
+	}, h.listEnrolments)
+	app.Handle[created[EnrolStudentRequest], result[Enrolment]](c, "unit", "roster.enrolment.create", huma.Operation{
 		OperationID: "enrolStudent", Method: "POST", Path: "/enrolments",
 		Summary: "Enrol student",
 		Description: "Enrol student. Problems: student-not-active, student-already-enrolled, class-group-wrong-year, " +
 			"class-group-archived, effective-date-outside-semester.",
 		Errors: []int{409}, DefaultStatus: 201,
 		RequestBody: &huma.RequestBody{Description: "Enrol student."},
-	})
-	app.Stub[moveEnrolmentInput, result[Enrolment]](c, "unit", "roster.enrolment.move", huma.Operation{
+	}, h.enrolStudent)
+	app.Handle[moveEnrolmentInput, result[Enrolment]](c, "unit", "roster.enrolment.move", huma.Operation{
 		OperationID: "moveEnrolment", Method: "POST", Path: "/enrolments/{enrolmentId}/move",
 		Summary: "Move enrolment",
 		Description: "Move enrolment. Problems: effective-date-outside-semester, placement-date-invalid, " +
 			"class-group-wrong-year, enrolment-ended.",
 		Errors: versioned(), RequestBody: &huma.RequestBody{Description: "Move enrolment."},
-	})
-	app.Stub[cancelEnrolmentInput, result[Enrolment]](c, "unit", "roster.enrolment.cancel", huma.Operation{
+	}, h.moveEnrolment)
+	app.Handle[cancelEnrolmentInput, result[Enrolment]](c, "unit", "roster.enrolment.cancel", huma.Operation{
 		OperationID: "cancelEnrolment", Method: "POST", Path: "/enrolments/{enrolmentId}/cancel",
 		Summary: "Cancel enrolment", Description: "Cancel an enrolment entered in error. Problems: enrolment-ended.",
 		Errors: versioned(), RequestBody: &huma.RequestBody{Description: "Cancel enrolment."},
-	})
-	app.Stub[classHistoryInput, result[ClassPlacementPage]](c, "unit", "roster.enrolment.read", huma.Operation{
+	}, h.cancelEnrolment)
+	app.Handle[classHistoryInput, result[ClassPlacementPage]](c, "unit", "roster.enrolment.read", huma.Operation{
 		OperationID: "listStudentClassHistory", Method: "GET", Path: "/students/{studentId}/class-history",
 		Summary: "List student class history", Description: "Newest effective date first, then ID.",
-	})
+	}, h.classHistory)
 }
