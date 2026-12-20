@@ -107,6 +107,7 @@ func TestConsoleSupport(t *testing.T) {
 	if first.Body.String() != second.Body.String() || first.Header().Get("Idempotent-Replayed") == second.Header().Get("Idempotent-Replayed") {
 		t.Fatal("create replay mismatch")
 	}
+	check(call("POST", base, strings.Replace(body, "02:00:00Z", "09:00:00+07:00", 1), ""), 201, `"version":1`)
 	var ticket struct {
 		ID string `json:"id"`
 	}

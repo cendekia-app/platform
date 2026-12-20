@@ -75,13 +75,14 @@ func (l *auditLog) Record(context.Context, pgx.Tx, audit.Entry) error { l.calls+
 
 type sender struct {
 	a.FakeSender
-	attempts int
-	fail     int
-	subject  string
+	attempts      int
+	fail          int
+	subject, text string
 }
 
 func (s *sender) Send(ctx context.Context, m a.Email) (string, error) {
 	s.attempts++
+	s.text = m.Text
 	s.subject = m.Subject
 	if s.attempts <= s.fail {
 		return "", a.ErrTemporary
@@ -202,6 +203,22 @@ func TestNoticeScopeAndReplay(t *testing.T) {
 	left, err := f.List(f.ctx, a.Filter{Limit: 20})
 	if err != nil || len(left.Items)+len(f.deliveries(t, "")) != 0 {
 		t.Fatalf("retention: %v", err)
+	}
+}
+
+func TestApprovalEmail(t *testing.T) {
+	f := setup(t)
+	for _, kind := range []string{"Penarikan", "Keperluan"} {
+		f.queueMessage(t, a.Message{Template: a.ApprovalRequested, To: []a.Recipient{{StaffID: f.staff}}, Params: map[string]string{"unitName": "Sekolah", "requestKind": kind, "count": "1"}, SourceKey: kind}, false)
+	}
+	f.clock.T = f.clock.T.Add(16 * time.Minute)
+	if err := f.Sweep(f.ctx); err != nil {
+		t.Fatal(err)
+	}
+	for _, part := range []string{"Keperluan", "Penarikan", "https://school.example.invalid/approvals", f.unit.String()} {
+		if f.provider.attempts != 1 || !strings.Contains(f.provider.text, part) {
+			t.Errorf("missing %s from combined email", part)
+		}
 	}
 }
 
@@ -344,12 +361,19 @@ func TestInvitationTransactionAndErasure(t *testing.T) {
 	for range 2 {
 		f.queueMessage(t, m, false)
 	}
+	var envelope string
+	if err := f.db.Owner.QueryRow(f.ctx, "SELECT secret_params::text FROM notify.email_delivery").Scan(&envelope); err != nil || strings.Contains(envelope, "accept") {
+		t.Errorf("queued link unprotected: %v", err)
+	}
 	if err := f.Sweep(f.ctx); err != nil {
 		t.Fatal(err)
 	}
 	sent := f.deliveries(t, "sent")
 	if len(sent) != 1 || f.provider.attempts != 1 {
 		t.Fatal("invitation handoff")
+	}
+	if !strings.Contains(f.provider.text, m.SecretParams["link"]) {
+		t.Fatal("missing invitation link")
 	}
 	f.callback(t, sent[0].ID, f.unit, "delivered")
 	if len(f.deliveries(t, "delivered")) != 1 {
