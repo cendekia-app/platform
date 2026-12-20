@@ -49,6 +49,8 @@ func checkConsoleLogin(ctx context.Context, conn *pgx.Conn) error {
 	var safe bool
 	err := conn.QueryRow(ctx, `SELECT NOT rolsuper AND NOT rolbypassrls
  AND pg_has_role('cendekia_console','USAGE') AND NOT pg_has_role('cendekia_app','MEMBER')
+ AND NOT EXISTS (SELECT FROM pg_roles p WHERE p.rolname IN ('cendekia_wallet','cendekia_audit_owner')
+ AND pg_has_role(p.oid,'MEMBER'))
  AND NOT EXISTS (SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
  WHERE c.relkind IN ('r','p') AND n.nspname NOT IN ('pg_catalog','information_schema') AND pg_has_role(c.relowner,'USAGE'))
  FROM pg_roles WHERE rolname=current_user`).Scan(&safe)
@@ -72,6 +74,9 @@ func openPool(ctx context.Context, url, schema string, maxConns int32, check fun
 	cfg.MaxConnIdleTime = time.Minute
 	cfg.ConnConfig.RuntimeParams["search_path"] = schema
 	cfg.ConnConfig.RuntimeParams["application_name"] = "cendekia-" + schema
+	if check != nil {
+		cfg.ConnConfig.RuntimeParams["application_name"] = "cendekia-console"
+	}
 	cfg.ConnConfig.Tracer = otelpgx.NewTracer()
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {

@@ -111,9 +111,9 @@ hard bounce is flagged on the staff record.
 - FR-040: The system shall render only the typed parameters a template declares; an undeclared parameter fails the
   `Enqueue` call with an error and the caller's transaction rolls back.
 - FR-041: When a delivery reaches a final status, or 7 days after it was queued, the system shall erase its secret
-  parameters (one-time links).
+  parameters (one-time links). Queue storage encrypts these links and binds each one to its delivery, template and unit.
 - FR-042: The nightly step shall delete inbox items older than 180 days and email deliveries older than 90 days, and
-  replace the address of deliveries older than 30 days with its hash.
+  replace the address of deliveries older than 30 days with its hash. Processed inbox events and published outbox events expire after 180 days. Unpublished events remain available for delivery.
 
 ### User experience
 
@@ -556,7 +556,7 @@ and `FORCE ROW LEVEL SECURITY`, the tenancy policy, grants to `cendekia_app` as 
 | `outbox`            | as in `finance`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | relay policy for `cendekia_relay`                                                                                                                                                                                 | SELECT, INSERT (+ relay UPDATE) |
 
 `address_hash` is HMAC-SHA-256 of the lowercased, trimmed address with a per-environment key from Secret Manager.
-`DELETE` exists only for the retention step (FR-042) and suppression expiry; these are not history records.
+`DELETE` exists only for the retention step (FR-042) and suppression expiry or approved erasure requests.
 
 The `incident_notice` email fulfils the processor’s separate 24-hour foundation escalation (0002, 0009).
 Its provider status is delivery evidence for that escalation only. The controller records the written statutory

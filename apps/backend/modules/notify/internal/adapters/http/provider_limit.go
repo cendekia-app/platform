@@ -2,6 +2,7 @@ package http
 
 import (
 	"net"
+	"strings"
 	"sync"
 	"time"
 
@@ -37,13 +38,32 @@ func (l *providerLimit) allow(remote string, now time.Time) bool {
 	return true
 }
 
-func limitProvider(api huma.API, clock value.Clock) huma.Middlewares {
+func limitProvider(api huma.API, clock value.Clock, trusted bool) huma.Middlewares {
 	l := new(providerLimit)
 	return huma.Middlewares{func(ctx huma.Context, next func(huma.Context)) {
-		if clock != nil && !l.allow(ctx.RemoteAddr(), clock.Now()) {
+		var chain string
+		if trusted {
+			ctx.EachHeader(func(k, v string) {
+				if strings.EqualFold(k, "X-Forwarded-For") {
+					chain = v
+				}
+			})
+		}
+		if clock != nil && !l.allow(providerPeer(ctx.RemoteAddr(), chain, trusted), clock.Now()) {
 			_ = huma.WriteErr(api, ctx, 429, "Coba lagi nanti", problem(a.ErrLimit))
 			return
 		}
 		next(ctx)
 	}}
+}
+
+// Only the final IP appended by the configured ingress is trustworthy.
+func providerPeer(peer, chain string, trusted bool) string {
+	if trusted {
+		ip := net.ParseIP(strings.TrimSpace(chain[strings.LastIndexByte(chain, ',')+1:]))
+		if ip != nil {
+			return ip.String()
+		}
+	}
+	return peer
 }

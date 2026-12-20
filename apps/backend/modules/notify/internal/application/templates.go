@@ -121,6 +121,9 @@ func Compose(t Template, p map[string]string) Content {
 	case ApprovalRequested:
 		c.Body = p["unitName"] + " · " + p["requestKind"]
 		c.Path = map[string]string{"Potongan": "/savings/deductions", "Penarikan": "/savings/withdrawals", "Keperluan": "/savings/purposes", "Koreksi setoran": "/approvals"}[p["requestKind"]]
+		if c.Path == "" {
+			c.Path = d.path
+		}
 	}
 	return c
 }

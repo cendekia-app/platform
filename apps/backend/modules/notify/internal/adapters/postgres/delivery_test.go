@@ -116,7 +116,7 @@ func setup(t *testing.T) fixture {
 	ctx = tenancy.With(ctx, tenancy.Scope{Subject: event.RelaySubject, Unit: unit, Write: true})
 	clock := &value.FixedClock{T: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)}
 	fake := &sender{FakeSender: a.FakeSender{SigningKey: []byte("synthetic-provider-key")}}
-	s := &postgres.Store{Pool: pool, Clock: clock, Sender: fake, DigestKey: []byte("synthetic-test"), Access: permissions{id: staff}, People: directory{email: "staff@example.invalid"}, Audit: &auditLog{}}
+	s := &postgres.Store{Pool: pool, Clock: clock, Sender: fake, BaseURL: "https://school.example.invalid", DigestKey: []byte("synthetic-test"), Access: permissions{id: staff}, People: directory{email: "staff@example.invalid"}, Audit: &auditLog{}}
 	return fixture{s, ctx, unit, staff, clock, fake, d}
 }
 
@@ -448,6 +448,13 @@ func TestHourlyBudgetAndHardBounce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := f.EraseSuppression(f.ctx, " STAFF@example.invalid "); err != nil {
+		t.Fatal(err)
+	}
+	var count int
+	if err := f.db.Owner.QueryRow(f.ctx, "SELECT count(*) FROM notify.email_suppression").Scan(&count); err != nil || count != 0 {
+		t.Fatalf("suppression remaining %d: %v", count, err)
+	}
 }
 
 func TestInboxLatency(t *testing.T) {
@@ -600,5 +607,23 @@ func TestUnknownMaker(t *testing.T) {
 	var outcome string
 	if err = f.db.Owner.QueryRow(f.ctx, "SELECT outcome FROM notify.inbox WHERE event_id=$1", e.ID).Scan(&outcome); err != nil || outcome != "no_recipient" {
 		t.Fatalf("unknown maker outcome: %q %v", outcome, err)
+	}
+}
+
+func TestEventRetention(t *testing.T) {
+	f := setup(t)
+	old := f.clock.T.Add(-181 * 24 * time.Hour)
+	if _, err := f.db.Owner.Exec(f.ctx, "INSERT INTO notify.inbox(unit_id,event_id,handler,processed_at) VALUES ($1,$2,'handler',$3)", f.unit, value.NewID(), old); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.db.Owner.Exec(f.ctx, "INSERT INTO notify.outbox(unit_id,id,name,payload,occurred_at,published_at) VALUES ($1,$2,'published','{}',$3,$3),($1,$4,'pending','{}',$3,NULL)", f.unit, value.NewID(), old, value.NewID()); err != nil {
+		t.Fatal(err)
+	}
+	if err := notify.Retain(f.ctx, f.db.ReconcileURL, f.clock); err != nil {
+		t.Fatal(err)
+	}
+	var ok bool
+	if err := f.db.Owner.QueryRow(f.ctx, "SELECT NOT EXISTS(SELECT FROM notify.inbox) AND (SELECT count(*) FROM notify.outbox)=1 AND EXISTS(SELECT FROM notify.outbox WHERE published_at IS NULL)").Scan(&ok); err != nil || !ok {
+		t.Fatalf("event retention: %v", err)
 	}
 }

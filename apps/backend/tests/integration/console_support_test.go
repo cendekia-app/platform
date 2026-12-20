@@ -144,4 +144,14 @@ func TestConsoleSupport(t *testing.T) {
 		t.Fatal(err)
 	}
 	check(call("GET", item, "", ""), 403, "forbidden")
+
+	for _, tc := range []struct{ day, want int }{{10, 1}, {12, 0}} {
+		if err := billing.Retain(ctx, d.ConsoleURL, &value.FixedClock{T: time.Date(2027, 1, tc.day, 3, 0, 0, 0, time.UTC)}); err != nil {
+			t.Fatal(err)
+		}
+		var got int
+		if err := d.Owner.QueryRow(ctx, "SELECT count(*) FROM billing.console_idempotency").Scan(&got); err != nil || got != tc.want {
+			t.Fatalf("day %d replay keys %d: %v", tc.day, got, err)
+		}
+	}
 }

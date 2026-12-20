@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"slices"
 
+	"github.com/cendekia-app/platform/apps/backend/modules/billing"
 	"github.com/cendekia-app/platform/apps/backend/modules/notify"
 
 	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
@@ -67,5 +68,5 @@ func reconcile(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	if _, err := n.Run(ctx); err != nil {
 		return fmt.Errorf("reconcile: %w", err)
 	}
-	return notify.Retain(ctx, cfg.DatabaseURL, value.SystemClock{})
+	return errors.Join(notify.Retain(ctx, cfg.DatabaseURL, value.SystemClock{}), billing.Retain(ctx, cfg.ConsoleDatabaseURL, value.SystemClock{}))
 }

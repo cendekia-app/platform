@@ -3,10 +3,13 @@ package http
 import (
 	"context"
 	"errors"
+	"fmt"
+	"log/slog"
 
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/obs"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/billing/internal/application"
@@ -83,11 +86,11 @@ func (h *Console) listSupportTickets(ctx context.Context, in *ticketQuery) (*res
 	}
 	from, until, err := application.TicketDates(in.ReceivedFrom, in.ReceivedTo)
 	if err != nil {
-		return nil, ticketProblem(err)
+		return nil, ticketProblem(ctx, err)
 	}
 	page, err := h.Tickets.List(consoleContext(ctx), application.TicketFilter{Foundation: in.FoundationID, Status: in.Status, Cursor: in.Cursor, Limit: int(in.Limit), From: from, Until: until})
 	if err != nil {
-		return nil, ticketProblem(err)
+		return nil, ticketProblem(ctx, err)
 	}
 	return &result[domain.SupportTicketPage]{Body: page}, nil
 }
@@ -100,7 +103,7 @@ func (h *Console) getSupportTicket(ctx context.Context, in *TicketPath) (*ticket
 	}
 	r, err := h.Tickets.Get(consoleContext(ctx), in.ID)
 	if err != nil {
-		return nil, ticketProblem(err)
+		return nil, ticketProblem(ctx, err)
 	}
 	return &ticketResult{Body: r}, nil
 }
@@ -112,7 +115,7 @@ func (h *Console) createSupportTicket(ctx context.Context, in *createTicket) (*c
 	}
 	r, replay, err := h.Tickets.Create(consoleContext(ctx), actor, in.Key, in.Body)
 	if err != nil {
-		return nil, ticketWriteProblem(err, "body.receivedAt", "body.summary")
+		return nil, ticketWriteProblem(ctx, err, "body.receivedAt", "body.summary")
 	}
 	out := &createdTicket{Body: r}
 	if replay {
@@ -141,7 +144,7 @@ func (h *Console) change(ctx context.Context, id value.ID, match string, c domai
 	}
 	version, err := parseIfMatch(match)
 	if err != nil {
-		return nil, ticketProblem(domain.ErrTicketInvalid)
+		return nil, ticketProblem(ctx, domain.ErrTicketInvalid)
 	}
 	r, err := h.Tickets.Change(consoleContext(ctx), actor, id, version, c)
 	if err != nil {
@@ -149,24 +152,24 @@ func (h *Console) change(ctx context.Context, id value.ID, match string, c domai
 		if c.Action == "resolve" {
 			field = "body.resolution"
 		}
-		return nil, ticketWriteProblem(err, "body.respondedAt", field)
+		return nil, ticketWriteProblem(ctx, err, "body.respondedAt", field)
 	}
 	return &ticketResult{Body: r}, nil
 }
 
-func ticketWriteProblem(err error, field, textField string) error {
+func ticketWriteProblem(ctx context.Context, err error, field, textField string) error {
 	if errors.Is(err, domain.ErrPersonalData) {
 		const title = "Jangan sertakan data pribadi"
 		return &app.ProblemDetails{Status: 422, Type: problemPrefix + "personal-data-in-summary", Title: title, Errors: []app.ProblemDetail{{Location: textField, Message: title}}}
 	}
 	if !errors.Is(err, domain.ErrTicketTime) {
-		return ticketProblem(err)
+		return ticketProblem(ctx, err)
 	}
 	const title = "Periksa waktu laporan dan tanggapan"
 	return &app.ProblemDetails{Status: 422, Type: problemPrefix + "validation-failed", Title: title, Errors: []app.ProblemDetail{{Location: field, Message: title}}}
 }
 
-func ticketProblem(err error) error {
+func ticketProblem(ctx context.Context, err error) error {
 	var conflict domain.VersionConflictError
 	if errors.As(err, &conflict) {
 		return mapPlanError(err)
@@ -189,6 +192,7 @@ func ticketProblem(err error) error {
 			return namedProblem(p.status, p.code, p.title, nil)
 		}
 	}
+	obs.ContextLogger(ctx, slog.Default()).ErrorContext(ctx, "ticket operation failed", "error_type", fmt.Sprintf("%T", err))
 	return namedProblem(503, "service-unavailable", "Tiket belum dapat diproses. Coba lagi nanti.", nil)
 }
 

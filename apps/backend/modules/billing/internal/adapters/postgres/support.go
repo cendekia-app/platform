@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -109,6 +110,7 @@ func (s *Tickets) target(ctx context.Context, tx pgx.Tx, r domain.SupportTicket)
 func (s *Tickets) Create(ctx context.Context, actor value.ID, key string, in domain.CreateSupportTicketRequest) (domain.SupportTicket, bool, error) {
 	var r domain.SupportTicket
 	var replay bool
+	in.ReceivedAt = in.ReceivedAt.UTC()
 	data, err := json.Marshal(in)
 	if err != nil {
 		return r, false, fmt.Errorf("encode support request: %w", err)
@@ -153,7 +155,7 @@ func (s *Tickets) Create(ctx context.Context, actor value.ID, key string, in dom
 		if e != nil {
 			return fmt.Errorf("save ticket key: %w", e)
 		}
-		return s.record(ctx, tx, r, actor, "create")
+		return s.record(ctx, tx, r, actor, "create", now)
 	})
 	return r, replay, err
 }
@@ -169,7 +171,8 @@ func (s *Tickets) Change(ctx context.Context, actor, id value.ID, version int32,
 		if r.Version != version {
 			return domain.VersionConflictError{CurrentVersion: r.Version}
 		}
-		if e = r.Apply(c, s.Clock.Now()); e != nil {
+		now := s.Clock.Now()
+		if e = r.Apply(c, now); e != nil {
 			return e
 		}
 		if e = s.target(ctx, tx, r); e != nil {
@@ -181,14 +184,14 @@ func (s *Tickets) Change(ctx context.Context, actor, id value.ID, version int32,
 		if e != nil {
 			return fmt.Errorf("change support ticket: %w", e)
 		}
-		return s.record(ctx, tx, r, actor, c.Action)
+		return s.record(ctx, tx, r, actor, c.Action, now)
 	})
 	return r, err
 }
 
-func (s *Tickets) record(ctx context.Context, tx pgx.Tx, r domain.SupportTicket, actor value.ID, action string) error {
+func (s *Tickets) record(ctx context.Context, tx pgx.Tx, r domain.SupportTicket, actor value.ID, action string, now time.Time) error {
 	_, err := tx.Exec(ctx, `INSERT INTO billing.support_transition(ticket_id,version,actor,action,occurred_at,responded_at,resolved_at)
- VALUES($1,$2,$3,$4,$5,$6,$7)`, r.ID, r.Version, actor, action, s.Clock.Now(), r.RespondedAt, r.ResolvedAt)
+ VALUES($1,$2,$3,$4,$5,$6,$7)`, r.ID, r.Version, actor, action, now, r.RespondedAt, r.ResolvedAt)
 	if err != nil {
 		return fmt.Errorf("record ticket history: %w", err)
 	}
