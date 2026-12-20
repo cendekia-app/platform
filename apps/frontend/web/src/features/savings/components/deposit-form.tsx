@@ -22,6 +22,7 @@ import { type AccountChoice, accountChoices } from "../model/account-options";
 import { type DepositForm, depositFormSchema, emptyLine, sameLines } from "../model/deposit";
 import { isKnownRefusal } from "../model/deposit-outcome";
 import { depositProblemOf, type DepositProblem } from "../model/deposit-problem";
+import { captureIdentity } from "../model/deposit-receipt";
 import type { SavingsAccountOption } from "../model/savings-repository";
 import { DepositReceipt } from "./deposit-receipt";
 
@@ -42,12 +43,24 @@ async function sendDeposit(
     unit: string | null;
     classGroupId: string | null;
     lines: DepositForm["lines"];
+    /** The class name and students as they are now; a first attempt keeps them with its key for every resend. */
+    className: string | null;
+    accounts: readonly SavingsAccountOption[];
   },
   mutate: (args: DepositSend) => Promise<CollectiveDeposit>,
 ) {
   const { pending, unit } = input;
   const firstAttempt = pending.of(unit) === undefined;
-  const sent = pending.send(unit, input.lines, input.classGroupId);
+  const sent = pending.send(
+    unit,
+    input.lines,
+    input.classGroupId,
+    captureIdentity(
+      input.className,
+      input.accounts,
+      input.lines.map((l) => l.accountId),
+    ),
+  );
   let res: CollectiveDeposit;
   try {
     res = await mutate({
@@ -62,7 +75,7 @@ async function sendDeposit(
   toast.success(m.deposit_saved({ count: res.count }), { description: formatRupiah(res.total) });
   // The receipt is kept above the form, for the unit and class the deposit went to, so a switch while it was in
   // flight never loses it. Settling then clears this form, and any other form of the unit holding the same lines.
-  pending.record(sent.unit, sent.classGroupId, res);
+  pending.record(sent.unit, sent.classGroupId, res, sent.identity);
   pending.settle(sent.unit);
   return res;
 }
@@ -99,12 +112,15 @@ export function DepositForm({
   unit,
   pending,
   classGroupId = null,
+  className = null,
   accounts,
 }: {
   unit: string | null;
   pending: PendingDeposits;
   /** The class chosen in the header; sent with a first attempt, and a resend keeps the class it was made for. */
   classGroupId?: string | null;
+  /** The name of that class, kept on the receipt so a later switch never changes it. */
+  className?: string | null;
   /** The students to pick from: the class chosen in the header, or the unit's accounts. */
   accounts: readonly SavingsAccountOption[];
 }) {
@@ -126,8 +142,9 @@ export function DepositForm({
     onSubmit: async ({ value }) => {
       setProblem(null);
       pending.dismiss(unit, classGroupId);
-      await sendDeposit({ pending, unit, classGroupId, lines: value.lines }, (args) =>
-        deposit.mutateAsync(args),
+      await sendDeposit(
+        { pending, unit, classGroupId, className, accounts, lines: value.lines },
+        (args) => deposit.mutateAsync(args),
       ).catch((error: unknown) => {
         setProblem(depositProblemOf(error));
       });
@@ -233,7 +250,13 @@ function RecordedReceipt(props: {
     pending.recorded(unit, classGroupId),
   );
   if (!receipt) return null;
-  return <DepositReceipt deposit={receipt} onDismiss={() => pending.dismiss(unit, classGroupId)} />;
+  return (
+    <DepositReceipt
+      deposit={receipt.deposit}
+      identity={receipt.identity}
+      onDismiss={() => pending.dismiss(unit, classGroupId)}
+    />
+  );
 }
 
 function AddLineButton({ onAdd }: { onAdd: () => void }) {

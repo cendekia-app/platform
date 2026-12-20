@@ -124,6 +124,17 @@ func (w *writer) UpdateYear(ctx context.Context, y domain.SchoolYear, previous i
 }
 
 func (w *writer) UpdateSemester(ctx context.Context, sem domain.Semester, previous int32) error {
+	// The school-year lock also serializes moves and new enrolments.
+	var outside bool
+	err := w.q.db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM placement p JOIN enrolment e
+ ON (e.unit_id,e.id)=(p.unit_id,p.enrolment_id)
+ WHERE e.unit_id=tenancy.current_unit() AND e.semester_id=$1 AND p.effective_from NOT BETWEEN $2 AND $3)`, sem.ID, sem.Period.Start, sem.Period.End).Scan(&outside)
+	if err != nil {
+		return fmt.Errorf("check semester placements: %w", err)
+	}
+	if outside {
+		return domain.ErrOutsideDates
+	}
 	n, err := w.q.UpdateSemester(ctx, UpdateSemesterParams{
 		ID: sem.ID, StartsOn: db.RequiredDate(sem.Period.Start), EndsOn: db.RequiredDate(sem.Period.End),
 		Version: sem.Version, Previous: previous,
