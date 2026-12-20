@@ -157,28 +157,26 @@ func TestHomeroomHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	student := value.NewID()
-	if _, err := api.StudentsIn(read, g.ID, feb); !errors.Is(err, roster.ErrNotImplemented) {
-		t.Fatalf("students: %v", err)
+	if ids, err := api.StudentsIn(read, g.ID, feb); err != nil || len(ids) != 0 {
+		t.Fatalf("empty group: %v", err)
 	}
-	if _, err := api.ClassGroupOf(read, student, feb); !errors.Is(err, roster.ErrNotImplemented) {
-		t.Fatalf("missing placements: %v", err)
-	}
-
-	// Model just the columns consumed from ST-06.6 in this disposable database.
-	_, err = owner.Exec(ctx, `CREATE TABLE roster.enrolment (id uuid,unit_id uuid,student_id uuid,semester_id uuid,status text,ended_on date);
-CREATE TABLE roster.placement (enrolment_id uuid,unit_id uuid,class_group_id uuid,effective_from date);
-GRANT SELECT ON roster.enrolment,roster.placement TO cendekia_app`)
-	if err != nil {
-		t.Fatal(err)
+	if _, err := api.ClassGroupOf(read, student, feb); !errors.Is(err, roster.ErrNotFound) {
+		t.Fatalf("missing placement: %v", err)
 	}
 	enrolment := value.NewID()
-	_, err = owner.Exec(ctx, `INSERT INTO roster.enrolment VALUES ($1,$2,$3,$4,'ended','2027-03-01')`, enrolment, unit, student, y.Semesters[1].ID)
+	_, err = owner.Exec(ctx, `INSERT INTO roster.enrolment(id,unit_id,student_id,semester_id,status,ended_on,end_reason) VALUES ($1,$2,$3,$4,'ended','2027-03-01','withdrawn')`, enrolment, unit, student, y.Semesters[1].ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = owner.Exec(ctx, `INSERT INTO roster.placement VALUES ($1,$2,$3,'2027-02-01')`, enrolment, unit, g.ID)
+	_, err = owner.Exec(ctx, `INSERT INTO roster.placement(id,enrolment_id,unit_id,class_group_id,effective_from,recorded_by) VALUES ($4,$1,$2,$3,'2027-02-01','operator')`, enrolment, unit, g.ID, value.NewID())
 	if err != nil {
 		t.Fatal(err)
+	}
+	if ids, err := api.StudentsIn(read, g.ID, feb); err != nil || len(ids) != 1 || ids[0] != student {
+		t.Fatal("dated class membership", err)
+	}
+	if ids, err := api.StudentsIn(other, g.ID, feb); err == nil && len(ids) != 0 {
+		t.Fatal("foreign class membership")
 	}
 	febStore := postgres.NewGroupStore(pool, value.FixedClock{T: feb.MidnightUTC()})
 	state, err := febStore.Read(read)
