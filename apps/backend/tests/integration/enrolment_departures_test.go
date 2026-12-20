@@ -132,7 +132,10 @@ func (f *rosterFixture) do(method, path, body, header string) *httptest.Response
 		req.Header.Set("Content-Type", "application/json")
 	}
 	if path == "/enrolments" {
-		req.Header.Set("Idempotency-Key", value.NewID().String())
+		if header == "" {
+			header = value.NewID().String()
+		}
+		req.Header.Set("Idempotency-Key", header)
 	} else if header != "" {
 		req.Header.Set("If-Match", header)
 	}
@@ -323,4 +326,87 @@ func TestConcurrentMovesOfOneStudentSerialize(t *testing.T) {
 	if n := f.count("SELECT count(*) FROM roster.placement WHERE unit_id=$1 AND enrolment_id=$2", f.unit, id); n != 2 {
 		t.Errorf("placements=%d, want 2", n)
 	}
+}
+
+func TestPlannedMoveResponses(t *testing.T) {
+	f := newRosterFixture(t)
+	student, key := f.newStudent(), value.NewID().String()
+	body := fmt.Sprintf(`{"studentId":"%s","semesterId":"%s","classGroupId":"%s","effectiveFrom":"2027-01-04"}`, student, f.semester, f.a)
+	create := func() *httptest.ResponseRecorder { return f.do("POST", "/enrolments", body, key) }
+	var row struct {
+		ID, ClassGroupID value.ID
+		EffectiveFrom    string
+		Version          int
+	}
+	if w := create(); w.Code != 201 || json.Unmarshal(w.Body.Bytes(), &row) != nil {
+		t.Fatalf("create: %d", w.Code)
+	}
+	path := "/enrolments/" + row.ID.String()
+	check := func(op string, w *httptest.ResponseRecorder, code, version int) {
+		t.Helper()
+		row.ClassGroupID = value.ID{}
+		if w.Code != code || json.Unmarshal(w.Body.Bytes(), &row) != nil || row.ClassGroupID != f.a || row.EffectiveFrom != "2027-01-04" || row.Version != version {
+			t.Errorf("%s did not return current placement at version %d (HTTP %d)", op, version, w.Code)
+		}
+	}
+	check("move", f.do("POST", path+"/move", fmt.Sprintf(`{"classGroupId":"%s","effectiveFrom":"2027-04-01"}`, f.b), `"1"`), 200, 2)
+	check("retry", create(), 201, 2)
+	if f.inClass(student, "2027-04-01") != f.b {
+		t.Error("planned class missing")
+	}
+	if w := f.do("POST", path+"/move", fmt.Sprintf(`{"classGroupId":"%s","effectiveFrom":"2027-03-01"}`, f.a), `"2"`); w.Code != 422 {
+		t.Errorf("out-of-order move: %d", w.Code)
+	}
+	check("cancel", f.do("POST", path+"/cancel", `{"note":"Salah input"}`, `"2"`), 200, 3)
+	if f.count(`SELECT count(*) FROM roster.outbox WHERE payload->>'change'='ended' AND payload->>'fromClassGroupId'=$1`, f.a.String()) != 1 {
+		t.Error("cancellation did not publish current class")
+	}
+}
+
+func TestFoundationPlacementReads(t *testing.T) {
+	f := newRosterFixture(t)
+	student := f.newStudent()
+	f.enrol(student, f.semester, f.a, "2027-01-04")
+	scope, _ := tenancy.From(f.ctx)
+	on := value.Today(f.clock)
+	for _, allowed := range []bool{true, false} {
+		unit := f.unit
+		if !allowed {
+			unit = value.NewID()
+		}
+		ctx := tenancy.With(f.ctx, tenancy.Scope{Foundation: scope.Foundation, Units: []value.ID{unit}})
+		ids, err := f.svc.StudentsIn(ctx, f.a, on)
+		if err != nil || (allowed && (len(ids) != 1 || ids[0] != student)) || (!allowed && len(ids) != 0) {
+			t.Errorf("foundation members (allowed=%t): %d, %v", allowed, len(ids), err)
+		}
+		group, err := f.svc.ClassGroupOf(ctx, student, on)
+		if (allowed && (err != nil || group != f.a)) || (!allowed && !errors.Is(err, roster.ErrNotFound)) {
+			t.Errorf("foundation class (allowed=%t): %v", allowed, err)
+		}
+	}
+}
+
+func TestPlannedMoveExitReason(t *testing.T) {
+	f := newRosterFixture(t)
+	student, exit := f.newStudent(), value.NewID()
+	id := f.enrol(student, f.semester, f.a, "2027-01-04")
+	if w := f.do("POST", "/enrolments/"+id.String()+"/move", fmt.Sprintf(`{"classGroupId":"%s","effectiveFrom":"2027-04-01"}`, f.b), `"1"`); w.Code != 200 {
+		t.Fatal(w.Code)
+	}
+	check := func(stage string) {
+		if f.count(`SELECT count(*) FROM roster.placement_span WHERE enrolment_id=$1 AND class_group_id=$2 AND through_day='2027-02-28' AND reason='withdrawn'`, id, f.a) != 1 {
+			t.Errorf("%s: missing withdrawal on effective class", stage)
+		}
+		if f.count(`SELECT count(*) FROM roster.placement_span WHERE enrolment_id=$1 AND class_group_id=$2 AND reason<>''`, id, f.b) != 0 {
+			t.Errorf("%s: planned class received exit reason", stage)
+		}
+	}
+	if err := f.send(people.StudentStatusChanged, people.StudentStatusChangedV1{StudentID: student, UnitID: f.unit, StatusEntryID: exit, Event: "withdrawn", EffectiveOn: f.day("2027-03-01")}); err != nil {
+		t.Fatal(err)
+	}
+	check("exit")
+	if err := f.send(people.StudentStatusChanged, people.StudentStatusChangedV1{StudentID: student, UnitID: f.unit, StatusEntryID: value.NewID(), ReversesEntryID: &exit, Event: "reinstated", EffectiveOn: f.day("2027-03-05")}); err != nil {
+		t.Fatal(err)
+	}
+	check("reinstatement")
 }

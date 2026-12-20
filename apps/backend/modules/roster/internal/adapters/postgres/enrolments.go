@@ -26,6 +26,15 @@ type EnrolmentStore struct {
 
 const enrolmentColumns = `e.id,e.student_id,e.semester_id,p.class_group_id,p.effective_from,e.version,e.ended_on,coalesce(e.end_reason,'')`
 
+// effectivePlacement picks the current class on $1, falling back to the last
+// effective placement or the first scheduled one if enrolment has yet to start.
+const effectivePlacement = ` FROM enrolment e JOIN LATERAL (
+ SELECT * FROM placement_span x WHERE x.unit_id=e.unit_id AND x.enrolment_id=e.id
+ ORDER BY ($1 BETWEEN x.effective_from AND x.through_day) DESC,
+ (x.effective_from <= $1 AND (e.ended_on IS NULL OR x.effective_from<e.ended_on)) DESC,
+ CASE WHEN x.effective_from>$1 THEN x.effective_from END ASC NULLS LAST,x.revision DESC LIMIT 1
+ ) p ON true`
+
 func (s *EnrolmentStore) List(ctx context.Context, f application.EnrolmentQuery) ([]domain.Enrolment, error) {
 	var result []domain.Enrolment
 	err := inTx(ctx, s.pool, func(q *Queries, unit value.ID) error {
@@ -39,17 +48,11 @@ func (s *EnrolmentStore) List(ctx context.Context, f application.EnrolmentQuery)
 				return fmt.Errorf("resolve semester: %w", err)
 			}
 		}
-		rows, err := q.db.Query(ctx, `SELECT `+enrolmentColumns+`
- FROM enrolment e JOIN LATERAL (
- SELECT * FROM placement_span x WHERE x.unit_id=e.unit_id AND x.enrolment_id=e.id
- ORDER BY ($3 BETWEEN x.effective_from AND x.through_day) DESC,
- (x.effective_from <= $3 AND (e.ended_on IS NULL OR x.effective_from<e.ended_on)) DESC,
- CASE WHEN x.effective_from>$3 THEN x.effective_from END ASC NULLS LAST,x.revision DESC LIMIT 1
- ) p ON true
- WHERE e.unit_id=$1 AND e.semester_id=$2 AND ($4='' OR e.status=$4)
+		rows, err := q.db.Query(ctx, `SELECT `+enrolmentColumns+effectivePlacement+`
+ WHERE e.unit_id=$2 AND e.semester_id=$3 AND ($4='' OR e.status=$4)
  AND ($5::uuid IS NULL OR p.class_group_id=$5)
- AND ($6 OR (p.class_group_id=ANY($7::uuid[]) AND $3 BETWEEN p.effective_from AND p.through_day))`,
-			unit, f.Semester, f.On, f.Status, optionalID(f.Group), f.All, f.Allowed)
+ AND ($6 OR (p.class_group_id=ANY($7::uuid[]) AND $1 BETWEEN p.effective_from AND p.through_day))`,
+			f.On, unit, f.Semester, f.Status, optionalID(f.Group), f.All, f.Allowed)
 		if err != nil {
 			return fmt.Errorf("list enrolments: %w", err)
 		}
@@ -89,10 +92,20 @@ func optionalID(id value.ID) *value.ID {
 	return &id
 }
 
+// loadEnrolment reads the latest revision for move validation, including planned moves.
 func loadEnrolment(ctx context.Context, q *Queries, id value.ID) (domain.Enrolment, error) {
+	return scanEnrolment(q.db.QueryRow(ctx, `SELECT `+enrolmentColumns+` FROM enrolment e JOIN placement p
+ ON (p.unit_id,p.enrolment_id)=(e.unit_id,e.id) WHERE e.unit_id=tenancy.current_unit() AND e.id=$1 ORDER BY p.revision DESC LIMIT 1`, id))
+}
+
+func effectiveEnrolment(ctx context.Context, q *Queries, id value.ID, on value.Date) (domain.Enrolment, error) {
+	return scanEnrolment(q.db.QueryRow(ctx, `SELECT `+enrolmentColumns+effectivePlacement+`
+ WHERE e.unit_id=tenancy.current_unit() AND e.id=$2`, on, id))
+}
+
+func scanEnrolment(row pgx.Row) (domain.Enrolment, error) {
 	var r domain.Enrolment
-	err := q.db.QueryRow(ctx, `SELECT `+enrolmentColumns+` FROM enrolment e JOIN placement p
- ON (p.unit_id,p.enrolment_id)=(e.unit_id,e.id) WHERE e.unit_id=tenancy.current_unit() AND e.id=$1 ORDER BY p.revision DESC LIMIT 1`, id).Scan(&r.ID, &r.Student, &r.Semester, &r.Group, &r.From, &r.Version, &r.Ended, &r.Reason)
+	err := row.Scan(&r.ID, &r.Student, &r.Semester, &r.Group, &r.From, &r.Version, &r.Ended, &r.Reason)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return r, domain.ErrNotFound
 	}
@@ -131,7 +144,8 @@ func (s *EnrolmentStore) Change(ctx context.Context, c application.EnrolmentChan
 		if err := lockGroups(ctx, q, unit); err != nil {
 			return err
 		}
-		r, replay, hash, err := loadChange(ctx, q, c)
+		today := value.Today(s.clock)
+		r, replay, hash, err := loadChange(ctx, q, c, today)
 		if err != nil {
 			return err
 		}
@@ -143,7 +157,7 @@ func (s *EnrolmentStore) Change(ctx context.Context, c application.EnrolmentChan
 			row.Enrolment = r
 			return nil
 		}
-		row.Enrolment, err = s.apply(ctx, q, c, r, row.Info.Status)
+		row.Enrolment, err = s.apply(ctx, q, c, r, row.Info.Status, today)
 		if err != nil || c.Key == "" {
 			return err
 		}
@@ -163,7 +177,11 @@ func (s *EnrolmentStore) Change(ctx context.Context, c application.EnrolmentChan
 	return row, err
 }
 
-func loadChange(ctx context.Context, q *Queries, c application.EnrolmentChange) (domain.Enrolment, bool, []byte, error) {
+func loadChange(ctx context.Context, q *Queries, c application.EnrolmentChange, today value.Date) (domain.Enrolment, bool, []byte, error) {
+	if c.Note != "" {
+		r, err := effectiveEnrolment(ctx, q, c.ID, today)
+		return r, false, nil, err
+	}
 	if c.Key == "" {
 		r, err := loadEnrolment(ctx, q, c.ID)
 		return r, false, nil, err
@@ -183,11 +201,11 @@ func loadChange(ctx context.Context, q *Queries, c application.EnrolmentChange) 
 	if err := json.Unmarshal(key.Response, &r.ID); err != nil {
 		return r, false, nil, fmt.Errorf("read enrolment ID: %w", err)
 	}
-	r, err = loadEnrolment(ctx, q, r.ID)
+	r, err = effectiveEnrolment(ctx, q, r.ID, today)
 	return r, true, nil, err
 }
 
-func (s *EnrolmentStore) apply(ctx context.Context, q *Queries, c application.EnrolmentChange, r domain.Enrolment, status string) (domain.Enrolment, error) {
+func (s *EnrolmentStore) apply(ctx context.Context, q *Queries, c application.EnrolmentChange, r domain.Enrolment, status string, today value.Date) (domain.Enrolment, error) {
 	if r.Version != c.Version {
 		return r, domain.ErrVersionMismatch
 	}
@@ -195,8 +213,7 @@ func (s *EnrolmentStore) apply(ctx context.Context, q *Queries, c application.En
 		return r, domain.ErrEnded
 	}
 	if c.Note != "" {
-		day := value.Today(s.clock)
-		r.Ended = &day
+		r.Ended = &today
 		r.Reason = "entered_in_error"
 		r.Version++
 		return r, s.end(ctx, q, r, c.Note, nil)
@@ -225,7 +242,13 @@ func (s *EnrolmentStore) apply(ctx context.Context, q *Queries, c application.En
 	} else if err := advance(ctx, q, r); err != nil {
 		return r, err
 	}
-	return r, s.place(ctx, q, r, previous, kind, nil, "")
+	if err := s.place(ctx, q, r, previous, kind, nil, ""); err != nil {
+		return r, err
+	}
+	if kind == "moved" && r.From.After(today) {
+		return effectiveEnrolment(ctx, q, r.ID, today)
+	}
+	return r, nil
 }
 
 func advance(ctx context.Context, q *Queries, r domain.Enrolment) error {

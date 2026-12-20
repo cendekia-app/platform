@@ -121,7 +121,7 @@ type PlacementSpan struct {
 	EffectiveFrom pgtype.Date
 	Revision      int32
 	ThroughDay    interface{}
-	Reason        interface{}
+	Reason        string
 }
 
 type SchoolYear struct {
