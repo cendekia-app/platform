@@ -99,3 +99,11 @@ func readSymbol(grid [25][25]bool) string {
 	}
 	return string(result[:])
 }
+
+func TestReadableDocumentNames(t *testing.T) {
+	var p page
+	p.fit(12, 32, 10, 126, strings.Repeat("W", 200))
+	if !strings.Contains(p.String(), "75 Tz") || !strings.Contains(p.String(), "...)") || strings.Contains(p.String(), strings.Repeat("W", 17)) {
+		t.Error("long name lacks a readable scale and ellipsis")
+	}
+}
