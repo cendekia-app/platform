@@ -70,12 +70,12 @@ func TestCreateStudent(t *testing.T) {
 	if err != nil || again.ID != s.ID || len(m.data.students) != 1 {
 		t.Errorf("retry: %+v, %v", again, err)
 	}
-	// A retry after a change still returns the first response.
+	// A retry after a change returns the current student.
 	addr := "Jl. Kenanga 2"
 	if _, err := u.Edit(ctx, s.ID, domain.StudentPatch{Address: &addr}, 1); err != nil {
 		t.Fatal(err)
 	}
-	if later, err := u.Create(ctx, ahmad("k1")); err != nil || later.Version != 1 || later.Address != s.Address {
+	if later, err := u.Create(ctx, ahmad("k1")); err != nil || later.ID != s.ID || later.Version != 2 || later.Address != addr {
 		t.Errorf("retry after an edit: %+v, %v", later, err)
 	}
 	other := ahmad("k1")

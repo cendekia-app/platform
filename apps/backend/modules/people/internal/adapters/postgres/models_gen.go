@@ -9,6 +9,12 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type ActiveStudentTotal struct {
+	UnitID       uuid.UUID
+	FoundationID uuid.UUID
+	Active       int32
+}
+
 type Idempotency struct {
 	UnitID      uuid.UUID
 	Key         string
@@ -16,6 +22,31 @@ type Idempotency struct {
 	StatusCode  int16
 	Response    []byte
 	CreatedAt   pgtype.Timestamptz
+}
+
+type IdentifierCandidate struct {
+	ID         uuid.UUID
+	UnitID     uuid.UUID
+	EntityKind string
+	EntityID   uuid.UUID
+	Namespace  string
+	Version    int32
+	Ciphertext []byte
+	KeyVersion pgtype.Int2
+	RecordedBy uuid.UUID
+	CreatedAt  pgtype.Timestamptz
+	PurgedAt   pgtype.Timestamptz
+}
+
+type IdentifierCheck struct {
+	ID           uuid.UUID
+	UnitID       uuid.UUID
+	CandidateID  uuid.UUID
+	IssuerSource string
+	Outcome      string
+	CheckedOn    pgtype.Date
+	VerifiedBy   uuid.UUID
+	RecordedAt   pgtype.Timestamptz
 }
 
 type Outbox struct {

@@ -4417,7 +4417,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Student"
+                $ref: "#/components/schemas/StudentSummary"
           description: Created
           headers:
             Idempotent-Replayed:
@@ -4639,7 +4639,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Student"
+                $ref: "#/components/schemas/StudentSummary"
           description: OK
         "400":
           content:
@@ -4764,7 +4764,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Student"
+                $ref: "#/components/schemas/StudentSummary"
           description: OK
         "400":
           content:
@@ -5580,7 +5580,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Student"
+                $ref: "#/components/schemas/StudentSummary"
           description: OK
         "400":
           content:

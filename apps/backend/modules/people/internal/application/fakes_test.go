@@ -37,7 +37,7 @@ type state struct {
 
 type idem struct {
 	request []byte
-	created domain.Student
+	created value.ID
 }
 
 func newMemory() *memory {
@@ -194,18 +194,19 @@ func (w *writer) Replay(_ context.Context, key string, request []byte) (domain.S
 	case string(k.request) != string(request):
 		return domain.Student{}, false, domain.ErrIdempotencyKeyReused
 	}
-	return k.created, true, nil
+	s, err := w.s.get(k.created)
+	return s, true, err
 }
 
 func (w *writer) Remember(_ context.Context, key string, request []byte, s domain.Student) error {
-	w.s.keys[key] = idem{request: request, created: s}
+	w.s.keys[key] = idem{request: request, created: s.ID}
 	return nil
 }
 
 // fakeSealer marks a NIK as sealed without real cryptography.
 type fakeSealer struct{}
 
-func (fakeSealer) Seal(nik string) (SealedNIK, error) {
+func (fakeSealer) Seal(_ context.Context, _ value.ID, nik string) (SealedNIK, error) {
 	return SealedNIK{Ciphertext: []byte("sealed"), KeyVersion: 1, Digest: []byte("digest:" + nik), LastFour: nik[12:]}, nil
 }
 

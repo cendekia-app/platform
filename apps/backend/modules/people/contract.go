@@ -18,8 +18,9 @@ type (
 )
 
 var (
-	ErrNotFound  = errors.New("people: not found") // absent or in another unit
-	ErrPINNotSet = errors.New("people: PIN not set")
+	ErrNotImplemented = errors.New("people: not implemented")
+	ErrNotFound       = errors.New("people: not found") // absent or in another unit
+	ErrPINNotSet      = errors.New("people: PIN not set")
 )
 
 // ErrPINIncorrect is a wrong PIN that left the guardian unlocked.

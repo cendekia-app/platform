@@ -1,6 +1,7 @@
 package config_test
 
 import (
+	"encoding/base64"
 	"strings"
 	"testing"
 
@@ -33,6 +34,10 @@ func TestLoad(t *testing.T) {
 			if tc.env["APP_ENV"] == "" {
 				t.Setenv("APP_ENV", "local")
 			}
+			if tc.env["APP_ENV"] != "" {
+				t.Setenv("PEOPLE_DIGEST_KEY", base64.StdEncoding.EncodeToString(make([]byte, 32)))
+				t.Setenv("PEOPLE_ENCRYPTION_KEY_V1", base64.StdEncoding.EncodeToString([]byte(strings.Repeat("a", 32))))
+			}
 			_, err := config.Load()
 			switch {
 			case tc.wantErr == "" && err != nil:
@@ -54,5 +59,20 @@ func TestLocalDefaults(t *testing.T) {
 	}
 	if !strings.Contains(c.DatabaseURL, "localhost") || len(c.CORSOrigins) != 1 {
 		t.Fatalf("local defaults not applied: %q %v", c.DatabaseURL, c.CORSOrigins)
+	}
+}
+
+func TestPeopleKeys(t *testing.T) {
+	t.Setenv("APP_ENV", "staging")
+	t.Setenv("DATABASE_URL", "postgres://app@db.example.org/test")
+	t.Setenv("CORS_ORIGINS", "https://example.org")
+	t.Setenv("CLERK_SECRET_KEY", "sk_test_x")
+	key := base64.StdEncoding.EncodeToString(make([]byte, 32))
+	for _, pair := range [][2]string{{"", key}, {key, ""}, {"invalid", key}, {key, "AAAA"}, {key, key}} {
+		t.Setenv("PEOPLE_DIGEST_KEY", pair[0])
+		t.Setenv("PEOPLE_ENCRYPTION_KEY_V1", pair[1])
+		if _, err := config.Load(); err == nil || !strings.Contains(err.Error(), "PEOPLE_") || strings.Contains(err.Error(), key) {
+			t.Error("expected redacted people key validation failure")
+		}
 	}
 }

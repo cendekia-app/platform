@@ -53,13 +53,11 @@ type StudentWriter interface {
 	Audit(ctx context.Context, a AuditEntry) error
 	// Publish stores an event in the module's outbox in the same transaction.
 	Publish(ctx context.Context, e event.Event) error
-	// Replay returns the student an earlier request with key created, as that
-	// request returned it, not as it stands now. found is false for a new key;
+	// Replay returns the student an earlier request with key created, as it stands now. found is false for a new key;
 	// domain.ErrIdempotencyKeyReused means the key belongs to a different
 	// request.
 	Replay(ctx context.Context, key string, request []byte) (created domain.Student, found bool, err error)
-	// Remember records that key created s, keeping s as the response to
-	// replay. s carries its NIK masked, so the store never holds a plain NIK.
+	// Remember records that key created s, storing only its ID for replay.
 	Remember(ctx context.Context, key string, request []byte, s domain.Student) error
 }
 
@@ -81,7 +79,7 @@ type NIKChange struct {
 
 // NIKSealer encrypts and digests a NIK with keys held outside the database.
 type NIKSealer interface {
-	Seal(nik string) (SealedNIK, error)
+	Seal(ctx context.Context, student value.ID, nik string) (SealedNIK, error)
 	// Digest is the keyed digest Seal stores, for comparing a NIK with a
 	// stored one.
 	Digest(nik string) ([]byte, error)

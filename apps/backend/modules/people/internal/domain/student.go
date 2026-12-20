@@ -2,6 +2,7 @@ package domain
 
 import (
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -61,24 +62,28 @@ type Admission struct {
 // Student is one pupil of a unit. Identifiers are optional; an empty string
 // means none was given.
 type Student struct {
-	ID          value.ID
-	FullName    string
-	NameKey     string
-	Gender      Gender
-	BirthDate   Day
-	BirthPlace  string
-	NIS         string
-	NISN        string
-	NIK         string
-	Address     string
-	Admission   Admission
-	Status      StudentStatus
-	StatusSince Day
-	Version     int32
+	PendingNISN, PendingNIK bool
+	CreatedAt               time.Time
+	SourceUnit              *value.ID
+	ID                      value.ID
+	FullName                string
+	NameKey                 string
+	Gender                  Gender
+	BirthDate               Day
+	BirthPlace              string
+	NIS                     string
+	NISN                    string
+	NIK                     string
+	Address                 string
+	Admission               Admission
+	Status                  StudentStatus
+	StatusSince             Day
+	Version                 int32
 }
 
 // StatusEntry is one append-only line of a student's status history.
 type StatusEntry struct {
+	Note             string
 	Event            StatusEvent
 	From             StudentStatus // empty for the first entry
 	To               StudentStatus
