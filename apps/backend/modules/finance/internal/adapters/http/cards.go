@@ -1,13 +1,18 @@
 package http
 
 import (
+	"context"
+	"errors"
 	nethttp "net/http"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 )
 
 // SavingsCardSummary is the card summary embedded in SavingsAccount.
@@ -49,6 +54,7 @@ func (BlockSavingsCardRequest) SchemaDescription() string {
 }
 
 type issueSavingsCardInput struct {
+	response       huma.Context
 	AccountID      value.ID `path:"accountId" format:"uuid" maxLength:"36" doc:"ID of the savings account." example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69"`
 	IdempotencyKey string   `header:"Idempotency-Key" required:"true" minLength:"1" maxLength:"64" pattern:"^[A-Za-z0-9_-]+$" doc:"One key per form submission, so a retry never issues a duplicate card." example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69"`
 }
@@ -64,27 +70,84 @@ type getSavingsCardSheetInput struct {
 	Accept       string   `header:"Accept" enum:"application/pdf" default:"application/pdf" doc:"Requested document media type."`
 }
 
-func registerCardContracts(c app.Contracts) {
-	app.Stub[issueSavingsCardInput, result[SavingsCard]](c, "unit", "finance.savings_card.create", huma.Operation{
+func (h *Savings) registerCardContracts(c app.Contracts) {
+	app.Handle[issueSavingsCardInput, result[SavingsCard]](c, "unit", "finance.savings_card.create", huma.Operation{
 		OperationID: "issueSavingsCard", Method: nethttp.MethodPost, Path: "/savings/accounts/{accountId}/cards",
 		Tags: []string{"savings"}, Summary: "Terbitkan kartu tabungan",
 		Description:   "Issues a new card with a random 26-character code for an active savings account and blocks any previous active card. Problems: invalid-status.",
 		DefaultStatus: nethttp.StatusCreated,
 		Errors:        []int{nethttp.StatusConflict},
-	})
-	app.Stub[blockSavingsCardInput, result[SavingsCard]](c, "unit", "finance.savings_card.block", huma.Operation{
+	}, h.issueCard)
+	app.Handle[blockSavingsCardInput, result[SavingsCard]](c, "unit", "finance.savings_card.block", huma.Operation{
 		OperationID: "blockSavingsCard", Method: nethttp.MethodPost, Path: "/savings/cards/{cardId}/block",
 		Tags: []string{"savings"}, Summary: "Blokir kartu tabungan",
 		Description: "Blocks an active savings card with a reason; the account balance stays safe. Problems: invalid-status.",
 		Errors:      ifMatchErrors(),
-	})
-	app.Stub[getSavingsCardSheetInput, pdfOutput](c, "unit", "finance.card.read", huma.Operation{
+	}, h.blockCard)
+	app.Handle[getSavingsCardSheetInput, pdfOutput](c, "unit", "finance.card.read", huma.Operation{
 		OperationID: "getSavingsCardSheet", Method: nethttp.MethodGet, Path: "/savings/cards/sheet",
 		Tags: []string{"savings"}, Summary: "Cetak lembar kartu tabungan kelas PDF",
 		Description: "Renders a PDF sheet of active savings cards with QR codes for every student in the class group.",
 		Responses:   pdfResponse(),
-	})
+	}, h.cardSheet)
 }
 
 // Resolve answers 428 when If-Match is missing.
 func (in *blockSavingsCardInput) Resolve(huma.Context) []error { return requireIfMatch(in.IfMatch) }
+
+func (in *issueSavingsCardInput) Resolve(ctx huma.Context) []error { in.response = ctx; return nil }
+
+func documentProblem(err error) error {
+	var problem *app.ProblemDetails
+	if errors.As(accountProblem(err), &problem) {
+		return problem
+	}
+	return app.Problem(503, "Layanan tabungan belum tersedia", nil)
+}
+
+func cardResponse(c domain.IssuedCard, err error) (*result[SavingsCard], error) {
+	if err != nil {
+		return nil, documentProblem(err)
+	}
+	return &result[SavingsCard]{Body: SavingsCard{ID: c.ID, AccountID: c.Account, Code: c.Code, Status: c.Status, IssuedAt: c.IssuedAt, BlockedAt: c.BlockedAt, Version: c.Version}}, nil
+}
+
+func (h *Savings) issueCard(ctx context.Context, in *issueSavingsCardInput) (*result[SavingsCard], error) {
+	if h.Documents == nil {
+		return nil, unavailable()
+	}
+	c, err := h.Documents.Issue(ctx, in.AccountID, in.IdempotencyKey)
+	if err == nil && c.Replayed {
+		in.response.SetHeader("Idempotent-Replayed", "true")
+	}
+	return cardResponse(c, err)
+}
+
+func (h *Savings) blockCard(ctx context.Context, in *blockSavingsCardInput) (*result[SavingsCard], error) {
+	if h.Documents == nil {
+		return nil, unavailable()
+	}
+	v, err := strconv.ParseInt(strings.Trim(in.IfMatch, "\""), 10, 32)
+	if err != nil {
+		return nil, accountProblem(domain.ErrStaleVersion)
+	}
+	return cardResponse(h.Documents.Block(ctx, in.CardID, int32(v), in.Body.Reason))
+}
+
+func (h *Savings) cardSheet(ctx context.Context, in *getSavingsCardSheetInput) (*pdfOutput, error) {
+	if h.Documents == nil || h.Documents.Org == nil || h.Documents.Classes == nil || !h.canRead() {
+		return nil, unavailable()
+	}
+	return printable(h.Documents.Sheet(ctx, in.ClassGroupID))
+}
+
+func printable(data []byte, err error) (*pdfOutput, error) {
+	if err != nil {
+		return nil, documentProblem(err)
+	}
+	return &pdfOutput{Body: func(ctx huma.Context) {
+		ctx.SetHeader("Content-Type", "application/pdf")
+		ctx.SetHeader("Cache-Control", "private, no-store")
+		_, _ = ctx.BodyWriter().Write(data)
+	}}, nil
+}

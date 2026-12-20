@@ -28,6 +28,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
+	"github.com/cendekia-app/platform/apps/backend/modules/org"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster"
 	"github.com/cendekia-app/platform/apps/backend/modules/setting"
@@ -44,7 +45,7 @@ const ReceiptSeries = "finance.receipt"
 
 // Module is the finance module. It needs access for the tenant scope of its
 // routes.
-var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access", "roster", "people", "audit", "setting", "entitlement"}},
+var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access", "roster", "people", "audit", "setting", "entitlement", "org"}},
 	fx.Provide(
 		fx.Private,
 		fx.Annotate(postgres.NewSavingsRepository, fx.As(new(application.SavingsRepository)), fx.As(fx.Self())),
@@ -135,6 +136,8 @@ func (s *service) RecordCollectiveDeposit(ctx context.Context, in CollectiveDepo
 type accountInputs struct {
 	fx.In
 	Finance     Service
+	Org         org.Service         `optional:"true"`
+	Classes     roster.ClassNames   `optional:"true"`
 	Entitlement entitlement.Service `optional:"true"`
 	Setting     setting.Service     `optional:"true"`
 	Repo        *postgres.SavingsRepository
@@ -219,7 +222,12 @@ func (d denominations) Denominations(ctx context.Context, on value.Date) ([]doma
 func newHTTP(in accountInputs) *http.Savings {
 	in.Repo.Pending = in.Pending
 	h := http.NewSavings(in.Savings).WithAccounts(&application.Accounts{Store: in.Repo, Clock: in.Clock, Roles: in.Access, People: in.People, Roster: in.Roster})
-	h.WithReads(&application.AccountReads{Store: in.Repo, Access: in.Access, People: in.People, Roster: in.Roster, Clock: in.Clock, Details: in.Repo.MovementDetails, Audit: in.Audit})
+	reads := &application.AccountReads{Store: in.Repo, Access: in.Access, People: in.People, Roster: in.Roster, Clock: in.Clock, Details: in.Repo.MovementDetails, Audit: in.Audit}
+	h.WithReads(reads)
+	cards := postgres.CardStore{Repo: in.Repo, Audit: in.Audit}
+	if in.Access != nil && in.Audit != nil {
+		h.Documents = &application.Documents{Statements: in.Repo, Cards: cards, Reads: reads, Org: in.Org, Classes: in.Classes}
+	}
 	store := postgres.PendingStore{Repo: in.Repo}
 	if in.Flags != nil {
 		store.Flags = in.Flags

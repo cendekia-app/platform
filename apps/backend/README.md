@@ -109,3 +109,14 @@ After migration, the regular local seed creates one agreement per scenario found
 seed database. This resolves the foundation from the organisation directory and leaves savings untouched.
 The seed uses the 1,000-student agreement from 15 December 2026 through 14 December 2027 inclusive.
 Rerunning it does not extend access. Production seeding remains disabled.
+
+## Savings documents
+
+A treasurer issues a savings card with an idempotency key. Reissuing blocks the previous card in the same
+transaction. Send the current card version in `If-Match` when blocking a lost or damaged card. A blocked
+card cannot be used for a teller deposit. The account remains available for deposits by name.
+
+Request the class card sheet or the account passbook with `Accept: application/pdf`. Class sheets contain
+only active cards. Passbooks cover up to 366 calendar days inclusive and use the ledger balance at the end
+of the requested period. A homeroom teacher can print passbooks only for students in their own class.
+Both documents record a print audit before the API sends the PDF.
