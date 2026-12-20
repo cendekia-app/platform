@@ -53,6 +53,12 @@ func TestSavingsDepositContractsReturn501Problem(t *testing.T) {
 		{"approveDepositCorrection", "POST", "finance/savings/corrections/" + testAccountID + "/approve", "unit", "finance.correction.approve", ``},
 		{"rejectDepositCorrection", "POST", "finance/savings/corrections/" + testAccountID + "/reject", "unit", "finance.correction.approve", `{"reason":"Catatan transaksi"}`},
 		{"cancelDepositCorrection", "POST", "finance/savings/corrections/" + testAccountID + "/cancel", "unit", "finance.correction.create", ``},
+	})
+}
+
+func TestRegionalCheckContractsReturn501Problem(t *testing.T) {
+	t.Parallel()
+	checkSavingsStubs(t, []savingsStub{
 		{"recordRegionalCheck", "POST", "finance/console/units/" + testAccountID + "/savings-regional-checks", "console", "finance.regional_check.create", `{"checkedOn":"2027-01-11","reviewBy":"2027-06-01","region":"Kabupaten Uji","authority":"Catatan transaksi","scope":"school_held_voluntary_savings","outcome":"no_ban_found","sources":"Dokumen peraturan daerah"}`},
 		{"listRegionalChecks", "GET", "finance/console/units/" + testAccountID + "/savings-regional-checks", "console", "finance.regional_check.read", ``},
 	})

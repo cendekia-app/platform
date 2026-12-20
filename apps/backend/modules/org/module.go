@@ -37,6 +37,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 	),
 	fx.Provide(
 		func(d *postgres.Directory) tenancy.Directory { return d },
+		func(d *postgres.Directory) Jurisdiction { return &service{d} },
 		func(d *postgres.Directory) Service { return &service{d} },
 		fx.Annotate(newConsole, fx.As(new(Console))),
 		fx.Annotate(postgres.NewConsoleRepository, fx.As(new(ConsoleOwnership))),
@@ -80,6 +81,7 @@ func (s *consoleService) EnsureUnit(ctx context.Context, in CreateUnitInput) (Un
 		Name:          in.Name,
 		Level:         in.Level,
 		NPSN:          in.NPSN,
+		Regency:       in.Regency,
 	})
 	if err != nil {
 		return Unit{}, false, err
@@ -157,4 +159,12 @@ func (s *service) Letterhead(context.Context, UnitID) (Letterhead, error) {
 }
 func (s *service) LetterheadOn(context.Context, UnitID, value.Date) (Letterhead, error) {
 	return Letterhead{}, ErrNotFound
+}
+
+func (s *service) Regency(ctx context.Context, unit UnitID) (string, error) {
+	region, found, err := s.d.Regency(ctx, unit)
+	if err == nil && !found {
+		return "", ErrNotFound
+	}
+	return region, err
 }
