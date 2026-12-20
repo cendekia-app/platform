@@ -55,6 +55,13 @@ type Idempotency struct {
 	CreatedAt   pgtype.Timestamptz
 }
 
+type Inbox struct {
+	EventID     uuid.UUID
+	Handler     string
+	UnitID      uuid.UUID
+	ProcessedAt pgtype.Timestamptz
+}
+
 type Outbox struct {
 	ID          uuid.UUID
 	Name        string
