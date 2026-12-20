@@ -63,6 +63,7 @@ type getDeductionInput struct {
 }
 
 type approveDeductionInput struct {
+	response huma.Context
 	SubmissionKey
 	ExpectedVersion
 	DeductionID value.ID `path:"deductionId" format:"uuid" maxLength:"36" doc:"Identifier of the deduction."`
@@ -70,6 +71,7 @@ type approveDeductionInput struct {
 }
 
 type declineDeductionInput struct {
+	response huma.Context
 	SubmissionKey
 	ExpectedVersion
 	DeductionID value.ID `path:"deductionId" format:"uuid" maxLength:"36" doc:"Identifier of the deduction."`
@@ -206,20 +208,20 @@ func (h *Savings) registerDeductionContracts(c app.Contracts) {
 		Errors:      []int{nethttp.StatusConflict},
 		Responses:   documentResponses(),
 	}, h.getDeduction)
-	app.Stub[approveDeductionInput, result[Deduction]](c, "unit", "finance.deduction.approve", huma.Operation{
+	app.Handle[approveDeductionInput, result[Deduction]](c, "unit", "finance.deduction.approve", huma.Operation{
 		OperationID: "approveDeduction", Method: nethttp.MethodPost, Path: "/savings/deductions/{deductionId}/approve",
 		Tags: []string{"savings"}, Summary: "Setujui potongan",
 		Description: "Approve deduction. Problems: pin-incorrect, pin-not-set, pin-locked, guardian-not-linked, insufficient-balance, account-not-active, purpose-inactive, request-expired, request-not-pending, same-person-refused.",
 		RequestBody: &huma.RequestBody{Description: "Desk decision request."},
 		Errors:      ifMatchErrors(),
-	})
-	app.Stub[declineDeductionInput, result[Deduction]](c, "unit", "finance.deduction.approve", huma.Operation{
+	}, h.approveDeduction)
+	app.Handle[declineDeductionInput, result[Deduction]](c, "unit", "finance.deduction.approve", huma.Operation{
 		OperationID: "declineDeduction", Method: nethttp.MethodPost, Path: "/savings/deductions/{deductionId}/decline",
 		Tags: []string{"savings"}, Summary: "Tolak potongan",
 		Description: "Decline deduction. Problems: pin-incorrect, pin-not-set, pin-locked, guardian-not-linked, request-not-pending.",
 		RequestBody: &huma.RequestBody{Description: "Desk decision request."},
 		Errors:      ifMatchErrors(),
-	})
+	}, h.declineDeduction)
 	app.Handle[cancelDeductionInput, result[Deduction]](c, "unit", "finance.deduction.cancel", huma.Operation{
 		OperationID: "cancelDeduction", Method: nethttp.MethodPost, Path: "/savings/deductions/{deductionId}/cancel",
 		Tags: []string{"savings"}, Summary: "Batalkan potongan",
@@ -327,4 +329,14 @@ func (*CreateDeductionsRequest) TransformSchema(_ huma.Registry, schema *huma.Sc
 func (in *createDeductionPurposeInput) Resolve(ctx huma.Context) []error {
 	in.response = ctx
 	return nil
+}
+
+func (in *approveDeductionInput) Resolve(ctx huma.Context) []error {
+	in.response = ctx
+	return requireIfMatch(in.IfMatch)
+}
+
+func (in *declineDeductionInput) Resolve(ctx huma.Context) []error {
+	in.response = ctx
+	return requireIfMatch(in.IfMatch)
 }

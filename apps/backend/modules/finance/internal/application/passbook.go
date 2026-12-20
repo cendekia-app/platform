@@ -70,6 +70,12 @@ func movementLabel(m ledger.Movement) string {
 		return "Koreksi setoran"
 	case ledger.SourceDepositCredit, ledger.SourceHandover:
 		return "Setoran"
+	case ledger.SourceDeduction:
+		return "Potongan"
+	case ledger.SourceWithdrawal:
+		return "Penarikan"
+	case ledger.SourcePurposePayment:
+		return "Pembayaran tujuan"
 	case ledger.SourceDayCloseDifference:
 		// Posts between the safe, a staff receivable and suspense, never to a student account; label it by direction.
 	}

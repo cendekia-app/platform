@@ -165,6 +165,9 @@ const (
 	SourceDepositCredit      Source = "finance.deposit_credit"
 	SourceHandoverCorrection Source = "finance.handover_correction"
 	SourceDayCloseDifference Source = "finance.day_close_difference"
+	SourceDeduction          Source = "finance.deduction"
+	SourceWithdrawal         Source = "finance.withdrawal"
+	SourcePurposePayment     Source = "finance.purpose_payment"
 	SourceMigration          Source = "finance.migration" // backfill in 0011
 	SourceReversal           Source = "ledger.reversal"   // set by Reverse only
 )

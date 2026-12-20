@@ -120,3 +120,11 @@ func (CreateDeductionsRequest) SchemaDescription() string {
 func (d DebitRequest) Deduction() Deduction {
 	return Deduction{ID: d.ID, AccountID: d.AccountID, StudentID: d.StudentID, StudentName: d.StudentName, PurposeID: *d.PurposeID, BatchID: *d.BatchID, PurposeName: d.PurposeName, Amount: d.Amount, Status: d.Status, Approval: d.Approval, PostingDate: d.PostingDate, CancelReason: d.CancelReason, RequestedBy: d.RequestedBy, RequestedAt: d.RequestedAt, ExpiresAt: d.ExpiresAt, Version: d.Version}
 }
+
+// DeskDecision deliberately excludes credentials from payloads and replay keys.
+type DeskDecision struct {
+	ID, Guardian value.ID
+	Kind, Key    string
+	Version      int32
+	Approve      bool
+}
