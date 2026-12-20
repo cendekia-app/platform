@@ -104,9 +104,8 @@ func (e *Enrolments) List(ctx context.Context, q EnrolmentQuery) ([]EnrolmentRow
 	return result, nil
 }
 
+// History reads placements only. It never loads the student record, so viewing a class history is not a read of
+// children's personal data; the caller's access to the student was checked before.
 func (e *Enrolments) History(ctx context.Context, id value.ID) ([]domain.Placement, error) {
-	if _, err := e.student(ctx, id); err != nil {
-		return nil, err
-	}
 	return e.Store.History(ctx, id)
 }

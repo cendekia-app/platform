@@ -11,8 +11,9 @@ CREATE TABLE placement (
     -- A reopening preserves the exit it reverses, including the gap without a class.
     previous_end date CHECK (previous_end <= effective_from),
     previous_reason text,
+    -- The revision orders the placements. A reopening on the day of the placement it follows supersedes it, so
+    -- two revisions may share an effective date.
     UNIQUE (unit_id,enrolment_id,revision),
-    UNIQUE (unit_id,enrolment_id,effective_from),
     FOREIGN KEY (unit_id,enrolment_id) REFERENCES enrolment (unit_id,id),
     FOREIGN KEY (unit_id,class_group_id) REFERENCES class_group (unit_id,id)
 );
