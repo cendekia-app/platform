@@ -28,7 +28,7 @@ func (m *memReceipts) Receipts(_ context.Context, f application.ReceiptFilter) (
 		if !f.All && !contains(f.Classes, r.Class) {
 			continue
 		}
-		if (f.ID != value.ID{} && f.ID != r.ID) || (f.Deposit != value.ID{} && f.Deposit != r.Deposit) {
+		if (f.ID != nil && *f.ID != r.ID) || (f.Deposit != nil && *f.Deposit != r.Deposit) {
 			continue
 		}
 		out = append(out, r)
@@ -101,9 +101,12 @@ func TestReceiptsRelation(t *testing.T) {
 		t.Fatalf("another class's deposit: %v", err)
 	}
 	// A caller with no relation at all sees nothing, and nothing is read.
-	none, _, _ := newReceipts(access.Filter{}, []domain.ReceiptSlip{mine}, student)
+	none, _, denied := newReceipts(access.Filter{}, []domain.ReceiptSlip{mine}, student)
 	if rows, _, err := none.List(ctx, application.ReceiptFilter{}, 50, ""); err != nil || len(rows) != 0 {
 		t.Fatalf("no relation: %v %v", rows, err)
+	}
+	if len(denied.reads) != 0 {
+		t.Fatal("logged an inaccessible receipt")
 	}
 	if len(log.reads) != 1 || log.reads[0].Operation != "listReceipts" {
 		t.Fatalf("reads %+v", log.reads)

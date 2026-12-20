@@ -42,15 +42,15 @@ func receiptBody(r domain.ReceiptSlip) Receipt {
 		BalanceAfter: r.BalanceAfter, LineStatus: &status, PendingAmount: &pending, IssuedOn: r.On, Channel: r.Channel, RecordedByName: r.StaffName}
 }
 
-func optionalUUID(s string) (value.ID, error) {
+func optionalUUID(s string) (*value.ID, error) {
 	if s == "" {
-		return value.ID{}, nil
+		return nil, nil
 	}
 	id, err := uuid.Parse(s)
 	if err != nil {
-		return value.ID{}, fmt.Errorf("parse id: %w", err)
+		return nil, fmt.Errorf("parse id: %w", err)
 	}
-	return id, nil
+	return &id, nil
 }
 
 func (h *Savings) listReceipts(ctx context.Context, in *listReceiptsInput) (*result[ReceiptList], error) {
@@ -91,7 +91,11 @@ func (h *Savings) getDepositReceipts(ctx context.Context, in *getDepositReceipts
 	}
 	pages := make([]application.SlipText, len(slips))
 	for i, s := range slips {
-		pages[i] = application.SlipText{Number: s.Number, Student: s.StudentName, Amount: s.Amount.String(), Day: indonesianDay(s.On),
+		status := s.Status
+		if status == "pending" {
+			status = "Menunggu dihitung bendahara"
+		}
+		pages[i] = application.SlipText{Status: status, Pending: s.Pending.String(), Number: s.Number, Student: s.StudentName, Amount: s.Amount.String(), Day: indonesianDay(s.On),
 			Channel: channelLabel(s.Channel), Staff: s.StaffName, Balance: s.BalanceAfter.String(), Copy: s.Copy}
 	}
 	doc := application.SlipsPDF(pages)

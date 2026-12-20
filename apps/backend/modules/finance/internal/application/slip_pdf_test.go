@@ -86,3 +86,13 @@ func TestSlipsEmpty(t *testing.T) {
 		t.Fatalf("%d pages for no slips, want 1 blank page", n)
 	}
 }
+
+func TestSlipsClipLongNames(t *testing.T) {
+	slips := slipTexts(2, 0)
+	slips[0].Student = string(bytes.Repeat([]byte("W"), 200))
+	slips[0].Staff = slips[0].Student
+	doc := application.SlipsPDF(slips)
+	if bytes.Count(doc, []byte("re W n")) < 1 || !bytes.Contains(doc, []byte("Murid 2")) {
+		t.Error("missing cell clipping or adjacent slip")
+	}
+}

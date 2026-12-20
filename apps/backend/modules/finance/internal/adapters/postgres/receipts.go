@@ -19,26 +19,29 @@ var _ application.ReceiptStore = (*SavingsRepository)(nil)
 // Receipts implements application.ReceiptStore from the immutable deposit lines. A receipt's class is its deposit's
 // class, so the relation filter compares what was recorded, not where the student is now.
 func (r *SavingsRepository) Receipts(ctx context.Context, f application.ReceiptFilter) ([]domain.ReceiptSlip, error) {
+	if (f.ID != nil && *f.ID == (value.ID{})) || (f.Deposit != nil && *f.Deposit == (value.ID{})) || (f.Account != nil && *f.Account == (value.ID{})) {
+		return nil, nil
+	}
 	var out []domain.ReceiptSlip
 	err := r.write(ctx, func(tx pgx.Tx) error {
 		return db.InTenantBatch(ctx, tx, func(b *pgx.Batch) {
 			b.Queue(`SELECT l.receipt_id, l.deposit_id, l.account_id, l.student_id, d.class_group_id, l.receipt_number, d.channel,
- l.status, l.amount, l.balance_after, l.pending_amount, d.posted_on, d.recorded_by
+ l.status, l.amount, l.balance_after, l.pending_amount, d.posted_on, d.recorded_by, l.position
  FROM deposit_line l JOIN deposit d ON (d.unit_id, d.id) = (l.unit_id, l.deposit_id)
  WHERE `+strings.ReplaceAll(accountReadUnit(ctx), "a.unit_id", "l.unit_id")+`
  AND ($1 OR d.class_group_id = ANY($2::uuid[]))
  AND ($3::uuid IS NULL OR l.receipt_id = $3) AND ($4::uuid IS NULL OR l.deposit_id = $4) AND ($5::uuid IS NULL OR l.account_id = $5)
  AND ($6::date IS NULL OR d.posted_on >= $6) AND ($7::date IS NULL OR d.posted_on <= $7)
- AND ($8::uuid IS NULL OR l.receipt_id > $8)
+ AND ($8::uuid IS NULL OR (CASE WHEN $4::uuid IS NULL THEN 0 ELSE l.position END, l.receipt_id) > ($10::int, $8))
  ORDER BY CASE WHEN $4::uuid IS NULL THEN 0 ELSE l.position END, l.receipt_id
  LIMIT $9`,
-				f.All, f.Classes, optionalID(f.ID), optionalID(f.Deposit), optionalID(f.Account),
-				optionalDate(f.From), optionalDate(f.To), optionalID(f.After), limitOr(f.Limit)).Query(func(rows pgx.Rows) error {
+				f.All, f.Classes, f.ID, f.Deposit, f.Account,
+				optionalDate(f.From), optionalDate(f.To), optionalID(f.After), limitOr(f.Limit), f.AfterPosition).Query(func(rows pgx.Rows) error {
 				for rows.Next() {
 					var s domain.ReceiptSlip
 					var on pgtype.Date
 					if err := rows.Scan(&s.ID, &s.Deposit, &s.Account, &s.Student, &s.Class, &s.Number, &s.Channel, &s.Status,
-						&s.Amount, &s.BalanceAfter, &s.Pending, &on, &s.Staff); err != nil {
+						&s.Amount, &s.BalanceAfter, &s.Pending, &on, &s.Staff, &s.Position); err != nil {
 						return fmt.Errorf("read receipt: %w", err)
 					}
 					s.On = db.ReadDate(on)

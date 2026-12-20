@@ -79,7 +79,7 @@ type listReceiptsInput struct {
 }
 
 type getReceiptInput struct {
-	Accept    string   `header:"Accept" enum:"application/json,application/pdf,*/*" default:"application/json" doc:"Requested representation."`
+	Accept    string   `header:"Accept" enum:"application/json,*/*" default:"application/json" doc:"Requested representation."`
 	ReceiptID value.ID `path:"receiptId" format:"uuid" maxLength:"36" doc:"Identifier of the receipt."`
 }
 
@@ -165,7 +165,6 @@ func (h *Savings) registerDepositContracts(c app.Contracts) {
 		OperationID: "getReceipt", Method: nethttp.MethodGet, Path: "/savings/receipts/{receiptId}",
 		Tags: []string{"savings"}, Summary: "Bukti setoran atau koreksi",
 		Description: "Get one receipt as JSON. A receipt outside the caller's class is not found.",
-		Responses:   documentResponses(),
 	}, h.getReceipt)
 	app.Handle[getDepositReceiptsInput, pdfOutput](c, "unit", "finance.receipt.read", huma.Operation{
 		OperationID: "getDepositReceipts", Method: nethttp.MethodGet, Path: "/savings/deposits/{depositId}/receipts",

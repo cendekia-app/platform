@@ -4,6 +4,7 @@ package postgres_test
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"testing"
 
@@ -44,9 +45,13 @@ func (directoryNames) Staff(context.Context, value.ID, value.Date) (people.Staff
 type readTrail struct {
 	audit.Service
 	reads []audit.Read
+	fail  bool
 }
 
 func (r *readTrail) RecordRead(_ context.Context, read audit.Read) error {
+	if r.fail {
+		return errors.New("audit offline")
+	}
 	r.reads = append(r.reads, read)
 	return nil
 }
@@ -83,6 +88,23 @@ func TestReceiptsRelationAndReprint(t *testing.T) {
 	}
 	if _, err := homeroom.Slips(ctx, second.ID); !errors.Is(err, domain.ErrReceiptNotFound) {
 		t.Fatalf("another class's deposit: %v", err)
+	}
+	zero := value.ID{}
+	if _, err := homeroom.Get(ctx, zero); !errors.Is(err, domain.ErrReceiptNotFound) {
+		t.Errorf("zero receipt: %v", err)
+	}
+	for _, filter := range []application.ReceiptFilter{{Deposit: &zero}, {Account: &zero}} {
+		if page, next, err := homeroom.List(ctx, filter, 1, ""); err != nil || len(page) != 0 || next != "" {
+			t.Errorf("zero filter: %d, %v", len(page), err)
+		}
+	}
+	trail.fail = true
+	if _, err := homeroom.Slips(ctx, first.ID); !errors.Is(err, domain.ErrAuditUnavailable) {
+		t.Fatal(err)
+	}
+	trail.fail = false
+	if _, err := homeroom.Slips(ctx, value.ID{}); !errors.Is(err, domain.ErrReceiptNotFound) {
+		t.Errorf("zero deposit: %v", err)
 	}
 	var printed int
 	if err := owner.QueryRow(ctx, `SELECT count(*) FROM finance.receipt_print`).Scan(&printed); err != nil || printed != 0 {
@@ -122,5 +144,35 @@ func TestReceiptsRelationAndReprint(t *testing.T) {
 	}
 	if err := owner.QueryRow(ctx, `SELECT count(*) FROM finance.receipt_print`).Scan(&printed); err != nil || printed != 2 {
 		t.Fatalf("%d receipts marked, want the 2 of the printed deposit (%v)", printed, err)
+	}
+}
+
+func TestReceiptsDepositPages(t *testing.T) {
+	ctx, repo, _, _, ids := setup(t, 2)
+	ctx = tenancy.WithSubject(ctx, "teacher")
+	a := &directory{staff: value.NewID(), class: value.NewID()}
+	d, err := (postgres.PendingStore{Repo: repo, Directory: a, Numbers: a}).Submit(ctx, domain.Submission{CollectiveDeposit: deposit("pages", ids), Class: a.class})
+	if err != nil {
+		t.Fatal(err)
+	}
+	u := application.Receipts{Store: repo, Access: relation{filter: access.Filter{All: true}}, Audit: &readTrail{}, People: directoryNames{}, Clock: value.SystemClock{}}
+	f := application.ReceiptFilter{Deposit: &d.ID}
+	page, next, err := u.List(ctx, f, 1, "")
+	if err != nil || len(page) != 1 || page[0].ID != d.Lines[0].Receipt || next == "" {
+		t.Fatalf("first page: %v", err)
+	}
+	// Even a receipt sorting before the previous ID must appear at the next position.
+	raw, err := base64.RawURLEncoding.DecodeString(next)
+	if err != nil || len(raw) < 16 {
+		t.Fatal("invalid cursor")
+	}
+	for i := len(raw) - 16; i < len(raw); i++ {
+		raw[i] = 255
+	}
+	for _, cursor := range []string{next, base64.RawURLEncoding.EncodeToString(raw)} {
+		page, next, err = u.List(ctx, f, 1, cursor)
+		if err != nil || len(page) != 1 || page[0].ID != d.Lines[1].Receipt || next != "" {
+			t.Fatalf("second page: %d rows, %v", len(page), err)
+		}
 	}
 }

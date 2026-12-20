@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -32,7 +33,7 @@ type slipStore struct {
 func (s *slipStore) Receipts(_ context.Context, f application.ReceiptFilter) ([]domain.ReceiptSlip, error) {
 	var out []domain.ReceiptSlip
 	for _, r := range s.rows {
-		if (f.All || slicesContains(f.Classes, r.Class)) && (f.Deposit == value.ID{} || f.Deposit == r.Deposit) && (f.ID == value.ID{} || f.ID == r.ID) {
+		if (f.Account == nil || *f.Account == r.Account) && (f.All || slicesContains(f.Classes, r.Class)) && (f.Deposit == nil || *f.Deposit == r.Deposit) && (f.ID == nil || *f.ID == r.ID) {
 			out = append(out, r)
 		}
 	}
@@ -98,7 +99,7 @@ func TestDepositReceiptsPDF(t *testing.T) {
 	ctx := tenancy.WithSubject(tenancy.With(t.Context(), tenancy.Scope{Unit: unit}), "teacher")
 	deposit := value.NewID()
 	store := &slipStore{printed: map[value.ID]bool{}, rows: []domain.ReceiptSlip{
-		{ID: value.NewID(), Deposit: deposit, Class: class, Student: value.NewID(), Number: "TAB-1", Amount: 5000, BalanceAfter: 0, Channel: "collective"},
+		{ID: value.NewID(), Deposit: deposit, Account: value.NewID(), Class: class, Student: value.NewID(), Number: "TAB-1", Amount: 5000, Status: "pending", Pending: 9000, BalanceAfter: 0, Channel: "collective"},
 	}}
 	log := &readLog{}
 	h := financehttp.NewSavings(nil)
@@ -115,7 +116,37 @@ func TestDepositReceiptsPDF(t *testing.T) {
 		mux.ServeHTTP(rec, req)
 		return rec
 	}
+	zero := (value.ID{}).String()
+	for _, query := range []string{"accountId", "depositId"} {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequestWithContext(ctx, "GET", "/savings/receipts?"+query+"="+zero, nil))
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"items":[]`) {
+			t.Errorf("zero %s: %d", query, rec.Code)
+		}
+	}
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequestWithContext(ctx, "GET", "/savings/receipts/"+zero, nil))
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("zero receipt: %d", rec.Code)
+	}
+	if res := get(value.ID{}); res.Code != http.StatusNotFound || len(store.printed) != 0 {
+		t.Errorf("zero deposit: %d, prints %d", res.Code, len(store.printed))
+	}
+	op := api.OpenAPI().Paths["/savings/receipts/{receiptId}"].Get
+	if op.Responses["200"].Content["application/pdf"] != nil {
+		t.Error("single receipt advertises PDF")
+	}
+	for _, param := range op.Parameters {
+		if param.Name == "Accept" && strings.Contains(fmt.Sprint(param.Schema.Enum), "application/pdf") {
+			t.Error("single receipt accepts PDF")
+		}
+	}
 	res := get(deposit)
+	for _, want := range []string{"Menunggu dihitung bendahara", "Rp9.000"} {
+		if !bytes.Contains(res.Body.Bytes(), []byte(want)) {
+			t.Errorf("missing %q", want)
+		}
+	}
 	if body := res.Body.Bytes(); res.Code != http.StatusOK || res.Header().Get("Content-Type") != "application/pdf" || !bytes.HasPrefix(body, []byte("%PDF-1.4")) ||
 		!bytes.Contains(body, []byte("Aisyah Putri")) || !bytes.Contains(body, []byte("Rp5.000")) || bytes.Contains(body, []byte("SALINAN")) {
 		t.Fatalf("first print: %d %s %.80q", res.Code, res.Header().Get("Content-Type"), body)

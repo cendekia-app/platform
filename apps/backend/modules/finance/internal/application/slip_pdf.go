@@ -8,7 +8,7 @@ import (
 
 // SlipText is one receipt slip as it is printed. The amounts and the day are already formatted for reading.
 type SlipText struct {
-	Number, Student, Amount, Day, Channel, Staff, Balance string
+	Number, Student, Amount, Day, Channel, Staff, Balance, Status, Pending string
 	// Copy marks a reprint: the slip carries "SALINAN".
 	Copy bool
 }
@@ -25,7 +25,7 @@ const (
 	slipFontObj          = 3
 	slipFirstPageObj     = 4
 	slipObjectsPerPage   = 2
-	slipBodyLines        = 7
+	slipBodyLines        = 9
 	slipTitleSize        = 11
 	slipBodySize         = 9
 	slipCopyMarkSize     = 16
@@ -77,18 +77,20 @@ func pageContent(slips []SlipText) []byte {
 		x := slipMargin + (i%slipCols)*slipCellW
 		top := slipPageH - slipMargin - (i/slipCols)*slipCellH
 		fmt.Fprintf(&b, "0.5 w %d %d %d %d re S\n", x+4, top-slipCellH+4, slipCellW-8, slipCellH-8)
+		fmt.Fprintf(&b, "q %d %d %d %d re W n\n", x+slipPad, top-slipCellH+slipPad, slipCellW-2*slipPad, slipCellH-2*slipPad)
 		slipText(&b, x+slipPad, top-slipPad-slipTitleSize, slipTitleSize, "BUKTI SETORAN TABUNGAN")
 		if s.Copy {
 			slipText(&b, x+slipCellW-slipCopyMarkRightPad, top-slipPad-slipTitleSize-2, slipCopyMarkSize, "SALINAN")
 		}
 		for n, l := range [slipBodyLines][2]string{
 			{"Nomor", s.Number}, {"Murid", s.Student}, {"Setoran", s.Amount}, {"Tanggal", s.Day},
-			{"Cara", s.Channel}, {"Petugas", s.Staff}, {"Saldo setelah", s.Balance},
+			{"Cara", s.Channel}, {"Petugas", s.Staff}, {"Saldo setelah", s.Balance}, {"Status", s.Status}, {"Tertunda", s.Pending},
 		} {
 			y := top - slipPad - slipTitleSize - 24 - n*slipLineH
 			slipText(&b, x+slipPad, y, slipBodySize, l[0])
 			slipText(&b, x+slipPad+68, y, slipBodySize, l[1])
 		}
+		b.WriteString("Q\n")
 	}
 	return b.Bytes()
 }

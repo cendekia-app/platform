@@ -24,9 +24,10 @@ type ReceiptFilter struct {
 	All     bool
 	Classes []value.ID
 
-	ID, Deposit, Account value.ID
+	ID, Deposit, Account *value.ID
 	From, To             value.Date
 	After                value.ID
+	AfterPosition        byte
 	Limit                int32
 }
 
@@ -71,17 +72,38 @@ func (r Receipts) scope(ctx context.Context, f ReceiptFilter) (ReceiptFilter, bo
 	return f, !seen.IsEmpty(), nil
 }
 
-// List pages the receipts the caller may see, by ID.
+// Deposit cursors prefix the receipt ID with its line position (1 to 60).
+func (f *ReceiptFilter) setCursor(cursor string) error {
+	if cursor == "" {
+		return nil
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(cursor)
+	if err != nil {
+		return ledger.ErrInvalidCursor
+	}
+	if f.Deposit != nil {
+		if len(raw) != 1+len(f.After) || raw[0] < 1 || raw[0] > 60 {
+			return ledger.ErrInvalidCursor
+		}
+		f.AfterPosition, raw = raw[0], raw[1:]
+	}
+	if len(raw) != len(f.After) {
+		return ledger.ErrInvalidCursor
+	}
+	copy(f.After[:], raw)
+	if f.After == (value.ID{}) {
+		return ledger.ErrInvalidCursor
+	}
+	return nil
+}
+
+// List pages the receipts the caller may see, by line position within a deposit and by ID otherwise.
 func (r Receipts) List(ctx context.Context, f ReceiptFilter, limit int32, cursor string) ([]domain.ReceiptSlip, string, error) {
 	if limit < 1 || limit > 200 {
 		return nil, "", ledger.ErrInvalidCursor
 	}
-	if cursor != "" {
-		raw, err := base64.RawURLEncoding.DecodeString(cursor)
-		if err != nil || len(raw) != len(f.After) {
-			return nil, "", ledger.ErrInvalidCursor
-		}
-		copy(f.After[:], raw)
+	if err := f.setCursor(cursor); err != nil {
+		return nil, "", err
 	}
 	f, visible, err := r.scope(ctx, f)
 	if err != nil || !visible {
@@ -95,7 +117,12 @@ func (r Receipts) List(ctx context.Context, f ReceiptFilter, limit int32, cursor
 	next := ""
 	if len(rows) > int(limit) {
 		rows = rows[:limit]
-		next = base64.RawURLEncoding.EncodeToString(rows[limit-1].ID[:])
+		last := rows[limit-1]
+		raw := last.ID[:]
+		if f.Deposit != nil {
+			raw = append([]byte{last.Position}, raw...)
+		}
+		next = base64.RawURLEncoding.EncodeToString(raw)
 	}
 	if err := r.read(ctx, "listReceipts", "view", rows); err != nil {
 		return nil, "", err
@@ -105,7 +132,10 @@ func (r Receipts) List(ctx context.Context, f ReceiptFilter, limit int32, cursor
 
 // Get returns one receipt, or domain.ErrReceiptNotFound outside the caller's relation.
 func (r Receipts) Get(ctx context.Context, id value.ID) (domain.ReceiptSlip, error) {
-	f, visible, err := r.scope(ctx, ReceiptFilter{ID: id})
+	if id == (value.ID{}) {
+		return domain.ReceiptSlip{}, domain.ErrReceiptNotFound
+	}
+	f, visible, err := r.scope(ctx, ReceiptFilter{ID: &id})
 	if err != nil {
 		return domain.ReceiptSlip{}, err
 	}
@@ -128,11 +158,14 @@ func (r Receipts) Get(ctx context.Context, id value.ID) (domain.ReceiptSlip, err
 // Slips returns the slips of one deposit for printing: the first print of a receipt is the original and every later
 // one a copy. The print is logged as a read first, so a failed log prints nothing and marks nothing.
 func (r Receipts) Slips(ctx context.Context, deposit value.ID) ([]Slip, error) {
+	if deposit == (value.ID{}) {
+		return nil, domain.ErrReceiptNotFound
+	}
 	subject, ok := tenancy.SubjectFrom(ctx)
 	if !ok {
 		return nil, domain.ErrUnavailable
 	}
-	f, visible, err := r.scope(ctx, ReceiptFilter{Deposit: deposit})
+	f, visible, err := r.scope(ctx, ReceiptFilter{Deposit: &deposit})
 	if err != nil {
 		return nil, err
 	}
