@@ -1,5 +1,5 @@
 import type { LedgerReconciliation } from "@cendekia/api-client/finance";
-import { formatDate, formatTime } from "@cendekia/i18n";
+import { formatDate, formatNumber, formatTime } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { ListError } from "@cendekia/ui/components/list-state";
 import { CheckCircleIcon, ClockIcon, ExclamationTriangleIcon } from "@heroicons/react/24/outline";
@@ -57,10 +57,10 @@ function LedgerDetails({ run, issue }: { run: LedgerReconciliation; issue: boole
       {run.status !== "never_run" && (
         <p className="text-muted-foreground tabular-nums">
           {m.ledger_counts({
-            journals: run.journalsChecked ?? 0,
-            accounts: run.accountsChecked ?? 0,
-            postings: run.postingsChecked ?? 0,
-            differences: run.differenceCount ?? 0,
+            journals: formatNumber(run.journalsChecked ?? 0),
+            accounts: formatNumber(run.accountsChecked ?? 0),
+            postings: formatNumber(run.postingsChecked ?? 0),
+            differences: formatNumber(run.differenceCount ?? 0),
           })}
         </p>
       )}
@@ -90,7 +90,11 @@ export function LedgerStatus({ detail = false, allowed }: { detail?: boolean; al
   );
   if (!detail)
     return query.data && !query.isError ? (
-      <Link to="/bookkeeping/reconciliation" className="block rounded-lg border p-3 hover:bg-muted">
+      <Link
+        search={true}
+        to="/bookkeeping/reconciliation"
+        className="block rounded-lg border p-3 hover:bg-muted"
+      >
         {body}
       </Link>
     ) : (
@@ -100,7 +104,7 @@ export function LedgerStatus({ detail = false, allowed }: { detail?: boolean; al
     <section className="space-y-4">
       <h1 className="text-xl font-semibold">{m.ledger_title()}</h1>
       {body}
-      <Link className="inline-flex min-h-11 items-center underline" to="/">
+      <Link search={true} className="inline-flex min-h-11 items-center underline" to="/">
         {m.ledger_back()}
       </Link>
     </section>

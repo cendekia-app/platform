@@ -42,7 +42,7 @@ function Home() {
   if (home.foundationTier) return <FoundationHome person={home.person} />;
   return (
     <>
-      <LedgerStatus allowed={!!home?.canReadLedger} />
+      <LedgerStatus allowed={home.canReadLedger} />
       <SchoolHome person={home.person} isOn={home.isOn} />
     </>
   );

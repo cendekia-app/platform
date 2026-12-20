@@ -18,3 +18,20 @@ it("distinguishes never checked, stale matches and differences in Jakarta time",
   expect(render("difference")).toContain("Ada selisih.");
   expect(render("failed")).toContain("Pemeriksaan gagal.");
 });
+
+it("formats each reconciliation count in Indonesian", () => {
+  const html = renderToStaticMarkup(
+    <LedgerSummary
+      run={{
+        status: "ok",
+        journalsChecked: 1001,
+        accountsChecked: 1002,
+        postingsChecked: 1003,
+        differenceCount: 1004,
+      }}
+      now={0}
+      detail
+    />,
+  );
+  for (const count of ["1.001", "1.002", "1.003", "1.004"]) expect(html).toContain(count);
+});
