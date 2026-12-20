@@ -91,7 +91,7 @@ func TestRegionalGate(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := &desk{directory: &directory{staff: value.NewID(), class: value.NewID()}, enabled: true}
-	store := postgres.PendingStore{Repo: r, Directory: f, Numbers: f, Flags: f}
+	store := postgres.PendingStore{ReceiptNames: receiptNames, Repo: r, Directory: f, Numbers: f, Flags: f}
 	post := func(key string, want error) {
 		t.Helper()
 		_, err := store.Submit(ctx, domain.Submission{Teller: true, CollectiveDeposit: deposit(key, []value.ID{account})})

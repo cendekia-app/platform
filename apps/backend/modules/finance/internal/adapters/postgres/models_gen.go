@@ -112,6 +112,9 @@ type DepositLine struct {
 	Basis            string
 	Suggestion       pgtype.Int8
 	EqualsSuggestion pgtype.Bool
+	StudentName      pgtype.Text
+	StaffName        pgtype.Text
+	ClassName        pgtype.Text
 }
 
 type EffectiveDepositLine struct {
@@ -282,6 +285,13 @@ type OutboxFailure struct {
 	LastFailedAt  pgtype.Timestamptz
 	NextAttemptAt pgtype.Timestamptz
 	DeadAt        pgtype.Timestamptz
+}
+
+type ReceiptPrint struct {
+	UnitID    uuid.UUID
+	ReceiptID uuid.UUID
+	PrintedBy string
+	PrintedAt pgtype.Timestamptz
 }
 
 type RegionalCheck struct {
