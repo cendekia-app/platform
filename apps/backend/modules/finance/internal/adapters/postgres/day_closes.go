@@ -283,7 +283,7 @@ func (x *cashTx) openClose(ctx context.Context, c application.DayCloseCommand) (
 	if err = x.appendCount(ctx, d, c.Counts); err != nil {
 		return d, err
 	}
-	return d, x.record(ctx, "day_close", "create", d.ID, "", d.Status)
+	return d, x.record(ctx, "day_close", "create", d.ID, "", d.Status, d.Version)
 }
 
 func (x *cashTx) appendCount(ctx context.Context, d domain.DayClose, counts []domain.DenominationCount) error {
@@ -333,7 +333,7 @@ func (x *cashTx) recount(ctx context.Context, c application.DayCloseCommand) (do
 	if err = x.appendCount(ctx, d, c.Counts); err != nil {
 		return d, err
 	}
-	return d, x.record(ctx, "day_close", "recount", d.ID, d.Status, d.Status)
+	return d, x.record(ctx, "day_close", "create", d.ID, d.Status, d.Status, d.Version)
 }
 
 // freezePeriod takes the unit's period row FOR UPDATE: it waits for every posting in flight, and none starts
@@ -410,7 +410,7 @@ func (x *cashTx) sealClose(ctx context.Context, d domain.DayClose, note string, 
 	if err = x.book.LockThrough(ctx, x.Tx, d.Date); err != nil {
 		return d, err
 	}
-	if err = x.record(ctx, "day_close", "lock", d.ID, "counted", "locked"); err != nil {
+	if err = x.record(ctx, "day_close", "lock", d.ID, "counted", "locked", d.Version); err != nil {
 		return d, err
 	}
 	return d, x.store.Repo.publish(ctx, x.Tx, domain.DayClosed, domain.DayClosedV1{SchemaVersion: 1, UnitID: x.unit, DayCloseID: d.ID, BusinessDate: d.Date,

@@ -57,7 +57,7 @@ func TestClosingReportPDF(t *testing.T) {
 		t.Fatal(r.Code, r.Body.String())
 	}
 	f.row.Status = "locked"
-	var times []time.Duration
+	times := make([]time.Duration, 0, 50)
 	for range 50 {
 		start := time.Now()
 		r := api.Get(path, "Accept: application/pdf")

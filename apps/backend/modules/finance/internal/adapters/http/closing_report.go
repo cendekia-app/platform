@@ -103,7 +103,8 @@ func closePDF(rows []string) []byte {
 
 func assemblePages(pages []string) []byte {
 	var kids strings.Builder
-	objects := []string{"<< /Type /Catalog /Pages 2 0 R >>", "", "<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>"}
+	objects := make([]string, 0, 3+2*len(pages))
+	objects = append(objects, "<< /Type /Catalog /Pages 2 0 R >>", "", "<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>")
 	for _, s := range pages {
 		id := len(objects) + 1
 		fmt.Fprintf(&kids, "%d 0 R ", id)

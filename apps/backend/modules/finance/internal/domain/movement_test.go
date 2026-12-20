@@ -25,7 +25,7 @@ func TestMovementKind(t *testing.T) {
 			t.Errorf("%s: got %q %q %v", tc.source, kind, channel, err)
 		}
 	}
-	for _, source := range []ledger.Source{"unknown", ledger.SourceHandover, ledger.SourceHandoverCorrection, ledger.SourceShortageSettlement, ledger.SourceDayCloseDifference} {
+	for _, source := range []ledger.Source{"unknown", ledger.SourceHandover, ledger.SourceHandoverCorrection, ledger.SourceCashTransfer, ledger.SourceShortageSettlement, ledger.SourceDayCloseDifference} {
 		if _, _, err := domain.MovementKind(source); err == nil {
 			t.Fatalf("accepted %q", source)
 		}

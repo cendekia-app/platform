@@ -6,6 +6,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 )
 
@@ -34,6 +35,17 @@ func CashCaller(ctx context.Context, roles AccountRoles, write bool) (domain.Cas
 	scope, ok := tenancy.From(ctx)
 	if !ok || scope.Unit == (value.ID{}) || (write && !scope.Write) {
 		return a, domain.ErrForbidden
+	}
+	// Board members read through a unit membership and have no staff record.
+	if directory, ok := roles.(access.Service); ok && !scope.Write {
+		filter, err := directory.Filter(ctx, "finance.custody.read", value.Date{})
+		if err != nil {
+			return a, err
+		}
+		if !filter.All {
+			return a, domain.ErrForbidden
+		}
+		return domain.CashActor{Board: true}, nil
 	}
 	staff, err := roles.CurrentStaff(ctx)
 	if err != nil {

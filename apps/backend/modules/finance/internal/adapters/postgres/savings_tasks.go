@@ -100,9 +100,13 @@ func (s CashStore) Tasks(ctx context.Context, a domain.CashActor, q application.
 			return nil, err
 		}
 	}
+	return s.taskPage(ctx, a, q, custody == nil, deadlines)
+}
+
+func (s CashStore) taskPage(ctx context.Context, a domain.CashActor, q application.TaskFilter, custody bool, deadlines []time.Time) ([]application.SavingsTask, error) {
 	var out []application.SavingsTask
 	err := db.InTenantBatch(ctx, s.Repo.pool, func(b *pgx.Batch) {
-		b.Queue(savingsTasksSQL, custody == nil, a.Staff, a.Treasurer, q.Treasurers, deadlines, q.After, q.ID, q.Limit+1).Query(func(rows pgx.Rows) error {
+		b.Queue(savingsTasksSQL, custody, a.Staff, a.Treasurer, q.Treasurers, deadlines, q.After, q.ID, q.Limit+1).Query(func(rows pgx.Rows) error {
 			for rows.Next() {
 				var task application.SavingsTask
 				if err := rows.Scan(&task.Kind, &task.Target, &task.Holder, &task.On, &task.Amount, &task.Since); err != nil {

@@ -108,7 +108,7 @@ func (s CashStore) ChangeHandover(ctx context.Context, a domain.CashActor, c dom
 		if err = x.finish(ctx, h, c); err != nil {
 			return h, err
 		}
-		return h, x.record(ctx, "handover", c.Action, h.ID, from, h.State)
+		return h, x.record(ctx, "handover", c.Action, h.ID, from, h.State, h.Version)
 	})
 }
 
@@ -150,7 +150,7 @@ func (x *cashTx) submit(ctx context.Context, c domain.HandoverCommand) (domain.H
 	if err != nil {
 		return h, fmt.Errorf("attach pending lines: %w", err)
 	}
-	if err = x.record(ctx, "handover", "create", h.ID, "", h.State); err != nil {
+	if err = x.record(ctx, "handover", "create", h.ID, "", h.State, h.Version); err != nil {
 		return h, err
 	}
 	return h, x.store.Repo.publish(ctx, x.Tx, domain.HandoverSubmitted, domain.HandoverSubmittedV1{SchemaVersion: 1, UnitID: x.unit, HandoverID: h.ID, CustodyAccountID: h.Cash, HolderStaffID: h.Holder, BusinessDate: h.On})

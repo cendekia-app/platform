@@ -181,6 +181,7 @@ VALUES($1,$2,$3,'core','2026-12-15','2027-06-30','test'),($4,$2,$3,'finance','20
 		problem      string
 	}{
 		{"GET", list, other, 403, "no-membership"},
+		{"GET", "finance/savings/handovers/" + value.NewID().String(), other, 403, "no-membership"},
 		{"GET", "people/students", u, 200, ""},
 		{"PATCH", "people/students/" + value.NewID().String(), u, 403, "module-read-only"},
 		{"GET", "setting/number-series", u, 200, ""},

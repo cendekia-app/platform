@@ -259,6 +259,7 @@ func newHTTP(in accountInputs) *http.Savings {
 	}
 	h.Differences = application.Differences{Roles: in.Access, Store: cash}
 	h.Tasks = application.SavingsTasks{Roles: in.Access, Store: cash}
+	h.Custody = application.Custody{Roles: in.Access, Store: cash}
 	h.Handovers = application.Handovers{Roles: in.Access, Store: cash}
 	h.Org = in.Org
 	h.DayCloses = application.DayCloses{Roles: in.Access, Store: cash, Denominations: denominations{in.Setting}, Clock: in.Clock}
@@ -276,6 +277,9 @@ type subscriptions struct {
 func subscribeEnrolments(in subscriptions) error {
 	if in.Bus == nil {
 		return nil
+	}
+	if err := in.Bus.Subscribe(entitlement.ModuleActivated, "finance.activate_custody", in.Repo.ActivateCustody); err != nil {
+		return fmt.Errorf("subscribe custody activation: %w", err)
 	}
 	if err := in.Bus.Subscribe(roster.EnrolmentChanged, "finance.open_savings", in.Repo.Enrolled); err != nil {
 		return fmt.Errorf("subscribe finance: %w", err)

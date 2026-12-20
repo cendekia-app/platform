@@ -211,3 +211,32 @@ func TestAuditRecordReadScopes(t *testing.T) {
 		t.Fatal("a scope with no unit recorded a read")
 	}
 }
+
+// AC-039: custody writes retain the status transition, never the free text.
+func TestCustodyAuditFields(t *testing.T) {
+	d := pg.NewDatabase(t)
+	migrate(t, d.OwnerURL, access.Module, org.Module, audit.Module)
+	svc, pool := auditService(t, d.AppURL)
+	unit := value.NewID()
+	ctx := tenancy.With(t.Context(), tenancy.Scope{Unit: unit, Write: true})
+	ctx = tenancy.WithActor(ctx, tenancy.Actor{Kind: tenancy.ActorUser, Subject: "staff", Role: "treasurer", IP: netip.MustParseAddr("203.0.113.7"), UserAgent: "test"})
+	tx := scopedTx(ctx, t, pool)
+	e := audit.Entry{Action: "finance.handover.resolve", TargetType: "finance.handover", TargetID: value.NewID(), Changes: []audit.Change{
+		{Field: "status", Old: json.RawMessage(`"disputed"`), New: json.RawMessage(`"closed_short"`)},
+		{Field: "note", New: json.RawMessage(`"unlisted"`)},
+	}}
+	if err := svc.Record(ctx, tx, e); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var ok bool
+	err := d.Owner.QueryRow(ctx, `SELECT changes @> '[{"field":"status","old":"disputed","new":"closed_short"}]'::jsonb
+ AND changes @> '[{"field":"note","secret":true}]'::jsonb AND changes::text NOT LIKE '%unlisted%'
+ AND role='treasurer' AND host(source_ip)='203.0.113.7' AND user_agent='test'
+ FROM audit.entry WHERE unit_id=$1 AND target_id=$2 AND action=$3`, unit, e.TargetID, e.Action).Scan(&ok)
+	if err != nil || !ok {
+		t.Fatalf("custody audit: %v", err)
+	}
+}

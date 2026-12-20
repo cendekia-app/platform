@@ -148,5 +148,5 @@ func (x *cashTx) settle(ctx context.Context, d domain.CashDifference, c applicat
 	if err != nil {
 		return r, fmt.Errorf("record shortage settlement: %w", err)
 	}
-	return r, x.record(ctx, "shortage", "settle", d.ID, "open", d.Status)
+	return r, x.record(ctx, "shortage", "settle", d.ID, "open", d.Status, d.Version)
 }

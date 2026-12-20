@@ -22,6 +22,7 @@ type getCustodyAccountInput struct {
 }
 
 type createBankAccountInput struct {
+	response huma.Context
 	SubmissionKey
 	Body CreateBankAccountRequest
 }
@@ -89,6 +90,7 @@ type createShortageSettlementInput struct {
 }
 
 type createCashTransferInput struct {
+	response huma.Context
 	SubmissionKey
 	Body CreateCashTransferRequest
 }
@@ -146,23 +148,23 @@ func (h *Savings) registerCustodyContracts(c app.Contracts) {
 		Tags: []string{"savings"}, Summary: "Tanggal pembukuan",
 		Description: "Get business day.",
 	}, h.businessDay)
-	app.Stub[listCustodyAccountsInput, result[CustodyAccountPage]](c, "unit", "finance.custody.read", huma.Operation{
+	app.Handle[listCustodyAccountsInput, result[CustodyAccountPage]](c, "unit", "finance.custody.read", huma.Operation{
 		OperationID: "listCustodyAccounts", Method: nethttp.MethodGet, Path: "/savings/custody-accounts",
 		Tags: []string{"savings"}, Summary: "Daftar rekening kas",
 		Description: "List custody accounts.",
-	})
-	app.Stub[getCustodyAccountInput, result[CustodyAccount]](c, "unit", "finance.custody.read", huma.Operation{
+	}, h.listCustodyAccounts)
+	app.Handle[getCustodyAccountInput, result[CustodyAccount]](c, "unit", "finance.custody.read", huma.Operation{
 		OperationID: "getCustodyAccount", Method: nethttp.MethodGet, Path: "/savings/custody-accounts/{custodyAccountId}",
 		Tags: []string{"savings"}, Summary: "Rincian rekening kas",
 		Description: "Get custody account.",
-	})
-	app.Stub[createBankAccountInput, result[CustodyAccount]](c, "unit", "finance.bank_account.create", huma.Operation{
+	}, h.getCustodyAccount)
+	app.Handle[createBankAccountInput, result[CustodyAccount]](c, "unit", "finance.bank_account.create", huma.Operation{
 		OperationID: "createBankAccount", Method: nethttp.MethodPost, Path: "/savings/bank-accounts",
 		Tags: []string{"savings"}, Summary: "Tambah rekening bank",
 		Description:   "Create bank account.",
 		DefaultStatus: nethttp.StatusCreated,
 		RequestBody:   &huma.RequestBody{Description: "Create bank account request."},
-	})
+	}, h.createBankAccount)
 
 }
 
@@ -229,19 +231,19 @@ func (h *Savings) registerCashMovementContracts(c app.Contracts) {
 		RequestBody:   &huma.RequestBody{Description: "Shortage settlement request."},
 		Errors:        ifMatchErrors(),
 	}, h.createShortageSettlement)
-	app.Stub[createCashTransferInput, result[CashTransfer]](c, "unit", "finance.cash_transfer.create", huma.Operation{
+	app.Handle[createCashTransferInput, result[CashTransfer]](c, "unit", "finance.cash_transfer.create", huma.Operation{
 		OperationID: "createCashTransfer", Method: nethttp.MethodPost, Path: "/savings/cash-transfers",
 		Tags: []string{"savings"}, Summary: "Catat pemindahan kas",
 		Description:   "Create cash transfer. Problems: insufficient-cash, transfer-pair-not-allowed, custody-account-closed.",
 		DefaultStatus: nethttp.StatusCreated,
 		RequestBody:   &huma.RequestBody{Description: "Create cash transfer request."},
 		Errors:        []int{nethttp.StatusConflict},
-	})
-	app.Stub[listCashTransfersInput, result[CashTransferPage]](c, "unit", "finance.cash_transfer.read", huma.Operation{
+	}, h.createCashTransfer)
+	app.Handle[listCashTransfersInput, result[CashTransferPage]](c, "unit", "finance.cash_transfer.read", huma.Operation{
 		OperationID: "listCashTransfers", Method: nethttp.MethodGet, Path: "/savings/cash-transfers",
 		Tags: []string{"savings"}, Summary: "Daftar pemindahan kas",
 		Description: "List cash transfers.",
-	})
+	}, h.listCashTransfers)
 
 }
 

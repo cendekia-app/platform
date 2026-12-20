@@ -49,6 +49,8 @@ func cashProblem(err error) error {
 		{domain.ErrWrongLine, 422, "Setoran ini bukan bagian dari serah terima"},
 		{domain.ErrUnchanged, 422, "Jumlah koreksi sama dengan jumlah tercatat"},
 		{domain.ErrNotOpen, 409, "Serah terima ini sudah dihitung"},
+		{domain.ErrTransferPair, 422, "Pemindahan ini tidak diizinkan"},
+		{domain.ErrCustodyClosed, 409, "Akun kas sudah ditutup"},
 		{domain.ErrCashShort, 422, "Uang di kas tidak cukup"},
 		{domain.ErrCashInvalid, 422, "Periksa kembali data kas"},
 	} {
