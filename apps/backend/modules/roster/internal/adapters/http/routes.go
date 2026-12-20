@@ -140,10 +140,10 @@ type classHistoryInput struct {
 }
 
 // RegisterContracts describes the roster operations without enabling them.
-func RegisterContracts(c app.Contracts) {
+func (h *Groups) RegisterContracts(c app.Contracts) {
 	registerCalendar(c)
 	registerGradeLevels(c)
-	registerClassGroups(c)
+	h.registerClassGroups(c)
 	registerEnrolments(c)
 }
 
@@ -215,43 +215,43 @@ func registerGradeLevels(c app.Contracts) {
 	})
 }
 
-func registerClassGroups(c app.Contracts) {
-	app.Stub[listClassGroupsInput, result[ClassGroupPage]](c, "unit", "roster.class_group.read", huma.Operation{
+func (h *Groups) registerClassGroups(c app.Contracts) {
+	app.Handle[listClassGroupsInput, result[ClassGroupPage]](c, "unit", "roster.class_group.read", huma.Operation{
 		OperationID: "listClassGroups", Method: "GET", Path: "/class-groups",
 		Summary: "List class groups", Description: "A homeroom teacher sees only the groups they lead. Ordered by grade position, name and ID.",
-	})
-	app.Stub[created[CreateClassGroupRequest], result[ClassGroup]](c, "unit", "roster.class_group.create", huma.Operation{
+	}, h.list)
+	app.Handle[created[CreateClassGroupRequest], result[ClassGroup]](c, "unit", "roster.class_group.create", huma.Operation{
 		OperationID: "createClassGroup", Method: "POST", Path: "/class-groups",
 		Summary:     "Create class group",
 		Description: "Create class group. Problems: class-group-name-taken, school-year-closed, grade-level-archived, staff-not-assignable.",
 		Errors:      []int{409}, DefaultStatus: 201,
 		RequestBody: &huma.RequestBody{Description: "Create class group."},
-	})
-	app.Stub[ClassGroupPath, result[ClassGroup]](c, "unit", "roster.class_group.read", huma.Operation{
+	}, h.create)
+	app.Handle[ClassGroupPath, result[ClassGroup]](c, "unit", "roster.class_group.read", huma.Operation{
 		OperationID: "getClassGroup", Method: "GET", Path: "/class-groups/{classGroupId}",
 		Summary: "Get class group", Description: "A homeroom teacher reads only the groups they lead.",
-	})
-	app.Stub[updateClassGroupInput, result[ClassGroup]](c, "unit", "roster.class_group.update", huma.Operation{
+	}, h.get)
+	app.Handle[updateClassGroupInput, result[ClassGroup]](c, "unit", "roster.class_group.update", huma.Operation{
 		OperationID: "updateClassGroup", Method: "PATCH", Path: "/class-groups/{classGroupId}",
 		Summary:     "Update class group",
 		Description: "Update class group. Problems: class-group-name-taken, class-group-archived, grade-level-archived.",
 		Errors:      versioned(), RequestBody: &huma.RequestBody{Description: "Update class group."},
-	})
-	app.Stub[assignHomeroomInput, result[ClassGroup]](c, "unit", "roster.class_group.assign_homeroom", huma.Operation{
+	}, h.update)
+	app.Handle[assignHomeroomInput, result[ClassGroup]](c, "unit", "roster.class_group.assign_homeroom", huma.Operation{
 		OperationID: "assignHomeroomTeacher", Method: "POST", Path: "/class-groups/{classGroupId}/homeroom",
 		Summary:     "Assign homeroom teacher",
 		Description: "Assign homeroom teacher. Problems: homeroom-date-invalid, staff-not-assignable, class-group-archived.",
 		Errors:      []int{409}, RequestBody: &huma.RequestBody{Description: "Assign homeroom teacher."},
-	})
-	app.Stub[listHomeroomInput, result[HomeroomAssignmentPage]](c, "unit", "roster.class_group.read", huma.Operation{
+	}, h.assign)
+	app.Handle[listHomeroomInput, result[HomeroomAssignmentPage]](c, "unit", "roster.class_group.read", huma.Operation{
 		OperationID: "listHomeroomAssignments", Method: "GET", Path: "/class-groups/{classGroupId}/homeroom-history",
 		Summary: "List homeroom assignments", Description: "Newest effective date first, then newest entry, then ID.",
-	})
-	app.Stub[archiveClassGroupInput, result[ClassGroup]](c, "unit", "roster.class_group.archive", huma.Operation{
+	}, h.history)
+	app.Handle[archiveClassGroupInput, result[ClassGroup]](c, "unit", "roster.class_group.archive", huma.Operation{
 		OperationID: "archiveClassGroup", Method: "POST", Path: "/class-groups/{classGroupId}/archive",
 		Summary: "Archive class group", Description: "Archive class group. Problems: class-group-not-empty.",
 		Errors: versioned(),
-	})
+	}, h.archive)
 }
 
 func registerEnrolments(c app.Contracts) {
