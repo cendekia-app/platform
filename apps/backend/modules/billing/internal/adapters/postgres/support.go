@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/billing/internal/application"
@@ -204,6 +205,7 @@ func (s *Tickets) record(ctx context.Context, tx pgx.Tx, r domain.SupportTicket,
 	}
 	return nil
 }
+
 func ExpireTicketKeys(ctx context.Context, pool db.ConsolePool, clock value.Clock) error {
 	ctx = tenancy.WithConsole(ctx)
 	return db.InConsoleTx(ctx, pool.Pool, func(tx pgx.Tx) error {
