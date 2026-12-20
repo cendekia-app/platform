@@ -13,9 +13,9 @@ import (
 
 func (s *GroupStore) ClassGroupOf(ctx context.Context, student value.ID, on value.Date) (value.ID, error) {
 	var id value.ID
-	err := inTx(ctx, s.pool, func(q *Queries, unit value.ID) error {
+	err := inTx(ctx, s.pool, func(q *Queries, _ value.ID) error {
 		err := q.db.QueryRow(ctx, `SELECT class_group_id FROM placement_span
- WHERE unit_id=$1 AND student_id=$2 AND $3 BETWEEN effective_from AND through_day`, unit, student, on).Scan(&id)
+ WHERE student_id=$1 AND $2 BETWEEN effective_from AND through_day`, student, on).Scan(&id)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.ErrNotFound
 		}
@@ -29,9 +29,9 @@ func (s *GroupStore) ClassGroupOf(ctx context.Context, student value.ID, on valu
 
 func (s *GroupStore) StudentsIn(ctx context.Context, group value.ID, on value.Date) ([]value.ID, error) {
 	var ids []value.ID
-	err := inTx(ctx, s.pool, func(q *Queries, unit value.ID) error {
-		rows, err := q.db.Query(ctx, `SELECT student_id FROM placement_span WHERE unit_id=$1 AND class_group_id=$2
- AND $3 BETWEEN effective_from AND through_day ORDER BY student_id`, unit, group, on)
+	err := inTx(ctx, s.pool, func(q *Queries, _ value.ID) error {
+		rows, err := q.db.Query(ctx, `SELECT student_id FROM placement_span WHERE class_group_id=$1
+ AND $2 BETWEEN effective_from AND through_day ORDER BY student_id`, group, on)
 		if err != nil {
 			return fmt.Errorf("read group members: %w", err)
 		}

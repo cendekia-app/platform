@@ -77,7 +77,7 @@ type MigrationsIn struct {
 // no other module can reach it. Provide with fx.Private what other modules
 // must not use, and without it what contract.go exports.
 func Module(m Manifest, opts ...fx.Option) Unit {
-	return Unit{Option: module(m.Name, opts...), Manifest: m}
+	return Unit{Option: module(m.Name, append(opts, fx.Supply(fx.Annotated{Group: "manifests", Target: m}))...), Manifest: m}
 }
 
 func module(name string, opts ...fx.Option) fx.Option {

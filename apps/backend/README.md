@@ -100,3 +100,22 @@ The standard `testing` package everywhere; no assertion framework.
 | E2E         | `tests/e2e` (tag `e2e`)                 | builds the real commands, runs `job migrate` then `api`, drives it over HTTP                      | `nx test-e2e backend`                      |
 
 Integration and e2e tests need Docker. CI runs all of them with `-race`.
+
+## Seed unit entitlements
+
+After migration, the regular local seed creates one agreement per scenario foundation and activates
+`core` and `finance` for each unit. For an existing test unit, run
+`go run ./cmd/job seed --entitlements <unit-id>` from this directory with the marked non-production
+seed database. This resolves the foundation from the organisation directory and leaves savings untouched.
+The seed uses the 1,000-student agreement from 15 December 2026 through 14 December 2027 inclusive.
+Rerunning it does not extend access. Production seeding remains disabled.
+
+## Regional clearance for savings
+
+The regular local seed assigns a synthetic regency to new scenario units and records a matching
+regional check for units with savings. Repeating the seed leaves later decisions in force.
+The `--entitlements` command grants module access only. It does not record regional clearance.
+
+Before opening accounts or taking deposits, verify the unit’s regency and record the regional check
+in the console. The review date is the first day the approval no longer applies. Record an
+`unresolved` decision when the authority or rules change, then append a new review once verified.
