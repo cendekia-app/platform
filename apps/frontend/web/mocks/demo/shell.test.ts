@@ -79,6 +79,20 @@ describe("accessOf", () => {
     expect(unitPages.has(permissionOf("foundation-org"))).toBe(false);
   });
 
+  it("lets the superadmin read and act on the custody desk and the savings tasks inside a unit", () => {
+    const keys = accessOf("u").permissions.map((p) => p.key);
+    expect(keys).toEqual(
+      expect.arrayContaining([
+        "finance.custody.read",
+        "finance.task.read",
+        "finance.handover.create",
+        "finance.cash_transfer.create",
+        "finance.shortage.settle",
+        "finance.bank_account.create",
+      ]),
+    );
+  });
+
   it("is a superadmin's in every scope", () => {
     expect(accessOf(null).roles).toEqual(["superadmin"]);
   });
