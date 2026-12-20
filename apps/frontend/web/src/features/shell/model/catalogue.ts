@@ -333,6 +333,8 @@ export type Feature = {
    * stays hidden.
    */
   permission: PermissionResource;
+  /** Related writes available only when the primary resource is readable. */
+  actions?: readonly string[];
   /** Lenses available on this page, from the prototype's lens matrix (ST-73.10). */
   lenses: readonly Lens[];
   /** True when the page lists records per class group, so the header offers the class selector (also implied by the Kelas lens). */
@@ -372,6 +374,8 @@ export const itemOrder: Partial<Record<SystemKey, readonly string[]>> = {
     "/savings/handovers",
     "/teller-desk/handover",
     "/savings/closing",
+    "/savings/custody",
+    "/savings/tasks",
     "/savings/accounts",
     "/class-savings/balances",
     "/savings/purposes",
@@ -1061,7 +1065,7 @@ export const sections: readonly Section[] = [
         icon: ArrowsLeftRightIcon,
         route: "/savings/handovers",
         permission: "finance.handover",
-        lenses: ["kelola"],
+        lenses: ["kelola", "kelas", "pantau"],
         place: { system: "savings", group: "cash" },
       },
       {
@@ -1108,6 +1112,30 @@ export const sections: readonly Section[] = [
         permission: "finance.purpose_payment",
         lenses: ["kelola"],
         place: { system: "savings", group: "transactions" },
+      },
+      {
+        key: "custody",
+        actions: [
+          "finance.bank_account.create",
+          "finance.cash_transfer.create",
+          "finance.shortage.settle",
+          "finance.handover.create",
+        ],
+        label: m.cash_title,
+        icon: BankIcon,
+        route: "/savings/custody",
+        permission: "finance.custody",
+        lenses: ["kelola", "kelas", "pantau"],
+        place: { system: "savings", group: "cash" },
+      },
+      {
+        key: "savings-tasks",
+        label: m.cash_tasks,
+        icon: ListChecksIcon,
+        route: "/savings/tasks",
+        permission: "finance.task",
+        lenses: ["kelola", "pantau"],
+        place: { system: "savings", group: "cash" },
       },
       {
         key: "closing",

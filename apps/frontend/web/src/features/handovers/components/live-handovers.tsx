@@ -143,12 +143,16 @@ function Envelope({
             <Field label={m.cash_reason()}>
               <Input
                 required
+                minLength={10}
                 maxLength={200}
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
               />
             </Field>
-            <Button type="submit" disabled={correct === null}>
+            <Button
+              type="submit"
+              disabled={correct === null || correct > 100000000 || reason.trim().length < 10}
+            >
               {m.cash_correct()}
             </Button>
           </form>
@@ -164,12 +168,15 @@ function Envelope({
             <Field label={m.closing_review_note()}>
               <Input
                 required
+                minLength={10}
                 maxLength={200}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
               />
             </Field>
-            <Button type="submit">{m.cash_resolve()}</Button>
+            <Button type="submit" disabled={note.trim().length < 10}>
+              {m.cash_resolve()}
+            </Button>
           </form>
         )}
       </fieldset>

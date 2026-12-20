@@ -49,6 +49,12 @@ export function lensesFor(feature: Feature, access: Access): Lens[] {
     else if (isRead(held.key) || access.readOnly) granted.add("pantau");
     else granted.add("kelola");
   }
+  if (feature.actions && granted.size && !access.readOnly) {
+    for (const held of access.permissions) {
+      if (feature.actions.includes(held.key))
+        granted.add(held.relation === "own" ? ownLens : "kelola");
+    }
+  }
   if (granted.has("kelola")) {
     if (access.roles.some((r) => leaders.has(r))) granted.add("pantau");
     else granted.delete("pantau");

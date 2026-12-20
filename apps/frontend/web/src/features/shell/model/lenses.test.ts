@@ -164,3 +164,18 @@ describe("canAct", () => {
     expect(canAct(permission, lens, { access, state })).toBe(allowed);
   });
 });
+
+it("offers custody management for related grants and keeps oversight read-only", () => {
+  const custody = feature("/savings/custody");
+  const access: Access = {
+    roles: ["principal"],
+    readOnly: false,
+    permissions: [
+      { key: "finance.custody.read", relation: "all" },
+      { key: "finance.bank_account.create", relation: "all" },
+    ],
+  };
+  expect(lensesFor(custody, access)).toEqual(["kelola", "pantau"]);
+  expect(lensesFor(custody, { ...access, readOnly: true })).toEqual(["pantau"]);
+  expect(lensesFor(custody, { ...access, permissions: access.permissions.slice(1) })).toEqual([]);
+});
