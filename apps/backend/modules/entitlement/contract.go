@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/org"
@@ -67,4 +69,20 @@ func (r *GuardRefusal) Error() string { return "entitlement: activation refused:
 // Seeder installs the job's synthetic agreement in console scope.
 type Seeder interface {
 	Seed(ctx context.Context, foundation, unit value.ID) error
+}
+
+type activationKey struct{}
+
+// ActivationTx lets a guard hold its decision lock until the activation commits.
+func ActivationTx(ctx context.Context) pgx.Tx {
+	tx, _ := ctx.Value(activationKey{}).(pgx.Tx)
+	return tx
+}
+
+// Unwrap preserves the specific refusal for consumers that return an RFC 9457 problem.
+func (r *GuardRefusal) Unwrap() error {
+	if r.Code == "savings-not-cleared" {
+		return &app.ProblemDetails{Status: 409, Type: "https://cendekia.app/problems/savings-not-cleared", Title: "Tabungan belum dapat digunakan di sekolah ini"}
+	}
+	return &app.ProblemDetails{Status: 409, Type: "https://cendekia.app/problems/activation-precondition-failed", Title: "Syarat aktivasi modul belum terpenuhi", Errors: []app.ProblemDetail{{Message: r.Code}}}
 }

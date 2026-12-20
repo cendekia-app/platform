@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/jackc/pgx/v5"
 	"go.uber.org/fx"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
@@ -34,7 +35,7 @@ type routeInput struct {
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: []string{"access", "audit", "org"}},
 	app.ProvideMigrations(Name, migrations),
 	fx.Provide(fx.Private, fx.Annotate(postgres.New, fx.As(new(application.Source)), fx.As(fx.Self())), application.New),
-	fx.Provide(func(s *postgres.Store) Seeder { return s },
+	fx.Provide(func(in seedInputs) Seeder { return &seeder{in} },
 		func(s *postgres.Store, a *application.Access) Service { return &service{s, a} },
 		func(s Service) app.EntitlementGuard { return s }),
 	app.ProvideRoutes(func(in routeInput) app.Routes {
@@ -121,6 +122,28 @@ func (s *service) CheckStudentQuota(ctx context.Context, active, adding int32, o
 	}
 	if !allowed {
 		return &QuotaError{Limit: a.Quota, Active: active, Adding: adding}
+	}
+	return nil
+}
+
+type seedInputs struct {
+	fx.In
+	Store  *postgres.Store
+	Guards []ActivationGuard `group:"entitlement.guards"`
+}
+type seeder struct{ in seedInputs }
+
+func (s *seeder) Seed(ctx context.Context, foundation, unit value.ID) error {
+	return s.in.Store.Seed(ctx, foundation, unit, s.allow)
+}
+func (s *seeder) allow(ctx context.Context, tx pgx.Tx, key string, unit value.ID, start value.Date) error {
+	ctx = context.WithValue(ctx, activationKey{}, tx)
+	for _, guard := range s.in.Guards {
+		if guard.Module() == key {
+			if err := guard.Allow(ctx, unit, start); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }

@@ -83,8 +83,8 @@ func (q *Queries) EnsureInstitution(ctx context.Context, arg EnsureInstitutionPa
 
 const ensureUnit = `-- name: EnsureUnit :one
 WITH ins AS (
-    INSERT INTO unit (id, institution_id, name, level, npsn)
-    VALUES ($1, $2, $3, $4, $5)
+    INSERT INTO unit (id, institution_id, name, level, npsn, regency)
+    VALUES ($1, $2, $3, $4, $5, $6)
     ON CONFLICT (id) DO NOTHING
     RETURNING id, institution_id, name, level, npsn, true AS created
 )
@@ -99,6 +99,7 @@ type EnsureUnitParams struct {
 	Name          string
 	Level         string
 	Npsn          pgtype.Text
+	Regency       pgtype.Text
 }
 
 type EnsureUnitRow struct {
@@ -117,6 +118,7 @@ func (q *Queries) EnsureUnit(ctx context.Context, arg EnsureUnitParams) (EnsureU
 		arg.Name,
 		arg.Level,
 		arg.Npsn,
+		arg.Regency,
 	)
 	var i EnsureUnitRow
 	err := row.Scan(

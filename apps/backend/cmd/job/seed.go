@@ -130,6 +130,7 @@ func seedOrgTree(consoleCtx context.Context, orgConsole org.Console, tenants []T
 				InstitutionID: t.InstitutionID,
 				Name:          u.Name,
 				Level:         u.Level,
+				Regency:       finance.SeedRegion,
 			})
 			if err != nil {
 				return fmt.Errorf("seed unit %s/%s: %w", t.ID, u.Key, err)
@@ -143,6 +144,10 @@ func seedOrgTree(consoleCtx context.Context, orgConsole org.Console, tenants []T
 }
 
 func seedUnitSavings(baseCtx context.Context, financeSvc finance.Service, tenantID string, u UnitSeed, log *slog.Logger) error {
+	// Every scenario unit activates finance, including units without opening balances.
+	if err := financeSvc.SeedRegionalCheck(tenancy.WithConsole(baseCtx), u.ID); err != nil {
+		return fmt.Errorf("seed regional check: %w", err)
+	}
 	if !u.HasSavings {
 		return nil
 	}
