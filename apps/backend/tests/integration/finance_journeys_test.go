@@ -34,6 +34,7 @@ type savingsWorld struct {
 	unit     value.ID
 	classes  map[string]value.ID
 	subjects map[string]string // role -> account subject
+	staff    map[string]value.ID
 	students map[string]value.ID
 	accounts map[string]value.ID
 	exec     func(string, ...any)
@@ -85,7 +86,7 @@ func newSavingsWorld(t *testing.T) *savingsWorld {
 		mods = append(mods, m)
 	}
 	migrate(t, d.OwnerURL, mods...)
-	w := &savingsWorld{t: t, unit: value.NewID(), classes: map[string]value.ID{}, subjects: map[string]string{}, students: map[string]value.ID{}, accounts: map[string]value.ID{}}
+	w := &savingsWorld{t: t, staff: map[string]value.ID{}, unit: value.NewID(), classes: map[string]value.ID{}, subjects: map[string]string{}, students: map[string]value.ID{}, accounts: map[string]value.ID{}}
 	foundation := value.NewID()
 	seedOrgUnits(t, d.Owner, foundation, w.unit)
 	d.ClearSavings(t, w.unit)
@@ -132,6 +133,7 @@ func newSavingsWorld(t *testing.T) *savingsWorld {
 		w.exec(`INSERT INTO access.membership(unit_id,account_id,foundation_id,read_only) VALUES ($1,$2,$3,false)`, w.unit, account, foundation)
 		w.exec(`INSERT INTO access.membership_role(unit_id,account_id,role) VALUES ($1,$2,$3)`, w.unit, account, role)
 		w.subjects[s.role] = account.String()
+		w.staff[s.role] = staff
 		if s.position == "teacher" {
 			class := w.id(w.must(w.call(w.subjects["operator"], "POST", "/roster/class-groups", fmt.Sprintf(`{"schoolYearId":"%s","gradeLevelId":"%s","name":"7%s","homeroomStaffId":"%s"}`, year, grade, strings.ToUpper(s.role[len(s.role)-1:]), staff)), 201))
 			w.classes[s.role] = class

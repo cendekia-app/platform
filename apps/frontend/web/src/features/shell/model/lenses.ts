@@ -45,15 +45,26 @@ export function lensesFor(feature: Feature, access: Access): Lens[] {
   const ownLens: Lens = access.roles.some((r) => family.has(r)) ? "pribadi" : "kelas";
   for (const held of access.permissions) {
     if (resourceOf(held.key) !== feature.permission) continue;
+    if (feature.actions && !isRead(held.key)) continue;
     if (held.relation === "own") granted.add(ownLens);
     else if (isRead(held.key) || access.readOnly) granted.add("pantau");
     else granted.add("kelola");
   }
+  addActionLenses(feature, access, ownLens, granted);
   if (granted.has("kelola")) {
     if (access.roles.some((r) => leaders.has(r))) granted.add("pantau");
     else granted.delete("pantau");
   }
   return feature.lenses.filter((lens) => granted.has(lens));
+}
+
+function addActionLenses(feature: Feature, access: Access, ownLens: Lens, granted: Set<Lens>) {
+  if (feature.actions && granted.size && !access.readOnly) {
+    for (const held of access.permissions) {
+      if (feature.actions.includes(held.key))
+        granted.add(held.relation === "own" ? ownLens : "kelola");
+    }
+  }
 }
 
 /** The lens a page opens in: Pantau for a leader who has it, otherwise the feature's first. */
