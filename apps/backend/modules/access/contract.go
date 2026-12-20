@@ -6,6 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/event"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
@@ -90,4 +91,17 @@ type Service interface {
 // MFARequirements is the part of Service used during session verification.
 type MFARequirements interface {
 	RequiresMFA(ctx context.Context, account value.ID) (bool, error)
+}
+
+// RelationSource joins the account, staff and roster contracts at startup.
+type RelationSource interface {
+	StaffOf(context.Context, string) (value.ID, bool, error)
+	ClassGroupsLedBy(context.Context, value.ID, value.Date) ([]value.ID, error)
+	ClassGroupOf(context.Context, value.ID, value.Date) (value.ID, bool, error)
+}
+
+// RelationBinder connects consumers that themselves require access.Service.
+type RelationBinder interface {
+	Bind(RelationSource)
+	Invalidate(context.Context, event.Event, []value.ID, *value.ID) error
 }

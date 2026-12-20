@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/authz"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access/internal/domain"
@@ -218,6 +219,9 @@ func (r *Relations) groupOf(ctx context.Context, t Target, on value.Date) (value
 	case t.ClassGroupID != nil:
 		return *t.ClassGroupID, true, nil
 	case t.StudentID != nil:
+		if r.roster == nil {
+			return value.ID{}, false, ErrNotFound
+		}
 		e, err := r.classOf.load(dayKey{unitOf(ctx), *t.StudentID, on}, func() (classEntry, error) {
 			g, ok, err := r.roster.ClassGroupOf(ctx, *t.StudentID, on)
 			if err != nil {
@@ -236,6 +240,13 @@ func (r *Relations) ledByCaller(ctx context.Context, on value.Date) ([]value.ID,
 	if err != nil || !ok {
 		return nil, err
 	}
+	return r.groups(ctx, staff, on)
+}
+
+func (r *Relations) groups(ctx context.Context, staff value.ID, on value.Date) ([]value.ID, error) {
+	if r.roster == nil {
+		return nil, ErrNotFound
+	}
 	return r.led.load(dayKey{unitOf(ctx), staff, on}, func() ([]value.ID, error) {
 		groups, err := r.roster.ClassGroupsLedBy(ctx, staff, on)
 		if err != nil {
@@ -253,6 +264,9 @@ func unitOf(ctx context.Context) value.ID {
 
 // callerStaff is the caller's staff record in the scoped unit.
 func (r *Relations) callerStaff(ctx context.Context) (value.ID, bool, error) {
+	if r.staff == nil {
+		return value.ID{}, false, ErrNotFound
+	}
 	subject, _ := tenancy.SubjectFrom(ctx)
 	scope, _ := tenancy.From(ctx)
 	e, err := r.staffOf.load(staffKey{subject, scope.Unit}, func() (staffEntry, error) {
@@ -288,4 +302,91 @@ func (r *Relations) day(on value.Date) value.Date {
 		return value.Today(r.clock)
 	}
 	return on
+}
+
+// Bind installs the contract adapters once at application startup.
+func (r *Relations) Bind(source interface {
+	StaffDirectory
+	RosterRelations
+}) {
+	r.staff = source
+	r.roster = source
+}
+
+// Active requires a caller in the current unit. Only reads can use cached membership.
+func (r *Relations) Active(ctx context.Context, read bool) (Access, error) {
+	scope, ok := tenancy.From(ctx)
+	subject, signed := tenancy.SubjectFrom(ctx)
+	if !ok || !signed || scope.Unit == (value.ID{}) || scope.Subject != subject || (!read && !scope.Write) {
+		return Access{}, authz.ErrForbidden
+	}
+	a, err := r.authz.access(ctx, subject, scope.Unit, true, read)
+	if err != nil || !a.Member || (!read && a.ReadOnly) {
+		return Access{}, authz.ErrForbidden
+	}
+	return a, nil
+}
+
+func (r *Relations) CurrentStaff(ctx context.Context) (value.ID, error) {
+	a, err := r.Active(ctx, true)
+	if err != nil || a.ReadOnly {
+		return value.ID{}, authz.ErrForbidden
+	}
+	id, ok, err := r.callerStaff(ctx)
+	if err != nil || !ok {
+		return value.ID{}, authz.ErrForbidden
+	}
+	return id, nil
+}
+
+func (r *Relations) ClassGroupsOf(ctx context.Context, staff value.ID) ([]value.ID, error) {
+	if _, err := r.Active(ctx, true); err != nil {
+		return nil, err
+	}
+	ids, err := r.groups(ctx, staff, r.day(value.Date{}))
+	return slices.Clone(ids), err
+}
+
+// Holder checks a candidate without changing the caller's tenant or subject.
+func (r *Relations) Holder(ctx context.Context, account, staff value.ID, keys []string, permission string, t Target) (bool, error) {
+	if t.Maker != nil && *t.Maker == account && domain.ExcludesMaker(permission) {
+		return false, nil
+	}
+	var roles []domain.Role
+	for _, key := range keys {
+		if role, ok := domain.ParseRole(key); ok {
+			roles = append(roles, role)
+		}
+	}
+	h, held := holdingOf(roles, permission)
+	if !held || h.all {
+		return h.all, nil
+	}
+	return r.matches(ctx, account, staff, h, t)
+}
+
+func (r *Relations) matches(ctx context.Context, account, staff value.ID, h holding, t Target) (bool, error) {
+	on := r.day(t.On)
+	for _, rel := range h.relations {
+		switch rel {
+		case domain.RelationCustody:
+			if t.HolderStaff != nil && *t.HolderStaff == staff {
+				return true, nil
+			}
+		case domain.RelationClass:
+			group, ok, err := r.groupOf(ctx, t, on)
+			if err != nil {
+				return false, err
+			}
+			if ok {
+				groups, err := r.groups(ctx, staff, on)
+				return slices.Contains(groups, group), err
+			}
+		case domain.RelationNone:
+			if t.Maker != nil && *t.Maker == account {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
 }

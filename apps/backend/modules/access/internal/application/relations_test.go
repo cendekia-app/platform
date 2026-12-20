@@ -386,3 +386,57 @@ func TestLedClassesAreKeptPerUnit(t *testing.T) {
 		}
 	}
 }
+
+func TestRelationDecisions(t *testing.T) {
+	s := newSchool(t, testClock)
+	for _, tc := range []struct {
+		subject, permission string
+		target              application.Target
+		all                 bool
+		want                error
+	}{
+		{"teacher-a", "roster.class_group.read", application.Target{ClassGroupID: &s.class7A}, false, nil},
+		{"teacher-a", "roster.class_group.read", application.Target{ClassGroupID: &s.class7B}, false, application.ErrNotFound},
+		{"teller-1", "finance.handover.read", application.Target{HolderStaff: &s.teller1}, false, nil},
+		{"teller-1", "finance.handover.read", application.Target{HolderStaff: &s.teller2}, false, application.ErrNotFound},
+		{"board", "finance.account.read", application.Target{}, true, nil},
+		{"board", "finance.deposit.create", application.Target{}, false, authz.ErrForbidden},
+		{"revoked", "roster.class_group.read", application.Target{}, false, authz.ErrForbidden},
+	} {
+		t.Run(tc.subject+"/"+tc.permission, func(t *testing.T) {
+			ctx := s.as(tc.subject)
+			if err := s.relations.Can(ctx, tc.permission, tc.target); !errors.Is(err, tc.want) {
+				t.Fatalf("Can = %v, want %v", err, tc.want)
+			}
+			f, err := s.relations.Filter(ctx, tc.permission, value.Date{})
+			if errors.Is(tc.want, authz.ErrForbidden) {
+				if !errors.Is(err, authz.ErrForbidden) {
+					t.Fatal("list allowed")
+				}
+				return
+			}
+			if err != nil || f.All != tc.all {
+				t.Fatalf("filter = %v, %v", f, err)
+			}
+			if tc.target.ClassGroupID != nil && !slices.Equal(f.ClassGroups, []value.ID{s.class7A}) {
+				t.Error("wrong class filter")
+			}
+			if tc.target.HolderStaff != nil && (f.HolderStaff == nil || *f.HolderStaff != s.teller1) {
+				t.Error("wrong holder filter")
+			}
+		})
+	}
+}
+
+func TestRelationSourceFailure(t *testing.T) {
+	s := newSchool(t, testClock)
+	az := application.NewAuthorizer(s.memberships, nil, time.Minute, testClock, false)
+	r := application.NewRelations(az, nil, nil, time.Minute, testClock)
+	ctx := s.as("teacher-a")
+	if err := r.Can(ctx, "roster.class_group.read", application.Target{ClassGroupID: &s.class7A}); err == nil {
+		t.Error("missing source granted access")
+	}
+	if f, err := r.Filter(ctx, "roster.class_group.read", value.Date{}); err == nil || f.All {
+		t.Error("missing source granted list")
+	}
+}
