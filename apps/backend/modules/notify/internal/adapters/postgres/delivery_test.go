@@ -612,6 +612,9 @@ func TestUnknownMaker(t *testing.T) {
 
 func TestEventRetention(t *testing.T) {
 	f := setup(t)
+	if err := f.db.Owner.QueryRow(f.ctx, "SELECT now()").Scan(&f.clock.T); err != nil {
+		t.Fatal(err)
+	}
 	old := f.clock.T.Add(-181 * 24 * time.Hour)
 	if _, err := f.db.Owner.Exec(f.ctx, "INSERT INTO notify.inbox(unit_id,event_id,handler,processed_at) VALUES ($1,$2,'handler',$3)", f.unit, value.NewID(), old); err != nil {
 		t.Fatal(err)

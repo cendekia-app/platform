@@ -3,9 +3,18 @@
 UPDATE email_delivery SET secret_params=NULL, status='failed', error_code='link_expired',
  final_at=now(), next_attempt_at=NULL, version=version+1
  WHERE secret_params IS NOT NULL AND NOT (secret_params ? 'v1');
-GRANT SELECT, DELETE ON inbox, outbox TO cendekia_reconcile;
-CREATE POLICY inbox_purge ON inbox TO cendekia_reconcile USING (unit_id = (SELECT tenancy.current_unit()));
-CREATE POLICY outbox_purge ON outbox TO cendekia_reconcile USING (unit_id = (SELECT tenancy.current_unit()));
+-- The reconcile login cannot inspect events or delete pending work.
+-- +goose StatementBegin
+CREATE FUNCTION purge_events(as_of timestamptz) RETURNS void LANGUAGE sql SECURITY DEFINER STRICT
+SET search_path = pg_catalog, pg_temp SET row_security = off AS $$
+DELETE FROM notify.inbox WHERE unit_id = (SELECT tenancy.current_unit())
+ AND processed_at < least(as_of, now()) - interval '4320 hours';
+DELETE FROM notify.outbox WHERE unit_id = (SELECT tenancy.current_unit())
+ AND published_at < least(as_of, now()) - interval '4320 hours';
+$$;
+-- +goose StatementEnd
+REVOKE ALL ON FUNCTION purge_events(timestamptz) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION purge_events(timestamptz) TO cendekia_reconcile;
 -- +goose StatementBegin
 CREATE OR REPLACE FUNCTION retention_units() RETURNS SETOF uuid LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = notify, pg_temp SET row_security = off AS $$
@@ -15,9 +24,7 @@ $$;
 -- +goose StatementEnd
 
 -- +goose Down
-DROP POLICY inbox_purge ON inbox;
-DROP POLICY outbox_purge ON outbox;
-REVOKE SELECT, DELETE ON inbox, outbox FROM cendekia_reconcile;
+DROP FUNCTION purge_events(timestamptz);
 -- +goose StatementBegin
 CREATE OR REPLACE FUNCTION retention_units() RETURNS SETOF uuid LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = notify, pg_temp SET row_security = off AS $$
