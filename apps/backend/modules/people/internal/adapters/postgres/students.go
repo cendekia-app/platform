@@ -13,7 +13,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -24,6 +26,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/event"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
 	"github.com/cendekia-app/platform/apps/backend/modules/people/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/people/internal/domain"
 )
@@ -50,6 +53,8 @@ type Numbering interface {
 
 // StudentStore is the PostgreSQL application.StudentStore.
 type StudentStore struct {
+	Vault       *Vault
+	Quota       entitlement.Service
 	pool        *pgxpool.Pool
 	foundations Foundations
 	audit       Auditor
@@ -78,6 +83,9 @@ func (s *StudentStore) Get(ctx context.Context, id value.ID) (domain.Student, er
 // NISN prefix when it is all digits. after is the opaque cursor of the
 // previous page; next is empty on the last page.
 func (s *StudentStore) Search(ctx context.Context, q, after string, limit int32) ([]domain.Student, string, error) {
+	return s.SearchStatus(ctx, q, "", after, limit)
+}
+func (s *StudentStore) SearchStatus(ctx context.Context, q, status, after string, limit int32) ([]domain.Student, string, error) {
 	cur, err := readCursor(after)
 	if err != nil {
 		return nil, "", err
@@ -89,7 +97,7 @@ func (s *StudentStore) Search(ctx context.Context, q, after string, limit int32)
 	err = s.inTx(ctx, func(tx pgx.Tx, unit value.ID) error {
 		// One row more than the page says whether another page follows.
 		rows, err := New(tx).SearchStudents(ctx, SearchStudentsParams{
-			UnitID: unit, Digits: digits(q), Q: q,
+			UnitID: unit, FilterStatus: status, Digits: digits(q), Q: q,
 			HasCursor: after != "", AfterKey: cur.Key, AfterID: cur.ID, PageSize: limit + 1,
 		})
 		if err != nil {
@@ -202,7 +210,8 @@ func (w *writer) Insert(ctx context.Context, s domain.Student, nik *application.
 		return value.ID{}, fmt.Errorf("foundation of unit: %w", err)
 	}
 	p := InsertStudentParams{
-		ID: s.ID, FoundationID: foundation, FullName: s.FullName, NameKey: s.NameKey,
+		CreatedAt: pgtype.Timestamptz{Time: s.CreatedAt, Valid: true},
+		ID:        s.ID, FoundationID: foundation, FullName: s.FullName, NameKey: s.NameKey,
 		Gender: string(s.Gender), BirthDate: db.RequiredDate(s.BirthDate), BirthPlace: text(s.BirthPlace),
 		Nis: text(s.NIS), Nisn: text(s.NISN), Address: text(s.Address),
 		AdmissionKind: string(s.Admission.Kind), OriginSchoolName: text(s.Admission.OriginSchoolName),
@@ -254,10 +263,13 @@ func (w *writer) AppendStatus(ctx context.Context, studentID value.ID, e domain.
 	err := w.q.InsertStatusEntry(ctx, InsertStatusEntryParams{
 		ID: id, StudentID: studentID, Event: string(e.Event), FromStatus: text(string(e.From)),
 		ToStatus: string(e.To), EffectiveOn: db.RequiredDate(e.EffectiveOn), WithdrawalReason: text(string(e.WithdrawalReason)),
-		RecordedBy: w.subject,
+		RecordedBy: w.subject, Note: text(e.Note),
 	})
 	if err != nil {
 		return value.ID{}, fmt.Errorf("insert status entry: %w", err)
+	}
+	if err := w.q.RefreshStudentTotal(ctx); err != nil {
+		return value.ID{}, fmt.Errorf("refresh student total: %w", err)
 	}
 	return id, nil
 }
@@ -318,6 +330,9 @@ func (w *writer) Remember(ctx context.Context, key string, request []byte, s dom
 // request returned it, with the NIK masked, so a replay answers the same even
 // after the student has changed and the store never keeps a plain NIK.
 type created struct {
+	PendingNISN      bool       `json:"pendingNisn,omitempty"`
+	PendingNIK       bool       `json:"pendingNik,omitempty"`
+	CreatedAt        time.Time  `json:"createdAt"`
 	ID               value.ID   `json:"id"`
 	FullName         string     `json:"fullName"`
 	NameKey          string     `json:"nameKey"`
@@ -338,7 +353,9 @@ type created struct {
 
 func snapshot(s domain.Student) created {
 	return created{
-		ID: s.ID, FullName: s.FullName, NameKey: s.NameKey, Gender: string(s.Gender),
+		PendingNISN: s.PendingNISN, PendingNIK: s.PendingNIK,
+		CreatedAt: s.CreatedAt,
+		ID:        s.ID, FullName: s.FullName, NameKey: s.NameKey, Gender: string(s.Gender),
 		BirthDate: studentDate(s.BirthDate), BirthPlace: s.BirthPlace, NIS: s.NIS, NISN: s.NISN,
 		MaskedNIK: domain.MaskNIK(s.NIK), Address: s.Address, AdmissionKind: string(s.Admission.Kind),
 		OriginSchoolName: s.Admission.OriginSchoolName, OriginNPSN: s.Admission.OriginNPSN,
@@ -356,7 +373,7 @@ func (c created) student() (domain.Student, error) {
 		return domain.Student{}, ferr
 	}
 	return domain.Student{
-		ID: c.ID, FullName: c.FullName, NameKey: c.NameKey, Gender: domain.Gender(c.Gender),
+		PendingNISN: c.PendingNISN, PendingNIK: c.PendingNIK, ID: c.ID, CreatedAt: c.CreatedAt, FullName: c.FullName, NameKey: c.NameKey, Gender: domain.Gender(c.Gender),
 		BirthDate: birth, BirthPlace: c.BirthPlace, NIS: c.NIS, NISN: c.NISN, NIK: c.MaskedNIK,
 		Address: c.Address,
 		Admission: domain.Admission{
@@ -374,14 +391,21 @@ func getStudent(ctx context.Context, q *Queries, unit, id value.ID) (domain.Stud
 	if err != nil {
 		return domain.Student{}, fmt.Errorf("read student: %w", err)
 	}
-	return studentRow(SearchStudentsRow(r)), nil
+	pending, err := q.PendingIdentifiers(ctx, PendingIdentifiersParams{UnitID: unit, EntityID: id})
+	if err != nil {
+		return domain.Student{}, fmt.Errorf("identifier review status: %w", err)
+	}
+	student := studentRow(SearchStudentsRow(r))
+	student.PendingNISN = slices.Contains(pending, "nisn")
+	student.PendingNIK = slices.Contains(pending, "nik")
+	return student, nil
 }
 
 // studentRow maps a read row. The NIK comes back masked from its last four
 // digits; the ciphertext is never read here.
 func studentRow(r SearchStudentsRow) domain.Student {
 	s := domain.Student{
-		ID: r.ID, FullName: r.FullName, NameKey: r.NameKey, Gender: domain.Gender(r.Gender),
+		ID: r.ID, CreatedAt: r.CreatedAt.Time.UTC(), FullName: r.FullName, NameKey: r.NameKey, Gender: domain.Gender(r.Gender),
 		BirthDate: db.ReadDate(r.BirthDate), BirthPlace: r.BirthPlace.String, NIS: r.Nis.String, NISN: r.Nisn.String,
 		Address: r.Address.String,
 		Admission: domain.Admission{
@@ -389,6 +413,9 @@ func studentRow(r SearchStudentsRow) domain.Student {
 			OriginSchoolName: r.OriginSchoolName.String, OriginNPSN: r.OriginNpsn.String,
 		},
 		Status: domain.StudentStatus(r.Status), StatusSince: db.ReadDate(r.StatusSince), Version: r.Version,
+	}
+	if r.SourceUnitID.Valid {
+		s.SourceUnit = new(value.ID(r.SourceUnitID.Bytes))
 	}
 	if r.NikLastFour.Valid {
 		s.NIK = strings.Repeat("*", 12) + r.NikLastFour.String

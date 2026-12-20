@@ -40,8 +40,10 @@ type Config struct {
 	CORSOrigins []string      `env:"CORS_ORIGINS" envSeparator:","`
 
 	// CloudRunService is set by the runtime on services behind Google ingress.
-	CloudRunService string `env:"K_SERVICE"`
-	ClerkSecretKey  string `env:"CLERK_SECRET_KEY"`
+	CloudRunService       string `env:"K_SERVICE"`
+	ClerkSecretKey        string `env:"CLERK_SECRET_KEY"`
+	PeopleDigestKey       string `env:"PEOPLE_DIGEST_KEY"`
+	PeopleEncryptionKeyV1 string `env:"PEOPLE_ENCRYPTION_KEY_V1"`
 
 	OTLPEndpoint string `env:"OTEL_EXPORTER_OTLP_ENDPOINT"`
 	LogLevel     string `env:"LOG_LEVEL" envDefault:"info"`

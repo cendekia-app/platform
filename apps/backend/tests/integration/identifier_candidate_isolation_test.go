@@ -47,13 +47,13 @@ func TestIdentifierCandidateIsolation(t *testing.T) {
 		return n, tx.Commit(ctx)
 	}
 
-	if n, err := asUnit(unitA, `INSERT INTO people.identifier_candidate (id) VALUES ($1)`, value.NewID()); err != nil || n != 1 {
+	if n, err := asUnit(unitA, `INSERT INTO people.identifier_candidate (id, entity_kind, entity_id, namespace, version, recorded_by) VALUES ($1, 'student', $1, 'nisn', 1, $1)`, value.NewID()); err != nil || n != 1 {
 		t.Fatalf("unit A writing its own row: %d rows, %v", n, err)
 	}
 	if n, err := asUnit(unitB, `SELECT 1`); err != nil || n != 0 {
 		t.Fatalf("unit B sees %d of unit A's rows (%v), want 0", n, err)
 	}
-	if _, err := asUnit(unitB, `INSERT INTO people.identifier_candidate (id, unit_id) VALUES ($1, $2)`, value.NewID(), unitA); err == nil {
+	if _, err := asUnit(unitB, `INSERT INTO people.identifier_candidate (id, entity_kind, entity_id, namespace, version, recorded_by, unit_id) VALUES ($1, 'student', $1, 'nisn', 1, $1, $2)`, value.NewID(), unitA); err == nil {
 		t.Fatal("unit B wrote a row into unit A")
 	}
 }

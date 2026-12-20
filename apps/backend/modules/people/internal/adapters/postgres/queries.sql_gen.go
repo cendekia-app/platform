@@ -12,6 +12,17 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const activeTotal = `-- name: ActiveTotal :one
+SELECT coalesce(sum(active),0)::integer FROM active_student_total WHERE foundation_id = $1
+`
+
+func (q *Queries) ActiveTotal(ctx context.Context, foundationID uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, activeTotal, foundationID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const duplicateCandidates = `-- name: DuplicateCandidates :many
 SELECT id FROM student
 WHERE unit_id = $1 AND name_key = $2 AND birth_date = $3
@@ -67,8 +78,8 @@ func (q *Queries) FindKey(ctx context.Context, key string) (FindKeyRow, error) {
 
 const insertStatusEntry = `-- name: InsertStatusEntry :exec
 INSERT INTO student_status_entry (id, student_id, event, from_status, to_status, effective_on, withdrawal_reason,
-    recorded_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+    recorded_by, note)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 `
 
 type InsertStatusEntryParams struct {
@@ -80,6 +91,7 @@ type InsertStatusEntryParams struct {
 	EffectiveOn      pgtype.Date
 	WithdrawalReason pgtype.Text
 	RecordedBy       string
+	Note             pgtype.Text
 }
 
 func (q *Queries) InsertStatusEntry(ctx context.Context, arg InsertStatusEntryParams) error {
@@ -92,6 +104,7 @@ func (q *Queries) InsertStatusEntry(ctx context.Context, arg InsertStatusEntryPa
 		arg.EffectiveOn,
 		arg.WithdrawalReason,
 		arg.RecordedBy,
+		arg.Note,
 	)
 	return err
 }
@@ -99,10 +112,10 @@ func (q *Queries) InsertStatusEntry(ctx context.Context, arg InsertStatusEntryPa
 const insertStudent = `-- name: InsertStudent :exec
 INSERT INTO student (id, foundation_id, full_name, name_key, gender, birth_date, birth_place, nis, nisn,
     nik_ciphertext, nik_key_version, nik_digest, nik_last_four, address, admission_kind, origin_school_name,
-    origin_npsn, status, status_since, version)
+    origin_npsn, status, status_since, version, created_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
     $10, $11, $12, $13, $14, $15, $16,
-    $17, $18, $19, $20)
+    $17, $18, $19, $20, $21)
 `
 
 type InsertStudentParams struct {
@@ -126,6 +139,7 @@ type InsertStudentParams struct {
 	Status           string
 	StatusSince      pgtype.Date
 	Version          int32
+	CreatedAt        pgtype.Timestamptz
 }
 
 func (q *Queries) InsertStudent(ctx context.Context, arg InsertStudentParams) error {
@@ -150,8 +164,39 @@ func (q *Queries) InsertStudent(ctx context.Context, arg InsertStudentParams) er
 		arg.Status,
 		arg.StatusSince,
 		arg.Version,
+		arg.CreatedAt,
 	)
 	return err
+}
+
+const lastCandidate = `-- name: LastCandidate :one
+SELECT id, unit_id, entity_kind, entity_id, namespace, version, ciphertext, key_version, recorded_by, created_at, purged_at FROM identifier_candidate WHERE unit_id = tenancy.current_unit()
+AND entity_kind = 'student' AND entity_id = $1 AND namespace = $2
+ORDER BY version DESC LIMIT 1
+`
+
+type LastCandidateParams struct {
+	EntityID  uuid.UUID
+	Namespace string
+}
+
+func (q *Queries) LastCandidate(ctx context.Context, arg LastCandidateParams) (IdentifierCandidate, error) {
+	row := q.db.QueryRow(ctx, lastCandidate, arg.EntityID, arg.Namespace)
+	var i IdentifierCandidate
+	err := row.Scan(
+		&i.ID,
+		&i.UnitID,
+		&i.EntityKind,
+		&i.EntityID,
+		&i.Namespace,
+		&i.Version,
+		&i.Ciphertext,
+		&i.KeyVersion,
+		&i.RecordedBy,
+		&i.CreatedAt,
+		&i.PurgedAt,
+	)
+	return i, err
 }
 
 const lockStudents = `-- name: LockStudents :exec
@@ -161,11 +206,137 @@ SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))
 
 // Every query runs in a transaction scoped by db.ScopeTx: row-level security limits rows to the scope's units, and
 // unit_id is filled from the scope by the column default. Reads also filter on the scope's unit, so a scope that may
-// read several units still sees only its own students. No query returns the NIK ciphertext or digest.
+// read several units still sees only its own students. Only the dedicated reveal and equality queries read sealed NIK material.
 // LockStudents serialises every student write of one unit until the transaction ends, so the possible-duplicate
 // check and NIS numbering read what the previous writer committed.
 func (q *Queries) LockStudents(ctx context.Context, lockKey string) error {
 	_, err := q.db.Exec(ctx, lockStudents, lockKey)
+	return err
+}
+
+const pendingIdentifiers = `-- name: PendingIdentifiers :many
+SELECT latest.namespace FROM (
+    SELECT DISTINCT ON (namespace) id, unit_id, namespace
+    FROM identifier_candidate i
+    WHERE i.unit_id = $1 AND i.entity_kind = 'student' AND i.entity_id = $2
+    ORDER BY namespace, version DESC
+) latest
+WHERE (SELECT c.outcome FROM identifier_check c
+       WHERE c.unit_id = latest.unit_id AND c.candidate_id = latest.id
+       ORDER BY c.recorded_at DESC, c.id DESC LIMIT 1) IS DISTINCT FROM 'confirmed'
+`
+
+type PendingIdentifiersParams struct {
+	UnitID   uuid.UUID
+	EntityID uuid.UUID
+}
+
+// A conflict or a fresh candidate changes review status, never the verified value.
+func (q *Queries) PendingIdentifiers(ctx context.Context, arg PendingIdentifiersParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, pendingIdentifiers, arg.UnitID, arg.EntityID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var namespace string
+		if err := rows.Scan(&namespace); err != nil {
+			return nil, err
+		}
+		items = append(items, namespace)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const refreshStudentTotal = `-- name: RefreshStudentTotal :exec
+INSERT INTO active_student_total (foundation_id, active)
+SELECT foundation_id, count(*) FILTER (WHERE status = 'active')
+FROM student WHERE unit_id = tenancy.current_unit() GROUP BY foundation_id
+ON CONFLICT (unit_id) DO UPDATE SET active = excluded.active
+`
+
+func (q *Queries) RefreshStudentTotal(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, refreshStudentTotal)
+	return err
+}
+
+const revealNIK = `-- name: RevealNIK :one
+SELECT nik_ciphertext, nik_key_version FROM student
+WHERE unit_id = $1 AND id = $2
+`
+
+type RevealNIKParams struct {
+	UnitID uuid.UUID
+	ID     uuid.UUID
+}
+
+type RevealNIKRow struct {
+	NikCiphertext []byte
+	NikKeyVersion pgtype.Int2
+}
+
+func (q *Queries) RevealNIK(ctx context.Context, arg RevealNIKParams) (RevealNIKRow, error) {
+	row := q.db.QueryRow(ctx, revealNIK, arg.UnitID, arg.ID)
+	var i RevealNIKRow
+	err := row.Scan(&i.NikCiphertext, &i.NikKeyVersion)
+	return i, err
+}
+
+const saveCandidate = `-- name: SaveCandidate :exec
+INSERT INTO identifier_candidate (id, entity_kind, entity_id, namespace, version, ciphertext, key_version, recorded_by)
+VALUES ($1, 'student', $2, $3, $4, $5, $6, $7)
+`
+
+type SaveCandidateParams struct {
+	ID         uuid.UUID
+	EntityID   uuid.UUID
+	Namespace  string
+	Version    int32
+	Ciphertext []byte
+	KeyVersion pgtype.Int2
+	RecordedBy uuid.UUID
+}
+
+func (q *Queries) SaveCandidate(ctx context.Context, arg SaveCandidateParams) error {
+	_, err := q.db.Exec(ctx, saveCandidate,
+		arg.ID,
+		arg.EntityID,
+		arg.Namespace,
+		arg.Version,
+		arg.Ciphertext,
+		arg.KeyVersion,
+		arg.RecordedBy,
+	)
+	return err
+}
+
+const saveCheck = `-- name: SaveCheck :exec
+INSERT INTO identifier_check (id, candidate_id, issuer_source, outcome, checked_on, verified_by)
+VALUES ($1, $2, $3, $4, $5, $6)
+`
+
+type SaveCheckParams struct {
+	ID           uuid.UUID
+	CandidateID  uuid.UUID
+	IssuerSource string
+	Outcome      string
+	CheckedOn    pgtype.Date
+	VerifiedBy   uuid.UUID
+}
+
+func (q *Queries) SaveCheck(ctx context.Context, arg SaveCheckParams) error {
+	_, err := q.db.Exec(ctx, saveCheck,
+		arg.ID,
+		arg.CandidateID,
+		arg.IssuerSource,
+		arg.Outcome,
+		arg.CheckedOn,
+		arg.VerifiedBy,
+	)
 	return err
 }
 
@@ -199,25 +370,26 @@ func (q *Queries) SaveKey(ctx context.Context, arg SaveKeyParams) (int64, error)
 
 const searchStudents = `-- name: SearchStudents :many
 SELECT id, full_name, name_key, gender, birth_date, birth_place, nis, nisn, nik_last_four, address,
-    admission_kind, origin_school_name, origin_npsn, status, status_since, version
+    admission_kind, origin_school_name, origin_npsn, status, status_since, version, created_at, source_unit_id
 FROM student
-WHERE unit_id = $1
-    AND (CASE WHEN $2::boolean
-        THEN starts_with(nis, $3::text) OR starts_with(nisn, $3::text)
-        ELSE strpos(name_key, $3::text) > 0 END)
-    AND (NOT $4::boolean OR (name_key, id) > ($5::text, $6::uuid))
+WHERE unit_id = $1 AND ($2::text = '' OR status = $2)
+    AND (CASE WHEN $3::boolean
+        THEN starts_with(nis, $4::text) OR starts_with(nisn, $4::text)
+        ELSE strpos(name_key, $4::text) > 0 END)
+    AND (NOT $5::boolean OR (name_key, id) > ($6::text, $7::uuid))
 ORDER BY name_key, id
-LIMIT $7
+LIMIT $8
 `
 
 type SearchStudentsParams struct {
-	UnitID    uuid.UUID
-	Digits    bool
-	Q         string
-	HasCursor bool
-	AfterKey  string
-	AfterID   uuid.UUID
-	PageSize  int32
+	UnitID       uuid.UUID
+	FilterStatus string
+	Digits       bool
+	Q            string
+	HasCursor    bool
+	AfterKey     string
+	AfterID      uuid.UUID
+	PageSize     int32
 }
 
 type SearchStudentsRow struct {
@@ -237,11 +409,14 @@ type SearchStudentsRow struct {
 	Status           string
 	StatusSince      pgtype.Date
 	Version          int32
+	CreatedAt        pgtype.Timestamptz
+	SourceUnitID     pgtype.UUID
 }
 
 func (q *Queries) SearchStudents(ctx context.Context, arg SearchStudentsParams) ([]SearchStudentsRow, error) {
 	rows, err := q.db.Query(ctx, searchStudents,
 		arg.UnitID,
+		arg.FilterStatus,
 		arg.Digits,
 		arg.Q,
 		arg.HasCursor,
@@ -273,6 +448,8 @@ func (q *Queries) SearchStudents(ctx context.Context, arg SearchStudentsParams) 
 			&i.Status,
 			&i.StatusSince,
 			&i.Version,
+			&i.CreatedAt,
+			&i.SourceUnitID,
 		); err != nil {
 			return nil, err
 		}
@@ -312,9 +489,56 @@ func (q *Queries) SetStudentNIK(ctx context.Context, arg SetStudentNIKParams) er
 	return err
 }
 
+const statusHistory = `-- name: StatusHistory :many
+SELECT id, unit_id, student_id, event, from_status, to_status, effective_on, withdrawal_reason, destination_unit_id, destination_school_name, destination_npsn, note, reverses_entry_id, recorded_by, created_at FROM student_status_entry
+WHERE unit_id = $1 AND student_id = $2
+ORDER BY effective_on DESC, created_at DESC, id
+`
+
+type StatusHistoryParams struct {
+	UnitID    uuid.UUID
+	StudentID uuid.UUID
+}
+
+func (q *Queries) StatusHistory(ctx context.Context, arg StatusHistoryParams) ([]StudentStatusEntry, error) {
+	rows, err := q.db.Query(ctx, statusHistory, arg.UnitID, arg.StudentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []StudentStatusEntry{}
+	for rows.Next() {
+		var i StudentStatusEntry
+		if err := rows.Scan(
+			&i.ID,
+			&i.UnitID,
+			&i.StudentID,
+			&i.Event,
+			&i.FromStatus,
+			&i.ToStatus,
+			&i.EffectiveOn,
+			&i.WithdrawalReason,
+			&i.DestinationUnitID,
+			&i.DestinationSchoolName,
+			&i.DestinationNpsn,
+			&i.Note,
+			&i.ReversesEntryID,
+			&i.RecordedBy,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const student = `-- name: Student :one
 SELECT id, full_name, name_key, gender, birth_date, birth_place, nis, nisn, nik_last_four, address,
-    admission_kind, origin_school_name, origin_npsn, status, status_since, version
+    admission_kind, origin_school_name, origin_npsn, status, status_since, version, created_at, source_unit_id
 FROM student
 WHERE unit_id = $1 AND id = $2
 `
@@ -341,6 +565,8 @@ type StudentRow struct {
 	Status           string
 	StatusSince      pgtype.Date
 	Version          int32
+	CreatedAt        pgtype.Timestamptz
+	SourceUnitID     pgtype.UUID
 }
 
 func (q *Queries) Student(ctx context.Context, arg StudentParams) (StudentRow, error) {
@@ -363,8 +589,61 @@ func (q *Queries) Student(ctx context.Context, arg StudentParams) (StudentRow, e
 		&i.Status,
 		&i.StatusSince,
 		&i.Version,
+		&i.CreatedAt,
+		&i.SourceUnitID,
 	)
 	return i, err
+}
+
+const studentDirectory = `-- name: StudentDirectory :many
+SELECT id, unit_id, foundation_id, full_name, nis, nisn, status, status_since
+FROM student WHERE unit_id = $1 AND id = ANY($2::uuid[])
+ORDER BY array_position($2::uuid[], id)
+`
+
+type StudentDirectoryParams struct {
+	UnitID uuid.UUID
+	Ids    []uuid.UUID
+}
+
+type StudentDirectoryRow struct {
+	ID           uuid.UUID
+	UnitID       uuid.UUID
+	FoundationID uuid.UUID
+	FullName     string
+	Nis          pgtype.Text
+	Nisn         pgtype.Text
+	Status       string
+	StatusSince  pgtype.Date
+}
+
+func (q *Queries) StudentDirectory(ctx context.Context, arg StudentDirectoryParams) ([]StudentDirectoryRow, error) {
+	rows, err := q.db.Query(ctx, studentDirectory, arg.UnitID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []StudentDirectoryRow{}
+	for rows.Next() {
+		var i StudentDirectoryRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.UnitID,
+			&i.FoundationID,
+			&i.FullName,
+			&i.Nis,
+			&i.Nisn,
+			&i.Status,
+			&i.StatusSince,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const studentNIKDigest = `-- name: StudentNIKDigest :one

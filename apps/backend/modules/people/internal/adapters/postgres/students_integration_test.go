@@ -394,7 +394,7 @@ func TestGraduateAndSearchIsolation(t *testing.T) {
 	if err != nil || g.Status != "graduated" {
 		t.Fatalf("graduate: %v", err)
 	}
-	if _, err := uc.Withdraw(ctx, s.ID, on, "moved_away", g.Version); !errors.Is(err, domain.ErrStudentReadOnly) {
+	if _, err := uc.Withdraw(ctx, s.ID, on, "moved_away", g.Version); !errors.Is(err, domain.ErrStudentNotActive) {
 		t.Fatalf("withdraw after graduation: %v", err)
 	}
 }
