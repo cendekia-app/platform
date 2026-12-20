@@ -17,6 +17,9 @@ import (
 
 // dayCloseProblem names the day close refusals; everything else is a cash or deposit problem.
 func dayCloseProblem(err error) error {
+	if errors.Is(err, domain.ErrLedgerDifference) {
+		return cashError(409, "ledger-difference", "Selesaikan selisih buku besar sebelum mengunci tutup kas")
+	}
 	var denomination domain.DenominationError
 	if errors.As(err, &denomination) {
 		p := &app.ProblemDetails{Status: 422, Type: "https://cendekia.app/problems/denomination-unknown", Title: "Pecahan uang tidak dikenal",

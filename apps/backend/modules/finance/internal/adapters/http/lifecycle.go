@@ -16,6 +16,9 @@ import (
 )
 
 func accountProblem(err error) error {
+	if unsafeAmount(err) {
+		return depositProblem(err)
+	}
 	if errors.Is(err, domain.ErrNotCleared) {
 		return cashProblem(err)
 	}

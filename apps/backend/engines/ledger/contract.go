@@ -261,7 +261,7 @@ var (
 	ErrTooFewPostings = errors.New("ledger: entry needs at least two postings")
 	// ErrZeroPosting means a posting has a zero amount.
 	ErrZeroPosting = errors.New("ledger: posting amount is zero")
-	// ErrAmountOutOfRange means a posting is larger than MaxPostingAmount or posting count exceeds 9,000.
+	// ErrAmountOutOfRange means a posting, posting count or balance exceeds its permitted range.
 	ErrAmountOutOfRange = errors.New("ledger: posting amount out of range")
 	// ErrDuplicateAccount means an account appears more than once in the same journal.
 	ErrDuplicateAccount = errors.New("ledger: account appears twice in a journal")
