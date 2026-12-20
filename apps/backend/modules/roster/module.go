@@ -103,12 +103,19 @@ type subscriptions struct {
 	Store *postgres.GroupStore
 }
 
-func subscribe(in subscriptions) {
+func subscribe(in subscriptions) error {
 	if in.Bus != nil {
-		in.Bus.Subscribe(people.StaffAssignmentEnded, in.Store.StaffEnded)
-		in.Bus.Subscribe(people.StudentTransferred, in.Enrolments.Transferred)
-		in.Bus.Subscribe(people.StudentStatusChanged, in.Enrolments.StatusChanged)
+		if err := in.Bus.Subscribe(people.StaffAssignmentEnded, "roster.end_homerooms", in.Store.StaffEnded); err != nil {
+			return fmt.Errorf("subscribe roster homerooms: %w", err)
+		}
+		if err := in.Bus.Subscribe(people.StudentTransferred, "roster.end_transferred_enrolments", in.Enrolments.Transferred); err != nil {
+			return fmt.Errorf("subscribe roster transfers: %w", err)
+		}
+		if err := in.Bus.Subscribe(people.StudentStatusChanged, "roster.end_enrolments", in.Enrolments.StatusChanged); err != nil {
+			return fmt.Errorf("subscribe roster status: %w", err)
+		}
 	}
+	return nil
 }
 
 type service struct {

@@ -85,6 +85,19 @@ type Outbox struct {
 	PublishedAt pgtype.Timestamptz
 }
 
+type OutboxFailure struct {
+	EventID       uuid.UUID
+	Handler       string
+	EventName     string
+	UnitID        uuid.UUID
+	Attempts      int32
+	ErrorClass    string
+	FirstFailedAt pgtype.Timestamptz
+	LastFailedAt  pgtype.Timestamptz
+	NextAttemptAt pgtype.Timestamptz
+	DeadAt        pgtype.Timestamptz
+}
+
 type Placement struct {
 	ID             uuid.UUID
 	UnitID         uuid.UUID

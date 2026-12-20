@@ -386,3 +386,115 @@ func TestLedClassesAreKeptPerUnit(t *testing.T) {
 		}
 	}
 }
+
+func TestRelationDecisions(t *testing.T) {
+	s := newSchool(t, testClock)
+	for _, tc := range []struct {
+		subject, permission string
+		target              application.Target
+		all                 bool
+		want                error
+	}{
+		{"teacher-a", "roster.class_group.read", application.Target{ClassGroupID: &s.class7A}, false, nil},
+		{"teacher-a", "roster.class_group.read", application.Target{ClassGroupID: &s.class7B}, false, application.ErrNotFound},
+		{"teller-1", "finance.handover.read", application.Target{HolderStaff: &s.teller1}, false, nil},
+		{"teller-1", "finance.handover.read", application.Target{HolderStaff: &s.teller2}, false, application.ErrNotFound},
+		{"board", "finance.account.read", application.Target{}, true, nil},
+		{"board", "finance.deposit.create", application.Target{}, false, authz.ErrForbidden},
+		{"revoked", "roster.class_group.read", application.Target{}, false, authz.ErrForbidden},
+	} {
+		t.Run(tc.subject+"/"+tc.permission, func(t *testing.T) {
+			ctx := s.as(tc.subject)
+			if err := s.relations.Can(ctx, tc.permission, tc.target); !errors.Is(err, tc.want) {
+				t.Fatalf("Can = %v, want %v", err, tc.want)
+			}
+			f, err := s.relations.Filter(ctx, tc.permission, value.Date{})
+			if errors.Is(tc.want, authz.ErrForbidden) {
+				if !errors.Is(err, authz.ErrForbidden) {
+					t.Fatal("list allowed")
+				}
+				return
+			}
+			if err != nil || f.All != tc.all {
+				t.Fatalf("filter = %v, %v", f, err)
+			}
+			if tc.target.ClassGroupID != nil && !slices.Equal(f.ClassGroups, []value.ID{s.class7A}) {
+				t.Error("wrong class filter")
+			}
+			if tc.target.HolderStaff != nil && (f.HolderStaff == nil || *f.HolderStaff != s.teller1) {
+				t.Error("wrong holder filter")
+			}
+		})
+	}
+}
+
+func TestRelationSourceFailure(t *testing.T) {
+	s := newSchool(t, testClock)
+	az := application.NewAuthorizer(s.memberships, nil, time.Minute, testClock, false)
+	r := application.NewRelations(az, nil, nil, time.Minute, testClock)
+	ctx := s.as("teacher-a")
+	if err := r.Can(ctx, "roster.class_group.read", application.Target{ClassGroupID: &s.class7A}); err == nil {
+		t.Error("missing source granted access")
+	}
+	if f, err := r.Filter(ctx, "roster.class_group.read", value.Date{}); err == nil || f.All {
+		t.Error("missing source granted list")
+	}
+}
+
+func TestImmediateRelationWrites(t *testing.T) {
+	s := newSchool(t, testClock)
+	ctx := s.as("teacher-a")
+	target := application.Target{ClassGroupID: &s.class7A, StudentID: &s.student7A}
+	if err := s.relations.Can(ctx, "finance.deposit.read", application.Target{StudentID: &s.student7A}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.relations.Can(ctx, "finance.deposit.read", target); err != nil {
+		t.Fatal(err)
+	}
+	s.roster.enrolments[s.student7A] = s.class7B
+	if err := s.relations.Can(ctx, "finance.deposit.create", target); !errors.Is(err, application.ErrNotFound) {
+		t.Error("inconsistent target allowed")
+	}
+	if err := s.relations.Can(ctx, "finance.deposit.create", application.Target{StudentID: &s.student7A}); !errors.Is(err, application.ErrNotFound) {
+		t.Error("stale student class")
+	}
+	s.roster.homerooms = nil
+	if err := s.relations.Can(ctx, "finance.deposit.create", application.Target{ClassGroupID: &s.class7A}); !errors.Is(err, application.ErrNotFound) {
+		t.Error("stale homeroom")
+	}
+	if f, err := s.relations.Filter(ctx, "finance.deposit.create", value.Date{}); err != nil || len(f.ClassGroups) != 0 || f.All {
+		t.Error("stale write filter", err)
+	}
+	staff := fakeStaff{"teller-1": s.teller1}
+	az := application.NewAuthorizer(s.memberships, nil, time.Minute, testClock, false)
+	r := application.NewRelations(az, staff, s.roster, time.Minute, testClock)
+	teller := s.as("teller-1")
+	held := application.Target{HolderStaff: &s.teller1}
+	if err := r.Can(teller, "finance.handover.read", held); err != nil {
+		t.Fatal(err)
+	}
+	delete(staff, "teller-1")
+	if err := r.Can(teller, "finance.handover.create", held); !errors.Is(err, application.ErrNotFound) {
+		t.Error("stale staff")
+	}
+	if f, err := r.Filter(teller, "finance.handover.create", value.Date{}); err != nil || f.HolderStaff != nil || f.All {
+		t.Error("stale custody filter")
+	}
+}
+
+func TestAccountAndStaffOwnership(t *testing.T) {
+	caller, maker, staff := value.NewID(), value.NewID(), value.NewID()
+	members := &fakeMemberships{access: map[string]application.Access{caller.String(): member(false, domain.Principal)}}
+	az := application.NewAuthorizer(members, nil, time.Minute, testClock, false)
+	r := application.NewRelations(az, fakeStaff{caller.String(): staff, maker.String(): staff}, &fakeRoster{}, time.Minute, testClock)
+	ctx := inUnit(caller.String(), value.NewID(), true)
+	if err := r.Can(ctx, "finance.correction.approve", application.Target{Maker: &maker}); !errors.Is(err, application.ErrSamePerson) {
+		t.Error("relinked account approved its own correction", err)
+	}
+	if err := r.Can(ctx, "notify.notification.read", application.Target{Maker: &maker}); !errors.Is(err, application.ErrNotFound) {
+		t.Error("peer notification visible", err)
+	}
+	if err := r.Can(ctx, "notify.notification.read", application.Target{Maker: &caller}); err != nil {
+		t.Error("own notification refused", err)
+	}
+}

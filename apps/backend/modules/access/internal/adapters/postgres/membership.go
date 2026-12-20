@@ -9,6 +9,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/db"
+	"github.com/cendekia-app/platform/apps/backend/kernel/event"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/access/internal/domain"
@@ -114,4 +116,38 @@ func (r *MembershipRepository) FoundationAccess(ctx context.Context, subject str
 		return nil, fmt.Errorf("read foundation memberships: %w", err)
 	}
 	return members, nil
+}
+
+// Member is an active account visible in the tenant scope.
+type Member struct {
+	Unit, Account value.ID
+	ReadOnly      bool
+	Roles         []string
+}
+
+func (r *MembershipRepository) Members(ctx context.Context) ([]Member, error) {
+	var members []Member
+	err := db.InTenantBatch(ctx, r.pool, func(b *pgx.Batch) {
+		b.Queue(`SELECT m.unit_id,m.account_id,m.read_only,
+ coalesce(array_agg(r.role ORDER BY r.role) FILTER (WHERE r.role IS NOT NULL),'{}')::text[]
+ FROM membership m LEFT JOIN membership_role r USING(unit_id,account_id)
+ WHERE m.status='active' AND m.account_id IS NOT NULL
+ AND (m.unit_id=tenancy.current_unit() OR m.unit_id=ANY(tenancy.readable_units()))
+ GROUP BY m.unit_id,m.account_id,m.read_only ORDER BY m.unit_id,m.account_id`).Query(func(rows pgx.Rows) error {
+			var err error
+			members, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Member])
+			if err != nil {
+				return fmt.Errorf("collect members: %w", err)
+			}
+			return nil
+		})
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list active accounts: %w", err)
+	}
+	return members, nil
+}
+
+func (r *MembershipRepository) Invalidate(ctx context.Context, e event.Event, drop func()) error {
+	return event.Once(ctx, r.pool, "access.relations", e, func(context.Context, pgx.Tx) error { drop(); return nil })
 }
