@@ -23,6 +23,20 @@ type ClassGroup struct {
 	UpdatedAt    pgtype.Timestamptz
 }
 
+type Enrolment struct {
+	ID               uuid.UUID
+	UnitID           uuid.UUID
+	CreatedAt        pgtype.Timestamptz
+	StudentID        uuid.UUID
+	SemesterID       uuid.UUID
+	Status           string
+	EndedOn          pgtype.Date
+	EndReason        pgtype.Text
+	EndedByEntryID   pgtype.UUID
+	CancellationNote pgtype.Text
+	Version          int32
+}
+
 type GradeLevel struct {
 	ID         uuid.UUID
 	UnitID     uuid.UUID
@@ -82,6 +96,32 @@ type OutboxFailure struct {
 	LastFailedAt  pgtype.Timestamptz
 	NextAttemptAt pgtype.Timestamptz
 	DeadAt        pgtype.Timestamptz
+}
+
+type Placement struct {
+	ID             uuid.UUID
+	UnitID         uuid.UUID
+	CreatedAt      pgtype.Timestamptz
+	EnrolmentID    uuid.UUID
+	ClassGroupID   uuid.UUID
+	EffectiveFrom  pgtype.Date
+	RecordedBy     string
+	Revision       int32
+	PreviousEnd    pgtype.Date
+	PreviousReason pgtype.Text
+}
+
+type PlacementSpan struct {
+	ID            uuid.UUID
+	UnitID        uuid.UUID
+	StudentID     uuid.UUID
+	SemesterID    uuid.UUID
+	EnrolmentID   uuid.UUID
+	ClassGroupID  uuid.UUID
+	EffectiveFrom pgtype.Date
+	Revision      int32
+	ThroughDay    interface{}
+	Reason        interface{}
 }
 
 type SchoolYear struct {
