@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/org/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/org/internal/domain"
@@ -105,4 +106,19 @@ func (r *ConsoleRepository) FoundationOf(ctx context.Context, unit value.ID) (va
 		return value.ID{}, fmt.Errorf("resolve unit foundation: %w", err)
 	}
 	return id, nil
+}
+
+// CheckTarget exposes only a membership decision to the console caller.
+func (*ConsoleRepository) CheckTarget(ctx context.Context, tx pgx.Tx, f value.ID, u *value.ID) (bool, error) {
+	if !tenancy.IsConsole(ctx) {
+		return false, db.ErrNoConsole
+	}
+	var ok bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM org.foundation f WHERE f.id=$1
+ AND ($2::uuid IS NULL OR EXISTS(SELECT FROM org.unit u JOIN org.institution i ON i.id=u.institution_id
+ WHERE u.id=$2 AND i.foundation_id=f.id)))`, f, u).Scan(&ok)
+	if err != nil {
+		return false, fmt.Errorf("check console target: %w", err)
+	}
+	return ok, nil
 }

@@ -15,6 +15,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
+	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/billing/internal/adapters/http"
@@ -52,13 +53,17 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: [
 		application.NewCreditReads,
 		http.NewConsole,
 		newActivations,
+		fx.Annotate(func(pool db.ConsolePool, clock value.Clock, targets org.ConsoleTargets, service audit.Service) application.TicketStore {
+			return &postgres.Tickets{Console: pool, Clock: clock, Org: targets, Audit: service}
+		}, fx.ParamTags(`optional:"true"`, "", `optional:"true"`, `optional:"true"`)),
 	),
 	fx.Provide(
 		fx.Annotate(application.NewCredits, fx.As(new(Credits))),
 		fx.Annotate(newPlansContract, fx.As(new(Plans))),
 	),
-	app.ProvideRoutes(func(h *http.Console, records *application.Activations) app.Routes {
+	app.ProvideRoutes(func(h *http.Console, records *application.Activations, tickets application.TicketStore) app.Routes {
 		h.WithActivations(records)
+		h.Tickets = tickets
 		return app.Routes{
 			Module: Name, Title: "Cendekia Billing API",
 			Description: "Plans and prepaid credit. A foundation's credit pays for AI, WhatsApp and SMS at cost; schools " +
