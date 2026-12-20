@@ -65,10 +65,12 @@ func (x *cashFixture) deposit(t *testing.T, key string, amount value.Rupiah) val
 	return line
 }
 
-func cashSetup(t *testing.T) cashFixture {
+func cashSetup(t *testing.T) cashFixture { return cashSetupClock(t, value.SystemClock{}) }
+
+func cashSetupClock(t *testing.T, clock value.Clock) cashFixture {
 	t.Helper()
-	ctx, r, _, owner, _ := setup(t, 0)
-	a, err := r.Open(ctx, value.NewID(), value.Today(value.SystemClock{}), "linked")
+	ctx, r, _, owner, _ := setupClock(t, 0, clock)
+	a, err := r.Open(ctx, value.NewID(), value.Today(clock), "linked")
 	if err != nil {
 		t.Fatal(err)
 	}
