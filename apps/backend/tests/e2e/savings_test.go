@@ -27,6 +27,13 @@ func TestSavingsJourney(t *testing.T) {
 	// Both units must exist so the 404 exercises account isolation.
 	foundation, institution := value.NewID(), value.NewID()
 	seed := &pgx.Batch{}
+	agreementID := value.NewID()
+	seed.Queue(`INSERT INTO entitlement.agreement(id,foundation_id,reference,plan_code,student_quota,starts_on,ends_on,created_by)
+VALUES($1,$2,'test','test',1000,'2000-01-01','2100-01-01','test')`, agreementID, foundation)
+	for _, key := range []string{"core", "finance"} {
+		seed.Queue(`INSERT INTO entitlement.activation(id,agreement_id,unit_id,module,starts_on,ends_on,created_by)
+VALUES($1,$2,$3,$4,'2000-01-01','2100-01-01','test')`, value.NewID(), agreementID, unitA, key)
+	}
 	seed.Queue(`INSERT INTO org.foundation (id, name) VALUES ($1, 'Yayasan Contoh')`, foundation)
 	seed.Queue(`INSERT INTO org.institution (id, foundation_id, name) VALUES ($1, $2, 'Lembaga Contoh')`, institution, foundation)
 	seed.Queue(`INSERT INTO org.unit (id, institution_id, name, level)
