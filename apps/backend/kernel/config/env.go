@@ -2,6 +2,8 @@
 package config
 
 import (
+	"bytes"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"strings"
@@ -101,6 +103,20 @@ func (c Config) validate() error {
 		if c.Env == Production && !strings.HasPrefix(o, "https://") {
 			errs = append(errs, fmt.Errorf("CORS origin %q is not https", o))
 		}
+	}
+	return errors.Join(append(errs, c.validatePeopleKeys())...)
+}
+func (c Config) validatePeopleKeys() error {
+	var errs []error
+	digest, err := base64.StdEncoding.DecodeString(c.PeopleDigestKey)
+	if err != nil || len(digest) != 32 {
+		errs = append(errs, errors.New("PEOPLE_DIGEST_KEY must encode 32 bytes in base64"))
+	}
+	key, err := base64.StdEncoding.DecodeString(c.PeopleEncryptionKeyV1)
+	if err != nil || len(key) != 32 {
+		errs = append(errs, errors.New("PEOPLE_ENCRYPTION_KEY_V1 must encode 32 bytes in base64"))
+	} else if bytes.Equal(digest, key) {
+		errs = append(errs, errors.New("PEOPLE_DIGEST_KEY and PEOPLE_ENCRYPTION_KEY_V1 must differ"))
 	}
 	return errors.Join(errs...)
 }

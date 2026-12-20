@@ -77,7 +77,7 @@ func (f *fakes) NextNIS(_ context.Context, tx pgx.Tx) (string, bool, error) {
 
 // Seal is a stand-in sealer: a reversed NIK as ciphertext and a plain
 // SHA-256 as digest. The real sealer uses keys held outside the database.
-func (f *fakes) Seal(nik string) (application.SealedNIK, error) {
+func (f *fakes) Seal(_ context.Context, _ value.ID, nik string) (application.SealedNIK, error) {
 	c := []byte(nik)
 	for i, j := 0, len(c)-1; i < j; i, j = i+1, j-1 {
 		c[i], c[j] = c[j], c[i]
@@ -169,6 +169,10 @@ func TestStudentLifecycle(t *testing.T) {
 	if created.NIK != "************0001" || created.NIS != "261001" || created.Version != 1 || created.Status != domain.StudentActive {
 		t.Fatalf("created %+v", created)
 	}
+	var onlyID bool
+	if err := owner.QueryRow(ctx, "SELECT response = to_jsonb($1::uuid) FROM people.idempotency", created.ID).Scan(&onlyID); err != nil || !onlyID {
+		t.Error("idempotency must store only the ID")
+	}
 	got, err := uc.Get(ctx, created.ID)
 	if err != nil || got != created {
 		t.Fatalf("stored %+v (%v), want %+v", got, err, created)
@@ -207,8 +211,8 @@ func TestStudentLifecycle(t *testing.T) {
 	if got, _ := uc.Get(ctx, created.ID); got.NIK != "************0002" || got.NameKey != "siti contoh baru" {
 		t.Errorf("stored after edit %+v", got)
 	}
-	if replay, err := uc.Create(ctx, c); err != nil || replay != created {
-		t.Errorf("replay after an edit must return the first response: %+v, %v", replay, err)
+	if replay, err := uc.Create(ctx, c); err != nil || replay != edited {
+		t.Error("replay did not load current student")
 	}
 
 	withdrawn, err := uc.Withdraw(ctx, created.ID, date(t, "2027-01-11"), "moved_away", 2)
@@ -256,8 +260,8 @@ func TestNIKNeverStoredPlain(t *testing.T) {
 			t.Errorf("%s holds the plain NIK", name)
 		}
 	}
-	if !bytes.Contains(response, []byte("************0001")) {
-		t.Errorf("idempotency response lacks the masked NIK")
+	if bytes.Contains(response, []byte("************0001")) {
+		t.Errorf("idempotency response retained the masked NIK")
 	}
 }
 

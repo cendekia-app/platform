@@ -92,7 +92,11 @@ func (h *Students) allow(ctx context.Context, action string, id *value.ID, write
 }
 
 func (h *Students) recordRead(ctx context.Context, op string, id value.ID) error {
-	if h.Audit == nil || h.Audit.RecordRead(ctx, audit.Read{Operation: op, Purpose: "view", TargetType: "people.student", TargetIDs: []value.ID{id}, TargetCount: 1}) != nil {
+	purpose := "view"
+	if op == "revealStudentNik" {
+		purpose = "reveal"
+	}
+	if h.Audit == nil || h.Audit.RecordRead(ctx, audit.Read{Operation: op, Purpose: purpose, TargetType: "people.student", TargetIDs: []value.ID{id}, TargetCount: 1}) != nil {
 		return studentError(application.ErrAudit)
 	}
 	return nil
@@ -207,7 +211,13 @@ func (h *Students) intake(ctx context.Context, checks []StudentIdentityCheck) (*
 	return input, nil
 }
 
-func (h *Students) createStudent(ctx context.Context, in *createStudentInput) (*result[Student], error) {
+func writeSummary(s domain.Student, err error) (*result[StudentSummary], error) {
+	if err != nil {
+		return nil, studentError(err)
+	}
+	return &result[StudentSummary]{summary(s)}, nil
+}
+func (h *Students) createStudent(ctx context.Context, in *createStudentInput) (*result[StudentSummary], error) {
 	if err := h.allow(ctx, "create", nil, true); err != nil {
 		return nil, err
 	}
@@ -221,10 +231,10 @@ func (h *Students) createStudent(ctx context.Context, in *createStudentInput) (*
 	d.Admission.OriginSchoolName = get(b.Admission.OriginSchoolName)
 	d.Admission.OriginNPSN = get(b.Admission.OriginNPSN)
 	s, err := h.Use.Create(ctx, application.CreateStudent{Key: in.Key, Input: d, AcknowledgePossibleDuplicate: get(b.AcknowledgePossibleDuplicate), Intake: intake})
-	return h.detail(ctx, "createStudent", s, err)
+	return writeSummary(s, err)
 }
 
-func (h *Students) updateStudent(ctx context.Context, in *updateStudentInput) (*result[Student], error) {
+func (h *Students) updateStudent(ctx context.Context, in *updateStudentInput) (*result[StudentSummary], error) {
 	if err := h.allow(ctx, "update", &in.StudentID, true); err != nil {
 		return nil, err
 	}
@@ -235,23 +245,23 @@ func (h *Students) updateStudent(ctx context.Context, in *updateStudentInput) (*
 	}
 	p := domain.StudentPatch{FullName: b.FullName.Value, Gender: (*string)(b.Gender.Value), BirthDate: b.BirthDate.Value, BirthPlace: patch(b.BirthPlace), NIS: patch(b.NIS), NISN: patch(b.NISN), NIK: patch(b.NIK), Address: patch(b.Address)}
 	s, err := h.Use.EditReviewed(ctx, in.StudentID, p, version(in.IfMatch), intake)
-	return h.detail(ctx, "updateStudent", s, err)
+	return writeSummary(s, err)
 }
 
-func (h *Students) graduateStudent(ctx context.Context, in *versionedStudent[GraduateRequest]) (*result[Student], error) {
+func (h *Students) graduateStudent(ctx context.Context, in *versionedStudent[GraduateRequest]) (*result[StudentSummary], error) {
 	if err := h.allow(ctx, "graduate", &in.StudentID, true); err != nil {
 		return nil, err
 	}
 	s, err := h.Use.Graduate(ctx, in.StudentID, in.Body.EffectiveOn, version(in.IfMatch))
-	return h.detail(ctx, "graduateStudent", s, err)
+	return writeSummary(s, err)
 }
 
-func (h *Students) withdrawStudent(ctx context.Context, in *versionedStudent[WithdrawRequest]) (*result[Student], error) {
+func (h *Students) withdrawStudent(ctx context.Context, in *versionedStudent[WithdrawRequest]) (*result[StudentSummary], error) {
 	if err := h.allow(ctx, "withdraw", &in.StudentID, true); err != nil {
 		return nil, err
 	}
 	s, err := h.Use.Withdraw(ctx, in.StudentID, in.Body.EffectiveOn, string(in.Body.Reason), version(in.IfMatch), get(in.Body.Note))
-	return h.detail(ctx, "withdrawStudent", s, err)
+	return writeSummary(s, err)
 }
 
 func (h *Students) listStudentStatusHistory(ctx context.Context, in *listStatusHistoryInput) (*result[StatusEntryPage], error) {

@@ -4,6 +4,8 @@ package postgres_test
 
 import (
 	"context"
+	"crypto/aes"
+	"crypto/cipher"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
@@ -148,7 +150,12 @@ func TestStudentHTTP(t *testing.T) {
 		t.Fatal("failed audit committed")
 	}
 	a.failWrite = false
+	a.failRead = true
 	response := create(api)
+	a.failRead = false
+	if strings.Contains(response.Body.String(), "birthDate") || strings.Contains(response.Body.String(), "address") {
+		t.Error("sensitive write response")
+	}
 	expect(response, 201)
 	var student struct {
 		ID value.ID `json:"id"`
@@ -176,6 +183,23 @@ func TestStudentHTTP(t *testing.T) {
 	}
 	confirm := `{"identityChecks":[{"kind":"nisn","source":"verval_pd","checkedOn":"2026-01-01","result":"confirmed"},{"kind":"nik","source":"dukcapil_civil_record","checkedOn":"2026-01-01","result":"confirmed"}]}`
 	expect(check("1", confirm), 200)
+	var sealed []byte
+	if err := d.Owner.QueryRow(ctx(), "SELECT nik_ciphertext FROM people.student WHERE id=$1", student.ID).Scan(&sealed); err != nil {
+		t.Fatal(err)
+	}
+	key, _ := base64.StdEncoding.DecodeString(cfg.PeopleEncryptionKeyV1)
+	block, _ := aes.NewCipher(key)
+	gcm, _ := cipher.NewGCM(block)
+	n := gcm.NonceSize()
+	if len(sealed) <= n {
+		t.Fatal("missing sealed identifier")
+	}
+	for _, pair := range [][2]value.ID{{unit, student.ID}, {value.NewID(), student.ID}, {unit, value.NewID()}} {
+		_, err := gcm.Open(nil, sealed[:n], sealed[n:], []byte("student.nik:"+pair[0].String()+":"+pair[1].String()))
+		if (err == nil) != (pair[0] == unit && pair[1] == student.ID) {
+			t.Error("wrong student identifier binding")
+		}
+	}
 	expect(check("1", confirm), 412)
 	expect(check("2", `{"nisn":"0161234568","identityChecks":[{"kind":"nisn","source":"nisn_reference","checkedOn":"2026-01-01","result":"conflict"}]}`), 200)
 	rows, err := service.StudentsByIDs(ctx(), []value.ID{student.ID})
@@ -211,6 +235,7 @@ func TestStudentHTTP(t *testing.T) {
 	a.failWrite = true
 	expect(check("3", `{"address":"Synthetic address"}`), 503)
 	a.failWrite = false
+	a.failRead = true
 	expect(check("3", `{"address":"Synthetic address"}`), 200)
 	expect(call(api, "POST", path+"/withdraw", "\"4\"", `{"effectiveOn":"2028-02-01","reason":"moved_away"}`), 200)
 	if len(a.entries) != 5 {

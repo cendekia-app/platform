@@ -174,7 +174,7 @@ func (h *Students) registerStudents(c app.Contracts) {
 		OperationID: "listStudents", Method: "GET", Path: "/students",
 		Summary: "List students", Description: "Active students by default, ordered by normalized name and ID.",
 	}, h.listStudents)
-	app.Handle[createStudentInput, result[Student]](c, "unit", "people.student.create", huma.Operation{
+	app.Handle[createStudentInput, result[StudentSummary]](c, "unit", "people.student.create", huma.Operation{
 		OperationID: "createStudent", Method: "POST", Path: "/students",
 		Summary:     "Create student",
 		Description: "Create student. Problems: duplicate-nisn, duplicate-nis, possible-duplicate, student-quota-exceeded.",
@@ -189,7 +189,7 @@ func (h *Students) registerStudents(c app.Contracts) {
 		OperationID: "revealStudentNik", Method: "GET", Path: "/students/{studentId}/nik",
 		Summary: "Reveal student NIK", Description: "Audited before it returns. Problems: audit-unavailable.",
 	}, h.revealStudentNik)
-	app.Handle[updateStudentInput, result[Student]](c, "unit", "people.student.update", huma.Operation{
+	app.Handle[updateStudentInput, result[StudentSummary]](c, "unit", "people.student.update", huma.Operation{
 		OperationID: "updateStudent", Method: "PATCH", Path: "/students/{studentId}",
 		Summary: "Update student", Description: "Update student. Problems: student-read-only, duplicate-nisn, duplicate-nis.",
 		Errors: versioned(), RequestBody: &huma.RequestBody{Description: "Update student."},
@@ -203,12 +203,12 @@ func (h *Students) registerStudents(c app.Contracts) {
 		Summary: "Transfer student out", Description: "Transfer student out. Problems: student-read-only, destination-unit-invalid.",
 		Errors: versioned(), RequestBody: &huma.RequestBody{Description: "Transfer student out."},
 	})
-	app.Handle[versionedStudent[GraduateRequest], result[Student]](c, "unit", "people.student.graduate", huma.Operation{
+	app.Handle[versionedStudent[GraduateRequest], result[StudentSummary]](c, "unit", "people.student.graduate", huma.Operation{
 		OperationID: "graduateStudent", Method: "POST", Path: "/students/{studentId}/graduate",
 		Summary: "Graduate student", Description: "Graduate student. Problems: student-read-only.",
 		Errors: versioned(), RequestBody: &huma.RequestBody{Description: "Graduate student."},
 	}, h.graduateStudent)
-	app.Handle[versionedStudent[WithdrawRequest], result[Student]](c, "unit", "people.student.withdraw", huma.Operation{
+	app.Handle[versionedStudent[WithdrawRequest], result[StudentSummary]](c, "unit", "people.student.withdraw", huma.Operation{
 		OperationID: "withdrawStudent", Method: "POST", Path: "/students/{studentId}/withdraw",
 		Summary: "Withdraw student", Description: "Withdraw student. Problems: student-read-only.",
 		Errors: versioned(), RequestBody: &huma.RequestBody{Description: "Withdraw student."},

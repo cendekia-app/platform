@@ -27,7 +27,7 @@ func (a *auditProbe) RecordRead(_ context.Context, r audit.Read) error {
 }
 func TestSensitiveStudentAudit(t *testing.T) {
 	id := value.NewID()
-	for _, op := range []string{"getStudent", "revealStudentNik"} {
+	for op, purpose := range map[string]string{"getStudent": "view", "revealStudentNik": "reveal"} {
 		for _, svc := range []audit.Service{nil, &auditProbe{fail: true}} {
 			h := Students{Audit: svc}
 			err := h.recordRead(t.Context(), op, id)
@@ -38,7 +38,7 @@ func TestSensitiveStudentAudit(t *testing.T) {
 		}
 		a := &auditProbe{}
 		h := Students{Audit: a}
-		if err := h.recordRead(t.Context(), op, id); err != nil || len(a.reads) != 1 || a.reads[0].Operation != op || a.reads[0].TargetIDs[0] != id {
+		if err := h.recordRead(t.Context(), op, id); err != nil || len(a.reads) != 1 || a.reads[0].Purpose != purpose || a.reads[0].Operation != op || a.reads[0].TargetIDs[0] != id {
 			t.Fatal("missing read audit")
 		}
 	}

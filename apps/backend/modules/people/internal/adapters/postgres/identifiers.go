@@ -16,6 +16,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/people/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/people/internal/domain"
@@ -59,7 +60,14 @@ func (v *Vault) Digest(nik string) ([]byte, error) {
 	return mac.Sum(nil), nil
 }
 
-func (v *Vault) Seal(nik string) (application.SealedNIK, error) {
+func nikPurpose(unit, student value.ID) string {
+	return "student.nik:" + unit.String() + ":" + student.String()
+}
+func (v *Vault) Seal(ctx context.Context, student value.ID, nik string) (application.SealedNIK, error) {
+	scope, ok := tenancy.From(ctx)
+	if !ok || scope.Unit == (value.ID{}) || student == (value.ID{}) {
+		return application.SealedNIK{}, application.ErrUnavailable
+	}
 	if len(nik) != 16 {
 		return application.SealedNIK{}, errors.New("invalid NIK length")
 	}
@@ -67,7 +75,7 @@ func (v *Vault) Seal(nik string) (application.SealedNIK, error) {
 	if err != nil {
 		return application.SealedNIK{}, err
 	}
-	return application.SealedNIK{Digest: digest, KeyVersion: 1, LastFour: nik[12:], Ciphertext: v.encrypt([]byte(nik), []byte("student.nik"))}, nil
+	return application.SealedNIK{Digest: digest, KeyVersion: 1, LastFour: nik[12:], Ciphertext: v.encrypt([]byte(nik), []byte(nikPurpose(scope.Unit, student)))}, nil
 }
 
 func (v *Vault) open(version int16, data []byte, purpose string) (string, error) {
@@ -98,7 +106,7 @@ func (s *StudentStore) Reveal(ctx context.Context, id value.ID) (string, error) 
 		if !row.NikKeyVersion.Valid {
 			return domain.ErrNotFound
 		}
-		nik, err = s.Vault.open(row.NikKeyVersion.Int16, row.NikCiphertext, "student.nik")
+		nik, err = s.Vault.open(row.NikKeyVersion.Int16, row.NikCiphertext, nikPurpose(unit, id))
 		return err
 	})
 	return nik, err

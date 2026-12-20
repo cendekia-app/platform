@@ -63,8 +63,7 @@ func (c CreateStudent) request(nik *SealedNIK) ([]byte, error) {
 // Create records an active student with its first status entry, publishes
 // people.student_created and audits the write, all in one transaction
 // (FR-022 to FR-027, FR-058). It returns the student with the NIK masked.
-// Retrying with the same key returns the first response, even after the
-// student has since changed.
+// Retrying with the same key returns the current student.
 func (u *Students) Create(ctx context.Context, c CreateStudent) (domain.Student, error) {
 	now := u.clock.Now()
 	today := value.DayOf(now)
@@ -72,9 +71,10 @@ func (u *Students) Create(ctx context.Context, c CreateStudent) (domain.Student,
 	if err != nil {
 		return domain.Student{}, err
 	}
+	s.ID = value.NewID()
 	var nik *SealedNIK
 	if s.NIK != "" {
-		sealed, err := u.sealer.Seal(s.NIK)
+		sealed, err := u.sealer.Seal(ctx, s.ID, s.NIK)
 		if err != nil {
 			return domain.Student{}, fmt.Errorf("seal NIK: %w", err)
 		}
@@ -116,7 +116,7 @@ func (u *Students) insert(ctx context.Context, w StudentWriter, c CreateStudent,
 	if err := u.prepare(ctx, w, &s, c.AcknowledgePossibleDuplicate, today); err != nil {
 		return domain.Student{}, err
 	}
-	s.ID = value.NewID()
+
 	s.CreatedAt = now.UTC().Truncate(time.Microsecond)
 	if c.Intake != nil {
 		verified, err := review(ctx, w, s.ID, *c.Intake, Identifiers{NISN: &s.NISN, NIK: &s.NIK, Origin: &s.Admission.OriginNPSN}, today)
@@ -213,7 +213,7 @@ func (u *Students) EditReviewed(ctx context.Context, id value.ID, p domain.Stude
 		if s.NIK != oldNIK {
 			nik.Changed = true
 			if s.NIK != "" {
-				sealed, err := u.sealer.Seal(s.NIK)
+				sealed, err := u.sealer.Seal(ctx, s.ID, s.NIK)
 				if err != nil {
 					return fmt.Errorf("seal NIK: %w", err)
 				}
