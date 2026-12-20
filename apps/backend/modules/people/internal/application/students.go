@@ -37,7 +37,8 @@ func NewStudents(store StudentStore, sealer NIKSealer, quota StudentQuota, event
 
 // CreateStudent is an operator's new student.
 type CreateStudent struct {
-	Key                          string // Idempotency-Key
+	Intake                       *Intake `json:",omitempty"`
+	Key                          string  // Idempotency-Key
 	Input                        domain.StudentInput
 	AcknowledgePossibleDuplicate bool
 }
@@ -62,8 +63,7 @@ func (c CreateStudent) request(nik *SealedNIK) ([]byte, error) {
 // Create records an active student with its first status entry, publishes
 // people.student_created and audits the write, all in one transaction
 // (FR-022 to FR-027, FR-058). It returns the student with the NIK masked.
-// Retrying with the same key returns the first response, even after the
-// student has since changed.
+// Retrying with the same key returns the current student.
 func (u *Students) Create(ctx context.Context, c CreateStudent) (domain.Student, error) {
 	now := u.clock.Now()
 	today := value.DayOf(now)
@@ -71,9 +71,10 @@ func (u *Students) Create(ctx context.Context, c CreateStudent) (domain.Student,
 	if err != nil {
 		return domain.Student{}, err
 	}
+	s.ID = value.NewID()
 	var nik *SealedNIK
 	if s.NIK != "" {
-		sealed, err := u.sealer.Seal(s.NIK)
+		sealed, err := u.sealer.Seal(ctx, s.ID, s.NIK)
 		if err != nil {
 			return domain.Student{}, fmt.Errorf("seal NIK: %w", err)
 		}
@@ -94,7 +95,7 @@ func (u *Students) Create(ctx context.Context, c CreateStudent) (domain.Student,
 			out = created
 			return nil
 		}
-		if out, err = u.insert(ctx, w, c.AcknowledgePossibleDuplicate, s, nik, first, now); err != nil {
+		if out, err = u.insert(ctx, w, c, s, nik, first, now); err != nil {
 			return err
 		}
 		return w.Remember(ctx, c.Key, req, out)
@@ -108,32 +109,30 @@ func (u *Students) Create(ctx context.Context, c CreateStudent) (domain.Student,
 // insert runs a new create inside its transaction: the duplicate check, the
 // quota, the NIS, the rows, the event and the audit. It returns the student
 // as the create response shows it, with the NIK masked.
-func (u *Students) insert(ctx context.Context, w StudentWriter, acknowledged bool,
+func (u *Students) insert(ctx context.Context, w StudentWriter, c CreateStudent,
 	s domain.Student, nik *SealedNIK, first domain.StatusEntry, now time.Time,
 ) (domain.Student, error) {
 	today := value.DayOf(now)
-	if !acknowledged {
-		candidates, err := w.DuplicateCandidates(ctx, s.NameKey, s.BirthDate)
-		if err != nil {
-			return domain.Student{}, err
-		}
-		if err := domain.NewPossibleDuplicate(candidates); err != nil {
-			return domain.Student{}, err
-		}
-	}
-	if err := u.quota.Admit(ctx, 1, today); err != nil {
+	if err := u.prepare(ctx, w, &s, c.AcknowledgePossibleDuplicate, today); err != nil {
 		return domain.Student{}, err
 	}
-	if s.NIS == "" {
-		nis, on, err := w.NextNIS(ctx)
+
+	s.CreatedAt = now.UTC().Truncate(time.Microsecond)
+	if c.Intake != nil {
+		verified, err := review(ctx, w, s.ID, *c.Intake, Identifiers{NISN: &s.NISN, NIK: &s.NIK, Origin: &s.Admission.OriginNPSN}, today)
 		if err != nil {
 			return domain.Student{}, err
 		}
-		if on {
-			s.NIS = nis
+		if verified.NISN == nil {
+			s.PendingNISN = true
+			s.NISN = ""
+		}
+		if verified.NIK == nil {
+			s.PendingNIK = true
+			s.NIK = ""
+			nik = nil
 		}
 	}
-	s.ID = value.NewID()
 	if _, err := w.Insert(ctx, s, nik, first); err != nil {
 		return domain.Student{}, err
 	}
@@ -176,6 +175,10 @@ func (u *Students) List(ctx context.Context, q, after string, limit int32) ([]do
 // Edit saves an active student's changed fields at the caller's version and
 // audits old and new values (FR-028, FR-058).
 func (u *Students) Edit(ctx context.Context, id value.ID, p domain.StudentPatch, version int32) (domain.Student, error) {
+	return u.EditReviewed(ctx, id, p, version, nil)
+}
+
+func (u *Students) EditReviewed(ctx context.Context, id value.ID, p domain.StudentPatch, version int32, intake *Intake) (domain.Student, error) {
 	today := value.DayOf(u.clock.Now())
 	var out domain.Student
 	err := u.store.Write(ctx, func(w StudentWriter) error {
@@ -184,10 +187,24 @@ func (u *Students) Edit(ctx context.Context, id value.ID, p domain.StudentPatch,
 			return err
 		}
 		previous, oldNIK := s.Version, s.NIK
+		reviewed := intake.hasChanges(p)
+		if reviewed {
+			intake.markPending(&s, p)
+		}
+		p, err = checkedEdit(ctx, w, s, p, version, intake, today)
+		if err != nil {
+			return err
+		}
 		if p.NIK, err = u.unchangedNIK(ctx, w, id, p.NIK); err != nil {
 			return err
 		}
 		changes, err := s.Edit(p, version, today)
+		if err == nil && reviewed {
+			if changes == nil {
+				s.Version++
+			}
+			changes = append(changes, domain.Change{Field: "identityChecks", New: "recorded"})
+		}
 		if err != nil || changes == nil {
 			out = s
 			return err
@@ -196,7 +213,7 @@ func (u *Students) Edit(ctx context.Context, id value.ID, p domain.StudentPatch,
 		if s.NIK != oldNIK {
 			nik.Changed = true
 			if s.NIK != "" {
-				sealed, err := u.sealer.Seal(s.NIK)
+				sealed, err := u.sealer.Seal(ctx, s.ID, s.NIK)
 				if err != nil {
 					return fmt.Errorf("seal NIK: %w", err)
 				}
@@ -206,6 +223,7 @@ func (u *Students) Edit(ctx context.Context, id value.ID, p domain.StudentPatch,
 		if err := w.Update(ctx, s, previous, nik); err != nil {
 			return err
 		}
+		s.NIK = domain.MaskNIK(s.NIK)
 		out = s
 		return w.Audit(ctx, AuditEntry{Permission: PermStudentUpdate, TargetID: s.ID, Changes: changes})
 	})
@@ -248,9 +266,13 @@ func (u *Students) Graduate(ctx context.Context, id value.ID, effectiveOn value.
 }
 
 // Withdraw marks an active student withdrawn for a reason (FR-034).
-func (u *Students) Withdraw(ctx context.Context, id value.ID, effectiveOn value.Date, reason string, version int32) (domain.Student, error) {
+func (u *Students) Withdraw(ctx context.Context, id value.ID, effectiveOn value.Date, reason string, version int32, note ...string) (domain.Student, error) {
 	return u.changeStatus(ctx, id, version, func(s *domain.Student) (domain.StatusEntry, error) {
-		return s.Withdraw(effectiveOn, reason)
+		entry, err := s.Withdraw(effectiveOn, reason)
+		if len(note) > 0 {
+			entry.Note = note[0]
+		}
+		return entry, err
 	})
 }
 
@@ -323,4 +345,49 @@ func IsPossibleDuplicate(err error) ([]value.ID, bool) {
 		return dup.CandidateIDs, true
 	}
 	return nil, false
+}
+
+func (u *Students) prepare(ctx context.Context, w StudentWriter, s *domain.Student, acknowledged bool, today value.Date) error {
+	if !acknowledged {
+		candidates, err := w.DuplicateCandidates(ctx, s.NameKey, s.BirthDate)
+		if err != nil {
+			return err
+		}
+		if err := domain.NewPossibleDuplicate(candidates); err != nil {
+			return err
+		}
+	}
+	quota := u.quota
+	if quota == nil {
+		quota, _ = w.(StudentQuota)
+	}
+	if quota == nil {
+		return ErrUnavailable
+	}
+	if err := quota.Admit(ctx, 1, today); err != nil {
+		return err
+	}
+	if s.NIS == "" {
+		nis, on, err := w.NextNIS(ctx)
+		if err != nil {
+			return err
+		}
+		if on {
+			s.NIS = nis
+		}
+	}
+	return nil
+}
+
+func (i *Intake) hasChanges(p domain.StudentPatch) bool {
+	return i != nil && (len(i.Checks) > 0 || p.NISN != nil || p.NIK != nil)
+}
+
+func (i *Intake) markPending(s *domain.Student, p domain.StudentPatch) {
+	if check, ok := i.Checks["nisn"]; ok || p.NISN != nil {
+		s.PendingNISN = check.Outcome != "confirmed"
+	}
+	if check, ok := i.Checks["nik"]; ok || p.NIK != nil {
+		s.PendingNIK = check.Outcome != "confirmed"
+	}
 }
