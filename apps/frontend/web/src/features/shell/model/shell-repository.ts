@@ -1,4 +1,5 @@
 import type { SystemKey } from "./catalogue";
+import type { DeliveryLog } from "./deliveries";
 import type { LockReason } from "./locked-systems";
 import type { NavigationContext } from "./navigation";
 
@@ -37,6 +38,8 @@ export type Notice = {
   body: string;
   at: string;
   unread: boolean;
+  path?: string;
+  nextCursor?: string;
 };
 
 /** Work waiting behind a sidebar page, by route: how many items, and whether they are urgent (an orange count). */
@@ -53,9 +56,12 @@ export interface ShellRepository {
   getWorkspace(): Promise<Workspace>;
   getContext(unitId: string | null): Promise<NavigationContext>;
   /** The notices for one unit or the foundation overview (null), newest first. */
-  getNotices(unitId: string | null): Promise<Notice[]>;
+  getNotices(unitId: string | null, cursor?: string): Promise<Notice[]>;
   /** Marks every notice of the unit or overview as read. */
-  markNoticesRead(unitId: string | null): Promise<void>;
+  markNoticesRead(unitId: string | null, before?: string): Promise<void>;
+  markNoticeRead?(unit: string, id: string): Promise<void>;
+  unreadCount?(unit: string): Promise<number>;
+  deliveries?: DeliveryLog;
   getAssistant(): Promise<AssistantScript>;
   /** The work waiting on each page of the unit or the foundation overview (null), for the sidebar counts. */
   getCounts(unitId: string | null): Promise<WorkCounts>;

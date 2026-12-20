@@ -10,6 +10,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/cendekia-app/platform/apps/backend/modules/auth/internal/domain"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -17,6 +22,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
+	"github.com/cendekia-app/platform/apps/backend/kernel/event"
 	"github.com/cendekia-app/platform/apps/backend/kernel/server"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -35,6 +41,7 @@ var migrations embed.FS
 // identityIn takes the Clerk adapter when the composition root provides one.
 type identityIn struct {
 	fx.In
+	Mailer   InvitationMailer             `optional:"true"`
 	Identity application.IdentityProvider `optional:"true"`
 }
 
@@ -57,9 +64,9 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: [
 		if in.Identity != nil {
 			identity = in.Identity
 		}
-		// people, access, notify and org provide no services yet, so their ports fail closed.
+		// Unconfigured account, role and identity ports still fail closed.
 		return &application.StaffInvitations{
-			Store:       postgres.Invitations{Pool: pool, Effects: postgres.UnwiredEffects{}, Clock: clock},
+			Store:       postgres.Invitations{Pool: pool, Effects: invitationEffects{mail: in.Mailer}, Clock: clock},
 			Permissions: application.UnwiredPermissions{}, Identity: identity, Units: application.UnwiredUnits{}, Clock: clock,
 		}
 	}),
@@ -83,7 +90,8 @@ func newDirectory(pool *pgxpool.Pool, permissions access.Service) *directory {
 
 func (d *directory) lookup(ctx context.Context, ids []value.ID, staff *value.ID) ([]AccountInfo, error) {
 	self, ok := Subject(ctx)
-	if !ok {
+	scope, scoped := tenancy.From(ctx)
+	if !ok && (!scoped || !isUnitRelay(scope)) {
 		return nil, ErrNotFound
 	}
 	var allowed []value.ID
@@ -141,4 +149,20 @@ var errNotImplemented = errors.New("auth: not implemented")
 
 func (*directory) VerifiedEmail(context.Context, AccountID) (string, error) {
 	return "", fmt.Errorf("ST-02.4 verified account email: %w", errNotImplemented)
+}
+
+type invitationEffects struct {
+	postgres.UnwiredEffects
+	mail InvitationMailer
+}
+
+func (e invitationEffects) Enqueue(ctx context.Context, tx pgx.Tx, i domain.Invitation, link string) error {
+	if e.mail == nil {
+		return e.UnwiredEffects.Enqueue(ctx, tx, i, link)
+	}
+	return e.mail(ctx, tx, InvitationMail{ID: i.ID, UnitID: i.UnitID, Address: i.Email, RoleLabel: strings.Join(i.Roles, ", "), ExpiresAt: i.ExpiresAt, Link: link, Reset: i.Purpose == "sign_in_reset"})
+}
+
+func isUnitRelay(scope tenancy.Scope) bool {
+	return scope.Subject == event.RelaySubject && scope.Write && scope.Unit != (value.ID{}) && scope.Foundation != (value.ID{}) && len(scope.Units) == 0
 }
