@@ -57,7 +57,7 @@ test("AC-021: retry a failed route asset and keep the selected unit", async ({
   await retry.click();
 
   await expect(
-    page.getByRole("heading", { level: 1, name: "Tabungan", exact: true }),
+    page.getByRole("heading", { level: 1, name: "Setoran Kelas", exact: true }),
   ).toBeVisible();
   await expect(failure).not.toBeVisible();
   await expect(page).toHaveURL(destination.href);

@@ -64,11 +64,12 @@ for (const keepPageFocus of [true, false]) {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.goto("/");
     const url = page.url();
+    // The modal hides main from role queries until its paused exit animation finishes.
     const mainControl = page
-      .getByRole("main")
-      .getByRole("link", { name: "Lembaga", exact: true })
-      .first();
+      .locator('main a[href="/foundation-org/institutions"]')
+      .filter({ hasText: /^Lembaga$/ });
     await expect(mainControl).toBeVisible();
+    await expect(mainControl).toHaveAccessibleName("Lembaga");
     const profile = page
       .getByRole("complementary")
       .getByRole("button", { name: /Hana Prameswari/ });

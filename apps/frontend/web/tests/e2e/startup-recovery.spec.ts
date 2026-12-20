@@ -118,6 +118,6 @@ test("the document retry has a touch target without styles or scripts and preser
   unavailable = false;
   await retryAtEdge("top-left");
   await expect(page).toHaveURL(url.href);
-  await expect(page.getByRole("heading", { level: 1, name: "Tabungan" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Setoran Kelas" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: recoveryTitle })).toHaveCount(0);
 });
