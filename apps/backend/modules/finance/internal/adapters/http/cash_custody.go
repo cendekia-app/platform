@@ -281,7 +281,7 @@ func (h *Savings) registerDayCloseContracts(c app.Contracts) {
 		OperationID: "getDayClose", Method: nethttp.MethodGet, Path: "/savings/day-closes/{dayCloseId}",
 		Tags: []string{"savings"}, Summary: "Rincian tutup kas",
 		Description: "Get day close. Problems: day-close-not-locked (PDF only).",
-		Errors:      []int{nethttp.StatusConflict},
+		Errors:      []int{nethttp.StatusConflict, nethttp.StatusServiceUnavailable},
 		Responses:   responses,
 	}, h.getDayClose)
 	app.Handle[listSavingsTasksInput, result[SavingsTaskPage]](c, "unit", "finance.task.read", huma.Operation{

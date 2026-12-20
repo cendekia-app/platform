@@ -142,6 +142,13 @@ func TestCustodyTransfersAndAudit(t *testing.T) {
 	if _, _, err := x.store.Transfer(x.ctx, x.counter, c); !errors.Is(err, domain.ErrTransferPair) {
 		t.Fatal(err)
 	}
+	c.From, c.To, c.Amount, c.Key = bank.ID, safe.ID, 12001, "bank-overdraft"
+	if _, _, err := x.store.Transfer(x.ctx, x.counter, c); !errors.Is(err, domain.ErrCashShort) {
+		t.Fatalf("bank overdraft: %v", err)
+	}
+	if *x.custodyAccount(t, x.counter, "bank").Balance != 12000 || *x.custodyAccount(t, x.counter, "safe").Balance != 3000 {
+		t.Fatal("bank overdraft changed balances")
+	}
 	c.From, c.To, c.Amount, c.Key = bank.ID, safe.ID, 2000, "back"
 	if _, _, err := x.store.Transfer(x.ctx, x.counter, c); err != nil {
 		t.Fatal(err)
@@ -265,7 +272,7 @@ func TestCustodyWriteActions(t *testing.T) {
 	d := x.dayClose(t, application.DayCloseCommand{Action: "create", Key: "day", Date: value.Today(clock), Counts: closeCounts(11000), Counted: 11000})
 	d = x.dayClose(t, application.DayCloseCommand{Action: "recount", ID: d.ID, Version: d.Version, Key: "again", Counts: closeCounts(12000), Counted: 12000})
 	x.dayClose(t, application.DayCloseCommand{Action: "lock", ID: d.ID, Version: d.Version, Key: "lock"})
-	want := []string{"finance.handover.create", "finance.handover.cancel", "finance.handover.create", "finance.handover.count", "finance.handover.correct", "finance.handover.resolve", "finance.shortage.settle", "finance.day_close.create", "finance.day_close.create", "finance.day_close.lock"}
+	want := []string{"finance.handover.create", "finance.handover.cancel", "finance.handover.create", "finance.handover.count", "finance.handover.correct", "finance.handover.resolve", "finance.shortage.settle", "finance.day_close.create", "finance.day_close.recount", "finance.day_close.lock"}
 	if !slices.Equal(log.seen, want) {
 		t.Fatalf("audit actions: %v", log.seen)
 	}

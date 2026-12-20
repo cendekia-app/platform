@@ -3,6 +3,7 @@ package http
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -14,13 +15,24 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 	"github.com/cendekia-app/platform/apps/backend/modules/org"
 )
 
+type reportAudit = audit.Service
+
+func (f *reportFixture) RecordRead(_ context.Context, r audit.Read) error {
+	f.prints = append(f.prints, r)
+	return f.err
+}
+
 type reportFixture struct {
 	org.Service
+	reportAudit
+	prints []audit.Read
+	err    error
 	application.DayCloseStore
 	staff value.ID
 	row   domain.DayClose
@@ -47,7 +59,7 @@ func TestClosingReportPDF(t *testing.T) {
 		next(huma.WithContext(c, tenancy.With(tenancy.WithSubject(c.Context(), "principal"), scope)))
 	})
 	f := &reportFixture{staff: value.NewID(), row: domain.DayClose{ID: value.NewID(), Date: value.Today(value.SystemClock{}), Status: "counted", Report: "BA/2027/1", Expected: 60000, Counted: 50000, Note: "Selisih kas", Lines: []domain.CloseLine{{Kind: "handover_in", Count: 60, Amount: 60000}}, Denominations: []domain.DenominationCount{{Denomination: domain.Denomination{Value: 10000, Form: "note"}, Quantity: 5}}, Custody: []domain.CustodyHeld{{Staff: value.NewID(), Amount: 12000}}}}
-	h := Savings{Org: f, DayCloses: application.DayCloses{Roles: f, Store: f}}
+	h := Savings{Org: f, DayCloses: application.DayCloses{Audit: f, Roles: f, Store: f}}
 	h.registerDayCloseContracts(app.Contracts{Unit: api, Allow: func(huma.Context, string) bool { return true }})
 	path := "/savings/day-closes/" + f.row.ID.String()
 	if r := api.Get(path, "Accept: application/pdf"); r.Code != 409 || !strings.Contains(r.Body.String(), "day-close-not-locked") {
@@ -56,7 +68,15 @@ func TestClosingReportPDF(t *testing.T) {
 	if r := api.Get(path); r.Code != 200 || !json.Valid(r.Body.Bytes()) {
 		t.Fatal(r.Code, r.Body.String())
 	}
+	if len(f.prints) != 0 {
+		t.Fatal("unexpected print audit")
+	}
 	f.row.Status = "locked"
+	f.err = errors.New("audit failed")
+	if r := api.Get(path, "Accept: application/pdf"); r.Code != 503 || strings.Contains(r.Body.String(), "%PDF") {
+		t.Errorf("audit failure returned %d", r.Code)
+	}
+	f.err = nil
 	times := make([]time.Duration, 0, 50)
 	for range 50 {
 		start := time.Now()
@@ -69,6 +89,14 @@ func TestClosingReportPDF(t *testing.T) {
 			if !strings.Contains(r.Body.String(), s) {
 				t.Fatal("missing", s)
 			}
+		}
+	}
+	if len(f.prints) != 51 {
+		t.Fatalf("got %d print audits", len(f.prints))
+	}
+	for _, r := range f.prints {
+		if r.Operation != "getDayClose" || r.Purpose != "print" || r.TargetType != "finance.day_close" || r.TargetCount != 1 || !slices.Equal(r.TargetIDs, []value.ID{f.row.ID}) {
+			t.Fatalf("print audit: %+v", r)
 		}
 	}
 	slices.Sort(times)

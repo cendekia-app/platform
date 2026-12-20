@@ -10,6 +10,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 )
@@ -119,6 +120,12 @@ func (h *Savings) getDayClose(ctx context.Context, in *getDayCloseInput) (*pdfOu
 		}
 		content = in.Accept
 		body, err = h.closingReport(ctx, d)
+		if err == nil {
+			read := audit.Read{Operation: "getDayClose", Purpose: "print", TargetType: "finance.day_close", TargetCount: 1, TargetIDs: []value.ID{d.ID}}
+			if h.DayCloses.Audit == nil || h.DayCloses.Audit.RecordRead(ctx, read) != nil {
+				return nil, app.Problem(503, "Berita acara belum dapat dicetak. Coba lagi sebentar.", nil)
+			}
+		}
 	} else {
 		body, err = json.Marshal(dayCloseBody(d))
 	}

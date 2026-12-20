@@ -3,6 +3,7 @@
 package postgres_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -163,4 +164,25 @@ func TestSettlementIsolationAndRace(t *testing.T) {
 	}
 	requireDenied(t, x.ctx, tx, `INSERT INTO finance.shortage_settlement(unit_id,id,difference_id,amount,business_date,journal_id,created_by) VALUES($1,$2,$3,1,current_date,$2,$2)`, scope.Unit, value.NewID(), c.ID)
 	requireDenied(t, x.ctx, tx, `INSERT INTO finance.cash_difference(unit_id,id,kind,source,source_id,custody_account_id,amount,business_date,journal_id,note,created_by) VALUES($1,$2,'surplus','handover',$2,$2,1,current_date,$2,'',$2)`, scope.Unit, value.NewID())
+}
+
+func TestShortageRequiresAnotherTreasurer(t *testing.T) {
+	x := cashSetup(t)
+	h := x.resolveDispute(t, 5000, nil)
+	c := application.SettlementCommand{ID: *h.DifferenceID, Amount: 10000, Version: 1, Key: "self"}
+	if _, _, err := x.store.Settle(x.ctx, domain.CashActor{Staff: h.Holder, Treasurer: true}, c); !errors.Is(err, domain.ErrSelfCount) {
+		t.Errorf("holder settlement: %v", err)
+	}
+	var subject value.ID
+	x.store.Can = func(_ context.Context, permission string, holder value.ID) error {
+		if permission == "finance.shortage.settle" {
+			subject = holder
+		}
+		return nil
+	}
+	c.Key = "other"
+	r, _, err := x.store.Settle(x.ctx, x.counter, c)
+	if err != nil || r.Outstanding != 0 || subject != h.Holder {
+		t.Fatalf("other treasurer: %v, outstanding %d, holder %v", err, r.Outstanding, subject)
+	}
 }

@@ -333,7 +333,7 @@ func (x *cashTx) recount(ctx context.Context, c application.DayCloseCommand) (do
 	if err = x.appendCount(ctx, d, c.Counts); err != nil {
 		return d, err
 	}
-	return d, x.record(ctx, "day_close", "create", d.ID, d.Status, d.Status, d.Version)
+	return d, x.record(ctx, "day_close", "recount", d.ID, d.Status, d.Status, d.Version)
 }
 
 // freezePeriod takes the unit's period row FOR UPDATE: it waits for every posting in flight, and none starts

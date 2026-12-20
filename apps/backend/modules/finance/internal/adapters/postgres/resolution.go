@@ -29,14 +29,7 @@ func (x *cashTx) resolve(ctx context.Context, h domain.Handover, safe value.ID, 
 	if err != nil {
 		return value.ID{}, err
 	}
-	postings := []ledger.Posting{{Account: account, Amount: diff}}
-	if h.Expected > 0 {
-		postings = append(postings, ledger.Posting{Account: h.Cash, Amount: -h.Expected})
-	}
-	if counted := h.Expected - diff; counted > 0 {
-		postings = append(postings, ledger.Posting{Account: safe, Amount: counted})
-	}
-	journal, err := x.book.Post(ctx, x.Tx, ledger.Journal{Source: ledger.SourceHandover, SourceRef: h.ID, RecordedBy: x.actor.Staff, On: x.day, Postings: postings})
+	journal, err := x.book.Post(ctx, x.Tx, x.resolutionJournal(h, safe, account))
 	if err != nil {
 		return journal, err
 	}
@@ -49,6 +42,18 @@ func (x *cashTx) resolve(ctx context.Context, h domain.Handover, safe value.ID, 
 		err = x.store.Repo.publish(ctx, x.Tx, domain.ShortageRecorded, domain.ShortageRecordedV1{SchemaVersion: 1, UnitID: x.unit, DifferenceID: *h.DifferenceID, Source: "handover", SourceID: h.ID, HolderStaffID: h.Holder, Amount: amount})
 	}
 	return journal, err
+}
+
+func (x *cashTx) resolutionJournal(h domain.Handover, safe, account value.ID) ledger.Journal {
+	diff := h.Difference()
+	postings := []ledger.Posting{{Account: account, Amount: diff}}
+	if h.Expected > 0 {
+		postings = append(postings, ledger.Posting{Account: h.Cash, Amount: -h.Expected})
+	}
+	if counted := h.Expected - diff; counted > 0 {
+		postings = append(postings, ledger.Posting{Account: safe, Amount: counted})
+	}
+	return ledger.Journal{Source: ledger.SourceHandover, SourceRef: h.ID, RecordedBy: x.actor.Staff, On: x.day, Postings: postings}
 }
 
 // Derive the balance and version from immutable settlements.
@@ -119,7 +124,13 @@ func (s CashStore) Settle(ctx context.Context, a domain.CashActor, c application
 		if err != nil {
 			return result, err
 		}
-		if err = x.permit(ctx, "finance.shortage.settle", a.Staff); err != nil {
+		if d.Holder == nil {
+			return result, domain.ErrNotShortage
+		}
+		if a.Staff == *d.Holder {
+			return result, domain.ErrSelfCount
+		}
+		if err = x.permit(ctx, "finance.shortage.settle", *d.Holder); err != nil {
 			return result, err
 		}
 		if err = d.Settle(c.Amount, c.Version); err != nil {
