@@ -11,6 +11,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
+	"github.com/cendekia-app/platform/apps/backend/modules/org"
 )
 
 type result[T any] struct{ Body T }
@@ -53,6 +54,7 @@ func ifMatchErrors() []int {
 
 // Savings serves the savings operations.
 type Savings struct {
+	Org         org.Service
 	Handovers   application.Handovers
 	Differences application.Differences
 	DayCloses   application.DayCloses

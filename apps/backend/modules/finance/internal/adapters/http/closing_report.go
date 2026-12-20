@@ -1,0 +1,122 @@
+package http
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
+	"github.com/cendekia-app/platform/apps/backend/modules/org"
+)
+
+func (h *Savings) closingReport(ctx context.Context, d domain.DayClose) ([]byte, error) {
+	scope, ok := tenancy.From(ctx)
+	if !ok || h.Org == nil {
+		return nil, domain.ErrUnavailable
+	}
+	head, err := h.Org.LetterheadOn(ctx, scope.Unit, d.Date)
+	if errors.Is(err, org.ErrNotFound) {
+		// Units without configured letterhead still have their registered school identity.
+		head.Unit, err = h.Org.Unit(ctx, scope.Unit)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read closing letterhead: %w", err)
+	}
+	return renderClose(head, d), nil
+}
+
+func renderClose(head org.Letterhead, d domain.DayClose) []byte {
+	rows := []string{head.FoundationName, head.Unit.Name}
+	if head.Unit.NPSN != "" {
+		rows = append(rows, "NPSN "+head.Unit.NPSN)
+	}
+	rows = append(rows, head.AddressLines...)
+	rows = append(rows, "", "BERITA ACARA TUTUP KAS", "Nomor "+d.Report+"    Tanggal "+d.Date.String(), "", "Mutasi kas", "Saldo awal    "+d.Opening.String())
+	labels := map[string]string{"handover_in": "Serah terima", "shortage_settlement_in": "Pelunasan kekurangan", "safe_to_bank": "Setoran ke bank", "bank_to_safe": "Penarikan dari bank"}
+	for _, l := range d.Lines {
+		rows = append(rows, fmt.Sprintf("%-30s %4d   %18s", labels[l.Kind], l.Count, l.Amount.String()))
+	}
+	rows = append(rows, "Saldo seharusnya    "+d.Expected.String(), "", "Pecahan                Bentuk        Jumlah              Nilai")
+	for _, c := range d.Denominations {
+		form := "Kertas"
+		if c.Form == "coin" {
+			form = "Logam"
+		}
+		rows = append(rows, fmt.Sprintf("%-22s %-12s %6d %19s", c.Value.String(), form, c.Quantity, (c.Value*value.Rupiah(c.Quantity)).String()))
+	}
+	rows = append(rows, "Uang terhitung    "+d.Counted.String(), "Selisih    "+d.Difference().String(), "Catatan    "+d.Note, "", "Kas pada petugas saat penutupan")
+	for _, c := range d.Custody {
+		rows = append(rows, fmt.Sprintf("%s   %18s", c.Staff, c.Amount.String()))
+	}
+	if len(d.Custody) == 0 {
+		rows = append(rows, "Tidak ada saldo pada petugas.")
+	}
+	return closePDF(rows)
+}
+
+// closePDF writes A4 pages with the built-in Courier font and a byte-offset index.
+func closePDF(rows []string) []byte {
+	var pages []string
+	var stream strings.Builder
+	line := 0
+	flush := func() { pages = append(pages, stream.String()+"ET\n"); stream.Reset(); line = 0 }
+	write := func(s string) {
+		if line == 47 {
+			flush()
+		}
+		if line == 0 {
+			fmt.Fprintf(&stream, "BT /F 10 Tf 48 790 Td 15 TL (Tutup kas   /   %d) Tj T* T*\n", len(pages)+1)
+		}
+		fmt.Fprintf(&stream, "(%s) Tj T*\n", strings.NewReplacer("\\", "\\\\", "(", "\\(", ")", "\\)").Replace(s))
+		line++
+	}
+	for _, s := range rows {
+		var b bytes.Buffer
+		for _, r := range s {
+			if r < 32 || r > 255 {
+				r = ' '
+			}
+			b.WriteByte(byte(r))
+			if b.Len() == 80 {
+				write(b.String())
+				b.Reset()
+			}
+		}
+		write(b.String())
+	}
+	if line > 41 {
+		flush()
+	}
+	write("")
+	write("Bendahara                                Kepala sekolah")
+	write("")
+	write("")
+	write("")
+	write("________________________                 ________________________")
+	flush()
+	return assemblePages(pages)
+}
+
+func assemblePages(pages []string) []byte {
+	var kids strings.Builder
+	objects := []string{"<< /Type /Catalog /Pages 2 0 R >>", "", "<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>"}
+	for _, s := range pages {
+		id := len(objects) + 1
+		fmt.Fprintf(&kids, "%d 0 R ", id)
+		objects = append(objects, fmt.Sprintf("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F 3 0 R >> >> /Contents %d 0 R >>", id+1), fmt.Sprintf("<< /Length %d >>\nstream\n%sendstream", len(s), s))
+	}
+	objects[1] = fmt.Sprintf("<< /Type /Pages /Count %d /Kids [%s] >>", len(pages), kids.String())
+	var pdf, index bytes.Buffer
+	pdf.WriteString("%PDF-1.4\n")
+	for i, o := range objects {
+		fmt.Fprintf(&index, "%010d 00000 n \n", pdf.Len())
+		fmt.Fprintf(&pdf, "%d 0 obj\n%s\nendobj\n", i+1, o)
+	}
+	pos := pdf.Len()
+	fmt.Fprintf(&pdf, "xref\n0 %d\n0000000000 65535 f \n%strailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n", len(objects)+1, index.String(), len(objects)+1, pos)
+	return pdf.Bytes()
+}

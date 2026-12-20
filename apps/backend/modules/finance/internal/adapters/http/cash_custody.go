@@ -2,6 +2,7 @@ package http
 
 import (
 	nethttp "net/http"
+	"reflect"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -272,12 +273,14 @@ func (h *Savings) registerDayCloseContracts(c app.Contracts) {
 		Tags: []string{"savings"}, Summary: "Riwayat tutup kas",
 		Description: "List day closes.",
 	}, h.listDayCloses)
-	app.Handle[getDayCloseInput, result[DayClose]](c, "unit", "finance.day_close.read", huma.Operation{
+	responses := documentResponses()
+	responses["200"].Content["application/json"].Schema = c.Unit.OpenAPI().Components.Schemas.Schema(reflect.TypeFor[DayClose](), true, "")
+	app.Handle[getDayCloseInput, pdfOutput](c, "unit", "finance.day_close.read", huma.Operation{
 		OperationID: "getDayClose", Method: nethttp.MethodGet, Path: "/savings/day-closes/{dayCloseId}",
 		Tags: []string{"savings"}, Summary: "Rincian tutup kas",
 		Description: "Get day close. Problems: day-close-not-locked (PDF only).",
 		Errors:      []int{nethttp.StatusConflict},
-		Responses:   documentResponses(),
+		Responses:   responses,
 	}, h.getDayClose)
 	app.Stub[listSavingsTasksInput, result[SavingsTaskPage]](c, "unit", "finance.task.read", huma.Operation{
 		OperationID: "listSavingsTasks", Method: nethttp.MethodGet, Path: "/savings/tasks",

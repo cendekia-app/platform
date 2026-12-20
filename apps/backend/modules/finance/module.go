@@ -29,6 +29,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
+	"github.com/cendekia-app/platform/apps/backend/modules/org"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster"
 	"github.com/cendekia-app/platform/apps/backend/modules/setting"
@@ -45,7 +46,7 @@ const ReceiptSeries = "finance.receipt"
 
 // Module is the finance module. It needs access for the tenant scope of its
 // routes.
-var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access", "roster", "people", "audit", "setting", "entitlement"}},
+var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access", "roster", "people", "audit", "setting", "entitlement", "org"}},
 	fx.Provide(
 		fx.Private,
 		fx.Annotate(postgres.NewSavingsRepository, fx.As(new(application.SavingsRepository)), fx.As(fx.Self())),
@@ -135,6 +136,7 @@ func (s *service) RecordCollectiveDeposit(ctx context.Context, in CollectiveDepo
 
 type accountInputs struct {
 	fx.In
+	Org         org.Service `optional:"true"`
 	Finance     Service
 	Entitlement entitlement.Service `optional:"true"`
 	Setting     setting.Service     `optional:"true"`
@@ -251,6 +253,7 @@ func newHTTP(in accountInputs) *http.Savings {
 	}
 	h.Differences = application.Differences{Roles: in.Access, Store: cash}
 	h.Handovers = application.Handovers{Roles: in.Access, Store: cash}
+	h.Org = in.Org
 	h.DayCloses = application.DayCloses{Roles: in.Access, Store: cash, Denominations: denominations{in.Setting}, Clock: in.Clock}
 	h.Deposits = application.Deposits{Store: store}
 	h.LocalDemo = in.Config.IsLocal() && in.Config.ClerkSecretKey == ""
