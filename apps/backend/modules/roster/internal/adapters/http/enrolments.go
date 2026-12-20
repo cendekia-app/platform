@@ -58,7 +58,12 @@ func (h *Groups) moveEnrolment(ctx context.Context, in *moveEnrolmentInput) (*re
 	if err != nil {
 		return nil, err
 	}
-	return &result[MovedEnrolment]{Body: MovedEnrolment{Enrolment: current.Body}}, nil
+	out := MovedEnrolment{Enrolment: current.Body}
+	// The store returns the effective placement after saving the requested revision.
+	if current.Body.EffectiveFrom.Before(in.Body.EffectiveFrom) {
+		out.Planned = &in.Body
+	}
+	return &result[MovedEnrolment]{Body: out}, nil
 }
 func (h *Groups) cancelEnrolment(ctx context.Context, in *cancelEnrolmentInput) (*result[Enrolment], error) {
 	return h.writeEnrolment(ctx, "cancel", application.EnrolmentChange{ID: in.EnrolmentID, Version: version(in.IfMatch), Note: in.Body.Note})
