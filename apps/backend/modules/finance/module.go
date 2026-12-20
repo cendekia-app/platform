@@ -54,6 +54,8 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []st
 	// Every guardian receipt takes its number from this series (spec 0010, number series registry).
 	setting.ProvideSeries(setting.SeriesDef{
 		Code: ReceiptSeries, Title: "Kuitansi", DefaultFormat: "KW/{YYYY}/{SEQ:6}", DefaultReset: "yearly",
+	}, setting.SeriesDef{
+		Code: postgres.ClosingReportSeries, Title: "Berita acara tutup kas", DefaultFormat: "BA/{YYYY}/{SEQ:4}", DefaultReset: "yearly",
 	}),
 	fx.Invoke(subscribeEnrolments),
 	fx.Provide(fx.Annotate(newService, fx.As(new(Service)))),
@@ -134,6 +136,7 @@ type accountInputs struct {
 	fx.In
 	Finance     Service
 	Entitlement entitlement.Service `optional:"true"`
+	Setting     setting.Service     `optional:"true"`
 	Repo        *postgres.SavingsRepository
 	Savings     *application.Savings
 	Clock       value.Clock
@@ -178,6 +181,41 @@ func (in accountInputs) clearance(ctx context.Context, unit value.ID, on value.D
 	return nil
 }
 
+// schoolWeek reads finance.school_week; until the setting is served, the default week applies.
+func (in accountInputs) schoolWeek(ctx context.Context) []int32 {
+	if in.Setting == nil {
+		return nil
+	}
+	var week []int32
+	if err := in.Setting.Policy(ctx, "finance.school_week", value.Today(in.Clock), &week); err != nil {
+		return nil
+	}
+	return week
+}
+
+// denominations reads finance.cash_denominations. A day close is refused while the setting is not served, so a
+// count is never checked against a guess.
+type denominations struct{ setting setting.Service }
+
+func (d denominations) Denominations(ctx context.Context, on value.Date) ([]domain.Denomination, error) {
+	if d.setting == nil {
+		return nil, domain.ErrUnavailable
+	}
+	var list []setting.Denomination
+	err := d.setting.Policy(ctx, "finance.cash_denominations", on, &list)
+	if errors.Is(err, setting.ErrNotImplemented) {
+		return nil, domain.ErrUnavailable
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read cash denominations: %w", err)
+	}
+	out := make([]domain.Denomination, len(list))
+	for i, v := range list {
+		out[i] = domain.Denomination{Value: v.Value, Form: v.Form}
+	}
+	return out, nil
+}
+
 func newHTTP(in accountInputs) *http.Savings {
 	in.Repo.Pending = in.Pending
 	h := http.NewSavings(in.Savings).WithAccounts(&application.Accounts{Store: in.Repo, Clock: in.Clock, Roles: in.Access, People: in.People, Roster: in.Roster})
@@ -186,6 +224,7 @@ func newHTTP(in accountInputs) *http.Savings {
 	if in.Flags != nil {
 		store.Flags = in.Flags
 	}
+	in.Repo.Week = in.schoolWeek
 	cash := postgres.CashStore{Repo: in.Repo, Audit: in.Audit, Entitlement: in.Entitlement, Clearance: in.clearance}
 	if in.Flags != nil {
 		cash.Flags = in.Flags
@@ -193,7 +232,11 @@ func newHTTP(in accountInputs) *http.Savings {
 	if in.Access != nil {
 		cash.Can = in.canOnHolder
 	}
+	if in.Setting != nil {
+		cash.Numbers = in.Setting
+	}
 	h.Handovers = application.Handovers{Roles: in.Access, Store: cash}
+	h.DayCloses = application.DayCloses{Roles: in.Access, Store: cash, Denominations: denominations{in.Setting}, Clock: in.Clock}
 	h.Deposits = application.Deposits{Store: store}
 	h.LocalDemo = in.Config.IsLocal() && in.Config.ClerkSecretKey == ""
 	return h

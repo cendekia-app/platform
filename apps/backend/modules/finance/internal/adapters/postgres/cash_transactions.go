@@ -25,19 +25,32 @@ type CashStore struct {
 	// Flags gates the custody writes (finance.cash_custody, default off).
 	Flags Rollout
 	// Can asks access whether the caller holds permission on a custody holder's record.
-	Can         func(ctx context.Context, permission string, holder value.ID) error
+	Can func(ctx context.Context, permission string, holder value.ID) error
+	// Numbers issues closing report numbers in the locking transaction.
+	Numbers interface {
+		NextNumber(ctx context.Context, tx pgx.Tx, series string, on value.Date) (string, error)
+	}
 	Audit       audit.Service
 	Entitlement entitlement.Service
 }
 
 func (s CashStore) custodyEnabled(ctx context.Context) error {
+	return s.enabled(ctx, "finance.cash_custody")
+}
+
+// dayCloseEnabled gates the close, lock and posting-date shift (finance.day_close, default off).
+func (s CashStore) dayCloseEnabled(ctx context.Context) error {
+	return s.enabled(ctx, "finance.day_close")
+}
+
+func (s CashStore) enabled(ctx context.Context, flag string) error {
 	scope, ok := tenancy.From(ctx)
 	if !ok || s.Flags == nil {
 		return domain.ErrUnavailable
 	}
-	enabled, err := s.Flags.Enabled(ctx, "finance.cash_custody", scope.Unit, false)
+	enabled, err := s.Flags.Enabled(ctx, flag, scope.Unit, false)
 	if err != nil {
-		return fmt.Errorf("read cash custody flag: %w", err)
+		return fmt.Errorf("read %s flag: %w", flag, err)
 	}
 	if !enabled {
 		return domain.ErrCustodyDisabled
@@ -75,7 +88,9 @@ type cashTx struct {
 
 // All cash commands reserve the same unit-scoped key namespace as deposits.
 // Serialize identical keys before checking versions, including after closure.
-func cashWrite[T any](ctx context.Context, s CashStore, a domain.CashActor, key string, cmd any, apply func(*cashTx) (T, error)) (T, bool, error) {
+// shared holds the period row FOR SHARE so a daily close waits for the write; a
+// command that locks the period itself passes false and takes FOR UPDATE.
+func cashWrite[T any](ctx context.Context, s CashStore, a domain.CashActor, key string, cmd any, shared bool, apply func(*cashTx) (T, error)) (T, bool, error) {
 	var result T
 	if err := s.guard(ctx, true); err != nil {
 		return result, false, err
@@ -86,7 +101,7 @@ func cashWrite[T any](ctx context.Context, s CashStore, a domain.CashActor, key 
 	scope, _ := tenancy.From(ctx)
 	var replay bool
 	err := s.Repo.write(ctx, func(tx pgx.Tx) error {
-		x := &cashTx{Tx: tx, store: s, actor: a, unit: scope.Unit, book: ledger.NewBook(s.Repo.pool, s.Repo.clock)}
+		x := &cashTx{Tx: tx, store: s, actor: a, unit: scope.Unit, book: s.Repo.book()}
 		var digest [32]byte
 		if key != "" {
 			raw, err := json.Marshal([]any{a.Staff, cmd})
@@ -101,7 +116,11 @@ func cashWrite[T any](ctx context.Context, s CashStore, a domain.CashActor, key 
 			}
 		}
 		var err error
-		x.day, err = x.book.OpenDay(ctx, tx)
+		if shared {
+			x.day, err = x.book.OpenDayShared(ctx, tx)
+		} else {
+			x.day, err = x.book.OpenDay(ctx, tx)
+		}
 		if err != nil {
 			return err
 		}

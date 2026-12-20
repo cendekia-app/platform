@@ -95,7 +95,7 @@ func (r *SavingsRepository) Open(ctx context.Context, student value.ID, on value
 }
 
 func (r *SavingsRepository) open(ctx context.Context, tx pgx.Tx, student value.ID, on value.Date, key string) (domain.Account, error) {
-	book := ledger.NewBook(r.pool, r.clock)
+	book := r.book()
 	id, err := book.EnsureAccount(ctx, tx, ledger.AccountSpec{Kind: ledger.KindStudentSavings, Holder: ledger.HolderStudent, HolderID: student})
 	if err != nil {
 		return domain.Account{}, err
