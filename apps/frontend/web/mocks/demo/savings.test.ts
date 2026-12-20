@@ -15,6 +15,7 @@ const tkAccount = accountsOf(seeded, tk!.id)[0]!.id;
 const sdAccount = accountsOf(seeded, sd!.id)[0]!.id;
 const deposit = (lines: { accountId: string; amount: number }[], key = `k-${++n}`) =>
   recordCollectiveDeposit(seeded, tk!.id, { lines }, key, newId);
+const afterMidnightInJakarta = () => new Date("2026-12-20T17:30:00Z");
 const refusal = (reason: string) => new ApiError(422, "Setoran belum bisa dicatat", reason);
 
 describe("demo savings", () => {
@@ -113,7 +114,6 @@ describe("demo savings", () => {
 
   it("dates a deposit by the Jakarta day of the clock, also just after midnight there", () => {
     // 17:30 UTC on the 20th is 00:30 on the 21st in Jakarta.
-    const now = () => new Date("2026-12-20T17:30:00Z");
     const lines = [{ accountId: tkAccount, amount: 5_000 }];
     const { deposit: recorded } = recordCollectiveDeposit(
       seeded,
@@ -121,7 +121,7 @@ describe("demo savings", () => {
       { lines },
       "late",
       newId,
-      now,
+      afterMidnightInJakarta,
     );
     expect(recorded.postedOn).toBe("2026-12-21");
   });
