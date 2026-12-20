@@ -9,6 +9,7 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const membershipOf = `-- name: MembershipOf :one
@@ -17,9 +18,14 @@ SELECT m.read_only,
 FROM membership m
 LEFT JOIN membership_role r ON r.unit_id = m.unit_id AND r.subject = m.subject
 WHERE m.unit_id = $1 AND m.subject = tenancy.current_subject()
-  AND m.status = 'active'
+  AND m.status = 'active' AND (m.ends_on IS NULL OR m.ends_on > $2::date)
 GROUP BY m.read_only
 `
+
+type MembershipOfParams struct {
+	UnitID uuid.UUID
+	Today  pgtype.Date
+}
 
 type MembershipOfRow struct {
 	ReadOnly bool
@@ -28,8 +34,8 @@ type MembershipOfRow struct {
 
 // MembershipOf runs after set_config('app.subject', ...) in the same batch: the self policy shows a person only their
 // own memberships, and the subject filter says so again. Roles come in the same round trip.
-func (q *Queries) MembershipOf(ctx context.Context, unitID uuid.UUID) (MembershipOfRow, error) {
-	row := q.db.QueryRow(ctx, membershipOf, unitID)
+func (q *Queries) MembershipOf(ctx context.Context, arg MembershipOfParams) (MembershipOfRow, error) {
+	row := q.db.QueryRow(ctx, membershipOf, arg.UnitID, arg.Today)
 	var i MembershipOfRow
 	err := row.Scan(&i.ReadOnly, &i.Roles)
 	return i, err
@@ -39,14 +45,14 @@ const rolesOf = `-- name: RolesOf :many
 SELECT DISTINCT role
 FROM membership_role r
 JOIN membership m USING (unit_id, subject)
-WHERE m.subject = tenancy.current_subject() AND m.status = 'active'
+WHERE m.subject = tenancy.current_subject() AND m.status = 'active' AND (m.ends_on IS NULL OR m.ends_on > $1::date)
 ORDER BY role
 `
 
 // RolesOf is every role the subject holds in any unit, for operations that name no unit. It runs after
 // set_config('app.subject', ...) like MembershipOf.
-func (q *Queries) RolesOf(ctx context.Context) ([]string, error) {
-	rows, err := q.db.Query(ctx, rolesOf)
+func (q *Queries) RolesOf(ctx context.Context, today pgtype.Date) ([]string, error) {
+	rows, err := q.db.Query(ctx, rolesOf, today)
 	if err != nil {
 		return nil, err
 	}

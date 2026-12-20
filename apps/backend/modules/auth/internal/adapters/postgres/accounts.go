@@ -7,6 +7,9 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
+	"github.com/cendekia-app/platform/apps/backend/modules/access"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -67,4 +70,50 @@ func (r Accounts) Visible(ctx context.Context, self value.ID, allowed, ids []val
 		return nil, fmt.Errorf("read scoped accounts: %w", err)
 	}
 	return out, nil
+}
+
+// AccountForAccess is bound to the transaction that validates the target membership.
+func (Accounts) AccountForAccess(ctx context.Context, tx pgx.Tx, id value.ID) (access.Account, error) {
+	var a access.Account
+	var previous string
+	if err := tx.QueryRow(ctx, "SELECT coalesce(current_setting('auth.account_ids',true),'')").Scan(&previous); err != nil {
+		return a, fmt.Errorf("read account scope: %w", err)
+	}
+	if _, err := tx.Exec(ctx, "SELECT set_config('auth.account_ids',$1,true)", id.String()); err != nil {
+		return a, fmt.Errorf("scope account: %w", err)
+	}
+	err := tx.QueryRow(ctx, "SELECT kind,status,staff_id,foundation_id FROM auth.account WHERE id=$1 AND kind<>'console' FOR SHARE", id).Scan(&a.Kind, &a.Status, &a.Staff, &a.Foundation)
+	if _, resetErr := tx.Exec(ctx, "SELECT set_config('auth.account_ids',$1,true)", previous); resetErr != nil {
+		return a, fmt.Errorf("restore account scope: %w", resetErr)
+	}
+	if err != nil {
+		return a, fmt.Errorf("read membership account: %w", err)
+	}
+	return a, nil
+}
+
+type AccessEffects struct {
+	UnwiredEffects
+	Roles     access.Service
+	Directory tenancy.Directory
+}
+
+func (e AccessEffects) GrantFromInvitation(ctx context.Context, tx pgx.Tx, unit, id, inviter value.ID, roles []string) error {
+	if e.Roles == nil {
+		return application.ErrUnavailable
+	}
+	return e.Roles.GrantFromInvitation(ctx, tx, unit, id, inviter, roles)
+}
+func (e AccessEffects) Foundation(ctx context.Context, unit value.ID) (value.ID, error) {
+	if e.Directory == nil {
+		return value.ID{}, application.ErrUnavailable
+	}
+	rows, err := e.Directory.Bindings(tenancy.With(ctx, tenancy.Scope{Unit: unit}))
+	if err != nil {
+		return value.ID{}, err
+	}
+	if rows[unit] == (value.ID{}) {
+		return value.ID{}, application.ErrUnavailable
+	}
+	return rows[unit], nil
 }

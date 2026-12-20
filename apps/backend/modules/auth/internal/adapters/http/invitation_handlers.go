@@ -36,6 +36,8 @@ func invitationProblem(err error) error {
 		return problem(nethttp.StatusConflict, "invitation-pending", "Staf ini masih punya undangan yang belum dipakai")
 	case errors.Is(err, domain.ErrInvitationNotFound):
 		return problem(nethttp.StatusNotFound, "invitation-not-found", "Undangan tidak ditemukan")
+	case errors.Is(err, access.ErrInvitationInvalid):
+		return problem(nethttp.StatusUnprocessableEntity, "invitation-no-longer-valid", "Undangan ini sudah tidak berlaku. Minta undangan baru.")
 	case errors.Is(err, domain.ErrInvitationExpired):
 		return problem(nethttp.StatusConflict, "invitation-expired", "Tautan undangan ini sudah tidak berlaku")
 	case errors.Is(err, domain.ErrInvitationRevoked):

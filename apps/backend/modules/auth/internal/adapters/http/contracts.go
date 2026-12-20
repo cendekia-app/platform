@@ -140,7 +140,7 @@ func registerSelf(c app.Contracts, h invitationHandlers) {
 	app.Handle(c, globalScope, "auth.invitation.accept", huma.Operation{
 		OperationID: "acceptInvitation", Method: nethttp.MethodPost, Path: "/invitations/accept",
 		Summary:     "Terima undangan",
-		Description: "Creates or links the caller's account with the invited roles. Needs a Clerk session but no account; accepting twice gives one account. Problems: invitation-not-found, invitation-expired, invitation-revoked, invitation-used, invitation-email-mismatch, account-in-other-foundation, identity-provider-unavailable.",
+		Description: "Creates or links the caller's account with the invited roles. Needs a Clerk session but no account; accepting twice gives one account. The inviter must still be allowed to grant every role. Problems: invitation-no-longer-valid, invitation-not-found, invitation-expired, invitation-revoked, invitation-used, invitation-email-mismatch, account-in-other-foundation, identity-provider-unavailable.",
 		RequestBody: &huma.RequestBody{Description: "The token from the invitation link."},
 		Metadata:    map[string]any{app.AllowUnlinked: true},
 		Errors:      append([]int{nethttp.StatusConflict}, bodyErrors...),

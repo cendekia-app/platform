@@ -73,7 +73,16 @@ func (a *Authorizer) hold(ctx context.Context, permission string) (holding, erro
 	if domain.ConsoleOnly(permission) {
 		return a.consoleAccess(ctx, subject, permission)
 	}
+	return a.holdTenant(ctx, subject, permission)
+}
+func (a *Authorizer) holdTenant(ctx context.Context, subject, permission string) (holding, error) {
 	scope, inUnit := tenancy.From(ctx)
+	if tenancy.IsConsoleIdentity(ctx) && inUnit {
+		if scope.Subject == subject && scope.SupportGrantID != (value.ID{}) && domain.Supports(scope.Support, permission) {
+			return holding{all: true, fresh: true}, nil
+		}
+		return holding{}, authz.ErrForbidden
+	}
 	if inUnit && len(scope.Units) > 0 {
 		return a.holdFoundation(ctx, scope, subject, permission)
 	}

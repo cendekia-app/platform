@@ -84,7 +84,7 @@ func openPool(ctx context.Context, url, schema string, maxConns int32, check fun
 // (empty for a read-only scope), $2 the units it reads, $3 the foundation of
 // that unit (empty when the scope names none).
 const setScope = "SELECT set_config('app.unit_id', $1, true), set_config('app.unit_ids', $2, true), " +
-	"set_config('app.foundation_id', $3, true)"
+	"set_config('app.foundation_id', '', true), set_config('app.tenant_foundation_id', $3, true)"
 
 // Batcher is the part of a pool or connection that sends a batch.
 type Batcher interface {
@@ -127,7 +127,7 @@ func ScopeTx(ctx context.Context, tx pgx.Tx) error {
 }
 
 const setConsoleScope = "SELECT set_config('app.console', 'on', true), set_config('app.subject','',true), set_config('app.unit_id', '', true), " +
-	"set_config('app.unit_ids', '', true), set_config('app.foundation_id', '', true)"
+	"set_config('app.unit_ids', '', true), set_config('app.tenant_foundation_id', '', true), set_config('app.foundation_id', '', true)"
 
 // foundation is the scope's foundation as a setting value, empty when unset.
 func foundation(s tenancy.Scope) string {

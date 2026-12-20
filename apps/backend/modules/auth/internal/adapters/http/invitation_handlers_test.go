@@ -137,3 +137,11 @@ func TestInvitationKeyMismatch(t *testing.T) {
 		t.Fatal("unexpected key reuse problem")
 	}
 }
+
+func TestInvitationCeilingProblem(t *testing.T) {
+	t.Parallel()
+	var p *app.ProblemDetails
+	if !errors.As(invitationProblem(access.ErrInvitationInvalid), &p) || p.Status != 422 || p.Type != problemBase+"invitation-no-longer-valid" {
+		t.Fatal("unexpected stale invitation problem")
+	}
+}
