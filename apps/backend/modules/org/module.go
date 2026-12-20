@@ -41,6 +41,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 	fx.Provide(
 		fx.Annotate(func(c db.ConsolePool) access.BoardDirectory { return postgres.BoardDirectory{Console: c} }, fx.ParamTags(`optional:"true"`)),
 		func(d *postgres.Directory) tenancy.Directory { return d },
+		func(d *postgres.Directory) RelayDirectory { return d },
 		func(d *postgres.Directory) Jurisdiction { return &service{d} },
 		func(d *postgres.Directory) Service { return &service{d} },
 		fx.Annotate(newConsole, fx.As(new(Console))),
