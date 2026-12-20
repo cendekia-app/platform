@@ -18,6 +18,7 @@ type (
 )
 
 var (
+	ErrNotImplemented    = errors.New("roster: not implemented")
 	ErrNotFound          = errors.New("roster: not found")
 	ErrNoCurrentSemester = errors.New("roster: no current semester")
 )

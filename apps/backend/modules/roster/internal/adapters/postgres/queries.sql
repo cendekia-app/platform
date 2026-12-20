@@ -76,3 +76,28 @@ SELECT EXISTS (
     WHERE c.unit_id = @unit_id AND c.grade_level_id = @grade_level_id AND c.archived_at IS NULL
         AND y.status IN ('planned', 'active')
 );
+
+-- name: Groups :many
+SELECT c.* FROM class_group c
+JOIN grade_level g ON (g.unit_id,g.id)=(c.unit_id,c.grade_level_id)
+WHERE c.unit_id = @unit_id
+ORDER BY g.position,c.name_key,c.id;
+
+-- name: Assignments :many
+SELECT * FROM homeroom_assignment WHERE unit_id = @unit_id
+ORDER BY effective_from,created_at,id DESC;
+
+-- name: InsertGroup :exec
+INSERT INTO class_group (id,school_year_id,grade_level_id,name,capacity)
+VALUES (@id,@school_year_id,@grade_level_id,@name,sqlc.narg(capacity));
+
+-- name: ChangeGroup :execrows
+UPDATE class_group SET grade_level_id = @grade_level_id,name = @name,capacity=sqlc.narg(capacity),
+archived_at=CASE WHEN @archived::boolean THEN coalesce(archived_at,now()) ELSE NULL END,
+version=version+1,updated_at=now()
+WHERE id = @id AND version = @previous;
+
+-- name: AppendAssignment :one
+INSERT INTO homeroom_assignment (id,class_group_id,staff_id,effective_from,reason,recorded_by,created_at)
+VALUES (@id,@class_group_id,sqlc.narg(staff_id),@effective_from,@reason,@recorded_by,clock_timestamp())
+RETURNING created_at;
