@@ -140,7 +140,10 @@ type updateStaffInput struct {
 	Body UpdateStaffRequest
 }
 
-type matchStaffInput struct{ Body StaffMatchRequest }
+type matchStaffInput struct {
+	Body     StaffMatchRequest
+	response huma.Context
+}
 
 type createStaffAssignmentInput struct {
 	CreationHeaders
@@ -165,7 +168,7 @@ func (h *Students) RegisterContracts(c app.Contracts) {
 	h.registerStudents(c)
 	registerTransfers(c)
 	registerGuardians(c)
-	registerStaff(c)
+	h.registerStaff(c)
 	documentProblems(c.Unit)
 }
 
@@ -303,45 +306,45 @@ func registerGuardians(c app.Contracts) {
 	})
 }
 
-func registerStaff(c app.Contracts) {
-	app.Stub[listStaffInput, result[StaffSummaryPage]](c, "unit", "people.staff.list", huma.Operation{
+func (h *Students) registerStaff(c app.Contracts) {
+	app.Handle[listStaffInput, result[StaffSummaryPage]](c, "unit", "people.staff.list", huma.Operation{
 		OperationID: "listStaff", Method: "GET", Path: "/staff",
 		Summary: "List staff", Description: "Staff with an active assignment by default, ordered by normalized name and ID.",
-	})
-	app.Stub[createStaffInput, result[Staff]](c, "unit", "people.staff.create", huma.Operation{
+	}, h.listStaff)
+	app.Handle[createStaffInput, result[Staff]](c, "unit", "people.staff.create", huma.Operation{
 		OperationID: "createStaff", Method: "POST", Path: "/staff",
 		Summary: "Create staff", Description: "Create staff. Problems: staff-exists.",
 		Errors: []int{409}, DefaultStatus: 201,
 		RequestBody: &huma.RequestBody{Description: "Create staff."},
-	})
-	app.Stub[StaffPath, result[Staff]](c, "unit", "people.staff.read", huma.Operation{
+	}, h.createStaff)
+	app.Handle[StaffPath, result[Staff]](c, "unit", "people.staff.read", huma.Operation{
 		OperationID: "getStaff", Method: "GET", Path: "/staff/{staffId}",
 		Summary: "Get staff", Description: "A sensitive read, audited before it returns. Problems: audit-unavailable.",
-	})
-	app.Stub[updateStaffInput, result[Staff]](c, "unit", "people.staff.update", huma.Operation{
+	}, h.getStaff)
+	app.Handle[updateStaffInput, result[Staff]](c, "unit", "people.staff.update", huma.Operation{
 		OperationID: "updateStaff", Method: "PATCH", Path: "/staff/{staffId}",
 		Summary: "Update staff", Description: "Update staff. Problems: staff-exists.",
 		Errors: versioned(), RequestBody: &huma.RequestBody{Description: "Update staff."},
-	})
-	app.Stub[matchStaffInput, result[StaffMatch]](c, "unit", "people.staff.match", huma.Operation{
+	}, h.updateStaff)
+	app.Handle[matchStaffInput, result[StaffMatch]](c, "unit", "people.staff.match", huma.Operation{
 		OperationID: "matchStaff", Method: "POST", Path: "/staff/match",
 		Summary: "Match staff", Description: "POST keeps identifiers out of URLs. Rate-limited. Problems: no-staff-match, rate-limited.",
 		RequestBody: &huma.RequestBody{Description: "Match staff."},
-	})
-	app.Stub[createStaffAssignmentInput, result[StaffAssignment]](c, "unit", "people.staff_assignment.create", huma.Operation{
+	}, h.matchStaff)
+	app.Handle[createStaffAssignmentInput, result[StaffAssignment]](c, "unit", "people.staff_assignment.create", huma.Operation{
 		OperationID: "createStaffAssignment", Method: "POST", Path: "/staff-assignments",
 		Summary: "Create staff assignment", Description: "Create staff assignment. Problems: assignment-exists, match-token-invalid.",
 		Errors: []int{409}, DefaultStatus: 201,
 		RequestBody: &huma.RequestBody{Description: "Create staff assignment."},
-	})
-	app.Stub[updateStaffAssignmentInput, result[StaffAssignment]](c, "unit", "people.staff_assignment.update", huma.Operation{
+	}, h.createStaffAssignment)
+	app.Handle[updateStaffAssignmentInput, result[StaffAssignment]](c, "unit", "people.staff_assignment.update", huma.Operation{
 		OperationID: "updateStaffAssignment", Method: "PATCH", Path: "/staff-assignments/{assignmentId}",
 		Summary: "Update staff assignment", Description: "Update staff assignment. Problems: assignment-exists, assignment-ended.",
 		Errors: versioned(), RequestBody: &huma.RequestBody{Description: "Update staff assignment."},
-	})
-	app.Stub[endStaffAssignmentInput, result[StaffAssignment]](c, "unit", "people.staff_assignment.end", huma.Operation{
+	}, h.updateStaffAssignment)
+	app.Handle[endStaffAssignmentInput, result[StaffAssignment]](c, "unit", "people.staff_assignment.end", huma.Operation{
 		OperationID: "endStaffAssignment", Method: "POST", Path: "/staff-assignments/{assignmentId}/end",
 		Summary: "End staff assignment", Description: "End staff assignment. Problems: assignment-ended.",
 		Errors: versioned(), RequestBody: &huma.RequestBody{Description: "End staff assignment."},
-	})
+	}, h.endStaffAssignment)
 }
