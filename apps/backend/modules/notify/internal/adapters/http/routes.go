@@ -61,8 +61,9 @@ type providerEventsInput struct {
 const providerEventsMaxBytes = 256 << 10
 
 type Handler struct {
-	Inbox a.Inbox
-	Clock value.Clock
+	TrustedProxy bool
+	Inbox        a.Inbox
+	Clock        value.Clock
 }
 
 func respond[T any](body T, err error) (*result[T], error) {
@@ -157,7 +158,7 @@ func (h Handler) registerProviderEvents(c app.Contracts) {
 		Description: "Delivery, bounce and complaint events from the email provider, at most 600 requests a minute " +
 			"per source IP. The body is the provider's own format. Problems: invalid-signature.",
 		MaxBodyBytes: providerEventsMaxBytes,
-		Middlewares:  limitProvider(c.Global, h.Clock),
+		Middlewares:  limitProvider(c.Global, h.Clock, h.TrustedProxy),
 		Extensions:   map[string]any{"x-scope": "provider", "x-permission": "notify.provider_event.receive"},
 		Metadata:     map[string]any{app.Public: true, "permission": "notify.provider_event.receive"},
 		Errors:       []int{400, 401, 413, 429, 501, 503},

@@ -3,7 +3,6 @@ package postgres
 import (
 	"context"
 	"errors"
-	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -90,6 +89,7 @@ func lockRetryParent(ctx context.Context, tx pgx.Tx, id value.ID) error {
 type delivery struct {
 	id              value.ID
 	address         string
+	link            string
 	hash            []byte
 	template        a.Template
 	params, secrets map[string]string
@@ -126,11 +126,13 @@ func (s *Store) send(ctx context.Context, tx pgx.Tx, id value.ID) error {
 	}
 	if d.template == a.Invitation || d.template == a.SignInReset {
 		// A retry must never reuse an erased one-time link.
-		if d.secrets["link"] == "" || !now.Before(d.at.Add(7*24*time.Hour)) {
+		link, err := s.openLink(ctx, d)
+		if err != nil || link == "" || !now.Before(d.at.Add(7*24*time.Hour)) {
 			return finish(ctx, tx, id, "failed", "link_expired", now)
 		}
+		d.link = link
 	}
-	if d.template == a.ApprovalRequested || d.template == a.VerificationPending || d.template == a.WeeklyReportReady {
+	if d.usesBudget() {
 		allowed, e := d.budget(ctx, tx, now)
 		if e != nil || !allowed {
 			return e
@@ -169,20 +171,27 @@ func (d *delivery) budget(ctx context.Context, tx pgx.Tx, now time.Time) (bool, 
  AND status IN ('queued','rate_limited') AND attempts=0 AND retry_of IS NULL AND (queued_at,id)<($3,$4))`, d.hash, d.template, d.at, d.id).Scan(&earlier); err != nil || earlier {
 		return false, queryError("batch order", err)
 	}
-	var n int
 	err := tx.QueryRow(ctx, `WITH grouped AS (UPDATE email_delivery SET status='coalesced',coalesced_into=$1,final_at=$2,version=version+1
  WHERE address_hash=$3 AND template=$4 AND id<>$1 AND status IN ('queued','rate_limited') AND attempts=0
- AND retry_of IS NULL AND queued_at>=$5 AND queued_at<$6 RETURNING 1)
- UPDATE email_delivery SET params=jsonb_set(params,'{count}',to_jsonb((1+(SELECT count(*) FROM grouped))::text))
- WHERE id=$1 RETURNING (params->>'count')::int`, d.id, now, d.hash, d.template, d.at, d.at.Add(15*time.Minute)).Scan(&n)
-	d.params["count"] = strconv.Itoa(n)
+ AND retry_of IS NULL AND queued_at>=$5 AND queued_at<$6 RETURNING params->>'requestKind' AS kind),
+ kinds AS (SELECT kind FROM grouped UNION SELECT params->>'requestKind' FROM email_delivery WHERE id=$1)
+ UPDATE email_delivery SET params=params || jsonb_build_object('count',(1+(SELECT count(*) FROM grouped))::text)
+ || jsonb_strip_nulls(jsonb_build_object('requestKind',(SELECT string_agg(kind, ', ' ORDER BY kind) FROM kinds)))
+ WHERE id=$1 RETURNING params`, d.id, now, d.hash, d.template, d.at, d.at.Add(15*time.Minute)).Scan(&d.params)
 	return true, queryError("budget", err)
 }
 
 func (s *Store) attempt(ctx context.Context, tx pgx.Tx, d delivery, now time.Time) error {
 	c := a.Compose(d.template, d.params)
 	scope, _ := tenancy.From(ctx)
-	text := c.Body + "\n" + c.Path + d.secrets["link"] + "\nEmail ini dikirim otomatis oleh Cendekia. Jangan membalas email ini."
+	link := d.link
+	if link == "" {
+		if s.BaseURL == "" {
+			return errors.New("missing school web origin")
+		}
+		link = s.BaseURL + c.Path + "?unit=" + scope.Unit.String()
+	}
+	text := c.Body + "\n" + link + "\nEmail ini dikirim otomatis oleh Cendekia. Jangan membalas email ini."
 	provider, err := s.Sender.Send(ctx, a.Email{UnitID: scope.Unit, DeliveryID: d.id, Address: d.address, Subject: c.Title, Text: text})
 	d.attempts++
 	if err == nil {
@@ -203,4 +212,8 @@ func (s *Store) attempt(ctx context.Context, tx pgx.Tx, d delivery, now time.Tim
 		return queryError("attempt", err)
 	}
 	return finish(ctx, tx, d.id, "failed", code, now)
+}
+
+func (d delivery) usesBudget() bool {
+	return d.template == a.ApprovalRequested || d.template == a.VerificationPending || d.template == a.WeeklyReportReady
 }

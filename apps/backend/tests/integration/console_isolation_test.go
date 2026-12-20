@@ -93,6 +93,14 @@ func TestConsoleIsolation(t *testing.T) {
 	if len(allowed) != 0 {
 		t.Errorf("untested exceptions: %v", allowed)
 	}
+	err = db.InConsoleTx(scope, console.Pool, func(tx pgx.Tx) error {
+		_, e := tx.Exec(scope, "UPDATE billing.support_ticket SET foundation_id=foundation_id")
+		return e
+	})
+	var immutable *pgconn.PgError
+	if !errors.As(err, &immutable) || immutable.Code != "42501" {
+		t.Fatalf("ticket foundation update: %v", err)
+	}
 	// One connection forces the next checkout to reuse the console session.
 	var exposed bool
 	err = console.Pool.QueryRow(ctx, `SELECT tenancy.console_scope() OR EXISTS(SELECT FROM billing.support_ticket)

@@ -9,6 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -50,6 +52,7 @@ type inputs struct {
 
 func newStore(in inputs) *postgres.Store {
 	s := &postgres.Store{Pool: in.Pool, Clock: in.Clock, Access: in.Access, Audit: in.Audit, People: in.People, DigestKey: []byte(in.Config.PeopleDigestKey)}
+	s.BaseURL = schoolOrigin(in.Config)
 	if in.Config.Env == config.Local {
 		if len(s.DigestKey) == 0 {
 			s.DigestKey = []byte("local-synthetic-notifications")
@@ -67,8 +70,9 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: [
 	fx.Provide(fx.Private, newStore),
 	fx.Provide(invitationMailer),
 	fx.Provide(func(s *postgres.Store) Service { return s }),
-	app.ProvideRoutes(func(s *postgres.Store) app.Routes {
-		h := http.Handler{Clock: s.Clock}
+	fx.Provide(func(s *postgres.Store) SuppressionEraser { return s }),
+	app.ProvideRoutes(func(s *postgres.Store, cfg config.Config) app.Routes {
+		h := http.Handler{Clock: s.Clock, TrustedProxy: cfg.CloudRunService != ""}
 		if s.Access != nil && s.Clock != nil && s.Audit != nil {
 			h.Inbox = s
 		}
@@ -155,4 +159,22 @@ func invitationMailer(service Service, units org.Service) auth.InvitationMailer 
 		}
 		return service.Enqueue(ctx, tx, msg)
 	}
+}
+
+// Units share the school web app. Select its first configured origin, excluding the console.
+func schoolOrigin(cfg config.Config) string {
+	for _, origin := range cfg.CORSOrigins {
+		u, err := url.Parse(origin)
+		if err != nil || u.Hostname() == "" || u.User != nil {
+			continue
+		}
+		host := strings.ToLower(u.Hostname())
+		if strings.HasPrefix(host, "admin.") || strings.HasPrefix(host, "console.") {
+			continue
+		}
+		if u.Scheme == "https" || (cfg.Env == config.Local && u.Scheme == "http") {
+			return u.Scheme + "://" + u.Host
+		}
+	}
+	return ""
 }

@@ -41,3 +41,8 @@ type Message = application.Message
 type Service interface {
 	Enqueue(ctx context.Context, tx pgx.Tx, m Message) error
 }
+
+// SuppressionEraser handles approved erasure requests within the current unit.
+type SuppressionEraser interface {
+	EraseSuppression(ctx context.Context, address string) error
+}
