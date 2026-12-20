@@ -16,13 +16,14 @@ import (
 
 const handoverSelect = `SELECT h.id,h.custody_account_id,h.holder_staff_id,h.created_by,h.business_date,h.status,h.expected_amount,
  h.created_at,h.closed_at,h.version,h.correction_count,
+ (SELECT id FROM cash_difference WHERE source='handover' AND source_id=h.id),
  coalesce((SELECT jsonb_agg(jsonb_build_object('Amount',c.counted_amount,'Staff',c.counted_by,'At',c.counted_at) ORDER BY c.version)
  FROM handover_count c WHERE c.handover_id=h.id),'[]'::jsonb)
  FROM handover h WHERE `
 
 func scanHandover(row pgx.Row) (domain.Handover, error) {
 	var h domain.Handover
-	err := row.Scan(&h.ID, &h.Cash, &h.Holder, &h.Creator, &h.On, &h.State, &h.Expected, &h.Created, &h.Closed, &h.Version, &h.Corrections, &h.Counts)
+	err := row.Scan(&h.ID, &h.Cash, &h.Holder, &h.Creator, &h.On, &h.State, &h.Expected, &h.Created, &h.Closed, &h.Version, &h.Corrections, &h.DifferenceID, &h.Counts)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return h, domain.ErrCashMissing
 	}
@@ -158,8 +159,8 @@ func (x *cashTx) submit(ctx context.Context, c domain.HandoverCommand) (domain.H
 func (x *cashTx) finish(ctx context.Context, h domain.Handover, c domain.HandoverCommand) error {
 	var journal value.ID
 	var err error
-	if h.State == "closed" {
-		journal, err = x.closeHandover(ctx, h)
+	if h.Closed != nil {
+		journal, err = x.closeHandover(ctx, h, c.Note)
 		if err != nil {
 			return err
 		}
@@ -176,17 +177,24 @@ func (x *cashTx) finish(ctx context.Context, h domain.Handover, c domain.Handove
 	return nil
 }
 
-func (x *cashTx) closeHandover(ctx context.Context, h domain.Handover) (value.ID, error) {
+func (x *cashTx) closeHandover(ctx context.Context, h domain.Handover, note string) (value.ID, error) {
 	safe, err := x.book.EnsureAccount(ctx, x.Tx, ledger.AccountSpec{Kind: ledger.KindCustodyCash, Holder: ledger.HolderSafe})
 	if err != nil {
 		return value.ID{}, err
 	}
-	journal, err := x.transfer(ctx, ledger.SourceHandover, h.ID, h.Cash, safe, h.Expected, h.On)
+	counted := h.Counts[len(h.Counts)-1].Amount
+	var journal value.ID
+	if h.DifferenceID != nil {
+		h.On = x.day // Post both the resolution and credits on the current open day.
+		journal, err = x.resolve(ctx, h, safe, note)
+	} else {
+		journal, err = x.transfer(ctx, ledger.SourceHandover, h.ID, h.Cash, safe, counted, h.On)
+	}
 	if err != nil {
 		return journal, err
 	}
 	if err = x.credit(ctx, h); err != nil {
 		return journal, err
 	}
-	return journal, x.store.Repo.publish(ctx, x.Tx, domain.HandoverClosed, domain.HandoverClosedV1{SchemaVersion: 1, UnitID: x.unit, HandoverID: h.ID, HolderStaffID: h.Holder, Status: h.State, ExpectedAmount: h.Expected, CountedAmount: h.Expected})
+	return journal, x.store.Repo.publish(ctx, x.Tx, domain.HandoverClosed, domain.HandoverClosedV1{SchemaVersion: 1, UnitID: x.unit, HandoverID: h.ID, HolderStaffID: h.Holder, Status: h.State, ExpectedAmount: h.Expected, CountedAmount: counted})
 }

@@ -60,6 +60,7 @@ type correctHandoverDepositInput struct {
 }
 
 type resolveHandoverInput struct {
+	response huma.Context
 	SubmissionKey
 	ExpectedVersion
 	HandoverID value.ID `path:"handoverId" format:"uuid" maxLength:"36" doc:"Identifier of the handover."`
@@ -79,6 +80,7 @@ type listCashDifferencesInput struct {
 }
 
 type createShortageSettlementInput struct {
+	response huma.Context
 	SubmissionKey
 	ExpectedVersion
 	DifferenceID value.ID `path:"differenceId" format:"uuid" maxLength:"36" doc:"Identifier of the difference."`
@@ -136,7 +138,7 @@ type listSavingsTasksInput struct {
 
 func (h *Savings) registerCustodyContracts(c app.Contracts) {
 	h.registerHandoverContracts(c)
-	registerCashMovementContracts(c)
+	h.registerCashMovementContracts(c)
 	h.registerDayCloseContracts(c)
 	app.Handle[struct{}, result[BusinessDay]](c, "unit", "finance.business_day.read", huma.Operation{
 		OperationID: "getBusinessDay", Method: nethttp.MethodGet, Path: "/savings/business-day",
@@ -196,13 +198,13 @@ func (h *Savings) registerHandoverContracts(c app.Contracts) {
 		RequestBody: &huma.RequestBody{Description: "Correct handover deposit request."},
 		Errors:      ifMatchErrors(),
 	}, h.correctHandoverDeposit)
-	app.Stub[resolveHandoverInput, result[Handover]](c, "unit", "finance.handover.resolve", huma.Operation{
+	app.Handle[resolveHandoverInput, result[Handover]](c, "unit", "finance.handover.resolve", huma.Operation{
 		OperationID: "resolveHandover", Method: nethttp.MethodPost, Path: "/savings/handovers/{handoverId}/resolve",
 		Tags: []string{"savings"}, Summary: "Selesaikan selisih serah terima",
 		Description: "Resolve handover. Problems: handover-not-disputed, same-person-refused.",
 		RequestBody: &huma.RequestBody{Description: "Resolve handover request."},
 		Errors:      ifMatchErrors(),
-	})
+	}, h.resolveHandover)
 	app.Handle[cancelHandoverInput, result[Handover]](c, "unit", "finance.handover.cancel", huma.Operation{
 		OperationID: "cancelHandover", Method: nethttp.MethodPost, Path: "/savings/handovers/{handoverId}/cancel",
 		Tags: []string{"savings"}, Summary: "Batalkan serah terima",
@@ -212,20 +214,20 @@ func (h *Savings) registerHandoverContracts(c app.Contracts) {
 
 }
 
-func registerCashMovementContracts(c app.Contracts) {
-	app.Stub[listCashDifferencesInput, result[CashDifferencePage]](c, "unit", "finance.cash_difference.read", huma.Operation{
+func (h *Savings) registerCashMovementContracts(c app.Contracts) {
+	app.Handle[listCashDifferencesInput, result[CashDifferencePage]](c, "unit", "finance.cash_difference.read", huma.Operation{
 		OperationID: "listCashDifferences", Method: nethttp.MethodGet, Path: "/savings/cash-differences",
 		Tags: []string{"savings"}, Summary: "Daftar selisih kas",
 		Description: "List cash differences.",
-	})
-	app.Stub[createShortageSettlementInput, result[ShortageSettlement]](c, "unit", "finance.shortage.settle", huma.Operation{
+	}, h.listCashDifferences)
+	app.Handle[createShortageSettlementInput, result[ShortageSettlement]](c, "unit", "finance.shortage.settle", huma.Operation{
 		OperationID: "createShortageSettlement", Method: nethttp.MethodPost, Path: "/savings/cash-differences/{differenceId}/settlements",
 		Tags: []string{"savings"}, Summary: "Catat pelunasan kekurangan kas",
 		Description:   "Create shortage settlement. Problems: settlement-exceeds-shortage, not-a-shortage.",
 		DefaultStatus: nethttp.StatusCreated,
 		RequestBody:   &huma.RequestBody{Description: "Shortage settlement request."},
 		Errors:        ifMatchErrors(),
-	})
+	}, h.createShortageSettlement)
 	app.Stub[createCashTransferInput, result[CashTransfer]](c, "unit", "finance.cash_transfer.create", huma.Operation{
 		OperationID: "createCashTransfer", Method: nethttp.MethodPost, Path: "/savings/cash-transfers",
 		Tags: []string{"savings"}, Summary: "Catat pemindahan kas",
@@ -306,4 +308,10 @@ func (in *recountDayCloseInput) Resolve(ctx huma.Context) []error {
 func (in *lockDayCloseInput) Resolve(ctx huma.Context) []error {
 	in.response = ctx
 	return requireIfMatch(in.IfMatch)
+}
+
+func (in *resolveHandoverInput) Resolve(ctx huma.Context) []error { in.response = ctx; return nil }
+func (in *createShortageSettlementInput) Resolve(ctx huma.Context) []error {
+	in.response = ctx
+	return nil
 }

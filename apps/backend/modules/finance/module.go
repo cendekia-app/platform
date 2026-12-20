@@ -12,6 +12,7 @@ import (
 	"embed"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/danielgtaylor/huma/v2"
 	"go.uber.org/fx"
@@ -152,6 +153,19 @@ type accountInputs struct {
 // canOnHolder asks access whether the caller holds permission on a custody holder's record.
 func (in accountInputs) canOnHolder(ctx context.Context, permission string, holder value.ID) error {
 	err := in.Access.Can(ctx, permission, access.Target{HolderStaff: &holder})
+	if err == nil && permission == "finance.handover.resolve" {
+		staff, e := in.Access.CurrentStaff(ctx)
+		if e != nil {
+			return e
+		}
+		treasurers, e := in.Access.MembersWithRole(ctx, "treasurer")
+		if e != nil {
+			return e
+		}
+		if !slices.Contains(treasurers, staff) && !slices.Contains(treasurers, holder) {
+			return domain.ErrForbidden
+		}
+	}
 	switch {
 	case errors.Is(err, access.ErrSamePerson):
 		return domain.ErrSelfCount
@@ -235,6 +249,7 @@ func newHTTP(in accountInputs) *http.Savings {
 	if in.Setting != nil {
 		cash.Numbers = in.Setting
 	}
+	h.Differences = application.Differences{Roles: in.Access, Store: cash}
 	h.Handovers = application.Handovers{Roles: in.Access, Store: cash}
 	h.DayCloses = application.DayCloses{Roles: in.Access, Store: cash, Denominations: denominations{in.Setting}, Clock: in.Clock}
 	h.Deposits = application.Deposits{Store: store}

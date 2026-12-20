@@ -79,7 +79,7 @@ func (s Handovers) List(ctx context.Context, q CashFilter) ([]domain.Handover, d
 
 func canChange(a domain.CashActor, action string) bool {
 	switch action {
-	case "count":
+	case "count", "resolve":
 		return a.Treasurer || a.Principal
 	case "correct":
 		return a.Collector
