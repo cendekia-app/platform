@@ -265,6 +265,9 @@ func (h *Savings) passbook(ctx context.Context, in *getSavingsPassbookInput) (*p
 		return nil, unavailable()
 	}
 	data, err := h.Documents.Passbook(ctx, in.AccountID, in.From, in.To)
+	if errors.Is(err, domain.ErrPassbookRows) {
+		return nil, &app.ProblemDetails{Type: "https://cendekia.app/problems/range-too-long", Status: 422, Title: "Lebih dari 1.000 transaksi. Pilih rentang tanggal yang lebih pendek."}
+	}
 	if errors.Is(err, domain.ErrPassbookRange) {
 		return nil, &app.ProblemDetails{Type: "https://cendekia.app/problems/range-too-long", Status: 422, Title: "Rentang tanggal paling lama satu tahun"}
 	}

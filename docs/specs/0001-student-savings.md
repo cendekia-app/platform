@@ -765,7 +765,7 @@ The ledger codes `insufficient-balance`, `account-closed`, `day-locked`, `alread
 | `invalid-status`         | 409    | Status rekening atau kartu tidak memungkinkan tindakan ini | Transition not allowed by the state machine                                          |
 | `account-not-empty`      | 409    | Saldo harus nol sebelum rekening ditutup                   | Close with a balance above 0                                                         |
 | `deposit-pending`        | 409    | Masih ada setoran yang menunggu dihitung bendahara         | Close while the account has `pending` deposit lines (FR-003)                         |
-| `range-too-long`         | 422    | Rentang tanggal paling lama satu tahun                     | Passbook range over 366 days or `to` before `from`                                   |
+| `range-too-long`         | 422    | Rentang tanggal paling lama satu tahun                     | Passbook range over 366 days, `to` before `from` or more than 1,000 movements        |
 | `card-blocked`           | 409    | Kartu diblokir. Saldo tetap aman.                          | Teller deposit naming a blocked card                                                 |
 | `channel-not-enabled`    | 422    | Cara setoran ini tidak dipakai di sekolah ini              | Channel off in `finance.collection_channels`                                         |
 | `class-group-required`   | 422    | Pilih kelas terlebih dahulu                                | Teacher is homeroom of several class groups and none was given                       |
@@ -1247,7 +1247,8 @@ forged MI header, then `403 no-membership`.
 Covers: FR-005, NFR-002
 Given an account with 200 movements in 2027, when a treasurer requests the passbook for 2027-01-01 to 2027-12-31, then
 a PDF returns within 2 seconds with letterhead, opening balance, every movement and closing balance equal to the
-ledger; a range of 367 days returns `422 range-too-long`.
+ledger. A range of 367 days returns `422 range-too-long`. More than 1,000 movements returns the same problem with
+"Lebih dari 1.000 transaksi. Pilih rentang tanggal yang lebih pendek."
 
 ### AC-009: C1 happy path: issuing a card replaces the old one
 

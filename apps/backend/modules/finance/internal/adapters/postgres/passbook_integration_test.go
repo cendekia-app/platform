@@ -3,6 +3,8 @@
 package postgres_test
 
 import (
+	"errors"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 	"testing"
 	"time"
 
@@ -61,6 +63,34 @@ func TestStatementSnapshot(t *testing.T) {
 		}
 		if len(rows) > 0 && (rows[len(rows)-1].BalanceAfter != tc.closing || rows[0].On != from) {
 			t.Fatal("incorrect ledger order or closing balance")
+		}
+	}
+	// Existing 201 rows plus 799 fit. One more exceeds the per-account print limit.
+	for _, size := range []int{799, 1} {
+		err = pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+			if err := db.ScopeTx(ctx, tx); err != nil {
+				return err
+			}
+			cash, err := book.EnsureAccount(ctx, tx, ledger.AccountSpec{Kind: ledger.KindCustodyCash, Holder: ledger.HolderStaff, HolderID: value.NewID()})
+			if err != nil {
+				return err
+			}
+			for range size {
+				if _, err := book.Post(ctx, tx, ledger.Journal{Source: ledger.SourceTellerDeposit, SourceRef: value.NewID(), On: from.AddDays(201), RecordedBy: value.NewID(), Postings: []ledger.Posting{{Account: cash, Amount: 1000}, {Account: a.LedgerAccountID, Amount: -1000}}}); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, rows, err := r.Statement(ctx, a.LedgerAccountID, from, from.AddDays(364))
+		if size == 799 && (err != nil || len(rows) != 1000) {
+			t.Fatalf("at limit: %d, %v", len(rows), err)
+		}
+		if size == 1 && (!errors.Is(err, domain.ErrPassbookRange) || rows != nil) {
+			t.Errorf("over limit: %d, %v", len(rows), err)
 		}
 	}
 	other := tenancy.With(ctx, tenancy.Scope{Unit: value.NewID()})
