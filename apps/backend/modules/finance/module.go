@@ -241,7 +241,7 @@ func newHTTP(in accountInputs) *http.Savings {
 		store.Flags = in.Flags
 	}
 	in.Repo.Week = in.schoolWeek
-	cash := postgres.CashStore{Repo: in.Repo, Audit: in.Audit, Entitlement: in.Entitlement, Clearance: in.clearance}
+	cash := postgres.CashStore{Settings: in.Setting, Repo: in.Repo, Audit: in.Audit, Entitlement: in.Entitlement, Clearance: in.clearance}
 	if in.Flags != nil {
 		cash.Flags = in.Flags
 	}
@@ -252,6 +252,7 @@ func newHTTP(in accountInputs) *http.Savings {
 		cash.Numbers = in.Setting
 	}
 	h.Differences = application.Differences{Roles: in.Access, Store: cash}
+	h.Tasks = application.SavingsTasks{Roles: in.Access, Store: cash}
 	h.Handovers = application.Handovers{Roles: in.Access, Store: cash}
 	h.Org = in.Org
 	h.DayCloses = application.DayCloses{Roles: in.Access, Store: cash, Denominations: denominations{in.Setting}, Clock: in.Clock}

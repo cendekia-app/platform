@@ -16,10 +16,12 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
+	"github.com/cendekia-app/platform/apps/backend/modules/setting"
 )
 
 // CashStore shares the transaction with the ledger, outbox and audit log.
 type CashStore struct {
+	Settings  setting.Service
 	Clearance func(context.Context, value.ID, value.Date) error
 	Repo      *SavingsRepository
 	// Flags gates the custody writes (finance.cash_custody, default off).

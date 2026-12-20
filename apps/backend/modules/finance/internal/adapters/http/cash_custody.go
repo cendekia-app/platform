@@ -282,11 +282,11 @@ func (h *Savings) registerDayCloseContracts(c app.Contracts) {
 		Errors:      []int{nethttp.StatusConflict},
 		Responses:   responses,
 	}, h.getDayClose)
-	app.Stub[listSavingsTasksInput, result[SavingsTaskPage]](c, "unit", "finance.task.read", huma.Operation{
+	app.Handle[listSavingsTasksInput, result[SavingsTaskPage]](c, "unit", "finance.task.read", huma.Operation{
 		OperationID: "listSavingsTasks", Method: nethttp.MethodGet, Path: "/savings/tasks",
 		Tags: []string{"savings"}, Summary: "Tugas tabungan",
 		Description: "List savings tasks.",
-	})
+	}, h.listSavingsTasks)
 }
 
 func (in *createHandoverInput) Resolve(ctx huma.Context) []error { in.response = ctx; return nil }

@@ -1,0 +1,117 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/db"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
+	"github.com/cendekia-app/platform/apps/backend/modules/setting"
+)
+
+// Open handovers appear immediately. A dispute starts with its first count.
+// Only treasurers can settle shortages or close days.
+const savingsTasksSQL = `WITH tasks(kind,target,holder,on_date,amount,since) AS (
+ SELECT CASE WHEN status='open' THEN 'handover_awaiting_count' ELSE 'handover_disputed' END,
+ h.id,h.holder_staff_id,h.business_date,CASE WHEN status='disputed' THEN expected_amount END,
+ CASE WHEN status='open' THEN h.created_at ELSE coalesce((SELECT min(counted_at) FROM handover_count WHERE handover_id=h.id),h.created_at) END
+ FROM handover h WHERE $1 AND status IN ('open','disputed') AND holder_staff_id<>$2 AND ($3 OR holder_staff_id=ANY($4::uuid[]))
+ UNION ALL
+ SELECT 'shortage_open',id,holder_staff_id,business_date,outstanding,created_at FROM (` + differenceSelect + `) d
+ WHERE $1 AND $3 AND status='open'
+ UNION ALL
+ SELECT 'day_unclosed',c.id,NULL,(due AT TIME ZONE 'Asia/Jakarta')::date,NULL,due
+ FROM unnest($5::timestamptz[]) AS dates(due)
+ LEFT JOIN day_close c ON c.business_date=(due AT TIME ZONE 'Asia/Jakarta')::date
+ WHERE c.locked_at IS NULL
+)
+SELECT * FROM tasks WHERE (since,coalesce(target,'00000000-0000-0000-0000-000000000000'::uuid))>($6,$7)
+ORDER BY since,target NULLS FIRST LIMIT $8`
+
+// Load at most one page of unclosed dates. The effective cutoff for each
+// date determines when its task appeared, even after a policy change.
+func (s CashStore) closeDeadlines(ctx context.Context, q application.TaskFilter) ([]time.Time, error) {
+	now := s.Repo.clock.Now()
+	var dates []value.Date
+	err := db.InTenantBatch(ctx, s.Repo.pool, func(b *pgx.Batch) {
+		b.Queue(`SELECT DISTINCT j.posted_on FROM ledger_journal j
+ WHERE j.posted_on BETWEEN $1 AND $2 AND NOT EXISTS
+ (SELECT FROM day_close c WHERE c.unit_id=j.unit_id AND c.business_date=j.posted_on AND c.status='locked')
+ ORDER BY j.posted_on LIMIT $3`, value.DayOf(q.After), value.DayOf(now), q.Limit+2).Query(func(rows pgx.Rows) error {
+			for rows.Next() {
+				var on value.Date
+				if err := rows.Scan(&on); err != nil {
+					return fmt.Errorf("scan pending date: %w", err)
+				}
+				dates = append(dates, on)
+			}
+			return rows.Err()
+		})
+	})
+	if err != nil {
+		return nil, err
+	}
+	var deadlines []time.Time
+	for _, on := range dates {
+		cutoff := setting.TimeOfDay{Hour: 15}
+		if s.Settings != nil {
+			err := s.Settings.Policy(ctx, "finance.day_close_time", on, &cutoff)
+			if err != nil && !errors.Is(err, setting.ErrNotImplemented) {
+				return nil, fmt.Errorf("read close time: %w", err)
+			}
+		}
+		due := on.MidnightUTC().Add(time.Duration(cutoff.Hour-7)*time.Hour + time.Duration(cutoff.Minute)*time.Minute)
+		if !now.Before(due) {
+			deadlines = append(deadlines, due)
+		}
+	}
+	return deadlines, nil
+}
+
+func (s CashStore) Tasks(ctx context.Context, a domain.CashActor, q application.TaskFilter) ([]application.SavingsTask, error) {
+	if err := s.guard(ctx, false); err != nil {
+		return nil, err
+	}
+	if !a.Treasurer && !a.Principal {
+		return nil, domain.ErrForbidden
+	}
+	if s.Can != nil {
+		if err := s.Can(ctx, "finance.task.read", a.Staff); err != nil {
+			return nil, err
+		}
+	}
+	custody, closeDay := s.custodyEnabled(ctx), s.dayCloseEnabled(ctx)
+	for _, err := range []error{custody, closeDay} {
+		if err != nil && !errors.Is(err, domain.ErrCustodyDisabled) {
+			return nil, err
+		}
+	}
+	var deadlines []time.Time
+	if a.Treasurer && closeDay == nil {
+		var err error
+		deadlines, err = s.closeDeadlines(ctx, q)
+		if err != nil {
+			return nil, err
+		}
+	}
+	var out []application.SavingsTask
+	err := db.InTenantBatch(ctx, s.Repo.pool, func(b *pgx.Batch) {
+		b.Queue(savingsTasksSQL, custody == nil, a.Staff, a.Treasurer, q.Treasurers, deadlines, q.After, q.ID, q.Limit+1).Query(func(rows pgx.Rows) error {
+			for rows.Next() {
+				var task application.SavingsTask
+				if err := rows.Scan(&task.Kind, &task.Target, &task.Holder, &task.On, &task.Amount, &task.Since); err != nil {
+					return fmt.Errorf("read savings task: %w", err)
+				}
+				out = append(out, task)
+			}
+			return rows.Err()
+		})
+	})
+	return out, err
+}
