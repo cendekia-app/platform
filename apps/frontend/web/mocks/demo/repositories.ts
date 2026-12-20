@@ -56,7 +56,14 @@ export function createDemoRepositories(
       listAccounts: async (unitId) => accountsOf(store.read(), unit(unitId)),
       async recordCollectiveDeposit(form, idempotencyKey, unitId) {
         const data = store.read();
-        const recorded = recordCollectiveDeposit(data, unit(unitId), form, idempotencyKey, newId);
+        const recorded = recordCollectiveDeposit(
+          data,
+          unit(unitId),
+          form,
+          idempotencyKey,
+          newId,
+          now,
+        );
         if (recorded.data !== data) store.write(recorded.data);
         return recorded.deposit;
       },

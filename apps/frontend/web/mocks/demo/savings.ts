@@ -1,5 +1,6 @@
 import { ApiError } from "@cendekia/api-client";
 import type { CollectiveDeposit, CollectiveDepositRequest } from "@cendekia/api-client/finance";
+import { formatIsoDate } from "@cendekia/i18n";
 
 import type { DemoData, DemoLedgerEntry } from "./seed";
 
@@ -43,6 +44,7 @@ export function recordCollectiveDeposit(
   request: CollectiveDepositRequest,
   idempotencyKey: string,
   newId: () => string,
+  now: () => Date = () => new Date(),
 ): { data: DemoData; deposit: CollectiveDeposit } {
   // Match RecordDeposit's SQL: order does not matter and a missing note is the empty note.
   const note = request.note ?? "";
@@ -65,7 +67,15 @@ export function recordCollectiveDeposit(
         "about:blank",
       );
     }
-    return { data, deposit: { id: earlier.id, total: earlier.total, count: earlier.count } };
+    return {
+      data,
+      // The lines come from the stored deposit, in the order first sent, whatever order the retry used.
+      deposit: confirmed(
+        { id: earlier.id, total: earlier.total, count: earlier.count },
+        [...earlier.amounts].map(([accountId, amount]) => ({ accountId, amount })),
+        now,
+      ),
+    };
   }
 
   const inUnit = new Set(accountsOf(data, unitId).map((a) => a.id));
@@ -84,7 +94,28 @@ export function recordCollectiveDeposit(
       ledger: appendToLedger(data.ledger, lines),
       deposits: [...data.deposits, { ...deposit, unitId, idempotencyKey, note, amounts }],
     },
-    deposit,
+    deposit: confirmed(deposit, request.lines, now),
+  };
+}
+
+/** What the API answers: the recorded deposit with its posting day and one receipt per line. */
+function confirmed(
+  deposit: { id: string; total: number; count: number },
+  sent: readonly { accountId: string; amount: number }[],
+  now: () => Date,
+): CollectiveDeposit {
+  return {
+    ...deposit,
+    postedOn: formatIsoDate(now()),
+    lines: sent.map((line, i) => ({
+      accountId: line.accountId,
+      amount: line.amount,
+      depositLineId: `${deposit.id}-l${i + 1}`,
+      journalId: `${deposit.id}-j${i + 1}`,
+      receiptId: `${deposit.id}-r${i + 1}`,
+      receiptNumber: `TAB-DEMO-${String(i + 1).padStart(4, "0")}`,
+      status: "pending",
+    })),
   };
 }
 
