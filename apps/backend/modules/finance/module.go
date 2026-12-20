@@ -225,6 +225,12 @@ func newHTTP(in accountInputs) *http.Savings {
 		store.Flags = in.Flags
 	}
 	in.Repo.Week = in.schoolWeek
+	// Deposits stay fail-closed (501) until every cross-module provider is present.
+	if in.Access != nil && in.People != nil && in.Roster != nil && in.Setting != nil {
+		store.Directory = postgres.ClassDirectory{Access: in.Access, Roster: in.Roster, People: in.People}
+		store.Numbers = in.Setting
+		store.Cards = in.Repo
+	}
 	cash := postgres.CashStore{Repo: in.Repo, Audit: in.Audit, Entitlement: in.Entitlement, Clearance: in.clearance}
 	if in.Flags != nil {
 		cash.Flags = in.Flags
