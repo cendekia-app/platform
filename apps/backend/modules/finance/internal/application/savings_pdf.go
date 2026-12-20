@@ -14,7 +14,22 @@ func (p *page) text(x, y, size int, s string) {
 }
 
 func (p *page) fit(x, y, size, width int, s string) {
+	const minimumScale = 75
 	scale := min(100, 100*width/max(1, utf8.RuneCountInString(s)*size))
+	if scale < minimumScale {
+		scale = minimumScale
+		room := max(0, 100*width/(size*scale)-3)
+		s = string([]rune(s)[:room]) + "..."
+	}
+	p.scaled(x, y, size, scale, s)
+}
+
+// Amounts, receipt numbers and statuses must remain complete even when the column is narrow.
+func (p *page) fitComplete(x, y, size, width int, s string) {
+	p.scaled(x, y, size, min(100, 100*width/max(1, utf8.RuneCountInString(s)*size)), s)
+}
+
+func (p *page) scaled(x, y, size, scale int, s string) {
 	fmt.Fprintf(p, "BT /F1 %d Tf %d Tz %d %d Td (%s) Tj ET\n", size, scale, x, y, escapePDF(s))
 }
 

@@ -148,7 +148,9 @@ func TestEnrolmentLifecycle(t *testing.T) {
 	call("/enrolments", input(second, b, "2026-12-30"), value.NewID().String(), 422, "effective-date-outside-semester")
 	move := fmt.Sprintf(`{"classGroupId":"%s","effectiveFrom":"2027-02-10"}`, b)
 	path := "/enrolments/" + row.ID.String()
-	call(path+"/move", move, `"1"`, 200, b.String())
+	if strings.Contains(call(path+"/move", move, `"1"`, 200, b.String()), `"planned"`) {
+		t.Error("immediate move has planned class")
+	}
 	call(path+"/move", move, `"1"`, 412, "version")
 	call(path+"/move", move, `"2"`, 422, "placement-date-invalid")
 	history := "/students/" + student.String() + "/class-history"

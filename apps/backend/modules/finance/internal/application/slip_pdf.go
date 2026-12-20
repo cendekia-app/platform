@@ -82,13 +82,17 @@ func pageContent(slips []SlipText) []byte {
 		if s.Copy {
 			slipText(&b, x+slipCellW-slipCopyMarkRightPad, top-slipPad-slipTitleSize-2, slipCopyMarkSize, "SALINAN")
 		}
-		for n, l := range [slipBodyLines][2]string{
-			{"Nomor", s.Number}, {"Murid", s.Student}, {"Kelas", s.Class}, {"Setoran", s.Amount}, {"Tanggal", s.Day},
-			{"Cara", s.Channel}, {"Petugas", s.Staff}, {"Saldo setelah", s.Balance}, {"Status", s.Status}, {"Tertunda", s.Pending},
+		for n, line := range [slipBodyLines]struct {
+			label, text string
+			draw        func(int, int, int, int, string)
+		}{
+			{"Nomor", s.Number, b.fitComplete}, {"Murid", s.Student, b.fit}, {"Kelas", s.Class, b.fit},
+			{"Setoran", s.Amount, b.fitComplete}, {"Tanggal", s.Day, b.fitComplete}, {"Cara", s.Channel, b.fitComplete},
+			{"Petugas", s.Staff, b.fit}, {"Saldo setelah", s.Balance, b.fitComplete}, {"Status", s.Status, b.fitComplete}, {"Tertunda", s.Pending, b.fitComplete},
 		} {
 			y := top - slipPad - slipTitleSize - 24 - n*slipLineH
-			slipText(&b, x+slipPad, y, slipBodySize, l[0])
-			b.fit(x+slipPad+68, y, slipBodySize, slipCellW-2*slipPad-68, l[1])
+			slipText(&b, x+slipPad, y, slipBodySize, line.label)
+			line.draw(x+slipPad+68, y, slipBodySize, slipCellW-2*slipPad-68, line.text)
 		}
 		_, _ = b.WriteString("Q\n")
 	}

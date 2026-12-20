@@ -512,6 +512,87 @@ components:
         - classGroupId
         - effectiveFrom
       type: object
+    MovedEnrolment:
+      additionalProperties: false
+      description: The current enrolment and any newly scheduled move.
+      properties:
+        classGroupId:
+          description: Current, or last when ended.
+          format: uuid
+          maxLength: 36
+          type: string
+        effectiveFrom:
+          format: date
+          maxLength: 10
+          type: string
+        endReason:
+          enum:
+            - transferred_out
+            - graduated
+            - withdrawn
+            - entered_in_error
+          type: string
+        endedOn:
+          format: date
+          maxLength: 10
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        planned:
+          $ref: "#/components/schemas/MoveEnrolmentRequest"
+          description: The requested placement when it has not yet taken effect.
+        semesterId:
+          format: uuid
+          maxLength: 36
+          type: string
+        status:
+          enum:
+            - active
+            - ended
+          type: string
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+        studentName:
+          maxLength: 150
+          minLength: 1
+          pattern: ^[^\x00-\x1f\x7f]+$
+          type: string
+        studentNis:
+          maxLength: 20
+          minLength: 1
+          pattern: ^[0-9A-Za-z./-]+$
+          type: string
+        studentNisn:
+          maxLength: 10
+          pattern: ^[0-9]{10}$
+          type: string
+        studentStatus:
+          enum:
+            - active
+            - transferred_out
+            - graduated
+            - withdrawn
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - studentId
+        - semesterId
+        - classGroupId
+        - effectiveFrom
+        - status
+        - studentName
+        - studentStatus
+        - version
+      type: object
     ProblemDetail:
       additionalProperties: false
       description: Why one request field was rejected, and where it is.
@@ -2060,7 +2141,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Enrolment"
+                $ref: "#/components/schemas/MovedEnrolment"
           description: OK
         "400":
           content:
