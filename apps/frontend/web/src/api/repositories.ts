@@ -11,6 +11,7 @@ import type { AccountRepository } from "~/features/my-account";
 import type { PurposeRepository } from "~/features/purposes";
 import { savingsApi, type SavingsRepository } from "~/features/savings";
 import { shellApi, type ShellRepository } from "~/features/shell";
+import { tellerApi, type TellerDepositRepository } from "~/features/teller";
 
 /** Every feature's repository port. Only the composition root (main.tsx) chooses the adapters behind them. */
 export type Repositories = {
@@ -24,6 +25,7 @@ export type Repositories = {
   };
   shell: ShellRepository;
   savings: SavingsRepository;
+  tellerDeposits: TellerDepositRepository;
   dashboards: DashboardRepository;
 };
 
@@ -34,5 +36,6 @@ export const apiRepositories: Repositories = {
   classSavings: null,
   shell: shellApi,
   savings: savingsApi,
+  tellerDeposits: tellerApi,
   dashboards: dashboardsApi,
 };

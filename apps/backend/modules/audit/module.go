@@ -3,12 +3,24 @@
 package audit
 
 import (
+	"context"
 	"embed"
+	"errors"
+	"fmt"
+	"math"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"go.uber.org/fx"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/db"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit/internal/adapters/http"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit/internal/adapters/postgres"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit/internal/application"
 )
 
 // Name is the module's name: its database schema, URL segment and log field.
@@ -19,6 +31,7 @@ var migrations embed.FS
 
 // Module is the audit module. Its operations are contract stubs until ST-08.1 and ST-08.6 land.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: []string{"access", "org"}},
+	fx.Provide(newService),
 	app.ProvideRoutes(func() app.Routes {
 		return app.Routes{
 			Module: Name, Title: "Cendekia Audit API",
@@ -30,3 +43,130 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: [
 	}),
 	app.ProvideMigrations(Name, migrations),
 )
+
+// ErrNoActor means the context names nobody, so a write cannot be attributed and must fail.
+var ErrNoActor = errors.New("audit: no actor in context")
+
+// ErrNoUnit means a read has no unit to be logged under.
+var ErrNoUnit = errors.New("audit: scope names no unit")
+
+// maxReadTargets is how many target IDs a read entry keeps; the count is always kept.
+const maxReadTargets = 200
+
+type service struct {
+	recorder *application.Recorder
+	pool     *pgxpool.Pool
+}
+
+// newService keeps no personal value by default: with an empty allowlist every changed field is chained by name only.
+// Each module's story adds the fields of its actions that may keep old and new values (FR-005).
+func newService(pool *pgxpool.Pool) Service {
+	return &service{recorder: application.NewRecorder(application.NewPolicy(nil)), pool: pool}
+}
+
+// actor reads who acts from ctx: tenancy.ActorFrom, else the signed-in subject as staff. Console scope is a console
+// actor.
+func actor(ctx context.Context) (application.Actor, error) {
+	a, ok := tenancy.ActorFrom(ctx)
+	if !ok {
+		subject, signedIn := tenancy.SubjectFrom(ctx)
+		if !signedIn {
+			return application.Actor{}, ErrNoActor
+		}
+		a = tenancy.Actor{Kind: tenancy.ActorUser, Subject: subject}
+	}
+	out := application.Actor{Subject: a.Subject, Role: a.Role, IP: a.IP, UserAgent: a.UserAgent}
+	switch {
+	case a.Kind == tenancy.ActorSystem:
+		out.Kind = "system"
+	case tenancy.IsConsole(ctx) && !inScope(ctx):
+		// A tenant scope wins over the console flag: the entry is staff work in that unit.
+		out.Kind = "console"
+	default:
+		out.Kind = "staff"
+	}
+	return out, nil
+}
+
+func inScope(ctx context.Context) bool {
+	_, ok := tenancy.From(ctx)
+	return ok
+}
+
+// Record appends e in tx. In a tenant scope the entry joins the scope unit's chain whatever e.Unit says (FR-004).
+func (s *service) Record(ctx context.Context, tx pgx.Tx, e Entry) error {
+	who, err := actor(ctx)
+	if err != nil {
+		return err
+	}
+	changes := make([]application.Change, len(e.Changes))
+	for i, c := range e.Changes {
+		changes[i] = application.Change{Field: c.Field, Old: c.Old, New: c.New, Secret: c.Secret}
+	}
+	var unit *value.ID
+	// A tenant transaction always writes to its scope unit's chain; only console and system writes may name a unit.
+	if _, tenant := tenancy.From(ctx); e.Unit != nil && !tenant {
+		u := *e.Unit
+		unit = &u
+	}
+	if err := s.recorder.Record(ctx, postgres.NewChain(tx), who, unit, e.Action, e.TargetType, e.TargetID, changes, e.Note); err != nil {
+		return fmt.Errorf("record %s: %w", e.Action, err)
+	}
+	return nil
+}
+
+// readUnits is where a read is logged: the scope's unit, or each unit a foundation scope may read, so every unit's
+// principal sees the reads of its data.
+func readUnits(ctx context.Context) ([]value.ID, error) {
+	scope, ok := tenancy.From(ctx)
+	switch {
+	case !ok:
+		return nil, ErrNoUnit
+	case scope.Unit != (value.ID{}):
+		return []value.ID{scope.Unit}, nil
+	case len(scope.Units) > 0:
+		return scope.Units, nil
+	}
+	return nil, ErrNoUnit
+}
+
+// RecordRead commits r in its own transaction, so the entry stays even when the caller's read fails afterwards.
+func (s *service) RecordRead(ctx context.Context, r Read) error {
+	who, err := actor(ctx)
+	if err != nil {
+		return err
+	}
+	// An empty slice, never nil: a nil slice is SQL NULL and violates NOT NULL on a count-only read.
+	ids := make([]value.ID, min(len(r.TargetIDs), maxReadTargets))
+	copy(ids, r.TargetIDs)
+	count := max(r.TargetCount, int32(min(len(r.TargetIDs), math.MaxInt32)))
+	units, err := readUnits(ctx)
+	if err != nil {
+		return err
+	}
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := db.ScopeTx(ctx, tx); err != nil {
+			return err
+		}
+		var ip any
+		if who.IP.IsValid() {
+			ip = who.IP.Unmap().String()
+		}
+		// unit_id is explicit: a read-only or foundation scope has no write unit for the column default. Row-level
+		// security still bounds it to the units the scope may read.
+		for _, unit := range units {
+			if _, err := tx.Exec(ctx, `INSERT INTO audit.read_entry(id, unit_id, actor_kind, actor_subject, role, source_ip,
+ user_agent, operation, purpose, target_type, target_ids, target_count, support_grant_id)
+ VALUES ($1, $2, $3, $4, NULLIF($5,''), $6::inet, NULLIF($7,''), $8, $9, $10, $11, $12, $13)`,
+				value.NewID(), unit, who.Kind, who.Subject, who.Role, ip, who.UserAgent, r.Operation, r.Purpose, r.TargetType,
+				ids, count, r.SupportGrantID); err != nil {
+				return fmt.Errorf("insert read entry: %w", err)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("record read %s: %w", r.Operation, err)
+	}
+	return nil
+}
