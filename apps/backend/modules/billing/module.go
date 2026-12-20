@@ -121,7 +121,7 @@ type activationInputs struct {
 	Documents  document.Service              `optional:"true"`
 	Imports    importer.Service              `optional:"true"`
 	Deployment DeploymentApprovals           `optional:"true"`
-	Guards     []entitlement.ActivationGuard `group:"activationGuards"`
+	Guards     []entitlement.ActivationGuard `group:"entitlement.guards"`
 }
 
 func newActivations(in activationInputs) *application.Activations {

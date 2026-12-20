@@ -92,7 +92,7 @@ func newActivationFixture(t *testing.T) *activationFixture {
 	a := fx.New(fx.NopLogger, app.Kernel(ctx, testConfig(d.ConsoleURL), slog.New(slog.DiscardHandler)), billing.Module, org.Module, audit.Module,
 		fx.Replace(fx.Annotate(&value.FixedClock{T: time.Date(2027, 1, 1, 17, 0, 0, 0, time.UTC)}, fx.As(new(value.Clock)))),
 		fx.Provide(func() finance.Service { return f }, func() importer.Service { return f }, func() billing.DeploymentApprovals { return f }, func() finance.CleanWeeks { return f },
-			func() document.Service { return activationFiles{f: f} }, fx.Annotate(func() entitlement.ActivationGuard { return f }, fx.ResultTags(`group:"activationGuards"`))), fx.Populate(&routes))
+			func() document.Service { return activationFiles{f: f} }, fx.Annotate(func() entitlement.ActivationGuard { return f }, fx.ResultTags(`group:"entitlement.guards"`))), fx.Populate(&routes))
 	if err := a.Start(ctx); err != nil {
 		t.Fatal(err)
 	}

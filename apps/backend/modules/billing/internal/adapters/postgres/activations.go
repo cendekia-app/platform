@@ -95,18 +95,8 @@ func activationLock(ctx context.Context, tx pgx.Tx, key string) error {
 
 func (s *Activations) Append(ctx context.Context, key string, r domain.ActivationRecord, validate application.ValidateActivation) (domain.ActivationRecord, error) {
 	err := inConsoleTx(ctx, s.Pool, func(tx pgx.Tx) error {
-		if err := activationLock(ctx, tx, "activation:key:"+r.RecordedBy.String()+":"+key); err != nil {
-			return err
-		}
-		old, err := scanActivation(tx.QueryRow(ctx, activationSelect+"WHERE recorded_by=$1 AND request_key=$2", r.RecordedBy, key))
-		if err == nil {
-			if !sameRequest(old.CreateActivationRecordRequest, r.CreateActivationRecordRequest) {
-				return domain.ErrActivationKey
-			}
-			r = old
-			return nil
-		}
-		if !errors.Is(err, pgx.ErrNoRows) {
+		replayed, err := replayActivation(ctx, tx, key, &r)
+		if replayed || err != nil {
 			return err
 		}
 		if s.Ownership == nil || s.Audit == nil {
@@ -126,6 +116,11 @@ func (s *Activations) Append(ctx context.Context, key string, r domain.Activatio
 		if err != nil {
 			return err
 		}
+		// EP-18 serialises regional changes on this same unit key (seed 18).
+		// Hold the read lock through audit and commit, including during the guard calls.
+		if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock_shared(hashtextextended($1::text,18))", r.UnitID.String()); err != nil {
+			return fmt.Errorf("lock regional clearance: %w", err)
+		}
 		if err := validate(ctx, &r, prior); err != nil {
 			return err
 		}
@@ -138,6 +133,24 @@ func (s *Activations) Append(ctx context.Context, key string, r domain.Activatio
 		return s.auditRecord(ctx, tx, r)
 	})
 	return r, err
+}
+
+func replayActivation(ctx context.Context, tx pgx.Tx, key string, r *domain.ActivationRecord) (bool, error) {
+	if err := activationLock(ctx, tx, "activation:key:"+r.RecordedBy.String()+":"+key); err != nil {
+		return false, err
+	}
+	old, err := scanActivation(tx.QueryRow(ctx, activationSelect+"WHERE recorded_by=$1 AND request_key=$2", r.RecordedBy, key))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if !sameRequest(old.CreateActivationRecordRequest, r.CreateActivationRecordRequest) {
+		return false, domain.ErrActivationKey
+	}
+	*r = old
+	return true, nil
 }
 
 func sameRequest(a, b domain.CreateActivationRecordRequest) bool {

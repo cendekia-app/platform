@@ -89,12 +89,17 @@ func (s *Activations) approvals(ctx context.Context, r *domain.ActivationRecord)
 	if err != nil || regional == (value.ID{}) {
 		return domain.ErrRegional
 	}
+	guarded := false
 	for _, guard := range s.Guards {
 		if guard.Module() == "finance" {
+			guarded = true
 			if err := guard.Allow(ctx, r.UnitID, r.ActivatedOn); err != nil {
 				return domain.ErrRegional
 			}
 		}
+	}
+	if !guarded {
+		return domain.ErrRegional
 	}
 	if s.Deployment == nil {
 		return domain.ErrDeployment
