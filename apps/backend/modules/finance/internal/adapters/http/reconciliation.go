@@ -1,13 +1,19 @@
 package http
 
 import (
+	"context"
+	"errors"
 	nethttp "net/http"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 )
 
 // LedgerReconciliation is the unit's latest nightly ledger reconciliation summary.
@@ -33,8 +39,8 @@ type ReconciliationDifference struct {
 	JournalID *value.ID `json:"journalId,omitempty" format:"uuid" maxLength:"36" nullable:"false" example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a73"`
 	AccountID *value.ID `json:"accountId,omitempty" format:"uuid" maxLength:"36" nullable:"false" example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69"`
 	PostingID *value.ID `json:"postingId,omitempty" format:"uuid" maxLength:"36" nullable:"false" example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a74"`
-	Expected  *int64    `json:"expected,omitempty" format:"int64" minimum:"-9000000000000000000" maximum:"9000000000000000000" nullable:"false" doc:"Signed rupiah the check expected (a sum, a balance or zero)." example:"10000"`
-	Actual    *int64    `json:"actual,omitempty" format:"int64" minimum:"-9000000000000000000" maximum:"9000000000000000000" nullable:"false" doc:"Signed rupiah the check found." example:"11000"`
+	Expected  *int64    `json:"expected,omitempty" format:"int64" minimum:"-9007199254740991" maximum:"9007199254740991" nullable:"false" doc:"Signed rupiah the check expected (a sum, a balance or zero)." example:"10000"`
+	Actual    *int64    `json:"actual,omitempty" format:"int64" minimum:"-9007199254740991" maximum:"9007199254740991" nullable:"false" doc:"Signed rupiah the check found." example:"11000"`
 }
 
 // SchemaDescription describes ReconciliationDifference in the OpenAPI document.
@@ -80,20 +86,72 @@ type listReconciliationRunsInput struct {
 	Cursor string `query:"cursor" maxLength:"200" pattern:"^[A-Za-z0-9_-]+$" doc:"Opaque token returned by the previous page."`
 }
 
-// registerReconciliationContracts registers the ledger reconciliation contract stubs without enabling them.
-func registerReconciliationContracts(c app.Contracts) {
-	app.Stub[struct{}, result[LedgerReconciliation]](c, "unit", "finance.reconciliation.read", huma.Operation{
+func (h *Savings) registerReconciliationContracts(c app.Contracts) {
+	app.Handle(c, "unit", "finance.reconciliation.read", huma.Operation{
 		OperationID: "getLedgerReconciliation",
 		Method:      nethttp.MethodGet,
 		Path:        "/ledger/reconciliation",
 		Summary:     "Status rekonsiliasi buku besar unit",
 		Description: "Returns the unit's latest nightly ledger reconciliation status, counts and timestamp, or never_run when none exists.",
-	})
-	app.Stub[listReconciliationRunsInput, result[ReconciliationRunList]](c, "console", "finance.reconciliation_run.read", huma.Operation{
+	}, h.latestReconciliation)
+	app.Handle(c, "console", "finance.reconciliation_run.read", huma.Operation{
 		OperationID: "listReconciliationRuns",
 		Method:      nethttp.MethodGet,
 		Path:        "/console/ledger/reconciliation-runs",
 		Summary:     "Daftar pemeriksaan rekonsiliasi buku besar",
-		Description: "Lists nightly ledger reconciliation runs across all units newest first, optionally filtered by unit and status. Problems: invalid-cursor.",
-	})
+		Description: "Lists nightly ledger reconciliation runs across all units newest first, optionally filtered by unit and status. Problems: invalid-cursor, amount-out-of-range.",
+	}, h.reconciliationRuns)
+}
+
+// ReconciliationStore separates a unit summary from the audited console page.
+type ReconciliationStore interface {
+	LatestReconciliation(context.Context) (domain.Reconciliation, error)
+	ReconciliationRuns(context.Context, string, string, int32, string) ([]domain.Reconciliation, *string, error)
+}
+
+func unsafeAmount(err error) bool {
+	var pg *pgconn.PgError
+	return errors.Is(err, ledger.ErrAmountOutOfRange) || errors.As(err, &pg) && pg.Code == "22003"
+}
+
+func (h *Savings) latestReconciliation(ctx context.Context, _ *struct{}) (*result[LedgerReconciliation], error) {
+	if h.Reconciliations == nil {
+		return nil, unavailable()
+	}
+	v, err := h.Reconciliations.LatestReconciliation(ctx)
+	if err != nil {
+		return nil, depositProblem(err)
+	}
+	out := LedgerReconciliation{Status: v.Status}
+	if v.Status != "never_run" {
+		out.RunID, out.StartedAt, out.FinishedAt = &v.RunID, &v.StartedAt, v.FinishedAt
+		out.AccountsChecked, out.JournalsChecked, out.PostingsChecked, out.DifferenceCount = &v.Accounts, &v.Journals, &v.Postings, &v.Count
+	}
+	return &result[LedgerReconciliation]{Body: out}, nil
+}
+
+func (h *Savings) reconciliationRuns(ctx context.Context, in *listReconciliationRunsInput) (*result[ReconciliationRunList], error) {
+	if h.Reconciliations == nil {
+		return nil, unavailable()
+	}
+	rows, next, err := h.Reconciliations.ReconciliationRuns(tenancy.WithConsole(ctx), in.UnitID, in.Status, in.Limit, in.Cursor)
+	if errors.Is(err, domain.ErrUnavailable) {
+		return nil, cashError(503, "unavailable", "Riwayat pemeriksaan belum tersedia")
+	}
+	if errors.Is(err, domain.ErrCursor) {
+		return nil, cashError(400, "invalid-cursor", "Muat ulang riwayat pemeriksaan")
+	}
+	if err != nil {
+		return nil, depositProblem(err)
+	}
+	list := ReconciliationRunList{Items: make([]ReconciliationRun, 0, len(rows)), NextCursor: next}
+	for _, v := range rows {
+		item := ReconciliationRun{ID: v.ID, UnitID: v.UnitID, StartedAt: v.StartedAt, FinishedAt: v.FinishedAt, Status: v.Status, JournalsChecked: v.Journals, AccountsChecked: v.Accounts, PostingsChecked: v.Postings, DifferenceCount: v.Count, FailureReason: v.Failure, Differences: make([]ReconciliationDifference, 0, len(v.Differences))}
+		for _, d := range v.Differences {
+			expected, actual := int64(d.Expected), int64(d.Actual)
+			item.Differences = append(item.Differences, ReconciliationDifference{Check: d.Check, JournalID: d.Journal, AccountID: d.Account, PostingID: d.Posting, Expected: &expected, Actual: &actual})
+		}
+		list.Items = append(list.Items, item)
+	}
+	return &result[ReconciliationRunList]{Body: list}, nil
 }

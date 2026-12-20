@@ -60,6 +60,12 @@ func scanDayClose(row pgx.Row) (domain.DayClose, error) {
 	if err != nil {
 		return d, fmt.Errorf("read day close: %w", err)
 	}
+	if _, err := ledger.ExactSum(0, d.Opening); err != nil {
+		return d, err
+	}
+	if _, err := ledger.ExactSum(d.Counted, -d.Expected); err != nil {
+		return d, err
+	}
 	if lockedBy != nil {
 		d.LockedBy = *lockedBy
 	}
@@ -78,12 +84,18 @@ func scanDayClose(row pgx.Row) (domain.DayClose, error) {
 		}
 	}
 	for _, l := range sl {
+		if _, err := ledger.ExactSum(0, l.Amount); err != nil {
+			return d, err
+		}
 		d.Lines = append(d.Lines, domain.CloseLine(l))
 	}
 	for _, c := range sc {
 		d.Denominations = append(d.Denominations, domain.DenominationCount{Denomination: domain.Denomination{Value: c.Value, Form: c.Form}, Quantity: c.Quantity})
 	}
 	for _, c := range cu {
+		if _, err := ledger.ExactSum(0, c.Amount); err != nil {
+			return d, err
+		}
 		d.Custody = append(d.Custody, domain.CustodyHeld(c))
 	}
 	return d, nil
@@ -202,6 +214,9 @@ func (x *cashTx) safeMovements(ctx context.Context, on value.Date) (opening, exp
 	if err != nil {
 		return 0, 0, nil, 0, fmt.Errorf("scan safe movements: %w", err)
 	}
+	if _, err = ledger.ExactSum(expected, -opening); err != nil {
+		return 0, 0, nil, 0, err
+	}
 	var net value.Rupiah
 	index := map[string]int{}
 	for _, m := range moved {
@@ -210,12 +225,18 @@ func (x *cashTx) safeMovements(ctx context.Context, on value.Date) (opening, exp
 			return 0, 0, nil, 0, err
 		}
 		if m.inflow {
-			net += m.amount
+			net, err = ledger.ExactSum(net, m.amount)
 		} else {
-			net -= m.amount
+			net, err = ledger.ExactSum(net, -m.amount)
+		}
+		if err != nil {
+			return 0, 0, nil, 0, err
 		}
 		if i, ok := index[kind]; ok {
-			lines[i].Amount += m.amount
+			lines[i].Amount, err = ledger.ExactSum(lines[i].Amount, m.amount)
+			if err != nil {
+				return 0, 0, nil, 0, err
+			}
 			lines[i].Count += m.journal
 			continue
 		}
@@ -372,6 +393,14 @@ func (x *cashTx) lockClose(ctx context.Context, c application.DayCloseCommand) (
 	}
 	if err = x.freezePeriod(ctx); err != nil {
 		return d, err
+	}
+	// A failed replay cannot clear a previously observed difference.
+	var blocked bool
+	if err = x.QueryRow(ctx, `SELECT coalesce((SELECT status = 'difference' FROM ledger_reconciliation WHERE status <> 'failed' ORDER BY started_at DESC,id DESC LIMIT 1),false)`).Scan(&blocked); err != nil {
+		return d, fmt.Errorf("read reconciliation: %w", err)
+	}
+	if blocked {
+		return d, domain.ErrLedgerDifference
 	}
 	if err = x.verifyUnchanged(ctx, d); err != nil {
 		return d, err

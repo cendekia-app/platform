@@ -20,6 +20,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
+	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/event"
 	"github.com/cendekia-app/platform/apps/backend/kernel/flag"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
@@ -140,6 +141,7 @@ func (s *service) RecordCollectiveDeposit(ctx context.Context, in CollectiveDepo
 }
 
 type accountInputs struct {
+	Console db.ConsolePool `optional:"true"`
 	fx.In
 	Org         org.Service         `optional:"true"`
 	Classes     roster.ClassNames   `optional:"true"`
@@ -222,6 +224,10 @@ func (d denominations) Denominations(ctx context.Context, on value.Date) ([]doma
 func newHTTP(in accountInputs) *http.Savings {
 	in.Repo.Pending = in.Pending
 	h := http.NewSavings(in.Savings).WithAccounts(&application.Accounts{Store: in.Repo, Clock: in.Clock, Roles: in.Access, People: in.People, Roster: in.Roster})
+	if in.Audit != nil {
+		in.Repo.Console = in.Console
+		h.Reconciliations = in.Repo
+	}
 	reads := &application.AccountReads{Store: in.Repo, Access: in.Access, People: in.People, Roster: in.Roster, Clock: in.Clock, Details: in.Repo.MovementDetails, Audit: in.Audit}
 	h.WithReads(reads)
 	if in.Repo.Region != nil && in.Audit != nil {

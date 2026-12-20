@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
@@ -154,7 +155,14 @@ func (d ClassDirectory) Members(ctx context.Context, tx pgx.Tx, day value.Date, 
 	}
 	members, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (domain.Candidate, error) {
 		m := domain.Candidate{Class: class}
-		return m, r.Scan(&m.Account, &m.Student, &m.Status, &m.Balance, &m.Pending)
+		if err := r.Scan(&m.Account, &m.Student, &m.Status, &m.Balance, &m.Pending); err != nil {
+			return m, fmt.Errorf("scan class member: %w", err)
+		}
+		if _, err := ledger.ExactSum(0, m.Balance); err != nil {
+			return m, err
+		}
+		_, err := ledger.ExactSum(0, m.Pending)
+		return m, err
 	})
 	if err != nil {
 		return nil, "", fmt.Errorf("scan class accounts: %w", err)

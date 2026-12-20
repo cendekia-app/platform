@@ -4,6 +4,7 @@ import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { FoundationHome, SchoolHome } from "~/features/dashboards";
+import { LedgerStatus } from "~/features/reports";
 import { useHomeContext } from "~/features/shell";
 
 export const Route = createFileRoute("/")({
@@ -31,7 +32,18 @@ function Home() {
       </SkeletonGroup>
     );
   }
-  if (!home?.leads) return <Welcome />;
+  if (!home?.leads)
+    return (
+      <>
+        <Welcome />
+        <LedgerStatus allowed={!!home?.canReadLedger} />
+      </>
+    );
   if (home.foundationTier) return <FoundationHome person={home.person} />;
-  return <SchoolHome person={home.person} isOn={home.isOn} />;
+  return (
+    <>
+      <LedgerStatus allowed={!!home?.canReadLedger} />
+      <SchoolHome person={home.person} isOn={home.isOn} />
+    </>
+  );
 }

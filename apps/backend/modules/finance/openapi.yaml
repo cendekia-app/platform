@@ -2302,8 +2302,8 @@ components:
           examples:
             - 11000
           format: int64
-          maximum: 9000000000000000000
-          minimum: -9000000000000000000
+          maximum: 9007199254740991
+          minimum: -9007199254740991
           type: integer
         check:
           enum:
@@ -2321,8 +2321,8 @@ components:
           examples:
             - 10000
           format: int64
-          maximum: 9000000000000000000
-          minimum: -9000000000000000000
+          maximum: 9007199254740991
+          minimum: -9007199254740991
           type: integer
         journalId:
           examples:
@@ -3744,7 +3744,7 @@ openapi: 3.1.0
 paths:
   /console/ledger/reconciliation-runs:
     get:
-      description: "Lists nightly ledger reconciliation runs across all units newest first, optionally filtered by unit and status. Problems: invalid-cursor."
+      description: "Lists nightly ledger reconciliation runs across all units newest first, optionally filtered by unit and status. Problems: invalid-cursor, amount-out-of-range."
       operationId: listReconciliationRuns
       parameters:
         - description: Filter runs by unit ID.

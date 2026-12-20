@@ -172,15 +172,18 @@ code path outside the engine writes a ledger row.
 
 ## Contract
 
+API balances and totals must fit ±9,007,199,254,740,991 rupiah. Refuse unsafe sums with 422 `amount-out-of-range`.
+A difference blocks locking that unit’s day close until a clean run. Other units and ordinary postings remain available.
+
 Written to [the conventions](conventions.md#how-a-spec-writes-its-contract). The engine is a Go package with no HTTP
 surface; finance exposes the two read operations reconciliation status needs.
 
 ### Operations (`finance`)
 
-| Operation                 | Method and path                           | Permission                        | Idempotency | Success | Errors (codes)   | Covers         |
-| ------------------------- | ----------------------------------------- | --------------------------------- | ----------- | ------- | ---------------- | -------------- |
-| `getLedgerReconciliation` | `GET /ledger/reconciliation`              | `finance.reconciliation.read`     | —           | 200     | —                | FR-016, UX-001 |
-| `listReconciliationRuns`  | `GET /console/ledger/reconciliation-runs` | `finance.reconciliation_run.read` | —           | 200     | `invalid-cursor` | FR-017, UX-002 |
+| Operation                 | Method and path                           | Permission                        | Idempotency | Success | Errors (codes)                          | Covers         |
+| ------------------------- | ----------------------------------------- | --------------------------------- | ----------- | ------- | --------------------------------------- | -------------- |
+| `getLedgerReconciliation` | `GET /ledger/reconciliation`              | `finance.reconciliation.read`     | —           | 200     | —                                       | FR-016, UX-001 |
+| `listReconciliationRuns`  | `GET /console/ledger/reconciliation-runs` | `finance.reconciliation_run.read` | —           | 200     | `invalid-cursor`, `amount-out-of-range` | FR-017, UX-002 |
 
 - `getLedgerReconciliation` is a tenant operation on the unit in `X-Unit-ID`. Roles: `treasurer`, `principal`,
   `foundation_board` (read scope). It checks entitlement for `finance` as a read, so it works while the module is
@@ -239,14 +242,14 @@ components:
           type: integer
           format: int64
           description: Signed rupiah the check expected (a sum, a balance or zero).
-          minimum: -9000000000000000000
-          maximum: 9000000000000000000
+          minimum: -9007199254740991
+          maximum: 9007199254740991
         actual:
           type: integer
           format: int64
           description: Signed rupiah the check found.
-          minimum: -9000000000000000000
-          maximum: 9000000000000000000
+          minimum: -9007199254740991
+          maximum: 9007199254740991
     ReconciliationRun:
       type: object
       additionalProperties: false

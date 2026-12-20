@@ -43,6 +43,9 @@ func (r *SavingsRepository) FindAccounts(ctx context.Context, q application.Acco
 					if err := rows.Scan(&a.ID, &a.StudentID, &a.LedgerAccountID, &a.Status, &a.Version, &a.OpenedOn, &a.ClosedOn, &a.FrozenReason, &a.Balance, &a.CardID, &a.CardStatus, &a.CardVersion, &a.Pending); err != nil {
 						return fmt.Errorf("read account: %w", err)
 					}
+					if _, err := ledger.ExactSum(a.Balance, a.Pending); err != nil {
+						return err
+					}
 					result = append(result, a)
 				}
 				return rows.Err()
