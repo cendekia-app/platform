@@ -118,6 +118,7 @@ func TestSeedIdempotent(t *testing.T) {
 	}
 
 	type counts struct {
+		agreements, activations                                           int
 		foundations, institutions, units, accounts, entries, idem, outbox int
 		totalBalance                                                      int64
 	}
@@ -126,6 +127,8 @@ func TestSeedIdempotent(t *testing.T) {
 		var c counts
 		if err := d.Owner.QueryRow(ctx, `
 			SELECT
+				(SELECT count(*) FROM entitlement.agreement),
+				(SELECT count(*) FROM entitlement.activation),
 				(SELECT count(*) FROM org.foundation),
 				(SELECT count(*) FROM org.institution),
 				(SELECT count(*) FROM org.unit),
@@ -134,13 +137,16 @@ func TestSeedIdempotent(t *testing.T) {
 				(SELECT count(*) FROM finance.idempotency),
 				(SELECT count(*) FROM finance.outbox),
 				(SELECT coalesce(sum(balance), 0) FROM finance.savings_account)`).
-			Scan(&c.foundations, &c.institutions, &c.units, &c.accounts, &c.entries, &c.idem, &c.outbox, &c.totalBalance); err != nil {
+			Scan(&c.agreements, &c.activations, &c.foundations, &c.institutions, &c.units, &c.accounts, &c.entries, &c.idem, &c.outbox, &c.totalBalance); err != nil {
 			t.Fatal(err)
 		}
 		return c
 	}
 
 	first := snapshot()
+	if first.agreements != 3 || first.activations != 16 {
+		t.Fatalf("unexpected entitlement counts: %+v", first)
+	}
 	const wantTotalBalance = 7570000 + 50080000 + 33780000 + 29985000 + 7685000 + 31775000 + 28345000
 	if first.foundations != 3 || first.institutions != 3 || first.units != 8 {
 		t.Fatalf("unexpected org counts after first seed: %+v", first)
@@ -154,6 +160,13 @@ func TestSeedIdempotent(t *testing.T) {
 
 	if out, err := runJobRaw(t, env, "seed"); err != nil {
 		t.Fatalf("second seed failed: %v\n%s", err, out)
+	}
+	var unit string
+	if err := d.Owner.QueryRow(ctx, "SELECT id::text FROM org.unit ORDER BY id LIMIT 1").Scan(&unit); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runJobRaw(t, env, "seed", "--entitlements", unit); err != nil {
+		t.Fatalf("unit seed failed: %v %s", err, out)
 	}
 	second := snapshot()
 	if second != first {

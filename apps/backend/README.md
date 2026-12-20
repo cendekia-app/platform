@@ -100,3 +100,12 @@ The standard `testing` package everywhere; no assertion framework.
 | E2E         | `tests/e2e` (tag `e2e`)                 | builds the real commands, runs `job migrate` then `api`, drives it over HTTP                      | `nx test-e2e backend`                      |
 
 Integration and e2e tests need Docker. CI runs all of them with `-race`.
+
+## Seed unit entitlements
+
+After migration, the regular local seed creates one agreement per scenario foundation and activates
+`core` and `finance` for each unit. For an existing test unit, run
+`go run ./cmd/job seed --entitlements <unit-id>` from this directory with the marked non-production
+seed database. This resolves the foundation from the organisation directory and leaves savings untouched.
+The seed uses the 1,000-student agreement from 15 December 2026 through 14 December 2027 inclusive.
+Rerunning it does not extend access. Production seeding remains disabled.

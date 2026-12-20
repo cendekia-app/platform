@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	nethttp "net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -63,6 +65,17 @@ func (f *fakeSavingsRepo) RecordDeposit(_ context.Context, d domain.CollectiveDe
 }
 
 type staticResolver struct{ unit value.ID }
+type financeGuard struct{ err error }
+
+func (g *financeGuard) Check(_ context.Context, key string, write bool) error {
+	if key != "finance" {
+		return app.ErrModuleNotActive
+	}
+	if !write && errors.Is(g.err, app.ErrModuleReadOnly) {
+		return nil
+	}
+	return g.err
+}
 
 func (r staticResolver) Resolve(_ context.Context, subject string, id value.ID) (tenancy.Scope, error) {
 	if id != r.unit {
@@ -82,7 +95,9 @@ func TestExistingSavingsHandlersStayCompatible(t *testing.T) {
 	}
 	savings := financehttp.NewSavings(application.NewSavings(repo))
 	savings.LocalDemo = true
+	guard := &financeGuard{}
 	h, err := app.NewHandler(app.HandlerIn{
+		Guard: guard, Manifests: []app.Manifest{{Name: "finance", Kind: app.Daily}},
 		Log:      slog.New(slog.DiscardHandler),
 		Resolver: staticResolver{unit: unitID},
 		Config:   config.Config{Env: config.Local, ReqTimeout: 5 * time.Second},
@@ -137,6 +152,20 @@ func TestExistingSavingsHandlersStayCompatible(t *testing.T) {
 		t.Fatalf("unverified class returned %d and recorded %d batches", selected.Code, len(repo.batches))
 	}
 
+	for _, tc := range []struct {
+		err  error
+		code string
+	}{{app.ErrModuleNotActive, "module-not-active"}, {app.ErrModuleReadOnly, "module-read-only"}} {
+		guard.err = tc.err
+		denied := call(nethttp.MethodPost, "/savings/deposits/collective", `{"note":"Setoran Senin","lines":[{"accountId":"`+accID.String()+`","amount":15000}]}`, "key-1")
+		if denied.Code != 403 || !strings.Contains(denied.Body.String(), "https://cendekia.app/problems/"+tc.code) || len(repo.batches) != 0 {
+			t.Fatalf("denied deposit: %d %s", denied.Code, denied.Body.String())
+		}
+	}
+	if res := call("GET", "/savings/accounts/"+accID.String(), "", ""); res.Code != 200 {
+		t.Fatal(res.Code)
+	}
+	guard.err = nil
 	depRes := call(nethttp.MethodPost, "/savings/deposits/collective", `{"note":"Setoran Senin","lines":[{"accountId":"`+accID.String()+`","amount":15000}]}`, "key-1")
 	if depRes.Code != nethttp.StatusCreated {
 		t.Fatalf("createCollectiveDeposit status = %d: %s", depRes.Code, depRes.Body.String())

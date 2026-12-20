@@ -15,6 +15,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
+	"github.com/jackc/pgx/v5"
 	"go.uber.org/fx"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
@@ -79,6 +80,17 @@ func TestPermissionMatrix(t *testing.T) {
 	migrate(t, d.OwnerURL, mods...)
 	unit, f := value.NewID(), value.NewID()
 	seedOrgUnits(t, d.Owner, f, unit)
+	seed := &pgx.Batch{}
+	agreementID := value.NewID()
+	seed.Queue(`INSERT INTO entitlement.agreement(id,foundation_id,reference,plan_code,student_quota,starts_on,ends_on,created_by)
+VALUES($1,$2,'test','test',1000,'2000-01-01','2100-01-01','test')`, agreementID, f)
+	for _, key := range []string{"core", "finance"} {
+		seed.Queue(`INSERT INTO entitlement.activation(id,agreement_id,unit_id,module,starts_on,ends_on,created_by)
+VALUES($1,$2,$3,$4,'2000-01-01','2100-01-01','test')`, value.NewID(), agreementID, unit, key)
+	}
+	if err := d.Owner.SendBatch(ctx, seed).Close(); err != nil {
+		t.Fatal(err)
+	}
 	for _, role := range loginRoles {
 		if _, err := d.Owner.Exec(ctx, `INSERT INTO access.membership (unit_id, subject, read_only) VALUES ($1, $2, $3)`,
 			unit, role, role == "foundation_board"); err != nil {

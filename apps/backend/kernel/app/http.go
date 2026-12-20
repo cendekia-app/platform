@@ -31,9 +31,11 @@ const apiVersion = "0.1.0"
 // HandlerIn is what the root HTTP handler is built from.
 type HandlerIn struct {
 	fx.In
-	Config config.Config
-	Log    *slog.Logger
-	Routes []Routes `group:"routes"`
+	Config    config.Config
+	Log       *slog.Logger
+	Routes    []Routes         `group:"routes"`
+	Manifests []Manifest       `group:"manifests"`
+	Guard     EntitlementGuard `optional:"true"`
 	// APIMiddleware wraps every route under /api/, for example authentication.
 	APIMiddleware []server.Middleware `group:"api_middleware"`
 	// Resolver decides each tenant request's scope; the access module provides
@@ -60,6 +62,9 @@ func NewHandler(in HandlerIn) (http.Handler, error) {
 			return nil, errors.New("tenancy.Directory is required outside local development (add org)")
 		}
 	}
+	if in.Config.Env == config.Production && in.Guard == nil {
+		return nil, errors.New("production requires an entitlement guard")
+	}
 	router := server.NewRouter(server.Options{
 		Unit: "api", Version: in.Config.Version, Timeout: in.Config.ReqTimeout,
 		CORSOrigins: in.Config.CORSOrigins, Log: in.Log, APIMiddleware: in.APIMiddleware,
@@ -72,10 +77,7 @@ func NewHandler(in HandlerIn) (http.Handler, error) {
 	}
 	cfg := humaConfig("Cendekia API", "")
 	api := humago.New(router.API(), cfg)
-	mw := &serving{tenant: tenant(in.Resolver, in.Log), foundation: foundation(in.Resolver, in.Log)}
-	if in.Authorizer != nil {
-		mw.permit = permit(in.Authorizer, in.Catalogue, in.Log, in.Config.Env == config.Local)
-	}
+	mw := servingMiddleware(in, api)
 	if err := mountAll(api, in.Routes, mw); err != nil {
 		return nil, err
 	}
@@ -85,6 +87,22 @@ func NewHandler(in HandlerIn) (http.Handler, error) {
 		}
 	}
 	return router, nil
+}
+
+func servingMiddleware(in HandlerIn, api huma.API) *serving {
+	mw := &serving{tenant: tenant(in.Resolver, in.Log), foundation: foundation(in.Resolver, in.Log)}
+	if in.Guard != nil {
+		keys := EntitlementKeys(in.Manifests)
+		mw.entitle = func(grp *huma.Group, module string, unit bool) {
+			if key := keys[module]; key != "" {
+				grp.UseMiddleware(entitled(api, in.Guard, key, unit))
+			}
+		}
+	}
+	if in.Authorizer != nil {
+		mw.permit = permit(in.Authorizer, in.Catalogue, in.Log, in.Config.Env == config.Local)
+	}
+	return mw
 }
 
 // WriteOpenAPI writes each module's OpenAPI document to
@@ -159,6 +177,7 @@ type groupMiddleware func(api huma.API) func(huma.Context, func(huma.Context))
 // serving holds the middleware of a serving API: tenant on tenant groups, then
 // permit, when an authorizer is present, on every group.
 type serving struct {
+	entitle                    func(*huma.Group, string, bool)
 	tenant, foundation, permit groupMiddleware
 }
 
@@ -191,6 +210,9 @@ func moduleGroup(api huma.API, module string, unit bool, mw *serving) *huma.Grou
 	}
 	if mw != nil && mw.permit != nil {
 		grp.UseMiddleware(mw.permit(api))
+	}
+	if mw != nil && mw.entitle != nil {
+		mw.entitle(grp, module, unit)
 	}
 	return grp
 }
@@ -317,7 +339,7 @@ func tenant(r tenancy.Resolver, log *slog.Logger) groupMiddleware {
 			scope, err := r.Resolve(rctx, subject, unit)
 			switch {
 			case errors.Is(err, tenancy.ErrForbidden):
-				_ = huma.WriteErr(api, ctx, http.StatusForbidden, "Anda tidak memiliki akses ke unit ini")
+				_ = huma.WriteErr(api, ctx, http.StatusForbidden, "", &ProblemDetails{Status: 403, Title: "Anda tidak memiliki akses ke unit ini", Type: "https://cendekia.app/problems/no-membership"})
 				return
 			case err != nil:
 				log.ErrorContext(ctx.Context(), "resolve tenancy scope", "error_type", fmt.Sprintf("%T", err))

@@ -19,8 +19,15 @@ import (
 func entitlementRouter(t *testing.T, grant func(huma.Context, string) bool) http.Handler {
 	t.Helper()
 	var routes app.RoutesIn
-	a := fx.New(fx.NopLogger, entitlement.Module, fx.Populate(&routes))
+	a := fx.New(app.Kernel(t.Context(), config.Config{Env: config.Local, DatabaseURL: "postgres://localhost/contract", DBMaxConns: 1}, slog.New(slog.DiscardHandler)), entitlement.Module, fx.Populate(&routes))
 	if err := a.Err(); err != nil {
+		t.Fatal(err)
+	}
+	// Close the lazy pool so the live endpoint exercises its unavailable-store response.
+	if err := a.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Stop(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	for i, r := range routes.All {
@@ -81,7 +88,12 @@ func TestEntitlementContracts(t *testing.T) {
 				t.Fatalf("no authorizer: %d %s", w.Code, w.Body)
 			}
 			h := entitlementRouter(t, func(ctx huma.Context, p string) bool { return p == tc.permission && allow(ctx, p) })
-			if w := call(t, h, tc.subject, tc.method, tc.path, tc.body, u, ""); !notImplemented(w) {
+			w := call(t, h, tc.subject, tc.method, tc.path, tc.body, u, "")
+			if tc.path == "entitlement/entitlements" {
+				if !isProblem(w, http.StatusServiceUnavailable) {
+					t.Fatalf("expected closed store to fail closed: %d %s", w.Code, w.Body)
+				}
+			} else if !notImplemented(w) {
 				t.Fatalf("expected 501 problem, got %d %s", w.Code, w.Body)
 			}
 		})

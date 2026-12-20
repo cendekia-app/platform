@@ -5,15 +5,16 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/org"
 )
 
 var (
 	// ErrModuleNotActive maps to 403 module-not-active.
-	ErrModuleNotActive = errors.New("entitlement: module not active")
+	ErrModuleNotActive = app.ErrModuleNotActive
 	// ErrModuleReadOnly maps to 403 module-read-only.
-	ErrModuleReadOnly = errors.New("entitlement: module read-only")
+	ErrModuleReadOnly = app.ErrModuleReadOnly
 	// ErrQuotaExceeded maps to 422 student-quota-exceeded.
 	ErrQuotaExceeded = errors.New("entitlement: student quota exceeded")
 )
@@ -62,3 +63,8 @@ type ActivationGuard interface {
 type GuardRefusal struct{ Code string }
 
 func (r *GuardRefusal) Error() string { return "entitlement: activation refused: " + r.Code }
+
+// Seeder installs the job's synthetic agreement in console scope.
+type Seeder interface {
+	Seed(ctx context.Context, foundation, unit value.ID) error
+}

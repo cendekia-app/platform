@@ -1,13 +1,16 @@
-// Package http is entitlement's HTTP adapter. The operations are contract stubs
-// until their stories land; each returns 501 behind its permission.
+// Package http is entitlement's HTTP adapter.
 package http
 
 import (
+	"context"
+	"slices"
+
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/server"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/entitlement/internal/application"
 )
 
 type result[T any] struct{ Body T }
@@ -119,17 +122,55 @@ type listFlagChangesInput struct {
 	UnitID string `query:"unitId" format:"uuid" maxLength:"36" doc:"Only changes to this unit's values."`
 }
 
-// RegisterContracts describes the entitlement operations without enabling them.
-func RegisterContracts(c app.Contracts) {
-	registerUnit(c)
+// RegisterContracts serves the unit catalogue alongside the console contracts.
+func RegisterContracts(c app.Contracts, a *application.Access, keys map[string]string) {
+	registerUnit(c, a, keys)
 	registerAgreements(c)
 	registerFlags(c)
 }
 
-func registerUnit(c app.Contracts) {
-	app.Stub[Page100, result[UnitEntitlementList]](c, "unit", "entitlement.module.read", huma.Operation{
+func registerUnit(c app.Contracts, a *application.Access, keys map[string]string) {
+	modules := make([]string, 0, len(keys))
+	for _, key := range keys {
+		modules = append(modules, key)
+	}
+	slices.Sort(modules)
+	modules = slices.Compact(modules)
+	app.Handle[Page100, result[UnitEntitlementList]](c, "unit", "entitlement.module.read", huma.Operation{
 		OperationID: "listUnitEntitlements", Method: "GET", Path: "/entitlements",
 		Summary: "Daftar hak modul unit", Description: "Every catalogue module with its state today, ordered by module.",
+	}, func(ctx context.Context, in *Page100) (*result[UnitEntitlementList], error) {
+		rows, on, err := a.Calendar(ctx)
+		if err != nil {
+			return nil, app.Problem(503, "Hak modul belum bisa dimuat", nil)
+		}
+		limit := int(in.Limit)
+		if limit == 0 {
+			limit = 100
+		}
+		out := UnitEntitlementList{Items: []UnitEntitlement{}}
+		for _, key := range modules {
+			if key <= in.Cursor {
+				continue
+			}
+			if len(out.Items) == limit {
+				out.NextCursor = &out.Items[limit-1].Module
+				break
+			}
+			state, period := application.Select(rows, key, on)
+			title := titles[key]
+			if title == "" {
+				title = key
+			}
+			item := UnitEntitlement{Module: key, Title: title, State: state}
+			if period != nil {
+				item.ActivationID = &period.ID
+				item.StartsOn = &period.Start
+				item.EndsOn = &period.End
+			}
+			out.Items = append(out.Items, item)
+		}
+		return &result[UnitEntitlementList]{Body: out}, nil
 	})
 	app.Stub[struct{}, result[StudentQuota]](c, "unit", "entitlement.quota.read", huma.Operation{
 		OperationID: "getStudentQuota", Method: "GET", Path: "/student-quota",
@@ -229,4 +270,36 @@ func registerFlags(c app.Contracts) {
 		OperationID: "listFeatureFlagChanges", Method: "GET", Path: "/console/flag-changes",
 		Summary: "Riwayat pengaturan fitur", Description: "Newest first, then ID.",
 	})
+}
+
+var titles = map[string]string{
+	"core":           "Data Dasar",
+	"finance":        "Keuangan Siswa",
+	"academic":       "Akademik",
+	"attendance":     "Kehadiran",
+	"admission":      "Penerimaan Siswa",
+	"course":         "Kursus",
+	"coop":           "Koperasi",
+	"affairs":        "Kesiswaan",
+	"learning":       "Pembelajaran",
+	"diniyah":        "Diniyah",
+	"communication":  "Komunikasi",
+	"administration": "Tata Usaha",
+	"consolidation":  "Konsolidasi",
+	"accounting":     "Akuntansi",
+	"hr":             "Kepegawaian",
+	"inclusive":      "Pendidikan Inklusif",
+	"pkbm":           "PKBM",
+	"canteen":        "Kantin",
+	"boarding":       "Asrama",
+	"vocational":     "Kejuruan",
+	"grading":        "Penilaian",
+	"quality":        "Mutu",
+	"tahfizh":        "Tahfizh",
+	"exam":           "Ujian",
+	"library":        "Perpustakaan",
+	"payroll":        "Penggajian",
+	"transport":      "Transportasi",
+	"procurement":    "Pengadaan",
+	"preschool":      "PAUD",
 }
