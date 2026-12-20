@@ -28,6 +28,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
+	"github.com/cendekia-app/platform/apps/backend/modules/auth"
 	"github.com/cendekia-app/platform/apps/backend/modules/notify"
 	"github.com/cendekia-app/platform/apps/backend/modules/notify/internal/adapters/postgres"
 	a "github.com/cendekia-app/platform/apps/backend/modules/notify/internal/application"
@@ -484,5 +485,96 @@ func TestRetentionWindows(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+func (f fixture) otherUnit() fixture {
+	f.unit = value.NewID()
+	f.ctx = tenancy.With(f.ctx, tenancy.Scope{Subject: event.RelaySubject, Unit: f.unit, Write: true})
+	return f
+}
+
+func TestRetryIsolation(t *testing.T) {
+	f := setup(t)
+	f.enqueue(t, "original")
+	if _, err := f.db.Owner.Exec(f.ctx, "UPDATE notify.email_delivery SET status='failed'"); err != nil {
+		t.Fatal(err)
+	}
+	id := f.deliveries(t, "failed")[0].ID
+	read := tenancy.With(f.ctx, tenancy.Scope{Subject: event.RelaySubject, Units: []value.ID{f.unit}})
+	for _, ctx := range []context.Context{f.otherUnit().ctx, read} {
+		if _, err := f.Retry(ctx, id, "foreign"); !errors.Is(err, a.ErrMissing) {
+			t.Errorf("foreign retry: %v", err)
+		}
+	}
+	if _, err := f.Retry(f.ctx, value.NewID(), "missing"); !errors.Is(err, a.ErrMissing) {
+		t.Errorf("missing retry: %v", err)
+	}
+	if _, err := f.Retry(f.ctx, id, "first"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Retry(f.ctx, id, "second"); !errors.Is(err, a.ErrConflict) {
+		t.Errorf("second live retry: %v", err)
+	}
+	if len(f.deliveries(t, "queued")) != 1 {
+		t.Fatal("expected one live retry")
+	}
+}
+
+func TestScheduleContinues(t *testing.T) {
+	f := setup(t)
+	other := f.otherUnit()
+	if f.unit.String() > other.unit.String() {
+		f, other = other, f
+	}
+	f.enqueue(t, "broken")
+	other.enqueue(t, "healthy")
+	f.clock.T = f.clock.T.Add(time.Minute)
+	f.People = directory{email: "another@example.invalid"}
+	f.enqueue(t, "next")
+	_, err := f.db.Owner.Exec(f.ctx, `ALTER TABLE notify.email_delivery ADD CONSTRAINT simulate_failure CHECK(source_key <> 'broken' OR (status='queued' AND address IS NOT NULL))`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.clock.T = f.clock.T.Add(16 * time.Minute)
+	var joined interface{ Unwrap() []error }
+	if err = f.Sweep(f.ctx); !errors.As(err, &joined) || len(joined.Unwrap()) != 1 {
+		t.Errorf("sweep errors: %v", err)
+	}
+	if len(other.deliveries(t, "sent")) != 1 {
+		t.Error("healthy unit skipped")
+	}
+	if len(f.deliveries(t, "sent")) != 1 {
+		t.Error("next delivery in failing unit skipped")
+	}
+	err = notify.Retain(f.ctx, f.db.ReconcileURL, value.FixedClock{T: f.clock.T.Add(31 * 24 * time.Hour)})
+	if !errors.As(err, &joined) || len(joined.Unwrap()) != 1 {
+		t.Errorf("retention errors: %v", err)
+	}
+	var remaining int
+	if err = f.db.Owner.QueryRow(f.ctx, "SELECT count(*) FROM notify.email_delivery WHERE unit_id=$1 AND address IS NOT NULL", other.unit).Scan(&remaining); err != nil || remaining != 0 {
+		t.Fatalf("addresses remaining: %d, %v", remaining, err)
+	}
+}
+
+type missingAccount struct{ auth.Service }
+
+func (missingAccount) Account(context.Context, auth.AccountID) (auth.AccountInfo, error) {
+	return auth.AccountInfo{}, auth.ErrNotFound
+}
+
+func TestUnknownMaker(t *testing.T) {
+	f := setup(t)
+	c := postgres.Consumers{Store: f.Store, Org: units{}, Accounts: missingAccount{}, Log: slog.New(slog.DiscardHandler)}
+	e, err := event.New("finance.withdrawal_requested", f.unit, f.clock.T, map[string]value.ID{"requested_by": value.NewID()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = c.Handle(f.ctx, e); err != nil {
+		t.Fatal(err)
+	}
+	var outcome string
+	if err = f.db.Owner.QueryRow(f.ctx, "SELECT outcome FROM notify.inbox WHERE event_id=$1", e.ID).Scan(&outcome); err != nil || outcome != "no_recipient" {
+		t.Fatalf("unknown maker outcome: %q %v", outcome, err)
 	}
 }

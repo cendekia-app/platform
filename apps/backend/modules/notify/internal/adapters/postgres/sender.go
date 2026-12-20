@@ -24,7 +24,10 @@ func (s *Store) Retry(ctx context.Context, id value.ID, key string) (out a.Email
 		if _, e := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1,0))", actor.String()); e != nil {
 			return queryError("Retry", e)
 		}
-		rows, e := tx.Query(ctx, "SELECT "+deliveryColumns+" FROM email_delivery WHERE retry_actor=$1 AND retry_key=$2", actor, key)
+		if e := lockRetryParent(ctx, tx, id); e != nil {
+			return e
+		}
+		rows, e := tx.Query(ctx, "SELECT "+deliveryColumns+" FROM email_delivery WHERE unit_id=(SELECT tenancy.current_unit()) AND retry_actor=$1 AND retry_key=$2", actor, key)
 		if e != nil {
 			return queryError("Retry", e)
 		}
@@ -39,7 +42,7 @@ func (s *Store) Retry(ctx context.Context, id value.ID, key string) (out a.Email
 			return queryError("Retry", e)
 		}
 		var count int
-		if e = tx.QueryRow(ctx, "SELECT count(*) FROM email_delivery WHERE retry_actor=$1 AND queued_at>$2", actor, now.Add(-time.Minute)).Scan(&count); e != nil {
+		if e = tx.QueryRow(ctx, "SELECT count(*) FROM email_delivery WHERE unit_id=(SELECT tenancy.current_unit()) AND retry_actor=$1 AND queued_at>$2", actor, now.Add(-time.Minute)).Scan(&count); e != nil {
 			return queryError("Retry", e)
 		}
 		if count >= 10 {
@@ -48,7 +51,12 @@ func (s *Store) Retry(ctx context.Context, id value.ID, key string) (out a.Email
 		rows, e = tx.Query(ctx, `INSERT INTO email_delivery(id,recipient_staff_id,address,address_hash,template,params,source_key,
    queued_at,status,next_attempt_at,retry_of,retry_actor,retry_key)
    SELECT $1,recipient_staff_id,address,address_hash,template,params,source_key,$2,'queued',$2,id,$3,$4
-   FROM email_delivery WHERE id=$5 AND status='failed' AND address IS NOT NULL RETURNING `+deliveryColumns,
+   FROM email_delivery WHERE id=$5 AND unit_id=(SELECT tenancy.current_unit())
+   AND status='failed' AND address IS NOT NULL
+   AND NOT EXISTS (SELECT 1 FROM email_delivery child
+       WHERE child.unit_id=(SELECT tenancy.current_unit()) AND child.retry_of=$5
+       AND child.status IN ('queued','rate_limited','sent','delivered'))
+   RETURNING `+deliveryColumns,
 			value.NewID(), now, actor, key, id)
 		if e != nil {
 			return queryError("Retry", e)
@@ -66,6 +74,17 @@ func (s *Store) Retry(ctx context.Context, id value.ID, key string) (out a.Email
 		return queued(ctx, tx, out.ID, now)
 	})
 	return out, err
+}
+
+// Serialize different operators on the parent before checking for a live child.
+func lockRetryParent(ctx context.Context, tx pgx.Tx, id value.ID) error {
+	var parent value.ID
+	err := tx.QueryRow(ctx, `SELECT id FROM email_delivery
+ WHERE id=$1 AND unit_id=(SELECT tenancy.current_unit()) FOR UPDATE`, id).Scan(&parent)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return a.ErrMissing
+	}
+	return queryError("Retry", err)
 }
 
 type delivery struct {

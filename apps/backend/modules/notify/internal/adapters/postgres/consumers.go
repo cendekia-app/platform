@@ -109,7 +109,14 @@ func (c Consumers) Handle(ctx context.Context, e event.Event) error {
 			}
 			r.Maker = id
 			account, lookupErr := c.Accounts.Account(ctx, id)
-			if lookupErr != nil && !errors.Is(lookupErr, auth.ErrNotFound) {
+			if errors.Is(lookupErr, auth.ErrNotFound) {
+				// Approval recipients are staff IDs. An unknown account cannot safely be excluded.
+				if routes[e.Name].excludesMaker() {
+					return c.noRecipient(ctx, tx, e)
+				}
+				break
+			}
+			if lookupErr != nil {
 				return lookupErr
 			}
 			if account.StaffID != nil {
@@ -147,9 +154,7 @@ func (c Consumers) route(ctx context.Context, tx pgx.Tx, e event.Event, r refs, 
 		return err
 	}
 	if len(recipients) == 0 {
-		c.Log.WarnContext(ctx, "notify-no-recipient", "unit", e.UnitID, "template", rule.template)
-		_, err = tx.Exec(ctx, "UPDATE inbox SET outcome='no_recipient' WHERE event_id=$1 AND handler='notify.route'", e.ID)
-		return queryError("route", err)
+		return c.noRecipient(ctx, tx, e)
 	}
 	p := map[string]string{"unitName": unit}
 	switch rule.template {
@@ -196,7 +201,7 @@ func (c Consumers) filter(ctx context.Context, rule route, r refs, staff value.I
 	}
 	var result []a.Recipient
 	for _, id := range holders {
-		if (rule.template == a.ApprovalRequested || rule.permission == "setting.policy.approve") && (id == staff || id == r.Maker) {
+		if rule.excludesMaker() && (id == staff || id == r.Maker) {
 			continue
 		}
 		if rule.scope == "holders" || allowed[id] {
@@ -204,4 +209,14 @@ func (c Consumers) filter(ctx context.Context, rule route, r refs, staff value.I
 		}
 	}
 	return result, nil
+}
+
+func (r route) excludesMaker() bool {
+	return r.template == a.ApprovalRequested || r.permission == "setting.policy.approve"
+}
+
+func (c Consumers) noRecipient(ctx context.Context, tx pgx.Tx, e event.Event) error {
+	c.Log.WarnContext(ctx, "notify-no-recipient", "unit", e.UnitID, "template", routes[e.Name].template)
+	_, err := tx.Exec(ctx, "UPDATE inbox SET outcome='no_recipient' WHERE event_id=$1 AND handler='notify.route'", e.ID)
+	return queryError("route", err)
 }

@@ -2,7 +2,9 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -17,7 +19,7 @@ func (s *Store) Sweep(ctx context.Context) error {
 	if s.Sender == nil {
 		return nil
 	}
-	rows, err := s.Pool.Query(ctx, "SELECT * FROM due_units()")
+	rows, err := s.Pool.Query(ctx, "SELECT * FROM due_units() ORDER BY 1")
 	if err != nil {
 		return queryError("Sweep", err)
 	}
@@ -25,6 +27,7 @@ func (s *Store) Sweep(ctx context.Context) error {
 	if err != nil {
 		return queryError("Sweep", err)
 	}
+	var failures []error
 	for _, id := range units {
 		scoped := tenancy.With(ctx, tenancy.Scope{Subject: event.RelaySubject, Write: true, Unit: id})
 		var due []value.ID
@@ -38,19 +41,22 @@ func (s *Store) Sweep(ctx context.Context) error {
 			return queryError("Sweep", e)
 		})
 		if err != nil {
-			return err
+			slog.ErrorContext(ctx, "list due deliveries", "unit", id, "error_class", event.ErrorClass(err))
+			failures = append(failures, err)
+			continue
 		}
 		for _, item := range due {
 			if err = s.SendDue(scoped, item); err != nil {
-				return err
+				slog.ErrorContext(ctx, "send due delivery", "unit", id, "error_class", event.ErrorClass(err))
+				failures = append(failures, err)
 			}
 		}
 	}
-	return nil
+	return errors.Join(failures...)
 }
 
 func (s *Store) Retain(ctx context.Context) error {
-	rows, err := s.Pool.Query(ctx, "SELECT * FROM retention_units()")
+	rows, err := s.Pool.Query(ctx, "SELECT * FROM retention_units() ORDER BY 1")
 	if err != nil {
 		return queryError("Retain", err)
 	}
@@ -59,6 +65,7 @@ func (s *Store) Retain(ctx context.Context) error {
 		return queryError("Retain", err)
 	}
 	now := s.Clock.Now()
+	var failures []error
 	for _, unit := range units {
 		scoped := tenancy.With(ctx, tenancy.Scope{Subject: "job:reconcile", Unit: unit, Write: true})
 		err = s.scoped(scoped, func(tx pgx.Tx) error {
@@ -71,8 +78,9 @@ func (s *Store) Retain(ctx context.Context) error {
 			return tx.SendBatch(scoped, b).Close()
 		})
 		if err != nil {
-			return fmt.Errorf("notification retention: %w", err)
+			slog.ErrorContext(ctx, "notification retention", "unit", unit, "error_class", event.ErrorClass(err))
+			failures = append(failures, fmt.Errorf("notification retention: %w", err))
 		}
 	}
-	return nil
+	return errors.Join(failures...)
 }
