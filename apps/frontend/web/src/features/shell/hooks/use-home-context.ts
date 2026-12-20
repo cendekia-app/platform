@@ -16,7 +16,7 @@ const OVERVIEW_ROLES: ReadonlySet<RoleKey> = new Set([
  * (and so gets the overview), and the entitlement check its blocks pass through. `home` is null when no usable scope is known.
  */
 export function useHomeContext() {
-  const { workspace, scope, context, loading, failed, retry } = useShell();
+  const { workspace, scope, context, home: groups, loading, failed, retry } = useShell();
   const entitlements = context?.entitlements;
   const isOn = useCallback(
     (ref: { module: string; part?: string }) => !!entitlements && isEntitled(entitlements, ref),
@@ -27,9 +27,12 @@ export function useHomeContext() {
     return {
       person: workspace.person,
       foundationTier: scope.kind === "foundation",
+      approvalsRoute:
+        groups.flatMap((group) => group.items).find((item) => item.route === "/approvals")?.route ??
+        null,
       leads: context.access.roles.some((r) => OVERVIEW_ROLES.has(r)),
       isOn,
     };
-  }, [workspace, scope, context, isOn]);
+  }, [workspace, scope, context, groups, isOn]);
   return { home, loading, failed, retry };
 }

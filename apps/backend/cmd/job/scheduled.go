@@ -9,6 +9,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/modules/billing"
 	"github.com/cendekia-app/platform/apps/backend/modules/notify"
+	"github.com/cendekia-app/platform/apps/backend/modules/people"
 
 	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
@@ -68,5 +69,9 @@ func reconcile(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	if _, err := n.Run(ctx); err != nil {
 		return fmt.Errorf("reconcile: %w", err)
 	}
-	return errors.Join(notify.Retain(ctx, cfg.DatabaseURL, value.SystemClock{}), billing.Retain(ctx, cfg.ConsoleDatabaseURL, value.SystemClock{}))
+	return errors.Join(
+		people.PurgeIdentifiers(ctx, cfg.DatabaseURL),
+		notify.Retain(ctx, cfg.DatabaseURL, value.SystemClock{}),
+		billing.Retain(ctx, cfg.ConsoleDatabaseURL, value.SystemClock{}),
+	)
 }
