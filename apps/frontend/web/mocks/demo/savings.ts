@@ -65,7 +65,14 @@ export function recordCollectiveDeposit(
         "about:blank",
       );
     }
-    return { data, deposit: { id: earlier.id, total: earlier.total, count: earlier.count } };
+    return {
+      data,
+      // The lines come from the stored deposit, in the order first sent, whatever order the retry used.
+      deposit: confirmed(
+        { id: earlier.id, total: earlier.total, count: earlier.count },
+        [...earlier.amounts].map(([accountId, amount]) => ({ accountId, amount })),
+      ),
+    };
   }
 
   const inUnit = new Set(accountsOf(data, unitId).map((a) => a.id));
@@ -84,7 +91,27 @@ export function recordCollectiveDeposit(
       ledger: appendToLedger(data.ledger, lines),
       deposits: [...data.deposits, { ...deposit, unitId, idempotencyKey, note, amounts }],
     },
-    deposit,
+    deposit: confirmed(deposit, request.lines),
+  };
+}
+
+/** What the API answers: the recorded deposit with its posting day and one receipt per line. */
+function confirmed(
+  deposit: { id: string; total: number; count: number },
+  sent: readonly { accountId: string; amount: number }[],
+): CollectiveDeposit {
+  return {
+    ...deposit,
+    postedOn: new Date().toISOString().slice(0, 10),
+    lines: sent.map((line, i) => ({
+      accountId: line.accountId,
+      amount: line.amount,
+      depositLineId: `${deposit.id}-l${i + 1}`,
+      journalId: `${deposit.id}-j${i + 1}`,
+      receiptId: `${deposit.id}-r${i + 1}`,
+      receiptNumber: `TAB-DEMO-${String(i + 1).padStart(4, "0")}`,
+      status: "pending",
+    })),
   };
 }
 
