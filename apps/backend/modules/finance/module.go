@@ -11,6 +11,7 @@ import (
 	"context"
 	"embed"
 	"errors"
+	"fmt"
 
 	"github.com/danielgtaylor/huma/v2"
 	"go.uber.org/fx"
@@ -161,10 +162,14 @@ type subscriptions struct {
 	Repo *postgres.SavingsRepository
 }
 
-func subscribeEnrolments(in subscriptions) {
-	if in.Bus != nil {
-		in.Bus.Subscribe(roster.EnrolmentChanged, in.Repo.Enrolled)
+func subscribeEnrolments(in subscriptions) error {
+	if in.Bus == nil {
+		return nil
 	}
+	if err := in.Bus.Subscribe(roster.EnrolmentChanged, "finance.open_savings", in.Repo.Enrolled); err != nil {
+		return fmt.Errorf("subscribe finance: %w", err)
+	}
+	return nil
 }
 
 var errNotImplemented = errors.New("finance: not implemented")

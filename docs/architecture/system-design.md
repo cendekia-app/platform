@@ -112,6 +112,14 @@ flowchart TB
 Each module owns one schema and talks to others only through `contract.go` (synchronous Go calls inside the same
 transaction) or `events.go` (outbox events, delivered at least once). The arrows are `Requires` in each manifest.
 
+A handler that fails does not block its module's outbox for good. The relay counts failures per (event, handler) in the
+module's `outbox_failure` table and retries after a backoff (one second, doubling to ten minutes). An error a handler
+marks with `event.Poison` is dead-lettered at once; any other error only after `Relay.MaxAttempts` (10) failures and
+an hour of failing, so an outage never dead-letters events. A dead letter keeps the handler, event ID, name, unit and
+error class, never the payload, and is logged at error level. Once an event has a dead letter, the other handlers
+still get it, but the order in which one handler sees its events is no longer guaranteed. A dead letter is replayed by
+hand ([runbook](../runbooks/replay-a-dead-lettered-event.md)).
+
 ```mermaid
 flowchart LR
     subgraph Kernel

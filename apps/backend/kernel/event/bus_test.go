@@ -13,7 +13,7 @@ func TestLocalBusDispatch(t *testing.T) {
 	t.Parallel()
 	bus := event.NewLocalBus()
 	var got []string
-	bus.Subscribe("finance.deposit_created", func(_ context.Context, e event.Event) error {
+	_ = bus.Subscribe("finance.deposit_created", "test.collect", func(_ context.Context, e event.Event) error {
 		got = append(got, string(e.Payload))
 		return nil
 	})
