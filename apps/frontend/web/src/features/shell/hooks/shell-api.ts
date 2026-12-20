@@ -1,6 +1,15 @@
 import { ApiError } from "@cendekia/api-client";
 import { getMyAccess } from "@cendekia/api-client/access";
 import { listUnitEntitlements } from "@cendekia/api-client/entitlement";
+import {
+  countUnreadNotifications,
+  listNotifications,
+  readNotification,
+  readAllNotifications,
+  listEmailDeliveries,
+  retryEmailDelivery,
+} from "@cendekia/api-client/notify";
+import { getStaff } from "@cendekia/api-client/people";
 
 import type { NavigationContext } from "../model/navigation";
 import type { ShellRepository } from "../model/shell-repository";
@@ -20,6 +29,8 @@ const pagesBeforeTheShell: NavigationContext = {
     permissions: [{ key: "finance.deposit.create", relation: "all" }],
   },
 };
+
+const scoped = (unit: string) => ({ headers: { "X-Unit-ID": unit } });
 
 export const shellApi: ShellRepository = {
   getWorkspace: () =>
@@ -42,9 +53,57 @@ export const shellApi: ShellRepository = {
       throw error;
     }
   },
-  // Notices and the assistant have no operation yet: the bell is empty and the assistant offers nothing to start from.
-  getNotices: () => Promise.resolve([]),
-  markNoticesRead: () => Promise.resolve(),
+  async getNotices(unit, cursor) {
+    if (!unit) return [];
+    const result = await listNotifications({ limit: 50, cursor }, scoped(unit));
+    if (result.status !== 200) throw new Error("Inbox unavailable");
+    return result.data.items.map((item, index) => ({
+      id: item.id,
+      kind: "message" as const,
+      title: item.title,
+      body: item.body,
+      at: item.createdAt,
+      path: item.linkPath,
+      unread: item.status === "unread",
+      nextCursor: index === result.data.items.length - 1 ? result.data.nextCursor : undefined,
+    }));
+  },
+  async unreadCount(unit) {
+    const result = await countUnreadNotifications(scoped(unit));
+    if (result.status !== 200) throw new Error("Inbox count unavailable");
+    return result.data.unread;
+  },
+  async markNoticesRead(unit, before) {
+    if (unit && before) await readAllNotifications({ before }, scoped(unit));
+  },
+  async markNoticeRead(unit, id) {
+    await readNotification(id, scoped(unit));
+  },
+  deliveries: {
+    async list(unit, status, cursor) {
+      const result = await listEmailDeliveries({ limit: 30, status, cursor }, scoped(unit));
+      if (result.status !== 200) throw new Error("Delivery log unavailable");
+      const ids = new Set(
+        result.data.items.flatMap((item) => (item.recipientStaffId ? [item.recipientStaffId] : [])),
+      );
+      const names = new Map<string, string>();
+      await Promise.all(
+        Array.from(ids, async (id) => {
+          const staff = await getStaff(id, scoped(unit)).catch(() => null);
+          if (staff?.status === 200) names.set(id, staff.data.fullName);
+        }),
+      );
+      return {
+        nextCursor: result.data.nextCursor,
+        items: result.data.items.map((item) =>
+          Object.assign({}, item, { recipient: names.get(item.recipientStaffId ?? "") }),
+        ),
+      };
+    },
+    async retry(unit, id, key) {
+      await retryEmailDelivery(id, { headers: { "X-Unit-ID": unit, "Idempotency-Key": key } });
+    },
+  },
   getAssistant: () => Promise.resolve({ suggestions: [] }),
   getCounts: () => Promise.resolve({}),
   // No operation delivers a proposal or an access request yet, so locked systems offer none.

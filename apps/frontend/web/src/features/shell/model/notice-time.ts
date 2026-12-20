@@ -10,5 +10,8 @@ const date = new Intl.DateTimeFormat("id-ID", { timeZone: zone, day: "numeric", 
  */
 export function noticeTime(at: string, now: Date): string {
   const when = new Date(at);
+  const minutes = Math.floor((now.getTime() - when.getTime()) / 60000);
+  if (minutes >= 0 && minutes < 60)
+    return new Intl.RelativeTimeFormat("id-ID", { numeric: "auto" }).format(-minutes, "minute");
   return day.format(when) === day.format(now) ? formatTime(when) : date.format(when);
 }

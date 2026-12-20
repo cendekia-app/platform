@@ -2183,6 +2183,14 @@ export const sections: readonly Section[] = [
         lenses: ["kelola", "pantau"],
       },
       {
+        key: "deliveries",
+        label: m.notify_deliveries,
+        icon: BellRingingIcon,
+        route: "/deliveries",
+        permission: "notify.delivery",
+        lenses: ["kelola", "pantau"],
+      },
+      {
         key: "notifications",
         label: m.nav_notifications,
         icon: BellRingingIcon,

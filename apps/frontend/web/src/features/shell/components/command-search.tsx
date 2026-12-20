@@ -1,4 +1,5 @@
 import { m } from "@cendekia/i18n/messages";
+import { Button } from "@cendekia/ui/components/button";
 import {
   Command,
   CommandEmpty,
@@ -9,25 +10,34 @@ import {
 } from "@cendekia/ui/components/command";
 import { DialogContent, DialogTitle } from "@cendekia/ui/components/dialog";
 import { Kbd } from "@cendekia/ui/components/kbd";
+import { XCircleIcon } from "@phosphor-icons/react";
 import { useDebouncedValue } from "@tanstack/react-pacer";
 import { useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { useShell } from "../hooks/use-shell";
 import { matchesQuery, searchFeatures } from "../model/feature-search";
 import { ArrowRightMini, MoonOutline, SparklesOutline } from "./heroicons";
+
+function MatchStatus({ query, filter, count }: { query: string; filter: string; count: number }) {
+  const noMatches = query.trim() !== "" && query === filter && count === 0;
+  return <output className="sr-only">{noMatches ? m.shell_search_empty() : null}</output>;
+}
 
 /** The palette's search and results; loaded on first open, so its code stays out of the first page load. */
 export function CommandSearch({ onDone }: { onDone: () => void }) {
   const { navigation, home, theme, setAssistantOpen } = useShell();
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
+  const input = useRef<HTMLInputElement>(null);
   // Matching waits for a pause in typing, so a slow phone does not redraw the list on every key.
   const [settled] = useDebouncedValue(query, { wait: 150 });
+  // Clearing restores the full list without waiting for the typing debounce.
+  const filter = query === "" ? "" : settled;
   // Beranda's pages first, then every system's, as the prototype's menu lists them.
   const matches = searchFeatures(
     [{ label: m.nav_home, groups: home }, ...(navigation ?? [])],
-    settled,
+    filter,
   );
   const dark = theme.theme === "dark";
   const commands = [
@@ -43,7 +53,7 @@ export function CommandSearch({ onDone }: { onDone: () => void }) {
       icon: <MoonOutline />,
       run: theme.toggle,
     },
-  ].filter((c) => matchesQuery(c.label, settled));
+  ].filter((c) => matchesQuery(c.label, filter));
 
   return (
     <DialogContent size="lg" aria-describedby={undefined}>
@@ -51,14 +61,34 @@ export function CommandSearch({ onDone }: { onDone: () => void }) {
       <div className="px-5 py-4">
         <Command label={m.shell_search_label()} shouldFilter={false} loop>
           <CommandInput
+            ref={input}
             value={query}
             onValueChange={setQuery}
             placeholder={m.shell_search_placeholder()}
           >
+            {query && (
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                aria-label={m.toolbar_search_clear()}
+                className="shrink-0 pointer-coarse:size-11"
+                onKeyDown={(event) => {
+                  // Let the native button click run without cmdk selecting the highlighted match.
+                  if (event.key === "Enter") event.stopPropagation();
+                }}
+                onClick={() => {
+                  setQuery("");
+                  input.current?.focus();
+                }}
+              >
+                <XCircleIcon aria-hidden />
+              </Button>
+            )}
             <Kbd>Esc</Kbd>
           </CommandInput>
           <CommandList>
-            <CommandEmpty>{m.shell_search_empty()}</CommandEmpty>
+            <CommandEmpty aria-hidden>{m.shell_search_empty()}</CommandEmpty>
             {matches.length > 0 && (
               <CommandGroup heading={m.shell_search_pages()}>
                 {matches.map(({ route, label, system, group, icon: Glyph }) => (
@@ -105,6 +135,7 @@ export function CommandSearch({ onDone }: { onDone: () => void }) {
               </CommandGroup>
             )}
           </CommandList>
+          <MatchStatus query={query} filter={filter} count={matches.length + commands.length} />
           <div className="flex items-center gap-3 border-t bg-subtle px-4 py-2 text-xs text-muted-foreground">
             <span className="flex items-center gap-1">
               <Kbd>↑</Kbd>

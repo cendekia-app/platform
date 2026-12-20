@@ -1,6 +1,7 @@
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
+import { useId } from "react";
 
 import { useShell } from "../hooks/use-shell";
 import type { NavItem } from "../model/navigation";
@@ -24,6 +25,7 @@ type SystemPanelProps = {
  */
 export function SystemPanel({ title, groups, currentRoute, onNavigate }: SystemPanelProps) {
   const { loading, failed, retry, counts } = useShell();
+  const panelId = useId();
   return (
     <div className="flex min-w-0 flex-1 flex-col pr-3 pl-2">
       <div className="flex h-header shrink-0 items-center px-2.5">
@@ -48,12 +50,12 @@ export function SystemPanel({ title, groups, currentRoute, onNavigate }: SystemP
           {groups.map((group) => (
             <section
               key={group.id}
-              aria-labelledby={group.label ? `nav-${group.id}` : undefined}
+              aria-labelledby={group.label ? `${panelId}-${group.id}` : undefined}
               className="flex flex-col"
             >
               {group.label && (
                 <h3
-                  id={`nav-${group.id}`}
+                  id={`${panelId}-${group.id}`}
                   className="mb-0.5 flex h-6 items-center gap-2 px-2.5 text-xs font-medium text-faint-foreground"
                 >
                   <span className="min-w-0 flex-1 truncate">{titleCase(group.label())}</span>

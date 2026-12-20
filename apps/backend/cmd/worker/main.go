@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/cendekia-app/platform/apps/backend/modules/notify"
+
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/modules"
 )
@@ -31,7 +33,7 @@ func run(ctx context.Context, args []string) error {
 	}
 	switch {
 	case len(args) == 0:
-		return app.RunUntilSignal(ctx, cfg, "worker", app.Kernel(ctx, cfg, log.With("unit", "worker")), modules.All, app.Work)
+		return app.RunUntilSignal(ctx, cfg, "worker", app.Kernel(ctx, cfg, log.With("unit", "worker")), modules.All, notify.Worker, app.Work)
 	case len(args) == 1 && args[0] == "version":
 		fmt.Println(cfg.Version)
 		return nil

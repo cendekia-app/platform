@@ -12,7 +12,9 @@ import { Route as rootRouteImport } from "./routes/__root";
 import { Route as IndexRouteImport } from "./routes/index";
 import { Route as SplatRouteImport } from "./routes/$";
 import { Route as ApprovalsRouteImport } from "./routes/approvals";
+import { Route as DeliveriesRouteImport } from "./routes/deliveries";
 import { Route as GuardianRouteImport } from "./routes/guardian";
+import { Route as NotificationsRouteImport } from "./routes/notifications";
 import { Route as StudentRouteImport } from "./routes/student";
 import { Route as TasksRouteImport } from "./routes/tasks";
 import { Route as AccessSupportRouteImport } from "./routes/access/support";
@@ -74,9 +76,19 @@ const ApprovalsRoute = ApprovalsRouteImport.update({
   path: "/approvals",
   getParentRoute: () => rootRouteImport,
 } as any);
+const DeliveriesRoute = DeliveriesRouteImport.update({
+  id: "/deliveries",
+  path: "/deliveries",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const GuardianRoute = GuardianRouteImport.update({
   id: "/guardian",
   path: "/guardian",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const NotificationsRoute = NotificationsRouteImport.update({
+  id: "/notifications",
+  path: "/notifications",
   getParentRoute: () => rootRouteImport,
 } as any);
 const StudentRoute = StudentRouteImport.update({
@@ -311,7 +323,9 @@ export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
   "/$": typeof SplatRoute;
   "/approvals": typeof ApprovalsRoute;
+  "/deliveries": typeof DeliveriesRoute;
   "/guardian": typeof GuardianRoute;
+  "/notifications": typeof NotificationsRoute;
   "/student": typeof StudentRoute;
   "/tasks": typeof TasksRoute;
   "/access/support": typeof AccessSupportRoute;
@@ -362,7 +376,9 @@ export interface FileRoutesByTo {
   "/": typeof IndexRoute;
   "/$": typeof SplatRoute;
   "/approvals": typeof ApprovalsRoute;
+  "/deliveries": typeof DeliveriesRoute;
   "/guardian": typeof GuardianRoute;
+  "/notifications": typeof NotificationsRoute;
   "/student": typeof StudentRoute;
   "/tasks": typeof TasksRoute;
   "/access/support": typeof AccessSupportRoute;
@@ -414,7 +430,9 @@ export interface FileRoutesById {
   "/": typeof IndexRoute;
   "/$": typeof SplatRoute;
   "/approvals": typeof ApprovalsRoute;
+  "/deliveries": typeof DeliveriesRoute;
   "/guardian": typeof GuardianRoute;
+  "/notifications": typeof NotificationsRoute;
   "/student": typeof StudentRoute;
   "/tasks": typeof TasksRoute;
   "/access/support": typeof AccessSupportRoute;
@@ -467,7 +485,9 @@ export interface FileRouteTypes {
     | "/"
     | "/$"
     | "/approvals"
+    | "/deliveries"
     | "/guardian"
+    | "/notifications"
     | "/student"
     | "/tasks"
     | "/access/support"
@@ -518,7 +538,9 @@ export interface FileRouteTypes {
     | "/"
     | "/$"
     | "/approvals"
+    | "/deliveries"
     | "/guardian"
+    | "/notifications"
     | "/student"
     | "/tasks"
     | "/access/support"
@@ -569,7 +591,9 @@ export interface FileRouteTypes {
     | "/"
     | "/$"
     | "/approvals"
+    | "/deliveries"
     | "/guardian"
+    | "/notifications"
     | "/student"
     | "/tasks"
     | "/access/support"
@@ -621,7 +645,9 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute;
   SplatRoute: typeof SplatRoute;
   ApprovalsRoute: typeof ApprovalsRoute;
+  DeliveriesRoute: typeof DeliveriesRoute;
   GuardianRoute: typeof GuardianRoute;
+  NotificationsRoute: typeof NotificationsRoute;
   StudentRoute: typeof StudentRoute;
   TasksRoute: typeof TasksRoute;
   AccessSupportRoute: typeof AccessSupportRoute;
@@ -692,11 +718,25 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof ApprovalsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/deliveries": {
+      id: "/deliveries";
+      path: "/deliveries";
+      fullPath: "/deliveries";
+      preLoaderRoute: typeof DeliveriesRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/guardian": {
       id: "/guardian";
       path: "/guardian";
       fullPath: "/guardian";
       preLoaderRoute: typeof GuardianRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/notifications": {
+      id: "/notifications";
+      path: "/notifications";
+      fullPath: "/notifications";
+      preLoaderRoute: typeof NotificationsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/student": {
@@ -1021,7 +1061,9 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   SplatRoute: SplatRoute,
   ApprovalsRoute: ApprovalsRoute,
+  DeliveriesRoute: DeliveriesRoute,
   GuardianRoute: GuardianRoute,
+  NotificationsRoute: NotificationsRoute,
   StudentRoute: StudentRoute,
   TasksRoute: TasksRoute,
   AccessSupportRoute: AccessSupportRoute,
