@@ -96,7 +96,9 @@ export function accessOf(unitId: string | null, persona: DemoPersona = "superadm
           ].concat(f.actions ?? []),
         ),
       ),
-      ...(unitId ? ["finance.account.update_status"] : []),
+      ...(unitId
+        ? ["finance.account.update_status", "notify.delivery.retry", "notify.notification.update"]
+        : []),
     ].map((key) => ({
       key,
       relation: "all",
@@ -224,6 +226,7 @@ function scopeOf(data: DemoData, unitId: string | null): { id: string; name: str
 export function createDemoShell(store: DemoStore): ShellRepository {
   // The notices the person has read in this visit.
   const read = new Set<string>();
+  const retried = new Map<string, string>();
   return {
     getWorkspace: async () => {
       const data = store.read();
@@ -255,9 +258,32 @@ export function createDemoShell(store: DemoStore): ShellRepository {
       };
     },
     getNotices: async (unitId) =>
-      noticesOf(scopeOf(store.read(), unitId)).map((n) =>
-        read.has(n.id) ? Object.assign(n, { unread: false }) : n,
-      ),
+      noticesOf(scopeOf(store.read(), unitId)).map((n) => ({
+        ...n,
+        path: "/tasks",
+        unread: n.unread && !read.has(n.id),
+      })),
+    markNoticeRead: async (_unit, id) => {
+      read.add(id);
+    },
+    deliveries: {
+      list: async (unit, status) => {
+        const failed = {
+          id: unit + "-failed",
+          maskedAddress: "s***@example.invalid",
+          template: "invitation" as const,
+          queuedAt: "2026-11-09T07:00:00Z",
+          status: "failed" as const,
+        };
+        const rows = [...retried]
+          .filter(([, id]) => id === failed.id)
+          .map(([id, retryOf]) => ({ ...failed, id, retryOf, status: "queued" as const }));
+        return { items: [...rows, failed].filter((item) => !status || item.status === status) };
+      },
+      retry: async (_unit, id, key) => {
+        retried.set(key, id);
+      },
+    },
     markNoticesRead: async (unitId) => {
       for (const n of noticesOf(scopeOf(store.read(), unitId))) read.add(n.id);
     },

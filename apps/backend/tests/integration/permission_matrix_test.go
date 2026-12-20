@@ -111,8 +111,8 @@ VALUES($1,$2,$3,$4,'2000-01-01','2100-01-01','test')`, value.NewID(), agreementI
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
-	if rec.Code != http.StatusNotImplemented {
-		t.Errorf("provider webhook without a session: status %d, want 501", rec.Code)
+	if rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), "/problems/invalid-signature") {
+		t.Errorf("unsigned provider webhook: status %d, want 401 invalid-signature", rec.Code)
 	}
 	held := rolePermissions(t, router)
 	ops := matrixOperations(t)

@@ -52,7 +52,7 @@ export function ShellSidebar({
       data-desktop-sidebar={desktop ? "" : undefined}
       className={cn(
         "flex h-full shrink-0 flex-col pb-3",
-        collapsed ? "w-rail" : "w-sidebar",
+        desktop && (collapsed ? "w-rail" : "w-sidebar"),
         className,
       )}
     >

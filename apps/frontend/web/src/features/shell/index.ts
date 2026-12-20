@@ -29,3 +29,6 @@ export {
 } from "./model/navigation";
 export { ALL_CLASSES } from "./model/class-scope";
 export { useCustodyAccess } from "./hooks/use-custody-access";
+
+export { DeliveryPage } from "./components/delivery-page";
+export { InboxPage } from "./components/notifications";

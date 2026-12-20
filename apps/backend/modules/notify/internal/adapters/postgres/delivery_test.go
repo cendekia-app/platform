@@ -1,0 +1,488 @@
+//go:build integration
+
+package postgres_test
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"go.uber.org/fx"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/config"
+	"github.com/cendekia-app/platform/apps/backend/kernel/db"
+	"github.com/cendekia-app/platform/apps/backend/kernel/event"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/access"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit"
+	"github.com/cendekia-app/platform/apps/backend/modules/notify"
+	"github.com/cendekia-app/platform/apps/backend/modules/notify/internal/adapters/postgres"
+	a "github.com/cendekia-app/platform/apps/backend/modules/notify/internal/application"
+	"github.com/cendekia-app/platform/apps/backend/modules/org"
+	"github.com/cendekia-app/platform/apps/backend/modules/people"
+	"github.com/cendekia-app/platform/apps/backend/tests/testpg"
+)
+
+var pg *testpg.Server
+
+func TestMain(m *testing.M) { os.Exit(testpg.Main(m, &pg)) }
+
+type permissions struct {
+	access.Service
+	id value.ID
+}
+
+func (p permissions) CurrentStaff(context.Context) (value.ID, error) { return p.id, nil }
+func (p permissions) HoldersOf(context.Context, string, access.Target) ([]value.ID, error) {
+	return []value.ID{p.id}, nil
+}
+
+type directory struct {
+	people.Service
+	email string
+}
+
+func (d directory) Staff(context.Context, value.ID, value.Date) (people.StaffInfo, error) {
+	return people.StaffInfo{Email: d.email}, nil
+}
+
+type units struct{ org.Service }
+
+func (units) Unit(context.Context, value.ID) (org.UnitInfo, error) {
+	return org.UnitInfo{Name: "Sekolah"}, nil
+}
+
+type auditLog struct {
+	audit.Service
+	calls int
+}
+
+func (l *auditLog) Record(context.Context, pgx.Tx, audit.Entry) error { l.calls++; return nil }
+
+type sender struct {
+	a.FakeSender
+	attempts int
+	fail     int
+	subject  string
+}
+
+func (s *sender) Send(ctx context.Context, m a.Email) (string, error) {
+	s.attempts++
+	s.subject = m.Subject
+	if s.attempts <= s.fail {
+		return "", a.ErrTemporary
+	}
+	return s.FakeSender.Send(ctx, m)
+}
+
+type fixture struct {
+	*postgres.Store
+	ctx         context.Context
+	unit, staff value.ID
+	clock       *value.FixedClock
+	provider    *sender
+	db          *testpg.Database
+}
+
+func setup(t *testing.T) fixture {
+	t.Helper()
+	d := pg.NewDatabase(t)
+	ctx := t.Context()
+	log := slog.New(slog.DiscardHandler)
+	if err := fx.New(app.Kernel(ctx, config.Config{DatabaseURL: d.OwnerURL}, log), notify.Module, app.Migrate).Err(); err != nil {
+		t.Fatal(err)
+	}
+	pool, err := db.OpenPool(ctx, d.WorkerURL, notify.Name, 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	unit, staff := value.NewID(), value.NewID()
+	ctx = tenancy.With(ctx, tenancy.Scope{Subject: event.RelaySubject, Unit: unit, Write: true})
+	clock := &value.FixedClock{T: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)}
+	fake := &sender{FakeSender: a.FakeSender{SigningKey: []byte("synthetic-provider-key")}}
+	s := &postgres.Store{Pool: pool, Clock: clock, Sender: fake, DigestKey: []byte("synthetic-test"), Access: permissions{id: staff}, People: directory{email: "staff@example.invalid"}, Audit: &auditLog{}}
+	return fixture{s, ctx, unit, staff, clock, fake, d}
+}
+
+func (f fixture) enqueue(t *testing.T, source string) {
+	t.Helper()
+	m := a.Message{Template: a.VerificationPending, Params: map[string]string{"unitName": "Sekolah", "count": "1"}, SourceKey: source, To: []a.Recipient{{StaffID: f.staff}}}
+	if err := pgx.BeginFunc(f.ctx, f.Pool, func(tx pgx.Tx) error {
+		if err := db.ScopeTx(f.ctx, tx); err != nil {
+			return err
+		}
+		return f.Enqueue(f.ctx, tx, m)
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+func (f fixture) deliveries(t *testing.T, status string) []a.EmailDelivery {
+	t.Helper()
+	page, err := f.Deliveries(f.ctx, a.Filter{Limit: 50, Status: status})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return page.Items
+}
+
+func TestNoticeScopeAndReplay(t *testing.T) {
+	f := setup(t)
+	consumer := postgres.Consumers{Store: f.Store, Org: units{}, Log: slog.New(slog.DiscardHandler)}
+	for _, name := range []string{"finance.handover_submitted", "finance.deduction_requested"} {
+		e, err := event.New(name, f.unit, f.clock.T, struct{}{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for range 2 {
+			if err = consumer.Handle(f.ctx, e); err != nil {
+				t.Fatal(err)
+			}
+		}
+		f.clock.T = f.clock.T.Add(time.Second)
+	}
+	if len(f.deliveries(t, "")) != 1 {
+		t.Fatal("desk deduction queued email or event duplicated")
+	}
+	count, err := f.Count(f.ctx)
+	if err != nil || count.Unread != 2 {
+		t.Fatalf("count=%v err=%v", count, err)
+	}
+	first, err := f.List(f.ctx, a.Filter{Limit: 1})
+	if err != nil || first.NextCursor == nil {
+		t.Fatalf("page: %v", err)
+	}
+	second, err := f.List(f.ctx, a.Filter{Limit: 1, Cursor: *first.NextCursor})
+	if err != nil || len(second.Items) != 1 {
+		t.Fatalf("cursor: %v", err)
+	}
+	id := first.Items[0].ID
+	for _, other := range []bool{false, true} {
+		ctx := f.ctx
+		if other {
+			ctx = tenancy.With(ctx, tenancy.Scope{Unit: value.NewID(), Write: true})
+			f.Access = permissions{id: f.staff}
+		} else {
+			f.Access = permissions{id: value.NewID()}
+		}
+		if _, e := f.Read(ctx, id); !errors.Is(e, a.ErrMissing) {
+			t.Fatalf("foreign read: %v", e)
+		}
+	}
+	all, err := f.ReadAll(f.ctx, second.Items[0].CreatedAt)
+	if err != nil || all.Updated != 1 {
+		t.Fatalf("cutoff: %v %v", all, err)
+	}
+	one, err := f.Read(f.ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.clock.T = f.clock.T.Add(time.Hour)
+	two, err := f.Read(f.ctx, id)
+	if err != nil || two.Version != one.Version || !two.ReadAt.Equal(*one.ReadAt) {
+		t.Fatalf("read replay: %v", err)
+	}
+	if err = notify.Retain(f.ctx, f.db.ReconcileURL, value.FixedClock{T: f.clock.T.Add(181 * 24 * time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
+	left, err := f.List(f.ctx, a.Filter{Limit: 20})
+	if err != nil || len(left.Items)+len(f.deliveries(t, "")) != 0 {
+		t.Fatalf("retention: %v", err)
+	}
+}
+
+func TestDeliveryRetryAndCoalescing(t *testing.T) {
+	f := setup(t)
+	for i := range 12 {
+		f.enqueue(t, fmt.Sprint(i))
+	}
+	f.provider.fail = 6
+	f.clock.T = f.clock.T.Add(15 * time.Minute)
+	for i := 1; i <= 6; i++ {
+		if err := f.Sweep(f.ctx); err != nil {
+			t.Fatal(err)
+		}
+		if f.provider.attempts != i || !strings.HasPrefix(f.provider.subject, "12 ") {
+			t.Fatalf("batch attempt %d", i)
+		}
+		f.clock.T = f.clock.T.Add(a.RetryDelay(i))
+	}
+	failed := f.deliveries(t, "failed")
+	if len(failed) != 1 || len(f.deliveries(t, "coalesced")) != 11 {
+		t.Fatal("unexpected coalescing")
+	}
+	var original value.ID
+	type result struct {
+		item a.EmailDelivery
+		err  error
+	}
+	results := make(chan result, 4)
+	for range cap(results) {
+		go func() {
+			item, err := f.Retry(f.ctx, failed[0].ID, "retry")
+			results <- result{item, err}
+		}()
+	}
+	for range cap(results) {
+		r := <-results
+		retried, err := r.item, r.err
+		if err != nil || retried.RetryOf == nil || *retried.RetryOf != failed[0].ID {
+			t.Fatalf("retry: %v", err)
+		}
+		if original != (value.ID{}) && original != retried.ID {
+			t.Fatal("duplicate retry")
+		}
+		original = retried.ID
+	}
+	if _, err := f.Retry(f.ctx, original, "invalid"); !errors.Is(err, a.ErrConflict) {
+		t.Fatal("queued retry accepted")
+	}
+	if err := f.Sweep(f.ctx); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.deliveries(t, "sent")) != 1 || !strings.HasPrefix(f.provider.subject, "12 ") {
+		t.Fatal("not sent")
+	}
+}
+
+func (f fixture) callback(t *testing.T, id, unit value.ID, kind string) {
+	t.Helper()
+	raw, err := json.Marshal([]a.ProviderEvent{{UnitID: unit, DeliveryID: id, Kind: kind, MessageID: "local-" + id.String()}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !errors.Is(f.Receive(f.ctx, raw, "bad"), a.ErrSignature) {
+		t.Fatal("accepted unsigned callback")
+	}
+	mac := hmac.New(sha256.New, f.provider.SigningKey)
+	_, _ = mac.Write(raw)
+	for range 2 {
+		if err = f.Receive(f.ctx, raw, hex.EncodeToString(mac.Sum(nil))); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestDeliverySuppression(t *testing.T) {
+	f := setup(t)
+	for i := range 3 {
+		f.enqueue(t, fmt.Sprint(i))
+		f.clock.T = f.clock.T.Add(16 * time.Minute)
+		if err := f.Sweep(f.ctx); err != nil {
+			t.Fatal(err)
+		}
+		sent := f.deliveries(t, "sent")
+		if len(sent) != 1 {
+			t.Fatal("expected sent")
+		}
+		f.callback(t, sent[0].ID, value.NewID(), "hard_bounce")
+		if len(f.deliveries(t, "sent")) != 1 {
+			t.Fatal("cross-unit update")
+		}
+		f.callback(t, sent[0].ID, f.unit, "soft_bounce")
+	}
+	f.enqueue(t, "held")
+	if len(f.deliveries(t, "suppressed")) != 1 {
+		t.Fatal("missing suppression")
+	}
+	f.clock.T = f.clock.T.Add(73 * time.Hour)
+	if err := notify.Retain(f.ctx, f.db.ReconcileURL, f.clock); err != nil {
+		t.Fatal(err)
+	}
+	f.enqueue(t, "released")
+	if len(f.deliveries(t, "queued")) != 1 {
+		t.Fatal("suppression did not expire")
+	}
+	f.People = directory{}
+	f.enqueue(t, "missing")
+	if len(f.deliveries(t, "no_address")) != 1 {
+		t.Fatal("missing address")
+	}
+}
+
+func (f fixture) queueMessage(t *testing.T, m a.Message, rollback bool) {
+	t.Helper()
+	aborted := errors.New("caller aborted")
+	err := pgx.BeginFunc(f.ctx, f.Pool, func(tx pgx.Tx) error {
+		if err := db.ScopeTx(f.ctx, tx); err != nil {
+			return err
+		}
+		if err := f.Enqueue(f.ctx, tx, m); err != nil {
+			return err
+		}
+		if rollback {
+			return aborted
+		}
+		return nil
+	})
+	if rollback && !errors.Is(err, aborted) || !rollback && err != nil {
+		t.Fatalf("caller transaction: %v", err)
+	}
+}
+
+func TestInvitationTransactionAndErasure(t *testing.T) {
+	f := setup(t)
+	m := a.Message{Template: a.Invitation, To: []a.Recipient{{Address: "staff@example.invalid"}}, Params: map[string]string{"unitName": "Sekolah", "roleLabel": "Operator", "expiresOn": "2026-12-08"}, SecretParams: map[string]string{"link": "https://example.invalid/accept"}, SourceKey: "invite"}
+	f.queueMessage(t, m, true)
+	if len(f.deliveries(t, "")) != 0 {
+		t.Fatal("delivery escaped rollback")
+	}
+	for range 2 {
+		f.queueMessage(t, m, false)
+	}
+	if err := f.Sweep(f.ctx); err != nil {
+		t.Fatal(err)
+	}
+	sent := f.deliveries(t, "sent")
+	if len(sent) != 1 || f.provider.attempts != 1 {
+		t.Fatal("invitation handoff")
+	}
+	f.callback(t, sent[0].ID, f.unit, "delivered")
+	if len(f.deliveries(t, "delivered")) != 1 {
+		t.Fatal("missing confirmation")
+	}
+	err := pgx.BeginFunc(f.ctx, f.Pool, func(tx pgx.Tx) error {
+		if err := db.ScopeTx(f.ctx, tx); err != nil {
+			return err
+		}
+		var cleared bool
+		if err := tx.QueryRow(f.ctx, "SELECT secret_params IS NULL FROM email_delivery WHERE id=$1", sent[0].ID).Scan(&cleared); err != nil {
+			return fmt.Errorf("check secret erasure: %w", err)
+		}
+		if !cleared {
+			return errors.New("retained link")
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestHourlyBudgetAndHardBounce(t *testing.T) {
+	f := setup(t)
+	for i := range 11 {
+		f.queueMessage(t, a.Message{Template: a.WeeklyReportReady, To: []a.Recipient{{StaffID: f.staff}}, Params: map[string]string{"unitName": "Sekolah", "link": "/tasks"}, SourceKey: fmt.Sprint(i)}, false)
+	}
+	if err := f.Sweep(f.ctx); err != nil {
+		t.Fatal(err)
+	}
+	if f.provider.attempts != 10 || len(f.deliveries(t, "rate_limited")) != 1 {
+		t.Fatal("hourly budget")
+	}
+	f.clock.T = f.clock.T.Add(time.Hour)
+	if err := f.Sweep(f.ctx); err != nil {
+		t.Fatal(err)
+	}
+	if f.provider.attempts != 11 {
+		t.Fatal("held delivery not released")
+	}
+	f.callback(t, f.deliveries(t, "sent")[0].ID, f.unit, "hard_bounce")
+	f.enqueue(t, "held")
+	if len(f.deliveries(t, "suppressed")) != 1 {
+		t.Fatal("hard bounce not suppressed")
+	}
+	f.People = directory{email: "replacement@example.invalid"}
+	f.enqueue(t, "replacement")
+	if len(f.deliveries(t, "queued")) != 1 {
+		t.Fatal("new address suppressed")
+	}
+	f.clock.T = f.clock.T.Add(16 * time.Minute)
+	if err := f.Sweep(f.ctx); err != nil {
+		t.Fatal(err)
+	}
+	if f.provider.attempts != 12 {
+		t.Fatal("replacement address not sent")
+	}
+	err := pgx.BeginFunc(f.ctx, f.Pool, func(tx pgx.Tx) error {
+		if err := db.ScopeTx(f.ctx, tx); err != nil {
+			return err
+		}
+		var events int
+		if err := tx.QueryRow(f.ctx, `SELECT count(*) FROM outbox WHERE name='notify.email_bounced' AND payload->>'staff_id'=$1 AND payload::text NOT LIKE '%@%'`, f.staff.String()).Scan(&events); err != nil {
+			return fmt.Errorf("check bounce metadata: %w", err)
+		}
+		if events != 1 {
+			return errors.New("expected one address-free bounce event")
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestInboxLatency(t *testing.T) {
+	f := setup(t)
+	err := pgx.BeginFunc(f.ctx, f.Pool, func(tx pgx.Tx) error {
+		if err := db.ScopeTx(f.ctx, tx); err != nil {
+			return err
+		}
+		_, err := tx.Exec(f.ctx, `INSERT INTO notification(id,recipient_staff_id,template,title,body,source_key,created_at)
+ SELECT uuidv7(),$1,'work_status','Tugas','Buka tugas',i::text,$2 FROM generate_series(1,1000) AS i`, f.staff, f.clock.T)
+		if err != nil {
+			return fmt.Errorf("seed inbox: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var times [100]time.Duration
+	for i := range times {
+		start := time.Now()
+		page, e := f.List(f.ctx, a.Filter{Limit: 30})
+		if e != nil || len(page.Items) != 30 {
+			t.Fatalf("page: %v", e)
+		}
+		count, e := f.Count(f.ctx)
+		if e != nil || count.Unread != 1000 {
+			t.Fatalf("count: %v", e)
+		}
+		times[i] = time.Since(start)
+	}
+	slices.Sort(times[:])
+	if times[94] > 500*time.Millisecond {
+		t.Fatalf("inbox list and count p95: %s", times[94])
+	}
+}
+
+func TestRetentionWindows(t *testing.T) {
+	f := setup(t)
+	f.queueMessage(t, a.Message{Template: a.Invitation, To: []a.Recipient{{Address: "staff@example.invalid"}}, Params: map[string]string{"unitName": "Sekolah", "roleLabel": "Operator", "expiresOn": "2026-12-08"}, SecretParams: map[string]string{"link": "https://example.invalid/accept"}, SourceKey: "aging"}, false)
+	for _, days := range []int{7, 31, 91} {
+		clock := value.FixedClock{T: f.clock.T.Add(time.Duration(days) * 24 * time.Hour)}
+		if err := notify.Retain(f.ctx, f.db.ReconcileURL, clock); err != nil {
+			t.Fatal(err)
+		}
+		err := pgx.BeginFunc(f.ctx, f.Pool, func(tx pgx.Tx) error {
+			if err := db.ScopeTx(f.ctx, tx); err != nil {
+				return err
+			}
+			var total, links, addresses, digests int
+			if err := tx.QueryRow(f.ctx, "SELECT count(*),count(secret_params),count(address),count(address_hash) FROM email_delivery").Scan(&total, &links, &addresses, &digests); err != nil {
+				return fmt.Errorf("check retention: %w", err)
+			}
+			if links != 0 || total != digests || (total == 1) != (days <= 90) || (addresses == 1) != (days <= 30) {
+				return fmt.Errorf("incorrect delivery retention at day %d", days)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+}
