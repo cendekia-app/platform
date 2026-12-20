@@ -10,6 +10,7 @@ import (
 )
 
 type DebitStore interface {
+	Withdrawal(context.Context, domain.CashActor, string, domain.CreateWithdrawalRequest) (domain.DebitRequest, bool, error)
 	Decide(context.Context, domain.CashActor, domain.DeskDecision, string) (domain.DebitRequest, bool, error)
 	Deductions(context.Context, domain.CashActor, string, domain.CreateDeductionsRequest) (domain.DeductionBatch, bool, error)
 	Requests(context.Context, domain.DebitFilter) ([]domain.DebitRequest, error)

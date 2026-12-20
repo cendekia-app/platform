@@ -85,6 +85,7 @@ type cancelDeductionInput struct {
 }
 
 type createWithdrawalInput struct {
+	response huma.Context
 	SubmissionKey
 	Body CreateWithdrawalRequest
 }
@@ -101,6 +102,7 @@ type getWithdrawalInput struct {
 }
 
 type approveWithdrawalInput struct {
+	response huma.Context
 	SubmissionKey
 	ExpectedVersion
 	WithdrawalID value.ID `path:"withdrawalId" format:"uuid" maxLength:"36" doc:"Identifier of the withdrawal."`
@@ -108,6 +110,7 @@ type approveWithdrawalInput struct {
 }
 
 type declineWithdrawalInput struct {
+	response huma.Context
 	SubmissionKey
 	ExpectedVersion
 	WithdrawalID value.ID `path:"withdrawalId" format:"uuid" maxLength:"36" doc:"Identifier of the withdrawal."`
@@ -233,47 +236,47 @@ func (h *Savings) registerDeductionContracts(c app.Contracts) {
 }
 
 func (h *Savings) registerWithdrawalContracts(c app.Contracts) {
-	app.Stub[createWithdrawalInput, result[Withdrawal]](c, "unit", "finance.withdrawal.create", huma.Operation{
+	app.Handle[createWithdrawalInput, result[Withdrawal]](c, "unit", "finance.withdrawal.create", huma.Operation{
 		OperationID: "createWithdrawal", Method: nethttp.MethodPost, Path: "/savings/withdrawals",
 		Tags: []string{"savings"}, Summary: "Ajukan penarikan",
 		Description:   "Create withdrawal. Problems: withdrawals-not-allowed, amount-above-withdrawal-limit, account-not-active, custody-account-not-yours.",
 		DefaultStatus: nethttp.StatusCreated,
 		RequestBody:   &huma.RequestBody{Description: "Create withdrawal request."},
 		Errors:        []int{nethttp.StatusConflict},
-	})
-	app.Stub[listWithdrawalsInput, result[WithdrawalPage]](c, "unit", "finance.withdrawal.read", huma.Operation{
+	}, h.createWithdrawal)
+	app.Handle[listWithdrawalsInput, result[WithdrawalPage]](c, "unit", "finance.withdrawal.read", huma.Operation{
 		OperationID: "listWithdrawals", Method: nethttp.MethodGet, Path: "/savings/withdrawals",
 		Tags: []string{"savings"}, Summary: "Daftar penarikan",
 		Description: "List withdrawals by status or savings account.",
-	})
-	app.Stub[getWithdrawalInput, result[Withdrawal]](c, "unit", "finance.withdrawal.read", huma.Operation{
+	}, h.listWithdrawals)
+	app.Handle[getWithdrawalInput, result[Withdrawal]](c, "unit", "finance.withdrawal.read", huma.Operation{
 		OperationID: "getWithdrawal", Method: nethttp.MethodGet, Path: "/savings/withdrawals/{withdrawalId}",
 		Tags: []string{"savings"}, Summary: "Rincian penarikan",
 		Description: "Get withdrawal. Problems: not-approved (PDF only).",
 		Errors:      []int{nethttp.StatusConflict},
 		Responses:   documentResponses(),
-	})
-	app.Stub[approveWithdrawalInput, result[Withdrawal]](c, "unit", "finance.withdrawal.approve", huma.Operation{
+	}, h.getWithdrawal)
+	app.Handle[approveWithdrawalInput, result[Withdrawal]](c, "unit", "finance.withdrawal.approve", huma.Operation{
 		OperationID: "approveWithdrawal", Method: nethttp.MethodPost, Path: "/savings/withdrawals/{withdrawalId}/approve",
 		Tags: []string{"savings"}, Summary: "Setujui penarikan",
 		Description: "Approve withdrawal. Problems: as approveDeduction without purpose-inactive, plus insufficient-cash.",
 		RequestBody: &huma.RequestBody{Description: "Desk decision request."},
 		Errors:      ifMatchErrors(),
-	})
-	app.Stub[declineWithdrawalInput, result[Withdrawal]](c, "unit", "finance.withdrawal.approve", huma.Operation{
+	}, h.approveWithdrawal)
+	app.Handle[declineWithdrawalInput, result[Withdrawal]](c, "unit", "finance.withdrawal.approve", huma.Operation{
 		OperationID: "declineWithdrawal", Method: nethttp.MethodPost, Path: "/savings/withdrawals/{withdrawalId}/decline",
 		Tags: []string{"savings"}, Summary: "Tolak penarikan",
 		Description: "Decline withdrawal. Problems: as declineDeduction.",
 		RequestBody: &huma.RequestBody{Description: "Desk decision request."},
 		Errors:      ifMatchErrors(),
-	})
-	app.Stub[cancelWithdrawalInput, result[Withdrawal]](c, "unit", "finance.withdrawal.cancel", huma.Operation{
+	}, h.declineWithdrawal)
+	app.Handle[cancelWithdrawalInput, result[Withdrawal]](c, "unit", "finance.withdrawal.cancel", huma.Operation{
 		OperationID: "cancelWithdrawal", Method: nethttp.MethodPost, Path: "/savings/withdrawals/{withdrawalId}/cancel",
 		Tags: []string{"savings"}, Summary: "Batalkan penarikan",
 		Description: "Cancel withdrawal. Problems: request-not-pending.",
 		RequestBody: &huma.RequestBody{Description: "Cancel request."},
 		Errors:      ifMatchErrors(),
-	})
+	}, h.cancelWithdrawal)
 
 }
 
@@ -337,6 +340,18 @@ func (in *approveDeductionInput) Resolve(ctx huma.Context) []error {
 }
 
 func (in *declineDeductionInput) Resolve(ctx huma.Context) []error {
+	in.response = ctx
+	return requireIfMatch(in.IfMatch)
+}
+
+func (in *createWithdrawalInput) Resolve(ctx huma.Context) []error { in.response = ctx; return nil }
+
+func (in *approveWithdrawalInput) Resolve(ctx huma.Context) []error {
+	in.response = ctx
+	return requireIfMatch(in.IfMatch)
+}
+
+func (in *declineWithdrawalInput) Resolve(ctx huma.Context) []error {
 	in.response = ctx
 	return requireIfMatch(in.IfMatch)
 }

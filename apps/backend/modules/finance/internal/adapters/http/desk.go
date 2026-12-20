@@ -60,3 +60,19 @@ func (h *Savings) declineDeduction(ctx context.Context, in *declineDeductionInpu
 	}
 	return &result[Deduction]{Body: d.Deduction()}, nil
 }
+
+func (h *Savings) approveWithdrawal(ctx context.Context, in *approveWithdrawalInput) (*result[Withdrawal], error) {
+	d, err := h.decide(ctx, domain.DeskDecision{Kind: "withdrawal", ID: in.WithdrawalID, Key: in.IdempotencyKey, Version: cashVersion(in.IfMatch), Approve: true}, in.Body, in.response)
+	if err != nil {
+		return nil, err
+	}
+	return &result[Withdrawal]{Body: d.Withdrawal()}, nil
+}
+
+func (h *Savings) declineWithdrawal(ctx context.Context, in *declineWithdrawalInput) (*result[Withdrawal], error) {
+	d, err := h.decide(ctx, domain.DeskDecision{Kind: "withdrawal", ID: in.WithdrawalID, Key: in.IdempotencyKey, Version: cashVersion(in.IfMatch), Approve: false}, in.Body, in.response)
+	if err != nil {
+		return nil, err
+	}
+	return &result[Withdrawal]{Body: d.Withdrawal()}, nil
+}
