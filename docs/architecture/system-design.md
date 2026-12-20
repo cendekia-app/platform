@@ -2,7 +2,7 @@
 
 Status: Draft
 Owner: Fariz
-Updated: 5 December 2026
+Updated: 21 December 2026
 
 This is the picture of the whole system: who uses it, what runs where, how requests and money move, and how records
 change state. Feature specs in [docs/specs](../specs/README.md) hold the exact contracts; when a diagram here and a
@@ -110,7 +110,8 @@ flowchart TB
 ### 3.1 Module dependencies (Pilot)
 
 Each module owns one schema and talks to others only through `contract.go` (synchronous Go calls inside the same
-transaction) or `events.go` (outbox events, delivered at least once). The arrows are `Requires` in each manifest.
+transaction) or `events.go` (outbox events, delivered at least once). Solid arrows between modules show selected `Requires` entries.
+See each [module manifest](../../apps/backend/modules) for the full list. Dotted arrows show event delivery.
 
 A handler that fails does not block its module's outbox for good. The relay counts failures per (event, handler) in the
 module's `outbox_failure` table and retries after a backoff (one second, doubling to ten minutes). An error a handler
@@ -130,28 +131,28 @@ flowchart LR
         K5[value]:::k
     end
     AUTH[auth] --> ACCESS[access]
-    ACCESS --> ORG[org]
-    ENT[entitlement] --> ORG
-    ROSTER[roster] --> ORG
-    PEOPLE[people] --> ROSTER
-    IMP[importer] --> PEOPLE & ROSTER & DOC[document]
-    FIN[finance] --> ACCESS & PEOPLE & ROSTER & SET[setting] & DOC & ENT
+    ORG[org] --> ACCESS
+    AUD[audit] --> ACCESS & ORG
+    ENT[entitlement] --> ORG & AUD
+    PEOPLE[people] --> ORG & ENT & SET[setting]
+    ROSTER[roster] --> ORG & PEOPLE
+    IMP[importer] --> ORG
+    DOC[document] --> ORG
+    FIN[finance] --> ACCESS & PEOPLE & ROSTER & SET & DOC & ENT & AUD
     FIN --> LED[[engines/ledger]]
     BILL[billing] --> FIN & IMP & ENT
-    AUD[audit]
-    PRIV[privacy] --> PEOPLE
-    NOTIFY[notify]
+    PRIV[privacy] --> PEOPLE & DOC
+    NOTIFY[notify] --> AUTH & PEOPLE
 
-    FIN -. events .-> NOTIFY
-    ACCESS -. events .-> NOTIFY
-    IMP -. events .-> NOTIFY
-    FIN -. events .-> AUD
-    PEOPLE -. events .-> AUD
+    PEOPLE -. events .-> ROSTER
+    ROSTER -. events .-> ACCESS
+    ROSTER -. events .-> FIN
+    ENT -. events .-> FIN
 
     classDef k fill:#eee,stroke:#999
 ```
 
-`audit` is written by a kernel hook in the same transaction as every write, so no module needs to require it.
+Modules that call the audit contract declare `audit` in `Requires` and record the audit entry in the write transaction.
 
 ### 3.2 Layers in one module
 
@@ -263,6 +264,9 @@ Another unit's record is invisible under RLS, so it answers 404, never 403.
 
 ## 6. Sequences
 
+These sequences show the target flows. Check the [module contracts](../../apps/backend/modules) for available operations.
+For example, [import validation and commit](../specs/0008-import-and-export.md) are specified but the importer has no generated HTTP contract yet.
+
 ### 6.1 Invitation and first sign-in
 
 ```mermaid
@@ -284,8 +288,9 @@ sequenceDiagram
     NT->>ST: email with Clerk sign-up link
     ST->>CLK: sign up / sign in
     ST->>WEB: open app
-    WEB->>API: GET /api/v1/auth/me (Clerk JWT)
+    WEB->>API: POST /api/v1/auth/invitations/accept (Clerk JWT, Idempotency-Key)
     API->>API: map Clerk user to AccountID, accept invitation, activate membership
+    WEB->>API: GET /api/v1/auth/me (Clerk JWT)
     API-->>WEB: account, units, roles
 ```
 
@@ -305,7 +310,7 @@ sequenceDiagram
     participant DB as Postgres
 
     HT->>WEB: amounts per student
-    WEB->>FIN: POST /api/v1/finance/deposits (Idempotency-Key)
+    WEB->>FIN: POST /api/v1/finance/savings/deposits/collective (Idempotency-Key)
     FIN->>RS: students enrolled in my homeroom class today?
     FIN->>FIN: accounts active, amounts within limit, business date open (PostingCalendar)
     FIN->>SET: Next(finance.receipt)
@@ -630,6 +635,8 @@ postings, in finance's schema), `audit` (entries).
 
 ## 10. Deployment
 
+This diagram shows the target infrastructure. The [CI workflow](../../.github/workflows/ci.yml) checks changes. Deployment automation remains separate work.
+
 ```mermaid
 flowchart TB
     subgraph Users
@@ -682,8 +689,9 @@ The web app is served at the apex `cendekia.app` (signed-in users work there; th
 call the API at `api.cendekia.app` from `https://cendekia.app` and `https://console.cendekia.app`, the origins the api
 allows through `CORS_ORIGINS`.
 
-The deploy path: a merge to `main` builds one image, deploys it to staging, runs migrations as a job, and waits for a
-manual run by an approver before production (spec 0002).
+Follow the [release PR sequence](../../CONTRIBUTING.md#releases) for branch promotion.
+[Spec 0002](../specs/0002-core-platform-for-the-pilot.md#requirements) calls for eligible merges to `main` to deploy to development.
+A valid release tag on `main` targets staging. Only a stable tag with passing staging smoke tests and approval can promote the same digest to production.
 
 ## 11. Quality attributes and how the design meets them
 

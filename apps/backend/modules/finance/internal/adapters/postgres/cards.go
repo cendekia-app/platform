@@ -39,14 +39,14 @@ func (s CardStore) Issue(ctx context.Context, account value.ID, key string) (dom
 	var out domain.IssuedCard
 	err := s.Repo.write(ctx, func(tx pgx.Tx) error {
 		var status string
-		err := tx.QueryRow(ctx, "SELECT status FROM savings_account WHERE id=$1 FOR UPDATE", account).Scan(&status)
+		err := tx.QueryRow(ctx, "SELECT status FROM savings_account WHERE unit_id=(SELECT tenancy.current_unit()) AND id=$1 FOR UPDATE", account).Scan(&status)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.ErrAccountNotFound
 		}
 		if err != nil {
 			return fmt.Errorf("lock savings account: %w", err)
 		}
-		prior, err := scanCard(tx.QueryRow(ctx, "SELECT "+cardColumns+" FROM savings_card WHERE issue_key=$1", key))
+		prior, err := scanCard(tx.QueryRow(ctx, "SELECT "+cardColumns+" FROM savings_card WHERE unit_id=(SELECT tenancy.current_unit()) AND issue_key=$1", key))
 		if err == nil {
 			if prior.Account != account {
 				return domain.ErrIdempotencyKeyReused
@@ -61,7 +61,7 @@ func (s CardStore) Issue(ctx context.Context, account value.ID, key string) (dom
 		if status != "active" {
 			return domain.ErrInvalidStatus
 		}
-		old, err := scanCard(tx.QueryRow(ctx, "SELECT "+cardColumns+" FROM savings_card WHERE account_id=$1 AND status='active' FOR UPDATE", account))
+		old, err := scanCard(tx.QueryRow(ctx, "SELECT "+cardColumns+" FROM savings_card WHERE unit_id=(SELECT tenancy.current_unit()) AND account_id=$1 AND status='active' FOR UPDATE", account))
 		if err == nil {
 			if _, err = s.block(ctx, tx, old, "replaced"); err != nil {
 				return err
@@ -85,7 +85,7 @@ VALUES($1,$2,$3,$4,$5) ON CONFLICT(unit_id,issue_key) DO NOTHING RETURNING `+car
 func (s CardStore) Block(ctx context.Context, id value.ID, version int32, reason string) (domain.IssuedCard, error) {
 	var out domain.IssuedCard
 	err := s.Repo.write(ctx, func(tx pgx.Tx) error {
-		c, err := scanCard(tx.QueryRow(ctx, "SELECT "+cardColumns+" FROM savings_card WHERE id=$1 FOR UPDATE", id))
+		c, err := scanCard(tx.QueryRow(ctx, "SELECT "+cardColumns+" FROM savings_card WHERE unit_id=(SELECT tenancy.current_unit()) AND id=$1 FOR UPDATE", id))
 		if err != nil {
 			return err
 		}
