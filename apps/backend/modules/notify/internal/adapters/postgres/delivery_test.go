@@ -75,13 +75,14 @@ func (l *auditLog) Record(context.Context, pgx.Tx, audit.Entry) error { l.calls+
 
 type sender struct {
 	a.FakeSender
-	attempts int
-	fail     int
-	subject  string
+	attempts      int
+	fail          int
+	subject, text string
 }
 
 func (s *sender) Send(ctx context.Context, m a.Email) (string, error) {
 	s.attempts++
+	s.text = m.Text
 	s.subject = m.Subject
 	if s.attempts <= s.fail {
 		return "", a.ErrTemporary
@@ -115,7 +116,7 @@ func setup(t *testing.T) fixture {
 	ctx = tenancy.With(ctx, tenancy.Scope{Subject: event.RelaySubject, Unit: unit, Write: true})
 	clock := &value.FixedClock{T: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)}
 	fake := &sender{FakeSender: a.FakeSender{SigningKey: []byte("synthetic-provider-key")}}
-	s := &postgres.Store{Pool: pool, Clock: clock, Sender: fake, DigestKey: []byte("synthetic-test"), Access: permissions{id: staff}, People: directory{email: "staff@example.invalid"}, Audit: &auditLog{}}
+	s := &postgres.Store{Pool: pool, Clock: clock, Sender: fake, BaseURL: "https://school.example.invalid", DigestKey: []byte("synthetic-test"), Access: permissions{id: staff}, People: directory{email: "staff@example.invalid"}, Audit: &auditLog{}}
 	return fixture{s, ctx, unit, staff, clock, fake, d}
 }
 
@@ -202,6 +203,22 @@ func TestNoticeScopeAndReplay(t *testing.T) {
 	left, err := f.List(f.ctx, a.Filter{Limit: 20})
 	if err != nil || len(left.Items)+len(f.deliveries(t, "")) != 0 {
 		t.Fatalf("retention: %v", err)
+	}
+}
+
+func TestApprovalEmail(t *testing.T) {
+	f := setup(t)
+	for _, kind := range []string{"Penarikan", "Keperluan"} {
+		f.queueMessage(t, a.Message{Template: a.ApprovalRequested, To: []a.Recipient{{StaffID: f.staff}}, Params: map[string]string{"unitName": "Sekolah", "requestKind": kind, "count": "1"}, SourceKey: kind}, false)
+	}
+	f.clock.T = f.clock.T.Add(16 * time.Minute)
+	if err := f.Sweep(f.ctx); err != nil {
+		t.Fatal(err)
+	}
+	for _, part := range []string{"Keperluan", "Penarikan", "https://school.example.invalid/approvals", f.unit.String()} {
+		if f.provider.attempts != 1 || !strings.Contains(f.provider.text, part) {
+			t.Errorf("missing %s from combined email", part)
+		}
 	}
 }
 
@@ -344,12 +361,19 @@ func TestInvitationTransactionAndErasure(t *testing.T) {
 	for range 2 {
 		f.queueMessage(t, m, false)
 	}
+	var envelope string
+	if err := f.db.Owner.QueryRow(f.ctx, "SELECT secret_params::text FROM notify.email_delivery").Scan(&envelope); err != nil || strings.Contains(envelope, "accept") {
+		t.Errorf("queued link unprotected: %v", err)
+	}
 	if err := f.Sweep(f.ctx); err != nil {
 		t.Fatal(err)
 	}
 	sent := f.deliveries(t, "sent")
 	if len(sent) != 1 || f.provider.attempts != 1 {
 		t.Fatal("invitation handoff")
+	}
+	if !strings.Contains(f.provider.text, m.SecretParams["link"]) {
+		t.Fatal("missing invitation link")
 	}
 	f.callback(t, sent[0].ID, f.unit, "delivered")
 	if len(f.deliveries(t, "delivered")) != 1 {
@@ -423,6 +447,13 @@ func TestHourlyBudgetAndHardBounce(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if err := f.EraseSuppression(f.ctx, " STAFF@example.invalid "); err != nil {
+		t.Fatal(err)
+	}
+	var count int
+	if err := f.db.Owner.QueryRow(f.ctx, "SELECT count(*) FROM notify.email_suppression").Scan(&count); err != nil || count != 0 {
+		t.Fatalf("suppression remaining %d: %v", count, err)
 	}
 }
 
@@ -576,5 +607,26 @@ func TestUnknownMaker(t *testing.T) {
 	var outcome string
 	if err = f.db.Owner.QueryRow(f.ctx, "SELECT outcome FROM notify.inbox WHERE event_id=$1", e.ID).Scan(&outcome); err != nil || outcome != "no_recipient" {
 		t.Fatalf("unknown maker outcome: %q %v", outcome, err)
+	}
+}
+
+func TestEventRetention(t *testing.T) {
+	f := setup(t)
+	if err := f.db.Owner.QueryRow(f.ctx, "SELECT now()").Scan(&f.clock.T); err != nil {
+		t.Fatal(err)
+	}
+	old := f.clock.T.Add(-181 * 24 * time.Hour)
+	if _, err := f.db.Owner.Exec(f.ctx, "INSERT INTO notify.inbox(unit_id,event_id,handler,processed_at) VALUES ($1,$2,'handler',$3)", f.unit, value.NewID(), old); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.db.Owner.Exec(f.ctx, "INSERT INTO notify.outbox(unit_id,id,name,payload,occurred_at,published_at) VALUES ($1,$2,'published','{}',$3,$3),($1,$4,'pending','{}',$3,NULL)", f.unit, value.NewID(), old, value.NewID()); err != nil {
+		t.Fatal(err)
+	}
+	if err := notify.Retain(f.ctx, f.db.ReconcileURL, f.clock); err != nil {
+		t.Fatal(err)
+	}
+	var ok bool
+	if err := f.db.Owner.QueryRow(f.ctx, "SELECT NOT EXISTS(SELECT FROM notify.inbox) AND (SELECT count(*) FROM notify.outbox)=1 AND EXISTS(SELECT FROM notify.outbox WHERE published_at IS NULL)").Scan(&ok); err != nil || !ok {
+		t.Fatalf("event retention: %v", err)
 	}
 }

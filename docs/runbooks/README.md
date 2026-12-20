@@ -26,4 +26,5 @@ Never put secrets, real personal data, or customer names in a runbook; refer to 
 | Runbook                                                         | Purpose                                                          | Last tested |
 | --------------------------------------------------------------- | ---------------------------------------------------------------- | ----------- |
 | [Mark environment database](mark-environment-database.md)       | Set `cendekia.environment` on development/staging Neon databases | —           |
+| [Seed console membership](seed-console-membership.md)           | Grant or remove approved console access                          | Not yet     |
 | [Replay a dead-lettered event](replay-a-dead-lettered-event.md) | —                                                                | Not yet     |

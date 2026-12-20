@@ -71,6 +71,7 @@ func (s *Store) Retain(ctx context.Context) error {
 		err = s.scoped(scoped, func(tx pgx.Tx) error {
 			b := &pgx.Batch{}
 			b.Queue("DELETE FROM email_suppression WHERE until<=$1", now)
+			b.Queue("SELECT notify.purge_events($1)", now)
 			b.Queue("DELETE FROM notification WHERE created_at<$1", now.Add(-180*24*time.Hour))
 			b.Queue("DELETE FROM email_delivery WHERE queued_at<$1", now.Add(-90*24*time.Hour))
 			b.Queue("UPDATE email_delivery SET secret_params=NULL WHERE secret_params IS NOT NULL AND queued_at<=$1", now.Add(-7*24*time.Hour))

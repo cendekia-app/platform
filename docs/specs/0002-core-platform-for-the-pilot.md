@@ -222,7 +222,7 @@ them; R17–R23 stay here.
   organisation records (foundation, institution and unit names, NPSN or NSM), entitlement records, aggregate counts and
   its own support records.
 - BR-008: Support tickets hold no personal data of students, guardians or staff: no names, national identifiers, phone
-  numbers or emails. The reporter is recorded by role only.
+  numbers or emails. The reporter is recorded by role only. Automated summary checks are best effort. Support staff must review free text for personal data before saving it.
 - BR-009: A working day is Monday to Friday in Asia/Jakarta, excluding the national public holidays and joint leave
   days (cuti bersama) of that year as published by the government, kept as a yearly table in `kernel/value` and
   updated by pull request before each year starts.
