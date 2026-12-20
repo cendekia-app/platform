@@ -50,3 +50,11 @@ func TestHandoverCaller(t *testing.T) {
 		}
 	}
 }
+
+func TestSavingsTasksRefuseTeachers(t *testing.T) {
+	ctx := tenancy.With(context.Background(), tenancy.Scope{Unit: value.NewID()})
+	s := application.SavingsTasks{Roles: cashRoles{value.NewID(), "homeroom_teacher"}}
+	if _, err := s.List(ctx, application.TaskFilter{}); !errors.Is(err, domain.ErrForbidden) {
+		t.Fatal(err)
+	}
+}

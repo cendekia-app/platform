@@ -76,9 +76,22 @@ func (s PendingStore) tellerEnabled(ctx context.Context) error {
 	return nil
 }
 
-func (s PendingStore) scoped(ctx context.Context, q domain.Selection, write bool, run func(session) error) error {
+func (s PendingStore) providers(ctx context.Context, write bool) error {
 	if s.Directory == nil || (write && s.Numbers == nil) {
+		if write && s.Repo != nil && s.Repo.Region != nil {
+			scope, _ := tenancy.From(ctx)
+			if _, err := s.Repo.RegionalClearance(ctx, scope.Unit, value.Today(s.Repo.clock)); err != nil {
+				return err
+			}
+		}
 		return domain.ErrUnavailable
+	}
+	return nil
+}
+
+func (s PendingStore) scoped(ctx context.Context, q domain.Selection, write bool, run func(session) error) error {
+	if err := s.providers(ctx, write); err != nil {
+		return err
 	}
 	teller := q.Account != (value.ID{})
 	if teller {
@@ -137,6 +150,9 @@ func (s PendingStore) Submit(ctx context.Context, d domain.Submission) (domain.R
 		out = domain.RecordedDeposit{ID: value.NewID(), Class: x.class, Staff: x.access.Staff, On: x.on, Channel: channel, Note: d.Note}
 		found, err := x.claim(ctx, d, &out)
 		if err != nil || found {
+			return err
+		}
+		if err := s.Repo.RequireClearance(ctx, x.tx, x.on); err != nil {
 			return err
 		}
 		if d.Teller && d.Card != nil {

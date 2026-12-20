@@ -46,4 +46,5 @@ type Unit struct {
 	Nsm           pgtype.Text
 	TimeZone      string
 	Version       int32
+	Regency       pgtype.Text
 }

@@ -55,27 +55,46 @@ func (s *Store) Cap(ctx context.Context, foundation value.ID, on value.Date) (in
 }
 
 // Seed installs the synthetic agreement once. A rerun never extends an expired grant.
-func (s *Store) Seed(ctx context.Context, foundation, unit value.ID) error {
-	return db.InConsoleBatch(ctx, s.pool, func(b *pgx.Batch) {
-		b.Queue(`INSERT INTO agreement(id,foundation_id,reference,plan_code,student_quota,starts_on,ends_on,created_by)
+func (s *Store) Seed(ctx context.Context, foundation, unit value.ID, allow func(context.Context, pgx.Tx, string, value.ID, value.Date) error) error {
+	start, err := value.ParseDate("2026-12-15")
+	if err != nil {
+		return err
+	}
+	keys := []string{"core", "finance"}
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := db.InConsoleBatch(ctx, tx, func(*pgx.Batch) {}); err != nil {
+			return err
+		}
+		for _, key := range keys {
+			if err := allow(ctx, tx, key, unit, start); err != nil {
+				return err
+			}
+		}
+		return db.InConsoleBatch(ctx, tx, func(b *pgx.Batch) {
+			b.Queue(`INSERT INTO agreement(id,foundation_id,reference,plan_code,student_quota,starts_on,ends_on,created_by)
 SELECT $1,$2,'PKS/CDK/2026/001','core_finance',1000,'2026-12-15','2027-12-14','seeder'
 WHERE NOT EXISTS (SELECT 1 FROM agreement WHERE foundation_id=$2 AND ends_on>='2026-12-15' AND starts_on<='2027-12-14')
 ON CONFLICT (foundation_id, starts_on) DO NOTHING`, value.NewID(), foundation)
-		b.Queue(`SELECT EXISTS(SELECT 1 FROM agreement WHERE foundation_id=$1 AND starts_on='2026-12-15' AND created_by='seeder')`, foundation).QueryRow(func(row pgx.Row) error {
-			var seeded bool
-			if err := row.Scan(&seeded); err != nil {
-				return fmt.Errorf("verify seed agreement: %w", err)
-			}
-			if !seeded {
-				return errors.New("seed agreement conflicts with existing agreement")
-			}
-			return nil
-		})
-		for _, key := range []string{"core", "finance"} {
-			b.Queue(`INSERT INTO activation(id,agreement_id,unit_id,module,starts_on,ends_on,created_by)
+			b.Queue(`SELECT EXISTS(SELECT 1 FROM agreement WHERE foundation_id=$1 AND starts_on='2026-12-15' AND created_by='seeder')`, foundation).QueryRow(func(row pgx.Row) error {
+				var seeded bool
+				if err := row.Scan(&seeded); err != nil {
+					return fmt.Errorf("verify seed agreement: %w", err)
+				}
+				if !seeded {
+					return errors.New("seed agreement conflicts with existing agreement")
+				}
+				return nil
+			})
+			for _, key := range keys {
+				b.Queue(`INSERT INTO activation(id,agreement_id,unit_id,module,starts_on,ends_on,created_by)
 SELECT $1,id,$2,$3,starts_on,ends_on,'seeder' FROM agreement
 WHERE foundation_id=$4 AND starts_on='2026-12-15' AND created_by='seeder'
 ON CONFLICT (unit_id,module,starts_on) DO NOTHING`, value.NewID(), unit, key, foundation)
-		}
+			}
+		})
 	})
+	if err != nil {
+		return fmt.Errorf("seed activations: %w", err)
+	}
+	return nil
 }
