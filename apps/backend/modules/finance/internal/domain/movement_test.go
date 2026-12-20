@@ -18,13 +18,16 @@ func TestMovementKind(t *testing.T) {
 		{ledger.SourceDepositCorrection, "correction_replacement", ""},
 		{ledger.SourceReversal, "correction_reversal", ""},
 		{ledger.SourceMigration, "migration", ""},
+		{ledger.SourceDepositCredit, "deposit", ""},
 	} {
 		kind, channel, err := domain.MovementKind(tc.source)
 		if err != nil || kind != tc.kind || channel != tc.channel {
 			t.Errorf("%s: got %q %q %v", tc.source, kind, channel, err)
 		}
 	}
-	if _, _, err := domain.MovementKind("unknown"); err == nil {
-		t.Fatal("accepted unknown source")
+	for _, source := range []ledger.Source{"unknown", ledger.SourceHandover, ledger.SourceHandoverCorrection} {
+		if _, _, err := domain.MovementKind(source); err == nil {
+			t.Fatalf("accepted %q", source)
+		}
 	}
 }
