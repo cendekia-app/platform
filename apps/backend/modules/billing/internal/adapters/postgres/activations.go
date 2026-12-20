@@ -49,7 +49,7 @@ func scanActivation(row pgx.Row) (domain.ActivationRecord, error) {
 }
 
 func (s *Activations) List(ctx context.Context, foundation value.ID, cursor string, limit int) (domain.ActivationRecordPage, error) {
-	page := domain.ActivationRecordPage{Items: []domain.ActivationRecord{}}
+	page := domain.ActivationRecordPage{Items: []domain.ActivationSummary{}}
 	var f, ts, id any
 	if foundation != (value.ID{}) {
 		f = foundation
@@ -79,7 +79,7 @@ func (s *Activations) List(ctx context.Context, foundation value.ID, cursor stri
 			if err != nil {
 				return err
 			}
-			page.Items = append(page.Items, r)
+			page.Items = append(page.Items, domain.ActivationSummary{ActivationFacts: r.ActivationFacts, UnitID: r.UnitID, ActivatedOn: r.ActivatedOn, SignedDocumentUploadID: r.SignedDocumentUploadID, Supersedes: r.Supersedes})
 		}
 		return rows.Err()
 	})

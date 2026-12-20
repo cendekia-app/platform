@@ -2,6 +2,7 @@ import { m } from "@cendekia/i18n/messages";
 import { useEffect, useRef, useState } from "react";
 
 import type { Activation, Draft } from "../model/evidence";
+import { activationRefusal } from "../model/refusal";
 
 const recordsUrl = "/api/v1/billing/console/activation-records";
 const uploadsUrl = "/api/v1/document/console/uploads";
@@ -16,17 +17,6 @@ interface Upload {
   headers: Record<string, string>;
 }
 
-const problems: Record<string, () => string> = {
-  "completeness-below-threshold": m.activation_below,
-  "savings-not-cleared": m.activation_blocked,
-  "deployment-not-cleared": m.activation_deployment,
-  "activation-exists": m.activation_exists,
-  "first-unit-not-proven": m.activation_week,
-  "upload-not-found": m.activation_upload,
-  "upload-too-large": m.activation_pdf_hint,
-  "upload-type-not-allowed": m.activation_pdf_hint,
-};
-
 class Refusal extends Error {}
 
 async function request<T>(url: string, init: RequestInit): Promise<T> {
@@ -36,9 +26,7 @@ async function request<T>(url: string, init: RequestInit): Promise<T> {
   if (!response.ok) {
     const problem = (await response.json()) as { type?: string };
     const code = problem.type?.split("/").pop() ?? "";
-    const title =
-      problems[code]?.() ??
-      (response.status === 422 ? m.activation_invalid() : m.activation_failed());
+    const title = activationRefusal(code, response.status);
     if (response.status < 500) throw new Refusal(title);
     throw new Error();
   }

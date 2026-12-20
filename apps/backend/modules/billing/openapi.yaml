@@ -86,6 +86,9 @@ components:
           maxLength: 36
           type: string
       required:
+        - unitId
+        - activatedOn
+        - signedDocumentUploadId
         - id
         - foundationId
         - studentsSubmitted
@@ -98,16 +101,13 @@ components:
         - deploymentEvidenceId
         - recordedBy
         - createdAt
-        - unitId
-        - activatedOn
-        - signedDocumentUploadId
       type: object
     ActivationRecordPage:
       additionalProperties: false
       properties:
         items:
           items:
-            $ref: "#/components/schemas/ActivationRecord"
+            $ref: "#/components/schemas/ActivationSummary"
           maxItems: 200
           type: array
         nextCursor:
@@ -116,6 +116,97 @@ components:
           type: string
       required:
         - items
+      type: object
+    ActivationSummary:
+      additionalProperties: false
+      properties:
+        activatedOn:
+          description: Within seven days of today in Jakarta.
+          format: date
+          maxLength: 10
+          type: string
+        classGroupCompleteness:
+          format: int32
+          maximum: 10000
+          minimum: 0
+          type: integer
+        classGroupsRecorded:
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
+        classGroupsSubmitted:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+        createdAt:
+          format: date-time
+          maxLength: 35
+          type: string
+        deploymentEvidenceId:
+          format: uuid
+          maxLength: 36
+          type: string
+        foundationId:
+          format: uuid
+          maxLength: 36
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        recordedBy:
+          format: uuid
+          maxLength: 36
+          type: string
+        regionalCheckId:
+          format: uuid
+          maxLength: 36
+          type: string
+        signedDocumentUploadId:
+          format: uuid
+          maxLength: 36
+          type: string
+        studentCompleteness:
+          format: int32
+          maximum: 10000
+          minimum: 0
+          type: integer
+        studentsRecorded:
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
+        studentsSubmitted:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+        supersedes:
+          format: uuid
+          maxLength: 36
+          type: string
+        unitId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - unitId
+        - activatedOn
+        - signedDocumentUploadId
+        - id
+        - foundationId
+        - studentsSubmitted
+        - studentsRecorded
+        - classGroupsSubmitted
+        - classGroupsRecorded
+        - studentCompleteness
+        - classGroupCompleteness
+        - regionalCheckId
+        - deploymentEvidenceId
+        - recordedBy
+        - createdAt
       type: object
     ConsoleTopUpRequest:
       additionalProperties: false

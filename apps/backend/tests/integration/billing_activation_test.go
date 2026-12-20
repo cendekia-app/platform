@@ -5,6 +5,7 @@ package integration
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -16,6 +17,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/fx"
 
@@ -32,6 +34,7 @@ import (
 )
 
 type activationFixture struct {
+	uploadUnit value.ID
 	finance.Service
 	tenantURL, consoleURL                                         string
 	owner                                                         *pgxpool.Pool
@@ -47,7 +50,7 @@ type activationFiles struct {
 }
 
 func (d activationFiles) ClaimUpload(_ context.Context, tx pgx.Tx, unit *org.UnitID, upload value.ID, purpose string) (document.StoredFile, error) {
-	if tx == nil || unit == nil || purpose != "billing.activation_evidence" || upload != d.f.upload || d.f.expired {
+	if tx == nil || unit == nil || *unit != d.f.uploadUnit || purpose != "billing.activation_evidence" || upload != d.f.upload || d.f.expired {
 		return document.StoredFile{}, document.ErrUploadInvalid
 	}
 	return document.StoredFile{ContentType: "application/pdf", SizeBytes: 10 << 20}, nil
@@ -74,9 +77,18 @@ func (f *activationFixture) Allow(context.Context, value.ID, value.Date) error {
 
 func newActivationFixture(t *testing.T) *activationFixture {
 	t.Helper()
+	return activationWithRegion(t, false)
+}
+func activationWithRegion(t *testing.T, realRegion bool) *activationFixture {
+	t.Helper()
 	d := pg.NewDatabase(t)
-	migrate(t, d.OwnerURL, org.Module, audit.Module, billing.Module)
+	modules := []fx.Option{org.Module, audit.Module, billing.Module}
+	if realRegion {
+		modules = append(modules, finance.Module)
+	}
+	migrate(t, d.OwnerURL, modules...)
 	f := &activationFixture{owner: d.Owner, mux: http.NewServeMux(), actor: value.NewID(), unit: value.NewID(), second: value.NewID(), foundation: value.NewID(), regional: value.NewID(), deployment: value.NewID(), upload: value.NewID(), students: 974}
+	f.uploadUnit = f.unit
 	ctx := t.Context()
 	_, err := d.Owner.Exec(ctx, `WITH foundation AS (INSERT INTO org.foundation(id,name) VALUES($1,'Contoh') RETURNING id),
  institution AS (INSERT INTO org.institution(id,foundation_id,name) SELECT id,id,'Contoh' FROM foundation RETURNING id)
@@ -89,14 +101,27 @@ func newActivationFixture(t *testing.T) *activationFixture {
 		t.Fatal(err)
 	}
 	var routes app.RoutesIn
-	a := fx.New(fx.NopLogger, app.Kernel(ctx, testConfig(d.ConsoleURL), slog.New(slog.DiscardHandler)), billing.Module, org.Module, audit.Module,
+	if !realRegion {
+		modules = append(modules, fx.Provide(func() finance.Service { return f }, fx.Annotate(func() entitlement.ActivationGuard { return f }, fx.ResultTags(`group:"entitlement.guards"`))))
+	}
+	var regional finance.Service
+	a := fx.New(fx.NopLogger, app.Kernel(ctx, testConfig(d.ConsoleURL), slog.New(slog.DiscardHandler)), fx.Options(modules...), fx.Populate(&regional),
 		fx.Replace(fx.Annotate(&value.FixedClock{T: time.Date(2027, 1, 1, 17, 0, 0, 0, time.UTC)}, fx.As(new(value.Clock)))),
-		fx.Provide(func() finance.Service { return f }, func() importer.Service { return f }, func() billing.DeploymentApprovals { return f }, func() finance.CleanWeeks { return f },
-			func() document.Service { return activationFiles{f: f} }, fx.Annotate(func() entitlement.ActivationGuard { return f }, fx.ResultTags(`group:"entitlement.guards"`))), fx.Populate(&routes))
+		fx.Provide(func() importer.Service { return f }, func() billing.DeploymentApprovals { return f }, func() finance.CleanWeeks { return f },
+			func() document.Service { return activationFiles{f: f} }), fx.Populate(&routes))
 	if err := a.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = a.Stop(context.Background()) })
+	if realRegion {
+		if _, err := d.Owner.Exec(ctx, "UPDATE org.unit SET regency=$1 WHERE id IN ($2,$3)", finance.SeedRegion, f.unit, f.second); err != nil {
+			t.Fatal(err)
+		}
+		seed := tenancy.WithActor(tenancy.WithConsole(ctx), tenancy.Actor{Kind: tenancy.ActorSystem, Subject: "seeder"})
+		if err := regional.SeedRegionalCheck(seed, f.unit); err != nil {
+			t.Fatal(err)
+		}
+	}
 	api := humago.New(f.mux, huma.DefaultConfig("activation", "1"))
 	for _, route := range routes.All {
 		if route.Module == billing.Name {
@@ -122,7 +147,11 @@ func (f *activationFixture) isolation(t *testing.T, tenant, console string) {
 		for _, table := range []string{"activation_record", "activation_current", "deployment_evidence"} {
 			var count int
 			err = conn.QueryRow(ctx, "SELECT count(*) FROM billing."+pgx.Identifier{table}.Sanitize()).Scan(&count)
-			if url == tenant && err == nil || url == console && (err != nil || count != 0) {
+			var denied *pgconn.PgError
+			if url == tenant && (!errors.As(err, &denied) || denied.Code != "42501") {
+				t.Fatalf("expected permission denied for %s: %v", table, err)
+			}
+			if url == console && (err != nil || count != 0) {
 				t.Fatalf("unexpected access to %s: %d %v", table, count, err)
 			}
 		}
@@ -207,12 +236,17 @@ func TestActivationHistory(t *testing.T) {
 		t.Fatal("changed replay")
 	}
 	f.upload = value.NewID()
+	f.uploadUnit = f.second
 	f.request(t, actor, "second", f.body(f.second, ""), "", 422, "first-unit-not-proven")
 	override := f.body(f.second, `,"overrideReason":"Persetujuan tertulis dari yayasan"`)
 	f.refused = true
 	f.request(t, actor, "override", override, "", 409, "savings-not-cleared")
 	f.refused = false
 	f.request(t, actor, "override", override, "", 201, "Persetujuan tertulis")
+	history := f.request(t, actor, "", "", "", 200, "9740")
+	if strings.Contains(history, "overrideReason") || strings.Contains(history, "supersedeReason") {
+		t.Fatal("list exposed reasons")
+	}
 	page := f.request(t, actor, "", "", "?limit=1&foundationId="+f.foundation.String(), 200, "nextCursor")
 	var p struct {
 		Next string `json:"nextCursor"`
@@ -246,6 +280,36 @@ func TestActivationAtomicity(t *testing.T) {
 	}
 	f.request(t, actor, "retry", body, "", 201, "9740")
 	f.upload = value.NewID()
+	f.uploadUnit = f.second
 	f.clean = true
 	f.request(t, actor, "next", f.body(f.second, ""), "", 201, "9740")
+}
+
+func TestActivationRejectsAnotherUnitsUpload(t *testing.T) {
+	f := newActivationFixture(t)
+	f.request(t, f.actor.String(), "original", f.body(f.unit, ""), "", 201, "9740")
+	f.clean = true
+	f.regional = value.NewID()
+	f.request(t, f.actor.String(), "foreign-upload", f.body(f.second, ""), "", 422, "upload-not-found")
+	f.isolation(t, f.tenantURL, f.consoleURL)
+}
+
+func TestActivationRejectsAnotherFoundationsApproval(t *testing.T) {
+	f := newActivationFixture(t)
+	f.deployment = value.NewID()
+	_, err := f.owner.Exec(t.Context(), `INSERT INTO billing.deployment_evidence VALUES ($1,$2,'development',1,'private','C','P',NULL,'registered','R','A','{}','[]','{}',decode(repeat('00',32),'hex'),'2027-12-31','approved',$3,$4,now())`, f.deployment, value.NewID(), f.upload, f.actor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.request(t, f.actor.String(), "foreign-deployment", f.body(f.unit, ""), "", 409, "deployment-not-cleared")
+	f.request(t, f.actor.String(), "", "", "", 200, `"items":[]`)
+}
+
+func TestActivationRejectsAnotherUnitsRegionalCheck(t *testing.T) {
+	f := activationWithRegion(t, true)
+	f.uploadUnit = f.second
+	f.request(t, f.actor.String(), "foreign-region", f.body(f.second, ""), "", 409, "savings-not-cleared")
+	f.request(t, f.actor.String(), "", "", "", 200, `"items":[]`)
+	f.uploadUnit = f.unit
+	f.request(t, f.actor.String(), "right-region", f.body(f.unit, ""), "", 201, "9740")
 }

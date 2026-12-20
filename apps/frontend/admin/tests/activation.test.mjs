@@ -14,6 +14,13 @@ test("activation history shows frozen figures and only offers the latest record 
   const { ActivationHistory } = await vite.ssrLoadModule(
     "/src/features/activation/components/activation-history.tsx",
   );
+  const { activationRefusal } = await vite.ssrLoadModule(
+    "/src/features/activation/model/refusal.ts",
+  );
+  assert.equal(
+    activationRefusal("idempotency-key-reused", 409),
+    "Permintaan ini sudah digunakan untuk data lain. Periksa riwayat lalu coba lagi.",
+  );
   const original = {
     id: "first",
     activatedOn: "2027-01-02",

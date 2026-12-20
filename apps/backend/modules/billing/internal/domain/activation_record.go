@@ -17,6 +17,10 @@ type CreateActivationRecordRequest struct {
 
 type ActivationRecord struct {
 	CreateActivationRecordRequest
+	ActivationFacts
+}
+
+type ActivationFacts struct {
 	ID                     value.ID  `json:"id" format:"uuid" maxLength:"36"`
 	FoundationID           value.ID  `json:"foundationId" format:"uuid" maxLength:"36"`
 	StudentsSubmitted      int32     `json:"studentsSubmitted" minimum:"1" maximum:"2147483647"`
@@ -31,7 +35,15 @@ type ActivationRecord struct {
 	CreatedAt              time.Time `json:"createdAt" format:"date-time" maxLength:"35"`
 }
 
+// ActivationSummary deliberately excludes free-text reasons from history.
+type ActivationSummary struct {
+	ActivationFacts
+	UnitID                 value.ID   `json:"unitId" format:"uuid" maxLength:"36"`
+	ActivatedOn            value.Date `json:"activatedOn" format:"date" maxLength:"10" doc:"Within seven days of today in Jakarta."`
+	SignedDocumentUploadID value.ID   `json:"signedDocumentUploadId" format:"uuid" maxLength:"36"`
+	Supersedes             *value.ID  `json:"supersedes,omitempty" format:"uuid" maxLength:"36" nullable:"false"`
+}
 type ActivationRecordPage struct {
-	Items      []ActivationRecord `json:"items" maxItems:"200"`
-	NextCursor string             `json:"nextCursor,omitempty" maxLength:"200" pattern:"^[A-Za-z0-9_-]+$"`
+	Items      []ActivationSummary `json:"items" maxItems:"200"`
+	NextCursor string              `json:"nextCursor,omitempty" maxLength:"200" pattern:"^[A-Za-z0-9_-]+$"`
 }

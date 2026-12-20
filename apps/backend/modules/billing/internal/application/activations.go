@@ -38,7 +38,7 @@ type Activations struct {
 }
 
 func (s *Activations) Create(ctx context.Context, actor value.ID, key string, request domain.CreateActivationRecordRequest) (domain.ActivationRecord, error) {
-	r := domain.ActivationRecord{CreateActivationRecordRequest: request, RecordedBy: actor}
+	r := domain.ActivationRecord{CreateActivationRecordRequest: request, ActivationFacts: domain.ActivationFacts{RecordedBy: actor}}
 	if key == "" || actor == (value.ID{}) {
 		return domain.ActivationRecord{}, domain.ErrInvalidActivation
 	}

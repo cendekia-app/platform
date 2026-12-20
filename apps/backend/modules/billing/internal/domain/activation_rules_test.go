@@ -16,7 +16,7 @@ func TestActivationRules(t *testing.T) {
 		students, groups int32
 		ok               bool
 	}{{950, 95, true}, {949, 100, false}, {1000, 94, false}, {0, 0, false}, {1001, 100, false}} {
-		r := ActivationRecord{StudentsSubmitted: 1000, StudentsRecorded: tc.students, ClassGroupsSubmitted: 100, ClassGroupsRecorded: tc.groups}
+		r := ActivationRecord{ActivationFacts: ActivationFacts{StudentsSubmitted: 1000, StudentsRecorded: tc.students, ClassGroupsSubmitted: 100, ClassGroupsRecorded: tc.groups}}
 		if (r.CheckCounts() == nil) != tc.ok {
 			t.Errorf("unexpected outcome for %+v", tc)
 		}
