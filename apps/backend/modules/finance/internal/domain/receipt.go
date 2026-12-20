@@ -13,7 +13,7 @@ var ErrReceiptNotFound = errors.New("bukti setoran tidak ditemukan")
 var ErrAuditUnavailable = errors.New("pencatatan aktivitas belum tersedia")
 
 // ReceiptSlip is the slip issued with a deposit line (FR-016). Everything on it is the snapshot taken when the line was
-// recorded, so a later class change or correction never rewrites it. The names are read from people when it is shown.
+// recorded, so a later class change or correction never rewrites it.
 type ReceiptSlip struct {
 	Position                             byte
 	ID, Deposit, Account, Student, Class value.ID
@@ -21,5 +21,5 @@ type ReceiptSlip struct {
 	Amount, BalanceAfter, Pending        value.Rupiah
 	On                                   value.Date
 	Staff                                value.ID
-	StudentName, StaffName               string
+	StudentName, StaffName, ClassName    string
 }

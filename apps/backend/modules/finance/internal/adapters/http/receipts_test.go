@@ -28,9 +28,13 @@ type slipStore struct {
 	application.ReceiptStore
 	rows    []domain.ReceiptSlip
 	printed map[value.ID]bool
+	fail    bool
 }
 
 func (s *slipStore) Receipts(_ context.Context, f application.ReceiptFilter) ([]domain.ReceiptSlip, error) {
+	if s.fail {
+		return nil, errors.New("synthetic diagnostic")
+	}
 	var out []domain.ReceiptSlip
 	for _, r := range s.rows {
 		if (f.Account == nil || *f.Account == r.Account) && (f.All || slicesContains(f.Classes, r.Class)) && (f.Deposit == nil || *f.Deposit == r.Deposit) && (f.ID == nil || *f.ID == r.ID) {
@@ -80,6 +84,8 @@ func (l readLog) RecordRead(context.Context, audit.Read) error {
 
 type namesOnly struct{ people.Service }
 
+func (namesOnly) ClassGroupName(context.Context, value.ID) (string, error) { return "7A", nil }
+
 func (namesOnly) StudentsByIDs(ctx context.Context, ids []value.ID) ([]people.StudentInfo, error) {
 	scope, _ := tenancy.From(ctx)
 	out := make([]people.StudentInfo, len(ids))
@@ -103,7 +109,7 @@ func TestDepositReceiptsPDF(t *testing.T) {
 	}}
 	log := &readLog{}
 	h := financehttp.NewSavings(nil)
-	h.Receipts = application.Receipts{Store: store, Access: classOnly{classes: []value.ID{class}}, Audit: log, People: namesOnly{}, Clock: value.SystemClock{}}
+	h.Receipts = application.Receipts{Store: store, Access: classOnly{classes: []value.ID{class}}, Audit: log, Classes: namesOnly{}, People: namesOnly{}, Clock: value.SystemClock{}}
 	mux := http.NewServeMux()
 	api := humago.New(mux, huma.DefaultConfig("receipts", "1"))
 	api.UseMiddleware(func(c huma.Context, next func(huma.Context)) { next(huma.WithContext(c, ctx)) })
@@ -116,6 +122,18 @@ func TestDepositReceiptsPDF(t *testing.T) {
 		mux.ServeHTTP(rec, req)
 		return rec
 	}
+	for _, path := range []string{"/savings/receipts", "/savings/receipts/" + store.rows[0].ID.String()} {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequestWithContext(ctx, "GET", path, nil))
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"className":"7A"`) {
+			t.Errorf("missing receipt class on %s", path)
+		}
+	}
+	store.fail = true
+	if r := get(deposit); r.Code != http.StatusInternalServerError || strings.Contains(r.Body.String(), "synthetic diagnostic") {
+		t.Error("dependency failure was not redacted")
+	}
+	store.fail = false
 	zero := (value.ID{}).String()
 	for _, query := range []string{"accountId", "depositId"} {
 		rec := httptest.NewRecorder()
@@ -142,7 +160,7 @@ func TestDepositReceiptsPDF(t *testing.T) {
 		}
 	}
 	res := get(deposit)
-	for _, want := range []string{"Menunggu dihitung bendahara", "Rp9.000"} {
+	for _, want := range []string{"Menunggu dihitung bendahara", "Rp9.000", "(7A)"} {
 		if !bytes.Contains(res.Body.Bytes(), []byte(want)) {
 			t.Errorf("missing %q", want)
 		}

@@ -8,7 +8,7 @@ import (
 
 // SlipText is one receipt slip as it is printed. The amounts and the day are already formatted for reading.
 type SlipText struct {
-	Number, Student, Amount, Day, Channel, Staff, Balance, Status, Pending string
+	Number, Class, Student, Amount, Day, Channel, Staff, Balance, Status, Pending string
 	// Copy marks a reprint: the slip carries "SALINAN".
 	Copy bool
 }
@@ -25,7 +25,7 @@ const (
 	slipFontObj          = 3
 	slipFirstPageObj     = 4
 	slipObjectsPerPage   = 2
-	slipBodyLines        = 9
+	slipBodyLines        = 10
 	slipTitleSize        = 11
 	slipBodySize         = 9
 	slipCopyMarkSize     = 16
@@ -83,7 +83,7 @@ func pageContent(slips []SlipText) []byte {
 			slipText(&b, x+slipCellW-slipCopyMarkRightPad, top-slipPad-slipTitleSize-2, slipCopyMarkSize, "SALINAN")
 		}
 		for n, l := range [slipBodyLines][2]string{
-			{"Nomor", s.Number}, {"Murid", s.Student}, {"Setoran", s.Amount}, {"Tanggal", s.Day},
+			{"Nomor", s.Number}, {"Murid", s.Student}, {"Kelas", s.Class}, {"Setoran", s.Amount}, {"Tanggal", s.Day},
 			{"Cara", s.Channel}, {"Petugas", s.Staff}, {"Saldo setelah", s.Balance}, {"Status", s.Status}, {"Tertunda", s.Pending},
 		} {
 			y := top - slipPad - slipTitleSize - 24 - n*slipLineH
@@ -99,22 +99,36 @@ func slipText(b *bytes.Buffer, x, y, size int, s string) {
 	fmt.Fprintf(b, "BT /F1 %d Tf %d %d Td (%s) Tj ET\n", size, x, y, escapePDF(s))
 }
 
-// escape makes s safe inside a PDF string in WinAnsi: parentheses and backslashes are escaped, Latin-1 stays as one
-// byte and anything else becomes "?". Control characters are dropped.
+// WinAnsi uses Windows-1252 for printable characters outside ASCII.
+func winAnsi(r rune) byte {
+	if r >= 0 && r <= 255 && (r < 128 || r >= 160) {
+		return byte(r)
+	}
+	code := byte(128)
+	for _, c := range "€\x00‚ƒ„…†‡ˆ‰Š‹Œ\x00Ž\x00\x00‘’“”•–—˜™š›œ\x00žŸ" {
+		if c == r {
+			return code
+		}
+		code++
+	}
+	return '?'
+}
+
 func escapePDF(s string) string {
 	var b strings.Builder
 	for _, r := range s {
+		if r < 32 || r == 127 {
+			continue
+		}
+		c := winAnsi(r)
 		switch {
-		case r == '(' || r == ')' || r == '\\':
+		case c >= 128:
+			fmt.Fprintf(&b, "\\%03o", c)
+		case c == '(' || c == ')' || c == '\\':
 			b.WriteByte('\\')
-			b.WriteRune(r)
-		case r < 0x20 || r == 0x7f:
-		case r < 0x7f:
-			b.WriteRune(r)
-		case r <= 0xff:
-			fmt.Fprintf(&b, "\\%03o", r)
+			b.WriteByte(c)
 		default:
-			b.WriteByte('?')
+			b.WriteByte(c)
 		}
 	}
 	return b.String()

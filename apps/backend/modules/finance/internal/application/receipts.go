@@ -49,6 +49,9 @@ type Slip struct {
 // (FR-005): a receipt outside it answers like one that does not exist. Every read is logged before it is returned and
 // fails closed when the audit log or a directory is missing.
 type Receipts struct {
+	Classes interface {
+		ClassGroupName(context.Context, value.ID) (string, error)
+	}
 	Store  ReceiptStore
 	Access access.Service
 	Audit  audit.Service
@@ -214,6 +217,9 @@ func (r Receipts) names(ctx context.Context, rows []domain.ReceiptSlip) error {
 	students := map[value.ID]string{}
 	var ids []value.ID
 	for _, row := range rows {
+		if row.StudentName != "" {
+			continue
+		}
 		if _, ok := students[row.Student]; !ok {
 			students[row.Student] = ""
 			ids = append(ids, row.Student)
@@ -230,8 +236,29 @@ func (r Receipts) names(ctx context.Context, rows []domain.ReceiptSlip) error {
 			}
 		}
 	}
+	return r.fillNames(ctx, rows, students)
+}
+
+func (r Receipts) fillNames(ctx context.Context, rows []domain.ReceiptSlip, students map[value.ID]string) error {
 	staff := map[value.ID]string{}
+	classes := map[value.ID]string{}
 	for i, row := range rows {
+		if row.StudentName == "" {
+			rows[i].StudentName = students[row.Student]
+		}
+		if row.ClassName == "" && row.Class != (value.ID{}) && r.Classes != nil {
+			if _, ok := classes[row.Class]; !ok {
+				name, err := r.Classes.ClassGroupName(ctx, row.Class)
+				if err != nil {
+					return fmt.Errorf("receipt class: %w", err)
+				}
+				classes[row.Class] = name
+			}
+			rows[i].ClassName = classes[row.Class]
+		}
+		if row.StaffName != "" {
+			continue
+		}
 		name, ok := staff[row.Staff]
 		if !ok {
 			info, err := r.People.Staff(ctx, row.Staff, row.On)
@@ -241,7 +268,7 @@ func (r Receipts) names(ctx context.Context, rows []domain.ReceiptSlip) error {
 			name = info.FullName
 			staff[row.Staff] = name
 		}
-		rows[i].StudentName, rows[i].StaffName = students[row.Student], name
+		rows[i].StaffName = name
 	}
 	return nil
 }

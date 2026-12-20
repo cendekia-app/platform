@@ -192,3 +192,11 @@ func (*service) ImportClassGroups(context.Context, pgx.Tx, []ClassGroupRow) ([]p
 func (*service) ImportPlacements(context.Context, pgx.Tx, []PlacementRow) ([]people.RowOutcome, error) {
 	return nil, fmt.Errorf("import placements: %w", ErrNotImplemented)
 }
+
+func (s *service) ClassGroupName(ctx context.Context, id value.ID) (string, error) {
+	g, err := s.groups.Get(ctx, id)
+	if errors.Is(err, domain.ErrNotFound) {
+		return "", ErrNotFound
+	}
+	return g.Name, err
+}

@@ -183,6 +183,19 @@ func newHTTP(in accountInputs) *http.Savings {
 	h := http.NewSavings(in.Savings).WithAccounts(&application.Accounts{Store: in.Repo, Clock: in.Clock, Roles: in.Access, People: in.People, Roster: in.Roster})
 	h.WithReads(&application.AccountReads{Store: in.Repo, Access: in.Access, People: in.People, Roster: in.Roster, Clock: in.Clock, Details: in.Repo.MovementDetails, Audit: in.Audit})
 	store := postgres.PendingStore{Repo: in.Repo}
+	if in.People != nil && in.Roster != nil {
+		store.ReceiptNames = func(ctx context.Context, staff, class value.ID, on value.Date) (string, string, error) {
+			info, err := in.People.Staff(ctx, staff, on)
+			if err != nil {
+				return "", "", fmt.Errorf("receipt staff: %w", err)
+			}
+			name, err := in.Roster.ClassGroupName(ctx, class)
+			if err != nil {
+				return "", "", fmt.Errorf("receipt class: %w", err)
+			}
+			return info.FullName, name, nil
+		}
+	}
 	if in.Flags != nil {
 		store.Flags = in.Flags
 	}
@@ -195,7 +208,7 @@ func newHTTP(in accountInputs) *http.Savings {
 	}
 	h.Handovers = application.Handovers{Roles: in.Access, Store: cash}
 	h.Deposits = application.Deposits{Store: store}
-	h.Receipts = application.Receipts{Store: in.Repo, Access: in.Access, Audit: in.Audit, People: in.People, Clock: in.Clock}
+	h.Receipts = application.Receipts{Classes: in.Roster, Store: in.Repo, Access: in.Access, Audit: in.Audit, People: in.People, Clock: in.Clock}
 	h.LocalDemo = in.Config.IsLocal() && in.Config.ClerkSecretKey == ""
 	return h
 }

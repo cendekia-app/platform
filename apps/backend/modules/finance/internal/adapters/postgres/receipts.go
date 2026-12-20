@@ -26,7 +26,8 @@ func (r *SavingsRepository) Receipts(ctx context.Context, f application.ReceiptF
 	err := r.write(ctx, func(tx pgx.Tx) error {
 		return db.InTenantBatch(ctx, tx, func(b *pgx.Batch) {
 			b.Queue(`SELECT l.receipt_id, l.deposit_id, l.account_id, l.student_id, d.class_group_id, l.receipt_number, d.channel,
- l.status, l.amount, l.balance_after, l.pending_amount, d.posted_on, d.recorded_by, l.position
+ l.status, l.amount, l.balance_after, l.pending_amount, d.posted_on, d.recorded_by, l.position,
+ coalesce(l.student_name,''), coalesce(l.staff_name,''), coalesce(l.class_name,'')
  FROM deposit_line l JOIN deposit d ON (d.unit_id, d.id) = (l.unit_id, l.deposit_id)
  WHERE `+strings.ReplaceAll(accountReadUnit(ctx), "a.unit_id", "l.unit_id")+`
  AND ($1 OR d.class_group_id = ANY($2::uuid[]))
@@ -41,7 +42,7 @@ func (r *SavingsRepository) Receipts(ctx context.Context, f application.ReceiptF
 					var s domain.ReceiptSlip
 					var on pgtype.Date
 					if err := rows.Scan(&s.ID, &s.Deposit, &s.Account, &s.Student, &s.Class, &s.Number, &s.Channel, &s.Status,
-						&s.Amount, &s.BalanceAfter, &s.Pending, &on, &s.Staff, &s.Position); err != nil {
+						&s.Amount, &s.BalanceAfter, &s.Pending, &on, &s.Staff, &s.Position, &s.StudentName, &s.StaffName, &s.ClassName); err != nil {
 						return fmt.Errorf("read receipt: %w", err)
 					}
 					s.On = db.ReadDate(on)

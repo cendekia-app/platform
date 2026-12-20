@@ -27,18 +27,27 @@ func (r relation) Filter(context.Context, string, value.Date) (access.Filter, er
 	return r.filter, nil
 }
 
-type directoryNames struct{ people.Service }
+type directoryNames struct {
+	people.Service
+	renamed bool
+}
 
-func (directoryNames) StudentsByIDs(ctx context.Context, ids []value.ID) ([]people.StudentInfo, error) {
+func (d directoryNames) StudentsByIDs(ctx context.Context, ids []value.ID) ([]people.StudentInfo, error) {
 	scope, _ := tenancy.From(ctx)
 	out := make([]people.StudentInfo, len(ids))
 	for i, id := range ids {
 		out[i] = people.StudentInfo{ID: id, UnitID: scope.Unit, FullName: "Murid Uji"}
+		if d.renamed {
+			out[i].FullName = "Updated"
+		}
 	}
 	return out, nil
 }
 
-func (directoryNames) Staff(context.Context, value.ID, value.Date) (people.StaffInfo, error) {
+func (d directoryNames) Staff(context.Context, value.ID, value.Date) (people.StaffInfo, error) {
+	if d.renamed {
+		return people.StaffInfo{FullName: "Updated"}, nil
+	}
 	return people.StaffInfo{FullName: "Ibu Sari"}, nil
 }
 
@@ -62,11 +71,11 @@ func TestReceiptsRelationAndReprint(t *testing.T) {
 	ctx, repo, _, owner, ids := setup(t, 4)
 	ctx = tenancy.WithSubject(ctx, "teacher")
 	a, b := &directory{staff: value.NewID(), class: value.NewID()}, &directory{staff: value.NewID(), class: value.NewID()}
-	first, err := (postgres.PendingStore{Repo: repo, Directory: a, Numbers: a}).Submit(ctx, domain.Submission{CollectiveDeposit: deposit("a", ids[:2]), Class: a.class})
+	first, err := (postgres.PendingStore{ReceiptNames: receiptNames, Repo: repo, Directory: a, Numbers: a}).Submit(ctx, domain.Submission{CollectiveDeposit: deposit("a", ids[:2]), Class: a.class})
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := (postgres.PendingStore{Repo: repo, Directory: b, Numbers: b}).Submit(ctx, domain.Submission{CollectiveDeposit: deposit("b", ids[2:]), Class: b.class})
+	second, err := (postgres.PendingStore{ReceiptNames: receiptNames, Repo: repo, Directory: b, Numbers: b}).Submit(ctx, domain.Submission{CollectiveDeposit: deposit("b", ids[2:]), Class: b.class})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,6 +85,11 @@ func TestReceiptsRelationAndReprint(t *testing.T) {
 	}
 
 	homeroom := use(access.Filter{ClassGroups: []value.ID{a.class}})
+	homeroom.People = directoryNames{renamed: true}
+	if issued, err := homeroom.Get(ctx, first.Lines[0].Receipt); err != nil || issued.StudentName != "Murid Uji" || issued.StaffName != "Ibu Sari" || issued.ClassName != "7A" {
+		t.Fatalf("issuance snapshot missing: %v", err)
+	}
+	homeroom.People = directoryNames{}
 	rows, _, err := homeroom.List(ctx, application.ReceiptFilter{}, 50, "")
 	if err != nil || len(rows) != 2 || rows[0].Class != a.class || rows[0].StudentName != "Murid Uji" || rows[0].StaffName != "Ibu Sari" {
 		t.Fatalf("homeroom list: %v, %v", rows, err)
@@ -116,9 +130,13 @@ func TestReceiptsRelationAndReprint(t *testing.T) {
 	if err != nil || len(original) != 2 || original[0].Copy || original[1].Copy {
 		t.Fatalf("first print: %v, %v", original, err)
 	}
+	homeroom.People = directoryNames{renamed: true}
 	copies, err := homeroom.Slips(ctx, first.ID)
 	if err != nil || len(copies) != 2 || !copies[0].Copy || !copies[1].Copy || copies[0].Number != original[0].Number {
 		t.Fatalf("second print: %v, %v", copies, err)
+	}
+	if copies[0].StudentName != "Murid Uji" || copies[0].StaffName != "Ibu Sari" || copies[0].ClassName != "7A" {
+		t.Error("reprint used renamed directory entries")
 	}
 	if got := trail.reads[before:]; len(got) != 2 || got[1].Operation != "getDepositReceipts" || got[1].Purpose != "print" || got[1].TargetCount != 2 {
 		t.Fatalf("print reads: %+v", got)
@@ -151,7 +169,7 @@ func TestReceiptsDepositPages(t *testing.T) {
 	ctx, repo, _, _, ids := setup(t, 2)
 	ctx = tenancy.WithSubject(ctx, "teacher")
 	a := &directory{staff: value.NewID(), class: value.NewID()}
-	d, err := (postgres.PendingStore{Repo: repo, Directory: a, Numbers: a}).Submit(ctx, domain.Submission{CollectiveDeposit: deposit("pages", ids), Class: a.class})
+	d, err := (postgres.PendingStore{ReceiptNames: receiptNames, Repo: repo, Directory: a, Numbers: a}).Submit(ctx, domain.Submission{CollectiveDeposit: deposit("pages", ids), Class: a.class})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -96,3 +96,15 @@ func TestSlipsClipLongNames(t *testing.T) {
 		t.Error("missing cell clipping or adjacent slip")
 	}
 }
+
+func TestSlipsWinAnsi(t *testing.T) {
+	s := slipTexts(1, 0)
+	s[0].Student = "Da’i (Uji)"
+	s[0].Staff = "Renée – Œ"
+	doc := application.SlipsPDF(s)
+	for _, v := range []string{`Da\222i \(Uji\)`, `Ren\351e \226 \214`} {
+		if !bytes.Contains(doc, []byte(v)) {
+			t.Error("lost WinAnsi characters")
+		}
+	}
+}

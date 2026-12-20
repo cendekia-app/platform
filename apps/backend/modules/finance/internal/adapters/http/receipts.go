@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
@@ -33,12 +34,17 @@ func receiptProblem(err error) error {
 			return &app.ProblemDetails{Status: p.status, Type: "https://cendekia.app/problems/" + p.code, Title: p.title}
 		}
 	}
-	return err
+	slog.Error("receipt request failed", "error_type", fmt.Sprintf("%T", err))
+	return app.Problem(500, "Bukti setoran belum bisa ditampilkan", nil)
 }
 
 func receiptBody(r domain.ReceiptSlip) Receipt {
 	status, pending := r.Status, r.Pending
-	return Receipt{ID: r.ID, Number: r.Number, Kind: "deposit", AccountID: r.Account, StudentName: r.StudentName, Amount: r.Amount,
+	var class *string
+	if r.ClassName != "" {
+		class = &r.ClassName
+	}
+	return Receipt{ClassName: class, ID: r.ID, Number: r.Number, Kind: "deposit", AccountID: r.Account, StudentName: r.StudentName, Amount: r.Amount,
 		BalanceAfter: r.BalanceAfter, LineStatus: &status, PendingAmount: &pending, IssuedOn: r.On, Channel: r.Channel, RecordedByName: r.StaffName}
 }
 
@@ -95,7 +101,7 @@ func (h *Savings) getDepositReceipts(ctx context.Context, in *getDepositReceipts
 		if status == "pending" {
 			status = "Menunggu dihitung bendahara"
 		}
-		pages[i] = application.SlipText{Status: status, Pending: s.Pending.String(), Number: s.Number, Student: s.StudentName, Amount: s.Amount.String(), Day: indonesianDay(s.On),
+		pages[i] = application.SlipText{Class: s.ClassName, Status: status, Pending: s.Pending.String(), Number: s.Number, Student: s.StudentName, Amount: s.Amount.String(), Day: indonesianDay(s.On),
 			Channel: channelLabel(s.Channel), Staff: s.StaffName, Balance: s.BalanceAfter.String(), Copy: s.Copy}
 	}
 	doc := application.SlipsPDF(pages)

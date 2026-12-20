@@ -38,6 +38,9 @@ type DepositLine struct {
 	Basis            string
 	Suggestion       pgtype.Int8
 	EqualsSuggestion pgtype.Bool
+	StudentName      pgtype.Text
+	StaffName        pgtype.Text
+	ClassName        pgtype.Text
 }
 
 type EffectiveDepositLine struct {

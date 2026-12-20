@@ -1,6 +1,9 @@
 -- +goose Up
 -- The first time a receipt slip is printed is the original; every later print is a SALINAN (FR-017). One row per
 -- receipt keeps who printed it first and when, and nothing in it can change.
+-- Pre-existing immutable lines have no historical directory snapshot.
+ALTER TABLE deposit_line ADD COLUMN student_name text, ADD COLUMN staff_name text, ADD COLUMN class_name text;
+
 CREATE TABLE receipt_print (
     unit_id    uuid NOT NULL DEFAULT tenancy.current_unit(),
     receipt_id uuid NOT NULL,
@@ -21,3 +24,4 @@ CREATE TRIGGER receipt_print_immutable BEFORE UPDATE OR DELETE OR TRUNCATE ON re
 
 -- +goose Down
 DROP TABLE receipt_print;
+ALTER TABLE deposit_line DROP COLUMN student_name, DROP COLUMN staff_name, DROP COLUMN class_name;

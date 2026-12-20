@@ -44,11 +44,12 @@ type Rollout interface {
 
 // PendingStore requires both ports before enabling money movement.
 type PendingStore struct {
-	Repo      *SavingsRepository
-	Directory Directory
-	Numbers   Numbering
-	Cards     CardLocker
-	Flags     Rollout
+	ReceiptNames func(context.Context, value.ID, value.ID, value.Date) (staff, class string, err error)
+	Repo         *SavingsRepository
+	Directory    Directory
+	Numbers      Numbering
+	Cards        CardLocker
+	Flags        Rollout
 }
 
 type session struct {
@@ -252,6 +253,10 @@ func (s PendingStore) post(ctx context.Context, x session, d domain.Submission, 
 	if err != nil {
 		return err
 	}
+	staffName, className, err := s.snapshotNames(ctx, out)
+	if err != nil {
+		return err
+	}
 	scope, _ := tenancy.From(ctx)
 	event := domain.DepositCreatedV1{SchemaVersion: 1, UnitID: &scope.Unit, BatchID: out.ID, Channel: &out.Channel, PostedOn: &out.On, RecordedBy: &out.Staff, ClassGroupID: &out.Class, Total: d.Total(), Count: len(d.Lines)}
 	batch := &pgx.Batch{}
@@ -266,11 +271,14 @@ func (s PendingStore) post(ctx context.Context, x session, d domain.Submission, 
 			return err
 		}
 		a := accounts[l.AccountID]
+		if a.Name == "" {
+			return domain.ErrUnavailable
+		}
 		suggestion := suggestions[l.AccountID]
 		batch.Queue(`INSERT INTO deposit_line(id,deposit_id,position,account_id,student_id,journal_id,amount,
- receipt_id,receipt_number,balance_after,pending_amount,actor_role,basis,suggestion)
- VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,NULLIF($14::bigint,0))`,
-			l.ID, out.ID, i+1, l.AccountID, a.Student, l.Journal, l.Amount, l.Receipt, l.Number, a.Balance, a.Pending+l.Amount, x.access.Role, suggestion.Basis, suggestion.Amount)
+ receipt_id,receipt_number,balance_after,pending_amount,actor_role,basis,suggestion,student_name,staff_name,class_name)
+ VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,NULLIF($14::bigint,0),$15,$16,$17)`,
+			l.ID, out.ID, i+1, l.AccountID, a.Student, l.Journal, l.Amount, l.Receipt, l.Number, a.Balance, a.Pending+l.Amount, x.access.Role, suggestion.Basis, suggestion.Amount, a.Name, staffName, className)
 		out.Lines = append(out.Lines, l)
 		event.Lines = append(event.Lines, domain.DepositEventLine{LineID: l.ID, AccountID: l.AccountID, StudentID: a.Student, Amount: l.Amount, ReceiptID: l.Receipt})
 	}
@@ -279,4 +287,18 @@ func (s PendingStore) post(ctx context.Context, x session, d domain.Submission, 
 		return fmt.Errorf("issue receipts: %w", err)
 	}
 	return nil
+}
+
+func (s PendingStore) snapshotNames(ctx context.Context, out *domain.RecordedDeposit) (string, string, error) {
+	if s.ReceiptNames == nil {
+		return "", "", domain.ErrUnavailable
+	}
+	staff, class, err := s.ReceiptNames(ctx, out.Staff, out.Class, out.On)
+	if err != nil {
+		return "", "", fmt.Errorf("receipt names: %w", err)
+	}
+	if staff == "" || class == "" {
+		return "", "", domain.ErrUnavailable
+	}
+	return staff, class, nil
 }

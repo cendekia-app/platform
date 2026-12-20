@@ -22,7 +22,7 @@ func TestReceiptPrintIsolation(t *testing.T) {
 		t.Fatalf("forced RLS: %v, %v", forced, err)
 	}
 	a := &directory{staff: value.NewID(), class: value.NewID()}
-	d, err := (postgres.PendingStore{Repo: repo, Directory: a, Numbers: a}).Submit(ctx, domain.Submission{CollectiveDeposit: deposit("isolation", ids), Class: a.class})
+	d, err := (postgres.PendingStore{ReceiptNames: receiptNames, Repo: repo, Directory: a, Numbers: a}).Submit(ctx, domain.Submission{CollectiveDeposit: deposit("isolation", ids), Class: a.class})
 	if err != nil {
 		t.Fatal(err)
 	}

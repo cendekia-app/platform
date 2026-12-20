@@ -52,6 +52,7 @@ type PlacementRow struct {
 }
 
 type Service interface {
+	ClassGroupName(ctx context.Context, id ClassGroupID) (string, error)
 	ClassGroupOf(ctx context.Context, s people.StudentID, on value.Date) (ClassGroupID, error)
 	StudentsIn(ctx context.Context, c ClassGroupID, on value.Date) ([]people.StudentID, error)
 	HomeroomOf(ctx context.Context, c ClassGroupID, on value.Date) (people.StaffID, error)

@@ -36,7 +36,7 @@ func (f *directory) Members(ctx context.Context, tx pgx.Tx, _ value.Date, _ doma
 	defer rows.Close()
 	var members []domain.Candidate
 	for rows.Next() {
-		m := domain.Candidate{Class: f.class, Status: "active"}
+		m := domain.Candidate{Name: "Murid Uji", Class: f.class, Status: "active"}
 		if err := rows.Scan(&m.Account, &m.Student, &m.Balance); err != nil {
 			return nil, "", err
 		}
@@ -58,7 +58,7 @@ func (f *directory) NextNumber(ctx context.Context, tx pgx.Tx, _ string, _ value
 func TestPendingDeposit(t *testing.T) {
 	ctx, repo, _, owner, ids := setup(t, 30)
 	f := &directory{staff: value.NewID(), class: value.NewID(), failAt: 2}
-	store := postgres.PendingStore{Repo: repo, Directory: f, Numbers: f}
+	store := postgres.PendingStore{ReceiptNames: receiptNames, Repo: repo, Directory: f, Numbers: f}
 	d := domain.Submission{CollectiveDeposit: deposit("one", ids), Class: f.class}
 	if _, err := store.Submit(ctx, d); !errors.Is(err, domain.ErrUnavailable) {
 		t.Fatalf("rollback: %v", err)
@@ -112,7 +112,7 @@ func TestSuggestionAudit(t *testing.T) {
 	clock := &value.FixedClock{T: time.Date(2026, time.January, 5, 6, 0, 0, 0, time.UTC)}
 	ctx, repo, _, owner, ids := setupClock(t, 3, clock)
 	f := &directory{staff: value.NewID(), class: value.NewID()}
-	store := postgres.PendingStore{Repo: repo, Directory: f, Numbers: f}
+	store := postgres.PendingStore{ReceiptNames: receiptNames, Repo: repo, Directory: f, Numbers: f}
 	form, err := store.Suggestions(ctx, domain.Selection{Class: f.class, Limit: 60})
 	if err != nil || len(form.Items) != 3 || form.Items[0].Basis != "none" {
 		t.Fatal(form, err)
@@ -153,7 +153,7 @@ func TestSuggestionAudit(t *testing.T) {
 func BenchmarkCollective60(b *testing.B) {
 	ctx, repo, _, _, ids := setup(b, 60)
 	f := &directory{staff: value.NewID(), class: value.NewID()}
-	store := postgres.PendingStore{Repo: repo, Directory: f, Numbers: f}
+	store := postgres.PendingStore{ReceiptNames: receiptNames, Repo: repo, Directory: f, Numbers: f}
 	durations := make([]time.Duration, b.N)
 	b.ResetTimer()
 	for i := range b.N {
@@ -179,4 +179,8 @@ func (f isolationDirectory) Authorize(ctx context.Context, tx pgx.Tx, on value.D
 		return application.Access{}, fmt.Errorf("another unit can read %d deposit records", n)
 	}
 	return f.directory.Authorize(ctx, tx, on, q, write)
+}
+
+func receiptNames(context.Context, value.ID, value.ID, value.Date) (string, string, error) {
+	return "Ibu Sari", "7A", nil
 }
