@@ -13,6 +13,7 @@
   "runs_empty": "Tidak ada pemeriksaan yang sesuai.",
   "runs_guide": "Panduan penanganan selisih",
   "runs_summary": "{count} selisih",
+  "runs_amount_out_of_range": "Nominal di luar batas. Hubungi tim keuangan.",
   "runs_expected": "Seharusnya {amount}",
   "runs_actual": "Tercatat {amount}",
   "runs_journal": "Jurnal",

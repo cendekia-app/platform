@@ -35,12 +35,13 @@ func (LedgerReconciliation) SchemaDescription() string {
 
 // ReconciliationDifference describes one invariant violation found by reconciliation.
 type ReconciliationDifference struct {
-	Check     string    `json:"check" enum:"journal_unbalanced,journal_too_few_postings,balance_mismatch,negative_balance,balance_chain_broken,reversal_mismatch" example:"balance_mismatch"`
-	JournalID *value.ID `json:"journalId,omitempty" format:"uuid" maxLength:"36" nullable:"false" example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a73"`
-	AccountID *value.ID `json:"accountId,omitempty" format:"uuid" maxLength:"36" nullable:"false" example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69"`
-	PostingID *value.ID `json:"postingId,omitempty" format:"uuid" maxLength:"36" nullable:"false" example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a74"`
-	Expected  *int64    `json:"expected,omitempty" format:"int64" minimum:"-9007199254740991" maximum:"9007199254740991" nullable:"false" doc:"Signed rupiah the check expected (a sum, a balance or zero)." example:"10000"`
-	Actual    *int64    `json:"actual,omitempty" format:"int64" minimum:"-9007199254740991" maximum:"9007199254740991" nullable:"false" doc:"Signed rupiah the check found." example:"11000"`
+	AmountOutOfRange bool      `json:"amountOutOfRange" doc:"Both amounts are null when either amount or their difference exceeds the exact range." example:"false"`
+	Check            string    `json:"check" enum:"journal_unbalanced,journal_too_few_postings,balance_mismatch,negative_balance,balance_chain_broken,reversal_mismatch" example:"balance_mismatch"`
+	JournalID        *value.ID `json:"journalId,omitempty" format:"uuid" maxLength:"36" nullable:"false" example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a73"`
+	AccountID        *value.ID `json:"accountId,omitempty" format:"uuid" maxLength:"36" nullable:"false" example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69"`
+	PostingID        *value.ID `json:"postingId,omitempty" format:"uuid" maxLength:"36" nullable:"false" example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a74"`
+	Expected         *int64    `json:"expected" format:"int64" minimum:"-9007199254740991" maximum:"9007199254740991" nullable:"true" doc:"Signed rupiah the check expected (a sum, a balance or zero)." example:"10000"`
+	Actual           *int64    `json:"actual" format:"int64" minimum:"-9007199254740991" maximum:"9007199254740991" nullable:"true" doc:"Signed rupiah the check found." example:"11000"`
 }
 
 // SchemaDescription describes ReconciliationDifference in the OpenAPI document.
@@ -99,7 +100,7 @@ func (h *Savings) registerReconciliationContracts(c app.Contracts) {
 		Method:      nethttp.MethodGet,
 		Path:        "/console/ledger/reconciliation-runs",
 		Summary:     "Daftar pemeriksaan rekonsiliasi buku besar",
-		Description: "Lists nightly ledger reconciliation runs across all units newest first, optionally filtered by unit and status. Problems: invalid-cursor, amount-out-of-range.",
+		Description: "Lists nightly ledger reconciliation runs across all units newest first, optionally filtered by unit and status. Problems: invalid-cursor.",
 	}, h.reconciliationRuns)
 }
 
@@ -148,8 +149,12 @@ func (h *Savings) reconciliationRuns(ctx context.Context, in *listReconciliation
 	for _, v := range rows {
 		item := ReconciliationRun{ID: v.ID, UnitID: v.UnitID, StartedAt: v.StartedAt, FinishedAt: v.FinishedAt, Status: v.Status, JournalsChecked: v.Journals, AccountsChecked: v.Accounts, PostingsChecked: v.Postings, DifferenceCount: v.Count, FailureReason: v.Failure, Differences: make([]ReconciliationDifference, 0, len(v.Differences))}
 		for _, d := range v.Differences {
-			expected, actual := int64(d.Expected), int64(d.Actual)
-			item.Differences = append(item.Differences, ReconciliationDifference{Check: d.Check, JournalID: d.Journal, AccountID: d.Account, PostingID: d.Posting, Expected: &expected, Actual: &actual})
+			diff := ReconciliationDifference{Check: d.Check, JournalID: d.Journal, AccountID: d.Account, PostingID: d.Posting, AmountOutOfRange: d.AmountOutOfRange}
+			if !d.AmountOutOfRange {
+				expected, actual := int64(d.Expected), int64(d.Actual)
+				diff.Expected, diff.Actual = &expected, &actual
+			}
+			item.Differences = append(item.Differences, diff)
 		}
 		list.Items = append(list.Items, item)
 	}

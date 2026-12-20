@@ -93,10 +93,10 @@ func (r *SavingsRepository) ReconciliationRuns(ctx context.Context, unit, status
 			token := runCursor(items[limit-1].ID, unit, status)
 			next = &token
 		}
-		if err := checkDifferences(items); err != nil {
+		if err := r.checkDifferences(ctx, tx, items); err != nil {
 			return err
 		}
-		if err := r.Audit.Record(ctx, tx, audit.Entry{Action: "finance.reconciliation_run.read", TargetType: "finance.reconciliation_run", TargetID: value.NewID()}); err != nil {
+		if err := r.Audit.Record(ctx, tx, audit.Entry{Action: "finance.reconciliation_run.read", TargetType: "finance.reconciliation_run", TargetID: value.NewID(), Note: fmt.Sprintf("unitId=%s status=%s cursor=%s", unit, status, cursor)}); err != nil {
 			return fmt.Errorf("audit reconciliation page: %w", err)
 		}
 		return nil
@@ -130,11 +130,19 @@ func resolveAnchor(ctx context.Context, tx pgx.Tx, cursor, unit, status string, 
 	return anchor, id, nil
 }
 
-func checkDifferences(items []domain.Reconciliation) error {
+func (r *SavingsRepository) checkDifferences(ctx context.Context, tx pgx.Tx, items []domain.Reconciliation) error {
 	for _, v := range items {
-		for _, d := range v.Differences {
+		count := 0
+		for i, d := range v.Differences {
 			if _, err := ledger.ExactSum(d.Actual, -d.Expected); err != nil {
-				return err
+				v.Differences[i].AmountOutOfRange = true
+				count++
+			}
+		}
+		if count > 0 {
+			entry := audit.Entry{Action: "finance.reconciliation_run.read", TargetType: "finance.reconciliation_run", TargetID: v.ID, Note: fmt.Sprintf("unitId=%s amountOutOfRange=%d", v.UnitID, count)}
+			if err := r.Audit.Record(ctx, tx, entry); err != nil {
+				return fmt.Errorf("audit out-of-range differences: %w", err)
 			}
 		}
 	}

@@ -17,7 +17,8 @@ Keep identifiers and evidence inside the restricted incident record. Never copy 
 
 1. Open `/reconciliation-runs` in the console. Filter by the affected unit, leaving all outcomes visible.
 2. Match the timestamp and unit to the alert. Expand the row and record the check, affected IDs, expected and
-   actual amounts. The total includes differences beyond the first 100 displayed.
+   actual amounts. If the console flags an out-of-range amount, record the affected IDs and escalate for exact
+   replay. Both amounts are withheld in that case. The total includes differences beyond the first 100 displayed.
 3. For a failed check, give the error class and last successful timestamp to the job operator. For a difference,
    give the evidence to the finance on-call engineer for a replay against the same unit and investigation of the
    posting source. Never change a ledger row or manually clear the close block.

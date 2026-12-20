@@ -132,8 +132,17 @@ func TestReconciliationReads(t *testing.T) {
 	if log.actor != actor.String() || len(log.entries) != 3 || log.entries[0].Action != permission {
 		t.Fatal(log.entries)
 	}
+	if !strings.Contains(log.entries[1].Note, "cursor="+*page.NextCursor) {
+		t.Fatal(log.entries[1])
+	}
 	seedRun(t, d.Owner, a, "difference", `[{"check":"balance_mismatch","expected":-9007199254740991,"actual":1}]`)
-	get(all, 422, "amount-out-of-range")
+	body := get(all, 200, `"amountOutOfRange":true`)
+	if !strings.Contains(body, `"expected":null`) || !strings.Contains(body, `"actual":null`) || !strings.Contains(body, b.String()) || len(log.entries) != 5 {
+		t.Fatal(body, log.entries)
+	}
+	if !strings.Contains(log.entries[3].Note, "amountOutOfRange=1") || log.entries[3].Action != permission {
+		t.Fatal(log.entries[3])
+	}
 	log.fail = true
 	get(all+"?status=ok", 503, "")
 }

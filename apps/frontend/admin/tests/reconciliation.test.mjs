@@ -18,8 +18,15 @@ test("support sees exact signed evidence and a link to the incident procedure", 
         unitId: "unit",
         startedAt: "2027-01-09T01:00:00Z",
         status: "difference",
-        differenceCount: 1,
+        differenceCount: 2,
         differences: [
+          {
+            check: "balance_mismatch",
+            accountId: "unsafe",
+            amountOutOfRange: true,
+            expected: null,
+            actual: null,
+          },
           {
             check: "balance_mismatch",
             accountId: "acct",
@@ -34,6 +41,7 @@ test("support sees exact signed evidence and a link to the incident procedure", 
     "-Rp9.007.199.254.740.991",
     "-Rp9.007.199.254.740.990",
     "acct",
+    "Nominal di luar batas",
     "ledger-difference.md",
   ])
     assert.ok(html.includes(value));

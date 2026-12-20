@@ -58,6 +58,7 @@ export function Run({ run }: { run: ReconciliationRun }) {
                 {m.runs_posting()} {d.postingId}
               </span>
             )}
+            {d.amountOutOfRange && <span>{m.runs_amount_out_of_range()}</span>}
             {d.expected != null && (
               <span>{m.runs_expected({ amount: formatRupiah(d.expected) })}</span>
             )}

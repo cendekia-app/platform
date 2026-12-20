@@ -363,6 +363,13 @@ func (x *cashTx) freezePeriod(ctx context.Context) error {
 	if _, err := x.Exec(ctx, `SELECT set_config('lock_timeout','5000ms',true)`); err != nil {
 		return fmt.Errorf("set lock timeout: %w", err)
 	}
+	if err := ledger.LockPublication(ctx, x.Tx); err != nil {
+		var lockErr *pgconn.PgError
+		if errors.As(err, &lockErr) && lockErr.Code == "55P03" {
+			return ledger.ErrBusy
+		}
+		return fmt.Errorf("freeze publication: %w", err)
+	}
 	if _, err := x.Exec(ctx, `INSERT INTO ledger_period DEFAULT VALUES ON CONFLICT (unit_id) DO NOTHING`); err != nil {
 		return fmt.Errorf("ensure period: %w", err)
 	}

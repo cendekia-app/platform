@@ -2304,7 +2304,14 @@ components:
           format: int64
           maximum: 9007199254740991
           minimum: -9007199254740991
-          type: integer
+          type:
+            - integer
+            - "null"
+        amountOutOfRange:
+          description: Both amounts are null when either amount or their difference exceeds the exact range.
+          examples:
+            - false
+          type: boolean
         check:
           enum:
             - journal_unbalanced
@@ -2323,7 +2330,9 @@ components:
           format: int64
           maximum: 9007199254740991
           minimum: -9007199254740991
-          type: integer
+          type:
+            - integer
+            - "null"
         journalId:
           examples:
             - 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a73
@@ -2337,7 +2346,10 @@ components:
           maxLength: 36
           type: string
       required:
+        - amountOutOfRange
         - check
+        - expected
+        - actual
       type: object
     ReconciliationRun:
       additionalProperties: false
@@ -3744,7 +3756,7 @@ openapi: 3.1.0
 paths:
   /console/ledger/reconciliation-runs:
     get:
-      description: "Lists nightly ledger reconciliation runs across all units newest first, optionally filtered by unit and status. Problems: invalid-cursor, amount-out-of-range."
+      description: "Lists nightly ledger reconciliation runs across all units newest first, optionally filtered by unit and status. Problems: invalid-cursor."
       operationId: listReconciliationRuns
       parameters:
         - description: Filter runs by unit ID.

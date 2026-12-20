@@ -23,10 +23,11 @@ type Reconciliation struct {
 
 // LedgerDifference uses the evidence format persisted by the nightly ledger job.
 type LedgerDifference struct {
-	Check    string       `json:"check"`
-	Journal  *value.ID    `json:"journalId"`
-	Account  *value.ID    `json:"accountId"`
-	Posting  *value.ID    `json:"postingId"`
-	Expected value.Rupiah `json:"expected"`
-	Actual   value.Rupiah `json:"actual"`
+	Check            string       `json:"check"`
+	Journal          *value.ID    `json:"journalId"`
+	Account          *value.ID    `json:"accountId"`
+	Posting          *value.ID    `json:"postingId"`
+	Expected         value.Rupiah `json:"expected"`
+	Actual           value.Rupiah `json:"actual"`
+	AmountOutOfRange bool         `json:"-"`
 }

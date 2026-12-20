@@ -180,10 +180,10 @@ surface; finance exposes the two read operations reconciliation status needs.
 
 ### Operations (`finance`)
 
-| Operation                 | Method and path                           | Permission                        | Idempotency | Success | Errors (codes)                          | Covers         |
-| ------------------------- | ----------------------------------------- | --------------------------------- | ----------- | ------- | --------------------------------------- | -------------- |
-| `getLedgerReconciliation` | `GET /ledger/reconciliation`              | `finance.reconciliation.read`     | —           | 200     | —                                       | FR-016, UX-001 |
-| `listReconciliationRuns`  | `GET /console/ledger/reconciliation-runs` | `finance.reconciliation_run.read` | —           | 200     | `invalid-cursor`, `amount-out-of-range` | FR-017, UX-002 |
+| Operation                 | Method and path                           | Permission                        | Idempotency | Success | Errors (codes)   | Covers         |
+| ------------------------- | ----------------------------------------- | --------------------------------- | ----------- | ------- | ---------------- | -------------- |
+| `getLedgerReconciliation` | `GET /ledger/reconciliation`              | `finance.reconciliation.read`     | —           | 200     | —                | FR-016, UX-001 |
+| `listReconciliationRuns`  | `GET /console/ledger/reconciliation-runs` | `finance.reconciliation_run.read` | —           | 200     | `invalid-cursor` | FR-017, UX-002 |
 
 - `getLedgerReconciliation` is a tenant operation on the unit in `X-Unit-ID`. Roles: `treasurer`, `principal`,
   `foundation_board` (read scope). It checks entitlement for `finance` as a read, so it works while the module is
@@ -191,7 +191,8 @@ surface; finance exposes the two read operations reconciliation status needs.
 - `listReconciliationRuns` is a console operation for `console_staff`, not tenant-scoped; query parameters `unitId`
   (uuid, optional), `status` (`ok`, `difference`, `failed`, optional), `limit` (1–200, default 50) and `cursor`. Order:
   `startedAt` descending, then `id` descending. Each call writes a console audit entry with the staff member as actor
-  (0009).
+  and unit, status and cursor filters (0009). If either amount or the signed difference exceeds the exact range,
+  return both amounts as null with `amountOutOfRange: true`, audit the affected run and keep the page readable.
 
 ### Schemas
 
@@ -232,20 +233,21 @@ components:
     ReconciliationDifference:
       type: object
       additionalProperties: false
-      required: [check]
+      required: [check, expected, actual, amountOutOfRange]
       properties:
+        amountOutOfRange: { type: boolean }
         check: { $ref: "#/components/schemas/ReconciliationCheck" }
         journalId: { type: string, format: uuid, maxLength: 36 }
         accountId: { type: string, format: uuid, maxLength: 36 }
         postingId: { type: string, format: uuid, maxLength: 36 }
         expected:
-          type: integer
+          type: [integer, "null"]
           format: int64
           description: Signed rupiah the check expected (a sum, a balance or zero).
           minimum: -9007199254740991
           maximum: 9007199254740991
         actual:
-          type: integer
+          type: [integer, "null"]
           format: int64
           description: Signed rupiah the check found.
           minimum: -9007199254740991
