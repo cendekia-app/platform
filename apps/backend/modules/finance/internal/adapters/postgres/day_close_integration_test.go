@@ -6,12 +6,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
@@ -245,5 +248,144 @@ func TestDayCloseLockRacesDeposit(t *testing.T) {
 				t.Fatalf("%d journals dated on a locked day after the lock: %v", onLocked, err)
 			}
 		})
+	}
+}
+
+// Reads answer only while finance.day_close is on.
+func TestDayCloseReadsNeedTheFlag(t *testing.T) {
+	x, _ := dayCloseFixture(t, at("2027-01-13", 14))
+	off := x.store
+	off.Flags = cashFlags{}
+	if _, err := off.DayCloses(x.ctx, application.DayCloseFilter{Limit: 1}); !errors.Is(err, domain.ErrCustodyDisabled) {
+		t.Fatalf("list with the flag off: %v", err)
+	}
+	if _, err := off.BusinessDay(x.ctx); !errors.Is(err, domain.ErrCustodyDisabled) {
+		t.Fatalf("business day with the flag off: %v", err)
+	}
+	if _, err := x.store.BusinessDay(x.ctx); err != nil {
+		t.Fatalf("business day with the flag on: %v", err)
+	}
+}
+
+// Another unit cannot read, insert into or change a day close, and a count can never be edited or removed.
+func TestDayCloseTenantIsolation(t *testing.T) {
+	today := value.Today(&stepClock{now: at("2027-01-13", 14)})
+	x, _ := dayCloseFixture(t, at("2027-01-13", 14))
+	d := x.dayClose(t, application.DayCloseCommand{Action: "create", Key: "close", Date: today, Counts: closeCounts(0)})
+	x.dayClose(t, application.DayCloseCommand{Action: "lock", Key: "lock", ID: d.ID, Version: d.Version})
+
+	foreign := tenancy.With(x.ctx, tenancy.Scope{Unit: value.NewID(), Write: true})
+	if rows, err := x.store.DayCloses(foreign, application.DayCloseFilter{Limit: 5}); err != nil || len(rows) != 0 {
+		t.Fatalf("another unit reads %d day closes: %v", len(rows), err)
+	}
+	if _, _, err := x.store.ChangeDayClose(foreign, x.counter, application.DayCloseCommand{Action: "recount", Key: "other", ID: d.ID, Version: d.Version, Counts: closeCounts(0)}); !errors.Is(err, domain.ErrCashMissing) {
+		t.Fatalf("another unit recounts: %v", err)
+	}
+
+	scope, _ := tenancy.From(x.ctx)
+	tx, err := x.owner.Begin(x.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(x.ctx) }()
+	if _, err = tx.Exec(x.ctx, "SET LOCAL ROLE cendekia_app"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = tx.Exec(x.ctx, `SELECT set_config('app.unit_id',$1,true)`, value.NewID().String()); err != nil {
+		t.Fatal(err)
+	}
+	for _, table := range []string{"day_close", "day_close_count"} {
+		var n int
+		if err = tx.QueryRow(x.ctx, "SELECT count(*) FROM finance."+table).Scan(&n); err != nil || n != 0 {
+			t.Fatalf("%s: another unit sees %d rows: %v", table, n, err)
+		}
+	}
+	tag, err := tx.Exec(x.ctx, `UPDATE finance.day_close SET note='x'`)
+	if err != nil || tag.RowsAffected() != 0 {
+		t.Fatalf("another unit updates %d day closes: %v", tag.RowsAffected(), err)
+	}
+	requireDenied(t, x.ctx, tx, `INSERT INTO finance.day_close(unit_id,id,business_date,opening_amount,expected_amount,counted_amount,journal_mark,created_by) VALUES ($1,$2,$3,0,0,0,0,$2)`, scope.Unit, value.NewID(), today)
+	requireDenied(t, x.ctx, tx, `INSERT INTO finance.day_close_count(unit_id,id,day_close_id,attempt,denominations,counted_amount,counted_by,counted_at) VALUES ($1,$2,$3,2,'[]',0,$2,now())`, scope.Unit, value.NewID(), d.ID)
+	requireDenied(t, x.ctx, tx, `UPDATE finance.day_close_count SET counted_amount=1 WHERE day_close_id=$1`, d.ID)
+	_ = tx.Rollback(x.ctx)
+
+	for _, statement := range []string{`UPDATE finance.day_close_count SET counted_amount=1`, `DELETE FROM finance.day_close_count`, `TRUNCATE finance.day_close_count`} {
+		if _, err = x.owner.Exec(x.ctx, statement); err == nil || !strings.Contains(err.Error(), "append-only") {
+			t.Fatalf("%s: %v", statement, err)
+		}
+	}
+}
+
+// A handover correction moves cash between custody and clearing only; the day still counts and locks.
+func TestDayCloseAfterHandoverCorrection(t *testing.T) {
+	today := value.Today(&stepClock{now: at("2027-01-13", 14)})
+	x, _ := dayCloseFixture(t, at("2027-01-13", 14))
+	h := x.submit(t)
+	h, _, err := x.store.ChangeHandover(x.ctx, x.counter, domain.HandoverCommand{Action: "count", Key: "short", ID: h.ID, Amount: 5000, Version: h.Version})
+	if err != nil || h.State != "disputed" {
+		t.Fatalf("count %+v %v", h, err)
+	}
+	if h, _, err = x.store.ChangeHandover(x.ctx, x.holder, domain.HandoverCommand{Action: "correct", Key: "fix", ID: h.ID, Line: x.line, Amount: 5000, Note: "Jumlah keliru", Version: h.Version}); err != nil || h.State != "closed" {
+		t.Fatalf("correct %+v %v", h, err)
+	}
+	d := x.dayClose(t, application.DayCloseCommand{Action: "create", Key: "close", Date: today, Counts: closeCounts(5000), Counted: 5000})
+	if d.Expected != 5000 || len(d.Lines) != 1 || d.Lines[0].Kind != "handover_in" || d.Lines[0].Amount != 5000 {
+		t.Fatalf("day close %+v", d)
+	}
+	if locked := x.dayClose(t, application.DayCloseCommand{Action: "lock", Key: "lock", ID: d.ID, Version: d.Version}); locked.Status != "locked" {
+		t.Fatalf("lock %+v", locked)
+	}
+}
+
+type probeNumbers struct {
+	t        *testing.T
+	sawJoint int
+}
+
+func (p *probeNumbers) NextNumber(ctx context.Context, tx pgx.Tx, _ string, _ value.Date) (string, error) {
+	// The difference journal is posted earlier in the locking transaction: only that transaction can see it.
+	if err := tx.QueryRow(ctx, `SELECT count(*) FROM finance.ledger_journal WHERE source='finance.day_close_difference'`).Scan(&p.sawJoint); err != nil {
+		p.t.Fatal(err)
+	}
+	return "BA/1", nil
+}
+
+// AC-035: the report number is taken inside the locking transaction, so a lock that fails afterwards gives
+// it back (setting.NextNumber rolls back with its transaction, #830) and leaves nothing behind.
+func TestDayCloseNumberIsTakenInTheLockTransaction(t *testing.T) {
+	today := value.Today(&stepClock{now: at("2027-01-13", 14)})
+	x, _ := dayCloseFixture(t, at("2027-01-13", 14))
+	x.closeHandover(t, "one")
+	d := x.dayClose(t, application.DayCloseCommand{Action: "create", Key: "close", Date: today, Counts: closeCounts(10000), Counted: 10000})
+	probe := &probeNumbers{t: t}
+	failing := x.store
+	failing.Numbers = probe
+	failing.Audit = cashAudit{err: errors.New("audit down")}
+	lock := application.DayCloseCommand{Action: "lock", Key: "lock", ID: d.ID, Version: d.Version, Note: "Uang kembalian hilang"}
+	if _, _, err := failing.ChangeDayClose(x.ctx, x.counter, lock); err == nil {
+		t.Fatal("lock succeeded with the audit log down")
+	}
+	if probe.sawJoint != 1 {
+		t.Fatalf("the number was not taken in the locking transaction (saw %d difference journals)", probe.sawJoint)
+	}
+	var counted bool
+	if err := x.owner.QueryRow(x.ctx, `SELECT (SELECT status='counted' AND report_number IS NULL FROM finance.day_close)
+ AND (SELECT count(*)=0 FROM finance.ledger_journal WHERE source='finance.day_close_difference')`).Scan(&counted); err != nil || !counted {
+		t.Fatalf("a failed lock left state behind: %v %v", counted, err)
+	}
+	if locked := x.dayClose(t, lock); locked.Status != "locked" {
+		t.Fatalf("retry %+v", locked)
+	}
+}
+
+func requireDenied(t *testing.T, ctx context.Context, tx pgx.Tx, query string, args ...any) {
+	t.Helper()
+	err := pgx.BeginFunc(ctx, tx, func(inner pgx.Tx) error {
+		_, err := inner.Exec(ctx, query, args...)
+		return err
+	})
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "42501" {
+		t.Fatalf("expected insufficient privilege for %s, got %v", query, err)
 	}
 }

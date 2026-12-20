@@ -30,6 +30,20 @@ func (r *SavingsRepository) write(ctx context.Context, fn func(pgx.Tx) error) er
 	return nil
 }
 
+// read runs fn in a read-only transaction scoped to the caller's unit.
+func (r *SavingsRepository) read(ctx context.Context, fn func(pgx.Tx) error) error {
+	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+		if err := db.ScopeTx(ctx, tx); err != nil {
+			return err
+		}
+		return fn(tx)
+	})
+	if err != nil {
+		return fmt.Errorf("savings read: %w", err)
+	}
+	return nil
+}
+
 func (r *SavingsRepository) publish(ctx context.Context, tx pgx.Tx, name string, payload any) error {
 	scope, _ := tenancy.From(ctx)
 	e, err := event.New(name, scope.Unit, r.clock.Now(), payload)

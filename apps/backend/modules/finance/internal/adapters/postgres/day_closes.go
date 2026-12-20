@@ -94,6 +94,9 @@ func (s CashStore) DayCloses(ctx context.Context, q application.DayCloseFilter) 
 	if err := s.guard(ctx, false); err != nil {
 		return nil, err
 	}
+	if err := s.dayCloseEnabled(ctx); err != nil {
+		return nil, err
+	}
 	var out []domain.DayClose
 	err := db.InTenantBatch(ctx, s.Repo.pool, func(b *pgx.Batch) {
 		b.Queue(dayCloseSelect+`($1::uuid IS NULL OR c.id=$1) AND ($2::date IS NULL OR c.business_date>=$2)
@@ -119,7 +122,10 @@ func (s CashStore) BusinessDay(ctx context.Context) (domain.BusinessDay, error) 
 	if err := s.guard(ctx, false); err != nil {
 		return out, err
 	}
-	err := s.Repo.write(ctx, func(tx pgx.Tx) error {
+	if err := s.dayCloseEnabled(ctx); err != nil {
+		return out, err
+	}
+	err := s.Repo.read(ctx, func(tx pgx.Tx) error {
 		book := s.Repo.book()
 		var err error
 		if out.Posting, err = book.OpenDay(ctx, tx); err != nil {
