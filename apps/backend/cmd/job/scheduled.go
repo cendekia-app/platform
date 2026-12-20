@@ -9,6 +9,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/modules/billing"
 	"github.com/cendekia-app/platform/apps/backend/modules/notify"
+	"github.com/cendekia-app/platform/apps/backend/modules/people"
 
 	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
@@ -74,5 +75,13 @@ func reconcile(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		log.WarnContext(ctx, billing.ErrConsoleUnconfigured.Error())
 		consoleErr = nil
 	}
-	return errors.Join(notifyErr, consoleErr)
+	return errors.Join(purgeIdentifiers(ctx, cfg, log, people.PurgeIdentifiers), notifyErr, consoleErr)
+}
+
+func purgeIdentifiers(ctx context.Context, cfg config.Config, log *slog.Logger, purge func(context.Context, string) error) error {
+	if !cfg.PeopleIdentifierPurgeEnabled {
+		log.InfoContext(ctx, "identifier purge disabled")
+		return nil
+	}
+	return purge(ctx, cfg.DatabaseURL)
 }

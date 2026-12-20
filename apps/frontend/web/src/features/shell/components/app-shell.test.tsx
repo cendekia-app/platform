@@ -45,6 +45,26 @@ function repositories(access: Access = depositor, over: Partial<Workspace> = {})
 const classDeposits = () => screen.findByRole("link", { name: m.nav_class_deposits() });
 
 describe("AppShell", () => {
+  it.each(["foundation_board", "principal", "superadmin"] as const)(
+    "matches the school approval shortcut to navigation for %s",
+    async (role) => {
+      renderApp(
+        `/?unit=${sd.id}`,
+        repositories({
+          roles: [role],
+          readOnly: role === "foundation_board",
+          permissions: [],
+        }),
+      );
+      const main = within(await screen.findByRole("main"));
+      await main.findByRole("heading", { name: /Sari/ });
+      const shortcuts = main.queryAllByRole("link", { name: m.nav_approvals() });
+      expect(shortcuts.map((link) => link.getAttribute("href"))).toEqual(
+        role === "foundation_board" ? [] : [`/approvals?unit=${sd.id}`],
+      );
+    },
+  );
+
   it("opens Beranda on its dashboard, and a system picked in the rail on its first page", async () => {
     const { router } = renderApp("/", repositories());
     const rail = await screen.findByRole("navigation", { name: m.shell_systems() });

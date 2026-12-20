@@ -255,3 +255,13 @@ func (*service) ImportGuardians(context.Context, pgx.Tx, []GuardianRow) ([]RowOu
 func (*service) CompletenessCounts(context.Context) (Completeness, error) {
 	return Completeness{}, pending("ST-07.7 completeness")
 }
+
+// PurgeIdentifiers runs the nightly retention routine with the reconcile login.
+func PurgeIdentifiers(ctx context.Context, url string) error {
+	pool, err := db.OpenPool(ctx, url, Name, 1)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	return postgres.PurgeIdentifiers(ctx, pool)
+}

@@ -1,7 +1,12 @@
 package main
 
 import (
+	"bytes"
+	"context"
+	"errors"
 	"log/slog"
+	"os"
+	"strings"
 	"testing"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
@@ -34,5 +39,36 @@ func TestThreeScheduledJobs(t *testing.T) {
 	// Cloud Scheduler's free tier is three jobs per billing account.
 	if len(jobs) != 3 {
 		t.Fatalf("got %d jobs, want 3", len(jobs))
+	}
+}
+
+func TestIdentifierPurgeGate(t *testing.T) {
+	for _, flag := range []string{"unset", "false", "true"} {
+		t.Run(flag, func(t *testing.T) {
+			t.Setenv("PEOPLE_IDENTIFIER_PURGE_ENABLED", flag)
+			if flag == "unset" {
+				if err := os.Unsetenv("PEOPLE_IDENTIFIER_PURGE_ENABLED"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			cfg, err := config.Load()
+			if err != nil {
+				t.Fatal(err)
+			}
+			var logs bytes.Buffer
+			log := slog.New(slog.NewTextHandler(&logs, nil))
+			calls := 0
+			err = purgeIdentifiers(t.Context(), cfg, log, func(context.Context, string) error {
+				calls++
+				return errNotBuilt
+			})
+			if flag == "true" {
+				if calls != 1 || !errors.Is(err, errNotBuilt) || logs.Len() != 0 {
+					t.Fatalf("enabled: calls=%d err=%v logs=%s", calls, err, logs.String())
+				}
+			} else if calls != 0 || err != nil || strings.Count(logs.String(), "identifier purge disabled") != 1 {
+				t.Fatalf("disabled: calls=%d err=%v logs=%s", calls, err, logs.String())
+			}
+		})
 	}
 }

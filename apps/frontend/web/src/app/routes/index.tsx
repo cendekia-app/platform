@@ -43,7 +43,7 @@ function Home() {
   return (
     <>
       <LedgerStatus allowed={home.canReadLedger} />
-      <SchoolHome person={home.person} isOn={home.isOn} />
+      <SchoolHome person={home.person} isOn={home.isOn} approvalsRoute={home.approvalsRoute} />
     </>
   );
 }

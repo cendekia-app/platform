@@ -17,15 +17,25 @@ import { OverviewState } from "./overview-state";
 import { PrincipalDashboard } from "./principal-dashboard";
 
 /** The principal's Ringkasan for the unit in view. */
-export function SchoolHome({ person, isOn }: { person: string | null; isOn: IsOn }) {
+export function SchoolHome({
+  person,
+  isOn,
+  approvalsRoute,
+}: {
+  person: string | null;
+  isOn: IsOn;
+  approvalsRoute: string | null;
+}) {
   const overview = useSchoolOverview();
   return (
     <Page>
       <DashboardHeader person={person}>
-        <RouteLink route="/approvals" className={buttonVariants({ variant: "primary" })}>
-          <CheckBadgeIcon />
-          {m.nav_approvals()}
-        </RouteLink>
+        {approvalsRoute && (
+          <RouteLink route={approvalsRoute} className={buttonVariants({ variant: "primary" })}>
+            <CheckBadgeIcon />
+            {m.nav_approvals()}
+          </RouteLink>
+        )}
       </DashboardHeader>
       <OverviewState query={overview}>
         {(data) => <PrincipalDashboard overview={data} isOn={isOn} />}
