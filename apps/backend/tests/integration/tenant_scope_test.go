@@ -15,6 +15,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance"
+	"github.com/cendekia-app/platform/apps/backend/modules/org"
 )
 
 // TestTenantScope proves the unit header is checked against memberships: a
@@ -24,9 +25,11 @@ func TestTenantScope(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	d := pg.NewDatabase(t)
-	migrate(t, d.OwnerURL, access.Module, finance.Module)
+	migrate(t, d.OwnerURL, access.Module, finance.Module, org.Module)
 
 	unitA, unitB := value.NewID(), value.NewID()
+	seedOrgUnits(t, d.Owner, value.NewID(), unitA, unitB)
+	d.ClearSavings(t, unitA)
 	acc := value.NewID()
 	if _, err := d.Owner.Exec(ctx,
 		`INSERT INTO finance.savings_account (id, unit_id, student_id) VALUES ($1, $2, $3)`, acc, unitA, value.NewID()); err != nil {
@@ -41,7 +44,7 @@ func TestTenantScope(t *testing.T) {
 		VALUES ($1, 'teacher-a', 'treasurer'), ($2, 'teacher-b', 'treasurer'), ($1, 'board', 'foundation_board')`, unitA, unitB); err != nil {
 		t.Fatal(err)
 	}
-	router := handler(t, d.AppURL, access.Module, finance.Module)
+	router := handler(t, d.AppURL, access.Module, finance.Module, org.Module)
 
 	call := func(subject, unit, method, path, body string) int {
 		t.Helper()

@@ -101,7 +101,10 @@ func TestPendingDeposit(t *testing.T) {
 	if err != nil || journals != 30 || lines != 30 || events != 1 || balances != 0 || cash != 150000 || clearing != cash {
 		t.Fatal(err, journals, lines, events, balances, cash, clearing)
 	}
-	other := tenancy.With(ctx, tenancy.Scope{Unit: value.NewID(), Write: true})
+	otherUnit := value.NewID()
+	// Clear both units so the foreign account reaches the class isolation check.
+	clearFixture(t, owner, otherUnit, repo)
+	other := tenancy.With(ctx, tenancy.Scope{Unit: otherUnit, Write: true})
 	store.Directory = isolationDirectory{f}
 	if _, err := store.Submit(other, d); !errors.As(err, new(domain.ClassMismatch)) {
 		t.Fatal(err)

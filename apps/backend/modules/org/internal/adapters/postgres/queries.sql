@@ -24,8 +24,8 @@ SELECT id, foundation_id, name, false AS created FROM institution WHERE id = @id
 
 -- name: EnsureUnit :one
 WITH ins AS (
-    INSERT INTO unit (id, institution_id, name, level, npsn)
-    VALUES (@id, @institution_id, @name, @level, sqlc.narg(npsn))
+    INSERT INTO unit (id, institution_id, name, level, npsn, regency)
+    VALUES (@id, @institution_id, @name, @level, sqlc.narg(npsn), sqlc.narg(regency))
     ON CONFLICT (id) DO NOTHING
     RETURNING id, institution_id, name, level, npsn, true AS created
 )

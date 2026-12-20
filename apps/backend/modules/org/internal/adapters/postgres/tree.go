@@ -78,7 +78,7 @@ func (r *ConsoleRepository) EnsureUnit(ctx context.Context, u domain.Unit) (doma
 	npsn := pgtype.Text{String: u.NPSN, Valid: u.NPSN != ""}
 	err := retryOnNoRows(func() error {
 		return db.InConsoleBatch(ctx, r.pool, func(b *pgx.Batch) {
-			b.Queue(ensureUnit, u.ID, u.InstitutionID, u.Name, u.Level, npsn).QueryRow(func(r pgx.Row) error {
+			b.Queue(ensureUnit, u.ID, u.InstitutionID, u.Name, u.Level, npsn, pgtype.Text{String: u.Regency, Valid: u.Regency != ""}).QueryRow(func(r pgx.Row) error {
 				return r.Scan(&row.ID, &row.InstitutionID, &row.Name, &row.Level, &row.Npsn, &row.Created)
 			})
 		})

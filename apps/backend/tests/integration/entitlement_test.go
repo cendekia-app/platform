@@ -101,6 +101,7 @@ func TestFinanceEntitlementHTTP(t *testing.T) {
 	f, u, account, agreement := value.NewID(), value.NewID(), value.NewID(), value.NewID()
 	other := value.NewID()
 	seedOrgUnits(t, d.Owner, f, u, other)
+	d.ClearSavings(t, u)
 	b := &pgx.Batch{}
 	b.Queue("INSERT INTO access.membership(unit_id,subject,read_only) VALUES ($1,'operator',false)", u)
 	b.Queue("INSERT INTO access.membership_role(unit_id,subject,role) VALUES ($1,'operator','operator')", u)

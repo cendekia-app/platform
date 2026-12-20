@@ -16,7 +16,8 @@ import (
 )
 
 func TestStatementSnapshot(t *testing.T) {
-	ctx := tenancy.With(t.Context(), tenancy.Scope{Unit: value.NewID(), Write: true})
+	unit := value.NewID()
+	ctx := tenancy.With(t.Context(), tenancy.Scope{Unit: unit, Write: true})
 	d := pg.NewDatabase(t)
 	migrateAll(t, d.OwnerURL)
 	pool, err := db.OpenPool(ctx, d.AppURL, "finance", 2)
@@ -27,6 +28,7 @@ func TestStatementSnapshot(t *testing.T) {
 	clock := value.FixedClock{T: time.Date(2027, 12, 31, 1, 0, 0, 0, time.UTC)}
 	from := value.Today(clock).AddDays(-364)
 	r := postgres.NewSavingsRepository(pool, clock)
+	clearFixture(t, d.Owner, unit, r)
 	a, err := r.Open(ctx, value.NewID(), from.AddDays(-1), "open")
 	if err != nil {
 		t.Fatal(err)

@@ -17,15 +17,20 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit"
+	"github.com/cendekia-app/platform/apps/backend/modules/document"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 )
 
 // SavingsRepository is the PostgreSQL application.SavingsRepository.
 type SavingsRepository struct {
-	pool    *pgxpool.Pool
-	clock   value.Clock
-	Pending PendingCheck
+	Region    func(context.Context, value.ID) (string, error)
+	Audit     audit.Service
+	Documents document.Service
+	pool      *pgxpool.Pool
+	clock     value.Clock
+	Pending   PendingCheck
 	// Week returns the unit's school weekdays (ISO, 1 is Monday); nil means the default.
 	Week func(context.Context) []int32
 }
@@ -75,7 +80,7 @@ func (r *SavingsRepository) EnsureAccounts(ctx context.Context, accounts []domai
 		ids[i], studentIDs[i] = a.ID, a.StudentID
 	}
 	var created int64
-	err := db.InTenantBatch(ctx, r.pool, func(b *pgx.Batch) {
+	err := r.clearedBatch(ctx, r.pool, value.Today(r.clock), func(b *pgx.Batch) {
 		b.Queue(ensureAccounts, ids, studentIDs).QueryRow(func(r pgx.Row) error {
 			return r.Scan(&created)
 		})
@@ -111,7 +116,7 @@ func (r *SavingsRepository) RecordDeposit(ctx context.Context, d domain.Collecti
 	p.Payload = payload
 
 	var row RecordDepositRow
-	err = db.InTenantBatch(ctx, r.pool, func(b *pgx.Batch) {
+	err = r.clearedBatch(ctx, r.pool, value.Today(r.clock), func(b *pgx.Batch) {
 		b.Queue(recordDeposit,
 			p.EntryIds, p.AccountIds, p.Amounts, p.Key, p.Note, p.BatchID,
 			p.EventID, p.EventName, p.OccurredAt, p.Payload,

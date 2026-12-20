@@ -81,7 +81,7 @@ func cashSetupClock(t *testing.T, clock value.Clock) cashFixture {
 	if _, err = pending.Submit(ctx, d); err != nil {
 		t.Fatal(err)
 	}
-	x := cashFixture{ctx: ctx, owner: owner, store: postgres.CashStore{Repo: r, Clearance: func(context.Context, value.ID, value.Date) error { return nil }, Audit: cashAudit{}, Entitlement: cashAccess{}, Flags: cashFlags{on: true}}, pending: pending, account: a.ID, class: f.class, holder: domain.CashActor{Staff: f.staff}, counter: domain.CashActor{Staff: value.NewID(), Treasurer: true}}
+	x := cashFixture{ctx: ctx, owner: owner, store: postgres.CashStore{Repo: r, Clearance: r.RequireClearance, Audit: cashAudit{}, Entitlement: cashAccess{}, Flags: cashFlags{on: true}}, pending: pending, account: a.ID, class: f.class, holder: domain.CashActor{Staff: f.staff}, counter: domain.CashActor{Staff: value.NewID(), Treasurer: true}}
 	if err = owner.QueryRow(ctx, `SELECT id,(SELECT id FROM finance.deposit_line) FROM finance.ledger_account WHERE kind='custody_cash' AND holder_kind='staff'`).Scan(&x.cash, &x.line); err != nil {
 		t.Fatal(err)
 	}

@@ -38,6 +38,7 @@ type Institution struct {
 
 // Unit is a validated satuan pendidikan under an institution.
 type Unit struct {
+	Regency       string
 	ID            value.ID
 	InstitutionID value.ID
 	Name          string

@@ -425,7 +425,7 @@ func (f *fakeOrgConsole) EnsureUnit(ctx context.Context, in org.CreateUnitInput)
 	if got, ok := f.units[in.ID]; ok {
 		return got, false, nil
 	}
-	out := org.Unit(in)
+	out := org.Unit{ID: in.ID, InstitutionID: in.InstitutionID, Name: in.Name, Level: in.Level, NPSN: in.NPSN}
 	f.units[in.ID] = out
 	return out, true, nil
 }
@@ -543,3 +543,5 @@ func TestSeedDatabaseIdempotentWithFakes(t *testing.T) {
 		t.Fatalf("second seed wrote %d additional changes, want 0", finFake.writes-writesAfterFirst)
 	}
 }
+
+func (*fakeFinanceService) SeedRegionalCheck(context.Context, value.ID) error { return nil }
