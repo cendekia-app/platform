@@ -20,6 +20,7 @@ type Target struct {
 	On           value.Date // school day for relations; zero means today in Asia/Jakarta
 }
 
+// An empty Filter permits no records. Only All removes the restriction.
 // Filter limits a list to what the caller may see under a permission
 // (FR-005). All means no limit; otherwise only the listed class groups or the
 // custody holder.
@@ -28,6 +29,9 @@ type Filter struct {
 	ClassGroups []value.ID // class relation, resolved for the given day
 	HolderStaff *value.ID  // custody relation
 }
+
+// IsEmpty reports whether no records are allowed.
+func (f Filter) IsEmpty() bool { return !f.All && len(f.ClassGroups) == 0 && f.HolderStaff == nil }
 
 // Membership is one of the caller's active memberships.
 type Membership struct {
@@ -95,6 +99,7 @@ type MFARequirements interface {
 
 // RelationSource joins the account, staff and roster contracts at startup.
 type RelationSource interface {
+	StaffForAccounts(context.Context, []value.ID) (map[value.ID]value.ID, error)
 	StaffOf(context.Context, string) (value.ID, bool, error)
 	ClassGroupsLedBy(context.Context, value.ID, value.Date) ([]value.ID, error)
 	ClassGroupOf(context.Context, value.ID, value.Date) (value.ID, bool, error)

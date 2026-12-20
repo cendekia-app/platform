@@ -40,9 +40,31 @@ func (p placements) ClassGroupOf(_ context.Context, id value.ID, _ value.Date) (
 	return value.ID{}, roster.ErrNotFound
 }
 
-type eligibleStaff struct{ people.Service }
+type countedAccounts struct {
+	auth.Service
+	batches, singles int
+}
 
-func (eligibleStaff) StaffAssignable(context.Context, value.ID, value.Date) error { return nil }
+func (a *countedAccounts) Account(ctx context.Context, id value.ID) (auth.AccountInfo, error) {
+	a.singles++
+	return a.Service.Account(ctx, id)
+}
+func (a *countedAccounts) Accounts(ctx context.Context, ids []value.ID) ([]auth.AccountInfo, error) {
+	a.batches++
+	return a.Service.Accounts(ctx, ids)
+}
+
+type eligibleStaff struct {
+	people.Service
+	offline bool
+}
+
+func (e *eligibleStaff) StaffAssignable(context.Context, value.ID, value.Date) error {
+	if e.offline {
+		return errors.New("offline")
+	}
+	return nil
+}
 
 type relationClock struct{ now time.Time }
 
@@ -98,8 +120,10 @@ func TestHTTPRelations(t *testing.T) {
 	clock := &relationClock{time.Date(2027, 2, 14, 2, 0, 0, 0, time.UTC)}
 	studentA, studentB := value.NewID(), value.NewID()
 	classes := map[value.ID]value.ID{studentA: a, studentB: b}
+	counter := &countedAccounts{Service: accounts}
+	eligibility := &eligibleStaff{}
 	router := signedInHandler(t, d.AppURL, org.Module, access.Module, roster.Module, modules.BindRelations,
-		fx.Provide(func() auth.Service { return accounts }, func() people.Service { return eligibleStaff{} }),
+		fx.Provide(func() auth.Service { return counter }, func() people.Service { return eligibility }),
 		fx.Replace(fx.Annotate(clock, fx.As(new(value.Clock)))), fx.Populate(&svc, &bus), relationRoutes(classes),
 		fx.Decorate(func(r roster.Service) roster.Service { return placements{r, classes} }))
 	ctx := tenancy.With(tenancy.WithSubject(t.Context(), teacher.String()), tenancy.Scope{Subject: teacher.String(), Unit: unit, Foundation: foundation, Write: true})
@@ -131,10 +155,14 @@ func TestHTTPRelations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The API instance receives no relay dispatch. Reads expire by TTL.
+	clock.now = clock.now.Add(time.Minute)
+	check(teacher, "GET", "custody/students/"+studentA.String(), 404)
+	// Exercise worker delivery separately after proving the API decisions.
 	if err := bus.Dispatch(ctx, change); err != nil {
 		t.Fatal(err)
 	}
-	check(teacher, "GET", "custody/students/"+studentA.String(), 404)
+
 	check(teller, "GET", "custody/records/"+holder.String(), 200)
 	check(teller, "GET", "custody/records/"+other.String(), 404)
 	check(board, "GET", group+b.String(), 200)
@@ -142,8 +170,12 @@ func TestHTTPRelations(t *testing.T) {
 	if id, err := svc.CurrentStaff(ctx); err != nil || id != staff {
 		t.Fatal("current staff", err)
 	}
+	counter.batches, counter.singles = 0, 0
 	if ids, err := svc.MembersWithRole(ctx, "teller"); err != nil || len(ids) != 2 || !slices.Contains(ids, holder) || !slices.Contains(ids, other) {
 		t.Fatal("tellers", err)
+	}
+	if counter.batches != 1 || counter.singles != 0 {
+		t.Error("expected one batch for staff roles")
 	}
 	if ids, err := svc.HoldersOf(ctx, "finance.handover.read", access.Target{HolderStaff: &holder}); err != nil || !slices.Equal(ids, []value.ID{holder}) {
 		t.Fatal("handover holders", err)
@@ -184,12 +216,28 @@ func TestHTTPRelations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The API instance receives no relay dispatch. Reads expire by TTL.
+	clock.now = clock.now.Add(time.Minute)
+	check(teacher, "GET", group+a.String(), 404)
+	check(successor, "GET", group+a.String(), 200)
+	// Exercise worker delivery separately after proving the API decisions.
 	if err := bus.Dispatch(ctx, e); err != nil {
 		t.Fatal(err)
 	}
-	check(teacher, "GET", group+a.String(), 404)
-	check(successor, "GET", group+a.String(), 200)
+
 	check(teller, "GET", "custody/records/"+holder.String(), 200)
+	boardCtx := tenancy.With(tenancy.WithSubject(t.Context(), board.String()), tenancy.Scope{Unit: unit, Subject: board.String(), Foundation: foundation})
+	if _, err := svc.CurrentStaff(boardCtx); !errors.Is(err, access.ErrForbidden) {
+		t.Error("read-only staff", err)
+	}
+	eligibility.offline = true
+	if err := svc.Can(ctx, "finance.deposit.create", access.Target{ClassGroupID: &a}); !errors.Is(err, access.ErrForbidden) {
+		t.Error("offline source allowed write or used stale staff", err)
+	}
+	eligibility.offline = false
+	exec("UPDATE auth.account SET status='deactivated',deactivated_at=now() WHERE id=$1", peer)
+	clock.now = clock.now.Add(time.Minute)
+	check(peer, "GET", "custody/records/"+other.String(), 404)
 	exec("UPDATE access.membership SET status='revoked',revoked_at=now() WHERE account_id=$1", teller)
 	clock.now = clock.now.Add(time.Minute)
 	check(teller, "GET", "custody/records/"+holder.String(), 403)

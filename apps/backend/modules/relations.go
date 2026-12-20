@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 
 	"go.uber.org/fx"
 
@@ -36,6 +37,7 @@ func bindRelations(in relationInputs) {
 	if in.Bus == nil {
 		return
 	}
+	// Only worker processes relay events. API instances must rely on the read TTL.
 	in.Bus.Subscribe(roster.HomeroomAssigned, in.homeroom)
 	in.Bus.Subscribe(roster.EnrolmentChanged, in.enrolment)
 }
@@ -50,6 +52,34 @@ func (in relationInputs) StaffOf(ctx context.Context, subject string) (value.ID,
 	if err != nil {
 		return value.ID{}, false, err
 	}
+	return in.eligible(ctx, scope, a)
+}
+
+func (in relationInputs) StaffForAccounts(ctx context.Context, ids []value.ID) (map[value.ID]value.ID, error) {
+	scope, ok := tenancy.From(ctx)
+	if !ok || scope.Unit == (value.ID{}) || in.People == nil {
+		return nil, access.ErrForbidden
+	}
+	result := make(map[value.ID]value.ID, len(ids))
+	for batch := range slices.Chunk(ids, 200) {
+		rows, err := in.Accounts.Accounts(ctx, batch)
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
+			id, found, err := in.eligible(ctx, scope, row)
+			if err != nil {
+				return nil, err
+			}
+			if found {
+				result[row.ID] = id
+			}
+		}
+	}
+	return result, nil
+}
+
+func (in relationInputs) eligible(ctx context.Context, scope tenancy.Scope, a auth.AccountInfo) (value.ID, bool, error) {
 	if a.Kind != auth.KindStaff || a.Status != auth.StatusActive || a.StaffID == nil || a.FoundationID == nil || *a.FoundationID != scope.Foundation {
 		return value.ID{}, false, nil
 	}

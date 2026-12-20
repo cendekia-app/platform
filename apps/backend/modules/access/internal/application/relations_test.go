@@ -440,3 +440,61 @@ func TestRelationSourceFailure(t *testing.T) {
 		t.Error("missing source granted list")
 	}
 }
+
+func TestImmediateRelationWrites(t *testing.T) {
+	s := newSchool(t, testClock)
+	ctx := s.as("teacher-a")
+	target := application.Target{ClassGroupID: &s.class7A, StudentID: &s.student7A}
+	if err := s.relations.Can(ctx, "finance.deposit.read", application.Target{StudentID: &s.student7A}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.relations.Can(ctx, "finance.deposit.read", target); err != nil {
+		t.Fatal(err)
+	}
+	s.roster.enrolments[s.student7A] = s.class7B
+	if err := s.relations.Can(ctx, "finance.deposit.create", target); !errors.Is(err, application.ErrNotFound) {
+		t.Error("inconsistent target allowed")
+	}
+	if err := s.relations.Can(ctx, "finance.deposit.create", application.Target{StudentID: &s.student7A}); !errors.Is(err, application.ErrNotFound) {
+		t.Error("stale student class")
+	}
+	s.roster.homerooms = nil
+	if err := s.relations.Can(ctx, "finance.deposit.create", application.Target{ClassGroupID: &s.class7A}); !errors.Is(err, application.ErrNotFound) {
+		t.Error("stale homeroom")
+	}
+	if f, err := s.relations.Filter(ctx, "finance.deposit.create", value.Date{}); err != nil || len(f.ClassGroups) != 0 || f.All {
+		t.Error("stale write filter", err)
+	}
+	staff := fakeStaff{"teller-1": s.teller1}
+	az := application.NewAuthorizer(s.memberships, nil, time.Minute, testClock, false)
+	r := application.NewRelations(az, staff, s.roster, time.Minute, testClock)
+	teller := s.as("teller-1")
+	held := application.Target{HolderStaff: &s.teller1}
+	if err := r.Can(teller, "finance.handover.read", held); err != nil {
+		t.Fatal(err)
+	}
+	delete(staff, "teller-1")
+	if err := r.Can(teller, "finance.handover.create", held); !errors.Is(err, application.ErrNotFound) {
+		t.Error("stale staff")
+	}
+	if f, err := r.Filter(teller, "finance.handover.create", value.Date{}); err != nil || f.HolderStaff != nil || f.All {
+		t.Error("stale custody filter")
+	}
+}
+
+func TestAccountAndStaffOwnership(t *testing.T) {
+	caller, maker, staff := value.NewID(), value.NewID(), value.NewID()
+	members := &fakeMemberships{access: map[string]application.Access{caller.String(): member(false, domain.Principal)}}
+	az := application.NewAuthorizer(members, nil, time.Minute, testClock, false)
+	r := application.NewRelations(az, fakeStaff{caller.String(): staff, maker.String(): staff}, &fakeRoster{}, time.Minute, testClock)
+	ctx := inUnit(caller.String(), value.NewID(), true)
+	if err := r.Can(ctx, "finance.correction.approve", application.Target{Maker: &maker}); !errors.Is(err, application.ErrSamePerson) {
+		t.Error("relinked account approved its own correction", err)
+	}
+	if err := r.Can(ctx, "notify.notification.read", application.Target{Maker: &maker}); !errors.Is(err, application.ErrNotFound) {
+		t.Error("peer notification visible", err)
+	}
+	if err := r.Can(ctx, "notify.notification.read", application.Target{Maker: &caller}); err != nil {
+		t.Error("own notification refused", err)
+	}
+}

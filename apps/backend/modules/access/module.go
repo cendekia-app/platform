@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -82,6 +83,7 @@ type service struct {
 	repo      *postgres.MembershipRepository
 	relations *application.Relations
 	source    RelationSource
+	bind      sync.Once
 }
 
 func newService(m *application.Memberships, repo *postgres.MembershipRepository, a *application.Authorizer, clock value.Clock) *service {
@@ -89,8 +91,7 @@ func newService(m *application.Memberships, repo *postgres.MembershipRepository,
 }
 
 func (s *service) Bind(source RelationSource) {
-	s.source = source
-	s.relations.Bind(source)
+	s.bind.Do(func() { s.source = source; s.relations.Bind(source) })
 }
 
 func (s *service) Invalidate(ctx context.Context, e event.Event, staff []value.ID, student *value.ID) error {
@@ -233,16 +234,28 @@ func (s *service) staffInUnit(ctx context.Context, role string, permission strin
 	if err != nil {
 		return nil, err
 	}
+	rows = slices.DeleteFunc(rows, func(m postgres.Member) bool {
+		return m.ReadOnly || m.Unit != scope.Unit || (role != "" && !slices.Contains(m.Roles, role))
+	})
+	return s.staffForMembers(ctx, rows, permission, t)
+}
+
+func (s *service) staffForMembers(ctx context.Context, rows []postgres.Member, permission string, t Target) ([]value.ID, error) {
+	accounts := make([]value.ID, len(rows))
+	for i, m := range rows {
+		accounts[i] = m.Account
+	}
+	staff, err := s.source.StaffForAccounts(ctx, accounts)
+	if err != nil {
+		return nil, ErrForbidden
+	}
 	var ids []value.ID
 	for _, m := range rows {
-		if m.ReadOnly || m.Unit != scope.Unit || (role != "" && !slices.Contains(m.Roles, role)) {
+		id, found := staff[m.Account]
+		if !found {
 			continue
 		}
-		id, found, err := s.source.StaffOf(ctx, m.Account.String())
-		if err != nil {
-			return nil, ErrForbidden
-		}
-		if !found {
+		if t.Maker != nil && domain.ExcludesMaker(permission) && staff[*t.Maker] == id {
 			continue
 		}
 		if permission != "" {
