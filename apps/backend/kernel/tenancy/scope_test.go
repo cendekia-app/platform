@@ -38,3 +38,15 @@ func TestScopeInContext(t *testing.T) {
 		t.Fatalf("got actor (%+v, %t), want (%+v, true)", got, ok, wantActor)
 	}
 }
+
+func TestConsoleAndTenantAreExclusive(t *testing.T) {
+	t.Parallel()
+	scope := tenancy.Scope{Unit: value.NewID(), Write: true}
+	console := tenancy.WithConsole(tenancy.With(t.Context(), scope))
+	if _, ok := tenancy.From(console); ok {
+		t.Error("console inherited tenant scope")
+	}
+	if tenancy.IsConsole(tenancy.With(console, scope)) {
+		t.Error("tenant inherited console scope")
+	}
+}

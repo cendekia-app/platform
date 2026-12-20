@@ -87,6 +87,9 @@ func (l *InvitationLimits) serveVerified(w nethttp.ResponseWriter, r *nethttp.Re
 			return
 		}
 		ctx = tenancy.WithSubject(ctx, a.ID.String())
+		if a.Kind == "console" && verified {
+			ctx = tenancy.WithConsoleIdentity(ctx)
+		}
 		me.Account = &Account{ID: a.ID, Kind: a.Kind, Status: a.Status, StaffID: a.StaffID, FoundationID: a.FoundationID, CreatedAt: a.CreatedAt, Version: a.Version}
 	}
 	ctx = app.WithRestrictions(ctx, app.RestrictedSession{Unlinked: !me.Linked, MissingMFA: s.Required && !verified})

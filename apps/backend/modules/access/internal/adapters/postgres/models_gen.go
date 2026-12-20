@@ -9,6 +9,12 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type ConsoleMember struct {
+	AccountID uuid.UUID
+	CreatedBy uuid.UUID
+	CreatedAt pgtype.Timestamptz
+}
+
 type Inbox struct {
 	EventID     uuid.UUID
 	Handler     string
