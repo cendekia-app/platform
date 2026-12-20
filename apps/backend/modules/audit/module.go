@@ -58,17 +58,20 @@ type service struct {
 	pool     *pgxpool.Pool
 }
 
-// Keep only activation evidence and counts. Free-text reasons stay on the restricted source record.
-// Each module's story adds the fields of its actions that may keep old and new values (FR-005).
+// Keep activation evidence, counts and custody state changes. Free text and personal
+// fields remain redacted by default (0009 FR-005).
 func newService(pool *pgxpool.Pool) Service {
-	policy := application.NewPolicy(map[string][]string{
+	fields := map[string][]string{
 		"billing.activation_record.create": {
 			"id", "unitId", "foundationId", "activatedOn", "studentsSubmitted", "studentsRecorded",
 			"classGroupsSubmitted", "classGroupsRecorded", "studentCompleteness", "classGroupCompleteness",
 			"regionalCheckId", "deploymentEvidenceId", "signedDocumentUploadId", "supersedes", "recordedBy", "createdAt",
 		},
-	})
-	return &service{recorder: application.NewRecorder(policy), pool: pool}
+	}
+	for _, action := range []string{"handover.create", "handover.count", "handover.correct", "handover.resolve", "handover.cancel", "day_close.create", "day_close.recount", "day_close.lock", "shortage.settle", "bank_account.create", "cash_transfer.create"} {
+		fields["finance."+action] = []string{"status", "version"}
+	}
+	return &service{recorder: application.NewRecorder(application.NewPolicy(fields)), pool: pool}
 }
 
 // actor reads who acts from ctx: tenancy.ActorFrom, else the signed-in subject as staff. Console scope is a console

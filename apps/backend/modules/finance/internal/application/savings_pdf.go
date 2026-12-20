@@ -15,19 +15,7 @@ func (p *page) text(x, y, size int, s string) {
 
 func (p *page) fit(x, y, size, width int, s string) {
 	scale := min(100, 100*width/max(1, utf8.RuneCountInString(s)*size))
-	fmt.Fprintf(p, "BT /F1 %d Tf %d Tz %d %d Td (", size, scale, x, y)
-	for _, r := range s {
-		switch {
-		case r == '(' || r == ')' || r == '\\':
-			_ = p.WriteByte('\\')
-		case r < 32 || r == 127:
-			r = ' '
-		case r > 255:
-			r = '?'
-		}
-		_ = p.WriteByte(byte(r))
-	}
-	_, _ = p.WriteString(") Tj ET\n")
+	fmt.Fprintf(p, "BT /F1 %d Tf %d Tz %d %d Td (%s) Tj ET\n", size, scale, x, y, escapePDF(s))
 }
 
 // A4 pages share one built-in font. The cross-reference offsets count bytes.

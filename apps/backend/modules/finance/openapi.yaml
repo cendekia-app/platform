@@ -9123,7 +9123,7 @@ paths:
       x-scope: unit
   /savings/deposits/{depositId}/receipts:
     get:
-      description: Get deposit receipts.
+      description: Prints the receipt slips of one deposit, eight to an A4 page. The first print of a receipt is the original; every later print marks it SALINAN. Each print is logged as a read, and a deposit outside the caller's class is not found.
       operationId: getDepositReceipts
       parameters:
         - description: Requested representation.
@@ -11264,7 +11264,7 @@ paths:
       x-scope: unit
   /savings/receipts:
     get:
-      description: "List receipts. Problems: invalid-cursor."
+      description: "List receipts the caller may see: a homeroom teacher reads only the receipts of their own class groups. Problems: invalid-cursor."
       operationId: listReceipts
       parameters:
         - description: Filter by account ID.
@@ -11402,7 +11402,7 @@ paths:
       x-scope: unit
   /savings/receipts/{receiptId}:
     get:
-      description: Get receipt.
+      description: Get one receipt as JSON. A receipt outside the caller's class is not found.
       operationId: getReceipt
       parameters:
         - description: Requested representation.
@@ -11413,7 +11413,6 @@ paths:
             description: Requested representation.
             enum:
               - application/json
-              - application/pdf
               - "*/*"
             type: string
         - description: Identifier of the receipt.
@@ -11440,13 +11439,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Receipt"
-            application/pdf:
-              schema:
-                contentMediaType: application/octet-stream
-                format: binary
-                maxLength: 10485760
-                type: string
-          description: JSON record or printable document
+          description: OK
         "400":
           content:
             application/problem+json:
