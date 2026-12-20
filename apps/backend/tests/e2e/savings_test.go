@@ -69,6 +69,10 @@ func TestSavingsJourney(t *testing.T) {
 	if code, _ := call(http.MethodGet, "/api/v1/finance/savings/accounts/"+accB.String(), nil, ""); code != http.StatusNotFound {
 		t.Fatalf("other unit's account: status %d, want 404", code)
 	}
+	if code, problem := call(http.MethodPost, "/api/v1/finance/savings/deposits/collective", deposit, "monday-7a"); code != http.StatusConflict || problem["type"] != "https://cendekia.app/problems/savings-not-cleared" {
+		t.Fatal(code, problem)
+	}
+	d.ClearSavings(t, unitA)
 	code, first := call(http.MethodPost, "/api/v1/finance/savings/deposits/collective", deposit, "monday-7a")
 	if code != http.StatusCreated {
 		t.Fatalf("deposit: status %d (%v)", code, first)

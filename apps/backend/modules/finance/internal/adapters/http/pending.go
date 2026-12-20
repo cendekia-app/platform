@@ -72,6 +72,8 @@ func depositProblem(err error) error {
 	}
 	var mismatch domain.ClassMismatch
 	switch {
+	case errors.Is(err, domain.ErrNotCleared):
+		return cashProblem(err)
 	case errors.Is(err, domain.ErrChannelDisabled):
 		return problem(422, "channel-not-enabled", "Cara setoran ini tidak dipakai di sekolah ini")
 	case errors.Is(err, domain.ErrNotRegistered):

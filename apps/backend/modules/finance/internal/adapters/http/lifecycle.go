@@ -13,6 +13,9 @@ import (
 )
 
 func accountProblem(err error) error {
+	if errors.Is(err, domain.ErrNotCleared) {
+		return cashProblem(err)
+	}
 	for _, p := range []struct {
 		err    error
 		status int

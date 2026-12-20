@@ -13,6 +13,7 @@ var ErrNoSavingsAccount = errors.New("murid belum memiliki rekening tabungan")
 // Service is what other modules may ask of finance. It uses plain types only,
 // so an HTTP client can implement it if finance ever runs as its own service.
 type Service interface {
+	SeedRegionalCheck(ctx context.Context, unit value.ID) error
 	BusinessDay(ctx context.Context) (BusinessDay, error)
 	RegionalClearance(ctx context.Context, unit value.ID, on value.Date) (value.ID, error)
 	SavingsCleared(ctx context.Context, unit value.ID) (bool, error)
@@ -74,3 +75,6 @@ type BusinessDay struct {
 	TodayLocked        bool
 	OldestUnlockedDate *value.Date
 }
+
+// SeedRegion is the synthetic jurisdiction shared by the local unit and its review.
+const SeedRegion = "Kabupaten Contoh"

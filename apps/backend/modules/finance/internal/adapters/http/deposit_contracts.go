@@ -132,7 +132,7 @@ type listRegionalChecksInput struct {
 
 func (h *Savings) registerDepositContracts(c app.Contracts) {
 	registerCorrectionContracts(c)
-	registerRegionalCheckContracts(c)
+	h.registerRegionalCheckContracts(c)
 	app.Handle[listDepositSuggestionsInput, result[DepositSuggestionList]](c, "unit", "finance.deposit_suggestion.read", huma.Operation{
 		OperationID: "listDepositSuggestions", Method: nethttp.MethodGet, Path: "/savings/deposit-suggestions",
 		Tags: []string{"savings"}, Summary: "Saran setoran murid",
@@ -217,17 +217,17 @@ func registerCorrectionContracts(c app.Contracts) {
 
 }
 
-func registerRegionalCheckContracts(c app.Contracts) {
-	app.Stub[recordRegionalCheckInput, result[RegionalCheck]](c, "console", "finance.regional_check.create", huma.Operation{
+func (h *Savings) registerRegionalCheckContracts(c app.Contracts) {
+	app.Handle[recordRegionalCheckInput, result[RegionalCheck]](c, "console", "finance.regional_check.create", huma.Operation{
 		OperationID: "recordRegionalCheck", Method: nethttp.MethodPost, Path: "/console/units/{unitId}/savings-regional-checks",
 		Tags: []string{"savings"}, Summary: "Catat pemeriksaan aturan daerah",
 		Description:   "Append a regional check for school-held voluntary savings. Review eligibility ends before reviewBy.",
 		DefaultStatus: nethttp.StatusCreated,
 		RequestBody:   &huma.RequestBody{Description: "Record regional check request."},
-	})
-	app.Stub[listRegionalChecksInput, result[RegionalCheckList]](c, "console", "finance.regional_check.read", huma.Operation{
+	}, h.recordCheck)
+	app.Handle[listRegionalChecksInput, result[RegionalCheckList]](c, "console", "finance.regional_check.read", huma.Operation{
 		OperationID: "listRegionalChecks", Method: nethttp.MethodGet, Path: "/console/units/{unitId}/savings-regional-checks",
 		Tags: []string{"savings"}, Summary: "Riwayat pemeriksaan aturan daerah",
 		Description: "List regional checks. Problems: invalid-cursor.",
-	})
+	}, h.listChecks)
 }

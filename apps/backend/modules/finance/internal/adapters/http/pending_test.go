@@ -49,6 +49,7 @@ func TestDepositResponses(t *testing.T) {
 		{domain.ErrForbidden, 403, "forbidden"},
 		{domain.ErrIdempotencyKeyReused, 422, "idempotency-key-reused"},
 		{domain.ClassMismatch{Index: 0}, 422, "student-not-in-class"},
+		{domain.ErrNotCleared, 409, "savings-not-cleared"},
 		{domain.ErrUnavailable, 501, "not-implemented"},
 	} {
 		t.Run(tc.kind, func(t *testing.T) {

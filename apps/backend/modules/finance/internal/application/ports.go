@@ -28,7 +28,8 @@ type SavingsRepository interface {
 
 // Savings holds the savings use cases.
 type Savings struct {
-	repo SavingsRepository
+	Clearance func(context.Context) error
+	repo      SavingsRepository
 }
 
 // NewSavings returns the savings use cases backed by repo.

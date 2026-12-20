@@ -16,15 +16,20 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit"
+	"github.com/cendekia-app/platform/apps/backend/modules/document"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 )
 
 // SavingsRepository is the PostgreSQL application.SavingsRepository.
 type SavingsRepository struct {
-	pool    *pgxpool.Pool
-	clock   value.Clock
-	Pending PendingCheck
+	Region    func(context.Context, value.ID) (string, error)
+	Audit     audit.Service
+	Documents document.Service
+	pool      *pgxpool.Pool
+	clock     value.Clock
+	Pending   PendingCheck
 }
 
 var _ application.SavingsRepository = (*SavingsRepository)(nil)

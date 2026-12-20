@@ -20,7 +20,7 @@ import (
 
 // CashStore shares the transaction with the ledger, outbox and audit log.
 type CashStore struct {
-	Clearance func(context.Context, value.ID, value.Date) error
+	Clearance func(context.Context, pgx.Tx, value.Date) error
 	Repo      *SavingsRepository
 	// Flags gates the custody writes (finance.cash_custody, default off).
 	Flags Rollout
@@ -105,7 +105,7 @@ func cashWrite[T any](ctx context.Context, s CashStore, a domain.CashActor, key 
 		if err != nil {
 			return err
 		}
-		if err = s.Clearance(ctx, x.unit, x.day); err != nil {
+		if err = s.Clearance(ctx, tx, x.day); err != nil {
 			return err
 		}
 		result, err = apply(x)
