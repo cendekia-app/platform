@@ -42,7 +42,7 @@ func (s CashStore) Handovers(ctx context.Context, a domain.CashActor, q applicat
 		b.Queue(handoverSelect+`($1 OR holder_staff_id=$2) AND ($3::uuid IS NULL OR id=$3)
  AND ($4::uuid IS NULL OR custody_account_id=$4) AND ($5::date IS NULL OR business_date >= $5)
  AND ($6::date IS NULL OR business_date <= $6) AND (coalesce(cardinality($7::text[]),0)=0 OR status=ANY($7))
- AND ($8::uuid IS NULL OR id<$8) ORDER BY id DESC LIMIT $9`, a.Principal || a.Treasurer || a.Board, a.Staff, cashID(q.ID), cashID(q.Cash), cashDate(q.From), cashDate(q.To), q.States, cashID(q.After), q.Limit+1).Query(func(rows pgx.Rows) error {
+ AND ($8::uuid IS NULL OR id<$8) ORDER BY h.id DESC LIMIT $9`, a.Principal || a.Treasurer || a.Board, a.Staff, cashID(q.ID), cashID(q.Cash), cashDate(q.From), cashDate(q.To), q.States, cashID(q.After), q.Limit+1).Query(func(rows pgx.Rows) error {
 			for rows.Next() {
 				h, err := scanHandover(rows)
 				if err != nil {
