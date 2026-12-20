@@ -142,6 +142,13 @@ type OutboxFailure struct {
 	DeadAt        pgtype.Timestamptz
 }
 
+type ReceiptPrint struct {
+	UnitID    uuid.UUID
+	ReceiptID uuid.UUID
+	PrintedBy string
+	PrintedAt pgtype.Timestamptz
+}
+
 type SavingsAccount struct {
 	ID              uuid.UUID
 	UnitID          uuid.UUID

@@ -1,0 +1,126 @@
+//go:build integration
+
+package postgres_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/access"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/postgres"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
+	"github.com/cendekia-app/platform/apps/backend/modules/people"
+)
+
+type relation struct {
+	access.Service
+	filter access.Filter
+}
+
+func (r relation) Filter(context.Context, string, value.Date) (access.Filter, error) {
+	return r.filter, nil
+}
+
+type directoryNames struct{ people.Service }
+
+func (directoryNames) StudentsByIDs(ctx context.Context, ids []value.ID) ([]people.StudentInfo, error) {
+	scope, _ := tenancy.From(ctx)
+	out := make([]people.StudentInfo, len(ids))
+	for i, id := range ids {
+		out[i] = people.StudentInfo{ID: id, UnitID: scope.Unit, FullName: "Murid Uji"}
+	}
+	return out, nil
+}
+
+func (directoryNames) Staff(context.Context, value.ID, value.Date) (people.StaffInfo, error) {
+	return people.StaffInfo{FullName: "Ibu Sari"}, nil
+}
+
+type readTrail struct {
+	audit.Service
+	reads []audit.Read
+}
+
+func (r *readTrail) RecordRead(_ context.Context, read audit.Read) error {
+	r.reads = append(r.reads, read)
+	return nil
+}
+
+// AC-019 and FR-016/FR-017 on real Postgres: receipts follow the deposit's class, another class's receipt is not
+// found, and the second print of a deposit marks every slip a copy and is logged as a read.
+func TestReceiptsRelationAndReprint(t *testing.T) {
+	ctx, repo, _, owner, ids := setup(t, 4)
+	ctx = tenancy.WithSubject(ctx, "teacher")
+	a, b := &directory{staff: value.NewID(), class: value.NewID()}, &directory{staff: value.NewID(), class: value.NewID()}
+	first, err := (postgres.PendingStore{Repo: repo, Directory: a, Numbers: a}).Submit(ctx, domain.Submission{CollectiveDeposit: deposit("a", ids[:2]), Class: a.class})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := (postgres.PendingStore{Repo: repo, Directory: b, Numbers: b}).Submit(ctx, domain.Submission{CollectiveDeposit: deposit("b", ids[2:]), Class: b.class})
+	if err != nil {
+		t.Fatal(err)
+	}
+	trail := &readTrail{}
+	use := func(filter access.Filter) application.Receipts {
+		return application.Receipts{Store: repo, Access: relation{filter: filter}, Audit: trail, People: directoryNames{}, Clock: value.SystemClock{}}
+	}
+
+	homeroom := use(access.Filter{ClassGroups: []value.ID{a.class}})
+	rows, _, err := homeroom.List(ctx, application.ReceiptFilter{}, 50, "")
+	if err != nil || len(rows) != 2 || rows[0].Class != a.class || rows[0].StudentName != "Murid Uji" || rows[0].StaffName != "Ibu Sari" {
+		t.Fatalf("homeroom list: %v, %v", rows, err)
+	}
+	if _, err := homeroom.Get(ctx, second.Lines[0].Receipt); !errors.Is(err, domain.ErrReceiptNotFound) {
+		t.Fatalf("another class's receipt: %v", err)
+	}
+	if got, err := homeroom.Get(ctx, first.Lines[0].Receipt); err != nil || got.Number != first.Lines[0].Number || got.Amount != 5000 {
+		t.Fatalf("own receipt: %v, %v", got, err)
+	}
+	if _, err := homeroom.Slips(ctx, second.ID); !errors.Is(err, domain.ErrReceiptNotFound) {
+		t.Fatalf("another class's deposit: %v", err)
+	}
+	var printed int
+	if err := owner.QueryRow(ctx, `SELECT count(*) FROM finance.receipt_print`).Scan(&printed); err != nil || printed != 0 {
+		t.Fatalf("a refused print marked %d receipts (%v)", printed, err)
+	}
+
+	before := len(trail.reads)
+	original, err := homeroom.Slips(ctx, first.ID)
+	if err != nil || len(original) != 2 || original[0].Copy || original[1].Copy {
+		t.Fatalf("first print: %v, %v", original, err)
+	}
+	copies, err := homeroom.Slips(ctx, first.ID)
+	if err != nil || len(copies) != 2 || !copies[0].Copy || !copies[1].Copy || copies[0].Number != original[0].Number {
+		t.Fatalf("second print: %v, %v", copies, err)
+	}
+	if got := trail.reads[before:]; len(got) != 2 || got[1].Operation != "getDepositReceipts" || got[1].Purpose != "print" || got[1].TargetCount != 2 {
+		t.Fatalf("print reads: %+v", got)
+	}
+
+	// The principal sees both classes, in the deposit's line order; the other unit sees nothing.
+	if rows, _, err := use(access.Filter{All: true}).List(ctx, application.ReceiptFilter{}, 50, ""); err != nil || len(rows) != 4 {
+		t.Fatalf("all receipts: %d, %v", len(rows), err)
+	}
+	elsewhere := tenancy.WithSubject(tenancy.With(t.Context(), tenancy.Scope{Unit: value.NewID(), Write: true}), "other")
+	if rows, _, err := use(access.Filter{All: true}).List(elsewhere, application.ReceiptFilter{}, 50, ""); err != nil || len(rows) != 0 {
+		t.Fatalf("another unit sees %d receipts (%v)", len(rows), err)
+	}
+	if _, err := use(access.Filter{All: true}).Slips(elsewhere, first.ID); !errors.Is(err, domain.ErrReceiptNotFound) {
+		t.Fatalf("another unit prints: %v", err)
+	}
+	// receipt_print is append-only and belongs to its unit: another unit cannot mark this unit's receipts.
+	if _, err := repo.MarkPrinted(elsewhere, []value.ID{first.Lines[0].Receipt}, "other"); err == nil {
+		t.Fatal("another unit marked a receipt printed")
+	}
+	if _, err := owner.Exec(ctx, `UPDATE finance.receipt_print SET printed_by = 'x'`); err == nil {
+		t.Fatal("a receipt print row was updated")
+	}
+	if err := owner.QueryRow(ctx, `SELECT count(*) FROM finance.receipt_print`).Scan(&printed); err != nil || printed != 2 {
+		t.Fatalf("%d receipts marked, want the 2 of the printed deposit (%v)", printed, err)
+	}
+}

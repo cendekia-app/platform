@@ -58,6 +58,7 @@ type Savings struct {
 	accounts  *application.Accounts
 	reads     *application.AccountReads
 	Deposits  application.Deposits
+	Receipts  application.Receipts
 	LocalDemo bool
 }
 
