@@ -16,6 +16,7 @@ type listDeductionPurposesInput struct {
 }
 
 type createDeductionPurposeInput struct {
+	response huma.Context
 	SubmissionKey
 	Body CreateDeductionPurposeRequest
 }
@@ -139,51 +140,51 @@ type rejectPurposePaymentInput struct {
 	Body      RejectRequest
 }
 
-func registerDebitContracts(c app.Contracts) {
-	registerDeductionContracts(c)
-	registerWithdrawalContracts(c)
-	registerPurposePaymentContracts(c)
-	app.Stub[listDeductionPurposesInput, result[DeductionPurposePage]](c, "unit", "finance.purpose.read", huma.Operation{
+func (h *Savings) registerDebitContracts(c app.Contracts) {
+	h.registerDeductionContracts(c)
+	h.registerWithdrawalContracts(c)
+	h.registerPurposePaymentContracts(c)
+	app.Handle[listDeductionPurposesInput, result[DeductionPurposePage]](c, "unit", "finance.purpose.read", huma.Operation{
 		OperationID: "listDeductionPurposes", Method: nethttp.MethodGet, Path: "/savings/purposes",
 		Tags: []string{"savings"}, Summary: "Daftar tujuan potongan",
 		Description: "List deduction purposes by status.",
-	})
-	app.Stub[createDeductionPurposeInput, result[DeductionPurpose]](c, "unit", "finance.purpose.propose", huma.Operation{
+	}, h.listDeductionPurposes)
+	app.Handle[createDeductionPurposeInput, result[DeductionPurpose]](c, "unit", "finance.purpose.propose", huma.Operation{
 		OperationID: "createDeductionPurpose", Method: nethttp.MethodPost, Path: "/savings/purposes",
 		Tags: []string{"savings"}, Summary: "Ajukan tujuan potongan",
 		Description:   "Create deduction purpose. Problems: purpose-name-taken.",
 		DefaultStatus: nethttp.StatusCreated,
 		RequestBody:   &huma.RequestBody{Description: "Create deduction purpose request."},
-	})
-	app.Stub[requestPurposeDeactivationInput, result[DeductionPurpose]](c, "unit", "finance.purpose.propose", huma.Operation{
+	}, h.createDeductionPurpose)
+	app.Handle[requestPurposeDeactivationInput, result[DeductionPurpose]](c, "unit", "finance.purpose.propose", huma.Operation{
 		OperationID: "requestPurposeDeactivation", Method: nethttp.MethodPost, Path: "/savings/purposes/{purposeId}/deactivate",
 		Tags: []string{"savings"}, Summary: "Ajukan penonaktifan tujuan",
 		Description: "Request purpose deactivation. Problems: purpose-change-pending, purpose-state-invalid.",
 		Errors:      ifMatchErrors(),
-	})
-	app.Stub[requestPurposeReactivationInput, result[DeductionPurpose]](c, "unit", "finance.purpose.propose", huma.Operation{
+	}, h.requestPurposeDeactivation)
+	app.Handle[requestPurposeReactivationInput, result[DeductionPurpose]](c, "unit", "finance.purpose.propose", huma.Operation{
 		OperationID: "requestPurposeReactivation", Method: nethttp.MethodPost, Path: "/savings/purposes/{purposeId}/reactivate",
 		Tags: []string{"savings"}, Summary: "Ajukan pengaktifan kembali tujuan",
 		Description: "Request purpose reactivation. Problems: purpose-change-pending, purpose-state-invalid, purpose-name-taken.",
 		Errors:      ifMatchErrors(),
-	})
-	app.Stub[approvePurposeChangeInput, result[DeductionPurpose]](c, "unit", "finance.purpose.approve", huma.Operation{
+	}, h.requestPurposeReactivation)
+	app.Handle[approvePurposeChangeInput, result[DeductionPurpose]](c, "unit", "finance.purpose.approve", huma.Operation{
 		OperationID: "approvePurposeChange", Method: nethttp.MethodPost, Path: "/savings/purposes/{purposeId}/approve",
 		Tags: []string{"savings"}, Summary: "Setujui perubahan tujuan",
 		Description: "Approve purpose change. Problems: no-pending-change, same-person-refused.",
 		Errors:      ifMatchErrors(),
-	})
-	app.Stub[rejectPurposeChangeInput, result[DeductionPurpose]](c, "unit", "finance.purpose.approve", huma.Operation{
+	}, h.approvePurposeChange)
+	app.Handle[rejectPurposeChangeInput, result[DeductionPurpose]](c, "unit", "finance.purpose.approve", huma.Operation{
 		OperationID: "rejectPurposeChange", Method: nethttp.MethodPost, Path: "/savings/purposes/{purposeId}/reject",
 		Tags: []string{"savings"}, Summary: "Tolak perubahan tujuan",
 		Description: "Reject purpose change. Problems: no-pending-change, same-person-refused.",
 		RequestBody: &huma.RequestBody{Description: "Reject request."},
 		Errors:      ifMatchErrors(),
-	})
+	}, h.rejectPurposeChange)
 
 }
 
-func registerDeductionContracts(c app.Contracts) {
+func (h *Savings) registerDeductionContracts(c app.Contracts) {
 	app.Stub[createDeductionsInput, result[DeductionBatch]](c, "unit", "finance.deduction.create", huma.Operation{
 		OperationID: "createDeductions", Method: nethttp.MethodPost, Path: "/savings/deductions",
 		Tags: []string{"savings"}, Summary: "Ajukan potongan",
@@ -228,7 +229,7 @@ func registerDeductionContracts(c app.Contracts) {
 
 }
 
-func registerWithdrawalContracts(c app.Contracts) {
+func (h *Savings) registerWithdrawalContracts(c app.Contracts) {
 	app.Stub[createWithdrawalInput, result[Withdrawal]](c, "unit", "finance.withdrawal.create", huma.Operation{
 		OperationID: "createWithdrawal", Method: nethttp.MethodPost, Path: "/savings/withdrawals",
 		Tags: []string{"savings"}, Summary: "Ajukan penarikan",
@@ -273,7 +274,7 @@ func registerWithdrawalContracts(c app.Contracts) {
 
 }
 
-func registerPurposePaymentContracts(c app.Contracts) {
+func (h *Savings) registerPurposePaymentContracts(c app.Contracts) {
 	app.Stub[createPurposePaymentInput, result[PurposePayment]](c, "unit", "finance.purpose_payment.create", huma.Operation{
 		OperationID: "createPurposePayment", Method: nethttp.MethodPost, Path: "/savings/purpose-payments",
 		Tags: []string{"savings"}, Summary: "Ajukan pembayaran tujuan",
@@ -319,4 +320,9 @@ func (*CreateDeductionsRequest) TransformSchema(_ huma.Registry, schema *huma.Sc
 		schema.OneOf = append(schema.OneOf, &huma.Schema{Type: huma.TypeObject, Required: []string{name}, Properties: map[string]*huma.Schema{name: schema.Properties[name]}})
 	}
 	return schema
+}
+
+func (in *createDeductionPurposeInput) Resolve(ctx huma.Context) []error {
+	in.response = ctx
+	return nil
 }

@@ -250,6 +250,7 @@ func newHTTP(in accountInputs) *http.Savings {
 		cash.Numbers = in.Setting
 	}
 	h.Handovers = application.Handovers{Roles: in.Access, Store: cash}
+	h.Debits = application.Debits{Roles: in.Access, Store: postgres.Debits{CashStore: cash, People: in.People, Roster: in.Roster, Setting: in.Setting}, Clock: in.Clock}
 	h.DayCloses = application.DayCloses{Roles: in.Access, Store: cash, Denominations: denominations{in.Setting}, Clock: in.Clock}
 	h.Deposits = application.Deposits{Store: store}
 	h.LocalDemo = in.Config.IsLocal() && in.Config.ClerkSecretKey == ""
