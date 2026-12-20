@@ -178,6 +178,10 @@ func TestHomeroomHistory(t *testing.T) {
 	if ids, err := api.StudentsIn(other, g.ID, feb); err == nil && len(ids) != 0 {
 		t.Fatal("foreign class membership")
 	}
+	start := day(t, "2027-02-02")
+	if _, _, err := years.ChangeSemesterDates(ctx, y.Semesters[1].ID, 1, &start, nil); !errors.Is(err, domain.ErrOutsideDates) {
+		t.Errorf("semester excluded a placement: %v", err)
+	}
 	febStore := postgres.NewGroupStore(pool, value.FixedClock{T: feb.MidnightUTC()})
 	state, err := febStore.Read(read)
 	if err != nil || len(state.Groups) != 1 || state.Groups[0].EnrolledCount != 1 {

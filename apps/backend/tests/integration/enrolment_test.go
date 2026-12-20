@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -54,7 +55,10 @@ type rosterTrail struct {
 	fail bool
 }
 
-func (t *rosterTrail) Record(_ context.Context, _ pgx.Tx, _ audit.Entry) error {
+func (t *rosterTrail) Record(ctx context.Context, tx pgx.Tx, entry audit.Entry) error {
+	if err := t.Service.Record(ctx, tx, entry); err != nil {
+		return err
+	}
 	if t.fail {
 		return errors.New("audit unavailable")
 	}
@@ -63,7 +67,7 @@ func (t *rosterTrail) Record(_ context.Context, _ pgx.Tx, _ audit.Entry) error {
 
 func TestEnrolmentLifecycle(t *testing.T) {
 	d := pg.NewDatabase(t)
-	migrate(t, d.OwnerURL, roster.Module, people.Module)
+	migrate(t, d.OwnerURL, roster.Module, people.Module, audit.Module)
 	unit, foundation, student := value.NewID(), value.NewID(), value.NewID()
 	ctx := tenancy.With(tenancy.WithSubject(t.Context(), "operator"), tenancy.Scope{Unit: unit, Foundation: foundation, Subject: "operator", Write: true})
 	exec := func(sql string, args ...any) {
@@ -88,7 +92,9 @@ func TestEnrolmentLifecycle(t *testing.T) {
 	permissions := &rosterPermissions{allowed: access.Filter{All: true}}
 	trail := &rosterTrail{}
 	clock := value.FixedClock{T: time.Date(2027, 2, 12, 0, 0, 0, 0, time.UTC)}
-	instance := fx.New(app.Kernel(ctx, testConfig(d.AppURL), slog.New(slog.DiscardHandler)), people.Module, roster.Module, fx.Replace(fx.Annotate(clock, fx.As(new(value.Clock)))), fx.Provide(func() access.Service { return permissions }, func() audit.Service { return trail }, func() entitlement.Service { return rosterCore{} }), fx.Populate(&routes, &svc, &bus))
+	instance := fx.New(app.Kernel(ctx, testConfig(d.AppURL), slog.New(slog.DiscardHandler)), people.Module, roster.Module, audit.Module,
+		fx.Decorate(func(real audit.Service) audit.Service { trail.Service = real; return trail }),
+		fx.Replace(fx.Annotate(clock, fx.As(new(value.Clock)))), fx.Provide(func() access.Service { return permissions }, func() entitlement.Service { return rosterCore{} }), fx.Populate(&routes, &svc, &bus))
 	if err := instance.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +153,7 @@ func TestEnrolmentLifecycle(t *testing.T) {
 	call(path+"/move", move, `"2"`, 422, "placement-date-invalid")
 	history := "/students/" + student.String() + "/class-history"
 	list := call(history, "", "", 200, "2027-02-09")
-	if strings.Index(list, "7B") < 0 || strings.Index(list, "7B") > strings.Index(list, "7A") {
+	if !strings.Contains(list, "7B") || strings.Index(list, "7B") > strings.Index(list, "7A") {
 		t.Error("wrong history order")
 	}
 	var placed struct{ ID value.ID }
@@ -184,9 +190,17 @@ func TestEnrolmentLifecycle(t *testing.T) {
 			t.Fatal("wrong dated placement", err)
 		}
 		ids, err := svc.StudentsIn(ctx, want, on(d))
-		if err != nil || len(ids) != 1 || ids[0] != student {
+		// Before cancellation both students were in 7A. Neither belongs there today.
+		if want == a {
+			if err != nil || len(ids) != 2 || !slices.Contains(ids, student) || !slices.Contains(ids, second) {
+				t.Fatal("prior class membership", err)
+			}
+		} else if err != nil || len(ids) != 1 || ids[0] != student {
 			t.Fatal("students in group", err)
 		}
+	}
+	if ids, err := svc.StudentsIn(ctx, a, value.Today(clock)); err != nil || len(ids) != 0 {
+		t.Error("cancelled student remains active", err)
 	}
 	check(start, a)
 	check("2027-02-09", a)
@@ -211,8 +225,18 @@ func TestEnrolmentLifecycle(t *testing.T) {
 	check("2027-03-05", b)
 	dispatch(people.StudentTransferred, people.StudentTransferredV1{StudentID: student, UnitID: unit, Direction: "out", StatusEntryID: value.NewID(), EffectiveOn: on("2027-04-01")})
 	check("2027-04-01", value.ID{})
+	call(history, "", "", 200, "transferred_out")
+	call(history, "", "", 200, "withdrawn")
 	var n int
 	if err := d.Owner.QueryRow(ctx, "SELECT count(*) FROM roster.outbox WHERE name=$1", roster.EnrolmentChanged).Scan(&n); err != nil || n != 7 {
 		t.Fatalf("changes=%d, %v", n, err)
+	}
+	if err := d.Owner.QueryRow(ctx, `SELECT count(*) FROM audit.entry WHERE unit_id=$1 AND target_type='roster.enrolment'`, unit).Scan(&n); err != nil || n != 7 {
+		t.Fatalf("committed audits=%d, %v", n, err)
+	}
+	for change, count := range map[string]int{"enrolled": 2, "moved": 1, "ended": 3, "reopened": 1} {
+		if err := d.Owner.QueryRow(ctx, `SELECT count(*) FROM roster.outbox WHERE name=$1 AND payload->>'change'=$2`, roster.EnrolmentChanged, change).Scan(&n); err != nil || n != count {
+			t.Errorf("%s events=%d, want %d", change, n, count)
+		}
 	}
 }

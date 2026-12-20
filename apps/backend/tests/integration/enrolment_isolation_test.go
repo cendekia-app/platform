@@ -25,6 +25,7 @@ func TestEnrolmentIsolation(t *testing.T) {
 	t.Cleanup(app.Close)
 	unitA, unitB := value.NewID(), value.NewID()
 
+	semester, _, _ := seedPlacementParents(t, d.Owner, unitA)
 	// asUnit runs stmt as the application role, writing to unit; it returns the
 	// rows the unit then sees and the statement's error.
 	asUnit := func(unit value.ID, stmt string, args ...any) (int, error) {
@@ -47,13 +48,13 @@ func TestEnrolmentIsolation(t *testing.T) {
 		return n, tx.Commit(ctx)
 	}
 
-	if n, err := asUnit(unitA, `INSERT INTO roster.enrolment (id) VALUES ($1)`, value.NewID()); err != nil || n != 1 {
+	if n, err := asUnit(unitA, `INSERT INTO roster.enrolment (id,semester_id,student_id) VALUES ($1,$2,$3)`, value.NewID(), semester, value.NewID()); err != nil || n != 2 {
 		t.Fatalf("unit A writing its own row: %d rows, %v", n, err)
 	}
 	if n, err := asUnit(unitB, `SELECT 1`); err != nil || n != 0 {
 		t.Fatalf("unit B sees %d of unit A's rows (%v), want 0", n, err)
 	}
-	if _, err := asUnit(unitB, `INSERT INTO roster.enrolment (id, unit_id) VALUES ($1, $2)`, value.NewID(), unitA); err == nil {
+	if _, err := asUnit(unitB, `INSERT INTO roster.enrolment (id, unit_id,semester_id,student_id) VALUES ($1, $2,$3,$4)`, value.NewID(), unitA, semester, value.NewID()); err == nil {
 		t.Fatal("unit B wrote a row into unit A")
 	}
 }

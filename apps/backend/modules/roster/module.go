@@ -16,6 +16,8 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/event"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit"
+	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster/internal/adapters/http"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster/internal/adapters/postgres"
@@ -30,12 +32,13 @@ const Name = "roster"
 var migrations embed.FS
 
 // Module provides dated roster reads and the class group operations.
-var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires: []string{"access", "org", "people"}},
+var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires: []string{"access", "org", "people", "audit", "entitlement"}},
 	fx.Provide(
 		fx.Private,
 		fx.Annotate(postgres.NewSchoolYearStore, fx.As(new(application.SchoolYearStore))),
 		application.NewSchoolYears,
 		postgres.NewGroupStore,
+		newEnrolmentStore,
 		newGroups,
 		newHTTP,
 	),
@@ -70,15 +73,31 @@ func newGroups(in groupInputs) *application.ClassGroups {
 	return g
 }
 
+type enrolmentInputs struct {
+	fx.In
+	Store *postgres.GroupStore
+	Audit audit.Service `optional:"true"`
+}
+
+func newEnrolmentStore(in enrolmentInputs) *postgres.EnrolmentStore {
+	return &postgres.EnrolmentStore{GroupStore: in.Store, Audit: in.Audit}
+}
+
 type routeInputs struct {
+	Enrolments *postgres.EnrolmentStore
+	People     people.Service      `optional:"true"`
+	Core       entitlement.Service `optional:"true"`
 	fx.In
 	Groups *application.ClassGroups
 	Access access.Service `optional:"true"`
 }
 
-func newHTTP(in routeInputs) *http.Groups { return &http.Groups{Use: in.Groups, Access: in.Access} }
+func newHTTP(in routeInputs) *http.Groups {
+	return &http.Groups{Use: in.Groups, Access: in.Access, Core: in.Core, Enrolments: application.Enrolments{Store: in.Enrolments, People: in.People}}
+}
 
 type subscriptions struct {
+	Enrolments *postgres.EnrolmentStore
 	fx.In
 	Bus   event.Bus `optional:"true"`
 	Store *postgres.GroupStore
@@ -87,6 +106,8 @@ type subscriptions struct {
 func subscribe(in subscriptions) {
 	if in.Bus != nil {
 		in.Bus.Subscribe(people.StaffAssignmentEnded, in.Store.StaffEnded)
+		in.Bus.Subscribe(people.StudentTransferred, in.Enrolments.Transferred)
+		in.Bus.Subscribe(people.StudentStatusChanged, in.Enrolments.StatusChanged)
 	}
 }
 
@@ -102,9 +123,6 @@ func newService(groups *application.ClassGroups, years *application.SchoolYears,
 
 func (s *service) ClassGroupOf(ctx context.Context, student value.ID, on value.Date) (value.ID, error) {
 	id, err := s.store.ClassGroupOf(ctx, student, on)
-	if errors.Is(err, application.ErrUnavailable) {
-		return value.ID{}, fmt.Errorf("class group of student: %w", ErrNotImplemented)
-	}
 	if errors.Is(err, domain.ErrNotFound) {
 		return value.ID{}, ErrNotFound
 	}
@@ -151,9 +169,8 @@ func (s *service) CurrentSemester(ctx context.Context, on value.Date) (SemesterI
 	return SemesterInfo{ID: sem.ID, SchoolYearID: y.ID, SchoolYearName: y.Name, Number: sem.Number, StartsOn: sem.Period.Start, EndsOn: sem.Period.End}, nil
 }
 
-// ST-06.6 provides the student placement list and completeness checks.
-func (*service) StudentsIn(context.Context, value.ID, value.Date) ([]value.ID, error) {
-	return nil, fmt.Errorf("students in group: %w", ErrNotImplemented)
+func (s *service) StudentsIn(ctx context.Context, group value.ID, on value.Date) ([]value.ID, error) {
+	return s.store.StudentsIn(ctx, group, on)
 }
 
 func (*service) PlacementCompleteness(context.Context, value.ID) (int32, int32, error) {
