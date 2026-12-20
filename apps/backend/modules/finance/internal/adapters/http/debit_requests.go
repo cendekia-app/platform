@@ -124,6 +124,7 @@ type cancelWithdrawalInput struct {
 }
 
 type createPurposePaymentInput struct {
+	response huma.Context
 	SubmissionKey
 	Body CreatePurposePaymentRequest
 }
@@ -135,6 +136,7 @@ type listPurposePaymentsInput struct {
 }
 
 type approvePurposePaymentInput struct {
+	response huma.Context
 	SubmissionKey
 	ExpectedVersion
 	PaymentID value.ID `path:"paymentId" format:"uuid" maxLength:"36" doc:"Identifier of the payment."`
@@ -281,32 +283,32 @@ func (h *Savings) registerWithdrawalContracts(c app.Contracts) {
 }
 
 func (h *Savings) registerPurposePaymentContracts(c app.Contracts) {
-	app.Stub[createPurposePaymentInput, result[PurposePayment]](c, "unit", "finance.purpose_payment.create", huma.Operation{
+	app.Handle[createPurposePaymentInput, result[PurposePayment]](c, "unit", "finance.purpose_payment.create", huma.Operation{
 		OperationID: "createPurposePayment", Method: nethttp.MethodPost, Path: "/savings/purpose-payments",
 		Tags: []string{"savings"}, Summary: "Ajukan pembayaran tujuan",
 		Description:   "Create purpose payment. Problems: purpose-state-invalid, transfer-pair-not-allowed.",
 		DefaultStatus: nethttp.StatusCreated,
 		RequestBody:   &huma.RequestBody{Description: "Create purpose payment request."},
 		Errors:        []int{nethttp.StatusConflict},
-	})
-	app.Stub[listPurposePaymentsInput, result[PurposePaymentPage]](c, "unit", "finance.purpose_payment.read", huma.Operation{
+	}, h.createPurposePayment)
+	app.Handle[listPurposePaymentsInput, result[PurposePaymentPage]](c, "unit", "finance.purpose_payment.read", huma.Operation{
 		OperationID: "listPurposePayments", Method: nethttp.MethodGet, Path: "/savings/purpose-payments",
 		Tags: []string{"savings"}, Summary: "Daftar pembayaran tujuan",
 		Description: "List payments by purpose or status.",
-	})
-	app.Stub[approvePurposePaymentInput, result[PurposePayment]](c, "unit", "finance.purpose_payment.approve", huma.Operation{
+	}, h.listPurposePayments)
+	app.Handle[approvePurposePaymentInput, result[PurposePayment]](c, "unit", "finance.purpose_payment.approve", huma.Operation{
 		OperationID: "approvePurposePayment", Method: nethttp.MethodPost, Path: "/savings/purpose-payments/{paymentId}/approve",
 		Tags: []string{"savings"}, Summary: "Setujui pembayaran tujuan",
 		Description: "Approve purpose payment. Problems: exceeds-payable, insufficient-cash, request-not-pending, same-person-refused.",
 		Errors:      ifMatchErrors(),
-	})
-	app.Stub[rejectPurposePaymentInput, result[PurposePayment]](c, "unit", "finance.purpose_payment.approve", huma.Operation{
+	}, h.approvePurposePayment)
+	app.Handle[rejectPurposePaymentInput, result[PurposePayment]](c, "unit", "finance.purpose_payment.approve", huma.Operation{
 		OperationID: "rejectPurposePayment", Method: nethttp.MethodPost, Path: "/savings/purpose-payments/{paymentId}/reject",
 		Tags: []string{"savings"}, Summary: "Tolak pembayaran tujuan",
 		Description: "Reject purpose payment. Problems: request-not-pending, same-person-refused.",
 		RequestBody: &huma.RequestBody{Description: "Reject request."},
 		Errors:      ifMatchErrors(),
-	})
+	}, h.rejectPurposePayment)
 }
 
 // Resolve requires a single source for the students in a deduction batch.
@@ -352,6 +354,13 @@ func (in *approveWithdrawalInput) Resolve(ctx huma.Context) []error {
 }
 
 func (in *declineWithdrawalInput) Resolve(ctx huma.Context) []error {
+	in.response = ctx
+	return requireIfMatch(in.IfMatch)
+}
+
+func (in *createPurposePaymentInput) Resolve(ctx huma.Context) []error { in.response = ctx; return nil }
+
+func (in *approvePurposePaymentInput) Resolve(ctx huma.Context) []error {
 	in.response = ctx
 	return requireIfMatch(in.IfMatch)
 }
