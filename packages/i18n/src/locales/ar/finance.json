@@ -760,5 +760,18 @@
   "cs_individual_week": "رصيد كل طالب وإنفاقه خلال الأسبوع مع مجموع الصف.",
   "cs_week_amount": "الأسبوع {week}: {amount}",
   "cs_complete": "مكتمل",
-  "cs_waiting": "قيد الانتظار"
+  "cs_waiting": "قيد الانتظار",
+  "cash_unsent": "لم يتم الإرسال. حاول مرة أخرى.",
+  "cash_retry": "حاول مرة أخرى",
+  "cash_short": "عجز {amount}",
+  "cash_over": "زيادة {amount}",
+  "cash_correct": "تصحيح الإيداع",
+  "cash_line": "معرّف بند الإيداع",
+  "cash_reason": "سبب التصحيح",
+  "cash_actual": "المبلغ الصحيح",
+  "cash_resolve": "تسوية الفرق",
+  "cash_expected": "المبلغ المسجل",
+  "cash_count_number": "العدّ رقم {number}",
+  "cash_saved": "تم الحفظ",
+  "cash_ref": "تسليم {id}"
 }

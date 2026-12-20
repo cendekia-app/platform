@@ -773,5 +773,18 @@
   "cs_individual_week": "Each student’s balance and spending this week, with class totals.",
   "cs_week_amount": "Week {week}: {amount}",
   "cs_complete": "Completed",
-  "cs_waiting": "Pending"
+  "cs_waiting": "Pending",
+  "cash_unsent": "Not sent. Try again.",
+  "cash_retry": "Try again",
+  "cash_short": "Short by {amount}",
+  "cash_over": "Over by {amount}",
+  "cash_correct": "Correct deposit",
+  "cash_line": "Deposit line ID",
+  "cash_reason": "Correction reason",
+  "cash_actual": "Correct amount",
+  "cash_resolve": "Resolve with difference",
+  "cash_expected": "Recorded amount",
+  "cash_count_number": "Count {number}",
+  "cash_saved": "Saved",
+  "cash_ref": "Handover {id}"
 }

@@ -1,3 +1,6 @@
+import { ApiError } from "@cendekia/api-client";
+import { getMyAccess } from "@cendekia/api-client/access";
+
 import type { NavigationContext } from "../model/navigation";
 import type { ShellRepository } from "../model/shell-repository";
 
@@ -17,15 +20,22 @@ const pagesBeforeTheShell: NavigationContext = {
   },
 };
 
-/**
- * The shell repository on the API. The operations it needs (spec 0004's units of the person, 0005 `getMyAccess`,
- * 0006 `listUnitEntitlements` and `listUnitFlags`) are not served yet, so until they are it reports no unit or person
- * and only the pages the app had before the shell, never more than it knows.
- */
 export const shellApi: ShellRepository = {
   getWorkspace: () =>
     Promise.resolve({ foundation: null, units: [], acrossUnits: false, person: null, trial: null }),
-  getContext: () => Promise.resolve(pagesBeforeTheShell),
+  async getContext(unit) {
+    if (!unit) return pagesBeforeTheShell;
+    try {
+      const response = await getMyAccess({ headers: { "X-Unit-ID": unit } });
+      if (response.status !== 200 || response.data.unitId !== unit)
+        throw new Error("Unexpected access response");
+      return { ...pagesBeforeTheShell, access: response.data };
+    } catch (error) {
+      // The local deposit page predates the access endpoint. Never infer custody grants.
+      if (error instanceof ApiError && error.status === 501) return pagesBeforeTheShell;
+      throw error;
+    }
+  },
   // Notices and the assistant have no operation yet: the bell is empty and the assistant offers nothing to start from.
   getNotices: () => Promise.resolve([]),
   markNoticesRead: () => Promise.resolve(),

@@ -816,5 +816,18 @@
   "cs_individual_week": "Saldo tiap murid dan pemakaian minggu ini, dengan total per kelas.",
   "cs_week_amount": "Minggu {week}: {amount}",
   "cs_complete": "Selesai",
-  "cs_waiting": "Menunggu"
+  "cs_waiting": "Menunggu",
+  "cash_unsent": "Belum terkirim. Coba lagi.",
+  "cash_retry": "Coba lagi",
+  "cash_short": "Selisih {amount} kurang",
+  "cash_over": "Selisih {amount} lebih",
+  "cash_correct": "Koreksi setoran",
+  "cash_line": "ID baris setoran",
+  "cash_reason": "Alasan koreksi",
+  "cash_actual": "Nominal yang benar",
+  "cash_resolve": "Selesaikan dengan selisih",
+  "cash_expected": "Jumlah tercatat",
+  "cash_count_number": "Hitungan ke-{number}",
+  "cash_saved": "Tersimpan",
+  "cash_ref": "Serah terima {id}"
 }
