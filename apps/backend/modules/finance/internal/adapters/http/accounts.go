@@ -173,6 +173,11 @@ func (h *Savings) registerAccounts(api huma.API) {
 func (h *Savings) getAccount(ctx context.Context, in *getAccountInput) (*getAccountOutput, error) {
 	if h.canRead() {
 		view, err := h.reads.Detail(ctx, in.AccountID, "finance.account.read")
+		// The local seed still has accounts without a ledger link. The
+		// ledger-backed detail query cannot return these after a deposit.
+		if h.LocalDemo && errors.Is(err, domain.ErrAccountNotFound) {
+			return h.demoAccount(ctx, in)
+		}
 		if err != nil {
 			return nil, accountProblem(err)
 		}
@@ -185,6 +190,10 @@ func (h *Savings) getAccount(ctx context.Context, in *getAccountInput) (*getAcco
 	if !h.LocalDemo {
 		return nil, unavailable()
 	}
+	return h.demoAccount(ctx, in)
+}
+
+func (h *Savings) demoAccount(ctx context.Context, in *getAccountInput) (*getAccountOutput, error) {
 	acc, err := h.savings.Account(ctx, in.AccountID)
 	if errors.Is(err, domain.ErrAccountNotFound) {
 		return nil, app.Problem(nethttp.StatusNotFound, domain.ErrAccountNotFound.Error(), nil)
@@ -193,6 +202,9 @@ func (h *Savings) getAccount(ctx context.Context, in *getAccountInput) (*getAcco
 		return nil, err
 	}
 	if acc.Linked {
+		if h.canRead() {
+			return nil, accountProblem(domain.ErrAccountNotFound)
+		}
 		return nil, unavailable()
 	}
 	return &getAccountOutput{Body: &SavingsAccount{ID: acc.ID, StudentID: acc.StudentID, Balance: int64(acc.Balance)}}, nil
