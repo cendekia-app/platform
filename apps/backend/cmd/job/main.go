@@ -11,6 +11,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance"
 	"os"
 
 	"go.uber.org/fx"
@@ -34,6 +37,9 @@ func main() {
 func run(ctx context.Context, args []string) error {
 	if len(args) == 3 && args[0] == "seed" && args[1] == "--entitlements" && args[2] != "" {
 		return runSeed(ctx, version, os.LookupEnv, args[2])
+	}
+	if len(args) > 1 && args[0] == "finance.expire_debit_requests" {
+		return expireDebits(ctx, args[1:])
 	}
 	if len(args) != 1 {
 		return errors.New(usage)
@@ -63,4 +69,29 @@ func run(ctx context.Context, args []string) error {
 		return fmt.Errorf("job %s: %w", args[0], err)
 	}
 	return nil
+}
+
+func expireDebits(ctx context.Context, units []string) error {
+	cfg, log, err := app.Boot(version)
+	if err != nil {
+		return err
+	}
+	var job finance.DebitExpiry
+	application := fx.New(app.Kernel(ctx, cfg, log), modules.All, fx.Populate(&job))
+	if err = application.Start(ctx); err != nil {
+		return fmt.Errorf("start expiry: %w", err)
+	}
+	defer func() { _ = application.Stop(ctx) }()
+	ctx = tenancy.WithActor(ctx, tenancy.Actor{Kind: tenancy.ActorSystem, Subject: "finance.expire_debit_requests"})
+	var failures []error
+	for _, raw := range units {
+		id, err := value.ParseID(raw)
+		if err == nil {
+			err = job.Expire(tenancy.With(ctx, tenancy.Scope{Unit: id, Write: true}))
+		}
+		if err != nil {
+			failures = append(failures, fmt.Errorf("expire unit requests: %w", err))
+		}
+	}
+	return errors.Join(failures...)
 }

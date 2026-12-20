@@ -43,6 +43,7 @@ type rejectPurposeChangeInput struct {
 }
 
 type createDeductionsInput struct {
+	response huma.Context
 	SubmissionKey
 	Body CreateDeductionsRequest
 }
@@ -185,26 +186,26 @@ func (h *Savings) registerDebitContracts(c app.Contracts) {
 }
 
 func (h *Savings) registerDeductionContracts(c app.Contracts) {
-	app.Stub[createDeductionsInput, result[DeductionBatch]](c, "unit", "finance.deduction.create", huma.Operation{
+	app.Handle[createDeductionsInput, result[DeductionBatch]](c, "unit", "finance.deduction.create", huma.Operation{
 		OperationID: "createDeductions", Method: nethttp.MethodPost, Path: "/savings/deductions",
 		Tags: []string{"savings"}, Summary: "Ajukan potongan",
 		Description:   "Create deductions. Problems: purpose-inactive, amount-above-purpose-limit, amount-above-deduction-limit, no-chargeable-students.",
 		DefaultStatus: nethttp.StatusCreated,
 		RequestBody:   &huma.RequestBody{Description: "Create deductions request."},
 		Errors:        []int{nethttp.StatusConflict},
-	})
-	app.Stub[listDeductionsInput, result[DeductionPage]](c, "unit", "finance.deduction.read", huma.Operation{
+	}, h.createDeductions)
+	app.Handle[listDeductionsInput, result[DeductionPage]](c, "unit", "finance.deduction.read", huma.Operation{
 		OperationID: "listDeductions", Method: nethttp.MethodGet, Path: "/savings/deductions",
 		Tags: []string{"savings"}, Summary: "Daftar potongan",
 		Description: "List deduction requests by status, account, batch, purpose or class.",
-	})
-	app.Stub[getDeductionInput, result[Deduction]](c, "unit", "finance.deduction.read", huma.Operation{
+	}, h.listDeductions)
+	app.Handle[getDeductionInput, result[Deduction]](c, "unit", "finance.deduction.read", huma.Operation{
 		OperationID: "getDeduction", Method: nethttp.MethodGet, Path: "/savings/deductions/{deductionId}",
 		Tags: []string{"savings"}, Summary: "Rincian potongan",
 		Description: "Get deduction. Problems: not-approved (PDF only).",
 		Errors:      []int{nethttp.StatusConflict},
 		Responses:   documentResponses(),
-	})
+	}, h.getDeduction)
 	app.Stub[approveDeductionInput, result[Deduction]](c, "unit", "finance.deduction.approve", huma.Operation{
 		OperationID: "approveDeduction", Method: nethttp.MethodPost, Path: "/savings/deductions/{deductionId}/approve",
 		Tags: []string{"savings"}, Summary: "Setujui potongan",
@@ -219,13 +220,13 @@ func (h *Savings) registerDeductionContracts(c app.Contracts) {
 		RequestBody: &huma.RequestBody{Description: "Desk decision request."},
 		Errors:      ifMatchErrors(),
 	})
-	app.Stub[cancelDeductionInput, result[Deduction]](c, "unit", "finance.deduction.cancel", huma.Operation{
+	app.Handle[cancelDeductionInput, result[Deduction]](c, "unit", "finance.deduction.cancel", huma.Operation{
 		OperationID: "cancelDeduction", Method: nethttp.MethodPost, Path: "/savings/deductions/{deductionId}/cancel",
 		Tags: []string{"savings"}, Summary: "Batalkan potongan",
 		Description: "Cancel deduction. Problems: request-not-pending.",
 		RequestBody: &huma.RequestBody{Description: "Cancel request."},
 		Errors:      ifMatchErrors(),
-	})
+	}, h.cancelDeduction)
 
 }
 
@@ -304,7 +305,8 @@ func (h *Savings) registerPurposePaymentContracts(c app.Contracts) {
 }
 
 // Resolve requires a single source for the students in a deduction batch.
-func (in *createDeductionsInput) Resolve(huma.Context) []error {
+func (in *createDeductionsInput) Resolve(ctx huma.Context) []error {
+	in.response = ctx
 	if (in.Body.AccountIDs == nil) == (in.Body.ClassGroupID == nil) {
 		return []error{&huma.ErrorDetail{Location: "body.accountIds", Message: "Pilih daftar rekening atau satu kelas"}}
 	}

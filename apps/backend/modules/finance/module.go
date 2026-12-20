@@ -59,6 +59,9 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []st
 		Code: postgres.ClosingReportSeries, Title: "Berita acara tutup kas", DefaultFormat: "BA/{YYYY}/{SEQ:4}", DefaultReset: "yearly",
 	}),
 	fx.Invoke(subscribeEnrolments),
+	fx.Provide(func(repo *postgres.SavingsRepository, log audit.Service) DebitExpiry {
+		return postgres.Debits{CashStore: postgres.CashStore{Repo: repo, Audit: log}}
+	}),
 	fx.Provide(fx.Annotate(newService, fx.As(new(Service)))),
 	app.ProvideRoutes(func(h *http.Savings) app.Routes {
 		return app.Routes{Module: Name, Title: "Cendekia Finance API",
@@ -250,7 +253,7 @@ func newHTTP(in accountInputs) *http.Savings {
 		cash.Numbers = in.Setting
 	}
 	h.Handovers = application.Handovers{Roles: in.Access, Store: cash}
-	h.Debits = application.Debits{Roles: in.Access, Store: postgres.Debits{CashStore: cash, People: in.People, Roster: in.Roster, Setting: in.Setting}, Clock: in.Clock}
+	h.Debits = application.Debits{Roster: in.Roster, Roles: in.Access, Store: postgres.Debits{CashStore: cash, People: in.People, Roster: in.Roster, Setting: in.Setting}, Clock: in.Clock}
 	h.DayCloses = application.DayCloses{Roles: in.Access, Store: cash, Denominations: denominations{in.Setting}, Clock: in.Clock}
 	h.Deposits = application.Deposits{Store: store}
 	h.LocalDemo = in.Config.IsLocal() && in.Config.ClerkSecretKey == ""

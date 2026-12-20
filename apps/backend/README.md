@@ -120,3 +120,10 @@ Request the class card sheet or the account passbook with `Accept: application/p
 only active cards. Passbooks cover up to 366 calendar days inclusive and use the ledger balance at the end
 of the requested period. A homeroom teacher can print passbooks only for students in their own class.
 Both documents record a print audit before the API sends the PDF.
+
+### Savings request expiry
+
+Run `job finance.expire_debit_requests <unit-id> [<unit-id> ...]` every 15 minutes throughout the day
+in Asia/Jakarta with the application database role. Include every unit with outstanding requests.
+The job locks up to 500 pending rows per transaction and skips rows already locked by another worker.
+It is safe to retry. The desk checks expiry even when a job is delayed.

@@ -74,3 +74,6 @@ type BusinessDay struct {
 	TodayLocked        bool
 	OldestUnlockedDate *value.Date
 }
+
+// DebitExpiry expires overdue requests for a unit in bounded transactions.
+type DebitExpiry interface{ Expire(context.Context) error }
