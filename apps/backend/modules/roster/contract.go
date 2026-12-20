@@ -62,3 +62,8 @@ type Service interface {
 	ImportPlacements(ctx context.Context, tx pgx.Tx, rows []PlacementRow) ([]people.RowOutcome, error)
 	PlacementCompleteness(ctx context.Context, s SemesterID) (placed, active int32, err error)
 }
+
+// ClassNames supplies a class label for documents in the caller's unit.
+type ClassNames interface {
+	ClassName(context.Context, ClassGroupID) (string, error)
+}
