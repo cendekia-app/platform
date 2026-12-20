@@ -1,6 +1,7 @@
 package contracts
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/setting"
 )
 
@@ -19,10 +21,17 @@ import (
 func settingRouter(t *testing.T, grant func(huma.Context, string) bool) http.Handler {
 	t.Helper()
 	var routes app.RoutesIn
-	a := fx.New(fx.NopLogger, setting.Module, fx.Populate(&routes))
+	a := fx.New(
+		fx.NopLogger,
+		fx.Supply(config.Config{DatabaseURL: "postgres://unused:unused@127.0.0.1:1/unused", DBMaxConns: 1}),
+		fx.Provide(func() value.Clock { return value.SystemClock{} }, func() context.Context { return t.Context() }),
+		setting.Module,
+		fx.Populate(&routes),
+	)
 	if err := a.Err(); err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = a.Stop(context.Background()) })
 	for i, r := range routes.All {
 		if r.Contracts != nil && grant != nil {
 			routes.All[i].Contracts = func(c app.Contracts) { c.Allow = grant; r.Contracts(c) }
@@ -64,9 +73,6 @@ func TestSettingContracts(t *testing.T) {
 		{"PATCH", "setting/custom-fields/" + unit, "setting.custom_field.update", `{"label":"Loker"}`},
 		{"PATCH", "setting/custom-fields/" + unit, "setting.custom_field.update", `{"required":false,"position":0}`},
 		{"POST", "setting/custom-fields/" + unit + "/archive", "setting.custom_field.update", ""},
-		{"GET", "setting/number-series", "setting.numbering.read", ""},
-		{"PATCH", "setting/number-series/" + unit, "setting.numbering.update", `{"format":"KW/{ROM}/{YYYY}/{SEQ:5}"}`},
-		{"GET", "setting/number-series/" + unit + "/issued?period=2027", "setting.numbering.read", ""},
 	} {
 		t.Run(tc.method+" "+tc.path, func(t *testing.T) {
 			if w := call(t, closed, "operator", tc.method, tc.path, tc.body, unit, ""); !isProblem(w, http.StatusForbidden) {
@@ -77,6 +83,21 @@ func TestSettingContracts(t *testing.T) {
 				t.Fatalf("expected 501 problem, got %d %s", w.Code, w.Body)
 			}
 		})
+	}
+}
+
+// TestNumberSeriesNeedsPermission: the number series operations are served (ST-09.2, tested against Postgres in
+// the module); without a grant they answer 403 before touching storage.
+func TestNumberSeriesNeedsPermission(t *testing.T) {
+	closed := settingRouter(t, nil)
+	for _, tc := range []struct{ method, path, body string }{
+		{"GET", "setting/number-series", ""},
+		{"PATCH", "setting/number-series/" + unit, `{"format":"KW/{ROM}/{YYYY}/{SEQ:5}"}`},
+		{"GET", "setting/number-series/" + unit + "/issued?period=2027", ""},
+	} {
+		if w := call(t, closed, "operator", tc.method, tc.path, tc.body, unit, ""); !isProblem(w, http.StatusForbidden) {
+			t.Errorf("%s %s: %d %s", tc.method, tc.path, w.Code, w.Body)
+		}
 	}
 }
 
