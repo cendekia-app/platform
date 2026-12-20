@@ -44,3 +44,16 @@ describe("receiptProblemOf", () => {
     expect(receiptProblemOf(new TypeError("offline"))).toBe(m.deposit_receipt_failed());
   });
 });
+
+describe("receipt copy", () => {
+  it("never tells the teacher to reload, which would drop the receipt on screen", () => {
+    for (const text of [
+      m.deposit_receipt_missing(),
+      m.deposit_receipt_failed(),
+      m.deposit_receipt_unavailable(),
+      m.deposit_receipt_forbidden(),
+    ])
+      expect(text).not.toMatch(/muat ulang/i);
+    expect(m.deposit_receipt_missing()).toMatch(/kode setoran/i);
+  });
+});

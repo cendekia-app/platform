@@ -43,7 +43,7 @@ async function sendDeposit(
     unit: string | null;
     classGroupId: string | null;
     lines: DepositForm["lines"];
-    /** The class name and students as they are now, kept with the receipt. */
+    /** The class name and students as they are now; a first attempt keeps them with its key for every resend. */
     className: string | null;
     accounts: readonly SavingsAccountOption[];
   },
@@ -51,7 +51,16 @@ async function sendDeposit(
 ) {
   const { pending, unit } = input;
   const firstAttempt = pending.of(unit) === undefined;
-  const sent = pending.send(unit, input.lines, input.classGroupId);
+  const sent = pending.send(
+    unit,
+    input.lines,
+    input.classGroupId,
+    captureIdentity(
+      input.className,
+      input.accounts,
+      input.lines.map((l) => l.accountId),
+    ),
+  );
   let res: CollectiveDeposit;
   try {
     res = await mutate({
@@ -66,16 +75,7 @@ async function sendDeposit(
   toast.success(m.deposit_saved({ count: res.count }), { description: formatRupiah(res.total) });
   // The receipt is kept above the form, for the unit and class the deposit went to, so a switch while it was in
   // flight never loses it. Settling then clears this form, and any other form of the unit holding the same lines.
-  pending.record(
-    sent.unit,
-    sent.classGroupId,
-    res,
-    captureIdentity(
-      input.className,
-      input.accounts,
-      sent.lines.map((l) => l.accountId),
-    ),
-  );
+  pending.record(sent.unit, sent.classGroupId, res, sent.identity);
   pending.settle(sent.unit);
   return res;
 }

@@ -15,6 +15,8 @@ type PendingDeposit = {
   unit: Unit;
   /** The class the deposit was made for, bound to the key like the lines. */
   classGroupId: string | null;
+  /** The class and student names when the deposit was first created, so a resend never takes the current ones. */
+  identity: ReceiptIdentity;
 };
 
 /** A unit's ID, or null for the active unit before the shell has chosen one. */
@@ -34,7 +36,12 @@ export type PendingDeposits = {
    * The deposit to send for the unit: the pending one when there is one, unchanged, otherwise `lines` under a new key.
    * A pending payload is never replaced.
    */
-  send: (unit: Unit, lines: DepositForm["lines"], classGroupId?: string | null) => PendingDeposit;
+  send: (
+    unit: Unit,
+    lines: DepositForm["lines"],
+    classGroupId: string | null,
+    identity: ReceiptIdentity,
+  ) => PendingDeposit;
   /** Releases the unit's key after a refusal: the server recorded nothing under it, so the lines can be corrected. */
   release: (unit: Unit) => void;
   /**
@@ -84,10 +91,10 @@ export function PendingDepositsProvider({ children }: { children: ReactNode }) {
     };
     return {
       of: (unit) => pending.current.get(unit),
-      send: (unit, lines, classGroupId = null) => {
+      send: (unit, lines, classGroupId, identity) => {
         const held = pending.current.get(unit);
         if (held) return held;
-        const deposit = { key: crypto.randomUUID(), lines, unit, classGroupId };
+        const deposit = { key: crypto.randomUUID(), lines, unit, classGroupId, identity };
         pending.current.set(unit, deposit);
         changed();
         return deposit;

@@ -110,4 +110,19 @@ describe("demo savings", () => {
       classGroup: "TK A1",
     });
   });
+
+  it("dates a deposit by the Jakarta day of the clock, also just after midnight there", () => {
+    // 17:30 UTC on the 20th is 00:30 on the 21st in Jakarta.
+    const now = () => new Date("2026-12-20T17:30:00Z");
+    const lines = [{ accountId: tkAccount, amount: 5_000 }];
+    const { deposit: recorded } = recordCollectiveDeposit(
+      seeded,
+      tk!.id,
+      { lines },
+      "late",
+      newId,
+      now,
+    );
+    expect(recorded.postedOn).toBe("2026-12-21");
+  });
 });

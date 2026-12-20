@@ -110,7 +110,7 @@
   "deposit_receipt_printing": "Menyiapkan struk…",
   "deposit_receipt_share_title": "Struk setoran {code}",
   "deposit_receipt_forbidden": "Anda tidak punya izin mencetak struk ini.",
-  "deposit_receipt_missing": "Struk ini tidak ditemukan. Muat ulang halaman, lalu coba lagi.",
+  "deposit_receipt_missing": "Struk ini belum ditemukan. Biarkan halaman ini tetap terbuka, lalu hubungi bendahara dengan kode setoran di atas.",
   "deposit_receipt_unavailable": "Cetak struk belum tersedia. Catat kode setoran di atas dan minta struk ke bendahara.",
   "deposit_receipt_failed": "Struk belum bisa disiapkan. Periksa sambungan internet, lalu coba lagi.",
   "deposit_next_step": "Serahkan uang ke bendahara",
