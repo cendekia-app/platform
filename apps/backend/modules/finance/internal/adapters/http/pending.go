@@ -10,6 +10,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 )
 
@@ -78,6 +79,8 @@ func depositProblem(err error) error {
 		return problem(422, "student-not-registered", "Murid belum terdaftar di sekolah ini")
 	case errors.Is(err, domain.ErrCardBlocked):
 		return problem(409, "card-blocked", "Kartu diblokir. Saldo tetap aman.")
+	case errors.Is(err, access.ErrNotFound):
+		return problem(404, "not-found", "Kelas tidak ditemukan")
 	case errors.As(err, &mismatch):
 		p := problem(422, "student-not-in-class", "Ada murid yang bukan anggota kelas ini")
 		p.Errors = []app.ProblemDetail{{Location: fmt.Sprintf("body.lines[%d].accountId", mismatch.Index), Message: p.Title}}
@@ -87,7 +90,7 @@ func depositProblem(err error) error {
 	case errors.Is(err, domain.ErrForbidden):
 		return problem(403, "forbidden", "Anda tidak punya akses")
 	case errors.Is(err, domain.ErrClosed), errors.Is(err, ledger.ErrAccountClosed):
-		return problem(422, "account-closed", "Rekening sudah ditutup")
+		return problem(409, "account-closed", "Rekening sudah ditutup")
 	case errors.Is(err, domain.ErrClassRequired):
 		return problem(422, "class-group-required", "Pilih kelas terlebih dahulu")
 	case errors.Is(err, domain.ErrCursor):

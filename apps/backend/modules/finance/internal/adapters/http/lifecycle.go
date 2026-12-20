@@ -8,8 +8,11 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
+	"github.com/cendekia-app/platform/apps/backend/modules/people"
+	"github.com/cendekia-app/platform/apps/backend/modules/roster"
 )
 
 func accountProblem(err error) error {
@@ -27,9 +30,18 @@ func accountProblem(err error) error {
 		{domain.ErrAccountNotEmpty, 409, "account-not-empty"},
 		{domain.ErrPendingDeposit, 409, "deposit-pending"},
 		{domain.ErrStaleVersion, 412, "version-conflict"},
+		{access.ErrNotFound, 404, "not-found"},
+		{access.ErrForbidden, 403, "forbidden"},
+		// A provider whose story has not landed (roster enrolment, people staff) is a missing feature, not a fault.
+		{roster.ErrNotImplemented, 501, "not-implemented"},
+		{people.ErrNotImplemented, 501, "not-implemented"},
 	} {
 		if errors.Is(err, p.err) {
-			return &app.ProblemDetails{Status: p.status, Type: "https://cendekia.app/problems/" + p.code, Title: p.err.Error()}
+			title := p.err.Error()
+			if p.status == 501 {
+				title = "Fitur ini belum tersedia"
+			}
+			return &app.ProblemDetails{Status: p.status, Type: "https://cendekia.app/problems/" + p.code, Title: title}
 		}
 	}
 	return err
