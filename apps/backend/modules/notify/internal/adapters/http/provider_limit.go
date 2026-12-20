@@ -38,7 +38,7 @@ func (l *providerLimit) allow(remote string, now time.Time) bool {
 	return true
 }
 
-func limitProvider(api huma.API, clock value.Clock, trusted bool) huma.Middlewares {
+func limitProvider(api huma.API, clock value.Clock, trusted bool, balancer string) huma.Middlewares {
 	l := new(providerLimit)
 	return huma.Middlewares{func(ctx huma.Context, next func(huma.Context)) {
 		var chain string
@@ -49,7 +49,7 @@ func limitProvider(api huma.API, clock value.Clock, trusted bool) huma.Middlewar
 				}
 			})
 		}
-		if clock != nil && !l.allow(providerPeer(ctx.RemoteAddr(), chain, trusted), clock.Now()) {
+		if clock != nil && !l.allow(providerPeer(ctx.RemoteAddr(), chain, trusted, balancer), clock.Now()) {
 			_ = huma.WriteErr(api, ctx, 429, "Coba lagi nanti", problem(a.ErrLimit))
 			return
 		}
@@ -57,13 +57,22 @@ func limitProvider(api huma.API, clock value.Clock, trusted bool) huma.Middlewar
 	}}
 }
 
-// Only the final IP appended by the configured ingress is trustworthy.
-func providerPeer(peer, chain string, trusted bool) string {
-	if trusted {
-		ip := net.ParseIP(strings.TrimSpace(chain[strings.LastIndexByte(chain, ',')+1:]))
-		if ip != nil {
-			return ip.String()
+// Direct Cloud Run appends the client. An external Application Load Balancer
+// appends client, forwarding-rule IP. Never count hops from the left.
+func providerPeer(peer, chain string, trusted bool, balancer string) string {
+	if !trusted {
+		return peer
+	}
+	end := strings.LastIndexByte(chain, ',')
+	ip := net.ParseIP(strings.TrimSpace(chain[end+1:]))
+	if ip == nil {
+		return peer
+	}
+	if end >= 0 && ip.Equal(net.ParseIP(balancer)) {
+		prefix := chain[:end]
+		if client := net.ParseIP(strings.TrimSpace(prefix[strings.LastIndexByte(prefix, ',')+1:])); client != nil {
+			return client.String()
 		}
 	}
-	return peer
+	return ip.String()
 }
