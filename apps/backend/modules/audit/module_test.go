@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
 func TestActorKinds(t *testing.T) {
@@ -20,6 +21,7 @@ func TestActorKinds(t *testing.T) {
 		{"staff", user, "staff", "treasurer"},
 		{"console", tenancy.WithConsole(user), "console", "treasurer"},
 		{"system", tenancy.WithConsole(system), "system", ""},
+		{"console flag in a tenant scope stays staff", tenancy.WithConsole(tenancy.With(user, tenancy.Scope{Unit: value.NewID(), Write: true})), "staff", "treasurer"},
 		{"subject only", tenancy.WithSubject(t.Context(), "u2"), "staff", ""},
 	}
 	for _, tt := range tests {

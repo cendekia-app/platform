@@ -168,3 +168,46 @@ func TestAuditRecordRead(t *testing.T) {
 		t.Fatalf("no actor: err %v, want ErrNoActor", err)
 	}
 }
+
+// TestAuditRecordReadScopes covers read-only and foundation scopes, which have no write unit, and a count-only read.
+func TestAuditRecordReadScopes(t *testing.T) {
+	t.Parallel()
+	d := pg.NewDatabase(t)
+	migrate(t, d.OwnerURL, access.Module, org.Module, audit.Module)
+	svc, _ := auditService(t, d.AppURL)
+
+	mts, tk := value.NewID(), value.NewID()
+	read := audit.Read{Operation: "exportStudents", Purpose: "export", TargetType: "people.student", TargetCount: 500}
+	count := func(unit value.ID) int {
+		t.Helper()
+		var n int
+		if err := d.Owner.QueryRow(t.Context(), `SELECT count(*) FROM audit.read_entry WHERE unit_id=$1`, unit).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+
+	// A read-only unit scope has no write unit; the entry still lands in that unit. TargetCount alone is a valid read.
+	board := tenancy.WithSubject(tenancy.With(t.Context(), tenancy.Scope{Subject: "board_1", Unit: mts}), "board_1")
+	if err := svc.RecordRead(board, read); err != nil {
+		t.Fatalf("read-only scope: %v", err)
+	}
+	if count(mts) != 1 {
+		t.Fatalf("read-only scope left %d entries in its unit, want 1", count(mts))
+	}
+
+	// A foundation scope leaves one entry in each readable unit.
+	foundation := tenancy.WithSubject(tenancy.With(t.Context(), tenancy.Scope{Subject: "board_1", Units: []value.ID{mts, tk}}), "board_1")
+	if err := svc.RecordRead(foundation, read); err != nil {
+		t.Fatalf("foundation scope: %v", err)
+	}
+	if count(mts) != 2 || count(tk) != 1 {
+		t.Fatalf("foundation scope entries: mts %d (want 2), tk %d (want 1)", count(mts), count(tk))
+	}
+
+	// No unit at all cannot be attributed.
+	none := tenancy.WithSubject(tenancy.With(t.Context(), tenancy.Scope{Subject: "board_1"}), "board_1")
+	if err := svc.RecordRead(none, read); err == nil {
+		t.Fatal("a scope with no unit recorded a read")
+	}
+}
