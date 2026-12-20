@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
+	"github.com/cendekia-app/platform/apps/backend/kernel/event"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/org/internal/domain"
@@ -121,4 +122,27 @@ func (d BoardDirectory) BoardUnits(ctx context.Context, foundation value.ID) ([]
 		return nil
 	})
 	return ids, err
+}
+
+func (d *Directory) FoundationPeers(ctx context.Context) ([]value.ID, error) {
+	scope, ok := tenancy.From(ctx)
+	_, signed := tenancy.SubjectFrom(ctx)
+	if !ok || signed || scope.Subject != event.RelaySubject || !scope.Write || scope.Unit == (value.ID{}) || len(scope.Units) != 0 {
+		return nil, tenancy.ErrForbidden
+	}
+	var peers []value.ID
+	err := db.InTenantBatch(ctx, d.pool, func(b *pgx.Batch) {
+		b.Queue("SELECT * FROM org.relay_foundation_peers()").Query(func(rows pgx.Rows) error {
+			var err error
+			peers, err = pgx.CollectRows(rows, pgx.RowTo[value.ID])
+			if err != nil {
+				return fmt.Errorf("collect foundation peers: %w", err)
+			}
+			return nil
+		})
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list foundation peers: %w", err)
+	}
+	return peers, nil
 }
