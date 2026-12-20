@@ -140,7 +140,11 @@ func (s *Store) EraseSuppression(ctx context.Context, address string) error {
 		return errors.New("cannot erase suppression")
 	}
 	return s.scoped(ctx, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, "DELETE FROM notify.email_suppression WHERE unit_id=tenancy.current_unit() AND address_hash=$1", s.addressDigest(address, value.ID{}))
+		digest := s.addressDigest(address, value.ID{})
+		if _, err := tx.Exec(ctx, "DELETE FROM notify.email_delivery WHERE unit_id=tenancy.current_unit() AND address_hash=$1", digest); err != nil {
+			return queryError("erase delivery", err)
+		}
+		_, err := tx.Exec(ctx, "DELETE FROM notify.email_suppression WHERE unit_id=tenancy.current_unit() AND address_hash=$1", digest)
 		return queryError("erase suppression", err)
 	})
 }

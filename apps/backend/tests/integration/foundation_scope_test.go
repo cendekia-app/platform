@@ -16,6 +16,7 @@ import (
 	"go.uber.org/fx"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
+	"github.com/cendekia-app/platform/apps/backend/kernel/event"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
@@ -184,5 +185,39 @@ func TestFoundationScopeSkipsRevokedMembership(t *testing.T) {
 	}
 	if len(page.Items) != 1 || page.Items[0].ID != mi {
 		t.Fatalf("units %+v, want only %v", page.Items, mi)
+	}
+}
+
+func TestRelayDirectory(t *testing.T) {
+	d := pg.NewDatabase(t)
+	migrate(t, d.OwnerURL, access.Module, org.Module)
+	u, v, w := value.NewID(), value.NewID(), value.NewID()
+	seedOrgUnits(t, d.Owner, value.NewID(), u, v)
+	seedOrgUnits(t, d.Owner, value.NewID(), w)
+	ctx := tenancy.With(t.Context(), tenancy.Scope{Subject: event.RelaySubject, Unit: u, Write: true})
+	for _, url := range []string{d.WorkerURL, d.AppURL} {
+		pool, err := db.OpenPool(ctx, url, "org", 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer pool.Close()
+		var ids []value.ID
+		err = db.InTenantBatch(ctx, pool, func(b *pgx.Batch) {
+			b.Queue("SELECT * FROM org.relay_foundation_peers()").Query(func(rows pgx.Rows) error {
+				var collectErr error
+				ids, collectErr = pgx.CollectRows(rows, pgx.RowTo[value.ID])
+				return collectErr
+			})
+		})
+		if url == d.WorkerURL {
+			if err != nil || !slices.Equal(ids, []value.ID{v}) {
+				t.Fatalf("expected only sibling: %v %v", ids, err)
+			}
+		} else {
+			var pgErr *pgconn.PgError
+			if !errors.As(err, &pgErr) || pgErr.Code != "42501" {
+				t.Fatalf("app may enumerate siblings: %v", err)
+			}
+		}
 	}
 }

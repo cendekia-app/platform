@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/event"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -22,6 +23,7 @@ import (
 
 type Consumers struct {
 	Store    *Store
+	Peers    org.RelayDirectory
 	Accounts auth.Service
 	Org      org.Service
 	Log      *slog.Logger
@@ -33,6 +35,7 @@ type route struct {
 }
 
 var routes = map[string]route{
+	access.OperatorExpiryRefused:           {template: a.WorkStatus},
 	"finance.handover_submitted":           {a.VerificationPending, "finance.handover.count", "holders", "", ""},
 	"finance.withdrawal_requested":         {a.ApprovalRequested, "finance.withdrawal.approve", "holders", "Penarikan", ""},
 	"finance.deposit_correction_requested": {a.ApprovalRequested, "finance.correction.approve", "holders", "Koreksi setoran", ""},
@@ -102,6 +105,9 @@ func (c Consumers) Handle(ctx context.Context, e event.Event) error {
 		}
 		scope.Foundation = unit.FoundationID
 		ctx = tenancy.With(ctx, scope)
+		if e.Name == access.OperatorExpiryRefused {
+			return c.refusal(ctx, tx, e, scope)
+		}
 		var staff value.ID
 		for _, id := range []value.ID{r.Maker, r.Proposer, r.Account, r.Requester} {
 			if id == (value.ID{}) {
@@ -219,4 +225,73 @@ func (c Consumers) noRecipient(ctx context.Context, tx pgx.Tx, e event.Event) er
 	c.Log.WarnContext(ctx, "notify-no-recipient", "unit", e.UnitID, "template", routes[e.Name].template)
 	_, err := tx.Exec(ctx, "UPDATE inbox SET outcome='no_recipient' WHERE event_id=$1 AND handler='notify.route'", e.ID)
 	return queryError("route", err)
+}
+
+// Keep sibling notices in their own inboxes. A staff member with several
+// assignments gets the source unit first, then the first sibling in ID order.
+func (c Consumers) refusal(ctx context.Context, tx pgx.Tx, e event.Event, scope tenancy.Scope) error {
+	params, err := refusalParams(e)
+	if err != nil {
+		return err
+	}
+	if scope.Foundation == (value.ID{}) || c.Peers == nil {
+		return errors.New("notify: missing foundation directory")
+	}
+	peers, err := c.Peers.FoundationPeers(ctx)
+	if err != nil {
+		return err
+	}
+	seen := map[value.ID]bool{}
+	for _, unit := range append([]value.ID{e.UnitID}, peers...) {
+		scope.Unit = unit
+		scoped := tenancy.With(ctx, scope)
+		var ids []value.ID
+		if unit == e.UnitID {
+			ids, err = c.Store.Access.HoldersOf(scoped, "access.membership.create", access.Target{})
+		} else {
+			ids, err = c.Store.Access.MembersWithRole(scoped, "operator")
+		}
+		if err != nil {
+			return err
+		}
+		to := uniqueRecipients(ids, seen)
+		if err := db.ScopeTx(scoped, tx); err != nil {
+			return err
+		}
+		for group := range slices.Chunk(to, 50) {
+			if err := c.Store.Enqueue(scoped, tx, a.Message{Template: a.WorkStatus, To: group, Params: params, SourceKey: e.ID.String()}); err != nil {
+				return err
+			}
+		}
+	}
+	if err := db.ScopeTx(ctx, tx); err != nil {
+		return err
+	}
+	if len(seen) == 0 {
+		return c.noRecipient(ctx, tx, e)
+	}
+	return nil
+}
+
+func uniqueRecipients(ids []value.ID, seen map[value.ID]bool) []a.Recipient {
+	var to []a.Recipient
+	for _, id := range ids {
+		if !seen[id] {
+			seen[id] = true
+			to = append(to, a.Recipient{StaffID: id})
+		}
+	}
+	return to
+}
+
+func refusalParams(e event.Event) (map[string]string, error) {
+	var p access.OperatorExpiryRefusedV1
+	if err := json.Unmarshal(e.Payload, &p); err != nil || p.UnitID != e.UnitID || p.AccountID == (value.ID{}) || p.EndsOn.IsZero() {
+		return nil, errors.New("notify: invalid operator expiry refusal")
+	}
+	return map[string]string{
+		"unitName":    e.UnitID.String(),
+		"statusLabel": fmt.Sprintf("Akses operator terakhir %s tetap aktif setelah %s", p.AccountID, p.EndsOn),
+		"link":        "/tasks",
+	}, nil
 }

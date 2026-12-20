@@ -72,7 +72,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: [
 	fx.Provide(func(s *postgres.Store) Service { return s }),
 	fx.Provide(func(s *postgres.Store) SuppressionEraser { return s }),
 	app.ProvideRoutes(func(s *postgres.Store, cfg config.Config) app.Routes {
-		h := http.Handler{Clock: s.Clock, TrustedProxy: cfg.CloudRunService != ""}
+		h := http.Handler{Clock: s.Clock, TrustedProxy: cfg.CloudRunService != "", BalancerIP: cfg.CloudRunBalancerIP}
 		if s.Access != nil && s.Clock != nil && s.Audit != nil {
 			h.Inbox = s
 		}
@@ -87,12 +87,12 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: [
 )
 
 // Worker runs the relay consumers only in the worker process.
-var Worker = fx.Invoke(func(lc fx.Lifecycle, bus event.Bus, log *slog.Logger, service Service, accounts auth.Service, units org.Service) error {
+var Worker = fx.Invoke(func(lc fx.Lifecycle, bus event.Bus, log *slog.Logger, service Service, accounts auth.Service, units org.Service, peers org.RelayDirectory) error {
 	s, ok := service.(*postgres.Store)
 	if !ok {
 		return errors.New("notify: worker store unavailable")
 	}
-	c := postgres.Consumers{Store: s, Accounts: accounts, Org: units, Log: log}
+	c := postgres.Consumers{Store: s, Accounts: accounts, Org: units, Peers: peers, Log: log}
 	if err := c.Subscribe(bus); err != nil {
 		return err
 	}

@@ -8,11 +8,13 @@ package main
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"os"
 
 	"go.uber.org/fx"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/modules"
 )
 
@@ -35,6 +37,7 @@ func run(ctx context.Context, args []string) error {
 	}
 	switch {
 	case len(args) == 0:
+		warnBalancer(cfg, log)
 		return app.RunUntilSignal(ctx, cfg, "api", app.Kernel(ctx, cfg, log.With("unit", "api")), modules.All, app.Serve)
 	case args[0] == "openapi" && len(args) == 2:
 		if err := fx.New(app.Kernel(ctx, cfg, log), modules.All, app.OpenAPI(args[1])).Err(); err != nil {
@@ -46,5 +49,11 @@ func run(ctx context.Context, args []string) error {
 		return nil
 	default:
 		return fmt.Errorf("unknown arguments %q; %s", args, usage)
+	}
+}
+
+func warnBalancer(cfg config.Config, log *slog.Logger) {
+	if cfg.CloudRunService != "" && cfg.CloudRunBalancerIP == "" {
+		log.Warn("CLOUD_RUN_BALANCER_IP is unset. Notification rate limits assume direct Cloud Run traffic and may group clients behind a load balancer.")
 	}
 }
