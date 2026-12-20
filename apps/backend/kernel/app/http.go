@@ -62,8 +62,8 @@ func NewHandler(in HandlerIn) (http.Handler, error) {
 			return nil, errors.New("tenancy.Directory is required outside local development (add org)")
 		}
 	}
-	if in.Config.Env == config.Production && in.Guard == nil {
-		return nil, errors.New("production requires an entitlement guard")
+	if !in.Config.IsLocal() && in.Guard == nil {
+		return nil, errors.New("an entitlement guard is required outside local development")
 	}
 	router := server.NewRouter(server.Options{
 		Unit: "api", Version: in.Config.Version, Timeout: in.Config.ReqTimeout,
@@ -90,12 +90,11 @@ func NewHandler(in HandlerIn) (http.Handler, error) {
 }
 
 func servingMiddleware(in HandlerIn, api huma.API) *serving {
-	mw := &serving{tenant: tenant(in.Resolver, in.Log), foundation: foundation(in.Resolver, in.Log)}
+	mw := &serving{keys: EntitlementKeys(in.Manifests), tenant: tenant(in.Resolver, in.Log), foundation: foundation(in.Resolver, in.Log)}
 	if in.Guard != nil {
-		keys := EntitlementKeys(in.Manifests)
 		mw.entitle = func(grp *huma.Group, module string, unit bool) {
-			if key := keys[module]; key != "" {
-				grp.UseMiddleware(entitled(api, in.Guard, key, unit))
+			if key := mw.keys[module]; key != "" {
+				grp.UseMiddleware(entitled(api, in.Guard, key, unit, in.Log))
 			}
 		}
 	}
@@ -177,8 +176,15 @@ type groupMiddleware func(api huma.API) func(huma.Context, func(huma.Context))
 // serving holds the middleware of a serving API: tenant on tenant groups, then
 // permit, when an authorizer is present, on every group.
 type serving struct {
+	keys                       map[string]string
 	entitle                    func(*huma.Group, string, bool)
 	tenant, foundation, permit groupMiddleware
+}
+
+// Foundation registrations receive their scope in registerGroup. Operations
+// on a mixed global group must declare it individually.
+func (mw *serving) requiresScope(module string, unit, foundation bool) bool {
+	return mw != nil && mw.keys[module] != "" && !unit && !foundation
 }
 
 // moduleGroup is one module's route group: unit groups document X-Unit-ID
@@ -239,14 +245,20 @@ func mountAll(api huma.API, routes []Routes, mw *serving) error {
 		if i > 0 && routes[i-1].Module == r.Module {
 			return fmt.Errorf("routes: module %q registered twice", r.Module)
 		}
-		group := func(unit bool) *huma.Group { return moduleGroup(api, r.Module, unit, mw) }
+		group := func(unit, foundation bool) *huma.Group {
+			grp := moduleGroup(api, r.Module, unit, mw)
+			if mw.requiresScope(r.Module, unit, foundation) {
+				grp.UseSimpleModifier(requireEntitlementScope)
+			}
+			return grp
+		}
 		if r.Register != nil {
-			if err := registerGroup(group(r.Tenant), r); err != nil {
+			if err := registerGroup(group(r.Tenant, r.Foundation), r); err != nil {
 				return err
 			}
 		}
 		if r.Contracts != nil {
-			c := Contracts{Global: group(false), Unit: group(true)}
+			c := Contracts{Global: group(false, false), Unit: group(true, false)}
 			if mw != nil && mw.permit != nil {
 				// permit has already decided the operation's permission; a
 				// nil Allow would keep every stub closed.

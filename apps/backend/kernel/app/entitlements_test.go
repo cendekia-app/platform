@@ -1,8 +1,14 @@
 package app
 
 import (
+	"bytes"
 	"context"
+	"log/slog"
+	"net/http"
+
 	"errors"
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/danielgtaylor/huma/v2/humatest"
 	"slices"
 	"strings"
 	"testing"
@@ -43,5 +49,40 @@ func TestProductionRequiresGuard(t *testing.T) {
 	_, err := NewHandler(HandlerIn{Config: config.Config{Env: config.Production, ClerkSecretKey: "test"}, Directory: emptyDirectory{}})
 	if err == nil || !strings.Contains(err.Error(), "entitlement guard") {
 		t.Fatalf("production without guard: %v", err)
+	}
+}
+
+func TestHostedGuardRequired(t *testing.T) {
+	for _, env := range []string{config.Development, config.Staging} {
+		_, err := NewHandler(HandlerIn{Config: config.Config{Env: env, ClerkSecretKey: "configured"}, Directory: emptyDirectory{}, Log: slog.New(slog.DiscardHandler)})
+		if err == nil || !strings.Contains(err.Error(), "entitlement guard") {
+			t.Errorf("missing guard in %s: %v", env, err)
+		}
+	}
+}
+
+func TestEntitlementRejectsUnscopedOperation(t *testing.T) {
+	defer func() {
+		if msg, ok := recover().(string); !ok || !strings.Contains(msg, "explicit scope") {
+			t.Error("mounted unscoped operation")
+		}
+	}()
+	_, err := NewHandler(HandlerIn{Config: config.Config{Env: config.Local}, Log: slog.New(slog.DiscardHandler), Guard: unitAccess{}, Manifests: []Manifest{{Name: "finance", Kind: Daily}}, Routes: []Routes{{Module: "finance", Register: func(api huma.API) {
+		huma.Get(api, "/unchecked", func(context.Context, *struct{}) (*struct{}, error) { return nil, nil })
+	}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestEntitlementFailureLog(t *testing.T) {
+	var buf bytes.Buffer
+	_, api := humatest.New(t)
+	in := HandlerIn{Log: slog.New(slog.NewJSONHandler(&buf, nil)), Guard: unitAccess{value.ID{}: errors.New("synthetic diagnostic")}, Manifests: []Manifest{{Name: "finance", Kind: Daily}}}
+	grp := huma.NewGroup(api)
+	servingMiddleware(in, api).entitle(grp, "finance", true)
+	huma.Get(grp, "/guard", func(context.Context, *struct{}) (*struct{}, error) { return nil, nil })
+	if r := api.Get("/guard"); r.Code != http.StatusServiceUnavailable || !strings.Contains(buf.String(), "error_type") || strings.Contains(buf.String(), "synthetic diagnostic") {
+		t.Errorf("unsafe or missing failure log, status %d", r.Code)
 	}
 }

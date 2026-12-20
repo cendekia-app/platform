@@ -19,11 +19,14 @@ type Store struct{ pool *pgxpool.Pool }
 func New(pool *pgxpool.Pool) *Store { return &Store{pool: pool} }
 
 func (s *Store) Load(ctx context.Context) ([]application.Activation, error) {
+	// Calendar requires one scoped unit. State checks intentionally use a
+	// read-only scope, where only readable_units is set.
 	var result []application.Activation
 	err := db.InTenantBatch(ctx, s.pool, func(b *pgx.Batch) {
 		b.Queue(`SELECT a.id, g.id, g.foundation_id, a.module, a.starts_on, a.ends_on, g.student_quota
 FROM activation a JOIN agreement g ON g.id=a.agreement_id
-WHERE a.starts_on >= g.starts_on AND a.ends_on <= g.ends_on`).Query(func(rows pgx.Rows) error {
+WHERE a.unit_id = (SELECT coalesce(tenancy.current_unit(), (tenancy.readable_units())[1]))
+ AND a.starts_on >= g.starts_on AND a.ends_on <= g.ends_on`).Query(func(rows pgx.Rows) error {
 			var err error
 			result, err = pgx.CollectRows(rows, pgx.RowToStructByPos[application.Activation])
 			if err != nil {
