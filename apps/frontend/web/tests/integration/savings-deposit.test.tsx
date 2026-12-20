@@ -721,3 +721,128 @@ describe("collective deposit", () => {
     expect(sent[1]!.key).not.toBe(sent[0]!.key);
   });
 });
+
+describe("deposit receipt identity and print/share", () => {
+  const CLASS = "0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a11";
+  const DEPOSIT = "0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5aaa";
+  const OPTION = "Aisyah Putri · Kelas 4A";
+  const recorded = {
+    id: DEPOSIT,
+    count: 1,
+    total: 10_000,
+    classGroupId: CLASS,
+    postedOn: "2027-01-11",
+    lines: [
+      {
+        accountId: ACCOUNT,
+        amount: 10_000,
+        depositLineId: "l1",
+        journalId: "j1",
+        receiptId: "r1",
+        receiptNumber: "RC-0007",
+        status: "pending",
+      },
+    ],
+  };
+
+  const inClass = (name: string) => (
+    <ClassScopeContext value={{ chosen: true, className: name, classGroupId: CLASS }}>
+      {page(apiRepositories)}
+    </ClassScopeContext>
+  );
+
+  function recordWithClass(className: string) {
+    queryClient.clear();
+    server.use(
+      http.get("*/savings/accounts", () =>
+        HttpResponse.json({
+          items: [
+            {
+              id: ACCOUNT,
+              studentId: "s1",
+              studentName: "Aisyah Putri",
+              classGroupId: CLASS,
+              balance: 1000,
+            },
+          ],
+        }),
+      ),
+      http.get("*/class-groups", () =>
+        HttpResponse.json({ items: [{ id: CLASS, name: className }] }),
+      ),
+      http.post("*/savings/deposits/collective", () =>
+        HttpResponse.json(recorded, { status: 201 }),
+      ),
+    );
+    const result = render(inClass(className));
+    return { ...result, view: inClass };
+  }
+
+  async function submitAndWaitForReceipt() {
+    await waitFor(() => expect(suggested()).toContain(OPTION));
+    fireEvent.change(screen.getByLabelText(m.deposit_account()), {
+      target: { value: OPTION },
+    });
+    fireEvent.change(screen.getByLabelText(m.deposit_amount()), { target: { value: "10000" } });
+    fireEvent.click(submit());
+    await screen.findByText(m.deposit_receipt_title());
+  }
+
+  it("shows the class, date, deposit code and each student's name, and keeps them after a class switch", async () => {
+    const { rerender, view } = recordWithClass("Kelas 4A");
+    await submitAndWaitForReceipt();
+    const receipt = screen.getByRole("region", { name: m.deposit_receipt_title() });
+    expect(receipt).toHaveTextContent("Kelas 4A");
+    expect(receipt).toHaveTextContent("11 Januari 2027");
+    expect(receipt).toHaveTextContent("0193F1C2");
+    expect(receipt).toHaveTextContent("Aisyah Putri");
+    expect(receipt).toHaveTextContent("RC-0007");
+    // The header now names another class for the same class group: the receipt keeps what it was sent with.
+    rerender(view("Kelas 5B"));
+    expect(screen.getByRole("region", { name: m.deposit_receipt_title() })).toHaveTextContent(
+      "Kelas 4A",
+    );
+  });
+
+  it("reads the receipts PDF of the deposit and opens it", async () => {
+    const asked: string[] = [];
+    server.use(
+      http.get("*/savings/deposits/:id/receipts", ({ params }) => {
+        asked.push(String(params.id));
+        return new HttpResponse(new Blob(["%PDF-1.4"]), {
+          headers: { "Content-Type": "application/pdf" },
+        });
+      }),
+    );
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    URL.createObjectURL = vi.fn<() => string>(() => "blob:receipt");
+    URL.revokeObjectURL = vi.fn<(url: string) => void>();
+    recordWithClass("Kelas 4A");
+    await submitAndWaitForReceipt();
+    fireEvent.click(screen.getByRole("button", { name: m.deposit_receipt_print() }));
+    await waitFor(() => expect(open).toHaveBeenCalledWith("blob:receipt", "_blank", "noopener"));
+    expect(asked).toEqual([DEPOSIT]);
+    open.mockRestore();
+  });
+
+  it.each([
+    [403, () => m.deposit_receipt_forbidden()],
+    [404, () => m.deposit_receipt_missing()],
+    [501, () => m.deposit_receipt_unavailable()],
+  ])("says what to do when the receipts answer %i", async (status, text) => {
+    server.use(
+      http.get("*/savings/deposits/:id/receipts", () =>
+        HttpResponse.json(
+          { status, title: "x", type: "https://cendekia.app/problems/x" },
+          { status, headers: { "Content-Type": "application/problem+json" } },
+        ),
+      ),
+    );
+    recordWithClass("Kelas 4A");
+    await submitAndWaitForReceipt();
+    fireEvent.click(screen.getByRole("button", { name: m.deposit_receipt_print() }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(text());
+    // The receipt itself stays readable on the page.
+    expect(screen.getByText(m.deposit_receipt_number({ number: "RC-0007" }))).toBeVisible();
+  });
+});
