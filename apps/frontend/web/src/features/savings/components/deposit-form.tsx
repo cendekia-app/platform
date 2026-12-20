@@ -60,7 +60,9 @@ async function sendDeposit(
     throw error;
   }
   toast.success(m.deposit_saved({ count: res.count }), { description: formatRupiah(res.total) });
-  // Settling clears this form, and any other form of the unit on screen holding the same lines.
+  // The receipt is kept above the form, for the unit and class the deposit went to, so a switch while it was in
+  // flight never loses it. Settling then clears this form, and any other form of the unit holding the same lines.
+  pending.record(sent.unit, sent.classGroupId, res);
   pending.settle(sent.unit);
   return res;
 }
@@ -116,7 +118,9 @@ export function DepositForm({
   const held = useSyncExternalStore(pending.subscribe, () => pending.of(unit));
   const locked = held !== undefined;
   const [problem, setProblem] = useState<DepositProblem | null>(null);
-  const [receipt, setReceipt] = useState<CollectiveDeposit | null>(null);
+  const receipt = useSyncExternalStore(pending.subscribe, () =>
+    pending.recorded(unit, classGroupId),
+  );
 
   const defaultValues = useDepositDefaults(pending, unit, settled);
   const form = useForm({
@@ -124,14 +128,12 @@ export function DepositForm({
     validators: { onSubmit: depositFormSchema },
     onSubmit: async ({ value }) => {
       setProblem(null);
-      setReceipt(null);
-      const res = await sendDeposit({ pending, unit, classGroupId, lines: value.lines }, (args) =>
+      pending.dismiss(unit, classGroupId);
+      await sendDeposit({ pending, unit, classGroupId, lines: value.lines }, (args) =>
         deposit.mutateAsync(args),
       ).catch((error: unknown) => {
         setProblem(depositProblemOf(error));
-        return null;
       });
-      if (res) setReceipt(res);
     },
   });
 
@@ -145,7 +147,9 @@ export function DepositForm({
         void form.handleSubmit();
       }}
     >
-      {receipt && <DepositReceipt deposit={receipt} onDismiss={() => setReceipt(null)} />}
+      {receipt && (
+        <DepositReceipt deposit={receipt} onDismiss={() => pending.dismiss(unit, classGroupId)} />
+      )}
       <form.Field name="lines" mode="array">
         {(lines) => (
           <div className="flex flex-col gap-3">

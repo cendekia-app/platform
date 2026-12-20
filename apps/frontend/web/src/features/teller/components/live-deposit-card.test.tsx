@@ -1,3 +1,4 @@
+import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -250,5 +251,96 @@ describe("live teller desk", () => {
     expect(await screen.findByText("RC-0042")).toBeVisible();
     expect(sent).toHaveLength(2);
     expect(sent[1]?.key).toBe(sent[0]?.key);
+  });
+
+  it("keeps an earlier unresolved amount's key when another amount for the same student is also unresolved", async () => {
+    const sent: Sent[] = [];
+    let n = 0;
+    server.use(
+      students,
+      recordDeposits(sent, () => (++n <= 2 ? HttpResponse.error() : created())),
+    );
+    renderCard();
+    await pickStudent();
+    fireEvent.change(screen.getByLabelText(m.teller_amount()), { target: { value: "10000" } });
+    fireEvent.click(recordButton());
+    await screen.findByRole("alert");
+    fireEvent.change(screen.getByLabelText(m.teller_amount()), { target: { value: "20000" } });
+    fireEvent.click(recordButton());
+    await waitFor(() => expect(sent).toHaveLength(2));
+    // Back to the first amount: its answer was lost too, so it goes again under its own first key.
+    fireEvent.change(screen.getByLabelText(m.teller_amount()), { target: { value: "10000" } });
+    fireEvent.click(recordButton());
+    expect(await screen.findByText("RC-0042")).toBeVisible();
+    expect(sent[2]?.body.amount).toBe(10_000);
+    expect(sent[2]?.key).toBe(sent[0]?.key);
+    expect(sent[1]?.key).not.toBe(sent[0]?.key);
+  });
+
+  it("keeps the other amount's key after one deposit is acknowledged", async () => {
+    const sent: Sent[] = [];
+    let n = 0;
+    server.use(
+      students,
+      recordDeposits(sent, () => (++n === 1 ? HttpResponse.error() : created())),
+    );
+    renderCard();
+    await pickStudent();
+    fireEvent.change(screen.getByLabelText(m.teller_amount()), { target: { value: "10000" } });
+    fireEvent.click(recordButton());
+    await screen.findByRole("alert");
+    fireEvent.change(screen.getByLabelText(m.teller_amount()), { target: { value: "20000" } });
+    fireEvent.click(recordButton());
+    fireEvent.click(await screen.findByRole("button", { name: m.teller_next() }));
+    await pickStudent();
+    fireEvent.change(screen.getByLabelText(m.teller_amount()), { target: { value: "10000" } });
+    fireEvent.click(recordButton());
+    expect(await screen.findByText("RC-0042")).toBeVisible();
+    expect(sent).toHaveLength(3);
+    expect(sent[2]?.key).toBe(sent[0]?.key);
+  });
+
+  it("cannot change student while a deposit is being sent, so the receipt is always shown", async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      students,
+      http.post("*/savings/deposits/teller", async () => {
+        await gate;
+        return created();
+      }),
+    );
+    renderCard();
+    await pickStudent();
+    fireEvent.click(recordButton());
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: m.teller_change() })).toBeDisabled(),
+    );
+    release();
+    expect(await screen.findByText("RC-0042")).toBeVisible();
+  });
+
+  it("opens a scanned card with the card's usual amount and today's total", async () => {
+    server.use(
+      scanned("active"),
+      http.get("*/savings/deposit-suggestions", ({ request }) => {
+        const q = new URL(request.url).searchParams;
+        return q.get("accountId")
+          ? HttpResponse.json({
+              postedOn: "2026-12-20",
+              items: [{ ...aisyah, suggestedAmount: 12_000, depositedTodayAmount: 3_000 }],
+            })
+          : HttpResponse.json({ postedOn: "2026-12-20", items: [aisyah] });
+      }),
+    );
+    renderCard();
+    await scanCard();
+    expect(await screen.findByText("Aisyah Putri", { selector: "strong" })).toBeVisible();
+    expect(screen.getByLabelText(m.teller_amount())).toHaveValue("12.000");
+    expect(
+      screen.getByText(m.teller_deposited_today({ amount: formatRupiah(3_000) }), { exact: false }),
+    ).toBeVisible();
   });
 });

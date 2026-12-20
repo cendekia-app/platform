@@ -148,6 +148,40 @@ describe("tellerApi.scanCard", () => {
     ]);
   });
 
+  it.each([
+    ["a transport failure", () => HttpResponse.error()],
+    ["a server error", () => HttpResponse.json({ status: 500, title: "Gagal" }, { status: 500 })],
+  ])("still answers with the scanned card when the usual amount fails with %s", async (_, fail) => {
+    server.use(
+      http.get("*/savings/accounts", () =>
+        HttpResponse.json({
+          items: [
+            {
+              id: ACCOUNT,
+              studentId: "s1",
+              studentName: "Aisyah",
+              balance: 0,
+              card: { id: CARD, status: "active", version: 1 },
+            },
+          ],
+        }),
+      ),
+      http.get("*/savings/deposit-suggestions", fail),
+    );
+    const scan = await tellerApi.scanCard(CODE, "unit-1");
+    expect(scan).toEqual({
+      accountId: ACCOUNT,
+      studentName: "Aisyah",
+      cardId: CARD,
+      blocked: false,
+    });
+  });
+
+  it("rejects when the card lookup itself fails", async () => {
+    server.use(http.get("*/savings/accounts", () => HttpResponse.error()));
+    await expect(tellerApi.scanCard(CODE, "unit-1")).rejects.toBeInstanceOf(Error);
+  });
+
   it("answers null for a card nobody holds", async () => {
     server.use(http.get("*/savings/accounts", () => HttpResponse.json({ items: [] })));
     await expect(tellerApi.scanCard(CODE, null)).resolves.toBeNull();

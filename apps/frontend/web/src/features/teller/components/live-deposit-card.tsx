@@ -38,6 +38,7 @@ export function LiveDepositCard({ canHand }: { canHand: boolean }) {
   const [pick, setPick] = useState<DeskPick>();
   const [receipt, setReceipt] = useState<CollectiveDeposit>();
   // Unresolved submissions outlive the pick: changing student and picking the same deposit again reuses its key.
+  // Each is held under its own body (account and amount), so two unresolved amounts for one student keep one key each.
   const [keys] = useState(() => new Map<string, HeldKey>());
   const clearPick = useCallback(() => setPick(undefined), []);
 
@@ -158,6 +159,8 @@ function CardScan({ onPick }: { onPick: (pick: DeskPick) => void }) {
                 accountId: card.accountId,
                 studentName: card.studentName,
                 cardId: card.cardId,
+                suggestedAmount: card.suggestedAmount,
+                depositedTodayAmount: card.depositedTodayAmount,
               });
           },
           onError: (error) => setNote(tellerProblemOf(error) ?? errorMessage(error)),
@@ -197,23 +200,25 @@ function LiveDepositForm({
   onRecorded,
 }: {
   student: DeskPick;
-  /** The unresolved submissions by account, kept above this form so they survive "Ganti murid". */
+  /** The unresolved submissions by their body, kept above this form so they survive "Ganti murid". */
   keys: Map<string, HeldKey>;
   onChange: () => void;
   onRecorded: (deposit: CollectiveDeposit) => void;
 }) {
   const deposit = useTellerDeposit();
+  const sending = deposit.isPending;
   const [amount, setAmount] = useState(student.suggestedAmount ?? 0);
   const [problem, setProblem] = useState<string | null>(null);
   const valid = amount > 0 && Number.isSafeInteger(amount);
   const formId = "teller-live-form";
   const changeAction = useMemo(
     () => (
-      <Button size="xs" variant="ghost" onClick={onChange}>
+      // A deposit in flight must finish here: its receipt is shown by the form that sent it.
+      <Button size="xs" variant="ghost" disabled={sending} onClick={onChange}>
         {m.teller_change()}
       </Button>
     ),
-    [onChange],
+    [onChange, sending],
   );
   return (
     <Card>
@@ -231,16 +236,15 @@ function LiveDepositForm({
             ...(student.cardId && { cardId: student.cardId }),
           };
           // One key per submission: a retry of the same deposit reuses it, a changed amount gets a new one.
-          const held = keyFor(keys.get(student.accountId), JSON.stringify(input), () =>
-            crypto.randomUUID(),
-          );
-          keys.set(student.accountId, held);
+          const body = JSON.stringify(input);
+          const held = keyFor(keys.get(body), body, () => crypto.randomUUID());
+          keys.set(body, held);
           deposit.mutate(
             { input, key: held.key },
             {
               onSuccess: (recorded) => {
                 // Acknowledged: the key is spent. Anything else leaves it for the retry.
-                keys.delete(student.accountId);
+                keys.delete(body);
                 onRecorded(recorded);
               },
               // The refusal is told here, beside the form, in plain words; the toast of the query client stays too.

@@ -51,14 +51,12 @@ export const tellerApi: TellerDepositRepository = {
       blocked: account.card.status === "blocked",
     };
     if (scanned.blocked) return scanned;
-    // The usual amount is a convenience: the server asks for the account alone here, never for a class.
+    // The usual amount is a convenience: the server asks for the account alone here, never for a class. Whatever
+    // goes wrong with it (the network included), the card was found, so the desk still opens without amounts.
     const hint = await listDepositSuggestions(
       { accountId: account.id, limit: 1 },
       { headers: unitHeaders(unitId) },
-    ).catch((error: unknown) => {
-      if (error instanceof ApiError) return null;
-      throw error;
-    });
+    ).catch(() => null);
     const found = hint?.status === 200 ? hint.data.items[0] : undefined;
     return found
       ? {

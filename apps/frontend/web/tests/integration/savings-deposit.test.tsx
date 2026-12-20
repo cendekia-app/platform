@@ -268,6 +268,52 @@ describe("collective deposit", () => {
     expect(screen.getByLabelText(m.deposit_amount())).toHaveValue("");
   });
 
+  it("keeps the receipt of a deposit that was recorded while the class was switched, for its own class only", async () => {
+    queryClient.clear();
+    const CLASS_A = "0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a11";
+    const CLASS_B = "0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a12";
+    let release: () => void = () => undefined;
+    const answer = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.post("*/savings/deposits/collective", async () => {
+        await answer;
+        return HttpResponse.json(
+          {
+            id: "deposit-1",
+            count: 1,
+            total: 10_000,
+            classGroupId: CLASS_A,
+            lines: [
+              {
+                accountId: ACCOUNT,
+                amount: 10_000,
+                depositLineId: "l1",
+                journalId: "j1",
+                receiptId: "r1",
+                receiptNumber: "RC-0099",
+                status: "pending",
+              },
+            ],
+          },
+          { status: 201 },
+        );
+      }),
+    );
+    const { rerender } = render(scoped(CLASS_A));
+    fireEvent.change(screen.getByLabelText(m.deposit_account()), { target: { value: ACCOUNT } });
+    fireEvent.change(screen.getByLabelText(m.deposit_amount()), { target: { value: "10000" } });
+    fireEvent.click(submit());
+    rerender(scoped(CLASS_B));
+    release();
+    await waitFor(() => expect(screen.getByLabelText(m.deposit_account())).toHaveValue(""));
+    // Class B never sees class A's receipt; coming back to class A shows it.
+    expect(screen.queryByText(m.deposit_receipt_title())).toBeNull();
+    rerender(scoped(CLASS_A));
+    expect(await screen.findByText(m.deposit_receipt_number({ number: "RC-0099" }))).toBeVisible();
+  });
+
   it("names the line of a student outside the class", async () => {
     server.use(
       http.post("*/savings/deposits/collective", () =>

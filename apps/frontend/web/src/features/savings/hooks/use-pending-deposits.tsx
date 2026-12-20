@@ -1,3 +1,4 @@
+import type { CollectiveDeposit } from "@cendekia/api-client/finance";
 import { createContext, type ReactNode, use, useMemo, useRef } from "react";
 
 import type { DepositForm } from "../model/deposit";
@@ -39,9 +40,21 @@ export type PendingDeposits = {
   settle: (unit: Unit) => void;
   /** The unit's last confirmed deposit, a new object on every confirmation; undefined before the first. */
   settled: (unit: Unit) => ConfirmedDeposit | undefined;
+  /**
+   * The receipt of the deposit the server last recorded for the unit and class. It lives here, not in a form, so a
+   * switch of unit or class while the deposit was being sent never loses it: coming back shows it.
+   */
+  recorded: (unit: Unit, classGroupId: string | null) => CollectiveDeposit | undefined;
+  /** Keeps the recorded deposit's receipt for its unit and class, replacing the previous one. */
+  record: (unit: Unit, classGroupId: string | null, deposit: CollectiveDeposit) => void;
+  /** Forgets the unit's and class's receipt once it was read or a new deposit starts. */
+  dismiss: (unit: Unit, classGroupId: string | null) => void;
   /** Calls `listener` after every change; returns the unsubscribe. */
   subscribe: (listener: () => void) => () => void;
 };
+
+const receiptKey = (unit: Unit, classGroupId: string | null) =>
+  `${unit ?? ""}:${classGroupId ?? ""}`;
 
 const PendingDepositsContext = createContext<PendingDeposits | null>(null);
 
@@ -54,6 +67,7 @@ const PendingDepositsContext = createContext<PendingDeposits | null>(null);
 export function PendingDepositsProvider({ children }: { children: ReactNode }) {
   const pending = useRef(new Map<Unit, PendingDeposit>());
   const confirmed = useRef(new Map<Unit, ConfirmedDeposit>());
+  const receipts = useRef(new Map<string, CollectiveDeposit>());
   const listeners = useRef(new Set<() => void>());
   const deposits = useMemo<PendingDeposits>(() => {
     const changed = () => {
@@ -80,6 +94,14 @@ export function PendingDepositsProvider({ children }: { children: ReactNode }) {
         changed();
       },
       settled: (unit) => confirmed.current.get(unit),
+      recorded: (unit, classGroupId) => receipts.current.get(receiptKey(unit, classGroupId)),
+      record: (unit, classGroupId, deposit) => {
+        receipts.current.set(receiptKey(unit, classGroupId), deposit);
+        changed();
+      },
+      dismiss: (unit, classGroupId) => {
+        if (receipts.current.delete(receiptKey(unit, classGroupId))) changed();
+      },
       subscribe: (listener) => {
         listeners.current.add(listener);
         return () => listeners.current.delete(listener);
