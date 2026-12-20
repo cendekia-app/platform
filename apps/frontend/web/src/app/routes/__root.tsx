@@ -1,13 +1,22 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { createRootRouteWithContext, Outlet } from "@tanstack/react-router";
+import { createRootRouteWithContext, Outlet, useRouterState } from "@tanstack/react-router";
 import { NuqsAdapter } from "nuqs/adapters/tanstack-router";
 
 import { NotFoundScreen } from "~/components/states/not-found-screen";
 import { RouteError } from "~/components/states/route-error";
+import { LockedBanner } from "~/features/cash-closing";
 import { PendingDepositsProvider } from "~/features/savings";
 import { AppShell } from "~/features/shell";
 
 import { Devtools } from "../devtools";
+
+function SavingsBanner() {
+  const path = useRouterState({ select: (state) => state.location.pathname });
+  return import.meta.env.VITE_API_MOCK !== "true" &&
+    /^\/(?:finance\/savings|(?:family-|student-|class-)?savings|teller-desk)(?:\/|$)/.test(path) ? (
+    <LockedBanner />
+  ) : null;
+}
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   component: () => (
@@ -15,6 +24,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {/* Unconfirmed deposits sit above the shell, so a loading or refusal screen never drops them. */}
       <PendingDepositsProvider>
         <AppShell>
+          <SavingsBanner />
           <Outlet />
         </AppShell>
       </PendingDepositsProvider>

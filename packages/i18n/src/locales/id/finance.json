@@ -829,5 +829,13 @@
   "cash_expected": "Jumlah tercatat",
   "cash_count_number": "Hitungan ke-{number}",
   "cash_saved": "Tersimpan",
-  "cash_ref": "Serah terima {id}"
+  "cash_ref": "Serah terima {id}",
+  "cash_invalid": "Daftar pecahan tidak valid. Periksa pengaturan pecahan.",
+  "cash_handover_in": "Serah terima masuk",
+  "cash_shortage_settlement_in": "Pelunasan kekurangan",
+  "cash_bank_to_safe": "Dari bank",
+  "cash_safe_to_bank": "Ke bank",
+  "cash_withdrawal_out": "Penarikan",
+  "cash_purpose_payment_out": "Pembayaran keperluan",
+  "cash_payout_out": "Pengeluaran"
 }

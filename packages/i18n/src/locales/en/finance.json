@@ -786,5 +786,13 @@
   "cash_expected": "Recorded amount",
   "cash_count_number": "Count {number}",
   "cash_saved": "Saved",
-  "cash_ref": "Handover {id}"
+  "cash_ref": "Handover {id}",
+  "cash_invalid": "Invalid denominations. Check the unit settings.",
+  "cash_handover_in": "Handovers received",
+  "cash_shortage_settlement_in": "Shortage settlements",
+  "cash_bank_to_safe": "From bank",
+  "cash_safe_to_bank": "To bank",
+  "cash_withdrawal_out": "Withdrawals",
+  "cash_purpose_payment_out": "Purpose payments",
+  "cash_payout_out": "Payouts"
 }

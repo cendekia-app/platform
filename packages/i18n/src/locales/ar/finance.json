@@ -773,5 +773,13 @@
   "cash_expected": "المبلغ المسجل",
   "cash_count_number": "العدّ رقم {number}",
   "cash_saved": "تم الحفظ",
-  "cash_ref": "تسليم {id}"
+  "cash_ref": "تسليم {id}",
+  "cash_invalid": "فئات نقدية غير صالحة. راجع الإعدادات.",
+  "cash_handover_in": "تسليمات مستلمة",
+  "cash_shortage_settlement_in": "تسويات العجز",
+  "cash_bank_to_safe": "من البنك",
+  "cash_safe_to_bank": "إلى البنك",
+  "cash_withdrawal_out": "سحوبات",
+  "cash_purpose_payment_out": "مدفوعات الأغراض",
+  "cash_payout_out": "مصروفات"
 }

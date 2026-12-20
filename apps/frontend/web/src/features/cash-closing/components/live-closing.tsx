@@ -1,0 +1,214 @@
+import type { DayClose, DayCloseLineKind } from "@cendekia/api-client/finance";
+import type { Denomination } from "@cendekia/api-client/setting";
+import { formatDate, formatRupiah } from "@cendekia/i18n";
+import { m } from "@cendekia/i18n/messages";
+import { Button } from "@cendekia/ui/components/button";
+import { Card } from "@cendekia/ui/components/card";
+import { Field } from "@cendekia/ui/components/field";
+import { Input } from "@cendekia/ui/components/input";
+import { Skeleton } from "@cendekia/ui/components/skeleton";
+import { useState } from "react";
+
+import { Block, Page, PageHeader } from "~/components/page/page";
+import { CashWriteState } from "~/components/states/cash-write-state";
+import { ErrorState } from "~/components/states/error-state";
+import { useBusinessDay } from "~/hooks/use-business-day";
+import { cashDifference } from "~/lib/cash-difference";
+
+import { useCloseChange, useLiveClose } from "../hooks/use-live-close";
+import { denominationKey, physicalCount } from "../model/live-count";
+
+const labels: Record<DayCloseLineKind, () => string> = {
+  handover_in: m.cash_handover_in,
+  shortage_settlement_in: m.cash_shortage_settlement_in,
+  bank_to_safe: m.cash_bank_to_safe,
+  safe_to_bank: m.cash_safe_to_bank,
+  withdrawal_out: m.cash_withdrawal_out,
+  purpose_payment_out: m.cash_purpose_payment_out,
+  payout_out: m.cash_payout_out,
+};
+type Access = { unit: string; canCount: boolean; canLock: boolean };
+export function LiveClosing(props: Access) {
+  const day = useBusinessDay(props.unit);
+  const date = day.data?.oldestUnlockedDate ?? day.data?.today;
+  return (
+    <Page>
+      <PageHeader title={m.nav_day_close()} meta={date ? [formatDate(new Date(date))] : []} />
+      <Block>
+        {day.isPending ? (
+          <Skeleton className="h-40" />
+        ) : !date ? (
+          <Card className="p-4">{m.closing_unavailable()}</Card>
+        ) : (
+          <Daily key={date} date={date} {...props} />
+        )}
+      </Block>
+    </Page>
+  );
+}
+
+function Daily({ unit, date, canCount, canLock }: Access & { date: string }) {
+  const { close, policy } = useLiveClose(unit, date, canCount);
+  if (close.isPending) return <Skeleton className="h-40" />;
+  if (close.isError) return <ErrorState onRetry={() => void close.refetch()} />;
+  const row = close.data;
+  return (
+    <>
+      {canCount &&
+        row?.status !== "locked" &&
+        (policy.isPending ? (
+          <Skeleton className="h-40" />
+        ) : policy.isError ? (
+          <ErrorState onRetry={() => void policy.refetch()} />
+        ) : !policy.data ? (
+          <Card className="p-4">{m.cash_invalid()}</Card>
+        ) : null)}
+      <CountForm
+        key={row?.version ?? 0}
+        unit={unit}
+        date={date}
+        row={row}
+        canLock={canLock}
+        choices={canCount ? (policy.data ?? []) : []}
+      />
+    </>
+  );
+}
+
+function CountForm({
+  unit,
+  date,
+  row,
+  canLock,
+  choices,
+}: {
+  unit: string;
+  date: string;
+  row: DayClose | null;
+  canLock: boolean;
+  choices: Denomination[];
+}) {
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [note, setNote] = useState("");
+  const write = useCloseChange(unit, date, row);
+  const count = physicalCount(choices, counts);
+  const locked = row?.status === "locked";
+  return (
+    <div className="grid min-w-0 gap-4 wrap-anywhere">
+      {!locked && choices.length > 0 && (
+        <Card className="p-4">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              write.count(
+                count.items.map(({ form, value, quantity }) => ({ form, value, quantity })),
+              );
+            }}
+          >
+            <fieldset disabled={write.busy} className="grid min-w-0 gap-3">
+              <legend className="pb-3 font-semibold">
+                {row ? m.closing_count_recount() : m.closing_recon_blind_title()}
+              </legend>
+              {count.items.map((d) => {
+                const key = denominationKey(d);
+                const label =
+                  d.form === "note"
+                    ? m.closing_count_label_note({ value: formatRupiah(d.value) })
+                    : m.closing_count_label_coin({ value: formatRupiah(d.value) });
+                return (
+                  <div
+                    key={key}
+                    className="grid min-w-0 grid-cols-[minmax(0,1fr)_6rem] items-center gap-1 text-sm"
+                  >
+                    <label htmlFor={key}>{label}</label>
+                    <Input
+                      id={key}
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={100000}
+                      step={1}
+                      placeholder="0"
+                      value={d.quantity || ""}
+                      onChange={(event) => {
+                        const n = Number(event.target.value);
+                        if (Number.isInteger(n) && n >= 0 && n <= 100000)
+                          setCounts({ ...counts, [key]: n });
+                      }}
+                    />
+                    <span className="col-span-2 text-right tabular">
+                      {formatRupiah(d.subtotal)}
+                    </span>
+                  </div>
+                );
+              })}
+              <output className="font-semibold tabular">
+                {m.closing_count_total()} · {formatRupiah(count.total)}
+              </output>
+              <Button type="submit" variant="primary">
+                {row ? m.closing_count_recount() : m.closing_count_save()}
+              </Button>
+            </fieldset>
+          </form>
+        </Card>
+      )}
+      {row && (
+        <Card className="gap-3 p-4">
+          <h2 className="font-semibold">{m.closing_recon_title()}</h2>
+          <p>
+            {m.closing_recon_opening()} · {formatRupiah(row.openingAmount)}
+          </p>
+          {row.lines.map((line) => (
+            <p key={line.kind}>
+              {labels[line.kind]()} · {formatRupiah(line.amount)}
+            </p>
+          ))}
+          <p>
+            {m.closing_recon_expected()} · {formatRupiah(row.expectedAmount)}
+          </p>
+          <p>
+            {m.closing_recon_counted()} · {formatRupiah(row.countedAmount)}
+          </p>
+          <strong>{cashDifference(row.differenceAmount)}</strong>
+          {locked ? (
+            <p>
+              {m.closing_locked_chip()} · {row.reportNumber}
+            </p>
+          ) : (
+            canLock && (
+              <form
+                className="grid gap-3"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  write.lock(note.trim());
+                }}
+              >
+                <Field label={m.closing_review_note()}>
+                  <Input
+                    required={row.differenceAmount !== 0}
+                    minLength={10}
+                    maxLength={500}
+                    disabled={write.busy}
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                  />
+                </Field>
+                <Button
+                  variant="primary"
+                  type="submit"
+                  disabled={
+                    write.busy ||
+                    ((row.differenceAmount !== 0 || note.trim() !== "") && note.trim().length < 10)
+                  }
+                >
+                  {m.closing_finish_lock()}
+                </Button>
+              </form>
+            )
+          )}
+        </Card>
+      )}
+      <CashWriteState write={write} />
+    </div>
+  );
+}

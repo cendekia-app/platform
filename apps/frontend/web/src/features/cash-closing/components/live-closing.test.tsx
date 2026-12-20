@@ -1,0 +1,119 @@
+import { formatRupiah } from "@cendekia/i18n";
+import { m } from "@cendekia/i18n/messages";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { it, expect, vi } from "vitest";
+
+import { orderedDenominations, physicalCount } from "../model/live-count";
+import { LiveClosing } from "./live-closing";
+import { LockedBanner } from "./locked-banner";
+
+vi.mock("~/hooks", () => ({ useActiveUnit: () => ["school"] }));
+const api = vi.hoisted(() => ({
+  getBusinessDay: vi.fn<() => Promise<unknown>>(),
+  listDayCloses: vi.fn<() => Promise<unknown>>(),
+  createDayClose: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  lockDayClose: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+}));
+vi.mock("@cendekia/api-client/finance", () => api);
+vi.mock("@cendekia/api-client/setting", () => ({
+  listPolicies: async () => ({
+    status: 200,
+    data: {
+      items: [
+        {
+          key: "finance.cash_denominations",
+          value: {
+            denominations: [
+              { value: 5000, form: "note" },
+              { value: 10000, form: "note" },
+            ],
+          },
+        },
+      ],
+    },
+  }),
+}));
+
+const date = "2026-07-20";
+function renderDay(locked = false) {
+  api.getBusinessDay.mockResolvedValue({
+    status: 200,
+    data: { today: date, todayLocked: locked, postingDate: "2026-07-21" },
+  });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      {locked ? <LockedBanner /> : <LiveClosing unit="school" canCount canLock />}
+    </QueryClientProvider>,
+  );
+}
+it("counts notes and coins separately and rejects repeated denomination pairs", () => {
+  const note = { value: 1000, form: "note" } as const;
+  const coin = { value: 1000, form: "coin" } as const;
+  expect(orderedDenominations([coin, note])).toEqual([note, coin]);
+  expect(orderedDenominations([note, note])).toBeNull();
+  expect(physicalCount([note, coin], { "note-1000": 2, "coin-1000": 3 }).total).toBe(5000);
+});
+it("keeps the ledger blind until save and requires a note for a short lock", async () => {
+  const row = {
+    businessDate: date,
+    id: "close",
+    version: 2,
+    status: "counted",
+    openingAmount: 500000,
+    expectedAmount: 185000,
+    countedAmount: 180000,
+    differenceAmount: -5000,
+    lines: [
+      { kind: "handover_in", amount: 485000 },
+      { kind: "safe_to_bank", amount: -800000 },
+    ],
+  };
+  api.listDayCloses
+    .mockResolvedValueOnce({ status: 200, data: { items: [] } })
+    .mockResolvedValue({ status: 200, data: { items: [row] } });
+  api.createDayClose.mockResolvedValue({ status: 201, data: row });
+  api.lockDayClose.mockResolvedValue({ status: 200, data: { ...row, status: "locked" } });
+  renderDay();
+  const input = await screen.findByLabelText(
+    m.closing_count_label_note({ value: formatRupiah(10000) }),
+  );
+  fireEvent.change(input, { target: { value: "18" } });
+  expect(screen.queryByText(/185.000/)).toBeNull();
+  expect(screen.getByText(/Total dihitung/)).toHaveTextContent("180.000");
+  fireEvent.click(screen.getByText(m.closing_count_save()));
+  expect(await screen.findByText(/185.000/)).toBeVisible();
+  expect(screen.getByText(/485.000/)).toBeVisible();
+  const lock = screen.getByRole("button", { name: m.closing_finish_lock() });
+  expect(lock).toBeDisabled();
+  fireEvent.change(screen.getByLabelText(m.closing_review_note()), {
+    target: { value: "Singkat" },
+  });
+  expect(lock).toBeDisabled();
+  fireEvent.change(screen.getByLabelText(m.closing_review_note()), {
+    target: { value: "Selisih uji coba" },
+  });
+  fireEvent.click(lock);
+  await waitFor(() =>
+    expect(api.lockDayClose).toHaveBeenCalledWith(
+      "close",
+      { note: "Selisih uji coba" },
+      { headers: expect.objectContaining({ "If-Match": '"2"', "X-Unit-ID": "school" }) },
+    ),
+  );
+});
+it("announces the server posting date on a locked day", async () => {
+  renderDay(true);
+  expect(await screen.findByText(m.closing_locked_banner({ date: "21 Juli 2026" }))).toBeVisible();
+});
+
+it("reconciles five notes and excludes denominations outside the policy", () => {
+  const rows = [100000, 50000, 20000, 10000, 5000].map((value) => ({
+    form: "note" as const,
+    value,
+  }));
+  const counts = Object.fromEntries(rows.map(({ value }) => ["note-" + value, 1]));
+  const count = physicalCount(rows, { ...counts, "note-75000": 1 });
+  expect(count.total).toBe(185000);
+  expect(count.items.map((d) => d.value)).toEqual(rows.map((d) => d.value));
+});
