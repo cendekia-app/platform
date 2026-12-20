@@ -2,6 +2,7 @@
 //
 //	job migrate         apply every module's migrations (before each deploy)
 //	job seed            seed local, development or staging from the demo scenario
+//	job seed --entitlements <unit-id>  seed only the agreement and activations for an existing unit
 //	job <name>          run a scheduled job: backup, reconcile, restore-drill
 //	job version         print the build version
 package main
@@ -31,11 +32,14 @@ func main() {
 }
 
 func run(ctx context.Context, args []string) error {
+	if len(args) == 3 && args[0] == "seed" && args[1] == "--entitlements" && args[2] != "" {
+		return runSeed(ctx, version, os.LookupEnv, args[2])
+	}
 	if len(args) != 1 {
 		return errors.New(usage)
 	}
 	if args[0] == "seed" {
-		return runSeed(ctx, version, os.LookupEnv)
+		return runSeed(ctx, version, os.LookupEnv, "")
 	}
 	cfg, log, err := app.Boot(version)
 	if err != nil {
