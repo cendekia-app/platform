@@ -46,7 +46,7 @@ type Membership struct {
 
 // Errors returned through Service. Callers map them to problems as noted.
 var (
-	ErrInvitationInvalid = application.InvalidInvitation
+	ErrInvitationInvalid = application.ErrInvalidInvitation
 	ErrForbidden         = errors.New("access: forbidden")           // role lacks the permission → 403 forbidden
 	ErrNotFound          = errors.New("access: not found")           // outside the relation → 404 not-found (BR-005)
 	ErrSamePerson        = errors.New("access: same person refused") // → 422 same-person-refused (FR-024)

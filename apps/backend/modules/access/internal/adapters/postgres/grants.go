@@ -53,7 +53,7 @@ func (r *Administration) accept(ctx context.Context, tx pgx.Tx, s tenancy.Scope,
 
 func (r *Administration) checkInviter(ctx context.Context, tx pgx.Tx, inviter value.ID, roles []string) error {
 	if inviter == (value.ID{}) || len(roles) == 0 {
-		return application.InvalidInvitation
+		return application.ErrInvalidInvitation
 	}
 	members, err := r.members(ctx, tx, "", "", inviter)
 	if err != nil {
@@ -65,24 +65,24 @@ func (r *Administration) checkInviter(ctx context.Context, tx pgx.Tx, inviter va
 			return err
 		}
 		if !member {
-			return application.InvalidInvitation
+			return application.ErrInvalidInvitation
 		}
 		return r.onboardingInvite(ctx, tx, inviter, roles)
 	}
 	actor, err := r.account(ctx, tx, inviter)
 	if errors.Is(err, application.Missing) {
-		return application.InvalidInvitation
+		return application.ErrInvalidInvitation
 	}
 	if err != nil {
 		return err
 	}
 	scope, _ := tenancy.From(ctx)
 	if actor.Status != "active" || actor.Kind != "staff" || actor.Foundation != scope.Foundation {
-		return application.InvalidInvitation
+		return application.ErrInvalidInvitation
 	}
 	m := members[0]
 	if m.Status != "active" || m.ReadOnly || application.AllowRoles(m.Roles, roles) != nil {
-		return application.InvalidInvitation
+		return application.ErrInvalidInvitation
 	}
 	return nil
 }

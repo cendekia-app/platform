@@ -24,7 +24,7 @@ type Failure string
 
 func (f Failure) Error() string { return string(f) }
 
-var InvalidInvitation = errors.New("invitation-no-longer-valid")
+var ErrInvalidInvitation = errors.New("invitation-no-longer-valid")
 
 var ErrNoSession = errors.New("missing authenticated account")
 

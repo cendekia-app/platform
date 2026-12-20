@@ -171,7 +171,7 @@ func (r *Administration) CanOnboard(ctx context.Context, roles []string) error {
 
 func (r *Administration) onboardingInvite(ctx context.Context, tx pgx.Tx, inviter value.ID, roles []string) error {
 	if len(roles) != 1 || roles[0] != "operator" {
-		return application.InvalidInvitation
+		return application.ErrInvalidInvitation
 	}
 	var active bool
 	err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM access.support_grant WHERE kind='onboarding'
@@ -180,14 +180,14 @@ func (r *Administration) onboardingInvite(ctx context.Context, tx pgx.Tx, invite
 		return fmt.Errorf("check onboarding grant: %w", err)
 	}
 	if !active {
-		return application.InvalidInvitation
+		return application.ErrInvalidInvitation
 	}
 	staffed, err := r.staffed(ctx, tx)
 	if err != nil {
 		return err
 	}
 	if staffed {
-		return application.InvalidInvitation
+		return application.ErrInvalidInvitation
 	}
 	return nil
 }
