@@ -13,6 +13,7 @@ import { useState } from "react";
 import { Block, Page, PageHeader } from "~/components/page/page";
 import { CashWriteState } from "~/components/states/cash-write-state";
 import { ErrorState } from "~/components/states/error-state";
+import { useCashRows } from "~/hooks/use-cash-write";
 
 import { useAccounts, useCustodyChange, useShortages, useTransfers } from "../hooks/use-custody";
 
@@ -34,7 +35,7 @@ export function CustodyPage({ unit, grants }: { unit: string | null; grants: Gra
         {!unit || !grants.read ? (
           <p>{m.status_forbidden_title()}</p>
         ) : (
-          <div className="grid min-w-0 gap-4 wrap-anywhere">
+          <div key={unit} className="grid min-w-0 gap-4 wrap-anywhere">
             <Accounts unit={unit} grants={grants} />
             {grants.bank && <Bank unit={unit} />}
             {grants.settle && <Shortages unit={unit} />}
@@ -222,16 +223,34 @@ function Transfer({ unit, rows }: { unit: string; rows: CustodyAccount[] }) {
 
 function Shortages({ unit }: { unit: string }) {
   const query = useShortages(unit);
-  if (query.isPending) return <Skeleton className="h-24" />;
-  if (query.isError) return <ErrorState onRetry={() => void query.refetch()} />;
-  return query.data.map((row) => (
-    <Settlement key={row.id + ":" + row.version} unit={unit} row={row} />
-  ));
+  const { rows, hold } = useCashRows(query.data ?? []);
+  return (
+    <>
+      {query.isPending && <Skeleton className="h-24" />}
+      {query.isError && <ErrorState onRetry={() => void query.refetch()} />}
+      {rows.map((row) => (
+        <Settlement
+          key={row.id + ":" + row.version}
+          unit={unit}
+          row={row}
+          onHold={(busy) => hold(row, busy)}
+        />
+      ))}
+    </>
+  );
 }
 
-function Settlement({ unit, row }: { unit: string; row: CashDifference }) {
+function Settlement({
+  unit,
+  row,
+  onHold,
+}: {
+  unit: string;
+  row: CashDifference;
+  onHold: (busy: boolean) => void;
+}) {
   const [amount, setAmount] = useState(0);
-  const write = useCustodyChange(unit);
+  const write = useCustodyChange(unit, undefined, onHold);
   return (
     <Card className="p-4">
       <h2 className="font-semibold">

@@ -49,7 +49,9 @@ function TaskList({ unit }: { unit: string }) {
         return (
           <li key={[task.kind, task.targetId, task.businessDate, task.since].join(":")}>
             <Card className="gap-2 p-4">
-              <h2 className="font-semibold">{labels[task.kind]()}</h2>
+              <h2 className="font-semibold">
+                {Object.hasOwn(labels, task.kind) ? labels[task.kind]() : m.cash_task_other()}
+              </h2>
               <span>
                 {task.businessDate ? formatDate(new Date(task.businessDate)) : task.holderStaffId}
               </span>

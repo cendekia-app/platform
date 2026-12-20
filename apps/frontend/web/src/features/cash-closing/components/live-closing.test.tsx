@@ -41,11 +41,13 @@ function renderDay(locked = false) {
     status: 200,
     data: { today: date, todayLocked: locked, postingDate: "2026-07-21" },
   });
+  const client = new QueryClient();
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       {locked ? <LockedBanner /> : <LiveClosing unit="school" canCount canLock />}
     </QueryClientProvider>,
   );
+  return client;
 }
 it("counts notes and coins separately and rejects repeated denomination pairs", () => {
   const note = { value: 1000, form: "note" } as const;
@@ -116,4 +118,49 @@ it("reconciles five notes and excludes denominations outside the policy", () => 
   const count = physicalCount(rows, { ...counts, "note-75000": 1 });
   expect(count.total).toBe(185000);
   expect(count.items.map((d) => d.value)).toEqual(rows.map((d) => d.value));
+});
+
+it("shows readers that no count has been saved", async () => {
+  api.getBusinessDay.mockResolvedValue({ status: 200, data: { today: date } });
+  api.listDayCloses.mockResolvedValue({ status: 200, data: { items: [] } });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <LiveClosing unit="school" canCount={false} canLock={false} />
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByText("Belum ada hitungan kas untuk tanggal ini.")).toBeVisible();
+});
+
+it("retains a lock note and retry across read failures and new versions", async () => {
+  const row = {
+    id: "close",
+    version: 2,
+    businessDate: date,
+    status: "counted",
+    openingAmount: 10000,
+    expectedAmount: 10000,
+    countedAmount: 5000,
+    differenceAmount: -5000,
+    lines: [],
+  };
+  api.listDayCloses
+    .mockResolvedValueOnce({ status: 200, data: { items: [row] } })
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValue({
+      status: 200,
+      data: { items: [{ ...row, version: 3, status: "locked" }] },
+    });
+  api.lockDayClose.mockRejectedValueOnce(new Error("lost"));
+  const client = renderDay();
+  const note = await screen.findByLabelText(m.closing_review_note());
+  fireEvent.change(note, { target: { value: "Selisih uji coba" } });
+  fireEvent.click(screen.getByRole("button", { name: m.closing_finish_lock() }));
+  await screen.findByText(m.cash_retry());
+  async function refresh() {
+    await client.invalidateQueries({ queryKey: ["cash", "school", "close"] });
+    expect(await screen.findByLabelText(m.closing_review_note())).toHaveValue("Selisih uji coba");
+    expect(screen.getByText(m.cash_retry())).toBeVisible();
+  }
+  await refresh();
+  await refresh();
 });

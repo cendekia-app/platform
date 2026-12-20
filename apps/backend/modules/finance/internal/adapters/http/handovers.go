@@ -64,6 +64,12 @@ func cashProblem(err error) error {
 func handoverBody(row domain.Handover, a domain.CashActor) Handover {
 	expected, difference := row.VisibleAmounts(a)
 	out := Handover{CashDifferenceID: row.DifferenceID, ID: row.ID, CustodyAccountID: row.Cash, HolderStaffID: row.Holder, BusinessDate: row.On, Status: row.State, ExpectedAmount: expected, DifferenceAmount: difference, Counts: []HandoverCount{}, CorrectionCount: row.Corrections, CreatedAt: row.Created, CreatedBy: row.Creator, ClosedAt: row.Closed, Version: row.Version}
+	out.HolderName = row.HolderName
+	if row.State == "disputed" && row.Holder == a.Staff && a.Collector {
+		for _, l := range row.CorrectionLines {
+			out.CorrectionLines = append(out.CorrectionLines, CorrectionLine{DepositLineID: l.ID, ReceiptNumber: l.Receipt, Amount: l.Amount})
+		}
+	}
 	for _, c := range row.Counts[max(0, len(row.Counts)-20):] {
 		out.Counts = append(out.Counts, HandoverCount{CountedAmount: c.Amount, CountedBy: c.Staff, CountedAt: c.At})
 	}

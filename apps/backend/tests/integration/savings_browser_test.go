@@ -17,7 +17,7 @@ import (
 func TestSavingsRoles(t *testing.T) {
 	w := newSavingsWorld(t)
 	w.exec("INSERT INTO flag.feature_flags (key,unit_id,enabled) VALUES ('finance.teller_deposit',$1,true),('finance.cash_custody',$1,true),('finance.day_close',$1,true)", w.unit)
-	// listCustodyAccounts is still a stub. Give the teller a known empty
+	// Give the teller a known empty
 	// account so the deposit and handover refer to the same ledger row.
 	cash := value.NewID()
 	w.exec(`INSERT INTO finance.ledger_account (id,unit_id,kind,holder_kind,holder_id,normal_side)

@@ -74,8 +74,12 @@ type Command =
   | { custodyAccountId: string }
   | { shortage: CashDifference; amount: number };
 
-export function useCustodyChange(unit: string, onSuccess?: () => void) {
-  const write = useCashWrite<string>(unit, onSuccess);
+export function useCustodyChange(
+  unit: string,
+  onSuccess?: () => void,
+  onHold?: (busy: boolean) => void,
+) {
+  const write = useCashWrite<string>(unit, onSuccess, onHold);
   return {
     ...write,
     submit: (action: Command) =>

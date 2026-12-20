@@ -1,5 +1,6 @@
 import { ApiError } from "@cendekia/api-client";
 import { getMyAccess } from "@cendekia/api-client/access";
+import { listUnitEntitlements } from "@cendekia/api-client/entitlement";
 
 import type { NavigationContext } from "../model/navigation";
 import type { ShellRepository } from "../model/shell-repository";
@@ -29,7 +30,12 @@ export const shellApi: ShellRepository = {
       const response = await getMyAccess({ headers: { "X-Unit-ID": unit } });
       if (response.status !== 200 || response.data.unitId !== unit)
         throw new Error("Unexpected access response");
-      return { ...pagesBeforeTheShell, access: response.data };
+      const result = await listUnitEntitlements(
+        { limit: 100 },
+        { headers: { "X-Unit-ID": unit } },
+      ).catch(() => null);
+      if (result?.status !== 200) return pagesBeforeTheShell;
+      return { flags: [], entitlements: result.data.items, access: response.data };
     } catch (error) {
       // The local deposit page predates the access endpoint. Never infer custody grants.
       if (error instanceof ApiError && error.status === 501) return pagesBeforeTheShell;

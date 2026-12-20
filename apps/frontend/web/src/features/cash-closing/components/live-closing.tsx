@@ -29,8 +29,13 @@ const labels: Record<DayCloseLineKind, () => string> = {
 };
 type Access = { unit: string; canCount: boolean; canLock: boolean };
 export function LiveClosing(props: Access) {
+  return <ClosingDay key={props.unit} {...props} />;
+}
+type Snapshot = { date: string; row: DayClose | null; choices: Denomination[] };
+function ClosingDay(props: Access) {
+  const [held, setHeld] = useState<Snapshot>();
   const day = useBusinessDay(props.unit);
-  const date = day.data?.oldestUnlockedDate ?? day.data?.today;
+  const date = held?.date ?? day.data?.oldestUnlockedDate ?? day.data?.today;
   return (
     <Page>
       <PageHeader title={m.nav_day_close()} meta={date ? [formatDate(new Date(date))] : []} />
@@ -40,36 +45,49 @@ export function LiveClosing(props: Access) {
         ) : !date ? (
           <Card className="p-4">{m.closing_unavailable()}</Card>
         ) : (
-          <Daily key={date} date={date} {...props} />
+          <Daily held={held} setHeld={setHeld} key={date} date={date} {...props} />
         )}
       </Block>
     </Page>
   );
 }
 
-function Daily({ unit, date, canCount, canLock }: Access & { date: string }) {
+function PolicyState({ policy }: { policy: ReturnType<typeof useLiveClose>["policy"] }) {
+  if (policy.isPending) return <Skeleton className="h-40" />;
+  if (policy.isError) return <ErrorState onRetry={() => void policy.refetch()} />;
+  return !policy.data ? <Card className="p-4">{m.cash_invalid()}</Card> : null;
+}
+
+function Daily({
+  unit,
+  date,
+  canCount,
+  canLock,
+  held,
+  setHeld,
+}: Access & { date: string; held: Snapshot | undefined; setHeld: (held?: Snapshot) => void }) {
   const { close, policy } = useLiveClose(unit, date, canCount);
-  if (close.isPending) return <Skeleton className="h-40" />;
-  if (close.isError) return <ErrorState onRetry={() => void close.refetch()} />;
-  const row = close.data;
+  if (!held) {
+    if (close.isPending) return <Skeleton className="h-40" />;
+    if (close.isError) return <ErrorState onRetry={() => void close.refetch()} />;
+  }
+  const { row, choices } = held ?? {
+    row: close.data ?? null,
+    choices: canCount ? (policy.data ?? []) : [],
+  };
+
+  if (!canCount && !row) return <Card className="p-4">{m.cash_count_empty()}</Card>;
   return (
     <>
-      {canCount &&
-        row?.status !== "locked" &&
-        (policy.isPending ? (
-          <Skeleton className="h-40" />
-        ) : policy.isError ? (
-          <ErrorState onRetry={() => void policy.refetch()} />
-        ) : !policy.data ? (
-          <Card className="p-4">{m.cash_invalid()}</Card>
-        ) : null)}
+      {canCount && row?.status !== "locked" && <PolicyState policy={policy} />}
       <CountForm
         key={row?.version ?? 0}
         unit={unit}
         date={date}
         row={row}
         canLock={canLock}
-        choices={canCount ? (policy.data ?? []) : []}
+        choices={choices}
+        onHold={(busy) => setHeld(busy ? { date, row, choices } : undefined)}
       />
     </>
   );
@@ -81,16 +99,18 @@ function CountForm({
   row,
   canLock,
   choices,
+  onHold,
 }: {
   unit: string;
   date: string;
   row: DayClose | null;
   canLock: boolean;
   choices: Denomination[];
+  onHold: (busy: boolean) => void;
 }) {
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [note, setNote] = useState("");
-  const write = useCloseChange(unit, date, row);
+  const write = useCloseChange(unit, date, row, onHold);
   const count = physicalCount(choices, counts);
   const locked = row?.status === "locked";
   return (

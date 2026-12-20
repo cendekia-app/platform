@@ -43,8 +43,13 @@ export function useLiveClose(unit: string, date: string, canCount: boolean) {
   return { close, policy };
 }
 
-export function useCloseChange(unit: string, date: string, row: DayClose | null) {
-  const write = useCashWrite<DayClose>(unit);
+export function useCloseChange(
+  unit: string,
+  date: string,
+  row: DayClose | null,
+  onHold: (busy: boolean) => void,
+) {
+  const write = useCashWrite<DayClose>(unit, undefined, onHold);
   return {
     ...write,
     count: (denominations: DenominationCount[]) =>

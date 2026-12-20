@@ -8,23 +8,30 @@ import { HandoversPage } from "./handovers-page";
 const api = vi.hoisted(() => ({
   getBusinessDay: async () => ({ status: 200, data: { today: "2026-07-20" } }),
   listHandovers: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  correctHandoverDeposit: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   countHandover: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
 }));
 vi.mock("@cendekia/api-client/finance", () => api);
 
 vi.mock("@cendekia/api-client/people", () => ({
-  getStaff: async () => ({ status: 200, data: { fullName: "Petugas contoh" } }),
+  getStaff: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
 }));
-const row = { id: "envelope", version: 3, businessDate: "2026-07-20", status: "open" };
+const row = {
+  holderName: "Petugas contoh",
+  id: "envelope",
+  version: 3,
+  businessDate: "2026-07-20",
+  status: "open",
+};
 function open(canAct: boolean, data: object = row) {
   api.listHandovers.mockResolvedValue({ status: 200, data: { items: [data] } });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
+    <QueryClientProvider client={client}>
       <HandoversPage unit="unit-a" canAct={canAct} canCorrect canResolve />
     </QueryClientProvider>,
   );
+  return client;
 }
 
 it("reads the unit's open handovers without offering readers a count", async () => {
@@ -38,7 +45,7 @@ it("reads the unit's open handovers without offering readers a count", async () 
 });
 
 it("submits a blind count with a version and a stable retry key", async () => {
-  open(true);
+  const client = open(true);
   api.countHandover.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({
     status: 200,
     data: { ...row, status: "closed", differenceAmount: 0 },
@@ -51,6 +58,10 @@ it("submits a blind count with a version and a stable retry key", async () => {
   const retry = await screen.findByRole("button", { name: m.cash_retry() });
   expect(amount).toHaveValue("10.000");
   api.listHandovers.mockResolvedValue({ status: 200, data: { items: [] } });
+  await client.invalidateQueries({ queryKey: ["cash", "unit-a", "handovers"] });
+  await waitFor(() => expect(client.isFetching()).toBe(0));
+  expect(await screen.findByLabelText(m.handover_amount())).toHaveValue("10.000");
+  expect(retry).toBeVisible();
   fireEvent.click(retry);
   expect(await screen.findByText(m.handover_match())).toBeVisible();
   expect(api.countHandover).toHaveBeenCalledWith(
@@ -67,6 +78,7 @@ it("reveals the shortage and correction actions only after a count", async () =>
   open(true, {
     ...row,
     status: "disputed",
+    correctionLines: [{ depositLineId: "line-a", receiptNumber: "ST-001", amount: 485000 }],
     expectedAmount: 485000,
     differenceAmount: -10000,
     counts: [{ countedAmount: 475000, countedAt: "now" }],
@@ -75,6 +87,23 @@ it("reveals the shortage and correction actions only after a count", async () =>
   expect(await screen.findByRole("button", { name: m.cash_correct() })).toBeVisible();
   expect(screen.getByText(m.closing_count_recount())).toBeVisible();
   expect(screen.getByText(m.cash_resolve())).toBeVisible();
+  api.correctHandoverDeposit.mockResolvedValue({ status: 200, data: row });
+  const submit = screen.getByRole("button", { name: m.cash_correct() });
+  expect(submit).toBeDisabled();
+  fireEvent.click(screen.getByRole("combobox", { name: m.cash_line() }));
+  fireEvent.click(await screen.findByRole("option", { name: /ST-001/ }));
+  fireEvent.change(screen.getByLabelText(m.cash_actual()), { target: { value: "475000" } });
+  fireEvent.change(screen.getByLabelText(m.cash_reason()), {
+    target: { value: "Jumlah salah tulis" },
+  });
+  fireEvent.click(submit);
+  await waitFor(() =>
+    expect(api.correctHandoverDeposit).toHaveBeenCalledWith(
+      row.id,
+      { depositLineId: "line-a", correctAmount: 475000, reason: "Jumlah salah tulis" },
+      expect.anything(),
+    ),
+  );
 });
 it("leaves only resolution after the business date", async () => {
   open(true, { ...row, status: "disputed", businessDate: "2026-07-19", counts: [] });

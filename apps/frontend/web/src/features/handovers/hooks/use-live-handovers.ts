@@ -5,8 +5,7 @@ import {
   resolveHandover,
   type Handover,
 } from "@cendekia/api-client/finance";
-import { getStaff } from "@cendekia/api-client/people";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 
 import { useCashWrite } from "~/hooks/use-cash-write";
 
@@ -26,25 +25,18 @@ export function useLiveHandovers(unit: string) {
   });
 }
 
-export function useHolder(unit: string, id: string) {
-  return useQuery({
-    queryKey: ["staff", unit, id],
-    retry: false,
-    staleTime: 300000,
-    queryFn: async () => {
-      const res = await getStaff(id, { headers: { "X-Unit-ID": unit } });
-      return res.status === 200 ? res.data.fullName : null;
-    },
-  });
-}
-
 type Change =
   | { countedAmount: number }
   | { note: string }
   | { depositLineId: string; correctAmount: number; reason: string };
 
-export function useHandoverChange(unit: string, row: Handover, onSaved: (row: Handover) => void) {
-  const write = useCashWrite<Handover>(unit, onSaved);
+export function useHandoverChange(
+  unit: string,
+  row: Handover,
+  onSaved: (row: Handover) => void,
+  onHold: (busy: boolean) => void,
+) {
+  const write = useCashWrite<Handover>(unit, onSaved, onHold);
   return {
     ...write,
     submit: (change: Change) =>

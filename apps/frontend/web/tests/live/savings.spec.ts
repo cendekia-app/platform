@@ -47,7 +47,8 @@ test("a local opening-balance account accepts one deposit across retries", async
   expect((await replay.json()).id).toBe(id);
   expect(await balance()).toBe(before + 10000n);
   const receipt = await request.get(savings + "/deposits/" + id + "/receipts", { headers });
-  expect(receipt.status()).toBe(501);
+  expect(receipt.status()).toBe(404);
+  expect((await receipt.json()).type).toBe("https://cendekia.app/problems/not-found");
 });
 
 // With Clerk disabled all requests have the same local subject. Probe each
@@ -76,7 +77,7 @@ test("local savings journey exposes the current backend boundaries", async ({ re
     });
   }
   await probe("listHandovers", "/handovers", 200);
-  await probe("countHandover", "/handovers/" + id + "/count", 501, { countedAmount: 10000 });
+  await probe("countHandover", "/handovers/" + id + "/count", 404, { countedAmount: 10000 });
   await probe("getBusinessDay", "/business-day", 200);
   await probe("listDayCloses", "/day-closes", 200);
   await probe("createDayClose", "/day-closes", 501, {

@@ -5,6 +5,7 @@ const date = "2026-07-20";
 const handover = {
   id: "0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a70",
   holderStaffId: unit,
+  holderName: "Petugas contoh",
   version: 1,
   status: "open",
   businessDate: date,
@@ -31,7 +32,8 @@ test.beforeEach(async ({ page }) => {
     if (path.endsWith("/business-day"))
       return route.fulfill({ json: { today: date, todayLocked: false, postingDate: date } });
     if (path.endsWith("/handovers")) return route.fulfill({ json: { items: [handover] } });
-    if (path.includes("/staff/")) return route.fulfill({ json: { fullName: "Petugas contoh" } });
+    if (path.endsWith("/entitlements"))
+      return route.fulfill({ json: { items: [{ module: "finance", state: "active" }] } });
     if (path.endsWith("/policies"))
       return route.fulfill({
         json: {
@@ -98,7 +100,9 @@ test("a blind handover count survives a lost response at 360px", async ({ page }
   await field.fill("475000");
   await fits(page, "handover");
   await page.getByRole("button", { name: "Cocokkan" }).click();
-  await expect(page.getByText("Belum terkirim. Coba lagi.")).toBeVisible();
+  await expect(
+    page.getByText("Hasil pengiriman belum diketahui. Coba lagi dengan data yang sama."),
+  ).toBeVisible();
   await expect(field).toHaveValue("475.000");
   await page.getByRole("button", { name: "Coba lagi" }).click();
   await expect(page.getByText("Cocok dengan catatan wali kelas.")).toBeVisible();

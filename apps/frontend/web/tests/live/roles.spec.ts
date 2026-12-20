@@ -47,39 +47,73 @@ test("homeroom and teller deposits remain pending until the treasurer counts", a
     data: { accountId: desk, cardId, amount: 7000 },
   });
   expect(result.status()).toBe(201);
-  expect((await result.json()).lines[0].status).toBe("pending");
+  const tellerLine = (await result.json()).lines[0];
+  expect(tellerLine.status).toBe("pending");
   const printed = page.waitForResponse(
     (res) => res.url() === savings + "/deposits/" + id + "/receipts",
   );
   await page.getByRole("button", { name: "Cetak atau bagikan struk" }).click();
-  expect((await printed).status()).toBe(501);
+  const receipt = await printed;
+  expect(receipt.status()).toBe(200);
+  expect(receipt.headers()["content-type"]).toContain("application/pdf");
   const read = (path: string, subject = treasurer) =>
     request.get(savings + path, { headers: headers(subject) });
+  async function checkBalances(pendingAmount: number) {
+    await Promise.all(
+      [teacher, teller, treasurer].map(async (subject) => {
+        const balance = await request.get(savings + "/accounts/" + desk, {
+          headers: headers(subject),
+        });
+        expect.soft(balance.status()).toBe(200);
+        expect.soft(await balance.json()).toMatchObject({ balance: 0, pendingAmount });
+      }),
+    );
+  }
+  await checkBalances(7000);
   const submittedCash = await request.post(savings + "/handovers", {
     headers: { ...headers(teller), "Idempotency-Key": randomUUID() },
     data: { custodyAccountId: cash },
   });
-  expect.soft(submittedCash.status()).toBe(501);
+  expect(submittedCash.status()).toBe(201);
   expect.soft((await read("/handovers")).status()).toBe(200);
   expect.soft((await read("/business-day")).status()).toBe(200);
   expect.soft((await read("/day-closes")).status()).toBe(200);
   expect.soft((await read("/tasks", teacher)).status()).toBe(403);
-  expect.soft((await read("/tasks")).status()).toBe(501);
-  expect.soft((await read("/custody-accounts")).status()).toBe(501);
+  expect.soft((await read("/tasks")).status()).toBe(200);
+  expect.soft((await read("/custody-accounts")).status()).toBe(200);
   const bank = await request.post(savings + "/bank-accounts", {
     headers: { ...headers(treasurer), "Idempotency-Key": randomUUID() },
     data: { label: "Sekolah", bankName: "Bank Contoh", accountNumberLast4: "0001" },
   });
   expect.soft(bank.status()).toBe(403);
-  await Promise.all(
-    [teacher, teller, treasurer].map(async (subject) => {
-      const balance = await request.get(savings + "/accounts/" + desk, {
-        headers: headers(subject),
-      });
-      expect.soft(balance.status()).toBe(200);
-      expect.soft(await balance.json()).toMatchObject({ balance: 0, pendingAmount: 7000 });
-    }),
-  );
+  await checkBalances(0);
+  const handover = await submittedCash.json();
+  const listed = await read("/handovers");
+  const open = (await listed.json()).items[0];
+  expect(open).toMatchObject({ id: handover.id, holderName: expect.any(String) });
+  expect(open.holderName).toBeTruthy();
+  expect(open.expectedAmount).toBeUndefined();
+  expect(open.correctionLines).toBeUndefined();
+  const counted = await request.post(savings + "/handovers/" + handover.id + "/count", {
+    headers: {
+      ...headers(treasurer),
+      "Idempotency-Key": randomUUID(),
+      "If-Match": '"' + handover.version + '"',
+    },
+    data: { countedAmount: 6000 },
+  });
+  expect(counted.status()).toBe(200);
+  expect(await counted.json()).toMatchObject({ status: "disputed" });
+  await checkBalances(7000);
+  const own = await read("/handovers", teller);
+  expect((await own.json()).items[0].correctionLines).toEqual([
+    {
+      depositLineId: tellerLine.depositLineId,
+      receiptNumber: tellerLine.receiptNumber,
+      amount: 7000,
+    },
+  ]);
+  expect((await (await read("/handovers")).json()).items[0].correctionLines).toBeUndefined();
   const denied = await request.get(savings + "/reports/unit?from=2027-02-01&to=2027-02-12", {
     headers: headers(teller),
   });

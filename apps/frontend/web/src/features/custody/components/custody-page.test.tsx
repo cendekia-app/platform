@@ -26,7 +26,9 @@ const grants = {
   staffBalances: false,
 };
 function show(node: ReactNode) {
-  render(<QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>);
+  const client = new QueryClient();
+  render(<QueryClientProvider client={client}>{node}</QueryClientProvider>);
+  return client;
 }
 const page = (items: object[]) => ({ status: 200, data: { items } });
 beforeEach(() => {
@@ -114,4 +116,29 @@ it("announces an empty task list", async () => {
 it("does not read tasks without a grant", () => {
   show(<SavingsTasks unit="school" allowed={false} />);
   expect(api.listSavingsTasks).not.toHaveBeenCalled();
+});
+
+it("keeps unfamiliar tasks visible", async () => {
+  api.listSavingsTasks.mockResolvedValue(
+    page([{ kind: "future_task", targetId: "future", since: "2026-07-20T07:00:00Z" }]),
+  );
+  show(<SavingsTasks unit="school" allowed />);
+  expect(await screen.findByText("Tugas tabungan lainnya")).toBeVisible();
+});
+
+it("retains the settlement draft when the open list loses its row", async () => {
+  api.listCashDifferences
+    .mockResolvedValueOnce(
+      page([{ id: "d", version: 4, outstandingAmount: 10000, businessDate: "2026-07-20" }]),
+    )
+    .mockResolvedValue(page([]));
+  api.createShortageSettlement.mockRejectedValueOnce(new Error("offline"));
+  const client = show(<CustodyPage unit="school" grants={{ ...grants, settle: true }} />);
+  fireEvent.change(await screen.findByLabelText(m.cash_amount()), { target: { value: "10000" } });
+  fireEvent.click(screen.getByText(m.cash_settle()));
+  await screen.findByText(m.cash_retry());
+  await client.invalidateQueries({ queryKey: ["cash", "school", "shortages"] });
+  await waitFor(() => expect(api.listCashDifferences).toHaveBeenCalledTimes(2));
+  expect(await screen.findByLabelText(m.cash_amount())).toHaveValue("10.000");
+  expect(screen.getByText(m.cash_retry())).toBeVisible();
 });

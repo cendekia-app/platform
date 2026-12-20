@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { navigationFor } from "../model/navigation";
 import { routeAccess } from "../model/route-access";
@@ -28,4 +28,23 @@ describe("shellApi", () => {
     expect(routeAccess("/finance/savings", context)).toBe("open");
     expect(routeAccess("/class-savings/history", context)).not.toBe("open");
   });
+});
+
+const entitlements = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<unknown>>());
+vi.mock("@cendekia/api-client/entitlement", () => ({ listUnitEntitlements: entitlements }));
+vi.mock("@cendekia/api-client/access", () => ({
+  getMyAccess: async () => ({
+    status: 200,
+    data: { unitId: "school", permissions: [{ key: "finance.handover.count", relation: "all" }] },
+  }),
+}));
+it("keeps lapsed finance read-only and never mixes fallback with live grants", async () => {
+  entitlements
+    .mockResolvedValueOnce({
+      status: 200,
+      data: { items: [{ module: "finance", state: "read_only" }] },
+    })
+    .mockRejectedValueOnce(new Error("offline"));
+  expect((await shellApi.getContext("school")).entitlements[0]?.state).toBe("read_only");
+  expect(await shellApi.getContext("school")).toEqual(await shellApi.getContext(null));
 });
