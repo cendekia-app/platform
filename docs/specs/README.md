@@ -1,5 +1,7 @@
 # Spec index
 
+Status records Fariz’s approval of the requirements. For implementation progress, check the issues in the [release plans](../plans/README.md).
+
 Use the [spec conventions](conventions.md) and [template](template.md) to write a spec.
 See the [release briefs](briefs/README.md) for later releases and the [roadmap](../ROADMAP.md#epics-and-their-specs) for delivery order.
 

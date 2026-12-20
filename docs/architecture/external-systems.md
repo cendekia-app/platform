@@ -66,7 +66,7 @@ Kemenag's [Education Management Information System](https://emis.kemenag.go.id/)
 
 ### Rapor Digital Madrasah
 
-_Rapor Digital Madrasah_ (RDM, digital madrasah report card) is Kemenag's pupil, subject, assessment and report system. KMA 1503/2025 amends KMA 450/2024. Madrasah record _kokurikuler_ (co-curricular learning) in RDM. A madrasah on a pesantren campus uses its own reporting identity. Pontren registration alone establishes no RDM route. [RDM launch](https://kemenag.go.id/nasional/kemenag-luncurkan-rapor-digital-untuk-87000-madrasah-fvlthr) · [Curriculum amendment](https://dki.kemenag.go.id/index.php/berita/kemenag-sosialisasikan-kma-1503-tahun-2025-perkuat-implementasi-kurikulum-madrasah-TQt3E) · [Co-curricular entry](https://bantul.kemenag.go.id/koordinator-kokurikuler-mtsn-6-bantul-bersiap-input-nilai-program-bertani-itu-keren-ke-rdm)
+_Rapor Digital Madrasah_ (RDM, digital madrasah report card) is Kemenag's pupil, subject, assessment and report system. KMA 1503/2025 amends KMA 450/2024. Madrasah record _kokurikuler_ (co-curricular learning) in RDM. A madrasah on a pesantren campus uses its own reporting identity. Pontren registration alone establishes no RDM route. [RDM launch](https://kemenag.go.id/nasional/kemenag-luncurkan-rapor-digital-untuk-87000-madrasah-fvlthr) · [Curriculum amendment](https://temanggung.kemenag.go.id/pendidikan-madrasah/kemenag-kab-temanggung-sosialisasikan-kma-1503-tahun-2025/) · [Co-curricular entry](https://bantul.kemenag.go.id/koordinator-kokurikuler-mtsn-6-bantul-bersiap-input-nilai-program-bertani-itu-keren-ke-rdm)
 
 **Interface and Cendekia.** No public submission API verified. `grading` and `academic` own the v0.6.0 EP-41/43 mapping and reviewed export, with a worksheet for operator entry when direct upload is unsupported.
 
@@ -96,7 +96,7 @@ Kemendikdasmen's _Aplikasi Rencana Kegiatan dan Anggaran Sekolah_ (ARKAS, school
 
 ### e-RKAM and BOS Madrasah
 
-Kemenag's _Rencana Kerja dan Anggaran Madrasah berbasis elektronik_ (e-RKAM, electronic madrasah plan and budget) tracks madrasah plans and their realisation. Kemenag reports 2026 integration with state treasury processes for private madrasah BOS disbursement. [2026 Kemenag notice](https://dki.kemenag.go.id/berita/tahun-2026-pencairan-dana-bos-madrasah-swasta-integrasikan-sistem-e-rkam-dengan-perbendaharaan-negara-3ay6p)
+Kemenag's _Rencana Kerja dan Anggaran Madrasah berbasis elektronik_ (e-RKAM, electronic madrasah plan and budget) tracks madrasah plans and their realisation. Kemenag reports 2026 integration with state treasury processes for private madrasah BOS disbursement. Source: Kanwil Kemenag DKI Jakarta, _Tahun 2026, Pencairan Dana BOS Madrasah Swasta Integrasikan Sistem e-RKAM dengan Perbendaharaan Negara_.
 
 **Interface and Cendekia.** No public API or shared ARKAS file verified. Proposed manual evidence handoff with `quality` under v0.7.0 EP-50 and internal books in `accounting` v0.8.0. A connector needs separate scope.
 
@@ -114,7 +114,7 @@ _Sistem Penerimaan Murid Baru_ (SPMB, new pupil admissions) replaced _Penerimaan
 
 ### SIPINTAR, PIP and KIP
 
-Kemendikdasmen/Puslapdik administers _Program Indonesia Pintar_ (PIP, education aid) via SIPINTAR. _Kartu Indonesia Pintar_ (KIP, Indonesia Smart Card) is a programme credential. SIPINTAR shows disbursement information and checks by NISN and NIK. Phase II 2026 used Dapodik data at 31 August matched to DTSEN, the national socioeconomic dataset. Nomination, official award, bank activation and receipt are distinct. [SIPINTAR](https://pip.kemendikdasmen.go.id/) · [2026 procedure](https://puslapdik.kemendikdasmen.go.id/jadwal-pengusulan-murid-calon-penerima-pip-fase-ii-2026-telah-ditetapkan/)
+Kemendikdasmen/Puslapdik administers _Program Indonesia Pintar_ (PIP, education aid) via SIPINTAR. _Kartu Indonesia Pintar_ (KIP, Indonesia Smart Card) is a programme credential. SIPINTAR shows disbursement information and checks by NISN and NIK. Phase II 2026 used Dapodik data at 31 August matched to DTSEN, the national socioeconomic dataset. Nomination, official award, bank activation and receipt are distinct. [SIPINTAR](https://pip.kemendikdasmen.go.id/home_v1) · [2026 procedure](https://puslapdik.kemendikdasmen.go.id/jadwal-pengusulan-murid-calon-penerima-pip-fase-ii-2026-telah-ditetapkan/)
 
 **Interface and Cendekia.** API unverified. `affairs` v0.7.0 (EP-47) records authority, period, confirmed status and minimum evidence using `people` for matching. Keep programme funds separate. Kemenag has a [madrasah aid workflow](https://pipmadrasah.kemenag.go.id/uploads/publikasi/Surat_Edaran_Verval_Data_Penerima_PIP_Tahap_II_Tahun_2023.pdf). Confirm its current procedure.
 
@@ -152,7 +152,7 @@ These are patterns visible in vendor documentation. Vendor features do not demon
 | Product and operator | Documented pattern and data | Interface, Cendekia owner and release |
 | --- | --- | --- |
 | Edulink school management | Bundles student and academic records, administration and school finance in one suite. [Vendor product description](https://edulink.id/school-management-system/) | No public migration API verified. `importer` can map a school-authorised roster extract to the v0.1.0 templates. Academic migrations fit verified field mappings under `academic` and `grading` v0.6.0. |
-| Smarteschool | Vendor guide documents a Dapodik-related path within a school ERP. [Vendor operator guide](https://smarteschool.id/panduan-smarteschool.pdf#page=223) | Treat this as an operator workflow example. No vendor API or delegated ministry access verified. `importer` owns any v0.1.0 migration file and v0.6.0 government assist. |
+| Smarteschool | Vendor guide documents a Dapodik-related path within a school ERP. See _Panduan Smarteschool_, p. 223. | Treat this as an operator workflow example. No vendor API or delegated ministry access verified. `importer` owns any v0.1.0 migration file and v0.6.0 government assist. |
 | APPSO and InfraDigital SPP Online | School payment products document billed charges, VA or QRIS and payment administration alongside school records. [APPSO payment workflow](https://www.appso.id/fitur/pembayaran-sekolah) · [InfraDigital school billing](https://www.infradigital.io/spp_online) | No cross-vendor reconciliation or migration API verified. At v0.3.0, `finance` can scope an authorised statement or open-invoice migration. Preserve paid bill references and opening balance provenance. |
 
 ## 4. Identifiers

@@ -455,7 +455,7 @@ its look and its states; pages compose primitives and never restyle them.
 - **Button** (`@packages/ui/src/components/button.tsx`): variants primary (layered brand blue, one per view),
   secondary, ghost, danger and link, nothing else. Default height 36 px so a row of controls lines up; a loading
   state; focus always visible.
-- **Input, Select, Textarea, DatePicker, RupiahInput** (`@packages/ui/src/components/input.tsx`): 36 px, label above
+- **Input, Select, Textarea, DatePicker, RupiahInput** (`input.tsx`, `select.tsx`, `textarea.tsx`, `date-picker.tsx` and `rupiah-input.tsx`): 36 px, label above
   in `label-md`, hint below in `body-sm` muted, error below with an icon and `aria-invalid`, never colour alone. Money
   always uses RupiahInput; one-time codes use the OTP input.
 - **Five control states**, from the primitive: rest (`shadow-control`), hover (`shadow-control-hover`), focus or open

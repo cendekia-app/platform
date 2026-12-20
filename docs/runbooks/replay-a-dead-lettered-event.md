@@ -12,7 +12,7 @@ Nothing changes for users until the event is replayed. The replay runs the handl
 
 ## Before you start
 
-- Read access to the database as the owner role (Neon console or `psql` with the owner URL). Never use the application role.
+- Use an approved database login with the [relay privileges](../../apps/backend/modules/finance/migrations/0004_outbox_relay.sql) and [failure table grants](../../apps/backend/modules/finance/migrations/0013_add_outbox_failure.sql). The replay needs permission to delete a failure and update `published_at` under forced row-level security. Set `RELAY_DATABASE_URL` in the session to that connection. Never use the application role.
 - Fix the cause first. A poison event (a payload the handler cannot decode, an unknown value, a unit mismatch) fails again until the handler or the data is corrected. A handler that only failed during an outage can be replayed at once.
 - Tell the module's owner before replaying in production.
 
@@ -21,7 +21,7 @@ Nothing changes for users until the event is replayed. The replay runs the handl
 1. List the dead letters of a module. Each module with an outbox has its own `outbox_failure` table (`finance`, `people`, `roster`, `billing`). No payload is stored; use the event ID to read the event from `outbox`.
 
    ```sh
-   psql "$OWNER_DATABASE_URL" -c "SELECT event_id, handler, event_name, unit_id, attempts, error_class, dead_at
+   psql "$RELAY_DATABASE_URL" -c "SELECT event_id, handler, event_name, unit_id, attempts, error_class, dead_at
      FROM finance.outbox_failure WHERE dead_at IS NOT NULL ORDER BY dead_at"
    ```
 
@@ -30,7 +30,7 @@ Nothing changes for users until the event is replayed. The replay runs the handl
 2. Replay one dead letter: delete its failure row and mark the event unpublished again. One transaction, so the relay never sees one without the other.
 
    ```sh
-   psql "$OWNER_DATABASE_URL" <<'SQL'
+   psql "$RELAY_DATABASE_URL" <<'SQL'
    BEGIN;
    DELETE FROM finance.outbox_failure WHERE event_id = '<event-id>' AND handler = '<handler>';
    UPDATE finance.outbox SET published_at = NULL WHERE id = '<event-id>';
@@ -45,8 +45,8 @@ Nothing changes for users until the event is replayed. The replay runs the handl
 ## Verify
 
 ```sh
-psql "$OWNER_DATABASE_URL" -c "SELECT published_at FROM finance.outbox WHERE id = '<event-id>'"
-psql "$OWNER_DATABASE_URL" -c "SELECT * FROM finance.outbox_failure WHERE event_id = '<event-id>'"
+psql "$RELAY_DATABASE_URL" -c "SELECT published_at FROM finance.outbox WHERE id = '<event-id>'"
+psql "$RELAY_DATABASE_URL" -c "SELECT * FROM finance.outbox_failure WHERE event_id = '<event-id>'"
 ```
 
 `published_at` is set again and no failure row remains. If a new row appears with `dead_at` set, the cause is not fixed: go back to Before you start.

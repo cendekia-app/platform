@@ -1,6 +1,8 @@
 # Implementation plans
 
-Each plan maps open issues to proposed pull requests, dependencies and release checks. Use the linked specs for acceptance criteria and GitHub for current issue status. Plans land independently, so a link may open only after its planning PR merges.
+Each plan maps open issues to proposed pull requests, dependencies and release checks. Use the linked specs for acceptance criteria and GitHub for current issue status.
+
+See the [overnight decisions](decisions.md) for answers to plan questions pending Fariz’s review.
 
 | Release                        | Outcome                                                                |
 | ------------------------------ | ---------------------------------------------------------------------- |

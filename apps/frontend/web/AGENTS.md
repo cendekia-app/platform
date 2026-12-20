@@ -25,7 +25,7 @@ src/features/shell/      the app frame: navigation, the unit passed to every API
 src/components/states/   error-state, route-error, not-found-screen, feature-boundary
 src/hooks/               app-wide hooks, exported from index.ts (useActiveUnit)
 src/providers/           React providers (app-providers.tsx, repositories.tsx: useRepositories)
-src/lib/                 env.ts, reporter.ts
+src/lib/                 env.ts, reporter.ts, rupiah.ts (safe integer checks and bigint arithmetic)
 mocks/                   the fake API: generated handlers for tests (server.ts) and the browser (VITE_API_MOCK=true)
 mocks/demo/              demo tenants: scenario.json, the seed engine, the store and the demo adapters (ADR 0020)
 tests/integration/       a whole feature rendered against the fake API (Vitest)
@@ -43,12 +43,18 @@ with `@cendekia/i18n`. `route-tree.gen.ts` is generated; never edit it.
 ## Patterns
 
 ```ts
-// A route only composes a feature.
-export const Route = createFileRoute("/finance/savings")({ component: SavingsPage });
+// Keep the permission check in the route and the screen in the feature.
+function SavingsRoute() {
+  return <SavingsPage canDeposit={useCanAct("/finance/savings", "finance.deposit.create")} />;
+}
+export const Route = createFileRoute("/finance/savings")({ component: SavingsRoute });
 
 // A hook talks to its repository port; a mutation that creates records sends one Idempotency-Key per submission.
 const { savings } = useRepositories();
-useMutation({ mutationFn: ({ form, key }) => savings.recordCollectiveDeposit(form, key) });
+useMutation({
+  mutationFn: ({ form, key, unit }: { form: DepositForm; key: string; unit: string | null }) =>
+    savings.recordCollectiveDeposit(form, key, unit),
+});
 ```
 
 The target device is a low-end Android phone on a weak connection: no heavy dependencies, lazy routes, skeletons.
