@@ -204,3 +204,12 @@ func (s *Tickets) record(ctx context.Context, tx pgx.Tx, r domain.SupportTicket,
 	}
 	return nil
 }
+func ExpireTicketKeys(ctx context.Context, pool db.ConsolePool, clock value.Clock) error {
+	ctx = tenancy.WithConsole(ctx)
+	return db.InConsoleTx(ctx, pool.Pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, "DELETE FROM billing.console_idempotency WHERE created_at<=$1", clock.Now().Add(-7*24*time.Hour)); err != nil {
+			return fmt.Errorf("expire ticket replay keys: %w", err)
+		}
+		return nil
+	})
+}

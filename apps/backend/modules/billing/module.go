@@ -141,3 +141,13 @@ func newActivations(in activationInputs) *application.Activations {
 		Clock: in.Clock, Imports: in.Imports, Finance: in.Finance, Weeks: in.Weeks, Deployment: in.Deployment, Guards: in.Guards,
 	}
 }
+
+// Retain expires ticket replay keys on installations with console access.
+func Retain(ctx context.Context, url string, clock value.Clock) error {
+	pool, err := db.OpenConsolePool(ctx, url, 1)
+	if err != nil || pool.Pool == nil {
+		return err
+	}
+	defer pool.Pool.Close()
+	return postgres.ExpireTicketKeys(ctx, pool, clock)
+}
