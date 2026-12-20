@@ -258,11 +258,12 @@ export function createDemoShell(store: DemoStore): ShellRepository {
       };
     },
     getNotices: async (unitId) =>
-      noticesOf(scopeOf(store.read(), unitId)).map((n) => ({
-        ...n,
-        path: "/tasks",
-        unread: n.unread && !read.has(n.id),
-      })),
+      noticesOf(scopeOf(store.read(), unitId)).map((n) =>
+        Object.assign({}, n, {
+          path: "/tasks",
+          unread: n.unread && !read.has(n.id),
+        }),
+      ),
     markNoticeRead: async (_unit, id) => {
       read.add(id);
     },
@@ -277,7 +278,9 @@ export function createDemoShell(store: DemoStore): ShellRepository {
         };
         const rows = [...retried]
           .filter(([, id]) => id === failed.id)
-          .map(([id, retryOf]) => ({ ...failed, id, retryOf, status: "queued" as const }));
+          .map(([id, retryOf]) =>
+            Object.assign({}, failed, { id, retryOf, status: "queued" as const }),
+          );
         return { items: [...rows, failed].filter((item) => !status || item.status === status) };
       },
       retry: async (_unit, id, key) => {
