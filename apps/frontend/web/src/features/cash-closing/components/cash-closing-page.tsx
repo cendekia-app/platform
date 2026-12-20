@@ -29,6 +29,7 @@ import type { CashClosingSnapshot } from "../model/cash-closing-repository";
 import { CashClosingState } from "./cash-closing-state";
 import { ClosingCountStep } from "./closing-count-step";
 import { DesksStep, EnvelopesStep } from "./closing-tables";
+import { LiveClosing } from "./live-closing";
 
 export interface CashClosingPageProps {
   canCount?: boolean;
@@ -46,6 +47,8 @@ export function CashClosingPage({
   const allowCount = canCount || (isDemo && canDemoWrite);
   const allowLock = canLock || (isDemo && canDemoWrite);
 
+  if (!isDemo && unit)
+    return <LiveClosing key={unit} unit={unit} canCount={canCount} canLock={canLock} />;
   if (!query.data) {
     return <CashClosingState title={m.nav_day_close()} query={query} />;
   }

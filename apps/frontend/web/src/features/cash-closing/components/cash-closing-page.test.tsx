@@ -1,8 +1,10 @@
 import { m } from "@cendekia/i18n/messages";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
 import { afterEach, expect, it, vi } from "vitest";
 
+import { server } from "../../../../mocks/server";
 import { CashClosingPage } from "./cash-closing-page";
 
 vi.mock("~/hooks", () => ({ useActiveUnit: () => ["unit-a"] }));
@@ -26,6 +28,12 @@ function renderPage(props?: { canCount?: boolean; canLock?: boolean; canDemoWrit
 
 it("stays unavailable without a live API", async () => {
   vi.stubEnv("VITE_API_MOCK", "false");
+  server.use(
+    http.get(
+      "*/api/v1/finance/savings/business-day",
+      () => new HttpResponse(null, { status: 501 }),
+    ),
+  );
   renderPage({ canCount: true, canLock: true });
   expect(await screen.findByText("Tutup kas belum tersedia.")).toBeVisible();
   expect(screen.queryByRole("button", { name: "Kunci hari ini" })).toBeNull();

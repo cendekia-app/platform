@@ -19,11 +19,19 @@ const handoverSelect = `SELECT h.id,h.custody_account_id,h.holder_staff_id,h.cre
  (SELECT id FROM cash_difference WHERE source='handover' AND source_id=h.id),
  coalesce((SELECT jsonb_agg(jsonb_build_object('Amount',c.counted_amount,'Staff',c.counted_by,'At',c.counted_at) ORDER BY c.version)
  FROM handover_count c WHERE c.handover_id=h.id),'[]'::jsonb)
- FROM handover h WHERE `
+`
+
+// Only the holder can select a line for correction. The count stays blind
+// and writes do not copy deposit details into the idempotency response.
+const handoverRead = handoverSelect + `, CASE WHEN h.status='disputed' AND h.holder_staff_id=$2 THEN
+ (SELECT jsonb_agg(jsonb_build_object('ID',l.id,'Receipt',r.receipt_number,'Amount',l.amount) ORDER BY r.receipt_number)
+ FROM handover_line hl JOIN effective_deposit_line l ON l.id=hl.deposit_line_id
+ JOIN deposit_line r ON r.id=l.id
+ WHERE hl.handover_id=h.id AND l.status='pending') END FROM handover h WHERE `
 
 func scanHandover(row pgx.Row) (domain.Handover, error) {
 	var h domain.Handover
-	err := row.Scan(&h.ID, &h.Cash, &h.Holder, &h.Creator, &h.On, &h.State, &h.Expected, &h.Created, &h.Closed, &h.Version, &h.Corrections, &h.DifferenceID, &h.Counts)
+	err := row.Scan(&h.ID, &h.Cash, &h.Holder, &h.Creator, &h.On, &h.State, &h.Expected, &h.Created, &h.Closed, &h.Version, &h.Corrections, &h.DifferenceID, &h.Counts, &h.CorrectionLines)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return h, domain.ErrCashMissing
 	}
@@ -39,7 +47,7 @@ func (s CashStore) Handovers(ctx context.Context, a domain.CashActor, q applicat
 	}
 	var out []domain.Handover
 	err := db.InTenantBatch(ctx, s.Repo.pool, func(b *pgx.Batch) {
-		b.Queue(handoverSelect+`($1 OR holder_staff_id=$2) AND ($3::uuid IS NULL OR id=$3)
+		b.Queue(handoverRead+`($1 OR holder_staff_id=$2) AND ($3::uuid IS NULL OR id=$3)
  AND ($4::uuid IS NULL OR custody_account_id=$4) AND ($5::date IS NULL OR business_date >= $5)
  AND ($6::date IS NULL OR business_date <= $6) AND (coalesce(cardinality($7::text[]),0)=0 OR status=ANY($7))
  AND ($8::uuid IS NULL OR id<$8) ORDER BY h.id DESC LIMIT $9`, a.Principal || a.Treasurer || a.Board, a.Staff, cashID(q.ID), cashID(q.Cash), cashDate(q.From), cashDate(q.To), q.States, cashID(q.After), q.Limit+1).Query(func(rows pgx.Rows) error {
@@ -77,7 +85,7 @@ func (s CashStore) ChangeHandover(ctx context.Context, a domain.CashActor, c dom
 		if c.Action == "create" {
 			return x.submit(ctx, c)
 		}
-		h, err := scanHandover(x.QueryRow(ctx, handoverSelect+"h.id=$1 FOR UPDATE OF h", c.ID))
+		h, err := scanHandover(x.QueryRow(ctx, handoverSelect+", NULL::jsonb FROM handover h WHERE h.id=$1 FOR UPDATE OF h", c.ID))
 		if err != nil {
 			return h, err
 		}

@@ -4,7 +4,12 @@
   "ignoreDependencies": ["@nx/js"],
   "workspaces": {
     "apps/frontend/web": {
-      "entry": ["src/app/routes/**/*.tsx", "src/features/*/index.ts", "tests/**/*.ts"],
+      "entry": [
+        "src/app/routes/**/*.tsx",
+        "src/features/*/index.ts",
+        "tests/**/*.ts",
+        "playwright.*.config.ts"
+      ],
       "ignoreDependencies": ["tailwindcss"]
     },
     "packages/api-client": {

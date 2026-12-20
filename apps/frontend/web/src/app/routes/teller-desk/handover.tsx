@@ -1,10 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { useCanAct } from "~/features/shell";
+import { CustodyPage } from "~/features/custody";
+import { useCanAct, useCustodyAccess } from "~/features/shell";
 import { TellerCashPage } from "~/features/teller";
+import { useActiveUnit } from "~/hooks";
+
 function TellerCashPageRoute() {
-  return (
-    <TellerCashPage canWrite={useCanAct("/teller-desk/handover", "finance.handover.create")} />
-  );
+  const [unit] = useActiveUnit();
+  const grants = useCustodyAccess();
+  const canWrite = useCanAct("/teller-desk/handover", "finance.handover.create");
+  if (import.meta.env.VITE_API_MOCK === "true") return <TellerCashPage canWrite={canWrite} />;
+  return <CustodyPage key={unit} unit={unit} grants={{ ...grants, handover: canWrite }} />;
 }
 export const Route = createFileRoute("/teller-desk/handover")({ component: TellerCashPageRoute });

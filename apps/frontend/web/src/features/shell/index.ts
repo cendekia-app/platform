@@ -28,3 +28,4 @@ export {
   type NavSystem,
 } from "./model/navigation";
 export { ALL_CLASSES } from "./model/class-scope";
+export { useCustodyAccess } from "./hooks/use-custody-access";

@@ -43,7 +43,15 @@ type CashCount struct {
 	At     time.Time
 }
 
+type CorrectionLine struct {
+	ID      value.ID
+	Receipt string
+	Amount  value.Rupiah
+}
+
 type Handover struct {
+	HolderName                string
+	CorrectionLines           []CorrectionLine
 	ID, Cash, Holder, Creator value.ID
 	DifferenceID              *value.ID
 	On                        value.Date

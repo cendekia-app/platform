@@ -16,13 +16,16 @@ import { demoHandovers } from "../hooks/demo-handovers";
 import { stages, type Handover, type HandoverRepository } from "../model/handover-repository";
 import { CountSheet, ManualSheet } from "./count-sheet";
 import { columns, HandoverCard } from "./handover-card";
+import { LiveHandovers, type Actions } from "./live-handovers";
 
-export function HandoversPage({ canAct }: { canAct: boolean }) {
+export function HandoversPage({ canAct, unit, ...actions }: Actions & { unit?: string | null }) {
   const [repository] = useState(() =>
     import.meta.env.VITE_API_MOCK === "true" ? demoHandovers() : null,
   );
   return repository ? (
     <Board repository={repository} canAct={canAct} />
+  ) : unit ? (
+    <LiveHandovers unit={unit} canAct={canAct} {...actions} />
   ) : (
     <Page>
       <PageHeader title={m.nav_handovers()} />

@@ -42,10 +42,12 @@ import { Route as MyAccountProfileRouteImport } from "./routes/my-account/profil
 import { Route as MyAccountSecurityRouteImport } from "./routes/my-account/security";
 import { Route as SavingsAccountsRouteImport } from "./routes/savings/accounts";
 import { Route as SavingsClosingRouteImport } from "./routes/savings/closing";
+import { Route as SavingsCustodyRouteImport } from "./routes/savings/custody";
 import { Route as SavingsDeductionsRouteImport } from "./routes/savings/deductions";
 import { Route as SavingsHandoversRouteImport } from "./routes/savings/handovers";
 import { Route as SavingsPurposePaymentsRouteImport } from "./routes/savings/purpose-payments";
 import { Route as SavingsPurposesRouteImport } from "./routes/savings/purposes";
+import { Route as SavingsTasksRouteImport } from "./routes/savings/tasks";
 import { Route as SavingsWithdrawalsRouteImport } from "./routes/savings/withdrawals";
 import { Route as StudentLearningExamsRouteImport } from "./routes/student-learning/exams";
 import { Route as StudentLearningGradesRouteImport } from "./routes/student-learning/grades";
@@ -224,6 +226,11 @@ const SavingsClosingRoute = SavingsClosingRouteImport.update({
   path: "/savings/closing",
   getParentRoute: () => rootRouteImport,
 } as any);
+const SavingsCustodyRoute = SavingsCustodyRouteImport.update({
+  id: "/savings/custody",
+  path: "/savings/custody",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const SavingsDeductionsRoute = SavingsDeductionsRouteImport.update({
   id: "/savings/deductions",
   path: "/savings/deductions",
@@ -242,6 +249,11 @@ const SavingsPurposePaymentsRoute = SavingsPurposePaymentsRouteImport.update({
 const SavingsPurposesRoute = SavingsPurposesRouteImport.update({
   id: "/savings/purposes",
   path: "/savings/purposes",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const SavingsTasksRoute = SavingsTasksRouteImport.update({
+  id: "/savings/tasks",
+  path: "/savings/tasks",
   getParentRoute: () => rootRouteImport,
 } as any);
 const SavingsWithdrawalsRoute = SavingsWithdrawalsRouteImport.update({
@@ -329,10 +341,12 @@ export interface FileRoutesByFullPath {
   "/my-account/security": typeof MyAccountSecurityRoute;
   "/savings/accounts": typeof SavingsAccountsRoute;
   "/savings/closing": typeof SavingsClosingRoute;
+  "/savings/custody": typeof SavingsCustodyRoute;
   "/savings/deductions": typeof SavingsDeductionsRoute;
   "/savings/handovers": typeof SavingsHandoversRoute;
   "/savings/purpose-payments": typeof SavingsPurposePaymentsRoute;
   "/savings/purposes": typeof SavingsPurposesRoute;
+  "/savings/tasks": typeof SavingsTasksRoute;
   "/savings/withdrawals": typeof SavingsWithdrawalsRoute;
   "/student-learning/exams": typeof StudentLearningExamsRoute;
   "/student-learning/grades": typeof StudentLearningGradesRoute;
@@ -378,10 +392,12 @@ export interface FileRoutesByTo {
   "/my-account/security": typeof MyAccountSecurityRoute;
   "/savings/accounts": typeof SavingsAccountsRoute;
   "/savings/closing": typeof SavingsClosingRoute;
+  "/savings/custody": typeof SavingsCustodyRoute;
   "/savings/deductions": typeof SavingsDeductionsRoute;
   "/savings/handovers": typeof SavingsHandoversRoute;
   "/savings/purpose-payments": typeof SavingsPurposePaymentsRoute;
   "/savings/purposes": typeof SavingsPurposesRoute;
+  "/savings/tasks": typeof SavingsTasksRoute;
   "/savings/withdrawals": typeof SavingsWithdrawalsRoute;
   "/student-learning/exams": typeof StudentLearningExamsRoute;
   "/student-learning/grades": typeof StudentLearningGradesRoute;
@@ -428,10 +444,12 @@ export interface FileRoutesById {
   "/my-account/security": typeof MyAccountSecurityRoute;
   "/savings/accounts": typeof SavingsAccountsRoute;
   "/savings/closing": typeof SavingsClosingRoute;
+  "/savings/custody": typeof SavingsCustodyRoute;
   "/savings/deductions": typeof SavingsDeductionsRoute;
   "/savings/handovers": typeof SavingsHandoversRoute;
   "/savings/purpose-payments": typeof SavingsPurposePaymentsRoute;
   "/savings/purposes": typeof SavingsPurposesRoute;
+  "/savings/tasks": typeof SavingsTasksRoute;
   "/savings/withdrawals": typeof SavingsWithdrawalsRoute;
   "/student-learning/exams": typeof StudentLearningExamsRoute;
   "/student-learning/grades": typeof StudentLearningGradesRoute;
@@ -479,10 +497,12 @@ export interface FileRouteTypes {
     | "/my-account/security"
     | "/savings/accounts"
     | "/savings/closing"
+    | "/savings/custody"
     | "/savings/deductions"
     | "/savings/handovers"
     | "/savings/purpose-payments"
     | "/savings/purposes"
+    | "/savings/tasks"
     | "/savings/withdrawals"
     | "/student-learning/exams"
     | "/student-learning/grades"
@@ -528,10 +548,12 @@ export interface FileRouteTypes {
     | "/my-account/security"
     | "/savings/accounts"
     | "/savings/closing"
+    | "/savings/custody"
     | "/savings/deductions"
     | "/savings/handovers"
     | "/savings/purpose-payments"
     | "/savings/purposes"
+    | "/savings/tasks"
     | "/savings/withdrawals"
     | "/student-learning/exams"
     | "/student-learning/grades"
@@ -577,10 +599,12 @@ export interface FileRouteTypes {
     | "/my-account/security"
     | "/savings/accounts"
     | "/savings/closing"
+    | "/savings/custody"
     | "/savings/deductions"
     | "/savings/handovers"
     | "/savings/purpose-payments"
     | "/savings/purposes"
+    | "/savings/tasks"
     | "/savings/withdrawals"
     | "/student-learning/exams"
     | "/student-learning/grades"
@@ -627,10 +651,12 @@ export interface RootRouteChildren {
   MyAccountSecurityRoute: typeof MyAccountSecurityRoute;
   SavingsAccountsRoute: typeof SavingsAccountsRoute;
   SavingsClosingRoute: typeof SavingsClosingRoute;
+  SavingsCustodyRoute: typeof SavingsCustodyRoute;
   SavingsDeductionsRoute: typeof SavingsDeductionsRoute;
   SavingsHandoversRoute: typeof SavingsHandoversRoute;
   SavingsPurposePaymentsRoute: typeof SavingsPurposePaymentsRoute;
   SavingsPurposesRoute: typeof SavingsPurposesRoute;
+  SavingsTasksRoute: typeof SavingsTasksRoute;
   SavingsWithdrawalsRoute: typeof SavingsWithdrawalsRoute;
   StudentLearningExamsRoute: typeof StudentLearningExamsRoute;
   StudentLearningGradesRoute: typeof StudentLearningGradesRoute;
@@ -876,6 +902,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof SavingsClosingRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/savings/custody": {
+      id: "/savings/custody";
+      path: "/savings/custody";
+      fullPath: "/savings/custody";
+      preLoaderRoute: typeof SavingsCustodyRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/savings/deductions": {
       id: "/savings/deductions";
       path: "/savings/deductions";
@@ -902,6 +935,13 @@ declare module "@tanstack/react-router" {
       path: "/savings/purposes";
       fullPath: "/savings/purposes";
       preLoaderRoute: typeof SavingsPurposesRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/savings/tasks": {
+      id: "/savings/tasks";
+      path: "/savings/tasks";
+      fullPath: "/savings/tasks";
+      preLoaderRoute: typeof SavingsTasksRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/savings/withdrawals": {
@@ -1011,10 +1051,12 @@ const rootRouteChildren: RootRouteChildren = {
   MyAccountSecurityRoute: MyAccountSecurityRoute,
   SavingsAccountsRoute: SavingsAccountsRoute,
   SavingsClosingRoute: SavingsClosingRoute,
+  SavingsCustodyRoute: SavingsCustodyRoute,
   SavingsDeductionsRoute: SavingsDeductionsRoute,
   SavingsHandoversRoute: SavingsHandoversRoute,
   SavingsPurposePaymentsRoute: SavingsPurposePaymentsRoute,
   SavingsPurposesRoute: SavingsPurposesRoute,
+  SavingsTasksRoute: SavingsTasksRoute,
   SavingsWithdrawalsRoute: SavingsWithdrawalsRoute,
   StudentLearningExamsRoute: StudentLearningExamsRoute,
   StudentLearningGradesRoute: StudentLearningGradesRoute,

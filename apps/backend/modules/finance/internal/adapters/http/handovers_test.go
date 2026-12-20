@@ -43,3 +43,21 @@ func TestSettlementProblems(t *testing.T) {
 		}
 	}
 }
+
+func TestCorrectionLineVisibility(t *testing.T) {
+	h := domain.Handover{Holder: value.NewID(), HolderName: "Petugas contoh", State: "disputed", CorrectionLines: []domain.CorrectionLine{{ID: value.NewID(), Receipt: "R-001", Amount: 5000}}}
+	holder := domain.CashActor{Staff: h.Holder, Collector: true}
+	body := handoverBody(h, holder)
+	if len(body.CorrectionLines) != 1 || body.CorrectionLines[0].DepositLineID != h.CorrectionLines[0].ID || body.HolderName != h.HolderName {
+		t.Fatal("missing correction choice or holder name")
+	}
+	for _, a := range []domain.CashActor{{Staff: value.NewID(), Collector: true}, {Treasurer: true}, {Board: true}} {
+		if len(handoverBody(h, a).CorrectionLines) != 0 {
+			t.Fatal("another reader received deposit details")
+		}
+	}
+	h.State = "open"
+	if len(handoverBody(h, holder).CorrectionLines) != 0 {
+		t.Fatal("open count leaked deposit details")
+	}
+}

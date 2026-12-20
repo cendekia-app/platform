@@ -68,23 +68,36 @@ type HandoverCount struct {
 // SchemaDescription describes HandoverCount in the OpenAPI document.
 func (HandoverCount) SchemaDescription() string { return "Handover count." }
 
+// CorrectionLine identifies an eligible deposit by its printed receipt.
+type CorrectionLine struct {
+	DepositLineID value.ID     `json:"depositLineId" format:"uuid" maxLength:"36"`
+	ReceiptNumber string       `json:"receiptNumber" maxLength:"40" pattern:"^[^\\x00-\\x1f]*$"`
+	Amount        value.Rupiah `json:"amount" format:"int64" minimum:"0" maximum:"100000000"`
+}
+
+func (CorrectionLine) SchemaDescription() string {
+	return "A pending line on the holder's disputed handover."
+}
+
 // Handover describes handover.
 type Handover struct {
-	ID               value.ID        `json:"id" format:"uuid" maxLength:"36"`
-	CustodyAccountID value.ID        `json:"custodyAccountId" format:"uuid" maxLength:"36"`
-	HolderStaffID    value.ID        `json:"holderStaffId" format:"uuid" maxLength:"36"`
-	BusinessDate     value.Date      `json:"businessDate" format:"date" maxLength:"10"`
-	Status           string          `json:"status" enum:"open,closed,disputed,closed_short,closed_over,cancelled"`
-	ExpectedAmount   *value.Rupiah   `json:"expectedAmount,omitempty" format:"int64" minimum:"0" maximum:"1000000000000" doc:"Absent while open (FR-007) and for callers BR-002 excludes." nullable:"false"`
-	DifferenceAmount *value.Rupiah   `json:"differenceAmount,omitempty" format:"int64" minimum:"-1000000000000" maximum:"1000000000000" doc:"Latest count minus expected; absent when expectedAmount is absent." nullable:"false"`
-	Counts           []HandoverCount `json:"counts" maxItems:"20" nullable:"false"`
-	CorrectionCount  int32           `json:"correctionCount" format:"int32" minimum:"0" maximum:"2147483647"`
-	ResolutionNote   *string         `json:"resolutionNote,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" nullable:"false"`
-	CashDifferenceID *value.ID       `json:"cashDifferenceId,omitempty" format:"uuid" maxLength:"36" nullable:"false"`
-	CreatedBy        value.ID        `json:"createdBy" format:"uuid" maxLength:"36"`
-	CreatedAt        time.Time       `json:"createdAt" format:"date-time" maxLength:"40"`
-	ClosedAt         *time.Time      `json:"closedAt,omitempty" format:"date-time" maxLength:"40" nullable:"false"`
-	Version          int32           `json:"version" format:"int32" minimum:"1" maximum:"2147483647"`
+	HolderName       string           `json:"holderName,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
+	CorrectionLines  []CorrectionLine `json:"correctionLines,omitempty" maxItems:"9000" nullable:"false" doc:"Pending lines visible only to the disputed handover's holder."`
+	ID               value.ID         `json:"id" format:"uuid" maxLength:"36"`
+	CustodyAccountID value.ID         `json:"custodyAccountId" format:"uuid" maxLength:"36"`
+	HolderStaffID    value.ID         `json:"holderStaffId" format:"uuid" maxLength:"36"`
+	BusinessDate     value.Date       `json:"businessDate" format:"date" maxLength:"10"`
+	Status           string           `json:"status" enum:"open,closed,disputed,closed_short,closed_over,cancelled"`
+	ExpectedAmount   *value.Rupiah    `json:"expectedAmount,omitempty" format:"int64" minimum:"0" maximum:"1000000000000" doc:"Absent while open (FR-007) and for callers BR-002 excludes." nullable:"false"`
+	DifferenceAmount *value.Rupiah    `json:"differenceAmount,omitempty" format:"int64" minimum:"-1000000000000" maximum:"1000000000000" doc:"Latest count minus expected; absent when expectedAmount is absent." nullable:"false"`
+	Counts           []HandoverCount  `json:"counts" maxItems:"20" nullable:"false"`
+	CorrectionCount  int32            `json:"correctionCount" format:"int32" minimum:"0" maximum:"2147483647"`
+	ResolutionNote   *string          `json:"resolutionNote,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" nullable:"false"`
+	CashDifferenceID *value.ID        `json:"cashDifferenceId,omitempty" format:"uuid" maxLength:"36" nullable:"false"`
+	CreatedBy        value.ID         `json:"createdBy" format:"uuid" maxLength:"36"`
+	CreatedAt        time.Time        `json:"createdAt" format:"date-time" maxLength:"40"`
+	ClosedAt         *time.Time       `json:"closedAt,omitempty" format:"date-time" maxLength:"40" nullable:"false"`
+	Version          int32            `json:"version" format:"int32" minimum:"1" maximum:"2147483647"`
 }
 
 // SchemaDescription describes Handover in the OpenAPI document.

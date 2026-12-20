@@ -8,6 +8,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
+	"github.com/cendekia-app/platform/apps/backend/modules/people"
 )
 
 type CashFilter struct {
@@ -23,8 +24,9 @@ type HandoverStore interface {
 }
 
 type Handovers struct {
-	Roles AccountRoles
-	Store HandoverStore
+	People people.Service
+	Roles  AccountRoles
+	Store  HandoverStore
 }
 
 func CashCaller(ctx context.Context, roles AccountRoles, write bool) (domain.CashActor, error) {
@@ -86,7 +88,22 @@ func (s Handovers) List(ctx context.Context, q CashFilter) ([]domain.Handover, d
 		return nil, a, domain.ErrForbidden
 	}
 	rows, err := s.Store.Handovers(ctx, a, q)
-	return rows, a, err
+	if err != nil || s.People == nil {
+		return rows, a, err
+	}
+	// Resolve only staff on the authorized page, once per holder.
+	names := make(map[value.ID]string)
+	for i, row := range rows {
+		name, ok := names[row.Holder]
+		if !ok {
+			if staff, lookupErr := s.People.Staff(ctx, row.Holder, row.On); lookupErr == nil {
+				name = staff.FullName
+			}
+			names[row.Holder] = name
+		}
+		rows[i].HolderName = name
+	}
+	return rows, a, nil
 }
 
 func canChange(a domain.CashActor, action string) bool {

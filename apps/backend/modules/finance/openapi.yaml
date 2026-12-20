@@ -431,6 +431,28 @@ components:
         - correctAmount
         - reason
       type: object
+    CorrectionLine:
+      additionalProperties: false
+      description: A pending line on the holder's disputed handover.
+      properties:
+        amount:
+          format: int64
+          maximum: 100000000
+          minimum: 0
+          type: integer
+        depositLineId:
+          format: uuid
+          maxLength: 36
+          type: string
+        receiptNumber:
+          maxLength: 40
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - depositLineId
+        - receiptNumber
+        - amount
+      type: object
     CountHandoverRequest:
       additionalProperties: false
       description: Count handover request.
@@ -1680,6 +1702,12 @@ components:
           maximum: 2147483647
           minimum: 0
           type: integer
+        correctionLines:
+          description: Pending lines visible only to the disputed handover's holder.
+          items:
+            $ref: "#/components/schemas/CorrectionLine"
+          maxItems: 9000
+          type: array
         counts:
           items:
             $ref: "#/components/schemas/HandoverCount"
@@ -1709,6 +1737,10 @@ components:
           maximum: 1000000000000
           minimum: 0
           type: integer
+        holderName:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
         holderStaffId:
           format: uuid
           maxLength: 36

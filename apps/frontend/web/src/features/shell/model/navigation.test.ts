@@ -228,3 +228,14 @@ describe("systemOf", () => {
     expect(systemOf(nav, route)?.key).toBe(system);
   });
 });
+
+it("keeps the savings task menu out of the homeroom lens", () => {
+  const teacher: Access = {
+    roles: ["homeroom_teacher"],
+    readOnly: false,
+    permissions: [{ key: "finance.custody.read", relation: "own" }],
+  };
+  const items = routes(navigationFor(context({ access: teacher })));
+  expect(items).toContain("/savings/custody");
+  expect(items).not.toContain("/savings/tasks");
+});
