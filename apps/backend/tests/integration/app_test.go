@@ -18,7 +18,9 @@ import (
 
 // testConfig is a local configuration pointing at url.
 func testConfig(url string) config.Config {
-	return config.Config{Env: config.Local, Version: "test", DatabaseURL: url, DBMaxConns: 4, ReqTimeout: 10 * time.Second}
+	// The people keys are synthetic: they only let the vault seal and digest identifiers in tests.
+	return config.Config{Env: config.Local, Version: "test", DatabaseURL: url, DBMaxConns: 4, ReqTimeout: 10 * time.Second,
+		PeopleEncryptionKeyV1: "QUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUE=", PeopleDigestKey: "QkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI="}
 }
 
 // migrate applies the kernel's and modules' migrations as the database owner,
