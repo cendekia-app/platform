@@ -78,7 +78,12 @@ func TestGuardianDecision(t *testing.T) {
 		t.Fatal(row, err)
 	}
 	assertCashIsolation(t, x, "debit_approval")
-	other := tenancy.With(x.ctx, tenancy.Scope{Unit: value.NewID(), Write: true})
+	otherUnit := value.NewID()
+	clearFixture(t, x.owner, otherUnit, s.Repo)
+	other := tenancy.With(x.ctx, tenancy.Scope{Unit: otherUnit, Write: true})
+	if _, _, err = s.Decide(other, x.holder, c, ""); !errors.Is(err, domain.ErrCashMissing) {
+		t.Fatal(err)
+	}
 	if _, err = s.Requests(other, domain.DebitFilter{Kind: "deduction", ID: d.ID, Limit: 1}); !errors.Is(err, domain.ErrCashMissing) {
 		t.Fatal(err)
 	}

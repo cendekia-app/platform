@@ -344,6 +344,22 @@ type PurposePayment struct {
 	Version           int32
 }
 
+type RegionalCheck struct {
+	UnitID           uuid.UUID
+	ID               uuid.UUID
+	CheckedOn        pgtype.Date
+	ReviewBy         pgtype.Date
+	Region           string
+	Authority        string
+	Scope            string
+	Outcome          string
+	Sources          string
+	EvidenceUploadID pgtype.UUID
+	RecordedBy       uuid.UUID
+	RecordedAt       pgtype.Timestamptz
+	SubmissionKey    string
+}
+
 type SavingsAccount struct {
 	ID              uuid.UUID
 	UnitID          uuid.UUID

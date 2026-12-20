@@ -96,12 +96,13 @@ func TestFinanceSeedMethodsIdempotent(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	d := pg.NewDatabase(t)
-	migrate(t, d.OwnerURL, access.Module, finance.Module)
+	migrate(t, d.OwnerURL, access.Module, finance.Module, org.Module)
 
 	var svc finance.Service
 	fxApp := fx.New(
 		app.Kernel(ctx, testConfig(d.AppURL), slog.New(slog.DiscardHandler)),
 		access.Module,
+		org.Module,
 		finance.Module,
 		fx.Populate(&svc),
 	)
@@ -117,6 +118,8 @@ func TestFinanceSeedMethodsIdempotent(t *testing.T) {
 	})
 
 	unitID := value.NewID()
+	seedOrgUnits(t, d.Owner, value.NewID(), unitID)
+	d.ClearSavings(t, unitID)
 	tCtx := tenancy.With(ctx, tenancy.Scope{Subject: "seeder", Unit: unitID, Write: true})
 
 	accs := []finance.EnsureSavingsAccountInput{

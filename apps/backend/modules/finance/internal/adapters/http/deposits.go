@@ -94,7 +94,7 @@ func (h *Savings) deposit(ctx context.Context, in *depositInput) (*depositOutput
 		return &depositOutput{Body: &result}, nil
 	}
 	rc, err := h.savings.Deposit(ctx, d)
-	if errors.Is(err, domain.ErrIdempotencyKeyReused) {
+	if errors.Is(err, domain.ErrIdempotencyKeyReused) || errors.Is(err, domain.ErrNotCleared) {
 		return nil, depositProblem(err)
 	}
 	if isValidation(err) {

@@ -88,6 +88,7 @@ func newSavingsWorld(t *testing.T) *savingsWorld {
 	w := &savingsWorld{t: t, unit: value.NewID(), classes: map[string]value.ID{}, subjects: map[string]string{}, students: map[string]value.ID{}, accounts: map[string]value.ID{}}
 	foundation := value.NewID()
 	seedOrgUnits(t, d.Owner, foundation, w.unit)
+	d.ClearSavings(t, w.unit)
 	w.exec = func(sql string, args ...any) {
 		t.Helper()
 		if _, err := d.Owner.Exec(t.Context(), sql, args...); err != nil {
