@@ -18,6 +18,8 @@ import (
 )
 
 type Students struct {
+	Guardians application.Guardians
+	Transfers application.Transfers
 	Use       *application.Students
 	Directory application.Directory
 	Access    access.Service
@@ -42,6 +44,20 @@ func studentError(err error) error {
 		status      int
 		slug, title string
 	}{
+		{application.ErrDestination, 422, "destination-unit-invalid", "Pilih unit lain di yayasan ini"},
+		{application.ErrAccepted, 409, "transfer-already-accepted", "Unit tujuan sudah menerima siswa"},
+		{application.ErrPending, 409, "transfer-not-pending", "Mutasi sudah diproses atau kedaluwarsa"},
+		{application.ErrReinstate, 409, "student-not-reinstatable", "Siswa sudah aktif"},
+		{application.ErrGuardianExists, 409, "guardian-exists", "Wali dengan NIK ini sudah terdaftar di yayasan"},
+		{application.ErrGuardianDuplicate, 422, "possible-duplicate-guardian", "Nomor HP ini sudah dipakai wali lain"},
+		{application.ErrGuardianLinked, 409, "guardian-already-linked", "Wali sudah terhubung dengan siswa ini"},
+		{application.ErrGuardianMatch, 404, "no-guardian-match", "Wali tidak ditemukan"},
+		{application.ErrLinkEnded, 409, "link-ended", "Hubungan sudah berakhir"},
+		{application.ErrPINExists, 409, "pin-already-set", "Wali sudah punya PIN"},
+		{application.ErrNoPIN, 409, "pin-not-set", "Wali belum punya PIN"},
+		{application.ErrPINMismatch, 422, "pin-mismatch", "Kedua PIN tidak sama"},
+		{application.ErrWeakPIN, 422, "pin-too-simple", "PIN terlalu mudah ditebak"},
+		{application.ErrEvidence, 422, "validation-failed", "Periksa bukti dan masa berlaku kewenangan"},
 		{application.ErrAudit, 503, "audit-unavailable", "Pencatatan aktivitas belum tersedia"},
 		{application.ErrUnavailable, 501, "not-implemented", "Fitur ini belum tersedia"},
 		{domain.ErrNotFound, 404, "not-found", "Data tidak ditemukan"},
