@@ -25,16 +25,23 @@ func (r *SavingsRepository) Receipts(ctx context.Context, f application.ReceiptF
 	var out []domain.ReceiptSlip
 	err := r.write(ctx, func(tx pgx.Tx) error {
 		return db.InTenantBatch(ctx, tx, func(b *pgx.Batch) {
-			b.Queue(`SELECT l.receipt_id, l.deposit_id, l.account_id, l.student_id, d.class_group_id, l.receipt_number, d.channel,
- l.status, l.amount, l.balance_after, l.pending_amount, d.posted_on, d.recorded_by, l.position,
- coalesce(l.student_name,''), coalesce(l.staff_name,''), coalesce(l.class_name,'')
+			b.Queue(`SELECT r.receipt_id, l.deposit_id, l.account_id, l.student_id, d.class_group_id, r.receipt_number, d.channel,
+ l.status, r.amount, r.balance_after, l.pending_amount, r.issued_on, d.recorded_by, l.position,
+ coalesce(l.student_name,''), coalesce(l.staff_name,''), coalesce(l.class_name,''), r.corrects
  FROM deposit_line l JOIN deposit d ON (d.unit_id, d.id) = (l.unit_id, l.deposit_id)
+ CROSS JOIN LATERAL (
+ SELECT l.receipt_id,l.receipt_number,l.amount,l.balance_after,d.posted_on AS issued_on,'' AS corrects
+ UNION ALL
+ SELECT c.receipt_id,c.receipt_number,c.net_amount,c.balance_after,c.issued_on,l.receipt_number
+ FROM deposit_correction c WHERE (c.unit_id,c.deposit_line_id)=(l.unit_id,l.id)
+ AND c.status='approved' AND $4::uuid IS NULL
+ ) r
  WHERE `+strings.ReplaceAll(accountReadUnit(ctx), "a.unit_id", "l.unit_id")+`
  AND ($1 OR d.class_group_id = ANY($2::uuid[]))
- AND ($3::uuid IS NULL OR l.receipt_id = $3) AND ($4::uuid IS NULL OR l.deposit_id = $4) AND ($5::uuid IS NULL OR l.account_id = $5)
- AND ($6::date IS NULL OR d.posted_on >= $6) AND ($7::date IS NULL OR d.posted_on <= $7)
- AND ($8::uuid IS NULL OR (CASE WHEN $4::uuid IS NULL THEN 0 ELSE l.position END, l.receipt_id) > ($10::int, $8))
- ORDER BY CASE WHEN $4::uuid IS NULL THEN 0 ELSE l.position END, l.receipt_id
+ AND ($3::uuid IS NULL OR r.receipt_id = $3) AND ($4::uuid IS NULL OR l.deposit_id = $4) AND ($5::uuid IS NULL OR l.account_id = $5)
+ AND ($6::date IS NULL OR r.issued_on >= $6) AND ($7::date IS NULL OR r.issued_on <= $7)
+ AND ($8::uuid IS NULL OR (CASE WHEN $4::uuid IS NULL THEN 0 ELSE l.position END, r.receipt_id) > ($10::int, $8))
+ ORDER BY CASE WHEN $4::uuid IS NULL THEN 0 ELSE l.position END, r.receipt_id
  LIMIT $9`,
 				f.All, f.Classes, f.ID, f.Deposit, f.Account,
 				optionalDate(f.From), optionalDate(f.To), optionalID(f.After), limitOr(f.Limit), f.AfterPosition).Query(func(rows pgx.Rows) error {
@@ -42,7 +49,7 @@ func (r *SavingsRepository) Receipts(ctx context.Context, f application.ReceiptF
 					var s domain.ReceiptSlip
 					var on pgtype.Date
 					if err := rows.Scan(&s.ID, &s.Deposit, &s.Account, &s.Student, &s.Class, &s.Number, &s.Channel, &s.Status,
-						&s.Amount, &s.BalanceAfter, &s.Pending, &on, &s.Staff, &s.Position, &s.StudentName, &s.StaffName, &s.ClassName); err != nil {
+						&s.Amount, &s.BalanceAfter, &s.Pending, &on, &s.Staff, &s.Position, &s.StudentName, &s.StaffName, &s.ClassName, &s.Corrects); err != nil {
 						return fmt.Errorf("read receipt: %w", err)
 					}
 					s.On = db.ReadDate(on)

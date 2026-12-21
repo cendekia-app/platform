@@ -21,6 +21,10 @@ import (
 
 // CashStore shares the transaction with the ledger, outbox and audit log.
 type CashStore struct {
+	Roster interface {
+		StudentsIn(context.Context, value.ID, value.Date) ([]value.ID, error)
+		ClassGroupOf(context.Context, value.ID, value.Date) (value.ID, error)
+	}
 	Settings  setting.Service
 	Clearance func(context.Context, pgx.Tx, value.Date) error
 	Repo      *SavingsRepository
