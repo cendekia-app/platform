@@ -64,7 +64,7 @@ func TestAccountHistory(t *testing.T) {
 	}
 	other := tenancy.With(t.Context(), tenancy.Scope{Unit: value.NewID()})
 	for range 2 {
-		if err := r.Snapshot(ctx, application.LatestWeek(clock.Now()), nil); err != nil {
+		if err := r.Snapshot(ctx, application.LatestWeek(clock.Now())); err != nil {
 			t.Fatal(err)
 		}
 	}

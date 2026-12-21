@@ -163,6 +163,19 @@ func reportDocument(content string, body []byte) *pdfOutput {
 	}}
 }
 
+func (h *Savings) resolveWeeklyStaff(ctx context.Context, week *application.Week) {
+	for i := range week.Staff {
+		signal := &week.Staff[i]
+		signal.Name = "Petugas tidak tersedia"
+		if h.Reports.People != nil {
+			info, err := h.Reports.People.Staff(ctx, signal.Staff, week.Start.AddDays(6))
+			if err == nil && info.FullName != "" {
+				signal.Name = info.FullName
+			}
+		}
+	}
+}
+
 func (h *Savings) weeks(ctx context.Context, id value.ID, purpose string) ([]application.Week, error) {
 	f, err := h.Reports.Scope(ctx, "finance.weekly_report.read")
 	if err != nil {
@@ -181,6 +194,7 @@ func (h *Savings) weeks(ctx context.Context, id value.ID, purpose string) ([]app
 		if len(rows) != 1 {
 			return nil, application.ErrReportMissing
 		}
+		h.resolveWeeklyStaff(ctx, &rows[0])
 		op = "getWeeklyReport"
 	}
 	ids := make([]value.ID, len(rows))

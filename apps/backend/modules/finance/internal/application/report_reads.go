@@ -113,9 +113,16 @@ func (r Reports) Names(ctx context.Context, rows []ReportAccount) error {
 	return nil
 }
 
+func (q ReportQuery) permission() string {
+	if q.Purpose == "export" {
+		return "finance.report.export"
+	}
+	return "finance.report.read"
+}
+
 func (r Reports) Statement(ctx context.Context, q ReportQuery) (ReportAccount, *value.ID, error) {
 	var none ReportAccount
-	f, err := r.Scope(ctx, "finance.report.read")
+	f, err := r.Scope(ctx, q.permission())
 	if err != nil {
 		return none, nil, err
 	}
@@ -156,7 +163,7 @@ func (r Reports) Statement(ctx context.Context, q ReportQuery) (ReportAccount, *
 
 func (r Reports) Summary(ctx context.Context, q ReportQuery) (ReportResult, error) {
 	var out ReportResult
-	f, err := r.Scope(ctx, "finance.report.read")
+	f, err := r.Scope(ctx, q.permission())
 	if err != nil {
 		return out, err
 	}

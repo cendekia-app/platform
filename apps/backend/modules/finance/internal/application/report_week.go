@@ -8,7 +8,7 @@ import (
 
 type WeeklySignal struct {
 	Staff                                                                                   value.ID
-	Name                                                                                    string
+	Name                                                                                    string `json:"-"`
 	Reversals, Corrections, Holder, Counter, Late, Shortages, Surpluses, Failures, Declined int32
 	Reversed, Up, Down, Short, Over                                                         value.Rupiah
 }

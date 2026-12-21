@@ -16,7 +16,6 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
-	"github.com/cendekia-app/platform/apps/backend/modules/people"
 )
 
 // The half-open week is bounded by local midnights, including for timestamps.
@@ -63,7 +62,7 @@ func (r *SavingsRepository) Weeks(ctx context.Context, id value.ID) ([]applicati
 	return out, err
 }
 
-func (r *SavingsRepository) Snapshot(ctx context.Context, start value.Date, peopleService people.Service) error {
+func (r *SavingsRepository) Snapshot(ctx context.Context, start value.Date) error {
 	staff := make([]application.WeeklySignal, 0)
 	midnight := start.MidnightUTC().Add(-7 * time.Hour)
 	var exists bool
@@ -88,13 +87,6 @@ func (r *SavingsRepository) Snapshot(ctx context.Context, start value.Date, peop
 	if err != nil {
 		return err
 	}
-	for i, s := range staff {
-		info, err := peopleService.Staff(ctx, s.Staff, start.AddDays(6))
-		if err != nil {
-			return fmt.Errorf("weekly staff: %w", err)
-		}
-		staff[i].Name = info.FullName
-	}
 	scope, _ := tenancy.From(ctx)
 	id := value.NewID()
 	err = pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
@@ -116,7 +108,7 @@ func (r *SavingsRepository) Snapshot(ctx context.Context, start value.Date, peop
 	return nil
 }
 
-func (r *SavingsRepository) SweepReports(ctx context.Context, peopleService people.Service, entitlements entitlement.Service) error {
+func (r *SavingsRepository) SweepReports(ctx context.Context, entitlements entitlement.Service) error {
 	rows, err := r.pool.Query(ctx, "SELECT unit FROM ledger_reconcile_units() AS unit")
 	if err != nil {
 		return fmt.Errorf("report units: %w", err)
@@ -139,7 +131,7 @@ func (r *SavingsRepository) SweepReports(ctx context.Context, peopleService peop
 			failures = append(failures, err)
 		}
 		if err = entitlements.Check(scoped, "finance", true); err == nil {
-			err = r.Snapshot(scoped, application.LatestWeek(now), peopleService)
+			err = r.Snapshot(scoped, application.LatestWeek(now))
 		}
 		if err != nil && !errors.Is(err, entitlement.ErrModuleNotActive) && !errors.Is(err, entitlement.ErrModuleReadOnly) {
 			failures = append(failures, err)

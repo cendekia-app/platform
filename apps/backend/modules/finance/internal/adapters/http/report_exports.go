@@ -44,6 +44,16 @@ func (h *Savings) exportTable(ctx context.Context, p CreateReportExportRequest) 
 		return nil, application.ErrExportParameters
 	}
 	r := h.Reports
+	// Statement and Summary check the export scope against the student or class.
+	if p.Report != "student_statement" && p.Report != "class_group" {
+		filter, err := r.Scope(ctx, "finance.report.export")
+		if err != nil {
+			return nil, err
+		}
+		if !filter.All {
+			return nil, application.ErrReportDenied
+		}
+	}
 	q := application.ReportQuery{Operation: "createReportExport", Purpose: "export"}
 	if p.From != nil {
 		q.Period = application.ReportPeriod{From: *p.From, To: *p.To}

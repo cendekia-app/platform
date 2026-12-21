@@ -384,7 +384,7 @@ func (s *service) SeedRegionalCheck(ctx context.Context, unit value.ID) error {
 }
 
 // Worker expires overdue requests independently of interactive traffic.
-var Worker = fx.Invoke(func(lc fx.Lifecycle, log *slog.Logger, s *postgres.SavingsRepository, staff people.Service, ent entitlement.Service) {
+var Worker = fx.Invoke(func(lc fx.Lifecycle, log *slog.Logger, s *postgres.SavingsRepository, ent entitlement.Service) {
 	var cancel context.CancelFunc
 	done := make(chan struct{})
 	lc.Append(fx.Hook{OnStart: func(context.Context) error {
@@ -399,7 +399,7 @@ var Worker = fx.Invoke(func(lc fx.Lifecycle, log *slog.Logger, s *postgres.Savin
 				case <-run.Done():
 					return
 				case <-tick.C:
-					if err := s.SweepReports(run, staff, ent); err != nil {
+					if err := s.SweepReports(run, ent); err != nil {
 						log.ErrorContext(run, "report sweep failed", "err", err)
 					}
 					if err := s.SweepDeductions(run); err != nil {
