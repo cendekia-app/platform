@@ -23,5 +23,6 @@ test("school checks quota, requests service credit and cancels the pending trans
   await expect(page.getByText(/KRD-.*Tim Cendekia/)).toBeVisible();
   await page.getByRole("button", { name: "Batalkan", exact: true }).click();
   await page.getByRole("button", { name: "Konfirmasi" }).click();
+  await expect(page.getByText(/KRD-.*Tim Cendekia/)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Batalkan", exact: true })).toHaveCount(0);
 });

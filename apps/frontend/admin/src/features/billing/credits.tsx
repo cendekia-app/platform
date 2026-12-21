@@ -26,7 +26,8 @@ import { useState } from "react";
 import { consoleError, readOptions, writeOptions } from "../activation/hooks/console-api";
 import { BillingPage, field, integer, Records, useDecision } from "./common";
 
-function Transfer({ foundation, row }: { foundation: string; row?: ConsoleTopUpRequest }) {
+type TransferProps = { foundation: string; row?: ConsoleTopUpRequest; onBack?: () => void };
+function Transfer({ foundation, row, onBack }: TransferProps) {
   const [today] = useState(() => formatIsoDate(new Date()));
   return (
     <ConfirmedForm
@@ -66,10 +67,15 @@ function Transfer({ foundation, row }: { foundation: string; row?: ConsoleTopUpR
         {m.prepaid_day()}
         <Input required name="receivedOn" max={today} type="date" />
       </label>
+      {onBack && (
+        <Button type="button" variant="secondary" onClick={onBack}>
+          {m.prepaid_back()}
+        </Button>
+      )}
     </ConfirmedForm>
   );
 }
-function Reason({ foundation, row }: { foundation: string; row?: ConsoleTopUpRequest }) {
+function Reason({ foundation, row, onBack }: TransferProps) {
   return (
     <ConfirmedForm
       {...useDecision()}
@@ -116,6 +122,11 @@ function Reason({ foundation, row }: { foundation: string; row?: ConsoleTopUpReq
         {m.prepaid_reason()}
         <Input required name="reason" minLength={10} maxLength={500} />
       </label>
+      {onBack && (
+        <Button type="button" variant="secondary" onClick={onBack}>
+          {m.prepaid_back()}
+        </Button>
+      )}
     </ConfirmedForm>
   );
 }
@@ -144,9 +155,9 @@ function Pending({ row, select }: { row: ConsoleTopUpRequest; select: (id: strin
         {m.prepaid_foundation()} · {row.foundationId}
       </button>
       {action === "verify" ? (
-        <Transfer foundation={row.foundationId} row={row} />
+        <Transfer foundation={row.foundationId} row={row} onBack={() => setAction(undefined)} />
       ) : action === "reject" ? (
-        <Reason foundation={row.foundationId} row={row} />
+        <Reason foundation={row.foundationId} row={row} onBack={() => setAction(undefined)} />
       ) : (
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => setAction("verify")}>{m.prepaid_verify()}</Button>

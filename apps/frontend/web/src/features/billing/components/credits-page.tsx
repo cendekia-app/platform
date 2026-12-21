@@ -84,7 +84,10 @@ function Requests({ unit, canWrite, requests }: Props & Pick<Wallet, "requests">
                 refusal={refusal}
                 prepare={() => ({
                   summary: row.reference + " · " + formatRupiah(row.amount),
-                  submit: (key) => billing.cancel(unit, row.id, key),
+                  submit: async (key) => {
+                    await billing.cancel(unit, row.id, key);
+                    setReference((current) => (current === row.reference ? "" : current));
+                  },
                 })}
               />
             )}
