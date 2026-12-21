@@ -148,7 +148,7 @@ func TestContracts(t *testing.T) {
 			var problem app.ProblemDetails
 			status, kind, title := 501, "not-implemented", "Fitur ini belum tersedia"
 			// The contract router has neither a database nor an audit service.
-			if strings.HasPrefix(tc.path, "org/officials") {
+			if strings.HasPrefix(tc.path, "org/officials") || tc.path == "org/unit" || tc.path == "document/uploads" {
 				status, kind, title = 503, "unavailable", "Layanan belum tersedia."
 			}
 			if w.Code != status || !strings.HasPrefix(w.Header().Get("Content-Type"), "application/problem+json") || json.Unmarshal(w.Body.Bytes(), &problem) != nil || problem.Status != status || problem.Type != "https://cendekia.app/problems/"+kind || problem.Title != title {
@@ -364,7 +364,7 @@ func TestCreateRefusesExplicitNull(t *testing.T) {
 func TestProfileChanges(t *testing.T) {
 	h := router(t, allow)
 	for _, body := range []string{`{"address":null}`, `{"website":"https://review.example"}`} {
-		if w := call(t, h, "operator", "PATCH", "org/unit", body, unit, ""); w.Code != 501 {
+		if w := call(t, h, "operator", "PATCH", "org/unit", body, unit, ""); w.Code != 503 {
 			t.Errorf("%s: %d %s", body, w.Code, w.Body)
 		}
 	}
@@ -398,7 +398,7 @@ func TestPatchFields(t *testing.T) {
 		}},
 	} {
 		accepted := 501
-		if strings.HasPrefix(tc.path, "org/officials") {
+		if strings.HasPrefix(tc.path, "org/officials") || tc.path == "org/unit" {
 			accepted = 503
 		}
 		for i, f := range tc.fields {

@@ -131,3 +131,13 @@ type OfficialAuditor interface {
 type OfficialVerifier interface {
 	VerifyOfficial(context.Context, pgx.Tx, *value.ID, string, string, *value.ID) (bool, error)
 }
+
+// LogoStore claims pending uploads in the profile transaction and signs reads for 15 minutes.
+type LogoStore interface {
+	ClaimLogo(context.Context, pgx.Tx, value.ID) (key, contentType, reason string, err error)
+	DownloadURL(context.Context, string) (string, error)
+}
+
+type ProfileAuditor interface {
+	RecordProfile(context.Context, pgx.Tx, value.ID, map[string]string, map[string]string) error
+}

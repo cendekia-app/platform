@@ -2,9 +2,11 @@ package audit
 
 import (
 	"context"
-	"github.com/cendekia-app/platform/apps/backend/kernel/value"
-	"github.com/jackc/pgx/v5"
 	"testing"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
 type capturedOfficial struct {

@@ -37,6 +37,7 @@ var migrations embed.FS
 
 // Module is the audit module. Its operations are contract stubs until ST-08.1 and ST-08.6 land.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: []string{"access", "org"}},
+	fx.Provide(func(s Service) org.ProfileAuditor { return officialAudit{s} }),
 	fx.Provide(func(s Service) org.OfficialAuditor { return officialAudit{s} }),
 	fx.Provide(NewService, func(s Service) access.Auditor { return accessAudit{s} }),
 	app.ProvideRoutes(func() app.Routes {
@@ -213,7 +214,13 @@ type officialAudit struct{ Service }
 
 func (a officialAudit) RecordOfficial(ctx context.Context, tx pgx.Tx, action string, id value.ID, before, after map[string]string) error {
 	entry := Entry{Action: action, TargetType: "org.official", TargetID: id}
-	for _, field := range []string{"position", "effectiveFrom", "status", "name", "identifierKind", "identifier", "identifierEvidenceRef"} {
+	return a.recordFields(ctx, tx, entry, before, after, []string{"position", "effectiveFrom", "status", "name", "identifierKind", "identifier", "identifierEvidenceRef"})
+}
+func (a officialAudit) RecordProfile(ctx context.Context, tx pgx.Tx, id value.ID, before, after map[string]string) error {
+	return a.recordFields(ctx, tx, Entry{Action: "org.unit.update", TargetType: "org.unit", TargetID: id}, before, after, []string{"address", "phone", "email", "website", "letterheadTagline", "timeZone", "logoKey"})
+}
+func (a officialAudit) recordFields(ctx context.Context, tx pgx.Tx, entry Entry, before, after map[string]string, fields []string) error {
+	for _, field := range fields {
 		if before[field] == after[field] {
 			continue
 		}
@@ -225,7 +232,7 @@ func (a officialAudit) RecordOfficial(ctx context.Context, tx pgx.Tx, action str
 		if err != nil {
 			return fmt.Errorf("encode updated field: %w", err)
 		}
-		entry.Changes = append(entry.Changes, Change{Field: field, Old: old, New: next, Secret: field == "name" || field == "identifier" || field == "identifierEvidenceRef"})
+		entry.Changes = append(entry.Changes, Change{Field: field, Old: old, New: next, Secret: field == "phone" || field == "email" || field == "address" || field == "name" || field == "identifier" || field == "identifierEvidenceRef"})
 	}
 	return a.Record(ctx, tx, entry)
 }
