@@ -34,9 +34,7 @@ type letterheadInput struct {
 }
 
 type previewOutput struct {
-	ContentType  string `header:"Content-Type"`
-	CacheControl string `header:"Cache-Control"`
-	Body         []byte `contentType:"application/pdf"`
+	Body func(huma.Context)
 }
 
 type CreationHeaders struct {
@@ -190,7 +188,11 @@ func RegisterContracts(c app.Contracts, d Directory, roles access.Service, previ
 		if err != nil {
 			return nil, &app.ProblemDetails{Type: "https://cendekia.app/problems/unavailable", Status: 503, Title: "Layanan belum tersedia."}
 		}
-		return &previewOutput{Body: body, ContentType: "application/pdf", CacheControl: "private, no-store"}, nil
+		return &previewOutput{Body: func(c huma.Context) {
+			c.SetHeader("Content-Type", "application/pdf")
+			c.SetHeader("Cache-Control", "private, no-store")
+			_, _ = c.BodyWriter().Write(body)
+		}}, nil
 	})
 	app.Handle[listOfficialAppointmentsInput, result[OfficialAppointmentPage]](c, "unit", "org.official.read", huma.Operation{
 		OperationID: "listOfficialAppointments", Method: "GET", Path: "/officials",

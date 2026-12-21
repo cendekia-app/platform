@@ -2925,13 +2925,6 @@ paths:
                 format: binary
                 type: string
           description: Letterhead preview
-          headers:
-            Cache-Control:
-              schema:
-                type: string
-            Content-Type:
-              schema:
-                type: string
         "400":
           content:
             application/problem+json:
