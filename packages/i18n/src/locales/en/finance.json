@@ -66,6 +66,16 @@
   "savings_title": "Savings",
   "deposit_card_title": "Collective deposit",
   "deposit_card_description": "One class per deposit at most.",
+  "deposit_suggestion": "Suggestion",
+  "deposit_review": "Save deposit",
+  "deposit_confirm": "Confirm deposit",
+  "deposit_edit": "Edit amounts",
+  "deposit_offline": "Unsent, saved on this device",
+  "deposit_storage": "Draft could not be saved. Check device storage before sending.",
+  "deposit_more": "Show more",
+  "deposit_empty": "No records yet",
+  "deposit_detail": "View details",
+  "deposit_print": "Print receipt",
   "deposit_account": "Student account ID",
   "deposit_account_invalid": "Enter a valid student account ID.",
   "deposit_amount": "Amount",
@@ -778,7 +788,13 @@
   "cs_average": "Daily average",
   "cs_daily_savers": "{count} savers per day",
   "cs_difference": "Discrepancies",
-  "cs_times": "times",
+  "deposit_row": "{field}, row {row}",
+  "cs_times": [
+    {
+      "declarations": ["input count", "local category = count: plural"],
+      "match": { "category=one": "{count} time", "*": "{count} times" }
+    }
+  ],
   "cs_resolved": "{amount}, resolved the same day",
   "cs_daily": "Daily class deposits",
   "cs_savers": "{count} savers",

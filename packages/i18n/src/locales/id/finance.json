@@ -101,6 +101,16 @@
   "savings_title": "Tabungan",
   "deposit_card_title": "Setoran kolektif",
   "deposit_card_description": "Catat uang tabungan satu kelas sekaligus. Pilih murid, isi jumlahnya, lalu catat. Satu setoran hanya untuk satu kelas.",
+  "deposit_suggestion": "Saran",
+  "deposit_review": "Simpan setoran",
+  "deposit_confirm": "Konfirmasi setoran",
+  "deposit_edit": "Ubah nominal",
+  "deposit_offline": "Belum terkirim, tersimpan di perangkat",
+  "deposit_storage": "Draf tidak dapat disimpan. Periksa penyimpanan perangkat sebelum mengirim.",
+  "deposit_more": "Tampilkan lagi",
+  "deposit_empty": "Belum ada data",
+  "deposit_detail": "Lihat rincian",
+  "deposit_print": "Cetak struk",
   "deposit_account": "Nama murid",
   "deposit_account_invalid": "Pilih murid dari daftar.",
   "deposit_amount": "Nominal",
@@ -834,7 +844,13 @@
   "cs_average": "Rata-rata per hari",
   "cs_daily_savers": "{count} penabung per hari",
   "cs_difference": "Selisih",
-  "cs_times": "kali",
+  "deposit_row": "{field}, baris {row}",
+  "cs_times": [
+    {
+      "declarations": ["input count", "local category = count: plural"],
+      "match": { "*": "{count} kali" }
+    }
+  ],
   "cs_resolved": "{amount}, selesai di hari yang sama",
   "cs_daily": "Setoran kelas per hari",
   "cs_savers": "{count} penabung",

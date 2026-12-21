@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -30,6 +31,7 @@ type Directory interface {
 
 // Numbering is the transaction-bound subset of setting.Service.
 type Numbering interface {
+	Policy(context.Context, string, value.Date, any) error
 	NextNumber(context.Context, pgx.Tx, string, value.Date) (string, error)
 }
 
@@ -151,6 +153,13 @@ func (s PendingStore) Submit(ctx context.Context, d domain.Submission) (domain.R
 		found, err := x.claim(ctx, d, &out)
 		if err != nil || found {
 			return err
+		}
+		var channels []string
+		if err := s.Numbers.Policy(ctx, "finance.collection_channels", x.on, &channels); err != nil {
+			return fmt.Errorf("read collection channels: %w: %w", domain.ErrUnavailable, err)
+		}
+		if !slices.Contains(channels, channel) {
+			return domain.ErrChannelDisabled
 		}
 		if err := s.Repo.RequireClearance(ctx, x.tx, x.on); err != nil {
 			return err

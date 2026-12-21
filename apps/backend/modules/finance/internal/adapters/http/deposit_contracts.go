@@ -147,16 +147,16 @@ func (h *Savings) registerDepositContracts(c app.Contracts) {
 		RequestBody:   &huma.RequestBody{Description: "Teller deposit request."},
 		Errors:        []int{nethttp.StatusConflict},
 	}, h.teller)
-	app.Stub[listDepositsInput, result[DepositList]](c, "unit", "finance.deposit.read", huma.Operation{
+	app.Handle[listDepositsInput, result[DepositList]](c, "unit", "finance.deposit.read", huma.Operation{
 		OperationID: "listDeposits", Method: nethttp.MethodGet, Path: "/savings/deposits",
 		Tags: []string{"savings"}, Summary: "Daftar setoran",
 		Description: "List deposits. Problems: invalid-cursor.",
-	})
-	app.Stub[getDepositInput, result[CollectiveDeposit]](c, "unit", "finance.deposit.read", huma.Operation{
+	}, h.listDeposits)
+	app.Handle[getDepositInput, result[CollectiveDeposit]](c, "unit", "finance.deposit.read", huma.Operation{
 		OperationID: "getDeposit", Method: nethttp.MethodGet, Path: "/savings/deposits/{depositId}",
 		Tags: []string{"savings"}, Summary: "Rincian setoran",
 		Description: "Get deposit.",
-	})
+	}, h.getDeposit)
 	app.Handle[listReceiptsInput, result[ReceiptList]](c, "unit", "finance.receipt.read", huma.Operation{
 		OperationID: "listReceipts", Method: nethttp.MethodGet, Path: "/savings/receipts",
 		Tags: []string{"savings"}, Summary: "Daftar bukti setoran",
