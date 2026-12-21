@@ -33,7 +33,7 @@ type provider struct {
 	checkUnlocked func()
 	application.UnwiredIdentity
 	bans                       int
-	url                        string
+	url, ticket                string
 	revokes                    int
 	down                       bool
 	banned                     string
@@ -64,8 +64,8 @@ func (p *provider) RevokeSessions(context.Context, string) error { p.sessions++;
 
 func (p *provider) DisableMFA(context.Context, string) error { p.factors++; return nil }
 
-func (*provider) CreateInvitation(_ context.Context, _, link string, _ int) (application.ClerkInvitation, error) {
-	return application.ClerkInvitation{URL: link}, nil
+func (p *provider) CreateInvitation(_ context.Context, _, link string, _ int) (application.ClerkInvitation, error) {
+	return application.ClerkInvitation{ID: p.ticket, URL: link}, nil
 }
 
 type members struct {
@@ -506,6 +506,51 @@ func TestResetValidationAndRollback(t *testing.T) {
 	}
 	if _, _, _, err := r.Reset(ctx, a.ID, "fail", nil); err == nil || !strings.Contains(err.Error(), "rollback reset") || p.sessions != 0 || p.factors != 0 {
 		t.Fatalf("failed commit leaked reset: %v", err)
+	}
+	p.ticket = "relink"
+	email := "new@example.test"
+	if _, _, _, err := r.Reset(ctx, a.ID, "fail-relink", &email); err == nil || p.revokes != 1 || p.sessions != 0 || p.factors != 0 {
+		t.Fatalf("failed save kept the provider invitation: %d revocations, %v", p.revokes, err)
+	}
+}
+
+func TestProviderLease(t *testing.T) {
+	t.Parallel()
+	r, ctx, i, p, m := fixture(t)
+	a, _, _, err := r.Accept(t.Context(), "accept", i.TokenHash, "old", i.Email)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.id = a.ID
+	p.down = true
+	if _, err = r.Change(ctx, a.ID, false); !errors.Is(err, application.ErrIdentityUnavailable) {
+		t.Fatalf("ban: %v", err)
+	}
+	p.down = false
+	lease := func(offset string) {
+		t.Helper()
+		tag, err := m.owner.Exec(ctx, "UPDATE auth.provider_retry SET leased_until=clock_timestamp()+$2::interval WHERE id=$1", a.ID, offset)
+		if err != nil || tag.RowsAffected() != 1 {
+			t.Fatalf("set lease: %d rows, %v", tag.RowsAffected(), err)
+		}
+	}
+	// Another worker is calling the provider: neither a retry nor a reactivation may interleave.
+	lease("1 minute")
+	if err = r.RetryUnit(ctx); !errors.Is(err, application.ErrIdentityUnavailable) || p.bans != 0 {
+		t.Fatalf("held lease: %d bans, %v", p.bans, err)
+	}
+	if _, err = r.Change(ctx, a.ID, true); !errors.Is(err, application.ErrIdentityUnavailable) {
+		t.Fatalf("reactivated during a ban: %v", err)
+	}
+	// That worker crashed: the next run takes the job over once.
+	lease("-1 second")
+	for range 2 {
+		if err = r.RetryUnit(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if p.bans != 1 || p.banned != "old" {
+		t.Fatalf("expired lease: %d bans of %q", p.bans, p.banned)
 	}
 }
 
