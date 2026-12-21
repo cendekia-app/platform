@@ -7,7 +7,13 @@ package org
 import (
 	"context"
 	"embed"
+	"encoding/json"
 	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/event"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
@@ -55,9 +61,18 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 			Description: "The organisation tree: a foundation (yayasan) runs institutions, and each institution runs units " +
 				"(TK, MI, MTs and so on). A unit is the tenant every other module's data belongs to.",
 			Tags:     []*huma.Tag{{Name: "org", Description: "Foundations, institutions and units"}},
-			Register: http.Register, Contracts: func(c app.Contracts) { http.RegisterContracts(c, d, in.Roles) },
+			Register: http.Register, Contracts: func(c app.Contracts) {
+				http.RegisterContracts(c, d, in.Roles, postgres.Officials{Directory: d, Audit: in.Audit, Verify: in.Verify, Publish: func(ctx context.Context, tx pgx.Tx, unit value.ID, a domain.Appointment) error {
+					data, err := json.Marshal(OfficialAppointedV1{UnitID: unit, AppointmentID: a.ID, Position: a.Position, EffectiveFrom: a.Start})
+					if err != nil {
+						return fmt.Errorf("encode appointment event: %w", err)
+					}
+					return event.Publish(ctx, tx, Name, event.Event{ID: value.NewID(), Name: OfficialAppointed, UnitID: unit, OccurredAt: d.Clock.Now(), Payload: data})
+				}})
+			},
 		}
 	}),
+	app.ProvideOutbox(Name),
 	app.ProvideMigrations(Name, migrations),
 )
 
@@ -161,11 +176,30 @@ func (s *service) FoundationContacts(ctx context.Context, f FoundationID) (Found
 	return FoundationContacts{}, nil
 }
 
-func (s *service) Letterhead(context.Context, UnitID) (Letterhead, error) {
-	return Letterhead{}, ErrNotFound
+func (s *service) Letterhead(ctx context.Context, id UnitID) (Letterhead, error) {
+	return s.LetterheadOn(ctx, id, value.DayOf(s.d.Clock.Now()))
 }
-func (s *service) LetterheadOn(context.Context, UnitID, value.Date) (Letterhead, error) {
-	return Letterhead{}, ErrNotFound
+func (s *service) LetterheadOn(ctx context.Context, id UnitID, on value.Date) (Letterhead, error) {
+	if _, ok := tenancy.From(ctx); !ok {
+		return Letterhead{}, ErrNotFound
+	}
+	rows, err := s.d.Visible(ctx, []value.ID{id}, value.ID{})
+	if err != nil {
+		return Letterhead{}, err
+	}
+	if len(rows) == 0 {
+		return Letterhead{}, ErrNotFound
+	}
+	r := rows[0]
+	h := Letterhead{FoundationName: r.FoundationName, Unit: UnitInfo{ID: r.ID, InstitutionID: r.InstitutionID, FoundationID: r.FoundationID, Name: r.Name, Level: r.Level, NPSN: r.NPSN, NSM: r.NSM, TimeZone: r.TimeZone}}
+	appointments, err := s.d.Appointments(ctx, id, "", &on, false)
+	if err != nil {
+		return Letterhead{}, err
+	}
+	for _, a := range appointments {
+		h.Officials = append(h.Officials, Official{Position: a.Position, Name: a.Name})
+	}
+	return h, nil
 }
 
 func (s *service) Regency(ctx context.Context, unit UnitID) (string, error) {
@@ -178,5 +212,7 @@ func (s *service) Regency(ctx context.Context, unit UnitID) (string, error) {
 
 type accessIn struct {
 	fx.In
-	Roles access.Service `optional:"true"`
+	Audit  OfficialAuditor  `optional:"true"`
+	Verify OfficialVerifier `optional:"true"`
+	Roles  access.Service   `optional:"true"`
 }

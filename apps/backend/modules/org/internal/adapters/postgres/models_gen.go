@@ -23,17 +23,42 @@ type Institution struct {
 }
 
 type OfficialAppointment struct {
-	ID             uuid.UUID
-	UnitID         uuid.UUID
-	Position       string
-	Name           string
-	StaffID        pgtype.UUID
-	IdentifierKind pgtype.Text
-	Identifier     pgtype.Text
-	EffectiveFrom  pgtype.Date
-	Status         string
-	Version        int32
-	CreatedAt      pgtype.Timestamptz
+	ID                    uuid.UUID
+	UnitID                uuid.UUID
+	Position              string
+	Name                  string
+	StaffID               pgtype.UUID
+	IdentifierKind        pgtype.Text
+	Identifier            pgtype.Text
+	EffectiveFrom         pgtype.Date
+	Status                string
+	Version               int32
+	CreatedAt             pgtype.Timestamptz
+	IdentifierEvidenceRef pgtype.UUID
+	RequestDigest         []byte
+	SubmissionDigest      []byte
+}
+
+type Outbox struct {
+	ID          uuid.UUID
+	Name        string
+	UnitID      uuid.UUID
+	OccurredAt  pgtype.Timestamptz
+	Payload     []byte
+	PublishedAt pgtype.Timestamptz
+}
+
+type OutboxFailure struct {
+	EventID       uuid.UUID
+	Handler       string
+	EventName     string
+	UnitID        uuid.UUID
+	Attempts      int32
+	ErrorClass    string
+	FirstFailedAt pgtype.Timestamptz
+	LastFailedAt  pgtype.Timestamptz
+	NextAttemptAt pgtype.Timestamptz
+	DeadAt        pgtype.Timestamptz
 }
 
 type Unit struct {

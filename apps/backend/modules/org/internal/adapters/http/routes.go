@@ -152,8 +152,9 @@ type moveUnitInput struct {
 	Body MoveUnitRequest
 }
 
-// RegisterContracts describes the new operations without enabling them.
-func RegisterContracts(c app.Contracts, d Directory, roles access.Service) {
+// RegisterContracts registers the organisation operations.
+func RegisterContracts(c app.Contracts, d Directory, roles access.Service, store OfficialStore) {
+	officials := officialHandlers{store}
 	op := huma.Operation{
 		OperationID: "listMyUnits", Method: "GET", Path: "/me/units",
 		Summary: "List my units", Description: "Ordered by foundation name, level order, unit name and ID.",
@@ -178,27 +179,27 @@ func RegisterContracts(c app.Contracts, d Directory, roles access.Service) {
 		Summary: "Get letterhead preview", Description: "Request a PDF with Accept: application/pdf.",
 		Responses: map[string]*huma.Response{"200": {Description: "Letterhead preview", Content: map[string]*huma.MediaType{"application/pdf": {Schema: &huma.Schema{Type: "string", Format: "binary"}}}}},
 	})
-	app.Stub[listOfficialAppointmentsInput, result[OfficialAppointmentPage]](c, "unit", "org.official.read", huma.Operation{
+	app.Handle[listOfficialAppointmentsInput, result[OfficialAppointmentPage]](c, "unit", "org.official.read", huma.Operation{
 		OperationID: "listOfficialAppointments", Method: "GET", Path: "/officials",
 		Summary: "List official appointments", Description: "Ordered by position, newest effective date first, then ID.",
-	})
-	app.Stub[createOfficialAppointmentInput, result[OfficialAppointment]](c, "unit", "org.official.create", huma.Operation{
+	}, officials.list)
+	app.Handle[createOfficialAppointmentInput, result[OfficialAppointment]](c, "unit", "org.official.create", huma.Operation{
 		OperationID: "createOfficialAppointment", Method: "POST", Path: "/officials",
 		Summary: "Create official appointment", Description: "Create official appointment. Problems: appointment-out-of-order.",
 		DefaultStatus: 201,
 		RequestBody:   &huma.RequestBody{Description: "Create official appointment."},
-	})
-	app.Stub[updateOfficialAppointmentInput, result[OfficialAppointment]](c, "unit", "org.official.update", huma.Operation{
+	}, officials.create)
+	app.Handle[updateOfficialAppointmentInput, result[OfficialAppointment]](c, "unit", "org.official.update", huma.Operation{
 		OperationID: "updateOfficialAppointment", Method: "PATCH", Path: "/officials/{appointmentId}",
 		Summary: "Update official appointment", Description: "Update official appointment. Problems: appointment-in-effect, appointment-cancelled.",
 		Errors:      []int{412, 428, 409},
 		RequestBody: &huma.RequestBody{Description: "Update official appointment."},
-	})
-	app.Stub[cancelOfficialAppointmentInput, result[OfficialAppointment]](c, "unit", "org.official.cancel", huma.Operation{
+	}, officials.update)
+	app.Handle[cancelOfficialAppointmentInput, result[OfficialAppointment]](c, "unit", "org.official.cancel", huma.Operation{
 		OperationID: "cancelOfficialAppointment", Method: "POST", Path: "/officials/{appointmentId}/cancel",
 		Summary: "Cancel official appointment", Description: "Cancel official appointment. Problems: appointment-in-effect, appointment-cancelled.",
 		Errors: []int{412, 428, 409},
-	})
+	}, officials.cancel)
 	app.Handle[listFoundationUnitsInput, result[UnitSummaryPage]](c, "foundation", "org.foundation_unit.read", huma.Operation{
 		OperationID: "listFoundationUnits", Method: "GET", Path: "/foundation/units",
 		Summary: "List foundation units", Description: "Read-only member units by level order, name and ID.",

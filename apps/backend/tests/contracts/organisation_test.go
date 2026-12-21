@@ -57,7 +57,7 @@ func allow(ctx huma.Context, permission string) bool {
 func router(t *testing.T, grant func(huma.Context, string) bool) http.Handler {
 	t.Helper()
 	var routes app.RoutesIn
-	a := fx.New(fx.NopLogger, fx.Supply(config.Config{DatabaseURL: "postgres://localhost/unused", DBMaxConns: 1}), fx.Provide(func() context.Context { return t.Context() }), org.Module, document.Module, fx.Populate(&routes))
+	a := fx.New(fx.NopLogger, fx.Supply(config.Config{DatabaseURL: "postgres://localhost/unused", DBMaxConns: 1}), fx.Provide(func() value.Clock { return value.FixedClock{} }, func() context.Context { return t.Context() }), org.Module, document.Module, fx.Populate(&routes))
 	if err := a.Err(); err != nil {
 		t.Fatal(err)
 	}
@@ -146,8 +146,13 @@ func TestContracts(t *testing.T) {
 			h := router(t, func(ctx huma.Context, p string) bool { return p == tc.permission && allow(ctx, p) })
 			w := request(h)
 			var problem app.ProblemDetails
-			if w.Code != 501 || !strings.HasPrefix(w.Header().Get("Content-Type"), "application/problem+json") || json.Unmarshal(w.Body.Bytes(), &problem) != nil || problem.Status != 501 || problem.Type != "https://cendekia.app/problems/not-implemented" || problem.Title != "Fitur ini belum tersedia" {
-				t.Fatalf("expected 501 problem, got %d %s %s", w.Code, w.Header(), w.Body)
+			status, kind, title := 501, "not-implemented", "Fitur ini belum tersedia"
+			// The contract router has neither a database nor an audit service.
+			if strings.HasPrefix(tc.path, "org/officials") {
+				status, kind, title = 503, "unavailable", "Layanan belum tersedia."
+			}
+			if w.Code != status || !strings.HasPrefix(w.Header().Get("Content-Type"), "application/problem+json") || json.Unmarshal(w.Body.Bytes(), &problem) != nil || problem.Status != status || problem.Type != "https://cendekia.app/problems/"+kind || problem.Title != title {
+				t.Fatalf("expected %d problem, got %d %s %s", status, w.Code, w.Header(), w.Body)
 			}
 		})
 	}
@@ -345,7 +350,7 @@ func TestCreateRefusesExplicitNull(t *testing.T) {
 		{"console", "org/console/units", unitBody + `}`, "", 501},
 		{"console", "org/console/units", unitBody + `,"npsn":null}`, "", 422},
 		{"console", "org/console/units", unitBody + `,"timeZone":null}`, "", 422},
-		{"operator", "org/officials", official + `}`, unit, 501},
+		{"operator", "org/officials", official + `}`, unit, 503},
 		{"operator", "org/officials", official + `,"staffId":null}`, unit, 422},
 		{"operator", "org/officials", official + `,"identifier":null}`, unit, 422},
 		{"operator", "org/officials", official + `,"identifierEvidenceRef":null}`, unit, 422},
@@ -392,6 +397,10 @@ func TestPatchFields(t *testing.T) {
 			{"letterheadTagline", `"Mawar"`, true}, {"logoUploadId", `"` + unit + `"`, true},
 		}},
 	} {
+		accepted := 501
+		if strings.HasPrefix(tc.path, "org/officials") {
+			accepted = 503
+		}
 		for i, f := range tc.fields {
 			t.Run(tc.path+"/"+f.key, func(t *testing.T) {
 				check := func(body string, want int) {
@@ -405,14 +414,14 @@ func TestPatchFields(t *testing.T) {
 					check("{}", 422)
 				} else {
 					other := tc.fields[(i+1)%len(tc.fields)]
-					check(`{"`+other.key+`":`+other.value+`}`, 501)
+					check(`{"`+other.key+`":`+other.value+`}`, accepted)
 				}
 				want := 422
 				if f.nullable {
-					want = 501
+					want = accepted
 				}
 				check(`{"`+f.key+`":null}`, want)
-				check(`{"`+f.key+`":`+f.value+`}`, 501)
+				check(`{"`+f.key+`":`+f.value+`}`, accepted)
 			})
 		}
 	}
