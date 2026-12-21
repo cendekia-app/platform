@@ -1,4 +1,5 @@
-import { configureApi } from "@cendekia/api-client";
+import { ApiError, configureApi } from "@cendekia/api-client";
+import { formatDateTime } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { SignIn, useAuth, useClerk, useUser } from "@clerk/react";
@@ -81,12 +82,19 @@ export function Entry() {
   );
 }
 
-function Invitation() {
+function problem(error: unknown) {
+  return error instanceof ApiError ? error.type?.split("/problems/")[1] : undefined;
+}
+const invalidInvitations = new Set([
+  "invitation-expired",
+  "invitation-revoked",
+  "invitation-used",
+  "invitation-not-found",
+  "invitation-no-longer-valid",
+]);
+function useInvitation() {
   const { identity } = useRepositories();
-  const { isSignedIn } = useAuth();
-  const { signUp, setActive } = useSignUp();
-  const [failed, setFailed] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<"invalid" | "retry" | null>(null);
   const [preview, setPreview] = useState<Awaited<ReturnType<typeof identity.inspect>> | null>(null);
   useEffect(() => {
     let current = true;
@@ -94,17 +102,36 @@ function Invitation() {
       void identity.inspect(invitation.token).then(
         (data) => {
           if (!current) return;
-          if (Date.parse(data.expiresAt) <= Date.now()) return setFailed(true);
+          if (data.status !== "pending" || Date.parse(data.expiresAt) <= Date.now())
+            return setError("invalid");
           return setPreview(data);
         },
-        () => {
-          if (current) setFailed(true);
+        (reason: unknown) => {
+          if (current)
+            setError(invalidInvitations.has(problem(reason) ?? "") ? "invalid" : "retry");
         },
       );
     return () => {
       current = false;
     };
   }, [identity]);
+  return {
+    preview,
+    error,
+    invalid: () => setError("invalid"),
+  };
+}
+function Invitation() {
+  const [attempt, setAttempt] = useState(0);
+  return <InvitationAttempt key={attempt} retry={() => setAttempt((n) => n + 1)} />;
+}
+function InvitationAttempt({ retry }: { retry: () => void }) {
+  const { identity } = useRepositories();
+  const { isSignedIn } = useAuth();
+  const { signUp, setActive } = useSignUp();
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const { preview, error, invalid } = useInvitation();
   async function accept() {
     if (!invitation || busy) return;
     setBusy(true);
@@ -119,24 +146,30 @@ function Invitation() {
       }
       const unit = await identity.accept(invitation);
       window.location.replace(unit ? "/?unit=" + encodeURIComponent(unit) : "/choose-unit");
-    } catch {
-      setFailed(true);
+    } catch (reason) {
+      if (invalidInvitations.has(problem(reason) ?? "")) invalid();
+      else setFailed(true);
     } finally {
       setBusy(false);
     }
   }
-  const pending = preview?.status === "pending";
+
   return (
     <Frame title={m.entry_invitation()}>
-      {!invitation || (!preview && failed) || (preview && !pending) ? (
+      {!invitation || error === "invalid" ? (
         <p role="alert">{m.entry_invalid()}</p>
+      ) : error === "retry" ? (
+        <>
+          <p role="alert">{m.entry_unavailable()}</p>
+          <Button onClick={retry}>{m.list_retry()}</Button>
+        </>
       ) : preview ? (
         <>
           <p>
             {preview.unitName ?? preview.foundationName} · {preview.maskedEmail}
           </p>
           <p>{preview.roles.map((role) => m[`role_${role}` as const]()).join(", ")}</p>
-          <p>{m.entry_until({ date: new Date(preview.expiresAt).toLocaleString("id-ID") })}</p>
+          <p>{m.entry_until({ date: formatDateTime(new Date(preview.expiresAt)) })}</p>
           {failed && <p role="alert">{m.entry_mismatch()}</p>}
           {isSignedIn || invitation.ticket ? (
             <Button disabled={busy} onClick={() => void accept()}>
@@ -177,6 +210,13 @@ function Workspace({ children }: { children: ReactNode }) {
     retry: false,
   });
   const clerk = useClerk();
+  if (problem(me.error) === "account-deactivated")
+    return (
+      <Frame title={m.entry_disabled()}>
+        <p>{m.entry_operator()}</p>
+        <Exit />
+      </Frame>
+    );
   if (me.isError || units.isError)
     return (
       <Frame title={m.entry_unavailable()}>

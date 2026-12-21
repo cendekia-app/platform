@@ -135,7 +135,6 @@ function InvitationList({
 }: Pick<StaffData, "invitations"> & Actions) {
   return (
     <>
-      {" "}
       {invitations.data?.length === 0 && (
         <p>
           {m.entry_invitation()} · {m.entry_none()}
@@ -146,7 +145,7 @@ function InvitationList({
           <span className="min-w-0 flex-1 break-words">
             {item.maskedEmail} · {statusLabel[item.status]()}
           </span>
-          {item.status === "pending" && (
+          {(item.status === "pending" || item.status === "expired") && (
             <>
               {resend && (
                 <Button
@@ -161,7 +160,7 @@ function InvitationList({
                   {m.entry_resend()}
                 </Button>
               )}
-              {revoke && (
+              {item.status === "pending" && revoke && (
                 <Button
                   variant="secondary"
                   onClick={() =>
@@ -181,6 +180,23 @@ function InvitationList({
     </>
   );
 }
+function accountName(
+  account: { id: string; staffId?: string },
+  members: Member[],
+  staff: StaffData["staff"],
+) {
+  return (
+    members.find((member) => member.accountId === account.id)?.name ??
+    staff.data?.find((person) => person.id === account.staffId)?.fullName ??
+    [m.access_unnamed(), account.staffId ?? account.id].join(" · ")
+  );
+}
+function canApply(change: Change, rights: StaffRights, self: string | null, members: Member[]) {
+  if (!rights[change.action]) return false;
+  if (change.action === "disable") return !protectedAccount(change.id, self, members);
+  if (change.action === "reset" || change.action === "enable") return !!self && self !== change.id;
+  return true;
+}
 function AccountList({
   accounts,
   staff,
@@ -191,13 +207,10 @@ function AccountList({
 }: Pick<StaffData, "accounts" | "staff"> & Actions & { members: Member[]; self: string | null }) {
   return (
     <>
-      {" "}
       {accounts.data?.length === 0 && <p>{m.entry_none()}</p>}
       {accounts.data?.map((account) => {
-        const name =
-          members.find((member) => member.accountId === account.id)?.name ??
-          staff.data?.find((person) => person.id === account.staffId)?.fullName;
-        if (!name || account.kind !== "staff") return null;
+        const name = accountName(account, members, staff);
+        if (account.kind !== "staff") return null;
         const active = account.status === "active";
         const target = { id: account.id, version: account.version };
         return (
@@ -205,7 +218,7 @@ function AccountList({
             <p>
               {name} · {active ? m.entry_active() : m.entry_inactive()}
             </p>
-            {!protectedAccount(account.id, self, members) && (
+            {self && self !== account.id && (
               <>
                 {active && reset && (
                   <form
@@ -228,7 +241,7 @@ function AccountList({
                     </Button>
                   </form>
                 )}
-                {(active ? disable : enable) && (
+                {(active ? disable && !protectedAccount(account.id, self, members) : enable) && (
                   <Button
                     className="justify-self-start"
                     variant="secondary"
@@ -274,8 +287,9 @@ export function StaffAccounts({
     setFailed(false);
     setPending({ change, target, key: crypto.randomUUID() });
   }
+  const allowed = pending && canApply(pending.change, rights, self, members);
   async function apply() {
-    if (!pending || busy) return;
+    if (!pending || !allowed || busy) return;
     setBusy(true);
     try {
       await identity.change(unit, pending.change, pending.key);
@@ -303,7 +317,7 @@ export function StaffAccounts({
             </p>
             {failed && <p role="alert">{m.entry_failure()}</p>}
             <div className="flex flex-wrap gap-2">
-              <Button disabled={busy} onClick={() => void apply()}>
+              <Button disabled={busy || !allowed} onClick={() => void apply()}>
                 {m.entry_confirm()}
               </Button>
               <Button disabled={busy} variant="secondary" onClick={() => setPending(null)}>

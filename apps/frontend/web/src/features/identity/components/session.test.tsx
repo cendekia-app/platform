@@ -1,6 +1,7 @@
+import { ApiError } from "@cendekia/api-client";
 import { m } from "@cendekia/i18n/messages";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { apiRepositories } from "~/api/repositories";
@@ -19,7 +20,10 @@ vi.mock("@clerk/react", () => ({
   useClerk: () => ({}),
   SignIn: ({ forceRedirectUrl }: { forceRedirectUrl: string }) => <p>{forceRedirectUrl}</p>,
 }));
+vi.mock("@clerk/react/legacy", () => ({ useSignUp: () => ({}) }));
+vi.mock("~/entry-invitation", () => ({ invitation: { token: "example", key: "request" } }));
 afterEach(() => {
+  vi.restoreAllMocks();
   window.history.replaceState(null, "", "/");
   auth.isSignedIn = true;
   auth.sessionId = "one";
@@ -61,7 +65,7 @@ function setup(verified: boolean) {
     </QueryClientProvider>
   );
   const view = render(app());
-  return { client, getWorkspace, refresh: () => view.rerender(app()) };
+  return { me, client, getWorkspace, refresh: () => view.rerender(app()) };
 }
 it("keeps the requested route through an interrupted challenge and clears prior data", async () => {
   window.history.replaceState(null, "", "/tasks?unit=u");
@@ -85,4 +89,33 @@ it("refuses a deep link outside current memberships", async () => {
   setup(true);
   await waitFor(() => expect(screen.getByText(m.entry_no_access())).toBeVisible());
   expect(screen.queryByText("workspace")).toBeNull();
+});
+
+const refusal = (code: string) =>
+  new ApiError(403, "", undefined, "https://cendekia.app/problems/" + code, []);
+it("distinguishes deactivation from a temporary service failure", async () => {
+  const { me, getWorkspace } = setup(true);
+  me.mockRejectedValue(refusal("account-deactivated"));
+  await screen.findByText(m.entry_disabled());
+  expect(getWorkspace).not.toHaveBeenCalled();
+});
+it("can recheck an invitation after a network interruption and stops on expiry", async () => {
+  window.history.replaceState(null, "", "/invitations");
+  const inspect = vi
+    .spyOn(apiRepositories.identity, "inspect")
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValue({
+      kind: "staff",
+      status: "pending",
+      expiresAt: "2099-01-01T00:00:00Z",
+      maskedEmail: "a***@example.test",
+      roles: [],
+    });
+  vi.spyOn(apiRepositories.identity, "accept").mockRejectedValue(refusal("invitation-expired"));
+  setup(true);
+  fireEvent.click(await screen.findByText(m.list_retry()));
+  fireEvent.click(await screen.findByText(m.entry_accept()));
+  expect(inspect).toHaveBeenCalledTimes(2);
+  await screen.findByText(m.entry_invalid());
+  expect(screen.queryByText(m.entry_accept())).toBeNull();
 });

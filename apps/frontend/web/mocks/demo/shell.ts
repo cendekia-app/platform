@@ -239,7 +239,12 @@ export function createDemoShell(store: DemoStore): ShellRepository {
           level: u.level.toUpperCase(),
           students: data.students.filter((s) => s.unitId === u.id).length,
         })),
-        accountId: "demo-" + persona,
+        // The anonymous demo has no account whose workspace we can remember.
+        accountId:
+          typeof window !== "undefined" &&
+          new URLSearchParams(window.location.search).get("persona") === persona
+            ? "demo-" + persona
+            : undefined,
         acrossUnits: persona === "superadmin",
         person: personForPersona(persona),
         trial,
