@@ -84,7 +84,12 @@ export function ActivationHistory({ history, onCorrect, saving }: Props) {
                   )}
                 </p>
               </div>
-              <p className="text-muted-foreground">{m.activation_regional()}</p>
+              <p className="wrap-anywhere text-muted-foreground">
+                {m.activation_regional()} · {r.regionalCheckId}
+              </p>
+              <p className="wrap-anywhere text-muted-foreground">
+                {m.activation_approval()} · {r.deploymentEvidenceId}
+              </p>
             </li>
           ))}
         </ol>

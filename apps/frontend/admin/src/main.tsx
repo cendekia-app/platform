@@ -3,6 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { ActivationPage } from "./features/activation/activation-page";
+import { RegionalPage } from "./features/activation/regional-page";
 import { RunsPage } from "./features/reconciliation/runs";
 
 import "./app/globals.css";
@@ -17,12 +18,16 @@ if (!root) throw new Error("#root not found");
 
 createRoot(root).render(
   <StrictMode>
-    {window.location.pathname === "/reconciliation-runs" ? (
-      <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}
+    >
+      {location.pathname === "/reconciliation-runs" ? (
         <RunsPage />
-      </QueryClientProvider>
-    ) : (
-      <ActivationPage />
-    )}
+      ) : location.pathname === "/regional-checks" ? (
+        <RegionalPage />
+      ) : (
+        <ActivationPage />
+      )}
+    </QueryClientProvider>
   </StrictMode>,
 );

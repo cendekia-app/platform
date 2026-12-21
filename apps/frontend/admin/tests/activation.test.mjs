@@ -25,6 +25,8 @@ test("activation history shows frozen figures and only offers the latest record 
     id: "first",
     activatedOn: "2027-01-02",
     unitId: "unit",
+    regionalCheckId: "check-ref",
+    deploymentEvidenceId: "approval-ref",
     studentCompleteness: 9740,
     classGroupCompleteness: 10000,
     studentsSubmitted: 1000,
@@ -39,6 +41,8 @@ test("activation history shows frozen figures and only offers the latest record 
   assert.match(html, /Siswa 97,4% \(974 dari 1\.000\)/);
   assert.match(html, /Rombel 100% \(30 dari 30\)/);
   assert.match(html, /Aturan daerah terpenuhi saat aktivasi/);
+  assert.match(html, /check-ref/);
+  assert.match(html, /approval-ref/);
   assert.equal(html.match(/>Koreksi</g)?.length, 1);
   assert.match(html, /Sudah dikoreksi/);
 });
@@ -56,4 +60,14 @@ test("only one nonempty PDF up to 10 MiB", async () => {
   ]) {
     assert.equal(validPdf(files), false);
   }
+});
+
+test("regional eligibility ends on the review date and only the latest decision counts", async () => {
+  const { regionalStatus } = await import("../src/features/activation/model/regional.ts");
+  const check = { outcome: "no_ban_found", checkedOn: "2026-06-01", reviewBy: "2027-01-01" };
+  assert.equal(regionalStatus(check, "2026-12-31"), "no_ban_found");
+  assert.equal(regionalStatus(check, "2027-01-01"), "expired");
+  assert.equal(regionalStatus(check, "2026-05-31"), "future");
+  assert.equal(regionalStatus({ ...check, outcome: "ban_found" }, "2026-12-31"), "ban_found");
+  assert.equal(regionalStatus({ ...check, outcome: "unresolved" }, "2026-12-31"), "unresolved");
 });

@@ -88,6 +88,8 @@ func activationProblem(err error) error {
 		return namedProblem(422, "upload-not-found", "Dokumen belum terunggah", nil)
 	case errors.Is(err, domain.ErrActivationKey):
 		return namedProblem(422, "idempotency-key-reused", "Kunci permintaan sudah digunakan", nil)
+	case errors.Is(err, domain.ErrBackdatedCorrection):
+		return namedProblem(422, "validation-error", "Tanggal aktivasi tidak boleh mendahului tanggal sebelumnya", nil)
 	case errors.Is(err, domain.ErrInvalidCursor), errors.Is(err, domain.ErrInvalidActivation):
 		return namedProblem(422, "validation-error", "Periksa satuan pendidikan, tanggal aktivasi, dan alasan", nil)
 	default:

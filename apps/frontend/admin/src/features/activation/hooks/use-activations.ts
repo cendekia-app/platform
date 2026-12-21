@@ -1,53 +1,31 @@
+import { ApiError } from "@cendekia/api-client";
+import { listActivationRecords, createActivationRecord } from "@cendekia/api-client/billing";
+import { createConsoleUpload } from "@cendekia/api-client/document";
 import { m } from "@cendekia/i18n/messages";
 import { useEffect, useRef, useState } from "react";
 
 import type { Activation, Draft } from "../model/evidence";
 import { activationRefusal } from "../model/refusal";
-
-const recordsUrl = "/api/v1/billing/console/activation-records";
-const uploadsUrl = "/api/v1/document/console/uploads";
+import { consoleError, forbidden, readOptions, writeOptions } from "./console-api";
 
 interface Page {
   items: Activation[];
   nextCursor?: string;
 }
-interface Upload {
-  id: string;
-  uploadUrl: string;
-  headers: Record<string, string>;
-}
-
 class Refusal extends Error {}
 
-async function request<T>(url: string, init: RequestInit): Promise<T> {
-  const response = await fetch(url, { ...init, cache: "no-store", redirect: "error" });
-  if (response.status === 401 || response.status === 403)
-    throw new Refusal(m.activation_forbidden());
-  if (!response.ok) {
-    const problem = (await response.json()) as { type?: string };
-    const code = problem.type?.split("/").pop() ?? "";
-    const title = activationRefusal(code, response.status);
-    if (response.status < 500) throw new Refusal(title);
-    throw new Error();
-  }
-  return response.json() as Promise<T>;
-}
-
-function post<T>(url: string, key: string, data: unknown) {
-  return request<T>(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "Idempotency-Key": key },
-    body: JSON.stringify(data),
-  });
-}
-
 async function upload(key: string, unitId: string, file: File) {
-  const signed = await post<Upload>(uploadsUrl, key, {
-    unitId,
-    purpose: "billing.activation_evidence",
-    contentType: file.type,
-    sizeBytes: file.size,
-  });
+  const result = await createConsoleUpload(
+    {
+      unitId,
+      purpose: "billing.activation_evidence",
+      contentType: "application/pdf",
+      sizeBytes: file.size,
+    },
+    writeOptions(key),
+  );
+  if (result.status !== 201) throw new Error();
+  const signed = result.data;
   const response = await fetch(signed.uploadUrl, {
     method: "PUT",
     headers: signed.headers,
@@ -63,28 +41,30 @@ export function useActivationHistory() {
   const [page, setPage] = useState<Page>({ items: [] });
   const [busy, setBusy] = useState(true);
   const [failure, setFailure] = useState("");
+  const [denied, setDenied] = useState(false);
   const [query, setQuery] = useState<{ cursor?: string }>({});
   useEffect(() => {
     const controller = new AbortController();
     const { cursor } = query;
-    const params = new URLSearchParams({ limit: "10" });
-    if (cursor) params.set("cursor", cursor);
-    void request<Page>(recordsUrl + "?" + params.toString(), { signal: controller.signal }).then(
-      (result) => {
-        if (controller.signal.aborted) return result;
+    void listActivationRecords({ limit: 10, cursor }, { ...readOptions, signal: controller.signal })
+      .then((response) => {
+        if (controller.signal.aborted) return response;
+        if (response.status !== 200) throw new Error();
+        const result = response.data;
+        setDenied(false);
         setPage((previous) =>
           cursor ? { ...result, items: [...previous.items, ...result.items] } : result,
         );
         setBusy(false);
-        return result;
-      },
-      (error: unknown) => {
+        return response;
+      })
+      .catch((error: unknown) => {
         if (controller.signal.aborted) return;
         setPage({ items: [] });
-        setFailure(error instanceof Refusal ? error.message : m.activation_failed());
+        setDenied(forbidden(error));
+        setFailure(consoleError(error));
         setBusy(false);
-      },
-    );
+      });
     return () => controller.abort();
   }, [query]);
   function load(cursor?: string) {
@@ -92,7 +72,7 @@ export function useActivationHistory() {
     setFailure("");
     setQuery({ cursor });
   }
-  return { page, busy, failure, load };
+  return { page, busy, failure, denied, load };
 }
 
 interface Attempt {
@@ -117,19 +97,30 @@ export function useSaveActivation() {
       }
       const attempt = retry.current;
       attempt.uploadId ??= await upload(attempt.key + "-pdf", draft.unitId, file);
-      await post<Activation>(recordsUrl, attempt.key, {
-        ...draft,
-        signedDocumentUploadId: attempt.uploadId,
-      });
+      await createActivationRecord(
+        {
+          ...draft,
+          signedDocumentUploadId: attempt.uploadId,
+        },
+        writeOptions(attempt.key),
+      );
       retry.current = null;
       return true;
     } catch (error) {
-      if (error instanceof Refusal) retry.current = null;
-      setFailure(error instanceof Refusal ? error.message : m.activation_failed());
+      if (error instanceof Refusal || (error instanceof ApiError && error.status < 500))
+        retry.current = null;
+      setFailure(activationError(error));
       return false;
     } finally {
       setSaving(false);
     }
   }
   return { save, saving, failure };
+}
+
+function activationError(error: unknown) {
+  if (error instanceof ApiError && error.status < 500 && !forbidden(error)) {
+    return activationRefusal(error.type?.split("/").pop() ?? "", error.status);
+  }
+  return error instanceof Refusal ? error.message : consoleError(error);
 }

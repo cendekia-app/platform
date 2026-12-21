@@ -276,6 +276,9 @@ importers:
       '@cendekia/api-client':
         specifier: workspace:*
         version: link:../../../packages/api-client
+      '@cendekia/contracts':
+        specifier: workspace:*
+        version: link:../../../packages/contracts
       '@cendekia/i18n':
         specifier: workspace:*
         version: link:../../../packages/i18n
