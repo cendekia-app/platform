@@ -54,6 +54,7 @@ type Handover struct {
 	HolderName                string
 	RecountWindowClosed       bool
 	CorrectionLines           []CorrectionLine
+	ClassNames                []string
 	ID, Cash, Holder, Creator value.ID
 	DifferenceID              *value.ID
 	On                        value.Date

@@ -7,12 +7,14 @@ import { Card } from "@cendekia/ui/components/card";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 import { Skeleton } from "@cendekia/ui/components/skeleton";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { Block, Page, PageHeader } from "~/components/page/page";
 import { CashWriteState } from "~/components/states/cash-write-state";
 import { ErrorState } from "~/components/states/error-state";
 import { useBusinessDay } from "~/hooks/use-business-day";
+import { useLiveHandovers } from "~/hooks/use-live-handovers";
 import { cashDifference } from "~/lib/cash-difference";
 
 import { useCloseChange, useLiveClose } from "../hooks/use-live-close";
@@ -27,7 +29,7 @@ const labels: Record<DayCloseLineKind, () => string> = {
   purpose_payment_out: m.cash_purpose_payment_out,
   payout_out: m.cash_payout_out,
 };
-type Access = { unit: string; canCount: boolean; canLock: boolean };
+type Access = { readHandovers?: boolean; unit: string; canCount: boolean; canLock: boolean };
 export function LiveClosing(props: Access) {
   return <ClosingDay key={props.unit} {...props} />;
 }
@@ -40,6 +42,7 @@ function ClosingDay(props: Access) {
     <Page>
       <PageHeader title={m.nav_day_close()} meta={date ? [formatDate(new Date(date))] : []} />
       <Block>
+        {props.readHandovers && date && <Disputes unit={props.unit} date={date} />}
         {day.isPending ? (
           <Skeleton className="h-40" />
         ) : !date ? (
@@ -286,6 +289,32 @@ function BlindCount({
           )}
         </fieldset>
       </form>
+    </Card>
+  );
+}
+
+function Disputes({ unit, date }: { unit: string; date: string }) {
+  const query = useLiveHandovers(unit);
+  if (query.isError) return <ErrorState onRetry={() => void query.refetch()} />;
+  const rows =
+    query.data?.pages
+      .flatMap((page) => page.items)
+      .filter((row) => row.status === "disputed" && row.businessDate === date) ?? [];
+  if (!rows.length && !query.hasNextPage) return null;
+  return (
+    <Card className="grid gap-2 p-4">
+      {rows.length > 0 && <p>{m.closing_returned_hint()}</p>}
+      {rows.map((row) => (
+        <Link key={row.id} to="/savings/handovers" search={true} className="underline">
+          {row.classNames?.join(", ") || row.holderName || m.cash_ref({ id: row.id })}
+          {row.expectedAmount !== undefined && <> · {formatRupiah(row.expectedAmount)}</>}
+        </Link>
+      ))}
+      {query.hasNextPage && (
+        <Button disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
+          {m.kit_page_next()}
+        </Button>
+      )}
     </Card>
   );
 }
