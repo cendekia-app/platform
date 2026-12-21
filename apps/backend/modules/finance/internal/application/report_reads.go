@@ -67,8 +67,14 @@ func (r Reports) Scope(ctx context.Context, permission string) (access.Filter, e
 		return access.Filter{}, fmt.Errorf("report entitlement: %w", err)
 	}
 	filter, err := r.Access.Filter(ctx, permission, value.Today(r.Clock))
-	if err != nil || filter.IsEmpty() {
+	if errors.Is(err, access.ErrNotFound) {
+		return access.Filter{}, ErrReportMissing
+	}
+	if err != nil {
 		return access.Filter{}, ErrReportDenied
+	}
+	if filter.IsEmpty() {
+		return access.Filter{}, ErrReportMissing
 	}
 	return filter, nil
 }
@@ -275,7 +281,10 @@ func (r Reports) Dormant(ctx context.Context, days int32, q ReportQuery) ([]Dorm
 		return nil, err
 	}
 	scope, _ := tenancy.From(ctx)
-	if !scope.Write || r.Placements == nil {
+	if !scope.Write {
+		return nil, ErrReportMissing
+	}
+	if r.Placements == nil {
 		return nil, ErrReportDenied
 	}
 	if !f.All && q.Class != (value.ID{}) && !slices.Contains(f.ClassGroups, q.Class) {
