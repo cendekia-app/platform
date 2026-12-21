@@ -6,6 +6,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/server"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 )
 
@@ -16,9 +17,7 @@ type writeSource struct {
 
 func (s *writeSource) Resolve(c huma.Context) []error {
 	s.agent = c.Header("User-Agent")
-	if addr, err := netip.ParseAddrPort(c.RemoteAddr()); err == nil {
-		s.ip = addr.Addr()
-	}
+	s.ip = server.ClientIP(c.Context())
 	return nil
 }
 

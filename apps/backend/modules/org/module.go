@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 
 	"github.com/jackc/pgx/v5"
 
@@ -76,7 +77,11 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 					if err != nil {
 						return nil, err
 					}
-					return in.Preview.RenderLetterhead(ctx, h)
+					body, err := in.Preview.RenderLetterhead(ctx, h)
+					if err != nil && in.Log != nil {
+						in.Log.ErrorContext(ctx, "letterhead preview failed", "unit_id", scope.Unit, "error", err)
+					}
+					return body, err
 				}, postgres.Profiles{Directory: d, Logos: in.Logos, Audit: in.ProfileAudit}, postgres.Officials{Directory: d, Audit: in.Audit, Verify: in.Verify, Publish: func(ctx context.Context, tx pgx.Tx, unit value.ID, a domain.Appointment) error {
 					data, err := json.Marshal(OfficialAppointedV1{UnitID: unit, AppointmentID: a.ID, Position: a.Position, EffectiveFrom: a.Start})
 					if err != nil {
@@ -231,6 +236,7 @@ func (s *service) Regency(ctx context.Context, unit UnitID) (string, error) {
 
 type accessIn struct {
 	fx.In
+	Log          *slog.Logger       `optional:"true"`
 	Preview      LetterheadRenderer `optional:"true"`
 	Logos        LogoStore          `optional:"true"`
 	ProfileAudit ProfileAuditor     `optional:"true"`

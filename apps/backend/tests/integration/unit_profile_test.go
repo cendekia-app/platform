@@ -27,6 +27,7 @@ import (
 	"go.uber.org/fx"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/server"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
@@ -76,8 +77,9 @@ func TestUnitProfileLetterhead(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = instance.Stop(context.Background()) })
-	mux := http.NewServeMux()
-	api := humago.New(mux, huma.DefaultConfig("org", "1"))
+	// The real router resolves the client behind Cloud Run for the audit source.
+	mux := server.NewRouter(server.Options{Timeout: time.Minute, Log: slog.New(slog.DiscardHandler), TrustedProxy: true})
+	api := huma.NewGroup(humago.New(mux.API(), huma.DefaultConfig("org", "1")), "/api")
 	for _, r := range routes.All {
 		if r.Module == org.Name || r.Module == document.Name {
 			r.Contracts(app.Contracts{Unit: api, Global: api, Allow: func(huma.Context, string) bool { return true }})
@@ -104,10 +106,11 @@ func TestUnitProfileLetterhead(t *testing.T) {
 		if body == "" {
 			method = "GET"
 		}
-		req := httptest.NewRequestWithContext(scope(unit), method, "/unit", strings.NewReader(body))
+		req := httptest.NewRequestWithContext(scope(unit), method, "/api/unit", strings.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("If-Match", fmt.Sprintf(`"%d"`, v))
 		req.Header.Set("User-Agent", "profile-test")
+		req.Header.Set("X-Forwarded-For", "198.51.100.7, 203.0.113.9")
 		w := httptest.NewRecorder()
 		mux.ServeHTTP(w, req)
 		return w
@@ -127,7 +130,7 @@ func TestUnitProfileLetterhead(t *testing.T) {
 	png := encoded.Bytes()
 	issue := func(kind string, size, want int, problem string) document.Upload {
 		t.Helper()
-		req := httptest.NewRequestWithContext(scope(unit), "POST", "/uploads", strings.NewReader(fmt.Sprintf(`{"purpose":"unit_logo","contentType":%q,"sizeBytes":%d}`, kind, size)))
+		req := httptest.NewRequestWithContext(scope(unit), "POST", "/api/uploads", strings.NewReader(fmt.Sprintf(`{"purpose":"unit_logo","contentType":%q,"sizeBytes":%d}`, kind, size)))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Idempotency-Key", "request1")
 		w := httptest.NewRecorder()
@@ -182,7 +185,7 @@ VALUES ($1,$2,'principal','Kepala B','niy','SECRET123',$3::date), ($4,$2,'princi
 		t.Fatal(err)
 	}
 	start := time.Now()
-	req := httptest.NewRequestWithContext(scope(unit), "GET", "/unit/letterhead", nil)
+	req := httptest.NewRequestWithContext(scope(unit), "GET", "/api/unit/letterhead", nil)
 	req.Header.Set("Accept", "application/pdf")
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, req)
@@ -205,7 +208,7 @@ VALUES ($1,$2,'principal','Kepala B','niy','SECRET123',$3::date), ($4,$2,'princi
 		t.Fatal(got)
 	}
 	var total, edits int
-	if err := d.Owner.QueryRow(ctx, `SELECT count(*),count(*) FILTER (WHERE unit_id=$1 AND target_id=$1 AND actor_subject=$2 AND role='operator' AND source_ip='192.0.2.1' AND user_agent='profile-test' AND changes @> '[{"field":"phone","secret":true},{"field":"logoKey","secret":true}]' AND changes::text NOT LIKE '%62231123456%' AND (changes @> '[{"field":"timeZone","new":"Asia/Makassar","old":"Asia/Jakarta"}]' OR NOT changes @> '[{"field":"timeZone"}]')) FROM audit.entry WHERE action='org.unit.update'`, unit, subject).Scan(&total, &edits); err != nil || total != 2 || edits != 2 {
+	if err := d.Owner.QueryRow(ctx, `SELECT count(*),count(*) FILTER (WHERE unit_id=$1 AND target_id=$1 AND actor_subject=$2 AND role='operator' AND source_ip='203.0.113.9' AND user_agent='profile-test' AND changes @> '[{"field":"phone","secret":true},{"field":"logoKey","secret":true}]' AND changes::text NOT LIKE '%62231123456%' AND (changes @> '[{"field":"timeZone","new":"Asia/Makassar","old":"Asia/Jakarta"}]' OR NOT changes @> '[{"field":"timeZone"}]')) FROM audit.entry WHERE action='org.unit.update'`, unit, subject).Scan(&total, &edits); err != nil || total != 2 || edits != 2 {
 		t.Fatal(total, edits, err)
 	}
 }

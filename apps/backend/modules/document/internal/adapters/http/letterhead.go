@@ -42,6 +42,9 @@ func (p Preview) RenderLetterhead(ctx context.Context, h org.Letterhead) ([]byte
 	return letterheadPDF(h, logo), nil
 }
 
+// decoding holds one slot, because a small file can decode to 64 MB.
+var decoding = make(chan struct{}, 1)
+
 // Limit decoded pixels before allocating and flatten transparency onto white paper.
 func (p Preview) logo(ctx context.Context, key string) ([]byte, error) {
 	stream, err := p.Objects.OpenLogo(ctx, key)
@@ -58,10 +61,21 @@ func (p Preview) logo(ctx context.Context, key string) ([]byte, error) {
 	if err != nil || (kind != "jpeg" && kind != "png") || cfg.Height < 1 || cfg.Width < 1 || cfg.Width > 8_000_000/cfg.Height {
 		return nil, errors.New("invalid logo dimensions")
 	}
+	select {
+	case decoding <- struct{}{}:
+		defer func() { <-decoding }()
+	case <-ctx.Done():
+		return nil, fmt.Errorf("wait to decode logo: %w", ctx.Err())
+	}
 	src, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
 		return nil, fmt.Errorf("decode logo: %w", err)
 	}
+	return flatten(src, cfg)
+}
+
+// flatten fits the logo in a white 240-pixel square and encodes it as JPEG.
+func flatten(src image.Image, cfg image.Config) ([]byte, error) {
 	const side = 240
 	dst := image.NewRGBA(image.Rect(0, 0, side, side))
 	scale := max(cfg.Width, cfg.Height)
