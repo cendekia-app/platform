@@ -1,0 +1,80 @@
+package application
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+)
+
+var (
+	ErrGuardianExists    = errors.New("guardian exists")
+	ErrGuardianDuplicate = errors.New("possible duplicate guardian")
+	ErrGuardianLinked    = errors.New("guardian already linked")
+	ErrLinkEnded         = errors.New("guardian link ended")
+	ErrGuardianMatch     = errors.New("no guardian match")
+	ErrPINExists         = errors.New("PIN already set")
+	ErrNoPIN             = errors.New("PIN not set")
+	ErrWeakPIN           = errors.New("PIN too simple")
+	ErrPINMismatch       = errors.New("PIN mismatch")
+	ErrEvidence          = errors.New("invalid authority evidence")
+)
+
+type Guardian struct {
+	ID                                       value.ID
+	Name, MaskedNIK, Phone, Email, PINStatus string
+	LockedUntil                              *time.Time
+	Version, Count                           int32
+	Links                                    []Link
+}
+
+type Link struct {
+	ID, Student, Guardian                         value.ID
+	ChildName, GuardianName, Relationship, Status string
+	AuthorityID                                   *value.ID
+	Primary                                       bool
+	Started                                       time.Time
+	Ended                                         *time.Time
+	Version                                       int32
+}
+
+type GuardianEdit struct {
+	ID                      value.ID
+	Name, NIK, Phone, Email *string
+	Version                 int32
+	Acknowledge             bool
+	First                   LinkEdit
+}
+
+type Authority struct {
+	Basis              string
+	Evidence, Verifier value.ID
+	From               value.Date
+	Until              *value.Date
+	Revoke             bool
+}
+
+type LinkEdit struct {
+	ID, Guardian, Student       value.ID
+	Token, Relationship, Reason string
+	Primary                     *bool
+	Version                     int32
+	Authority                   *Authority
+}
+
+type Match struct {
+	Target      value.ID
+	ID          *value.ID
+	Name, Token string
+}
+
+type Guardians interface {
+	FindGuardian(context.Context, value.ID, time.Time) (Guardian, error)
+	ListGuardians(context.Context, string, string, int32, time.Time) ([]Guardian, string, error)
+	EditGuardian(context.Context, GuardianEdit, time.Time) (Guardian, error)
+	MatchGuardians(context.Context, string, string, time.Time) ([]Match, error)
+	StudentLinks(context.Context, value.ID, bool, time.Time) ([]Link, error)
+	EditLink(context.Context, LinkEdit, time.Time) (Link, error)
+	SetPIN(context.Context, value.ID, string, string, string, time.Time) error
+}

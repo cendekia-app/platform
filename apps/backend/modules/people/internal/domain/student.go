@@ -319,3 +319,6 @@ func (s *Student) Edit(p StudentPatch, version int32, today Day) ([]Change, erro
 	*s = next
 	return changes, nil
 }
+func (s *Student) TransferOut(on value.Date) (StatusEntry, error) {
+	return s.leave("transferred_out", StudentTransferredOut, on, "")
+}
