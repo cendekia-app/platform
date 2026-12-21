@@ -7,10 +7,11 @@ import { longDate } from "@cendekia/ui/lib/calendar";
 import { cn } from "@cendekia/ui/lib/utils";
 import { CheckIcon, ChevronDownIcon } from "@heroicons/react/20/solid";
 import { CalendarDaysIcon } from "@heroicons/react/24/outline";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { setPeriod, usePeriod } from "../hooks/use-period";
-import { type PeriodKey, PERIODS, periodLabel, pickRangeDay, validRange } from "../model/period";
+import { type PeriodKey, PERIODS, periodLabel, pickRangeDay } from "../model/period";
+import { MAX_CUSTOM_PERIOD_DAYS, validateCustomRange } from "../model/period-range";
 
 function CustomRange({
   today,
@@ -22,42 +23,67 @@ function CustomRange({
   const period = usePeriod();
   const [range, setRange] = useState({ from: period.from ?? "", to: period.to ?? "" });
   const { from, to } = range;
+  const validation = validateCustomRange(from, to, today);
+  const errorId = useId();
+  const message =
+    validation.error === "too-long"
+      ? m.period_custom_too_long({ max: MAX_CUSTOM_PERIOD_DAYS })
+      : validation.error === "invalid"
+        ? m.period_custom_invalid()
+        : null;
   return (
-    <div className="mt-1.5 flex flex-col gap-2 rounded-lg bg-subtle p-2.5">
+    <fieldset
+      className="mt-1.5 flex min-w-0 flex-col gap-2 rounded-lg bg-subtle p-2.5"
+      aria-invalid={message ? true : undefined}
+      aria-describedby={message ? errorId : undefined}
+    >
+      <legend className="sr-only">{m.period_custom()}</legend>
       <Calendar
         range
         value={from || undefined}
         end={to || undefined}
         today={today}
         max={today}
-        className="mx-auto"
+        fitWidth
+        className="mx-auto max-sm:-mx-2 max-sm:w-auto max-sm:max-w-none"
         onSelect={(d) => setRange(pickRangeDay(from, to, d))}
       />
       <div className="text-center text-xs text-muted-foreground tabular">
         {from ? `${longDate(from)} – ${to ? longDate(to) : "…"}` : m.period_pick_start()}
       </div>
+      {message && (
+        <p id={errorId} role="alert" className="text-sm text-destructive-ink">
+          {message}
+        </p>
+      )}
       <Button
         variant="primary"
         size="sm"
-        disabled={!validRange(from, to)}
-        onClick={() => onApply(from, to)}
+        disabled={validation.error !== null}
+        onClick={() => {
+          if (validation.error === null) onApply(validation.current.from, validation.current.to);
+        }}
       >
         <CheckIcon />
         {m.period_apply()}
       </Button>
-    </div>
+    </fieldset>
   );
 }
 
 /**
- * Dashboard period selector. A compact button on every screen size opens the presets, a custom range, and an option
- * to compare with the previous period.
+ * School attendance trend selector: presets, a custom range, and an option to compare with the previous range.
  */
 export function PeriodPicker({ today }: { today: string }) {
   const period = usePeriod();
   const [open, setOpen] = useState(false);
   const [custom, setCustom] = useState(period.key === "custom");
   const label = periodLabel(period);
+  const changeOpen = (nextOpen: boolean) => {
+    // The date draft is discarded on close. Reopen in the applied period's mode.
+    if (nextOpen) setCustom(period.key === "custom");
+    setOpen(nextOpen);
+  };
   const pick = (key: PeriodKey) => {
     setCustom(key === "custom");
     if (key === "custom") return;
@@ -65,15 +91,21 @@ export function PeriodPicker({ today }: { today: string }) {
     setOpen(false);
   };
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={changeOpen}>
       <PopoverTrigger asChild>
-        <Button aria-label={m.period_button({ period: label })}>
-          <CalendarDaysIcon />
-          <span className="max-w-44 truncate">{label}</span>
+        <Button
+          aria-label={m.period_button({ period: label })}
+          className="h-auto min-h-9 min-w-0 shrink justify-start py-1.5 text-start whitespace-normal"
+        >
+          <CalendarDaysIcon aria-hidden />
+          <span className="min-w-0">
+            <span className="block text-xs text-muted-foreground">{m.period_title()}</span>
+            <span className="block text-sm">{label}</span>
+          </span>
           <ChevronDownIcon className="-mr-1 text-faint-foreground" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="max-h-(--radix-popover-content-available-height) w-80 max-w-screen overflow-y-auto overscroll-contain p-1.5">
+      <PopoverContent className="w-80 overscroll-contain p-1.5">
         <ul aria-label={m.period_title()} className="flex flex-col">
           {PERIODS.map((p) => {
             const on = custom ? p.key === "custom" : period.key === p.key;
@@ -104,7 +136,7 @@ export function PeriodPicker({ today }: { today: string }) {
             }}
           />
         )}
-        <div className="mt-1.5 flex h-10 items-center justify-between gap-3 border-t border-border px-2.5 pt-1.5 text-sm">
+        <div className="mt-1.5 flex min-h-10 items-center justify-between gap-3 border-t border-border px-2.5 pt-1.5 text-sm">
           <span>{m.period_compare()}</span>
           <Switch
             checked={period.compare}

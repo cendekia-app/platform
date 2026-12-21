@@ -11,6 +11,7 @@ import { PrinterIcon } from "@heroicons/react/20/solid";
 import { useMemo, useState } from "react";
 
 import { DataList, type DataColumn } from "~/components/common/data-list";
+import { Pagination } from "~/components/data-grid/pagination";
 import { ExportMenu } from "~/components/data-transfer/export-menu";
 import { Block, Page, PageHeader } from "~/components/page/page";
 import type { ExportTable } from "~/lib/spreadsheet";
@@ -200,33 +201,16 @@ function AccountsListCard({
   onSelect: (next: Set<string>) => void;
   onOpen: (nis: string) => void;
 }) {
+  const [page, setPage] = useState(1);
   const toolbarStatus = useMemo(
     () => ({
       label: m.savings_accounts_status_label(),
       value: status,
-      onChange: onStatus,
-      options: [
-        {
-          value: "active" as const,
-          label: m.savings_accounts_status_active(),
-          count: rows.filter((a) => a.status === "active").length,
-        },
-        {
-          value: "low" as const,
-          label: m.savings_accounts_status_low(),
-          count: rows.filter((a) => isLowBalance(a)).length,
-        },
-        {
-          value: "frozen" as const,
-          label: m.savings_accounts_status_frozen(),
-          count: rows.filter((a) => a.status === "frozen").length,
-        },
-        {
-          value: "closed" as const,
-          label: m.savings_accounts_status_closed(),
-          count: rows.filter((a) => a.status === "closed").length,
-        },
-      ],
+      onChange: (next: AccountFilterStatus) => {
+        setPage(1);
+        onStatus(next);
+      },
+      options: accountStatusOptions(rows),
     }),
     [rows, status, onStatus],
   );
@@ -253,22 +237,37 @@ function AccountsListCard({
   );
 
   const columns = useMemo(() => accountColumns(), []);
+  const pageSize = 5;
+  const pages = Math.max(1, Math.ceil(shown.length / pageSize));
+  const current = Math.min(page, pages);
+  const visible = shown.slice((current - 1) * pageSize, current * pageSize);
 
   return (
     <Card>
       <Toolbar
         inset
         search={query}
-        onSearch={onQuery}
+        onSearch={(value) => {
+          setPage(1);
+          onQuery(value);
+        }}
         placeholder={m.savings_accounts_search_by_class()}
         status={toolbarStatus}
       />
       <DataList
         columns={columns}
         selected={selected}
-        onSelect={onSelect}
+        onSelect={(next) => {
+          // The header checkbox changes only the current page.
+          const merged = new Set(selected);
+          for (const row of visible) {
+            if (next.has(row.nis)) merged.add(row.nis);
+            else merged.delete(row.nis);
+          }
+          onSelect(merged);
+        }}
         empty={empty}
-        rows={shown.map((a) => ({
+        rows={visible.map((a) => ({
           key: a.nis,
           focusKey: `account-${a.nis}`,
           onClick: () => onOpen(a.nis),
@@ -289,9 +288,20 @@ function AccountsListCard({
           ],
         }))}
       />
-      <div className="border-t px-4 py-2.5 text-xs text-muted-foreground">
-        {m.savings_accounts_showing({ shown: shown.length, total: rows.length })}
-      </div>
+      {pages > 1 ? (
+        <Pagination
+          page={current}
+          pages={pages}
+          onPage={setPage}
+          shown={visible.length}
+          total={shown.length}
+          label={m.nav_accounts()}
+        />
+      ) : (
+        <div className="border-t px-4 py-2.5 text-xs text-muted-foreground">
+          {m.savings_accounts_showing({ shown: shown.length, total: rows.length })}
+        </div>
+      )}
     </Card>
   );
 }
@@ -329,4 +339,29 @@ function AccountsExport({ rows, shown }: { rows: AccountRecord[]; shown?: Accoun
       table={buildExport}
     />
   );
+}
+
+function accountStatusOptions(rows: AccountRecord[]) {
+  return [
+    {
+      value: "active" as const,
+      label: m.savings_accounts_status_active(),
+      count: rows.filter((a) => a.status === "active").length,
+    },
+    {
+      value: "low" as const,
+      label: m.savings_accounts_status_low(),
+      count: rows.filter((a) => isLowBalance(a)).length,
+    },
+    {
+      value: "frozen" as const,
+      label: m.savings_accounts_status_frozen(),
+      count: rows.filter((a) => a.status === "frozen").length,
+    },
+    {
+      value: "closed" as const,
+      label: m.savings_accounts_status_closed(),
+      count: rows.filter((a) => a.status === "closed").length,
+    },
+  ];
 }

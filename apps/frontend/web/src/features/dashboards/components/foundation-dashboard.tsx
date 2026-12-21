@@ -1,4 +1,10 @@
-import { formatCompact, formatNumber, formatRupiah, formatRupiahCompact } from "@cendekia/i18n";
+import {
+  formatCompact,
+  formatDate,
+  formatNumber,
+  formatRupiah,
+  formatRupiahCompact,
+} from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { RadialGoal } from "@cendekia/ui/charts/radial-goal";
 import { SegmentRing } from "@cendekia/ui/charts/segment-ring";
@@ -25,7 +31,7 @@ import { Block } from "~/components/page/page";
 
 import type { FoundationOverview } from "../model/dashboard-repository";
 import { toneOfLevel } from "../model/institution-tones";
-import { formatPct, foundationTotals, monthName, pct } from "../model/overview-figures";
+import { formatPct, foundationTotals, monthYearName, pct } from "../model/overview-figures";
 
 /** The foundation's institutions page, where each card and row leads. */
 export const INSTITUTIONS_ROUTE = "/foundation-org/institutions";
@@ -50,7 +56,6 @@ function FoundationStats({ overview: o, totals: t }: DashboardProps) {
           icon={WalletIcon}
           title={m.dashboard_savings_held()}
           money={t.balance}
-          change={o.balanceChange}
           facts={largest.map((i) => ({ label: i.name, value: `${t.share(i.balance)}%` }))}
           route={INSTITUTIONS_ROUTE}
         />
@@ -60,8 +65,7 @@ function FoundationStats({ overview: o, totals: t }: DashboardProps) {
           icon={BuildingOffice2Icon}
           title={m.dashboard_billing_paid()}
           value={formatPct(t.billingPaid)}
-          of={monthName(o.month)}
-          change={o.billingChange}
+          of={monthYearName(o.month)}
           facts={[
             { label: m.dashboard_highest(), value: t.highest?.name ?? "–" },
             { label: m.dashboard_lowest(), value: t.lowest?.name ?? "–" },
@@ -73,11 +77,10 @@ function FoundationStats({ overview: o, totals: t }: DashboardProps) {
         icon={UserGroupIcon}
         title={m.dashboard_students()}
         value={formatNumber(t.students)}
-        change={o.studentsChange}
         facts={[
           ...(t.attendanceToday === null
             ? []
-            : [{ label: m.dashboard_present_today(), value: formatPct(t.attendanceToday) }]),
+            : [{ label: m.dashboard_snapshot_attendance(), value: formatPct(t.attendanceToday) }]),
           { label: m.dashboard_staff(), value: formatNumber(t.staff) },
         ]}
       />
@@ -112,8 +115,11 @@ function balanceCards(o: FoundationOverview, t: Totals): BentoItem[] {
           icon={ChartBarSquareIcon}
           title={m.dashboard_balance_by_institution()}
           money={balance}
-          change={o.balanceChange}
         >
+          <p className="mb-3 text-sm text-muted-foreground">
+            {m.dashboard_balance_illustration({ month: monthYearName(o.month) })}
+            {o.snapshotOn && <> {m.dashboard_balance_snapshot_end()}</>}
+          </p>
           <ChipLegend
             className="mb-3"
             items={savings.map((i) => ({
@@ -169,7 +175,13 @@ function balanceCards(o: FoundationOverview, t: Totals): BentoItem[] {
 }
 
 function institutionCards(o: FoundationOverview, t: Totals): BentoItem[] {
-  const reportCards = t.reportCards;
+  const { reportCards } = t;
+  const term = o.reportCardTerm;
+  const reportCardPeriod = term
+    ? term.semester === 1
+      ? m.dashboard_report_card_odd_term({ year: term.schoolYear })
+      : m.dashboard_report_card_even_term({ year: term.schoolYear })
+    : undefined;
   const cards: BentoItem[] = [
     {
       key: "institutions",
@@ -221,6 +233,7 @@ function institutionCards(o: FoundationOverview, t: Totals): BentoItem[] {
           className={className}
           icon={ChartBarSquareIcon}
           title={m.dashboard_report_cards_ready()}
+          word={reportCardPeriod}
         >
           <MeterList
             rows={reportCards.map((i) => ({
@@ -315,6 +328,15 @@ export function FoundationDashboard({ overview }: { overview: FoundationOverview
   const totals = foundationTotals(overview);
   return (
     <>
+      {overview.snapshotOn && (
+        <Block className="text-sm text-muted-foreground">
+          <time dateTime={overview.snapshotOn}>
+            {m.dashboard_snapshot_as_of({
+              date: formatDate(new Date(overview.snapshotOn), { month: "short" }),
+            })}
+          </time>
+        </Block>
+      )}
       <FoundationStats overview={overview} totals={totals} />
       <Bento items={balanceCards(overview, totals)} />
       <Bento items={institutionCards(overview, totals)} />

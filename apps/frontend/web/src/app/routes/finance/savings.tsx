@@ -1,10 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { SavingsPage } from "~/features/savings";
-import { useCanAct } from "~/features/shell";
+import { usePageAccess } from "~/features/shell";
 
 function SavingsRoute() {
-  return <SavingsPage canDeposit={useCanAct("/finance/savings", "finance.deposit.create")} />;
+  const { canAct, state } = usePageAccess("/finance/savings", "finance.deposit.create");
+  return <SavingsPage canDeposit={canAct} isModuleLapsed={state === "read_only"} />;
 }
 
 export const Route = createFileRoute("/finance/savings")({

@@ -1,6 +1,6 @@
 import { m } from "@cendekia/i18n/messages";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { createDemoRepositories } from "../../mocks/demo/repositories";
 import { scenario } from "../../mocks/demo/scenario";
@@ -23,6 +23,30 @@ async function openSearch() {
 }
 
 describe("command search", () => {
+  it("opens tasks from home without a router destination mismatch", async () => {
+    const warn = vi.spyOn(console, "warn");
+    try {
+      const { unit, repos } = school();
+      const { router } = renderApp(`/?unit=${unit}`, repos);
+      expect(await screen.findByRole("link", { name: new RegExp(m.nav_tasks()) })).toHaveAttribute(
+        "href",
+        `/tasks?unit=${unit}`,
+      );
+      const { palette, input } = await openSearch();
+      fireEvent.change(input, { target: { value: m.nav_tasks() } });
+      const task = (
+        await palette.findAllByRole("option", { name: new RegExp(m.nav_tasks()) })
+      ).find((item) => item.dataset.value === "/tasks");
+      expect(task).toBeDefined();
+      fireEvent.click(task!);
+      await waitFor(() => expect(router.state.location.pathname).toBe("/tasks"));
+      expect(router.state.location.search).toEqual({ unit });
+      expect(warn).not.toHaveBeenCalledWith(expect.stringContaining("matched route"));
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it("distinguishes passbooks for a guardian and opens the child route in the same unit", async () => {
     const { unit, repos } = school();
     const { shell } = repos;

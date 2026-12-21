@@ -1,7 +1,21 @@
+import { formatIsoDate } from "@cendekia/i18n";
+import { shift } from "@cendekia/ui/lib/calendar";
+
 import type { FoundationOverview, SchoolOverview } from "~/features/dashboards";
+import type { SchoolAttendance } from "~/features/dashboards/model/dashboard-repository";
+import { shortDate } from "~/features/dashboards/model/overview-figures";
+import type { Period } from "~/features/dashboards/model/period";
+import { resolvePeriodRange, shiftCivilDay } from "~/features/dashboards/model/period-range";
 import { SCHOOL_BLOCKS } from "~/features/dashboards/model/school-blocks";
 import { isEntitled } from "~/features/shell/model/entitlements";
 
+import {
+  academicRangesOn,
+  demoAcademicCalendar,
+  demoReportCardSnapshot,
+  type DemoAcademicCalendar,
+  type DemoReportCardSnapshot,
+} from "./dashboard-academics";
 import { createRandom, type Random } from "./random";
 import { balanceOf } from "./savings";
 import type { DemoData } from "./seed";
@@ -41,7 +55,13 @@ function unitCounts(data: DemoData, unitId: string) {
   };
 }
 
-function attendanceOf(r: Random, data: DemoData, unitId: string, students: number) {
+function attendanceOf(
+  r: Random,
+  data: DemoData,
+  unitId: string,
+  students: number,
+  trend: Pick<SchoolAttendance, "period" | "daily" | "trendChange">,
+) {
   const absent = r.int(4) + 1;
   const sick = r.int(6) + 2;
   const permit = r.int(4) + 1;
@@ -51,12 +71,7 @@ function attendanceOf(r: Random, data: DemoData, unitId: string, students: numbe
   );
   return {
     today: { present: students - absent - sick - permit, total: students, sick, permit, absent },
-    change: 1.1,
-    daily: Array.from({ length: 20 }, (_, i) => ({
-      label: String(i + 1),
-      value: share(r, 93.8, 97.4),
-      prior: share(r, 92.7, 96.1),
-    })),
+    ...trend,
     byClass: [...groups].map(([grade, rombels]) => ({
       grade,
       rombels: rombels.map((c) => ({
@@ -64,6 +79,52 @@ function attendanceOf(r: Random, data: DemoData, unitId: string, students: numbe
         value: Math.round(share(r, 90, 99)),
       })),
     })),
+  };
+}
+
+/** Demo observations are deterministic by unit and civil date, not by the selected window. */
+function attendanceTrend(
+  unitId: string,
+  period: Period,
+  today: string,
+  calendar: DemoAcademicCalendar,
+) {
+  const r = streamOf(unitId).fork("daily-attendance");
+  const dates = resolvePeriodRange(period, today, academicRangesOn(calendar, today));
+  if (!dates) {
+    if (period.key === "custom") return { period: null, trendChange: null, daily: null };
+    // No active term covers this day. Keep the demo snapshot without a period label or delta.
+    return {
+      period: null,
+      trendChange: null,
+      daily: Array.from({ length: 20 }, (_, i) => ({
+        label: String(i + 1),
+        value: share(r, 93.8, 97.4),
+        prior: null,
+      })),
+    };
+  }
+
+  const valueOn = (day: string) => share(r.fork(day), 93.8, 97.4);
+  const { current, prior } = dates;
+  const acrossYears = current.from.slice(0, 4) !== current.to.slice(0, 4);
+  const daily: NonNullable<SchoolAttendance["daily"]> = [];
+  let priorDay = prior?.from;
+  for (let day = current.from; ; day = shiftCivilDay(day, 1)) {
+    daily.push({
+      label: acrossYears ? `${shortDate(day)} ${day.slice(0, 4)}` : shortDate(day),
+      value: valueOn(day),
+      prior: priorDay ? valueOn(priorDay) : null,
+    });
+    if (day === current.to) break;
+    if (priorDay) priorDay = shiftCivilDay(priorDay, 1);
+  }
+
+  const delta = daily.reduce((sum, d) => (d.prior === null ? sum : sum + d.value - d.prior), 0);
+  return {
+    period,
+    daily,
+    trendChange: prior ? Math.round((delta / daily.length) * 10) / 10 : null,
   };
 }
 
@@ -119,16 +180,37 @@ const QUEUE: SchoolOverview["queue"] = [
 ];
 
 /** One unit's overview for the principal's Ringkasan. */
-export function schoolOverviewOf(data: DemoData, unitId: string, now: Date): SchoolOverview {
+export function schoolOverviewOf(
+  data: DemoData,
+  unitId: string,
+  now: Date,
+  period: Period,
+  calendar = demoAcademicCalendar,
+): SchoolOverview {
   const r = streamOf(unitId);
   const c = unitCounts(data, unitId);
   const billed = c.students * FEE;
   const owing = Math.round(c.students * share(r, 0.12, 0.2));
   const gradeLevels = [...new Set(c.classGroups.map((g) => g.gradeLevel))];
   const ceiling = c.students * 900_000;
+  const bought = entitlementsOf(data.units.filter((u) => u.id === unitId));
+  const attendance = isEntitled(bought, SCHOOL_BLOCKS.attendance)
+    ? attendanceOf(
+        r,
+        data,
+        unitId,
+        c.students,
+        attendanceTrend(unitId, period, formatIsoDate(now), calendar),
+      )
+    : null;
+  if (!attendance) {
+    // The Today counts take three draws and the heatmap one per rombel. Keep the later
+    // BOS and grade figures stable without generating attendance or evaluating its range.
+    for (let i = 0; i < 3 + c.classGroups.length; i++) r.next();
+  }
   return {
     month: isoMonth(now),
-    attendance: attendanceOf(r, data, unitId, c.students),
+    attendance,
     billing: {
       billed,
       paid: (c.students - owing) * FEE,
@@ -185,7 +267,11 @@ export function schoolOverviewOf(data: DemoData, unitId: string, now: Date): Sch
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 
 /** The foundation's overview across its units. */
-export function foundationOverviewOf(data: DemoData, now: Date): FoundationOverview {
+export function foundationOverviewOf(
+  data: DemoData,
+  now: Date,
+  snapshot: DemoReportCardSnapshot = demoReportCardSnapshot,
+): FoundationOverview {
   const institutions = data.units.map((u, i) => {
     const r = streamOf(u.id);
     const c = unitCounts(data, u.id);
@@ -196,7 +282,9 @@ export function foundationOverviewOf(data: DemoData, now: Date): FoundationOverv
     const attendance = share(r, 93.5, 97);
     const billingPaid = Math.round(share(r, 74, 92));
     const overdue60 = Math.round(c.students * share(r, 0.04, 0.08)) * FEE;
-    const reportCards = { ready: Math.round(classes * share(r, 0.35, 1)), classes };
+    const { schoolYear, semester } = snapshot.term;
+    const readiness = r.fork(`report-cards:${schoolYear}:${semester}`);
+    const reportCards = { ready: Math.round(classes * share(readiness, 0.35, 1)), classes };
     return {
       id: u.id,
       name: u.name,
@@ -211,12 +299,14 @@ export function foundationOverviewOf(data: DemoData, now: Date): FoundationOverv
       closedAt: savings && i !== 0 ? `14.${pad(10 + i * 7)}` : null,
     };
   });
-  // Each month's balance grows towards today's, so the newest column is the balance the cards show.
+  const snapshotOn = formatIsoDate(now);
+  const month = snapshotOn.slice(0, 7);
+  // Keep the existing demo illustration. The newest column is the balance the cards show, not a closed month.
   const monthly = Array.from({ length: 6 }, (_, k) => {
-    const month = new Date(now.getFullYear(), now.getMonth() - 5 + k, 1);
+    const monthStart = shift(`${month}-01`, { months: k - 5 });
     const scale = 0.75 + (0.25 * k) / 5;
     return {
-      label: MONTHS[month.getMonth()] ?? "",
+      label: MONTHS[Number(monthStart.slice(5, 7)) - 1] ?? "",
       ...Object.fromEntries(
         institutions.flatMap((i) =>
           i.balance === null ? [] : [[i.id, Math.round(i.balance * scale)]],
@@ -225,7 +315,9 @@ export function foundationOverviewOf(data: DemoData, now: Date): FoundationOverv
     };
   });
   return {
-    month: isoMonth(now),
+    snapshotOn,
+    month,
+    reportCardTerm: institutions.some((i) => i.reportCards !== null) ? snapshot.term : null,
     institutions,
     balanceChange: institutions.every((i) => i.balance !== null) ? 1.8 : null,
     billingChange: institutions.every((i) => i.billingPaid !== null) ? 1.9 : null,

@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { selectSchool } from "./workspace-helpers";
+
 const viewports = [
   { width: 320, text: 200 },
   { width: 390, text: 200 },
@@ -13,14 +15,9 @@ for (const theme of ["light", "dark"] as const) {
       await page.setViewportSize({ width, height: 820 });
       await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
       await page.goto("/");
-      await page
-        .getByRole("button", { name: /Semua lembaga/ })
-        .filter({ visible: true })
-        .first()
-        .click();
-      await page.getByRole("menuitemradio", { name: "SD Bina Bangsa" }).click();
-      const mobileMenu = page.getByRole("button", { name: "Buka menu" });
-      if (await mobileMenu.isVisible()) await mobileMenu.click();
+      await selectSchool(page);
+      await expect(page).toHaveURL(/unit=/);
+      if (width < 1024) await page.getByRole("button", { name: "Buka menu" }).click();
       await page
         .getByRole("button", { name: "Tabungan", exact: true })
         .filter({ visible: true })

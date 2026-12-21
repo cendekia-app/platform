@@ -62,6 +62,7 @@
   "teller_of": "of",
   "teller_group": "Class",
   "teller_denomination": "By denomination",
+  "savings_module_expired": "This module has expired. New deposits can’t be recorded.",
   "savings_title": "Savings",
   "deposit_card_title": "Collective deposit",
   "deposit_card_description": "One class per deposit at most.",

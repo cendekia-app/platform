@@ -8,14 +8,16 @@ import { firstName, greetingFor } from "../model/period";
 import { PeriodPicker } from "./period-picker";
 
 /**
- * Dashboard header: the greeting with today's date beside it, the period every figure on the page follows, and up to
- * two actions (`children`) on the right, all in the slim page bar. No banner.
+ * Dashboard header: the greeting and today's date, with the school attendance picker only when requested.
+ * Additional actions (`children`) sit on the right.
  */
 export function DashboardHeader({
   person,
+  showAttendancePeriod = false,
   children,
 }: {
   person: string | null;
+  showAttendancePeriod?: boolean;
   children?: ReactNode;
 }) {
   // Read once when the page opens, so the greeting and date hold still while the page is open.
@@ -23,7 +25,7 @@ export function DashboardHeader({
   const title = person ? greetingFor(now.getHours(), firstName(person)) : m.home_title();
   const actions = (
     <>
-      <PeriodPicker today={formatIsoDate(now)} />
+      {showAttendancePeriod && <PeriodPicker today={formatIsoDate(now)} />}
       {children}
     </>
   );

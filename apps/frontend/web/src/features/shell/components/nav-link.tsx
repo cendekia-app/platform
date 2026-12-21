@@ -5,6 +5,8 @@ import { cn } from "@cendekia/ui/lib/utils";
 import { createLink } from "@tanstack/react-router";
 import type { ComponentProps } from "react";
 
+import { usePageDestination } from "~/hooks";
+
 import type { NavItem } from "../model/navigation";
 import type { WorkCounts } from "../model/shell-repository";
 import { titleCase } from "../model/title-case";
@@ -33,20 +35,15 @@ type NavLinkProps = {
   onNavigate?: () => void;
 };
 
-/**
- * One page in the sidebar; the page in view sits on a raised card with its glyph in brand blue. The link goes through
- * the catch-all route, so a built page opens its own route and one not built yet opens the page that says so.
- */
 export function NavLink({ item, active, count, collapsed = false, onNavigate }: NavLinkProps) {
+  const destination = usePageDestination();
   const Glyph = item.icon;
   const label = titleCase(item.label());
   const waiting = count && count.count > 0 ? count : undefined;
   const waitingText = waiting ? m.shell_waiting({ count: waiting.count }) : "";
   const link = (
     <SidebarLink
-      to="/$"
-      params={{ _splat: item.route.slice(1) }}
-      search
+      {...destination(item.route)}
       activeOptions={{ exact: true }}
       onClick={onNavigate}
       currentPage={active}

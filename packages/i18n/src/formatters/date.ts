@@ -19,6 +19,15 @@ export function formatDate(
   }).format(date);
 }
 
+/** "Desember 2026": long month and year; use UTC for calendar-month snapshots. */
+export function formatMonthYear(date: Date, opts: { timeZone?: TimeZone | "UTC" } = {}): string {
+  return new Intl.DateTimeFormat("id-ID", {
+    month: "long",
+    year: "numeric",
+    timeZone: opts.timeZone ?? "Asia/Jakarta",
+  }).format(date);
+}
+
 /** "4 Des 2026 14.05": short date and 24-hour time, the way Indonesian receipts print it. */
 export function formatDateTime(date: Date, opts: { timeZone?: TimeZone } = {}): string {
   return new Intl.DateTimeFormat("id-ID", {

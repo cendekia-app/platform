@@ -3,6 +3,7 @@ export {
   formatDate,
   formatDateTime,
   formatIsoDate,
+  formatMonthYear,
   formatTime,
   type TimeZone,
 } from "./formatters/date";

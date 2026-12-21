@@ -644,13 +644,13 @@ export function DataGrid<T>({
           )}
         </table>
       </div>
-      <GridPager grid={grid} note={footerNote} />
+      <GridPager grid={grid} label={caption} note={footerNote} />
     </div>
   );
 }
 
 /** Page buttons when the rows span pages, else the page's own footnote. */
-function GridPager<T>({ grid, note }: { grid: Grid<T>; note?: ReactNode }) {
+function GridPager<T>({ grid, label, note }: { grid: Grid<T>; label: string; note?: ReactNode }) {
   if (grid.pages > 1)
     return (
       <Pagination
@@ -659,6 +659,7 @@ function GridPager<T>({ grid, note }: { grid: Grid<T>; note?: ReactNode }) {
         onPage={grid.setPage}
         shown={grid.pageRows.length}
         total={grid.view.length}
+        label={label}
       />
     );
   if (!note) return null;

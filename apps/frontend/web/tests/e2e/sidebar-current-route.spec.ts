@@ -12,7 +12,7 @@ test("the sidebar highlights the actual savings screen on a mixed-case deep link
   await page.goto(address);
   const main = page.getByRole("main");
   await expect(
-    main.getByRole("heading", { level: 1, name: "Tabungan", exact: true }),
+    main.getByRole("heading", { level: 1, name: "Setoran Kelas", exact: true }),
   ).toBeVisible();
   await expect(main.getByLabel("Nominal", { exact: true })).toBeVisible();
   if (isMobile) {
