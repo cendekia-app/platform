@@ -271,7 +271,20 @@ func TestStudentHTTP(t *testing.T) {
 		t.Fatal("missing conflict")
 	}
 	expect(call(api, "PATCH", path, "", `{"address":"Other address"}`), 428)
+	for _, reason := range []string{"", `,"reason":"pindah_kota"`} {
+		w := call(api, "POST", path+"/withdraw", "\"4\"", `{"effectiveOn":"2028-02-01"`+reason+`}`)
+		expect(w, 422)
+		if !strings.Contains(w.Body.String(), "validation-failed") {
+			t.Error("AC-034: missing validation problem")
+		}
+	}
 	expect(call(api, "POST", path+"/withdraw", "\"4\"", `{"effectiveOn":"2028-02-01","reason":"moved_away"}`), 200)
+	if !strings.Contains(get(api, path+"/status-history").Body.String(), `"withdrawalReason":"moved_away"`) {
+		t.Error("AC-034: missing withdrawal entry")
+	}
+	if err := d.Owner.QueryRow(ctx(), "SELECT count(*) FROM people.outbox WHERE name='people.student_status_changed' AND payload->>'studentId'=$1::uuid::text", student.ID).Scan(&count); err != nil || count != 1 {
+		t.Error("AC-034: status change not published once", count, err)
+	}
 	if len(a.entries) != 5 {
 		t.Fatalf("write audits %d", len(a.entries))
 	}

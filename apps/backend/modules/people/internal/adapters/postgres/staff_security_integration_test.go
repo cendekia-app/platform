@@ -46,6 +46,7 @@ type staffAPI struct {
 	Trail    *staffTrail
 	Foundry  value.ID
 	cfg      config.Config
+	Peers    []org.TransferUnit
 }
 
 func newStaffAPI(t *testing.T, unit value.ID) *staffAPI { return newPeopleAPI(t, unit, false) }
@@ -72,7 +73,7 @@ func newPeopleAPI(t *testing.T, unit value.ID, guardians bool) *staffAPI {
 					return guardianTrail{a.Trail}
 				}
 				return a.Trail
-			}, func() org.TransferDirectory { return transferUnits{} }, func() org.Service { return transferUnits{foundation: a.Foundry} }))
+			}, func() org.TransferDirectory { return transferUnits{api: a} }, func() org.Service { return transferUnits{api: a} }))
 	if err := instance.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}

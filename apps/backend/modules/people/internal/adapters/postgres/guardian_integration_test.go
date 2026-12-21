@@ -164,21 +164,35 @@ func (a guardianTrail) Record(_ context.Context, _ pgx.Tx, e audit.Entry) error 
 
 type transferUnits struct {
 	org.Service
-	foundation value.ID
+	api *staffAPI
 }
 
 func (u transferUnits) Unit(_ context.Context, id value.ID) (org.UnitInfo, error) {
-	return org.UnitInfo{ID: id, FoundationID: u.foundation, Name: "Synthetic School"}, nil
+	return org.UnitInfo{ID: id, FoundationID: u.api.Foundry, Name: "Synthetic School"}, nil
 }
 
 func TestTransferDecision(t *testing.T) {
 	src, dst := value.NewID(), value.NewID()
 	a := newPeopleAPI(t, src, true)
+	a.Peers = []org.TransferUnit{{ID: dst, Name: "Destination School"}}
+	a.want(a.do("GET", "/transfer-units", "", "", ""), 200, `"name":"Destination School"`)
 	child := a.createChild("A2")
 	a.want(a.post("/guardians", fmt.Sprintf(`{"fullName":"Synthetic Parent","phone":"+628123456789","link":{"studentId":"%s","relationship":"mother","isPrimary":true}}`, child)), 201, "")
+	a.want(a.post("/guardians", fmt.Sprintf(`{"fullName":"Synthetic Other","phone":"+628123456780","link":{"studentId":"%s","relationship":"father","isPrimary":false}}`, child)), 201, "")
 
 	path := "/students/" + child.String()
 	a.want(a.do("POST", path+"/transfer-out", "", `"1"`, fmt.Sprintf(`{"destination":{"kind":"within_foundation","unitId":"%s"},"effectiveOn":"%s"}`, dst, value.DayOf(time.Now()))), 200, "transferred_out")
+	a.want(a.do("GET", path+"/status-history", "", "", ""), 200, fmt.Sprintf(`"destinationUnitId":"%s","destinationSchoolName":"Destination School"`, dst))
+	events := func(direction string, unit value.ID) int {
+		var n int
+		if err := a.d.Owner.QueryRow(a.ctx(), "SELECT count(*) FROM people.outbox WHERE name='people.student_transferred' AND payload->>'direction'=$1 AND payload->>'unitId'=$2::uuid::text", direction, unit).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if n := events("out", src); n != 1 {
+		t.Fatalf("AC-029: %d departures published", n)
+	}
 	a.as(dst, "operator")
 	r := a.do("GET", "/incoming-transfers", "", "", "")
 	a.want(r, 200, "pending")
@@ -215,14 +229,35 @@ func TestTransferDecision(t *testing.T) {
 		if err := json.Unmarshal(accepted.Body.Bytes(), &incoming); err != nil {
 			t.Fatal(err)
 		}
-		a.want(a.do("GET", "/students/"+incoming.ID.String()+"/guardians", "", "", ""), 200, "mother")
+		arrived := "/students/" + incoming.ID.String()
+		var family struct {
+			Items []struct {
+				Relationship string
+				IsPrimary    bool
+			}
+		}
+		if err := json.Unmarshal(a.do("GET", arrived+"/guardians", "", "", "").Body.Bytes(), &family); err != nil {
+			t.Fatal(err)
+		}
+		if g := family.Items; len(g) != 2 || g[0].Relationship != "mother" || !g[0].IsPrimary || g[1].Relationship != "father" || g[1].IsPrimary {
+			t.Fatalf("AC-031: guardians %+v", g)
+		}
+		a.want(a.do("GET", arrived+"/status-history", "", "", ""), 200, "transferred_in")
+	}
+	var kept int
+	if err := a.d.Owner.QueryRow(a.ctx(), "SELECT count(*) FROM people.transfer_offer WHERE snapshot IS NOT NULL").Scan(&kept); err != nil || kept != 0 || events("in", dst) != 1 {
+		t.Fatalf("AC-031: %d snapshots kept: %v", kept, err)
 	}
 	a.want(a.do("GET", offer, "", "", ""), 200, "accepted")
 	a.want(a.do("POST", offer+"/decline", "", `"1"`, `{"reason":"Synthetic reason"}`), 409, "transfer-not-pending")
+	a.as(src, "operator")
+	a.want(a.do("PATCH", path, "", `"2"`, `{"address":"Synthetic address"}`), 409, "student-read-only")
 	a.as(src, "principal")
 	a.want(a.do("POST", path+"/reinstate", "", `"2"`, `{"reason":"Synthetic reason"}`), 409, "transfer-already-accepted")
 }
-func (transferUnits) TransferDestination(context.Context, value.ID) (bool, error) { return true, nil }
+func (u transferUnits) TransferUnits(context.Context) ([]org.TransferUnit, error) {
+	return u.api.Peers, nil
+}
 
 type familyQuota struct{ quota }
 
@@ -284,6 +319,7 @@ func TestGuardianMatchAndPrimary(t *testing.T) {
 func TestTransferLifecycle(t *testing.T) {
 	src, dst := value.NewID(), value.NewID()
 	a := newPeopleAPI(t, src, true)
+	a.Peers = []org.TransferUnit{{ID: dst, Name: "Destination School"}}
 	today := value.DayOf(time.Now())
 	for i, mode := range []string{"expire", "reverse", "race", "decline"} {
 		a.as(src, "operator")
@@ -292,7 +328,9 @@ func TestTransferLifecycle(t *testing.T) {
 		transfer := func(id value.ID) string {
 			return fmt.Sprintf(`{"destination":{"kind":"within_foundation","unitId":"%s"},"effectiveOn":"%s"}`, id, today)
 		}
-		a.want(a.do("POST", path+"/transfer-out", "", `"1"`, transfer(src)), 422, "destination-unit-invalid")
+		for _, id := range []value.ID{src, value.NewID()} {
+			a.want(a.do("POST", path+"/transfer-out", "", `"1"`, transfer(id)), 422, "destination-unit-invalid")
+		}
 		a.want(a.do("POST", path+"/transfer-out", "", `"1"`, transfer(dst)), 200, "transferred_out")
 		var id value.ID
 		if err := a.d.Owner.QueryRow(a.ctx(), "SELECT id FROM people.transfer_offer WHERE source_student_id=$1", child).Scan(&id); err != nil {
@@ -321,6 +359,7 @@ func TestTransferLifecycle(t *testing.T) {
 		case "reverse":
 			a.as(src, "principal")
 			a.want(a.do("POST", path+"/reinstate", "", `"2"`, `{"reason":"Synthetic reason"}`), 200, "active")
+			a.want(a.do("GET", path+"/status-history", "", "", ""), 200, "reversesEntryId")
 			a.as(dst, "operator")
 			a.want(a.do("GET", offer, "", "", ""), 200, "cancelled")
 		case "race":

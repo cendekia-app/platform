@@ -13,7 +13,8 @@ for (const width of [360, 1280]) {
       const dialog = page.getByRole("dialog");
       const add = button("Tambah murid");
       const save = button("Simpan");
-      await expect(button("Ubah")).toBeVisible();
+      const rows = page.getByRole("main").getByRole("button", { name: /^Lihat m/i });
+      await expect(rows).toHaveCount(1);
       await add.press("Enter");
       await dialog.getByLabel("Nama lengkap").fill("murid contoh");
       await dialog.getByLabel("Jenis kelamin").selectOption("female");
@@ -41,15 +42,16 @@ for (const width of [360, 1280]) {
         .check();
       await save.click();
       await expect(add).toBeFocused();
-      await expect(button("Ubah")).toHaveCount(2);
+      await expect(rows).toHaveCount(2);
 
       const location = () => page.evaluate(() => [window.location.href, history.length]);
       const before = await location();
       await page.getByRole("searchbox").fill("24001");
       await page.getByRole("searchbox").press("Enter");
       const edit = button("Ubah");
-      await expect(edit).toHaveCount(1);
+      await expect(rows).toHaveCount(1);
       expect(await location()).toEqual(before);
+      await rows.press("Enter");
       await edit.press("Enter");
       const address = dialog.getByLabel(/Alamat/);
       await address.fill("Jalan Baru");

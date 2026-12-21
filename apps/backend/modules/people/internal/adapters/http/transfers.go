@@ -22,6 +22,27 @@ func (h *Students) reinstateStudent(ctx context.Context, in *versionedStudent[Re
 	s, err := h.Transfers.ChangeEnrollment(ctx, application.Departure{Student: in.StudentID, Version: version(in.IfMatch), Reinstate: true, Note: in.Body.Reason}, h.Clock.Now())
 	return h.detail(ctx, "reinstateStudent", s, err)
 }
+
+// listTransferUnits names the units a transfer can involve. An operator is usually a member of one unit only, so
+// their own unit list cannot answer this.
+func (h *Students) listTransferUnits(ctx context.Context, _ *struct{}) (*result[TransferUnitPage], error) {
+	if err := h.allowUnit(ctx, "people.transfer.read", false); err != nil {
+		return nil, err
+	}
+	if h.Peers == nil {
+		return nil, studentError(application.ErrUnavailable)
+	}
+	units, err := h.Peers.TransferUnits(ctx)
+	if err != nil {
+		return nil, studentError(err)
+	}
+	page := TransferUnitPage{Items: make([]TransferUnit, len(units))}
+	for i, u := range units {
+		page.Items[i] = TransferUnit{ID: u.ID, Name: u.Name}
+	}
+	return &result[TransferUnitPage]{page}, nil
+}
+
 func offer(o application.Offer) IncomingTransfer {
 	return IncomingTransfer{IncomingTransferSummary: IncomingTransferSummary{ID: o.ID, SourceUnitID: o.Source, Status: o.Status, EffectiveOn: o.On, StudentName: optional(o.Name), StudentNISN: optional(o.NISN), GuardianCount: o.Guardians, AcceptedStudentID: o.Accepted, ExpiresAt: o.Expires, CreatedAt: o.Created, Version: o.Version}, StudentBirthDate: optional(o.Birth)}
 }
