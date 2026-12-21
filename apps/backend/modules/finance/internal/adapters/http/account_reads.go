@@ -33,15 +33,10 @@ func viewBody(a application.AccountView) SavingsAccount {
 }
 
 func (h *Savings) listAccounts(ctx context.Context, in *listSavingsAccountsInput) (*result[SavingsAccountList], error) {
-	// The unfiltered card scan skips the class filter and the audit read, so it
-	// serves only the local demo; elsewhere a card code goes through the reads.
-	if !h.canRead() && h.LocalDemo && in.CardCode != "" && h.Cards != nil {
-		return h.scan(ctx, in)
-	}
 	if !h.canRead() {
 		return nil, unavailable()
 	}
-	q := application.AccountFilter{Status: in.Status, CardCode: in.CardCode}
+	q := application.AccountFilter{Status: in.Status}
 	for _, target := range []struct {
 		s  string
 		id *value.ID
@@ -57,12 +52,29 @@ func (h *Savings) listAccounts(ctx context.Context, in *listSavingsAccountsInput
 			*target.id = id
 		}
 	}
-	rows, next, err := h.reads.Page(ctx, q, in.Limit, in.Cursor)
+	return h.accountPage(ctx, q, in.Limit, in.Cursor, "listSavingsAccounts")
+}
+
+func (h *Savings) lookupCard(ctx context.Context, in *lookupSavingsCardInput) (*result[SavingsAccountList], error) {
+	if !h.canRead() {
+		if h.LocalDemo && h.Cards != nil {
+			return h.scan(ctx, in.Body.CardCode)
+		}
+		return nil, unavailable()
+	}
+	return h.accountPage(ctx, application.AccountFilter{CardCode: in.Body.CardCode}, 1, "", "lookupSavingsCard")
+}
+
+func (h *Savings) accountPage(ctx context.Context, q application.AccountFilter, limit int32, cursor, op string) (*result[SavingsAccountList], error) {
+	rows, next, err := h.reads.Page(ctx, q, limit, cursor)
 	if err != nil {
 		return nil, accountProblem(err)
 	}
-	if err := h.reads.RecordView(ctx, "listSavingsAccounts", rows); err != nil {
+	if err := h.reads.RecordView(ctx, op, rows); err != nil {
 		return nil, accountProblem(err)
+	}
+	if q.CardCode != "" && len(rows) == 0 {
+		return nil, accountProblem(domain.ErrAccountNotFound)
 	}
 	body := SavingsAccountList{Items: make([]SavingsAccount, len(rows))}
 	for i, a := range rows {

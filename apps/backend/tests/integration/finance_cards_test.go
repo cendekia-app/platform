@@ -25,11 +25,14 @@ func TestSavingsCardsByRole(t *testing.T) {
 	if !ok || len(code) != 26 {
 		t.Fatal("missing card code")
 	}
-	scan := w.call(teller, "GET", "/finance/savings/accounts?cardCode="+code, "")
+	scan := w.call(teller, "POST", "/finance/savings/cards/lookup", `{"cardCode":"`+code+`"}`)
 	if scan.Code != 200 || !strings.Contains(scan.Body.String(), `"status":"blocked"`) {
 		t.Fatal("blocked scan status", scan.Code)
 	}
-	issue("b1", "other")
+	other := issue("b1", "other")
+	for _, missing := range []any{other["code"], "ZZZZZZZZZZZZZZZZZZZZZZZZZZ"} {
+		w.must(w.call(teacher, "POST", "/finance/savings/cards/lookup", fmt.Sprintf(`{"cardCode":"%s"}`, missing)), 404)
+	}
 	path := "/finance/savings/cards/sheet?classGroupId=" + w.classes["homeroom_a"].String()
 	w.must(w.call(teacher, "GET", path, ""), 403)
 	sheet := w.call(treasurer, "GET", path, "", "Accept", "application/pdf")
@@ -43,5 +46,61 @@ func TestSavingsCardsByRole(t *testing.T) {
 	if blocked.Code != 409 || !strings.Contains(blocked.Body.String(), "card-blocked") {
 		t.Fatal("blocked deposit", blocked.Code)
 	}
-	w.must(w.call(teller, "POST", deposit, fmt.Sprintf(`{"accountId":"%s","amount":7000}`, w.accounts["desk"])), 201)
+	posted := w.must(w.call(teller, "POST", deposit, fmt.Sprintf(`{"accountId":"%s","amount":7000}`, w.accounts["desk"])), 201)
+	for _, subject := range []string{treasurer, teller} {
+		r := w.must(w.call(subject, "GET", "/finance/savings/receipts?mine=true", ""), 200)
+		rows, ok := r["items"].([]any)
+		if !ok || (subject == treasurer && len(rows) != 0) || (subject == teller && (len(rows) != 1 || !strings.Contains(fmt.Sprint(rows), w.id(posted).String()))) {
+			t.Fatal("unexpected teller receipt scope")
+		}
+	}
+}
+
+func TestFreezeCloseDepositRace(t *testing.T) {
+	w := newSavingsWorld(t)
+	w.exec(`INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('finance.teller_deposit',$1,true)`, w.unit)
+	path := "/finance/savings/accounts/" + w.accounts["desk"].String()
+	start := make(chan struct{})
+	type outcome struct {
+		name string
+		code int
+	}
+	results := make(chan outcome, 3)
+	for _, name := range []string{"freeze", "close", "deposit"} {
+		go func() {
+			// Each caller has its own request diagnostics. All exercise the same server.
+			client := *w
+			<-start
+			if name == "deposit" {
+				r := client.call(w.subjects["teller"], "POST", "/finance/savings/deposits/teller", fmt.Sprintf(`{"accountId":"%s","amount":7000}`, w.accounts["desk"]))
+				results <- outcome{name, r.Code}
+				return
+			}
+			body := ""
+			if name == "freeze" {
+				body = `{"reason":"Synthetic freeze"}`
+			}
+			r := client.call(w.subjects["treasurer"], "POST", path+"/"+name, body, "If-Match", `"1"`)
+			results <- outcome{name, r.Code}
+		}()
+	}
+	close(start)
+	codes := map[string]int{}
+	for range 3 {
+		result := <-results
+		codes[result.name] = result.code
+	}
+	for _, code := range codes {
+		if code != 200 && code != 201 && code != 409 && code != 412 {
+			t.Fatalf("unexpected race outcomes %v", codes)
+		}
+	}
+	state := w.must(w.call(w.subjects["treasurer"], "GET", path, ""), 200)
+	if codes["close"] == 200 {
+		if codes["freeze"] == 200 || codes["deposit"] != 409 || state["status"] != "closed" || state["pendingAmount"] != float64(0) {
+			t.Fatalf("closed account accepted a competing change %v", codes)
+		}
+	} else if codes["freeze"] != 200 || codes["deposit"] != 201 || state["status"] != "frozen" || state["pendingAmount"] != float64(7000) {
+		t.Fatalf("frozen account lost a deposit %v", codes)
+	}
 }

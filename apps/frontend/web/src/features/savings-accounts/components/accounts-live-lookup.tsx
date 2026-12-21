@@ -10,6 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 
 import { refusalOf } from "~/api/errors";
+import { Pagination } from "~/components/data-grid/pagination";
 import { Block, Page, PageHeader } from "~/components/page/page";
 import { ErrorState } from "~/components/states/error-state";
 import { useClassScope } from "~/hooks";
@@ -18,6 +19,7 @@ import type {
   LookupAccount,
   SavingsAccountsRepository,
 } from "../model/savings-accounts-repository";
+import { AccountDetail, OpenAccount } from "./account-detail";
 import { AccountStatusBadge } from "./account-status-badge";
 
 export function AccountsLiveLookup({
@@ -27,11 +29,42 @@ export function AccountsLiveLookup({
   repository: SavingsAccountsRepository;
   unitId?: string;
 }) {
-  const [accountId, setAccountId] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [account, setAccount] = useState<LookupAccount | null>(null);
   const { classGroupId } = useClassScope();
+  return (
+    <Lookup
+      key={JSON.stringify([unitId, classGroupId])}
+      repository={repository}
+      unitId={unitId}
+      classGroupId={classGroupId}
+    />
+  );
+}
+function Lookup({
+  repository,
+  unitId,
+  classGroupId,
+}: {
+  repository: SavingsAccountsRepository;
+  unitId?: string;
+  classGroupId: string | null;
+}) {
+  const [accountId, setAccountId] = useState("");
+  const [selected, select] = useState("");
+  const detail = useQuery({
+    queryKey: ["savings-accounts", "detail", unitId, classGroupId, selected],
+    queryFn: () => repository.getAccount(selected, unitId),
+    enabled: !!selected,
+    retry: false,
+    gcTime: 0,
+  });
+  const loading = detail.isFetching;
+  const account = detail.isError ? null : detail.data;
+  const error = selected && !loading && !account ? m.savings_accounts_lookup_error() : undefined;
+  const open = (id: string) => {
+    setAccountId(id);
+    if (id === selected) void detail.refetch();
+    else select(id);
+  };
   const list = useQuery({
     queryKey: ["savings-accounts", "live", unitId ?? null, classGroupId],
     queryFn: () => repository.listLive?.(unitId ?? null, classGroupId) ?? null,
@@ -49,38 +82,26 @@ export function AccountsLiveLookup({
     );
   }
 
-  const handleLookup = async (event: FormEvent<HTMLFormElement>) => {
+  const handleLookup = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const trimmed = accountId.trim();
-    if (!trimmed) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const found = await repository.getAccount(trimmed, unitId);
-      if (!found) {
-        setAccount(null);
-        setError(m.savings_accounts_lookup_error());
-      } else {
-        setAccount(found);
-      }
-    } catch {
-      setAccount(null);
-      setError(m.savings_accounts_lookup_error());
-    } finally {
-      setLoading(false);
-    }
+    if (accountId.trim()) open(accountId.trim());
   };
-
   return (
     <Page className="wrap-anywhere">
       <PageHeader title={m.nav_accounts()} />
       <Block>
         <Card className="p-5 text-sm text-muted-foreground">{m.savings_accounts_live()}</Card>
       </Block>
+      {repository.commands && repository.rights?.create && repository.rights.treasurer && (
+        <Block>
+          <OpenAccount commands={repository.commands} unit={unitId} onOpen={open} />
+        </Block>
+      )}
       {repository.listLive && (
         <Block>
           <LiveList
             rows={list.data}
+            onOpen={open}
             loading={list.isPending}
             error={list.isError}
             onRetry={() => void list.refetch()}
@@ -93,7 +114,12 @@ export function AccountsLiveLookup({
             <CardTitle>{m.savings_accounts_lookup_title()}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <form onSubmit={(e) => void handleLookup(e)} className="flex flex-wrap items-end gap-3">
+            <form
+              id="lookup"
+              tabIndex={-1}
+              onSubmit={handleLookup}
+              className="flex flex-wrap items-end gap-3"
+            >
               <div className="min-w-56 flex-1">
                 <Field label={m.savings_accounts_lookup_label()} error={error ?? undefined}>
                   <Input
@@ -101,7 +127,7 @@ export function AccountsLiveLookup({
                     placeholder={m.savings_accounts_lookup_placeholder()}
                     onChange={(e) => {
                       setAccountId(e.target.value);
-                      if (error) setError(null);
+                      select("");
                     }}
                   />
                 </Field>
@@ -111,27 +137,15 @@ export function AccountsLiveLookup({
               </Button>
             </form>
 
-            {account && (
-              <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-subtle p-4">
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-foreground">{account.name}</span>
-                    {account.status && <AccountStatusBadge status={account.status} />}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1">
-                    <Tag>{account.id}</Tag>
-                    <Tag>{account.nis}</Tag>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <div className="text-xs text-muted-foreground">
-                    {m.savings_accounts_col_balance()}
-                  </div>
-                  <div className="text-xl font-semibold tabular">
-                    {formatRupiah(account.balance)}
-                  </div>
-                </div>
-              </div>
+            {account && <AccountSummary account={account} />}
+            {repository.commands && account?.detail && (
+              <AccountDetail
+                commands={repository.commands}
+                key={account.id}
+                unit={unitId}
+                account={account.detail}
+                rights={repository.rights}
+              />
             )}
           </CardContent>
         </Card>
@@ -142,21 +156,41 @@ export function AccountsLiveLookup({
 
 function LiveList({
   rows,
+  onOpen,
   loading,
   error,
   onRetry,
 }: {
+  onOpen: (id: string) => void;
   rows: LookupAccount[] | null | undefined;
   loading: boolean;
   error: boolean;
   onRetry: () => void;
 }) {
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const term = search.trim().toLowerCase();
+  const results =
+    rows?.filter((a) => [a.name, a.nis, a.classCode].some((x) => x.toLowerCase().includes(term))) ??
+    [];
+  const pages = Math.max(1, Math.ceil(results.length / 10));
+  const current = Math.min(page, pages);
+  const visible = results.slice((current - 1) * 10, current * 10);
   return (
     <Card>
       <CardHeader>
         <CardTitle>{m.savings_accounts_title()}</CardTitle>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-3">
+        <Field label={m.savings_accounts_live_search()}>
+          <Input
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+          />
+        </Field>
         {loading ? (
           <output className="block text-sm text-muted-foreground">
             {m.savings_accounts_lookup_loading()}
@@ -168,37 +202,80 @@ function LiveList({
             title={m.savings_accounts_unavailable()}
             description={m.savings_accounts_unavailable_hint()}
           />
-        ) : rows.length === 0 ? (
+        ) : results.length === 0 ? (
           <EmptyState
             title={m.savings_accounts_empty()}
             description={m.savings_accounts_empty_hint()}
           />
         ) : (
-          <table className="w-full text-sm">
-            <caption className="sr-only">{m.savings_accounts_title()}</caption>
-            <thead>
-              <tr className="text-left text-xs text-muted-foreground">
-                <th scope="col">{m.savings_accounts_col_student()}</th>
-                <th scope="col">{m.savings_accounts_col_class()}</th>
-                <th scope="col">{m.savings_accounts_col_status()}</th>
-                <th scope="col" className="text-right">
-                  {m.savings_accounts_col_balance()}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((a) => (
-                <tr key={a.id}>
-                  <td className="py-1.5 font-medium">{a.name}</td>
-                  <td>{a.classCode}</td>
-                  <td>{a.status && <AccountStatusBadge status={a.status} />}</td>
-                  <td className="text-right tabular">{formatRupiah(a.balance)}</td>
+          <>
+            <table className="w-full table-fixed text-sm">
+              <caption className="sr-only">{m.savings_accounts_title()}</caption>
+              <thead>
+                <tr className="text-left text-xs text-muted-foreground">
+                  <th scope="col">{m.savings_accounts_col_student()}</th>
+                  <th scope="col">{m.savings_accounts_col_class()}</th>
+                  <th scope="col">{m.savings_accounts_col_status()}</th>
+                  <th scope="col" className="text-right">
+                    {m.savings_accounts_col_balance()}
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {visible.map((a) => (
+                  <tr key={a.id}>
+                    <td className="py-1.5 pr-2 font-medium">
+                      <button
+                        type="button"
+                        className="min-h-11 text-left underline"
+                        onClick={() => {
+                          onOpen(a.id);
+                          document.getElementById("lookup")?.focus();
+                        }}
+                      >
+                        {a.name}
+                      </button>
+                    </td>
+                    <td>{a.classCode}</td>
+                    <td>{a.status && <AccountStatusBadge status={a.status} />}</td>
+                    <td className="text-right tabular">{formatRupiah(a.balance)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <Pagination
+              label={m.nav_accounts()}
+              className="flex-wrap"
+              page={current}
+              pages={pages}
+              total={results.length}
+              shown={visible.length}
+              onPage={setPage}
+            />
+          </>
         )}
       </CardContent>
     </Card>
+  );
+}
+
+function AccountSummary({ account }: { account: LookupAccount }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-subtle p-4">
+      <div className="min-w-0 space-y-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-semibold text-foreground">{account.name}</span>
+          {account.status && <AccountStatusBadge status={account.status} />}
+        </div>
+        <div className="flex flex-wrap items-center gap-1">
+          <Tag>{account.id}</Tag>
+          <Tag>{account.nis}</Tag>
+        </div>
+      </div>
+      <div className="text-right">
+        <div className="text-xs text-muted-foreground">{m.savings_accounts_col_balance()}</div>
+        <div className="text-xl font-semibold tabular">{formatRupiah(account.balance)}</div>
+      </div>
+    </div>
   );
 }

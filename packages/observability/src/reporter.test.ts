@@ -63,3 +63,18 @@ it("omits URL queries in all error fields and nested context", () => {
   expect(sent[0]?.path).toBe("/lookup");
   expect(sent[0]?.message).toBe("GET https://example.test/lookup failed");
 });
+
+it("omits scanned codes from lookup refusal reports", () => {
+  const sent: ErrorReport[] = [];
+  const reporter = createReporter({
+    release: "v1",
+    env: "test",
+    transport: (report) => sent.push(report),
+    path: () => "/teller-desk/deposit",
+  });
+  reporter.capture(new Error("POST /savings/cards/lookup 403"), {
+    body: { cardCode: "SYNTHETIC_CARD_SENTINEL" },
+  });
+  expect(sent).toHaveLength(1);
+  expect(JSON.stringify(sent)).not.toContain("SYNTHETIC_CARD_SENTINEL");
+});
