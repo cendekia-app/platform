@@ -8,6 +8,7 @@ import {
   CardTitle,
 } from "@cendekia/ui/components/card";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
+import { WarningIcon } from "@phosphor-icons/react";
 import { useMemo } from "react";
 
 import { refusalOf } from "~/api/errors";
@@ -21,7 +22,13 @@ import { AccountsCard } from "./accounts-card";
 import { DepositForm } from "./deposit-form";
 
 /** `canDeposit` comes from the shell: readers get the page without the form (spec 0006 UX-002, spec 0031 FR-007). */
-export function SavingsPage({ canDeposit }: { canDeposit: boolean }) {
+export function SavingsPage({
+  canDeposit,
+  isModuleLapsed = false,
+}: {
+  canDeposit: boolean;
+  isModuleLapsed?: boolean;
+}) {
   const [unit] = useActiveUnit();
   const pending = usePendingDeposits();
   const scope = useClassScope();
@@ -48,13 +55,17 @@ export function SavingsPage({ canDeposit }: { canDeposit: boolean }) {
     <FeatureBoundary>
       <Page>
         <PageHeader
-          title={m.savings_title()}
-          meta={
-            accounts.dataUpdatedAt
-              ? [updatedAt(formatTime(new Date(accounts.dataUpdatedAt)))]
-              : undefined
-          }
+          title={canDeposit ? m.nav_class_deposits() : m.savings_title()}
+          meta={accountFreshness(accounts)}
         />
+        {isModuleLapsed && (
+          <Block>
+            <output className="flex items-start gap-2 rounded-lg bg-warning-soft p-3 text-sm text-foreground">
+              <WarningIcon aria-hidden className="mt-0.5 size-5 shrink-0 text-warning" />
+              <span className="min-w-0">{m.savings_module_expired()}</span>
+            </output>
+          </Block>
+        )}
         {canDeposit && (
           <Block>
             <Card>
@@ -91,4 +102,10 @@ export function SavingsPage({ canDeposit }: { canDeposit: boolean }) {
       </Page>
     </FeatureBoundary>
   );
+}
+
+function accountFreshness(accounts: ReturnType<typeof useSavingsAccounts>) {
+  return accounts.isSuccess && accounts.data !== null && accounts.dataUpdatedAt
+    ? [updatedAt(formatTime(new Date(accounts.dataUpdatedAt)))]
+    : undefined;
 }

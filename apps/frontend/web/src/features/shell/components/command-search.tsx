@@ -15,6 +15,8 @@ import { useDebouncedValue } from "@tanstack/react-pacer";
 import { useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 
+import { usePageDestination } from "~/hooks";
+
 import { useShell } from "../hooks/use-shell";
 import { matchesQuery, searchFeatures } from "../model/feature-search";
 import { ArrowRightMini, MoonOutline, SparklesOutline } from "./heroicons";
@@ -26,8 +28,9 @@ function MatchStatus({ query, filter, count }: { query: string; filter: string; 
 
 /** The palette's search and results; loaded on first open, so its code stays out of the first page load. */
 export function CommandSearch({ onDone }: { onDone: () => void }) {
-  const { navigation, home, theme, setAssistantOpen } = useShell();
+  const { navigation, home } = useShell();
   const navigate = useNavigate();
+  const destination = usePageDestination();
   const [query, setQuery] = useState("");
   const input = useRef<HTMLInputElement>(null);
   // Matching waits for a pause in typing, so a slow phone does not redraw the list on every key.
@@ -39,21 +42,7 @@ export function CommandSearch({ onDone }: { onDone: () => void }) {
     [{ label: m.nav_home, groups: home }, ...(navigation ?? [])],
     filter,
   );
-  const dark = theme.theme === "dark";
-  const commands = [
-    {
-      id: "assistant",
-      label: m.shell_assistant(),
-      icon: <SparklesOutline />,
-      run: () => setAssistantOpen(true),
-    },
-    {
-      id: "theme",
-      label: dark ? m.shell_theme_light() : m.shell_theme_dark(),
-      icon: <MoonOutline />,
-      run: theme.toggle,
-    },
-  ].filter((c) => matchesQuery(c.label, filter));
+  const commands = useCommands(filter);
 
   return (
     <DialogContent size="lg" aria-describedby={undefined}>
@@ -100,7 +89,7 @@ export function CommandSearch({ onDone }: { onDone: () => void }) {
                     className={group ? "h-auto min-h-9 py-1.5" : undefined}
                     onSelect={() => {
                       onDone();
-                      void navigate({ to: "/$", params: { _splat: route.slice(1) }, search: true });
+                      void navigate(destination(route));
                     }}
                   >
                     <Glyph aria-hidden />
@@ -149,4 +138,23 @@ export function CommandSearch({ onDone }: { onDone: () => void }) {
       </div>
     </DialogContent>
   );
+}
+
+function useCommands(filter: string) {
+  const { theme, setAssistantOpen } = useShell();
+  const dark = theme.theme === "dark";
+  return [
+    {
+      id: "assistant",
+      label: m.shell_assistant(),
+      icon: <SparklesOutline />,
+      run: () => setAssistantOpen(true),
+    },
+    {
+      id: "theme",
+      label: dark ? m.shell_theme_light() : m.shell_theme_dark(),
+      icon: <MoonOutline />,
+      run: theme.toggle,
+    },
+  ].filter((c) => matchesQuery(c.label, filter));
 }

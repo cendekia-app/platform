@@ -16,12 +16,16 @@ const fitsDrawer = (element: Element, text: boolean) => {
   );
 };
 
-for (const theme of ["light", "dark"] as const) {
-  test(`the drawer contains its trial labels and action at 390px and 200% text in ${theme}`, async ({
+for (const [theme, width] of [
+  ["light", 390],
+  ["dark", 390],
+  ["light", 360],
+] as const) {
+  test(`the drawer contains its trial labels and action at ${width}px and 200% text in ${theme}`, async ({
     page,
   }) => {
     await page.addInitScript((value) => localStorage.setItem("cendekia-theme", value), theme);
-    await page.setViewportSize({ width: 390, height: 900 });
+    await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
     const originalUrl = page.url();
     await page.evaluate(async () => {

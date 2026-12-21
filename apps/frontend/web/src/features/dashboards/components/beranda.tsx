@@ -10,13 +10,13 @@ import { Page } from "~/components/page/page";
 import { useFoundationOverview, useSchoolOverview } from "../hooks/use-overview";
 import type { FoundationOverview } from "../model/dashboard-repository";
 import { foundationTable } from "../model/overview-figures";
-import type { IsOn } from "../model/school-blocks";
+import { SCHOOL_BLOCKS, type IsOn } from "../model/school-blocks";
 import { DashboardHeader } from "./dashboard-header";
 import { FoundationDashboard, INSTITUTIONS_ROUTE } from "./foundation-dashboard";
 import { OverviewState } from "./overview-state";
 import { PrincipalDashboard } from "./principal-dashboard";
 
-/** The principal's Ringkasan for the unit in view. */
+/** The Ringkasan for the unit in view; show the approvals shortcut only if its page is listed. */
 export function SchoolHome({
   person,
   isOn,
@@ -29,7 +29,7 @@ export function SchoolHome({
   const overview = useSchoolOverview();
   return (
     <Page>
-      <DashboardHeader person={person}>
+      <DashboardHeader person={person} showAttendancePeriod={isOn(SCHOOL_BLOCKS.attendance)}>
         {approvalsRoute && (
           <RouteLink route={approvalsRoute} className={buttonVariants({ variant: "primary" })}>
             <CheckBadgeIcon />

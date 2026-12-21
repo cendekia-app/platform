@@ -15,6 +15,23 @@ const renderLive = (ui: ReactElement) =>
   render(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
 
 describe("AccountsPage", () => {
+  it("keeps selected accounts across pages and returns to page one on search", () => {
+    render(<AccountsScreen repository={demoSavingsAccounts()} lens="kelola" canAct />);
+    const next = screen.getByRole("button", { name: m.kit_page_next() });
+    fireEvent.click(screen.getAllByRole("checkbox")[1]!);
+    next.focus();
+    fireEvent.click(next);
+    expect(next).toHaveAttribute("aria-disabled", "true");
+    expect(next).toHaveFocus();
+    expect(screen.queryByRole("button", { name: /Rizky Maulana/ })).toBeNull();
+    fireEvent.click(screen.getAllByRole("checkbox")[0]!);
+    fireEvent.change(screen.getByRole("textbox", { name: m.savings_accounts_search_by_class() }), {
+      target: { value: "Rizky" },
+    });
+    expect(screen.getByRole("button", { name: /Rizky Maulana/ })).toBeVisible();
+    expect(screen.getAllByRole("checkbox")[1]).toBeChecked();
+  });
+
   it("gates live list/history/passbook truthfully and supports single-account lookup", async () => {
     const getAccount = vi.fn<SavingsAccountsRepository["getAccount"]>().mockResolvedValue({
       id: "acc-live-1",
@@ -104,6 +121,7 @@ describe("AccountsPage", () => {
     const account = repository.list()![0]!;
     account.opening = { actor: "Bu Rini", date: "2024-08-02" };
     render(<AccountsScreen repository={repository} lens="kelola" canAct />);
+    fireEvent.click(screen.getByRole("button", { name: m.kit_page_next() }));
     fireEvent.click(screen.getByRole("button", { name: new RegExp(account.name) }));
     const sheet = within(screen.getByRole("dialog"));
     expect(sheet.getByText("Bu Rini")).toBeVisible();
@@ -141,6 +159,7 @@ describe("AccountsPage", () => {
 
   it("hides freeze control in AccountSheet for read-only users", () => {
     render(<AccountsScreen repository={demoSavingsAccounts()} lens="kelola" canAct={false} />);
+    fireEvent.click(screen.getByRole("button", { name: m.kit_page_next() }));
     fireEvent.click(screen.getByRole("button", { name: /Aisyah Putri/ }));
     const sheet = within(screen.getByRole("dialog"));
     expect(sheet.queryByRole("button", { name: m.savings_accounts_freeze() })).toBeNull();
@@ -170,6 +189,7 @@ it("prints every movement from the summary without unrelated accounts", () => {
   const open = vi.spyOn(window, "open").mockReturnValue(popup);
   try {
     render(<AccountsScreen repository={repo} canAct={false} />);
+    fireEvent.click(screen.getByRole("button", { name: m.kit_page_next() }));
     fireEvent.click(screen.getByRole("button", { name: /Aisyah Putri/ }));
     fireEvent.click(screen.getByRole("button", { name: m.savings_accounts_print_full() }));
     expect(print).toHaveBeenCalledOnce();
