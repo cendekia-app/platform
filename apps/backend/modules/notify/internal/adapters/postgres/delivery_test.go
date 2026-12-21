@@ -239,7 +239,7 @@ func TestDeliveryRetryAndCoalescing(t *testing.T) {
 		f.clock.T = f.clock.T.Add(a.RetryDelay(i))
 	}
 	failed := f.deliveries(t, "failed")
-	if len(failed) != 1 || len(f.deliveries(t, "coalesced")) != 11 {
+	if len(failed) != 1 || failed[0].ErrorCode == nil || *failed[0].ErrorCode != "temporary" || len(f.deliveries(t, "coalesced")) != 11 {
 		t.Fatal("unexpected coalescing")
 	}
 	var original value.ID
@@ -326,6 +326,11 @@ func TestDeliverySuppression(t *testing.T) {
 	}
 	f.People = directory{}
 	f.enqueue(t, "missing")
+	var inbox int
+	const query = "SELECT count(*) FROM notify.notification WHERE source_key = $1"
+	if err := f.db.Owner.QueryRow(f.ctx, query, "missing").Scan(&inbox); err != nil || inbox != 1 {
+		t.Fatal(inbox, err)
+	}
 	if len(f.deliveries(t, "no_address")) != 1 {
 		t.Fatal("missing address")
 	}
@@ -369,8 +374,11 @@ func TestInvitationTransactionAndErasure(t *testing.T) {
 		t.Fatal(err)
 	}
 	sent := f.deliveries(t, "sent")
-	if len(sent) != 1 || f.provider.attempts != 1 {
+	if len(sent) != 1 || f.provider.attempts != 1 || sent[0].SentAt == nil || sent[0].SentAt.Sub(sent[0].QueuedAt) > 2*time.Minute {
 		t.Fatal("invitation handoff")
+	}
+	if !strings.Contains(f.provider.subject, m.Params["unitName"]) {
+		t.Fatal("missing unit name")
 	}
 	if !strings.Contains(f.provider.text, m.SecretParams["link"]) {
 		t.Fatal("missing invitation link")
@@ -419,6 +427,11 @@ func TestHourlyBudgetAndHardBounce(t *testing.T) {
 	f.enqueue(t, "held")
 	if len(f.deliveries(t, "suppressed")) != 1 {
 		t.Fatal("hard bounce not suppressed")
+	}
+	var inbox int
+	const query = "SELECT count(*) FROM notify.notification WHERE source_key = $1"
+	if err := f.db.Owner.QueryRow(f.ctx, query, "held").Scan(&inbox); err != nil || inbox != 1 {
+		t.Fatal(inbox, err)
 	}
 	f.People = directory{email: "replacement@example.invalid"}
 	f.enqueue(t, "replacement")
@@ -713,4 +726,145 @@ type refusalOrg struct{ org.Service }
 
 func (refusalOrg) Unit(context.Context, value.ID) (org.UnitInfo, error) {
 	return org.UnitInfo{FoundationID: value.NewID()}, nil
+}
+
+type noticePermissions struct {
+	permissions
+	holders   []value.ID
+	principal value.ID
+}
+
+func (p *noticePermissions) HoldersOf(context.Context, string, access.Target) ([]value.ID, error) {
+	return p.holders, nil
+}
+func (p *noticePermissions) MembersWithRole(_ context.Context, role string) ([]value.ID, error) {
+	if role == "principal" {
+		return []value.ID{p.principal}, nil
+	}
+	return nil, nil
+}
+
+type noticeAccounts struct {
+	auth.Service
+	account, staff value.ID
+}
+
+func (d noticeAccounts) Account(_ context.Context, id auth.AccountID) (auth.AccountInfo, error) {
+	if id != d.account {
+		return auth.AccountInfo{}, auth.ErrNotFound
+	}
+	return auth.AccountInfo{ID: d.account, StaffID: &d.staff}, nil
+}
+func (d noticeAccounts) AccountOfStaff(_ context.Context, id value.ID) (auth.AccountInfo, error) {
+	if id != d.staff {
+		return auth.AccountInfo{}, auth.ErrNotFound
+	}
+	return auth.AccountInfo{ID: d.account, StaffID: &d.staff}, nil
+}
+func (missingAccount) AccountOfStaff(context.Context, value.ID) (auth.AccountInfo, error) {
+	return auth.AccountInfo{}, auth.ErrNotFound
+}
+
+type noticeDirectory struct{ people.Service }
+
+func (noticeDirectory) Staff(_ context.Context, id value.ID, _ value.Date) (people.StaffInfo, error) {
+	return people.StaffInfo{Email: id.String() + "@example.invalid"}, nil
+}
+
+func TestRoutedNotices(t *testing.T) {
+	f := setup(t)
+	other, account := value.NewID(), value.NewID()
+	p := &noticePermissions{permissions: permissions{id: f.staff}, holders: []value.ID{f.staff, other}, principal: other}
+	f.Access = p
+	f.People = noticeDirectory{}
+	var log strings.Builder
+	c := postgres.Consumers{Store: f.Store, Org: units{}, Accounts: noticeAccounts{account: account, staff: f.staff}, Log: slog.New(slog.NewTextHandler(&log, nil))}
+	check := func(name, field string, id value.ID, want ...value.ID) {
+		t.Helper()
+		e, err := event.New(name, f.unit, f.clock.T, map[string]value.ID{field: id})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for range 2 {
+			if err = c.Handle(f.ctx, e); err != nil {
+				t.Fatal(err)
+			}
+		}
+		rows, err := f.db.Owner.Query(f.ctx, "SELECT recipient_staff_id FROM notify.notification WHERE source_key=$1 AND read_at IS NULL", e.ID.String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := pgx.CollectRows(rows, pgx.RowTo[value.ID])
+		if err != nil || len(got) != len(want) {
+			t.Fatalf("%s got %v want %v: %v", name, got, want, err)
+		}
+		for _, v := range want {
+			if !slices.Contains(got, v) {
+				t.Fatal(name, "missing recipient")
+			}
+		}
+	}
+	check("finance.handover_submitted", "holder_staff_id", value.NewID(), f.staff, other)
+	if len(f.deliveries(t, "queued")) != 2 {
+		t.Fatal("handover email count")
+	}
+	check("finance.deposit_correction_requested", "requested_by", f.staff, other)
+	check("finance.withdrawal_paid", "requested_by", f.staff, f.staff)
+	check("finance.deduction_declined", "requested_by", f.staff, f.staff)
+	check("finance.weekly_report_ready", "unit_id", f.unit, other)
+	if len(f.deliveries(t, "queued")) != 4 {
+		t.Fatal("weekly or approval email count")
+	}
+	check("importer.export_completed", "requestedBy", account, f.staff)
+	check("setting.policy_change_proposed", "proposed_by", account, other)
+	check("auth.account_deactivated", "accountId", account)
+	if len(f.deliveries(t, "suppressed")) != 1 {
+		t.Fatal("pending email not cancelled")
+	}
+	p.holders = nil
+	check("finance.withdrawal_paid", "requested_by", f.staff)
+	check("finance.handover_submitted", "holder_staff_id", value.NewID())
+	var outcomes int
+	if err := f.db.Owner.QueryRow(f.ctx, "SELECT count(*) FROM notify.inbox WHERE outcome='no_recipient'").Scan(&outcomes); err != nil || outcomes != 2 {
+		t.Fatal(outcomes, err)
+	}
+	if !strings.Contains(log.String(), "notify-no-recipient") || !strings.Contains(log.String(), f.unit.String()) || !strings.Contains(log.String(), "verification_pending") || strings.Contains(log.String(), "@") {
+		t.Fatal("missing or unsafe alert")
+	}
+}
+
+func TestRejectUndeclaredNotice(t *testing.T) {
+	f := setup(t)
+	err := pgx.BeginFunc(f.ctx, f.Pool, func(tx pgx.Tx) error {
+		if e := db.ScopeTx(f.ctx, tx); e != nil {
+			return e
+		}
+		return f.Enqueue(f.ctx, tx, a.Message{Template: a.VerificationPending, SourceKey: "invalid", To: []a.Recipient{{StaffID: f.staff}}, Params: map[string]string{"unitName": "Sekolah", "count": "1", "studentName": "Murid Contoh"}})
+	})
+	if !errors.Is(err, a.ErrInvalidMessage) {
+		t.Fatal(err)
+	}
+	var count int
+	if err = f.db.Owner.QueryRow(f.ctx, "SELECT (SELECT count(*) FROM notify.notification)+(SELECT count(*) FROM notify.email_delivery)").Scan(&count); err != nil || count != 0 {
+		t.Fatal(count, err)
+	}
+}
+
+func TestFourthAttemptSent(t *testing.T) {
+	f := setup(t)
+	f.enqueue(t, "retry")
+	f.provider.fail = 3
+	f.clock.T = f.clock.T.Add(15 * time.Minute)
+	for attempt := 1; attempt <= 4; attempt++ {
+		if err := f.Sweep(f.ctx); err != nil {
+			t.Fatal(err)
+		}
+		if f.provider.attempts != attempt {
+			t.Fatal("unexpected attempt", f.provider.attempts)
+		}
+		f.clock.T = f.clock.T.Add(a.RetryDelay(attempt))
+	}
+	if len(f.deliveries(t, "sent")) != 1 {
+		t.Fatal("retry did not deliver")
+	}
 }

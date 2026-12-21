@@ -287,3 +287,7 @@ func TestOverlappingDepositsDoNotDeadlock(t *testing.T) {
 		}
 	}
 }
+
+func (*school) Policy(ctx context.Context, key string, on value.Date, out any) error {
+	return (channelSettings{allowed: []string{"collective", "teller"}}).Policy(ctx, key, on, out)
+}

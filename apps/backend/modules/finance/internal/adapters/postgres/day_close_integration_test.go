@@ -451,9 +451,15 @@ func TestHandoverConcurrentClose(t *testing.T) {
 				if err = tx.Commit(x.ctx); err != nil {
 					t.Fatal(err)
 				}
-				if err = <-result; !errors.Is(err, domain.ErrClosed) {
+				if err = <-result; err != nil {
 					t.Fatalf("count during freeze: %v", err)
 				}
+				var credited bool
+				if err := x.owner.QueryRow(x.ctx, `SELECT a.status='frozen' AND b.balance=$2
+ FROM finance.savings_account a JOIN finance.ledger_account b ON b.id=a.ledger_account_id WHERE a.id=$1`, x.account, h.Expected).Scan(&credited); err != nil || !credited {
+					t.Fatalf("expected frozen account with full credit: %v", err)
+				}
+				x.conserved(t, "concurrent freeze")
 				return
 			}
 			_, _, err = x.store.ChangeDayClose(x.ctx, x.counter, application.DayCloseCommand{Action: "lock", Key: "lock", ID: d.ID, Version: d.Version})

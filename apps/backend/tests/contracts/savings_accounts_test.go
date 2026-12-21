@@ -215,12 +215,13 @@ func TestSavingsAccountAndCardScopeAndValidation(t *testing.T) {
 		{"invalid classGroupId query", "treasurer", http.MethodGet, "finance/savings/accounts?classGroupId=bad", testUnit, nil, "", http.StatusUnprocessableEntity},
 		{"invalid studentId query", "treasurer", http.MethodGet, "finance/savings/accounts?studentId=bad", testUnit, nil, "", http.StatusUnprocessableEntity},
 		{"invalid status query", "treasurer", http.MethodGet, "finance/savings/accounts?status=deleted", testUnit, nil, "", http.StatusUnprocessableEntity},
-		{"invalid cardCode chars", "treasurer", http.MethodGet, "finance/savings/accounts?cardCode=invalid1890123456789012345", testUnit, nil, "", http.StatusUnprocessableEntity},
-		{"cardCode wrong length", "treasurer", http.MethodGet, "finance/savings/accounts?cardCode=ABC", testUnit, nil, "", http.StatusUnprocessableEntity},
+		{"invalid cardCode chars", "treasurer", http.MethodPost, "finance/savings/cards/lookup", testUnit, nil, `{"cardCode":"invalid1890123456789012345"}`, http.StatusUnprocessableEntity},
+		{"cardCode wrong length", "treasurer", http.MethodPost, "finance/savings/cards/lookup", testUnit, nil, `{"cardCode":"ABC"}`, http.StatusUnprocessableEntity},
 		{"limit below min", "treasurer", http.MethodGet, "finance/savings/accounts?limit=0", testUnit, nil, "", http.StatusUnprocessableEntity},
 		{"limit above max", "treasurer", http.MethodGet, "finance/savings/accounts?limit=201", testUnit, nil, "", http.StatusUnprocessableEntity},
 		{"invalid cursor chars", "treasurer", http.MethodGet, "finance/savings/accounts?cursor=bad!cursor", testUnit, nil, "", http.StatusUnprocessableEntity},
-		{"valid account filters", "treasurer", http.MethodGet, "finance/savings/accounts?classGroupId=" + testClassGroupID + "&studentId=" + testStudentID + "&status=active&cardCode=" + testCardCode + "&limit=20&cursor=abc_123-XYZ", testUnit, nil, "", http.StatusNotImplemented},
+		{"valid card body", "treasurer", http.MethodPost, "finance/savings/cards/lookup", testUnit, nil, `{"cardCode":"` + testCardCode + `"}`, http.StatusNotImplemented},
+		{"valid account filters", "treasurer", http.MethodGet, "finance/savings/accounts?classGroupId=" + testClassGroupID + "&studentId=" + testStudentID + "&status=active&limit=20&cursor=abc_123-XYZ", testUnit, nil, "", http.StatusNotImplemented},
 
 		// createSavingsAccount validation
 		{"create missing idempotency key", "treasurer", http.MethodPost, "finance/savings/accounts", testUnit, nil, `{"studentId":"` + testStudentID + `"}`, http.StatusUnprocessableEntity},

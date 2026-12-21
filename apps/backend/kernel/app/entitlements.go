@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -45,7 +44,7 @@ func entitled(api huma.API, g EntitlementGuard, key string, unit bool, log *slog
 		}
 		var err error
 		if unit {
-			err = g.Check(ctx.Context(), key, ctx.Method() != http.MethodGet && ctx.Method() != http.MethodHead)
+			err = g.Check(ctx.Context(), key, writesData(ctx.Method(), ctx.Operation()))
 		} else {
 			var narrowed tenancy.Scope
 			narrowed, err = filterUnits(ctx.Context(), g, key)

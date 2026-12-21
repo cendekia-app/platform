@@ -44,3 +44,35 @@ func TestRetrySchedule(t *testing.T) {
 		}
 	}
 }
+
+func TestTemplatePrivacy(t *testing.T) {
+	values := map[string]string{"unitName": "Sekolah", "roleLabel": "Guru", "expiresOn": "2026-12-31", "count": "2", "requestKind": "Penarikan", "link": "/tasks", "statusLabel": "Selesai", "foundationName": "Yayasan", "noticeText": "Insiden data", "contact": "help@example.invalid"}
+	for name, d := range templates {
+		t.Run(string(name), func(t *testing.T) {
+			m := Message{Template: name, SourceKey: "source", To: []Recipient{{StaffID: value.NewID()}}, Params: map[string]string{}}
+			for _, field := range strings.Fields(d.fields) {
+				m.Params[field] = values[field]
+			}
+			if name == Invitation || name == IncidentNotice {
+				m.To = []Recipient{{Address: "test@example.invalid"}}
+			}
+			if name == Invitation || name == SignInReset {
+				m.SecretParams = map[string]string{"link": "https://example.invalid/access"}
+			}
+			c, err := Render(m)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for key, v := range map[string]string{"studentName": "Murid Contoh", "guardianName": "Wali Contoh", "nisn": "1234567890", "className": "7A", "amount": "Rp15.000"} {
+				if strings.Contains(c.Title+c.Body+c.Path, v) {
+					t.Fatal("unexpected field", key)
+				}
+				m.Params[key] = v
+				if _, err = Render(m); !errors.Is(err, ErrInvalidMessage) {
+					t.Fatal("accepted", key)
+				}
+				delete(m.Params, key)
+			}
+		})
+	}
+}

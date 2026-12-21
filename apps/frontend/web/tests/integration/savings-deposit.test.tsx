@@ -14,6 +14,7 @@ import { PendingDepositsProvider, SavingsPage } from "~/features/savings";
 import { accountChoices } from "~/features/savings/model/account-options";
 import type { DepositForm } from "~/features/savings/model/deposit";
 import { ClassScopeContext } from "~/hooks";
+import { draftScope, readDraft, clearDrafts } from "~/lib/deposit-draft";
 import { RepositoriesProvider } from "~/providers/repositories";
 
 import { createDemoRepositories } from "../../mocks/demo/repositories";
@@ -94,6 +95,136 @@ function deferred() {
 }
 
 describe("collective deposit", () => {
+  it("restores 30 roster amounts and replays an uncertain deposit unchanged after reload", async () => {
+    queryClient.clear();
+    clearDrafts();
+    const items = Array.from({ length: 30 }, (_, i) => ({
+      accountId: crypto.randomUUID(),
+      accountStatus: "active" as const,
+      basis: "student_weekday_median" as const,
+      depositedTodayAmount: 0,
+      studentId: crypto.randomUUID(),
+      studentName: "Murid " + String(i + 1),
+      suggestedAmount: 5000,
+    }));
+    const post = vi
+      .fn<Repositories["savings"]["recordCollectiveDeposit"]>()
+      .mockRejectedValueOnce(new TypeError("dropped"))
+      .mockResolvedValueOnce({
+        id: crypto.randomUUID(),
+        count: 30,
+        total: 155000,
+        postedOn: "2027-01-11",
+      });
+    const repositories: Repositories = {
+      ...apiRepositories,
+      savings: {
+        listAccounts: async () =>
+          items.map((i) => ({
+            id: i.accountId,
+            studentName: i.studentName,
+            nis: "",
+            classGroup: "7A",
+          })),
+        collection: async () => ({ user: ACCOUNT, roster: { items, postedOn: "2027-01-11" } }),
+        recordCollectiveDeposit: post,
+      },
+    };
+    const view = () =>
+      render(
+        <ClassScopeContext value={{ chosen: true, className: "7A", classGroupId: OTHER_ACCOUNT }}>
+          {page(repositories, UNIT_A)}
+        </ClassScopeContext>,
+      );
+    const first = view();
+    const input = await screen.findByLabelText("Murid 1, baris 1");
+    expect(input).toHaveValue("5000");
+    fireEvent.change(input, { target: { value: "Rp 10.000" } });
+    const scope = draftScope(ACCOUNT, UNIT_A, OTHER_ACCOUNT);
+    const draft = readDraft(scope);
+    expect(draft?.lines).toHaveLength(30);
+    expect(screen.getByText(m.deposit_expiry())).toBeVisible();
+    expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(false);
+    expect(sessionStorage.getItem(scope)).not.toContain("Murid");
+    expect(readDraft(draftScope(ACCOUNT, UNIT_B, OTHER_ACCOUNT))).toBeNull();
+    first.unmount();
+    const second = view();
+    expect(await screen.findByLabelText("Murid 1, baris 1")).toHaveValue("10000");
+    fireEvent.click(screen.getByText(m.deposit_review()));
+    expect(post).not.toHaveBeenCalled();
+    let offline: ReturnType<typeof view>;
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    try {
+      fireEvent.click(screen.getByText(m.deposit_confirm()));
+      await screen.findByText(m.deposit_offline());
+      expect(post).not.toHaveBeenCalled();
+      second.unmount();
+      offline = view();
+      await screen.findByText(m.deposit_offline());
+      expect(screen.getByLabelText("Murid 1, baris 1")).toHaveValue("10000");
+    } finally {
+      online.mockRestore();
+    }
+    fireEvent(window, new Event("online"));
+    await screen.findByText(m.deposit_unknown());
+    expect(screen.getByLabelText("Murid 1, baris 1")).toHaveAttribute("readonly");
+    expect(post).toHaveBeenCalledExactlyOnceWith(
+      { classGroupId: OTHER_ACCOUNT, lines: draft?.lines },
+      draft?.key,
+      UNIT_A,
+    );
+    offline.unmount();
+    view();
+    await screen.findByText(m.deposit_receipt_title());
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(post.mock.calls[1]).toEqual(post.mock.calls[0]);
+    expect(readDraft(scope)).toBeNull();
+    expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(true);
+  });
+
+  it("names the visible class task and distinguishes repeated fields", async () => {
+    render(page(apiRepositories));
+    expect(screen.getByRole("heading", { name: m.nav_class_deposits() })).toBeInTheDocument();
+    fireEvent.click(screen.getByText(m.deposit_add_line()));
+    expect(await screen.findByLabelText("Nominal, baris 2")).toBeInTheDocument();
+    expect(screen.getByLabelText("Nama murid, baris 1")).toBeInTheDocument();
+  });
+
+  it.each(["Rp 10.000,00", "-5000", "1e3", "١00"])(
+    "keeps invalid input %s visible without sending",
+    async (raw) => {
+      const post = vi.fn<Repositories["savings"]["recordCollectiveDeposit"]>().mockResolvedValue({
+        id: crypto.randomUUID(),
+        count: 1,
+        postedOn: "2027-01-11",
+        total: 10000,
+      });
+      render(
+        page({
+          ...apiRepositories,
+          savings: { ...apiRepositories.savings, recordCollectiveDeposit: post },
+        }),
+      );
+      fireEvent.change(screen.getByLabelText(m.deposit_account()), { target: { value: ACCOUNT } });
+      const amount = screen.getByLabelText(m.deposit_amount());
+      fireEvent.change(amount, { target: { value: "5000" } });
+      fireEvent.change(amount, { target: { value: raw } });
+      expect(amount).toHaveValue(raw);
+      fireEvent.click(submit());
+      await waitFor(() => expect(amount).toHaveAttribute("aria-invalid", "true"));
+      expect(post).not.toHaveBeenCalled();
+      fireEvent.change(amount, { target: { value: "Rp 10.000" } });
+      fireEvent.click(submit());
+      await waitFor(() =>
+        expect(post).toHaveBeenCalledExactlyOnceWith(
+          { lines: [{ accountId: ACCOUNT, amount: 10000 }] },
+          expect.any(String),
+          null,
+        ),
+      );
+    },
+  );
+
   it("shows a reader the page without the deposit form", () => {
     render(page(apiRepositories, null, false));
     expect(screen.queryByRole("button", { name: m.deposit_submit() })).not.toBeInTheDocument();
@@ -115,6 +246,7 @@ describe("collective deposit", () => {
     );
     render(page(apiRepositories));
     expect(await screen.findByText(m.savings_accounts_unavailable())).toBeInTheDocument();
+    expect(screen.queryByText(/Diperbarui/)).not.toBeInTheDocument();
     expect(screen.queryByText(m.savings_accounts_empty())).not.toBeInTheDocument();
   });
 

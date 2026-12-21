@@ -11,6 +11,8 @@ import (
 	"math"
 	"strings"
 
+	"github.com/cendekia-app/platform/apps/backend/modules/org"
+
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -35,7 +37,9 @@ var migrations embed.FS
 
 // Module is the audit module. Its operations are contract stubs until ST-08.1 and ST-08.6 land.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: []string{"access", "org"}},
-	fx.Provide(newService, func(s Service) access.Auditor { return accessAudit{s} }),
+	fx.Provide(func(s Service) org.ProfileAuditor { return officialAudit{s} }),
+	fx.Provide(func(s Service) org.OfficialAuditor { return officialAudit{s} }),
+	fx.Provide(NewService, func(s Service) access.Auditor { return accessAudit{s} }),
 	app.ProvideRoutes(func() app.Routes {
 		return app.Routes{
 			Module: Name, Title: "Cendekia Audit API",
@@ -64,7 +68,7 @@ type service struct {
 
 // Keep activation evidence, counts and custody state changes. Free text and personal
 // fields remain redacted by default (0009 FR-005).
-func newService(pool *pgxpool.Pool) Service {
+func NewService(pool *pgxpool.Pool) Service {
 	fields := map[string][]string{
 		"billing.activation_record.create": {
 			"id", "unitId", "foundationId", "activatedOn", "studentsSubmitted", "studentsRecorded",
@@ -77,6 +81,11 @@ func newService(pool *pgxpool.Pool) Service {
 	}
 	for _, op := range []string{"create", "update", "revoke", "expire"} {
 		fields["access.membership."+op] = []string{"roles"}
+	}
+	for _, kind := range []string{"invitation", "board_invitation", "account"} {
+		for _, op := range []string{"create", "resend", "revoke", "accept", "expire", "deactivate", "reactivate", "reset", "relink"} {
+			fields["auth."+kind+"."+op] = []string{"status"}
+		}
 	}
 	return &service{recorder: application.NewRecorder(application.NewPolicy(fields)), pool: pool}
 }
@@ -197,6 +206,33 @@ func (a accessAudit) RecordAccess(ctx context.Context, tx pgx.Tx, action string,
 			return fmt.Errorf("encode new roles: %w", err)
 		}
 		entry.Changes = []Change{{Field: "roles", Old: old, New: next}}
+	}
+	return a.Record(ctx, tx, entry)
+}
+
+type officialAudit struct{ Service }
+
+func (a officialAudit) RecordOfficial(ctx context.Context, tx pgx.Tx, action string, id value.ID, before, after map[string]string) error {
+	entry := Entry{Action: action, TargetType: "org.official", TargetID: id}
+	return a.recordFields(ctx, tx, entry, before, after, []string{"position", "effectiveFrom", "status", "name", "identifierKind", "identifier", "identifierEvidenceRef"})
+}
+func (a officialAudit) RecordProfile(ctx context.Context, tx pgx.Tx, id value.ID, before, after map[string]string) error {
+	return a.recordFields(ctx, tx, Entry{Action: "org.unit.update", TargetType: "org.unit", TargetID: id}, before, after, []string{"address", "phone", "email", "website", "letterheadTagline", "timeZone", "logoKey"})
+}
+func (a officialAudit) recordFields(ctx context.Context, tx pgx.Tx, entry Entry, before, after map[string]string, fields []string) error {
+	for _, field := range fields {
+		if before[field] == after[field] {
+			continue
+		}
+		old, err := json.Marshal(before[field])
+		if err != nil {
+			return fmt.Errorf("encode prior field: %w", err)
+		}
+		next, err := json.Marshal(after[field])
+		if err != nil {
+			return fmt.Errorf("encode updated field: %w", err)
+		}
+		entry.Changes = append(entry.Changes, Change{Field: field, Old: old, New: next, Secret: field == "phone" || field == "email" || field == "address" || field == "name" || field == "identifier" || field == "identifierEvidenceRef"})
 	}
 	return a.Record(ctx, tx, entry)
 }

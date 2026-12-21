@@ -112,7 +112,14 @@ type service struct{ numbering *postgres.Numbering }
 
 func newService(n *postgres.Numbering) *service { return &service{numbering: n} }
 
-func (s *service) Policy(context.Context, string, value.Date, any) error {
+func (s *service) Policy(_ context.Context, key string, on value.Date, out any) error {
+	// D5 launch defaults until ST-09.1 provides effective-dated unit overrides.
+	if key == "finance.collection_channels" && !on.IsZero() {
+		if choices, ok := out.(*[]string); ok && choices != nil {
+			*choices = []string{"collective", "teller"}
+			return nil
+		}
+	}
 	return fmt.Errorf("policy lookup: %w (ST-09.1)", ErrNotImplemented)
 }
 

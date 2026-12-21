@@ -3,6 +3,7 @@
 package integration
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -21,6 +22,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules"
 	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
+	"github.com/cendekia-app/platform/apps/backend/tests/testpg"
 )
 
 // savingsWorld is a unit booted with every serving module and the real access, people, roster, finance and setting
@@ -39,6 +41,8 @@ type savingsWorld struct {
 	accounts map[string]value.ID
 	exec     func(string, ...any)
 	last     string
+	db       *testpg.Database
+	logs     *bytes.Buffer
 }
 
 func (w *savingsWorld) call(subject, method, path, body string, headers ...string) *httptest.ResponseRecorder {
@@ -80,13 +84,20 @@ func (w *savingsWorld) id(out map[string]any) value.ID {
 
 func newSavingsWorld(t *testing.T) *savingsWorld {
 	t.Helper()
-	d := pg.NewDatabase(t)
+	return savingsWorldOn(t, nil)
+}
+
+func savingsWorldOn(t *testing.T, d *testpg.Database) *savingsWorld {
+	t.Helper()
 	mods := make([]fx.Option, 0, len(servingModules)+3)
 	for _, m := range servingModules {
 		mods = append(mods, m)
 	}
-	migrate(t, d.OwnerURL, mods...)
-	w := &savingsWorld{t: t, staff: map[string]value.ID{}, unit: value.NewID(), classes: map[string]value.ID{}, subjects: map[string]string{}, students: map[string]value.ID{}, accounts: map[string]value.ID{}}
+	if d == nil {
+		d = pg.NewDatabase(t)
+		migrate(t, d.OwnerURL, mods...)
+	}
+	w := &savingsWorld{t: t, db: d, logs: new(bytes.Buffer), staff: map[string]value.ID{}, unit: value.NewID(), classes: map[string]value.ID{}, subjects: map[string]string{}, students: map[string]value.ID{}, accounts: map[string]value.ID{}}
 	foundation := value.NewID()
 	seedOrgUnits(t, d.Owner, foundation, w.unit)
 	d.ClearSavings(t, w.unit)
@@ -114,7 +125,7 @@ func newSavingsWorld(t *testing.T) *savingsWorld {
 	w.exec(`INSERT INTO roster.grade_level(id,unit_id,code,name,position) VALUES ($1,$2,'seven','Seven',7)`, grade, w.unit)
 
 	clock := value.FixedClock{T: time.Date(2027, 2, 12, 3, 0, 0, 0, time.UTC)}
-	w.router = signedInHandler(t, d.AppURL, append(mods, modules.BindRelations,
+	w.router = signedInHandlerWithLog(t, d.AppURL, slog.New(slog.NewJSONHandler(w.logs, nil)), append(mods, modules.BindRelations,
 		fx.Replace(fx.Annotate(clock, fx.As(new(value.Clock)))),
 	)...)
 

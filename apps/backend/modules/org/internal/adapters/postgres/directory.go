@@ -15,10 +15,15 @@ import (
 )
 
 // Directory reads organisation data under the request scope.
-type Directory struct{ pool *pgxpool.Pool }
+type Directory struct {
+	pool  *pgxpool.Pool
+	Clock value.Clock
+}
 
 // NewDirectory binds the directory to the org pool.
-func NewDirectory(pool *pgxpool.Pool) *Directory { return &Directory{pool: pool} }
+func NewDirectory(pool *pgxpool.Pool, clock value.Clock) *Directory {
+	return &Directory{pool: pool, Clock: clock}
+}
 
 // Bindings identifies the stored foundation of each readable unit.
 func (d *Directory) Bindings(ctx context.Context) (map[value.ID]value.ID, error) {

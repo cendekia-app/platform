@@ -12,7 +12,9 @@ import (
 	"embed"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -240,7 +242,7 @@ func newHTTP(in accountInputs) *http.Savings {
 		h.Documents = &application.Documents{Statements: in.Repo, Cards: cards, Reads: reads, Org: in.Org, Classes: in.Classes}
 	}
 	store := in.depositStore()
-	cash := postgres.CashStore{Settings: in.Setting, Repo: in.Repo, Audit: in.Audit, Entitlement: in.Entitlement, Clearance: in.Repo.RequireClearance}
+	cash := postgres.CashStore{People: in.People, Roster: in.Roster, Settings: in.Setting, Repo: in.Repo, Audit: in.Audit, Entitlement: in.Entitlement, Clearance: in.Repo.RequireClearance}
 	if in.Flags != nil {
 		cash.Flags = in.Flags
 	}
@@ -250,6 +252,7 @@ func newHTTP(in accountInputs) *http.Savings {
 	if in.Setting != nil {
 		cash.Numbers = in.Setting
 	}
+	h.Requests = application.Requests{Store: cash, Roles: in.Access, Clock: in.Clock}
 	h.Differences = application.Differences{Roles: in.Access, Store: cash}
 	h.Tasks = application.SavingsTasks{Roles: in.Access, Store: cash}
 	h.Custody = application.Custody{Roles: in.Access, Store: cash}
@@ -257,6 +260,7 @@ func newHTTP(in accountInputs) *http.Savings {
 	h.Org = in.Org
 	h.DayCloses = application.DayCloses{Audit: in.Audit, Roles: in.Access, Store: cash, Denominations: denominations{in.Setting}, Clock: in.Clock}
 	h.Deposits = application.Deposits{Store: store}
+	h.History = application.DepositHistory{Audit: in.Audit, Store: in.Repo, Access: in.Access, Clock: in.Clock}
 	h.Receipts = application.Receipts{Classes: in.Classes, Store: in.Repo, Access: in.Access, Audit: in.Audit, People: in.People, Clock: in.Clock}
 	h.LocalDemo = in.Config.IsLocal() && in.Config.ClerkSecretKey == ""
 	return h
@@ -378,3 +382,37 @@ func (s *service) SeedRegionalCheck(ctx context.Context, unit value.ID) error {
 	_, err = s.repo.RecordRegionalCheck(ctx, domain.RegionalCheck{UnitID: unit, CheckedOn: day, ReviewBy: day.AddDays(3650), Authority: "Dinas Pendidikan Contoh", Region: SeedRegion, Scope: domain.VoluntarySavings, Outcome: "no_ban_found", Sources: "Contoh aturan tabungan sukarela untuk data uji", RecordedBy: recorder}, "seed-regional-v1")
 	return err
 }
+
+// Worker expires overdue requests independently of interactive traffic.
+var Worker = fx.Invoke(func(lc fx.Lifecycle, log *slog.Logger, s *postgres.SavingsRepository) {
+	var cancel context.CancelFunc
+	done := make(chan struct{})
+	lc.Append(fx.Hook{OnStart: func(context.Context) error {
+		var run context.Context
+		run, cancel = context.WithCancel(context.Background())
+		go func() {
+			defer close(done)
+			tick := time.NewTicker(5 * time.Minute)
+			defer tick.Stop()
+			for {
+				select {
+				case <-run.Done():
+					return
+				case <-tick.C:
+					if err := s.SweepDeductions(run); err != nil {
+						log.ErrorContext(run, "deduction expiry failed", "err", err)
+					}
+				}
+			}
+		}()
+		return nil
+	}, OnStop: func(ctx context.Context) error {
+		cancel()
+		select {
+		case <-done:
+			return nil
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}})
+})

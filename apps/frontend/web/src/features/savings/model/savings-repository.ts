@@ -1,4 +1,4 @@
-import type { CollectiveDeposit } from "@cendekia/api-client/finance";
+import type { CollectiveDeposit, DepositSuggestionList } from "@cendekia/api-client/finance";
 
 import type { DepositForm } from "./deposit";
 
@@ -16,6 +16,11 @@ export type SavingsAccountOption = {
  * unit it was made for, so it never follows the shell to another unit while it is under way.
  */
 export interface SavingsRepository {
+  collection?(
+    this: void,
+    unit: string,
+    group: string,
+  ): Promise<{ user: string; roster: DepositSuggestionList }>;
   /**
    * A unit's savings accounts (`unitId` null: the active unit), for picking one instead of typing its ID, limited to
    * one class group when `classGroupId` is given. Resolves to null when the source cannot list accounts yet, which

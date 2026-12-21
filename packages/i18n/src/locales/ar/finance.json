@@ -121,7 +121,7 @@
   "handover_held": "لم يسلم المبلغ بعد",
   "handover_received": "النقود لدى أمين الصندوق",
   "handover_review": "راجع مع المعلم",
-  "handover_credited": "تمت إضافة المبلغ لأرصدة الطلاب",
+  "handover_credited": "تم تسليم النقود وعدّها وإضافة المبلغ لأرصدة الطلاب.",
   "handover_blind": "عد دون معرفة المبلغ",
   "handover_empty": "فارغ",
   "handover_class": "الصف {code}",
@@ -721,7 +721,31 @@
   "cs_average": "المتوسط اليومي",
   "cs_daily_savers": "{count} مودعًا يوميًا",
   "cs_difference": "الفروقات",
-  "cs_times": "مرات",
+  "deposit_suggestion": "اقتراح",
+  "deposit_review": "حفظ الإيداع",
+  "deposit_confirm": "تأكيد الإيداع",
+  "deposit_edit": "تعديل المبالغ",
+  "deposit_offline": "لم يتم الإرسال، محفوظ على الجهاز",
+  "deposit_expiry": "تُحذف المسودة بعد 12 ساعة أو عند تسجيل الخروج.",
+  "deposit_storage": "تعذر حفظ المسودة. تحقق من مساحة التخزين قبل الإرسال.",
+  "deposit_more": "عرض المزيد",
+  "deposit_empty": "لا توجد بيانات",
+  "deposit_detail": "عرض التفاصيل",
+  "deposit_print": "طباعة الإيصال",
+  "deposit_row": "{field}، الصف {row}",
+  "cs_times": [
+    {
+      "declarations": ["input count", "local category = count: plural"],
+      "match": {
+        "category=zero": "لا مرات",
+        "category=one": "مرة واحدة",
+        "category=two": "مرتان",
+        "category=few": "{count} مرات",
+        "category=many": "{count} مرة",
+        "*": "{count} مرة"
+      }
+    }
+  ],
   "cs_resolved": "{amount}، تمت التسوية في نفس اليوم",
   "cs_daily": "إيداعات الصف اليومية",
   "cs_savers": "{count} مودعًا",

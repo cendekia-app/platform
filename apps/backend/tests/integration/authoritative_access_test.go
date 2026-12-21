@@ -69,7 +69,7 @@ func TestAuthoritativeAccess(t *testing.T) {
 		if id == console {
 			c = tenancy.WithConsoleIdentity(c)
 		}
-		if !strings.HasPrefix(path, "org/") {
+		if !strings.HasPrefix(path, "org/") && !strings.HasPrefix(path, "auth/") {
 			path = "access/" + path
 		}
 		req := httptest.NewRequestWithContext(c, method, "/api/v1/"+path, strings.NewReader(body))
@@ -95,6 +95,13 @@ func TestAuthoritativeAccess(t *testing.T) {
 	for _, id := range []value.ID{first, second} {
 		check(call(id, u, "GET", "me/access", ""), 200, "operator")
 	}
+	exec("UPDATE access.membership SET read_only=true WHERE account_id=$1", first)
+	check(call(first, u, "POST", "auth/invitations/"+value.NewID().String()+"/revoke", ""), 403, "")
+	exec("UPDATE access.membership SET read_only=false WHERE account_id=$1", first)
+	exec("UPDATE auth.account SET status='deactivated',deactivated_at=now() WHERE id=$1", second)
+	check(call(principal, u, "POST", "memberships/"+first.String()+"/revoke", ""), 422, "last-operator")
+	check(call(principal, u, "PATCH", "memberships/"+first.String(), `{"roles":["teller"]}`), 422, "last-operator")
+	exec("UPDATE auth.account SET status='active',deactivated_at=NULL WHERE id=$1", second)
 	results := make(chan *httptest.ResponseRecorder, 2)
 	for _, id := range []value.ID{first, second} {
 		go func() { results <- call(principal, u, "POST", fmt.Sprintf("memberships/%s/revoke", id), "") }()
@@ -258,6 +265,7 @@ func TestAuthoritativeAccess(t *testing.T) {
 	dispatch(org.UnitCreated, added, org.UnitCreatedV1{UnitID: added, FoundationID: f})
 	check(call(board, added, "GET", "me/access", ""), 200, "foundation_board")
 	check(call(board, added, "POST", "memberships", "{}"), 403, "")
+	check(call(board, u, "POST", "auth/invitations/"+value.NewID().String()+"/revoke", ""), 403, "")
 	path := "console/foundations/" + f.String() + "/board-members"
 	check(call(console, none, "GET", path, ""), 200, board.String())
 	check(call(console, none, "POST", path+"/"+board.String()+"/revoke", ""), 200, board.String())
@@ -287,6 +295,13 @@ func TestAuthoritativeAccess(t *testing.T) {
 	if err := d.Owner.QueryRow(ctx, `SELECT (SELECT count(*) FROM access.membership WHERE account_id IN ($1,$2) AND ends_on IS NULL),
  (SELECT count(*) FROM access.outbox WHERE name=$3),(SELECT count(*) FROM audit.entry WHERE action='access.membership.expiry_refused')`, first, second, access.OperatorExpiryRefused).Scan(&retained, &alerts, &refusals); err != nil || retained != 1 || alerts != 1 || refusals != 1 {
 		t.Fatalf("retained %d alerts %d refusals %d: %v", retained, alerts, refusals, err)
+	}
+	exec("UPDATE access.membership SET ends_on=NULL WHERE account_id IN ($1,$2)", first, second)
+	exec("UPDATE auth.account SET status='deactivated',deactivated_at=now() WHERE id=$1", second)
+	dispatch(people.StaffAssignmentEnded, u, people.StaffAssignmentEndedV1{UnitID: u, StaffID: staff[first], EndsOn: value.Today(clock)})
+	var protected bool
+	if err := d.Owner.QueryRow(ctx, "SELECT ends_on IS NULL FROM access.membership WHERE account_id=$1", first).Scan(&protected); err != nil || !protected {
+		t.Fatalf("sole active operator expired: %v", err)
 	}
 	dispatch(people.StaffAssignmentEnded, u, people.StaffAssignmentEndedV1{UnitID: u, StaffID: staff[principal], EndsOn: value.Today(clock).AddDays(1)})
 	check(call(principal, u, "GET", "memberships/"+principal.String(), ""), 200, `"version":2`)

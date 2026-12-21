@@ -424,3 +424,38 @@ func mapStaffError(err error) error {
 	}
 	return domain.ErrStaffExists
 }
+
+// VerifyOfficial binds national identifiers to the last confirmed candidate of the linked staff member.
+func (s *StaffStore) VerifyOfficial(ctx context.Context, tx pgx.Tx, staff *value.ID, kind, number string, evidence *value.ID) (bool, error) {
+	var assigned bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM people.staff s
+ JOIN people.staff_assignment a ON a.staff_id=s.id
+ WHERE s.id=$1 AND a.unit_id=tenancy.current_unit() AND `+activeAssignment+`
+ AND CASE $2::text WHEN 'nip' THEN s.nip=$3 WHEN 'nuptk' THEN s.nuptk=$3 ELSE true END)`, staff, kind, number).Scan(&assigned)
+	if err != nil {
+		return false, fmt.Errorf("check staff assignment: %w", err)
+	}
+	if !assigned || kind != "nip" && kind != "nuptk" {
+		return assigned, nil
+	}
+	var candidate value.ID
+	var version int16
+	var ciphertext []byte
+	err = tx.QueryRow(ctx, `WITH latest AS (
+ SELECT id,key_version,ciphertext FROM people.identifier_candidate
+ WHERE unit_id=tenancy.current_unit() AND entity_kind='staff' AND entity_id=$1 AND namespace=$2
+ ORDER BY version DESC LIMIT 1)
+ SELECT c.id,c.key_version,c.ciphertext FROM latest c JOIN LATERAL (
+ SELECT id,outcome,issuer_source FROM people.identifier_check
+ WHERE unit_id=tenancy.current_unit() AND candidate_id=c.id ORDER BY recorded_at DESC,id DESC LIMIT 1
+ ) k ON true WHERE c.ciphertext IS NOT NULL AND k.id=$3 AND k.outcome='confirmed'
+ AND k.issuer_source=CASE WHEN $2='nip' THEN 'bkn' ELSE 'education_authority' END`, staff, kind, evidence).Scan(&candidate, &version, &ciphertext)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("verify official evidence: %w", err)
+	}
+	raw, err := s.Vault.open(version, ciphertext, candidate.String())
+	return raw == number, err
+}

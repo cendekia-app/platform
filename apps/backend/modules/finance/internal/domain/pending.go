@@ -63,7 +63,7 @@ type Form struct {
 type RecordedLine struct {
 	DepositLine
 	ID, Journal, Receipt value.ID
-	Number               string
+	Number, Status       string
 }
 
 // RecordedDeposit contains only the data needed to replay the first response.
