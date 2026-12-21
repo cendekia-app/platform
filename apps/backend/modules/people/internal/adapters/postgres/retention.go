@@ -26,6 +26,9 @@ func PurgeIdentifiers(ctx context.Context, pool *pgxpool.Pool) error {
 		return retentionError("read retention units", err)
 	}
 	var failures []error
+	if _, err := pool.Exec(ctx, "SELECT people.expire_transfers()"); err != nil {
+		failures = append(failures, retentionError("expire transfers", err))
+	}
 	for _, unit := range units {
 		scoped := tenancy.With(ctx, tenancy.Scope{Subject: "job:reconcile", Unit: unit, Write: true})
 		if err := db.InTenantBatch(scoped, pool, func(b *pgx.Batch) {

@@ -21,6 +21,7 @@ var (
 	ErrNotImplemented = errors.New("people: not implemented")
 	ErrNotFound       = errors.New("people: not found") // absent or in another unit
 	ErrPINNotSet      = errors.New("people: PIN not set")
+	ErrPINRateLimited = errors.New("people: too many PIN attempts")
 )
 
 // ErrPINIncorrect is a wrong PIN that left the guardian unlocked.
@@ -138,4 +139,10 @@ type Service interface {
 	ImportStudents(ctx context.Context, tx pgx.Tx, rows []StudentRow) ([]RowOutcome, error)
 	ImportGuardians(ctx context.Context, tx pgx.Tx, rows []GuardianRow) ([]RowOutcome, error)
 	CompletenessCounts(ctx context.Context) (Completeness, error)
+}
+
+// EvidenceRegistry registers references to evidence already held by the scoped unit.
+// Only trusted intake adapters receive this port. No document contents enter people.
+type EvidenceRegistry interface {
+	RegisterGuardianEvidence(context.Context, value.ID) error
 }

@@ -14,8 +14,8 @@ import (
 )
 
 // allowStaff checks the permission and the Core entitlement before any staff data is touched.
-func (h *Students) allowStaff(ctx context.Context, permission string, write bool) error {
-	if h.Staff == nil || h.Access == nil || h.Core == nil {
+func (h *Students) allowUnit(ctx context.Context, permission string, write bool) error {
+	if h.Access == nil || h.Core == nil {
 		return studentError(application.ErrUnavailable)
 	}
 	if err := h.Access.Can(ctx, permission, access.Target{}); err != nil {
@@ -82,7 +82,7 @@ func noChecks(checks []StaffIdentifierCheck) error {
 }
 
 func (h *Students) listStaff(ctx context.Context, in *listStaffInput) (*result[StaffSummaryPage], error) {
-	if err := h.allowStaff(ctx, "people.staff.list", false); err != nil {
+	if err := h.allowUnit(ctx, "people.staff.list", false); err != nil {
 		return nil, err
 	}
 	rows, next, err := h.Staff.List(ctx, application.StaffQuery{Q: in.Q, Position: in.Position, IncludeEnded: in.IncludeEnded, After: in.Cursor, Limit: in.Limit})
@@ -98,7 +98,7 @@ func (h *Students) listStaff(ctx context.Context, in *listStaffInput) (*result[S
 }
 
 func (h *Students) createStaff(ctx context.Context, in *createStaffInput) (*result[Staff], error) {
-	if err := h.allowStaff(ctx, "people.staff.create", true); err != nil {
+	if err := h.allowUnit(ctx, "people.staff.create", true); err != nil {
 		return nil, err
 	}
 	b := in.Body
@@ -114,7 +114,7 @@ func (h *Students) createStaff(ctx context.Context, in *createStaffInput) (*resu
 }
 
 func (h *Students) getStaff(ctx context.Context, in *StaffPath) (*result[Staff], error) {
-	if err := h.allowStaff(ctx, "people.staff.read", false); err != nil {
+	if err := h.allowUnit(ctx, "people.staff.read", false); err != nil {
 		return nil, err
 	}
 	s, err := h.Staff.Get(ctx, in.StaffID)
@@ -128,7 +128,7 @@ func (h *Students) getStaff(ctx context.Context, in *StaffPath) (*result[Staff],
 }
 
 func (h *Students) updateStaff(ctx context.Context, in *updateStaffInput) (*result[Staff], error) {
-	if err := h.allowStaff(ctx, "people.staff.update", true); err != nil {
+	if err := h.allowUnit(ctx, "people.staff.update", true); err != nil {
 		return nil, err
 	}
 	b := in.Body
@@ -147,7 +147,7 @@ func (h *Students) updateStaff(ctx context.Context, in *updateStaffInput) (*resu
 func (in *matchStaffInput) Resolve(ctx huma.Context) []error { in.response = ctx; return nil }
 
 func (h *Students) matchStaff(ctx context.Context, in *matchStaffInput) (*result[StaffMatch], error) {
-	if err := h.allowStaff(ctx, "people.staff.match", true); err != nil {
+	if err := h.allowUnit(ctx, "people.staff.match", true); err != nil {
 		return nil, err
 	}
 	subject, ok := tenancy.SubjectFrom(ctx)
@@ -172,7 +172,7 @@ func (h *Students) matchStaff(ctx context.Context, in *matchStaffInput) (*result
 }
 
 func (h *Students) createStaffAssignment(ctx context.Context, in *createStaffAssignmentInput) (*result[StaffAssignment], error) {
-	if err := h.allowStaff(ctx, "people.staff_assignment.create", true); err != nil {
+	if err := h.allowUnit(ctx, "people.staff_assignment.create", true); err != nil {
 		return nil, err
 	}
 	b := in.Body
@@ -192,7 +192,7 @@ func (h *Students) createStaffAssignment(ctx context.Context, in *createStaffAss
 }
 
 func (h *Students) updateStaffAssignment(ctx context.Context, in *updateStaffAssignmentInput) (*result[StaffAssignment], error) {
-	if err := h.allowStaff(ctx, "people.staff_assignment.update", true); err != nil {
+	if err := h.allowUnit(ctx, "people.staff_assignment.update", true); err != nil {
 		return nil, err
 	}
 	a, staff, err := h.Staff.ChangePosition(ctx, in.AssignmentID, version(in.IfMatch), string(get(in.Body.Position)))
@@ -203,7 +203,7 @@ func (h *Students) updateStaffAssignment(ctx context.Context, in *updateStaffAss
 }
 
 func (h *Students) endStaffAssignment(ctx context.Context, in *endStaffAssignmentInput) (*result[StaffAssignment], error) {
-	if err := h.allowStaff(ctx, "people.staff_assignment.end", true); err != nil {
+	if err := h.allowUnit(ctx, "people.staff_assignment.end", true); err != nil {
 		return nil, err
 	}
 	a, staff, err := h.Staff.End(ctx, in.AssignmentID, version(in.IfMatch), in.Body.EndsOn)
