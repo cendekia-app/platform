@@ -54,6 +54,7 @@ func ifMatchErrors() []int {
 
 // Savings serves the savings operations.
 type Savings struct {
+	Reports         application.Reports
 	Reconciliations ReconciliationStore
 	Checks          CheckStore
 	Documents       *application.Documents
@@ -89,7 +90,7 @@ func (h *Savings) RegisterContracts(c app.Contracts) {
 	h.registerReconciliationContracts(c)
 	h.registerAccountContracts(c)
 	h.registerCardContracts(c)
-	registerReportContracts(c)
+	h.registerReportContracts(c)
 	registerDebitContracts(c)
 	h.registerCustodyContracts(c)
 	h.registerDepositContracts(c)

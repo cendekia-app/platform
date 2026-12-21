@@ -111,15 +111,18 @@ func (UnitReportPage) SchemaDescription() string { return "One page of unit repo
 
 // UnitReportRow describes unit report row.
 type UnitReportRow struct {
-	UnitID          value.ID        `json:"unitId" format:"uuid" maxLength:"36"`
-	UnitName        string          `json:"unitName" maxLength:"120" pattern:"^[^\\x00-\\x1f]*$"`
-	LockedThrough   *value.Date     `json:"lockedThrough,omitempty" format:"date" maxLength:"10" doc:"Absent when there is no locked day." nullable:"false"`
-	IncludedFrom    *value.Date     `json:"includedFrom,omitempty" format:"date" maxLength:"10" nullable:"false"`
-	IncludedThrough *value.Date     `json:"includedThrough,omitempty" format:"date" maxLength:"10" nullable:"false"`
-	Coverage        string          `json:"coverage" enum:"complete,partial,unavailable"`
-	CoverageReason  *string         `json:"coverageReason,omitempty" enum:"awaiting_close,no_locked_day,savings_unavailable,outside_period" nullable:"false"`
-	AccountCount    *int32          `json:"accountCount,omitempty" format:"int32" minimum:"0" maximum:"2147483647" nullable:"false"`
-	Totals          *MovementTotals `json:"totals,omitempty" doc:"closing = opening + deposits − deductions − withdrawals + net corrections (BR-002)." nullable:"false"`
+	CloseStatus        string          `json:"closeStatus" enum:"locked,awaiting_close,unavailable"`
+	PhysicalDifference *value.Rupiah   `json:"physicalDifference,omitempty" format:"int64" nullable:"false"`
+	ResponsibleRole    string          `json:"responsibleRole" enum:"treasurer,principal"`
+	UnitID             value.ID        `json:"unitId" format:"uuid" maxLength:"36"`
+	UnitName           string          `json:"unitName" maxLength:"120" pattern:"^[^\\x00-\\x1f]*$"`
+	LockedThrough      *value.Date     `json:"lockedThrough,omitempty" format:"date" maxLength:"10" doc:"Absent when there is no locked day." nullable:"false"`
+	IncludedFrom       *value.Date     `json:"includedFrom,omitempty" format:"date" maxLength:"10" nullable:"false"`
+	IncludedThrough    *value.Date     `json:"includedThrough,omitempty" format:"date" maxLength:"10" nullable:"false"`
+	Coverage           string          `json:"coverage" enum:"complete,partial,unavailable"`
+	CoverageReason     *string         `json:"coverageReason,omitempty" enum:"awaiting_close,no_locked_day,savings_unavailable,outside_period" nullable:"false"`
+	AccountCount       *int32          `json:"accountCount,omitempty" format:"int32" minimum:"0" maximum:"2147483647" nullable:"false"`
+	Totals             *MovementTotals `json:"totals,omitempty" doc:"closing = opening + deposits − deductions − withdrawals + net corrections (BR-002)." nullable:"false"`
 }
 
 // SchemaDescription describes UnitReportRow in the OpenAPI document.
@@ -168,6 +171,9 @@ func (BankBalance) SchemaDescription() string { return "Bank balance." }
 
 // ReconciliationSummary describes reconciliation summary.
 type ReconciliationSummary struct {
+	CloseStatus          string        `json:"closeStatus" enum:"locked,awaiting_close,unavailable"`
+	PhysicalDifference   *value.Rupiah `json:"physicalDifference,omitempty" format:"int64" nullable:"false"`
+	ResponsibleRole      string        `json:"responsibleRole" enum:"treasurer,principal"`
 	AsOfDate             value.Date    `json:"asOfDate" format:"date" maxLength:"10" doc:"Latest locked business date on or before date."`
 	StudentSavingsTotal  value.Rupiah  `json:"studentSavingsTotal" format:"int64" minimum:"0" maximum:"1000000000000"`
 	PurposePayableTotal  value.Rupiah  `json:"purposePayableTotal" format:"int64" minimum:"0" maximum:"1000000000000"`
@@ -297,7 +303,7 @@ func (WeeklyReportSummaryPage) SchemaDescription() string {
 
 // NightlyCheck describes nightly check.
 type NightlyCheck struct {
-	Status          string     `json:"status" enum:"passed,differences_found,not_run"`
+	Status          string     `json:"status" enum:"passed,differences_found,not_run,failed"`
 	RanAt           *time.Time `json:"ranAt,omitempty" format:"date-time" maxLength:"40" nullable:"false"`
 	DifferenceCount *int32     `json:"differenceCount,omitempty" format:"int32" minimum:"0" maximum:"2147483647" nullable:"false"`
 }

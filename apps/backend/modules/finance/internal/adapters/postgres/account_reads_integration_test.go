@@ -60,6 +60,27 @@ func TestAccountHistory(t *testing.T) {
 		t.Errorf("multi-unit list returned %d accounts: %v", len(got), err)
 	}
 	other := tenancy.With(t.Context(), tenancy.Scope{Unit: value.NewID()})
+	period := application.ReportPeriod{From: day, To: day}
+	if reports, err := r.ReportAccounts(other, period, a.ID, nil); err != nil || len(reports) != 0 {
+		t.Fatalf("foreign report: %d, %v", len(reports), err)
+	}
+	reports, err := r.ReportAccounts(ctx, period, a.ID, nil)
+	if err != nil || len(reports) != 1 {
+		t.Fatalf("statement: %v %v", reports, err)
+	}
+	reported := reports[0]
+	if reported.Totals != (application.ReportAmounts{Deposits: 15000, Corrections: -5000, Closing: 10000}) || len(reported.Postings) != 4 || reported.Postings[3].Balance != 10000 {
+		t.Fatalf("statement including reversal: %+v", reported)
+	}
+	dormant, err := r.DormantAccounts(ctx, day.AddDays(180), 180)
+	if err != nil || len(dormant) != 1 || dormant[0].Days != 180 || dormant[0].Totals.Closing != 10000 {
+		t.Fatalf("dormant: %v %v", dormant, err)
+	}
+	tomorrow := day.AddDays(1)
+	opening, err := r.ReportAccounts(ctx, application.ReportPeriod{From: tomorrow, To: tomorrow}, a.ID, nil)
+	if err != nil || len(opening) != 1 || opening[0].Totals.Opening != 10000 || opening[0].Totals.Closing != 10000 || len(opening[0].Postings) != 0 {
+		t.Fatalf("opening: %v %v", opening, err)
+	}
 	foreign, err := r.FindAccounts(other, application.AccountFilter{ID: a.ID})
 	if err != nil || len(foreign) != 0 {
 		t.Fatalf("foreign accounts: %d, %v", len(foreign), err)

@@ -42,7 +42,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 		newGroups,
 		newHTTP,
 	),
-	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(ClassNames)))),
+	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(ClassNames)), fx.As(new(ReportPlacements)))),
 	fx.Invoke(subscribe),
 	app.ProvideOutbox(Name),
 	app.ProvideRoutes(func(h *http.Groups) app.Routes {
@@ -199,4 +199,12 @@ func (s *service) ClassName(ctx context.Context, id value.ID) (string, error) {
 		return "", ErrNotFound
 	}
 	return g.Name, err
+}
+
+func (s *service) ReportSpans(ctx context.Context, from, to value.Date) ([]ReportSpan, error) {
+	var spans []ReportSpan
+	err := s.store.VisitSpans(ctx, from, to, func(student, class, grade value.ID, name string, position int16, start, end value.Date) {
+		spans = append(spans, ReportSpan{Student: student, Class: class, Grade: grade, Name: name, Position: position, From: start, To: end})
+	})
+	return spans, err
 }
