@@ -29,6 +29,7 @@ type InvitePermissions interface {
 
 // StaffInvitations coordinates provider calls with the invitation store.
 type StaffInvitations struct {
+	Lifecycle   Lifecycle
 	Store       InvitationStore
 	Permissions InvitePermissions
 	Identity    IdentityProvider

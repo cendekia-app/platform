@@ -70,7 +70,7 @@ func (h invitationHandlers) create(ctx context.Context, in *createInvitationInpu
 	}
 	inv, replay, err := h.uc.Create(ctx, in.IdempotencyKey, in.Body.StaffID, in.Body.Email, in.Body.Roles)
 	if err != nil {
-		return nil, invitationProblem(err)
+		return nil, lifecycleProblem(err)
 	}
 	return &keyed[Invitation]{IdempotentReplayed: replayed(replay), Body: toInvitation(inv)}, nil
 }
@@ -81,7 +81,10 @@ func (h invitationHandlers) inspect(ctx context.Context, in *inspectInvitationIn
 	}
 	p, err := h.uc.Preview(ctx, in.Token)
 	if err != nil {
-		return nil, invitationProblem(err)
+		return nil, lifecycleProblem(err)
+	}
+	if p.Invitation.Board != nil {
+		return &result[InvitationPreview]{Body: InvitationPreview{Kind: "board", Status: p.Invitation.Status, MaskedEmail: p.Invitation.MaskedEmail(), Roles: p.Invitation.Roles, ExpiresAt: p.Invitation.ExpiresAt}}, nil
 	}
 	return &result[InvitationPreview]{Body: InvitationPreview{Kind: "staff", Status: p.Invitation.Status, UnitName: &p.UnitName,
 		MaskedEmail: p.Invitation.MaskedEmail(), Roles: p.Invitation.Roles, ExpiresAt: p.Invitation.ExpiresAt}}, nil
@@ -94,10 +97,13 @@ func (h invitationHandlers) accept(ctx context.Context, in *acceptInvitationInpu
 	user, _ := ctx.Value(clerkUserKey{}).(string)
 	a, unit, replay, err := h.uc.Accept(ctx, in.IdempotencyKey, in.Body.Token, user)
 	if err != nil {
-		return nil, invitationProblem(err)
+		return nil, lifecycleProblem(err)
 	}
 	out := AcceptedInvitation{Account: Account{ID: a.ID, Kind: a.Kind, StaffID: a.StaffID, FoundationID: a.FoundationID,
 		Status: a.Status, CreatedAt: a.CreatedAt, Version: a.Version}, UnitID: &unit}
+	if a.Kind == "board" {
+		out.UnitID = nil
+	}
 	return &keyed[AcceptedInvitation]{IdempotentReplayed: replayed(replay), Body: out}, nil
 }
 

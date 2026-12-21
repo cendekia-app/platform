@@ -8,7 +8,7 @@ import (
 
 func TestSchoolOrigin(t *testing.T) {
 	cfg := config.Config{CORSOrigins: []string{"https://console.example.invalid", "https://admin.example.invalid", "https://school.example.invalid/"}}
-	if got := schoolOrigin(cfg); got != "https://school.example.invalid" {
+	if got := config.SchoolOrigin(cfg); got != "https://school.example.invalid" {
 		t.Fatalf("school origin %q", got)
 	}
 }
