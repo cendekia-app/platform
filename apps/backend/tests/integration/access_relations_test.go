@@ -145,6 +145,9 @@ func TestHTTPRelations(t *testing.T) {
 		}
 	}
 	group := "roster/class-groups/"
+	if err := svc.Can(ctx, "people.student.list", access.Target{}); !errors.Is(err, access.ErrForbidden) {
+		t.Fatal("AC-020: homeroom teacher may not list all students", err)
+	}
 	check(teacher, "GET", group+a.String(), 200)
 	check(teacher, "GET", group+b.String(), 404)
 	check(teacher, "GET", "custody/students/"+studentA.String(), 200)

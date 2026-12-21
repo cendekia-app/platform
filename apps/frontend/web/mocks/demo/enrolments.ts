@@ -1,0 +1,59 @@
+import type { Enrolment, EnrolStudentRequest } from "@cendekia/api-client/roster";
+import { http, HttpResponse } from "msw";
+
+const path = "*/api/v1/roster/enrolments";
+const units = new Map<string, Enrolment[]>();
+function list(request: Request) {
+  const unit = request.headers.get("X-Unit-ID") ?? "";
+  const rows = units.get(unit) ?? [];
+  units.set(unit, rows);
+  return rows;
+}
+const student = {
+  id: "demo-student",
+  fullName: "Murid Contoh",
+  nis: "DEMO-1",
+  status: "active",
+  gender: "female",
+  version: 1,
+};
+function matches(params: URLSearchParams) {
+  const q = params.get("q")?.toLowerCase() ?? "";
+  return [student.fullName, student.nis].some((field) => field.toLowerCase().includes(q));
+}
+export const demoEnrolments = [
+  http.get("*/api/v1/people/students", ({ request }) =>
+    HttpResponse.json({ items: matches(new URL(request.url).searchParams) ? [student] : [] }),
+  ),
+  http.get(path, ({ request }) => {
+    const params = new URL(request.url).searchParams;
+    return HttpResponse.json({
+      items: list(request).filter(
+        (row) =>
+          matches(params) &&
+          ["classGroupId", "semesterId", "status"].every(
+            (key) => !params.has(key) || params.get(key) === row[key as keyof Enrolment],
+          ),
+      ),
+    });
+  }),
+  http.post(path, async ({ request }) => {
+    const input = (await request.json()) as EnrolStudentRequest;
+    const rows = list(request);
+    if (
+      rows.some((row) => row.semesterId === input.semesterId && row.studentId === input.studentId)
+    )
+      return HttpResponse.json({ type: "student-already-enrolled", status: 409 }, { status: 409 });
+    const row: Enrolment = {
+      ...input,
+      id: crypto.randomUUID(),
+      studentName: student.fullName,
+      studentNis: student.nis,
+      studentStatus: "active",
+      status: "active",
+      version: 1,
+    };
+    rows.push(row);
+    return HttpResponse.json(row, { status: 201 });
+  }),
+];

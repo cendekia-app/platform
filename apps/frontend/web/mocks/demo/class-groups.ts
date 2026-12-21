@@ -63,7 +63,16 @@ export const demoRosterHandlers = [
         startsOn: "2026-07-01",
         endsOn: "2027-06-30",
         status: "active",
-        semesters: [],
+        semesters: [
+          {
+            id: "demo-term",
+            schoolYearId: "demo-year",
+            number: 2,
+            startsOn: "2027-01-04",
+            endsOn: "2027-06-30",
+            version: 1,
+          },
+        ],
         version: 1,
       },
     ],
