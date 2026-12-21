@@ -1536,7 +1536,7 @@ paths:
       x-scope: console
   /console/foundations/{foundationId}/adjustments:
     post:
-      description: "Returns the adjustment entry. Problems: adjustment-exceeds-available."
+      description: "Returns the adjustment entry. Problems: adjustment-exceeds-available, idempotency-key-reused."
       operationId: createCreditAdjustment
       parameters:
         - description: Foundation ID.
@@ -4079,7 +4079,7 @@ paths:
       x-permission: billing.credit.read
       x-scope: unit
     post:
-      description: "Records a pending request; no balance changes. Problems: too-many-pending-topups."
+      description: "Records a pending request; no balance changes. Problems: too-many-pending-topups, idempotency-key-reused."
       operationId: createTopUpRequest
       parameters:
         - description: One unique key per submission. Reuse it for retries.
