@@ -39,3 +39,9 @@ export function useReadPermission(permission: string) {
   const { context } = useShell();
   return context?.access.permissions.some((item) => item.key === permission) ?? false;
 }
+
+/** Resolved scope, including the default unit when the URL omitted it. */
+export function useScopeUnit() {
+  const { scope } = useShell();
+  return scope?.kind === "unit" ? scope.unit.id : null;
+}

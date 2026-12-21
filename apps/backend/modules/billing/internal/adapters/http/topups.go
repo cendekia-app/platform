@@ -22,7 +22,7 @@ func (h *Console) registerTenantTopUps(c app.Contracts) {
 	app.Handle(c, "unit", "billing.topup.create", huma.Operation{
 		OperationID: "createTopUpRequest", Method: "POST", Path: "/credits/top-up-requests",
 		Summary: "Request a top-up", Description: "Records a pending request; no balance changes. " +
-			"Problems: too-many-pending-topups.",
+			"Problems: too-many-pending-topups, idempotency-key-reused.",
 		DefaultStatus: 201, Errors: []int{409},
 		RequestBody: &huma.RequestBody{Description: "The amount to transfer."},
 	}, h.createTopUpRequest)
@@ -65,7 +65,7 @@ func (h *Console) registerConsoleTopUps(c app.Contracts) {
 
 	app.Handle(c, "console", "billing.credit.adjust", huma.Operation{
 		OperationID: "createCreditAdjustment", Method: "POST", Path: "/console/foundations/{foundationId}/adjustments",
-		Summary: "Correct a balance", Description: "Returns the adjustment entry. Problems: adjustment-exceeds-available.",
+		Summary: "Correct a balance", Description: "Returns the adjustment entry. Problems: adjustment-exceeds-available, idempotency-key-reused.",
 		DefaultStatus: 201,
 		RequestBody:   &huma.RequestBody{Description: "The correction and its reason."},
 	}, h.createCreditAdjustment)
@@ -106,7 +106,7 @@ func (h *Console) listTopUpRequests(ctx context.Context, in *listTopUpsInput) (*
 }
 
 func (h *Console) createTopUpRequest(ctx context.Context, in *createTopUpRequestInput) (*result[TopUpRequest], error) {
-	created, err := h.topUps.CreateRequest(tenantActorContext(ctx), value.Rupiah(in.Body.Amount))
+	created, err := h.topUps.CreateRequest(tenantActorContext(ctx), value.Rupiah(in.Body.Amount), in.Key)
 	if err != nil {
 		return nil, mapTopUpError(err)
 	}
@@ -191,6 +191,7 @@ func (h *Console) createTopUp(ctx context.Context, in *createTopUpInput) (*resul
 
 func (h *Console) createCreditAdjustment(ctx context.Context, in *createAdjustmentInput) (*result[CreditEntry], error) {
 	entry, err := h.topUps.CreateAdjustment(consoleContext(ctx), in.FoundationID, domain.AdjustmentInput{
+		Key:    in.Key,
 		Amount: value.Rupiah(in.Body.Amount),
 		Reason: in.Body.Reason,
 	})
@@ -333,6 +334,8 @@ func mapTopUpError(err error) error {
 		return namedProblem(nethttp.StatusConflict, "bank-reference-used", "Referensi transfer ini sudah dicatat", err)
 	case errors.Is(err, domain.ErrAdjustmentExceedsAvailable):
 		return namedProblem(nethttp.StatusUnprocessableEntity, "adjustment-exceeds-available", "Koreksi melebihi saldo yang tersedia", err)
+	case errors.Is(err, domain.ErrKeyReused):
+		return namedProblem(nethttp.StatusUnprocessableEntity, "idempotency-key-reused", "Kunci permintaan sudah digunakan", err)
 	case errors.Is(err, domain.ErrFoundationNotFound):
 		return namedProblem(nethttp.StatusNotFound, "foundation-not-found", "Yayasan tidak ditemukan", err)
 	case errors.Is(err, domain.ErrTopUpRequestNotFound):

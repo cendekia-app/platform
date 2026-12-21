@@ -60,7 +60,7 @@ func (s *stubTopUpRepo) CreateDirectTopUp(_ context.Context, _, _, _ value.ID, _
 	return s.entry, s.err
 }
 
-func (s *stubTopUpRepo) CreateAdjustment(_ context.Context, _, _ value.ID, _ value.Rupiah, _, _ string, _ time.Time, _ domain.AuditRecord) (domain.CreditEntry, error) {
+func (s *stubTopUpRepo) CreateAdjustment(_ context.Context, _, _ value.ID, _ domain.AdjustmentInput, _ string, _ time.Time, _ domain.AuditRecord) (domain.CreditEntry, error) {
 	return s.entry, s.err
 }
 

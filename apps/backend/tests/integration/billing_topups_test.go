@@ -492,3 +492,84 @@ VALUES ($1, 'sms', 'segment', 1000, '2027-01-01', 'console')`, value.NewID()); e
 func (staticResolver) ResolveFoundation(context.Context, string, value.ID) (tenancy.Scope, error) {
 	return tenancy.Scope{}, tenancy.ErrForbidden
 }
+
+func TestBillingVerifyAgainstCancellation(t *testing.T) {
+	f := newTopUpFixture(t)
+	foundation := value.NewID()
+	unit := f.registerUnit(foundation)
+	w := f.doTenant(t, unit, http.MethodPost, "/credits/top-up-requests", `{"amount":250000}`, map[string]string{"Idempotency-Key": "create-race"})
+	var req struct {
+		ID value.ID `json:"id"`
+	}
+	if w.Code != http.StatusCreated || json.Unmarshal(w.Body.Bytes(), &req) != nil {
+		t.Fatalf("create: %d %s", w.Code, w.Body.String())
+	}
+	start := make(chan struct{})
+	verified := make(chan int, 1)
+	go func() {
+		<-start
+		verified <- f.doConsole(t, http.MethodPost, "/console/top-up-requests/"+req.ID.String()+"/verify",
+			`{"receivedAmount":250000,"bankReference":"TRF-CANCEL-1","receivedOn":"2027-01-15"}`, map[string]string{"Idempotency-Key": "verify-race"}).Code
+	}()
+	close(start)
+	cancel := f.doTenant(t, unit, http.MethodPost, "/credits/top-up-requests/"+req.ID.String()+"/cancel", "", nil).Code
+	verify := <-verified
+	want := 0
+	if verify == http.StatusOK && cancel == http.StatusConflict {
+		want = 1
+	} else if cancel != http.StatusOK || verify != http.StatusConflict {
+		t.Fatalf("verify=%d cancel=%d", verify, cancel)
+	}
+	if n := len(f.outboxEvents(t, billing.CreditToppedUp)); n != want {
+		t.Fatalf("credited %d times, want %d", n, want)
+	}
+}
+
+// TestBillingCreditWritesReplay covers a lost response: the same key returns the first result and never writes again,
+// even when both attempts arrive together.
+func TestBillingCreditWritesReplay(t *testing.T) {
+	f := newTopUpFixture(t)
+	foundation := value.NewID()
+	unit := f.registerUnit(foundation)
+	adjustments := "/console/foundations/" + foundation.String() + "/adjustments"
+	key := map[string]string{"Idempotency-Key": "lost-response"}
+	for _, tc := range []struct {
+		name, body, changed, count string
+		send                       func(body string) *httptest.ResponseRecorder
+	}{
+		{"adjustment", `{"amount":5000000,"reason":"Koreksi transfer yang tertinggal"}`, `{"amount":5000001,"reason":"Koreksi transfer yang tertinggal"}`,
+			`SELECT count(*) FROM billing.credit_entry`,
+			func(body string) *httptest.ResponseRecorder {
+				return f.doConsole(t, http.MethodPost, adjustments, body, key)
+			}},
+		{"request", `{"amount":200000}`, `{"amount":300000}`, `SELECT count(*) FROM billing.topup_request`,
+			func(body string) *httptest.ResponseRecorder {
+				return f.doTenant(t, unit, http.MethodPost, "/credits/top-up-requests", body, key)
+			}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			answers := make([]*httptest.ResponseRecorder, 4)
+			var wg sync.WaitGroup
+			for i := range answers {
+				wg.Go(func() { answers[i] = tc.send(tc.body) })
+			}
+			wg.Wait()
+			for _, w := range answers {
+				if w.Code != http.StatusCreated || w.Body.String() != answers[0].Body.String() {
+					t.Fatalf("replay: %d %s, first %s", w.Code, w.Body, answers[0].Body)
+				}
+			}
+			if w := tc.send(tc.changed); w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), "idempotency-key-reused") {
+				t.Fatalf("changed body: %d %s", w.Code, w.Body)
+			}
+			var n int
+			if err := f.owner.QueryRow(t.Context(), tc.count).Scan(&n); err != nil || n != 1 {
+				t.Fatalf("%d rows written, %v", n, err)
+			}
+		})
+	}
+	var balance int64
+	if err := f.owner.QueryRow(t.Context(), `SELECT balance FROM billing.credit_wallet WHERE foundation_id=$1`, foundation).Scan(&balance); err != nil || balance != 5000000 {
+		t.Fatalf("balance %d, %v", balance, err)
+	}
+}

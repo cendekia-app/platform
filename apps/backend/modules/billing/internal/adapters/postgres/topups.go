@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -187,6 +188,22 @@ func (r *TopUps) CreateTopUpRequest(ctx context.Context, req domain.TopUpRequest
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('billing.topup_request:' || tenancy.current_foundation()::text))`); err != nil {
 			return fmt.Errorf("lock foundation top-up queue: %w", err)
 		}
+		// The queue lock above serializes retries, so a stored key is always visible here.
+		first, err := scanTopUpRequest(tx.QueryRow(ctx, `
+SELECT id, foundation_id, unit_id, reference, amount, status,
+       requested_by, requested_at, decided_by, decided_at, funding_id,
+       NULL::bigint, NULL::date, reject_reason, version
+FROM topup_request WHERE unit_id = tenancy.current_unit() AND requested_by = $1 AND request_key = $2`, req.RequestedBy, req.RequestKey))
+		if err == nil {
+			if first.Amount != req.Amount {
+				return domain.ErrKeyReused
+			}
+			created = first
+			return nil
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("read top-up request key: %w", err)
+		}
 		if _, err := tx.Exec(ctx, `INSERT INTO credit_wallet (id) VALUES ($1) ON CONFLICT (foundation_id) DO NOTHING`, value.NewID()); err != nil {
 			return fmt.Errorf("ensure credit wallet: %w", err)
 		}
@@ -198,14 +215,13 @@ func (r *TopUps) CreateTopUpRequest(ctx context.Context, req domain.TopUpRequest
 			return domain.ErrTooManyPendingTopUps
 		}
 		row := tx.QueryRow(ctx, `
-INSERT INTO topup_request (id, reference, amount, requested_by, requested_at)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO topup_request (id, reference, amount, requested_by, requested_at, request_key)
+VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING id, foundation_id, unit_id, reference, amount, status,
           requested_by, requested_at, decided_by, decided_at, funding_id,
           NULL::bigint, NULL::date, reject_reason, version`,
-			req.ID, req.Reference, int64(req.Amount), req.RequestedBy, req.RequestedAt,
+			req.ID, req.Reference, int64(req.Amount), req.RequestedBy, req.RequestedAt, req.RequestKey,
 		)
-		var err error
 		created, err = scanTopUpRequest(row)
 		if err != nil {
 			return fmt.Errorf("insert topup_request: %w", err)
@@ -488,19 +504,46 @@ RETURNING id, foundation_id, wallet_id, unit_id, kind, feature, quantity, amount
 	return entry, nil
 }
 
+// replayAdjustment returns the entry an earlier attempt with the same key wrote, if there is one.
+func replayAdjustment(ctx context.Context, tx pgx.Tx, ref string, foundationID value.ID, adj domain.AdjustmentInput) (domain.CreditEntry, bool, error) {
+	e, err := scanCreditEntry(tx.QueryRow(ctx, `
+SELECT id, foundation_id, wallet_id, unit_id, kind, feature, quantity, amount, reservation_id, source, source_ref, reason, created_at
+FROM credit_entry WHERE kind = 'adjustment' AND source = 'console.adjustment' AND source_ref = $1`, ref))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return e, false, nil
+	}
+	if err != nil {
+		return e, false, fmt.Errorf("read adjustment key: %w", err)
+	}
+	if e.FoundationID != foundationID || e.Amount != adj.Amount || e.Reason != adj.Reason {
+		return e, false, domain.ErrKeyReused
+	}
+	return e, true, nil
+}
+
 // CreateAdjustment appends a positive or negative adjustment entry (FR-019),
 // refusing any negative correction that would drive available below zero (FR-008),
 // evaluating the low-balance crossing (FR-020), and recording the platform audit.
 func (r *TopUps) CreateAdjustment(
 	ctx context.Context,
 	foundationID, entryID value.ID,
-	amount value.Rupiah,
-	reason, actor string,
+	adj domain.AdjustmentInput,
+	actor string,
 	now time.Time,
 	rec domain.AuditRecord,
 ) (domain.CreditEntry, error) {
+	// One actor's key names one adjustment. credit_entry's unique source reference backs this up.
+	ref := fmt.Sprintf("%x", sha256.Sum256([]byte(actor+"\n"+adj.Key)))
 	var entry domain.CreditEntry
 	err := inConsoleTx(ctx, r.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('billing.adjustment:' || $1))`, ref); err != nil {
+			return fmt.Errorf("lock adjustment key: %w", err)
+		}
+		var replayed bool
+		var err error
+		if entry, replayed, err = replayAdjustment(ctx, tx, ref, foundationID, adj); err != nil || replayed {
+			return err
+		}
 		walletID, err := ensureConsoleWallet(ctx, tx, foundationID)
 		if err != nil {
 			return err
@@ -509,7 +552,7 @@ func (r *TopUps) CreateAdjustment(
 INSERT INTO credit_entry (id, foundation_id, wallet_id, unit_id, kind, amount, source, source_ref, reason, created_by, created_at)
 VALUES ($1, $2, $3, NULL, 'adjustment', $4, 'console.adjustment', $5, $6, $7, $8)
 RETURNING id, foundation_id, wallet_id, unit_id, kind, feature, quantity, amount, reservation_id, source, source_ref, reason, created_at`,
-			entryID, foundationID, walletID, int64(amount), entryID.String(), reason, actor, now,
+			entryID, foundationID, walletID, int64(adj.Amount), ref, adj.Reason, actor, now,
 		)
 		entry, err = scanCreditEntry(row)
 		if err != nil {
@@ -519,7 +562,7 @@ RETURNING id, foundation_id, wallet_id, unit_id, kind, feature, quantity, amount
 			}
 			return fmt.Errorf("insert adjustment credit_entry: %w", err)
 		}
-		if amount < 0 {
+		if adj.Amount < 0 {
 			if err := checkAndPublishLowCredit(ctx, tx, walletID, foundationID, now); err != nil {
 				return err
 			}

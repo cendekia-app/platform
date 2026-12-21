@@ -4,6 +4,7 @@ import {
   type AccessRepository,
   type SupportAccessRepository,
 } from "~/features/access";
+import { billingApi, type BillingRepository } from "~/features/billing";
 import {
   depositHistoryApi,
   type DepositHistoryRepository,
@@ -26,6 +27,7 @@ import { env } from "~/lib/env";
 
 /** Every feature's repository port. Only the composition root (main.tsx) chooses the adapters behind them. */
 export type Repositories = {
+  billing: BillingRepository;
   access: AccessRepository;
   supportAccess: SupportAccessRepository;
   account?: AccountRepository;
@@ -46,6 +48,7 @@ export type Repositories = {
 
 /** The adapters on the real API: the default everywhere but mock mode. */
 export const apiRepositories: Repositories = {
+  billing: billingApi,
   access: accessApi,
   supportAccess: supportAccessApi,
   classBalances: liveSavingsAccountsApi,
