@@ -5,6 +5,8 @@ import type {
   GuardianLink,
   GuardianMatchRequest,
   LinkGuardianRequest,
+  ResetPINRequest,
+  SetPINRequest,
   UpdateGuardianLinkRequest,
   UpdateGuardianRequest,
 } from "@cendekia/api-client/people";
@@ -23,7 +25,8 @@ const sibling: Person = {
   fullName: "Wati Contoh",
   nik: "3201234567890001",
   phone: "+6281234567890",
-  pinStatus: "active",
+  pinStatus: "locked",
+  pinLockedUntil: "2027-01-12T03:45:00Z",
   version: 1,
 };
 const units = new Map<string, Unit>();
@@ -97,6 +100,12 @@ function detail(request: Request, { nik, ...person }: Person): Guardian {
     links: own,
     linkedStudentCount: own.length,
   };
+}
+/** Records only that a PIN exists; the demo never stores the digits. */
+function keepPin(person: Person, { pin, pinConfirmation }: SetPINRequest) {
+  if (pin !== pinConfirmation) return problem("pin-mismatch", 422);
+  Object.assign(person, { pinStatus: "active", pinLockedUntil: undefined });
+  return HttpResponse.json({ guardianId: person.id, pinStatus: "active" });
 }
 /** Guardians with an active link in the unit; the others exist only for an exact search. */
 const visible = (request: Request) =>
@@ -182,6 +191,18 @@ export const demoGuardianHandlers = [
     for (const row of here.links)
       if (row.guardianId === person.id) row.guardianName = person.fullName;
     return HttpResponse.json(detail(request, person));
+  }),
+  http.post(path + "/:id/pin", async ({ request, params }) => {
+    const person = family(request).people.find((row) => row.id === params.id);
+    if (!person) return problem("not-found", 404);
+    if (person.pinStatus !== "not_set") return problem("pin-already-set", 409);
+    return keepPin(person, (await request.json()) as SetPINRequest);
+  }),
+  http.post(path + "/:id/pin/reset", async ({ request, params }) => {
+    const person = family(request).people.find((row) => row.id === params.id);
+    if (!person) return problem("not-found", 404);
+    if (person.pinStatus === "not_set") return problem("pin-not-set", 409);
+    return keepPin(person, (await request.json()) as ResetPINRequest);
   }),
   http.get("*/api/v1/people/students/:id/guardians", ({ request, params }) => {
     const ended = new URL(request.url).searchParams.get("includeEnded") === "true";

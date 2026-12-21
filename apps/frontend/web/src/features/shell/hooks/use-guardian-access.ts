@@ -12,5 +12,7 @@ export function useGuardianAccess(route: string) {
     add: match && create && link,
     change: useCanAct(route, "people.guardian_link.update"),
     end: useCanAct(route, "people.guardian_link.end"),
+    setPin: useCanAct(route, "people.guardian.set_pin"),
+    resetPin: useCanAct(route, "people.guardian.reset_pin"),
   };
 }

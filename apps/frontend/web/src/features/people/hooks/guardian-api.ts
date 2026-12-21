@@ -1,3 +1,4 @@
+import { getUnitProfile } from "@cendekia/api-client/org";
 import {
   createGuardian,
   endGuardianLink,
@@ -6,6 +7,8 @@ import {
   listGuardians,
   listStudentGuardians,
   matchGuardians,
+  resetGuardianPin,
+  setGuardianPin,
   updateGuardian,
   updateGuardianLink,
   type CreateGuardianRequest,
@@ -15,7 +18,7 @@ import {
 
 import { allPages } from "~/api/all-pages";
 
-import { problemCode, type Identifier, type Relation } from "../model/guardian";
+import { problemCode, type Identifier, type IdentityCheck, type Relation } from "../model/guardian";
 
 const scope = (unit: string) => ({ cache: "no-store" as const, headers: { "X-Unit-ID": unit } });
 const keyed = (unit: string, key: string) => ({
@@ -88,4 +91,23 @@ export async function editLink(unit: string, row: GuardianLink, body: Relation) 
 
 export async function endLink(unit: string, row: GuardianLink, reason: string) {
   await endGuardianLink(row.id, { reason }, versioned(unit, row.version));
+}
+
+/** The digits live in this one request; nothing here keeps, logs or caches them. */
+export async function savePin(
+  unit: string,
+  id: string,
+  pin: { first: string; second: string },
+  check: IdentityCheck | undefined,
+) {
+  const body = { pin: pin.first, pinConfirmation: pin.second };
+  const options = keyed(unit, crypto.randomUUID());
+  if (check) await resetGuardianPin(id, { ...body, identityCheck: check }, options);
+  else await setGuardianPin(id, body, options);
+}
+
+export async function unitTimeZone(unit: string) {
+  const result = await getUnitProfile(scope(unit));
+  if (result.status !== 200) throw new Error("getUnitProfile");
+  return result.data.timeZone;
 }

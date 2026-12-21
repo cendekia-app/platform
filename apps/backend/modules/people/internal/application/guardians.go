@@ -39,7 +39,9 @@ type Link struct {
 	Version                                       int32
 }
 
+// GuardianEdit creates a guardian when Version is 0. Key is the creation's Idempotency-Key.
 type GuardianEdit struct {
+	Key                     string
 	ID                      value.ID
 	Name, NIK, Phone, Email *string
 	Version                 int32
@@ -55,7 +57,9 @@ type Authority struct {
 	Revoke             bool
 }
 
+// LinkEdit creates a link when Version is 0. Key is the creation's Idempotency-Key.
 type LinkEdit struct {
+	Key                         string
 	ID, Guardian, Student       value.ID
 	Token, Relationship, Reason string
 	Primary                     *bool

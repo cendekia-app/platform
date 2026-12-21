@@ -5,6 +5,7 @@ import type {
   Guardian,
   GuardianLink,
   GuardianSummary,
+  ResetPINRequest,
   UpdateGuardianRequest,
 } from "@cendekia/api-client/people";
 import {
@@ -23,7 +24,10 @@ export type GuardianAccess = {
   add: boolean;
   change: boolean;
   end: boolean;
+  setPin: boolean;
+  resetPin: boolean;
 };
+export type IdentityCheck = ResetPINRequest["identityCheck"];
 export type Relationship = GuardianLink["relationship"];
 export type Relation = Pick<FirstLink, "relationship" | "isPrimary">;
 export type Identifier = { nik: string } | { phone: string };
@@ -95,7 +99,32 @@ export function contactChanges(c: Contact, data: Guardian): UpdateGuardianReques
   return patch;
 }
 
+export const identityLabel: Record<IdentityCheck, () => string> = {
+  ktp: m.family_pin_ktp,
+  kk: m.family_pin_kk,
+  known_in_person: m.family_pin_known,
+};
+
+/** One repeated digit, or a run such as 012345 or 987654. The server refuses these too. */
+export const easyPin = (pin: string) =>
+  /^(\d)\1*$/.test(pin) || "0123456789".includes(pin) || "9876543210".includes(pin);
+
+/** "PIN terkunci sampai 10.45 WIB. …", in the unit's own time zone. */
+export function pinLockedText(until: string, timeZone: string): string {
+  const time = new Intl.DateTimeFormat("id-ID", {
+    timeZone,
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZoneName: "short",
+  }).format(new Date(until));
+  return m.family_pin_locked_until({ time });
+}
+
 const refusals: Record<string, () => string> = {
+  "pin-already-set": m.family_pin_exists,
+  "pin-not-set": m.family_pin_missing,
+  "pin-mismatch": m.family_pin_mismatch,
+  "pin-too-simple": m.family_pin_simple,
   "guardian-exists": m.family_exists,
   "possible-duplicate-guardian": m.family_duplicate,
   "guardian-already-linked": m.family_linked,

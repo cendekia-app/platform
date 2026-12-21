@@ -119,6 +119,8 @@ export function accessOf(unitId: string | null, persona: DemoPersona = "superadm
             "people.guardian.list",
             "people.guardian.update",
             "people.guardian.match",
+            "people.guardian.set_pin",
+            "people.guardian.reset_pin",
             "people.guardian_link.create",
             "people.guardian_link.update",
             "people.guardian_link.end",

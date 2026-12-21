@@ -177,3 +177,40 @@ func TestGuardianPrimaryAndEndedLink(t *testing.T) {
 		t.Fatalf("%d guardian_unlinked events (%v), want 1", events, err)
 	}
 }
+
+// A retry with the same Idempotency-Key answers with the first result, so a lost response never records a guardian or a
+// link twice. The stored key keeps no identifier.
+func TestGuardianRequestsReplay(t *testing.T) {
+	mi, mts := value.NewID(), value.NewID()
+	a := newPeopleAPI(t, mi, true)
+	child := a.createChild("MI1")
+	body := fmt.Sprintf(`{"fullName":"Wati Contoh","nik":%q,"link":{"studentId":%q,"relationship":"mother","isPrimary":true}}`, parentNIK, child)
+	key := value.NewID().String()
+	var first, again familyGuardian
+	a.read(a.do("POST", "/guardians", key, "", body), 201, &first)
+	a.read(a.do("POST", "/guardians", key, "", body), 201, &again)
+	if first.ID != again.ID || len(a.children(child, "")) != 1 {
+		t.Fatalf("the retry returned %s with %d links, want %s once", again.ID, len(a.children(child, "")), first.ID)
+	}
+	a.want(a.do("POST", "/guardians", key, "", strings.Replace(body, "Wati", "Sari", 1)), 409, "idempotency-key-reused")
+
+	a.as(mts, "operator")
+	path := "/students/" + a.createChild("MTS1").String() + "/guardians"
+	link := fmt.Sprintf(`{"matchToken":%q,"relationship":"mother","isPrimary":true}`, a.matchToken(fmt.Sprintf(`{"nik":%q}`, parentNIK)))
+	key = value.NewID().String()
+	results := make(chan *httptest.ResponseRecorder, 2)
+	for range 2 {
+		go func() { results <- a.do("POST", path, key, "", link) }()
+	}
+	var one, two familyLink
+	a.read(<-results, 201, &one)
+	a.read(<-results, 201, &two)
+	if one.ID != two.ID {
+		t.Fatalf("two sends of one request made links %s and %s", one.ID, two.ID)
+	}
+	var events, keys int
+	if err := a.d.Owner.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM people.outbox WHERE name='people.guardian_linked'),
+ (SELECT count(*) FROM people.idempotency WHERE response::text LIKE '%32012345%')`).Scan(&events, &keys); err != nil || events != 2 || keys != 0 {
+		t.Fatalf("%d link events and %d keys with a NIK (%v), want 2 and 0", events, keys, err)
+	}
+}

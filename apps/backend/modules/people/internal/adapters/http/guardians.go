@@ -123,7 +123,7 @@ func (h *Students) createGuardian(ctx context.Context, in *createGuardianInput) 
 	if err := h.guardianAccess(ctx, ".create", &b.Link.StudentID, true); err != nil {
 		return nil, err
 	}
-	g, err := h.Guardians.EditGuardian(ctx, application.GuardianEdit{Name: &b.FullName, NIK: b.NIK.Value, Email: b.Email.Value, Phone: b.Phone.Value, Acknowledge: get(b.AcknowledgePossibleDuplicate), First: application.LinkEdit{Student: b.Link.StudentID, Primary: &b.Link.IsPrimary, Relationship: string(b.Link.Relationship)}}, h.Clock.Now())
+	g, err := h.Guardians.EditGuardian(ctx, application.GuardianEdit{Key: in.Key, Name: &b.FullName, NIK: b.NIK.Value, Email: b.Email.Value, Phone: b.Phone.Value, Acknowledge: get(b.AcknowledgePossibleDuplicate), First: application.LinkEdit{Student: b.Link.StudentID, Primary: &b.Link.IsPrimary, Relationship: string(b.Link.Relationship)}}, h.Clock.Now())
 	if err != nil {
 		return nil, studentError(err)
 	}
@@ -202,7 +202,7 @@ func (h *Students) linkGuardian(ctx context.Context, in *linkGuardianInput) (*re
 		return nil, err
 	}
 	b := in.Body
-	return h.writeLink(ctx, application.LinkEdit{Student: in.StudentID, Guardian: get(b.GuardianID), Token: get(b.MatchToken), Primary: &b.IsPrimary, Relationship: string(b.Relationship)})
+	return h.writeLink(ctx, application.LinkEdit{Key: in.Key, Student: in.StudentID, Guardian: get(b.GuardianID), Token: get(b.MatchToken), Primary: &b.IsPrimary, Relationship: string(b.Relationship)})
 }
 
 func (h *Students) updateGuardianLink(ctx context.Context, in *updateGuardianLinkInput) (*result[GuardianLink], error) {

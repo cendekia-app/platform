@@ -7,10 +7,12 @@ import {
   checkContact,
   contact,
   contactChanges,
+  easyPin,
   guardianProblem,
   identifierProblem,
   newGuardian,
   phoneNumber,
+  pinLockedText,
 } from "./guardian";
 
 const saved: Guardian = {
@@ -67,6 +69,23 @@ describe("guardian contact", () => {
 
 const refusal = (code: string, status = 409) =>
   new ApiError(status, "Wati", undefined, "https://cendekia.app/problems/" + code);
+
+describe("guardian PIN", () => {
+  it.each(["000000", "123456", "012345", "987654", "654321"])("finds %s easy to guess", (pin) =>
+    expect(easyPin(pin)).toBe(true),
+  );
+  it.each(["530219", "112233", "901234"])("accepts %s", (pin) => expect(easyPin(pin)).toBe(false));
+
+  it.each([
+    ["Asia/Jakarta", "10.45 WIB"],
+    ["Asia/Makassar", "11.45 WITA"],
+    ["Asia/Jayapura", "12.45 WIT"],
+  ])("says when a lock ends in %s", (zone, time) =>
+    expect(pinLockedText("2027-01-12T03:45:00Z", zone)).toBe(
+      "PIN terkunci sampai " + time + ". Wali murid dapat meminta reset PIN ke operator.",
+    ),
+  );
+});
 
 describe("guardianProblem", () => {
   it("explains refusals without repeating the server", () => {

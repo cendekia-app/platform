@@ -102,6 +102,94 @@ for (const width of [360, 1280]) {
     await expect(open).toBeFocused();
     await fits(page, width);
   });
+
+  test("guardian chooses a PIN on a handed-over screen at " + width, async ({ page }) => {
+    await page.clock.install();
+    await page.setViewportSize({ width, height: 900 });
+    const unit = await openSchoolHome(page);
+    await page.goto("/people-data/guardians?lens=kelola&unit=" + unit);
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    const dialog = page.getByRole("dialog");
+    const type = (pin: string) => page.keyboard.type(pin);
+    const start = button("Saya wali murid, mulai");
+    await button("Lihat Ibu Contoh").click();
+    await button("Buat PIN").press("Enter");
+    await expect(dialog.getByText("Serahkan perangkat kepada wali murid")).toBeVisible();
+    await expect.poll(async () => (await dialog.boundingBox())?.width).toBe(width);
+    await start.press("Enter");
+
+    await type("123456");
+    await button("Lanjut").press("Enter");
+    await expect(dialog.getByText(/PIN ini mudah ditebak/)).toBeVisible();
+    await button("5").click();
+    await button("3").click();
+    await type("021");
+    await expect(button("Lanjut")).toBeDisabled();
+    await button("9").click();
+    await expect(dialog.getByText("6 dari 6 angka terisi")).toBeAttached();
+    await expect(dialog.locator("input")).toHaveCount(0);
+    await shoot(page, "pin-" + width);
+    await button("Lanjut").press("Enter");
+    await type("530218");
+    await button("Simpan PIN").press("Enter");
+    await expect(dialog.getByText("Kedua PIN tidak sama. Buat PIN dari awal.")).toBeVisible();
+
+    // Nothing typed survives a minute without a key.
+    await type("5302");
+    await expect(dialog.getByText("4 dari 6 angka terisi")).toBeAttached();
+    await page.clock.runFor(61_000);
+    await expect(dialog.getByText(/PIN dikosongkan karena layar tidak dipakai/)).toBeVisible();
+    await start.press("Enter");
+    await expect(dialog.getByText("0 dari 6 angka terisi")).toBeAttached();
+
+    await type("530219");
+    await button("Lanjut").press("Enter");
+    await type("530219");
+    await button("Simpan PIN").press("Enter");
+    await expect(dialog.getByText("Kembalikan perangkat kepada petugas.")).toBeVisible();
+    await button("Tutup").press("Enter");
+    await expect(page.getByText("PIN tersimpan.")).toBeVisible();
+    await expect(page.getByText("PIN aktif")).toBeVisible();
+    await expect(button("Buat PIN")).toHaveCount(0);
+    const kept = await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]));
+    expect(kept + page.url()).not.toContain("5302");
+    await fits(page, width);
+  });
+
+  test("a locked PIN says until when and is reset in person at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const unit = await openSchoolHome(page);
+    await page.goto("/people-data/students?lens=kelola&unit=" + unit);
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    const dialog = page.getByRole("dialog");
+    await button("Lihat Murid Contoh").click();
+    await button("Tambah wali").click();
+    await dialog.getByLabel("NIK", { exact: true }).fill("3201234567890001");
+    await dialog.getByRole("button", { name: "Cari", exact: true }).click();
+    await dialog.getByLabel("Hubungan dengan murid").selectOption("Ibu");
+    await button("Hubungkan").click();
+    await button("Lihat Wati Contoh").click();
+    await expect(
+      page.getByText(
+        "PIN terkunci sampai 10.45 WIB. Wali murid dapat meminta reset PIN ke operator.",
+      ),
+    ).toBeVisible();
+    await button("Reset PIN").press("Enter");
+    await expect(button("Saya wali murid, mulai")).toBeDisabled();
+    await dialog.getByLabel("Identitas diperiksa dengan").selectOption("KTP");
+    await shoot(page, "reset-" + width);
+    await button("Saya wali murid, mulai").press("Enter");
+    await page.keyboard.type("530219");
+    await button("Lanjut").press("Enter");
+    await page.keyboard.type("530219");
+    await button("Simpan PIN").press("Enter");
+    await button("Tutup").press("Enter");
+    await expect(page.getByText("PIN aktif")).toBeVisible();
+    await expect(page.getByText(/PIN terkunci/)).toHaveCount(0);
+    await button("Kembali").press("Enter");
+    await expect(button("Lihat Wati Contoh")).toBeFocused();
+    await fits(page, width);
+  });
 }
 
 async function fits(page: Page, width: number) {

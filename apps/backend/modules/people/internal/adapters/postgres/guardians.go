@@ -175,6 +175,7 @@ func (s *StudentStore) sealGuardian(field string, id value.ID, plain *string) (s
 
 func (s *StudentStore) EditGuardian(ctx context.Context, in application.GuardianEdit, now time.Time) (g application.Guardian, err error) {
 	create := in.Version == 0
+	asked := in
 	if create {
 		in.ID = value.NewID()
 	}
@@ -202,20 +203,23 @@ func (s *StudentStore) EditGuardian(ctx context.Context, in application.Guardian
 	if err != nil {
 		return g, err
 	}
-	err = s.inTx(ctx, func(tx pgx.Tx, unit value.ID) error {
+	show := func(tx pgx.Tx, id value.ID) error {
+		var e error
+		g, e = s.guardian(ctx, tx, id, now)
+		return e
+	}
+	err = s.createOnce(ctx, in.Key, asked, show, func(tx pgx.Tx, unit value.ID) (value.ID, error) {
 		action := "people.guardian.update"
 		if create {
 			action = "people.guardian.create"
 		}
 		if e := saveGuardian(ctx, tx, unit, in, now, nik, phone, email, tail); e != nil {
-			return e
+			return in.ID, e
 		}
 		if e := s.audit.Record(ctx, tx, application.AuditEntry{Permission: action, TargetID: in.ID}); e != nil {
-			return e
+			return in.ID, e
 		}
-		var e error
-		g, e = s.guardian(ctx, tx, in.ID, now)
-		return e
+		return in.ID, show(tx, in.ID)
 	})
 	return g, err
 }
