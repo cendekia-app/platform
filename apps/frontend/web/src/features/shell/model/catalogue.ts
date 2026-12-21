@@ -2160,6 +2160,24 @@ export const sections: readonly Section[] = [
     module: null,
     features: [
       {
+        key: "subscription",
+        label: m.prepaid_subscription,
+        actions: [],
+        icon: CardsIcon,
+        route: "/configuration/subscription",
+        permission: "billing.plan",
+        lenses: ["pantau"],
+      },
+      {
+        key: "credits",
+        label: m.prepaid_nav_credits,
+        icon: CreditCardIcon,
+        route: "/configuration/credits",
+        permission: "billing.credit",
+        actions: ["billing.topup.create"],
+        lenses: ["kelola", "pantau"],
+      },
+      {
         key: "modules",
         label: m.nav_modules,
         icon: PuzzlePieceIcon,

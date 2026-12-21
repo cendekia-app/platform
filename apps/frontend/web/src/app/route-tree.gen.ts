@@ -26,8 +26,10 @@ import { Route as BookkeepingWeeklyRouteImport } from "./routes/bookkeeping/week
 import { Route as ClassSavingsBalancesRouteImport } from "./routes/class-savings/balances";
 import { Route as ClassSavingsHistoryRouteImport } from "./routes/class-savings/history";
 import { Route as ClassSavingsRecapRouteImport } from "./routes/class-savings/recap";
+import { Route as ConfigurationCreditsRouteImport } from "./routes/configuration/credits";
 import { Route as ConfigurationNumberingRouteImport } from "./routes/configuration/numbering";
 import { Route as ConfigurationPoliciesRouteImport } from "./routes/configuration/policies";
+import { Route as ConfigurationSubscriptionRouteImport } from "./routes/configuration/subscription";
 import { Route as FamilyFeesInvoicesRouteImport } from "./routes/family-fees/invoices";
 import { Route as FamilySavingsCardRouteImport } from "./routes/family-savings/card";
 import { Route as FamilySavingsChargesRouteImport } from "./routes/family-savings/charges";
@@ -148,6 +150,11 @@ const ClassSavingsRecapRoute = ClassSavingsRecapRouteImport.update({
   path: "/class-savings/recap",
   getParentRoute: () => rootRouteImport,
 } as any);
+const ConfigurationCreditsRoute = ConfigurationCreditsRouteImport.update({
+  id: "/configuration/credits",
+  path: "/configuration/credits",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const ConfigurationNumberingRoute = ConfigurationNumberingRouteImport.update({
   id: "/configuration/numbering",
   path: "/configuration/numbering",
@@ -158,6 +165,12 @@ const ConfigurationPoliciesRoute = ConfigurationPoliciesRouteImport.update({
   path: "/configuration/policies",
   getParentRoute: () => rootRouteImport,
 } as any);
+const ConfigurationSubscriptionRoute =
+  ConfigurationSubscriptionRouteImport.update({
+    id: "/configuration/subscription",
+    path: "/configuration/subscription",
+    getParentRoute: () => rootRouteImport,
+  } as any);
 const FamilyFeesInvoicesRoute = FamilyFeesInvoicesRouteImport.update({
   id: "/family-fees/invoices",
   path: "/family-fees/invoices",
@@ -343,8 +356,10 @@ export interface FileRoutesByFullPath {
   "/class-savings/balances": typeof ClassSavingsBalancesRoute;
   "/class-savings/history": typeof ClassSavingsHistoryRoute;
   "/class-savings/recap": typeof ClassSavingsRecapRoute;
+  "/configuration/credits": typeof ConfigurationCreditsRoute;
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
+  "/configuration/subscription": typeof ConfigurationSubscriptionRoute;
   "/family-fees/invoices": typeof FamilyFeesInvoicesRoute;
   "/family-savings/card": typeof FamilySavingsCardRoute;
   "/family-savings/charges": typeof FamilySavingsChargesRoute;
@@ -397,8 +412,10 @@ export interface FileRoutesByTo {
   "/class-savings/balances": typeof ClassSavingsBalancesRoute;
   "/class-savings/history": typeof ClassSavingsHistoryRoute;
   "/class-savings/recap": typeof ClassSavingsRecapRoute;
+  "/configuration/credits": typeof ConfigurationCreditsRoute;
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
+  "/configuration/subscription": typeof ConfigurationSubscriptionRoute;
   "/family-fees/invoices": typeof FamilyFeesInvoicesRoute;
   "/family-savings/card": typeof FamilySavingsCardRoute;
   "/family-savings/charges": typeof FamilySavingsChargesRoute;
@@ -452,8 +469,10 @@ export interface FileRoutesById {
   "/class-savings/balances": typeof ClassSavingsBalancesRoute;
   "/class-savings/history": typeof ClassSavingsHistoryRoute;
   "/class-savings/recap": typeof ClassSavingsRecapRoute;
+  "/configuration/credits": typeof ConfigurationCreditsRoute;
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
+  "/configuration/subscription": typeof ConfigurationSubscriptionRoute;
   "/family-fees/invoices": typeof FamilyFeesInvoicesRoute;
   "/family-savings/card": typeof FamilySavingsCardRoute;
   "/family-savings/charges": typeof FamilySavingsChargesRoute;
@@ -508,8 +527,10 @@ export interface FileRouteTypes {
     | "/class-savings/balances"
     | "/class-savings/history"
     | "/class-savings/recap"
+    | "/configuration/credits"
     | "/configuration/numbering"
     | "/configuration/policies"
+    | "/configuration/subscription"
     | "/family-fees/invoices"
     | "/family-savings/card"
     | "/family-savings/charges"
@@ -562,8 +583,10 @@ export interface FileRouteTypes {
     | "/class-savings/balances"
     | "/class-savings/history"
     | "/class-savings/recap"
+    | "/configuration/credits"
     | "/configuration/numbering"
     | "/configuration/policies"
+    | "/configuration/subscription"
     | "/family-fees/invoices"
     | "/family-savings/card"
     | "/family-savings/charges"
@@ -616,8 +639,10 @@ export interface FileRouteTypes {
     | "/class-savings/balances"
     | "/class-savings/history"
     | "/class-savings/recap"
+    | "/configuration/credits"
     | "/configuration/numbering"
     | "/configuration/policies"
+    | "/configuration/subscription"
     | "/family-fees/invoices"
     | "/family-savings/card"
     | "/family-savings/charges"
@@ -671,8 +696,10 @@ export interface RootRouteChildren {
   ClassSavingsBalancesRoute: typeof ClassSavingsBalancesRoute;
   ClassSavingsHistoryRoute: typeof ClassSavingsHistoryRoute;
   ClassSavingsRecapRoute: typeof ClassSavingsRecapRoute;
+  ConfigurationCreditsRoute: typeof ConfigurationCreditsRoute;
   ConfigurationNumberingRoute: typeof ConfigurationNumberingRoute;
   ConfigurationPoliciesRoute: typeof ConfigurationPoliciesRoute;
+  ConfigurationSubscriptionRoute: typeof ConfigurationSubscriptionRoute;
   FamilyFeesInvoicesRoute: typeof FamilyFeesInvoicesRoute;
   FamilySavingsCardRoute: typeof FamilySavingsCardRoute;
   FamilySavingsChargesRoute: typeof FamilySavingsChargesRoute;
@@ -829,6 +856,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof ClassSavingsRecapRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/configuration/credits": {
+      id: "/configuration/credits";
+      path: "/configuration/credits";
+      fullPath: "/configuration/credits";
+      preLoaderRoute: typeof ConfigurationCreditsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/configuration/numbering": {
       id: "/configuration/numbering";
       path: "/configuration/numbering";
@@ -841,6 +875,13 @@ declare module "@tanstack/react-router" {
       path: "/configuration/policies";
       fullPath: "/configuration/policies";
       preLoaderRoute: typeof ConfigurationPoliciesRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/configuration/subscription": {
+      id: "/configuration/subscription";
+      path: "/configuration/subscription";
+      fullPath: "/configuration/subscription";
+      preLoaderRoute: typeof ConfigurationSubscriptionRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/family-fees/invoices": {
@@ -1095,8 +1136,10 @@ const rootRouteChildren: RootRouteChildren = {
   ClassSavingsBalancesRoute: ClassSavingsBalancesRoute,
   ClassSavingsHistoryRoute: ClassSavingsHistoryRoute,
   ClassSavingsRecapRoute: ClassSavingsRecapRoute,
+  ConfigurationCreditsRoute: ConfigurationCreditsRoute,
   ConfigurationNumberingRoute: ConfigurationNumberingRoute,
   ConfigurationPoliciesRoute: ConfigurationPoliciesRoute,
+  ConfigurationSubscriptionRoute: ConfigurationSubscriptionRoute,
   FamilyFeesInvoicesRoute: FamilyFeesInvoicesRoute,
   FamilySavingsCardRoute: FamilySavingsCardRoute,
   FamilySavingsChargesRoute: FamilySavingsChargesRoute,

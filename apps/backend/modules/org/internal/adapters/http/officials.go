@@ -93,7 +93,7 @@ func (o officialHandlers) create(ctx context.Context, in *createOfficialAppointm
 	if id := b.Identifier.Value; id != nil {
 		c.Kind, c.Number = id.Kind, id.Value
 	}
-	return o.save(ctx, c)
+	return o.save(in.Source.actor(ctx), c)
 }
 
 func (v VersionHeaders) version() int32 {
@@ -106,8 +106,8 @@ func (o officialHandlers) update(ctx context.Context, in *updateOfficialAppointm
 	if id := b.Identifier.Value; id != nil {
 		c.Kind, c.Number = id.Kind, id.Value
 	}
-	return o.save(ctx, c)
+	return o.save(in.Source.actor(ctx), c)
 }
 func (o officialHandlers) cancel(ctx context.Context, in *cancelOfficialAppointmentInput) (*result[OfficialAppointment], error) {
-	return o.save(ctx, domain.AppointmentChange{ID: in.AppointmentID, Version: in.version(), Cancel: true})
+	return o.save(in.Source.actor(ctx), domain.AppointmentChange{ID: in.AppointmentID, Version: in.version(), Cancel: true})
 }

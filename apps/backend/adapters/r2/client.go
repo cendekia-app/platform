@@ -31,6 +31,7 @@ type Client struct {
 var (
 	account    = regexp.MustCompile("^[a-f0-9]{32}$")
 	bucketName = regexp.MustCompile("^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$")
+	logoKey    = regexp.MustCompile("^units/[a-f0-9-]{36}/unit_logo/[a-f0-9-]{36}$")
 	durable    = regexp.MustCompile("^units/[a-f0-9-]{36}/[a-z][a-z_.]+/[a-f0-9-]{36}$")
 	pending    = regexp.MustCompile("^uploads/[a-f0-9-]{36}/[a-f0-9-]{36}$")
 	errInvalid = errors.New("invalid R2 object or expiry")
@@ -143,4 +144,12 @@ func (c *Client) Delete(ctx context.Context, key string) error {
 		return fmt.Errorf("close R2 response: %w", err)
 	}
 	return nil
+}
+
+// OpenLogo reads a permanent unit logo. Pending uploads and other purposes are excluded.
+func (c *Client) OpenLogo(ctx context.Context, key string) (io.ReadCloser, error) {
+	if !logoKey.MatchString(key) {
+		return nil, errInvalid
+	}
+	return c.request(ctx, http.MethodGet, key, nil)
 }

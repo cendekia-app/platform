@@ -2,6 +2,7 @@ import { apiRepositories, type Repositories } from "~/api/repositories";
 
 import { createDemoAccess } from "./access";
 import { createDemoAccount } from "./account";
+import { demoBilling } from "./billing";
 import { classSavingsOf } from "./class-savings";
 import { foundationOverviewOf, schoolOverviewOf } from "./dashboards";
 import { demoDeductions } from "./deductions";
@@ -65,6 +66,7 @@ export function createDemoRepositories(
     tellerDeposits: apiRepositories.tellerDeposits,
     identity: apiRepositories.identity,
     shell: createDemoShell(store),
+    billing: demoBilling(),
     account: createDemoAccount(now),
     classSavings: {
       snapshot: (unitId, className) => classSavingsOf(store.read(), unitId, className),
