@@ -182,7 +182,7 @@ var matrix = []Grant{
 	{Permission: "finance.correction.create", Spec: "0001", Release: "", Cells: Cells{CellNone, CellAll, CellNone, CellOwn, CellNone, CellNone, CellNone}, Note: "maker. Homeroom: own class"},
 	{Permission: "finance.correction.approve", Spec: "0001", Release: "", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}, Note: "holder-not"},
 	{Permission: "finance.report.read", Spec: "0014", Release: "", Cells: Cells{CellNone, CellAll, CellNone, CellOwn, CellAll, CellAll, CellNone}, Note: "class"},
-	{Permission: "finance.report.export", Spec: "0014", Release: "", Cells: Cells{CellNone, CellAll, CellNone, CellNone, CellAll, CellAll, CellNone}, Note: ""},
+	{Permission: "finance.report.export", Spec: "0014", Release: "", Cells: Cells{CellNone, CellAll, CellNone, CellOwn, CellAll, CellNone, CellNone}, Note: "class"},
 	{Permission: "finance.foundation_report.read", Spec: "0014", Release: "", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone}, Note: "foundation scope"},
 	{Permission: "finance.fraud_report.read", Spec: "0014", Release: "", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellAll, CellAll, CellNone}, Note: ""},
 	{Permission: "finance.account.create", Spec: "0001", Release: "", Cells: Cells{CellNone, CellAll, CellNone, CellNone, CellNone, CellNone, CellNone}, Note: "manual account opening"},

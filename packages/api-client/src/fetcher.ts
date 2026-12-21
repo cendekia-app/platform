@@ -55,7 +55,9 @@ export async function apiFetch<T>(url: string, init: RequestInit = {}): Promise<
   let body: unknown;
   if (res.status !== 204) {
     body =
-      res.ok && mediaType === "application/pdf"
+      res.ok &&
+      (mediaType === "application/pdf" ||
+        mediaType === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
         ? await res.blob()
         : await res.json().catch(() => undefined);
   }

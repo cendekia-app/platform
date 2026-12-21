@@ -128,6 +128,10 @@ func TestDayCloseCountsRecountsLocks(t *testing.T) {
 	}
 	lock.Note = "Uang kembalian hilang"
 	locked := x.dayClose(t, lock)
+	report, reportErr := x.store.Repo.ReportClose(x.ctx, friday.AddDays(1))
+	if reportErr != nil || report.Date != friday || report.Safe != 10000 || report.Receivable != 5000 || report.Counted-report.Expected != -5000 || report.Difference != 0 {
+		t.Fatalf("latest locked report: %+v %v", report, reportErr)
+	}
 	if locked.Status != "locked" || locked.Report != "BA/1" || locked.LockedBy != x.counter.Staff {
 		t.Fatalf("lock %+v", locked)
 	}
@@ -470,5 +474,26 @@ func TestHandoverConcurrentClose(t *testing.T) {
 				t.Fatalf("lock during count: %v", err)
 			}
 		})
+	}
+}
+
+// AC-014: an open handover contributes a late signal without copying a staff name.
+func TestWeeklyReportSnapshot(t *testing.T) {
+	x, clock := dayCloseFixture(t, at("2027-01-15", 14))
+	x.submit(t)
+	friday := value.Today(clock)
+	if err := x.store.Repo.Snapshot(x.ctx, friday.AddDays(-4)); err != nil {
+		t.Fatal(err)
+	}
+	var anonymous bool
+	if err := x.owner.QueryRow(x.ctx, `SELECT count(*) > 0 AND bool_and(signal ? 'Staff' AND NOT (signal ?| ARRAY['Name','name','staffName']))
+ FROM finance.weekly_report w CROSS JOIN LATERAL jsonb_array_elements(w.staff) signal`).Scan(&anonymous); err != nil || !anonymous {
+		t.Errorf("expected populated weekly signals without names: %v", err)
+	}
+	for _, stmt := range []string{"UPDATE finance.weekly_report SET staff=staff", "DELETE FROM finance.weekly_report", "TRUNCATE finance.weekly_report"} {
+		var pgErr *pgconn.PgError
+		if _, err := x.owner.Exec(x.ctx, stmt); !errors.As(err, &pgErr) || pgErr.Code != "42501" {
+			t.Errorf("owner %s: %v", stmt, err)
+		}
 	}
 }

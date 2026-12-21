@@ -437,6 +437,21 @@ type RegionalCheck struct {
 	SubmissionKey    string
 }
 
+type ReportExport struct {
+	ID                uuid.UUID
+	UnitID            uuid.UUID
+	OwnerSubject      string
+	RequestKey        string
+	Parameters        []byte
+	Status            string
+	FinishedAt        pgtype.Timestamptz
+	DeletedAt         pgtype.Timestamptz
+	Delivery          []byte
+	EvidenceReference pgtype.Text
+	Archive           []byte
+	CreatedAt         pgtype.Timestamptz
+}
+
 type SavingsAccount struct {
 	ID              uuid.UUID
 	UnitID          uuid.UUID
@@ -486,4 +501,12 @@ type ShortageSettlement struct {
 	JournalID    uuid.UUID
 	CreatedBy    uuid.UUID
 	CreatedAt    pgtype.Timestamptz
+}
+
+type WeeklyReport struct {
+	ID        uuid.UUID
+	UnitID    uuid.UUID
+	WeekStart pgtype.Date
+	Staff     []byte
+	CreatedAt pgtype.Timestamptz
 }
