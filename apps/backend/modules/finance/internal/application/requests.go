@@ -83,6 +83,10 @@ type DepositCorrection struct {
 }
 
 var (
+	ErrAccountInactive   = errors.New("account-not-active")
+	ErrPurposePending    = errors.New("purpose-change-pending")
+	ErrPurposeState      = errors.New("purpose-state-invalid")
+	ErrNoChange          = errors.New("no-pending-change")
 	ErrStudentBalance    = errors.New("insufficient-balance")
 	ErrSafeBalance       = errors.New("insufficient-cash")
 	ErrReversed          = errors.New("already-reversed")
@@ -123,7 +127,7 @@ type CorrectionCommand struct {
 	Key, Action string
 	Line        value.ID
 	Amount      *value.Rupiah
-	Scope       access.Filter `json:"-"`
+	Scope       access.Filter
 }
 type RequestQuery struct {
 	Scope                                  access.Filter

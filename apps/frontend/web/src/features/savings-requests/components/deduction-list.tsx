@@ -42,17 +42,7 @@ function BatchForm({ unit }: { unit: string }) {
     setGroup("");
     setAmount(null);
   });
-  const valid =
-    amount &&
-    amount > 0 &&
-    purpose &&
-    amount <= (purpose.maxAmount ?? 100000000) &&
-    (byClass ? group : ids.length > 0 && ids.length <= 60);
-  const skipped = {
-    no_account: m.savings_accounts_empty(),
-    account_closed: m.teller_closed(),
-    account_frozen: m.deduction_skip_frozen(),
-  };
+  const valid = validBatch(amount, purpose, byClass, group, ids);
   return (
     <Card className="grid gap-4 p-4">
       <fieldset className="grid min-w-0 gap-3" disabled={write.busy}>
@@ -138,20 +128,7 @@ function BatchForm({ unit }: { unit: string }) {
         />
       )}
       <CashWriteState write={write} />
-      {write.data && (
-        <output className="grid gap-2">
-          <strong>
-            {m.deduction_form_total()} · {write.data.count} · {formatRupiah(write.data.total)}
-          </strong>
-          {m.deduction_form_skipped_heading({ count: write.data.skipped.length })}
-          {write.data.skipped.map((s) => (
-            <span key={s.studentId} className="wrap-anywhere">
-              {accounts.items.find((a) => a.studentId === s.studentId)?.studentName ?? s.studentId}{" "}
-              · {skipped[s.reason]}
-            </span>
-          ))}
-        </output>
-      )}
+      {write.data && <BatchResult batch={write.data} accounts={accounts.items} />}
     </Card>
   );
 }
@@ -168,7 +145,14 @@ function DeductionRow({
   const query = useQuery({
     queryKey: ["cash", unit, "deduction", row.id],
     enabled: open,
-    queryFn: () => saved(getDeduction(row.id, { headers: { "X-Unit-ID": unit } })),
+    queryFn: async () => {
+      const result = await getDeduction(row.id, {
+        headers: { "X-Unit-ID": unit, Accept: "application/json" },
+      });
+      if (result.status !== 200 || result.data instanceof Blob)
+        throw new Error("Could not load deduction");
+      return result.data;
+    },
   });
   const status = {
     pending_approval: m.deduction_status_pending(),
@@ -236,5 +220,48 @@ export function LiveDeductions({ unit, canCreate, canCancel }: Props & { canCrea
         <ListState query={query} />
       </Block>
     </Page>
+  );
+}
+
+function validBatch(
+  amount: number | null,
+  purpose: { maxAmount?: number | null } | undefined,
+  byClass: boolean,
+  group: string,
+  ids: string[],
+) {
+  return (
+    amount !== null &&
+    amount > 0 &&
+    purpose &&
+    amount <= (purpose.maxAmount ?? 100000000) &&
+    (byClass ? group : ids.length > 0 && ids.length <= 60)
+  );
+}
+function BatchResult({
+  batch,
+  accounts,
+}: {
+  batch: DeductionBatch;
+  accounts: { studentId: string; studentName?: string | null }[];
+}) {
+  const skipped = {
+    no_account: m.savings_accounts_empty(),
+    account_closed: m.teller_closed(),
+    account_frozen: m.deduction_skip_frozen(),
+  };
+  return (
+    <output className="grid gap-2">
+      <strong>
+        {m.deduction_form_total()} · {batch.count} · {formatRupiah(batch.total)}
+      </strong>
+      {m.deduction_form_skipped_heading({ count: batch.skipped.length })}
+      {batch.skipped.map((s) => (
+        <span key={s.studentId} className="wrap-anywhere">
+          {accounts.find((a) => a.studentId === s.studentId)?.studentName ?? s.studentId} ·{" "}
+          {skipped[s.reason]}
+        </span>
+      ))}
+    </output>
   );
 }

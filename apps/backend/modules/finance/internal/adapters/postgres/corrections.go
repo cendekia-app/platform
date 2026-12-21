@@ -23,7 +23,7 @@ func readCorrection(row pgx.Row) (application.DepositCorrection, error) {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return r, domain.ErrCashMissing
 	}
-	return r, err
+	return r, requestFailure("corrections", err)
 }
 func (s CashStore) Corrections(ctx context.Context, q application.RequestQuery) ([]application.DepositCorrection, error) {
 	if err := s.guard(ctx, false); err != nil {
@@ -37,10 +37,10 @@ func (s CashStore) Corrections(ctx context.Context, q application.RequestQuery) 
  AND ($5::uuid='00000000-0000-0000-0000-000000000000' OR c.id=$5)
  ORDER BY c.id DESC LIMIT $6`, q.Scope.All, q.Scope.ClassGroups, q.Status, q.Cursor, q.ID, q.Limit+1)
 		if err != nil {
-			return err
+			return requestFailure("corrections", err)
 		}
 		items, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (application.DepositCorrection, error) { return readCorrection(r) })
-		return err
+		return requestFailure("corrections", err)
 	})
 	return items, err
 }
@@ -76,7 +76,7 @@ func (s CashStore) ChangeCorrection(ctx context.Context, a domain.CashActor, c a
 type correctionLine struct {
 	Cash, Student, Ledger, Journal, Class value.ID
 	Amount                                value.Rupiah
-	Status                                string
+	Status, AccountStatus                 string
 	Busy                                  bool
 }
 
@@ -91,12 +91,12 @@ func (x *cashTx) correctionLine(ctx context.Context, id value.ID) (correctionLin
 		return line, domain.ErrCashMissing
 	}
 	if err != nil {
-		return line, err
+		return line, requestFailure("corrections", err)
 	}
-	err = x.QueryRow(ctx, `SELECT e.amount,e.status,e.student_id,e.journal_id,d.class_group_id,a.ledger_account_id,
+	err = x.QueryRow(ctx, `SELECT e.amount,e.status,e.student_id,e.journal_id,d.class_group_id,a.ledger_account_id,a.status,
  EXISTS(SELECT FROM handover_line hl JOIN handover h ON h.id=hl.handover_id WHERE hl.deposit_line_id=e.id AND h.status IN ('open','disputed'))
- FROM effective_deposit_line e JOIN deposit d ON d.id=e.deposit_id JOIN savings_account a ON a.id=e.account_id WHERE e.id=$1`, id).Scan(&line.Amount, &line.Status, &line.Student, &line.Journal, &line.Class, &line.Ledger, &line.Busy)
-	return line, err
+ FROM effective_deposit_line e JOIN deposit d ON d.id=e.deposit_id JOIN savings_account a ON a.id=e.account_id WHERE e.id=$1 FOR SHARE OF a`, id).Scan(&line.Amount, &line.Status, &line.Student, &line.Journal, &line.Class, &line.Ledger, &line.AccountStatus, &line.Busy)
+	return line, requestFailure("corrections", err)
 }
 
 func (x *cashTx) proposeCorrection(ctx context.Context, c application.CorrectionCommand) error {
@@ -115,7 +115,7 @@ func (x *cashTx) proposeCorrection(ctx context.Context, c application.Correction
 	}
 	tag, err := x.Exec(ctx, `INSERT INTO deposit_correction(id,deposit_line_id,original_amount,corrected_amount,reason,requested_by,requested_at) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING`, c.ID, c.Line, l.Amount, c.Amount, c.Reason, x.actor.Staff, x.store.Repo.clock.Now())
 	if err != nil {
-		return err
+		return requestFailure("corrections", err)
 	}
 	if tag.RowsAffected() == 0 {
 		return application.ErrCorrectionExists
@@ -147,7 +147,7 @@ func (x *cashTx) decideCorrection(ctx context.Context, r application.DepositCorr
 		return domain.ErrForbidden
 	}
 	_, err := x.Exec(ctx, `UPDATE deposit_correction SET status=$2,decided_by=$3,decided_at=$4,decision_reason=nullif($5,''),version=version+1 WHERE id=$1`, r.ID, r.Status, x.actor.Staff, x.store.Repo.clock.Now(), c.Reason)
-	return err
+	return requestFailure("corrections", err)
 }
 
 func (x *cashTx) applyCorrection(ctx context.Context, r application.DepositCorrection) error {
@@ -155,19 +155,9 @@ func (x *cashTx) applyCorrection(ctx context.Context, r application.DepositCorre
 	if err != nil {
 		return err
 	}
-	if line.Busy {
-		return application.ErrLineBusy
-	}
-	if line.Status != "pending" && line.Status != "credited" {
-		return application.ErrReversed
-	}
-	var target value.Rupiah
-	if r.CorrectedAmount != nil {
-		target = *r.CorrectedAmount
-	}
-	delta := target - line.Amount
-	if delta == 0 {
-		return application.ErrInvalidCorrection
+	target, delta, err := line.adjustment(r.CorrectedAmount)
+	if err != nil {
+		return err
 	}
 	if x.store.Numbers == nil {
 		return domain.ErrUnavailable
@@ -200,7 +190,7 @@ func (x *cashTx) applyCorrection(ctx context.Context, r application.DepositCorre
 	var balance value.Rupiah
 	err = x.QueryRow(ctx, `UPDATE deposit_correction SET status='approved',decided_by=$2,decided_at=$3,version=version+1,reversal_journal_id=$4,adjustment_journal_id=$5,replacement_line_id=$6,receipt_id=$7,receipt_number=$8,net_amount=$9,issued_on=$10,balance_after=(SELECT balance FROM ledger_account WHERE id=$11) WHERE id=$1 RETURNING balance_after`, r.ID, x.actor.Staff, x.store.Repo.clock.Now(), r.ReversalJournalID, adjustment, r.ReplacementLineID, value.NewID(), number, delta, x.day, line.Ledger).Scan(&balance)
 	if err != nil {
-		return err
+		return requestFailure("corrections", err)
 	}
 	return x.store.Repo.publish(ctx, x.Tx, domain.DepositCorrected, domain.DepositCorrectedV1{SchemaVersion: 1, UnitID: x.unit, CorrectionID: r.ID, DepositLineID: r.DepositLineID, AccountID: r.AccountID, StudentID: line.Student, OldAmount: line.Amount, NewAmount: target, BalanceAfter: balance, CorrectedBy: x.actor.Staff, BusinessDate: x.day})
 }
@@ -238,10 +228,31 @@ func (x *cashTx) replaceDeposit(ctx context.Context, r application.DepositCorrec
 	_, err = x.Exec(ctx, `INSERT INTO deposit(id,request_hash,channel,class_group_id,recorded_by,posted_on,note)
  SELECT $1,d.request_hash,d.channel,d.class_group_id,d.recorded_by,$2,d.note FROM deposit d JOIN deposit_line l ON l.deposit_id=d.id WHERE l.id=$3`, batch, x.day, r.DepositLineID)
 	if err != nil {
-		return id, err
+		return id, requestFailure("corrections", err)
 	}
 	_, err = x.Exec(ctx, `INSERT INTO deposit_line(id,deposit_id,position,account_id,student_id,journal_id,amount,receipt_id,receipt_number,balance_after,pending_amount,actor_role,basis,student_name,staff_name,class_name)
 SELECT $1,$2,1,l.account_id,l.student_id,$3,$4,$5,$6,b.balance,$4::bigint+coalesce((SELECT sum(e.amount) FROM effective_deposit_line e WHERE e.account_id=l.account_id AND e.status='pending' AND e.id<>l.id),0),l.actor_role,'none',l.student_name,l.staff_name,l.class_name
  FROM deposit_line l JOIN ledger_account b ON b.id=$7 WHERE l.id=$8`, id, batch, journal, amount, value.NewID(), number, line.Ledger, r.DepositLineID)
-	return id, err
+	return id, requestFailure("corrections", err)
+}
+
+func (line correctionLine) adjustment(amount *value.Rupiah) (value.Rupiah, value.Rupiah, error) {
+	if line.Busy {
+		return 0, 0, application.ErrLineBusy
+	}
+	if line.Status != "pending" && line.Status != "credited" {
+		return 0, 0, application.ErrReversed
+	}
+	var target value.Rupiah
+	if amount != nil {
+		target = *amount
+	}
+	delta := target - line.Amount
+	if line.AccountStatus == "closed" || (delta < 0 && line.AccountStatus == "frozen") {
+		return 0, 0, application.ErrAccountInactive
+	}
+	if delta == 0 {
+		return 0, 0, application.ErrInvalidCorrection
+	}
+	return target, delta, nil
 }

@@ -23,7 +23,7 @@ func readPurpose(row pgx.Row) (application.DeductionPurpose, error) {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return p, domain.ErrCashMissing
 	}
-	return p, err
+	return p, requestFailure("purposes", err)
 }
 
 func (s CashStore) Purposes(ctx context.Context, q application.RequestQuery) ([]application.DeductionPurpose, error) {
@@ -37,10 +37,10 @@ func (s CashStore) Purposes(ctx context.Context, q application.RequestQuery) ([]
  AND ($2='' OR (p.name_key,p.id)>(SELECT name_key,id FROM deduction_purpose WHERE id=nullif($2,'')::uuid))
  ORDER BY p.name_key,p.id LIMIT $3`, q.Status, q.Cursor, q.Limit+1)
 		if err != nil {
-			return err
+			return requestFailure("purposes", err)
 		}
 		items, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (application.DeductionPurpose, error) { return readPurpose(r) })
-		return err
+		return requestFailure("purposes", err)
 	})
 	return items, err
 }
@@ -58,7 +58,7 @@ func (s CashStore) ChangePurpose(ctx context.Context, a domain.CashActor, c appl
 			tag, err := x.Exec(ctx, `INSERT INTO deduction_purpose(id,name,max_amount,status,pending_action,proposed_by,proposed_at)
 VALUES ($1,$2,$3,'proposed','activate',$4,$5) ON CONFLICT DO NOTHING`, c.ID, c.Name, c.MaxAmount, a.Staff, s.Repo.clock.Now())
 			if err != nil {
-				return p, err
+				return p, requestFailure("purposes", err)
 			}
 			if tag.RowsAffected() == 0 {
 				return p, application.ErrPurposeTaken
@@ -79,7 +79,7 @@ VALUES ($1,$2,$3,'proposed','activate',$4,$5) ON CONFLICT DO NOTHING`, c.ID, c.N
 		}
 		_, err := x.Exec(ctx, `INSERT INTO purpose_event(id,purpose_id,kind,action,actor,reason) VALUES($1,$2,$3,$4,$5,NULLIF($6,''))`, value.NewID(), c.ID, kind, action, a.Staff, c.Reason)
 		if err != nil {
-			return p, err
+			return p, requestFailure("purposes", err)
 		}
 		p, err = readPurpose(x.QueryRow(ctx, purposeColumns+" WHERE p.id=$1", c.ID))
 		if err != nil {
@@ -92,15 +92,12 @@ VALUES ($1,$2,$3,'proposed','activate',$4,$5) ON CONFLICT DO NOTHING`, c.ID, c.N
 
 func (x *cashTx) transitionPurpose(ctx context.Context, p application.DeductionPurpose, c application.PurposeCommand) (string, string, error) {
 	now := x.store.Repo.clock.Now()
-	if p.PendingAction == nil {
-		if (p.Status != "active" || c.Action != "deactivate") && (p.Status != "deactivated" || c.Action != "reactivate") {
-			return "", "", application.ErrRequestClosed
-		}
-		_, err := x.Exec(ctx, `UPDATE deduction_purpose SET pending_action=$2,proposed_by=$3,proposed_at=$4,decided_by=NULL,decided_at=NULL,decision_reason=NULL,version=version+1 WHERE id=$1`, p.ID, c.Action, x.actor.Staff, now)
-		return "proposed", c.Action, err
+	if err := validatePurposeAction(p, c, x.actor.Staff); err != nil {
+		return "", "", err
 	}
-	if p.ProposedBy == x.actor.Staff {
-		return "", "", application.ErrMaker
+	if p.PendingAction == nil {
+		_, err := x.Exec(ctx, `UPDATE deduction_purpose SET pending_action=$2,proposed_by=$3,proposed_at=$4,decided_by=NULL,decided_at=NULL,decision_reason=NULL,version=version+1 WHERE id=$1`, p.ID, c.Action, x.actor.Staff, now)
+		return "proposed", c.Action, requestFailure("purposes", err)
 	}
 	action := *p.PendingAction
 	kind := "rejected"
@@ -127,5 +124,25 @@ func (x *cashTx) transitionPurpose(ctx context.Context, p application.DeductionP
 		return "", "", application.ErrRequestClosed
 	}
 	_, err := x.Exec(ctx, `UPDATE deduction_purpose SET status=$2,pending_action=NULL,payable_account_id=coalesce(payable_account_id,$3),decided_by=$4,decided_at=$5,decision_reason=nullif($6,''),version=version+1 WHERE id=$1`, p.ID, p.Status, payable, x.actor.Staff, now, c.Reason)
-	return kind, action, err
+	return kind, action, requestFailure("purposes", err)
+}
+
+func validatePurposeAction(p application.DeductionPurpose, c application.PurposeCommand, staff value.ID) error {
+	decision := c.Action == "approve" || c.Action == "reject"
+	if p.PendingAction == nil {
+		if decision {
+			return application.ErrNoChange
+		}
+		if (p.Status != "active" || c.Action != "deactivate") && (p.Status != "deactivated" || c.Action != "reactivate") {
+			return application.ErrPurposeState
+		}
+		return nil
+	}
+	if !decision {
+		return application.ErrPurposePending
+	}
+	if p.ProposedBy == staff {
+		return application.ErrMaker
+	}
+	return nil
 }

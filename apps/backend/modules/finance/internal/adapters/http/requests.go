@@ -15,13 +15,17 @@ func requestProblem(err error) error {
 		status      int
 		kind, title string
 	}{
-		{application.ErrMaker, 403, "self-approval", "Pengaju tidak dapat memutuskan permintaan sendiri"},
-		{application.ErrPurposeTaken, 409, "purpose-name-taken", "Nama tujuan sudah digunakan"},
+		{application.ErrAccountInactive, 409, "account-not-active", "Rekening tabungan tidak aktif"},
+		{application.ErrPurposePending, 409, "purpose-change-pending", "Masih ada perubahan yang menunggu persetujuan"},
+		{application.ErrPurposeState, 409, "purpose-state-invalid", "Status keperluan tidak sesuai"},
+		{application.ErrNoChange, 409, "no-pending-change", "Tidak ada perubahan yang perlu disetujui"},
+		{application.ErrMaker, 422, "same-person-refused", "Pengaju tidak dapat memutuskan permintaan sendiri"},
+		{application.ErrPurposeTaken, 422, "purpose-name-taken", "Nama tujuan sudah digunakan"},
 		{application.ErrPurposeLimit, 422, "amount-above-purpose-limit", "Nominal melebihi batas tujuan"},
 		{application.ErrUnitLimit, 422, "amount-above-deduction-limit", "Nominal melebihi batas sekolah"},
 		{application.ErrInactivePurpose, 409, "purpose-inactive", "Tujuan potongan tidak aktif"},
 		{application.ErrNoAccounts, 422, "no-chargeable-students", "Periksa rekening murid yang dipilih"},
-		{application.ErrRequestClosed, 409, "not-pending", "Permintaan sudah diputuskan"},
+		{application.ErrRequestClosed, 409, "request-not-pending", "Permintaan sudah diputuskan"},
 		{application.ErrRequestExpired, 409, "request-expired", "Permintaan sudah kedaluwarsa"},
 		{application.ErrLineBusy, 409, "line-in-handover", "Tunggu hingga serah terima selesai"},
 		{application.ErrReversed, 409, "already-reversed", "Setoran ini sudah dikoreksi"},
@@ -129,6 +133,9 @@ func (h *Savings) listDeductions(ctx context.Context, in *listDeductionsInput) (
 	return &result[DeductionPage]{Body: page}, nil
 }
 func (h *Savings) getDeduction(ctx context.Context, in *getDeductionInput) (*result[Deduction], error) {
+	if in.DeductionID == (value.ID{}) {
+		return nil, requestProblem(domain.ErrCashMissing)
+	}
 	q, err := h.requestScope(ctx, "deduction.read", application.RequestQuery{ID: in.DeductionID, Limit: 1})
 	if err != nil {
 		return nil, err
@@ -171,6 +178,12 @@ func (h *Savings) changeCorrection(ctx context.Context, c application.Correction
 		return nil, requestProblem(err)
 	}
 	r, err := h.Requests.Store.ChangeCorrection(ctx, a, c)
+	if errors.Is(err, application.ErrMaker) {
+		return nil, cashError(403, "self-approval", "Pengaju tidak dapat menyetujui koreksi sendiri")
+	}
+	if errors.Is(err, application.ErrRequestClosed) {
+		return nil, cashError(409, "correction-not-pending", "Koreksi sudah diproses")
+	}
 	if err != nil {
 		return nil, requestProblem(err)
 	}
@@ -204,6 +217,9 @@ func (h *Savings) listDepositCorrections(ctx context.Context, in *listDepositCor
 	return &result[DepositCorrectionList]{Body: page}, nil
 }
 func (h *Savings) getDepositCorrection(ctx context.Context, in *getDepositCorrectionInput) (*result[DepositCorrection], error) {
+	if in.CorrectionID == (value.ID{}) {
+		return nil, requestProblem(domain.ErrCashMissing)
+	}
 	q, err := h.requestScope(ctx, "correction.read", application.RequestQuery{ID: in.CorrectionID, Limit: 1})
 	if err != nil {
 		return nil, err
@@ -237,4 +253,18 @@ func (h *Savings) cancelDepositCorrection(ctx context.Context, in *cancelDeposit
 }
 func (h *Savings) rejectDepositCorrection(ctx context.Context, in *rejectDepositCorrectionInput) (*result[DepositCorrection], error) {
 	return h.changeCorrection(ctx, application.CorrectionCommand{Action: "reject", Decision: application.Decision{ID: in.CorrectionID, Version: cashVersion(in.IfMatch), Reason: in.Body.Reason}})
+}
+
+func (h *Savings) approveDeduction(ctx context.Context, in *approveDeductionInput) (*result[Deduction], error) {
+	result, err := h.getDeduction(ctx, &getDeductionInput{DeductionID: in.DeductionID})
+	if err != nil {
+		return nil, err
+	}
+	if result.Body.Status == "expired" || result.Body.Status == "pending_approval" && !h.Requests.Clock.Now().Before(result.Body.ExpiresAt) {
+		return nil, requestProblem(application.ErrRequestExpired)
+	}
+	if result.Body.Status != "pending_approval" {
+		return nil, requestProblem(application.ErrRequestClosed)
+	}
+	return nil, cashError(501, "not-implemented", "Persetujuan belum tersedia")
 }

@@ -25,7 +25,7 @@ func (x *cashTx) deductionTerms(ctx context.Context, c application.BatchCommand)
 		return "", 0, application.ErrInactivePurpose
 	}
 	if err != nil {
-		return "", 0, err
+		return "", 0, requestFailure("deductions", err)
 	}
 	limit := setting.AmountLimit{NoLimit: true}
 	days := int32(14)
@@ -51,7 +51,7 @@ type candidate struct {
 	Status           string
 }
 
-func (x *cashTx) candidates(ctx context.Context, c application.BatchCommand) ([]candidate, error) {
+func (x *cashTx) candidateIDs(ctx context.Context, c application.BatchCommand) ([]value.ID, error) {
 	byClass := c.ClassGroupID != nil
 	ids := c.AccountIDs
 	if byClass == (len(ids) > 0) {
@@ -70,18 +70,27 @@ func (x *cashTx) candidates(ctx context.Context, c application.BatchCommand) ([]
 	if len(ids) == 0 || len(ids) > 60 {
 		return nil, application.ErrNoAccounts
 	}
+	return ids, nil
+}
+
+func (x *cashTx) candidates(ctx context.Context, c application.BatchCommand) ([]candidate, error) {
+	byClass := c.ClassGroupID != nil
+	ids, err := x.candidateIDs(ctx, c)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := x.Query(ctx, `SELECT id,student_id,status FROM savings_account WHERE
 (CASE WHEN $2 THEN student_id ELSE id END)=ANY($1::uuid[]) ORDER BY id FOR SHARE`, ids, byClass)
 	if err != nil {
-		return nil, err
+		return nil, requestFailure("deductions", err)
 	}
 	accounts, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (candidate, error) {
 		var a candidate
 		err := row.Scan(&a.Account, &a.Student, &a.Status)
-		return a, err
+		return a, requestFailure("deductions", err)
 	})
 	if err != nil {
-		return nil, err
+		return nil, requestFailure("deductions", err)
 	}
 	found := make(map[value.ID]candidate, len(accounts))
 	for _, a := range accounts {
@@ -133,7 +142,7 @@ func (s CashStore) CreateBatch(ctx context.Context, a domain.CashActor, c applic
 		now := s.Repo.clock.Now()
 		_, err = x.Exec(ctx, `INSERT INTO debit_batch(id,purpose_id,amount,class_group_id,note,created_by,created_at) VALUES($1,$2,$3,$4,$5,$6,$7)`, b.ID, c.PurposeID, c.Amount, c.ClassGroupID, c.Note, a.Staff, now)
 		if err != nil {
-			return b, err
+			return b, requestFailure("deductions", err)
 		}
 		for _, student := range students {
 			if student.Status != "active" {
@@ -148,7 +157,7 @@ func (s CashStore) CreateBatch(ctx context.Context, a domain.CashActor, c applic
 			_, err = x.Exec(ctx, `INSERT INTO debit_request(id,kind,batch_id,account_id,student_id,class_group_id,purpose_id,amount,status,requested_by,requested_at,expires_at)
  VALUES($1,'deduction',$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`, d.ID, b.ID, d.AccountID, d.StudentID, student.Class, d.PurposeID, d.Amount, d.Status, a.Staff, now, d.ExpiresAt)
 			if err != nil {
-				return b, err
+				return b, requestFailure("deductions", err)
 			}
 			b.Deductions = append(b.Deductions, d)
 			b.Count++
@@ -171,7 +180,7 @@ func readDebit(row pgx.Row) (application.Deduction, error) {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return d, domain.ErrCashMissing
 	}
-	return d, err
+	return d, requestFailure("deductions", err)
 }
 func (s CashStore) Deductions(ctx context.Context, q application.RequestQuery) ([]application.Deduction, error) {
 	if err := s.guard(ctx, false); err != nil {
@@ -190,10 +199,10 @@ AND ($8='' OR d.id<nullif($8,'')::uuid)
 AND ($9::uuid='00000000-0000-0000-0000-000000000000' OR d.id=$9)
 ORDER BY d.id DESC LIMIT $10`, q.Scope.All, q.Scope.ClassGroups, q.Status, q.Account, q.Batch, q.Purpose, q.Class, q.Cursor, q.ID, q.Limit+1)
 		if err != nil {
-			return err
+			return requestFailure("deductions", err)
 		}
 		items, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (application.Deduction, error) { return readDebit(row) })
-		return err
+		return requestFailure("deductions", err)
 	})
 	return items, err
 }
@@ -219,7 +228,7 @@ func (s CashStore) CancelDebit(ctx context.Context, a domain.CashActor, c applic
 		}
 		_, err = x.Exec(ctx, `UPDATE debit_request SET status='cancelled',cancel_reason=$2,decided_at=$3,version=version+1 WHERE id=$1`, c.ID, c.Reason, now)
 		if err != nil {
-			return d, err
+			return d, requestFailure("deductions", err)
 		}
 		d.CancelReason = &c.Reason
 		d.Version++
@@ -232,7 +241,7 @@ func (s CashStore) CancelDebit(ctx context.Context, a domain.CashActor, c applic
 func (r *SavingsRepository) ExpireDeductions(ctx context.Context, now time.Time) error {
 	return r.write(ctx, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `UPDATE debit_request SET status='expired',decided_at=$1,version=version+1 WHERE kind='deduction' AND status='pending_approval' AND expires_at<=$1`, now)
-		return err
+		return requestFailure("deductions", err)
 	})
 }
 
@@ -253,4 +262,11 @@ func (r *SavingsRepository) SweepDeductions(ctx context.Context) error {
 		}
 	}
 	return errors.Join(failures...)
+}
+
+func requestFailure(operation string, err error) error {
+	if err == nil {
+		return nil
+	}
+	return fmt.Errorf("%s: %w", operation, err)
 }

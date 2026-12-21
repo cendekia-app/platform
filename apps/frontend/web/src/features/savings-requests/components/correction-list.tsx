@@ -35,15 +35,14 @@ function DepositRow({ unit, row }: { unit: string; row: CollectiveDeposit }) {
     queryFn: () => saved(getDeposit(row.id, { headers: { "X-Unit-ID": unit } })),
   });
   const [line, setLine] = useState("");
+  const [reverse, setReverse] = useState(false);
   const [amount, setAmount] = useState<number | null>(null);
   const write = useCashWrite<DepositCorrection>(unit, () => {
     setLine("");
     setAmount(null);
+    setReverse(false);
   });
-  const lines =
-    detail.data?.lines?.filter(
-      (item) => !item.reversed && (item.status === "pending" || item.status === "credited"),
-    ) ?? [];
+  const lines = eligibleLines(detail.data);
   const selected = lines.find((item) => item.depositLineId === line);
   return (
     <Card className="grid gap-3 p-4">
@@ -66,6 +65,7 @@ function DepositRow({ unit, row }: { unit: string; row: CollectiveDeposit }) {
                 onChange={() => {
                   setLine(item.depositLineId);
                   setAmount(null);
+                  setReverse(false);
                 }}
               />
               {item.receiptNumber} · {formatRupiah(item.amount)}
@@ -73,10 +73,31 @@ function DepositRow({ unit, row }: { unit: string; row: CollectiveDeposit }) {
           ))}
           {selected && (
             <>
-              <Field label={m.cash_actual()}>
-                <RupiahInput value={amount ?? 0} disabled={write.busy} onValueChange={setAmount} />
-              </Field>
-              {amount !== selected.amount && (amount ?? 0) <= 100000000 && (
+              <label className="flex min-h-11 items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={reverse}
+                  disabled={write.busy}
+                  onChange={(e) => {
+                    setReverse(e.target.checked);
+                    setAmount(null);
+                  }}
+                />
+                {m.ledger_kind_reversal()}
+              </label>
+              {!reverse && (
+                <Field label={m.cash_actual()}>
+                  <RupiahInput
+                    value={amount ?? 0}
+                    disabled={write.busy}
+                    onValueChange={setAmount}
+                  />
+                </Field>
+              )}
+              {(reverse ||
+                (amount !== selected.amount &&
+                  (amount ?? 0) > 0 &&
+                  (amount ?? 0) <= 100000000)) && (
                 <Confirm
                   key={line + ":" + amount}
                   reason
@@ -221,5 +242,13 @@ export function CorrectionList(props: Access) {
       {query.isSuccess && !rows.length && props.approve && <p>{m.approvals_queue_empty()}</p>}
       <ListState query={query} />
     </Block>
+  );
+}
+
+function eligibleLines(deposit?: CollectiveDeposit) {
+  return (
+    deposit?.lines?.filter(
+      (item) => !item.reversed && (item.status === "pending" || item.status === "credited"),
+    ) ?? []
   );
 }

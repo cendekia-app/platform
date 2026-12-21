@@ -204,13 +204,13 @@ func (h *Savings) registerDeductionContracts(c app.Contracts) {
 		Errors:      []int{nethttp.StatusConflict},
 		Responses:   documentResponses(),
 	}, h.getDeduction)
-	app.Stub[approveDeductionInput, result[Deduction]](c, "unit", "finance.deduction.approve", huma.Operation{
+	app.Handle[approveDeductionInput, result[Deduction]](c, "unit", "finance.deduction.approve", huma.Operation{
 		OperationID: "approveDeduction", Method: nethttp.MethodPost, Path: "/savings/deductions/{deductionId}/approve",
 		Tags: []string{"savings"}, Summary: "Setujui potongan",
 		Description: "Approve deduction. Problems: pin-incorrect, pin-not-set, pin-locked, guardian-not-linked, insufficient-balance, account-not-active, purpose-inactive, request-expired, request-not-pending, same-person-refused.",
 		RequestBody: &huma.RequestBody{Description: "Desk decision request."},
 		Errors:      ifMatchErrors(),
-	})
+	}, h.approveDeduction)
 	app.Stub[declineDeductionInput, result[Deduction]](c, "unit", "finance.deduction.approve", huma.Operation{
 		OperationID: "declineDeduction", Method: nethttp.MethodPost, Path: "/savings/deductions/{deductionId}/decline",
 		Tags: []string{"savings"}, Summary: "Tolak potongan",
