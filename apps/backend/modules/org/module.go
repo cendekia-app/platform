@@ -41,7 +41,11 @@ var migrations embed.FS
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires: []string{"access"}},
 	fx.Provide(
 		fx.Private,
-		fx.Annotate(postgres.NewConsoleRepository, fx.As(new(application.ConsoleRepository))),
+		func(r *postgres.ConsoleRepository, in structureIn) application.ConsoleRepository {
+			r.Audit = in.Audit
+			return r
+		},
+		postgres.NewConsoleRepository,
 		application.NewConsole, postgres.NewDirectory,
 	),
 	fx.Provide(
@@ -222,4 +226,9 @@ type accessIn struct {
 	Audit        OfficialAuditor  `optional:"true"`
 	Verify       OfficialVerifier `optional:"true"`
 	Roles        access.Service   `optional:"true"`
+}
+
+type structureIn struct {
+	fx.In
+	Audit StructureAuditor `optional:"true"`
 }

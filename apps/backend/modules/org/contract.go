@@ -146,3 +146,8 @@ type ProfileAuditor interface {
 type ConsoleUnits interface {
 	UnitExists(context.Context, pgx.Tx, UnitID) (bool, error)
 }
+
+// StructureAuditor joins the caller's transaction for console tree writes.
+type StructureAuditor interface {
+	RecordStructure(context.Context, pgx.Tx, string, value.ID, map[string]string, map[string]string) error
+}
