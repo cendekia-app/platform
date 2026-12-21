@@ -43,6 +43,13 @@ type setupPermissions struct {
 	teacher value.ID
 }
 
+func (p *setupPermissions) Can(ctx context.Context, permission string, target access.Target) error {
+	if p.teacher != (value.ID{}) && permission == "people.student.list" {
+		return access.ErrForbidden
+	}
+	return p.rosterPermissions.Can(ctx, permission, target)
+}
+
 // Resolve the teacher's scope through the real roster contract on the date supplied by HTTP.
 func (p *setupPermissions) Filter(ctx context.Context, permission string, on value.Date) (access.Filter, error) {
 	if p.teacher == (value.ID{}) {
@@ -97,7 +104,7 @@ func newSetupFixture(t *testing.T) setupFixture {
 	router := server.NewRouter(server.Options{Timeout: time.Minute, Log: slog.New(slog.DiscardHandler), TrustedProxy: true})
 	api := huma.NewGroup(humago.New(router.API(), huma.DefaultConfig("Roster test", "1")), "/api")
 	for _, r := range routes.All {
-		if r.Module == roster.Name {
+		if r.Module == roster.Name || r.Module == people.Name {
 			r.Contracts(app.Contracts{Unit: api, Global: api, Allow: func(huma.Context, string) bool { return true }})
 		}
 	}
@@ -113,7 +120,7 @@ func newSetupFixture(t *testing.T) setupFixture {
 		w := httptest.NewRecorder()
 		router.ServeHTTP(w, req)
 		if w.Code != status || !strings.Contains(w.Body.String(), contains) {
-			t.Fatalf("%s %s = %d %s, want %d %s", method, path, w.Code, w.Body, status, contains)
+			t.Fatalf("%s %s returned %d, expected %d and matching response", method, req.URL.Path, w.Code, status)
 		}
 		var out setupRecord
 		if status >= 400 {
@@ -279,5 +286,59 @@ func TestClassGroupsOverHTTP(t *testing.T) {
 	change := fmt.Sprintf(`[{"field":"staffId","old":"%s","new":""}]`, dedi)
 	if err := f.db.Owner.QueryRow(f.ctx, `SELECT count(*) FROM audit.entry WHERE unit_id=$1 AND action='roster.class_group.homeroom' AND actor_kind='system' AND changes @> $2::jsonb`, f.unit, change).Scan(&n); err != nil || n != 1 {
 		t.Fatalf("departure audits %d: %v", n, err)
+	}
+}
+
+// AC-014 and AC-020 exercise the picker and class list on the same records.
+func TestClassListOverHTTP(t *testing.T) {
+	t.Parallel()
+	f := newSetupFixture(t)
+	f.clock.T = time.Date(2027, 1, 4, 0, 0, 0, 0, time.UTC)
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := f.db.Owner.Exec(f.ctx, sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	year, term, grade, a, b, teacher := value.NewID(), value.NewID(), value.NewID(), value.NewID(), value.NewID(), value.NewID()
+	exec("INSERT INTO roster.school_year(id,unit_id,name,starts_on,ends_on,status) VALUES ($1,$2,'2026/2027','2026-07-01','2027-06-30','active')", year, f.unit)
+	exec("INSERT INTO roster.semester(id,unit_id,school_year_id,number,starts_on,ends_on) VALUES ($1,$2,$3,2,'2027-01-04','2027-06-30')", term, f.unit, year)
+	exec("INSERT INTO roster.grade_level(id,unit_id,code,name,position) VALUES ($1,$2,'seven','Seven',7)", grade, f.unit)
+	exec("INSERT INTO roster.class_group(id,unit_id,school_year_id,grade_level_id,name) VALUES ($1,$2,$3,$4,'7A'),($5,$2,$3,$4,'7B')", a, f.unit, year, grade, b)
+	exec("INSERT INTO roster.homeroom_assignment(id,unit_id,class_group_id,staff_id,effective_from,reason,recorded_by) VALUES ($1,$2,$3,$4,'2026-07-01','assigned','operator')", value.NewID(), f.unit, a, teacher)
+	exec(`INSERT INTO people.student(id,unit_id,foundation_id,full_name,name_key,gender,birth_date,admission_kind,status,status_since)
+ SELECT gen_random_uuid(),$1,$2,label,lower(label),'male','2014-01-01','new','active','2027-01-01'
+ FROM (SELECT (CASE WHEN i<=2 THEN 'Ahmad ' ELSE 'Contoh ' END)||i AS label FROM generate_series(1,1000) AS i) s`, f.unit, f.foundation)
+	start := time.Now()
+	matches := f.call("GET", "/students?q=ahm&status=active&limit=10", "", 200, "items").Items
+	t.Logf("student search over 1000 rows: %s", time.Since(start))
+	if len(matches) != 2 {
+		t.Fatal("expected two picker matches")
+	}
+	other := f.call("GET", "/students?q=contoh&limit=1", "", 200, "items").Items
+	if len(other) != 1 {
+		t.Fatal("picker page size")
+	}
+	enrol := func(student, group value.ID) setupRecord {
+		return f.call("POST", "/enrolments", fmt.Sprintf(`{"studentId":"%s","semesterId":"%s","classGroupId":"%s","effectiveFrom":"2027-01-04"}`, student, term, group), 201, group.String())
+	}
+	first := enrol(matches[0].ID, a)
+	got, err := f.permissions.groups.ClassGroupOf(f.ctx, matches[0].ID, value.Today(f.clock))
+	if err != nil || got != a {
+		t.Fatal("AC-014: first placement", err)
+	}
+	var count int
+	if err := f.db.Owner.QueryRow(f.ctx, `SELECT count(*) FROM roster.outbox WHERE name=$1 AND payload->>'change'='enrolled' AND payload->>'enrolmentId'=$2`, roster.EnrolmentChanged, first.ID.String()).Scan(&count); err != nil || count != 1 {
+		t.Fatal("AC-014: enrolled event", err)
+	}
+	enrol(matches[1].ID, b)
+	enrol(other[0].ID, a)
+	f.permissions.teacher = teacher
+	path := "/enrolments?status=active&semesterId=" + term.String()
+	f.call("GET", path+"&classGroupId="+b.String(), "", 200, `"items":[]`)
+	f.call("GET", "/students", "", 403, "forbidden")
+	found := f.call("GET", path+"&q=ahm", "", 200, first.ID.String()).Items
+	if len(found) != 1 || found[0].ID != first.ID {
+		t.Fatal("AC-020: expected only matching own-class enrolment")
 	}
 }
