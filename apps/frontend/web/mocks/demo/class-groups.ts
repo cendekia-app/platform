@@ -1,4 +1,3 @@
-import { getListStaffMockHandler } from "@cendekia/api-client/people/msw";
 import type {
   ClassGroup,
   CreateClassGroupRequest,
@@ -67,12 +66,6 @@ export const demoRosterHandlers = [
         semesters: [],
         version: 1,
       },
-    ],
-  }),
-  getListStaffMockHandler({
-    items: [
-      { id: "demo-rina", fullName: "Rina", gender: "female", positions: ["teacher"], version: 1 },
-      { id: "demo-dedi", fullName: "Dedi", gender: "male", positions: ["teacher"], version: 1 },
     ],
   }),
   http.get(path, ({ request }) => HttpResponse.json({ items: roster(request).groups })),

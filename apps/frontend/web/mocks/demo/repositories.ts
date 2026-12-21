@@ -65,6 +65,7 @@ export function createDemoRepositories(
     ),
     tellerDeposits: apiRepositories.tellerDeposits,
     identity: apiRepositories.identity,
+    staff: apiRepositories.staff!,
     shell: createDemoShell(store),
     billing: demoBilling(),
     account: createDemoAccount(now),

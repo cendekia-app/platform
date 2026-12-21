@@ -1,0 +1,20 @@
+import { createFileRoute } from "@tanstack/react-router";
+
+import { StaffPage } from "~/features/master-data";
+import { useCanAct, useReadPermission, useScopeUnit } from "~/features/shell";
+
+const path = "/people-data/staff";
+function StaffRoute() {
+  const unit = useScopeUnit();
+  const can = {
+    list: useReadPermission("people.staff.list"),
+    read: useReadPermission("people.staff.read"),
+    create: useCanAct(path, "people.staff.create"),
+    match: useCanAct(path, "people.staff.match"),
+    assign: useCanAct(path, "people.staff_assignment.create"),
+    change: useCanAct(path, "people.staff_assignment.update"),
+    end: useCanAct(path, "people.staff_assignment.end"),
+  };
+  return <StaffPage key={JSON.stringify([unit, can])} unit={unit} can={can} />;
+}
+export const Route = createFileRoute("/people-data/staff")({ component: StaffRoute });

@@ -519,6 +519,12 @@ export const sections: readonly Section[] = [
         icon: IdentificationCardIcon,
         route: "/people-data/staff",
         permission: "people.staff",
+        actions: [
+          "people.staff.match",
+          "people.staff_assignment.create",
+          "people.staff_assignment.update",
+          "people.staff_assignment.end",
+        ],
         lenses: ["kelola", "pantau"],
       },
       {
