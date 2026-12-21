@@ -9,7 +9,6 @@ const handover = {
   version: 1,
   status: "open",
   businessDate: date,
-  counts: [],
 };
 const permissions = [
   "handover.read",
@@ -22,7 +21,8 @@ const permissions = [
   "custody.read",
 ].map((key) => ({ key: "finance." + key, relation: "all" }));
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page }) => installRoutes(page));
+async function installRoutes(page: Page) {
   await page.route("**/api/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith("/me/access"))
@@ -67,7 +67,7 @@ test.beforeEach(async ({ page }) => {
       });
     return route.fulfill({ json: { items: [] } });
   });
-});
+}
 
 async function fits(page: Page, file: string) {
   await expect
@@ -130,6 +130,20 @@ test("the task list and custody accounts fit at 360px", async ({ page }) => {
 });
 
 test("a teller hands over their own custody account without a demo balance", async ({ page }) => {
+  await tellerRoutes(page);
+  await page.route("**/handovers", (route) => route.fulfill({ status: 201, json: handover }));
+  await page.goto("/teller-desk/handover?unit=" + unit);
+  await expect(page.getByText("Kas loket")).toBeVisible();
+  const request = page.waitForRequest(
+    (req) => req.url().endsWith("/handovers") && req.method() === "POST",
+  );
+  await page.getByRole("button", { name: "Serahkan kas" }).click();
+  const submission = await request;
+  expect(submission.headers()["x-unit-id"]).toBe(unit);
+  expect(submission.postDataJSON()).toEqual({ custodyAccountId: unit });
+});
+
+async function tellerRoutes(page: Page) {
   await page.route("**/me/access", (route) =>
     route.fulfill({
       json: {
@@ -150,14 +164,121 @@ test("a teller hands over their own custody account without a demo balance", asy
       },
     }),
   );
-  await page.route("**/handovers", (route) => route.fulfill({ status: 201, json: handover }));
-  await page.goto("/teller-desk/handover?unit=" + unit);
-  await expect(page.getByText("Kas loket")).toBeVisible();
-  const request = page.waitForRequest(
-    (req) => req.url().endsWith("/handovers") && req.method() === "POST",
-  );
-  await page.getByRole("button", { name: "Serahkan kas" }).click();
-  const submission = await request;
-  expect(submission.headers()["x-unit-id"]).toBe(unit);
-  expect(submission.postDataJSON()).toEqual({ custodyAccountId: unit });
+}
+
+test("three sessions dispute, replay a lost recount and lock the day", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const teller = await browser.newPage({ baseURL });
+  const principal = await browser.newPage({ baseURL });
+  try {
+    await installRoutes(teller);
+    await tellerRoutes(teller);
+    await installRoutes(principal);
+    await principal.route("**/me/access", (route) =>
+      route.fulfill({
+        json: {
+          unitId: unit,
+          roles: ["principal"],
+          readOnly: true,
+          permissions: [{ key: "finance.day_close.read", relation: "all" }],
+        },
+      }),
+    );
+    let submitted = false;
+    await teller.route("**/handovers", (route) => {
+      submitted = route.request().method() === "POST";
+      return route.fulfill({ status: 201, json: handover });
+    });
+    await teller.goto("/teller-desk/handover?unit=" + unit);
+    await teller.getByRole("button", { name: "Serahkan kas" }).click();
+    await expect.poll(() => submitted).toBe(true);
+    const disputed = {
+      ...handover,
+      status: "disputed",
+      version: 2,
+    };
+    const keys: string[] = [];
+    await page.route("**/api/v1/finance/savings/handovers?*", (route) =>
+      route.fulfill({
+        json: { items: keys.length >= 2 ? [] : [keys.length ? disputed : handover] },
+      }),
+    );
+    await page.route("**/handovers/*/count", (route) => {
+      const req = route.request();
+      keys.push(req.headers()["idempotency-key"] ?? "");
+      expect(req.postDataJSON().countedAmount).toBe(keys.length === 1 ? 6000 : 7000);
+      if (keys.length === 2) return route.abort();
+      return route.fulfill({
+        json: keys.length === 1 ? disputed : { ...handover, status: "closed", version: 3 },
+      });
+    });
+    await page.goto("/savings/handovers?unit=" + unit);
+    const field = page.getByLabel("Jumlah uang yang dihitung");
+    await field.fill("6000");
+    await page.getByRole("button", { name: "Cocokkan" }).click();
+    const recount = page.getByRole("button", { name: "Hitung ulang" });
+    await recount.click();
+    await expect(page.getByText(/7\.000/)).toHaveCount(0);
+    await field.fill("7000");
+    await recount.click();
+    await page.getByRole("button", { name: "Coba lagi" }).click();
+    await expect(page.getByText("Cocok dengan catatan wali kelas.")).toBeVisible();
+    expect(keys[1]).toBeTruthy();
+    expect(keys[1]).not.toBe(keys[0]);
+    expect(keys[2]).toBe(keys[1]);
+    const close = {
+      businessDate: date,
+      id: unit,
+      version: 1,
+      status: "counted",
+      openingAmount: 0,
+      expectedAmount: 7000,
+      countedAmount: 7000,
+      differenceAmount: 0,
+      lines: [{ kind: "handover_in", amount: 7000 }],
+    };
+    let recounted = false;
+    let saved = false;
+    let locked = false;
+    await Promise.all(
+      [page, principal].map((session) =>
+        session.route("**/day-closes**", (route) => {
+          if (route.request().method() === "POST") {
+            if (route.request().url().endsWith("/lock")) locked = true;
+            else if (route.request().url().endsWith("/recount")) recounted = true;
+            else saved = true;
+          }
+          const row = locked
+            ? { ...close, version: 3, status: "locked", reportNumber: "BA/1" }
+            : recounted
+              ? { ...close, version: 2 }
+              : { businessDate: date, id: unit, version: 1, status: "counted" };
+          if (route.request().method() === "POST")
+            return route.fulfill({ status: locked || recounted ? 200 : 201, json: row });
+          return route.fulfill({ json: { items: saved ? [row] : [] } });
+        }),
+      ),
+    );
+    await page.goto("/savings/closing?unit=" + unit);
+    await page.getByLabel(/Jumlah keping Rp\s*1.000/).fill("7");
+    await page.getByRole("button", { name: "Simpan hitungan" }).click();
+    await recount.click();
+    await expect(page.getByRole("button", { name: "Kunci hari ini" })).toHaveCount(0);
+    await page.getByLabel(/Jumlah keping Rp\s*1.000/).fill("7");
+    await recount.click();
+    await page.getByRole("button", { name: "Kunci hari ini" }).click();
+    await expect(page.getByText(/BA\/1/)).toBeVisible();
+    await principal.setViewportSize({ width: 1280, height: 800 });
+    await principal.goto("/savings/closing?unit=" + unit);
+    await expect(principal.getByText(/BA\/1/)).toBeVisible();
+    await expect(
+      principal.getByRole("button", { name: /Hitung ulang|Kunci hari ini/ }),
+    ).toHaveCount(0);
+  } finally {
+    await teller.close();
+    await principal.close();
+  }
 });

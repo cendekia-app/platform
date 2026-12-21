@@ -16,9 +16,12 @@ import { ErrorState } from "~/components/states/error-state";
 import { useCashRows } from "~/hooks/use-cash-write";
 
 import { useAccounts, useCustodyChange, useShortages, useTransfers } from "../hooks/use-custody";
+import { ClassCounts, HolderStatus } from "./holder-status";
 
 type Grants = {
   read: boolean;
+  readClassReceipts?: boolean;
+  readHandovers?: boolean;
   bank: boolean;
   transfer: boolean;
   settle: boolean;
@@ -37,6 +40,7 @@ export function CustodyPage({ unit, grants }: { unit: string | null; grants: Gra
         ) : (
           <div key={unit} className="grid min-w-0 gap-4 wrap-anywhere">
             <Accounts unit={unit} grants={grants} />
+            {grants.readClassReceipts && <ClassCounts unit={unit} />}
             {grants.bank && <Bank unit={unit} />}
             {grants.settle && <Shortages unit={unit} />}
             {grants.history && <History unit={unit} />}
@@ -85,7 +89,11 @@ function Accounts({ unit, grants }: { unit: string; grants: Grants }) {
             )}
           </div>
         ))}
-        <Result write={write} />
+        {write.data && grants.readHandovers ? (
+          <HolderStatus unit={unit} id={write.data} />
+        ) : (
+          <Result write={write} />
+        )}
       </Card>
       {grants.transfer &&
         active.some((a) => a.kind === "safe") &&

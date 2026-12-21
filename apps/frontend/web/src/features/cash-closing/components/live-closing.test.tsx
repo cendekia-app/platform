@@ -86,6 +86,10 @@ it("keeps the ledger blind until save and requires a note for a short lock", asy
   fireEvent.click(screen.getByText(m.closing_count_save()));
   expect(await screen.findByText(/185.000/)).toBeVisible();
   expect(screen.getByText(/485.000/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: m.closing_count_recount() }));
+  expect(screen.queryByText(/185.000/)).toBeNull();
+  expect(screen.queryByText(/485.000/)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: m.account_cancel() }));
   const lock = screen.getByRole("button", { name: m.closing_finish_lock() });
   expect(lock).toBeDisabled();
   fireEvent.change(screen.getByLabelText(m.closing_review_note()), {

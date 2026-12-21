@@ -9,6 +9,9 @@ import { CustodyPage } from "./custody-page";
 import { SavingsTasks } from "./savings-tasks";
 
 const api = vi.hoisted(() => ({
+  listReceipts: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  getHandover: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  createHandover: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   listCustodyAccounts: vi.fn<() => Promise<unknown>>(),
   listSavingsTasks: vi.fn<() => Promise<unknown>>(),
   createBankAccount: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
@@ -141,4 +144,29 @@ it("retains the settlement draft when the open list loses its row", async () => 
   await waitFor(() => expect(api.listCashDifferences).toHaveBeenCalledTimes(2));
   expect(await screen.findByLabelText(m.cash_amount())).toHaveValue("10.000");
   expect(screen.getByText(m.cash_retry())).toBeVisible();
+});
+it("tracks a holder submission and groups counted class receipts without student details", async () => {
+  const receipt = {
+    issuedOn: "2026-07-20",
+    channel: "collective",
+    className: "Kelas 5B",
+    studentName: "Contoh",
+    lineStatus: "credited",
+  };
+  api.listReceipts.mockResolvedValue(
+    page([receipt, receipt, { ...receipt, lineStatus: "pending" }]),
+  );
+  api.createHandover.mockResolvedValue({ status: 201, data: { id: "own" } });
+  api.getHandover.mockResolvedValue({ status: 200, data: { status: "open" } });
+  show(
+    <CustodyPage
+      unit="school"
+      grants={{ ...grants, handover: true, readHandovers: true, readClassReceipts: true }}
+    />,
+  );
+  expect(await screen.findByText(/Kelas 5B.*Dihitung bendahara \(2\)/)).toBeVisible();
+  expect(screen.queryByText(/Contoh/)).toBeNull();
+  fireEvent.click(await screen.findByText(m.cash_hand_over()));
+  expect(await screen.findByText(m.cs_pending())).toBeVisible();
+  expect(api.getHandover).toHaveBeenCalledWith("own", { headers: { "X-Unit-ID": "school" } });
 });

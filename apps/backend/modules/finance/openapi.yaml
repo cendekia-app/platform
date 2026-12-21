@@ -950,12 +950,6 @@ components:
         - id
         - businessDate
         - status
-        - openingAmount
-        - lines
-        - expectedAmount
-        - countedAmount
-        - differenceAmount
-        - denominations
         - countAttempts
         - createdBy
         - createdAt
@@ -1709,6 +1703,7 @@ components:
           maxItems: 9000
           type: array
         counts:
+          description: Withheld from pending recounters.
           items:
             $ref: "#/components/schemas/HandoverCount"
           maxItems: 20
@@ -1732,7 +1727,7 @@ components:
           minimum: -1000000000000
           type: integer
         expectedAmount:
-          description: Absent while open (FR-007) and for callers BR-002 excludes.
+          description: Absent while open, for pending recounters and for callers BR-002 excludes.
           format: int64
           maximum: 1000000000000
           minimum: 0
@@ -1773,7 +1768,6 @@ components:
         - holderStaffId
         - businessDate
         - status
-        - counts
         - correctionCount
         - createdBy
         - createdAt

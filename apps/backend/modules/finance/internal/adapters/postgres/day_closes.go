@@ -28,6 +28,7 @@ func (DayCloseOrderError) Unwrap() error   { return domain.ErrDayOrder }
 const dayCloseSelect = `SELECT c.id,c.business_date,c.status,c.opening_amount,c.expected_amount,c.counted_amount,c.lines,
  c.journal_mark,c.count_attempts,coalesce(c.note,''),coalesce(c.report_number,''),c.staff_custody,c.created_by,c.created_at,
  c.locked_by,c.locked_at,c.version,
+ (SELECT coalesce(jsonb_agg(DISTINCT n.counted_by),'[]'::jsonb) FROM day_close_count n WHERE n.day_close_id=c.id AND n.attempt>1),
  (SELECT n.denominations FROM day_close_count n WHERE n.day_close_id=c.id ORDER BY n.attempt DESC LIMIT 1)
  FROM day_close c WHERE `
 
@@ -53,7 +54,7 @@ func scanDayClose(row pgx.Row) (domain.DayClose, error) {
 	var lines, custody, counts []byte
 	var lockedBy *value.ID
 	err := row.Scan(&d.ID, &d.Date, &d.Status, &d.Opening, &d.Expected, &d.Counted, &lines, &d.Mark, &d.Attempts, &d.Note, &d.Report,
-		&custody, &d.CreatedBy, &d.Created, &lockedBy, &d.Locked, &d.Version, &counts)
+		&custody, &d.CreatedBy, &d.Created, &lockedBy, &d.Locked, &d.Version, &d.Recounters, &counts)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return d, domain.ErrCashMissing
 	}

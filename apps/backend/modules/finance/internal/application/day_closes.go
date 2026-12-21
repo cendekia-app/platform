@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
@@ -88,15 +89,22 @@ func (s DayCloses) Change(ctx context.Context, c DayCloseCommand) (domain.DayClo
 			return domain.DayClose{}, false, err
 		}
 	}
-	return s.Store.ChangeDayClose(ctx, a, c)
+	row, replay, err := s.Store.ChangeDayClose(ctx, a, c)
+	row.Blind = c.Action == "create" && row.Status == "counted"
+	return row, replay, err
 }
 
 // List returns day closes the caller may read.
 func (s DayCloses) List(ctx context.Context, q DayCloseFilter) ([]domain.DayClose, error) {
-	if _, err := s.caller(ctx, false); err != nil {
+	a, err := s.caller(ctx, false)
+	if err != nil {
 		return nil, err
 	}
-	return s.Store.DayCloses(ctx, q)
+	rows, err := s.Store.DayCloses(ctx, q)
+	for i, d := range rows {
+		rows[i].Blind = d.Status == "counted" && a.Treasurer && !slices.Contains(d.Recounters, a.Staff)
+	}
+	return rows, err
 }
 
 // Day returns today's posting position for any savings screen.

@@ -34,8 +34,9 @@ type reportFixture struct {
 	prints []audit.Read
 	err    error
 	application.DayCloseStore
-	staff value.ID
-	row   domain.DayClose
+	treasurer bool
+	staff     value.ID
+	row       domain.DayClose
 }
 
 func (f *reportFixture) LetterheadOn(context.Context, value.ID, value.Date) (org.Letterhead, error) {
@@ -43,7 +44,7 @@ func (f *reportFixture) LetterheadOn(context.Context, value.ID, value.Date) (org
 }
 func (f *reportFixture) CurrentStaff(context.Context) (value.ID, error) { return f.staff, nil }
 func (f *reportFixture) MembersWithRole(_ context.Context, role string) ([]value.ID, error) {
-	if role == "principal" {
+	if role == "principal" && !f.treasurer || role == "treasurer" && f.treasurer {
 		return []value.ID{f.staff}, nil
 	}
 	return nil, nil
@@ -52,7 +53,8 @@ func (f *reportFixture) DayCloses(context.Context, application.DayCloseFilter) (
 	return []domain.DayClose{f.row}, nil
 }
 
-func TestClosingReportPDF(t *testing.T) {
+func closingAPI(t *testing.T) (humatest.TestAPI, *reportFixture, string) {
+	t.Helper()
 	_, api := humatest.New(t)
 	scope := tenancy.Scope{Unit: value.NewID()}
 	api.UseMiddleware(func(c huma.Context, next func(huma.Context)) {
@@ -62,6 +64,11 @@ func TestClosingReportPDF(t *testing.T) {
 	h := Savings{Org: f, DayCloses: application.DayCloses{Audit: f, Roles: f, Store: f}}
 	h.registerDayCloseContracts(app.Contracts{Unit: api, Allow: func(huma.Context, string) bool { return true }})
 	path := "/savings/day-closes/" + f.row.ID.String()
+	return api, f, path
+}
+
+func TestClosingReportPDF(t *testing.T) {
+	api, f, path := closingAPI(t)
 	if r := api.Get(path, "Accept: application/pdf"); r.Code != 409 || !strings.Contains(r.Body.String(), "day-close-not-locked") {
 		t.Fatal(r.Code, r.Body.String())
 	}
@@ -102,5 +109,36 @@ func TestClosingReportPDF(t *testing.T) {
 	slices.Sort(times)
 	if times[47] > 2*time.Second {
 		t.Fatalf("p95 %v", times[47])
+	}
+}
+
+func TestDayCloseBlindRecount(t *testing.T) {
+	api, f, path := closingAPI(t)
+	f.treasurer = true
+	f.row.CreatedBy = f.staff
+	f.row.Attempts = 1
+	r := api.Get(path)
+	var fields map[string]json.RawMessage
+	if r.Code != 200 || json.Unmarshal(r.Body.Bytes(), &fields) != nil {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	for _, key := range []string{"openingAmount", "expectedAmount", "countedAmount", "differenceAmount", "lines", "denominations"} {
+		if _, found := fields[key]; found {
+			t.Errorf("leaked %s", key)
+		}
+	}
+
+	f.row.Recounters = []value.ID{value.NewID()}
+	if r = api.Get(path); r.Code != 200 || strings.Contains(r.Body.String(), "expectedAmount") {
+		t.Fatal("another staff recount disclosed results")
+	}
+	f.row.Recounters = append(f.row.Recounters, f.staff)
+	if r = api.Get(path); r.Code != 200 || !strings.Contains(r.Body.String(), "expectedAmount") {
+		t.Fatal("recounter cannot see results")
+	}
+	f.treasurer = false
+	f.row.Recounters = nil
+	if r = api.Get(path); r.Code != 200 || !strings.Contains(r.Body.String(), "expectedAmount") {
+		t.Fatal("principal cannot see results")
 	}
 }

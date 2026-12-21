@@ -33,14 +33,14 @@ func TestHandoverChecks(t *testing.T) {
 		{"cancel", "open", CashActor{Staff: value.NewID(), Collector: true}, day, ErrForbidden},
 		{"cancel", "open", holder, day, nil},
 	} {
-		h := Handover{Holder: holder.Staff, On: day, State: tc.state, Version: 1, Expected: 5000}
+		h := Handover{Holder: holder.Staff, Creator: value.NewID(), On: day, State: tc.state, Version: 1, Expected: 5000}
 		err := h.Check(tc.actor, HandoverCommand{Action: tc.action, Note: "Jumlah keliru", Version: 1}, tc.date)
 		if !errors.Is(err, tc.want) {
 			t.Errorf("%s %s: %v, want %v", tc.action, tc.state, err, tc.want)
 		}
 		for _, a := range []CashActor{holder, counter, {Principal: true}, {Board: true}} {
 			expected, diff := h.VisibleAmounts(a)
-			if (expected == nil) != (h.State == "open" || a.Board) || diff != nil {
+			if (expected == nil) != (h.State == "open" || a.Board || h.State == "disputed" && a.Staff != h.Holder) || diff != nil {
 				t.Errorf("visibility %s for %+v", h.State, a)
 			}
 		}
@@ -70,5 +70,12 @@ func TestResolveRequiresDisputeAndNote(t *testing.T) {
 	h.State = "open"
 	if err := h.Check(a, c, h.On); !errors.Is(err, ErrNotDisputed) {
 		t.Fatal(err)
+	}
+}
+
+func TestCreatorCannotCount(t *testing.T) {
+	h := Handover{Creator: value.NewID(), Holder: value.NewID(), State: "open"}
+	if err := h.Check(CashActor{Staff: h.Creator, Treasurer: true}, HandoverCommand{Action: "count"}, h.On); !errors.Is(err, ErrSelfCount) {
+		t.Fatalf("creator counted: %v", err)
 	}
 }

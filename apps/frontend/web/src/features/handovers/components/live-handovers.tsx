@@ -92,36 +92,29 @@ function Envelope({
   onSaved: (row: Handover) => void;
 }) {
   const write = useHandoverChange(unit, row, onSaved, onHold);
-  const [amount, setAmount] = useState<number | null>(null);
   const [note, setNote] = useState("");
+  const [recount, setRecount] = useState(false);
   const disputed = row.status === "disputed";
   const current = row.businessDate === today;
+  const showDispute = disputed && !recount;
   return (
     <Card className="min-w-0 gap-3 p-4 wrap-anywhere">
       <h2 className="font-semibold">{row.holderName ?? m.cash_ref({ id: row.id })}</h2>
       <p>{formatDate(new Date(row.businessDate))}</p>
-      {disputed && <Dispute row={row} />}
+      {showDispute && <Dispute row={row} />}
       <fieldset disabled={write.busy} className="grid min-w-0 gap-4">
         {actions.canAct && canCount(row, current) && (
-          <form
-            className="grid gap-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (amount !== null) write.submit({ countedAmount: amount });
-            }}
-          >
-            <Field label={m.handover_amount()}>
-              <RupiahInput value={amount ?? 0} onValueChange={setAmount} />
-            </Field>
-            <Button variant="primary" type="submit" disabled={amount === null}>
-              {disputed ? m.closing_count_recount() : m.handover_compare()}
-            </Button>
-          </form>
+          <BlindHandover
+            disputed={disputed}
+            recount={recount}
+            setRecount={setRecount}
+            submit={write.submit}
+          />
         )}
-        {disputed && current && actions.canCorrect && !!row.correctionLines?.length && (
+        {showDispute && current && actions.canCorrect && !!row.correctionLines?.length && (
           <Correction lines={row.correctionLines} submit={write.submit} disabled={write.busy} />
         )}
-        {disputed && actions.canResolve && (
+        {showDispute && actions.canResolve && (
           <form
             className="grid gap-3"
             onSubmit={(e) => {
@@ -218,11 +211,58 @@ function Dispute({ row }: { row: Handover }) {
           {m.cash_expected()} · {formatRupiah(row.expectedAmount)}
         </p>
       )}
-      {row.counts.map((c, i) => (
+      {row.counts?.map((c, i) => (
         <p key={c.countedAt}>
           {m.cash_count_number({ number: i + 1 })} · {formatRupiah(c.countedAmount)}
         </p>
       ))}
     </>
+  );
+}
+
+function BlindHandover({
+  disputed,
+  recount,
+  setRecount,
+  submit,
+}: {
+  disputed: boolean;
+  recount: boolean;
+  setRecount: (value: boolean) => void;
+  submit: ReturnType<typeof useHandoverChange>["submit"];
+}) {
+  const [amount, setAmount] = useState<number | null>(null);
+  if (disputed && !recount)
+    return (
+      <Button type="button" onClick={() => setRecount(true)}>
+        {m.closing_count_recount()}
+      </Button>
+    );
+  return (
+    <form
+      className="grid gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (amount !== null) submit({ countedAmount: amount });
+      }}
+    >
+      <Field label={m.handover_amount()}>
+        <RupiahInput value={amount ?? 0} onValueChange={setAmount} />
+      </Field>
+      <Button variant="primary" type="submit" disabled={amount === null}>
+        {recount ? m.closing_count_recount() : m.handover_compare()}
+      </Button>
+      {recount && (
+        <Button
+          type="button"
+          onClick={() => {
+            setAmount(null);
+            setRecount(false);
+          }}
+        >
+          {m.account_cancel()}
+        </Button>
+      )}
+    </form>
   );
 }

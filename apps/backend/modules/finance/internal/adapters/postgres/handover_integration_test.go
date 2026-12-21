@@ -403,7 +403,7 @@ func TestCustodyConservation(t *testing.T) {
 				t.Fatalf("short count %+v %v", h, err)
 			}
 			x.conserved(t, "dispute")
-			amount := value.Rupiah(1+rng.IntN(60)) * 500
+			amount := min(h.Expected, value.Rupiah(1+rng.IntN(60))*500)
 			if h, _, err = x.store.ChangeHandover(x.ctx, x.holder, domain.HandoverCommand{Action: "correct", Key: fmt.Sprintf("fix-%d", round), ID: h.ID, Line: line, Amount: amount, Note: "Jumlah keliru", Version: h.Version}); err != nil && !errors.Is(err, domain.ErrUnchanged) {
 				t.Fatalf("correct %+v %v", h, err)
 			}
@@ -428,12 +428,16 @@ func TestCustodyConservation(t *testing.T) {
 func TestHandoverUpwardCorrection(t *testing.T) {
 	x := cashSetup(t)
 	h := x.submit(t)
-	h, _, err := x.store.ChangeHandover(x.ctx, x.counter, domain.HandoverCommand{Action: "count", Key: "over", ID: h.ID, Amount: 20000, Version: h.Version})
+	h, _, err := x.store.ChangeHandover(x.ctx, x.counter, domain.HandoverCommand{Action: "count", Key: "over", ID: h.ID, Amount: 12000, Version: h.Version})
 	if err != nil || h.State != "disputed" {
 		t.Fatalf("count %+v %v", h, err)
 	}
-	h, _, err = x.store.ChangeHandover(x.ctx, x.holder, domain.HandoverCommand{Action: "correct", Key: "up", ID: h.ID, Line: x.line, Amount: 20000, Note: "Jumlah keliru", Version: h.Version})
-	if err != nil || h.State != "closed" || h.Expected != 20000 {
+	h, _, err = x.store.ChangeHandover(x.ctx, x.holder, domain.HandoverCommand{Action: "correct", Key: "down", ID: h.ID, Line: x.line, Amount: 10000, Note: "Jumlah keliru", Version: h.Version})
+	if err != nil || h.State != "disputed" {
+		t.Fatalf("first correction %+v %v", h, err)
+	}
+	h, _, err = x.store.ChangeHandover(x.ctx, x.holder, domain.HandoverCommand{Action: "correct", Key: "up", ID: h.ID, Line: x.line, Amount: 12000, Note: "Jumlah keliru", Version: h.Version})
+	if err != nil || h.State != "closed" || h.Expected != 12000 {
 		t.Fatalf("upward correction %+v %v", h, err)
 	}
 	x.conserved(t, "upward correction")
@@ -604,4 +608,34 @@ func TestHandoverCreditEventsPerChunk(t *testing.T) {
 	if events != 2 || sum != total {
 		t.Fatalf("%d credit events add up to %d, want 2 adding up to %d", events, sum, total)
 	}
+}
+
+func TestHandoverRestrictedCredit(t *testing.T) {
+	for _, status := range []string{"frozen", "closed"} {
+		t.Run(status, func(t *testing.T) {
+			x := cashSetup(t)
+			h := x.submit(t)
+			if _, err := x.owner.Exec(x.ctx, `UPDATE finance.savings_account SET status=$1,frozen_reason=CASE WHEN $1='frozen' THEN 'Periksa kembali' END,closed_on=CASE WHEN $1='closed' THEN current_date END WHERE id=$2`, status, x.account); err != nil {
+				t.Fatal(err)
+			}
+			_, _, err := x.store.ChangeHandover(x.ctx, x.counter, domain.HandoverCommand{Action: "count", ID: h.ID, Key: "count", Version: h.Version, Amount: h.Expected})
+			if !errors.Is(err, domain.ErrClosed) {
+				t.Fatalf("restricted credit: %v", err)
+			}
+			x.conserved(t, "refused credit")
+		})
+	}
+}
+func TestHandoverOriginalCap(t *testing.T) {
+	x := cashSetup(t)
+	h := x.submit(t)
+	h, _, err := x.store.ChangeHandover(x.ctx, x.counter, domain.HandoverCommand{Action: "count", ID: h.ID, Key: "count", Version: h.Version, Amount: 20000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = x.store.ChangeHandover(x.ctx, x.holder, domain.HandoverCommand{Action: "correct", ID: h.ID, Key: "fix", Version: h.Version, Line: x.line, Amount: 20000, Note: "Jumlah keliru"})
+	if !errors.Is(err, domain.ErrCashInvalid) {
+		t.Fatalf("above original: %v", err)
+	}
+	x.conserved(t, "refused correction")
 }

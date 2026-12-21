@@ -54,6 +54,19 @@ export function useCashWrite<T>(
     },
   });
   const uncertain = mutation.isError && unresolved(mutation.error, mutation.variables.retrying);
+  async function cancel() {
+    if (phase.current !== "uncertain") return;
+    phase.current = "sending";
+    try {
+      await client.invalidateQueries({ queryKey: ["cash", unit] }, { throwOnError: true });
+    } catch {
+      phase.current = "uncertain";
+      return;
+    }
+    mutation.reset();
+    phase.current = "ready";
+    onHold?.(false);
+  }
   function retry() {
     if (phase.current !== "uncertain" || !mutation.variables) return;
     phase.current = "sending";
@@ -63,6 +76,13 @@ export function useCashWrite<T>(
     data: mutation.data,
     error: mutation.error,
     busy: mutation.isPending || uncertain,
+    cancel:
+      uncertain &&
+      mutation.variables.retrying &&
+      mutation.error instanceof ApiError &&
+      mutation.error.status >= 500
+        ? cancel
+        : undefined,
     retry: uncertain ? retry : undefined,
     send(request: Request<T>, version?: number) {
       if (phase.current !== "ready") return;
