@@ -1,6 +1,9 @@
+import type { SavingsAccount } from "@cendekia/api-client/finance";
 import { getLocale } from "@cendekia/i18n/runtime";
 
 import { asRupiah, compareRupiah, rupiahNumber, sumRupiah } from "~/lib/rupiah";
+
+import type { AccountRights, AccountCommands } from "./live-actions";
 
 export const LOW_BALANCE_THRESHOLD = 25000;
 
@@ -43,10 +46,15 @@ export type ClassBalanceGroup = {
   averageBalance: number;
 };
 
-export type LookupAccount = Omit<AccountRecord, "status"> & { status?: AccountStatus };
+export type LookupAccount = Omit<AccountRecord, "status"> & {
+  status?: AccountStatus;
+  detail?: SavingsAccount;
+};
 export interface SavingsAccountsRepository {
   mode: "demo" | "live";
   updatedAt: string;
+  commands?: AccountCommands;
+  rights?: AccountRights;
   role?: "principal" | "treasurer";
   list(): AccountRecord[] | null;
   /**

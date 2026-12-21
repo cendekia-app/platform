@@ -47,7 +47,7 @@ func receiptBody(r domain.ReceiptSlip) Receipt {
 	if r.ClassName != "" {
 		class = &r.ClassName
 	}
-	return Receipt{ClassName: class, ID: r.ID, Number: r.Number, Kind: "deposit", AccountID: r.Account, StudentName: r.StudentName, Amount: r.Amount,
+	return Receipt{DepositID: r.Deposit, ClassName: class, ID: r.ID, Number: r.Number, Kind: "deposit", AccountID: r.Account, StudentName: r.StudentName, Amount: r.Amount,
 		BalanceAfter: r.BalanceAfter, LineStatus: &status, PendingAmount: &pending, IssuedOn: r.On, Channel: r.Channel, RecordedByName: r.StaffName}
 }
 
@@ -64,6 +64,19 @@ func optionalUUID(s string) (*value.ID, error) {
 
 func (h *Savings) listReceipts(ctx context.Context, in *listReceiptsInput) (*result[ReceiptList], error) {
 	f := application.ReceiptFilter{From: in.From, To: in.To}
+	if in.Mine {
+		if h.Handovers.Roles == nil {
+			return nil, unavailable()
+		}
+		staff, err := h.Handovers.Roles.CurrentStaff(ctx)
+		if err != nil {
+			return nil, receiptProblem(err)
+		}
+		if staff == (value.ID{}) {
+			return nil, receiptProblem(access.ErrForbidden)
+		}
+		f.Teller = &staff
+	}
 	var err error
 	if f.Account, err = optionalUUID(in.AccountID); err != nil {
 		return nil, app.Problem(422, "ID murid atau setoran tidak valid", nil)
