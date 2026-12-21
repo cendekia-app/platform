@@ -5,6 +5,7 @@ package integration
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -17,6 +18,7 @@ import (
 	"go.uber.org/fx"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/event"
 	"github.com/cendekia-app/platform/apps/backend/kernel/server"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -26,6 +28,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/org"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster"
+	"github.com/cendekia-app/platform/apps/backend/tests/testpg"
 )
 
 type madrasah struct{ org.Service }
@@ -34,22 +37,59 @@ func (madrasah) Unit(_ context.Context, id org.UnitID) (org.UnitInfo, error) {
 	return org.UnitInfo{ID: id, Level: "mts"}, nil
 }
 
-// TestSchoolSetupOverHTTP covers AC-001, AC-002, AC-006, AC-007 and FR-058.
-func TestSchoolSetupOverHTTP(t *testing.T) {
-	t.Parallel()
+type setupPermissions struct {
+	rosterPermissions
+	groups  roster.Service
+	teacher value.ID
+}
+
+// Resolve the teacher's scope through the real roster contract on the date supplied by HTTP.
+func (p *setupPermissions) Filter(ctx context.Context, permission string, on value.Date) (access.Filter, error) {
+	if p.teacher == (value.ID{}) {
+		return p.rosterPermissions.Filter(ctx, permission, on)
+	}
+	groups, err := p.groups.ClassGroupsLedBy(ctx, p.teacher, on)
+	return access.Filter{ClassGroups: groups}, err
+}
+
+type setupRecord struct {
+	ID        value.ID      `json:"id"`
+	StaffID   value.ID      `json:"staffId"`
+	Code      string        `json:"code"`
+	Version   int32         `json:"version"`
+	Position  int32         `json:"position"`
+	Semesters []setupRecord `json:"semesters"`
+	Items     []setupRecord `json:"items"`
+}
+
+type setupFixture struct {
+	bus              event.Bus
+	db               *testpg.Database
+	ctx              context.Context
+	unit, foundation value.ID
+	trail            *rosterTrail
+	permissions      *setupPermissions
+	clock            *value.FixedClock
+	call             func(method, path, body string, status int, contains string) setupRecord
+}
+
+func newSetupFixture(t *testing.T) setupFixture {
+	t.Helper()
+	permissions := &setupPermissions{rosterPermissions: rosterPermissions{allowed: access.Filter{All: true}}}
 	d := pg.NewDatabase(t)
 	migrate(t, d.OwnerURL, roster.Module, people.Module, audit.Module)
-	unit := value.NewID()
-	ctx := tenancy.With(tenancy.WithSubject(t.Context(), "operator"), tenancy.Scope{Unit: unit, Foundation: value.NewID(), Subject: "operator", Write: true})
+	unit, foundation := value.NewID(), value.NewID()
+	ctx := tenancy.With(tenancy.WithSubject(t.Context(), "operator"), tenancy.Scope{Unit: unit, Foundation: foundation, Subject: "operator", Write: true})
 	trail := &rosterTrail{}
 	clock := value.FixedClock{T: time.Date(2026, 8, 1, 0, 0, 0, 0, time.UTC)}
 	var routes app.RoutesIn
+	var bus event.Bus
 	instance := fx.New(app.Kernel(ctx, testConfig(d.AppURL), slog.New(slog.DiscardHandler)), people.Module, roster.Module, audit.Module,
 		fx.Decorate(func(inner audit.Service) audit.Service { trail.Service = inner; return trail }),
-		fx.Replace(fx.Annotate(clock, fx.As(new(value.Clock)))),
-		fx.Provide(func() access.Service { return &rosterPermissions{allowed: access.Filter{All: true}} },
+		fx.Replace(fx.Annotate(&clock, fx.As(new(value.Clock)))),
+		fx.Provide(func() access.Service { return permissions },
 			func() entitlement.Service { return rosterCore{} }, func() org.Service { return madrasah{} }),
-		fx.Populate(&routes))
+		fx.Populate(&routes, &permissions.groups, &bus))
 	if err := instance.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -61,15 +101,7 @@ func TestSchoolSetupOverHTTP(t *testing.T) {
 			r.Contracts(app.Contracts{Unit: api, Global: api, Allow: func(huma.Context, string) bool { return true }})
 		}
 	}
-	type record struct {
-		ID        value.ID `json:"id"`
-		Code      string   `json:"code"`
-		Version   int32    `json:"version"`
-		Position  int32    `json:"position"`
-		Semesters []record `json:"semesters"`
-		Items     []record `json:"items"`
-	}
-	call := func(method, path, body string, status int, contains string) record {
+	call := func(method, path, body string, status int, contains string) setupRecord {
 		t.Helper()
 		req := httptest.NewRequestWithContext(ctx, method, "/api"+path, strings.NewReader(body))
 		if body != "" {
@@ -83,7 +115,7 @@ func TestSchoolSetupOverHTTP(t *testing.T) {
 		if w.Code != status || !strings.Contains(w.Body.String(), contains) {
 			t.Fatalf("%s %s = %d %s, want %d %s", method, path, w.Code, w.Body, status, contains)
 		}
-		var out record
+		var out setupRecord
 		if status >= 400 {
 			return out
 		}
@@ -92,6 +124,16 @@ func TestSchoolSetupOverHTTP(t *testing.T) {
 		}
 		return out
 	}
+
+	return setupFixture{bus, d, ctx, unit, foundation, trail, permissions, &clock, call}
+}
+
+// TestSchoolSetupOverHTTP covers AC-001, AC-002, AC-006, AC-007 and FR-058.
+func TestSchoolSetupOverHTTP(t *testing.T) {
+	t.Parallel()
+
+	f := newSetupFixture(t)
+	d, ctx, unit, trail, call := f.db, f.ctx, f.unit, f.trail, f.call
 	year := func(name, start, end, first, second string) string {
 		return `{"name":"` + name + `","startsOn":"` + start + `","endsOn":"` + end + `","semesters":[{"number":1,"startsOn":"` + start + `","endsOn":"` + first + `"},{"number":2,"startsOn":"` + second + `","endsOn":"` + end + `"}]}`
 	}
@@ -143,5 +185,99 @@ func TestSchoolSetupOverHTTP(t *testing.T) {
 	var total int
 	if err := d.Owner.QueryRow(ctx, "SELECT count(*) FROM audit.entry WHERE unit_id=$1", unit).Scan(&total); err != nil || total != 8 {
 		t.Fatalf("%d entries, want 8 (%v)", total, err)
+	}
+}
+
+func TestClassGroupsOverHTTP(t *testing.T) {
+	t.Parallel()
+	f := newSetupFixture(t)
+	call := f.call
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := f.db.Owner.Exec(f.ctx, sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	year := call("POST", "/school-years", `{"name":"2026/2027","startsOn":"2026-07-01","endsOn":"2027-06-30","semesters":[{"number":1,"startsOn":"2026-07-01","endsOn":"2026-12-31"},{"number":2,"startsOn":"2027-01-01","endsOn":"2027-06-30"}]}`, 201, "planned")
+	call("POST", "/school-years/"+year.ID.String()+"/activate", "", 200, "active")
+	grade := call("POST", "/grade-levels/seed", "", 201, `"7"`).Items[0]
+	rina, dedi := value.NewID(), value.NewID()
+	for staff, name := range map[value.ID]string{rina: "Rina", dedi: "Dedi"} {
+		exec("INSERT INTO people.staff(id,unit_id,foundation_id,full_name,name_key,gender) VALUES ($1,$2,$3,$4,lower($4),'female')", staff, f.unit, f.foundation, name)
+		exec("INSERT INTO people.staff_assignment(id,unit_id,foundation_id,staff_id,position,starts_on) VALUES ($1,$2,$3,$4,'teacher','2026-07-01')", value.NewID(), f.unit, f.foundation, staff)
+	}
+	create := func(name string, staff value.ID) string {
+		return fmt.Sprintf(`{"schoolYearId":"%s","gradeLevelId":"%s","name":"%s","homeroomStaffId":"%s"}`, year.ID, grade.ID, name, staff)
+	}
+	f.trail.fail = true
+	call("POST", "/class-groups", create("7A", rina), 503, "audit-unavailable")
+	f.trail.fail = false
+	g := call("POST", "/class-groups", create("7A", rina), 201, `"homeroomStaffId":"`+rina.String()+`"`)
+	path := "/class-groups/" + g.ID.String()
+	history := call("GET", path+"/homeroom-history", "", 200, "2026-08-01")
+	if len(history.Items) != 1 || history.Items[0].StaffID != rina {
+		t.Fatal("AC-008: initial homeroom")
+	}
+	call("POST", "/class-groups", create(" 7a ", rina), 409, "class-group-name-taken")
+	call("POST", "/class-groups", create("7B", value.NewID()), 422, "staff-not-assignable")
+	call("POST", path+"/homeroom", fmt.Sprintf(`{"staffId":"%s","effectiveFrom":"2027-02-01"}`, dedi), 200, rina.String())
+	history = call("GET", path+"/homeroom-history", "", 200, "2027-02-01")
+	if len(history.Items) != 2 || history.Items[0].StaffID != dedi || history.Items[1].StaffID != rina {
+		t.Fatal("AC-010: assignment history")
+	}
+	var n int
+	if err := f.db.Owner.QueryRow(f.ctx, "SELECT count(*) FROM roster.outbox WHERE name=$1", roster.HomeroomAssigned).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("events %d: %v", n, err)
+	}
+	student := value.NewID()
+	exec("INSERT INTO people.student(id,unit_id,foundation_id,full_name,name_key,gender,birth_date,admission_kind,status,status_since) VALUES ($1,$2,$3,'Siswa Contoh','siswa contoh','male','2014-01-01','new','active','2027-01-01')", student, f.unit, f.foundation)
+	f.clock.T = time.Date(2027, 1, 31, 0, 0, 0, 0, time.UTC)
+	call("POST", "/enrolments", fmt.Sprintf(`{"studentId":"%s","semesterId":"%s","classGroupId":"%s","effectiveFrom":"2027-01-04"}`, student, year.Semesters[1].ID, g.ID), 201, g.ID.String())
+	f.permissions.teacher = rina
+	call("GET", "/enrolments", "", 200, g.ID.String())
+	f.clock.T = f.clock.T.AddDate(0, 0, 1)
+	call("GET", "/enrolments", "", 200, `"items":[]`)
+	f.permissions.teacher = dedi
+	call("GET", "/enrolments", "", 200, g.ID.String())
+	f.permissions.teacher = value.ID{}
+	spare := call("POST", "/class-groups", create("7B", rina), 201, "7B")
+	call("PATCH", "/class-groups/"+spare.ID.String(), `{"name":"7C"}`, 200, "7C")
+	empty := call("POST", "/class-groups", create("7D", rina), 201, "7D")
+	call("POST", "/class-groups/"+empty.ID.String()+"/archive", "", 200, `"archived":true`)
+	for action, change := range map[string]string{
+		"create":   `[{"field":"label","new":"7A"}]`,
+		"update":   `[{"field":"label","old":"7B","new":"7C"}]`,
+		"archive":  `[{"field":"archived","old":"false","new":"true"}]`,
+		"homeroom": fmt.Sprintf(`[{"field":"staffId","old":"%s","new":"%s"}]`, rina, dedi),
+	} {
+		if err := f.db.Owner.QueryRow(f.ctx, `SELECT count(*) FROM audit.entry WHERE unit_id=$1 AND action=$2 AND changes @> $3::jsonb`, f.unit, "roster.class_group."+action, change).Scan(&n); err != nil || n != 1 {
+			t.Errorf("%s audits %d: %v", action, n, err)
+		}
+	}
+
+	departure, err := event.New(people.StaffAssignmentEnded, f.unit, f.clock.Now(), people.StaffAssignmentEndedV1{UnitID: f.unit, StaffID: dedi, EndsOn: value.Today(f.clock)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	relay := tenancy.With(t.Context(), tenancy.Scope{Unit: f.unit, Write: true, Subject: event.RelaySubject})
+	f.trail.fail = true
+	if err := f.bus.Dispatch(relay, departure); err == nil {
+		t.Fatal("departure committed without audit")
+	}
+	f.trail.fail = false
+	f.clock.T = f.clock.T.AddDate(0, 0, 1)
+	call("GET", path, "", 200, dedi.String())
+	for range 2 {
+		if err := f.bus.Dispatch(relay, departure); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cleared := call("GET", path+"/homeroom-history", "", 200, "staff_left")
+	if len(cleared.Items) != 3 || cleared.Items[0].StaffID != (value.ID{}) {
+		t.Fatal("AC-008: expected one clearance")
+	}
+	change := fmt.Sprintf(`[{"field":"staffId","old":"%s","new":""}]`, dedi)
+	if err := f.db.Owner.QueryRow(f.ctx, `SELECT count(*) FROM audit.entry WHERE unit_id=$1 AND action='roster.class_group.homeroom' AND actor_kind='system' AND changes @> $2::jsonb`, f.unit, change).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("departure audits %d: %v", n, err)
 	}
 }

@@ -97,7 +97,12 @@ export function accessOf(unitId: string | null, persona: DemoPersona = "superadm
         ),
       ),
       ...(unitId
-        ? ["finance.account.update_status", "notify.delivery.retry", "notify.notification.update"]
+        ? [
+            "people.staff.list",
+            "finance.account.update_status",
+            "notify.delivery.retry",
+            "notify.notification.update",
+          ]
         : []),
     ].map((key) => ({
       key,

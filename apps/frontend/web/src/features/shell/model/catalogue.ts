@@ -456,6 +456,7 @@ export const sections: readonly Section[] = [
         icon: SquaresFourIcon,
         route: "/institution/structure",
         permission: "roster.class_group",
+        actions: ["roster.class_group.create", "roster.class_group.assign_homeroom"],
         lenses: ["kelola", "pantau"],
       },
       {
