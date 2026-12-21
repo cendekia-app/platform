@@ -27,6 +27,7 @@ export function ActivationForm({ correction, onCancel, onSaved, onBusy, onEdit, 
   const [today] = useState(() => new Date());
   const offset = (days: number) => formatIsoDate(new Date(today.getTime() + days * 86400000));
 
+  if (failure === m.console_denied()) return <p role="alert">{failure}</p>;
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setAttempted(true);
@@ -37,6 +38,8 @@ export function ActivationForm({ correction, onCancel, onSaved, onBusy, onEdit, 
       const entry = data.get(key);
       return typeof entry === "string" ? entry.trim() : "";
     };
+    if (!window.confirm(m.activation_confirm({ unit: field("unitId"), date: field("date") })))
+      return;
     onBusy(true);
     const saved = await save(
       {

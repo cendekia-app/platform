@@ -10,6 +10,7 @@ import (
 
 var (
 	ErrInvalidActivation     = errors.New("invalid activation")
+	ErrBackdatedCorrection   = errors.New("correction predates activation")
 	ErrActivationExists      = errors.New("activation exists or stale predecessor")
 	ErrFirstUnit             = errors.New("no proven first unit")
 	ErrRegional              = errors.New("regional clearance missing")
@@ -52,6 +53,13 @@ func (r *ActivationRecord) CheckCounts() error {
 	r.ClassGroupCompleteness = basisPoints(r.ClassGroupsRecorded, r.ClassGroupsSubmitted)
 	if r.StudentCompleteness < 9500 || r.ClassGroupCompleteness < 9500 {
 		return &Incomplete{r.StudentCompleteness, r.ClassGroupCompleteness}
+	}
+	return nil
+}
+
+func (r ActivationRecord) CheckCorrectionDate(previous value.Date) error {
+	if r.ActivatedOn.Before(previous) {
+		return ErrBackdatedCorrection
 	}
 	return nil
 }

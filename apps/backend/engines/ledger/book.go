@@ -249,6 +249,13 @@ func (b *Book) post(ctx context.Context, tx pgx.Tx, j Journal, l *locks) (Journa
 	if id, found, err := b.existing(ctx, tx, j); found || err != nil {
 		return id, err
 	}
+	if !allowsSavingsSource(j.Source) {
+		for _, account := range states {
+			if account.Kind == KindStudentSavings {
+				return JournalID{}, ErrInvalidJournal
+			}
+		}
+	}
 	after, err := apply(states, j.Postings)
 	if err != nil {
 		return JournalID{}, err

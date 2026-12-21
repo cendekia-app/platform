@@ -125,7 +125,7 @@ type activationInputs struct {
 	Audit      audit.Service                 `optional:"true"`
 	Finance    finance.Service               `optional:"true"`
 	Weeks      finance.CleanWeeks            `optional:"true"`
-	Documents  document.Service              `optional:"true"`
+	Documents  document.UploadClaimer        `optional:"true"`
 	Imports    importer.Service              `optional:"true"`
 	Deployment DeploymentApprovals           `optional:"true"`
 	Guards     []entitlement.ActivationGuard `group:"entitlement.guards"`

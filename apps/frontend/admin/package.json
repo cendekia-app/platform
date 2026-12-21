@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@cendekia/api-client": "workspace:*",
+    "@cendekia/contracts": "workspace:*",
     "@cendekia/i18n": "workspace:*",
     "@cendekia/ui": "workspace:*",
     "@tanstack/react-query": "catalog:",

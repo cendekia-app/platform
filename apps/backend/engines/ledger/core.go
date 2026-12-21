@@ -134,3 +134,15 @@ func checkDay(on, lockedThrough value.Date, locked bool, open value.Date) error 
 	}
 	return nil
 }
+
+// Reversals use Reverse, which copies the original postings with opposite signs.
+func allowsSavingsSource(source Source) bool {
+	switch source {
+	case SourceHandover, SourceHandoverCorrection, SourceCashTransfer, SourceShortageSettlement, SourceDayCloseDifference, SourceReversal:
+		return false
+	case SourceTellerDeposit, SourceCollectiveDeposit, SourceDepositCredit, SourceDepositCorrection, SourceMigration,
+		"finance.withdrawal", "finance.deduction", "finance.payout":
+		return true
+	}
+	return false
+}

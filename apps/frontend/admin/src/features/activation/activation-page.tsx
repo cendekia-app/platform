@@ -34,19 +34,24 @@ export function ActivationPage() {
         <h1 ref={title} tabIndex={-1} className="text-2xl font-semibold">
           {m.activation_title()}
         </h1>
+        <a className="w-fit text-sm text-primary underline" href="/regional-checks">
+          {m.regional_title()}
+        </a>
         {confirmed && <output className="text-sm font-medium">{m.activation_saved()}</output>}
       </header>
       <div className="grid items-start gap-5 lg:grid-cols-2">
         <div className="grid min-w-0 gap-3">
-          <ActivationForm
-            key={correction?.id ?? revision}
-            correction={correction}
-            onBusy={setSaving}
-            onEdit={() => setConfirmed(false)}
-            disabled={!!history.failure || history.busy}
-            onCancel={() => edit()}
-            onSaved={saved}
-          />
+          {!history.denied && (!history.busy || history.page.items.length > 0) && (
+            <ActivationForm
+              key={correction?.id ?? revision}
+              correction={correction}
+              onBusy={setSaving}
+              onEdit={() => setConfirmed(false)}
+              disabled={!!history.failure || history.busy}
+              onCancel={() => edit()}
+              onSaved={saved}
+            />
+          )}
         </div>
         <ActivationHistory history={history} onCorrect={edit} saving={saving} />
       </div>
