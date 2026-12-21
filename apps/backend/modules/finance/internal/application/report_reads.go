@@ -20,6 +20,9 @@ import (
 )
 
 type ReportStore interface {
+	StartExport(context.Context, string, []byte) (Export, bool, error)
+	FinishExport(context.Context, value.ID, []byte) error
+	ReadExport(context.Context, value.ID, bool) (Export, error)
 	Weeks(context.Context, value.ID) ([]Week, error)
 	ReportClose(context.Context, value.Date) (ReportClose, error)
 	LatestReconciliation(context.Context) (domain.Reconciliation, error)
@@ -163,7 +166,7 @@ func (r Reports) Summary(ctx context.Context, q ReportQuery) (ReportResult, erro
 	if scope, _ := tenancy.From(ctx); !scope.Write && q.Class != (value.ID{}) {
 		return out, ErrReportDenied
 	}
-	if !f.All && !slices.Contains(f.ClassGroups, q.Class) {
+	if !reportClassAllowed(f, q.Class) {
 		return out, ErrReportMissing
 	}
 	if r.Placements == nil {
@@ -173,16 +176,9 @@ func (r Reports) Summary(ctx context.Context, q ReportQuery) (ReportResult, erro
 	if err != nil {
 		return out, fmt.Errorf("report spans: %w", err)
 	}
-	var students []value.ID
-	if q.Class != (value.ID{}) {
-		for _, s := range spans {
-			if s.Class == q.Class {
-				students = append(students, s.Student)
-			}
-		}
-		if len(students) == 0 {
-			return out, ErrReportMissing
-		}
+	students, err := reportStudents(spans, q.Class)
+	if err != nil {
+		return out, err
 	}
 	rows, err := r.Store.ReportAccounts(ctx, q.Period, value.ID{}, students)
 	if err != nil {
@@ -206,6 +202,20 @@ func (r Reports) Summary(ctx context.Context, q ReportQuery) (ReportResult, erro
 	return out, nil
 }
 
+func reportStudents(spans []roster.ReportSpan, class value.ID) ([]value.ID, error) {
+	var students []value.ID
+	if class != (value.ID{}) {
+		for _, s := range spans {
+			if s.Class == class {
+				students = append(students, s.Student)
+			}
+		}
+		if len(students) == 0 {
+			return nil, ErrReportMissing
+		}
+	}
+	return students, nil
+}
 func (out *ReportResult) group(rows []ReportAccount, spans []roster.ReportSpan, class value.ID) error {
 	byStudent := map[value.ID][]roster.ReportSpan{}
 	out.ByClass = map[value.ID]ReportAmounts{}
@@ -265,19 +275,9 @@ func (r Reports) Dormant(ctx context.Context, days int32, q ReportQuery) ([]Dorm
 		return nil, ErrReportMissing
 	}
 	today := value.Today(r.Clock)
-	if days == 0 {
-		if r.Setting == nil {
-			return nil, domain.ErrUnavailable
-		}
-		err = r.Setting.Policy(ctx, "finance.dormant_after_days", today, &days)
-		if errors.Is(err, setting.ErrNotImplemented) {
-			days = 180
-		} else if err != nil {
-			return nil, fmt.Errorf("dormant policy: %w", err)
-		}
-	}
-	if days < 30 || days > 730 {
-		return nil, ErrReportPeriod
+	days, err = r.dormantDays(ctx, days, today)
+	if err != nil {
+		return nil, err
 	}
 	spans, err := r.Placements.ReportSpans(ctx, today, today)
 	if err != nil {
@@ -291,6 +291,26 @@ func (r Reports) Dormant(ctx context.Context, days int32, q ReportQuery) ([]Dorm
 	if err != nil {
 		return nil, fmt.Errorf("dormant accounts: %w", err)
 	}
+	return r.filterDormant(ctx, q, f, classes, rows)
+}
+func (r Reports) dormantDays(ctx context.Context, days int32, today value.Date) (int32, error) {
+	if days == 0 {
+		if r.Setting == nil {
+			return 0, domain.ErrUnavailable
+		}
+		err := r.Setting.Policy(ctx, "finance.dormant_after_days", today, &days)
+		if errors.Is(err, setting.ErrNotImplemented) {
+			days = 180
+		} else if err != nil {
+			return 0, fmt.Errorf("dormant policy: %w", err)
+		}
+	}
+	if days < 30 || days > 730 {
+		return 0, ErrReportPeriod
+	}
+	return days, nil
+}
+func (r Reports) filterDormant(ctx context.Context, q ReportQuery, f access.Filter, classes map[value.ID]value.ID, rows []DormantRow) ([]DormantRow, error) {
 	var ids []value.ID
 	var accounts []ReportAccount
 	out := make([]DormantRow, 0, len(rows))
@@ -306,14 +326,17 @@ func (r Reports) Dormant(ctx context.Context, days int32, q ReportQuery) ([]Dorm
 		accounts = append(accounts, a.ReportAccount)
 		out = append(out, a)
 	}
-	if err = r.Record(ctx, q, ids); err != nil {
+	if err := r.Record(ctx, q, ids); err != nil {
 		return nil, err
 	}
-	if err = r.Names(ctx, accounts); err != nil {
+	if err := r.Names(ctx, accounts); err != nil {
 		return nil, err
 	}
 	for i := range out {
 		out[i].Name = accounts[i].Name
 	}
 	return out, nil
+}
+func reportClassAllowed(f access.Filter, class value.ID) bool {
+	return f.All || slices.Contains(f.ClassGroups, class)
 }

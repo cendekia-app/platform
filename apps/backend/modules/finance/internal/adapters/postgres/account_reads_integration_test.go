@@ -5,8 +5,10 @@ package postgres_test
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
@@ -70,9 +72,17 @@ func TestAccountHistory(t *testing.T) {
 	if err != nil || len(weeks) != 1 {
 		t.Fatalf("weeks: %v %v", weeks, err)
 	}
+	for _, statement := range []string{"UPDATE weekly_report SET staff=staff", "DELETE FROM weekly_report"} {
+		err := db.InTenantBatch(ctx, pool, func(b *pgx.Batch) { b.Queue(statement) })
+		var pgErr *pgconn.PgError
+		if !errors.As(err, &pgErr) || pgErr.Code != "42501" {
+			t.Fatalf("snapshot mutation: %v", err)
+		}
+	}
 	if _, err := r.ReportClose(ctx, day); !errors.Is(err, application.ErrNoClosedDay) {
 		t.Fatalf("unlocked: %v", err)
 	}
+	testExportLimit(t, r, unit)
 	period := application.ReportPeriod{From: day, To: day}
 	if reports, err := r.ReportAccounts(other, period, a.ID, nil); err != nil || len(reports) != 0 {
 		t.Fatalf("foreign report: %d, %v", len(reports), err)
@@ -128,5 +138,53 @@ func TestAccountHistory(t *testing.T) {
 		if m.BalanceAfter != want || (i == 0 && (m.Change != -5000 || m.Source != ledger.SourceReversal)) {
 			t.Fatalf("movement %d: %v", i, m)
 		}
+	}
+}
+
+func testExportLimit(t *testing.T, r *postgres.SavingsRepository, unit value.ID) {
+	t.Helper()
+	owner := tenancy.With(t.Context(), tenancy.Scope{Unit: unit, Write: true, Subject: "owner"})
+	type attempt struct {
+		job application.Export
+		err error
+		key string
+	}
+	results := make(chan attempt, 4)
+	for _, key := range []string{"one", "two", "three", "four"} {
+		go func() {
+			e, _, err := r.StartExport(owner, key, []byte("{}"))
+			results <- attempt{e, err, key}
+		}()
+	}
+	var started attempt
+	var limited int
+	for range 4 {
+		a := <-results
+		switch {
+		case errors.Is(a.err, application.ErrExportLimit):
+			limited++
+		case a.err != nil:
+			t.Error(a.err)
+		default:
+			started = a
+		}
+	}
+	if limited != 1 {
+		t.Fatalf("limited %d", limited)
+	}
+	e, replay, err := r.StartExport(owner, started.key, []byte("{}"))
+	if err != nil || !replay || e.ID != started.job.ID {
+		t.Fatalf("replay: %v %v", replay, err)
+	}
+	if err = r.FinishExport(owner, e.ID, []byte("test")); err != nil {
+		t.Fatal(err)
+	}
+	other := tenancy.With(t.Context(), tenancy.Scope{Unit: unit, Write: true, Subject: "other"})
+	if _, err = r.ReadExport(other, e.ID, true); !errors.Is(err, application.ErrReportMissing) {
+		t.Fatalf("wrong owner: %v", err)
+	}
+	e, err = r.ReadExport(owner, e.ID, true)
+	if err != nil || string(e.File) != "test" || e.Finished == nil || e.AvailableUntil(*e.Finished) == nil || e.AvailableUntil(e.Finished.Add(15*time.Minute)) != nil {
+		t.Fatalf("delivery: %v", err)
 	}
 }

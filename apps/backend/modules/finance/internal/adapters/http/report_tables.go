@@ -46,7 +46,8 @@ func display[T any](v *T) any {
 	return *v
 }
 func weeklyTable(w application.Week) reportTable {
-	t := reportTable{{"Laporan mingguan", w.Start, w.Start.AddDays(6)}, {"Petugas", "Pembalikan", "Nilai", "Koreksi", "Naik", "Turun", "Sengketa pemegang", "Sengketa penghitung", "Terlambat", "Kurang", "Nilai kurang", "Lebih", "Nilai lebih", "PIN gagal", "Ditolak atau kedaluwarsa"}}
+	t := make(reportTable, 0, 2+len(w.Staff))
+	t = append(t, reportTable{{"Laporan mingguan", w.Start, w.Start.AddDays(6)}, {"Petugas", "Pembalikan", "Nilai", "Koreksi", "Naik", "Turun", "Sengketa pemegang", "Sengketa penghitung", "Terlambat", "Kurang", "Nilai kurang", "Lebih", "Nilai lebih", "PIN gagal", "Ditolak atau kedaluwarsa"}}...)
 	for _, s := range w.Staff {
 		t = append(t, []any{s.Name, s.Reversals, s.Reversed, s.Corrections, s.Up, s.Down, s.Holder, s.Counter, s.Late, s.Shortages, s.Short, s.Surpluses, s.Over, s.Failures, s.Declined})
 	}

@@ -13,6 +13,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
+	"github.com/cendekia-app/platform/apps/backend/modules/org"
 )
 
 func (h *Savings) foundation(ctx context.Context, in *listFoundationReportInput) (FoundationReportPage, error) {
@@ -22,7 +23,7 @@ func (h *Savings) foundation(ctx context.Context, in *listFoundationReportInput)
 	if r.Org == nil || r.Store == nil || r.Audit == nil || r.Clock == nil {
 		return out, domain.ErrUnavailable
 	}
-	if !ok || scope.Write || scope.Unit != (value.ID{}) || scope.Foundation == (value.ID{}) || in.FoundationID != scope.Foundation.String() {
+	if !foundationScope(scope, ok, in.FoundationID) {
 		return out, application.ErrReportDenied
 	}
 	period := application.ReportPeriod{From: in.From, To: in.To}
@@ -37,8 +38,29 @@ func (h *Savings) foundation(ctx context.Context, in *listFoundationReportInput)
 	if err != nil {
 		return out, err
 	}
-	out = FoundationReportPage{FoundationID: scope.Foundation, Period: Period{From: in.From, To: in.To}, AsOfDate: on, Coverage: "unavailable", Omissions: "scope_limited", Items: []UnitReportRow{}}
-	var ids []value.ID
+	out, err = h.coverage(ctx, scope, period, on, units)
+	if err != nil {
+		return FoundationReportPage{}, err
+	}
+	ids := make([]value.ID, len(out.Items))
+	for i, row := range out.Items {
+		ids[i] = row.UnitID
+	}
+	q := application.ReportQuery{Operation: "listFoundationReport", Period: period}
+	if isDownload(in.Accept) {
+		q.Purpose = "export"
+	}
+	if err := r.Record(ctx, q, ids); err != nil {
+		return FoundationReportPage{}, err
+	}
+	return out, nil
+}
+
+func foundationScope(scope tenancy.Scope, ok bool, id string) bool {
+	return ok && !scope.Write && scope.Unit == (value.ID{}) && scope.Foundation != (value.ID{}) && id == scope.Foundation.String()
+}
+func (h *Savings) coverage(ctx context.Context, scope tenancy.Scope, period application.ReportPeriod, on value.Date, units []org.UnitInfo) (FoundationReportPage, error) {
+	out := FoundationReportPage{FoundationID: scope.Foundation, Period: Period{From: period.From, To: period.To}, AsOfDate: on, Coverage: "unavailable", Omissions: "scope_limited", Items: []UnitReportRow{}}
 	var total application.ReportAmounts
 	partial := false
 	for _, u := range units {
@@ -49,45 +71,10 @@ func (h *Savings) foundation(ctx context.Context, in *listFoundationReportInput)
 		one.Unit, one.Units = u.ID, nil
 		scoped := tenancy.With(ctx, one)
 		row := UnitReportRow{UnitID: u.ID, UnitName: u.Name, Coverage: "unavailable", CloseStatus: "unavailable", ResponsibleRole: "treasurer"}
-		ids = append(ids, u.ID)
-		c, err := r.Store.ReportClose(scoped, on)
-		switch {
-		case errors.Is(err, application.ErrNoClosedDay):
-			row.CoverageReason = new("no_locked_day")
-		case err != nil:
+		if err := h.coverUnit(scoped, &row, period, on, &total); err != nil {
 			return out, err
-		default:
-			row.LockedThrough = &c.Date
-			row.CloseStatus, row.PhysicalDifference, row.ResponsibleRole = closeState(c, on)
-			if c.Date.Before(in.From) {
-				row.CoverageReason = new("outside_period")
-				break
-			}
-			effective := period
-			if c.Date.Before(in.To) {
-				effective.To = c.Date
-			}
-			accounts, err := r.Store.ReportAccounts(scoped, effective, value.ID{}, nil)
-			if err != nil {
-				return out, err
-			}
-			var amounts application.ReportAmounts
-			for _, a := range accounts {
-				if err := amounts.Add(a.Totals); err != nil {
-					return out, err
-				}
-			}
-			if err := total.Add(amounts); err != nil {
-				return out, err
-			}
-			row.Totals = new(reportTotals(amounts))
-			row.AccountCount = new(int32(min(len(accounts), math.MaxInt32)))
-			row.IncludedFrom, row.IncludedThrough = &effective.From, &effective.To
-			row.Coverage = "complete"
-			if c.Date.Before(on) || effective.To.Before(in.To) {
-				row.Coverage = "partial"
-				row.CoverageReason = new("awaiting_close")
-			}
+		}
+		if row.Totals != nil {
 			out.Coverage = "complete"
 		}
 		partial = partial || row.Coverage != "complete"
@@ -99,14 +86,50 @@ func (h *Savings) foundation(ctx context.Context, in *listFoundationReportInput)
 			out.Coverage = "partial"
 		}
 	}
-	q := application.ReportQuery{Operation: "listFoundationReport", Period: period}
-	if in.Accept == pdfType || in.Accept == sheetType {
-		q.Purpose = "export"
-	}
-	if err := r.Record(ctx, q, ids); err != nil {
-		return FoundationReportPage{}, err
-	}
 	return out, nil
+}
+func (h *Savings) coverUnit(scoped context.Context, row *UnitReportRow, period application.ReportPeriod, on value.Date, total *application.ReportAmounts) error {
+	r := h.Reports
+	c, err := r.Store.ReportClose(scoped, on)
+	switch {
+	case errors.Is(err, application.ErrNoClosedDay):
+		row.CoverageReason = new("no_locked_day")
+	case err != nil:
+		return err
+	default:
+		row.LockedThrough = &c.Date
+		row.CloseStatus, row.PhysicalDifference, row.ResponsibleRole = closeState(c, on)
+		if c.Date.Before(period.From) {
+			row.CoverageReason = new("outside_period")
+			break
+		}
+		effective := period
+		if c.Date.Before(period.To) {
+			effective.To = c.Date
+		}
+		accounts, err := r.Store.ReportAccounts(scoped, effective, value.ID{}, nil)
+		if err != nil {
+			return err
+		}
+		var amounts application.ReportAmounts
+		for _, a := range accounts {
+			if err := amounts.Add(a.Totals); err != nil {
+				return err
+			}
+		}
+		if err := total.Add(amounts); err != nil {
+			return err
+		}
+		row.Totals = new(reportTotals(amounts))
+		row.AccountCount = new(int32(min(len(accounts), math.MaxInt32)))
+		row.IncludedFrom, row.IncludedThrough = &effective.From, &effective.To
+		row.Coverage = "complete"
+		if c.Date.Before(on) || effective.To.Before(period.To) {
+			row.Coverage = "partial"
+			row.CoverageReason = new("awaiting_close")
+		}
+	}
+	return nil
 }
 
 func (h *Savings) listFoundationReport(ctx context.Context, in *listFoundationReportInput) (*pdfOutput, error) {
@@ -114,7 +137,7 @@ func (h *Savings) listFoundationReport(ctx context.Context, in *listFoundationRe
 	if err != nil {
 		return nil, reportProblem(err)
 	}
-	if in.Accept == pdfType || in.Accept == sheetType {
+	if isDownload(in.Accept) {
 		return tableDocument(in.Accept, foundationTable(data))
 	}
 	data.Items, data.NextCursor, err = reportPage(data.Items, in.SavingsPageParams, func(u UnitReportRow) value.ID { return u.UnitID })
@@ -210,3 +233,4 @@ func (h *Savings) getWeeklyReport(ctx context.Context, in *getWeeklyReportInput)
 	}
 	return jsonDocument(out)
 }
+func isDownload(accept string) bool { return accept == pdfType || accept == sheetType }

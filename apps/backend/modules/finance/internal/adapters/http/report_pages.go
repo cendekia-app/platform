@@ -21,6 +21,9 @@ func reportProblem(err error) error {
 		status      int
 		code, title string
 	}{
+		{application.ErrExportLimit, 429, "rate-limited", "Tunggu sampai salah satu ekspor selesai."},
+		{application.ErrExportParameters, 422, "export-parameters-invalid", "Periksa pilihan laporan dan tanggal."},
+		{application.ErrExportConflict, 409, "idempotency-conflict", "Permintaan ekspor sudah digunakan."},
 		{application.ErrNoClosedDay, 409, "no-closed-day", "Belum ada tutup kas yang dikunci."},
 		{application.ErrReportPeriod, 422, "period-invalid", "Periksa tanggal awal dan akhir laporan."},
 		{application.ErrReportMissing, 404, "not-found", "Laporan tidak ditemukan."},

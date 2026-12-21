@@ -78,12 +78,12 @@ func enrolledCounts(ctx context.Context, q *Queries, unit value.ID, today value.
 
 // VisitSpans reads the same inclusive placement boundaries as ClassGroupOf in one query.
 func (s *GroupStore) VisitSpans(ctx context.Context, from, to value.Date, visit func(value.ID, value.ID, value.ID, string, int16, value.Date, value.Date)) error {
-	return inTx(ctx, s.pool, func(q *Queries, _ value.ID) error {
+	return inTx(ctx, s.pool, func(q *Queries, unit value.ID) error {
 		rows, err := q.db.Query(ctx, `SELECT p.student_id,c.id,g.id,c.name,g.position,p.effective_from,p.through_day
  FROM placement_span p JOIN class_group c ON (c.unit_id,c.id)=(p.unit_id,p.class_group_id)
  JOIN grade_level g ON (g.unit_id,g.id)=(c.unit_id,c.grade_level_id)
- WHERE p.unit_id=tenancy.current_unit() AND p.effective_from <= $2 AND p.through_day >= $1
- ORDER BY g.position,c.name,c.id,p.effective_from`, from, to)
+ WHERE p.unit_id=$3 AND p.effective_from <= $2 AND p.through_day >= $1
+ ORDER BY g.position,c.name,c.id,p.effective_from`, from, to, unit)
 		if err != nil {
 			return fmt.Errorf("report placements: %w", err)
 		}

@@ -67,6 +67,7 @@ type getWeeklyReportInput struct {
 }
 
 type createReportExportInput struct {
+	response huma.Context
 	SubmissionKey
 	Body CreateReportExportRequest
 }
@@ -133,16 +134,21 @@ func (h *Savings) registerReportContracts(c app.Contracts) {
 		Description: "Get weekly report.",
 		Responses:   getWeeklyReportResponses,
 	}, h.getWeeklyReport)
-	app.Stub[createReportExportInput, result[Job]](c, "unit", "finance.report.export", huma.Operation{
+	app.Handle[createReportExportInput, result[Job]](c, "unit", "finance.report.export", huma.Operation{
 		OperationID: "createReportExport", Method: nethttp.MethodPost, Path: "/savings/report-exports",
 		Tags: []string{"savings"}, Summary: "Ekspor laporan tabungan",
 		Description:   "Create report export. Problems: period-invalid, export-parameters-invalid.",
 		DefaultStatus: nethttp.StatusAccepted,
 		RequestBody:   &huma.RequestBody{Description: "Create report export request."},
-	})
-	app.Stub[getFinanceJobInput, result[Job]](c, "unit", "finance.report.export", huma.Operation{
+	}, h.createReportExport)
+	app.Handle[getFinanceJobInput, result[Job]](c, "unit", "finance.report.export", huma.Operation{
 		OperationID: "getFinanceJob", Method: nethttp.MethodGet, Path: "/jobs/{jobId}",
 		Tags: []string{"savings"}, Summary: "Status ekspor laporan",
 		Description: "Get finance job.",
-	})
+	}, h.getFinanceJob)
+	download := foundationReportResponses()
+	delete(download["200"].Content, "application/json")
+	app.Handle[getFinanceJobInput, pdfOutput](c, "unit", "finance.report.export", huma.Operation{
+		OperationID: "downloadReport", Method: nethttp.MethodGet, Path: "/jobs/{jobId}/download", Tags: []string{"savings"}, Summary: "Unduh laporan tabungan", Description: "Download an unexpired report after rechecking its owner and scope.", Responses: download,
+	}, h.downloadReport)
 }

@@ -55,10 +55,10 @@ type ReportPosting struct {
 }
 
 func (p ReportPosting) Kind() string {
-	switch p.Source {
-	case ledger.SourceCollectiveDeposit, ledger.SourceTellerDeposit, ledger.SourceDepositCredit, ledger.SourceMigration:
+	switch string(p.Source) {
+	case string(ledger.SourceCollectiveDeposit), string(ledger.SourceTellerDeposit), string(ledger.SourceDepositCredit), string(ledger.SourceMigration):
 		return "deposit"
-	case ledger.SourceReversal:
+	case string(ledger.SourceReversal):
 		return "reversal"
 	case "finance.deduction":
 		return "deduction"

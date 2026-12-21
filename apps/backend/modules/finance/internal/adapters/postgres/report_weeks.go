@@ -97,7 +97,7 @@ func (r *SavingsRepository) Snapshot(ctx context.Context, start value.Date, peop
 	}
 	scope, _ := tenancy.From(ctx)
 	id := value.NewID()
-	return pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+	err = pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
 		if err := db.ScopeTx(ctx, tx); err != nil {
 			return err
 		}
@@ -110,6 +110,10 @@ func (r *SavingsRepository) Snapshot(ctx context.Context, start value.Date, peop
 		}
 		return r.publish(ctx, tx, domain.WeeklyReportReady, domain.WeeklyReportReadyV1{SchemaVersion: 1, UnitID: scope.Unit, WeeklyReportID: id, WeekStart: start, StaffWithSignals: int32(min(len(staff), math.MaxInt32))})
 	})
+	if err != nil {
+		return fmt.Errorf("weekly report transaction: %w", err)
+	}
+	return nil
 }
 
 func (r *SavingsRepository) SweepReports(ctx context.Context, peopleService people.Service, entitlements entitlement.Service) error {

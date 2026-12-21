@@ -43,3 +43,34 @@ func TestReportPeriods(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestReportLedgerEquation(t *testing.T) {
+	c := ReportClose{Counted: 1199000, Expected: 1200000}
+	for _, item := range []struct {
+		kind   ledger.Kind
+		holder string
+		amount value.Rupiah
+	}{
+		{ledger.KindStudentSavings, "", -5000000}, {ledger.KindPayableRecipient, "", -300000}, {ledger.KindSuspense, "", -5000}, {ledger.KindCustodyCash, "safe", 1200000}, {ledger.KindBank, "", 3900000}, {ledger.KindCustodyCash, "staff", 195000}, {ledger.KindStaffReceivable, "", 10000},
+	} {
+		if err := c.Add(item.kind, item.holder, ReportBank{Balance: item.amount}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if c.Difference != 0 || c.Cash != 195000 || c.Safe != 1200000 || c.Savings != 5000000 || c.Counted == c.Safe {
+		t.Fatalf("physical shortage changed ledger: %+v", c)
+	}
+}
+
+func TestReportStatementTotals(t *testing.T) {
+	a := ReportAccount{Totals: ReportAmounts{Opening: 50000, Closing: 50000}}
+	for _, p := range []ReportPosting{{Source: ledger.SourceCollectiveDeposit, Change: 30000}, {Source: "finance.deduction", Change: -25000}, {Source: "finance.withdrawal", Change: -10000}, {Source: ledger.SourceDepositCorrection, Change: -5000}} {
+		if err := a.Append(p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := ReportAmounts{Opening: 50000, Deposits: 30000, Deductions: 25000, Withdrawals: 10000, Corrections: -5000, Closing: 40000}
+	if a.Totals != want || a.Postings[3].Balance != 40000 {
+		t.Fatalf("totals: %+v", a)
+	}
+}

@@ -2019,6 +2019,7 @@ components:
             - passed
             - differences_found
             - not_run
+            - failed
           type: string
       required:
         - status
@@ -2485,6 +2486,12 @@ components:
             $ref: "#/components/schemas/BankBalance"
           maxItems: 20
           type: array
+        closeStatus:
+          enum:
+            - locked
+            - awaiting_close
+            - unavailable
+          type: string
         differenceAmount:
           description: (safe + banks + staff cash + staff receivables) − (savings + payables + suspense).
           format: int64
@@ -2493,11 +2500,19 @@ components:
           type: integer
         nightlyCheck:
           $ref: "#/components/schemas/NightlyCheck"
+        physicalDifference:
+          format: int64
+          type: integer
         purposePayableTotal:
           format: int64
           maximum: 1000000000000
           minimum: 0
           type: integer
+        responsibleRole:
+          enum:
+            - treasurer
+            - principal
+          type: string
         safeBalance:
           format: int64
           maximum: 1000000000000
@@ -2530,6 +2545,8 @@ components:
           minimum: 0
           type: integer
       required:
+        - closeStatus
+        - responsibleRole
         - asOfDate
         - studentSavingsTotal
         - purposePayableTotal
@@ -3492,6 +3509,12 @@ components:
           maximum: 2147483647
           minimum: 0
           type: integer
+        closeStatus:
+          enum:
+            - locked
+            - awaiting_close
+            - unavailable
+          type: string
         coverage:
           enum:
             - complete
@@ -3518,6 +3541,14 @@ components:
           format: date
           maxLength: 10
           type: string
+        physicalDifference:
+          format: int64
+          type: integer
+        responsibleRole:
+          enum:
+            - treasurer
+            - principal
+          type: string
         totals:
           $ref: "#/components/schemas/MovementTotals"
           description: closing = opening + deposits − deductions − withdrawals + net corrections (BR-002).
@@ -3530,6 +3561,8 @@ components:
           pattern: ^[^\x00-\x1f]*$
           type: string
       required:
+        - closeStatus
+        - responsibleRole
         - unitId
         - unitName
         - coverage
@@ -4327,6 +4360,106 @@ paths:
       security:
         - clerk: []
       summary: Status ekspor laporan
+      tags:
+        - savings
+      x-permission: finance.report.export
+      x-scope: unit
+  /jobs/{jobId}/download:
+    get:
+      description: Download an unexpired report after rechecking its owner and scope.
+      operationId: downloadReport
+      parameters:
+        - description: Identifier of the job.
+          in: path
+          name: jobId
+          required: true
+          schema:
+            description: Identifier of the job.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/pdf:
+              schema:
+                contentMediaType: application/octet-stream
+                format: binary
+                maxLength: 10485760
+                type: string
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                contentMediaType: application/octet-stream
+                format: binary
+                maxLength: 10485760
+                type: string
+          description: JSON record or printable document
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Unduh laporan tabungan
       tags:
         - savings
       x-permission: finance.report.export
