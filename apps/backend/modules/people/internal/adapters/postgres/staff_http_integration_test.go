@@ -7,11 +7,11 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
-	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
@@ -20,6 +20,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
+	"github.com/cendekia-app/platform/apps/backend/kernel/server"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
@@ -81,8 +82,8 @@ func TestStaffHTTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = instance.Stop(context.Background()) })
-	mux := http.NewServeMux()
-	api := humago.New(mux, huma.DefaultConfig("staff test", "1"))
+	mux := server.NewRouter(server.Options{Timeout: time.Minute, Log: log, TrustedProxy: true})
+	api := huma.NewGroup(humago.New(mux.API(), huma.DefaultConfig("staff test", "1")), "/api")
 	api.UseMiddleware(func(c huma.Context, next func(huma.Context)) { next(huma.WithContext(c, ctx())) })
 	for _, r := range routes.All {
 		if r.Module == people.Name {
@@ -90,7 +91,7 @@ func TestStaffHTTP(t *testing.T) {
 		}
 	}
 	call := func(method, path, match, body string) *httptest.ResponseRecorder {
-		req := httptest.NewRequestWithContext(ctx(), method, path, strings.NewReader(body))
+		req := httptest.NewRequestWithContext(ctx(), method, "/api"+path, strings.NewReader(body))
 		if body != "" {
 			req.Header.Set("Content-Type", "application/json")
 		}
@@ -106,14 +107,14 @@ func TestStaffHTTP(t *testing.T) {
 	status := func(w *httptest.ResponseRecorder, want int) {
 		t.Helper()
 		if w.Code != want {
-			t.Fatalf("status %d, want %d: %s", w.Code, want, w.Body.String())
+			t.Fatalf("status %d, want %d", w.Code, want)
 		}
 	}
 	problem := func(w *httptest.ResponseRecorder, want int, slug string) {
 		t.Helper()
 		status(w, want)
 		if !strings.Contains(w.Body.String(), slug) {
-			t.Fatalf("problem %s, want %s", w.Body.String(), slug)
+			t.Fatalf("missing problem %s", slug)
 		}
 	}
 	decode := func(w *httptest.ResponseRecorder, out any) {
@@ -151,7 +152,7 @@ func TestStaffHTTP(t *testing.T) {
 	}
 	decode(created, &staff)
 	if staff.NIKMasked != "************0001" || len(staff.Assignments) != 1 || len(trail.entries) != 1 {
-		t.Fatalf("created staff %+v, %d audit entries", staff, len(trail.entries))
+		t.Fatal("unexpected staff creation or audit result")
 	}
 	if strings.Contains(created.Body.String(), "3201010101010001") {
 		t.Fatal("NIK echoed")
@@ -159,12 +160,17 @@ func TestStaffHTTP(t *testing.T) {
 	list := call("GET", "/staff", "", "")
 	status(list, 200)
 	if !strings.Contains(list.Body.String(), `"teacher"`) {
-		t.Fatalf("list lacks the position: %s", list.Body.String())
+		t.Fatal("list lacks the position")
 	}
 
 	// AC-054: malformed identifiers are refused and a taken one is `staff-exists`, also from another unit.
 	problem(call("POST", "/staff", "", strings.Replace(rina, "1234567890123456", "123456789012345", 1)), 422, "body.nuptk")
+	for _, field := range []string{`"nip":"12345678901234567"`, `"nuptk":"123456789012345"`, `"nik":"123456789012345"`, `"email":"rina@"`, `"phone":"12345"`} {
+		bad := strings.Replace(rina, `"nuptk":"1234567890123456","nik":"3201010101010001"`, field, 1)
+		problem(call("POST", "/staff", "", bad), 422, "validation-failed")
+	}
 	current = mts
+	problem(call("POST", "/staff", "", strings.Replace(rina, `,"nik":"3201010101010001"`, "", 1)), 409, "staff-exists")
 	problem(call("POST", "/staff", "", rina), 409, "staff-exists")
 
 	// AC-055: the MTs matches the NUPTK and adds an assignment with the token; each unit sees only its own.
@@ -177,7 +183,7 @@ func TestStaffHTTP(t *testing.T) {
 	}
 	decode(match, &token)
 	if token.MaskedName != "R*** S******" || strings.Contains(match.Body.String(), "Rina") {
-		t.Fatalf("match leaked the name: %s", match.Body.String())
+		t.Fatal("match leaked the name")
 	}
 	problem(call("POST", "/staff/match", "", `{"nuptk":"9999999999999999"}`), 404, "no-staff-match")
 	problem(call("POST", "/staff-assignments", "", `{"matchToken":"`+strings.Repeat("a", 32)+`","position":"teacher","startsOn":"2026-07-01"}`), 422, "match-token-invalid")
@@ -195,6 +201,21 @@ func TestStaffHTTP(t *testing.T) {
 		t.Fatalf("sensitive read not logged: %+v", trail.reads)
 	}
 
+	for _, u := range []value.ID{mi, mts} {
+		current = u
+		page := call("GET", "/staff", "", "")
+		status(page, 200)
+		if !strings.Contains(page.Body.String(), staff.ID.String()) || !strings.Contains(page.Body.String(), `"teacher"`) {
+			t.Fatal("staff missing from unit list")
+		}
+	}
+	status(call("PATCH", "/staff-assignments/"+detail.Assignments[0].ID.String(), `"1"`, `{"position":"treasurer"}`), 200)
+	current = mi
+	own := call("GET", "/staff/"+staff.ID.String(), "", "")
+	status(own, 200)
+	if !strings.Contains(own.Body.String(), staff.Assignments[0].ID.String()) || strings.Contains(own.Body.String(), "treasurer") {
+		t.Fatal("unexpected assignment scope")
+	}
 	// AC-056: a duplicate position is refused; ending publishes the event once with the positions left.
 	current = mi
 	problem(call("POST", "/staff-assignments", "", `{"staffId":"`+staff.ID.String()+`","position":"teacher","startsOn":"2026-08-01"}`), 409, "assignment-exists")
@@ -222,11 +243,11 @@ func TestStaffHTTP(t *testing.T) {
 	// AC-057: search stays in the unit.
 	status(call("POST", "/staff", "", `{"fullName":"Dedi Kurnia","gender":"male","assignment":{"position":"operator","startsOn":"2026-07-01"}}`), 201)
 	if w := call("GET", "/staff?q=dedi", "", ""); !strings.Contains(w.Body.String(), "Dedi Kurnia") {
-		t.Fatalf("the MI cannot find its own staff: %s", w.Body.String())
+		t.Fatal("the MI cannot find its own staff")
 	}
 	current = mts
 	if w := call("GET", "/staff?q=dedi", "", ""); strings.Contains(w.Body.String(), "Dedi") {
-		t.Fatalf("the MTs found MI staff: %s", w.Body.String())
+		t.Fatal("the MTs found MI staff")
 	}
 
 	// Updates need the current version and keep the NIK out of the audit values.
@@ -237,7 +258,7 @@ func TestStaffHTTP(t *testing.T) {
 	for _, e := range trail.entries {
 		for _, c := range e.Changes {
 			if strings.Contains(string(c.Old)+string(c.New), "3201010101") {
-				t.Fatalf("audit change carries a NIK: %+v", c)
+				t.Fatal("audit change carries a NIK")
 			}
 		}
 	}

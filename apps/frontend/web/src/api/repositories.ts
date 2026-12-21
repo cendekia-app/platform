@@ -13,7 +13,12 @@ import {
 import { dashboardsApi, type DashboardRepository } from "~/features/dashboards";
 import type { DeductionRepository } from "~/features/deductions";
 import { identityApi } from "~/features/identity";
-import { periodApi, type PeriodRepository } from "~/features/master-data";
+import {
+  staffApi,
+  type StaffRepository,
+  periodApi,
+  type PeriodRepository,
+} from "~/features/master-data";
 import type { AccountRepository } from "~/features/my-account";
 import type { PurposeRepository } from "~/features/purposes";
 import { ledgerApi, type LedgerRepository } from "~/features/reports";
@@ -31,6 +36,7 @@ export type Repositories = {
   billing: BillingRepository;
   access: AccessRepository;
   periods?: PeriodRepository;
+  staff?: StaffRepository;
   supportAccess: SupportAccessRepository;
   account?: AccountRepository;
   classBalances?: SavingsAccountsRepository;
@@ -53,6 +59,7 @@ export const apiRepositories: Repositories = {
   billing: billingApi,
   access: accessApi,
   periods: periodApi,
+  staff: staffApi,
   supportAccess: supportAccessApi,
   classBalances: liveSavingsAccountsApi,
   depositHistory: depositHistoryApi,
