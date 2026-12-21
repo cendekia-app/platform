@@ -76,6 +76,8 @@ export function ClassScopeProvider({ children }: { children: ReactNode }) {
         scope.chosen && scope.kind === "class" && scope.selected !== ALL_CLASSES
           ? scope.selected
           : null,
+      resolvedClassGroupId:
+        scope.kind === "class" && scope.selected !== ALL_CLASSES ? scope.selected : null,
     }),
     [scope.chosen, scope.className, scope.kind, scope.selected],
   );

@@ -1,5 +1,4 @@
 import { ApiError } from "@cendekia/api-client";
-import type { CollectiveDeposit } from "@cendekia/api-client/finance";
 import { m } from "@cendekia/i18n/messages";
 
 import type { SavingsAccountOption } from "./savings-repository";
@@ -28,9 +27,7 @@ export function captureIdentity(
 }
 
 /** A short code to read out or find a deposit by: the server gives no deposit number, so it is its ID's first group. */
-export function depositCode(deposit: Pick<CollectiveDeposit, "id">): string {
-  return deposit.id.split("-")[0]!.toUpperCase();
-}
+export { depositCode } from "~/lib/deposit-pdf";
 
 /** The student's name for a line, or a neutral label when the account was not in the list at submission. */
 export function studentName(identity: ReceiptIdentity, accountId: string): string {

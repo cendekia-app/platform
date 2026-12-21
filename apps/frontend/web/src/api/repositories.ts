@@ -4,7 +4,11 @@ import {
   type AccessRepository,
   type SupportAccessRepository,
 } from "~/features/access";
-import type { ClassSavingsRepository } from "~/features/class-savings";
+import {
+  depositHistoryApi,
+  type DepositHistoryRepository,
+  type ClassSavingsRepository,
+} from "~/features/class-savings";
 import { dashboardsApi, type DashboardRepository } from "~/features/dashboards";
 import type { DeductionRepository } from "~/features/deductions";
 import { identityApi } from "~/features/identity";
@@ -26,6 +30,7 @@ export type Repositories = {
   supportAccess: SupportAccessRepository;
   account?: AccountRepository;
   classBalances?: SavingsAccountsRepository;
+  depositHistory?: DepositHistoryRepository;
   classSavings: ClassSavingsRepository | null;
   savingsDesk?: (unitId: string | null) => {
     deductions: DeductionRepository;
@@ -44,6 +49,7 @@ export const apiRepositories: Repositories = {
   access: accessApi,
   supportAccess: supportAccessApi,
   classBalances: liveSavingsAccountsApi,
+  depositHistory: depositHistoryApi,
   classSavings: null,
   identity: identityApi,
   shell: env.VITE_CLERK_PUBLISHABLE_KEY && !env.VITE_API_MOCK ? authenticatedShell : shellApi,

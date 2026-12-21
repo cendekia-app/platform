@@ -9,6 +9,7 @@ import { type ReactNode, useEffect, useState } from "react";
 
 import type { Repositories } from "~/api/repositories";
 import { invitation } from "~/entry-invitation";
+import { clearDrafts } from "~/lib/deposit-draft";
 import { env } from "~/lib/env";
 import { useRepositories } from "~/providers/repositories";
 
@@ -32,6 +33,7 @@ function Exit() {
       variant="secondary"
       onClick={() => {
         client.clear();
+        clearDrafts();
         void signOut({ redirectUrl: "/signed-out" });
       }}
     >
@@ -312,6 +314,7 @@ export function Session({ children }: { children: ReactNode }) {
   const clerk = useClerk();
   const leaving = ["/signed-out", "/session-expired"].includes(window.location.pathname);
   useEffect(() => {
+    if (leaving) clearDrafts();
     if (isSignedIn && leaving) void clerk.signOut({ redirectUrl: window.location.pathname });
   }, [clerk, isSignedIn, leaving]);
   const [ready, setReady] = useState<string | null>();
@@ -326,6 +329,7 @@ export function Session({ children }: { children: ReactNode }) {
       await client.cancelQueries();
       if (!current) return;
       client.clear();
+      if (!sessionId) clearDrafts();
       configureApi({ getUnitId: () => null });
       setReady(sessionId ?? null);
     }

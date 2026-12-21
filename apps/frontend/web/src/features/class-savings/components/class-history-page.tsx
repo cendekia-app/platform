@@ -162,8 +162,7 @@ function HistoryFigures({ history }: { history: ClassPageProps["data"]["history"
             label: m.cs_difference(),
             value: (
               <span className="text-2xl font-semibold tabular">
-                {differenceCount}{" "}
-                <span className="text-base font-medium text-muted-foreground">{m.cs_times()}</span>
+                {m.cs_times({ count: differenceCount })}
               </span>
             ),
             foot: diffFoot ? (

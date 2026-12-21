@@ -89,13 +89,16 @@ test("UX-006: class deposit actions keep their touch and keyboard order at 200%"
   if (isMobile) await add.tap();
   else await page.keyboard.press("Space");
 
-  await expect(account).toHaveCount(2);
+  const rows = page.getByLabel(/^Nama murid, baris \d+$/);
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toHaveAccessibleName("Nama murid, baris 1");
+  await expect(rows.last()).toHaveAccessibleName("Nama murid, baris 2");
   await expect(add).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(submit).toBeFocused();
   await expect(submit).toBeInViewport({ ratio: 1 });
   // The blank rows fail validation. Keep #636's linked explanation without making a deposit.
   await page.keyboard.press("Enter");
-  await expect(account.first()).toHaveAccessibleDescription("Pilih murid dari daftar.");
+  await expect(rows.first()).toHaveAccessibleDescription("Pilih murid dari daftar.");
   await expect(page).toHaveURL(url);
 });

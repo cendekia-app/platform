@@ -17,6 +17,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/postgres"
@@ -155,6 +156,10 @@ func TestHandoverCorrection(t *testing.T) {
  AND (SELECT count(*) FROM finance.outbox WHERE payload->>'old_amount'='15000' AND payload->>'new_amount'='5000')=1`).Scan(&correct)
 	if err != nil || !correct {
 		t.Fatalf("balances and event: %v %v", correct, err)
+	}
+	history, err := x.store.Repo.DepositPage(x.ctx, application.DepositFilter{Scope: access.Filter{All: true}, Limit: 2})
+	if err != nil || len(history) != 1 || len(history[0].Lines) != 1 || history[0].Lines[0].Status != "credited" || history[0].Lines[0].Amount != 5000 {
+		t.Fatalf("history must show the corrected and credited amount: %v", err)
 	}
 	foreign := tenancy.With(x.ctx, tenancy.Scope{Unit: value.NewID(), Write: true})
 	rows, err := x.store.Handovers(foreign, x.counter, application.CashFilter{Limit: 2})
