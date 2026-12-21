@@ -146,3 +146,11 @@ func (d *Directory) FoundationPeers(ctx context.Context) ([]value.ID, error) {
 	}
 	return peers, nil
 }
+
+func (d *Directory) TransferDestination(ctx context.Context, id value.ID) (bool, error) {
+	var valid bool
+	err := db.InTenantBatch(ctx, d.pool, func(b *pgx.Batch) {
+		b.Queue("SELECT org.transfer_destination($1)", id).QueryRow(func(r pgx.Row) error { return r.Scan(&valid) })
+	})
+	return valid, err
+}

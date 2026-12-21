@@ -41,10 +41,11 @@ func (r *SavingsRepository) Receipts(ctx context.Context, f application.ReceiptF
  AND ($3::uuid IS NULL OR r.receipt_id = $3) AND ($4::uuid IS NULL OR l.deposit_id = $4) AND ($5::uuid IS NULL OR l.account_id = $5)
  AND ($6::date IS NULL OR r.issued_on >= $6) AND ($7::date IS NULL OR r.issued_on <= $7)
  AND ($8::uuid IS NULL OR (CASE WHEN $4::uuid IS NULL THEN 0 ELSE l.position END, r.receipt_id) > ($10::int, $8))
+ AND ($11::uuid IS NULL OR (d.recorded_by = $11 AND d.channel = 'teller'))
  ORDER BY CASE WHEN $4::uuid IS NULL THEN 0 ELSE l.position END, r.receipt_id
  LIMIT $9`,
 				f.All, f.Classes, f.ID, f.Deposit, f.Account,
-				optionalDate(f.From), optionalDate(f.To), optionalID(f.After), limitOr(f.Limit), f.AfterPosition).Query(func(rows pgx.Rows) error {
+				optionalDate(f.From), optionalDate(f.To), optionalID(f.After), limitOr(f.Limit), f.AfterPosition, f.Teller).Query(func(rows pgx.Rows) error {
 				for rows.Next() {
 					var s domain.ReceiptSlip
 					var on pgtype.Date

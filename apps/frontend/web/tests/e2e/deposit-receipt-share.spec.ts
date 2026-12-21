@@ -17,6 +17,10 @@ async function recordDeposit(page: Page) {
   await page.getByRole("button", { name: "Catat setoran" }).click();
   const receipt = page.getByRole("region", { name: "Struk setoran terakhir" });
   await expect(receipt).toBeVisible();
+  await expect(receipt.getByRole("link", { name: "Mutasi Kelas" })).toHaveAttribute(
+    "href",
+    /class-savings\/history/,
+  );
   return { receipt, name };
 }
 
@@ -38,38 +42,39 @@ test.describe("receipt after a collective deposit", () => {
     await popup;
   });
 
-  test("mobile: hands the PDF to the share sheet and keeps the page inside the screen", async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.addInitScript(() => {
-      const shared: { title?: string; name?: string }[] = [];
-      Object.assign(window, { sharedFiles: shared });
-      Object.defineProperty(navigator, "canShare", { value: () => true, configurable: true });
-      Object.defineProperty(navigator, "share", {
-        value: (data: { title?: string; files?: File[] }) => {
-          shared.push({ title: data.title, name: data.files?.[0]?.name });
-          return Promise.resolve();
-        },
-        configurable: true,
+  for (const width of [360, 390])
+    test(`mobile ${width}px: hands the PDF to the share sheet and keeps the page inside the screen`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.addInitScript(() => {
+        const shared: { title?: string; name?: string }[] = [];
+        Object.assign(window, { sharedFiles: shared });
+        Object.defineProperty(navigator, "canShare", { value: () => true, configurable: true });
+        Object.defineProperty(navigator, "share", {
+          value: (data: { title?: string; files?: File[] }) => {
+            shared.push({ title: data.title, name: data.files?.[0]?.name });
+            return Promise.resolve();
+          },
+          configurable: true,
+        });
       });
+      const { receipt } = await recordDeposit(page);
+      await receipt.getByRole("button", { name: "Cetak atau bagikan struk" }).click();
+      await expect
+        .poll(() =>
+          page.evaluate(() => (window as unknown as { sharedFiles: unknown[] }).sharedFiles.length),
+        )
+        .toBe(1);
+      const shared = await page.evaluate(
+        () =>
+          (window as unknown as { sharedFiles: { title: string; name: string }[] }).sharedFiles[0],
+      );
+      expect(shared?.name).toMatch(/^struk-[0-9A-F]{8}\.pdf$/);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth === document.documentElement.clientWidth,
+        ),
+      ).toBe(true);
     });
-    const { receipt } = await recordDeposit(page);
-    await receipt.getByRole("button", { name: "Cetak atau bagikan struk" }).click();
-    await expect
-      .poll(() =>
-        page.evaluate(() => (window as unknown as { sharedFiles: unknown[] }).sharedFiles.length),
-      )
-      .toBe(1);
-    const shared = await page.evaluate(
-      () =>
-        (window as unknown as { sharedFiles: { title: string; name: string }[] }).sharedFiles[0],
-    );
-    expect(shared?.name).toMatch(/^struk-[0-9A-F]{8}\.pdf$/);
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth === document.documentElement.clientWidth,
-      ),
-    ).toBe(true);
-  });
 });

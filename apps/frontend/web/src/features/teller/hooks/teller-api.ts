@@ -1,8 +1,12 @@
 import { ApiError } from "@cendekia/api-client";
 import {
   createTellerDeposit,
+  getDepositReceipts,
+  getReceipt,
+  listReceipts,
+  type Receipt,
   listDepositSuggestions,
-  listSavingsAccounts,
+  lookupSavingsCard,
 } from "@cendekia/api-client/finance";
 
 import type { DeskStudent, TellerDepositRepository } from "../model/teller-deposit-repository";
@@ -13,8 +17,28 @@ const MAX_PAGES = 25;
 
 const unitHeaders = (unitId: string | null) => (unitId ? { "X-Unit-ID": unitId } : undefined);
 
+const options = (unit: string | null) => ({ headers: unit ? { "X-Unit-ID": unit } : undefined });
+
+async function readReceipt(row: Receipt, unit: string | null) {
+  const r = await getReceipt(row.id, options(unit));
+  if (r.status !== 200 || r.data.depositId !== row.depositId || r.data.number !== row.number)
+    throw new Error("Receipt unavailable");
+  return r.data;
+}
+
 /** The teller desk's deposit repository on the finance API. */
 export const tellerApi: TellerDepositRepository = {
+  receipt: readReceipt,
+  async mine(unit, filter) {
+    const r = await listReceipts({ ...filter, mine: true, limit: 20 }, options(unit));
+    if (r.status !== 200) throw new Error("Receipt list unavailable");
+    return r.data;
+  },
+  async print(depositId, unit) {
+    const r = await getDepositReceipts(depositId, options(unit));
+    if (r.status !== 200) throw new Error("Receipt print unavailable");
+    return r.data;
+  },
   async listStudents(unitId, classGroupId) {
     const headers = unitHeaders(unitId);
     const readPage = async (cursor: string | undefined, page: number): Promise<DeskStudent[]> => {
@@ -37,10 +61,13 @@ export const tellerApi: TellerDepositRepository = {
     }
   },
   async scanCard(code, unitId) {
-    const res = await listSavingsAccounts(
-      { cardCode: code, limit: 1 },
-      { headers: unitHeaders(unitId) },
+    const res = await lookupSavingsCard({ cardCode: code }, { headers: unitHeaders(unitId) }).catch(
+      (error: unknown) => {
+        if (error instanceof ApiError && error.status === 404) return null;
+        throw error;
+      },
     );
+    if (!res) return null;
     if (res.status !== 200) throw new Error(`Unexpected status: ${res.status}`);
     const account = res.data.items[0];
     if (!account?.card) return null;
