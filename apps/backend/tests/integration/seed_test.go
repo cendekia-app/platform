@@ -17,6 +17,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance"
 	"github.com/cendekia-app/platform/apps/backend/modules/org"
 )
@@ -25,12 +26,12 @@ func TestOrgConsoleAndRLS(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	d := pg.NewDatabase(t)
-	migrate(t, d.OwnerURL, org.Module)
+	migrate(t, d.OwnerURL, org.Module, audit.Module)
 
 	var console org.Console
 	fxApp := fx.New(
 		app.Kernel(ctx, testConfig(d.ConsoleURL), slog.New(slog.DiscardHandler)),
-		org.Module,
+		org.Module, audit.Module,
 		fx.Populate(&console),
 	)
 	if err := fxApp.Start(ctx); err != nil {
@@ -67,6 +68,21 @@ func TestOrgConsoleAndRLS(t *testing.T) {
 		t.Fatalf("first EnsureUnit: created=%t err=%v", created, err)
 	}
 
+	staff := tenancy.WithActor(tenancy.WithConsole(ctx), tenancy.Actor{Kind: tenancy.ActorUser, Subject: "console-staff", Role: "console", UserAgent: "console-test"})
+	if _, _, err := console.EnsureFoundation(staff, value.NewID(), "Yayasan Baru"); err != nil {
+		t.Fatal(err)
+	}
+	var total, seeded, staffWrites int
+	if err := d.Owner.QueryRow(ctx, `SELECT count(*), count(*) FILTER (WHERE actor_kind='system' AND actor_subject='seeder' AND (action != 'org.unit.create' OR (unit_id=$1 AND changes @> '[{"field":"level","new":"sd"}]'))), count(*) FILTER (WHERE actor_kind='console' AND actor_subject='console-staff' AND role='console' AND user_agent='console-test' AND action='org.foundation.create') FROM audit.entry`, uID).Scan(&total, &seeded, &staffWrites); err != nil || total != 4 || seeded != 3 || staffWrites != 1 {
+		t.Fatal(total, seeded, staffWrites, err)
+	}
+	missingActor := value.NewID()
+	if _, _, err := console.EnsureFoundation(tenancy.WithConsole(ctx), missingActor, "Gagal"); err == nil {
+		t.Fatal("missing audit actor accepted")
+	}
+	if _, created, err := console.EnsureFoundation(staff, missingActor, "Gagal"); err != nil || !created {
+		t.Fatal("failed audit did not roll back", err)
+	}
 	// cendekia_app cannot insert into org tables.
 	appPool, err := pgxpool.New(ctx, d.AppURL)
 	if err != nil {
