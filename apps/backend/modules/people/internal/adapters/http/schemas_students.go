@@ -8,6 +8,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/server"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/people/internal/domain"
 )
 
 // StudentStatus is where a student stands in the unit.
@@ -325,3 +326,25 @@ type ReasonRequest struct {
 }
 
 func (ReasonRequest) SchemaDescription() string { return "Why the record is declined or ended." }
+
+// Resolve names identifier failures even when schema validation runs before the handler.
+// Huma supplies the individual field locations for pattern violations.
+func (b *CreateStudentRequest) Resolve(_ huma.Context) []error {
+	for _, field := range []struct {
+		input    *string
+		location string
+		check    func(string, string) (string, *domain.FieldError)
+	}{
+		{b.NIS.Value, "body.nis", domain.NIS},
+		{b.NISN.Value, "body.nisn", domain.NISN},
+		{b.NIK.Value, "body.nik", domain.NIK},
+		{b.Admission.OriginNPSN.Value, "body.admission.originNpsn", domain.NPSN},
+	} {
+		if field.input != nil {
+			if _, err := field.check(*field.input, field.location); err != nil {
+				return []error{studentError(err)}
+			}
+		}
+	}
+	return nil
+}

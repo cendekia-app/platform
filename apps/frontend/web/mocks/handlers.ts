@@ -6,9 +6,11 @@ import { demoRosterHandlers } from "./demo/class-groups";
 import { demoEnrolments } from "./demo/enrolments";
 import { demoProfileHandlers } from "./demo/profile";
 import { demoStaffHandlers } from "./demo/staff";
+import { demoStudentHandlers } from "./demo/students";
 
 /** Every module's generated request handlers, answering with the examples in its openapi.yaml; demo data goes first. */
 export const handlers = [
+  ...demoStudentHandlers,
   ...demoProfileHandlers,
   ...demoRosterHandlers,
   ...demoEnrolments,
