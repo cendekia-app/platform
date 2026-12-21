@@ -55,3 +55,15 @@ func TestRelationOf(t *testing.T) {
 		t.Error("relation names differ from getMyAccess")
 	}
 }
+
+func TestGuardianResetRoles(t *testing.T) {
+	for _, role := range domain.LoginRoles() {
+		want := domain.CellNone
+		if role == domain.Operator || role == domain.Principal {
+			want = domain.CellAll
+		}
+		if got := domain.Holds(role, "people.guardian.reset_pin"); got != want {
+			t.Errorf("%s got %v, want %v", role, got, want)
+		}
+	}
+}

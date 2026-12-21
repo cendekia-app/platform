@@ -19,7 +19,7 @@ func TestGuardianPepperRotation(t *testing.T) {
 	store := StudentStore{Vault: v}
 	p := pinRecord{hash: HashPIN("319827", v.peppers[1]), pepper: 1, failed: 2}
 	for range 2 {
-		result, outcome, err := store.comparePIN(&p, "319827", time.Time{})
+		result, outcome, err := store.comparePIN(&p, "319827", time.Time{}, CheckPIN)
 		if err != nil || !result.Correct || outcome != "success" || p.failed != 0 || p.pepper != 2 {
 			t.Fatalf("rotation %s: %v", outcome, err)
 		}

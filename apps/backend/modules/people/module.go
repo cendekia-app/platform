@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -176,13 +177,14 @@ func (inputs) StudentStatusChanged(ctx context.Context, s domain.Student, e doma
 }
 
 type service struct {
-	store *postgres.StudentStore
-	staff *postgres.StaffStore
-	clock value.Clock
+	attempts pinLimits
+	store    *postgres.StudentStore
+	staff    *postgres.StaffStore
+	clock    value.Clock
 }
 
 func newService(store *postgres.StudentStore, staff *postgres.StaffStore, clock value.Clock) *service {
-	return &service{store, staff, clock}
+	return &service{store: store, staff: staff, clock: clock}
 }
 
 func (s *service) Student(ctx context.Context, id StudentID) (StudentInfo, error) {
@@ -258,7 +260,11 @@ func (s *service) VerifyGuardianPIN(ctx context.Context, id GuardianID, pin stri
 }
 
 func (s *service) VerifyGuardianPINFor(ctx context.Context, id GuardianID, pin string, purpose Purpose) error {
-	result, err := s.store.VerifyPIN(ctx, id, pin, string(purpose), s.clock.Now())
+	now := s.clock.Now()
+	if !s.attempts.allow(id, now) {
+		return ErrPINRateLimited
+	}
+	result, err := s.store.VerifyPIN(ctx, id, pin, string(purpose), now)
 	switch {
 	case errors.Is(err, application.ErrNoPIN):
 		return ErrPINNotSet
@@ -328,4 +334,45 @@ func PurgeIdentifiers(ctx context.Context, url string) error {
 	}
 	defer pool.Close()
 	return postgres.PurgeIdentifiers(ctx, pool)
+}
+
+// Bound work before leasing a database connection. The database enforces
+// the five-failure lock across instances independently of this local budget.
+type pinLimits struct {
+	mu         sync.Mutex
+	byGuardian map[GuardianID]pinWindow
+}
+
+type pinWindow struct {
+	until    time.Time
+	attempts int
+}
+
+func (l *pinLimits) allow(id GuardianID, now time.Time) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.byGuardian == nil {
+		l.byGuardian = make(map[GuardianID]pinWindow)
+	}
+	w, exists := l.byGuardian[id]
+	const capacity = 4096
+	if !exists && len(l.byGuardian) >= capacity {
+		for key, entry := range l.byGuardian {
+			if !now.Before(entry.until) {
+				delete(l.byGuardian, key)
+			}
+		}
+		if len(l.byGuardian) >= capacity {
+			return false
+		}
+	}
+	if !now.Before(w.until) {
+		w = pinWindow{until: now.Add(time.Minute)}
+	}
+	if w.attempts >= 10 {
+		return false
+	}
+	w.attempts++
+	l.byGuardian[id] = w
+	return true
 }

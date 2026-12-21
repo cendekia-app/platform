@@ -21,6 +21,7 @@ var (
 	ErrNotImplemented = errors.New("people: not implemented")
 	ErrNotFound       = errors.New("people: not found") // absent or in another unit
 	ErrPINNotSet      = errors.New("people: PIN not set")
+	ErrPINRateLimited = errors.New("people: too many PIN attempts")
 )
 
 // ErrPINIncorrect is a wrong PIN that left the guardian unlocked.

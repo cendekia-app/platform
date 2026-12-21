@@ -8,15 +8,18 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/org"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
+	"github.com/cendekia-app/platform/apps/backend/modules/people/internal/adapters/postgres"
 )
 
 func (a *staffAPI) createChild(nis string) value.ID {
@@ -109,6 +112,45 @@ func TestGuardianScopeAndPIN(t *testing.T) {
 	if err := a.people.VerifyGuardianPIN(a.ctx(), g.ID, "319826"); err != nil {
 		t.Fatal(err)
 	}
+	checkConcurrentPIN(t, a, g.ID)
+}
+
+func checkConcurrentPIN(t *testing.T, a *staffAPI, id value.ID) {
+	t.Helper()
+	pool, err := pgxpool.New(t.Context(), a.d.AppURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	store := postgres.NewStudentStore(pool, nil, nil, nil)
+	store.Vault, err = postgres.NewVault(a.cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var calls atomic.Int32
+	check := func(hash, pin string, pepper [32]byte) bool {
+		calls.Add(1)
+		return postgres.CheckPIN(hash, pin, pepper)
+	}
+	const attempts = 3
+	results := make(chan error, attempts)
+	for range attempts {
+		go func() {
+			result, err := postgres.VerifyWithCheck(store, a.ctx(), id, "319826", "unspecified", time.Now(), check)
+			if err == nil && !result.Correct {
+				err = errors.New("correct PIN refused")
+			}
+			results <- err
+		}()
+	}
+	for range attempts {
+		if err := <-results; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if calls.Load() != attempts {
+		t.Fatalf("%d hash checks for %d attempts", calls.Load(), attempts)
+	}
 }
 
 type guardianTrail struct{ *staffTrail }
@@ -145,6 +187,26 @@ func TestTransferDecision(t *testing.T) {
 		t.Fatal(r.Body)
 	}
 	offer := "/incoming-transfers/" + offers.Items[0].ID.String()
+	a.want(a.do("GET", offer, "", "", ""), 200, "pending")
+	reads := a.Trail.reads
+	if len(reads) < 2 {
+		t.Fatal("missing transfer audits")
+	}
+	for i, op := range []string{"listIncomingTransfers", "getIncomingTransfer"} {
+		read := reads[len(reads)-2+i]
+		if read.Operation != op || read.TargetType != "people.transfer" || len(read.TargetIDs) != 1 || read.TargetIDs[0] != offers.Items[0].ID {
+			t.Fatalf("missing audit for %s", op)
+		}
+	}
+	a.Trail.readFail = true
+	for _, url := range []string{"/incoming-transfers", offer} {
+		response := a.do("GET", url, "", "", "")
+		a.want(response, 503, "audit-unavailable")
+		if strings.Contains(response.Body.String(), "studentName") {
+			t.Fatal("unaudited disclosure")
+		}
+	}
+	a.Trail.readFail = false
 	key, body := value.NewID().String(), fmt.Sprintf(`{"effectiveOn":"%s","nis":"B1"}`, value.DayOf(time.Now()))
 	for range 2 {
 		accepted := a.do("POST", offer+"/accept", key, "", body)

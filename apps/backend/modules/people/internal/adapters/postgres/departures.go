@@ -55,7 +55,10 @@ func (w *writer) createOffer(ctx context.Context, student domain.Student, destin
 		return peopleError("create offer", err)
 	}
 	id := value.NewID()
-	sealed := w.store.Vault.encrypt(raw, []byte("transfer:"+id.String()))
+	sealed, err := w.store.Vault.encrypt(raw, []byte("transfer:"+id.String()))
+	if err != nil {
+		return err
+	}
 	_, err = w.tx.Exec(ctx, `INSERT INTO people.transfer_offer(id,destination_unit_id,source_student_id,departure_id,effective_on,snapshot,created_at,expires_at)
  VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, id, destination, student.ID, entry, student.StatusSince, sealed, now, now.Add(30*24*time.Hour))
 	return peopleError("create offer", err)

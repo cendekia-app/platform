@@ -31,7 +31,7 @@ type Vault struct {
 }
 
 func NewVault(cfg config.Config) (*Vault, error) {
-	if cfg.PeopleEncryptionKeyV1 == "" && cfg.PeopleDigestKey == "" {
+	if !requiresVault(cfg) && cfg.PeopleEncryptionKeyV1 == "" && cfg.PeopleDigestKey == "" && cfg.PeoplePINPepperV1 == "" && cfg.PeoplePINPepperV2 == "" {
 		return &Vault{}, nil
 	}
 	key, err := base64.StdEncoding.DecodeString(cfg.PeopleEncryptionKeyV1)
@@ -53,17 +53,30 @@ func NewVault(cfg config.Config) (*Vault, error) {
 	v := &Vault{aead: aead, digest: digest, peppers: map[int16][32]byte{}}
 	return configurePeppers(v, cfg, key, digest)
 }
+
+func requiresVault(cfg config.Config) bool {
+	return cfg.Env == config.Production || cfg.Env == config.Staging
+}
+
 func configurePeppers(v *Vault, cfg config.Config, key, digest []byte) (*Vault, error) {
 	for i, raw := range []string{cfg.PeoplePINPepperV1, cfg.PeoplePINPepperV2} {
 		if raw == "" {
 			continue
 		}
 		pepper, err := base64.StdEncoding.DecodeString(raw)
-		if err != nil || len(pepper) != 32 || hmac.Equal(pepper, key) || hmac.Equal(pepper, digest) || [32]byte(pepper) == v.peppers[1] {
+		if err != nil || len(pepper) != 32 || hmac.Equal(pepper, key) || hmac.Equal(pepper, digest) || [32]byte(pepper) == ([32]byte{}) {
 			return nil, errors.New("people: invalid PIN pepper")
 		}
 		v.current = int16(i + 1)
 		v.peppers[v.current] = [32]byte(pepper)
+	}
+	first, hasFirst := v.peppers[1]
+	second, hasSecond := v.peppers[2]
+	if hasFirst && hasSecond && first == second {
+		return nil, errors.New("people: duplicate PIN peppers")
+	}
+	if requiresVault(cfg) && !hasFirst && !hasSecond {
+		return nil, errors.New("people: missing PIN pepper")
 	}
 	return v, nil
 }
@@ -92,7 +105,11 @@ func (v *Vault) Seal(ctx context.Context, student value.ID, nik string) (applica
 	if err != nil {
 		return application.SealedNIK{}, err
 	}
-	return application.SealedNIK{Digest: digest, KeyVersion: 1, LastFour: nik[12:], Ciphertext: v.encrypt([]byte(nik), []byte(nikPurpose(scope.Unit, student)))}, nil
+	ciphertext, err := v.encrypt([]byte(nik), []byte(nikPurpose(scope.Unit, student)))
+	if err != nil {
+		return application.SealedNIK{}, err
+	}
+	return application.SealedNIK{Digest: digest, KeyVersion: 1, LastFour: nik[12:], Ciphertext: ciphertext}, nil
 }
 
 // Staff identifiers are bound to the unit that registered the staff row and to its ID, so an edit from another unit
@@ -120,7 +137,11 @@ func (v *Vault) sealStaff(label, purpose, plain string) (sealed, error) {
 	if err != nil {
 		return sealed{}, err
 	}
-	return sealed{ciphertext: v.encrypt([]byte(plain), []byte(purpose)), version: 1, digest: digest}, nil
+	ciphertext, err := v.encrypt([]byte(plain), []byte(purpose))
+	if err != nil {
+		return sealed{}, err
+	}
+	return sealed{ciphertext: ciphertext, version: 1, digest: digest}, nil
 }
 
 func (v *Vault) open(version int16, data []byte, purpose string) (string, error) {
@@ -208,10 +229,10 @@ func (w *writer) candidate(ctx context.Context, id value.ID, kind string, input 
 	c := IdentifierCandidate{ID: value.NewID(), Version: current.Version + 1}
 	if *input != "" {
 		v := w.store.Vault
-		if v == nil || v.aead == nil {
-			return c, application.ErrUnavailable
+		c.Ciphertext, err = v.encrypt([]byte(*input), []byte(c.ID.String()))
+		if err != nil {
+			return c, err
 		}
-		c.Ciphertext = v.encrypt([]byte(*input), []byte(c.ID.String()))
 		c.KeyVersion = pgtype.Int2{Int16: 1, Valid: true}
 	}
 	if err := w.q.SaveCandidate(ctx, SaveCandidateParams{ID: c.ID, EntityID: id, Namespace: kind, Version: c.Version, Ciphertext: c.Ciphertext, KeyVersion: c.KeyVersion, RecordedBy: by}); err != nil {
@@ -221,8 +242,11 @@ func (w *writer) candidate(ctx context.Context, id value.ID, kind string, input 
 }
 
 // Prefix a fresh random nonce to every authenticated ciphertext.
-func (v *Vault) encrypt(plain, aad []byte) []byte {
+func (v *Vault) encrypt(plain, aad []byte) ([]byte, error) {
+	if v == nil || v.aead == nil {
+		return nil, application.ErrUnavailable
+	}
 	nonce := make([]byte, v.aead.NonceSize())
 	rand.Read(nonce)
-	return v.aead.Seal(nonce, nonce, plain, aad)
+	return v.aead.Seal(nonce, nonce, plain, aad), nil
 }
