@@ -282,3 +282,61 @@ test("three sessions dispute, replay a lost recount and lock the day", async ({
     await principal.close();
   }
 });
+
+test("an operator proposes a purpose and a principal approves it", async ({ page }) => {
+  let role = "operator";
+  let state = "empty";
+  const purpose = () => ({
+    id: unit,
+    name: "Buku sekolah",
+    status: state,
+    version: state === "active" ? 2 : 1,
+    payableBalance: 0,
+    ...(state === "proposed" ? { pendingAction: "activate" } : {}),
+  });
+  await page.route("**/api/v1/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/me/access"))
+      return route.fulfill({
+        json: {
+          unitId: unit,
+          roles: [role],
+          readOnly: false,
+          permissions: [
+            "purpose.read",
+            role === "operator" ? "purpose.propose" : "purpose.approve",
+            "passbook.read",
+            "task.read",
+          ].map((key) => ({ key: "finance." + key, relation: "all" })),
+        },
+      });
+    if (path.endsWith("/savings/purposes")) {
+      if (route.request().method() === "GET")
+        return route.fulfill({ json: { items: state === "empty" ? [] : [purpose()] } });
+      expect(route.request().postDataJSON()).toEqual({ name: "Buku sekolah" });
+      state = "proposed";
+      return route.fulfill({ status: 201, json: purpose() });
+    }
+    if (path.endsWith("/purposes/" + unit + "/approve")) {
+      expect(role).toBe("principal");
+      expect(route.request().headers()["if-match"]).toMatch(/^"?1"?$/);
+      state = "active";
+      return route.fulfill({ json: purpose() });
+    }
+    return route.fallback();
+  });
+  await page.goto("/savings/purposes?unit=" + unit);
+  await page.getByLabel("Nama keperluan").fill("Buku sekolah");
+  await page.getByRole("button", { name: "Usulkan keperluan" }).click();
+  await expect(page.getByText("Buku sekolah").first()).toBeVisible();
+  await fits(page, "purpose");
+  role = "principal";
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/approvals?unit=" + unit);
+  await page.getByRole("button", { name: "Setujui", exact: true }).click();
+  await page.getByRole("button", { name: "Konfirmasi" }).click();
+  await expect.poll(() => state).toBe("active");
+  role = "operator";
+  await page.goto("/savings/purposes?unit=" + unit);
+  await expect(page.getByText(/^Aktif ·/)).toBeVisible();
+});

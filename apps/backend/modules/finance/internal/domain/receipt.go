@@ -17,7 +17,7 @@ var ErrAuditUnavailable = errors.New("pencatatan aktivitas belum tersedia")
 type ReceiptSlip struct {
 	Position                             byte
 	ID, Deposit, Account, Student, Class value.ID
-	Number, Channel, Status              string
+	Number, Channel, Status, Corrects    string
 	Amount, BalanceAfter, Pending        value.Rupiah
 	On                                   value.Date
 	Staff                                value.ID
