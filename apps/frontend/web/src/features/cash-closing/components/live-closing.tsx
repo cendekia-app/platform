@@ -129,58 +129,66 @@ function CountForm({
               {m.closing_count_recount()}
             </Button>
           )}
-          <h2 className="font-semibold">{m.closing_recon_title()}</h2>
-          <p>
-            {m.closing_recon_opening()} · {formatRupiah(row.openingAmount)}
-          </p>
-          {row.lines.map((line) => (
-            <p key={line.kind}>
-              {labels[line.kind]()} · {formatRupiah(line.amount)}
-            </p>
-          ))}
-          <p>
-            {m.closing_recon_expected()} · {formatRupiah(row.expectedAmount)}
-          </p>
-          <p>
-            {m.closing_recon_counted()} · {formatRupiah(row.countedAmount)}
-          </p>
-          <strong>{cashDifference(row.differenceAmount)}</strong>
-          {locked ? (
-            <p>
-              {m.closing_locked_chip()} · {row.reportNumber}
-            </p>
-          ) : (
-            canLock && (
-              <form
-                className="grid gap-3"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  write.lock(note.trim());
-                }}
-              >
-                <Field label={m.closing_review_note()}>
-                  <Input
-                    required={row.differenceAmount !== 0}
-                    minLength={10}
-                    maxLength={500}
-                    disabled={write.busy}
-                    value={note}
-                    onChange={(e) => setNote(e.target.value)}
-                  />
-                </Field>
-                <Button
-                  variant="primary"
-                  type="submit"
-                  disabled={
-                    write.busy ||
-                    ((row.differenceAmount !== 0 || note.trim() !== "") && note.trim().length < 10)
-                  }
-                >
-                  {m.closing_finish_lock()}
-                </Button>
-              </form>
-            )
-          )}
+          {row.expectedAmount !== undefined &&
+            row.countedAmount !== undefined &&
+            row.differenceAmount !== undefined &&
+            row.openingAmount !== undefined && (
+              <>
+                <h2 className="font-semibold">{m.closing_recon_title()}</h2>
+                <p>
+                  {m.closing_recon_opening()} · {formatRupiah(row.openingAmount)}
+                </p>
+                {row.lines?.map((line) => (
+                  <p key={line.kind}>
+                    {labels[line.kind]()} · {formatRupiah(line.amount)}
+                  </p>
+                ))}
+                <p>
+                  {m.closing_recon_expected()} · {formatRupiah(row.expectedAmount)}
+                </p>
+                <p>
+                  {m.closing_recon_counted()} · {formatRupiah(row.countedAmount)}
+                </p>
+                <strong>{cashDifference(row.differenceAmount)}</strong>
+                {locked ? (
+                  <p>
+                    {m.closing_locked_chip()} · {row.reportNumber}
+                  </p>
+                ) : (
+                  canLock && (
+                    <form
+                      className="grid gap-3"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        write.lock(note.trim());
+                      }}
+                    >
+                      <Field label={m.closing_review_note()}>
+                        <Input
+                          required={row.differenceAmount !== 0}
+                          minLength={10}
+                          maxLength={500}
+                          disabled={write.busy}
+                          value={note}
+                          onChange={(e) => setNote(e.target.value)}
+                        />
+                      </Field>
+                      <Button
+                        variant="primary"
+                        type="submit"
+                        disabled={
+                          write.busy ||
+                          ((row.differenceAmount !== 0 || note.trim() !== "") &&
+                            note.trim().length < 10)
+                        }
+                      >
+                        {m.closing_finish_lock()}
+                      </Button>
+                    </form>
+                  )
+                )}
+              </>
+            )}
         </Card>
       )}
       <CashWriteState write={write} />

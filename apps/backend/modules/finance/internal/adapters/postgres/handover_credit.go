@@ -35,11 +35,9 @@ func (x *cashTx) correct(ctx context.Context, h domain.Handover, c domain.Handov
 	if err != nil {
 		return 0, fmt.Errorf("load correction line: %w", err)
 	}
-	if c.Amount > original {
-		return 0, domain.ErrCashInvalid
-	}
-	if old == c.Amount {
-		return 0, domain.ErrUnchanged
+	delta, err := domain.CorrectionDelta(original, old, c.Amount)
+	if err != nil {
+		return 0, err
 	}
 	clearing, err := x.clearing(ctx)
 	if err != nil {
@@ -47,7 +45,7 @@ func (x *cashTx) correct(ctx context.Context, h domain.Handover, c domain.Handov
 	}
 	// Reverse only the excess on a downward correction. The original deposit
 	// and receipt remain immutable, and savings stay untouched until closure.
-	delta, from, to := c.Amount-old, clearing, h.Cash
+	from, to := clearing, h.Cash
 	if delta < 0 {
 		delta, from, to = -delta, to, from
 	}
@@ -73,7 +71,7 @@ type studentCredit struct {
 
 // credit groups a holder's lines by student, including corrections to zero.
 // The immutable credit links are the current state of the original slips.
-func (x *cashTx) credit(ctx context.Context, h domain.Handover) error {
+func (x *cashTx) credit(ctx context.Context, h domain.Handover, memo string) error {
 	rows, err := x.Query(ctx, `SELECT l.account_id,a.ledger_account_id,sum(l.amount)::bigint,array_agg(l.id ORDER BY l.id),array_agg(l.amount ORDER BY l.id)
  FROM handover_line hl JOIN effective_deposit_line l ON hl.deposit_line_id=l.id
  JOIN savings_account a ON a.id=l.account_id WHERE hl.handover_id=$1 AND l.status='pending'
@@ -107,14 +105,14 @@ func (x *cashTx) credit(ctx context.Context, h domain.Handover) error {
 		return err
 	}
 	for chunk := range slices.Chunk(credits, 1000) {
-		if err = x.postCredits(ctx, h, clearing, chunk); err != nil {
+		if err = x.postCredits(ctx, h, clearing, chunk, memo); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (x *cashTx) postCredits(ctx context.Context, h domain.Handover, clearing value.ID, credits []studentCredit) error {
+func (x *cashTx) postCredits(ctx context.Context, h domain.Handover, clearing value.ID, credits []studentCredit, memo string) error {
 	ref := credits[0].lines[0]
 	postings := []ledger.Posting{{Account: clearing}}
 	for _, c := range credits {
@@ -129,7 +127,7 @@ func (x *cashTx) postCredits(ctx context.Context, h domain.Handover, clearing va
 	var journal value.ID
 	if len(postings) > 1 {
 		var err error
-		journal, err = x.book.Post(ctx, x.Tx, ledger.Journal{Source: ledger.SourceDepositCredit, SourceRef: ref, RecordedBy: x.actor.Staff, On: h.On, Postings: postings})
+		journal, err = x.book.Post(ctx, x.Tx, ledger.Journal{Source: ledger.SourceDepositCredit, Memo: memo, SourceRef: ref, RecordedBy: x.actor.Staff, On: h.On, Postings: postings})
 		if err != nil {
 			return err
 		}

@@ -9,7 +9,6 @@ const handover = {
   version: 1,
   status: "open",
   businessDate: date,
-  counts: [],
 };
 const permissions = [
   "handover.read",
@@ -200,9 +199,6 @@ test("three sessions dispute, replay a lost recount and lock the day", async ({
       ...handover,
       status: "disputed",
       version: 2,
-      expectedAmount: 7000,
-      differenceAmount: -1000,
-      counts: [{ countedAt: "2026-07-20T10:00:00Z", countedAmount: 6000 }],
     };
     const keys: string[] = [];
     await page.route("**/api/v1/finance/savings/handovers?*", (route) =>
@@ -244,6 +240,7 @@ test("three sessions dispute, replay a lost recount and lock the day", async ({
       differenceAmount: 0,
       lines: [{ kind: "handover_in", amount: 7000 }],
     };
+    let recounted = false;
     let saved = false;
     let locked = false;
     await Promise.all(
@@ -251,13 +248,16 @@ test("three sessions dispute, replay a lost recount and lock the day", async ({
         session.route("**/day-closes**", (route) => {
           if (route.request().method() === "POST") {
             if (route.request().url().endsWith("/lock")) locked = true;
+            else if (route.request().url().endsWith("/recount")) recounted = true;
             else saved = true;
           }
           const row = locked
-            ? { ...close, version: 2, status: "locked", reportNumber: "BA/1" }
-            : close;
+            ? { ...close, version: 3, status: "locked", reportNumber: "BA/1" }
+            : recounted
+              ? { ...close, version: 2 }
+              : { businessDate: date, id: unit, version: 1, status: "counted" };
           if (route.request().method() === "POST")
-            return route.fulfill({ status: locked ? 200 : 201, json: row });
+            return route.fulfill({ status: locked || recounted ? 200 : 201, json: row });
           return route.fulfill({ json: { items: saved ? [row] : [] } });
         }),
       ),
@@ -265,6 +265,10 @@ test("three sessions dispute, replay a lost recount and lock the day", async ({
     await page.goto("/savings/closing?unit=" + unit);
     await page.getByLabel(/Jumlah keping Rp\s*1.000/).fill("7");
     await page.getByRole("button", { name: "Simpan hitungan" }).click();
+    await recount.click();
+    await expect(page.getByRole("button", { name: "Kunci hari ini" })).toHaveCount(0);
+    await page.getByLabel(/Jumlah keping Rp\s*1.000/).fill("7");
+    await recount.click();
     await page.getByRole("button", { name: "Kunci hari ini" }).click();
     await expect(page.getByText(/BA\/1/)).toBeVisible();
     await principal.setViewportSize({ width: 1280, height: 800 });

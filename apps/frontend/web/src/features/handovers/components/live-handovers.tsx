@@ -211,7 +211,7 @@ function Dispute({ row }: { row: Handover }) {
           {m.cash_expected()} · {formatRupiah(row.expectedAmount)}
         </p>
       )}
-      {row.counts.map((c, i) => (
+      {row.counts?.map((c, i) => (
         <p key={c.countedAt}>
           {m.cash_count_number({ number: i + 1 })} · {formatRupiah(c.countedAmount)}
         </p>

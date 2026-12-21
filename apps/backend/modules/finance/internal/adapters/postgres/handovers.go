@@ -56,6 +56,7 @@ func (s CashStore) Handovers(ctx context.Context, a domain.CashActor, q applicat
 				if err != nil {
 					return err
 				}
+				h.RecountWindowClosed = value.Today(s.Repo.clock).After(h.On)
 				out = append(out, h)
 			}
 			return rows.Err()
@@ -95,6 +96,7 @@ func (s CashStore) ChangeHandover(ctx context.Context, a domain.CashActor, c dom
 		if err = h.Check(a, c, x.day); err != nil {
 			return h, err
 		}
+		h.RecountWindowClosed = x.day.After(h.On)
 		from := h.State
 		var old value.Rupiah
 		if c.Action == "correct" {
@@ -195,16 +197,25 @@ func (x *cashTx) closeHandover(ctx context.Context, h domain.Handover, note stri
 	}
 	counted := h.Counts[len(h.Counts)-1].Amount
 	var journal value.ID
+	var memo string
 	if h.DifferenceID != nil {
 		h.On = x.day // A separate resolution uses the open day, unlike a late count.
 		journal, err = x.resolve(ctx, h, safe, note)
 	} else {
-		journal, err = x.transfer(ctx, ledger.SourceHandover, h.ID, h.Cash, safe, counted, h.On)
+		locked, ok, lockErr := x.book.LockedThrough(ctx, x.Tx)
+		if lockErr != nil {
+			return journal, lockErr
+		}
+		if ok && !h.On.After(locked) {
+			memo = "handover business date " + h.On.String()
+			h.On = x.day
+		}
+		journal, err = x.transferWithMemo(ctx, ledger.SourceHandover, h.ID, h.Cash, safe, counted, h.On, memo)
 	}
 	if err != nil {
 		return journal, err
 	}
-	if err = x.credit(ctx, h); err != nil {
+	if err = x.credit(ctx, h, memo); err != nil {
 		return journal, err
 	}
 	return journal, x.store.Repo.publish(ctx, x.Tx, domain.HandoverClosed, domain.HandoverClosedV1{SchemaVersion: 1, UnitID: x.unit, HandoverID: h.ID, HolderStaffID: h.Holder, Status: h.State, ExpectedAmount: h.Expected, CountedAmount: counted})

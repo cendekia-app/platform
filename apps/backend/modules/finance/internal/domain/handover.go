@@ -51,6 +51,7 @@ type CorrectionLine struct {
 
 type Handover struct {
 	HolderName                string
+	RecountWindowClosed       bool
 	CorrectionLines           []CorrectionLine
 	ID, Cash, Holder, Creator value.ID
 	DifferenceID              *value.ID
@@ -75,6 +76,18 @@ type HandoverCommand struct {
 func (h Handover) VisibleAmounts(a CashActor) (expected, difference *value.Rupiah) {
 	if h.State == "open" || !a.Principal && !a.Treasurer && h.Holder != a.Staff {
 		return nil, nil
+	}
+	if h.State == "disputed" && !h.RecountWindowClosed && a.Staff != h.Holder && a.Staff != h.Creator {
+		recounted := false
+		for i, c := range h.Counts {
+			if i > 0 && c.Staff == a.Staff {
+				recounted = true
+				break
+			}
+		}
+		if !recounted {
+			return nil, nil
+		}
 	}
 	if len(h.Counts) > 0 {
 		difference = new(h.Counts[len(h.Counts)-1].Amount - h.Expected)
@@ -157,7 +170,7 @@ func (h *Handover) Apply(a CashActor, c HandoverCommand, old value.Rupiah, at ti
 }
 
 func (h Handover) checkCount(a CashActor, c HandoverCommand, on value.Date) error {
-	if a.Staff == h.Holder {
+	if a.Staff == h.Holder || a.Staff == h.Creator {
 		return ErrSelfCount
 	}
 	if !a.Treasurer && !a.Principal {
@@ -198,4 +211,15 @@ func (h Handover) checkCorrect(a CashActor, c HandoverCommand, on value.Date) er
 		return ErrCashInvalid
 	}
 	return nil
+}
+
+// CorrectionDelta limits the net change across repeated edits to the original slip.
+func CorrectionDelta(original, old, next value.Rupiah) (value.Rupiah, error) {
+	if next < 0 || next > original {
+		return 0, ErrCashInvalid
+	}
+	if old == next {
+		return 0, ErrUnchanged
+	}
+	return next - old, nil
 }
