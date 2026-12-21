@@ -40,6 +40,9 @@ func (p CreateReportExportRequest) validIDs() bool {
 }
 
 func (h *Savings) checkExportScope(ctx context.Context, p CreateReportExportRequest) error {
+	if !p.valid() {
+		return application.ErrExportParameters
+	}
 	// Statement and Summary check the export scope against the student or class.
 	if p.Report == "student_statement" || p.Report == "class_group" {
 		return nil
@@ -55,9 +58,6 @@ func (h *Savings) checkExportScope(ctx context.Context, p CreateReportExportRequ
 }
 
 func (h *Savings) exportTable(ctx context.Context, p CreateReportExportRequest) (reportTable, error) {
-	if !p.valid() {
-		return nil, application.ErrExportParameters
-	}
 	if err := h.checkExportScope(ctx, p); err != nil {
 		return nil, err
 	}
