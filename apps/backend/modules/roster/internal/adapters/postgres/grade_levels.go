@@ -7,22 +7,30 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster/internal/domain"
 )
 
 // GradeLevelStore is the PostgreSQL application.GradeLevelStore.
-type GradeLevelStore struct{ pool *pgxpool.Pool }
+type GradeLevelStore struct {
+	pool  *pgxpool.Pool
+	trail audit.Service
+}
 
 var _ application.GradeLevelStore = (*GradeLevelStore)(nil)
 
 // NewGradeLevelStore returns a GradeLevelStore backed by roster's pool.
-func NewGradeLevelStore(pool *pgxpool.Pool) *GradeLevelStore { return &GradeLevelStore{pool: pool} }
+// Writes fail without a trail.
+func NewGradeLevelStore(pool *pgxpool.Pool, trail audit.Service) *GradeLevelStore {
+	return &GradeLevelStore{pool: pool, trail: trail}
+}
 
 // GradeLevels implements application.GradeLevelStore.
 func (s *GradeLevelStore) GradeLevels(ctx context.Context, includeArchived bool) ([]domain.GradeLevel, error) {
@@ -42,14 +50,15 @@ func (s *GradeLevelStore) Write(ctx context.Context, fn func(application.GradeLe
 		if err := q.LockGradeLevels(ctx, "roster.grade_level:"+unit.String()); err != nil {
 			return fmt.Errorf("lock grade levels: %w", err)
 		}
-		return fn(&gradeWriter{q: q, unit: unit})
+		return fn(&gradeWriter{q: q, unit: unit, trail: s.trail})
 	})
 }
 
 // gradeWriter is application.GradeLevelWriter inside one locked transaction.
 type gradeWriter struct {
-	q    *Queries
-	unit value.ID
+	q     *Queries
+	unit  value.ID
+	trail audit.Service
 }
 
 func (w *gradeWriter) GradeLevels(ctx context.Context) ([]domain.GradeLevel, error) {
@@ -66,11 +75,18 @@ func (w *gradeWriter) Insert(ctx context.Context, grades []domain.GradeLevel) er
 		if err != nil {
 			return fmt.Errorf("insert grade level: %w", mapError(err))
 		}
+		if err := recordSetup(ctx, w.trail, w.q, "roster.grade_level", "create", g.ID, nil, gradeFields(g)); err != nil {
+			return err
+		}
 	}
 	return nil
 }
 
 func (w *gradeWriter) Update(ctx context.Context, g domain.GradeLevel, previous int32) error {
+	grades, err := w.GradeLevels(ctx)
+	if err != nil {
+		return err
+	}
 	n, err := w.q.UpdateGradeLevel(ctx, UpdateGradeLevelParams{
 		ID: g.ID, Name: g.Name,
 		Position: int16(g.Position), //nolint:gosec // 1–99, checked by the domain
@@ -79,10 +95,15 @@ func (w *gradeWriter) Update(ctx context.Context, g domain.GradeLevel, previous 
 	if err != nil {
 		return fmt.Errorf("update grade level: %w", mapError(err))
 	}
-	if n == 0 {
+	i := slices.IndexFunc(grades, func(old domain.GradeLevel) bool { return old.ID == g.ID })
+	if n == 0 || i < 0 {
 		return domain.ErrVersionMismatch
 	}
-	return nil
+	op := "update"
+	if g.Archived {
+		op = "archive"
+	}
+	return recordSetup(ctx, w.trail, w.q, "roster.grade_level", op, g.ID, gradeFields(grades[i]), gradeFields(g))
 }
 
 func (w *gradeWriter) InUse(ctx context.Context, id value.ID) (bool, error) {

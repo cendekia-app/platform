@@ -14,10 +14,12 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/event"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
+	"github.com/cendekia-app/platform/apps/backend/modules/org"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster/internal/adapters/http"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster/internal/adapters/postgres"
@@ -31,12 +33,13 @@ const Name = "roster"
 //go:embed migrations/*.sql
 var migrations embed.FS
 
-// Module provides dated roster reads and the class group operations.
+// Module provides school calendars, grade levels, class groups and enrolments.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires: []string{"access", "org", "people", "audit", "entitlement"}},
 	fx.Provide(
 		fx.Private,
-		fx.Annotate(postgres.NewSchoolYearStore, fx.As(new(application.SchoolYearStore))),
+		fx.Annotate(postgres.NewSchoolYearStore, fx.ParamTags("", `optional:"true"`), fx.As(new(application.SchoolYearStore))),
 		application.NewSchoolYears,
+		fx.Annotate(postgres.NewGradeLevelStore, fx.ParamTags("", `optional:"true"`)),
 		postgres.NewGroupStore,
 		newEnrolmentStore,
 		newGroups,
@@ -83,7 +86,24 @@ func newEnrolmentStore(in enrolmentInputs) *postgres.EnrolmentStore {
 	return &postgres.EnrolmentStore{GroupStore: in.Store, Audit: in.Audit}
 }
 
+type unitLevel struct{ directory org.Service }
+
+func (u unitLevel) Level(ctx context.Context) (string, error) {
+	scope, ok := tenancy.From(ctx)
+	if !ok || u.directory == nil {
+		return "", application.ErrUnavailable
+	}
+	unit, err := u.directory.Unit(ctx, scope.Unit)
+	if err != nil {
+		return "", fmt.Errorf("read unit level: %w", err)
+	}
+	return unit.Level, nil
+}
+
 type routeInputs struct {
+	Years      *application.SchoolYears
+	Grades     *postgres.GradeLevelStore
+	Directory  org.Service `optional:"true"`
 	Enrolments *postgres.EnrolmentStore
 	People     people.Service      `optional:"true"`
 	Core       entitlement.Service `optional:"true"`
@@ -93,7 +113,14 @@ type routeInputs struct {
 }
 
 func newHTTP(in routeInputs) *http.Groups {
-	return &http.Groups{Use: in.Groups, Access: in.Access, Core: in.Core, Enrolments: application.Enrolments{Store: in.Enrolments, People: in.People}}
+	return &http.Groups{
+		Years:      in.Years,
+		Grades:     application.NewGradeLevels(in.Grades, unitLevel{in.Directory}),
+		Use:        in.Groups,
+		Access:     in.Access,
+		Core:       in.Core,
+		Enrolments: application.Enrolments{Store: in.Enrolments, People: in.People},
+	}
 }
 
 type subscriptions struct {

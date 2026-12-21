@@ -22,6 +22,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
+	"github.com/cendekia-app/platform/apps/backend/kernel/server"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit/internal/adapters/http"
@@ -87,6 +88,16 @@ func NewService(pool *pgxpool.Pool) Service {
 	for _, op := range []string{"create", "update", "cancel"} {
 		fields["org.official."+op] = []string{"position", "effectiveFrom", "status", "identifierKind"}
 	}
+	for _, op := range []string{"create", "update", "activate"} {
+		fields["roster.school_year."+op] = []string{
+			"label", "startsOn", "endsOn", "status",
+			"semester1StartsOn", "semester1EndsOn", "semester2StartsOn", "semester2EndsOn",
+		}
+	}
+	fields["roster.semester.update"] = []string{"startsOn", "endsOn"}
+	for _, op := range []string{"create", "update", "archive"} {
+		fields["roster.grade_level."+op] = []string{"code", "label", "position", "archived"}
+	}
 	for _, op := range []string{"create", "update", "revoke", "expire"} {
 		fields["access.membership."+op] = []string{"roles"}
 	}
@@ -110,6 +121,9 @@ func actor(ctx context.Context) (application.Actor, error) {
 		a = tenancy.Actor{Kind: tenancy.ActorUser, Subject: subject}
 	}
 	out := application.Actor{Subject: a.Subject, Role: a.Role, IP: a.IP, UserAgent: a.UserAgent}
+	if !out.IP.IsValid() {
+		out.IP = server.ClientIP(ctx)
+	}
 	switch {
 	case a.Kind == tenancy.ActorSystem:
 		out.Kind = "system"
