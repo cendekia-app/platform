@@ -19,20 +19,24 @@ func (x *cashTx) clearing(ctx context.Context) (value.ID, error) {
 }
 
 func (x *cashTx) correct(ctx context.Context, h domain.Handover, c domain.HandoverCommand) (value.Rupiah, error) {
-	var old, balance value.Rupiah
+	var old, original, balance value.Rupiah
 	var account, student value.ID
 	if _, err := x.Exec(ctx, "SELECT id FROM ledger_account WHERE id=$1 FOR NO KEY UPDATE", h.Cash); err != nil {
 		return 0, fmt.Errorf("lock holder: %w", err)
 	}
-	err := x.QueryRow(ctx, `SELECT l.amount,l.account_id,l.student_id,b.balance
+	err := x.QueryRow(ctx, `SELECT l.amount,r.amount,l.account_id,l.student_id,b.balance
  FROM handover_line hl JOIN effective_deposit_line l ON l.id=hl.deposit_line_id
+ JOIN deposit_line r ON r.id=l.id
  JOIN savings_account a ON a.id=l.account_id JOIN ledger_account b ON b.id=a.ledger_account_id
- WHERE hl.handover_id=$1 AND l.id=$2 AND l.status='pending'`, h.ID, c.Line).Scan(&old, &account, &student, &balance)
+ WHERE hl.handover_id=$1 AND l.id=$2 AND l.status='pending'`, h.ID, c.Line).Scan(&old, &original, &account, &student, &balance)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, domain.ErrWrongLine
 	}
 	if err != nil {
 		return 0, fmt.Errorf("load correction line: %w", err)
+	}
+	if c.Amount > original {
+		return 0, domain.ErrCashInvalid
 	}
 	if old == c.Amount {
 		return 0, domain.ErrUnchanged
@@ -154,6 +158,25 @@ func (x *cashTx) postCredits(ctx context.Context, h domain.Handover, clearing va
 				return err
 			}
 		}
+	}
+	return nil
+}
+
+// Lock in account order before moving cash. A concurrent freeze must either
+// precede this check or wait until the entire credit has committed.
+func (x *cashTx) lockCreditAccounts(ctx context.Context, id value.ID) error {
+	var allowed bool
+	err := x.QueryRow(ctx, `SELECT coalesce(bool_and(status='active'),true) FROM (
+ SELECT a.status FROM savings_account a WHERE a.id IN (
+ SELECT l.account_id FROM handover_line hl JOIN effective_deposit_line l ON l.id=hl.deposit_line_id
+ WHERE hl.handover_id=$1 AND l.status='pending')
+ ORDER BY a.id FOR NO KEY UPDATE
+ ) AS accounts`, id).Scan(&allowed)
+	if err != nil {
+		return fmt.Errorf("lock accounts for handover: %w", err)
+	}
+	if !allowed {
+		return domain.ErrClosed
 	}
 	return nil
 }

@@ -186,6 +186,9 @@ func (x *cashTx) finish(ctx context.Context, h domain.Handover, c domain.Handove
 }
 
 func (x *cashTx) closeHandover(ctx context.Context, h domain.Handover, note string) (value.ID, error) {
+	if err := x.lockCreditAccounts(ctx, h.ID); err != nil {
+		return value.ID{}, err
+	}
 	safe, err := x.book.EnsureAccount(ctx, x.Tx, ledger.AccountSpec{Kind: ledger.KindCustodyCash, Holder: ledger.HolderSafe})
 	if err != nil {
 		return value.ID{}, err
@@ -193,7 +196,7 @@ func (x *cashTx) closeHandover(ctx context.Context, h domain.Handover, note stri
 	counted := h.Counts[len(h.Counts)-1].Amount
 	var journal value.ID
 	if h.DifferenceID != nil {
-		h.On = x.day // Post both the resolution and credits on the current open day.
+		h.On = x.day // A separate resolution uses the open day, unlike a late count.
 		journal, err = x.resolve(ctx, h, safe, note)
 	} else {
 		journal, err = x.transfer(ctx, ledger.SourceHandover, h.ID, h.Cash, safe, counted, h.On)

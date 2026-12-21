@@ -62,6 +62,8 @@ Handover with a blind count
 - FR-006: If the custody balance is zero, or the account already has a handover in `open` or `disputed`, then the system shall refuse the new handover with `nothing-to-hand-over` or `handover-already-open`.
 - FR-007: While a handover is `open`, the system shall omit `expectedAmount` and `differenceAmount` from every response that contains the handover, for every role (was 0001/R5).
 - FR-008: When a treasurer submits a count for an `open` handover and the counted amount equals the expected amount, the system shall post a journal moving the expected amount from the holder's custody account to the safe, credit the handover's pending lines to the students (0001 FR-025), set the handover to `closed`, and return it with the expected amount (was 0001/R5).
+  - A late first count uses the handover business date for the transfer and credits. A separate discrepancy resolution uses its current open posting date. Frozen or closed student accounts block new pending credits with HTTP 422. The transaction rolls back in full. A correction may restore a reduced amount up to the original deposit line amount, never above it.
+  - During a recount hide the prior count, expected cash and difference until submission or cancellation.
 - FR-009: When a submitted count differs from the expected amount, the system shall record the count, set the handover to `disputed`, return the expected and difference amounts, and publish `finance.handover_disputed` (was 0001/R5).
 - FR-010: When a treasurer submits a new count for a `disputed` handover on the handover's business date, the system shall record it as another count and apply FR-008 or keep the handover `disputed` (was 0001/R5).
 - FR-011: When the holder of a `disputed` handover corrects one of their own deposit lines on the handover's business date, giving the correct amount and a reason, the system shall post a correcting journal for the difference between the recorded and correct amounts between the holder's custody account and the unit's `deposit_clearing` (the line is still `pending`), record the correct amount as the amount to credit, change the handover's expected amount by the same difference, and publish `finance.deposit_corrected` with the post-correction balance so that spec 0001 sends the guardian a new receipt (was 0001/R5).
@@ -77,7 +79,7 @@ Shortages and surpluses
 Bank movements
 
 - FR-017: When a treasurer records a transfer of cash from the safe to a bank account, or from a bank account to the safe, with an amount and a slip reference, the system shall post it on the posting date of FR-018 (was 0001/R6, "bank deposits").
-- FR-018: When any savings operation posts a journal, the system shall date it on the unit's posting date: today in Asia/Jakarta if today's day close is not locked, otherwise the next school day after the latest locked date (was 0001/R6).
+- FR-018: Except for a late handover count under FR-008, when a savings operation posts a journal, the system shall date it on the unit's posting date: today in Asia/Jakarta if today's day close is not locked, otherwise the next school day after the latest locked date (was 0001/R6).
 
 Daily close
 

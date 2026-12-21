@@ -391,3 +391,57 @@ func requireDenied(t *testing.T, ctx context.Context, tx pgx.Tx, query string, a
 		t.Fatalf("expected insufficient privilege for %s, got %v", query, err)
 	}
 }
+
+func TestHandoverLateCount(t *testing.T) {
+	x, clock := dayCloseFixture(t, at("2027-01-14", 14))
+	h := x.submit(t)
+	clock.set(at("2027-01-15", 14))
+	if _, _, err := x.store.ChangeHandover(x.ctx, x.counter, domain.HandoverCommand{Action: "count", Key: "late", ID: h.ID, Version: h.Version, Amount: h.Expected}); err != nil {
+		t.Fatal(err)
+	}
+	var original bool
+	if err := x.owner.QueryRow(x.ctx, `SELECT count(*)>=3 AND bool_and(posted_on=$1) FROM finance.ledger_journal`, h.On).Scan(&original); err != nil || !original {
+		t.Fatalf("late journals on handover date: %t %v", original, err)
+	}
+}
+
+func TestHandoverConcurrentClose(t *testing.T) {
+	for _, freeze := range []bool{false, true} {
+		t.Run(fmt.Sprintf("freeze=%t", freeze), func(t *testing.T) {
+			x, clock := dayCloseFixture(t, at("2027-01-14", 14))
+			d := x.dayClose(t, application.DayCloseCommand{Action: "create", Key: "close", Date: value.Today(clock), Counts: closeCounts(0)})
+			h := x.submit(t)
+			tx, err := x.owner.Begin(x.ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = tx.Rollback(x.ctx) }()
+			if freeze {
+				if _, err = tx.Exec(x.ctx, `UPDATE finance.savings_account SET status='frozen', frozen_reason='Periksa kembali' WHERE id=$1`, x.account); err != nil {
+					t.Fatal(err)
+				}
+			}
+			result := make(chan error, 1)
+			go func() {
+				_, _, e := x.store.ChangeHandover(x.ctx, x.counter, domain.HandoverCommand{Action: "count", Key: "count", ID: h.ID, Version: h.Version, Amount: h.Expected})
+				result <- e
+			}()
+			if freeze {
+				if err = tx.Commit(x.ctx); err != nil {
+					t.Fatal(err)
+				}
+				if err = <-result; !errors.Is(err, domain.ErrClosed) {
+					t.Fatalf("count during freeze: %v", err)
+				}
+				return
+			}
+			_, _, err = x.store.ChangeDayClose(x.ctx, x.counter, application.DayCloseCommand{Action: "lock", Key: "lock", ID: d.ID, Version: d.Version})
+			if e := <-result; e != nil {
+				t.Fatal(e)
+			}
+			if !errors.Is(err, domain.ErrHandoversPending) && !errors.Is(err, domain.ErrStaleVersion) {
+				t.Fatalf("lock during count: %v", err)
+			}
+		})
+	}
+}

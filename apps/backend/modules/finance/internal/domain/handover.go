@@ -194,7 +194,7 @@ func (h Handover) checkCorrect(a CashActor, c HandoverCommand, on value.Date) er
 		return ErrWindow
 	}
 	n := utf8.RuneCountInString(strings.TrimSpace(c.Note))
-	if c.Amount < 0 || c.Amount > 100_000_000 || n < 10 || n > 200 {
+	if c.Amount < 0 || c.Amount > MaxLineAmount || n < 10 || n > 200 {
 		return ErrCashInvalid
 	}
 	return nil

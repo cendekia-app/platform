@@ -108,48 +108,27 @@ function CountForm({
   choices: Denomination[];
   onHold: (busy: boolean) => void;
 }) {
-  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [recount, setRecount] = useState(false);
   const [note, setNote] = useState("");
   const write = useCloseChange(unit, date, row, onHold);
-  const count = physicalCount(choices, counts);
   const locked = row?.status === "locked";
   return (
     <div className="grid min-w-0 gap-4 wrap-anywhere">
-      {!locked && choices.length > 0 && (
-        <Card className="p-4">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              write.count(
-                count.items.map(({ form, value, quantity }) => ({ form, value, quantity })),
-              );
-            }}
-          >
-            <fieldset disabled={write.busy} className="grid min-w-0 gap-3">
-              <legend className="pb-3 font-semibold">
-                {row ? m.closing_count_recount() : m.closing_recon_blind_title()}
-              </legend>
-              {count.items.map((d) => (
-                <CountRow
-                  key={denominationKey(d)}
-                  d={d}
-                  onQuantity={(quantity) =>
-                    setCounts({ ...counts, [denominationKey(d)]: quantity })
-                  }
-                />
-              ))}
-              <output className="font-semibold tabular">
-                {m.closing_count_total()} · {formatRupiah(count.total)}
-              </output>
-              <Button type="submit" variant="primary">
-                {row ? m.closing_count_recount() : m.closing_count_save()}
-              </Button>
-            </fieldset>
-          </form>
-        </Card>
+      {(!row || recount) && !locked && choices.length > 0 && (
+        <BlindCount
+          choices={choices}
+          write={write}
+          recount={recount}
+          onCancel={() => setRecount(false)}
+        />
       )}
-      {row && (
+      {row && !recount && (
         <Card className="gap-3 p-4">
+          {!locked && choices.length > 0 && (
+            <Button type="button" disabled={write.busy} onClick={() => setRecount(true)}>
+              {m.closing_count_recount()}
+            </Button>
+          )}
           <h2 className="font-semibold">{m.closing_recon_title()}</h2>
           <p>
             {m.closing_recon_opening()} · {formatRupiah(row.openingAmount)}
@@ -240,5 +219,54 @@ function CountRow({
       />
       <span className="col-span-2 text-right tabular">{formatRupiah(d.subtotal)}</span>
     </div>
+  );
+}
+
+function BlindCount({
+  choices,
+  write,
+  recount,
+  onCancel,
+}: {
+  choices: Denomination[];
+  write: ReturnType<typeof useCloseChange>;
+  recount: boolean;
+  onCancel: () => void;
+}) {
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const count = physicalCount(choices, counts);
+  return (
+    <Card className="p-4">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          write.count(count.items.map(({ form, value, quantity }) => ({ form, value, quantity })));
+        }}
+      >
+        <fieldset disabled={write.busy} className="grid min-w-0 gap-3">
+          <legend className="pb-3 font-semibold">
+            {recount ? m.closing_count_recount() : m.closing_recon_blind_title()}
+          </legend>
+          {count.items.map((d) => (
+            <CountRow
+              key={denominationKey(d)}
+              d={d}
+              onQuantity={(quantity) => setCounts({ ...counts, [denominationKey(d)]: quantity })}
+            />
+          ))}
+          <output className="font-semibold tabular">
+            {m.closing_count_total()} · {formatRupiah(count.total)}
+          </output>
+          <Button type="submit" variant="primary">
+            {recount ? m.closing_count_recount() : m.closing_count_save()}
+          </Button>
+          {recount && (
+            <Button type="button" onClick={onCancel}>
+              {m.account_cancel()}
+            </Button>
+          )}
+        </fieldset>
+      </form>
+    </Card>
   );
 }

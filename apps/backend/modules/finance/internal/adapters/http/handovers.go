@@ -19,6 +19,9 @@ func cashError(status int, kind, title string) error {
 	return &app.ProblemDetails{Status: status, Type: "https://cendekia.app/problems/" + kind, Title: title}
 }
 func cashProblem(err error) error {
+	if errors.Is(err, domain.ErrClosed) {
+		return cashError(422, "account-closed", "Rekening murid dibekukan atau sudah ditutup")
+	}
 	switch {
 	case errors.Is(err, domain.ErrStaleVersion):
 		return accountProblem(err)

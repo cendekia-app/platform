@@ -50,6 +50,7 @@ func (x cashFixture) custodyAccount(t *testing.T, a domain.CashActor, kind strin
 
 func TestCustodyVisibility(t *testing.T) {
 	x := cashSetup(t)
+	x.submit(t)
 	x.deposit(t, "more", 30000)
 	principal := domain.CashActor{Staff: value.NewID(), Principal: true}
 	for _, a := range []domain.CashActor{x.holder, principal} {
