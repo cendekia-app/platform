@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -22,6 +23,7 @@ import (
 	"go.uber.org/fx"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
@@ -34,27 +36,33 @@ import (
 )
 
 type activationFixture struct {
+	claims       document.UploadClaimer
 	replayHeader string
-	uploadUnit   value.ID
+	pdf          string
 	finance.Service
 	tenantURL, consoleURL                                         string
 	owner                                                         *pgxpool.Pool
 	mux                                                           *http.ServeMux
 	actor, unit, second, foundation, regional, deployment, upload value.ID
 	students                                                      int32
-	refused, expired, clean                                       bool
+	refused, clean                                                bool
 }
 
-type activationFiles struct {
-	document.Service
-	f *activationFixture
+func (f *activationFixture) Open(_ context.Context, key string) (io.ReadCloser, error) {
+	return io.NopCloser(strings.NewReader(f.pdf)), nil
 }
-
-func (d activationFiles) ClaimUpload(_ context.Context, tx pgx.Tx, unit *org.UnitID, upload value.ID, purpose string) (document.StoredFile, error) {
-	if tx == nil || unit == nil || *unit != d.f.uploadUnit || purpose != "billing.activation_evidence" || upload != d.f.upload || d.f.expired {
-		return document.StoredFile{}, document.ErrUploadInvalid
+func (f *activationFixture) Stage(ctx context.Context, tx pgx.Tx, key string, data []byte) error {
+	_, err := tx.Exec(ctx, "INSERT INTO public.synthetic_object VALUES($1,$2)", key, data)
+	return err
+}
+func (f *activationFixture) uploadFor(t *testing.T, unit value.ID) {
+	t.Helper()
+	f.upload = value.NewID()
+	_, err := f.owner.Exec(t.Context(), `INSERT INTO document.upload(id,unit_id,purpose,declared_type,declared_size,object_key,created_by,expires_at)
+ VALUES($1,$2,'billing.activation_evidence','application/pdf',$3,$4,$5,now()+interval '1 hour')`, f.upload, unit, len(f.pdf), "uploads/"+unit.String()+"/"+f.upload.String(), f.actor)
+	if err != nil {
+		t.Fatal(err)
 	}
-	return document.StoredFile{ContentType: "application/pdf", SizeBytes: 10 << 20}, nil
 }
 func (f *activationFixture) Completeness(context.Context, value.ID) (importer.Completeness, error) {
 	return importer.Completeness{StudentsSubmitted: 1000, StudentsRecorded: f.students, ClassGroupsSubmitted: 30, ClassGroupsRecorded: 30}, nil
@@ -83,13 +91,17 @@ func newActivationFixture(t *testing.T) *activationFixture {
 func activationWithRegion(t *testing.T, realRegion bool) *activationFixture {
 	t.Helper()
 	d := pg.NewDatabase(t)
-	modules := []fx.Option{org.Module, audit.Module, billing.Module}
+	modules := []fx.Option{org.Module, audit.Module, billing.Module, document.Module}
 	if realRegion {
 		modules = append(modules, finance.Module)
 	}
 	migrate(t, d.OwnerURL, modules...)
 	f := &activationFixture{owner: d.Owner, mux: http.NewServeMux(), actor: value.NewID(), unit: value.NewID(), second: value.NewID(), foundation: value.NewID(), regional: value.NewID(), deployment: value.NewID(), upload: value.NewID(), students: 974}
-	f.uploadUnit = f.unit
+	f.pdf = "%PDF-1.7"
+	if _, err := d.Owner.Exec(t.Context(), "CREATE TABLE public.synthetic_object(key text PRIMARY KEY, data bytea); GRANT INSERT ON public.synthetic_object TO cendekia_console"); err != nil {
+		t.Fatal(err)
+	}
+	f.uploadFor(t, f.unit)
 	ctx := t.Context()
 	_, err := d.Owner.Exec(ctx, `WITH foundation AS (INSERT INTO org.foundation(id,name) VALUES($1,'Contoh') RETURNING id),
  institution AS (INSERT INTO org.institution(id,foundation_id,name) SELECT id,id,'Contoh' FROM foundation RETURNING id)
@@ -109,7 +121,7 @@ func activationWithRegion(t *testing.T, realRegion bool) *activationFixture {
 	a := fx.New(fx.NopLogger, app.Kernel(ctx, testConfig(d.ConsoleURL), slog.New(slog.DiscardHandler)), fx.Options(modules...), fx.Populate(&regional),
 		fx.Replace(fx.Annotate(&value.FixedClock{T: time.Date(2027, 1, 1, 17, 0, 0, 0, time.UTC)}, fx.As(new(value.Clock)))),
 		fx.Provide(func() importer.Service { return f }, func() billing.DeploymentApprovals { return f }, func() finance.CleanWeeks { return f },
-			func() document.Service { return activationFiles{f: f} }), fx.Populate(&routes))
+			func() document.EvidenceObjects { return f }), fx.Populate(&routes, &f.claims))
 	if err := a.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -205,10 +217,17 @@ func TestActivationEvidence(t *testing.T) {
 	f.deployment = value.NewID()
 	f.request(t, actor, "create", body, "", 409, "deployment-not-cleared")
 	f.deployment = evidence
-	f.expired = true
+	if _, err := f.owner.Exec(t.Context(), "UPDATE document.upload SET expires_at=now()-interval '1 minute'"); err != nil {
+		t.Fatal(err)
+	}
 	f.request(t, actor, "create", body, "", 422, "upload-not-found")
 	f.request(t, actor, "", "", "", 200, `"items":[]`)
-	f.expired = false
+	if _, err := f.owner.Exec(t.Context(), "UPDATE document.upload SET expires_at=now()+interval '1 minute'"); err != nil {
+		t.Fatal(err)
+	}
+	f.pdf = "not-a-pd"
+	f.request(t, actor, "create", body, "", 422, "upload-not-found")
+	f.pdf = "%PDF-1.7"
 	got = f.request(t, actor, "create", body, "", 201, `"studentCompleteness":9740`)
 	f.isolation(t, f.tenantURL, f.consoleURL)
 	for _, v := range []string{actor, f.upload.String(), regional.String(), evidence.String(), `"classGroupCompleteness":10000`} {
@@ -229,16 +248,21 @@ func TestActivationHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.request(t, actor, "duplicate", body, "", 409, "activation-exists")
-	f.upload = value.NewID()
+	f.uploadFor(t, f.unit)
 	correction := strings.Replace(f.body(f.unit, `,"supersedes":"`+r.ID+`","supersedeReason":"Tanggal yang benar sudah diperiksa"`), "01-02", "01-03", 1)
 	f.request(t, actor, "create", correction, "", 422, "idempotency-key-reused")
 	f.request(t, actor, "fix", correction, "", 201, r.ID)
+	if _, err := f.owner.Exec(t.Context(), "UPDATE billing.activation_current SET record_id=$1 WHERE unit_id=$2", r.ID, f.unit); err == nil {
+		t.Fatal("head moved backwards")
+	}
+	if f.request(t, actor, "fix", correction, "", 201, r.ID) == "" {
+		t.Fatal("empty replay")
+	}
 	f.request(t, actor, "stale", correction, "", 409, "activation-exists")
 	if original != f.request(t, actor, "create", body, "", 201, r.ID) {
 		t.Fatal("changed replay")
 	}
-	f.upload = value.NewID()
-	f.uploadUnit = f.second
+	f.uploadFor(t, f.second)
 	f.request(t, actor, "second", f.body(f.second, ""), "", 422, "first-unit-not-proven")
 	override := f.body(f.second, `,"overrideReason":"Persetujuan tertulis dari yayasan"`)
 	f.refused = true
@@ -281,14 +305,18 @@ func TestActivationAtomicity(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.request(t, actor, "retry", body, "", 201, "9740")
-	f.upload = value.NewID()
-	f.uploadUnit = f.second
+	f.uploadFor(t, f.second)
 	f.clean = true
 	f.request(t, actor, "next", f.body(f.second, ""), "", 201, "9740")
 }
 
 func TestActivationRejectsAnotherUnitsUpload(t *testing.T) {
 	f := newActivationFixture(t)
+	f.request(t, f.actor.String(), "foreign-first", f.body(f.second, ""), "", 422, "upload-not-found")
+	var clean bool
+	if err := f.owner.QueryRow(t.Context(), `SELECT NOT EXISTS(SELECT FROM billing.activation_record) AND NOT EXISTS(SELECT FROM billing.activation_current) AND NOT EXISTS(SELECT FROM audit.entry) AND NOT EXISTS(SELECT FROM public.synthetic_object)`).Scan(&clean); err != nil || !clean {
+		t.Fatalf("foreign attachment: %v", err)
+	}
 	f.request(t, f.actor.String(), "original", f.body(f.unit, ""), "", 201, "9740")
 	f.clean = true
 	f.regional = value.NewID()
@@ -309,10 +337,10 @@ func TestActivationRejectsAnotherFoundationsApproval(t *testing.T) {
 
 func TestActivationRejectsAnotherUnitsRegionalCheck(t *testing.T) {
 	f := activationWithRegion(t, true)
-	f.uploadUnit = f.second
+	f.uploadFor(t, f.second)
 	f.request(t, f.actor.String(), "foreign-region", f.body(f.second, ""), "", 409, "savings-not-cleared")
 	f.request(t, f.actor.String(), "", "", "", 200, `"items":[]`)
-	f.uploadUnit = f.unit
+	f.uploadFor(t, f.unit)
 	f.request(t, f.actor.String(), "right-region", f.body(f.unit, ""), "", 201, "9740")
 }
 
@@ -341,7 +369,7 @@ func TestActivationCorrectionRequiresEvidence(t *testing.T) {
 	f := newActivationFixture(t)
 	actor := f.actor.String()
 	f.request(t, actor, "original", f.body(f.unit, ""), "", 201, "9740")
-	f.uploadUnit, f.upload = f.second, value.NewID()
+	f.uploadFor(t, f.second)
 	body := f.body(f.second, `,"overrideReason":"Persetujuan tertulis dari yayasan"`)
 	var prior struct {
 		ID string `json:"id"`
@@ -349,7 +377,7 @@ func TestActivationCorrectionRequiresEvidence(t *testing.T) {
 	if err := json.Unmarshal([]byte(f.request(t, actor, "next", body, "", 201, "9740")), &prior); err != nil {
 		t.Fatal(err)
 	}
-	f.upload = value.NewID()
+	f.uploadFor(t, f.second)
 	extra := `,"supersedes":"` + prior.ID + `","supersedeReason":"Tanggal sudah diperiksa kembali"`
 	f.request(t, actor, "correction", f.body(f.second, extra), "", 422, "first-unit-not-proven")
 	f.request(t, actor, "correction", f.body(f.second, extra+`,"overrideReason":"Persetujuan tertulis masih berlaku"`), "", 201, "9740")
@@ -378,5 +406,87 @@ func TestActivationPublicationLock(t *testing.T) {
 	var blocked *pgconn.PgError
 	if !errors.As(err, &blocked) || blocked.Code != "55P03" {
 		t.Fatalf("expected publisher to wait for activation transaction, got %v", err)
+	}
+}
+
+func TestActivationConcurrentCorrections(t *testing.T) {
+	f := newActivationFixture(t)
+	var prior struct{ ID string }
+	if err := json.Unmarshal([]byte(f.request(t, f.actor.String(), "first", f.body(f.unit, ""), "", 201, "9740")), &prior); err != nil {
+		t.Fatal(err)
+	}
+	extra := `,"supersedes":"` + prior.ID + `","supersedeReason":"Tanggal sudah diperiksa kembali"`
+	f.request(t, f.actor.String(), "reuse", f.body(f.unit, extra), "", 422, "upload-not-found")
+	results := make(chan int, 2)
+	start := make(chan struct{})
+	for range 2 {
+		f.uploadFor(t, f.unit)
+		req := httptest.NewRequestWithContext(tenancy.WithSubject(t.Context(), f.actor.String()), "POST", "/console/activation-records", strings.NewReader(f.body(f.unit, extra)))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Idempotency-Key", f.upload.String())
+		go func() { <-start; w := httptest.NewRecorder(); f.mux.ServeHTTP(w, req); results <- w.Code }()
+	}
+	close(start)
+	a, b := <-results, <-results
+	if min(a, b) != 201 || max(a, b) != 409 {
+		t.Fatalf("corrections returned %d and %d", a, b)
+	}
+	var ok bool
+	if err := f.owner.QueryRow(t.Context(), "SELECT count(*)=2 FROM document.upload WHERE status='claimed'").Scan(&ok); err != nil || !ok {
+		t.Fatalf("incorrect claim count: %v", err)
+	}
+}
+
+func TestActivationConcurrentClaims(t *testing.T) {
+	f := newActivationFixture(t)
+	ctx := tenancy.WithConsole(tenancy.WithSubject(t.Context(), f.actor.String()))
+	pool, err := pgxpool.New(ctx, f.consoleURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	claim := func(unit, id value.ID) error {
+		return db.InConsoleTx(ctx, pool, func(tx pgx.Tx) error {
+			_, err := f.claims.ClaimUpload(ctx, tx, &unit, id, "billing.activation_evidence")
+			return err
+		})
+	}
+	for _, err := range []error{claim(f.second, f.upload), claim(f.unit, value.NewID())} {
+		if !errors.Is(err, document.ErrUploadNotFound) {
+			t.Fatalf("foreign or missing upload: %v", err)
+		}
+	}
+	results := make(chan error, 2)
+	for range 2 {
+		go func() { results <- claim(f.unit, f.upload) }()
+	}
+	first, second := <-results, <-results
+	if first != nil {
+		first, second = second, first
+	}
+	if first != nil || !errors.Is(second, document.ErrUploadNotFound) {
+		t.Fatalf("claim results: %v, %v", first, second)
+	}
+}
+
+func TestActivationConsoleUploadIsolation(t *testing.T) {
+	f := newActivationFixture(t)
+	ctx := tenancy.With(t.Context(), tenancy.Scope{Unit: f.unit, Subject: f.actor.String(), Write: true})
+	conn, err := pgx.Connect(ctx, f.tenantURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(ctx) }()
+	tx, err := conn.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err = db.ScopeTx(ctx, tx); err != nil {
+		t.Fatal(err)
+	}
+	var visible bool
+	if err = tx.QueryRow(ctx, "SELECT EXISTS(SELECT FROM document.upload WHERE id=$1)", f.upload).Scan(&visible); err != nil || visible {
+		t.Fatalf("tenant can see console upload: %v, err %v", visible, err)
 	}
 }

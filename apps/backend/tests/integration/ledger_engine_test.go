@@ -993,3 +993,16 @@ func TestLedgerPostReplaysAfterDayLock(t *testing.T) {
 		t.Errorf("replay returned journal %v, want %v", again, first)
 	}
 }
+
+func TestLedgerSavingsSources(t *testing.T) {
+	l := newLedgerDB(t)
+	unit := value.NewID()
+	cash, student := accounts(t, l, unit)
+	for _, source := range []ledger.Source{"finance.interest", "finance.loan", "finance.fee", ledger.SourceHandover} {
+		j := l.deposit(cash, student, 1000)
+		j.Source = source
+		if _, err := l.post(t, unit, j); !errors.Is(err, ledger.ErrInvalidJournal) {
+			t.Errorf("source %s: got %v", source, err)
+		}
+	}
+}

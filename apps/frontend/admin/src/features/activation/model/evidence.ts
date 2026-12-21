@@ -1,15 +1,6 @@
-export interface Activation {
-  id: string;
-  unitId: string;
-  activatedOn: string;
-  supersedes?: string;
-  studentsRecorded: number;
-  studentsSubmitted: number;
-  classGroupsRecorded: number;
-  classGroupsSubmitted: number;
-  studentCompleteness: number;
-  classGroupCompleteness: number;
-}
+import type { ActivationSummary } from "@cendekia/api-client/billing";
+
+export type Activation = ActivationSummary;
 
 export interface Draft {
   unitId: string;

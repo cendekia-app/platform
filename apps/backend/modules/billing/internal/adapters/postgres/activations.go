@@ -22,7 +22,7 @@ type Activations struct {
 	Environment string
 	Pool        *pgxpool.Pool
 	Ownership   org.ConsoleOwnership
-	Documents   document.Service
+	Documents   document.UploadClaimer
 	Audit       audit.Service
 }
 
@@ -157,10 +157,11 @@ func replayActivation(ctx context.Context, tx pgx.Tx, key string, r *domain.Acti
 }
 
 func sameRequest(a, b domain.CreateActivationRecordRequest) bool {
-	if a.Supersedes != nil && b.Supersedes != nil && *a.Supersedes == *b.Supersedes {
-		a.Supersedes, b.Supersedes = nil, nil
-	}
-	return a == b
+	samePrior := a.Supersedes == nil && b.Supersedes == nil ||
+		a.Supersedes != nil && b.Supersedes != nil && *a.Supersedes == *b.Supersedes
+	return samePrior && a.UnitID == b.UnitID && a.ActivatedOn == b.ActivatedOn &&
+		a.SignedDocumentUploadID == b.SignedDocumentUploadID && a.OverrideReason == b.OverrideReason &&
+		a.SupersedeReason == b.SupersedeReason
 }
 
 func priorUnits(ctx context.Context, tx pgx.Tx, r domain.ActivationRecord) ([]application.PriorUnit, error) {
