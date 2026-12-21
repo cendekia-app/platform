@@ -122,11 +122,8 @@ func (s *GroupStore) WriteGroup(ctx context.Context, c application.GroupChange, 
 			return err
 		}
 		scope, _ := tenancy.From(ctx)
-		if err := s.save(ctx, q, g, scope.Subject, c.ID == (value.ID{}) || !c.From.IsZero()); err != nil {
-			return err
-		}
 		previous, _ := state.Get(c.ID)
-		if err := s.auditGroup(ctx, q, previous, g); err != nil {
+		if err := s.saveAndAudit(ctx, q, previous, g, scope.Subject, c.ID == (value.ID{}) || !c.From.IsZero()); err != nil {
 			return err
 		}
 		return rememberGroup(ctx, q, c, g, hash[:])
@@ -135,6 +132,13 @@ func (s *GroupStore) WriteGroup(ctx context.Context, c application.GroupChange, 
 		return domain.ClassGroup{}, fmt.Errorf("write group: %w", err)
 	}
 	return g, nil
+}
+
+func (s *GroupStore) saveAndAudit(ctx context.Context, q *Queries, previous, g domain.ClassGroup, subject string, appendHistory bool) error {
+	if err := s.save(ctx, q, g, subject, appendHistory); err != nil {
+		return err
+	}
+	return s.auditGroup(ctx, q, previous, g)
 }
 
 func (s *GroupStore) save(ctx context.Context, q *Queries, g domain.ClassGroup, subject string, appendHistory bool) error {
@@ -236,10 +240,7 @@ func (s *GroupStore) StaffEnded(ctx context.Context, e event.Event) error {
 				previous := g
 				g.History = append(g.History, h)
 				g.Version++
-				if err := s.save(ctx, q, g, "roster.staff_ended", true); err != nil {
-					return err
-				}
-				if err := s.auditGroup(ctx, q, previous, g); err != nil {
+				if err := s.saveAndAudit(ctx, q, previous, g, "roster.staff_ended", true); err != nil {
 					return err
 				}
 			}
