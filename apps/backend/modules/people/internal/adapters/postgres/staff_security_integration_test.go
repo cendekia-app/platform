@@ -24,6 +24,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
+	"github.com/cendekia-app/platform/apps/backend/modules/org"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
 	"github.com/cendekia-app/platform/apps/backend/modules/people/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/tests/testpg"
@@ -31,21 +32,24 @@ import (
 
 // staffAPI is the people routes over real Postgres, with the caller's unit and subject switchable between calls.
 type staffAPI struct {
-	t       *testing.T
-	d       *testpg.Database
-	mux     *http.ServeMux
-	mu      sync.Mutex
-	unit    value.ID
-	subject string
-	Trail   *staffTrail
-	Foundry value.ID
-	cfg     config.Config
+	people   people.Service
+	evidence people.EvidenceRegistry
+	t        *testing.T
+	d        *testpg.Database
+	mux      *http.ServeMux
+	mu       sync.Mutex
+	unit     value.ID
+	subject  string
+	Trail    *staffTrail
+	Foundry  value.ID
+	cfg      config.Config
 }
 
-func newStaffAPI(t *testing.T, unit value.ID) *staffAPI {
+func newStaffAPI(t *testing.T, unit value.ID) *staffAPI { return newPeopleAPI(t, unit, false) }
+func newPeopleAPI(t *testing.T, unit value.ID, guardians bool) *staffAPI {
 	t.Helper()
 	d := pg.NewDatabase(t)
-	cfg := config.Config{Env: config.Local, DatabaseURL: d.OwnerURL, DBMaxConns: 8, PeopleDigestKey: randomKey(), PeopleEncryptionKeyV1: randomKey()}
+	cfg := config.Config{Env: config.Local, DatabaseURL: d.OwnerURL, DBMaxConns: 8, PeoplePINPepperV1: randomKey(), PeopleDigestKey: randomKey(), PeopleEncryptionKeyV1: randomKey()}
 	log := slog.New(slog.DiscardHandler)
 	if err := fx.New(app.Kernel(t.Context(), cfg, log), people.Module, app.Migrate).Err(); err != nil {
 		t.Fatal(err)
@@ -53,9 +57,19 @@ func newStaffAPI(t *testing.T, unit value.ID) *staffAPI {
 	cfg.DatabaseURL = d.AppURL
 	a := &staffAPI{t: t, d: d, unit: unit, subject: "operator", Trail: &staffTrail{}, Foundry: value.NewID(), cfg: cfg}
 	var routes app.RoutesIn
-	instance := fx.New(app.Kernel(t.Context(), cfg, log), people.Module, fx.Populate(&routes),
-		fx.Provide(func() access.Service { return operator{id: value.NewID()} }, func() entitlement.Service { return quota{} },
-			func() audit.Service { return a.Trail }))
+	instance := fx.New(app.Kernel(t.Context(), cfg, log), people.Module, fx.Populate(&routes, &a.people, &a.evidence),
+		fx.Provide(func() access.Service { return operator{id: value.NewID()} }, func() entitlement.Service {
+			if guardians {
+				return familyQuota{}
+			}
+			return quota{}
+		},
+			func() audit.Service {
+				if guardians {
+					return guardianTrail{a.Trail}
+				}
+				return a.Trail
+			}, func() org.TransferDirectory { return transferUnits{} }, func() org.Service { return transferUnits{foundation: a.Foundry} }))
 	if err := instance.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}

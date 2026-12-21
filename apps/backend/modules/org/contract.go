@@ -116,3 +116,8 @@ type ConsoleTargets interface {
 type RelayDirectory interface {
 	FoundationPeers(context.Context) ([]value.ID, error)
 }
+
+// TransferDirectory checks a single destination without exposing the directory.
+type TransferDirectory interface {
+	TransferDestination(context.Context, value.ID) (bool, error)
+}

@@ -48,6 +48,8 @@ type Config struct {
 	CloudRunBalancerIP           string `env:"CLOUD_RUN_BALANCER_IP"`
 	ClerkSecretKey               string `env:"CLERK_SECRET_KEY"`
 	PeopleIdentifierPurgeEnabled bool   `env:"PEOPLE_IDENTIFIER_PURGE_ENABLED" envDefault:"false"`
+	PeoplePINPepperV1            string `env:"PEOPLE_PIN_PEPPER_V1"`
+	PeoplePINPepperV2            string `env:"PEOPLE_PIN_PEPPER_V2"`
 	PeopleDigestKey              string `env:"PEOPLE_DIGEST_KEY"`
 	PeopleEncryptionKeyV1        string `env:"PEOPLE_ENCRYPTION_KEY_V1"`
 
