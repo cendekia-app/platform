@@ -13,3 +13,16 @@ func TestLetterheadText(t *testing.T) {
 		t.Fatal("unsafe or incomplete letterhead")
 	}
 }
+
+func TestLiteralKeepsTypographicPunctuation(t *testing.T) {
+	for in, want := range map[string]string{
+		"MTs Ma’arif":     "MTs Ma\x92arif",
+		"“Unggul” – 2026": "\x93Unggul\x94 \x96 2026",
+		"é €":             "\xe9 \x80",
+		"a\u0092b ع":      "a b ?",
+	} {
+		if got := literal(in); got != want {
+			t.Errorf("literal(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

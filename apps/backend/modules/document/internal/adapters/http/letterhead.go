@@ -10,6 +10,7 @@ import (
 	"image/jpeg"
 	_ "image/png"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
@@ -79,16 +80,26 @@ func (p Preview) logo(ctx context.Context, key string) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// Keep PDF operators out of the literal and encode Latin text for WinAnsi.
+// winAnsi holds the characters WinAnsi places at 0x80 to 0x9F, in byte order.
+// Zero marks the unassigned bytes. Names such as "Ma’arif" need them.
+var winAnsi = [32]rune{
+	'€', 0, '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', 0, 'Ž', 0,
+	0, '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', 0, 'ž', 'Ÿ',
+}
+
+// Keep PDF operators out of the literal and encode text for WinAnsi.
 func literal(s string) string {
 	var b strings.Builder
 	for _, r := range s {
+		special := slices.Index(winAnsi[:], r)
 		switch {
 		case r == '(' || r == ')' || r == '\\':
 			b.WriteByte('\\')
 			b.WriteRune(r)
-		case r < 32 || r == 127:
+		case r < 32 || (r >= 127 && r < 160):
 			b.WriteByte(' ')
+		case special >= 0:
+			b.WriteByte(byte((0x80 + special) & 0xff))
 		case r > 255:
 			b.WriteByte('?')
 		default:
