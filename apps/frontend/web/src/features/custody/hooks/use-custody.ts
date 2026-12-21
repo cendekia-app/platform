@@ -29,6 +29,7 @@ function usePages<T>(
 ) {
   return useQuery({
     queryKey: ["cash", unit, key],
+    refetchInterval: key === "tasks" || key === "accounts" ? 30000 : false,
     retry: false,
     queryFn: async () => {
       const items: T[] = [];

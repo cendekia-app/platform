@@ -18,6 +18,7 @@ export function useLiveClose(unit: string, date: string, canCount: boolean) {
   const headers = { "X-Unit-ID": unit };
   const close = useQuery({
     queryKey: ["cash", unit, "close", date],
+    refetchInterval: 30000,
     retry: false,
     queryFn: async () => {
       const res = await listDayCloses(

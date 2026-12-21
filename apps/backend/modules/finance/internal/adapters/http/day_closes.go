@@ -49,9 +49,12 @@ func dayCloseProblem(err error) error {
 }
 
 func dayCloseBody(d domain.DayClose) DayClose {
-	out := DayClose{ID: d.ID, BusinessDate: d.Date, Status: d.Status, OpeningAmount: d.Opening, ExpectedAmount: d.Expected, CountedAmount: d.Counted,
-		DifferenceAmount: d.Difference(), CountAttempts: d.Attempts, CreatedBy: d.CreatedBy, CreatedAt: d.Created, Version: d.Version,
-		Lines: []DayCloseLine{}, Denominations: []DenominationCount{}}
+	out := DayClose{ID: d.ID, BusinessDate: d.Date, Status: d.Status,
+		CountAttempts: d.Attempts, CreatedBy: d.CreatedBy, CreatedAt: d.Created, Version: d.Version}
+	if d.Blind {
+		return out
+	}
+	out.OpeningAmount, out.ExpectedAmount, out.CountedAmount, out.DifferenceAmount = &d.Opening, &d.Expected, &d.Counted, new(d.Difference())
 	for _, l := range d.Lines {
 		out.Lines = append(out.Lines, DayCloseLine(l))
 	}

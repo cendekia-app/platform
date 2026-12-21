@@ -7,6 +7,11 @@ export function useCustodyAccess() {
   const has = (key: string) => context?.access.permissions.some((p) => p.key === key) ?? false;
   const route = "/savings/custody";
   return {
+    readHandovers: has("finance.handover.read"),
+    readClassReceipts:
+      context?.access.permissions.some(
+        (p) => p.key === "finance.receipt.read" && p.relation === "own",
+      ) ?? false,
     read: has("finance.custody.read"),
     tasks: has("finance.task.read"),
     history: has("finance.cash_transfer.read"),

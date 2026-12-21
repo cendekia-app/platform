@@ -96,6 +96,8 @@ func CloseKind(source string, inflow bool) (string, error) {
 
 // DayClose is one business date's count, with the movements it reconciles.
 type DayClose struct {
+	Blind                      bool
+	Recounters                 []value.ID
 	ID, CreatedBy, LockedBy    value.ID
 	Date                       value.Date
 	Status                     string

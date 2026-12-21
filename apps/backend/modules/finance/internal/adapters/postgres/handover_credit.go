@@ -19,23 +19,25 @@ func (x *cashTx) clearing(ctx context.Context) (value.ID, error) {
 }
 
 func (x *cashTx) correct(ctx context.Context, h domain.Handover, c domain.HandoverCommand) (value.Rupiah, error) {
-	var old, balance value.Rupiah
+	var old, original, balance value.Rupiah
 	var account, student value.ID
 	if _, err := x.Exec(ctx, "SELECT id FROM ledger_account WHERE id=$1 FOR NO KEY UPDATE", h.Cash); err != nil {
 		return 0, fmt.Errorf("lock holder: %w", err)
 	}
-	err := x.QueryRow(ctx, `SELECT l.amount,l.account_id,l.student_id,b.balance
+	err := x.QueryRow(ctx, `SELECT l.amount,r.amount,l.account_id,l.student_id,b.balance
  FROM handover_line hl JOIN effective_deposit_line l ON l.id=hl.deposit_line_id
+ JOIN deposit_line r ON r.id=l.id
  JOIN savings_account a ON a.id=l.account_id JOIN ledger_account b ON b.id=a.ledger_account_id
- WHERE hl.handover_id=$1 AND l.id=$2 AND l.status='pending'`, h.ID, c.Line).Scan(&old, &account, &student, &balance)
+ WHERE hl.handover_id=$1 AND l.id=$2 AND l.status='pending'`, h.ID, c.Line).Scan(&old, &original, &account, &student, &balance)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, domain.ErrWrongLine
 	}
 	if err != nil {
 		return 0, fmt.Errorf("load correction line: %w", err)
 	}
-	if old == c.Amount {
-		return 0, domain.ErrUnchanged
+	delta, err := domain.CorrectionDelta(original, old, c.Amount)
+	if err != nil {
+		return 0, err
 	}
 	clearing, err := x.clearing(ctx)
 	if err != nil {
@@ -43,7 +45,7 @@ func (x *cashTx) correct(ctx context.Context, h domain.Handover, c domain.Handov
 	}
 	// Reverse only the excess on a downward correction. The original deposit
 	// and receipt remain immutable, and savings stay untouched until closure.
-	delta, from, to := c.Amount-old, clearing, h.Cash
+	from, to := clearing, h.Cash
 	if delta < 0 {
 		delta, from, to = -delta, to, from
 	}
@@ -69,7 +71,7 @@ type studentCredit struct {
 
 // credit groups a holder's lines by student, including corrections to zero.
 // The immutable credit links are the current state of the original slips.
-func (x *cashTx) credit(ctx context.Context, h domain.Handover) error {
+func (x *cashTx) credit(ctx context.Context, h domain.Handover, memo string) error {
 	rows, err := x.Query(ctx, `SELECT l.account_id,a.ledger_account_id,sum(l.amount)::bigint,array_agg(l.id ORDER BY l.id),array_agg(l.amount ORDER BY l.id)
  FROM handover_line hl JOIN effective_deposit_line l ON hl.deposit_line_id=l.id
  JOIN savings_account a ON a.id=l.account_id WHERE hl.handover_id=$1 AND l.status='pending'
@@ -103,14 +105,14 @@ func (x *cashTx) credit(ctx context.Context, h domain.Handover) error {
 		return err
 	}
 	for chunk := range slices.Chunk(credits, 1000) {
-		if err = x.postCredits(ctx, h, clearing, chunk); err != nil {
+		if err = x.postCredits(ctx, h, clearing, chunk, memo); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (x *cashTx) postCredits(ctx context.Context, h domain.Handover, clearing value.ID, credits []studentCredit) error {
+func (x *cashTx) postCredits(ctx context.Context, h domain.Handover, clearing value.ID, credits []studentCredit, memo string) error {
 	ref := credits[0].lines[0]
 	postings := []ledger.Posting{{Account: clearing}}
 	for _, c := range credits {
@@ -125,7 +127,7 @@ func (x *cashTx) postCredits(ctx context.Context, h domain.Handover, clearing va
 	var journal value.ID
 	if len(postings) > 1 {
 		var err error
-		journal, err = x.book.Post(ctx, x.Tx, ledger.Journal{Source: ledger.SourceDepositCredit, SourceRef: ref, RecordedBy: x.actor.Staff, On: h.On, Postings: postings})
+		journal, err = x.book.Post(ctx, x.Tx, ledger.Journal{Source: ledger.SourceDepositCredit, Memo: memo, SourceRef: ref, RecordedBy: x.actor.Staff, On: h.On, Postings: postings})
 		if err != nil {
 			return err
 		}
@@ -154,6 +156,25 @@ func (x *cashTx) postCredits(ctx context.Context, h domain.Handover, clearing va
 				return err
 			}
 		}
+	}
+	return nil
+}
+
+// Lock in account order before moving cash. A concurrent freeze must either
+// precede this check or wait until the entire credit has committed.
+func (x *cashTx) lockCreditAccounts(ctx context.Context, id value.ID) error {
+	var allowed bool
+	err := x.QueryRow(ctx, `SELECT coalesce(bool_and(status='active'),true) FROM (
+ SELECT a.status FROM savings_account a WHERE a.id IN (
+ SELECT l.account_id FROM handover_line hl JOIN effective_deposit_line l ON l.id=hl.deposit_line_id
+ WHERE hl.handover_id=$1 AND l.status='pending')
+ ORDER BY a.id FOR NO KEY UPDATE
+ ) AS accounts`, id).Scan(&allowed)
+	if err != nil {
+		return fmt.Errorf("lock accounts for handover: %w", err)
+	}
+	if !allowed {
+		return domain.ErrClosed
 	}
 	return nil
 }

@@ -18,7 +18,12 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-function renderPage(props?: { canCount?: boolean; canLock?: boolean; canDemoWrite?: boolean }) {
+function renderPage(props?: {
+  readHandovers?: boolean;
+  canCount?: boolean;
+  canLock?: boolean;
+  canDemoWrite?: boolean;
+}) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <CashClosingPage {...props} />
@@ -92,8 +97,9 @@ it("prevents locking for read-only roles", async () => {
 
 it("points a returned envelope back to the handovers", async () => {
   vi.stubEnv("VITE_API_MOCK", "true");
-  renderPage({ canCount: true, canLock: true });
+  renderPage({ readHandovers: true, canCount: true, canLock: true });
   fireEvent.click(await screen.findByRole("button", { name: "Lanjut" }));
+  expect(screen.getByRole("link", { name: /Kelas 5B.*755.000/ })).toBeVisible();
   expect(screen.getByText(m.closing_returned_hint())).toBeVisible();
   expect(screen.getByRole("link", { name: m.closing_open_handovers() })).toHaveAttribute(
     "href",

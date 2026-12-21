@@ -5,7 +5,11 @@ import { Button } from "@cendekia/ui/components/button";
 export function CashWriteState({
   write,
 }: {
-  write: { error: Error | null; retry: (() => void) | undefined };
+  write: {
+    cancel?: (() => Promise<void>) | undefined;
+    error: Error | null;
+    retry: (() => void) | undefined;
+  };
 }) {
   if (!write.error) return null;
   return (
@@ -16,6 +20,11 @@ export function CashWriteState({
           <Button type="button" onClick={write.retry}>
             {m.cash_retry()}
           </Button>
+          {write.cancel && (
+            <Button type="button" onClick={() => void write.cancel?.()}>
+              {m.cash_cancel_retry()}
+            </Button>
+          )}
         </>
       ) : write.error instanceof ApiError ? (
         write.error.title

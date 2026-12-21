@@ -12,6 +12,7 @@ import { useCashWrite } from "~/hooks/use-cash-write";
 export function useLiveHandovers(unit: string) {
   return useInfiniteQuery({
     queryKey: ["cash", unit, "handovers"],
+    refetchInterval: 30000,
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }) => {
       const response = await listHandovers(
