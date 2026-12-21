@@ -212,6 +212,15 @@ func TestHomeroomHistory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var seen int
+	if err := store.VisitSpans(read, feb, feb, func(id, class, grade value.ID, name string, _ int16, start, end value.Date) {
+		seen++
+		if id != student || class != g.ID || grade != grades[0].ID || name == "" || start.After(feb) || end.Before(feb) {
+			t.Error("invalid reporting span")
+		}
+	}); err != nil || seen != 1 {
+		t.Fatalf("report placements: %d %v", seen, err)
+	}
 	if ids, err := api.StudentsIn(read, g.ID, feb); err != nil || len(ids) != 1 || ids[0] != student {
 		t.Fatal("dated class membership", err)
 	}
