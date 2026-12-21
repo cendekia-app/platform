@@ -9,7 +9,7 @@ test("plan edits submit the displayed revision and never change the code", async
     appType: "custom",
   });
   t.after(() => vite.close());
-  const { planDecision } = await vite.ssrLoadModule("/src/features/billing/plans.tsx");
+  const { planDecision } = await vite.ssrLoadModule("/src/features/billing/plan-decision.tsx");
   const form = new FormData();
   for (const [name, value] of Object.entries({
     code: "other",
