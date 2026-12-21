@@ -242,8 +242,7 @@ export function RosterForm(props: RosterProps) {
         {formatRupiah(sumRupiah(filled.map((l) => l.amount)))}
       </output>
       {reason && <p role="alert">{reason}</p>}
-      {draft && !failed && <p>{m.deposit_expiry()}</p>}
-      {failed && <p role="alert">{m.deposit_storage()}</p>}
+      {failed ? <p role="alert">{m.deposit_storage()}</p> : draft && <p>{m.deposit_expiry()}</p>}
       {locked && !isPending && (
         <output>{draft?.state === "queued" ? m.deposit_offline() : m.deposit_unknown()}</output>
       )}

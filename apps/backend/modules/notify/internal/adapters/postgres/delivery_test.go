@@ -239,7 +239,7 @@ func TestDeliveryRetryAndCoalescing(t *testing.T) {
 		f.clock.T = f.clock.T.Add(a.RetryDelay(i))
 	}
 	failed := f.deliveries(t, "failed")
-	if len(failed) != 1 || len(f.deliveries(t, "coalesced")) != 11 {
+	if len(failed) != 1 || failed[0].ErrorCode == nil || *failed[0].ErrorCode != "temporary" || len(f.deliveries(t, "coalesced")) != 11 {
 		t.Fatal("unexpected coalescing")
 	}
 	var original value.ID
@@ -326,6 +326,11 @@ func TestDeliverySuppression(t *testing.T) {
 	}
 	f.People = directory{}
 	f.enqueue(t, "missing")
+	var inbox int
+	const query = "SELECT count(*) FROM notify.notification WHERE source_key = $1"
+	if err := f.db.Owner.QueryRow(f.ctx, query, "missing").Scan(&inbox); err != nil || inbox != 1 {
+		t.Fatal(inbox, err)
+	}
 	if len(f.deliveries(t, "no_address")) != 1 {
 		t.Fatal("missing address")
 	}
@@ -369,7 +374,7 @@ func TestInvitationTransactionAndErasure(t *testing.T) {
 		t.Fatal(err)
 	}
 	sent := f.deliveries(t, "sent")
-	if len(sent) != 1 || f.provider.attempts != 1 {
+	if len(sent) != 1 || f.provider.attempts != 1 || sent[0].SentAt == nil || sent[0].SentAt.Sub(sent[0].QueuedAt) > 2*time.Minute {
 		t.Fatal("invitation handoff")
 	}
 	if !strings.Contains(f.provider.subject, m.Params["unitName"]) {
@@ -422,6 +427,11 @@ func TestHourlyBudgetAndHardBounce(t *testing.T) {
 	f.enqueue(t, "held")
 	if len(f.deliveries(t, "suppressed")) != 1 {
 		t.Fatal("hard bounce not suppressed")
+	}
+	var inbox int
+	const query = "SELECT count(*) FROM notify.notification WHERE source_key = $1"
+	if err := f.db.Owner.QueryRow(f.ctx, query, "held").Scan(&inbox); err != nil || inbox != 1 {
+		t.Fatal(inbox, err)
 	}
 	f.People = directory{email: "replacement@example.invalid"}
 	f.enqueue(t, "replacement")
@@ -814,6 +824,10 @@ func TestRoutedNotices(t *testing.T) {
 	p.holders = nil
 	check("finance.withdrawal_paid", "requested_by", f.staff)
 	check("finance.handover_submitted", "holder_staff_id", value.NewID())
+	var outcomes int
+	if err := f.db.Owner.QueryRow(f.ctx, "SELECT count(*) FROM notify.inbox WHERE outcome='no_recipient'").Scan(&outcomes); err != nil || outcomes != 2 {
+		t.Fatal(outcomes, err)
+	}
 	if !strings.Contains(log.String(), "notify-no-recipient") || !strings.Contains(log.String(), f.unit.String()) || !strings.Contains(log.String(), "verification_pending") || strings.Contains(log.String(), "@") {
 		t.Fatal("missing or unsafe alert")
 	}

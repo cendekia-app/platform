@@ -65,7 +65,7 @@ func TestCorrectionLineVisibility(t *testing.T) {
 
 func TestDisputedRecountBlind(t *testing.T) {
 	a := domain.CashActor{Staff: value.NewID(), Treasurer: true}
-	h := domain.Handover{Holder: value.NewID(), Creator: value.NewID(), State: "disputed", Expected: 15000, Counts: []domain.CashCount{{Staff: a.Staff, Amount: 14000}}}
+	h := domain.Handover{Holder: value.NewID(), Creator: value.NewID(), State: "disputed", ClassNames: []string{"7A"}, Expected: 15000, Counts: []domain.CashCount{{Staff: a.Staff, Amount: 14000}}}
 	for _, actor := range []domain.CashActor{a, {Staff: value.NewID(), Principal: true}} {
 		raw, err := json.Marshal(handoverBody(h, actor))
 		var fields map[string]json.RawMessage
