@@ -35,12 +35,12 @@ func TestHomeroomHistory(t *testing.T) {
 	unit, a, b := value.NewID(), value.NewID(), value.NewID()
 	ctx := scope(unit, true)
 	clock := value.FixedClock{T: day(t, "2027-01-11").MidnightUTC()}
-	years := application.NewSchoolYears(postgres.NewSchoolYearStore(pool), clock)
+	years := application.NewSchoolYears(postgres.NewSchoolYearStore(pool, noTrail{}), clock)
 	y, err := years.Create(ctx, y2026(t, "year"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	grades, err := application.NewGradeLevels(postgres.NewGradeLevelStore(pool), unitLevel("mts")).Seed(ctx, "seed")
+	grades, err := application.NewGradeLevels(postgres.NewGradeLevelStore(pool, noTrail{}), unitLevel("mts")).Seed(ctx, "seed")
 	if err != nil {
 		t.Fatal(err)
 	}

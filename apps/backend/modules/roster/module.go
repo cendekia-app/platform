@@ -37,9 +37,9 @@ var migrations embed.FS
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires: []string{"access", "org", "people", "audit", "entitlement"}},
 	fx.Provide(
 		fx.Private,
-		fx.Annotate(postgres.NewSchoolYearStore, fx.As(new(application.SchoolYearStore))),
+		fx.Annotate(postgres.NewSchoolYearStore, fx.ParamTags("", `optional:"true"`), fx.As(new(application.SchoolYearStore))),
 		application.NewSchoolYears,
-		postgres.NewGradeLevelStore,
+		fx.Annotate(postgres.NewGradeLevelStore, fx.ParamTags("", `optional:"true"`)),
 		postgres.NewGroupStore,
 		newEnrolmentStore,
 		newGroups,
