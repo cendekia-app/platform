@@ -38,6 +38,7 @@ type EvidenceObjects interface {
 
 type UploadClaimer interface {
 	// ClaimUpload checks the stored object against the purpose's limits and makes it permanent, in tx.
+	// It accepts only the uploader's own pending upload; the caller must have checked its operation's permission.
 	ClaimUpload(ctx context.Context, tx pgx.Tx, target *org.UnitID, upload value.ID, purpose string) (StoredFile, error)
 }
 
