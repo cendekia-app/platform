@@ -33,6 +33,7 @@ var (
 
 // CashActor contains only roles established for the current unit.
 type CashActor struct {
+	Teller                                 bool
 	Staff                                  value.ID
 	Treasurer, Principal, Board, Collector bool
 }

@@ -21,7 +21,15 @@ function DeductionsRoute() {
 
   const demoWrite = import.meta.env.VITE_API_MOCK === "true" && canCreate;
   if (unit && import.meta.env.VITE_API_MOCK !== "true")
-    return <LiveDeductions unit={unit} key={unit} canCreate={canCreate} canCancel={canCancel} />;
+    return (
+      <LiveDeductions
+        canApprove={canApprove}
+        unit={unit}
+        key={unit}
+        canCreate={canCreate}
+        canCancel={canCancel}
+      />
+    );
   return (
     <DeductionsPage
       key={unit}

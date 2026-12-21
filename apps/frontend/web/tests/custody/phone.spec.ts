@@ -340,3 +340,99 @@ test("an operator proposes a purpose and a principal approves it", async ({ page
   await page.goto("/savings/purposes?unit=" + unit);
   await expect(page.getByText(/^Aktif ·/)).toBeVisible();
 });
+
+test("withdrawal desk separates the maker and the guardian decision", async ({ page }) => {
+  let role = "treasurer";
+  let status = "empty";
+  const row = () => ({
+    id: unit,
+    studentId: unit,
+    studentName: "Murid Contoh",
+    accountId: unit,
+    paidFromAccountId: unit,
+    amount: 5000,
+    status,
+    version: status === "approved" ? 2 : 1,
+  });
+  await page.route("**/api/v1/**", async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path.endsWith("/me/access"))
+      return route.fulfill({
+        json: {
+          unitId: unit,
+          roles: [role],
+          readOnly: false,
+          permissions: [
+            "passbook.read",
+            "task.read",
+            "withdrawal.read",
+            role === "treasurer" ? "withdrawal.create" : "withdrawal.approve",
+          ].map((key) => ({ key: "finance." + key, relation: "all" })),
+        },
+      });
+    if (path.endsWith("/savings/accounts"))
+      return route.fulfill({
+        json: { items: [{ id: unit, studentName: "Murid Contoh", status: "active" }] },
+      });
+    if (path.endsWith("/custody-accounts"))
+      return route.fulfill({
+        json: { items: [{ id: unit, kind: "safe", label: "Brankas", status: "active" }] },
+      });
+    if (path.endsWith("/guardians"))
+      return route.fulfill({
+        json: { items: [{ guardianId: unit, guardianName: "Wali Contoh" }] },
+      });
+    if (path.endsWith("/withdrawals")) {
+      if (request.method() === "GET")
+        return route.fulfill({ json: { items: status === "empty" ? [] : [row()] } });
+      expect(role).toBe("treasurer");
+      expect(request.postDataJSON()).toEqual({
+        accountId: unit,
+        paidFromAccountId: unit,
+        amount: 5000,
+      });
+      status = "pending_approval";
+      return route.fulfill({ status: 201, json: row() });
+    }
+    if (path.endsWith("/withdrawals/" + unit)) return route.fulfill({ json: row() });
+    if (path.endsWith("/withdrawals/" + unit + "/approve")) {
+      expect(role).toBe("teller");
+      expect(request.headers()["if-match"]).toBe('"1"');
+      if (request.postDataJSON().pin !== "734219")
+        return route.fulfill({ status: 422, json: { title: "PIN salah" } });
+      status = "approved";
+      return route.fulfill({ json: row() });
+    }
+    return route.fallback();
+  });
+  const choose = async (index: number, name: string) => {
+    await page.getByRole("combobox").nth(index).click();
+    await page.getByRole("option", { name }).click();
+  };
+  const url = "/savings/withdrawals?unit=" + unit;
+  await page.goto(url);
+  await choose(0, "Murid Contoh");
+  await choose(1, "Brankas");
+  await page.getByLabel("Jumlah", { exact: true }).fill("5000");
+  await page.getByRole("button", { name: "Simpan permintaan" }).click();
+  await page.getByRole("button", { name: "Konfirmasi" }).click();
+  await expect.poll(() => status).toBe("pending_approval");
+  role = "teller";
+  await page.goto(url);
+  await page.getByRole("button", { name: "Minta persetujuan wali" }).click();
+  await choose(0, "Wali Contoh");
+  await fits(page, "desk");
+  const submitPIN = async (pin: string) => {
+    await pin.split("").reduce(async (previous, digit) => {
+      await previous;
+      await page.getByRole("button", { name: digit, exact: true }).click();
+    }, Promise.resolve());
+    await page.getByRole("button", { name: "Setujui", exact: true }).click();
+  };
+  await submitPIN("000000");
+  await expect(page.getByText("PIN salah")).toBeVisible();
+  await expect(page.getByLabel("PIN wali 6 digit")).toHaveValue("");
+  await submitPIN("734219");
+  await expect(page.getByText("Disetujui wali")).toBeVisible();
+});

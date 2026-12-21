@@ -2,6 +2,7 @@ package http
 
 import (
 	nethttp "net/http"
+	"reflect"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -61,6 +62,7 @@ type getDeductionInput struct {
 }
 
 type approveDeductionInput struct {
+	response huma.Context
 	SubmissionKey
 	ExpectedVersion
 	DeductionID value.ID `path:"deductionId" format:"uuid" maxLength:"36" doc:"Identifier of the deduction."`
@@ -68,6 +70,7 @@ type approveDeductionInput struct {
 }
 
 type declineDeductionInput struct {
+	response huma.Context
 	SubmissionKey
 	ExpectedVersion
 	DeductionID value.ID `path:"deductionId" format:"uuid" maxLength:"36" doc:"Identifier of the deduction."`
@@ -81,6 +84,7 @@ type cancelDeductionInput struct {
 }
 
 type createWithdrawalInput struct {
+	response huma.Context
 	SubmissionKey
 	Body CreateWithdrawalRequest
 }
@@ -97,6 +101,7 @@ type getWithdrawalInput struct {
 }
 
 type approveWithdrawalInput struct {
+	response huma.Context
 	SubmissionKey
 	ExpectedVersion
 	WithdrawalID value.ID `path:"withdrawalId" format:"uuid" maxLength:"36" doc:"Identifier of the withdrawal."`
@@ -104,6 +109,7 @@ type approveWithdrawalInput struct {
 }
 
 type declineWithdrawalInput struct {
+	response huma.Context
 	SubmissionKey
 	ExpectedVersion
 	WithdrawalID value.ID `path:"withdrawalId" format:"uuid" maxLength:"36" doc:"Identifier of the withdrawal."`
@@ -117,6 +123,7 @@ type cancelWithdrawalInput struct {
 }
 
 type createPurposePaymentInput struct {
+	response huma.Context
 	SubmissionKey
 	Body CreatePurposePaymentRequest
 }
@@ -128,6 +135,7 @@ type listPurposePaymentsInput struct {
 }
 
 type approvePurposePaymentInput struct {
+	response huma.Context
 	SubmissionKey
 	ExpectedVersion
 	PaymentID value.ID `path:"paymentId" format:"uuid" maxLength:"36" doc:"Identifier of the payment."`
@@ -141,8 +149,8 @@ type rejectPurposePaymentInput struct {
 
 func (h *Savings) registerDebitContracts(c app.Contracts) {
 	h.registerDeductionContracts(c)
-	registerWithdrawalContracts(c)
-	registerPurposePaymentContracts(c)
+	h.registerWithdrawalContracts(c)
+	h.registerPurposePaymentContracts(c)
 	app.Handle[listDeductionPurposesInput, result[DeductionPurposePage]](c, "unit", "finance.purpose.read", huma.Operation{
 		OperationID: "listDeductionPurposes", Method: nethttp.MethodGet, Path: "/savings/purposes",
 		Tags: []string{"savings"}, Summary: "Daftar tujuan potongan",
@@ -197,12 +205,14 @@ func (h *Savings) registerDeductionContracts(c app.Contracts) {
 		Tags: []string{"savings"}, Summary: "Daftar potongan",
 		Description: "List deduction requests by status, account, batch, purpose or class.",
 	}, h.listDeductions)
-	app.Handle[getDeductionInput, result[Deduction]](c, "unit", "finance.deduction.read", huma.Operation{
+	responses := documentResponses()
+	responses["200"].Content["application/json"].Schema = c.Unit.OpenAPI().Components.Schemas.Schema(reflect.TypeFor[Deduction](), true, "")
+	app.Handle[getDeductionInput, pdfOutput](c, "unit", "finance.deduction.read", huma.Operation{
 		OperationID: "getDeduction", Method: nethttp.MethodGet, Path: "/savings/deductions/{deductionId}",
 		Tags: []string{"savings"}, Summary: "Rincian potongan",
 		Description: "Get deduction. Problems: not-approved (PDF only).",
 		Errors:      []int{nethttp.StatusConflict},
-		Responses:   documentResponses(),
+		Responses:   responses,
 	}, h.getDeduction)
 	app.Handle[approveDeductionInput, result[Deduction]](c, "unit", "finance.deduction.approve", huma.Operation{
 		OperationID: "approveDeduction", Method: nethttp.MethodPost, Path: "/savings/deductions/{deductionId}/approve",
@@ -211,13 +221,13 @@ func (h *Savings) registerDeductionContracts(c app.Contracts) {
 		RequestBody: &huma.RequestBody{Description: "Desk decision request."},
 		Errors:      ifMatchErrors(),
 	}, h.approveDeduction)
-	app.Stub[declineDeductionInput, result[Deduction]](c, "unit", "finance.deduction.approve", huma.Operation{
+	app.Handle[declineDeductionInput, result[Deduction]](c, "unit", "finance.deduction.approve", huma.Operation{
 		OperationID: "declineDeduction", Method: nethttp.MethodPost, Path: "/savings/deductions/{deductionId}/decline",
 		Tags: []string{"savings"}, Summary: "Tolak potongan",
 		Description: "Decline deduction. Problems: pin-incorrect, pin-not-set, pin-locked, guardian-not-linked, request-not-pending.",
 		RequestBody: &huma.RequestBody{Description: "Desk decision request."},
 		Errors:      ifMatchErrors(),
-	})
+	}, h.declineDeduction)
 	app.Handle[cancelDeductionInput, result[Deduction]](c, "unit", "finance.deduction.cancel", huma.Operation{
 		OperationID: "cancelDeduction", Method: nethttp.MethodPost, Path: "/savings/deductions/{deductionId}/cancel",
 		Tags: []string{"savings"}, Summary: "Batalkan potongan",
@@ -228,78 +238,80 @@ func (h *Savings) registerDeductionContracts(c app.Contracts) {
 
 }
 
-func registerWithdrawalContracts(c app.Contracts) {
-	app.Stub[createWithdrawalInput, result[Withdrawal]](c, "unit", "finance.withdrawal.create", huma.Operation{
+func (h *Savings) registerWithdrawalContracts(c app.Contracts) {
+	app.Handle[createWithdrawalInput, result[Withdrawal]](c, "unit", "finance.withdrawal.create", huma.Operation{
 		OperationID: "createWithdrawal", Method: nethttp.MethodPost, Path: "/savings/withdrawals",
 		Tags: []string{"savings"}, Summary: "Ajukan penarikan",
 		Description:   "Create withdrawal. Problems: withdrawals-not-allowed, amount-above-withdrawal-limit, account-not-active, custody-account-not-yours.",
 		DefaultStatus: nethttp.StatusCreated,
 		RequestBody:   &huma.RequestBody{Description: "Create withdrawal request."},
 		Errors:        []int{nethttp.StatusConflict},
-	})
-	app.Stub[listWithdrawalsInput, result[WithdrawalPage]](c, "unit", "finance.withdrawal.read", huma.Operation{
+	}, h.createWithdrawal)
+	app.Handle[listWithdrawalsInput, result[WithdrawalPage]](c, "unit", "finance.withdrawal.read", huma.Operation{
 		OperationID: "listWithdrawals", Method: nethttp.MethodGet, Path: "/savings/withdrawals",
 		Tags: []string{"savings"}, Summary: "Daftar penarikan",
 		Description: "List withdrawals by status or savings account.",
-	})
-	app.Stub[getWithdrawalInput, result[Withdrawal]](c, "unit", "finance.withdrawal.read", huma.Operation{
+	}, h.listWithdrawals)
+	responses := documentResponses()
+	responses["200"].Content["application/json"].Schema = c.Unit.OpenAPI().Components.Schemas.Schema(reflect.TypeFor[Withdrawal](), true, "")
+	app.Handle[getWithdrawalInput, pdfOutput](c, "unit", "finance.withdrawal.read", huma.Operation{
 		OperationID: "getWithdrawal", Method: nethttp.MethodGet, Path: "/savings/withdrawals/{withdrawalId}",
 		Tags: []string{"savings"}, Summary: "Rincian penarikan",
 		Description: "Get withdrawal. Problems: not-approved (PDF only).",
 		Errors:      []int{nethttp.StatusConflict},
-		Responses:   documentResponses(),
-	})
-	app.Stub[approveWithdrawalInput, result[Withdrawal]](c, "unit", "finance.withdrawal.approve", huma.Operation{
+		Responses:   responses,
+	}, h.getWithdrawal)
+	app.Handle[approveWithdrawalInput, result[Withdrawal]](c, "unit", "finance.withdrawal.approve", huma.Operation{
 		OperationID: "approveWithdrawal", Method: nethttp.MethodPost, Path: "/savings/withdrawals/{withdrawalId}/approve",
 		Tags: []string{"savings"}, Summary: "Setujui penarikan",
 		Description: "Approve withdrawal. Problems: as approveDeduction without purpose-inactive, plus insufficient-cash.",
 		RequestBody: &huma.RequestBody{Description: "Desk decision request."},
 		Errors:      ifMatchErrors(),
-	})
-	app.Stub[declineWithdrawalInput, result[Withdrawal]](c, "unit", "finance.withdrawal.approve", huma.Operation{
+	}, h.approveWithdrawal)
+	app.Handle[declineWithdrawalInput, result[Withdrawal]](c, "unit", "finance.withdrawal.approve", huma.Operation{
 		OperationID: "declineWithdrawal", Method: nethttp.MethodPost, Path: "/savings/withdrawals/{withdrawalId}/decline",
 		Tags: []string{"savings"}, Summary: "Tolak penarikan",
 		Description: "Decline withdrawal. Problems: as declineDeduction.",
 		RequestBody: &huma.RequestBody{Description: "Desk decision request."},
 		Errors:      ifMatchErrors(),
-	})
-	app.Stub[cancelWithdrawalInput, result[Withdrawal]](c, "unit", "finance.withdrawal.cancel", huma.Operation{
+	}, h.declineWithdrawal)
+	app.Handle[cancelWithdrawalInput, result[Withdrawal]](c, "unit", "finance.withdrawal.cancel", huma.Operation{
 		OperationID: "cancelWithdrawal", Method: nethttp.MethodPost, Path: "/savings/withdrawals/{withdrawalId}/cancel",
 		Tags: []string{"savings"}, Summary: "Batalkan penarikan",
 		Description: "Cancel withdrawal. Problems: request-not-pending.",
 		RequestBody: &huma.RequestBody{Description: "Cancel request."},
 		Errors:      ifMatchErrors(),
-	})
+	}, h.cancelWithdrawal)
 
 }
 
-func registerPurposePaymentContracts(c app.Contracts) {
-	app.Stub[createPurposePaymentInput, result[PurposePayment]](c, "unit", "finance.purpose_payment.create", huma.Operation{
+func (h *Savings) registerPurposePaymentContracts(c app.Contracts) {
+	app.Handle[createPurposePaymentInput, result[PurposePayment]](c, "unit", "finance.purpose_payment.create", huma.Operation{
 		OperationID: "createPurposePayment", Method: nethttp.MethodPost, Path: "/savings/purpose-payments",
 		Tags: []string{"savings"}, Summary: "Ajukan pembayaran tujuan",
 		Description:   "Create purpose payment. Problems: purpose-state-invalid, transfer-pair-not-allowed.",
 		DefaultStatus: nethttp.StatusCreated,
 		RequestBody:   &huma.RequestBody{Description: "Create purpose payment request."},
 		Errors:        []int{nethttp.StatusConflict},
-	})
-	app.Stub[listPurposePaymentsInput, result[PurposePaymentPage]](c, "unit", "finance.purpose_payment.read", huma.Operation{
+	}, h.createPurposePayment)
+	app.Handle[listPurposePaymentsInput, result[PurposePaymentPage]](c, "unit", "finance.purpose_payment.read", huma.Operation{
 		OperationID: "listPurposePayments", Method: nethttp.MethodGet, Path: "/savings/purpose-payments",
 		Tags: []string{"savings"}, Summary: "Daftar pembayaran tujuan",
 		Description: "List payments by purpose or status.",
-	})
-	app.Stub[approvePurposePaymentInput, result[PurposePayment]](c, "unit", "finance.purpose_payment.approve", huma.Operation{
+	}, h.listPurposePayments)
+	app.Handle[approvePurposePaymentInput, result[PurposePayment]](c, "unit", "finance.purpose_payment.approve", huma.Operation{
 		OperationID: "approvePurposePayment", Method: nethttp.MethodPost, Path: "/savings/purpose-payments/{paymentId}/approve",
 		Tags: []string{"savings"}, Summary: "Setujui pembayaran tujuan",
 		Description: "Approve purpose payment. Problems: exceeds-payable, insufficient-cash, request-not-pending, same-person-refused.",
 		Errors:      ifMatchErrors(),
-	})
-	app.Stub[rejectPurposePaymentInput, result[PurposePayment]](c, "unit", "finance.purpose_payment.approve", huma.Operation{
+	}, h.approvePurposePayment)
+	app.Handle[rejectPurposePaymentInput, result[PurposePayment]](c, "unit", "finance.purpose_payment.approve", huma.Operation{
 		OperationID: "rejectPurposePayment", Method: nethttp.MethodPost, Path: "/savings/purpose-payments/{paymentId}/reject",
 		Tags: []string{"savings"}, Summary: "Tolak pembayaran tujuan",
 		Description: "Reject purpose payment. Problems: request-not-pending, same-person-refused.",
 		RequestBody: &huma.RequestBody{Description: "Reject request."},
 		Errors:      ifMatchErrors(),
-	})
+	}, h.rejectPurposePayment)
 }
 
 // Resolve requires a single source for the students in a deduction batch.
@@ -319,4 +331,21 @@ func (*CreateDeductionsRequest) TransformSchema(_ huma.Registry, schema *huma.Sc
 		schema.OneOf = append(schema.OneOf, &huma.Schema{Type: huma.TypeObject, Required: []string{name}, Properties: map[string]*huma.Schema{name: schema.Properties[name]}})
 	}
 	return schema
+}
+
+func (in *approveDeductionInput) Resolve(ctx huma.Context) []error { in.response = ctx; return nil }
+
+func (in *declineDeductionInput) Resolve(ctx huma.Context) []error { in.response = ctx; return nil }
+
+func (in *approveWithdrawalInput) Resolve(ctx huma.Context) []error { in.response = ctx; return nil }
+
+func (in *declineWithdrawalInput) Resolve(ctx huma.Context) []error { in.response = ctx; return nil }
+
+func (in *createWithdrawalInput) Resolve(ctx huma.Context) []error { in.response = ctx; return nil }
+
+func (in *createPurposePaymentInput) Resolve(ctx huma.Context) []error { in.response = ctx; return nil }
+
+func (in *approvePurposePaymentInput) Resolve(ctx huma.Context) []error {
+	in.response = ctx
+	return nil
 }

@@ -27,6 +27,9 @@ func readPurpose(row pgx.Row) (application.DeductionPurpose, error) {
 }
 
 func (s CashStore) Purposes(ctx context.Context, q application.RequestQuery) ([]application.DeductionPurpose, error) {
+	if err := s.enabled(ctx, "finance.deduction"); err != nil {
+		return nil, err
+	}
 	if err := s.guard(ctx, false); err != nil {
 		return nil, err
 	}
@@ -46,6 +49,9 @@ func (s CashStore) Purposes(ctx context.Context, q application.RequestQuery) ([]
 }
 
 func (s CashStore) ChangePurpose(ctx context.Context, a domain.CashActor, c application.PurposeCommand) (application.DeductionPurpose, error) {
+	if err := s.enabled(ctx, "finance.deduction"); err != nil {
+		return application.DeductionPurpose{}, err
+	}
 	p, _, err := cashWrite(ctx, s, a, c.Key, c, true, func(x *cashTx) (application.DeductionPurpose, error) {
 		var p application.DeductionPurpose
 		kind, action, old := "proposed", "activate", ""
