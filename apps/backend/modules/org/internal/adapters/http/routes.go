@@ -153,7 +153,7 @@ type moveUnitInput struct {
 }
 
 // RegisterContracts registers the organisation operations.
-func RegisterContracts(c app.Contracts, d Directory, roles access.Service, store OfficialStore) {
+func RegisterContracts(c app.Contracts, d Directory, roles access.Service, profiles ProfileStore, store OfficialStore) {
 	officials := officialHandlers{store}
 	op := huma.Operation{
 		OperationID: "listMyUnits", Method: "GET", Path: "/me/units",
@@ -164,16 +164,16 @@ func RegisterContracts(c app.Contracts, d Directory, roles access.Service, store
 	} else {
 		app.Handle(c, "account", "org.me.read", op, myUnits(d, roles))
 	}
-	app.Stub[struct{}, result[UnitProfile]](c, "unit", "org.unit.read", huma.Operation{
+	app.Handle[struct{}, result[UnitProfile]](c, "unit", "org.unit.read", huma.Operation{
 		OperationID: "getUnitProfile", Method: "GET", Path: "/unit",
 		Summary: "Get unit profile", Description: "Get unit profile.",
-	})
-	app.Stub[updateUnitProfileInput, result[UnitProfile]](c, "unit", "org.unit.update", huma.Operation{
+	}, profileHandlers{profiles}.get)
+	app.Handle[updateUnitProfileInput, result[UnitProfile]](c, "unit", "org.unit.update", huma.Operation{
 		OperationID: "updateUnitProfile", Method: "PATCH", Path: "/unit",
 		Summary: "Update unit profile", Description: "Update unit profile. Problems: logo-invalid.",
 		Errors:      []int{412, 428},
 		RequestBody: &huma.RequestBody{Description: "Update unit profile."},
-	})
+	}, profileHandlers{profiles}.update)
 	app.Stub[letterheadInput, previewOutput](c, "unit", "org.unit.read", huma.Operation{
 		OperationID: "getLetterheadPreview", Method: "GET", Path: "/unit/letterhead",
 		Summary: "Get letterhead preview", Description: "Request a PDF with Accept: application/pdf.",

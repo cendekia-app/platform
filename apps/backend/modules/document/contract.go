@@ -47,3 +47,11 @@ type Service interface {
 	DownloadURL(ctx context.Context, key string) (string, error) // presigned, 15 minutes
 	RenderPDF(ctx context.Context, template string, data any) ([]byte, error)
 }
+
+// LogoObjects signs PUTs bound to the declared media type, byte count and
+// absolute expiry. DownloadURL signs a permanent key for 15 minutes.
+type LogoObjects interface {
+	EvidenceObjects
+	SignUpload(ctx context.Context, key, kind string, size int32, until time.Time) (string, error)
+	DownloadURL(ctx context.Context, key string) (string, error)
+}

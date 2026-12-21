@@ -49,7 +49,7 @@ func (a Appointment) Change(c AppointmentChange, today value.Date) (Appointment,
 		return a, ErrCancelled
 	}
 	if c.Cancel || c.Start != nil && *c.Start != a.Start {
-		if !a.Start.After(today) {
+		if !a.Start.After(today) || c.Start != nil && !c.Start.After(today) {
 			return a, ErrInEffect
 		}
 		if c.Start != nil {
@@ -68,5 +68,9 @@ func (a Appointment) Change(c AppointmentChange, today value.Date) (Appointment,
 	return a, nil
 }
 func (a Appointment) Fields() map[string]string {
-	return map[string]string{"position": a.Position, "effectiveFrom": a.Start.String(), "status": a.Status, "name": a.Name, "identifierKind": a.Kind}
+	evidence := ""
+	if a.Evidence != nil {
+		evidence = a.Evidence.String()
+	}
+	return map[string]string{"position": a.Position, "effectiveFrom": a.Start.String(), "status": a.Status, "name": a.Name, "identifierKind": a.Kind, "identifier": a.Number, "identifierEvidenceRef": evidence}
 }
