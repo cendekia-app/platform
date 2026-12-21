@@ -13,6 +13,9 @@ import (
 
 	"go.uber.org/fx"
 
+	"github.com/cendekia-app/platform/apps/backend/adapters/clerk"
+	"github.com/cendekia-app/platform/apps/backend/modules/auth"
+
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/modules"
@@ -38,7 +41,7 @@ func run(ctx context.Context, args []string) error {
 	switch {
 	case len(args) == 0:
 		warnBalancer(cfg, log)
-		return app.RunUntilSignal(ctx, cfg, "api", app.Kernel(ctx, cfg, log.With("unit", "api")), modules.All, app.Serve)
+		return app.RunUntilSignal(ctx, cfg, "api", app.Kernel(ctx, cfg, log.With("unit", "api")), modules.All, fx.Provide(func() auth.IdentityProvider { return clerk.New(cfg.ClerkSecretKey) }), app.Serve)
 	case args[0] == "openapi" && len(args) == 2:
 		if err := fx.New(app.Kernel(ctx, cfg, log), modules.All, app.OpenAPI(args[1])).Err(); err != nil {
 			return fmt.Errorf("openapi: %w", err)

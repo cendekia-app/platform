@@ -13,6 +13,8 @@ import (
 
 // Account contains only the fields needed for session checks and getMyAccount.
 type Account struct {
+	DeactivatedAt         *time.Time
+	MFAEnrolled           *bool
 	ID                    value.ID
 	Kind, Status          string
 	StaffID, FoundationID *value.ID
