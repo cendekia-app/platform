@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -29,6 +30,7 @@ import (
 
 // staffTrail is an audit.Service that checks the staff row is visible inside the write's transaction.
 type staffTrail struct {
+	mu       sync.Mutex
 	fail     bool
 	readFail bool
 	entries  []audit.Entry
@@ -36,6 +38,8 @@ type staffTrail struct {
 }
 
 func (a *staffTrail) RecordRead(_ context.Context, r audit.Read) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
 	if a.readFail {
 		return errors.New("unavailable")
 	}

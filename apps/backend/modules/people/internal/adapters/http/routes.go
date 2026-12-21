@@ -166,8 +166,8 @@ type endStaffAssignmentInput struct {
 func RegisterContracts(c app.Contracts) { (&Students{}).RegisterContracts(c) }
 func (h *Students) RegisterContracts(c app.Contracts) {
 	h.registerStudents(c)
-	registerTransfers(c)
-	registerGuardians(c)
+	h.registerTransfers(c)
+	h.registerGuardians(c)
 	h.registerStaff(c)
 	documentProblems(c.Unit)
 }
@@ -201,11 +201,11 @@ func (h *Students) registerStudents(c app.Contracts) {
 		OperationID: "listStudentStatusHistory", Method: "GET", Path: "/students/{studentId}/status-history",
 		Summary: "List student status history", Description: "Newest effective date first, then newest entry, then ID.",
 	}, h.listStudentStatusHistory)
-	app.Stub[versionedStudent[TransferOutRequest], result[Student]](c, "unit", "people.student.transfer", huma.Operation{
+	app.Handle[versionedStudent[TransferOutRequest], result[Student]](c, "unit", "people.student.transfer", huma.Operation{
 		OperationID: "transferStudentOut", Method: "POST", Path: "/students/{studentId}/transfer-out",
 		Summary: "Transfer student out", Description: "Transfer student out. Problems: student-read-only, destination-unit-invalid.",
 		Errors: versioned(), RequestBody: &huma.RequestBody{Description: "Transfer student out."},
-	})
+	}, h.transferStudentOut)
 	app.Handle[versionedStudent[GraduateRequest], result[StudentSummary]](c, "unit", "people.student.graduate", huma.Operation{
 		OperationID: "graduateStudent", Method: "POST", Path: "/students/{studentId}/graduate",
 		Summary: "Graduate student", Description: "Graduate student. Problems: student-read-only.",
@@ -216,94 +216,94 @@ func (h *Students) registerStudents(c app.Contracts) {
 		Summary: "Withdraw student", Description: "Withdraw student. Problems: student-read-only.",
 		Errors: versioned(), RequestBody: &huma.RequestBody{Description: "Withdraw student."},
 	}, h.withdrawStudent)
-	app.Stub[versionedStudent[ReinstateRequest], result[Student]](c, "unit", "people.student.reinstate", huma.Operation{
+	app.Handle[versionedStudent[ReinstateRequest], result[Student]](c, "unit", "people.student.reinstate", huma.Operation{
 		OperationID: "reinstateStudent", Method: "POST", Path: "/students/{studentId}/reinstate",
 		Summary:     "Reinstate student",
 		Description: "Reinstate student. Problems: student-not-reinstatable, transfer-already-accepted, student-quota-exceeded.",
 		Errors:      versioned(), RequestBody: &huma.RequestBody{Description: "Reinstate student."},
-	})
+	}, h.reinstateStudent)
 }
 
-func registerTransfers(c app.Contracts) {
-	app.Stub[listIncomingTransfersInput, result[IncomingTransferPage]](c, "unit", "people.transfer.read", huma.Operation{
+func (h *Students) registerTransfers(c app.Contracts) {
+	app.Handle[listIncomingTransfersInput, result[IncomingTransferPage]](c, "unit", "people.transfer.read", huma.Operation{
 		OperationID: "listIncomingTransfers", Method: "GET", Path: "/incoming-transfers",
 		Summary: "List incoming transfers", Description: "Pending offers by default, newest first, then ID.",
-	})
-	app.Stub[TransferPath, result[IncomingTransfer]](c, "unit", "people.transfer.read", huma.Operation{
+	}, h.listIncomingTransfers)
+	app.Handle[TransferPath, result[IncomingTransfer]](c, "unit", "people.transfer.read", huma.Operation{
 		OperationID: "getIncomingTransfer", Method: "GET", Path: "/incoming-transfers/{transferId}",
 		Summary: "Get incoming transfer", Description: "A sensitive read, audited before it returns. Problems: audit-unavailable.",
-	})
-	app.Stub[acceptTransferInput, result[Student]](c, "unit", "people.transfer.accept", huma.Operation{
+	}, h.getIncomingTransfer)
+	app.Handle[acceptTransferInput, result[Student]](c, "unit", "people.transfer.accept", huma.Operation{
 		OperationID: "acceptIncomingTransfer", Method: "POST", Path: "/incoming-transfers/{transferId}/accept",
 		Summary:     "Accept incoming transfer",
 		Description: "Accept incoming transfer. Problems: transfer-not-pending, duplicate-nisn, duplicate-nis, student-quota-exceeded.",
 		Errors:      []int{409}, DefaultStatus: 201,
 		RequestBody: &huma.RequestBody{Description: "Accept incoming transfer."},
-	})
-	app.Stub[declineTransferInput, result[IncomingTransfer]](c, "unit", "people.transfer.decline", huma.Operation{
+	}, h.acceptIncomingTransfer)
+	app.Handle[declineTransferInput, result[IncomingTransfer]](c, "unit", "people.transfer.decline", huma.Operation{
 		OperationID: "declineIncomingTransfer", Method: "POST", Path: "/incoming-transfers/{transferId}/decline",
 		Summary: "Decline incoming transfer", Description: "Decline incoming transfer. Problems: transfer-not-pending.",
 		Errors: versioned(), RequestBody: &huma.RequestBody{Description: "Decline incoming transfer."},
-	})
+	}, h.declineIncomingTransfer)
 }
 
-func registerGuardians(c app.Contracts) {
-	app.Stub[listGuardiansInput, result[GuardianSummaryPage]](c, "unit", "people.guardian.list", huma.Operation{
+func (h *Students) registerGuardians(c app.Contracts) {
+	app.Handle[listGuardiansInput, result[GuardianSummaryPage]](c, "unit", "people.guardian.list", huma.Operation{
 		OperationID: "listGuardians", Method: "GET", Path: "/guardians",
 		Summary: "List guardians", Description: "Guardians with an active link in the unit, ordered by normalized name and ID.",
-	})
-	app.Stub[createGuardianInput, result[Guardian]](c, "unit", "people.guardian.create", huma.Operation{
+	}, h.listGuardians)
+	app.Handle[createGuardianInput, result[Guardian]](c, "unit", "people.guardian.create", huma.Operation{
 		OperationID: "createGuardian", Method: "POST", Path: "/guardians",
 		Summary:     "Create guardian",
 		Description: "Create guardian. Problems: guardian-exists, possible-duplicate-guardian, student-read-only.",
 		Errors:      []int{409}, DefaultStatus: 201,
 		RequestBody: &huma.RequestBody{Description: "Create guardian."},
-	})
-	app.Stub[GuardianPath, result[Guardian]](c, "unit", "people.guardian.read", huma.Operation{
+	}, h.createGuardian)
+	app.Handle[GuardianPath, result[Guardian]](c, "unit", "people.guardian.read", huma.Operation{
 		OperationID: "getGuardian", Method: "GET", Path: "/guardians/{guardianId}",
 		Summary: "Get guardian", Description: "A sensitive read, audited before it returns. Problems: audit-unavailable.",
-	})
-	app.Stub[updateGuardianInput, result[Guardian]](c, "unit", "people.guardian.update", huma.Operation{
+	}, h.getGuardian)
+	app.Handle[updateGuardianInput, result[Guardian]](c, "unit", "people.guardian.update", huma.Operation{
 		OperationID: "updateGuardian", Method: "PATCH", Path: "/guardians/{guardianId}",
 		Summary: "Update guardian", Description: "Update guardian for every unit. Problems: guardian-exists.",
 		Errors: versioned(), RequestBody: &huma.RequestBody{Description: "Update guardian."},
-	})
-	app.Stub[matchGuardiansInput, result[GuardianMatchList]](c, "unit", "people.guardian.match", huma.Operation{
+	}, h.updateGuardian)
+	app.Handle[matchGuardiansInput, result[GuardianMatchList]](c, "unit", "people.guardian.match", huma.Operation{
 		OperationID: "matchGuardians", Method: "POST", Path: "/guardians/match",
 		Summary: "Match guardians", Description: "POST keeps identifiers out of URLs. Rate-limited. Problems: no-guardian-match, rate-limited.",
 		RequestBody: &huma.RequestBody{Description: "Match guardians."},
-	})
-	app.Stub[listStudentGuardiansInput, result[GuardianLinkPage]](c, "unit", "people.guardian.read", huma.Operation{
+	}, h.matchGuardians)
+	app.Handle[listStudentGuardiansInput, result[GuardianLinkPage]](c, "unit", "people.guardian.read", huma.Operation{
 		OperationID: "listStudentGuardians", Method: "GET", Path: "/students/{studentId}/guardians",
 		Summary: "List student guardians", Description: "Primary first, then oldest link, then ID.",
-	})
-	app.Stub[linkGuardianInput, result[GuardianLink]](c, "unit", "people.guardian_link.create", huma.Operation{
+	}, h.listStudentGuardians)
+	app.Handle[linkGuardianInput, result[GuardianLink]](c, "unit", "people.guardian_link.create", huma.Operation{
 		OperationID: "linkGuardian", Method: "POST", Path: "/students/{studentId}/guardians",
 		Summary:     "Link guardian",
 		Description: "Link guardian. Problems: guardian-already-linked, match-token-invalid, student-read-only.",
 		Errors:      []int{409}, DefaultStatus: 201,
 		RequestBody: &huma.RequestBody{Description: "Link guardian."},
-	})
-	app.Stub[updateGuardianLinkInput, result[GuardianLink]](c, "unit", "people.guardian_link.update", huma.Operation{
+	}, h.linkGuardian)
+	app.Handle[updateGuardianLinkInput, result[GuardianLink]](c, "unit", "people.guardian_link.update", huma.Operation{
 		OperationID: "updateGuardianLink", Method: "PATCH", Path: "/guardian-links/{linkId}",
 		Summary: "Update guardian link", Description: "Update guardian link. Problems: link-ended, student-read-only.",
 		Errors: versioned(), RequestBody: &huma.RequestBody{Description: "Update guardian link."},
-	})
-	app.Stub[endGuardianLinkInput, result[GuardianLink]](c, "unit", "people.guardian_link.end", huma.Operation{
+	}, h.updateGuardianLink)
+	app.Handle[endGuardianLinkInput, result[GuardianLink]](c, "unit", "people.guardian_link.end", huma.Operation{
 		OperationID: "endGuardianLink", Method: "POST", Path: "/guardian-links/{linkId}/end",
 		Summary: "End guardian link", Description: "End guardian link. Problems: link-ended.",
 		Errors: versioned(), RequestBody: &huma.RequestBody{Description: "End guardian link."},
-	})
-	app.Stub[pinInput[SetPINRequest], result[PINState]](c, "unit", "people.guardian.set_pin", huma.Operation{
+	}, h.endGuardianLink)
+	app.Handle[pinInput[SetPINRequest], result[PINState]](c, "unit", "people.guardian.set_pin", huma.Operation{
 		OperationID: "setGuardianPin", Method: "POST", Path: "/guardians/{guardianId}/pin",
 		Summary: "Set guardian PIN", Description: "Set guardian PIN. Problems: pin-already-set, pin-mismatch, pin-too-simple.",
 		Errors: []int{409}, RequestBody: &huma.RequestBody{Description: "Set guardian PIN."},
-	})
-	app.Stub[pinInput[ResetPINRequest], result[PINState]](c, "unit", "people.guardian.reset_pin", huma.Operation{
+	}, h.setGuardianPin)
+	app.Handle[pinInput[ResetPINRequest], result[PINState]](c, "unit", "people.guardian.reset_pin", huma.Operation{
 		OperationID: "resetGuardianPin", Method: "POST", Path: "/guardians/{guardianId}/pin/reset",
 		Summary: "Reset guardian PIN", Description: "Reset guardian PIN. Problems: pin-not-set, pin-mismatch, pin-too-simple.",
 		Errors: []int{409}, RequestBody: &huma.RequestBody{Description: "Reset guardian PIN."},
-	})
+	}, h.resetGuardianPin)
 }
 
 func (h *Students) registerStaff(c app.Contracts) {
