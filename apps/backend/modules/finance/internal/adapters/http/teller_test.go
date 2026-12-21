@@ -45,8 +45,11 @@ func TestBlockedScan(t *testing.T) {
 	h.LocalDemo = true // the unfiltered scan serves only the local demo
 	h.Deposits = application.Deposits{Store: store}
 	h.RegisterContracts(app.Contracts{Unit: api, Global: api, Allow: func(huma.Context, string) bool { return true }})
-	scan := api.Get("/savings/accounts?cardCode=ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+	scan := api.Post("/savings/cards/lookup", "Content-Type: application/json", strings.NewReader(`{"cardCode":"ABCDEFGHIJKLMNOPQRSTUVWXYZ"}`))
 	var page financehttp.SavingsAccountList
+	if strings.Contains(scan.Body.String(), "ABCDEFGHIJKLMNOPQRSTUVWXYZ") {
+		t.Fatal("card code leaked")
+	}
 	if err := json.Unmarshal(scan.Body.Bytes(), &page); err != nil || scan.Code != http.StatusOK || len(page.Items) != 1 || page.Items[0].Balance != 20000 || page.Items[0].Card == nil || page.Items[0].Card.Status != "blocked" {
 		t.Fatal(scan.Code, page, err)
 	}
@@ -70,7 +73,7 @@ func TestScanOutsideDemoNeedsReads(t *testing.T) {
 	h.Cards = store
 	h.Deposits = application.Deposits{Store: store}
 	h.RegisterContracts(app.Contracts{Unit: api, Global: api, Allow: func(huma.Context, string) bool { return true }})
-	if res := api.Get("/savings/accounts?cardCode=ABCDEFGHIJKLMNOPQRSTUVWXYZ"); res.Code != http.StatusNotImplemented {
+	if res := api.Post("/savings/cards/lookup", "Content-Type: application/json", strings.NewReader(`{"cardCode":"ABCDEFGHIJKLMNOPQRSTUVWXYZ"}`)); res.Code != http.StatusNotImplemented {
 		t.Fatalf("scan without reads outside demo: %d %s", res.Code, res.Body)
 	}
 }
