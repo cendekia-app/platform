@@ -122,6 +122,9 @@ func TestRequestCorrection(t *testing.T) {
 			t.Fatal(err)
 		}
 		assertCashIsolation(t, x, "deposit_correction")
+		if rows := outboxPayloads[domain.DepositCorrectionRequestedV1](t, x, domain.DepositCorrectionRequested); len(rows) != 1 || rows[0].RequestedBy != x.holder.Staff || rows[0].CorrectionID != r.ID {
+			t.Fatal("missing correction request event")
+		}
 		approve := application.CorrectionCommand{Key: "approve", Action: "approve", Decision: application.Decision{ID: r.ID, Version: 1}, Scope: access.Filter{All: true}}
 		if _, err = x.store.ChangeCorrection(x.ctx, x.holder, approve); !errors.Is(err, application.ErrMaker) {
 			t.Fatal(err)
@@ -155,6 +158,9 @@ func TestRequestCorrection(t *testing.T) {
 		again, err := x.store.ChangeCorrection(x.ctx, x.counter, approve)
 		if err != nil || again.ID != r.ID {
 			t.Fatal(err)
+		}
+		if rows := outboxPayloads[domain.DepositCorrectionDecidedV1](t, x, domain.DepositCorrectionDecided); len(rows) != 1 || rows[0].RequestedBy != x.holder.Staff || rows[0].DecidedBy != x.counter.Staff {
+			t.Fatal("missing correction decision event")
 		}
 		create.Key = "repeat"
 		if _, err = x.store.ChangeCorrection(x.ctx, x.holder, create); !errors.Is(err, application.ErrReversed) {
