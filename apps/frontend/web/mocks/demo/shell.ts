@@ -17,16 +17,17 @@ import type { DemoStore } from "./store";
  * rules, 10 Dec 2026). Family and pupil views stay the families' own.
  */
 const person = "Hana Prameswari";
-type DemoPersona = "superadmin" | "guardian" | "student";
+type DemoPersona = "homeroom_teacher" | "superadmin" | "guardian" | "student";
 
 function activeDemoPersona(): DemoPersona {
   if (typeof window === "undefined") return "superadmin";
   const raw = new URLSearchParams(window.location.search).get("persona");
-  if (raw === "guardian" || raw === "student") return raw;
+  if (raw === "homeroom_teacher" || raw === "guardian" || raw === "student") return raw;
   return "superadmin";
 }
 
 function personForPersona(persona: DemoPersona): string {
+  if (persona === "homeroom_teacher") return "Rina";
   if (persona === "guardian") return "Rina Putri";
   if (persona === "student") return "Aisyah Putri";
   return person;
@@ -54,6 +55,15 @@ const ownView = (id: string) => id.startsWith("family-") || id.startsWith("stude
 
 /** What the superadmin (or demo guardian/student persona) may open in one unit, or at the foundation tier (null). */
 export function accessOf(unitId: string | null, persona: DemoPersona = "superadmin"): Access {
+  if (persona === "homeroom_teacher")
+    return {
+      roles: [persona],
+      readOnly: false,
+      permissions: [
+        { key: "org.unit.read", relation: "all" },
+        { key: "org.official.read", relation: "all" },
+      ],
+    };
   if (persona === "guardian") {
     const resources = sections
       .filter((s) => s.id.startsWith("family-"))
@@ -97,7 +107,12 @@ export function accessOf(unitId: string | null, persona: DemoPersona = "superadm
         ),
       ),
       ...(unitId
-        ? ["finance.account.update_status", "notify.delivery.retry", "notify.notification.update"]
+        ? [
+            "document.upload.create",
+            "finance.account.update_status",
+            "notify.delivery.retry",
+            "notify.notification.update",
+          ]
         : []),
     ].map((key) => ({
       key,
