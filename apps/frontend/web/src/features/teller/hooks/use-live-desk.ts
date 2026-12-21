@@ -32,5 +32,8 @@ export function useTellerDeposit() {
 export function useScanCard() {
   const [unit] = useActiveUnit();
   const { tellerDeposits } = useRepositories();
-  return useMutation({ mutationFn: (code: string) => tellerDeposits.scanCard(code, unit) });
+  return useMutation({
+    gcTime: 0,
+    mutationFn: (code: string) => tellerDeposits.scanCard(code, unit),
+  });
 }

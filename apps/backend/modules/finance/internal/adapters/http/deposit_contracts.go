@@ -71,6 +71,7 @@ type getDepositInput struct {
 }
 
 type listReceiptsInput struct {
+	Mine      bool       `query:"mine" doc:"Only teller deposits recorded by the signed-in staff member."`
 	AccountID string     `query:"accountId" format:"uuid" maxLength:"36" doc:"Filter by account ID."`
 	DepositID string     `query:"depositId" format:"uuid" maxLength:"36" doc:"Filter by deposit ID."`
 	From      value.Date `query:"from" format:"date" maxLength:"10" doc:"Inclusive start date."`
