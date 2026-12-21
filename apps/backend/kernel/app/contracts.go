@@ -118,12 +118,8 @@ func Handle[I, O any](c Contracts, scope, permission string, op huma.Operation, 
 	huma.Register(api, op, handler)
 }
 
-// Console clients distinguish a permission refusal from a failed readiness check.
+// Distinguish a permission refusal from a missing membership or failed readiness check.
 func writeForbidden(api huma.API, ctx huma.Context) {
 	const title = "Anda tidak punya akses"
-	if ctx.Operation().Extensions["x-scope"] == "console" {
-		_ = huma.WriteErr(api, ctx, http.StatusForbidden, title, &ProblemDetails{Type: "https://cendekia.app/problems/forbidden", Status: http.StatusForbidden, Title: title})
-		return
-	}
-	_ = huma.WriteErr(api, ctx, http.StatusForbidden, title)
+	_ = huma.WriteErr(api, ctx, http.StatusForbidden, title, &ProblemDetails{Type: "https://cendekia.app/problems/forbidden", Status: http.StatusForbidden, Title: title})
 }
