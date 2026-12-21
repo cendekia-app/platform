@@ -31,4 +31,5 @@ Never put secrets, real personal data, or customer names in a runbook; refer to 
 | [Replay a dead-lettered event](replay-a-dead-lettered-event.md) | —                                                                | Not yet     |
 | [Investigate a ledger difference](ledger-difference.md)         | Triage a failed check or ledger mismatch                         | Not yet     |
 | [Purge superseded identifiers](purge-identifiers.md)            | Retry retention after failure or restore                         | Not yet     |
+| [Purge expired uploads](purge-uploads.md)                       | Configure the files bucket and retry failed deletions            | Not yet     |
 | [Resolve blocked custody](resolve-blocked-custody.md)           | Handle credits blocked by closed accounts                        | Not yet     |

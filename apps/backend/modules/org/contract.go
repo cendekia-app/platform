@@ -141,3 +141,8 @@ type LogoStore interface {
 type ProfileAuditor interface {
 	RecordProfile(context.Context, pgx.Tx, value.ID, map[string]string, map[string]string) error
 }
+
+// ConsoleUnits checks a target inside the caller's scoped console transaction.
+type ConsoleUnits interface {
+	UnitExists(context.Context, pgx.Tx, UnitID) (bool, error)
+}

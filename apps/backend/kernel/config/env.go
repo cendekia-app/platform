@@ -47,6 +47,10 @@ type Config struct {
 	CloudRunService              string `env:"K_SERVICE"`
 	CloudRunBalancerIP           string `env:"CLOUD_RUN_BALANCER_IP"`
 	ClerkSecretKey               string `env:"CLERK_SECRET_KEY"`
+	R2AccountID                  string `env:"R2_ACCOUNT_ID"`
+	R2FilesBucket                string `env:"R2_FILES_BUCKET"`
+	R2AccessKeyID                string `env:"R2_ACCESS_KEY_ID"`
+	R2SecretAccessKey            string `env:"R2_SECRET_ACCESS_KEY"`
 	PeopleIdentifierPurgeEnabled bool   `env:"PEOPLE_IDENTIFIER_PURGE_ENABLED" envDefault:"false"`
 	PeoplePINPepperV1            string `env:"PEOPLE_PIN_PEPPER_V1"`
 	PeoplePINPepperV2            string `env:"PEOPLE_PIN_PEPPER_V2"`

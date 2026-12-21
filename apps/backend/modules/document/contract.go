@@ -38,13 +38,18 @@ type EvidenceObjects interface {
 
 type UploadClaimer interface {
 	// ClaimUpload checks the stored object against the purpose's limits and makes it permanent, in tx.
+	// It accepts only the uploader's own pending upload; the caller must have checked its operation's permission.
 	ClaimUpload(ctx context.Context, tx pgx.Tx, target *org.UnitID, upload value.ID, purpose string) (StoredFile, error)
+}
+
+type UploadSigner interface {
+	PresignUpload(ctx context.Context, target *org.UnitID, purpose, contentType string, sizeBytes int64) (Upload, error)
+	DownloadURL(ctx context.Context, key string) (string, error) // presigned, 15 minutes
 }
 
 type Service interface {
 	UploadClaimer
-	PresignUpload(ctx context.Context, target *org.UnitID, purpose, contentType string, sizeBytes int64) (Upload, error)
-	DownloadURL(ctx context.Context, key string) (string, error) // presigned, 15 minutes
+	UploadSigner
 	RenderPDF(ctx context.Context, template string, data any) ([]byte, error)
 }
 
@@ -54,4 +59,9 @@ type LogoObjects interface {
 	EvidenceObjects
 	SignUpload(ctx context.Context, key, kind string, size int32, until time.Time) (string, error)
 	DownloadURL(ctx context.Context, key string) (string, error)
+}
+
+// PendingObjects removes temporary uploads. Deleting an absent key succeeds.
+type PendingObjects interface {
+	Delete(context.Context, string) error
 }

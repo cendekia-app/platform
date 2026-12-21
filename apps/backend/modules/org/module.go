@@ -54,6 +54,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 		fx.Annotate(newConsole, fx.As(new(Console))),
 		fx.Annotate(postgres.NewConsoleRepository, fx.As(new(ConsoleOwnership))),
 		fx.Annotate(postgres.NewConsoleRepository, fx.As(new(ConsoleTargets))),
+		fx.Annotate(postgres.NewConsoleRepository, fx.As(new(ConsoleUnits))),
 	),
 	app.ProvideRoutes(func(d *postgres.Directory, in accessIn) app.Routes {
 		return app.Routes{
