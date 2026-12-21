@@ -153,7 +153,7 @@ func (x *cashTx) submit(ctx context.Context, c domain.HandoverCommand) (domain.H
 		return h, domain.ErrAlreadyOpen
 	}
 	_, err = x.Exec(ctx, `INSERT INTO handover_line(handover_id,deposit_line_id)
- SELECT $1,l.id FROM deposit_line l JOIN deposit d ON (d.unit_id,d.id)=(l.unit_id,l.deposit_id)
+ SELECT $1,l.id FROM effective_deposit_line l JOIN deposit d ON (d.unit_id,d.id)=(l.unit_id,l.deposit_id)
  WHERE d.recorded_by=$2 AND l.status='pending' AND NOT EXISTS
  (SELECT FROM handover_line hl JOIN handover h ON (h.unit_id,h.id)=(hl.unit_id,hl.handover_id)
  WHERE hl.deposit_line_id=l.id AND h.status<>'cancelled')`, h.ID, h.Holder)

@@ -47,8 +47,15 @@ func receiptBody(r domain.ReceiptSlip) Receipt {
 	if r.ClassName != "" {
 		class = &r.ClassName
 	}
-	return Receipt{DepositID: r.Deposit, ClassName: class, ID: r.ID, Number: r.Number, Kind: "deposit", AccountID: r.Account, StudentName: r.StudentName, Amount: r.Amount,
+	body := Receipt{DepositID: r.Deposit, ClassName: class, ID: r.ID, Number: r.Number, Kind: "deposit", AccountID: r.Account, StudentName: r.StudentName, Amount: r.Amount,
 		BalanceAfter: r.BalanceAfter, LineStatus: &status, PendingAmount: &pending, IssuedOn: r.On, Channel: r.Channel, RecordedByName: r.StaffName}
+	if r.Corrects != "" {
+		body.Kind = "correction"
+		body.LineStatus = nil
+		body.PendingAmount = nil
+		body.CorrectsReceiptNumber = &r.Corrects
+	}
+	return body
 }
 
 func optionalUUID(s string) (*value.ID, error) {
