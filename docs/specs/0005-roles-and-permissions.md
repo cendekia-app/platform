@@ -304,7 +304,7 @@ record the caller holds or made (FR-024).
 | `finance.correction.create`          | 0001 | —   | Y   | —   | own | —   | —   | —   | maker. Homeroom: own class                                   |
 | `finance.correction.approve`         | 0001 | —   | —   | —   | —   | Y   | —   | —   | holder-not                                                   |
 | `finance.report.read`                | 0014 | —   | Y   | —   | own | Y   | Y   | —   | class                                                        |
-| `finance.report.export`              | 0014 | —   | Y   | —   | —   | Y   | Y   | —   |                                                              |
+| `finance.report.export`              | 0014 | —   | Y   | —   | own | Y   | —   | —   | class                                                        |
 | `finance.foundation_report.read`     | 0014 | —   | —   | —   | —   | —   | Y   | —   | foundation scope                                             |
 | `finance.fraud_report.read`          | 0014 | —   | —   | —   | —   | Y   | Y   | —   |                                                              |
 | `finance.account.create`             | 0001 | —   | Y   | —   | —   | —   | —   | —   | manual account opening                                       |

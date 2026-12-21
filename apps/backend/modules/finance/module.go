@@ -145,10 +145,11 @@ func (s *service) RecordCollectiveDeposit(ctx context.Context, in CollectiveDepo
 type accountInputs struct {
 	Console db.ConsolePool `optional:"true"`
 	fx.In
-	Org         org.Service         `optional:"true"`
-	Classes     roster.ClassNames   `optional:"true"`
-	Entitlement entitlement.Service `optional:"true"`
-	Setting     setting.Service     `optional:"true"`
+	Org         org.Service             `optional:"true"`
+	Classes     roster.ClassNames       `optional:"true"`
+	Placements  roster.ReportPlacements `optional:"true"`
+	Entitlement entitlement.Service     `optional:"true"`
+	Setting     setting.Service         `optional:"true"`
 	Repo        *postgres.SavingsRepository
 	Savings     *application.Savings
 	Clock       value.Clock
@@ -226,6 +227,7 @@ func (d denominations) Denominations(ctx context.Context, on value.Date) ([]doma
 func newHTTP(in accountInputs) *http.Savings {
 	in.Repo.Pending = in.Pending
 	h := http.NewSavings(in.Savings).WithAccounts(&application.Accounts{Store: in.Repo, Clock: in.Clock, Roles: in.Access, People: in.People, Roster: in.Roster})
+	h.Reports = application.Reports{Org: in.Org, Origin: config.SchoolOrigin(in.Config), Setting: in.Setting, Store: in.Repo, Placements: in.Placements, Roster: in.Roster, People: in.People, Access: in.Access, Audit: in.Audit, Entitlement: in.Entitlement, Clock: in.Clock}
 	if in.Audit != nil {
 		in.Repo.Console = in.Console
 		h.Reconciliations = in.Repo
@@ -382,7 +384,7 @@ func (s *service) SeedRegionalCheck(ctx context.Context, unit value.ID) error {
 }
 
 // Worker expires overdue requests independently of interactive traffic.
-var Worker = fx.Invoke(func(lc fx.Lifecycle, log *slog.Logger, s *postgres.SavingsRepository) {
+var Worker = fx.Invoke(func(lc fx.Lifecycle, log *slog.Logger, s *postgres.SavingsRepository, ent entitlement.Service) {
 	var cancel context.CancelFunc
 	done := make(chan struct{})
 	lc.Append(fx.Hook{OnStart: func(context.Context) error {
@@ -397,6 +399,9 @@ var Worker = fx.Invoke(func(lc fx.Lifecycle, log *slog.Logger, s *postgres.Savin
 				case <-run.Done():
 					return
 				case <-tick.C:
+					if err := s.SweepReports(run, ent); err != nil {
+						log.ErrorContext(run, "report sweep failed", "err", err)
+					}
 					if err := s.SweepDeductions(run); err != nil {
 						log.ErrorContext(run, "deduction expiry failed", "err", err)
 					}

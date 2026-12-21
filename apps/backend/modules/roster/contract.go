@@ -67,3 +67,15 @@ type Service interface {
 type ClassNames interface {
 	ClassName(context.Context, ClassGroupID) (string, error)
 }
+
+// ReportPlacements returns dated class membership within the current unit.
+type ReportPlacements interface {
+	ReportSpans(context.Context, value.Date, value.Date) ([]ReportSpan, error)
+}
+
+type ReportSpan struct {
+	Student, Class, Grade value.ID
+	Name                  string
+	Position              int16
+	From, To              value.Date
+}

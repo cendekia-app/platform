@@ -44,7 +44,10 @@ func entitled(api huma.API, g EntitlementGuard, key string, unit bool, log *slog
 		}
 		var err error
 		if unit {
-			err = g.Check(ctx.Context(), key, writesData(ctx.Method(), ctx.Operation()))
+			// Creating a delivery copy is a read for a lapsed entitlement. The route still requires a writable unit and export permission.
+			op := ctx.Operation()
+			export := op.OperationID == "createReportExport" && op.Metadata["permission"] == "finance.report.export"
+			err = g.Check(ctx.Context(), key, !export && writesData(ctx.Method(), op))
 		} else {
 			var narrowed tenancy.Scope
 			narrowed, err = filterUnits(ctx.Context(), g, key)

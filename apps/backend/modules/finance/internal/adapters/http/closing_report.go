@@ -55,11 +55,11 @@ func renderClose(head org.Letterhead, d domain.DayClose) []byte {
 	if len(d.Custody) == 0 {
 		rows = append(rows, "Tidak ada saldo pada petugas.")
 	}
-	return closePDF(rows)
+	return reportPDF("Tutup kas", rows)
 }
 
 // closePDF writes A4 pages with the built-in Courier font and a byte-offset index.
-func closePDF(rows []string) []byte {
+func reportPDF(title string, rows []string) []byte {
 	var pages []string
 	var stream strings.Builder
 	line := 0
@@ -69,7 +69,7 @@ func closePDF(rows []string) []byte {
 			flush()
 		}
 		if line == 0 {
-			fmt.Fprintf(&stream, "BT /F 10 Tf 48 790 Td 15 TL (Tutup kas   /   %d) Tj T* T*\n", len(pages)+1)
+			fmt.Fprintf(&stream, "BT /F 10 Tf 48 790 Td 15 TL (%s   /   %d) Tj T* T*\n", title, len(pages)+1)
 		}
 		fmt.Fprintf(&stream, "(%s) Tj T*\n", strings.NewReplacer("\\", "\\\\", "(", "\\(", ")", "\\)").Replace(s))
 		line++
