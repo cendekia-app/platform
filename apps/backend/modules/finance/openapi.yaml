@@ -1687,6 +1687,11 @@ components:
           format: uuid
           maxLength: 36
           type: string
+        classNames:
+          description: Class labels on a disputed handover visible after counting.
+          items:
+            type: string
+          type: array
         closedAt:
           format: date-time
           maxLength: 40
