@@ -47,10 +47,15 @@ func TestSavingsCardsByRole(t *testing.T) {
 		t.Fatal("blocked deposit", blocked.Code)
 	}
 	posted := w.must(w.call(teller, "POST", deposit, fmt.Sprintf(`{"accountId":"%s","amount":7000}`, w.accounts["desk"])), 201)
+	w.must(w.call(treasurer, "POST", deposit, fmt.Sprintf(`{"accountId":"%s","amount":5000}`, w.accounts["a1"])), 201)
+	all := w.must(w.call(teller, "GET", "/finance/savings/receipts", ""), 200)
+	if rows, ok := all["items"].([]any); !ok || len(rows) != 2 {
+		t.Fatal("expected unit-wide receipts without mine")
+	}
 	for _, subject := range []string{treasurer, teller} {
 		r := w.must(w.call(subject, "GET", "/finance/savings/receipts?mine=true", ""), 200)
 		rows, ok := r["items"].([]any)
-		if !ok || (subject == treasurer && len(rows) != 0) || (subject == teller && (len(rows) != 1 || !strings.Contains(fmt.Sprint(rows), w.id(posted).String()))) {
+		if !ok || len(rows) != 1 || (subject == treasurer && strings.Contains(fmt.Sprint(rows), w.id(posted).String())) || (subject == teller && (len(rows) != 1 || !strings.Contains(fmt.Sprint(rows), w.id(posted).String()))) {
 			t.Fatal("unexpected teller receipt scope")
 		}
 	}
@@ -64,6 +69,7 @@ func TestFreezeCloseDepositRace(t *testing.T) {
 	type outcome struct {
 		name string
 		code int
+		body string
 	}
 	results := make(chan outcome, 3)
 	for _, name := range []string{"freeze", "close", "deposit"} {
@@ -73,7 +79,7 @@ func TestFreezeCloseDepositRace(t *testing.T) {
 			<-start
 			if name == "deposit" {
 				r := client.call(w.subjects["teller"], "POST", "/finance/savings/deposits/teller", fmt.Sprintf(`{"accountId":"%s","amount":7000}`, w.accounts["desk"]))
-				results <- outcome{name, r.Code}
+				results <- outcome{name, r.Code, r.Body.String()}
 				return
 			}
 			body := ""
@@ -81,26 +87,67 @@ func TestFreezeCloseDepositRace(t *testing.T) {
 				body = `{"reason":"Synthetic freeze"}`
 			}
 			r := client.call(w.subjects["treasurer"], "POST", path+"/"+name, body, "If-Match", `"1"`)
-			results <- outcome{name, r.Code}
+			results <- outcome{name, r.Code, r.Body.String()}
 		}()
 	}
 	close(start)
 	codes := map[string]int{}
+	var closeBody string
 	for range 3 {
 		result := <-results
 		codes[result.name] = result.code
-	}
-	for _, code := range codes {
-		if code != 200 && code != 201 && code != 409 && code != 412 {
-			t.Fatalf("unexpected race outcomes %v", codes)
+		if result.name == "close" {
+			closeBody = result.body
 		}
 	}
 	state := w.must(w.call(w.subjects["treasurer"], "GET", path, ""), 200)
-	if codes["close"] == 200 {
-		if codes["freeze"] == 200 || codes["deposit"] != 409 || state["status"] != "closed" || state["pendingAmount"] != float64(0) {
-			t.Fatalf("closed account accepted a competing change %v", codes)
+	switch codes["close"] {
+	case 200:
+		if codes["freeze"] != 412 || codes["deposit"] != 409 || state["status"] != "closed" || state["pendingAmount"] != float64(0) {
+			t.Fatalf("close won: %v", codes)
 		}
-	} else if codes["freeze"] != 200 || codes["deposit"] != 201 || state["status"] != "frozen" || state["pendingAmount"] != float64(7000) {
-		t.Fatalf("frozen account lost a deposit %v", codes)
+	case 409, 412:
+		expected := map[int]string{409: "/deposit-pending", 412: "/version-conflict"}
+		if !strings.Contains(closeBody, expected[codes["close"]]) {
+			t.Fatalf("unexpected close refusal: %v", codes)
+		}
+		if codes["freeze"] != 200 || codes["deposit"] != 201 || state["status"] != "frozen" || state["pendingAmount"] != float64(7000) {
+			t.Fatalf("close lost: %v", codes)
+		}
+	default:
+		t.Fatalf("unexpected outcome: %v", codes)
 	}
+}
+
+func TestCardLookupIsolationAndLimits(t *testing.T) {
+	a := newSavingsWorld(t)
+	b := savingsWorldOn(t, a.db)
+	issued := b.must(b.call(b.subjects["treasurer"], "POST", "/finance/savings/accounts/"+b.accounts["desk"].String()+"/cards", ""), 201)
+	const path = "/finance/savings/cards/lookup"
+	lookup := func(w *savingsWorld, role, code string, status int) map[string]any {
+		return w.must(w.call(w.subjects[role], "POST", path, fmt.Sprintf(`{"cardCode":"%s"}`, code)), status)
+	}
+	code := fmt.Sprint(issued["code"])
+	lookup(b, "teller", code, 200)
+	foreign := lookup(a, "teller", code, 404)
+	const unknown = "ZZZZZZZZZZZZZZZZZZZZZZZZZZ"
+	missing := lookup(a, "teller", unknown, 404)
+	if foreign["type"] != missing["type"] || foreign["title"] != missing["title"] || foreign["detail"] != missing["detail"] {
+		t.Fatal("foreign card distinguishable")
+	}
+	const malformed = "BAD_CARD_SENTINEL"
+	lookup(a, "teller", malformed, 422)
+	if strings.Contains(a.logs.String(), malformed) || !strings.Contains(a.logs.String(), "422") {
+		t.Fatal("malformed card logging")
+	}
+	var count int
+	err := a.db.Owner.QueryRow(t.Context(), `SELECT count(*) FROM audit.read_entry r WHERE unit_id=$1 AND operation='lookupSavingsCard' AND target_count=0 AND strpos(to_jsonb(r)::text,$2)=0 AND strpos(to_jsonb(r)::text,$3)=0`, a.unit, code, unknown).Scan(&count)
+	if err != nil || count != 2 {
+		t.Fatalf("anonymous misses: %d, %v", count, err)
+	}
+	for range 58 {
+		lookup(a, "teller", unknown, 404)
+	}
+	lookup(a, "teller", unknown, 429)
+	lookup(a, "treasurer", unknown, 404)
 }

@@ -189,8 +189,12 @@ function LiveList({
           />
         ) : results.length === 0 ? (
           <EmptyState
-            title={m.savings_accounts_empty()}
-            description={m.savings_accounts_empty_hint()}
+            title={term ? m.savings_accounts_empty_title() : m.savings_accounts_empty()}
+            description={
+              term
+                ? m.savings_accounts_empty_search({ query: search.trim() })
+                : m.savings_accounts_empty_hint()
+            }
           />
         ) : (
           <>

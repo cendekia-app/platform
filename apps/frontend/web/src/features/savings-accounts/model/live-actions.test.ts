@@ -23,6 +23,7 @@ const rights = {
 };
 it("allows closing only after cash settles and principal-only reopening", () => {
   expect(allowedActions(active, rights)).toContain("close");
+  expect(allowedActions({ ...active, status: "frozen" }, rights)).toContain("close");
   for (const change of [
     { pendingAmount: 1 },
     { balance: 1 },

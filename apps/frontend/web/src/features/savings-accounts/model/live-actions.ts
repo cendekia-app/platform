@@ -63,7 +63,10 @@ export interface AccountCommands {
 }
 
 function statusActions(a: SavingsAccount, r: AccountRights): Action[] {
-  if (a.status === "frozen") return r.principal ? ["reopen"] : [];
-  if (a.status !== "active" || (!r.treasurer && !r.principal)) return [];
-  return r.treasurer && a.balance === 0 && a.pendingAmount === 0 ? ["freeze", "close"] : ["freeze"];
+  if (a.status === "closed") return [];
+  const actions: Action[] = [];
+  if (a.status === "frozen" && r.principal) actions.push("reopen");
+  if (a.status === "active" && (r.treasurer || r.principal)) actions.push("freeze");
+  if (r.treasurer && a.balance === 0 && a.pendingAmount === 0) actions.push("close");
+  return actions;
 }

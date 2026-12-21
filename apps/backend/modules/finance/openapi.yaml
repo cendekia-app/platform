@@ -5629,7 +5629,7 @@ paths:
       x-scope: unit
   /savings/cards/lookup:
     post:
-      description: Returns the account and matched card in the caller's unit and class scope. Unknown and out-of-scope cards return the same 404.
+      description: Returns the account and matched card in the caller's unit and class scope. Unknown and out-of-scope cards return the same 404. More than 60 scans per subject per minute on one API instance return 429 (rate-limited).
       operationId: lookupSavingsCard
       parameters:
         - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.

@@ -290,7 +290,7 @@ Role grants (seeded by 0005): `treasurer` all tenant permissions except `correct
 `savings_card.block`, `correction.create`, `correction.read`; `foundation_board` every `read`; `console_staff`
 `regional_check.create`, `regional_check.read`. `operator` has none.
 
-Send the scanned `cardCode` (`^[A-Z2-7]{26}$`) only in the JSON body of `lookupSavingsCard`. Unknown cards and cards outside the caller’s unit or class return 404.
+Send the scanned `cardCode` (`^[A-Z2-7]{26}$`) only in the JSON body of `lookupSavingsCard`. Unknown cards and cards outside the caller’s unit or class return 404. Each API instance allows 60 scans per subject per minute, then returns 429 (`rate-limited`). The audit log records misses without the code.
 
 Query parameters:
 

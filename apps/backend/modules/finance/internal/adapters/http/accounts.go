@@ -225,7 +225,7 @@ func (h *Savings) registerAccountContracts(c app.Contracts) {
 	app.Handle[lookupSavingsCardInput, result[SavingsAccountList]](c, "unit", "finance.account.read", huma.Operation{
 		Metadata: map[string]any{app.BodyRead: true}, OperationID: "lookupSavingsCard", Method: nethttp.MethodPost, Path: "/savings/cards/lookup",
 		Tags: []string{"savings"}, Summary: "Cari rekening dengan kartu tabungan",
-		Description: "Returns the account and matched card in the caller's unit and class scope. Unknown and out-of-scope cards return the same 404.",
+		Description: "Returns the account and matched card in the caller's unit and class scope. Unknown and out-of-scope cards return the same 404. More than 60 scans per subject per minute on one API instance return 429 (rate-limited).",
 	}, h.lookupCard)
 	app.Handle[listSavingsAccountsInput, result[SavingsAccountList]](c, "unit", "finance.account.read", huma.Operation{
 		OperationID: "listSavingsAccounts", Method: nethttp.MethodGet, Path: "/savings/accounts",

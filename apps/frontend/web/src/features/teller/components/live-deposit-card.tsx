@@ -17,6 +17,7 @@ import { Money } from "~/components/dashboard/money";
 import { useClassScope } from "~/hooks";
 
 import { useDeskStudents, useScanCard, useTellerDeposit } from "../hooks/use-live-desk";
+import { scannedCode } from "../model/card-code";
 import { keyFor, type HeldKey } from "../model/submission-key";
 import type { DeskStudent } from "../model/teller-deposit-repository";
 import { tellerProblemOf } from "../model/teller-problem";
@@ -418,8 +419,8 @@ function Camera({
           try {
             const cards = await detector.detect(frame);
             if (stopped) return;
-            const scanned = cards.length === 1 ? cards[0]?.rawValue : undefined;
-            if (scanned && /^[A-Z2-7]{26}$/.test(scanned)) {
+            const scanned = cards.length === 1 ? scannedCode(cards[0]?.rawValue) : undefined;
+            if (scanned) {
               read(scanned);
               return;
             }

@@ -162,6 +162,7 @@ function Controls({ commands, unit, account, rights }: DetailProps & { rights: A
           {request.action === "block" && (
             <Field label={m.savings_accounts_reason_label()}>
               <select
+                aria-label={m.savings_accounts_reason_label()}
                 className="min-h-11 rounded-md border p-2"
                 value={blockReason}
                 onChange={(e) => setBlockReason(e.target.value as BlockSavingsCardRequestReason)}
