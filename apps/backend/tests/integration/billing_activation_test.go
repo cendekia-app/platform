@@ -250,6 +250,7 @@ func TestActivationHistory(t *testing.T) {
 	f.request(t, actor, "duplicate", body, "", 409, "activation-exists")
 	f.uploadFor(t, f.unit)
 	correction := strings.Replace(f.body(f.unit, `,"supersedes":"`+r.ID+`","supersedeReason":"Tanggal yang benar sudah diperiksa"`), "01-02", "01-03", 1)
+	f.request(t, actor, "backdated", strings.Replace(correction, "01-03", "01-01", 1), "", 422, "Tanggal aktivasi tidak boleh mendahului tanggal sebelumnya")
 	f.request(t, actor, "create", correction, "", 422, "idempotency-key-reused")
 	f.request(t, actor, "fix", correction, "", 201, r.ID)
 	if _, err := f.owner.Exec(t.Context(), "UPDATE billing.activation_current SET record_id=$1 WHERE unit_id=$2", r.ID, f.unit); err == nil {
@@ -485,8 +486,18 @@ func TestActivationConsoleUploadIsolation(t *testing.T) {
 	if err = db.ScopeTx(ctx, tx); err != nil {
 		t.Fatal(err)
 	}
+	regional := value.NewID()
+	if _, err = f.owner.Exec(ctx, `INSERT INTO document.upload(id,unit_id,purpose,declared_type,declared_size,object_key,created_by,expires_at)
+ VALUES($1,$2,'finance.regional_check','application/pdf',8,$3,$4,now()+interval '1 hour')`, regional, f.unit, "uploads/"+f.unit.String()+"/"+regional.String(), f.actor); err != nil {
+		t.Fatal(err)
+	}
 	var visible bool
-	if err = tx.QueryRow(ctx, "SELECT EXISTS(SELECT FROM document.upload WHERE id=$1)", f.upload).Scan(&visible); err != nil || visible {
+	if err = tx.QueryRow(ctx, "SELECT EXISTS(SELECT FROM document.upload WHERE id IN ($1,$2))", f.upload, regional).Scan(&visible); err != nil || visible {
 		t.Fatalf("tenant can see console upload: %v, err %v", visible, err)
+	}
+	var denied *pgconn.PgError
+	_, err = tx.Exec(ctx, "UPDATE document.upload SET object_key=$1 WHERE id=$2", "changed", f.upload)
+	if !errors.As(err, &denied) || denied.Code != "42501" {
+		t.Fatalf("expected object key update to fail with 42501, got %v", err)
 	}
 }

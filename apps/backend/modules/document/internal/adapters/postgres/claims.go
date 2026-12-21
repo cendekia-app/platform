@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 
 	"github.com/jackc/pgx/v5"
 
@@ -44,10 +45,11 @@ func (c Claims) ClaimUpload(ctx context.Context, tx pgx.Tx, unit *value.ID, id v
 	}
 	key := "units/" + unit.String() + "/" + purpose + "/" + id.String()
 	if err := c.Objects.Stage(ctx, tx, key, data); err != nil {
+		slog.ErrorContext(ctx, "stage upload failed", "error_class", fmt.Sprintf("%T", err), "upload_id", id.String())
 		return empty, domain.ErrUploadInvalid
 	}
-	tag, err := tx.Exec(ctx, `UPDATE document.upload SET status='claimed',object_key=$2,claimed_at=clock_timestamp()
- WHERE id=$1 AND status='pending' AND expires_at>clock_timestamp()`, id, key)
+	tag, err := tx.Exec(ctx, `UPDATE document.upload SET status='claimed',claimed_at=clock_timestamp()
+ WHERE id=$1 AND status='pending' AND expires_at>clock_timestamp()`, id)
 	if err != nil {
 		return empty, fmt.Errorf("claim upload: %w", err)
 	}

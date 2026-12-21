@@ -1,5 +1,5 @@
 -- +goose Up
--- A correction is newer by succession, even if its effective date is earlier.
+-- A correction must directly succeed the current record. Append also checks its effective date.
 -- +goose StatementBegin
 CREATE FUNCTION billing.advance_activation() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN

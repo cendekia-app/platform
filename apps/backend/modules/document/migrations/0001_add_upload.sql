@@ -23,7 +23,7 @@ CREATE POLICY upload_console ON document.upload TO cendekia_console
     USING ((SELECT tenancy.console_scope()) AND purpose IN ('finance' || '.regional_check','billing' || '.activation_evidence'));
 CREATE POLICY upload_pending ON document.upload AS RESTRICTIVE FOR UPDATE TO cendekia_app, cendekia_console
     USING (status='pending') WITH CHECK (status IN ('claimed','expired'));
-GRANT SELECT, INSERT, UPDATE (status, claimed_at, object_key) ON document.upload TO cendekia_app, cendekia_console;
+GRANT SELECT, INSERT, UPDATE (status, claimed_at) ON document.upload TO cendekia_app, cendekia_console;
 
 -- +goose Down
 LOCK TABLE document.upload IN ACCESS EXCLUSIVE MODE;

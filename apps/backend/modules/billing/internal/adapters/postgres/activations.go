@@ -166,11 +166,17 @@ func sameRequest(a, b domain.CreateActivationRecordRequest) bool {
 
 func priorUnits(ctx context.Context, tx pgx.Tx, r domain.ActivationRecord) ([]application.PriorUnit, error) {
 	var head, foundation value.ID
-	err := tx.QueryRow(ctx, "SELECT record_id,foundation_id FROM billing.activation_current WHERE unit_id=$1", r.UnitID).Scan(&head, &foundation)
+	var previous value.Date
+	err := tx.QueryRow(ctx, `SELECT c.record_id,c.foundation_id,a.activated_on
+ FROM billing.activation_current c JOIN billing.activation_record a ON a.id=c.record_id
+ WHERE c.unit_id=$1`, r.UnitID).Scan(&head, &foundation, &previous)
 	switch {
 	case err == nil:
 		if foundation != r.FoundationID || r.Supersedes == nil || *r.Supersedes != head {
 			return nil, domain.ErrActivationExists
+		}
+		if err := r.CheckCorrectionDate(previous); err != nil {
+			return nil, err
 		}
 	case !errors.Is(err, pgx.ErrNoRows):
 		return nil, fmt.Errorf("activation head: %w", err)
