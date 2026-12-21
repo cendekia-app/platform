@@ -99,3 +99,9 @@ type Summary struct {
 	Version                          int32
 	FoundationName                   string
 }
+
+// TransferUnit is a unit a student can move to or come from.
+type TransferUnit struct {
+	ID   value.ID
+	Name string
+}

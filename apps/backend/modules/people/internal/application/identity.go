@@ -60,7 +60,9 @@ func checkedEdit(ctx context.Context, w StudentWriter, s domain.Student, p domai
 type HistoryEntry struct {
 	ID value.ID
 	domain.StatusEntry
-	CreatedAt time.Time
+	Destination, Reverses *value.ID
+	School                string
+	CreatedAt             time.Time
 }
 
 type Directory interface {

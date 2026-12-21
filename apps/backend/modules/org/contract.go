@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/org/internal/domain"
 )
 
 type (
@@ -117,9 +118,13 @@ type RelayDirectory interface {
 	FoundationPeers(context.Context) ([]value.ID, error)
 }
 
-// TransferDirectory checks a single destination without exposing the directory.
+// TransferUnit names a unit a student can move to or come from.
+type TransferUnit = domain.TransferUnit
+
+// TransferDirectory names the other units of the current unit's foundation, even
+// those the caller has no membership in, and nothing else about them.
 type TransferDirectory interface {
-	TransferDestination(context.Context, value.ID) (bool, error)
+	TransferUnits(context.Context) ([]TransferUnit, error)
 }
 
 // OfficialAuditor appends public appointment changes in the caller's transaction.

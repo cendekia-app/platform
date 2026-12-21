@@ -1,4 +1,4 @@
-import type { StudentSummaryPage } from "@cendekia/api-client/people";
+import type { StudentStatus, StudentSummaryPage } from "@cendekia/api-client/people";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Card, CardBody } from "@cendekia/ui/components/card";
@@ -10,12 +10,15 @@ import { Block, Page, PageHeader } from "~/components/page/page";
 
 import { students } from "../hooks/student-api";
 import type { Access } from "../model/student-form";
+import { statusLabel } from "../model/student-status";
+import { focus, StudentDetail } from "./student-detail";
 import { StudentEditor } from "./student-editor";
+import { control } from "./student-status-dialog";
 
 export function StudentsPage({ unit, can }: { unit: string | null; can: Access }) {
   return (
     <Page>
-      <PageHeader title={m.pupil_title()} />
+      <PageHeader title={m.nav_students()} />
       <Block className="grid gap-4">
         {!unit ? (
           <p>{m.pupil_choose()}</p>
@@ -34,12 +37,16 @@ function Directory({ unit, can }: { unit: string; can: Access }) {
   const [query, setQuery] = useState("");
   const [pages, setPages] = useState<string[]>([]);
   const [token, setToken] = useState(() => crypto.randomUUID());
-  const [editor, open] = useState<{ id?: string }>();
+  const [status, setStatus] = useState<StudentStatus>("active");
+  const [viewing, view] = useState<string>();
+  const [last, setLast] = useState<string>();
+  const [adding, add] = useState(false);
   const [saved, setSaved] = useState(false);
   // Neither search terms nor name-bearing cursors belong in query keys or navigation.
   const list = useQuery({
     queryKey: ["student-page", unit, token],
-    queryFn: () => students(unit, query, pages.at(-1)),
+    queryFn: () => students(unit, query, status, pages.at(-1)),
+    enabled: !viewing,
     gcTime: 0,
   });
   function load(next: string[], term = query) {
@@ -48,6 +55,20 @@ function Directory({ unit, can }: { unit: string; can: Access }) {
     setToken(crypto.randomUUID());
     setSaved(false);
   }
+  if (viewing)
+    return (
+      <StudentDetail
+        unit={unit}
+        id={viewing}
+        can={can}
+        back={() => {
+          setLast(viewing);
+          view(undefined);
+          setSaved(false);
+          void list.refetch();
+        }}
+      />
+    );
   const next = list.data?.nextCursor;
   return (
     <>
@@ -86,16 +107,24 @@ function Directory({ unit, can }: { unit: string; can: Access }) {
           </Button>
         )}
         {can.create && (
-          <Button type="button" onClick={() => open({})}>
+          <Button type="button" onClick={() => add(true)}>
             {m.pupil_new()}
           </Button>
         )}
       </form>
+      <StatusFilter
+        value={status}
+        change={(value) => {
+          setStatus(value);
+          load([]);
+        }}
+      />
       {saved && <output>{m.pupil_saved()}</output>}
       <Results
         list={list}
-        filtered={!!query}
-        edit={can.read && can.edit ? (id) => open({ id }) : undefined}
+        filtered={!!query || status !== "active"}
+        last={last}
+        open={can.read ? view : undefined}
       />
       <div className="flex flex-wrap justify-between gap-2">
         {!!pages.length && (
@@ -109,13 +138,12 @@ function Directory({ unit, can }: { unit: string; can: Access }) {
           </Button>
         )}
       </div>
-      {editor && (
+      {adding && (
         <StudentEditor
           unit={unit}
           can={can}
-          id={editor.id}
           close={(success) => {
-            open(undefined);
+            add(false);
             setSaved(success);
             if (success) void list.refetch();
           }}
@@ -125,14 +153,42 @@ function Directory({ unit, can }: { unit: string; can: Access }) {
   );
 }
 
+function StatusFilter({
+  value,
+  change,
+}: {
+  value: StudentStatus;
+  change: (value: StudentStatus) => void;
+}) {
+  return (
+    <label className="grid gap-1 sm:max-w-xs">
+      {m.student_status()}
+      <select
+        className={control}
+        value={value}
+        onChange={(e) => change(e.target.value as StudentStatus)}
+      >
+        {Object.entries(statusLabel).map(([key, label]) => (
+          <option key={key} value={key}>
+            {label()}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 function Results({
   list,
   filtered,
-  edit,
+  last,
+  open,
 }: {
   list: UseQueryResult<StudentSummaryPage>;
   filtered: boolean;
-  edit?: (id: string) => void;
+  /** The student just viewed; focus returns to that row. */
+  last?: string;
+  open?: (id: string) => void;
 }) {
   return list.isPending ? (
     <p>{m.pupil_loading()}</p>
@@ -151,9 +207,14 @@ function Results({
                   {row.gender === "male" ? m.staff_male() : m.staff_female()}
                 </p>
               </div>
-              {edit && (
-                <Button variant="secondary" onClick={() => edit(row.id)}>
-                  {m.pupil_edit_action()}
+              {open && (
+                <Button
+                  ref={row.id === last ? focus : undefined}
+                  variant="secondary"
+                  aria-label={m.student_open_named({ name: row.fullName })}
+                  onClick={() => open(row.id)}
+                >
+                  {m.student_open()}
                 </Button>
               )}
             </li>

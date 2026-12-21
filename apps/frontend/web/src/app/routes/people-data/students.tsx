@@ -12,6 +12,11 @@ function StudentsRoute() {
     create: useCanAct(path, "people.student.create"),
     edit: useCanAct(path, "people.student.update"),
     classes: useReadPermission("roster.enrolment.read"),
+    reveal: useReadPermission("people.student.reveal"),
+    transfer: useCanAct(path, "people.student.transfer"),
+    graduate: useCanAct(path, "people.student.graduate"),
+    withdraw: useCanAct(path, "people.student.withdraw"),
+    reinstate: useCanAct(path, "people.student.reinstate"),
   };
   return <StudentsPage key={JSON.stringify([unit, can])} unit={unit} can={can} />;
 }

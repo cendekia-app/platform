@@ -4,6 +4,7 @@ import {
   createStudent,
   updateStudent,
   type Student,
+  type StudentStatus,
 } from "@cendekia/api-client/people";
 import { listStudentClassHistory } from "@cendekia/api-client/roster";
 import { formatIsoDate } from "@cendekia/i18n";
@@ -11,9 +12,14 @@ import { formatIsoDate } from "@cendekia/i18n";
 import { changes, creation, type Fields } from "../model/student-form";
 
 const scope = (unit: string) => ({ "X-Unit-ID": unit });
-export async function students(unit: string, search: string, cursor?: string) {
+export async function students(
+  unit: string,
+  search: string,
+  status: StudentStatus,
+  cursor?: string,
+) {
   const response = await listStudents(
-    { q: search || undefined, cursor, limit: 20 },
+    { q: search || undefined, status, cursor, limit: 20 },
     { headers: scope(unit), cache: "no-store" },
   );
   if (response.status !== 200) throw new Error("listStudents");
