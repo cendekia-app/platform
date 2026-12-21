@@ -9,6 +9,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/server"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
+	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster/internal/domain"
 )
@@ -82,5 +83,61 @@ func TestClassGroupHandlers(t *testing.T) {
 	}
 	if r, err := h.history(ctx, &listHomeroomInput{ClassGroupPath: path}); err != nil || len(r.Body.Items) != 1 {
 		t.Fatalf("history: %v", err)
+	}
+}
+
+func TestSetupProblems(t *testing.T) {
+	for _, tc := range []struct {
+		cause  error
+		status int
+		code   string
+	}{
+		{domain.ErrSchoolYearOverlap, 422, "school-year-overlap"},
+		{domain.ErrSemesterDatesInvalid, 422, "semester-dates-invalid"},
+		{domain.ErrActiveYearExists, 409, "active-year-exists"},
+		{domain.ErrGradeLevelsExist, 409, "grade-levels-exist"},
+		{domain.ErrGradeLevelInUse, 409, "grade-level-in-use"},
+	} {
+		var p *app.ProblemDetails
+		if !errors.As(groupProblem(tc.cause), &p) || p.Status != tc.status || p.Type != "https://cendekia.app/problems/"+tc.code {
+			t.Errorf("%s: %v", tc.code, p)
+		}
+	}
+}
+
+func TestSetupFieldLocation(t *testing.T) {
+	var p *app.ProblemDetails
+	err := groupProblem(&domain.FieldError{Location: "body.name", Message: "Periksa nama"})
+	if !errors.As(err, &p) || p.Status != 422 || p.Type != "https://cendekia.app/problems/validation-failed" || len(p.Errors) != 1 || p.Errors[0].Location != "body.name" {
+		t.Fatal(err)
+	}
+}
+
+type readOnlyCore struct{ entitlement.Service }
+
+func (readOnlyCore) Check(_ context.Context, module string, write bool) error {
+	if module != "core" {
+		return entitlement.ErrModuleNotActive
+	}
+	if write {
+		return entitlement.ErrModuleReadOnly
+	}
+	return nil
+}
+
+func TestSetupReadOnly(t *testing.T) {
+	h := &Groups{Access: scopedGroups{}, Core: readOnlyCore{}}
+	called := 0
+	handle := func(context.Context, *server.PageParams) (*result[SchoolYearPage], error) {
+		called++
+		return &result[SchoolYearPage]{}, nil
+	}
+	if _, err := setupHandler(h, false, handle)(t.Context(), &server.PageParams{}); err != nil {
+		t.Fatal(err)
+	}
+	_, err := setupHandler(h, true, handle)(t.Context(), &server.PageParams{})
+	var p *app.ProblemDetails
+	if called != 1 || !errors.As(err, &p) || p.Status != 403 {
+		t.Fatalf("read-only setup: %d calls, %v", called, err)
 	}
 }

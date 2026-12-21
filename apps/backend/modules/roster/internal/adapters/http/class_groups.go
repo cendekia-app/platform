@@ -17,6 +17,8 @@ import (
 )
 
 type Groups struct {
+	Years      *application.SchoolYears
+	Grades     *application.GradeLevels
 	Enrolments application.Enrolments
 	Core       entitlement.Service
 	Use        *application.ClassGroups
@@ -45,6 +47,14 @@ func groupProblem(err error) error {
 		{access.ErrForbidden, 403, "forbidden", "Anda tidak punya akses"},
 		{domain.ErrClassGroupNameTaken, 409, "class-group-name-taken", "Nama rombel sudah dipakai di tahun ajaran ini"},
 		{domain.ErrClassGroupArchived, 409, "class-group-archived", "Rombel sudah diarsipkan"},
+		{domain.ErrSchoolYearOverlap, 422, "school-year-overlap", "Tanggal tahun ajaran bertumpang tindih"},
+		{domain.ErrSemesterDatesInvalid, 422, "semester-dates-invalid", "Periksa tanggal kedua semester"},
+		{domain.ErrActiveYearExists, 409, "active-year-exists", "Sudah ada tahun ajaran aktif"},
+		{domain.ErrOutsideDates, 409, "enrolments-outside-dates", "Ada penempatan siswa di luar tanggal baru"},
+		{domain.ErrGradeLevelsExist, 409, "grade-levels-exist", "Tingkat kelas sudah tersedia"},
+		{domain.ErrGradeLevelNameTaken, 409, "grade-level-name-taken", "Nama tingkat kelas sudah dipakai"},
+		{domain.ErrGradeLevelInUse, 409, "grade-level-in-use", "Tingkat kelas masih dipakai rombel"},
+		{domain.ErrGradeLevelNotFound, 404, "not-found", "Tingkat kelas tidak ditemukan"},
 		{domain.ErrSchoolYearClosed, 409, "school-year-closed", "Tahun ajaran sudah ditutup"},
 		{domain.ErrGradeLevelArchived, 409, "grade-level-archived", "Tingkat kelas sudah diarsipkan"},
 		{domain.ErrClassGroupNotEmpty, 409, "class-group-not-empty", "Rombel masih berisi siswa"},
@@ -59,7 +69,7 @@ func groupProblem(err error) error {
 	}
 	var field *domain.FieldError
 	if errors.As(err, &field) {
-		return app.Problem(422, field.Message, nil)
+		return &app.ProblemDetails{Status: 422, Type: "https://cendekia.app/problems/validation-failed", Title: field.Message, Errors: []app.ProblemDetail{{Location: field.Location, Message: field.Message}}}
 	}
 	return app.Problem(503, "Layanan belum tersedia", nil)
 }

@@ -419,6 +419,15 @@ export const sections: readonly Section[] = [
       },
       {
         key: "periods",
+        actions: [
+          "roster.school_year.create",
+          "roster.school_year.update",
+          "roster.school_year.activate",
+          "roster.grade_level.read",
+          "roster.grade_level.create",
+          "roster.grade_level.update",
+          "roster.grade_level.archive",
+        ],
         label: m.nav_school_years,
         icon: CalendarDotsIcon,
         route: "/institution/periods",
