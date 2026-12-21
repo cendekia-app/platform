@@ -1,0 +1,63 @@
+package r2
+
+import (
+	"errors"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/config"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+)
+
+type transport func(*http.Request) (*http.Response, error)
+
+func (f transport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestBoundUploads(t *testing.T) {
+	now := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	cfg := config.Config{R2AccountID: strings.Repeat("a", 32), R2FilesBucket: "files", R2AccessKeyID: "synthetic", R2SecretAccessKey: "example"}
+	c, err := New(cfg, value.FixedClock{T: now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := "uploads/11111111-1111-1111-1111-111111111111/22222222-2222-2222-2222-222222222222"
+	ctx := t.Context()
+	raw, err := c.SignUpload(ctx, key, "image/png", 8, now.Add(10*time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u.Query().Get("X-Amz-Signature") != "808c06db1ec873b455c0995014b4f628a58f4c130b7b081a6c1271f97411a02f" || u.Query().Get("X-Amz-Expires") != "600" || u.Query().Get("X-Amz-SignedHeaders") != "content-length;content-type;host" {
+		t.Fatal("unexpected PUT signature")
+	}
+	permanent := "units/" + strings.TrimPrefix(key, "uploads/")
+	if _, err := c.SignUpload(ctx, permanent, "image/png", 8, now.Add(time.Minute)); err == nil {
+		t.Fatal("signed permanent upload")
+	}
+	if _, err := c.SignUpload(ctx, key, "image/png", 8, now); err == nil {
+		t.Fatal("signed expired upload")
+	}
+	if err := c.Delete(ctx, permanent); err == nil {
+		t.Fatal("deleted durable key")
+	}
+	c.http.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		if r.Method != http.MethodDelete || r.URL.Path != "/files/"+key {
+			t.Fatal("unexpected delete")
+		}
+		return &http.Response{StatusCode: http.StatusNoContent, Body: io.NopCloser(strings.NewReader(""))}, nil
+	})
+	if err := c.Delete(ctx, key); err != nil {
+		t.Fatal(err)
+	}
+	c.http.Transport = transport(func(*http.Request) (*http.Response, error) { return nil, errors.New("network failure") })
+	if _, err := c.Open(ctx, key); err == nil || strings.Contains(err.Error(), "Signature") {
+		t.Fatal("unsafe error")
+	}
+}
