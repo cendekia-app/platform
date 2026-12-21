@@ -68,6 +68,7 @@ func NewHandler(in HandlerIn) (http.Handler, error) {
 	router := server.NewRouter(server.Options{
 		Unit: "api", Version: in.Config.Version, Timeout: in.Config.ReqTimeout,
 		CORSOrigins: in.Config.CORSOrigins, Log: in.Log, APIMiddleware: in.APIMiddleware,
+		TrustedProxy: in.Config.CloudRunService != "", BalancerIP: in.Config.CloudRunBalancerIP,
 	})
 	if in.Resolver == nil && slices.ContainsFunc(in.Routes, func(r Routes) bool { return r.Tenant || r.Foundation || r.Contracts != nil }) {
 		return nil, errors.New("a module has tenant routes but no module provides tenancy.Resolver (add access)")

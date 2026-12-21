@@ -122,4 +122,7 @@ func TestDatedOfficials(t *testing.T) {
 	if err := d.Owner.QueryRow(ctx, "SELECT (SELECT count(*) FROM org.outbox WHERE name='org.official_appointed'),(SELECT count(*) FROM audit.entry WHERE action LIKE 'org.official.%')").Scan(&events, &logs); err != nil || events != 3 || logs != 5 {
 		t.Fatal(events, logs, err)
 	}
+	if err := d.Owner.QueryRow(ctx, `SELECT count(*) FROM audit.entry WHERE action='org.official.create' AND actor_subject=$1 AND changes @> '[{"field":"name","secret":true},{"field":"position","secret":false}]'`, subject).Scan(&logs); err != nil || logs != 3 {
+		t.Fatal(logs, err)
+	}
 }

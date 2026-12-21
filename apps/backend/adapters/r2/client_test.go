@@ -61,3 +61,30 @@ func TestBoundUploads(t *testing.T) {
 		t.Fatal("unsafe error")
 	}
 }
+
+func TestOpenLogo(t *testing.T) {
+	const base = "units/11111111-1111-1111-1111-111111111111/"
+	const id = "22222222-2222-2222-2222-222222222222"
+	const key = base + "unit_logo/" + id
+	cfg := config.Config{R2AccountID: strings.Repeat("a", 32), R2FilesBucket: "files", R2AccessKeyID: "synthetic", R2SecretAccessKey: "example"}
+	c, err := New(cfg, value.FixedClock{T: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.http.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		if r.Method != http.MethodGet || r.URL.Path != "/files/"+key {
+			t.Fatal("unexpected object read")
+		}
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader("logo"))}, nil
+	})
+	for _, bad := range []string{base + "other/" + id, base + "unit_logo/../" + id, "uploads/" + id + "/" + id} {
+		if _, err := c.OpenLogo(t.Context(), bad); err == nil {
+			t.Fatal("invalid key accepted")
+		}
+	}
+	stream, err := c.OpenLogo(t.Context(), key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = stream.Close()
+}

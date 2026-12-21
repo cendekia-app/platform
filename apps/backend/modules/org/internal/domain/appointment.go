@@ -68,9 +68,13 @@ func (a Appointment) Change(c AppointmentChange, today value.Date) (Appointment,
 	return a, nil
 }
 func (a Appointment) Fields() map[string]string {
+	staff := ""
+	if a.Staff != nil {
+		staff = a.Staff.String()
+	}
 	evidence := ""
 	if a.Evidence != nil {
 		evidence = a.Evidence.String()
 	}
-	return map[string]string{"position": a.Position, "effectiveFrom": a.Start.String(), "status": a.Status, "name": a.Name, "identifierKind": a.Kind, "identifier": a.Number, "identifierEvidenceRef": evidence}
+	return map[string]string{"staffId": staff, "position": a.Position, "effectiveFrom": a.Start.String(), "status": a.Status, "name": a.Name, "identifierKind": a.Kind, "identifier": a.Number, "identifierEvidenceRef": evidence}
 }

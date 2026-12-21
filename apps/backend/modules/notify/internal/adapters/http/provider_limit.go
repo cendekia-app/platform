@@ -8,6 +8,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/server"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	a "github.com/cendekia-app/platform/apps/backend/modules/notify/internal/application"
 )
@@ -49,30 +50,10 @@ func limitProvider(api huma.API, clock value.Clock, trusted bool, balancer strin
 				}
 			})
 		}
-		if clock != nil && !l.allow(providerPeer(ctx.RemoteAddr(), chain, trusted, balancer), clock.Now()) {
+		if clock != nil && !l.allow(server.ClientPeer(ctx.RemoteAddr(), chain, trusted, balancer), clock.Now()) {
 			_ = huma.WriteErr(api, ctx, 429, "Coba lagi nanti", problem(a.ErrLimit))
 			return
 		}
 		next(ctx)
 	}}
-}
-
-// Direct Cloud Run appends the client. An external Application Load Balancer
-// appends client, forwarding-rule IP. Never count hops from the left.
-func providerPeer(peer, chain string, trusted bool, balancer string) string {
-	if !trusted {
-		return peer
-	}
-	end := strings.LastIndexByte(chain, ',')
-	ip := net.ParseIP(strings.TrimSpace(chain[end+1:]))
-	if ip == nil {
-		return peer
-	}
-	if end >= 0 && ip.Equal(net.ParseIP(balancer)) {
-		prefix := chain[:end]
-		if client := net.ParseIP(strings.TrimSpace(prefix[strings.LastIndexByte(prefix, ',')+1:])); client != nil {
-			return client.String()
-		}
-	}
-	return ip.String()
 }
