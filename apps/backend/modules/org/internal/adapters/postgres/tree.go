@@ -122,3 +122,14 @@ func (*ConsoleRepository) CheckTarget(ctx context.Context, tx pgx.Tx, f value.ID
 	}
 	return ok, nil
 }
+
+func (*ConsoleRepository) UnitExists(ctx context.Context, tx pgx.Tx, id value.ID) (bool, error) {
+	if !tenancy.IsConsole(ctx) {
+		return false, db.ErrNoConsole
+	}
+	var ok bool
+	if err := tx.QueryRow(ctx, "SELECT EXISTS(SELECT FROM org.unit WHERE id=$1)", id).Scan(&ok); err != nil {
+		return false, fmt.Errorf("check console unit: %w", err)
+	}
+	return ok, nil
+}
