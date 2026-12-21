@@ -618,11 +618,23 @@ func TestHandoverRestrictedCredit(t *testing.T) {
 			if _, err := x.owner.Exec(x.ctx, `UPDATE finance.savings_account SET status=$1,frozen_reason=CASE WHEN $1='frozen' THEN 'Periksa kembali' END,closed_on=CASE WHEN $1='closed' THEN current_date END WHERE id=$2`, status, x.account); err != nil {
 				t.Fatal(err)
 			}
-			_, _, err := x.store.ChangeHandover(x.ctx, x.counter, domain.HandoverCommand{Action: "count", ID: h.ID, Key: "count", Version: h.Version, Amount: h.Expected})
-			if !errors.Is(err, domain.ErrClosed) {
+			result, _, err := x.store.ChangeHandover(x.ctx, x.counter, domain.HandoverCommand{Action: "count", ID: h.ID, Key: "count", Version: h.Version, Amount: h.Expected})
+			wantLine := "pending"
+			if status == "frozen" {
+				if err != nil || result.State != "closed" || result.Expected != h.Expected {
+					t.Fatalf("frozen account credit: state %s, expected %d, error %v", result.State, result.Expected, err)
+				}
+				wantLine = "credited"
+			} else if !errors.Is(err, domain.ErrClosed) {
 				t.Fatalf("restricted credit: %v", err)
 			}
-			x.conserved(t, "refused credit")
+			var matches bool
+			if err := x.owner.QueryRow(x.ctx, `SELECT a.status=$2 AND l.status=$3 AND l.amount=$4
+ FROM finance.savings_account a JOIN finance.effective_deposit_line l ON l.account_id=a.id WHERE l.id=$1`, x.line, status, wantLine, h.Expected).Scan(&matches); err != nil || !matches {
+				t.Fatalf("expected %s account and %s line at full amount: %v", status, wantLine, err)
+			}
+			x.conserved(t, status+" account credit")
+
 		})
 	}
 }
