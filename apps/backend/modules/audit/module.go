@@ -11,6 +11,8 @@ import (
 	"math"
 	"strings"
 
+	"github.com/cendekia-app/platform/apps/backend/modules/org"
+
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -35,6 +37,7 @@ var migrations embed.FS
 
 // Module is the audit module. Its operations are contract stubs until ST-08.1 and ST-08.6 land.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: []string{"access", "org"}},
+	fx.Provide(func(s Service) org.OfficialAuditor { return officialAudit{s} }),
 	fx.Provide(NewService, func(s Service) access.Auditor { return accessAudit{s} }),
 	app.ProvideRoutes(func() app.Routes {
 		return app.Routes{
@@ -202,6 +205,27 @@ func (a accessAudit) RecordAccess(ctx context.Context, tx pgx.Tx, action string,
 			return fmt.Errorf("encode new roles: %w", err)
 		}
 		entry.Changes = []Change{{Field: "roles", Old: old, New: next}}
+	}
+	return a.Record(ctx, tx, entry)
+}
+
+type officialAudit struct{ Service }
+
+func (a officialAudit) RecordOfficial(ctx context.Context, tx pgx.Tx, action string, id value.ID, before, after map[string]string) error {
+	entry := Entry{Action: action, TargetType: "org.official", TargetID: id}
+	for _, field := range []string{"position", "effectiveFrom", "status", "name", "identifierKind"} {
+		if before[field] == after[field] {
+			continue
+		}
+		old, err := json.Marshal(before[field])
+		if err != nil {
+			return fmt.Errorf("encode prior field: %w", err)
+		}
+		next, err := json.Marshal(after[field])
+		if err != nil {
+			return fmt.Errorf("encode updated field: %w", err)
+		}
+		entry.Changes = append(entry.Changes, Change{Field: field, Old: old, New: next, Secret: field == "name"})
 	}
 	return a.Record(ctx, tx, entry)
 }

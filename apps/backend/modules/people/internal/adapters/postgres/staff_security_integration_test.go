@@ -15,10 +15,12 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
+	"github.com/jackc/pgx/v5"
 	"go.uber.org/fx"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
+	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
@@ -32,6 +34,7 @@ import (
 
 // staffAPI is the people routes over real Postgres, with the caller's unit and subject switchable between calls.
 type staffAPI struct {
+	verifier org.OfficialVerifier
 	people   people.Service
 	evidence people.EvidenceRegistry
 	t        *testing.T
@@ -57,7 +60,7 @@ func newPeopleAPI(t *testing.T, unit value.ID, guardians bool) *staffAPI {
 	cfg.DatabaseURL = d.AppURL
 	a := &staffAPI{t: t, d: d, unit: unit, subject: "operator", Trail: &staffTrail{}, Foundry: value.NewID(), cfg: cfg}
 	var routes app.RoutesIn
-	instance := fx.New(app.Kernel(t.Context(), cfg, log), people.Module, fx.Populate(&routes, &a.people, &a.evidence),
+	instance := fx.New(app.Kernel(t.Context(), cfg, log), people.Module, fx.Populate(&routes, &a.people, &a.evidence, &a.verifier),
 		fx.Provide(func() access.Service { return operator{id: value.NewID()} }, func() entitlement.Service {
 			if guardians {
 				return familyQuota{}
@@ -387,5 +390,38 @@ func TestStaffConcurrentSameKey(t *testing.T) {
 	}
 	if len(ids) != 1 {
 		t.Fatalf("%d different staff for one key", len(ids))
+	}
+}
+
+func TestOfficialStaffScope(t *testing.T) {
+	unit := value.NewID()
+	a := newStaffAPI(t, unit)
+	id, _ := a.createStaff(staffBody(1))
+	conn, err := pgx.Connect(t.Context(), a.d.AppURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(t.Context())
+	for _, scope := range []value.ID{unit, value.NewID()} {
+		a.as(scope, "operator")
+		ctx := a.ctx()
+		err := pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
+			if err := db.ScopeTx(ctx, tx); err != nil {
+				return err
+			}
+			ok, err := a.verifier.VerifyOfficial(ctx, tx, &id, "", "", nil)
+			if err != nil || ok != (unit == scope) {
+				return fmt.Errorf("unexpected assignment %t (%v)", ok, err)
+			}
+			evidence := value.NewID()
+			ok, err = a.verifier.VerifyOfficial(ctx, tx, &id, "nuptk", nuptk(1), &evidence)
+			if err != nil || ok {
+				return fmt.Errorf("unconfirmed identifier %t (%v)", ok, err)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
 }
