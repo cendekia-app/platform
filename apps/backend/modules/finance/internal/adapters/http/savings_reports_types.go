@@ -112,7 +112,7 @@ func (UnitReportPage) SchemaDescription() string { return "One page of unit repo
 // UnitReportRow describes unit report row.
 type UnitReportRow struct {
 	CloseStatus        string          `json:"closeStatus" enum:"locked,awaiting_close,unavailable"`
-	PhysicalDifference *value.Rupiah   `json:"physicalDifference,omitempty" format:"int64" nullable:"false"`
+	PhysicalDifference *value.Rupiah   `json:"physicalDifference,omitempty" format:"int64" minimum:"-1000000000000" maximum:"1000000000000" nullable:"false"`
 	ResponsibleRole    string          `json:"responsibleRole" enum:"treasurer,principal"`
 	UnitID             value.ID        `json:"unitId" format:"uuid" maxLength:"36"`
 	UnitName           string          `json:"unitName" maxLength:"120" pattern:"^[^\\x00-\\x1f]*$"`
@@ -172,7 +172,7 @@ func (BankBalance) SchemaDescription() string { return "Bank balance." }
 // ReconciliationSummary describes reconciliation summary.
 type ReconciliationSummary struct {
 	CloseStatus          string        `json:"closeStatus" enum:"locked,awaiting_close,unavailable"`
-	PhysicalDifference   *value.Rupiah `json:"physicalDifference,omitempty" format:"int64" nullable:"false"`
+	PhysicalDifference   *value.Rupiah `json:"physicalDifference,omitempty" format:"int64" minimum:"-1000000000000" maximum:"1000000000000" nullable:"false"`
 	ResponsibleRole      string        `json:"responsibleRole" enum:"treasurer,principal"`
 	AsOfDate             value.Date    `json:"asOfDate" format:"date" maxLength:"10" doc:"Latest locked business date on or before date."`
 	StudentSavingsTotal  value.Rupiah  `json:"studentSavingsTotal" format:"int64" minimum:"0" maximum:"1000000000000"`

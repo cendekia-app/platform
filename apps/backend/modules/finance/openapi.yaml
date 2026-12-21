@@ -2502,6 +2502,8 @@ components:
           $ref: "#/components/schemas/NightlyCheck"
         physicalDifference:
           format: int64
+          maximum: 1000000000000
+          minimum: -1000000000000
           type: integer
         purposePayableTotal:
           format: int64
@@ -3543,6 +3545,8 @@ components:
           type: string
         physicalDifference:
           format: int64
+          maximum: 1000000000000
+          minimum: -1000000000000
           type: integer
         responsibleRole:
           enum:

@@ -23,7 +23,7 @@ export function Grid({ headers, rows }: { headers: string[]; rows: ReactNode[][]
   }
   if (!rows.length) return <p className="p-4 text-sm text-muted-foreground">{m.sr_empty()}</p>;
   return (
-    <div className="overflow-auto rounded-xl border bg-card">
+    <div className="overflow-x-auto rounded-xl border bg-card">
       <table className="w-full text-right text-sm whitespace-nowrap tabular-nums">
         <thead className="bg-muted text-muted-foreground">
           <tr>

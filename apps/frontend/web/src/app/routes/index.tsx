@@ -3,9 +3,11 @@ import { ListError } from "@cendekia/ui/components/list-state";
 import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
 import { createFileRoute } from "@tanstack/react-router";
 
+import { apiRepositories } from "~/api/repositories";
 import { FoundationHome, SchoolHome } from "~/features/dashboards";
 import { CashStatus, LiveReports, LedgerStatus } from "~/features/reports";
 import { useHomeContext } from "~/features/shell";
+import { useRepositories } from "~/providers/repositories";
 
 export const Route = createFileRoute("/")({
   component: Home,
@@ -22,6 +24,7 @@ function Welcome() {
 
 /** Ringkasan: the foundation's overview at the foundation tier, the school's for those who lead a unit. */
 function Home() {
+  const live = useRepositories() === apiRepositories;
   const { home, loading, failed, retry } = useHomeContext();
   if (failed && !home) return <ListError message={m.error_title()} onRetry={retry} />;
   if (loading) {
@@ -32,8 +35,7 @@ function Home() {
       </SkeletonGroup>
     );
   }
-  if (home?.foundationTier && import.meta.env.VITE_API_MOCK !== "true")
-    return <LiveReports board canExport={false} label="" />;
+  if (home?.foundationTier && live) return <LiveReports board canExport={false} label="" />;
   if (!home?.leads)
     return (
       <>
@@ -44,7 +46,7 @@ function Home() {
   if (home.foundationTier) return <FoundationHome person={home.person} />;
   return (
     <>
-      {home.canReadLedger && import.meta.env.VITE_API_MOCK !== "true" && <CashStatus />}
+      {home.canReadLedger && live && <CashStatus />}
       <LedgerStatus allowed={home.canReadLedger} />
       <SchoolHome person={home.person} isOn={home.isOn} approvalsRoute={home.approvalsRoute} />
     </>
