@@ -62,14 +62,21 @@ type OutboxFailure struct {
 }
 
 type Unit struct {
-	ID            uuid.UUID
-	InstitutionID uuid.UUID
-	Name          string
-	Level         string
-	Npsn          pgtype.Text
-	CreatedAt     pgtype.Timestamptz
-	Nsm           pgtype.Text
-	TimeZone      string
-	Version       int32
-	Regency       pgtype.Text
+	ID                uuid.UUID
+	InstitutionID     uuid.UUID
+	Name              string
+	Level             string
+	Npsn              pgtype.Text
+	CreatedAt         pgtype.Timestamptz
+	Nsm               pgtype.Text
+	TimeZone          string
+	Version           int32
+	Regency           pgtype.Text
+	Address           []byte
+	Phone             pgtype.Text
+	Email             pgtype.Text
+	Website           pgtype.Text
+	LetterheadTagline pgtype.Text
+	LogoKey           pgtype.Text
+	LogoType          pgtype.Text
 }

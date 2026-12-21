@@ -1,0 +1,176 @@
+//go:build integration
+
+package integration
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/cendekia-app/platform/apps/backend/modules/access"
+	"github.com/cendekia-app/platform/apps/backend/modules/document"
+
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/danielgtaylor/huma/v2/adapters/humago"
+	"go.uber.org/fx"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit"
+	"github.com/cendekia-app/platform/apps/backend/modules/org"
+)
+
+type logoObjects map[string][]byte
+
+func (o logoObjects) Open(_ context.Context, k string) (io.ReadCloser, error) {
+	return io.NopCloser(bytes.NewReader(o[k])), nil
+}
+func (o logoObjects) Stage(_ context.Context, _ pgx.Tx, k string, data []byte) error {
+	o[k] = data
+	return nil
+}
+func (o logoObjects) DownloadURL(_ context.Context, k string) (string, error) {
+	return "https://example.org/" + k, nil
+}
+
+type logoPermissions struct {
+	access.Service
+	allowed bool
+}
+
+func (p *logoPermissions) Can(_ context.Context, permission string, _ access.Target) error {
+	if p.allowed && permission == "org.unit.update" {
+		return nil
+	}
+	return access.ErrForbidden
+}
+func (o logoObjects) SignUpload(_ context.Context, key, kind string, size int32, until time.Time) (string, error) {
+	return "https://example.org/" + key, nil
+}
+func TestUnitProfileLetterhead(t *testing.T) {
+	d := pg.NewDatabase(t)
+	migrate(t, d.OwnerURL, org.Module, audit.Module, document.Module)
+	ctx := t.Context()
+	unit, other := value.NewID(), value.NewID()
+	seedOrgUnits(t, d.Owner, value.NewID(), unit, other)
+	var routes app.RoutesIn
+	var service org.Service
+	clock := value.FixedClock{T: time.Now().UTC().Truncate(time.Second)}
+	objects := logoObjects{}
+	permissions := &logoPermissions{}
+	instance := fx.New(app.Kernel(ctx, testConfig(d.AppURL), slog.New(slog.DiscardHandler)), org.Module, fx.Replace(fx.Annotate(clock, fx.As(new(value.Clock)))), audit.Module, document.Module, fx.Provide(func() document.LogoObjects { return objects }), fx.Provide(func() access.Service { return permissions }), fx.Populate(&routes, &service))
+	if err := instance.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = instance.Stop(context.Background()) })
+	mux := http.NewServeMux()
+	api := humago.New(mux, huma.DefaultConfig("org", "1"))
+	for _, r := range routes.All {
+		if r.Module == org.Name || r.Module == document.Name {
+			r.Contracts(app.Contracts{Unit: api, Global: api, Allow: func(huma.Context, string) bool { return true }})
+		}
+	}
+	subject := value.NewID().String()
+	scope := func(id value.ID) context.Context {
+		return tenancy.With(tenancy.WithSubject(ctx, subject), tenancy.Scope{Unit: id, Write: true, Subject: subject})
+	}
+	seed := func(u value.ID, actor string, data []byte, expired bool) string {
+		t.Helper()
+		id := value.NewID()
+		key := "uploads/" + u.String() + "/" + id.String()
+		objects[key] = data
+		_, err := d.Owner.Exec(ctx, `insert into document.upload(id,unit_id,purpose,declared_type,declared_size,object_key,created_by,expires_at) values($1,$2,'unit_logo','image/png',8,$3,$4,now()+case when $5 then interval '-1 minute' else interval '10 minutes' end)`, id, u, key, actor, expired)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id.String()
+	}
+	request := func(body string, v int) *httptest.ResponseRecorder {
+		t.Helper()
+		method := "PATCH"
+		if body == "" {
+			method = "GET"
+		}
+		req := httptest.NewRequestWithContext(scope(unit), method, "/unit", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("If-Match", fmt.Sprintf(`"%d"`, v))
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, req)
+		return w
+	}
+	call := func(body string, v, want int) string {
+		t.Helper()
+		w := request(body, v)
+		if w.Code != want {
+			t.Fatalf("%d %s", w.Code, w.Body)
+		}
+		return w.Body.String()
+	}
+	png := []byte("\x89PNG\r\n\x1a\n")
+	issue := func(size, want int) document.Upload {
+		t.Helper()
+		req := httptest.NewRequestWithContext(scope(unit), "POST", "/uploads", strings.NewReader(fmt.Sprintf(`{"purpose":"unit_logo","contentType":"image/png","sizeBytes":%d}`, size)))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Idempotency-Key", "request1")
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, req)
+		if w.Code != want {
+			t.Fatalf("issue %d %s", w.Code, w.Body)
+		}
+		var out document.Upload
+		if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	issue(8, 403)
+	permissions.allowed = true
+	issue(1048577, 422)
+	upload := issue(8, 201)
+	if upload.Method != http.MethodPut || !upload.ExpiresAt.Equal(clock.Now().Add(10*time.Minute)) || upload.Headers["Content-Length"] != "8" || issue(8, 201).ID != upload.ID {
+		t.Fatal(upload)
+	}
+	issue(9, 409)
+	id := upload.ID.String()
+	objects["uploads/"+unit.String()+"/"+id] = png
+	body := `{"address":{"street":"Jalan Mawar","village":"A","district":"B","regency":"C","province":"D","postalCode":"12345"},"phone":"+62231123456","letterheadTagline":"Mawar","timeZone":"Asia/Makassar","logoUploadId":"` + id + `"}`
+	// Both operators submit the same version. The loser must observe the
+	// version conflict before attempting to claim the now-consumed upload.
+	results := make(chan int, 2)
+	for range 2 {
+		go func() { results <- request(body, 1).Code }()
+	}
+	first, second := <-results, <-results
+	if min(first, second) != 200 || max(first, second) != 412 {
+		t.Fatal(first, second)
+	}
+	for upload, reason := range map[string]string{id: "missing", seed(other, subject, png, false): "missing", seed(unit, value.NewID().String(), png, false): "missing", seed(unit, subject, png, true): "expired", seed(unit, subject, []byte("%PDF-123"), false): "wrong_type", seed(unit, subject, make([]byte, 2<<20), false): "too_large"} {
+		var problem app.ProblemDetails
+		if err := json.Unmarshal([]byte(call(`{"logoUploadId":"`+upload+`"}`, 2, 422)), &problem); err != nil || !strings.HasSuffix(problem.Type, "logo-invalid") || len(problem.Errors) != 1 || problem.Errors[0].Message != reason {
+			t.Fatal(reason, problem, err)
+		}
+	}
+	day, _ := value.ParseDate("2020-01-01")
+	h, err := service.LetterheadOn(scope(unit), unit, day)
+	if err != nil || !bytes.Equal(objects[h.LogoKey], png) || h.LogoType != "image/png" || h.Tagline != "Mawar" || h.Phone != "+62231123456" || h.Unit.TimeZone != "Asia/Makassar" || strings.Join(h.AddressLines, ";") != "Jalan Mawar;A, B;C, D 12345" {
+		t.Fatal(h, err)
+	}
+	got := call("", 2, 200)
+	if !strings.Contains(got, h.LogoKey) || !strings.Contains(got, `"version":2`) {
+		t.Fatal(got)
+	}
+	if got := call(`{"logoUploadId":null,"phone":null}`, 2, 200); strings.Contains(got, "logoUrl") || strings.Contains(got, "phone") || !strings.Contains(got, "Mawar") {
+		t.Fatal(got)
+	}
+}

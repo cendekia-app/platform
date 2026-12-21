@@ -62,7 +62,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 				"(TK, MI, MTs and so on). A unit is the tenant every other module's data belongs to.",
 			Tags:     []*huma.Tag{{Name: "org", Description: "Foundations, institutions and units"}},
 			Register: http.Register, Contracts: func(c app.Contracts) {
-				http.RegisterContracts(c, d, in.Roles, postgres.Officials{Directory: d, Audit: in.Audit, Verify: in.Verify, Publish: func(ctx context.Context, tx pgx.Tx, unit value.ID, a domain.Appointment) error {
+				http.RegisterContracts(c, d, in.Roles, postgres.Profiles{Directory: d, Logos: in.Logos, Audit: in.ProfileAudit}, postgres.Officials{Directory: d, Audit: in.Audit, Verify: in.Verify, Publish: func(ctx context.Context, tx pgx.Tx, unit value.ID, a domain.Appointment) error {
 					data, err := json.Marshal(OfficialAppointedV1{UnitID: unit, AppointmentID: a.ID, Position: a.Position, EffectiveFrom: a.Start})
 					if err != nil {
 						return fmt.Errorf("encode appointment event: %w", err)
@@ -183,15 +183,19 @@ func (s *service) LetterheadOn(ctx context.Context, id UnitID, on value.Date) (L
 	if _, ok := tenancy.From(ctx); !ok {
 		return Letterhead{}, ErrNotFound
 	}
-	rows, err := s.d.Visible(ctx, []value.ID{id}, value.ID{})
+	p, err := s.d.Profile(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Letterhead{}, ErrNotFound
+	}
 	if err != nil {
 		return Letterhead{}, err
 	}
-	if len(rows) == 0 {
-		return Letterhead{}, ErrNotFound
-	}
-	r := rows[0]
+	r := p.Unit
 	h := Letterhead{FoundationName: r.FoundationName, Unit: UnitInfo{ID: r.ID, InstitutionID: r.InstitutionID, FoundationID: r.FoundationID, Name: r.Name, Level: r.Level, NPSN: r.NPSN, NSM: r.NSM, TimeZone: r.TimeZone}}
+	h.Phone, h.Email, h.Website, h.Tagline, h.LogoKey, h.LogoType = p.Phone, p.Email, p.Website, p.Tagline, p.LogoKey, p.LogoType
+	if a := p.Address; a != nil {
+		h.AddressLines = []string{a.Street, a.Village + ", " + a.District, a.Regency + ", " + a.Province + " " + a.PostalCode}
+	}
 	appointments, err := s.d.Appointments(ctx, id, "", &on, false)
 	if err != nil {
 		return Letterhead{}, err
@@ -212,7 +216,9 @@ func (s *service) Regency(ctx context.Context, unit UnitID) (string, error) {
 
 type accessIn struct {
 	fx.In
-	Audit  OfficialAuditor  `optional:"true"`
-	Verify OfficialVerifier `optional:"true"`
-	Roles  access.Service   `optional:"true"`
+	Logos        LogoStore        `optional:"true"`
+	ProfileAudit ProfileAuditor   `optional:"true"`
+	Audit        OfficialAuditor  `optional:"true"`
+	Verify       OfficialVerifier `optional:"true"`
+	Roles        access.Service   `optional:"true"`
 }
