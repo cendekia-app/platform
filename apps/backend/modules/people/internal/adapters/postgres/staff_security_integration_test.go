@@ -411,12 +411,12 @@ func TestOfficialStaffScope(t *testing.T) {
 			}
 			ok, err := a.verifier.VerifyOfficial(ctx, tx, &id, "", "", nil)
 			if err != nil || ok != (unit == scope) {
-				return fmt.Errorf("unexpected assignment %t (%v)", ok, err)
+				return fmt.Errorf("unexpected assignment %t (%w)", ok, err)
 			}
 			evidence := value.NewID()
 			ok, err = a.verifier.VerifyOfficial(ctx, tx, &id, "nuptk", nuptk(1), &evidence)
 			if err != nil || ok {
-				return fmt.Errorf("unconfirmed identifier %t (%v)", ok, err)
+				return fmt.Errorf("unconfirmed identifier %t (%w)", ok, err)
 			}
 			return nil
 		})
