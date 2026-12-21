@@ -492,3 +492,35 @@ VALUES ($1, 'sms', 'segment', 1000, '2027-01-01', 'console')`, value.NewID()); e
 func (staticResolver) ResolveFoundation(context.Context, string, value.ID) (tenancy.Scope, error) {
 	return tenancy.Scope{}, tenancy.ErrForbidden
 }
+
+func TestBillingVerifyAgainstCancellation(t *testing.T) {
+	f := newTopUpFixture(t)
+	foundation := value.NewID()
+	unit := f.registerUnit(foundation)
+	w := f.doTenant(t, unit, http.MethodPost, "/credits/top-up-requests", `{"amount":250000}`, map[string]string{"Idempotency-Key": "create-race"})
+	var req struct {
+		ID value.ID `json:"id"`
+	}
+	if w.Code != http.StatusCreated || json.Unmarshal(w.Body.Bytes(), &req) != nil {
+		t.Fatalf("create: %d %s", w.Code, w.Body.String())
+	}
+	start := make(chan struct{})
+	verified := make(chan int, 1)
+	go func() {
+		<-start
+		verified <- f.doConsole(t, http.MethodPost, "/console/top-up-requests/"+req.ID.String()+"/verify",
+			`{"receivedAmount":250000,"bankReference":"TRF-CANCEL-1","receivedOn":"2027-01-15"}`, map[string]string{"Idempotency-Key": "verify-race"}).Code
+	}()
+	close(start)
+	cancel := f.doTenant(t, unit, http.MethodPost, "/credits/top-up-requests/"+req.ID.String()+"/cancel", "", nil).Code
+	verify := <-verified
+	want := 0
+	if verify == http.StatusOK && cancel == http.StatusConflict {
+		want = 1
+	} else if cancel != http.StatusOK || verify != http.StatusConflict {
+		t.Fatalf("verify=%d cancel=%d", verify, cancel)
+	}
+	if n := len(f.outboxEvents(t, billing.CreditToppedUp)); n != want {
+		t.Fatalf("credited %d times, want %d", n, want)
+	}
+}
