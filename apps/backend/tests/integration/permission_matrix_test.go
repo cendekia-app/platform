@@ -84,7 +84,8 @@ func TestPermissionMatrix(t *testing.T) {
 	// Test role permissions with the features available. Disabled custody
 	// features also return 403, independently of the caller's permissions.
 	seed.Queue(`INSERT INTO flag.feature_flags(key,unit_id,enabled)
- VALUES ('finance.cash_custody',$1,true),('finance.day_close',$1,true)`, unit)
+ VALUES ('finance.cash_custody',$1,true),('finance.day_close',$1,true),
+ ('finance.deduction',$1,true),('finance.withdrawal',$1,true)`, unit)
 	agreementID := value.NewID()
 	seed.Queue(`INSERT INTO entitlement.agreement(id,foundation_id,reference,plan_code,student_quota,starts_on,ends_on,created_by)
 VALUES($1,$2,'test','test',1000,'2000-01-01','2100-01-01','test')`, agreementID, f)

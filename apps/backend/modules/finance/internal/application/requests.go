@@ -32,22 +32,25 @@ type Approval struct {
 	DecidedAt   time.Time
 }
 type Deduction struct {
-	ID           value.ID
-	BatchID      value.ID
-	AccountID    value.ID
-	StudentID    value.ID
-	StudentName  *string
-	PurposeID    value.ID
-	PurposeName  *string
-	Amount       value.Rupiah
-	Status       string
-	Approval     *Approval
-	PostingDate  *value.Date
-	CancelReason *string
-	RequestedBy  value.ID
-	RequestedAt  time.Time
-	ExpiresAt    time.Time
-	Version      int32
+	PaidFromAccountID value.ID
+	Note              *string
+	ReceiptNumber     string
+	ID                value.ID
+	BatchID           value.ID
+	AccountID         value.ID
+	StudentID         value.ID
+	StudentName       *string
+	PurposeID         value.ID
+	PurposeName       *string
+	Amount            value.Rupiah
+	Status            string
+	Approval          *Approval
+	PostingDate       *value.Date
+	CancelReason      *string
+	RequestedBy       value.ID
+	RequestedAt       time.Time
+	ExpiresAt         time.Time
+	Version           int32
 }
 type SkippedStudent struct {
 	StudentID value.ID
@@ -118,6 +121,7 @@ type BatchCommand struct {
 	Note         *string
 }
 type Decision struct {
+	Kind    string
 	ID      value.ID
 	Version int32
 	Reason  string
@@ -130,6 +134,7 @@ type CorrectionCommand struct {
 	Scope       access.Filter
 }
 type RequestQuery struct {
+	Kind                                   string
 	Scope                                  access.Filter
 	ID                                     value.ID
 	Status                                 []string
@@ -137,6 +142,10 @@ type RequestQuery struct {
 	Limit                                  int32
 }
 type RequestStore interface {
+	Withdraw(context.Context, domain.CashActor, WithdrawCommand) (Deduction, bool, error)
+	DecideDebit(context.Context, domain.CashActor, DeskCommand, string) (Deduction, bool, error)
+	Payment(context.Context, domain.CashActor, PaymentCommand) (PurposePayment, bool, error)
+	Payments(context.Context, RequestQuery) ([]PurposePayment, error)
 	ChangePurpose(context.Context, domain.CashActor, PurposeCommand) (DeductionPurpose, error)
 	Purposes(context.Context, RequestQuery) ([]DeductionPurpose, error)
 	CreateBatch(context.Context, domain.CashActor, BatchCommand) (DeductionBatch, error)
@@ -163,4 +172,49 @@ func (s Requests) Scope(ctx context.Context, permission string) (access.Filter, 
 		return f, domain.ErrForbidden
 	}
 	return f, nil
+}
+
+var (
+	ErrGuardian        = errors.New("guardian-not-linked")
+	ErrWithdrawalLimit = errors.New("amount-above-withdrawal-limit")
+	ErrWithdrawalOff   = errors.New("withdrawals-not-allowed")
+	ErrSource          = errors.New("custody-account-not-yours")
+	ErrPayable         = errors.New("exceeds-payable")
+)
+
+type WithdrawCommand struct {
+	Key                          string
+	AccountID, PaidFromAccountID value.ID
+	Amount                       value.Rupiah
+	Note                         *string
+}
+
+// DeskCommand is the replay identity. Credentials are never part of it.
+type DeskCommand struct {
+	ID, GuardianID    value.ID
+	Version           int32
+	Kind, Action, Key string
+}
+type PaymentCommand struct {
+	Decision
+	Key, Action                  string
+	PurposeID, PaidFromAccountID value.ID
+	Amount                       value.Rupiah
+	Recipient, Reference         string
+}
+type PurposePayment struct {
+	ID                value.ID
+	PurposeID         value.ID
+	Amount            value.Rupiah
+	PaidFromAccountID value.ID
+	Recipient         string
+	Reference         string
+	Status            string
+	PostingDate       *value.Date
+	DecisionReason    *string
+	RequestedBy       value.ID
+	RequestedAt       time.Time
+	DecidedBy         *value.ID
+	DecidedAt         *time.Time
+	Version           int32
 }

@@ -15,6 +15,11 @@ func requestProblem(err error) error {
 		status      int
 		kind, title string
 	}{
+		{application.ErrGuardian, 422, "guardian-not-linked", "Wali ini tidak terdaftar untuk murid tersebut"},
+		{application.ErrSource, 403, "custody-account-not-yours", "Kas ini bukan milik Anda"},
+		{application.ErrPayable, 422, "exceeds-payable", "Jumlah melebihi dana tujuan yang terkumpul"},
+		{application.ErrWithdrawalOff, 422, "withdrawals-not-allowed", "Penarikan tidak diizinkan di unit ini"},
+		{application.ErrWithdrawalLimit, 422, "amount-above-withdrawal-limit", "Jumlah melebihi batas penarikan"},
 		{application.ErrAccountInactive, 409, "account-not-active", "Rekening tabungan tidak aktif"},
 		{application.ErrPurposePending, 409, "purpose-change-pending", "Masih ada perubahan yang menunggu persetujuan"},
 		{application.ErrPurposeState, 409, "purpose-state-invalid", "Status keperluan tidak sesuai"},
@@ -132,26 +137,6 @@ func (h *Savings) listDeductions(ctx context.Context, in *listDeductionsInput) (
 	}
 	return &result[DeductionPage]{Body: page}, nil
 }
-func (h *Savings) getDeduction(ctx context.Context, in *getDeductionInput) (*result[Deduction], error) {
-	if in.DeductionID == (value.ID{}) {
-		return nil, requestProblem(domain.ErrCashMissing)
-	}
-	q, err := h.requestScope(ctx, "deduction.read", application.RequestQuery{ID: in.DeductionID, Limit: 1})
-	if err != nil {
-		return nil, err
-	}
-	rows, err := h.Requests.Store.Deductions(ctx, q)
-	if err != nil {
-		return nil, requestProblem(err)
-	}
-	if len(rows) == 0 {
-		return nil, requestProblem(domain.ErrCashMissing)
-	}
-	if in.Accept == "application/pdf" {
-		return nil, cashError(409, "not-approved", "Potongan belum disetujui")
-	}
-	return &result[Deduction]{Body: deductionBody(rows[0])}, nil
-}
 func (h *Savings) cancelDeduction(ctx context.Context, in *cancelDeductionInput) (*result[Deduction], error) {
 	a, err := application.CashCaller(ctx, h.Requests.Roles, true)
 	if err != nil {
@@ -253,18 +238,4 @@ func (h *Savings) cancelDepositCorrection(ctx context.Context, in *cancelDeposit
 }
 func (h *Savings) rejectDepositCorrection(ctx context.Context, in *rejectDepositCorrectionInput) (*result[DepositCorrection], error) {
 	return h.changeCorrection(ctx, application.CorrectionCommand{Action: "reject", Decision: application.Decision{ID: in.CorrectionID, Version: cashVersion(in.IfMatch), Reason: in.Body.Reason}})
-}
-
-func (h *Savings) approveDeduction(ctx context.Context, in *approveDeductionInput) (*result[Deduction], error) {
-	result, err := h.getDeduction(ctx, &getDeductionInput{DeductionID: in.DeductionID})
-	if err != nil {
-		return nil, err
-	}
-	if result.Body.Status == "expired" || result.Body.Status == "pending_approval" && !h.Requests.Clock.Now().Before(result.Body.ExpiresAt) {
-		return nil, requestProblem(application.ErrRequestExpired)
-	}
-	if result.Body.Status != "pending_approval" {
-		return nil, requestProblem(application.ErrRequestClosed)
-	}
-	return nil, cashError(501, "not-implemented", "Persetujuan belum tersedia")
 }

@@ -4,7 +4,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { Page, PageHeader } from "~/components/page/page";
 import { ApprovalsPage } from "~/features/approvals";
-import { CorrectionList, PurposeList } from "~/features/savings-requests";
+import { PaymentList, CorrectionList, PurposeList } from "~/features/savings-requests";
 import { shellQueryKey, useCanAct } from "~/features/shell";
 import { useActiveUnit } from "~/hooks";
 import { useRepositories } from "~/providers/repositories";
@@ -26,11 +26,16 @@ function ApprovalsRoute() {
     import.meta.env.VITE_API_MOCK === "true" || canApprovePayment || canApprovePurpose;
 
   const correction = useCanAct("/class-savings/history", "finance.correction.approve");
-  if (unit && import.meta.env.VITE_API_MOCK !== "true" && (canApprovePurpose || correction))
+  if (
+    unit &&
+    import.meta.env.VITE_API_MOCK !== "true" &&
+    (canApprovePayment || canApprovePurpose || correction)
+  )
     return (
       <Page key={unit}>
         <PageHeader title={m.nav_approvals()} />
         {canApprovePurpose && <PurposeList unit={unit} approve />}
+        {canApprovePayment && <PaymentList unit={unit} approve />}
         {correction && <CorrectionList unit={unit} approve />}
       </Page>
     );

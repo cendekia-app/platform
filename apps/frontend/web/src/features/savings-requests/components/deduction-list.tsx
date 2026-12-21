@@ -26,6 +26,7 @@ import { useCashRows, useCashWrite } from "~/hooks/use-cash-write";
 
 import { saved, useRequestList } from "../hooks/use-request-list";
 import { Confirm, ListState } from "./controls";
+import { Desk } from "./desk";
 
 function BatchForm({ unit }: { unit: string }) {
   const purposes = useRequestList(unit, "purposes", listDeductionPurposes);
@@ -133,10 +134,11 @@ function BatchForm({ unit }: { unit: string }) {
   );
 }
 
-type Props = { unit: string; canCancel: boolean };
+type Props = { unit: string; canApprove: boolean; canCancel: boolean };
 function DeductionRow({
   unit,
   row,
+  canApprove,
   canCancel,
   onHold,
 }: Props & { row: Deduction; onHold: (busy: boolean) => void }) {
@@ -180,6 +182,7 @@ function DeductionRow({
             {m.deduction_fact_expires()} · {new Date(current.expiresAt).toLocaleString("id-ID")}
           </p>
           {current.cancelReason}
+          <Desk unit={unit} row={current} canApprove={canApprove} />
           {canCancel && current.status === "pending_approval" && (
             <Confirm
               label={m.deduction_cancel()}
@@ -200,7 +203,12 @@ function DeductionRow({
   );
 }
 
-export function LiveDeductions({ unit, canCreate, canCancel }: Props & { canCreate: boolean }) {
+export function LiveDeductions({
+  unit,
+  canCreate,
+  canApprove,
+  canCancel,
+}: Props & { canCreate: boolean }) {
   const { items, query } = useRequestList(unit, "deductions", listDeductions);
   const { rows, hold } = useCashRows(items);
   return (
@@ -214,6 +222,7 @@ export function LiveDeductions({ unit, canCreate, canCancel }: Props & { canCrea
             key={row.id + ":" + row.version}
             row={row}
             canCancel={canCancel}
+            canApprove={canApprove}
             onHold={(busy) => hold(row, busy)}
           />
         ))}

@@ -71,6 +71,9 @@ func cashRoles(ctx context.Context, roles AccountRoles, staff value.ID) (domain.
 		if err != nil {
 			return a, err
 		}
+		if role == "teller" {
+			a.Teller = slices.Contains(ids, staff)
+		}
 		*flag = *flag || slices.Contains(ids, staff)
 	}
 	return a, nil
