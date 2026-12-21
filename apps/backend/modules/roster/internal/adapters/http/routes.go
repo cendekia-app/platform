@@ -139,80 +139,80 @@ type classHistoryInput struct {
 	server.PageParams
 }
 
-// RegisterContracts describes the roster operations without enabling them.
+// RegisterContracts binds the roster operations.
 func (h *Groups) RegisterContracts(c app.Contracts) {
-	registerCalendar(c)
-	registerGradeLevels(c)
+	h.registerCalendar(c)
+	h.registerGradeLevels(c)
 	h.registerClassGroups(c)
 	h.registerEnrolments(c)
 }
 
-func registerCalendar(c app.Contracts) {
-	app.Stub[server.PageParams, result[SchoolYearPage]](c, "unit", "roster.school_year.read", huma.Operation{
+func (h *Groups) registerCalendar(c app.Contracts) {
+	app.Handle[server.PageParams, result[SchoolYearPage]](c, "unit", "roster.school_year.read", huma.Operation{
 		OperationID: "listSchoolYears", Method: "GET", Path: "/school-years",
 		Summary: "List school years", Description: "Newest start date first, then ID.",
-	})
-	app.Stub[created[CreateSchoolYearRequest], result[SchoolYear]](c, "unit", "roster.school_year.create", huma.Operation{
+	}, setupHandler(h, false, h.listSchoolYears))
+	app.Handle[created[CreateSchoolYearRequest], result[SchoolYear]](c, "unit", "roster.school_year.create", huma.Operation{
 		OperationID: "createSchoolYear", Method: "POST", Path: "/school-years",
 		Summary: "Create school year", Description: "Create school year. Problems: school-year-overlap, semester-dates-invalid.",
 		DefaultStatus: 201, RequestBody: &huma.RequestBody{Description: "Create school year."},
-	})
-	app.Stub[SchoolYearPath, result[SchoolYear]](c, "unit", "roster.school_year.read", huma.Operation{
+	}, setupHandler(h, true, h.createSchoolYear))
+	app.Handle[SchoolYearPath, result[SchoolYear]](c, "unit", "roster.school_year.read", huma.Operation{
 		OperationID: "getSchoolYear", Method: "GET", Path: "/school-years/{schoolYearId}",
 		Summary: "Get school year", Description: "Get school year.",
-	})
-	app.Stub[updateSchoolYearInput, result[SchoolYear]](c, "unit", "roster.school_year.update", huma.Operation{
+	}, setupHandler(h, false, h.getSchoolYear))
+	app.Handle[updateSchoolYearInput, result[SchoolYear]](c, "unit", "roster.school_year.update", huma.Operation{
 		OperationID: "updateSchoolYear", Method: "PATCH", Path: "/school-years/{schoolYearId}",
 		Summary:     "Update school year",
 		Description: "Update school year. Problems: school-year-overlap, semester-dates-invalid, enrolments-outside-dates.",
 		Errors:      versioned(), RequestBody: &huma.RequestBody{Description: "Update school year."},
-	})
-	app.Stub[activateSchoolYearInput, result[SchoolYear]](c, "unit", "roster.school_year.activate", huma.Operation{
+	}, setupHandler(h, true, h.updateSchoolYear))
+	app.Handle[activateSchoolYearInput, result[SchoolYear]](c, "unit", "roster.school_year.activate", huma.Operation{
 		OperationID: "activateSchoolYear", Method: "POST", Path: "/school-years/{schoolYearId}/activate",
 		Summary: "Activate school year", Description: "Activate school year. Problems: active-year-exists, school-year-closed.",
 		Errors: versioned(),
-	})
-	app.Stub[listSemestersInput, result[SemesterPage]](c, "unit", "roster.school_year.read", huma.Operation{
+	}, setupHandler(h, true, h.activateSchoolYear))
+	app.Handle[listSemestersInput, result[SemesterPage]](c, "unit", "roster.school_year.read", huma.Operation{
 		OperationID: "listSemesters", Method: "GET", Path: "/semesters",
 		Summary: "List semesters", Description: "Ordered by start date and ID.",
-	})
-	app.Stub[currentSemesterInput, result[Semester]](c, "unit", "roster.school_year.read", huma.Operation{
+	}, setupHandler(h, false, h.listSemesters))
+	app.Handle[currentSemesterInput, result[Semester]](c, "unit", "roster.school_year.read", huma.Operation{
 		OperationID: "getCurrentSemester", Method: "GET", Path: "/semesters/current",
 		Summary: "Get current semester", Description: "The semester that contains the date. Problems: no-current-semester.",
-	})
-	app.Stub[updateSemesterInput, result[Semester]](c, "unit", "roster.school_year.update", huma.Operation{
+	}, setupHandler(h, false, h.getCurrentSemester))
+	app.Handle[updateSemesterInput, result[Semester]](c, "unit", "roster.school_year.update", huma.Operation{
 		OperationID: "updateSemester", Method: "PATCH", Path: "/semesters/{semesterId}",
 		Summary: "Update semester", Description: "Update semester. Problems: semester-dates-invalid, enrolments-outside-dates.",
 		Errors: versioned(), RequestBody: &huma.RequestBody{Description: "Update semester."},
-	})
+	}, setupHandler(h, true, h.updateSemester))
 }
 
-func registerGradeLevels(c app.Contracts) {
-	app.Stub[listGradeLevelsInput, result[GradeLevelPage]](c, "unit", "roster.grade_level.read", huma.Operation{
+func (h *Groups) registerGradeLevels(c app.Contracts) {
+	app.Handle[listGradeLevelsInput, result[GradeLevelPage]](c, "unit", "roster.grade_level.read", huma.Operation{
 		OperationID: "listGradeLevels", Method: "GET", Path: "/grade-levels",
 		Summary: "List grade levels", Description: "Ordered by position and ID.",
-	})
-	app.Stub[CreationHeaders, result[GradeLevelPage]](c, "unit", "roster.grade_level.create", huma.Operation{
+	}, setupHandler(h, false, h.listGradeLevels))
+	app.Handle[CreationHeaders, result[GradeLevelPage]](c, "unit", "roster.grade_level.create", huma.Operation{
 		OperationID: "seedGradeLevels", Method: "POST", Path: "/grade-levels/seed",
 		Summary: "Seed grade levels", Description: "Creates the standard grade levels of the unit's level. Problems: grade-levels-exist.",
 		Errors: []int{409}, DefaultStatus: 201,
-	})
-	app.Stub[created[CreateGradeLevelRequest], result[GradeLevel]](c, "unit", "roster.grade_level.create", huma.Operation{
+	}, setupHandler(h, true, h.seedGradeLevels))
+	app.Handle[created[CreateGradeLevelRequest], result[GradeLevel]](c, "unit", "roster.grade_level.create", huma.Operation{
 		OperationID: "createGradeLevel", Method: "POST", Path: "/grade-levels",
 		Summary: "Create grade level", Description: "Create grade level. Problems: grade-level-name-taken.",
 		Errors: []int{409}, DefaultStatus: 201,
 		RequestBody: &huma.RequestBody{Description: "Create grade level."},
-	})
-	app.Stub[updateGradeLevelInput, result[GradeLevel]](c, "unit", "roster.grade_level.update", huma.Operation{
+	}, setupHandler(h, true, h.createGradeLevel))
+	app.Handle[updateGradeLevelInput, result[GradeLevel]](c, "unit", "roster.grade_level.update", huma.Operation{
 		OperationID: "updateGradeLevel", Method: "PATCH", Path: "/grade-levels/{gradeLevelId}",
 		Summary: "Update grade level", Description: "Update grade level. Problems: grade-level-name-taken, grade-level-archived.",
 		Errors: versioned(), RequestBody: &huma.RequestBody{Description: "Update grade level."},
-	})
-	app.Stub[archiveGradeLevelInput, result[GradeLevel]](c, "unit", "roster.grade_level.archive", huma.Operation{
+	}, setupHandler(h, true, h.updateGradeLevel))
+	app.Handle[archiveGradeLevelInput, result[GradeLevel]](c, "unit", "roster.grade_level.archive", huma.Operation{
 		OperationID: "archiveGradeLevel", Method: "POST", Path: "/grade-levels/{gradeLevelId}/archive",
 		Summary: "Archive grade level", Description: "Archive grade level. Problems: grade-level-in-use.",
 		Errors: versioned(),
-	})
+	}, setupHandler(h, true, h.archiveGradeLevel))
 }
 
 func (h *Groups) registerClassGroups(c app.Contracts) {

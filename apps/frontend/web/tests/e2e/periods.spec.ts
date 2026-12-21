@@ -1,0 +1,45 @@
+import { expect, test } from "@playwright/test";
+
+import { openSchoolHome } from "./workspace-helpers";
+
+for (const width of [360, 1280]) {
+  test("calendar setup at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const unit = await openSchoolHome(page);
+    await page.goto("/institution/periods?lens=kelola&unit=" + unit);
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    async function press(name: string) {
+      const target = button(name);
+      await expect(target).toBeEnabled();
+      await target.focus();
+      await expect(target).toBeFocused();
+      await page.keyboard.press("Enter");
+    }
+    await press("Isi tingkat bawaan");
+    await expect(button("Arsipkan 6")).toBeVisible();
+    await press("Arsipkan 6");
+    await press("Ya, arsipkan");
+    await expect(page.getByText(/Tingkat ini masih dipakai/)).toBeVisible();
+    await press("Batal");
+    await press("Tambah tahun ajaran");
+    await page.getByLabel("Nama tahun ajaran").fill("2026/2027");
+    const dates = page.locator("input[type=date]");
+    await Promise.all(
+      ["2026-07-01", "2027-06-30", "2026-07-01", "2026-12-31", "2027-01-01", "2027-06-30"].map(
+        (date, i) => dates.nth(i).fill(date),
+      ),
+    );
+    await page.getByLabel("Nama tahun ajaran").fill("2026/2028");
+    await press("Simpan");
+    await expect(page.getByText(/Gunakan dua tahun berurutan/)).toBeVisible();
+    await page.getByLabel("Nama tahun ajaran").fill("2026/2027");
+    await press("Simpan");
+    await expect(page.getByText("Direncanakan")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
+    await press("Aktifkan 2026/2027");
+    await press("Ya, aktifkan");
+    await expect(page.getByRole("heading", { name: "2026/2027 · Aktif" })).toBeVisible();
+  });
+}

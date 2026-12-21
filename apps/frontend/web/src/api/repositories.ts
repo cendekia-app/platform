@@ -12,6 +12,7 @@ import {
 import { dashboardsApi, type DashboardRepository } from "~/features/dashboards";
 import type { DeductionRepository } from "~/features/deductions";
 import { identityApi } from "~/features/identity";
+import { periodApi, type PeriodRepository } from "~/features/master-data";
 import type { AccountRepository } from "~/features/my-account";
 import type { PurposeRepository } from "~/features/purposes";
 import { ledgerApi, type LedgerRepository } from "~/features/reports";
@@ -27,6 +28,7 @@ import { env } from "~/lib/env";
 /** Every feature's repository port. Only the composition root (main.tsx) chooses the adapters behind them. */
 export type Repositories = {
   access: AccessRepository;
+  periods?: PeriodRepository;
   supportAccess: SupportAccessRepository;
   account?: AccountRepository;
   classBalances?: SavingsAccountsRepository;
@@ -47,6 +49,7 @@ export type Repositories = {
 /** The adapters on the real API: the default everywhere but mock mode. */
 export const apiRepositories: Repositories = {
   access: accessApi,
+  periods: periodApi,
   supportAccess: supportAccessApi,
   classBalances: liveSavingsAccountsApi,
   depositHistory: depositHistoryApi,

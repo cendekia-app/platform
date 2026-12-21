@@ -5,6 +5,7 @@ import { createDemoAccount } from "./account";
 import { classSavingsOf } from "./class-savings";
 import { foundationOverviewOf, schoolOverviewOf } from "./dashboards";
 import { demoDeductions } from "./deductions";
+import { demoPeriods } from "./periods";
 import { demoPurposes } from "./purposes";
 import { accountsOf, recordCollectiveDeposit } from "./savings";
 import { scenario } from "./scenario";
@@ -43,6 +44,24 @@ export function createDemoRepositories(
     },
     // The demo desk keeps its own state (useDesk); its live deposit port is never reached in mock mode.
     ledger: { latest: async () => ({ status: "never_run" }) },
+    periods: demoPeriods(
+      (id) =>
+        Array.from(
+          new Set(
+            store
+              .read()
+              .classGroups.filter((g) => g.unitId === id)
+              .map((g) => g.gradeLevel.split(" ").at(-1)!),
+          ),
+        ),
+      newId,
+      (id, code) =>
+        store
+          .read()
+          .classGroups.some(
+            (g) => g.unitId === id && g.gradeLevel.toLowerCase().split(" ").at(-1) === code,
+          ),
+    ),
     tellerDeposits: apiRepositories.tellerDeposits,
     identity: apiRepositories.identity,
     shell: createDemoShell(store),

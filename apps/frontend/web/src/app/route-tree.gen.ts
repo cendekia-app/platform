@@ -37,6 +37,7 @@ import { Route as FamilySchoolAttendanceRouteImport } from "./routes/family-scho
 import { Route as FamilySchoolReportCardRouteImport } from "./routes/family-school/report-card";
 import { Route as FamilySchoolScheduleRouteImport } from "./routes/family-school/schedule";
 import { Route as FinanceSavingsRouteImport } from "./routes/finance/savings";
+import { Route as InstitutionPeriodsRouteImport } from "./routes/institution/periods";
 import { Route as InstitutionUnitsRouteImport } from "./routes/institution/units";
 import { Route as MyAccountAppearanceRouteImport } from "./routes/my-account/appearance";
 import { Route as MyAccountNotificationsRouteImport } from "./routes/my-account/notifications";
@@ -203,6 +204,11 @@ const FinanceSavingsRoute = FinanceSavingsRouteImport.update({
   path: "/finance/savings",
   getParentRoute: () => rootRouteImport,
 } as any);
+const InstitutionPeriodsRoute = InstitutionPeriodsRouteImport.update({
+  id: "/institution/periods",
+  path: "/institution/periods",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const InstitutionUnitsRoute = InstitutionUnitsRouteImport.update({
   id: "/institution/units",
   path: "/institution/units",
@@ -348,6 +354,7 @@ export interface FileRoutesByFullPath {
   "/family-school/report-card": typeof FamilySchoolReportCardRoute;
   "/family-school/schedule": typeof FamilySchoolScheduleRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
+  "/institution/periods": typeof InstitutionPeriodsRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
   "/my-account/appearance": typeof MyAccountAppearanceRoute;
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
@@ -401,6 +408,7 @@ export interface FileRoutesByTo {
   "/family-school/report-card": typeof FamilySchoolReportCardRoute;
   "/family-school/schedule": typeof FamilySchoolScheduleRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
+  "/institution/periods": typeof InstitutionPeriodsRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
   "/my-account/appearance": typeof MyAccountAppearanceRoute;
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
@@ -455,6 +463,7 @@ export interface FileRoutesById {
   "/family-school/report-card": typeof FamilySchoolReportCardRoute;
   "/family-school/schedule": typeof FamilySchoolScheduleRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
+  "/institution/periods": typeof InstitutionPeriodsRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
   "/my-account/appearance": typeof MyAccountAppearanceRoute;
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
@@ -510,6 +519,7 @@ export interface FileRouteTypes {
     | "/family-school/report-card"
     | "/family-school/schedule"
     | "/finance/savings"
+    | "/institution/periods"
     | "/institution/units"
     | "/my-account/appearance"
     | "/my-account/notifications"
@@ -563,6 +573,7 @@ export interface FileRouteTypes {
     | "/family-school/report-card"
     | "/family-school/schedule"
     | "/finance/savings"
+    | "/institution/periods"
     | "/institution/units"
     | "/my-account/appearance"
     | "/my-account/notifications"
@@ -616,6 +627,7 @@ export interface FileRouteTypes {
     | "/family-school/report-card"
     | "/family-school/schedule"
     | "/finance/savings"
+    | "/institution/periods"
     | "/institution/units"
     | "/my-account/appearance"
     | "/my-account/notifications"
@@ -670,6 +682,7 @@ export interface RootRouteChildren {
   FamilySchoolReportCardRoute: typeof FamilySchoolReportCardRoute;
   FamilySchoolScheduleRoute: typeof FamilySchoolScheduleRoute;
   FinanceSavingsRoute: typeof FinanceSavingsRoute;
+  InstitutionPeriodsRoute: typeof InstitutionPeriodsRoute;
   InstitutionUnitsRoute: typeof InstitutionUnitsRoute;
   MyAccountAppearanceRoute: typeof MyAccountAppearanceRoute;
   MyAccountNotificationsRoute: typeof MyAccountNotificationsRoute;
@@ -893,6 +906,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof FinanceSavingsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/institution/periods": {
+      id: "/institution/periods";
+      path: "/institution/periods";
+      fullPath: "/institution/periods";
+      preLoaderRoute: typeof InstitutionPeriodsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/institution/units": {
       id: "/institution/units";
       path: "/institution/units";
@@ -1086,6 +1106,7 @@ const rootRouteChildren: RootRouteChildren = {
   FamilySchoolReportCardRoute: FamilySchoolReportCardRoute,
   FamilySchoolScheduleRoute: FamilySchoolScheduleRoute,
   FinanceSavingsRoute: FinanceSavingsRoute,
+  InstitutionPeriodsRoute: InstitutionPeriodsRoute,
   InstitutionUnitsRoute: InstitutionUnitsRoute,
   MyAccountAppearanceRoute: MyAccountAppearanceRoute,
   MyAccountNotificationsRoute: MyAccountNotificationsRoute,

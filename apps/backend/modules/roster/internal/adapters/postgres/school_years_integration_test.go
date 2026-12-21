@@ -291,3 +291,30 @@ func TestSchoolYearIsolation(t *testing.T) {
 		t.Errorf("A reading its own year read-only: %+v, %v", got, err)
 	}
 }
+
+func TestConcurrentYearActivation(t *testing.T) {
+	t.Parallel()
+	uc, _ := setup(t)
+	ctx := scope(value.NewID(), true)
+	start := make(chan struct{})
+	results := make(chan error, 2)
+	for _, input := range []application.CreateSchoolYear{y2026(t, "activate-first"), y2027(t, "activate-second", "2027-07-01")} {
+		y, err := uc.Create(ctx, input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		go func() { <-start; _, err := uc.Activate(ctx, y.ID, y.Version); results <- err }()
+	}
+	close(start)
+	a, b := <-results, <-results
+	if a == nil {
+		a, b = b, a
+	}
+	if b != nil || !errors.Is(a, domain.ErrActiveYearExists) {
+		t.Fatalf("expected one active year, got %v and %v", a, b)
+	}
+	years, err := uc.List(ctx)
+	if err != nil || len(years) != 2 || (years[0].Status == domain.Active) == (years[1].Status == domain.Active) {
+		t.Fatalf("active year invariant: %v, %v", years, err)
+	}
+}
