@@ -12,8 +12,8 @@ ALTER POLICY invitation_tenant ON invitation TO cendekia_app
         OR unit_id = ANY ((SELECT tenancy.readable_units())::uuid[])))
     WITH CHECK (board_foundation IS NULL AND unit_id = (SELECT tenancy.current_unit()));
 CREATE POLICY invitation_board ON invitation TO cendekia_app
-    USING (board_foundation = NULLIF(current_setting('auth.board',true),'')::uuid AND unit_id=tenancy.current_unit())
-    WITH CHECK (board_foundation = NULLIF(current_setting('auth.board',true),'')::uuid AND unit_id=tenancy.current_unit());
+    USING (board_foundation = NULLIF(current_setting('app.foundation_id',true),'')::uuid AND unit_id=tenancy.current_unit())
+    WITH CHECK (board_foundation = NULLIF(current_setting('app.foundation_id',true),'')::uuid AND unit_id=tenancy.current_unit());
 GRANT SELECT(id,board_foundation,unit_id) ON invitation TO cendekia_console;
 CREATE POLICY board_lookup ON invitation FOR SELECT TO cendekia_console
     USING (tenancy.console_scope() AND board_foundation IS NOT NULL);
@@ -22,6 +22,7 @@ CREATE TABLE sign_in_reset (
     unit_id uuid NOT NULL DEFAULT tenancy.current_unit(),
     actor uuid NOT NULL,
     request_key text NOT NULL,
+    retry_id uuid NOT NULL,
     account_id uuid NOT NULL REFERENCES account(id),
     invitation_id uuid,
     PRIMARY KEY(unit_id,actor,request_key),
@@ -48,14 +49,18 @@ GRANT SELECT, INSERT ON inbox TO cendekia_app;
 CREATE TABLE provider_retry (
     unit_id uuid NOT NULL DEFAULT tenancy.current_unit(),
     id uuid NOT NULL,
-    operation text NOT NULL CHECK(operation IN ('ban','revoke')),
+    operation text NOT NULL CHECK(operation IN ('ban','unban','revoke','reset','retire')),
     provider_id text NOT NULL,
+    account_version integer,
     PRIMARY KEY(unit_id,id)
 );
 ALTER TABLE provider_retry ENABLE ROW LEVEL SECURITY;
 ALTER TABLE provider_retry FORCE ROW LEVEL SECURITY;
-CREATE POLICY retry_tenant ON provider_retry
+CREATE POLICY retry_tenant ON provider_retry TO cendekia_app
     USING (unit_id=tenancy.current_unit()) WITH CHECK (unit_id=tenancy.current_unit());
+CREATE POLICY retry_maintenance ON provider_retry TO cendekia_reconcile
+    USING (unit_id=tenancy.current_unit() AND operation<>'unban')
+    WITH CHECK (unit_id=tenancy.current_unit() AND operation='revoke');
 GRANT SELECT, INSERT, UPDATE, DELETE ON provider_retry TO cendekia_app, cendekia_reconcile;
 GRANT USAGE ON SCHEMA auth TO cendekia_reconcile;
 GRANT SELECT(id,unit_id,status,expires_at,board_foundation,clerk_invitation_id,version), UPDATE(status,version)

@@ -166,7 +166,7 @@ func resource(i domain.Invitation) string {
 // and the membership grant, including retries with different keys.
 func (r Invitations) Accept(ctx context.Context, key string, digest [32]byte, user, email string) (application.Account, value.ID, bool, error) {
 	var a application.Account
-	var unit value.ID
+	var unit, retire value.ID
 	var replay bool
 	err := pgx.BeginFunc(ctx, r.Pool, func(tx pgx.Tx) error {
 		i, previous, err := byToken(ctx, tx, digest, true)
@@ -188,6 +188,9 @@ func (r Invitations) Accept(ctx context.Context, key string, digest [32]byte, us
 		used, err := i.CheckAcceptance(now, current, email)
 		if err != nil {
 			return err
+		}
+		if i.Purpose == "relink" {
+			retire = i.ID
 		}
 		if used {
 			replay = key == previous
@@ -218,7 +221,14 @@ func (r Invitations) Accept(ctx context.Context, key string, digest [32]byte, us
 	if err != nil {
 		return application.Account{}, value.ID{}, false, fmt.Errorf("accept staff invitation: %w", err)
 	}
-	return a, unit, replay, nil
+	return a, unit, replay, r.retireIdentity(ctx, a.ID, unit, retire)
+}
+func (r Invitations) retireIdentity(ctx context.Context, account, unit, retire value.ID) error {
+	if retire != (value.ID{}) {
+		scoped := tenancy.With(ctx, tenancy.Scope{Subject: account.String(), Unit: unit, Write: true})
+		return r.retry(scoped, retire)
+	}
+	return nil
 }
 
 func (r Invitations) grant(ctx context.Context, tx pgx.Tx, i domain.Invitation, a application.Account, key string) error {

@@ -12,6 +12,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth/internal/domain"
 )
@@ -35,10 +36,7 @@ func boardSetting(ctx context.Context, tx pgx.Tx, f *value.ID) error {
 	if f == nil {
 		return nil
 	}
-	if _, err := tx.Exec(ctx, "SELECT set_config('auth.board',$1,true)", f.String()); err != nil {
-		return fmt.Errorf("board scope: %w", err)
-	}
-	return nil
+	return access.ScopeBoardInvitations(ctx, tx, *f)
 }
 
 func (r Invitations) List(ctx context.Context, p application.Page) ([]domain.Invitation, *string, error) {

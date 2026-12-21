@@ -356,3 +356,11 @@ func (r *Administration) expireAssignment(ctx context.Context, tx pgx.Tx, m doma
 	}
 	return r.record(ctx, tx, "access.membership.expire", m.AccountID, m.Roles, nil)
 }
+
+func ScopeBoardInvitations(ctx context.Context, tx pgx.Tx, f value.ID) error {
+	scope, ok := tenancy.From(ctx)
+	if !ok || !tenancy.IsConsoleIdentity(ctx) || scope.Foundation != f || !scope.Write {
+		return application.Denied
+	}
+	return boardScope(ctx, tx, f)
+}

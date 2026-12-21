@@ -61,8 +61,8 @@ type identityIn struct {
 // request passes and a warning is logged once. It serves accounts and invitations (spec 0003).
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: []string{"access", "audit", "org", "people"}},
 	app.ProvideMigrations(Name, migrations), app.ProvideOutbox(Name),
-	fx.Provide(func(pool *pgxpool.Pool, identity IdentityProvider) providerWorker {
-		return providerWorker{postgres.Invitations{Pool: pool, Identity: identity}}
+	fx.Provide(func(pool *pgxpool.Pool, identity IdentityProvider, clock value.Clock) providerWorker {
+		return providerWorker{postgres.Invitations{Pool: pool, Identity: identity, Clock: clock, Audit: audit.NewService(pool)}}
 	}),
 	fx.Provide(http.NewInvitationLimits, func() access.Accounts { return postgres.Accounts{} }),
 	fx.Provide(fx.Annotate(newDirectory, fx.As(new(Service)))),

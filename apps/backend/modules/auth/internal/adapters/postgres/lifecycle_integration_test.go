@@ -7,11 +7,12 @@ import (
 	"errors"
 	"log/slog"
 	"slices"
-
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/fx"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
@@ -30,12 +31,12 @@ import (
 
 type provider struct {
 	application.UnwiredIdentity
-	bans              int
-	url               string
-	revokes           int
-	down              bool
-	banned            string
-	sessions, factors int
+	bans                       int
+	url                        string
+	revokes                    int
+	down                       bool
+	banned                     string
+	lookups, sessions, factors int
 }
 
 func (p *provider) BanUser(_ context.Context, user string) error {
@@ -64,6 +65,7 @@ func (*provider) CreateInvitation(_ context.Context, _, link string, _ int) (app
 }
 
 type members struct {
+	owner   *pgxpool.Pool
 	console string
 	unit    value.ID
 	board   value.ID
@@ -76,7 +78,10 @@ func (m *members) AccountsInUnits(context.Context, []value.ID) ([]value.ID, erro
 	return []value.ID{m.id}, nil
 }
 
-func (*members) IsLastOperator(context.Context, value.ID) (bool, error) { return false, nil }
+func (p *provider) PrimaryVerifiedEmail(context.Context, string) (string, error) {
+	p.lookups++
+	return "staff@example.test", nil
+}
 
 func (*members) CanGrant(context.Context, []string) error { return nil }
 
@@ -84,7 +89,7 @@ func fixture(t *testing.T) (postgres.Invitations, context.Context, domain.Invita
 	t.Helper()
 	d := pg.NewDatabase(t)
 	ctx := t.Context()
-	if err := fx.New(app.Kernel(ctx, config.Config{DatabaseURL: d.OwnerURL}, slog.New(slog.DiscardHandler)), auth.Module, audit.Module, app.Migrate).Err(); err != nil {
+	if err := fx.New(app.Kernel(ctx, config.Config{DatabaseURL: d.OwnerURL, DBMaxConns: 2}, slog.New(slog.DiscardHandler)), auth.Module, audit.Module, access.Module, app.Migrate).Err(); err != nil {
 		t.Fatal(err)
 	}
 	pool, err := db.OpenPool(ctx, d.AppURL, auth.Name, 4)
@@ -94,7 +99,7 @@ func fixture(t *testing.T) (postgres.Invitations, context.Context, domain.Invita
 	t.Cleanup(pool.Close)
 	now := time.Unix(123456789, 0)
 	f := &effects{foundation: value.NewID()}
-	p, m := &provider{url: d.ReconcileURL}, &members{console: d.ConsoleURL}
+	p, m := &provider{url: d.ReconcileURL}, &members{owner: d.Owner, console: d.ConsoleURL}
 	r := postgres.Invitations{Pool: pool, Audit: audit.NewService(pool), Effects: f, Clock: value.FixedClock{T: now}, Identity: p, Roles: m}
 	i, _ := domain.NewInvitation(now, value.NewID(), value.NewID(), value.NewID(), "staff@example.test", []string{"treasurer"})
 	scope := tenancy.With(tenancy.WithSubject(ctx, i.InvitedBy.String()), tenancy.Scope{Unit: i.UnitID, Foundation: f.foundation, Subject: i.InvitedBy.String(), Write: true})
@@ -226,6 +231,25 @@ func TestBoardScope(t *testing.T) {
 	}
 	if _, err := r.Revoke(ctx, b.ID, false); !errors.Is(err, application.ErrMissing) {
 		t.Fatalf("tenant revoke: %v", err)
+	}
+	other := value.NewID()
+	if err := pgx.BeginFunc(ctx, r.Pool, func(tx pgx.Tx) error {
+		if err := db.ScopeTx(ctx, tx); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, "SELECT set_config('app.foundation_id',$1,true),set_config('auth.board',$2,true)", other.String(), s.Foundation.String()); err != nil {
+			return err
+		}
+		var visible bool
+		if err := tx.QueryRow(ctx, "SELECT EXISTS(SELECT FROM invitation WHERE id=$1)", b.ID).Scan(&visible); err != nil {
+			return err
+		}
+		if visible {
+			return errors.New("board invitation visible across foundations")
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
 	}
 	list, _, err := r.List(console, application.Page{Board: &s.Foundation, Limit: 10})
 	if err != nil || len(list) != 1 || list[0].ID != b.ID {
@@ -396,5 +420,115 @@ func TestLifecycleAudit(t *testing.T) {
 	}
 	if !slices.Equal(log.actions, want) {
 		t.Fatalf("actions: %v", log.actions)
+	}
+}
+
+func TestOperatorDeactivation(t *testing.T) {
+	t.Parallel()
+	r, ctx, i, p, m := fixture(t)
+	first, _, _, err := r.Accept(t.Context(), "accept", i.TokenHash, "initial", i.Email)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, _ := tenancy.From(ctx)
+	exec := func(q string, args ...any) {
+		t.Helper()
+		if _, err := m.owner.Exec(ctx, q, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add := func(id value.ID) {
+		exec("INSERT INTO access.membership(account_id,unit_id,foundation_id) VALUES($1,$2,$3)", id, i.UnitID, s.Foundation)
+		exec("INSERT INTO access.membership_role(account_id,unit_id,role) VALUES($1,$2,'operator')", id, i.UnitID)
+	}
+	add(first.ID)
+	m.id = first.ID
+	refuse := func() {
+		t.Helper()
+		if _, err := r.Change(ctx, first.ID, false); !errors.Is(err, application.ErrLast) {
+			t.Fatalf("last operator: %v", err)
+		}
+	}
+	refuse()
+	second := value.NewID()
+	exec("INSERT INTO auth.account(id,clerk_user_id,kind,staff_id,foundation_id,status,deactivated_at) VALUES($1,'peer','staff',$2,$3,'deactivated',now())", second, value.NewID(), s.Foundation)
+	add(second)
+	refuse()
+	exec("UPDATE auth.account SET status='active',deactivated_at=NULL WHERE id=$1", second)
+	results := make(chan error, 2)
+	for actor, target := range map[value.ID]value.ID{first.ID: second, second: first.ID} {
+		go func() {
+			scope := s
+			scope.Subject = actor.String()
+			repo := r
+			repo.Roles = &members{id: target}
+			_, e := repo.Change(tenancy.With(tenancy.WithSubject(ctx, scope.Subject), scope), target, false)
+			results <- e
+		}()
+	}
+	one, two := <-results, <-results
+	if one != nil {
+		one, two = two, one
+	}
+	if one != nil || !errors.Is(two, application.ErrLast) || p.bans != 1 {
+		t.Fatalf("concurrent deactivation: %v %v", one, two)
+	}
+}
+
+func TestResetValidationAndRollback(t *testing.T) {
+	t.Parallel()
+	r, ctx, i, p, m := fixture(t)
+	a, _, _, err := r.Accept(t.Context(), "accept", i.TokenHash, "initial", i.Email)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.id, m.staff = a.ID, i.StaffID
+	for _, email := range []string{"", "broken", "Name <new@example.test>", " new@example.test", "STAFF@example.test", strings.Repeat("a", 250) + "@b.test"} {
+		if _, _, _, err := r.Reset(ctx, a.ID, "invalid", &email); !errors.Is(err, application.ErrResetEmail) || p.lookups != 0 || p.sessions != 0 || p.factors != 0 {
+			t.Fatalf("invalid email accepted or provider called: %v", err)
+		}
+	}
+	if _, err := m.owner.Exec(ctx, `CREATE FUNCTION auth.fail_reset() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'rollback reset'; END $$;
+ CREATE CONSTRAINT TRIGGER fail_reset AFTER INSERT ON auth.sign_in_reset DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION auth.fail_reset()`); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err := r.Reset(ctx, a.ID, "fail", nil); err == nil || !strings.Contains(err.Error(), "rollback reset") || p.sessions != 0 || p.factors != 0 {
+		t.Fatalf("failed commit leaked reset: %v", err)
+	}
+}
+
+func TestUnbanDelivery(t *testing.T) {
+	t.Parallel()
+	r, ctx, i, p, m := fixture(t)
+	a, _, _, err := r.Accept(t.Context(), "accept", i.TokenHash, "initial", i.Email)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.id = a.ID
+	if _, err = r.Change(ctx, a.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	p.down = true
+	if _, err = r.Change(ctx, a.ID, true); !errors.Is(err, application.ErrIdentityUnavailable) {
+		t.Fatalf("expected outage: %v", err)
+	}
+	p.down = false
+	bus := event.NewLocalBus()
+	if err := r.Subscribe(bus); err != nil {
+		t.Fatal(err)
+	}
+	var e event.Event
+	if err := m.owner.QueryRow(ctx, "SELECT id,name,unit_id,occurred_at,payload FROM auth.outbox WHERE name='auth.unban_requested'").Scan(&e.ID, &e.Name, &e.UnitID, &e.OccurredAt, &e.Payload); err != nil {
+		t.Fatal(err)
+	}
+	relay := tenancy.With(t.Context(), tenancy.Scope{Unit: i.UnitID, Subject: event.RelaySubject, Write: true})
+	for range 2 {
+		if err := bus.Dispatch(relay, e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := r.Get(ctx, a.ID)
+	if err != nil || got.Status != "active" || p.banned != "" || got.Version != a.Version+2 {
+		t.Fatalf("activation: %s %v", got.Status, err)
 	}
 }

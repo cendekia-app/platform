@@ -348,3 +348,24 @@ func checkOtherOperator(ctx context.Context, tx pgx.Tx, account value.ID, on val
 	}
 	return nil
 }
+
+func LockOperators(ctx context.Context, tx pgx.Tx, on value.Date) ([]value.ID, error) {
+	s, ok := tenancy.From(ctx)
+	if !ok || !s.Write || s.Unit == (value.ID{}) {
+		return nil, application.Denied
+	}
+	if err := lockUnit(ctx, tx); err != nil {
+		return nil, err
+	}
+	rows, err := tx.Query(ctx, `SELECT m.account_id FROM access.membership m JOIN access.membership_role r USING(unit_id,account_id)
+ WHERE m.unit_id=tenancy.current_unit() AND m.status='active' AND NOT m.read_only AND r.role='operator'
+ AND (m.ends_on IS NULL OR m.ends_on>$1)`, on)
+	if err != nil {
+		return nil, fmt.Errorf("list unit operators: %w", err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[value.ID])
+	if err != nil {
+		return nil, fmt.Errorf("read unit operators: %w", err)
+	}
+	return ids, nil
+}

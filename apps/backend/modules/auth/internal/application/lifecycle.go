@@ -11,6 +11,7 @@ import (
 var (
 	ErrMissing         = errors.New("not-found")
 	ErrSelf            = errors.New("self-account-action")
+	ErrResetEmail      = errors.New("invalid-reset-email")
 	ErrLast            = errors.New("last-operator")
 	ErrInactive        = errors.New("account-deactivated-target")
 	ErrAlreadyInactive = errors.New("account-already-deactivated")

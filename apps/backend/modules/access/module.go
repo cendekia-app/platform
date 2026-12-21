@@ -315,26 +315,6 @@ func (s *service) CanGrant(ctx context.Context, roles []string) error {
 	return nil
 }
 
-func (s *service) IsLastOperator(ctx context.Context, account value.ID) (bool, error) {
-	if _, err := s.relations.Active(ctx, false); err != nil {
-		return false, ErrForbidden
-	}
-	rows, err := s.directory(ctx)
-	if err != nil {
-		return false, err
-	}
-	found := false
-	for _, m := range rows {
-		if !m.ReadOnly && slices.Contains(m.Roles, string(domain.Operator)) {
-			if m.Account != account {
-				return false, nil
-			}
-			found = true
-		}
-	}
-	return found, nil
-}
-
 type inputs struct {
 	fx.In
 	Audit     Auditor           `optional:"true"`

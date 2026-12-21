@@ -69,7 +69,7 @@ func TestAuthoritativeAccess(t *testing.T) {
 		if id == console {
 			c = tenancy.WithConsoleIdentity(c)
 		}
-		if !strings.HasPrefix(path, "org/") {
+		if !strings.HasPrefix(path, "org/") && !strings.HasPrefix(path, "auth/") {
 			path = "access/" + path
 		}
 		req := httptest.NewRequestWithContext(c, method, "/api/v1/"+path, strings.NewReader(body))
@@ -95,6 +95,9 @@ func TestAuthoritativeAccess(t *testing.T) {
 	for _, id := range []value.ID{first, second} {
 		check(call(id, u, "GET", "me/access", ""), 200, "operator")
 	}
+	exec("UPDATE access.membership SET read_only=true WHERE account_id=$1", first)
+	check(call(first, u, "POST", "auth/invitations/"+value.NewID().String()+"/revoke", ""), 403, "")
+	exec("UPDATE access.membership SET read_only=false WHERE account_id=$1", first)
 	results := make(chan *httptest.ResponseRecorder, 2)
 	for _, id := range []value.ID{first, second} {
 		go func() { results <- call(principal, u, "POST", fmt.Sprintf("memberships/%s/revoke", id), "") }()

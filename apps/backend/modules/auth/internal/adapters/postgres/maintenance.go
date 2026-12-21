@@ -18,7 +18,7 @@ import (
 
 func queue(ctx context.Context, tx pgx.Tx, id value.ID, op, user string) error {
 	_, err := tx.Exec(ctx, `INSERT INTO provider_retry(id,operation,provider_id) VALUES($1,$2,$3)
- ON CONFLICT(unit_id,id) DO UPDATE SET provider_id=excluded.provider_id`, id, op, user)
+ ON CONFLICT(unit_id,id) DO UPDATE SET provider_id=excluded.provider_id, operation=excluded.operation,account_version=NULL`, id, op, user)
 	if err != nil {
 		return fmt.Errorf("queue identity operation: %w", err)
 	}
@@ -33,14 +33,53 @@ func (r Invitations) retry(ctx context.Context, id value.ID) error {
 
 func (r Invitations) retryTx(ctx context.Context, tx pgx.Tx, id value.ID) error {
 	var op, user string
-	err := tx.QueryRow(ctx, "SELECT operation,provider_id FROM provider_retry WHERE id=$1 FOR UPDATE", id).Scan(&op, &user)
+	var version *int32
+	err := tx.QueryRow(ctx, "SELECT operation,provider_id,account_version FROM provider_retry WHERE id=$1 FOR UPDATE", id).Scan(&op, &user, &version)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
 	if err != nil {
 		return fmt.Errorf("read identity operation: %w", err)
 	}
-	if op == "ban" {
+	if err := r.applyProvider(ctx, tx, id, op, user, version); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, "DELETE FROM provider_retry WHERE id=$1 AND provider_id=$2", id, user); err != nil {
+		return fmt.Errorf("complete identity operation: %w", err)
+	}
+	return nil
+}
+
+// Local access stays disabled until the provider confirms the committed
+// request. The request handler or app worker then activates the account.
+const unbanRequested = "auth.unban_requested"
+
+type retryPayload struct {
+	AccountID value.ID `json:"accountId"`
+	UnitID    value.ID `json:"unitId"`
+}
+
+func (r Invitations) requestUnban(ctx context.Context, tx pgx.Tx, a linked) error {
+	if err := queue(ctx, tx, a.ID, "unban", a.user); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, "UPDATE provider_retry SET account_version=$2 WHERE id=$1", a.ID, a.Version); err != nil {
+		return fmt.Errorf("bind activation: %w", err)
+	}
+	s, _ := tenancy.From(ctx)
+	e, err := event.New(unbanRequested, s.Unit, r.Clock.Now(), retryPayload{a.ID, s.Unit})
+	if err != nil {
+		return err
+	}
+	return event.Publish(ctx, tx, "auth", e)
+}
+
+func (r Invitations) applyProvider(ctx context.Context, tx pgx.Tx, id value.ID, op, user string, version *int32) error {
+	var err error
+	switch op {
+	case "unban":
+		return r.unban(ctx, tx, id, user, version)
+	case "ban":
 		if err := accountScope(ctx, tx, []value.ID{id}); err != nil {
 			return err
 		}
@@ -49,15 +88,21 @@ func (r Invitations) retryTx(ctx context.Context, tx pgx.Tx, id value.ID) error 
 			return fmt.Errorf("lock identity: %w", err)
 		}
 		if current == user && status == "deactivated" {
-			if err := r.Identity.BanUser(ctx, user); err != nil {
-				return application.ErrIdentityUnavailable
-			}
+			err = r.Identity.BanUser(ctx, user)
 		}
-	} else if err := r.Identity.RevokeInvitation(ctx, user); err != nil {
-		return application.ErrIdentityUnavailable
+	case "retire":
+		err = r.Identity.BanUser(ctx, user)
+	case "reset":
+		if err = r.Identity.RevokeSessions(ctx, user); err == nil {
+			err = r.Identity.DisableMFA(ctx, user)
+		}
+	case "revoke":
+		err = r.Identity.RevokeInvitation(ctx, user)
+	default:
+		return errors.New("unknown identity operation")
 	}
-	if _, err := tx.Exec(ctx, "DELETE FROM provider_retry WHERE id=$1 AND provider_id=$2", id, user); err != nil {
-		return fmt.Errorf("complete identity operation: %w", err)
+	if err != nil {
+		return application.ErrIdentityUnavailable
 	}
 	return nil
 }
@@ -65,13 +110,19 @@ func (r Invitations) retryTx(ctx context.Context, tx pgx.Tx, id value.ID) error 
 // Subscribe retries only committed work. A delivered event whose queue entry
 // was already handled by the request is a no-op.
 func (r Invitations) Subscribe(bus event.Bus) error {
-	const handler = "auth.apply_ban"
-	return bus.Subscribe(domain.AccountDeactivated, handler, func(ctx context.Context, e event.Event) error {
-		var payload domain.AccountDeactivatedV1
+	if err := r.subscribeRetry(bus, domain.AccountDeactivated, "auth.apply_ban"); err != nil {
+		return err
+	}
+	return r.subscribeRetry(bus, unbanRequested, "auth.apply_unban")
+}
+func (r Invitations) subscribeRetry(bus event.Bus, name, handler string) error {
+	return bus.Subscribe(name, handler, func(ctx context.Context, e event.Event) error {
+		var payload retryPayload
 		s, ok := tenancy.From(ctx)
 		if !ok || s.Subject != event.RelaySubject || !s.Write || s.Unit != e.UnitID || json.Unmarshal(e.Payload, &payload) != nil || payload.UnitID != e.UnitID || payload.AccountID == (value.ID{}) {
-			return event.Poison(errors.New("invalid deactivation event"))
+			return event.Poison(errors.New("invalid identity retry event"))
 		}
+		ctx = tenancy.WithActor(ctx, tenancy.Actor{Kind: tenancy.ActorSystem, Subject: event.RelaySubject})
 		return event.Once(ctx, r.Pool, handler, e, func(ctx context.Context, tx pgx.Tx) error { return r.retryTx(ctx, tx, payload.AccountID) })
 	})
 }
@@ -126,7 +177,7 @@ func (r Invitations) RetryUnit(ctx context.Context) error {
 				return err
 			}
 		}
-		rows, err = tx.Query(ctx, "SELECT id FROM provider_retry ORDER BY id")
+		rows, err = tx.Query(ctx, "SELECT id FROM provider_retry WHERE operation<>'unban' ORDER BY id")
 		if err != nil {
 			return fmt.Errorf("list retries: %w", err)
 		}
@@ -146,4 +197,18 @@ func (r Invitations) RetryUnit(ctx context.Context) error {
 		}
 	}
 	return errors.Join(failures...)
+}
+
+func (r Invitations) unban(ctx context.Context, tx pgx.Tx, id value.ID, user string, version *int32) error {
+	a, err := readAccount(ctx, tx, id, true)
+	if err != nil {
+		return err
+	}
+	if a.user != user || a.Status != "deactivated" || version == nil || a.Version != *version {
+		return nil
+	}
+	if err := r.Identity.UnbanUser(ctx, user); err != nil {
+		return application.ErrIdentityUnavailable
+	}
+	return r.transition(ctx, tx, &a.Account, true)
 }

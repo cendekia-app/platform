@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/mail"
 	"slices"
 	"strings"
 
@@ -16,10 +17,10 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/auth/internal/domain"
 )
 
-func resetReplay(ctx context.Context, tx pgx.Tx, actor, id value.ID, key string, email *string) (*domain.Invitation, bool, error) {
+func resetReplay(ctx context.Context, tx pgx.Tx, actor, id value.ID, key string, email *string, retryID *value.ID) (*domain.Invitation, bool, error) {
 	var previous value.ID
 	var link *value.ID
-	err := tx.QueryRow(ctx, "SELECT account_id,invitation_id FROM sign_in_reset WHERE actor=$1 AND request_key=$2", actor, key).Scan(&previous, &link)
+	err := tx.QueryRow(ctx, "SELECT account_id,invitation_id,retry_id FROM sign_in_reset WHERE actor=$1 AND request_key=$2", actor, key).Scan(&previous, &link, retryID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, false, nil
 	}
@@ -36,7 +37,7 @@ func resetReplay(ctx context.Context, tx pgx.Tx, actor, id value.ID, key string,
 	if err != nil {
 		return nil, false, err
 	}
-	if !strings.EqualFold(i.Email, strings.TrimSpace(*email)) {
+	if !strings.EqualFold(i.Email, *email) {
 		return nil, false, domain.ErrKeyReused
 	}
 	return &i, true, nil
@@ -54,40 +55,41 @@ func (r Invitations) Reset(ctx context.Context, id value.ID, key string, email *
 	if err != nil {
 		return a.Account, nil, false, tenancy.ErrForbidden
 	}
+	retryID := value.NewID()
 	err = r.scoped(ctx, func(tx pgx.Tx) error {
 		var err error
 		a, err = readAccount(ctx, tx, id, true)
 		if err != nil {
 			return err
 		}
-		link, replay, err = resetReplay(ctx, tx, actor, id, key, email)
+		link, replay, err = resetReplay(ctx, tx, actor, id, key, email, &retryID)
 		if err != nil || replay {
 			return err
 		}
-		if err := r.invalidate(ctx, a); err != nil {
+		if a.Status != "active" {
+			return application.ErrInactive
+		}
+		if err := queue(ctx, tx, retryID, "reset", a.user); err != nil {
 			return err
 		}
 		var invitationID *value.ID
 		if email != nil {
-			roles, e := r.staffRoles(ctx, *a.StaffID)
-			if e != nil {
-				return e
-			}
-			i, token := domain.NewInvitation(r.Clock.Now(), s.Unit, *a.StaffID, actor, strings.TrimSpace(*email), roles)
-			i.AccountID, i.Purpose = &id, "relink"
-			link = &i
-			if _, err := r.issue(ctx, tx, "reset:"+key, link, token); err != nil {
+			link, err = r.resetInvitation(ctx, tx, a, actor, s.Unit, key, *email)
+			if err != nil {
 				return err
 			}
-			invitationID = &i.ID
+			invitationID = &link.ID
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO sign_in_reset(actor,request_key,account_id,invitation_id) VALUES($1,$2,$3,$4)`, actor, key, id, invitationID); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO sign_in_reset(actor,request_key,account_id,invitation_id,retry_id) VALUES($1,$2,$3,$4,$5)`, actor, key, id, invitationID, retryID); err != nil {
 			return fmt.Errorf("save reset: %w", err)
 		}
 		return r.record(ctx, tx, "account", "reset", id, a.Status, a.Status)
 	})
 	if err != nil && link != nil && !replay {
 		err = r.compensate(ctx, *link, err)
+	}
+	if err == nil {
+		err = r.retry(ctx, retryID)
 	}
 	return a.Account, link, replay, err
 }
@@ -114,10 +116,7 @@ func (r Invitations) relink(ctx context.Context, tx pgx.Tx, i domain.Invitation,
 	if err := r.record(ctx, tx, "account", "relink", a.ID, a.Status, a.Status); err != nil {
 		return a.Account, err
 	}
-	if err := r.Identity.BanUser(ctx, a.user); err != nil {
-		return a.Account, application.ErrIdentityUnavailable
-	}
-	return a.Account, nil
+	return a.Account, queue(ctx, tx, i.ID, "retire", a.user)
 }
 
 func (r Invitations) staffRoles(ctx context.Context, staff value.ID) ([]string, error) {
@@ -137,15 +136,38 @@ func (r Invitations) staffRoles(ctx context.Context, staff value.ID) ([]string, 
 	return roles, nil
 }
 
-func (r Invitations) invalidate(ctx context.Context, a linked) error {
-	if a.Status != "active" {
-		return application.ErrInactive
+func (r Invitations) resetInvitation(ctx context.Context, tx pgx.Tx, a linked, actor, unit value.ID, key, email string) (*domain.Invitation, error) {
+	if len(email) > 254 {
+		return nil, application.ErrResetEmail
 	}
-	if err := r.Identity.RevokeSessions(ctx, a.user); err != nil {
-		return application.ErrIdentityUnavailable
+	addr, err := mail.ParseAddress(email)
+	if err != nil || addr.Address != email {
+		return nil, application.ErrResetEmail
 	}
-	if err := r.Identity.DisableMFA(ctx, a.user); err != nil {
-		return application.ErrIdentityUnavailable
+	// Reject reuse of the last accepted address before contacting the provider.
+	// A different unit or a later provider change can leave this unit without
+	// the current address, so also check the verified primary before issuing.
+	var previous string
+	err = tx.QueryRow(ctx, `SELECT email FROM invitation WHERE account_id=$1 AND status='accepted' ORDER BY accepted_at DESC,id DESC LIMIT 1`, a.ID).Scan(&previous)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return nil, fmt.Errorf("read accepted address: %w", err)
 	}
-	return nil
+	if strings.EqualFold(previous, email) {
+		return nil, application.ErrResetEmail
+	}
+	current, err := r.Identity.PrimaryVerifiedEmail(ctx, a.user)
+	if err != nil {
+		return nil, application.ErrIdentityUnavailable
+	}
+	if strings.EqualFold(current, email) {
+		return nil, application.ErrResetEmail
+	}
+	roles, err := r.staffRoles(ctx, *a.StaffID)
+	if err != nil {
+		return nil, err
+	}
+	i, token := domain.NewInvitation(r.Clock.Now(), unit, *a.StaffID, actor, email, roles)
+	i.AccountID, i.Purpose = &a.ID, "relink"
+	_, err = r.issue(ctx, tx, "reset:"+key, &i, token)
+	return &i, err
 }

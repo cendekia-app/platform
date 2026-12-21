@@ -15,6 +15,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/event"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth/internal/domain"
@@ -200,6 +201,11 @@ func (r Invitations) Change(ctx context.Context, id value.ID, active bool) (appl
 		return a.Account, err
 	}
 	err := r.scoped(ctx, func(tx pgx.Tx) error {
+		if !active {
+			if err := protectOperator(ctx, tx, id, value.Today(r.Clock)); err != nil {
+				return err
+			}
+		}
 		// A retry takes the queue lock before the account lock.
 		if _, err := tx.Exec(ctx, "SELECT id FROM provider_retry WHERE id=$1 FOR UPDATE", id); err != nil {
 			return fmt.Errorf("lock pending identity change: %w", err)
@@ -213,31 +219,45 @@ func (r Invitations) Change(ctx context.Context, id value.ID, active bool) (appl
 			if a.Status == "active" {
 				return application.ErrAlreadyActive
 			}
-			if err := r.Identity.UnbanUser(ctx, a.user); err != nil {
-				return application.ErrIdentityUnavailable
-			}
-		} else {
-			if a.Status == "deactivated" {
-				return application.ErrAlreadyInactive
-			}
-			last, err := r.Roles.IsLastOperator(ctx, id)
-			if err != nil {
-				return err
-			}
-			if last {
-				return application.ErrLast
-			}
-			if err := queue(ctx, tx, id, "ban", a.user); err != nil {
-				return err
-			}
+			return r.requestUnban(ctx, tx, a)
 		}
-		return r.transition(ctx, tx, &a.Account, active)
+		if a.Status == "deactivated" {
+			return application.ErrAlreadyInactive
+		}
+		if err := queue(ctx, tx, id, "ban", a.user); err != nil {
+			return err
+		}
+		return r.transition(ctx, tx, &a.Account, false)
 	})
-	// Commit the denial and durable retry before making the network call.
-	if err == nil && !active {
+	if err == nil {
 		err = r.retry(ctx, id)
+		if err == nil && active {
+			err = r.scoped(ctx, func(tx pgx.Tx) error {
+				var e error
+				a, e = readAccount(ctx, tx, id, false)
+				return e
+			})
+		}
 	}
 	return a.Account, err
+}
+
+func protectOperator(ctx context.Context, tx pgx.Tx, id value.ID, on value.Date) error {
+	ids, err := access.LockOperators(ctx, tx, on)
+	if err != nil || !slices.Contains(ids, id) {
+		return err
+	}
+	if err := accountScope(ctx, tx, ids); err != nil {
+		return err
+	}
+	var peer bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM account WHERE id=ANY(auth.scoped_accounts()) AND id<>$1 AND status='active')`, id).Scan(&peer); err != nil {
+		return fmt.Errorf("check active operators: %w", err)
+	}
+	if !peer {
+		return application.ErrLast
+	}
+	return nil
 }
 
 func (r Invitations) transition(ctx context.Context, tx pgx.Tx, a *application.Account, active bool) error {

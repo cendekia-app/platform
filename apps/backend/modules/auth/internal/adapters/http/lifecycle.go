@@ -16,6 +16,7 @@ func lifecycleProblem(err error) error {
 		title  string
 	}{
 		{application.ErrSelf, 422, "Anda tidak bisa mengubah akun sendiri"},
+		{application.ErrResetEmail, 422, "Gunakan alamat email baru yang valid"},
 		{application.ErrLast, 422, "Unit harus punya setidaknya satu operator"},
 		{application.ErrMissing, 404, "Data tidak ditemukan"},
 		{application.ErrAlreadyActive, 409, "Akun ini masih aktif"},
