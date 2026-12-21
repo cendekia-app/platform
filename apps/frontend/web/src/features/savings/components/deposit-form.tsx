@@ -135,6 +135,7 @@ export function DepositForm({
   const locked = held !== undefined;
   const [problem, setProblem] = useState<DepositProblem | null>(null);
 
+  const [invalid, setInvalid] = useState<Record<number, string>>({});
   const defaultValues = useDepositDefaults(pending, unit, settled);
   const form = useForm({
     defaultValues,
@@ -173,7 +174,11 @@ export function DepositForm({
                   {(field) => (
                     <Field
                       htmlFor={field.name}
-                      label={m.deposit_account()}
+                      label={
+                        lines.state.value.length === 1
+                          ? m.deposit_account()
+                          : m.deposit_row({ field: m.deposit_account(), row: i + 1 })
+                      }
                       error={
                         field.state.meta.errors.length > 0
                           ? m.deposit_account_invalid()
@@ -195,18 +200,31 @@ export function DepositForm({
                   {(field) => (
                     <Field
                       htmlFor={field.name}
-                      label={m.deposit_amount()}
-                      error={field.state.meta.errors.length ? amountError() : null}
+                      label={
+                        lines.state.value.length === 1
+                          ? m.deposit_amount()
+                          : m.deposit_row({ field: m.deposit_amount(), row: i + 1 })
+                      }
+                      error={invalid[i] || field.state.meta.errors.length ? amountError() : null}
                     >
                       <Input
                         inputMode="numeric"
                         data-numeric
-                        value={field.state.value || ""}
+                        value={invalid[i] ?? (field.state.value || "")}
                         readOnly={locked}
                         onBlur={field.handleBlur}
                         onChange={(e) => {
-                          if (!locked)
-                            field.handleChange(Number(e.target.value.replace(/\D/g, "")));
+                          if (locked) return;
+                          const raw = e.target.value;
+                          const value = parseAmount(raw);
+                          const accepted = value > 0;
+                          setInvalid((current) => {
+                            const next = { ...current };
+                            if (accepted || !raw) delete next[i];
+                            else next[i] = raw;
+                            return next;
+                          });
+                          field.handleChange(accepted ? value : 0);
                         }}
                       />
                     </Field>
@@ -268,7 +286,17 @@ function AddLineButton({ onAdd }: { onAdd: () => void }) {
   );
 }
 
-function amountError() {
+export function parseAmount(raw: string) {
+  if (!/^(?:Rp *)?(?:[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+)$/u.test(raw)) return 0;
+  const value = Number(raw.replace(/^Rp */u, "").replaceAll(".", ""));
+  return Number.isSafeInteger(value) &&
+    value >= createCollectiveDepositBodyLinesItemAmountMin &&
+    value <= createCollectiveDepositBodyLinesItemAmountMax
+    ? value
+    : 0;
+}
+
+export function amountError() {
   return m.deposit_amount_invalid({
     minimum: formatRupiah(createCollectiveDepositBodyLinesItemAmountMin),
     maximum: formatRupiah(createCollectiveDepositBodyLinesItemAmountMax),

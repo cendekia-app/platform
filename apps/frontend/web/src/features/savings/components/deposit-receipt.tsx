@@ -119,6 +119,11 @@ export function DepositReceipt({
         <Button variant="secondary" disabled={print.isPending} onClick={() => print.mutate()}>
           {print.isPending ? m.deposit_receipt_printing() : m.deposit_receipt_print()}
         </Button>
+        <Button variant="secondary" asChild>
+          <Link to="/class-savings/history" search={true}>
+            {m.nav_class_ledger()}
+          </Link>
+        </Button>
         <Button variant="primary" asChild>
           <Link to="/savings/handovers" search={true}>
             {m.deposit_next_step()}

@@ -85,6 +85,24 @@ func TestReceiptsRelationAndReprint(t *testing.T) {
 	}
 
 	homeroom := use(access.Filter{ClassGroups: []value.ID{a.class}})
+	history := application.DepositHistory{Store: repo, Access: homeroom.Access, Clock: homeroom.Clock}
+	page, next, err := history.List(ctx, application.DepositFilter{Limit: 1, Staff: &a.staff}, "")
+	if err != nil || next != "" || len(page) != 1 || page[0].ID != first.ID || len(page[0].Lines) != 2 || page[0].Lines[0].Status == "" {
+		t.Fatalf("class history: %v %v", page, err)
+	}
+	page, _, err = history.List(ctx, application.DepositFilter{Limit: 1, ID: &second.ID}, "")
+	if err != nil || len(page) != 0 {
+		t.Fatalf("foreign deposit: %v %v", page, err)
+	}
+	history.Access = relation{filter: access.Filter{All: true}}
+	page, next, err = history.List(ctx, application.DepositFilter{Limit: 1}, "")
+	if err != nil || next == "" || len(page) != 1 {
+		t.Fatalf("first page: %v %v", page, err)
+	}
+	last, end, err := history.List(ctx, application.DepositFilter{Limit: 1}, next)
+	if err != nil || end != "" || len(last) != 1 || page[0].ID == last[0].ID {
+		t.Fatalf("last page: %v %v", last, err)
+	}
 	homeroom.People = directoryNames{renamed: true}
 	if issued, err := homeroom.Get(ctx, first.Lines[0].Receipt); err != nil || issued.StudentName != "Murid Uji" || issued.StaffName != "Ibu Sari" || issued.ClassName != "7A" {
 		t.Fatalf("issuance snapshot missing: %v", err)

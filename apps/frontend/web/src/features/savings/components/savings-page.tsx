@@ -9,17 +9,20 @@ import {
 } from "@cendekia/ui/components/card";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { WarningIcon } from "@phosphor-icons/react";
+import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
 import { refusalOf } from "~/api/errors";
 import { Block, Page, PageHeader, updatedAt } from "~/components/page/page";
 import { FeatureBoundary } from "~/components/states/feature-boundary";
 import { useActiveUnit, useClassScope } from "~/hooks";
+import { useRepositories } from "~/providers/repositories";
 
 import { usePendingDeposits } from "../hooks/use-pending-deposits";
 import { useSavingsAccounts } from "../hooks/use-savings-accounts";
 import { AccountsCard } from "./accounts-card";
 import { DepositForm } from "./deposit-form";
+import { RosterForm } from "./roster-form";
 
 /** `canDeposit` comes from the shell: readers get the page without the form (spec 0006 UX-002, spec 0031 FR-007). */
 export function SavingsPage({
@@ -30,10 +33,18 @@ export function SavingsPage({
   isModuleLapsed?: boolean;
 }) {
   const [unit] = useActiveUnit();
+  const { savings } = useRepositories();
   const pending = usePendingDeposits();
   const scope = useClassScope();
   // The API narrows by class group id; a source that ignores it (the demo) is narrowed here by class name.
   const accounts = useSavingsAccounts(scope.classGroupId);
+  const group = scope.classGroupId;
+  const live = Boolean(canDeposit && unit && group && savings.collection);
+  const collection = useQuery({
+    queryKey: ["savings", "collection", unit, group],
+    enabled: live,
+    queryFn: () => (unit && group && savings.collection ? savings.collection(unit, group) : null),
+  });
   const narrowedBy = scope.chosen ? scope.className : null;
   const rows = accounts.data;
   const inScope = useMemo(
@@ -75,14 +86,33 @@ export function SavingsPage({
               </CardHeader>
               <CardContent>
                 {/* One form per unit: accounts belong to one unit, so a switch starts with that unit's own lines. */}
-                <DepositForm
-                  key={`${unit ?? ""}:${scope.classGroupId ?? ""}`}
-                  unit={unit}
-                  pending={pending}
-                  classGroupId={scope.classGroupId}
-                  className={scope.chosen ? scope.className : null}
-                  accounts={inScope ?? []}
-                />
+                {live && unit && group ? (
+                  collection.data && rows && !collection.error && !accounts.error ? (
+                    <RosterForm
+                      key={JSON.stringify([collection.data.user, unit, group])}
+                      unit={unit}
+                      group={group}
+                      className={scope.className}
+                      {...collection.data}
+                      accounts={rows}
+                    />
+                  ) : (
+                    <output>
+                      {collection.isPending || accounts.isPending
+                        ? m.cs_loading()
+                        : m.cs_unavailable()}
+                    </output>
+                  )
+                ) : (
+                  <DepositForm
+                    key={`${unit ?? ""}:${scope.classGroupId ?? ""}`}
+                    unit={unit}
+                    pending={pending}
+                    classGroupId={scope.classGroupId}
+                    className={scope.chosen ? scope.className : null}
+                    accounts={inScope ?? []}
+                  />
+                )}
               </CardContent>
             </Card>
           </Block>

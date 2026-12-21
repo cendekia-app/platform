@@ -239,6 +239,9 @@ Crediting after the count (EP-13, F5)
   marked "saran"; the total updates as the teacher types; "Simpan setoran" shows the count and total before submitting.
 - UX-002: A draft is kept on the device with its idempotency key from the first keystroke; with no connection the
   screen shows "Belum terkirim, tersimpan di perangkat" and retries with the same key when the connection returns.
+  Scope each draft to the signed-in user, unit and class. Keep only account IDs, amounts, the submission key and
+  retry state, with a 12-hour expiry ([D10](../plans/decisions.md#d10)). Erase it on confirmation or sign-out.
+  After an uncertain response, replay the unchanged body and key before allowing edits.
 - UX-003: The teller screen opens the phone camera to scan; a blocked card shows "Kartu diblokir. Saldo tetap aman."
   and offers a search by name instead.
 - UX-004: After saving, the screen offers "Cetak struk" (one slip per line, 8 slips per A4 page for a class).

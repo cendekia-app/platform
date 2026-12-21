@@ -9,6 +9,7 @@ import { useRepositories } from "~/providers/repositories";
 import { ClassHistoryPage } from "./class-history-page";
 import { ClassRecapPage } from "./class-recap-page";
 import { ClassStudentsPage } from "./class-students-page";
+import { LiveHistory } from "./live-history";
 
 const pages = { balances: ClassStudentsPage, history: ClassHistoryPage, recap: ClassRecapPage };
 export function ClassSavingsPage({
@@ -21,13 +22,22 @@ export function ClassSavingsPage({
   canDeposit?: boolean;
 }) {
   const [unit] = useActiveUnit();
-  const { classSavings } = useRepositories();
+  const { classSavings, depositHistory } = useRepositories();
   const scope = useClassScope();
   const className = scope.chosen ? scope.className : null;
   const { data, isPending, error } = useQuery({
     queryKey: ["class-savings", unit, className],
     queryFn: () => (unit && classSavings ? classSavings.snapshot(unit, className) : null),
   });
+  if (view === "history" && depositHistory && unit)
+    return (
+      <LiveHistory
+        key={JSON.stringify([unit, scope.classGroupId])}
+        unit={unit}
+        group={scope.classGroupId}
+        repository={depositHistory}
+      />
+    );
   if (error) throw error;
   const Screen = pages[view];
   if (data)

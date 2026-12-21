@@ -55,6 +55,54 @@ func (f *directory) NextNumber(ctx context.Context, tx pgx.Tx, _ string, _ value
 	return fmt.Sprintf("R-%d", n), nil
 }
 
+type channelSettings struct {
+	*directory
+	allowed []string
+}
+
+func (s channelSettings) Policy(_ context.Context, key string, on value.Date, out any) error {
+	if key != "finance.collection_channels" || on.IsZero() {
+		return domain.ErrUnavailable
+	}
+	v, ok := out.(*[]string)
+	if !ok {
+		return domain.ErrUnavailable
+	}
+	*v = s.allowed
+	return nil
+}
+
+func TestCollectionChannels(t *testing.T) {
+	ctx, repo, _, owner, ids := setup(t, 1)
+	f := &directory{staff: value.NewID(), class: value.NewID()}
+	teller := &desk{directory: f, enabled: true}
+	store := postgres.PendingStore{ReceiptNames: receiptNames, Repo: repo, Directory: f, Numbers: channelSettings{f, []string{"teller"}}, Flags: teller}
+	d := domain.Submission{CollectiveDeposit: deposit("class", ids), Class: f.class}
+	if _, err := store.Submit(ctx, d); !errors.Is(err, domain.ErrChannelDisabled) {
+		t.Fatalf("collective: %v", err)
+	}
+	store.Directory = teller
+	store.Numbers = channelSettings{f, []string{"collective"}}
+	d = domain.Submission{CollectiveDeposit: deposit("desk", ids), Teller: true}
+	if _, err := store.Submit(ctx, d); !errors.Is(err, domain.ErrChannelDisabled) {
+		t.Fatalf("teller: %v", err)
+	}
+	var n int
+	if err := owner.QueryRow(ctx, "SELECT count(*) FROM finance.deposit").Scan(&n); err != nil || n != 0 {
+		t.Fatalf("denied submissions: %d %v", n, err)
+	}
+	store.Numbers = channelSettings{f, []string{"teller"}}
+	saved, err := store.Submit(ctx, d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.Numbers = channelSettings{f, []string{"collective"}}
+	replay, err := store.Submit(ctx, d)
+	if err != nil || !replay.Replayed || replay.ID != saved.ID {
+		t.Fatalf("replay after policy change: %v", err)
+	}
+}
+
 func TestPendingDeposit(t *testing.T) {
 	ctx, repo, _, owner, ids := setup(t, 30)
 	f := &directory{staff: value.NewID(), class: value.NewID(), failAt: 2}
@@ -186,4 +234,8 @@ func (f isolationDirectory) Authorize(ctx context.Context, tx pgx.Tx, on value.D
 
 func receiptNames(context.Context, value.ID, value.ID, value.Date) (string, string, error) {
 	return "Ibu Sari", "7A", nil
+}
+
+func (*directory) Policy(ctx context.Context, key string, on value.Date, out any) error {
+	return (channelSettings{allowed: []string{"collective", "teller"}}).Policy(ctx, key, on, out)
 }
