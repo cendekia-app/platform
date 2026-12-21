@@ -506,6 +506,15 @@ export const sections: readonly Section[] = [
         lenses: ["kelola", "pantau", "kelas"],
       },
       {
+        key: "enrolments",
+        label: m.nav_enrolments,
+        icon: UsersThreeIcon,
+        route: "/people-data/enrolments",
+        permission: "roster.enrolment",
+        actions: ["roster.enrolment.create"],
+        lenses: ["kelola", "pantau", "kelas"],
+      },
+      {
         key: "guardians",
         label: m.nav_guardians,
         icon: UsersThreeIcon,

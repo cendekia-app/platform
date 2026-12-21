@@ -1,6 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { configureApi } from "@cendekia/api-client";
 import { configure } from "@testing-library/react";
+import { toast } from "sonner";
 import { afterAll, afterEach, beforeAll } from "vitest";
 
 import { server } from "./mocks/server";
@@ -13,6 +14,8 @@ configureApi({ baseUrl: "http://localhost" });
 configure({ asyncUtilTimeout: 5000 });
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => server.resetHandlers());
+// Sonner replays live toasts to the next Toaster, so one case could pass or fail on another case's message.
+afterEach(() => void toast.dismiss());
 afterAll(() => server.close());
 
 // jsdom lacks the layout APIs that Radix overlays and the command palette call.

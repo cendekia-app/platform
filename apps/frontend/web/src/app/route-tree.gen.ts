@@ -47,6 +47,7 @@ import { Route as MyAccountAppearanceRouteImport } from "./routes/my-account/app
 import { Route as MyAccountNotificationsRouteImport } from "./routes/my-account/notifications";
 import { Route as MyAccountProfileRouteImport } from "./routes/my-account/profile";
 import { Route as MyAccountSecurityRouteImport } from "./routes/my-account/security";
+import { Route as PeopleDataEnrolmentsRouteImport } from "./routes/people-data/enrolments";
 import { Route as PeopleDataStaffRouteImport } from "./routes/people-data/staff";
 import { Route as SavingsAccountsRouteImport } from "./routes/savings/accounts";
 import { Route as SavingsClosingRouteImport } from "./routes/savings/closing";
@@ -260,6 +261,11 @@ const MyAccountSecurityRoute = MyAccountSecurityRouteImport.update({
   path: "/my-account/security",
   getParentRoute: () => rootRouteImport,
 } as any);
+const PeopleDataEnrolmentsRoute = PeopleDataEnrolmentsRouteImport.update({
+  id: "/people-data/enrolments",
+  path: "/people-data/enrolments",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const PeopleDataStaffRoute = PeopleDataStaffRouteImport.update({
   id: "/people-data/staff",
   path: "/people-data/staff",
@@ -395,6 +401,7 @@ export interface FileRoutesByFullPath {
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
+  "/people-data/enrolments": typeof PeopleDataEnrolmentsRoute;
   "/people-data/staff": typeof PeopleDataStaffRoute;
   "/savings/accounts": typeof SavingsAccountsRoute;
   "/savings/closing": typeof SavingsClosingRoute;
@@ -454,6 +461,7 @@ export interface FileRoutesByTo {
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
+  "/people-data/enrolments": typeof PeopleDataEnrolmentsRoute;
   "/people-data/staff": typeof PeopleDataStaffRoute;
   "/savings/accounts": typeof SavingsAccountsRoute;
   "/savings/closing": typeof SavingsClosingRoute;
@@ -514,6 +522,7 @@ export interface FileRoutesById {
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
+  "/people-data/enrolments": typeof PeopleDataEnrolmentsRoute;
   "/people-data/staff": typeof PeopleDataStaffRoute;
   "/savings/accounts": typeof SavingsAccountsRoute;
   "/savings/closing": typeof SavingsClosingRoute;
@@ -575,6 +584,7 @@ export interface FileRouteTypes {
     | "/my-account/notifications"
     | "/my-account/profile"
     | "/my-account/security"
+    | "/people-data/enrolments"
     | "/people-data/staff"
     | "/savings/accounts"
     | "/savings/closing"
@@ -634,6 +644,7 @@ export interface FileRouteTypes {
     | "/my-account/notifications"
     | "/my-account/profile"
     | "/my-account/security"
+    | "/people-data/enrolments"
     | "/people-data/staff"
     | "/savings/accounts"
     | "/savings/closing"
@@ -693,6 +704,7 @@ export interface FileRouteTypes {
     | "/my-account/notifications"
     | "/my-account/profile"
     | "/my-account/security"
+    | "/people-data/enrolments"
     | "/people-data/staff"
     | "/savings/accounts"
     | "/savings/closing"
@@ -753,6 +765,7 @@ export interface RootRouteChildren {
   MyAccountNotificationsRoute: typeof MyAccountNotificationsRoute;
   MyAccountProfileRoute: typeof MyAccountProfileRoute;
   MyAccountSecurityRoute: typeof MyAccountSecurityRoute;
+  PeopleDataEnrolmentsRoute: typeof PeopleDataEnrolmentsRoute;
   PeopleDataStaffRoute: typeof PeopleDataStaffRoute;
   SavingsAccountsRoute: typeof SavingsAccountsRoute;
   SavingsClosingRoute: typeof SavingsClosingRoute;
@@ -1042,6 +1055,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof MyAccountSecurityRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/people-data/enrolments": {
+      id: "/people-data/enrolments";
+      path: "/people-data/enrolments";
+      fullPath: "/people-data/enrolments";
+      preLoaderRoute: typeof PeopleDataEnrolmentsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/people-data/staff": {
       id: "/people-data/staff";
       path: "/people-data/staff";
@@ -1217,6 +1237,7 @@ const rootRouteChildren: RootRouteChildren = {
   MyAccountNotificationsRoute: MyAccountNotificationsRoute,
   MyAccountProfileRoute: MyAccountProfileRoute,
   MyAccountSecurityRoute: MyAccountSecurityRoute,
+  PeopleDataEnrolmentsRoute: PeopleDataEnrolmentsRoute,
   PeopleDataStaffRoute: PeopleDataStaffRoute,
   SavingsAccountsRoute: SavingsAccountsRoute,
   SavingsClosingRoute: SavingsClosingRoute,
