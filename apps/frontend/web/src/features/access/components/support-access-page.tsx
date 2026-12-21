@@ -8,8 +8,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { Block, Page, PageHeader } from "~/components/page/page";
+import { useNow } from "~/hooks";
 
-import { useNow } from "../hooks/use-now";
 import { useSupportGrantChanges, useSupportGrants } from "../hooks/use-support-grants";
 import { activeGrant, remainingText, type SupportGrantForm } from "../model/support-grant";
 import { supportRefusal, type SupportRefusal } from "../model/support-refusal";

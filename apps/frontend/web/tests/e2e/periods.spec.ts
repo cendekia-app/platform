@@ -21,6 +21,8 @@ for (const width of [360, 1280]) {
     await press("Ya, arsipkan");
     await expect(page.getByRole("dialog").getByText(/Tingkat ini masih dipakai/)).toBeVisible();
     await press("Batal");
+    // The closing dialog hands focus back; moving on earlier would lose it.
+    await expect(button("Arsipkan 6")).toBeFocused();
     await press("Tambah tahun ajaran");
     await page.getByLabel("Nama tahun ajaran").fill("2026/2027");
     const dates = page.locator("input[type=date]");

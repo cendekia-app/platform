@@ -398,7 +398,13 @@ export const sections: readonly Section[] = [
         label: m.nav_profile,
         icon: FileIcon,
         route: "/institution/profile",
-        permission: "org.institution",
+        permission: "org.unit",
+        actions: [
+          "org.unit.update",
+          "org.official.create",
+          "org.official.update",
+          "org.official.cancel",
+        ],
         lenses: ["kelola", "pantau"],
       },
       {

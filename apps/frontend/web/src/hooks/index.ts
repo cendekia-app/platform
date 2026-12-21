@@ -2,3 +2,4 @@
 export { useActiveUnit, useUnitParameter } from "./use-active-unit";
 export { ClassScopeContext, useClassScope } from "./use-class-scope";
 export { usePageDestination } from "./use-page-destination";
+export { useNow } from "./use-now";
