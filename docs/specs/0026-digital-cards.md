@@ -111,7 +111,7 @@ scan of a card printed under this spec opens the savings account exactly as a 00
   carry it out through this spec's card contract for the account's student, keep the 0001 request and response
   schemas, and return the same codes.
 - FR-020: When a teller uses a card to identify a savings account, the system shall resolve it through
-  `people.ResolveCard` for `listSavingsAccounts?cardCode=` and `createTellerDeposit` with `cardId` (0001).
+  `people.ResolveCard` for `lookupSavingsCard` and `createTellerDeposit` with `cardId` (0001).
   A card issued, printed or blocked under this spec behaves as a 0001 card.
 
 ### Cross-cutting
@@ -596,7 +596,7 @@ type CardService interface {
 ```
 
 Needs from `finance` (0001, a change to its implementation only): `issueSavingsCard`, `blockSavingsCard`,
-`getSavingsCardSheet`, `listSavingsAccounts?cardCode=` and `createTellerDeposit` call `people.CardService`; the
+`getSavingsCardSheet`, `lookupSavingsCard` and `createTellerDeposit` call `people.CardService`; the
 `SavingsCard.id` returned is the people card ID and `accountId` the account of the card's student; `savings_card`
 stops taking writes (Data). 0001 gets a Changes entry.
 
