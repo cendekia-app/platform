@@ -24,8 +24,10 @@ import (
 
 // Vault keeps versioned encryption material separate from the matching key.
 type Vault struct {
-	aead   cipher.AEAD
-	digest []byte
+	aead    cipher.AEAD
+	digest  []byte
+	peppers map[int16][32]byte
+	current int16
 }
 
 func NewVault(cfg config.Config) (*Vault, error) {
@@ -48,7 +50,22 @@ func NewVault(cfg config.Config) (*Vault, error) {
 	if err != nil {
 		return nil, fmt.Errorf("people encryption: %w", err)
 	}
-	return &Vault{aead, digest}, nil
+	v := &Vault{aead: aead, digest: digest, peppers: map[int16][32]byte{}}
+	return configurePeppers(v, cfg, key, digest)
+}
+func configurePeppers(v *Vault, cfg config.Config, key, digest []byte) (*Vault, error) {
+	for i, raw := range []string{cfg.PeoplePINPepperV1, cfg.PeoplePINPepperV2} {
+		if raw == "" {
+			continue
+		}
+		pepper, err := base64.StdEncoding.DecodeString(raw)
+		if err != nil || len(pepper) != 32 || hmac.Equal(pepper, key) || hmac.Equal(pepper, digest) || [32]byte(pepper) == v.peppers[1] {
+			return nil, errors.New("people: invalid PIN pepper")
+		}
+		v.current = int16(i + 1)
+		v.peppers[v.current] = [32]byte(pepper)
+	}
+	return v, nil
 }
 
 func (v *Vault) Digest(nik string) ([]byte, error) {

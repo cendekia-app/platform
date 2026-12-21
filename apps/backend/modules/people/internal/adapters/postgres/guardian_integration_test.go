@@ -1,0 +1,285 @@
+//go:build integration
+
+package postgres_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit"
+	"github.com/cendekia-app/platform/apps/backend/modules/org"
+	"github.com/cendekia-app/platform/apps/backend/modules/people"
+)
+
+func (a *staffAPI) createChild(nis string) value.ID {
+	a.t.Helper()
+	w := a.post("/students", fmt.Sprintf(`{"fullName":"Synthetic %s","birthDate":"2016-05-12","gender":"male","nis":"%s","admission":{"kind":"new"}}`, nis, nis))
+	a.want(w, 201, "")
+	var out struct{ ID value.ID }
+	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
+		a.t.Fatal(err)
+	}
+	return out.ID
+}
+
+func TestGuardianScopeAndPIN(t *testing.T) {
+	u, v := value.NewID(), value.NewID()
+	a := newPeopleAPI(t, u, true)
+	child := a.createChild("A1")
+	w := a.post("/guardians", fmt.Sprintf(`{"fullName":"Synthetic Parent","phone":"+628123456789","link":{"studentId":"%s","relationship":"mother","isPrimary":true}}`, child))
+	a.want(w, 201, "")
+	var g struct {
+		ID    value.ID
+		Links []struct{ ID value.ID }
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &g); err != nil || len(g.Links) != 1 {
+		t.Fatalf("guardian link: %v", err)
+	}
+	link := "/guardian-links/" + g.Links[0].ID.String()
+	path := "/guardians/" + g.ID.String()
+	ev := value.NewID()
+	a.as(v, "operator")
+	a.want(a.do("GET", path, "", "", ""), 404, "not-found")
+	if err := a.evidence.RegisterGuardianEvidence(a.ctx(), ev); err != nil {
+		t.Fatal(err)
+	}
+	a.as(u, "operator")
+	attest := func(id value.ID) string {
+		r := a.do("PATCH", link, value.NewID().String(), `"1"`, fmt.Sprintf(`{"authority":{"basis":"parental_authority","evidenceRef":"%s","validFrom":"2025-01-01"}}`, id))
+		if r.Code != 422 && r.Code != 200 {
+			t.Fatalf("authority: %d %s", r.Code, r.Body)
+		}
+		return r.Body.String()
+	}
+	if bad, missing := attest(ev), attest(value.NewID()); bad != missing || !strings.Contains(bad, "validation-failed") {
+		t.Fatalf("foreign reference differs: %s %s", bad, missing)
+	}
+	local := value.NewID()
+	if err := a.evidence.RegisterGuardianEvidence(a.ctx(), local); err != nil {
+		t.Fatal(err)
+	}
+	if body := attest(local); !strings.Contains(body, "verified") {
+		t.Fatal(body)
+	}
+	a.want(a.post(path+"/pin", `{"pin":"319827","pinConfirmation":"319827"}`), 200, "active")
+	caller, err := a.d.Owner.Begin(a.ctx())
+	if err != nil {
+		t.Fatal(err)
+	}
+	attempts := make(chan error, 2)
+	for range 2 {
+		go func() { attempts <- a.people.VerifyGuardianPIN(a.ctx(), g.ID, "319828") }()
+	}
+	seen := map[int32]bool{}
+	for range 2 {
+		err := <-attempts
+		var wrong *people.ErrPINIncorrect
+		if !errors.As(err, &wrong) {
+			t.Fatal(err)
+		}
+		seen[wrong.AttemptsLeft] = true
+	}
+	if err := caller.Rollback(a.ctx()); err != nil {
+		t.Fatal(err)
+	}
+	if !seen[4] || !seen[3] {
+		t.Fatal(seen)
+	}
+	for i := 3; i <= 4; i++ {
+		var wrong *people.ErrPINIncorrect
+		if err := a.people.VerifyGuardianPIN(a.ctx(), g.ID, "319828"); !errors.As(err, &wrong) || wrong.AttemptsLeft != int32(5-i) {
+			t.Fatalf("attempt %d: %v", i, err)
+		}
+	}
+	for _, p := range []string{"319828", "319827"} {
+		var locked *people.ErrPINLocked
+		if err := a.people.VerifyGuardianPIN(a.ctx(), g.ID, p); !errors.As(err, &locked) {
+			t.Fatalf("lock: %v", err)
+		}
+	}
+	a.want(a.post(path+"/pin/reset", `{"pin":"319826","pinConfirmation":"319826","identityCheck":"known_in_person"}`), 200, "active")
+	if err := a.people.VerifyGuardianPIN(a.ctx(), g.ID, "319826"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+type guardianTrail struct{ *staffTrail }
+
+func (a guardianTrail) Record(_ context.Context, _ pgx.Tx, e audit.Entry) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.entries = append(a.entries, e)
+	return nil
+}
+
+type transferUnits struct {
+	org.Service
+	foundation value.ID
+}
+
+func (u transferUnits) Unit(_ context.Context, id value.ID) (org.UnitInfo, error) {
+	return org.UnitInfo{ID: id, FoundationID: u.foundation, Name: "Synthetic School"}, nil
+}
+
+func TestTransferDecision(t *testing.T) {
+	src, dst := value.NewID(), value.NewID()
+	a := newPeopleAPI(t, src, true)
+	child := a.createChild("A2")
+	a.want(a.post("/guardians", fmt.Sprintf(`{"fullName":"Synthetic Parent","phone":"+628123456789","link":{"studentId":"%s","relationship":"mother","isPrimary":true}}`, child)), 201, "")
+
+	path := "/students/" + child.String()
+	a.want(a.do("POST", path+"/transfer-out", "", `"1"`, fmt.Sprintf(`{"destination":{"kind":"within_foundation","unitId":"%s"},"effectiveOn":"%s"}`, dst, value.DayOf(time.Now()))), 200, "transferred_out")
+	a.as(dst, "operator")
+	r := a.do("GET", "/incoming-transfers", "", "", "")
+	a.want(r, 200, "pending")
+	var offers struct{ Items []struct{ ID value.ID } }
+	if err := json.Unmarshal(r.Body.Bytes(), &offers); err != nil || len(offers.Items) != 1 {
+		t.Fatal(r.Body)
+	}
+	offer := "/incoming-transfers/" + offers.Items[0].ID.String()
+	key, body := value.NewID().String(), fmt.Sprintf(`{"effectiveOn":"%s","nis":"B1"}`, value.DayOf(time.Now()))
+	for range 2 {
+		accepted := a.do("POST", offer+"/accept", key, "", body)
+		a.want(accepted, 201, "active")
+		var incoming struct{ ID value.ID }
+		if err := json.Unmarshal(accepted.Body.Bytes(), &incoming); err != nil {
+			t.Fatal(err)
+		}
+		a.want(a.do("GET", "/students/"+incoming.ID.String()+"/guardians", "", "", ""), 200, "mother")
+	}
+	a.want(a.do("GET", offer, "", "", ""), 200, "accepted")
+	a.want(a.do("POST", offer+"/decline", "", `"1"`, `{"reason":"Synthetic reason"}`), 409, "transfer-not-pending")
+	a.as(src, "principal")
+	a.want(a.do("POST", path+"/reinstate", "", `"2"`, `{"reason":"Synthetic reason"}`), 409, "transfer-already-accepted")
+}
+func (transferUnits) TransferDestination(context.Context, value.ID) (bool, error) { return true, nil }
+
+type familyQuota struct{ quota }
+
+func (familyQuota) CheckStudentQuota(context.Context, int32, int32, value.Date) error { return nil }
+
+func TestGuardianMatchAndPrimary(t *testing.T) {
+	u, v := value.NewID(), value.NewID()
+	a := newPeopleAPI(t, u, true)
+	first := a.createChild("G1")
+	w := a.post("/guardians", fmt.Sprintf(`{"fullName":"Synthetic Adult","phone":"+628123456789","link":{"studentId":"%s","relationship":"mother","isPrimary":true}}`, first))
+	a.want(w, 201, "")
+	var g struct{ ID value.ID }
+	if err := json.Unmarshal(w.Body.Bytes(), &g); err != nil {
+		t.Fatal(err)
+	}
+	a.as(v, "operator")
+	second := a.createChild("G2")
+	match := a.post("/guardians/match", `{"phone":"+628123456789"}`)
+	a.want(match, 200, "matchToken")
+	if strings.Contains(match.Body.String(), g.ID.String()) {
+		t.Fatal("foreign guardian ID disclosed")
+	}
+	var result struct{ Items []struct{ MatchToken string } }
+	if err := json.Unmarshal(match.Body.Bytes(), &result); err != nil || len(result.Items) != 1 {
+		t.Fatal(match.Body)
+	}
+	path := "/students/" + second.String() + "/guardians"
+	link := fmt.Sprintf(`{"matchToken":"%s","relationship":"mother","isPrimary":true}`, result.Items[0].MatchToken)
+	a.as(v, "other")
+	a.want(a.post(path, link), 422, "match-token-invalid")
+	a.as(v, "operator")
+	a.want(a.post(path, link), 201, "mother")
+	detail := a.do("GET", "/guardians/"+g.ID.String(), "", "", "")
+	a.want(detail, 200, second.String())
+	if strings.Contains(detail.Body.String(), first.String()) {
+		t.Fatal("foreign child disclosed")
+	}
+	a.Trail.readFail = true
+	a.want(a.do("GET", "/guardians/"+g.ID.String(), "", "", ""), 503, "audit-unavailable")
+	a.Trail.readFail = false
+	results := make(chan int, 2)
+	for i := range 2 {
+		go func() {
+			r := a.post("/guardians", fmt.Sprintf(`{"fullName":"Synthetic Adult %d","phone":"+62812345670%d","link":{"studentId":"%s","relationship":"father","isPrimary":true}}`, i, i, second))
+			results <- r.Code
+		}()
+	}
+	for range 2 {
+		if code := <-results; code != 201 {
+			t.Errorf("guardian creation %d", code)
+		}
+	}
+	var count int
+	if err := a.d.Owner.QueryRow(a.ctx(), "SELECT count(*) FROM people.guardian_link WHERE student_id=$1 AND is_primary AND ended_at IS NULL", second).Scan(&count); err != nil || count != 1 {
+		t.Fatalf("primary count %d: %v", count, err)
+	}
+}
+
+func TestTransferLifecycle(t *testing.T) {
+	src, dst := value.NewID(), value.NewID()
+	a := newPeopleAPI(t, src, true)
+	today := value.DayOf(time.Now())
+	for i, mode := range []string{"expire", "reverse", "race", "decline"} {
+		a.as(src, "operator")
+		child := a.createChild(fmt.Sprintf("T%d", i))
+		path := "/students/" + child.String()
+		transfer := func(id value.ID) string {
+			return fmt.Sprintf(`{"destination":{"kind":"within_foundation","unitId":"%s"},"effectiveOn":"%s"}`, id, today)
+		}
+		a.want(a.do("POST", path+"/transfer-out", "", `"1"`, transfer(src)), 422, "destination-unit-invalid")
+		a.want(a.do("POST", path+"/transfer-out", "", `"1"`, transfer(dst)), 200, "transferred_out")
+		var id value.ID
+		if err := a.d.Owner.QueryRow(a.ctx(), "SELECT id FROM people.transfer_offer WHERE source_student_id=$1", child).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		offer := "/incoming-transfers/" + id.String()
+		a.as(value.NewID(), "operator")
+		a.want(a.do("GET", offer, "", "", ""), 404, "not-found")
+		a.as(dst, "operator")
+		accept := func() int {
+			return a.post(offer+"/accept", fmt.Sprintf(`{"effectiveOn":"%s","nis":"Z%d"}`, today, i)).Code
+		}
+		decline := func() int { return a.do("POST", offer+"/decline", "", `"1"`, `{"reason":"Synthetic reason"}`).Code }
+		switch mode {
+		case "expire":
+			if _, err := a.d.Owner.Exec(a.ctx(), "UPDATE people.transfer_offer SET expires_at=now()-interval '1 day' WHERE id=$1", id); err != nil {
+				t.Fatal(err)
+			}
+			if code := accept(); code != 409 {
+				t.Fatalf("expired acceptance %d", code)
+			}
+			if err := people.PurgeIdentifiers(a.ctx(), a.d.ReconcileURL); err != nil {
+				t.Fatal(err)
+			}
+			a.want(a.do("GET", offer, "", "", ""), 200, "expired")
+		case "reverse":
+			a.as(src, "principal")
+			a.want(a.do("POST", path+"/reinstate", "", `"2"`, `{"reason":"Synthetic reason"}`), 200, "active")
+			a.as(dst, "operator")
+			a.want(a.do("GET", offer, "", "", ""), 200, "cancelled")
+		case "race":
+			codes := make(chan int, 2)
+			go func() { codes <- accept() }()
+			go func() { codes <- decline() }()
+			first, second := <-codes, <-codes
+			if first == 409 {
+				first, second = second, first
+			}
+			if (first != 200 && first != 201) || second != 409 {
+				t.Fatalf("decisions %d %d", first, second)
+			}
+		case "decline":
+			if code := decline(); code != 200 {
+				t.Fatalf("decline %d", code)
+			}
+		}
+		var purged bool
+		if err := a.d.Owner.QueryRow(a.ctx(), "SELECT snapshot IS NULL FROM people.transfer_offer WHERE id=$1", id).Scan(&purged); err != nil || !purged {
+			t.Fatalf("%s retained snapshot: %v", mode, err)
+		}
+	}
+}

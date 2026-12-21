@@ -139,3 +139,9 @@ type Service interface {
 	ImportGuardians(ctx context.Context, tx pgx.Tx, rows []GuardianRow) ([]RowOutcome, error)
 	CompletenessCounts(ctx context.Context) (Completeness, error)
 }
+
+// EvidenceRegistry registers references to evidence already held by the scoped unit.
+// Only trusted intake adapters receive this port. No document contents enter people.
+type EvidenceRegistry interface {
+	RegisterGuardianEvidence(context.Context, value.ID) error
+}

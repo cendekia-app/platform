@@ -24,6 +24,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
+	"github.com/cendekia-app/platform/apps/backend/modules/org"
 	"github.com/cendekia-app/platform/apps/backend/modules/people/internal/adapters/http"
 	"github.com/cendekia-app/platform/apps/backend/modules/people/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/people/internal/application"
@@ -40,6 +41,7 @@ var migrations embed.FS
 // Module serves students. Guardian, transfer and staff operations follow in their stories.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires: []string{"access", "org", "audit", "setting", "entitlement"}},
 	fx.Provide(fx.Private, postgres.NewVault, newStore, newStaffStore, newHTTP),
+	fx.Provide(func(s *postgres.StudentStore) EvidenceRegistry { return s }),
 	fx.Provide(fx.Annotate(newService, fx.As(new(Service)))),
 	app.ProvideOutbox(Name),
 	app.ProvideRoutes(func(h *http.Students) app.Routes {
@@ -56,6 +58,8 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 )
 
 type inputs struct {
+	Units org.Service           `optional:"true"`
+	Peers org.TransferDirectory `optional:"true"`
 	fx.In
 	Pool     *pgxpool.Pool
 	Clock    value.Clock
@@ -69,6 +73,21 @@ type inputs struct {
 func newStore(in inputs) *postgres.StudentStore {
 	s := postgres.NewStudentStore(in.Pool, in, in, in)
 	s.Vault = in.Vault
+	s.Destination = func(ctx context.Context, id value.ID) (string, error) {
+		if in.Units == nil || in.Peers == nil {
+			return "", application.ErrUnavailable
+		}
+		valid, err := in.Peers.TransferDestination(ctx, id)
+		if err != nil {
+			return "", err
+		}
+		if !valid {
+			return "", application.ErrDestination
+		}
+		scope, _ := tenancy.From(ctx)
+		u, err := in.Units.Unit(ctx, scope.Unit)
+		return u.Name, err
+	}
 	s.Quota = in.Quota
 	return s
 }
@@ -77,7 +96,7 @@ func newStaffStore(s *postgres.StudentStore) *postgres.StaffStore { return postg
 
 func newHTTP(in inputs, s *postgres.StudentStore, staff *postgres.StaffStore) *http.Students {
 	return &http.Students{
-		Use: application.NewStudents(s, in.Vault, nil, in, in.Clock), Directory: s, Access: in.Access, Audit: in.Audit, Core: in.Quota,
+		Transfers: s, Guardians: s, Use: application.NewStudents(s, in.Vault, nil, in, in.Clock), Directory: s, Access: in.Access, Audit: in.Audit, Core: in.Quota,
 		Staff: application.NewStaff(staff, in.Vault, in, in.Clock), Clock: in.Clock,
 	}
 }
@@ -109,6 +128,9 @@ func (in inputs) Record(ctx context.Context, tx pgx.Tx, a application.AuditEntry
 		return application.ErrAudit
 	}
 	e := audit.Entry{Action: a.Permission, TargetType: "people.student", TargetID: a.TargetID}
+	if strings.HasPrefix(a.Permission, "people.guardian") {
+		e.TargetType = "people.guardian"
+	}
 	if strings.HasPrefix(a.Permission, "people.staff") {
 		e.TargetType = "people.staff"
 	}
@@ -191,24 +213,66 @@ func (s *service) StudentsByIDs(ctx context.Context, ids []StudentID) ([]Student
 
 func pending(story string) error { return fmt.Errorf("%s: %w", story, ErrNotImplemented) }
 
-func (*service) Guardian(context.Context, GuardianID) (GuardianInfo, error) {
-	return GuardianInfo{}, pending("ST-06.4")
+func (s *service) Guardian(ctx context.Context, id GuardianID) (GuardianInfo, error) {
+	g, err := s.store.FindGuardian(ctx, id, s.clock.Now())
+	if errors.Is(err, domain.ErrNotFound) {
+		return GuardianInfo{}, ErrNotFound
+	}
+	if err != nil {
+		return GuardianInfo{}, err
+	}
+	return GuardianInfo{ID: g.ID, PersonID: g.ID, FullName: g.Name, PINStatus: g.PINStatus}, nil
 }
 
-func (*service) GuardianAuthority(context.Context, StudentID, GuardianID, value.Date) (value.ID, value.Date, *value.Date, error) {
-	return value.ID{}, value.Date{}, nil, pending("ST-06.4")
+func (s *service) GuardianAuthority(ctx context.Context, child StudentID, id GuardianID, on value.Date) (value.ID, value.Date, *value.Date, error) {
+	ref, start, end, err := s.store.GuardianAuthority(ctx, child, id, on)
+	if errors.Is(err, domain.ErrNotFound) {
+		err = ErrNotFound
+	}
+	return ref, start, end, err
 }
 
-func (*service) GuardiansOf(context.Context, StudentID) ([]GuardianInfo, error) {
-	return nil, pending("ST-06.4")
+func (s *service) GuardiansOf(ctx context.Context, child StudentID) ([]GuardianInfo, error) {
+	links, err := s.store.StudentLinks(ctx, child, false, s.clock.Now())
+	if errors.Is(err, domain.ErrNotFound) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := make([]GuardianInfo, 0, len(links))
+	for _, link := range links {
+		g, err := s.Guardian(ctx, link.Guardian)
+		if err != nil {
+			return nil, err
+		}
+		g.Relationship = link.Relationship
+		g.IsPrimary = link.Primary
+		out = append(out, g)
+	}
+	return out, nil
 }
 
-func (*service) VerifyGuardianPIN(context.Context, GuardianID, string) error {
-	return pending("ST-06.8")
+func (s *service) VerifyGuardianPIN(ctx context.Context, id GuardianID, pin string) error {
+	return s.VerifyGuardianPINFor(ctx, id, pin, "unspecified")
 }
 
-func (*service) VerifyGuardianPINFor(context.Context, GuardianID, string, Purpose) error {
-	return pending("ST-06.8")
+func (s *service) VerifyGuardianPINFor(ctx context.Context, id GuardianID, pin string, purpose Purpose) error {
+	result, err := s.store.VerifyPIN(ctx, id, pin, string(purpose), s.clock.Now())
+	switch {
+	case errors.Is(err, application.ErrNoPIN):
+		return ErrPINNotSet
+	case errors.Is(err, domain.ErrNotFound):
+		return ErrNotFound
+	case err != nil:
+		return err
+	case result.Locked != nil:
+		return &ErrPINLocked{Until: *result.Locked}
+	case !result.Correct:
+		return &ErrPINIncorrect{AttemptsLeft: result.Left}
+	default:
+		return nil
+	}
 }
 
 // Staff returns the staff member with the positions active in the scoped unit on the date.
