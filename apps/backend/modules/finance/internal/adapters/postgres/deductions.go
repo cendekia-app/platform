@@ -166,6 +166,14 @@ func (s CashStore) CreateBatch(ctx context.Context, a domain.CashActor, c applic
 		if b.Count == 0 {
 			return b, application.ErrNoAccounts
 		}
+		requested := domain.DeductionRequestedV1{SchemaVersion: 1, UnitID: x.unit, RequestedBy: a.Staff, BatchID: b.ID, PurposeID: b.PurposeID, Amount: b.Amount, Count: b.Count}
+		for _, d := range b.Deductions {
+			requested.DeductionIDs = append(requested.DeductionIDs, d.ID)
+			requested.StudentIDs = append(requested.StudentIDs, d.StudentID)
+		}
+		if err = s.Repo.publish(ctx, x.Tx, domain.DeductionRequested, requested); err != nil {
+			return b, err
+		}
 		return b, x.record(ctx, "deduction", "create", b.ID, "", "pending_approval", 1)
 	})
 	return out, err
@@ -238,13 +246,61 @@ func (s CashStore) CancelDebit(ctx context.Context, a domain.CashActor, c applic
 	return out, err
 }
 
+// expiryBatch bounds one expiry transaction, so approvals never wait long for its row locks.
+const expiryBatch = 500
+
+// ExpireDeductions closes the unit's pending deductions whose time is up, with an audit entry and an event for each.
 func (r *SavingsRepository) ExpireDeductions(ctx context.Context, now time.Time) error {
-	return r.write(ctx, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `UPDATE debit_request SET status='expired',decided_at=$1,version=version+1 WHERE kind='deduction' AND status='pending_approval' AND expires_at<=$1`, now)
-		return requestFailure("deductions", err)
-	})
+	for {
+		var expired int
+		err := r.write(ctx, func(tx pgx.Tx) error {
+			var err error
+			expired, err = r.expireBatch(ctx, tx, now)
+			return err
+		})
+		if err != nil || expired < expiryBatch {
+			return err
+		}
+	}
 }
 
+func (r *SavingsRepository) expireBatch(ctx context.Context, tx pgx.Tx, now time.Time) (int, error) {
+	if r.Audit == nil {
+		return 0, domain.ErrUnavailable
+	}
+	scope, _ := tenancy.From(ctx)
+	rows, err := tx.Query(ctx, `UPDATE debit_request SET status='expired',decided_at=$1,version=version+1
+WHERE id IN (SELECT id FROM debit_request WHERE kind='deduction' AND status='pending_approval' AND expires_at<=$1
+ ORDER BY id LIMIT $2 FOR UPDATE SKIP LOCKED)
+RETURNING id,requested_by,account_id,student_id,purpose_id,amount,version`, now, expiryBatch)
+	if err != nil {
+		return 0, requestFailure("expire deductions", err)
+	}
+	type expiry struct {
+		domain.DebitDecidedV1
+		version int32
+	}
+	expired, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (expiry, error) {
+		e := expiry{DebitDecidedV1: domain.DebitDecidedV1{SchemaVersion: 1, UnitID: scope.Unit, Kind: "deduction", Status: "expired"}}
+		err := row.Scan(&e.RequestID, &e.RequestedBy, &e.AccountID, &e.StudentID, &e.PurposeID, &e.Amount, &e.version)
+		return e, requestFailure("expire deductions", err)
+	})
+	if err != nil {
+		return 0, requestFailure("expire deductions", err)
+	}
+	x := &cashTx{Tx: tx, store: CashStore{Repo: r, Audit: r.Audit}, unit: scope.Unit}
+	for _, e := range expired {
+		if err = x.record(ctx, "deduction", "expire", e.RequestID, "pending_approval", e.Status, e.version); err != nil {
+			return 0, err
+		}
+		if err = r.publish(ctx, tx, domain.DeductionExpired, e.DebitDecidedV1); err != nil {
+			return 0, err
+		}
+	}
+	return len(expired), nil
+}
+
+// SweepDeductions expires overdue deductions in every unit. Only the worker's login may list the units.
 func (r *SavingsRepository) SweepDeductions(ctx context.Context) error {
 	rows, err := r.pool.Query(ctx, "SELECT * FROM due_deduction_units()")
 	if err != nil {
@@ -254,11 +310,12 @@ func (r *SavingsRepository) SweepDeductions(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("due units: %w", err)
 	}
+	ctx = tenancy.WithActor(ctx, tenancy.Actor{Kind: tenancy.ActorSystem, Subject: event.RelaySubject})
 	var failures []error
 	for _, unit := range units {
 		scoped := tenancy.With(ctx, tenancy.Scope{Subject: event.RelaySubject, Write: true, Unit: unit})
 		if err := r.ExpireDeductions(scoped, r.clock.Now()); err != nil {
-			failures = append(failures, err)
+			failures = append(failures, fmt.Errorf("unit %s: %w", unit, err))
 		}
 	}
 	return errors.Join(failures...)

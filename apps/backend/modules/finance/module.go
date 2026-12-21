@@ -398,7 +398,7 @@ var Worker = fx.Invoke(func(lc fx.Lifecycle, log *slog.Logger, s *postgres.Savin
 					return
 				case <-tick.C:
 					if err := s.SweepDeductions(run); err != nil {
-						log.ErrorContext(run, "deduction expiry failed")
+						log.ErrorContext(run, "deduction expiry failed", "err", err)
 					}
 				}
 			}

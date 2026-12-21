@@ -5,12 +5,21 @@ package postgres_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/event"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
+	"github.com/cendekia-app/platform/apps/backend/tests/testpg"
 )
 
 func TestRequestDecisions(t *testing.T) {
@@ -75,6 +84,7 @@ func TestRequestDecisions(t *testing.T) {
 		t.Fatalf("class %+v %v", b, err)
 	}
 	d := b.Deductions[0]
+	x.store.Repo.Audit = cashAudit{}
 	if err = x.store.Repo.ExpireDeductions(x.ctx, d.ExpiresAt); err != nil {
 		t.Fatal(err)
 	}
@@ -160,6 +170,92 @@ func TestRequestCorrection(t *testing.T) {
 				t.Fatalf("%v %v %v", safe, savings, err)
 			}
 		}
+	}
+}
+
+// outboxPayloads decodes every event called name, oldest first.
+func outboxPayloads[T any](t *testing.T, x cashFixture, name string) []T {
+	t.Helper()
+	rows, err := x.owner.Query(x.ctx, `SELECT payload FROM finance.outbox WHERE name=$1 ORDER BY id`, name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := pgx.CollectRows(rows, pgx.RowTo[T])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+type auditLog struct {
+	audit.Service
+	entries []audit.Entry
+	actors  []tenancy.Actor
+}
+
+func (l *auditLog) Record(ctx context.Context, _ pgx.Tx, e audit.Entry) error {
+	who, _ := tenancy.ActorFrom(ctx)
+	l.entries, l.actors = append(l.entries, e), append(l.actors, who)
+	return nil
+}
+
+// TestRequestEvents covers the outbox rows of AC-007 and AC-018 and the expiry job on the worker's own login.
+func TestRequestEvents(t *testing.T) {
+	x := cashSetup(t)
+	scope, _ := tenancy.From(x.ctx)
+	p, err := x.store.ChangePurpose(x.ctx, x.holder, application.PurposeCommand{Action: "create", Key: "purpose", Name: "Buku"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err = x.store.ChangePurpose(x.ctx, x.counter, application.PurposeCommand{ID: p.ID, Action: "approve", Version: p.Version})
+	if err != nil {
+		t.Fatal(err)
+	}
+	proposed := outboxPayloads[domain.PurposeProposedV1](t, x, domain.PurposeProposed)
+	if want := (domain.PurposeProposedV1{SchemaVersion: 1, UnitID: scope.Unit, PurposeID: p.ID, RequestedBy: x.holder.Staff, PendingAction: "activate"}); len(proposed) != 1 || proposed[0] != want {
+		t.Fatalf("purpose_proposed: %+v", proposed)
+	}
+	batch := application.BatchCommand{Key: "batch", PurposeID: p.ID, Amount: 5000, AccountIDs: []value.ID{x.account}}
+	b, err := x.store.CreateBatch(x.ctx, x.counter, batch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = x.store.CreateBatch(x.ctx, x.counter, batch); err != nil {
+		t.Fatal(err)
+	}
+	d := b.Deductions[0]
+	requested := outboxPayloads[domain.DeductionRequestedV1](t, x, domain.DeductionRequested)
+	want := domain.DeductionRequestedV1{SchemaVersion: 1, UnitID: scope.Unit, RequestedBy: x.counter.Staff, BatchID: b.ID, PurposeID: p.ID, Amount: 5000, Count: 1, DeductionIDs: []value.ID{d.ID}, StudentIDs: []value.ID{d.StudentID}}
+	if len(requested) != 1 || !reflect.DeepEqual(requested[0], want) {
+		t.Fatalf("deduction_requested: %+v", requested)
+	}
+
+	if _, err = x.owner.Exec(x.ctx, `UPDATE finance.debit_request SET requested_at=now()-interval '15 days',expires_at=now()-interval '1 day'`); err != nil {
+		t.Fatal(err)
+	}
+	cfg := x.owner.Config()
+	cfg.ConnConfig.User, cfg.ConnConfig.Password = testpg.WorkerRole, "worker_rw"
+	cfg.ConnConfig.RuntimeParams["search_path"] = "finance"
+	pool, err := pgxpool.NewWithConfig(x.ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	log := &auditLog{}
+	worker := postgres.NewSavingsRepository(pool, value.SystemClock{})
+	worker.Audit = log
+	for range 2 { // the second sweep finds nothing left to do
+		if err = worker.SweepDeductions(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	expired := outboxPayloads[domain.DebitDecidedV1](t, x, domain.DeductionExpired)
+	gone := domain.DebitDecidedV1{SchemaVersion: 1, UnitID: scope.Unit, RequestedBy: x.counter.Staff, RequestID: d.ID, Kind: "deduction", AccountID: x.account, StudentID: d.StudentID, PurposeID: &p.ID, Amount: 5000, Status: "expired"}
+	if len(expired) != 1 || !reflect.DeepEqual(expired[0], gone) {
+		t.Fatalf("deduction_expired: %+v", expired)
+	}
+	if len(log.entries) != 1 || log.entries[0].Action != "finance.deduction.expire" || log.entries[0].TargetID != d.ID || log.actors[0] != (tenancy.Actor{Kind: tenancy.ActorSystem, Subject: event.RelaySubject}) {
+		t.Fatalf("audit: %+v by %+v", log.entries, log.actors)
 	}
 }
 

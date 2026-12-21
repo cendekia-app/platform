@@ -85,6 +85,12 @@ VALUES ($1,$2,$3,'proposed','activate',$4,$5) ON CONFLICT DO NOTHING`, c.ID, c.N
 		if err != nil {
 			return p, err
 		}
+		if kind == "proposed" {
+			err = s.Repo.publish(ctx, x.Tx, domain.PurposeProposed, domain.PurposeProposedV1{SchemaVersion: 1, UnitID: x.unit, PurposeID: c.ID, RequestedBy: a.Staff, PendingAction: action})
+			if err != nil {
+				return p, err
+			}
+		}
 		return p, x.record(ctx, "purpose", c.Action, c.ID, old, p.Status, p.Version)
 	})
 	return p, err
