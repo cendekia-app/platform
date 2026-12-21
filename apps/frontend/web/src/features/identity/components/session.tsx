@@ -1,0 +1,370 @@
+import { ApiError, configureApi } from "@cendekia/api-client";
+import { formatDateTime } from "@cendekia/i18n";
+import { m } from "@cendekia/i18n/messages";
+import { Button } from "@cendekia/ui/components/button";
+import { SignIn, useAuth, useClerk, useUser } from "@clerk/react";
+import { useSignUp } from "@clerk/react/legacy";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { type ReactNode, useEffect, useState } from "react";
+
+import type { Repositories } from "~/api/repositories";
+import { invitation } from "~/entry-invitation";
+import { env } from "~/lib/env";
+import { useRepositories } from "~/providers/repositories";
+
+function Frame({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <main className="grid min-h-dvh place-items-center bg-background px-4 py-10 text-foreground">
+      <section className="grid w-full max-w-md min-w-0 gap-5 rounded-2xl border border-border bg-card p-5 sm:p-8">
+        <p className="font-semibold text-primary">Cendekia</p>
+        <h1 className="text-2xl font-semibold">{title}</h1>
+        {children}
+      </section>
+    </main>
+  );
+}
+
+function Exit() {
+  const { signOut } = useClerk();
+  const client = useQueryClient();
+  return (
+    <Button
+      variant="secondary"
+      onClick={() => {
+        client.clear();
+        void signOut({ redirectUrl: "/signed-out" });
+      }}
+    >
+      {m.entry_exit()}
+    </Button>
+  );
+}
+
+export function Entry() {
+  const path = window.location.pathname;
+  if (path === "/demo" && env.VITE_API_MOCK)
+    return (
+      <Frame title={m.entry_demo()}>
+        {(
+          [
+            ["superadmin", m.role_superadmin()],
+            ["guardian", m.role_guardian()],
+            ["student", m.entry_student()],
+          ] as const
+        ).map(([role, label]) => (
+          <a
+            key={role}
+            className="rounded-lg border border-border p-3 hover:bg-muted"
+            href={"/?persona=" + role}
+          >
+            {label}
+          </a>
+        ))}
+      </Frame>
+    );
+  return (
+    <Frame
+      title={
+        path === "/signed-out"
+          ? m.entry_out()
+          : path === "/session-expired"
+            ? m.entry_expired()
+            : path === "/deactivated"
+              ? m.entry_disabled()
+              : m.entry_help()
+      }
+    >
+      <p>{m.entry_operator()}</p>
+      <a className="text-primary underline" href={env.VITE_API_MOCK ? "/demo" : "/sign-in"}>
+        {env.VITE_API_MOCK ? m.entry_demo() : m.entry_signin()}
+      </a>
+    </Frame>
+  );
+}
+
+function problem(error: unknown) {
+  return error instanceof ApiError ? error.type?.split("/problems/")[1] : undefined;
+}
+const invalidInvitations = new Set([
+  "invitation-expired",
+  "invitation-revoked",
+  "invitation-used",
+  "invitation-not-found",
+  "invitation-no-longer-valid",
+]);
+function useInvitation() {
+  const { identity } = useRepositories();
+  const [error, setError] = useState<"invalid" | "retry" | null>(null);
+  const [preview, setPreview] = useState<Awaited<ReturnType<typeof identity.inspect>> | null>(null);
+  useEffect(() => {
+    let current = true;
+    if (invitation)
+      void identity.inspect(invitation.token).then(
+        (data) => {
+          if (!current) return;
+          if (data.status !== "pending" || Date.parse(data.expiresAt) <= Date.now())
+            return setError("invalid");
+          return setPreview(data);
+        },
+        (reason: unknown) => {
+          if (current)
+            setError(invalidInvitations.has(problem(reason) ?? "") ? "invalid" : "retry");
+        },
+      );
+    return () => {
+      current = false;
+    };
+  }, [identity]);
+  return {
+    preview,
+    error,
+    invalid: () => setError("invalid"),
+  };
+}
+function Invitation() {
+  const [attempt, setAttempt] = useState(0);
+  return <InvitationAttempt key={attempt} retry={() => setAttempt((n) => n + 1)} />;
+}
+function InvitationAttempt({ retry }: { retry: () => void }) {
+  const { identity } = useRepositories();
+  const { isSignedIn } = useAuth();
+  const { signUp, setActive } = useSignUp();
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const { preview, error, invalid } = useInvitation();
+  async function accept() {
+    if (!invitation || busy) return;
+    setBusy(true);
+    setFailed(false);
+    try {
+      if (!isSignedIn) {
+        if (!invitation.ticket || !signUp) throw new Error("Session required");
+        const result = await signUp.create({ strategy: "ticket", ticket: invitation.ticket });
+        if (!result.createdSessionId) throw new Error("Verification incomplete");
+        await setActive({ session: result.createdSessionId });
+        return;
+      }
+      const unit = await identity.accept(invitation);
+      window.location.replace(unit ? "/?unit=" + encodeURIComponent(unit) : "/choose-unit");
+    } catch (reason) {
+      if (invalidInvitations.has(problem(reason) ?? "")) invalid();
+      else setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Frame title={m.entry_invitation()}>
+      {!invitation || error === "invalid" ? (
+        <p role="alert">{m.entry_invalid()}</p>
+      ) : error === "retry" ? (
+        <>
+          <p role="alert">{m.entry_unavailable()}</p>
+          <Button onClick={retry}>{m.list_retry()}</Button>
+        </>
+      ) : preview ? (
+        <>
+          <p>
+            {preview.unitName ?? preview.foundationName} · {preview.maskedEmail}
+          </p>
+          <p>{preview.roles.map((role) => m[`role_${role}` as const]()).join(", ")}</p>
+          <p>{m.entry_until({ date: formatDateTime(new Date(preview.expiresAt)) })}</p>
+          {failed && <p role="alert">{m.entry_mismatch()}</p>}
+          {isSignedIn || invitation.ticket ? (
+            <Button disabled={busy} onClick={() => void accept()}>
+              {isSignedIn ? m.entry_accept() : m.entry_verify()}
+            </Button>
+          ) : (
+            <>
+              <p>{m.entry_return_here()}</p>
+              <a
+                className="text-primary underline"
+                target="_blank"
+                rel="noreferrer"
+                href="/sign-in"
+              >
+                {m.entry_signin()}
+              </a>
+            </>
+          )}
+        </>
+      ) : (
+        <output>{m.entry_wait()}</output>
+      )}
+      {isSignedIn && <Exit />}
+    </Frame>
+  );
+}
+
+function Workspace({ children }: { children: ReactNode }) {
+  const { identity, shell } = useRepositories();
+  const me = useQuery({ queryKey: ["identity"], queryFn: () => identity.me(), retry: false });
+  const active = me.data?.linked && me.data.account?.status === "active";
+  const challenge = me.data?.mfa.required && !me.data.mfa.verified;
+  const units = useQuery({
+    queryKey: ["shell", "workspace"],
+    queryFn: () => shell.getWorkspace(),
+    refetchInterval: 45_000,
+    enabled: !!active && !challenge,
+    retry: false,
+  });
+  const clerk = useClerk();
+  if (problem(me.error) === "account-deactivated")
+    return (
+      <Frame title={m.entry_disabled()}>
+        <p>{m.entry_operator()}</p>
+        <Exit />
+      </Frame>
+    );
+  if (me.isError || units.isError)
+    return (
+      <Frame title={m.entry_unavailable()}>
+        <Button onClick={() => void (me.isError ? me.refetch() : units.refetch())}>
+          {m.list_retry()}
+        </Button>
+        <Exit />
+      </Frame>
+    );
+  if (me.isPending)
+    return (
+      <Frame title={m.entry_wait()}>
+        <output>{m.shell_nav_loading()}</output>
+      </Frame>
+    );
+  if (!active)
+    return (
+      <Frame title={me.data.linked ? m.entry_disabled() : m.entry_unlinked()}>
+        <p>{m.entry_operator()}</p>
+        <Exit />
+      </Frame>
+    );
+  if (challenge)
+    return (
+      <Frame title={m.entry_verify()}>
+        <p>{m.entry_mfa()}</p>
+        <Button onClick={() => clerk.openUserProfile()}>{m.nav_security()}</Button>
+        <Exit />
+      </Frame>
+    );
+  if (units.isPending)
+    return (
+      <Frame title={m.entry_wait()}>
+        <output>{m.shell_nav_loading()}</output>
+      </Frame>
+    );
+  return <AllowedWorkspace workspace={units.data}>{children}</AllowedWorkspace>;
+}
+function AllowedWorkspace({
+  workspace,
+  children,
+}: {
+  workspace: Awaited<ReturnType<Repositories["shell"]["getWorkspace"]>>;
+  children: ReactNode;
+}) {
+  if (!workspace.units.length)
+    return (
+      <Frame title={m.entry_empty()}>
+        <p>{m.entry_operator()}</p>
+        <Exit />
+      </Frame>
+    );
+  if (["/choose-unit", "/verify", "/mfa", "/sign-in"].includes(window.location.pathname))
+    return (
+      <Frame title={m.entry_choose()}>
+        {workspace.acrossUnits && (
+          <a className="text-primary underline" href="/?unit=overview">
+            {workspace.foundation}
+          </a>
+        )}
+        {workspace.units.map((unit) => (
+          <a
+            className="rounded-lg border border-border p-3 hover:bg-muted"
+            href={"/?unit=" + encodeURIComponent(unit.id)}
+            key={unit.id}
+          >
+            {unit.name}
+          </a>
+        ))}
+        <Exit />
+      </Frame>
+    );
+  const requested = new URLSearchParams(window.location.search).get("unit");
+  if (
+    requested &&
+    !(requested === "overview" && workspace.acrossUnits) &&
+    !workspace.units.some((unit) => unit.id === requested)
+  )
+    return (
+      <Frame title={m.entry_no_access()}>
+        <a className="text-primary underline" href="/choose-unit">
+          {m.entry_choose()}
+        </a>
+        <Exit />
+      </Frame>
+    );
+  return children;
+}
+
+export function Session({ children }: { children: ReactNode }) {
+  const { isLoaded, isSignedIn, getToken, sessionId } = useAuth();
+  const client = useQueryClient();
+  const clerk = useClerk();
+  const leaving = ["/signed-out", "/session-expired"].includes(window.location.pathname);
+  useEffect(() => {
+    if (isSignedIn && leaving) void clerk.signOut({ redirectUrl: window.location.pathname });
+  }, [clerk, isSignedIn, leaving]);
+  const [ready, setReady] = useState<string | null>();
+  useEffect(() => {
+    if (!isLoaded) return;
+    configureApi({ getToken: () => getToken() });
+  }, [getToken, isLoaded]);
+  useEffect(() => {
+    if (!isLoaded) return undefined;
+    let current = true;
+    async function reset() {
+      await client.cancelQueries();
+      if (!current) return;
+      client.clear();
+      configureApi({ getUnitId: () => null });
+      setReady(sessionId ?? null);
+    }
+    void reset();
+    return () => {
+      current = false;
+    };
+  }, [client, isLoaded, sessionId]);
+  if ((leaving && isSignedIn) || !isLoaded || ready !== (sessionId ?? null))
+    return <output>{m.entry_wait()}</output>;
+  const path = window.location.pathname;
+  if (path === "/invitations") return <Invitation />;
+  if (["/recover", "/signed-out", "/session-expired", "/deactivated", "/demo"].includes(path))
+    return <Entry />;
+  if (!isSignedIn) {
+    const destination =
+      ["/sign-in", "/mfa", "/verify"].includes(path) || path.startsWith("//")
+        ? "/choose-unit"
+        : path + window.location.search;
+    return (
+      <Frame title={m.entry_signin()}>
+        <SignIn routing="hash" withSignUp={false} forceRedirectUrl={destination} />
+        <a href="/recover" className="text-primary underline">
+          {m.entry_help()}
+        </a>
+      </Frame>
+    );
+  }
+  return <Workspace key={sessionId}>{children}</Workspace>;
+}
+
+export function AccountDetails({ security = false }: { security?: boolean }) {
+  const { user } = useUser();
+  const clerk = useClerk();
+  return (
+    <Frame title={security ? m.nav_security() : m.shell_account()}>
+      <p className="break-words">{user?.fullName ?? user?.primaryEmailAddress?.emailAddress}</p>
+      <Button onClick={() => clerk.openUserProfile()}>{m.shell_account_settings()}</Button>
+      <Exit />
+    </Frame>
+  );
+}
