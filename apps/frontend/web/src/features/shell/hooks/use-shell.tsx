@@ -20,7 +20,7 @@ import {
 } from "react";
 
 import { isClientError, isNetworkError } from "~/api/errors";
-import { useActiveUnit } from "~/hooks";
+import { useUnitParameter } from "~/hooks";
 import { useRepositories } from "~/providers/repositories";
 
 import type { SystemKey } from "../model/catalogue";
@@ -28,6 +28,7 @@ import { homeGroups, isFamilyOnly } from "../model/home-navigation";
 import { type LockReason, lockedSystems } from "../model/locked-systems";
 import { type NavigationContext, navigationFor } from "../model/navigation";
 import type { Notice } from "../model/shell-repository";
+import { readChoice, saveChoice } from "../model/stored-choice";
 import { heldByUnit } from "../model/unit-queries";
 import { scopeOf, unitOf } from "../model/workspace-scope";
 import { useSidebarCollapsed } from "./use-sidebar-collapsed";
@@ -272,29 +273,41 @@ function useInbox({
   );
 }
 
-function useShellState() {
+function useWorkspaceChoice() {
   const { shell } = useRepositories();
-  const theme = useTheme();
-  const sidebar = useSidebarCollapsed();
-  const [assistantOpen, setAssistantOpen] = useState(false);
-  const [unitParam, setUnitParam] = useActiveUnit();
+  const [unitParam, setUnitParam] = useUnitParameter();
 
   const workspace = useQuery({
     queryKey: [...shellQueryKey, "workspace"],
     queryFn: () => shell.getWorkspace(),
   });
-  const scope = useMemo(
-    () => (workspace.data ? scopeOf(workspace.data, unitParam) : null),
-    [workspace.data, unitParam],
-  );
-  // Without a scope (nothing the person may open is known) the URL's unit is passed through untouched.
-  const unit = scope ? unitOf(scope) : unitParam;
-
-  // The URL names the scope in use, so a link the person shares opens it again; an unknown unit is replaced.
+  const accountId = workspace.data?.accountId;
+  const storageKey = accountId ? "workspace:" + accountId : null;
+  const scope = useMemo(() => {
+    const current = workspace.data;
+    if (!current) return null;
+    const saved =
+      storageKey && unitParam === null
+        ? readChoice(storageKey, ["overview", ...current.units.map((u) => u.id)])
+        : null;
+    return scopeOf(current, unitParam ?? saved);
+  }, [workspace.data, storageKey, unitParam]);
+  const unit = scope ? unitOf(scope) : accountId ? null : unitParam;
+  const urlUnit = unit ?? (storageKey ? "overview" : null);
   useEffect(() => {
-    if (scope && unit !== unitParam) void setUnitParam(unit, { history: "replace" });
-  }, [scope, unit, unitParam, setUnitParam]);
+    if (!scope) return;
+    if (storageKey && urlUnit) saveChoice(storageKey, urlUnit);
+    if (urlUnit !== unitParam) void setUnitParam(urlUnit, { history: "replace" });
+  }, [scope, storageKey, urlUnit, unitParam, setUnitParam]);
   useEffect(() => configureApi({ getUnitId: () => unit }), [unit]);
+  return { workspace, scope, unit, storageKey, setUnitParam };
+}
+function useShellState() {
+  const { shell } = useRepositories();
+  const theme = useTheme();
+  const sidebar = useSidebarCollapsed();
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const { workspace, scope, unit, storageKey, setUnitParam } = useWorkspaceChoice();
 
   const context = useQuery({
     queryKey: [...shellQueryKey, "context", unit],
@@ -318,7 +331,7 @@ function useShellState() {
     unit,
     units: workspace.isSuccess ? workspace.data.units : undefined,
     context,
-    pushUnit: setUnitParam,
+    pushUnit: (next, options) => setUnitParam(next ?? (storageKey ? "overview" : null), options),
   });
   // An explicit switch begins before the URL update commits. Hide the old module context even during that gap.
   const activeContext = switchRouteState ? undefined : context.data;

@@ -508,3 +508,38 @@ describe("AppShell", () => {
     expect(document.documentElement.classList.contains("dark")).toBe(!dark);
   });
 });
+
+describe("account workspace memory", () => {
+  it.each([
+    ["alice", "/", "unit-sd", "unit-sd"],
+    ["bob", "/", "unit-sd", "overview"],
+    ["alice", "/?unit=unit-tk", "unit-sd", "unit-tk"],
+    ["alice", "/?unit=overview", "unit-sd", "overview"],
+    ["alice", "/", "revoked", "overview"],
+  ])("resolves %s at %s after %s", async (accountId, path, previous, expected) => {
+    localStorage.setItem("workspace:alice", previous);
+    const repo = repositories(depositor, { accountId });
+    const get = vi.spyOn(repo.shell, "getContext");
+    const { history } = renderApp(path, repo);
+    await waitFor(() =>
+      expect(get).toHaveBeenCalledWith(expected === "overview" ? null : expected),
+    );
+    await waitFor(() => expect(history.location.search).toBe("?unit=" + expected));
+    expect(localStorage.getItem("workspace:" + accountId)).toBe(expected);
+    localStorage.removeItem("workspace:alice");
+    localStorage.removeItem("workspace:bob");
+  });
+  it("keeps an explicit link usable when storage is blocked", async () => {
+    const blocked = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    try {
+      const repo = repositories(depositor, { accountId: "blocked" });
+      const get = vi.spyOn(repo.shell, "getContext");
+      renderApp("/?unit=unit-sd", repo);
+      await waitFor(() => expect(get).toHaveBeenCalledWith("unit-sd"));
+    } finally {
+      blocked.mockRestore();
+    }
+  });
+});
