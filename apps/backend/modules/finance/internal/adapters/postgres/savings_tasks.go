@@ -30,6 +30,15 @@ const savingsTasksSQL = `WITH tasks(kind,target,holder,on_date,amount,since) AS 
  FROM unnest($5::timestamptz[]) AS dates(due)
  LEFT JOIN day_close c ON c.business_date=(due AT TIME ZONE 'Asia/Jakarta')::date
  WHERE c.locked_at IS NULL
+ UNION ALL
+ SELECT 'purpose_change_awaiting_approval',id,NULL,(proposed_at AT TIME ZONE 'Asia/Jakarta')::date,NULL,proposed_at
+ FROM deduction_purpose WHERE $9 AND $10 AND pending_action IS NOT NULL AND proposed_by<>$2
+ UNION ALL
+ SELECT 'purpose_payment_awaiting_approval',id,NULL,(requested_at AT TIME ZONE 'Asia/Jakarta')::date,amount,requested_at
+ FROM purpose_payment WHERE $9 AND $10 AND status='pending_approval' AND requested_by<>$2
+ UNION ALL
+ SELECT 'deduction_awaiting_guardian',id,NULL,(requested_at AT TIME ZONE 'Asia/Jakarta')::date,amount,requested_at
+ FROM debit_request WHERE $9 AND $3 AND kind='deduction' AND status='pending_approval' AND requested_by<>$2 AND expires_at>$11
 )
 SELECT * FROM tasks WHERE (since,coalesce(target,'00000000-0000-0000-0000-000000000000'::uuid))>($6,$7)
 ORDER BY since,target NULLS FIRST LIMIT $8`
@@ -104,9 +113,13 @@ func (s CashStore) Tasks(ctx context.Context, a domain.CashActor, q application.
 }
 
 func (s CashStore) taskPage(ctx context.Context, a domain.CashActor, q application.TaskFilter, custody bool, deadlines []time.Time) ([]application.SavingsTask, error) {
+	flag := s.enabled(ctx, "finance.deduction")
+	if flag != nil && !errors.Is(flag, domain.ErrCustodyDisabled) {
+		return nil, flag
+	}
 	var out []application.SavingsTask
 	err := db.InTenantBatch(ctx, s.Repo.pool, func(b *pgx.Batch) {
-		b.Queue(savingsTasksSQL, custody, a.Staff, a.Treasurer, q.Treasurers, deadlines, q.After, q.ID, q.Limit+1).Query(func(rows pgx.Rows) error {
+		b.Queue(savingsTasksSQL, custody, a.Staff, a.Treasurer, q.Treasurers, deadlines, q.After, q.ID, q.Limit+1, flag == nil, a.Principal, s.Repo.clock.Now()).Query(func(rows pgx.Rows) error {
 			for rows.Next() {
 				var task application.SavingsTask
 				if err := rows.Scan(&task.Kind, &task.Target, &task.Holder, &task.On, &task.Amount, &task.Since); err != nil {

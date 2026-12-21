@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { PurposePaymentsPage } from "~/features/purpose-payments";
+import { LivePayments } from "~/features/savings-requests";
 import { shellQueryKey, useCanAct } from "~/features/shell";
 import { useActiveUnit } from "~/hooks";
 import { useRepositories } from "~/providers/repositories";
@@ -19,6 +20,7 @@ function PurposePaymentsRoute() {
     useCanAct("/savings/purpose-payments", "finance.purpose_payment.create") || isDemo;
   const activeUnitName = data?.units.find((item) => item.id === unit)?.name ?? null;
 
+  if (unit && !isDemo) return <LivePayments key={unit} unit={unit} canCreate={canCreate} />;
   return (
     <PurposePaymentsPage
       key={`${unit ?? "none"}:${activeUnitName ?? ""}`}

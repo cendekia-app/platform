@@ -129,6 +129,9 @@ func (x *cashTx) candidates(ctx context.Context, c application.BatchCommand) ([]
 }
 
 func (s CashStore) CreateBatch(ctx context.Context, a domain.CashActor, c application.BatchCommand) (application.DeductionBatch, error) {
+	if err := s.enabled(ctx, "finance.deduction"); err != nil {
+		return application.DeductionBatch{}, err
+	}
 	out, _, err := cashWrite(ctx, s, a, c.Key, c, true, func(x *cashTx) (application.DeductionBatch, error) {
 		b := application.DeductionBatch{ID: value.NewID(), PurposeID: c.PurposeID, Amount: c.Amount, ClassGroupID: c.ClassGroupID, Skipped: []application.SkippedStudent{}}
 		name, days, err := x.deductionTerms(ctx, c)
@@ -179,24 +182,50 @@ func (s CashStore) CreateBatch(ctx context.Context, a domain.CashActor, c applic
 	return out, err
 }
 
-const debitColumns = `SELECT d.id,d.batch_id,d.account_id,d.student_id,d.purpose_id,p.name,d.amount,d.status,d.posting_date,d.cancel_reason,d.requested_by,d.requested_at,d.expires_at,d.version
-FROM debit_request d JOIN deduction_purpose p ON p.id=d.purpose_id WHERE d.kind='deduction'`
+const debitColumns = `SELECT d.id,coalesce(d.batch_id,'00000000-0000-0000-0000-000000000000'),d.account_id,d.student_id,coalesce(d.purpose_id,'00000000-0000-0000-0000-000000000000'),p.name,d.amount,d.status,d.posting_date,d.cancel_reason,d.requested_by,d.requested_at,d.expires_at,d.version,
+ coalesce(d.paid_from_account_id,'00000000-0000-0000-0000-000000000000'),d.note,coalesce(v.receipt_number,''),v.decision,v.guardian_id,v.desk_staff_id,v.decided_at
+FROM debit_request d LEFT JOIN deduction_purpose p ON p.id=d.purpose_id LEFT JOIN debit_approval v ON v.request_id=d.id WHERE d.kind=`
+
+func debitKind(kind string) string {
+	if kind == "withdrawal" {
+		return kind
+	}
+	return "deduction"
+}
+func debitSelect(kind string) string {
+	if kind == "withdrawal" {
+		return debitColumns + "'withdrawal'"
+	}
+	return debitColumns + "'deduction'"
+}
 
 func readDebit(row pgx.Row) (application.Deduction, error) {
 	var d application.Deduction
-	err := row.Scan(&d.ID, &d.BatchID, &d.AccountID, &d.StudentID, &d.PurposeID, &d.PurposeName, &d.Amount, &d.Status, &d.PostingDate, &d.CancelReason, &d.RequestedBy, &d.RequestedAt, &d.ExpiresAt, &d.Version)
+	var approval application.Approval
+	var guardian *value.ID
+	var at *time.Time
+	err := row.Scan(&d.ID, &d.BatchID, &d.AccountID, &d.StudentID, &d.PurposeID, &d.PurposeName, &d.Amount, &d.Status, &d.PostingDate, &d.CancelReason, &d.RequestedBy, &d.RequestedAt, &d.ExpiresAt, &d.Version, &d.PaidFromAccountID, &d.Note, &d.ReceiptNumber, &approval.Decision, &guardian, &approval.DeskStaffID, &at)
+	if guardian != nil && at != nil {
+		approval.Channel = "teller_pin"
+		approval.GuardianID = *guardian
+		approval.DecidedAt = *at
+		d.Approval = &approval
+	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return d, domain.ErrCashMissing
 	}
 	return d, requestFailure("deductions", err)
 }
 func (s CashStore) Deductions(ctx context.Context, q application.RequestQuery) ([]application.Deduction, error) {
+	if err := s.enabled(ctx, "finance."+debitKind(q.Kind)); err != nil {
+		return nil, err
+	}
 	if err := s.guard(ctx, false); err != nil {
 		return nil, err
 	}
 	var items []application.Deduction
 	err := s.Repo.read(ctx, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, debitColumns+`
+		rows, err := tx.Query(ctx, debitSelect(q.Kind)+`
 AND ($1 OR d.class_group_id=ANY($2::uuid[]))
 AND (coalesce(cardinality($3::text[]),0)=0 OR d.status=ANY($3))
 AND ($4='' OR d.account_id=nullif($4,'')::uuid)
@@ -216,8 +245,11 @@ ORDER BY d.id DESC LIMIT $10`, q.Scope.All, q.Scope.ClassGroups, q.Status, q.Acc
 }
 
 func (s CashStore) CancelDebit(ctx context.Context, a domain.CashActor, c application.Decision) (application.Deduction, error) {
+	if err := s.enabled(ctx, "finance."+debitKind(c.Kind)); err != nil {
+		return application.Deduction{}, err
+	}
 	out, _, err := cashWrite(ctx, s, a, "", c, true, func(x *cashTx) (application.Deduction, error) {
-		d, err := readDebit(x.QueryRow(ctx, debitColumns+" AND d.id=$1 FOR UPDATE OF d", c.ID))
+		d, err := readDebit(x.QueryRow(ctx, debitSelect(c.Kind)+" AND d.id=$1 FOR UPDATE OF d", c.ID))
 		if err != nil {
 			return d, err
 		}
@@ -241,7 +273,7 @@ func (s CashStore) CancelDebit(ctx context.Context, a domain.CashActor, c applic
 		d.CancelReason = &c.Reason
 		d.Version++
 		d.Status = "cancelled"
-		return d, x.record(ctx, "deduction", "cancel", c.ID, "pending_approval", d.Status, d.Version)
+		return d, x.record(ctx, debitKind(c.Kind), "cancel", c.ID, "pending_approval", d.Status, d.Version)
 	})
 	return out, err
 }
@@ -270,9 +302,9 @@ func (r *SavingsRepository) expireBatch(ctx context.Context, tx pgx.Tx, now time
 	}
 	scope, _ := tenancy.From(ctx)
 	rows, err := tx.Query(ctx, `UPDATE debit_request SET status='expired',decided_at=$1,version=version+1
-WHERE id IN (SELECT id FROM debit_request WHERE kind='deduction' AND status='pending_approval' AND expires_at<=$1
+WHERE id IN (SELECT id FROM debit_request WHERE status='pending_approval' AND expires_at<=$1
  ORDER BY id LIMIT $2 FOR UPDATE SKIP LOCKED)
-RETURNING id,requested_by,account_id,student_id,purpose_id,amount,version`, now, expiryBatch)
+RETURNING kind,id,requested_by,account_id,student_id,purpose_id,amount,version`, now, expiryBatch)
 	if err != nil {
 		return 0, requestFailure("expire deductions", err)
 	}
@@ -282,7 +314,7 @@ RETURNING id,requested_by,account_id,student_id,purpose_id,amount,version`, now,
 	}
 	expired, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (expiry, error) {
 		e := expiry{DebitDecidedV1: domain.DebitDecidedV1{SchemaVersion: 1, UnitID: scope.Unit, Kind: "deduction", Status: "expired"}}
-		err := row.Scan(&e.RequestID, &e.RequestedBy, &e.AccountID, &e.StudentID, &e.PurposeID, &e.Amount, &e.version)
+		err := row.Scan(&e.Kind, &e.RequestID, &e.RequestedBy, &e.AccountID, &e.StudentID, &e.PurposeID, &e.Amount, &e.version)
 		return e, requestFailure("expire deductions", err)
 	})
 	if err != nil {
@@ -290,8 +322,11 @@ RETURNING id,requested_by,account_id,student_id,purpose_id,amount,version`, now,
 	}
 	x := &cashTx{Tx: tx, store: CashStore{Repo: r, Audit: r.Audit}, unit: scope.Unit}
 	for _, e := range expired {
-		if err = x.record(ctx, "deduction", "expire", e.RequestID, "pending_approval", e.Status, e.version); err != nil {
+		if err = x.record(ctx, e.Kind, "expire", e.RequestID, "pending_approval", e.Status, e.version); err != nil {
 			return 0, err
+		}
+		if e.Kind != "deduction" {
+			continue
 		}
 		if err = r.publish(ctx, tx, domain.DeductionExpired, e.DebitDecidedV1); err != nil {
 			return 0, err

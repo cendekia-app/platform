@@ -83,6 +83,18 @@ type DayCloseCount struct {
 	CountedAt     pgtype.Timestamptz
 }
 
+type DebitApproval struct {
+	UnitID        uuid.UUID
+	ID            uuid.UUID
+	RequestID     uuid.UUID
+	Channel       string
+	Decision      string
+	GuardianID    uuid.UUID
+	DeskStaffID   pgtype.UUID
+	DecidedAt     pgtype.Timestamptz
+	ReceiptNumber pgtype.Text
+}
+
 type DebitBatch struct {
 	UnitID       uuid.UUID
 	ID           uuid.UUID
@@ -114,6 +126,7 @@ type DebitRequest struct {
 	JournalID         pgtype.UUID
 	CancelReason      pgtype.Text
 	Version           int32
+	Note              pgtype.Text
 }
 
 type DeductionPurpose struct {
@@ -361,6 +374,16 @@ type OutboxFailure struct {
 	DeadAt        pgtype.Timestamptz
 }
 
+type PinFailure struct {
+	UnitID      uuid.UUID
+	ID          uuid.UUID
+	RequestID   uuid.UUID
+	GuardianID  uuid.UUID
+	DeskStaffID uuid.UUID
+	Outcome     string
+	At          pgtype.Timestamptz
+}
+
 type PurposeEvent struct {
 	UnitID    uuid.UUID
 	ID        uuid.UUID
@@ -370,6 +393,25 @@ type PurposeEvent struct {
 	Actor     uuid.UUID
 	Reason    pgtype.Text
 	At        pgtype.Timestamptz
+}
+
+type PurposePayment struct {
+	UnitID            uuid.UUID
+	ID                uuid.UUID
+	PurposeID         uuid.UUID
+	PaidFromAccountID uuid.UUID
+	Amount            int64
+	Recipient         string
+	Reference         string
+	RequestedBy       uuid.UUID
+	RequestedAt       pgtype.Timestamptz
+	Status            string
+	DecidedBy         pgtype.UUID
+	DecidedAt         pgtype.Timestamptz
+	DecisionReason    pgtype.Text
+	PostingDate       pgtype.Date
+	JournalID         pgtype.UUID
+	Version           int32
 }
 
 type ReceiptPrint struct {

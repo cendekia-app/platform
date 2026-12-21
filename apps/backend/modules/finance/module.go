@@ -240,7 +240,7 @@ func newHTTP(in accountInputs) *http.Savings {
 		h.Documents = &application.Documents{Statements: in.Repo, Cards: cards, Reads: reads, Org: in.Org, Classes: in.Classes}
 	}
 	store := in.depositStore()
-	cash := postgres.CashStore{Roster: in.Roster, Settings: in.Setting, Repo: in.Repo, Audit: in.Audit, Entitlement: in.Entitlement, Clearance: in.Repo.RequireClearance}
+	cash := postgres.CashStore{People: in.People, Roster: in.Roster, Settings: in.Setting, Repo: in.Repo, Audit: in.Audit, Entitlement: in.Entitlement, Clearance: in.Repo.RequireClearance}
 	if in.Flags != nil {
 		cash.Flags = in.Flags
 	}

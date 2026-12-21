@@ -88,3 +88,20 @@ func cardSheet(unit, class string, cards []PrintedCard) []byte {
 	}
 	return savingsPDF(pages)
 }
+
+// DebitReceipt prints only the committed desk decision.
+func DebitReceipt(d Deduction, student, staff string) []byte {
+	if d.Status != "approved" || d.PostingDate == nil || d.Approval == nil || d.ReceiptNumber == "" {
+		return nil
+	}
+	purpose := "Penarikan"
+	if d.PurposeName != nil {
+		purpose = *d.PurposeName
+	}
+	var p page
+	p.text(40, 790, 16, "Bukti transaksi tabungan")
+	for i, line := range []string{d.ReceiptNumber, student, purpose, d.Amount.String(), d.PostingDate.String(), "PIN wali di loket", "Petugas: " + staff} {
+		p.text(40, 750-i*26, 12, line)
+	}
+	return savingsPDF([]page{p})
+}
