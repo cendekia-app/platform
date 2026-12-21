@@ -35,7 +35,7 @@ var migrations embed.FS
 
 // Module is the audit module. Its operations are contract stubs until ST-08.1 and ST-08.6 land.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: []string{"access", "org"}},
-	fx.Provide(newService, func(s Service) access.Auditor { return accessAudit{s} }),
+	fx.Provide(NewService, func(s Service) access.Auditor { return accessAudit{s} }),
 	app.ProvideRoutes(func() app.Routes {
 		return app.Routes{
 			Module: Name, Title: "Cendekia Audit API",
@@ -64,7 +64,7 @@ type service struct {
 
 // Keep activation evidence, counts and custody state changes. Free text and personal
 // fields remain redacted by default (0009 FR-005).
-func newService(pool *pgxpool.Pool) Service {
+func NewService(pool *pgxpool.Pool) Service {
 	fields := map[string][]string{
 		"billing.activation_record.create": {
 			"id", "unitId", "foundationId", "activatedOn", "studentsSubmitted", "studentsRecorded",
@@ -77,6 +77,11 @@ func newService(pool *pgxpool.Pool) Service {
 	}
 	for _, op := range []string{"create", "update", "revoke", "expire"} {
 		fields["access.membership."+op] = []string{"roles"}
+	}
+	for _, kind := range []string{"invitation", "board_invitation", "account"} {
+		for _, op := range []string{"create", "resend", "revoke", "accept", "expire", "deactivate", "reactivate", "reset", "relink"} {
+			fields["auth."+kind+"."+op] = []string{"status"}
+		}
 	}
 	return &service{recorder: application.NewRecorder(application.NewPolicy(fields)), pool: pool}
 }

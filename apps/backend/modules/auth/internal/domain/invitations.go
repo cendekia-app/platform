@@ -15,6 +15,7 @@ import (
 
 // Invitation stores the digest only. The original token goes into one private link.
 type Invitation struct {
+	Board, Replaces                    *value.ID
 	ID, UnitID, StaffID, InvitedBy     value.ID
 	AccountID                          *value.ID
 	Purpose, Status, Email, ProviderID string
@@ -92,7 +93,7 @@ func (i Invitation) CheckAcceptance(now time.Time, account *value.ID, verifiedEm
 // SameRequest compares the canonical invitation fields. Actor, unit and key
 // already identify the stored request. Role order carries no meaning.
 func (i Invitation) SameRequest(other Invitation) bool {
-	if i.StaffID != other.StaffID || i.Email != other.Email {
+	if !sameID(i.Board, other.Board) || !sameID(i.Replaces, other.Replaces) || i.Purpose != other.Purpose || i.StaffID != other.StaffID || i.Email != other.Email {
 		return false
 	}
 	left, right := slices.Clone(i.Roles), slices.Clone(other.Roles)
@@ -100,3 +101,5 @@ func (i Invitation) SameRequest(other Invitation) bool {
 	slices.Sort(right)
 	return slices.Equal(left, right)
 }
+
+func sameID(a, b *value.ID) bool { return a == b || a != nil && b != nil && *a == *b }

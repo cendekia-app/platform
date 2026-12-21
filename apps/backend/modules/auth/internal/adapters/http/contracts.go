@@ -115,8 +115,8 @@ func (limits *InvitationLimits) Contracts(invitations *application.StaffInvitati
 func registerContracts(c app.Contracts, h invitationHandlers) {
 	registerSelf(c, h)
 	registerInvitations(c, h)
-	registerAccounts(c)
-	registerBoardInvitations(c)
+	registerAccounts(c, h)
+	registerBoardInvitations(c, h)
 }
 
 // registerSelf registers the operations a Clerk user may call before they
@@ -148,11 +148,11 @@ func registerSelf(c app.Contracts, h invitationHandlers) {
 }
 
 func registerInvitations(c app.Contracts, h invitationHandlers) {
-	app.Stub[listInvitationsInput, result[InvitationPage]](c, unitScope, "auth.invitation.read", huma.Operation{
+	app.Handle(c, unitScope, "auth.invitation.read", huma.Operation{
 		OperationID: "listInvitations", Method: nethttp.MethodGet, Path: "/invitations",
 		Summary:     "Daftar undangan",
 		Description: "Lists the unit's staff invitations ordered by createdAt descending, then id, filtered by status and staff record.",
-	})
+	}, h.listInvitations)
 	app.Handle(c, unitScope, "auth.invitation.create", huma.Operation{
 		OperationID: "createInvitation", Method: nethttp.MethodPost, Path: "/invitations",
 		Summary:       "Undang staf",
@@ -161,73 +161,73 @@ func registerInvitations(c app.Contracts, h invitationHandlers) {
 		DefaultStatus: nethttp.StatusCreated,
 		Errors:        append([]int{nethttp.StatusConflict}, bodyErrors...),
 	}, h.create)
-	app.Stub[resendInvitationInput, keyed[Invitation]](c, unitScope, "auth.invitation.resend", huma.Operation{
+	app.Handle(c, unitScope, "auth.invitation.resend", huma.Operation{
 		OperationID: "resendInvitation", Method: nethttp.MethodPost, Path: "/invitations/{invitationId}/resend",
 		Summary:       "Kirim ulang undangan",
 		Description:   "Sends a new invitation that replaces this one; the old link stops working. Problems: invitation-not-resendable, identity-provider-unavailable.",
 		DefaultStatus: nethttp.StatusCreated,
 		Errors:        []int{nethttp.StatusConflict},
-	})
-	app.Stub[InvitationPath, result[Invitation]](c, unitScope, "auth.invitation.revoke", huma.Operation{
+	}, h.resendInvitation)
+	app.Handle(c, unitScope, "auth.invitation.revoke", huma.Operation{
 		OperationID: "revokeInvitation", Method: nethttp.MethodPost, Path: "/invitations/{invitationId}/revoke",
 		Summary:     "Batalkan undangan",
 		Description: "Cancels a pending invitation; its link stops working. Problems: invitation-not-pending.",
 		Errors:      []int{nethttp.StatusConflict},
-	})
+	}, h.revokeInvitation)
 }
 
-func registerAccounts(c app.Contracts) {
-	app.Stub[listAccountsInput, result[AccountPage]](c, unitScope, "auth.account.read", huma.Operation{
+func registerAccounts(c app.Contracts, h invitationHandlers) {
+	app.Handle(c, unitScope, "auth.account.read", huma.Operation{
 		OperationID: "listAccounts", Method: nethttp.MethodGet, Path: "/accounts",
 		Summary:     "Daftar akun",
 		Description: "Lists the accounts with a membership in the unit ordered by createdAt, then id, filtered by status.",
-	})
-	app.Stub[AccountPath, result[Account]](c, unitScope, "auth.account.read", huma.Operation{
+	}, h.listAccounts)
+	app.Handle(c, unitScope, "auth.account.read", huma.Operation{
 		OperationID: "getAccount", Method: nethttp.MethodGet, Path: "/accounts/{accountId}",
 		Summary:     "Lihat akun",
 		Description: "Returns one account with a membership in the unit, with whether it has a second factor.",
-	})
-	app.Stub[AccountPath, result[Account]](c, unitScope, "auth.account.deactivate", huma.Operation{
+	}, h.getAccount)
+	app.Handle(c, unitScope, "auth.account.deactivate", huma.Operation{
 		OperationID: "deactivateAccount", Method: nethttp.MethodPost, Path: "/accounts/{accountId}/deactivate",
 		Summary:     "Nonaktifkan akun",
 		Description: "Stops the account from signing in; every API call it makes is refused within one minute. Problems: self-account-action, account-already-deactivated, last-operator.",
 		Errors:      []int{nethttp.StatusConflict},
-	})
-	app.Stub[AccountPath, result[Account]](c, unitScope, "auth.account.reactivate", huma.Operation{
+	}, h.deactivateAccount)
+	app.Handle(c, unitScope, "auth.account.reactivate", huma.Operation{
 		OperationID: "reactivateAccount", Method: nethttp.MethodPost, Path: "/accounts/{accountId}/reactivate",
 		Summary:     "Aktifkan kembali akun",
 		Description: "Lets a deactivated account sign in again. Problems: self-account-action, account-not-deactivated.",
 		Errors:      []int{nethttp.StatusConflict},
-	})
-	app.Stub[resetAccountSignInInput, keyed[ResetSignInResult]](c, unitScope, "auth.account.reset", huma.Operation{
+	}, h.reactivateAccount)
+	app.Handle(c, unitScope, "auth.account.reset", huma.Operation{
 		OperationID: "resetAccountSignIn", Method: nethttp.MethodPost, Path: "/accounts/{accountId}/reset-sign-in",
 		Summary:     "Atur ulang cara masuk",
 		Description: "Ends the account's sessions and removes its second factors; with a new email, sends a relink invitation that keeps the account. Problems: self-account-action, account-deactivated-target, identity-provider-unavailable.",
 		RequestBody: &huma.RequestBody{Description: "An optional new email address."},
 		Errors:      append([]int{nethttp.StatusConflict}, bodyErrors...),
-	})
+	}, h.resetAccountSignIn)
 }
 
-func registerBoardInvitations(c app.Contracts) {
-	app.Stub[listBoardInvitationsInput, result[BoardInvitationPage]](c, consoleScope, "auth.board_invitation.read", huma.Operation{
+func registerBoardInvitations(c app.Contracts, h invitationHandlers) {
+	app.Handle(c, consoleScope, "auth.board_invitation.read", huma.Operation{
 		OperationID: "listBoardInvitations", Method: nethttp.MethodGet, Path: "/console/board-invitations",
 		Summary:     "Daftar undangan pengurus yayasan",
 		Description: "Lists a foundation's board invitations ordered by createdAt descending, then id, filtered by status.",
-	})
-	app.Stub[createBoardInvitationInput, keyed[BoardInvitation]](c, consoleScope, "auth.board_invitation.create", huma.Operation{
+	}, h.listBoardInvitations)
+	app.Handle(c, consoleScope, "auth.board_invitation.create", huma.Operation{
 		OperationID: "createBoardInvitation", Method: nethttp.MethodPost, Path: "/console/board-invitations",
 		Summary:       "Undang pengurus yayasan",
 		Description:   "Emails a foundation board member a single-use link to sign in with read-only access to every unit of the foundation. Problems: account-exists, invitation-pending, identity-provider-unavailable.",
 		RequestBody:   &huma.RequestBody{Description: "The foundation and email address to invite."},
 		DefaultStatus: nethttp.StatusCreated,
 		Errors:        append([]int{nethttp.StatusConflict}, bodyErrors...),
-	})
-	app.Stub[InvitationPath, result[BoardInvitation]](c, consoleScope, "auth.board_invitation.revoke", huma.Operation{
+	}, h.createBoardInvitation)
+	app.Handle(c, consoleScope, "auth.board_invitation.revoke", huma.Operation{
 		OperationID: "revokeBoardInvitation", Method: nethttp.MethodPost, Path: "/console/board-invitations/{invitationId}/revoke",
 		Summary:     "Batalkan undangan pengurus yayasan",
 		Description: "Cancels a pending board invitation; its link stops working. Problems: invitation-not-pending.",
 		Errors:      []int{nethttp.StatusConflict},
-	})
+	}, h.revokeBoardInvitation)
 }
 
 // invitationTokenScheme names the security scheme of inspectInvitation: the

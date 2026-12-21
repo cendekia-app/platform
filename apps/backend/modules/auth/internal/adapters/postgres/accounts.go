@@ -93,7 +93,7 @@ func (Accounts) AccountForAccess(ctx context.Context, tx pgx.Tx, id value.ID) (a
 }
 
 type AccessEffects struct {
-	UnwiredEffects
+	Accounts  Accounts
 	Roles     access.Service
 	Directory tenancy.Directory
 }
@@ -104,6 +104,7 @@ func (e AccessEffects) GrantFromInvitation(ctx context.Context, tx pgx.Tx, unit,
 	}
 	return e.Roles.GrantFromInvitation(ctx, tx, unit, id, inviter, roles)
 }
+
 func (e AccessEffects) Foundation(ctx context.Context, unit value.ID) (value.ID, error) {
 	if e.Directory == nil {
 		return value.ID{}, application.ErrUnavailable
@@ -116,4 +117,34 @@ func (e AccessEffects) Foundation(ctx context.Context, unit value.ID) (value.ID,
 		return value.ID{}, application.ErrUnavailable
 	}
 	return rows[unit], nil
+}
+
+func (e AccessEffects) HasAccount(ctx context.Context, staff value.ID) (bool, error) {
+	s, ok := tenancy.From(ctx)
+	if !ok || e.Roles == nil {
+		return false, application.ErrUnavailable
+	}
+	ids, err := e.Roles.AccountsInUnits(ctx, []value.ID{s.Unit})
+	if err != nil {
+		return false, err
+	}
+	rows, err := e.Accounts.Visible(ctx, value.ID{}, ids, nil, &staff)
+	return len(rows) > 0, err
+}
+
+func (r Accounts) Identity(ctx context.Context, id value.ID) (string, error) {
+	var user string
+	err := pgx.BeginFunc(ctx, r.Pool, func(tx pgx.Tx) error {
+		if err := accountScope(ctx, tx, []value.ID{id}); err != nil {
+			return err
+		}
+		if err := tx.QueryRow(ctx, "SELECT clerk_user_id FROM account WHERE id=$1 AND status='active'", id).Scan(&user); err != nil {
+			return fmt.Errorf("read linked identity: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return "", fmt.Errorf("lookup identity: %w", err)
+	}
+	return user, nil
 }

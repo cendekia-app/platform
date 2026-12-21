@@ -74,6 +74,9 @@ func Subject(ctx context.Context) (AccountID, bool) {
 // IdentityProvider is implemented by the Clerk adapter in the composition root.
 type IdentityProvider = application.IdentityProvider
 
+// UnavailableIdentity fails closed when Clerk credentials are absent.
+type UnavailableIdentity = application.UnwiredIdentity
+
 // ClerkInvitation is the private result of issuing an invitation.
 type ClerkInvitation = application.ClerkInvitation
 
