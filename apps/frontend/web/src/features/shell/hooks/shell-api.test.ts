@@ -83,11 +83,6 @@ it("loads every membership of the verified board account before restoring the wo
       mfa: { required: true, verified: true },
     },
   });
-  const row = (id: string) => ({
-    unit: { id, name: id, level: "mi" },
-    foundationName: "Foundation",
-    roles: ["foundation_board"],
-  });
   memberships
     .mockResolvedValueOnce({ status: 200, data: { items: [row("a")], nextCursor: "next" } })
     .mockResolvedValueOnce({ status: 200, data: { items: [row("b")] } });
@@ -101,4 +96,10 @@ it("loads every membership of the verified board account before restoring the wo
     ],
   });
   expect(memberships).toHaveBeenLastCalledWith({ limit: 100, cursor: "next" });
+});
+
+const row = (id: string) => ({
+  unit: { id, name: id, level: "mi" },
+  foundationName: "Foundation",
+  roles: ["foundation_board"],
 });

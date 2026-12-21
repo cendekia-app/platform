@@ -1,11 +1,10 @@
 type Page<T> = { items: T[]; nextCursor?: string };
 export async function allPages<T>(load: (cursor?: string) => Promise<Page<T>>) {
   const items: T[] = [];
-  let cursor: string | undefined;
-  do {
+  async function read(cursor?: string): Promise<T[]> {
     const page = await load(cursor);
     items.push(...page.items);
-    cursor = page.nextCursor;
-  } while (cursor);
-  return items;
+    return page.nextCursor ? read(page.nextCursor) : items;
+  }
+  return read();
 }

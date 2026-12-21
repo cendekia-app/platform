@@ -104,11 +104,7 @@ export function UserMenu(props: {
           {dark ? <SunMini /> : <MoonMini />}
           {dark ? m.shell_theme_light() : m.shell_theme_dark()}
         </MenuItem>
-        {env.VITE_CLERK_PUBLISHABLE_KEY && !env.VITE_API_MOCK && (
-          <MenuItem onSelect={() => window.location.assign("/signed-out")}>
-            {m.entry_exit()}
-          </MenuItem>
-        )}
+        <ExitItem />
       </MenuContent>
     </Menu>
   );
@@ -143,5 +139,11 @@ function ProfileRow(props: {
         </>
       )}
     </>
+  );
+}
+function ExitItem() {
+  if (!env.VITE_CLERK_PUBLISHABLE_KEY || env.VITE_API_MOCK) return null;
+  return (
+    <MenuItem onSelect={() => window.location.assign("/signed-out")}>{m.entry_exit()}</MenuItem>
   );
 }

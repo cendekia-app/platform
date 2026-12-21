@@ -31,10 +31,31 @@ const name = (member: Member) => member.name ?? m.access_unnamed();
 
 type Open = { kind: "roles"; accountId: string } | { kind: "revoke"; accountId: string } | null;
 
+function StaffPanel({ rights, callerRoles }: Pick<Props, "rights" | "callerRoles">) {
+  const members = useMembers();
+  const [unit] = useActiveUnit();
+  if (
+    !rights ||
+    !unit ||
+    !members.isSuccess ||
+    !env.VITE_CLERK_PUBLISHABLE_KEY ||
+    env.VITE_API_MOCK
+  )
+    return null;
+  return (
+    <StaffAccounts
+      rights={rights}
+      key={unit}
+      unit={unit}
+      members={members.data.members}
+      self={members.data.selfId}
+      roles={callerRoles}
+    />
+  );
+}
 /** "Pengguna dan peran": who holds which role in the unit, the role hierarchy, and changing or revoking access. */
 export function UsersPage({ callerRoles, canWrite, rights }: Props) {
   const members = useMembers();
-  const [unit] = useActiveUnit();
   const { changeRoles, revoke } = useMembershipChanges();
   const [open, setOpen] = useState<Open>(null);
   const [refusal, setRefusal] = useState<MembershipRefusal | null>(null);
@@ -97,20 +118,7 @@ export function UsersPage({ callerRoles, canWrite, rights }: Props) {
           <RoleHierarchy />
         </div>
       </Block>
-      {rights &&
-        unit &&
-        members.isSuccess &&
-        env.VITE_CLERK_PUBLISHABLE_KEY &&
-        !env.VITE_API_MOCK && (
-          <StaffAccounts
-            rights={rights}
-            key={unit}
-            unit={unit}
-            members={list}
-            self={members.data.selfId}
-            roles={callerRoles}
-          />
-        )}
+      <StaffPanel rights={rights} callerRoles={callerRoles} />
       {target && open?.kind === "roles" && (
         <RoleSheet
           key={target.accountId}

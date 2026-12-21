@@ -6,6 +6,7 @@ import { useSignUp } from "@clerk/react/legacy";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState } from "react";
 
+import type { Repositories } from "~/api/repositories";
 import { invitation } from "~/entry-invitation";
 import { env } from "~/lib/env";
 import { useRepositories } from "~/providers/repositories";
@@ -212,7 +213,16 @@ function Workspace({ children }: { children: ReactNode }) {
         <output>{m.shell_nav_loading()}</output>
       </Frame>
     );
-  if (!units.data.units.length)
+  return <AllowedWorkspace workspace={units.data}>{children}</AllowedWorkspace>;
+}
+function AllowedWorkspace({
+  workspace,
+  children,
+}: {
+  workspace: Awaited<ReturnType<Repositories["shell"]["getWorkspace"]>>;
+  children: ReactNode;
+}) {
+  if (!workspace.units.length)
     return (
       <Frame title={m.entry_empty()}>
         <p>{m.entry_operator()}</p>
@@ -222,12 +232,12 @@ function Workspace({ children }: { children: ReactNode }) {
   if (["/choose-unit", "/verify", "/mfa", "/sign-in"].includes(window.location.pathname))
     return (
       <Frame title={m.entry_choose()}>
-        {units.data.acrossUnits && (
+        {workspace.acrossUnits && (
           <a className="text-primary underline" href="/?unit=overview">
-            {units.data.foundation}
+            {workspace.foundation}
           </a>
         )}
-        {units.data.units.map((unit) => (
+        {workspace.units.map((unit) => (
           <a
             className="rounded-lg border border-border p-3 hover:bg-muted"
             href={"/?unit=" + encodeURIComponent(unit.id)}
@@ -242,8 +252,8 @@ function Workspace({ children }: { children: ReactNode }) {
   const requested = new URLSearchParams(window.location.search).get("unit");
   if (
     requested &&
-    !(requested === "overview" && units.data.acrossUnits) &&
-    !units.data.units.some((unit) => unit.id === requested)
+    !(requested === "overview" && workspace.acrossUnits) &&
+    !workspace.units.some((unit) => unit.id === requested)
   )
     return (
       <Frame title={m.entry_no_access()}>
@@ -270,7 +280,7 @@ export function Session({ children }: { children: ReactNode }) {
     configureApi({ getToken: () => getToken() });
   }, [getToken, isLoaded]);
   useEffect(() => {
-    if (!isLoaded) return;
+    if (!isLoaded) return undefined;
     let current = true;
     async function reset() {
       await client.cancelQueries();

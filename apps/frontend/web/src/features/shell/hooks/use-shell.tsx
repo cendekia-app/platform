@@ -273,11 +273,8 @@ function useInbox({
   );
 }
 
-function useShellState() {
+function useWorkspaceChoice() {
   const { shell } = useRepositories();
-  const theme = useTheme();
-  const sidebar = useSidebarCollapsed();
-  const [assistantOpen, setAssistantOpen] = useState(false);
   const [unitParam, setUnitParam] = useUnitParameter();
 
   const workspace = useQuery({
@@ -303,6 +300,14 @@ function useShellState() {
     if (urlUnit !== unitParam) void setUnitParam(urlUnit, { history: "replace" });
   }, [scope, storageKey, urlUnit, unitParam, setUnitParam]);
   useEffect(() => configureApi({ getUnitId: () => unit }), [unit]);
+  return { workspace, scope, unit, storageKey, setUnitParam };
+}
+function useShellState() {
+  const { shell } = useRepositories();
+  const theme = useTheme();
+  const sidebar = useSidebarCollapsed();
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const { workspace, scope, unit, storageKey, setUnitParam } = useWorkspaceChoice();
 
   const context = useQuery({
     queryKey: [...shellQueryKey, "context", unit],
