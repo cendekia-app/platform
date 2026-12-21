@@ -151,3 +151,8 @@ type ConsoleUnits interface {
 type StructureAuditor interface {
 	RecordStructure(context.Context, pgx.Tx, string, value.ID, map[string]string, map[string]string) error
 }
+
+// LetterheadRenderer renders the scoped profile and its dated officials.
+type LetterheadRenderer interface {
+	RenderLetterhead(context.Context, Letterhead) ([]byte, error)
+}

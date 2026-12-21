@@ -1,6 +1,7 @@
 package http
 
 import (
+	"context"
 	"net/url"
 
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
@@ -33,7 +34,9 @@ type letterheadInput struct {
 }
 
 type previewOutput struct {
-	Body []byte `contentType:"application/pdf"`
+	ContentType  string `header:"Content-Type"`
+	CacheControl string `header:"Cache-Control"`
+	Body         []byte `contentType:"application/pdf"`
 }
 
 type CreationHeaders struct {
@@ -153,7 +156,7 @@ type moveUnitInput struct {
 }
 
 // RegisterContracts registers the organisation operations.
-func RegisterContracts(c app.Contracts, d Directory, roles access.Service, profiles ProfileStore, store OfficialStore) {
+func RegisterContracts(c app.Contracts, d Directory, roles access.Service, preview func(context.Context) ([]byte, error), profiles ProfileStore, store OfficialStore) {
 	officials := officialHandlers{store}
 	op := huma.Operation{
 		OperationID: "listMyUnits", Method: "GET", Path: "/me/units",
@@ -174,10 +177,16 @@ func RegisterContracts(c app.Contracts, d Directory, roles access.Service, profi
 		Errors:      []int{412, 428},
 		RequestBody: &huma.RequestBody{Description: "Update unit profile."},
 	}, profileHandlers{profiles}.update)
-	app.Stub[letterheadInput, previewOutput](c, "unit", "org.unit.read", huma.Operation{
+	app.Handle[letterheadInput, previewOutput](c, "unit", "org.unit.read", huma.Operation{
 		OperationID: "getLetterheadPreview", Method: "GET", Path: "/unit/letterhead",
 		Summary: "Get letterhead preview", Description: "Request a PDF with Accept: application/pdf.",
 		Responses: map[string]*huma.Response{"200": {Description: "Letterhead preview", Content: map[string]*huma.MediaType{"application/pdf": {Schema: &huma.Schema{Type: "string", Format: "binary"}}}}},
+	}, func(ctx context.Context, _ *letterheadInput) (*previewOutput, error) {
+		body, err := preview(ctx)
+		if err != nil {
+			return nil, &app.ProblemDetails{Type: "https://cendekia.app/problems/unavailable", Status: 503, Title: "Layanan belum tersedia."}
+		}
+		return &previewOutput{Body: body, ContentType: "application/pdf", CacheControl: "private, no-store"}, nil
 	})
 	app.Handle[listOfficialAppointmentsInput, result[OfficialAppointmentPage]](c, "unit", "org.official.read", huma.Operation{
 		OperationID: "listOfficialAppointments", Method: "GET", Path: "/officials",

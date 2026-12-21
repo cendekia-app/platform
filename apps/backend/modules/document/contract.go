@@ -55,6 +55,7 @@ type Service interface {
 // LogoObjects signs PUTs bound to the declared media type, byte count and
 // absolute expiry. DownloadURL signs a permanent key for 15 minutes.
 type LogoObjects interface {
+	OpenLogo(context.Context, string) (io.ReadCloser, error)
 	EvidenceObjects
 	SignUpload(ctx context.Context, key, kind string, size int32, until time.Time) (string, error)
 	DownloadURL(ctx context.Context, key string) (string, error)

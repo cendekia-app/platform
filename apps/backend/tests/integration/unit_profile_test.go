@@ -7,6 +7,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"image"
+	imagepng "image/png"
 	"io"
 	"log/slog"
 	"net/http"
@@ -117,7 +119,11 @@ func TestUnitProfileLetterhead(t *testing.T) {
 		}
 		return w.Body.String()
 	}
-	png := []byte("\x89PNG\r\n\x1a\n")
+	var encoded bytes.Buffer
+	if err := imagepng.Encode(&encoded, image.NewGray(image.Rect(0, 0, 16, 12))); err != nil {
+		t.Fatal(err)
+	}
+	png := encoded.Bytes()
 	issue := func(kind string, size, want int, problem string) document.Upload {
 		t.Helper()
 		req := httptest.NewRequestWithContext(scope(unit), "POST", "/uploads", strings.NewReader(fmt.Sprintf(`{"purpose":"unit_logo","contentType":%q,"sizeBytes":%d}`, kind, size)))
@@ -138,8 +144,8 @@ func TestUnitProfileLetterhead(t *testing.T) {
 	permissions.allowed = true
 	issue("image/png", 1048577, 422, "upload-too-large")
 	issue("image/gif", 8, 422, "upload-type-not-allowed")
-	upload := issue("image/png", 8, 201, "")
-	if upload.Method != http.MethodPut || !upload.ExpiresAt.Equal(clock.Now().Add(10*time.Minute)) || upload.Headers["Content-Length"] != "8" || issue("image/png", 8, 201, "").ID != upload.ID {
+	upload := issue("image/png", len(png), 201, "")
+	if upload.Method != http.MethodPut || !upload.ExpiresAt.Equal(clock.Now().Add(10*time.Minute)) || upload.Headers["Content-Length"] != fmt.Sprint(len(png)) || issue("image/png", len(png), 201, "").ID != upload.ID {
 		t.Fatal(upload)
 	}
 	issue("image/png", 9, 409, "idempotency-conflict")
@@ -167,6 +173,27 @@ func TestUnitProfileLetterhead(t *testing.T) {
 	if err != nil || !bytes.Equal(objects[h.LogoKey], png) || h.LogoType != "image/png" || h.Tagline != "Mawar" || h.Phone != "+62231123456" || h.Unit.TimeZone != "Asia/Makassar" || strings.Join(h.AddressLines, ";") != "Jalan Mawar;A, B;C, D 12345" {
 		t.Fatal(h, err)
 	}
+	if _, err := d.Owner.Exec(ctx, `UPDATE org.unit SET name='MTs Contoh',level='mts',npsn='12345678',nsm='111122223333' WHERE id=$1`, unit); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Owner.Exec(ctx, `INSERT INTO org.official_appointment (id,unit_id,position,name,identifier_kind,identifier,effective_from)
+VALUES ($1,$2,'principal','Kepala B','niy','SECRET123',$3::date), ($4,$2,'principal','Future',null,null,$3::date+1)`, value.NewID(), unit, value.DayOf(clock.Now()).String(), value.NewID()); err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	req := httptest.NewRequestWithContext(scope(unit), "GET", "/unit/letterhead", nil)
+	req.Header.Set("Accept", "application/pdf")
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, req)
+	pdf := w.Body.String()
+	if w.Code != 200 || w.Header().Get("Content-Type") != "application/pdf" || time.Since(start) >= 2*time.Second || strings.Contains(pdf, "SECRET123") || strings.Contains(pdf, "Future") {
+		t.Fatal("letterhead preview", w.Code, w.Header(), time.Since(start))
+	}
+	for _, field := range []string{"%PDF-", "/Count 1", "Yayasan", "MTs Contoh", "12345678", "111122223333", "Jalan Mawar", "/Subtype /Image", "/Logo Do", "Kepala B", "%%EOF"} {
+		if !strings.Contains(pdf, field) {
+			t.Fatal("missing", field)
+		}
+	}
 	got := call("", 2, 200)
 	for _, field := range []string{h.LogoKey, `"version":2`, `"phone":"+62231123456"`, `"street":"Jalan Mawar"`, `"letterheadTagline":"Mawar"`} {
 		if !strings.Contains(got, field) {
@@ -180,4 +207,8 @@ func TestUnitProfileLetterhead(t *testing.T) {
 	if err := d.Owner.QueryRow(ctx, `SELECT count(*),count(*) FILTER (WHERE unit_id=$1 AND target_id=$1 AND actor_subject=$2 AND role='principal' AND user_agent='profile-test' AND changes @> '[{"field":"phone","secret":true},{"field":"logoKey","secret":true}]' AND changes::text NOT LIKE '%62231123456%' AND (changes @> '[{"field":"timeZone","new":"Asia/Makassar","old":"Asia/Jakarta"}]' OR NOT changes @> '[{"field":"timeZone"}]')) FROM audit.entry WHERE action='org.unit.update'`, unit, subject).Scan(&total, &edits); err != nil || total != 2 || edits != 2 {
 		t.Fatal(total, edits, err)
 	}
+}
+
+func (o logoObjects) OpenLogo(ctx context.Context, key string) (io.ReadCloser, error) {
+	return o.Open(ctx, key)
 }

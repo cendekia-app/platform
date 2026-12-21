@@ -41,6 +41,7 @@ type claimInputs struct {
 // Module declares upload contracts and binds unit logo operations.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: []string{"org", "access"}},
 	app.ProvideMigrations(Name, migrations),
+	fx.Provide(func(in logoInputs) org.LetterheadRenderer { return preview{in.Objects} }),
 	fx.Provide(func(in logoInputs) org.LogoStore { return postgres.Leases{Objects: in.Objects} }),
 	fx.Provide(func(in claimInputs) UploadClaimer {
 		if in.Objects == nil {
