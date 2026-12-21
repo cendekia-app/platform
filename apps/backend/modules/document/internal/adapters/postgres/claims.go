@@ -1,12 +1,10 @@
 package postgres
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"io"
-	"log/slog"
 
 	"github.com/jackc/pgx/v5"
 
@@ -21,55 +19,87 @@ type Objects interface {
 }
 type Claims struct{ Objects Objects }
 
-func (c Claims) ClaimUpload(ctx context.Context, tx pgx.Tx, unit *value.ID, id value.ID, purpose string) (domain.StoredFile, error) {
+func owner(ctx context.Context, target *value.ID, purpose string) (value.ID, value.ID, error) {
+	var unit value.ID
+	subject, _ := tenancy.SubjectFrom(ctx)
+	actor, err := value.ParseID(subject)
+	p, ok := domain.Purposes[purpose]
+	if !ok || err != nil || p.Console != tenancy.IsConsole(ctx) || p.Console != (target != nil) {
+		return unit, actor, domain.ErrUploadNotFound
+	}
+	if target != nil {
+		unit = *target
+	} else {
+		scope, ok := tenancy.From(ctx)
+		if !ok || !scope.Write || scope.Subject != subject {
+			return unit, actor, domain.ErrUploadNotFound
+		}
+		unit = scope.Unit
+	}
+	if unit == (value.ID{}) {
+		return unit, actor, domain.ErrUploadNotFound
+	}
+	return unit, actor, nil
+}
+
+func (c Claims) ClaimUpload(ctx context.Context, tx pgx.Tx, target *value.ID, id value.ID, purpose string) (domain.StoredFile, error) {
 	var empty domain.StoredFile
-	sub, _ := tenancy.SubjectFrom(ctx)
-	actor, err := value.ParseID(sub)
-	if err != nil || !tenancy.IsConsole(ctx) || unit == nil || purpose != "billing.activation_evidence" || c.Objects == nil {
+	unit, actor, err := owner(ctx, target, purpose)
+	if err != nil || c.Objects == nil {
 		return empty, domain.ErrUploadNotFound
 	}
 	pending := "uploads/" + unit.String() + "/" + id.String()
 	var size int64
-	err = tx.QueryRow(ctx, `SELECT declared_size FROM document.upload
- WHERE id=$1 AND unit_id=$2 AND created_by=$3 AND purpose=$4 AND object_key=$5
- AND status='pending' AND declared_type='application/pdf' AND expires_at>clock_timestamp() FOR UPDATE`, id, *unit, actor, purpose, pending).Scan(&size)
+	var kind string
+	var expired bool
+	err = tx.QueryRow(ctx, `SELECT declared_type,declared_size,expires_at<=clock_timestamp() FROM document.upload
+ WHERE id=$1 AND unit_id=coalesce($2::uuid,tenancy.current_unit()) AND created_by=$3 AND purpose=$4 AND object_key=$5
+ AND status='pending' FOR UPDATE`, id, target, actor, purpose, pending).Scan(&kind, &size, &expired)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return empty, domain.ErrUploadNotFound
 	}
 	if err != nil {
 		return empty, fmt.Errorf("lock pending upload: %w", err)
 	}
-	data, err := c.readPDF(ctx, pending, size)
+	if expired {
+		return empty, domain.Invalid{Reason: "expired"}
+	}
+	data, err := c.verifiedBytes(ctx, pending, purpose, kind, size)
 	if err != nil {
 		return empty, err
 	}
 	key := "units/" + unit.String() + "/" + purpose + "/" + id.String()
 	if err := c.Objects.Stage(ctx, tx, key, data); err != nil {
-		slog.ErrorContext(ctx, "stage upload failed", "error_class", fmt.Sprintf("%T", err), "upload_id", id.String())
 		return empty, domain.ErrUploadInvalid
 	}
-	tag, err := tx.Exec(ctx, `UPDATE document.upload SET status='claimed',claimed_at=clock_timestamp()
- WHERE id=$1 AND status='pending' AND expires_at>clock_timestamp()`, id)
+	tag, err := tx.Exec(ctx, `UPDATE document.upload SET status='claimed',claimed_at=clock_timestamp() WHERE id=$1 AND status='pending' AND expires_at>clock_timestamp()`, id)
 	if err != nil {
 		return empty, fmt.Errorf("claim upload: %w", err)
 	}
 	if tag.RowsAffected() != 1 {
-		return empty, domain.ErrUploadInvalid
+		return empty, domain.Invalid{Reason: "expired"}
 	}
-	return domain.StoredFile{Key: key, ContentType: "application/pdf", SizeBytes: size}, nil
+	return domain.StoredFile{Key: key, ContentType: kind, SizeBytes: size}, nil
 }
 
-func (c Claims) readPDF(ctx context.Context, pending string, size int64) ([]byte, error) {
-	if size < 5 || size > 10<<20 {
-		return nil, domain.ErrUploadInvalid
+func (c Claims) verifiedBytes(ctx context.Context, pending, purpose, kind string, size int64) ([]byte, error) {
+	p := domain.Purposes[purpose]
+	if reason := p.Check(kind, size); reason != "" {
+		return nil, domain.Invalid{Reason: reason}
 	}
 	stream, err := c.Objects.Open(ctx, pending)
 	if err != nil {
-		return nil, domain.ErrUploadNotFound
+		return nil, domain.Invalid{Reason: "missing"}
 	}
-	data, err := io.ReadAll(io.LimitReader(stream, size+1))
-	if closeErr := stream.Close(); err != nil || closeErr != nil || int64(len(data)) != size || !bytes.HasPrefix(data, []byte("%PDF-")) {
-		return nil, domain.ErrUploadInvalid
+	data, err := io.ReadAll(io.LimitReader(stream, p.Limit+1))
+	if closeErr := stream.Close(); err != nil || closeErr != nil {
+		return nil, domain.Invalid{Reason: "missing"}
+	}
+	if int64(len(data)) > p.Limit {
+		return nil, domain.Invalid{Reason: "too_large"}
+	}
+	if int64(len(data)) != size || !domain.Matches(kind, data) {
+		return nil, domain.Invalid{Reason: "wrong_type"}
 	}
 	return data, nil
 }

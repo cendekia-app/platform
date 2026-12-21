@@ -12,11 +12,13 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
 
 	"github.com/cendekia-app/platform/apps/backend/adapters/clerk"
+	"github.com/cendekia-app/platform/apps/backend/adapters/r2"
 	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth"
+	"github.com/cendekia-app/platform/apps/backend/modules/document"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance"
 )
 
@@ -78,7 +80,14 @@ func reconcile(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		consoleErr = nil
 	}
 	authErr := auth.Maintain(ctx, cfg.DatabaseURL, clerk.New(cfg.ClerkSecretKey), value.SystemClock{})
-	return errors.Join(authErr, purgeIdentifiers(ctx, cfg, log, people.PurgeIdentifiers), notifyErr, consoleErr)
+	// document.purge_uploads shares the nightly scheduler and reconcile role.
+	files, uploadErr := r2.New(cfg, value.SystemClock{})
+	if files != nil {
+		uploadErr = document.PurgeUploads(ctx, pool, files)
+	} else if uploadErr == nil {
+		log.WarnContext(ctx, "upload purge disabled without R2")
+	}
+	return errors.Join(uploadErr, authErr, purgeIdentifiers(ctx, cfg, log, people.PurgeIdentifiers), notifyErr, consoleErr)
 }
 
 func purgeIdentifiers(ctx context.Context, cfg config.Config, log *slog.Logger, purge func(context.Context, string) error) error {
