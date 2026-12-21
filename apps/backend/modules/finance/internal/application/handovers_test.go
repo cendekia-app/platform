@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/authz"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
@@ -56,5 +57,19 @@ func TestSavingsTasksRefuseTeachers(t *testing.T) {
 	s := application.SavingsTasks{Roles: cashRoles{value.NewID(), "homeroom_teacher"}}
 	if _, err := s.List(ctx, application.TaskFilter{}); !errors.Is(err, domain.ErrForbidden) {
 		t.Fatal(err)
+	}
+}
+
+type missingStaff struct{ cashRoles }
+
+func (missingStaff) CurrentStaff(context.Context) (value.ID, error) {
+	return value.ID{}, authz.ErrForbidden
+}
+func TestCashMissingStaff(t *testing.T) {
+	ctx := tenancy.With(t.Context(), tenancy.Scope{Unit: value.NewID(), Write: true})
+	for _, write := range []bool{false, true} {
+		if _, err := application.CashCaller(ctx, missingStaff{}, write); !errors.Is(err, domain.ErrForbidden) {
+			t.Fatalf("missing staff: %v", err)
+		}
 	}
 }

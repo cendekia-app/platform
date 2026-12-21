@@ -88,9 +88,9 @@ type Handover struct {
 	HolderStaffID    value.ID         `json:"holderStaffId" format:"uuid" maxLength:"36"`
 	BusinessDate     value.Date       `json:"businessDate" format:"date" maxLength:"10"`
 	Status           string           `json:"status" enum:"open,closed,disputed,closed_short,closed_over,cancelled"`
-	ExpectedAmount   *value.Rupiah    `json:"expectedAmount,omitempty" format:"int64" minimum:"0" maximum:"1000000000000" doc:"Absent while open (FR-007) and for callers BR-002 excludes." nullable:"false"`
+	ExpectedAmount   *value.Rupiah    `json:"expectedAmount,omitempty" format:"int64" minimum:"0" maximum:"1000000000000" doc:"Absent while open, for pending recounters and for callers BR-002 excludes." nullable:"false"`
 	DifferenceAmount *value.Rupiah    `json:"differenceAmount,omitempty" format:"int64" minimum:"-1000000000000" maximum:"1000000000000" doc:"Latest count minus expected; absent when expectedAmount is absent." nullable:"false"`
-	Counts           []HandoverCount  `json:"counts" maxItems:"20" nullable:"false"`
+	Counts           []HandoverCount  `json:"counts,omitempty" maxItems:"20" doc:"Withheld from pending recounters." nullable:"false"`
 	CorrectionCount  int32            `json:"correctionCount" format:"int32" minimum:"0" maximum:"2147483647"`
 	ResolutionNote   *string          `json:"resolutionNote,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" nullable:"false"`
 	CashDifferenceID *value.ID        `json:"cashDifferenceId,omitempty" format:"uuid" maxLength:"36" nullable:"false"`
@@ -262,12 +262,12 @@ type DayClose struct {
 	ID                 value.ID             `json:"id" format:"uuid" maxLength:"36"`
 	BusinessDate       value.Date           `json:"businessDate" format:"date" maxLength:"10"`
 	Status             string               `json:"status" enum:"counted,locked"`
-	OpeningAmount      value.Rupiah         `json:"openingAmount" format:"int64" minimum:"0" maximum:"1000000000000"`
-	Lines              []DayCloseLine       `json:"lines" maxItems:"20" nullable:"false"`
-	ExpectedAmount     value.Rupiah         `json:"expectedAmount" format:"int64" minimum:"0" maximum:"1000000000000"`
-	CountedAmount      value.Rupiah         `json:"countedAmount" format:"int64" minimum:"0" maximum:"1000000000000"`
-	DifferenceAmount   value.Rupiah         `json:"differenceAmount" format:"int64" minimum:"-1000000000000" maximum:"1000000000000"`
-	Denominations      []DenominationCount  `json:"denominations" minItems:"1" maxItems:"30" doc:"The latest count." nullable:"false"`
+	OpeningAmount      *value.Rupiah        `json:"openingAmount,omitempty" nullable:"false" format:"int64" minimum:"0" maximum:"1000000000000"`
+	Lines              []DayCloseLine       `json:"lines,omitempty" maxItems:"20" nullable:"false"`
+	ExpectedAmount     *value.Rupiah        `json:"expectedAmount,omitempty" nullable:"false" format:"int64" minimum:"0" maximum:"1000000000000"`
+	CountedAmount      *value.Rupiah        `json:"countedAmount,omitempty" nullable:"false" format:"int64" minimum:"0" maximum:"1000000000000"`
+	DifferenceAmount   *value.Rupiah        `json:"differenceAmount,omitempty" nullable:"false" format:"int64" minimum:"-1000000000000" maximum:"1000000000000"`
+	Denominations      []DenominationCount  `json:"denominations,omitempty" minItems:"1" maxItems:"30" doc:"The latest count." nullable:"false"`
 	CountAttempts      int32                `json:"countAttempts" format:"int32" minimum:"1" maximum:"2147483647"`
 	Note               *string              `json:"note,omitempty" maxLength:"500" pattern:"^[^\\x00-\\x1f]*$" nullable:"false"`
 	ReportNumber       *string              `json:"reportNumber,omitempty" maxLength:"40" pattern:"^[^\\x00-\\x1f]*$" doc:"Present when locked." nullable:"false"`

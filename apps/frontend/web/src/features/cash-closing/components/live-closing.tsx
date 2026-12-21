@@ -93,6 +93,24 @@ function Daily({
   );
 }
 
+function hasReconciliation(
+  row: DayClose,
+): row is DayClose &
+  Required<
+    Pick<DayClose, "expectedAmount" | "countedAmount" | "openingAmount" | "differenceAmount">
+  > {
+  return (
+    row.expectedAmount !== undefined &&
+    row.countedAmount !== undefined &&
+    row.differenceAmount !== undefined &&
+    row.openingAmount !== undefined
+  );
+}
+
+function needsNote(difference: number, note: string) {
+  return (difference !== 0 || note.trim() !== "") && note.trim().length < 10;
+}
+
 function CountForm({
   unit,
   date,
@@ -108,99 +126,79 @@ function CountForm({
   choices: Denomination[];
   onHold: (busy: boolean) => void;
 }) {
-  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [recount, setRecount] = useState(false);
   const [note, setNote] = useState("");
   const write = useCloseChange(unit, date, row, onHold);
-  const count = physicalCount(choices, counts);
   const locked = row?.status === "locked";
   return (
     <div className="grid min-w-0 gap-4 wrap-anywhere">
-      {!locked && choices.length > 0 && (
-        <Card className="p-4">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              write.count(
-                count.items.map(({ form, value, quantity }) => ({ form, value, quantity })),
-              );
-            }}
-          >
-            <fieldset disabled={write.busy} className="grid min-w-0 gap-3">
-              <legend className="pb-3 font-semibold">
-                {row ? m.closing_count_recount() : m.closing_recon_blind_title()}
-              </legend>
-              {count.items.map((d) => (
-                <CountRow
-                  key={denominationKey(d)}
-                  d={d}
-                  onQuantity={(quantity) =>
-                    setCounts({ ...counts, [denominationKey(d)]: quantity })
-                  }
-                />
-              ))}
-              <output className="font-semibold tabular">
-                {m.closing_count_total()} · {formatRupiah(count.total)}
-              </output>
-              <Button type="submit" variant="primary">
-                {row ? m.closing_count_recount() : m.closing_count_save()}
-              </Button>
-            </fieldset>
-          </form>
-        </Card>
+      {(!row || recount) && !locked && choices.length > 0 && (
+        <BlindCount
+          choices={choices}
+          write={write}
+          recount={recount}
+          onCancel={() => setRecount(false)}
+        />
       )}
-      {row && (
+      {row && !recount && (
         <Card className="gap-3 p-4">
-          <h2 className="font-semibold">{m.closing_recon_title()}</h2>
-          <p>
-            {m.closing_recon_opening()} · {formatRupiah(row.openingAmount)}
-          </p>
-          {row.lines.map((line) => (
-            <p key={line.kind}>
-              {labels[line.kind]()} · {formatRupiah(line.amount)}
-            </p>
-          ))}
-          <p>
-            {m.closing_recon_expected()} · {formatRupiah(row.expectedAmount)}
-          </p>
-          <p>
-            {m.closing_recon_counted()} · {formatRupiah(row.countedAmount)}
-          </p>
-          <strong>{cashDifference(row.differenceAmount)}</strong>
-          {locked ? (
-            <p>
-              {m.closing_locked_chip()} · {row.reportNumber}
-            </p>
-          ) : (
-            canLock && (
-              <form
-                className="grid gap-3"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  write.lock(note.trim());
-                }}
-              >
-                <Field label={m.closing_review_note()}>
-                  <Input
-                    required={row.differenceAmount !== 0}
-                    minLength={10}
-                    maxLength={500}
-                    disabled={write.busy}
-                    value={note}
-                    onChange={(e) => setNote(e.target.value)}
-                  />
-                </Field>
-                <Button
-                  variant="primary"
-                  type="submit"
-                  disabled={
-                    write.busy ||
-                    ((row.differenceAmount !== 0 || note.trim() !== "") && note.trim().length < 10)
-                  }
-                >
-                  {m.closing_finish_lock()}
-                </Button>
-              </form>
-            )
+          {!locked && choices.length > 0 && (
+            <Button type="button" disabled={write.busy} onClick={() => setRecount(true)}>
+              {m.closing_count_recount()}
+            </Button>
+          )}
+          {hasReconciliation(row) && (
+            <>
+              <h2 className="font-semibold">{m.closing_recon_title()}</h2>
+              <p>
+                {m.closing_recon_opening()} · {formatRupiah(row.openingAmount)}
+              </p>
+              {row.lines?.map((line) => (
+                <p key={line.kind}>
+                  {labels[line.kind]()} · {formatRupiah(line.amount)}
+                </p>
+              ))}
+              <p>
+                {m.closing_recon_expected()} · {formatRupiah(row.expectedAmount)}
+              </p>
+              <p>
+                {m.closing_recon_counted()} · {formatRupiah(row.countedAmount)}
+              </p>
+              <strong>{cashDifference(row.differenceAmount)}</strong>
+              {locked ? (
+                <p>
+                  {m.closing_locked_chip()} · {row.reportNumber}
+                </p>
+              ) : (
+                canLock && (
+                  <form
+                    className="grid gap-3"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      write.lock(note.trim());
+                    }}
+                  >
+                    <Field label={m.closing_review_note()}>
+                      <Input
+                        required={row.differenceAmount !== 0}
+                        minLength={10}
+                        maxLength={500}
+                        disabled={write.busy}
+                        value={note}
+                        onChange={(e) => setNote(e.target.value)}
+                      />
+                    </Field>
+                    <Button
+                      variant="primary"
+                      type="submit"
+                      disabled={write.busy || needsNote(row.differenceAmount, note)}
+                    >
+                      {m.closing_finish_lock()}
+                    </Button>
+                  </form>
+                )
+              )}
+            </>
           )}
         </Card>
       )}
@@ -240,5 +238,54 @@ function CountRow({
       />
       <span className="col-span-2 text-right tabular">{formatRupiah(d.subtotal)}</span>
     </div>
+  );
+}
+
+function BlindCount({
+  choices,
+  write,
+  recount,
+  onCancel,
+}: {
+  choices: Denomination[];
+  write: ReturnType<typeof useCloseChange>;
+  recount: boolean;
+  onCancel: () => void;
+}) {
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const count = physicalCount(choices, counts);
+  return (
+    <Card className="p-4">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          write.count(count.items.map(({ form, value, quantity }) => ({ form, value, quantity })));
+        }}
+      >
+        <fieldset disabled={write.busy} className="grid min-w-0 gap-3">
+          <legend className="pb-3 font-semibold">
+            {recount ? m.closing_count_recount() : m.closing_recon_blind_title()}
+          </legend>
+          {count.items.map((d) => (
+            <CountRow
+              key={denominationKey(d)}
+              d={d}
+              onQuantity={(quantity) => setCounts({ ...counts, [denominationKey(d)]: quantity })}
+            />
+          ))}
+          <output className="font-semibold tabular">
+            {m.closing_count_total()} · {formatRupiah(count.total)}
+          </output>
+          <Button type="submit" variant="primary">
+            {recount ? m.closing_count_recount() : m.closing_count_save()}
+          </Button>
+          {recount && (
+            <Button type="button" onClick={onCancel}>
+              {m.account_cancel()}
+            </Button>
+          )}
+        </fieldset>
+      </form>
+    </Card>
   );
 }

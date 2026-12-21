@@ -1,3 +1,4 @@
+import { ApiError } from "@cendekia/api-client";
 import { m } from "@cendekia/i18n/messages";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -110,4 +111,22 @@ it("leaves only resolution after the business date", async () => {
   expect(await screen.findByText(m.cash_resolve())).toBeVisible();
   expect(screen.queryByText(m.closing_count_recount())).toBeNull();
   expect(screen.queryByText(m.cash_correct())).toBeNull();
+});
+
+it("sends once and rereads status before releasing a repeated 503", async () => {
+  open(true);
+  api.countHandover.mockReset().mockRejectedValue(new ApiError(503, "Unavailable"));
+  const amount = await screen.findByLabelText(m.handover_amount());
+  fireEvent.change(amount, { target: { value: "15000" } });
+  const button = screen.getByRole("button", { name: m.handover_compare() });
+  fireEvent.click(button);
+  fireEvent.click(button);
+  fireEvent.click(await screen.findByRole("button", { name: m.cash_retry() }));
+  const cancel = await screen.findByRole("button", { name: "Batalkan" });
+  expect(api.countHandover).toHaveBeenCalledTimes(2);
+  expect(api.countHandover.mock.calls[0]).toEqual(api.countHandover.mock.calls[1]);
+  api.listHandovers.mockClear();
+  fireEvent.click(cancel);
+  await waitFor(() => expect(button).toBeEnabled());
+  expect(api.listHandovers).toHaveBeenCalledTimes(1);
 });
