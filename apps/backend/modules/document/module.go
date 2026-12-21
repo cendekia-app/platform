@@ -22,6 +22,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/modules/document/internal/adapters/http"
+	"github.com/cendekia-app/platform/apps/backend/modules/document/internal/adapters/pdf"
 	"github.com/cendekia-app/platform/apps/backend/modules/document/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/org"
 )
@@ -41,7 +42,7 @@ type claimInputs struct {
 // Module declares upload contracts and binds unit logo operations.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: []string{"org", "access"}},
 	app.ProvideMigrations(Name, migrations),
-	fx.Provide(func(in logoInputs) org.LetterheadRenderer { return preview{in.Objects} }),
+	fx.Provide(func(in logoInputs) org.LetterheadRenderer { return pdf.Preview{Objects: in.Objects} }),
 	fx.Provide(func(in logoInputs) org.LogoStore { return postgres.Leases{Objects: in.Objects} }),
 	fx.Provide(func(in claimInputs) UploadClaimer {
 		if in.Objects == nil {

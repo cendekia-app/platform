@@ -1,4 +1,4 @@
-package document
+package pdf
 
 import (
 	"bytes"
@@ -16,9 +16,13 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/org"
 )
 
-type preview struct{ objects LogoObjects }
+type Preview struct {
+	Objects interface {
+		OpenLogo(context.Context, string) (io.ReadCloser, error)
+	}
+}
 
-func (p preview) RenderLetterhead(ctx context.Context, h org.Letterhead) ([]byte, error) {
+func (p Preview) RenderLetterhead(ctx context.Context, h org.Letterhead) ([]byte, error) {
 	scope, ok := tenancy.From(ctx)
 	if !ok || scope.Unit != h.Unit.ID {
 		return nil, errors.New("missing letterhead scope")
@@ -26,7 +30,7 @@ func (p preview) RenderLetterhead(ctx context.Context, h org.Letterhead) ([]byte
 	var logo []byte
 	var err error
 	if h.LogoKey != "" {
-		if p.objects == nil || !strings.HasPrefix(h.LogoKey, "units/"+scope.Unit.String()+"/unit_logo/") {
+		if p.Objects == nil || !strings.HasPrefix(h.LogoKey, "units/"+scope.Unit.String()+"/unit_logo/") {
 			return nil, errors.New("invalid letterhead logo")
 		}
 		logo, err = p.logo(ctx, h.LogoKey)
@@ -38,8 +42,8 @@ func (p preview) RenderLetterhead(ctx context.Context, h org.Letterhead) ([]byte
 }
 
 // Limit decoded pixels before allocating and flatten transparency onto white paper.
-func (p preview) logo(ctx context.Context, key string) ([]byte, error) {
-	stream, err := p.objects.OpenLogo(ctx, key)
+func (p Preview) logo(ctx context.Context, key string) ([]byte, error) {
+	stream, err := p.Objects.OpenLogo(ctx, key)
 	if err != nil {
 		return nil, fmt.Errorf("open logo: %w", err)
 	}
