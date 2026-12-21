@@ -97,6 +97,19 @@ func (h *Students) listStaff(ctx context.Context, in *listStaffInput) (*result[S
 	return &result[StaffSummaryPage]{page}, nil
 }
 
+func (b CreateStaffRequest) input() domain.StaffInput {
+	return domain.StaffInput{FullName: b.FullName, Gender: string(b.Gender), NIK: get(b.NIK), NIP: get(b.NIP),
+		NUPTK: get(b.NUPTK), Email: get(b.Email), Phone: get(b.Phone), Position: string(b.Assignment.Position), StartsOn: b.Assignment.StartsOn}
+}
+
+// Resolve names field errors even when schema checks reject the request before the handler.
+func (b *CreateStaffRequest) Resolve(_ huma.Context) []error {
+	if _, _, err := domain.NewStaff(b.input()); err != nil {
+		return []error{studentError(err)}
+	}
+	return nil
+}
+
 func (h *Students) createStaff(ctx context.Context, in *createStaffInput) (*result[Staff], error) {
 	if err := h.allowUnit(ctx, "people.staff.create", true); err != nil {
 		return nil, err
@@ -105,8 +118,7 @@ func (h *Students) createStaff(ctx context.Context, in *createStaffInput) (*resu
 	if err := noChecks(get(b.IdentifierChecks)); err != nil {
 		return nil, err
 	}
-	s, err := h.Staff.Create(ctx, in.Key, domain.StaffInput{FullName: b.FullName, Gender: string(b.Gender), NIK: get(b.NIK), NIP: get(b.NIP),
-		NUPTK: get(b.NUPTK), Email: get(b.Email), Phone: get(b.Phone), Position: string(b.Assignment.Position), StartsOn: b.Assignment.StartsOn})
+	s, err := h.Staff.Create(ctx, in.Key, b.input())
 	if err != nil {
 		return nil, studentError(err)
 	}
