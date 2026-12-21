@@ -503,7 +503,7 @@ export const sections: readonly Section[] = [
         icon: UsersIcon,
         route: "/people-data/students",
         permission: "people.student",
-        actions: ["people.student.list", "people.student.update"],
+        actions: ["people.student.list", "people.student.update", "people.student.reinstate"],
         lenses: ["kelola", "pantau", "kelas"],
       },
       {
@@ -512,7 +512,7 @@ export const sections: readonly Section[] = [
         icon: UsersThreeIcon,
         route: "/people-data/enrolments",
         permission: "roster.enrolment",
-        actions: ["roster.enrolment.create"],
+        actions: ["roster.enrolment.create", "roster.enrolment.move"],
         lenses: ["kelola", "pantau", "kelas"],
       },
       {
@@ -599,7 +599,7 @@ export const sections: readonly Section[] = [
         icon: ArrowsLeftRightIcon,
         route: "/data-quality/transfers",
         permission: "people.transfer",
-        lenses: ["kelola"],
+        lenses: ["kelola", "pantau"],
       },
     ],
   },

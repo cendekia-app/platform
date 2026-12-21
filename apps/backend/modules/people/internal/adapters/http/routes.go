@@ -225,6 +225,10 @@ func (h *Students) registerStudents(c app.Contracts) {
 }
 
 func (h *Students) registerTransfers(c app.Contracts) {
+	app.Handle[struct{}, result[TransferUnitPage]](c, "unit", "people.transfer.read", huma.Operation{
+		OperationID: "listTransferUnits", Method: "GET", Path: "/transfer-units",
+		Summary: "List transfer units", Description: "The other units of the unit's foundation, by name and ID.",
+	}, h.listTransferUnits)
 	app.Handle[listIncomingTransfersInput, result[IncomingTransferPage]](c, "unit", "people.transfer.read", huma.Operation{
 		OperationID: "listIncomingTransfers", Method: "GET", Path: "/incoming-transfers",
 		Summary: "List incoming transfers", Description: "Pending offers by default, newest first, then ID.",

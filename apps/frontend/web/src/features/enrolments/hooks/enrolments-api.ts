@@ -4,8 +4,11 @@ import {
   listClassGroups,
   listEnrolments,
   listSchoolYears,
+  moveEnrolment,
+  type Enrolment,
   type EnrolStudentRequest,
   type ListEnrolmentsParams,
+  type MoveEnrolmentRequest,
 } from "@cendekia/api-client/roster";
 
 import { allPages } from "~/api/all-pages";
@@ -36,6 +39,11 @@ export const api = {
     const result = await listStudents({ q, cursor, status: "active", limit: 10 }, scope(unit));
     if (result.status !== 200) throw new Error("listStudents");
     return result.data;
+  },
+  async move(unit: string, row: Enrolment, body: MoveEnrolmentRequest) {
+    await moveEnrolment(row.id, body, {
+      headers: { "X-Unit-ID": unit, "If-Match": '"' + row.version + '"' },
+    });
   },
   async create(unit: string, body: EnrolStudentRequest, key: string) {
     await enrolStudent(body, { headers: { "X-Unit-ID": unit, "Idempotency-Key": key } });

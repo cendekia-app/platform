@@ -20,17 +20,10 @@ type transferLink struct {
 	Primary      bool
 }
 
-func (w *writer) createOffer(ctx context.Context, student domain.Student, destination, entry value.ID, now time.Time) error {
-	if destination == w.unit {
-		return application.ErrDestination
-	}
-	school, err := w.store.Destination(ctx, destination)
-	if err != nil {
-		return err
-	}
+func (w *writer) createOffer(ctx context.Context, student domain.Student, destination, entry value.ID, origin string, now time.Time) error {
 	var version int16
 	var ciphertext []byte
-	err = w.tx.QueryRow(ctx, "SELECT coalesce(nik_key_version,0),nik_ciphertext FROM people.student WHERE id=$1 FOR UPDATE", student.ID).Scan(&version, &ciphertext)
+	err := w.tx.QueryRow(ctx, "SELECT coalesce(nik_key_version,0),nik_ciphertext FROM people.student WHERE id=$1 FOR UPDATE", student.ID).Scan(&version, &ciphertext)
 	if err != nil {
 		return peopleError("create offer", err)
 	}
@@ -40,7 +33,7 @@ func (w *writer) createOffer(ctx context.Context, student domain.Student, destin
 			return err
 		}
 	}
-	student.Admission = domain.Admission{Kind: domain.AdmissionTransferIn, OriginSchoolName: school}
+	student.Admission = domain.Admission{Kind: domain.AdmissionTransferIn, OriginSchoolName: origin}
 	student.NIS = ""
 	data := snapshot{Student: student}
 	current, err := links(ctx, w.tx, &student.ID, nil, false, value.DayOf(now))
@@ -101,6 +94,7 @@ func (s *StudentStore) ChangeEnrollment(ctx context.Context, in application.Depa
 		}
 		student = current
 		var reversed *value.ID
+		var origin string
 		action, event := "people.student.transfer", "transferred_out"
 		if in.Reinstate {
 			id, e := w.reverse(ctx, current, now)
@@ -113,6 +107,11 @@ func (s *StudentStore) ChangeEnrollment(ctx context.Context, in application.Depa
 		} else {
 			if _, e := student.TransferOut(in.On); e != nil {
 				return e
+			}
+			if in.Destination != nil {
+				if origin, in.School, e = s.Destination(ctx, *in.Destination); e != nil {
+					return e
+				}
 			}
 		}
 		student.Version = current.Version + 1
@@ -127,7 +126,7 @@ func (s *StudentStore) ChangeEnrollment(ctx context.Context, in application.Depa
 			return peopleError("change enrollment", e)
 		}
 		if in.Destination != nil {
-			if e := w.createOffer(ctx, student, *in.Destination, entry, now); e != nil {
+			if e := w.createOffer(ctx, student, *in.Destination, entry, origin, now); e != nil {
 				return e
 			}
 		}

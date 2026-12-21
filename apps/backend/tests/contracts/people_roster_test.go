@@ -122,6 +122,7 @@ var schoolOperations = []operation{
 	{"POST", "people/students/" + id + "/graduate", "people.student.graduate", `{"effectiveOn":` + isoDate + `}`, withIfMatch},
 	{"POST", "people/students/" + id + "/withdraw", "people.student.withdraw", `{"effectiveOn":` + isoDate + `,"reason":"moved_away"}`, withIfMatch},
 	{"POST", "people/students/" + id + "/reinstate", "people.student.reinstate", `{"reason":"Status keliru dicatat"}`, withIfMatch},
+	{"GET", "people/transfer-units", "people.transfer.read", "", noHeaders},
 	{"GET", "people/incoming-transfers", "people.transfer.read", "", noHeaders},
 	{"GET", "people/incoming-transfers/" + id, "people.transfer.read", "", noHeaders},
 	{"POST", "people/incoming-transfers/" + id + "/accept", "people.transfer.accept", `{"effectiveOn":` + isoDate + `}`, withKey},
@@ -150,7 +151,7 @@ var schoolOperations = []operation{
 }
 
 func TestSchoolContracts(t *testing.T) {
-	if got := len(schoolOperations); got != 25+33 {
+	if got := len(schoolOperations); got != 25+34 {
 		t.Fatalf("probes cover %d operations, want every roster and people operation", got)
 	}
 	closed := schoolRouter(t, nil)

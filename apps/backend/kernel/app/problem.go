@@ -92,10 +92,13 @@ func init() {
 		}
 		p := &ProblemDetails{Type: "about:blank", Status: status, Title: title, Detail: msg}
 		named := namedProblem(status, errs)
-		if named != nil {
+		switch {
+		case named != nil:
 			p.Type, p.Title, p.Detail = named.Type, named.Title, named.Detail
-		} else if status == http.StatusPreconditionRequired {
+		case status == http.StatusPreconditionRequired:
 			p.Type = "https://cendekia.app/problems/precondition-required"
+		case status == http.StatusUnprocessableEntity:
+			p.Type = "https://cendekia.app/problems/validation-failed"
 		}
 		for _, err := range errs {
 			var d huma.ErrorDetailer

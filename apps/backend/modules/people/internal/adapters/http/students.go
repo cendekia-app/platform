@@ -13,6 +13,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
+	"github.com/cendekia-app/platform/apps/backend/modules/org"
 	"github.com/cendekia-app/platform/apps/backend/modules/people/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/people/internal/domain"
 )
@@ -27,6 +28,7 @@ type Students struct {
 	Audit     audit.Service
 	Staff     *application.Staff
 	Clock     value.Clock
+	Peers     org.TransferDirectory
 }
 
 func (p *PossibleDuplicateProblem) Error() string { return p.Title }
@@ -310,7 +312,7 @@ func (h *Students) listStudentStatusHistory(ctx context.Context, in *listStatusH
 	}
 	items := make([]StatusEntry, len(rows))
 	for i, e := range rows {
-		items[i] = StatusEntry{ID: e.ID, Event: string(e.Event), FromStatus: optional(StudentStatus(e.From)), ToStatus: StudentStatus(e.To), WithdrawalReason: optional(WithdrawalReason(e.WithdrawalReason)), Note: optional(e.Note), EffectiveOn: e.EffectiveOn, CreatedAt: e.CreatedAt}
+		items[i] = StatusEntry{ID: e.ID, Event: string(e.Event), FromStatus: optional(StudentStatus(e.From)), ToStatus: StudentStatus(e.To), WithdrawalReason: optional(WithdrawalReason(e.WithdrawalReason)), Note: optional(e.Note), DestinationUnitID: e.Destination, DestinationSchoolName: optional(e.School), ReversesEntryID: e.Reverses, EffectiveOn: e.EffectiveOn, CreatedAt: e.CreatedAt}
 	}
 	return &result[StatusEntryPage]{StatusEntryPage{Items: items, NextCursor: next}}, nil
 }

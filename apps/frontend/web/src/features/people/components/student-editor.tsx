@@ -17,6 +17,7 @@ import { useState } from "react";
 
 import { candidate, read, save } from "../hooks/student-api";
 import { initial, validate, changes, type Access, type Problems } from "../model/student-form";
+import { studentProblem } from "../model/student-status";
 import { StudentFields } from "./student-fields";
 
 type Props = { unit: string; can: Access; id?: string; close: (saved: boolean) => void };
@@ -63,25 +64,6 @@ export function StudentEditor(props: Props) {
   );
 }
 
-function refusal(error: unknown) {
-  if (!(error instanceof ApiError)) return m.pupil_error();
-  switch (error.type?.split("/").pop()) {
-    case "duplicate-nis":
-      return m.pupil_dup_nis();
-    case "duplicate-nisn":
-      return m.pupil_dup_nisn();
-    case "student-quota-exceeded":
-      return m.pupil_limit();
-    case "student-read-only":
-      return m.pupil_readonly();
-    case "version-conflict":
-      return m.pupil_conflict();
-    case "validation-failed":
-      return m.pupil_check();
-    default:
-      return m.pupil_error();
-  }
-}
 type EditorProps = Props & { data?: Student; setBusy: (busy: boolean) => void; reload: () => void };
 function Editor({ unit, can, close, data, setBusy, reload }: EditorProps) {
   const [fields, setFields] = useState(() => initial(data));
@@ -157,7 +139,7 @@ function Editor({ unit, can, close, data, setBusy, reload }: EditorProps) {
         {mutation.error &&
           !(mutation.error instanceof ApiError && mutation.error.candidateIds.length) && (
             <p ref={reveal} role="alert">
-              {refusal(mutation.error)}
+              {studentProblem(mutation.error)}
             </p>
           )}
       </DialogBody>

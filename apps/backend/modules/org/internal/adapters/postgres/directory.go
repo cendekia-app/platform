@@ -152,10 +152,21 @@ func (d *Directory) FoundationPeers(ctx context.Context) ([]value.ID, error) {
 	return peers, nil
 }
 
-func (d *Directory) TransferDestination(ctx context.Context, id value.ID) (bool, error) {
-	var valid bool
+// TransferUnits lists the other units of the current unit's foundation by name.
+func (d *Directory) TransferUnits(ctx context.Context) ([]domain.TransferUnit, error) {
+	var units []domain.TransferUnit
 	err := db.InTenantBatch(ctx, d.pool, func(b *pgx.Batch) {
-		b.Queue("SELECT org.transfer_destination($1)", id).QueryRow(func(r pgx.Row) error { return r.Scan(&valid) })
+		b.Queue("SELECT id, name FROM org.transfer_units()").Query(func(rows pgx.Rows) error {
+			var err error
+			units, err = pgx.CollectRows(rows, pgx.RowToStructByPos[domain.TransferUnit])
+			if err != nil {
+				return fmt.Errorf("collect transfer units: %w", err)
+			}
+			return nil
+		})
 	})
-	return valid, err
+	if err != nil {
+		return nil, fmt.Errorf("list transfer units: %w", err)
+	}
+	return units, nil
 }

@@ -52,7 +52,8 @@ type Numbering interface {
 
 // StudentStore is the PostgreSQL application.StudentStore.
 type StudentStore struct {
-	Destination func(context.Context, value.ID) (string, error)
+	// Destination names the current unit and the unit a student moves to.
+	Destination func(context.Context, value.ID) (origin, destination string, err error)
 	Vault       *Vault
 	Quota       entitlement.Service
 	pool        *pgxpool.Pool

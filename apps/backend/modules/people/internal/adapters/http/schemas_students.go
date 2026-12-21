@@ -275,6 +275,22 @@ func (ReinstateRequest) SchemaDescription() string {
 	return "Why the principal reverses the last status change."
 }
 
+// TransferUnit is a unit of the same foundation a student can move to or come from.
+type TransferUnit struct {
+	ID   value.ID `json:"id" format:"uuid" maxLength:"36"`
+	Name string   `json:"name" maxLength:"200" pattern:"^[^\\x00-\\x1f\\x7f]*$"`
+}
+
+func (TransferUnit) SchemaDescription() string {
+	return "Another unit of the same foundation, by name only."
+}
+
+type TransferUnitPage struct {
+	Items []TransferUnit `json:"items" maxItems:"200"`
+}
+
+func (TransferUnitPage) SchemaDescription() string { return "Units ordered by name and ID." }
+
 // IncomingTransferSummary is a transfer offer as the list shows it, without
 // the student's birth date.
 type IncomingTransferSummary struct {

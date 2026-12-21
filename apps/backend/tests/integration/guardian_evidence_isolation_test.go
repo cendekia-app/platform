@@ -6,6 +6,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
@@ -87,6 +88,13 @@ func TestTransferDestinationIsolation(t *testing.T) {
 		if err := tx.QueryRow(ctx, "SELECT org.transfer_destination($1)", id).Scan(&valid); err != nil || valid != want {
 			t.Fatalf("destination valid %v, want %v: %v", valid, want, err)
 		}
+	}
+	rows, err := tx.Query(ctx, "SELECT id FROM org.transfer_units()")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ids, err := pgx.CollectRows(rows, pgx.RowTo[value.ID]); err != nil || len(ids) != 1 || ids[0] != dst {
+		t.Fatalf("transfer units %v, want only the sibling unit: %v", ids, err)
 	}
 	for _, table := range []string{"guardian", "guardian_link", "guardian_match", "guardian_evidence", "guardian_authority", "guardian_pin", "guardian_pin_attempt", "transfer_offer"} {
 		var forced bool

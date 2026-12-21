@@ -8,13 +8,15 @@ function EnrolmentsRoute() {
   const unit = useScopeUnit();
   const read = useReadPermission("roster.enrolment.read");
   const create = useCanAct(path, "roster.enrolment.create");
+  const move = useCanAct(path, "roster.enrolment.move");
   const search = useReadPermission("people.student.list");
   return (
     <EnrolmentsPage
-      key={JSON.stringify([unit, read, create, search])}
+      key={JSON.stringify([unit, read, create, move, search])}
       unit={unit}
       read={read}
       create={create && search}
+      move={move}
     />
   );
 }

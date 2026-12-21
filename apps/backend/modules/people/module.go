@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -75,20 +76,21 @@ type inputs struct {
 func newStore(in inputs) *postgres.StudentStore {
 	s := postgres.NewStudentStore(in.Pool, in, in, in)
 	s.Vault = in.Vault
-	s.Destination = func(ctx context.Context, id value.ID) (string, error) {
+	s.Destination = func(ctx context.Context, id value.ID) (string, string, error) {
 		if in.Units == nil || in.Peers == nil {
-			return "", application.ErrUnavailable
+			return "", "", application.ErrUnavailable
 		}
-		valid, err := in.Peers.TransferDestination(ctx, id)
+		units, err := in.Peers.TransferUnits(ctx)
 		if err != nil {
-			return "", err
+			return "", "", err
 		}
-		if !valid {
-			return "", application.ErrDestination
+		i := slices.IndexFunc(units, func(u org.TransferUnit) bool { return u.ID == id })
+		if i < 0 {
+			return "", "", application.ErrDestination
 		}
 		scope, _ := tenancy.From(ctx)
 		u, err := in.Units.Unit(ctx, scope.Unit)
-		return u.Name, err
+		return u.Name, units[i].Name, err
 	}
 	s.Quota = in.Quota
 	return s
@@ -99,7 +101,7 @@ func newStaffStore(s *postgres.StudentStore) *postgres.StaffStore { return postg
 func newHTTP(in inputs, s *postgres.StudentStore, staff *postgres.StaffStore) *http.Students {
 	return &http.Students{
 		Transfers: s, Guardians: s, Use: application.NewStudents(s, in.Vault, nil, in, in.Clock), Directory: s, Access: in.Access, Audit: in.Audit, Core: in.Quota,
-		Staff: application.NewStaff(staff, in.Vault, in, in.Clock), Clock: in.Clock,
+		Staff: application.NewStaff(staff, in.Vault, in, in.Clock), Clock: in.Clock, Peers: in.Peers,
 	}
 }
 

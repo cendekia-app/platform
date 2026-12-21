@@ -30,6 +30,7 @@ import { Route as ConfigurationCreditsRouteImport } from "./routes/configuration
 import { Route as ConfigurationNumberingRouteImport } from "./routes/configuration/numbering";
 import { Route as ConfigurationPoliciesRouteImport } from "./routes/configuration/policies";
 import { Route as ConfigurationSubscriptionRouteImport } from "./routes/configuration/subscription";
+import { Route as DataQualityTransfersRouteImport } from "./routes/data-quality/transfers";
 import { Route as FamilyFeesInvoicesRouteImport } from "./routes/family-fees/invoices";
 import { Route as FamilySavingsCardRouteImport } from "./routes/family-savings/card";
 import { Route as FamilySavingsChargesRouteImport } from "./routes/family-savings/charges";
@@ -176,6 +177,11 @@ const ConfigurationSubscriptionRoute =
     path: "/configuration/subscription",
     getParentRoute: () => rootRouteImport,
   } as any);
+const DataQualityTransfersRoute = DataQualityTransfersRouteImport.update({
+  id: "/data-quality/transfers",
+  path: "/data-quality/transfers",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const FamilyFeesInvoicesRoute = FamilyFeesInvoicesRouteImport.update({
   id: "/family-fees/invoices",
   path: "/family-fees/invoices",
@@ -390,6 +396,7 @@ export interface FileRoutesByFullPath {
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/configuration/subscription": typeof ConfigurationSubscriptionRoute;
+  "/data-quality/transfers": typeof DataQualityTransfersRoute;
   "/family-fees/invoices": typeof FamilyFeesInvoicesRoute;
   "/family-savings/card": typeof FamilySavingsCardRoute;
   "/family-savings/charges": typeof FamilySavingsChargesRoute;
@@ -451,6 +458,7 @@ export interface FileRoutesByTo {
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/configuration/subscription": typeof ConfigurationSubscriptionRoute;
+  "/data-quality/transfers": typeof DataQualityTransfersRoute;
   "/family-fees/invoices": typeof FamilyFeesInvoicesRoute;
   "/family-savings/card": typeof FamilySavingsCardRoute;
   "/family-savings/charges": typeof FamilySavingsChargesRoute;
@@ -513,6 +521,7 @@ export interface FileRoutesById {
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/configuration/subscription": typeof ConfigurationSubscriptionRoute;
+  "/data-quality/transfers": typeof DataQualityTransfersRoute;
   "/family-fees/invoices": typeof FamilyFeesInvoicesRoute;
   "/family-savings/card": typeof FamilySavingsCardRoute;
   "/family-savings/charges": typeof FamilySavingsChargesRoute;
@@ -576,6 +585,7 @@ export interface FileRouteTypes {
     | "/configuration/numbering"
     | "/configuration/policies"
     | "/configuration/subscription"
+    | "/data-quality/transfers"
     | "/family-fees/invoices"
     | "/family-savings/card"
     | "/family-savings/charges"
@@ -637,6 +647,7 @@ export interface FileRouteTypes {
     | "/configuration/numbering"
     | "/configuration/policies"
     | "/configuration/subscription"
+    | "/data-quality/transfers"
     | "/family-fees/invoices"
     | "/family-savings/card"
     | "/family-savings/charges"
@@ -698,6 +709,7 @@ export interface FileRouteTypes {
     | "/configuration/numbering"
     | "/configuration/policies"
     | "/configuration/subscription"
+    | "/data-quality/transfers"
     | "/family-fees/invoices"
     | "/family-savings/card"
     | "/family-savings/charges"
@@ -760,6 +772,7 @@ export interface RootRouteChildren {
   ConfigurationNumberingRoute: typeof ConfigurationNumberingRoute;
   ConfigurationPoliciesRoute: typeof ConfigurationPoliciesRoute;
   ConfigurationSubscriptionRoute: typeof ConfigurationSubscriptionRoute;
+  DataQualityTransfersRoute: typeof DataQualityTransfersRoute;
   FamilyFeesInvoicesRoute: typeof FamilyFeesInvoicesRoute;
   FamilySavingsCardRoute: typeof FamilySavingsCardRoute;
   FamilySavingsChargesRoute: typeof FamilySavingsChargesRoute;
@@ -947,6 +960,13 @@ declare module "@tanstack/react-router" {
       path: "/configuration/subscription";
       fullPath: "/configuration/subscription";
       preLoaderRoute: typeof ConfigurationSubscriptionRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/data-quality/transfers": {
+      id: "/data-quality/transfers";
+      path: "/data-quality/transfers";
+      fullPath: "/data-quality/transfers";
+      preLoaderRoute: typeof DataQualityTransfersRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/family-fees/invoices": {
@@ -1240,6 +1260,7 @@ const rootRouteChildren: RootRouteChildren = {
   ConfigurationNumberingRoute: ConfigurationNumberingRoute,
   ConfigurationPoliciesRoute: ConfigurationPoliciesRoute,
   ConfigurationSubscriptionRoute: ConfigurationSubscriptionRoute,
+  DataQualityTransfersRoute: DataQualityTransfersRoute,
   FamilyFeesInvoicesRoute: FamilyFeesInvoicesRoute,
   FamilySavingsCardRoute: FamilySavingsCardRoute,
   FamilySavingsChargesRoute: FamilySavingsChargesRoute,

@@ -1,4 +1,8 @@
-import type { Enrolment, EnrolStudentRequest } from "@cendekia/api-client/roster";
+import type {
+  Enrolment,
+  EnrolStudentRequest,
+  MoveEnrolmentRequest,
+} from "@cendekia/api-client/roster";
 import { http, HttpResponse } from "msw";
 
 const path = "*/api/v1/roster/enrolments";
@@ -55,5 +59,14 @@ export const demoEnrolments = [
     };
     rows.push(row);
     return HttpResponse.json(row, { status: 201 });
+  }),
+  http.post(path + "/:id/move", async ({ request, params }) => {
+    const row = list(request).find((r) => r.id === params.id);
+    if (!row) return HttpResponse.json({ type: "not-found", status: 404 }, { status: 404 });
+    const input = (await request.json()) as MoveEnrolmentRequest;
+    if (input.effectiveFrom <= row.effectiveFrom)
+      return HttpResponse.json({ type: "placement-date-invalid", status: 422 }, { status: 422 });
+    Object.assign(row, input, { version: row.version + 1 });
+    return HttpResponse.json(row);
   }),
 ];

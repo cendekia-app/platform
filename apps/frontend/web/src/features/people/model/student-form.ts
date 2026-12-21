@@ -17,6 +17,12 @@ export type Access = {
   edit: boolean;
   create: boolean;
   classes: boolean;
+  /** May ask for the full NIK; each request is recorded. */
+  reveal: boolean;
+  transfer: boolean;
+  graduate: boolean;
+  withdraw: boolean;
+  reinstate: boolean;
 };
 export function initial(data?: Student) {
   return {

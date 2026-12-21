@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
@@ -40,11 +41,18 @@ func (s *StudentStore) History(ctx context.Context, id value.ID) ([]application.
 		}
 		out = make([]application.HistoryEntry, len(rows))
 		for i, r := range rows {
-			out[i] = application.HistoryEntry{ID: r.ID, CreatedAt: r.CreatedAt.Time, StatusEntry: domain.StatusEntry{Event: domain.StatusEvent(r.Event), From: domain.StudentStatus(r.FromStatus.String), To: domain.StudentStatus(r.ToStatus), EffectiveOn: db.ReadDate(r.EffectiveOn), WithdrawalReason: domain.WithdrawalReason(r.WithdrawalReason.String), Note: r.Note.String}}
+			out[i] = application.HistoryEntry{ID: r.ID, CreatedAt: r.CreatedAt.Time, Destination: idOf(r.DestinationUnitID), School: r.DestinationSchoolName.String, Reverses: idOf(r.ReversesEntryID), StatusEntry: domain.StatusEntry{Event: domain.StatusEvent(r.Event), From: domain.StudentStatus(r.FromStatus.String), To: domain.StudentStatus(r.ToStatus), EffectiveOn: db.ReadDate(r.EffectiveOn), WithdrawalReason: domain.WithdrawalReason(r.WithdrawalReason.String), Note: r.Note.String}}
 		}
 		return nil
 	})
 	return out, err
+}
+
+func idOf(v pgtype.UUID) *value.ID {
+	if !v.Valid {
+		return nil
+	}
+	return new(value.ID(v.Bytes))
 }
 
 // Admit uses the same transaction and foundation lock as the subsequent insert.
