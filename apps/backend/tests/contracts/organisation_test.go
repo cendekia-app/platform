@@ -88,9 +88,11 @@ func call(t *testing.T, h http.Handler, subject, method, path, body, unitID, fou
 	if strings.HasSuffix(path, "/letterhead") {
 		req.Header.Set("Accept", "application/pdf")
 	}
-	if method == "PATCH" || strings.HasSuffix(path, "/move") || strings.HasSuffix(path, "/cancel") {
+	if method == "PATCH" || strings.HasSuffix(path, "/move") || strings.HasSuffix(path, "/cancel") ||
+		strings.HasSuffix(path, "/exclusions") || strings.HasSuffix(path, "/commit") {
 		req.Header.Set("If-Match", `"1"`)
-	} else if method == "POST" {
+	}
+	if method == "POST" {
 		req.Header.Set("Idempotency-Key", "synthetic")
 	}
 	w := httptest.NewRecorder()
