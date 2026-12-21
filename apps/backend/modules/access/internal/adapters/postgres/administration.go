@@ -328,25 +328,30 @@ func (r *Administration) checkTarget(ctx context.Context, tx pgx.Tx, c applicati
 		return a, application.InvalidRole
 	}
 	if m.Status == "active" && slices.Contains(m.Roles, "operator") && !slices.Contains(c.Roles, "operator") {
-		return a, checkOtherOperator(ctx, tx, c.Account, value.Today(r.Clock))
+		return a, r.checkOtherOperator(ctx, tx, c.Account, value.Today(r.Clock))
 	}
 	return a, nil
 }
 
 // Both mutation paths hold the unit lock until the write or refusal commits.
-func checkOtherOperator(ctx context.Context, tx pgx.Tx, account value.ID, on value.Date) error {
-	var found bool
-	err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM access.membership m
- JOIN access.membership_role r USING(unit_id,account_id)
- WHERE m.unit_id=tenancy.current_unit() AND m.account_id<>$1 AND m.status='active'
- AND NOT m.read_only AND r.role='operator' AND (m.ends_on IS NULL OR m.ends_on>$2))`, account, on).Scan(&found)
+func (r *Administration) checkOtherOperator(ctx context.Context, tx pgx.Tx, account value.ID, on value.Date) error {
+	ids, err := operatorIDs(ctx, tx, on)
 	if err != nil {
-		return fmt.Errorf("check remaining operators: %w", err)
+		return err
 	}
-	if !found {
-		return application.LastOperator
+	for _, id := range ids {
+		if id == account {
+			continue
+		}
+		peer, err := r.account(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if peer.Status == "active" {
+			return nil
+		}
 	}
-	return nil
+	return application.LastOperator
 }
 
 func LockOperators(ctx context.Context, tx pgx.Tx, on value.Date) ([]value.ID, error) {
@@ -357,6 +362,10 @@ func LockOperators(ctx context.Context, tx pgx.Tx, on value.Date) ([]value.ID, e
 	if err := lockUnit(ctx, tx); err != nil {
 		return nil, err
 	}
+	return operatorIDs(ctx, tx, on)
+}
+
+func operatorIDs(ctx context.Context, tx pgx.Tx, on value.Date) ([]value.ID, error) {
 	rows, err := tx.Query(ctx, `SELECT m.account_id FROM access.membership m JOIN access.membership_role r USING(unit_id,account_id)
  WHERE m.unit_id=tenancy.current_unit() AND m.status='active' AND NOT m.read_only AND r.role='operator'
  AND (m.ends_on IS NULL OR m.ends_on>$1)`, on)

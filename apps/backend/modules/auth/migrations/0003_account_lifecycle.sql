@@ -52,6 +52,7 @@ CREATE TABLE provider_retry (
     operation text NOT NULL CHECK(operation IN ('ban','unban','revoke','reset','retire')),
     provider_id text NOT NULL,
     account_version integer,
+    leased_until timestamptz,
     PRIMARY KEY(unit_id,id)
 );
 ALTER TABLE provider_retry ENABLE ROW LEVEL SECURITY;
@@ -61,7 +62,11 @@ CREATE POLICY retry_tenant ON provider_retry TO cendekia_app
 CREATE POLICY retry_maintenance ON provider_retry TO cendekia_reconcile
     USING (unit_id=tenancy.current_unit() AND operation<>'unban')
     WITH CHECK (unit_id=tenancy.current_unit() AND operation='revoke');
-GRANT SELECT, INSERT, UPDATE, DELETE ON provider_retry TO cendekia_app, cendekia_reconcile;
+CREATE POLICY retry_lease ON provider_retry FOR UPDATE TO cendekia_reconcile
+    USING (unit_id=tenancy.current_unit() AND operation<>'unban')
+    WITH CHECK (unit_id=tenancy.current_unit() AND operation<>'unban');
+GRANT SELECT, INSERT, UPDATE, DELETE ON provider_retry TO cendekia_app;
+GRANT SELECT, INSERT, UPDATE(leased_until), DELETE ON provider_retry TO cendekia_reconcile;
 GRANT USAGE ON SCHEMA auth TO cendekia_reconcile;
 GRANT SELECT(id,unit_id,status,expires_at,board_foundation,clerk_invitation_id,version), UPDATE(status,version)
     ON invitation TO cendekia_reconcile;

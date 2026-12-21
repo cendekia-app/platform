@@ -115,17 +115,21 @@ func (r Invitations) Board(ctx context.Context, f value.ID, email, key string) (
 }
 
 func (r Invitations) issue(ctx context.Context, tx pgx.Tx, key string, i *domain.Invitation, token string) (bool, error) {
-	link := strings.TrimRight(r.WebOrigin, "/") + "/undangan?token=" + url.QueryEscape(token)
 	return r.insert(ctx, tx, key, i, func() (application.ClerkInvitation, error) {
-		ticket, err := r.Identity.CreateInvitation(ctx, i.Email, link, 7)
-		if errors.Is(err, application.ErrEmailExists) {
-			return application.ClerkInvitation{URL: link}, nil
-		}
-		if err != nil {
-			return application.ClerkInvitation{}, application.ErrIdentityUnavailable
-		}
-		return ticket, nil
+		return r.ticket(ctx, i.Email, token)
 	})
+}
+
+func (r Invitations) ticket(ctx context.Context, email, token string) (application.ClerkInvitation, error) {
+	link := strings.TrimRight(r.WebOrigin, "/") + "/undangan?token=" + url.QueryEscape(token)
+	ticket, err := r.Identity.CreateInvitation(ctx, email, link, 7)
+	if errors.Is(err, application.ErrEmailExists) {
+		return application.ClerkInvitation{URL: link}, nil
+	}
+	if err != nil {
+		return application.ClerkInvitation{}, application.ErrIdentityUnavailable
+	}
+	return ticket, nil
 }
 
 func (r Invitations) compensate(ctx context.Context, i domain.Invitation, err error) error {

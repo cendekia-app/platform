@@ -207,10 +207,14 @@ func (r Invitations) Change(ctx context.Context, id value.ID, active bool) (appl
 			}
 		}
 		// A retry takes the queue lock before the account lock.
-		if _, err := tx.Exec(ctx, "SELECT id FROM provider_retry WHERE id=$1 FOR UPDATE", id); err != nil {
+		var busy bool
+		err := tx.QueryRow(ctx, "SELECT coalesce(leased_until>clock_timestamp(),false) FROM provider_retry WHERE id=$1 FOR UPDATE", id).Scan(&busy)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return fmt.Errorf("lock pending identity change: %w", err)
 		}
-		var err error
+		if busy {
+			return application.ErrIdentityUnavailable
+		}
 		a, err = readAccount(ctx, tx, id, true)
 		if err != nil {
 			return err

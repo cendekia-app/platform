@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/event"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth/internal/domain"
@@ -17,35 +18,121 @@ import (
 )
 
 func queue(ctx context.Context, tx pgx.Tx, id value.ID, op, user string) error {
-	_, err := tx.Exec(ctx, `INSERT INTO provider_retry(id,operation,provider_id) VALUES($1,$2,$3)
- ON CONFLICT(unit_id,id) DO UPDATE SET provider_id=excluded.provider_id, operation=excluded.operation,account_version=NULL`, id, op, user)
+	query := `INSERT INTO provider_retry(id,operation,provider_id) VALUES($1,$2,$3)
+ ON CONFLICT(unit_id,id) DO UPDATE SET provider_id=excluded.provider_id, operation=excluded.operation,account_version=NULL`
+	if op == "revoke" {
+		query = "INSERT INTO provider_retry(id,operation,provider_id) VALUES($1,$2,$3) ON CONFLICT DO NOTHING"
+	}
+	_, err := tx.Exec(ctx, query, id, op, user)
 	if err != nil {
 		return fmt.Errorf("queue identity operation: %w", err)
 	}
 	return nil
 }
 
-// Serialize provider calls against reactivation and check the current binding.
-// An old job cannot ban a user who was reactivated or replaced.
-func (r Invitations) retry(ctx context.Context, id value.ID) error {
-	return r.scoped(ctx, func(tx pgx.Tx) error { return r.retryTx(ctx, tx, id) })
+// A short lease serializes delivery without keeping a transaction open
+// across the network. A crashed worker leaves the job available after expiry.
+type delivery struct {
+	id       value.ID
+	op, user string
+	version  *int32
+	until    time.Time
 }
 
-func (r Invitations) retryTx(ctx context.Context, tx pgx.Tx, id value.ID) error {
-	var op, user string
-	var version *int32
-	err := tx.QueryRow(ctx, "SELECT operation,provider_id,account_version FROM provider_retry WHERE id=$1 FOR UPDATE", id).Scan(&op, &user, &version)
+func (r Invitations) retry(ctx context.Context, id value.ID) error {
+	return r.deliver(ctx, id, "", event.Event{})
+}
+
+func (r Invitations) deliver(ctx context.Context, id value.ID, handler string, e event.Event) error {
+	d := delivery{id: id}
+	err := r.scoped(ctx, func(tx pgx.Tx) error {
+		if handler != "" {
+			var done bool
+			if err := tx.QueryRow(ctx, "SELECT EXISTS(SELECT FROM inbox WHERE event_id=$1 AND handler=$2)", e.ID, handler).Scan(&done); err != nil {
+				return fmt.Errorf("check identity delivery: %w", err)
+			}
+			if done {
+				return nil
+			}
+		}
+		return d.claim(ctx, tx)
+	})
+	if err != nil {
+		return err
+	}
+	if d.op != "" {
+		callCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		defer cancel()
+		if err := r.applyProvider(callCtx, d.op, d.user); err != nil {
+			return errors.Join(err, r.scoped(ctx, func(tx pgx.Tx) error {
+				_, releaseErr := tx.Exec(ctx, "UPDATE provider_retry SET leased_until=NULL WHERE id=$1 AND leased_until=$2", id, d.until)
+				if releaseErr != nil {
+					return fmt.Errorf("release identity lease: %w", releaseErr)
+				}
+				return nil
+			}))
+		}
+	}
+	finish := func(ctx context.Context, tx pgx.Tx) error {
+		if d.op == "" {
+			return nil
+		}
+		tag, err := tx.Exec(ctx, "DELETE FROM provider_retry WHERE id=$1 AND operation=$2 AND provider_id=$3 AND leased_until=$4 AND account_version IS NOT DISTINCT FROM $5", id, d.op, d.user, d.until, d.version)
+		if err != nil {
+			return fmt.Errorf("complete identity operation: %w", err)
+		}
+		if tag.RowsAffected() == 0 {
+			return application.ErrIdentityUnavailable
+		}
+		if d.op == "unban" {
+			return r.unban(ctx, tx, id, d.user, d.version)
+		}
+		return nil
+	}
+	if handler != "" {
+		return event.Once(ctx, r.Pool, handler, e, finish)
+	}
+	return r.scoped(ctx, func(tx pgx.Tx) error { return finish(ctx, tx) })
+}
+
+func (d *delivery) claim(ctx context.Context, tx pgx.Tx) error {
+	var busy bool
+	err := tx.QueryRow(ctx, `SELECT operation,provider_id,account_version,coalesce(leased_until>clock_timestamp(),false)
+ FROM provider_retry WHERE id=$1 FOR UPDATE`, d.id).Scan(&d.op, &d.user, &d.version, &busy)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
 	if err != nil {
 		return fmt.Errorf("read identity operation: %w", err)
 	}
-	if err := r.applyProvider(ctx, tx, id, op, user, version); err != nil {
-		return err
+	if busy {
+		return application.ErrIdentityUnavailable
 	}
-	if _, err := tx.Exec(ctx, "DELETE FROM provider_retry WHERE id=$1 AND provider_id=$2", id, user); err != nil {
-		return fmt.Errorf("complete identity operation: %w", err)
+	if d.op == "ban" || d.op == "unban" {
+		if err := accountScope(ctx, tx, []value.ID{d.id}); err != nil {
+			return err
+		}
+		var valid bool
+		query := "SELECT status='deactivated' AND clerk_user_id=$2 FROM account WHERE id=$1"
+		args := []any{d.id, d.user}
+		if d.op == "unban" {
+			query = "SELECT status='deactivated' AND clerk_user_id=$2 AND version IS NOT DISTINCT FROM $3 FROM account WHERE id=$1"
+			args = append(args, d.version)
+		}
+		if err := tx.QueryRow(ctx, query, args...).Scan(&valid); err != nil {
+			return fmt.Errorf("check pending identity: %w", err)
+		}
+		if !valid {
+			d.op = ""
+			_, err := tx.Exec(ctx, "DELETE FROM provider_retry WHERE id=$1", d.id)
+			if err != nil {
+				return fmt.Errorf("discard stale identity operation: %w", err)
+			}
+			return nil
+		}
+	}
+	if err := tx.QueryRow(ctx, "UPDATE provider_retry SET leased_until=clock_timestamp()+interval '1 minute' WHERE id=$1 RETURNING leased_until", d.id).Scan(&d.until); err != nil {
+		return fmt.Errorf("lease identity operation: %w", err)
 	}
 	return nil
 }
@@ -74,23 +161,12 @@ func (r Invitations) requestUnban(ctx context.Context, tx pgx.Tx, a linked) erro
 	return event.Publish(ctx, tx, "auth", e)
 }
 
-func (r Invitations) applyProvider(ctx context.Context, tx pgx.Tx, id value.ID, op, user string, version *int32) error {
+func (r Invitations) applyProvider(ctx context.Context, op, user string) error {
 	var err error
 	switch op {
 	case "unban":
-		return r.unban(ctx, tx, id, user, version)
-	case "ban":
-		if err := accountScope(ctx, tx, []value.ID{id}); err != nil {
-			return err
-		}
-		var status, current string
-		if err := tx.QueryRow(ctx, "SELECT status,clerk_user_id FROM account WHERE id=$1 FOR UPDATE", id).Scan(&status, &current); err != nil {
-			return fmt.Errorf("lock identity: %w", err)
-		}
-		if current == user && status == "deactivated" {
-			err = r.Identity.BanUser(ctx, user)
-		}
-	case "retire":
+		err = r.Identity.UnbanUser(ctx, user)
+	case "ban", "retire":
 		err = r.Identity.BanUser(ctx, user)
 	case "reset":
 		if err = r.Identity.RevokeSessions(ctx, user); err == nil {
@@ -123,7 +199,7 @@ func (r Invitations) subscribeRetry(bus event.Bus, name, handler string) error {
 			return event.Poison(errors.New("invalid identity retry event"))
 		}
 		ctx = tenancy.WithActor(ctx, tenancy.Actor{Kind: tenancy.ActorSystem, Subject: event.RelaySubject})
-		return event.Once(ctx, r.Pool, handler, e, func(ctx context.Context, tx pgx.Tx) error { return r.retryTx(ctx, tx, payload.AccountID) })
+		return r.deliver(ctx, payload.AccountID, handler, e)
 	})
 }
 
@@ -206,9 +282,6 @@ func (r Invitations) unban(ctx context.Context, tx pgx.Tx, id value.ID, user str
 	}
 	if a.user != user || a.Status != "deactivated" || version == nil || a.Version != *version {
 		return nil
-	}
-	if err := r.Identity.UnbanUser(ctx, user); err != nil {
-		return application.ErrIdentityUnavailable
 	}
 	return r.transition(ctx, tx, &a.Account, true)
 }

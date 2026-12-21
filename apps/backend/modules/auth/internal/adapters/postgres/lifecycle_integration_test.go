@@ -30,6 +30,7 @@ import (
 )
 
 type provider struct {
+	checkUnlocked func()
 	application.UnwiredIdentity
 	bans                       int
 	url                        string
@@ -51,6 +52,9 @@ func (p *provider) BanUser(_ context.Context, user string) error {
 func (p *provider) UnbanUser(context.Context, string) error {
 	if p.down {
 		return application.ErrIdentityUnavailable
+	}
+	if p.checkUnlocked != nil {
+		p.checkUnlocked()
 	}
 	p.banned = ""
 	return nil
@@ -79,6 +83,9 @@ func (m *members) AccountsInUnits(context.Context, []value.ID) ([]value.ID, erro
 }
 
 func (p *provider) PrimaryVerifiedEmail(context.Context, string) (string, error) {
+	if p.checkUnlocked != nil {
+		p.checkUnlocked()
+	}
 	p.lookups++
 	return "staff@example.test", nil
 }
@@ -165,6 +172,11 @@ func TestRelink(t *testing.T) {
 	a, _, _, err := r.Accept(t.Context(), "accept", i.TokenHash, "old", i.Email)
 	if err != nil {
 		t.Fatal(err)
+	}
+	p.checkUnlocked = func() {
+		if _, err := m.owner.Exec(ctx, "SELECT id FROM auth.account WHERE id=$1 FOR UPDATE NOWAIT", a.ID); err != nil {
+			t.Errorf("provider called under account lock: %v", err)
+		}
 	}
 	m.id = a.ID
 	m.staff = i.StaffID
@@ -503,6 +515,11 @@ func TestUnbanDelivery(t *testing.T) {
 	a, _, _, err := r.Accept(t.Context(), "accept", i.TokenHash, "initial", i.Email)
 	if err != nil {
 		t.Fatal(err)
+	}
+	p.checkUnlocked = func() {
+		if _, err := m.owner.Exec(ctx, "SELECT id FROM auth.account WHERE id=$1 FOR UPDATE NOWAIT", a.ID); err != nil {
+			t.Errorf("provider called under account lock: %v", err)
+		}
 	}
 	m.id = a.ID
 	if _, err = r.Change(ctx, a.ID, false); err != nil {

@@ -345,7 +345,7 @@ func (r *Administration) expireAssignment(ctx context.Context, tx pgx.Tx, m doma
 		if today := value.Today(r.Clock); on.Before(today) {
 			on = today
 		}
-		if err := checkOtherOperator(ctx, tx, m.AccountID, on); errors.Is(err, application.LastOperator) {
+		if err := r.checkOtherOperator(ctx, tx, m.AccountID, on); errors.Is(err, application.LastOperator) {
 			return r.refuseExpiry(ctx, tx, domain.OperatorExpiryRefusedV1{UnitID: unit, AccountID: m.AccountID, EndsOn: ends})
 		} else if err != nil {
 			return err
