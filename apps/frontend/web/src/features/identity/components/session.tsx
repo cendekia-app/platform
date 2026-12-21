@@ -171,6 +171,7 @@ function Workspace({ children }: { children: ReactNode }) {
   const units = useQuery({
     queryKey: ["shell", "workspace"],
     queryFn: () => shell.getWorkspace(),
+    refetchInterval: 45_000,
     enabled: !!active && !challenge,
     retry: false,
   });

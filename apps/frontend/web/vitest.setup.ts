@@ -27,3 +27,10 @@ Object.assign(Element.prototype, {
   hasPointerCapture: () => false,
   releasePointerCapture() {},
 });
+
+// Each case starts on a fresh device. Remounts within the same case retain workspace choices.
+afterEach(() => {
+  for (const key of Object.keys(localStorage)) {
+    if (key.startsWith("workspace:")) localStorage.removeItem(key);
+  }
+});
