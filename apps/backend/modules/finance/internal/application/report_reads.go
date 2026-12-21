@@ -13,12 +13,14 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
+	"github.com/cendekia-app/platform/apps/backend/modules/org"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster"
 	"github.com/cendekia-app/platform/apps/backend/modules/setting"
 )
 
 type ReportStore interface {
+	Weeks(context.Context, value.ID) ([]Week, error)
 	ReportClose(context.Context, value.Date) (ReportClose, error)
 	LatestReconciliation(context.Context) (domain.Reconciliation, error)
 	DormantAccounts(context.Context, value.Date, int32) ([]DormantRow, error)
@@ -26,6 +28,8 @@ type ReportStore interface {
 }
 
 type Reports struct {
+	Org         org.Service
+	Origin      string
 	Setting     setting.Service
 	Store       ReportStore
 	Placements  roster.ReportPlacements

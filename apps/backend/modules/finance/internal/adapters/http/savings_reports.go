@@ -2,6 +2,7 @@ package http
 
 import (
 	nethttp "net/http"
+	"reflect"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -100,12 +101,14 @@ func (h *Savings) registerReportContracts(c app.Contracts) {
 		Tags: []string{"savings"}, Summary: "Laporan tabungan unit",
 		Description: "List unit report. Problems: period-invalid.",
 	}, h.listUnitReport)
-	app.Stub[listFoundationReportInput, result[FoundationReportPage]](c, "foundation", "finance.foundation_report.read", huma.Operation{
+	listFoundationReportResponses := foundationReportResponses()
+	listFoundationReportResponses["200"].Content["application/json"].Schema = c.Global.OpenAPI().Components.Schemas.Schema(reflect.TypeFor[FoundationReportPage](), true, "")
+	app.Handle[listFoundationReportInput, pdfOutput](c, "foundation", "finance.foundation_report.read", huma.Operation{
 		OperationID: "listFoundationReport", Method: nethttp.MethodGet, Path: "/foundation/savings/reports",
 		Tags: []string{"savings"}, Summary: "Laporan tabungan yayasan",
 		Description: "List foundation report. Problems: period-invalid.",
-		Responses:   foundationReportResponses(),
-	})
+		Responses:   listFoundationReportResponses,
+	}, h.listFoundationReport)
 	app.Handle[listDormantAccountsInput, result[DormantAccountPage]](c, "unit", "finance.report.read", huma.Operation{
 		OperationID: "listDormantAccounts", Method: nethttp.MethodGet, Path: "/savings/reports/dormant-accounts",
 		Tags: []string{"savings"}, Summary: "Rekening tanpa transaksi",
@@ -117,17 +120,19 @@ func (h *Savings) registerReportContracts(c app.Contracts) {
 		Description: "Get reconciliation summary. Problems: no-closed-day.",
 		Errors:      []int{nethttp.StatusConflict},
 	}, h.getReconciliationSummary)
-	app.Stub[listWeeklyReportsInput, result[WeeklyReportSummaryPage]](c, "unit", "finance.weekly_report.read", huma.Operation{
+	app.Handle[listWeeklyReportsInput, result[WeeklyReportSummaryPage]](c, "unit", "finance.weekly_report.read", huma.Operation{
 		OperationID: "listWeeklyReports", Method: nethttp.MethodGet, Path: "/savings/reports/weekly",
 		Tags: []string{"savings"}, Summary: "Daftar laporan mingguan",
 		Description: "List weekly reports.",
-	})
-	app.Stub[getWeeklyReportInput, result[WeeklyReport]](c, "unit", "finance.weekly_report.read", huma.Operation{
+	}, h.listWeeklyReports)
+	getWeeklyReportResponses := documentResponses()
+	getWeeklyReportResponses["200"].Content["application/json"].Schema = c.Unit.OpenAPI().Components.Schemas.Schema(reflect.TypeFor[WeeklyReport](), true, "")
+	app.Handle[getWeeklyReportInput, pdfOutput](c, "unit", "finance.weekly_report.read", huma.Operation{
 		OperationID: "getWeeklyReport", Method: nethttp.MethodGet, Path: "/savings/reports/weekly/{weeklyReportId}",
 		Tags: []string{"savings"}, Summary: "Laporan mingguan",
 		Description: "Get weekly report.",
-		Responses:   documentResponses(),
-	})
+		Responses:   getWeeklyReportResponses,
+	}, h.getWeeklyReport)
 	app.Stub[createReportExportInput, result[Job]](c, "unit", "finance.report.export", huma.Operation{
 		OperationID: "createReportExport", Method: nethttp.MethodPost, Path: "/savings/report-exports",
 		Tags: []string{"savings"}, Summary: "Ekspor laporan tabungan",

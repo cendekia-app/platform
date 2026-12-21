@@ -3,6 +3,7 @@
 package postgres_test
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -60,6 +61,18 @@ func TestAccountHistory(t *testing.T) {
 		t.Errorf("multi-unit list returned %d accounts: %v", len(got), err)
 	}
 	other := tenancy.With(t.Context(), tenancy.Scope{Unit: value.NewID()})
+	for range 2 {
+		if err := r.Snapshot(ctx, application.LatestWeek(clock.Now()), nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	weeks, err := r.Weeks(ctx, value.ID{})
+	if err != nil || len(weeks) != 1 {
+		t.Fatalf("weeks: %v %v", weeks, err)
+	}
+	if _, err := r.ReportClose(ctx, day); !errors.Is(err, application.ErrNoClosedDay) {
+		t.Fatalf("unlocked: %v", err)
+	}
 	period := application.ReportPeriod{From: day, To: day}
 	if reports, err := r.ReportAccounts(other, period, a.ID, nil); err != nil || len(reports) != 0 {
 		t.Fatalf("foreign report: %d, %v", len(reports), err)
