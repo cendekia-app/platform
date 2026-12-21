@@ -66,3 +66,38 @@ func gradeFields(g domain.GradeLevel) map[string]string {
 		"code": g.Code, "label": g.Name, "position": strconv.Itoa(int(g.Position)), "archived": strconv.FormatBool(g.Archived),
 	}
 }
+
+func groupFields(g domain.ClassGroup) map[string]string {
+	capacity := ""
+	if g.Capacity != nil {
+		capacity = strconv.Itoa(int(*g.Capacity))
+	}
+	return map[string]string{"schoolYearId": g.SchoolYearID.String(), "gradeLevelId": g.GradeLevelID.String(), "label": g.Name, "capacity": capacity, "archived": strconv.FormatBool(g.Archived)}
+}
+
+func assignmentFields(h domain.HomeroomAssignment) map[string]string {
+	staff := ""
+	if h.StaffID != nil {
+		staff = h.StaffID.String()
+	}
+	return map[string]string{"staffId": staff, "effectiveFrom": h.EffectiveFrom.String()}
+}
+
+func (s *GroupStore) auditGroup(ctx context.Context, q *Queries, previous, g domain.ClassGroup) error {
+	op := "update"
+	before, after := groupFields(previous), groupFields(g)
+	switch {
+	case g.Version == 1:
+		op = "create"
+		before = nil
+		maps.Copy(after, assignmentFields(g.History[0]))
+	case g.Archived && !previous.Archived:
+		op = "archive"
+	case len(g.History) > len(previous.History):
+		op = "homeroom"
+		next := g.History[len(g.History)-1]
+		prior, _ := previous.Homeroom(next.EffectiveFrom)
+		before, after = assignmentFields(prior), assignmentFields(next)
+	}
+	return recordSetup(ctx, s.trail, q, "roster.class_group", op, g.ID, before, after)
+}

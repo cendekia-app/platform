@@ -94,6 +94,9 @@ func NewService(pool *pgxpool.Pool) Service {
 			"semester1StartsOn", "semester1EndsOn", "semester2StartsOn", "semester2EndsOn",
 		}
 	}
+	for _, op := range []string{"create", "update", "archive", "homeroom"} {
+		fields["roster.class_group."+op] = []string{"schoolYearId", "gradeLevelId", "label", "capacity", "archived", "staffId", "effectiveFrom"}
+	}
 	fields["roster.semester.update"] = []string{"startsOn", "endsOn"}
 	for _, op := range []string{"create", "update", "archive"} {
 		fields["roster.grade_level."+op] = []string{"code", "label", "position", "archived"}
