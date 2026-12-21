@@ -2,9 +2,9 @@
 export { AppShell } from "./components/app-shell";
 export { UpcomingPage } from "./components/upcoming-page";
 export { isListedPath } from "./model/page-label";
-export { shellApi } from "./hooks/shell-api";
+export { shellApi, authenticatedShell } from "./hooks/shell-api";
 export { useAccountIdentity } from "./hooks/use-account-identity";
-export { useCanAct, usePageAccess } from "./hooks/use-can-act";
+export { useCanAct, usePageAccess, useReadPermission } from "./hooks/use-can-act";
 export { useHomeContext } from "./hooks/use-home-context";
 export { shellQueryKey } from "./hooks/use-shell";
 export type { ShellRepository } from "./model/shell-repository";
