@@ -85,7 +85,7 @@ func TestUnitProfileLetterhead(t *testing.T) {
 	}
 	subject := value.NewID().String()
 	scope := func(id value.ID) context.Context {
-		return tenancy.With(tenancy.WithActor(tenancy.WithSubject(ctx, subject), tenancy.Actor{Kind: tenancy.ActorUser, Subject: subject, Role: "principal", UserAgent: "profile-test"}), tenancy.Scope{Unit: id, Write: true, Subject: subject})
+		return tenancy.With(tenancy.WithSubject(ctx, subject), tenancy.Scope{Unit: id, Write: true, Subject: subject})
 	}
 	seed := func(u value.ID, actor string, data []byte, expired bool) string {
 		t.Helper()
@@ -107,6 +107,7 @@ func TestUnitProfileLetterhead(t *testing.T) {
 		req := httptest.NewRequestWithContext(scope(unit), method, "/unit", strings.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("If-Match", fmt.Sprintf(`"%d"`, v))
+		req.Header.Set("User-Agent", "profile-test")
 		w := httptest.NewRecorder()
 		mux.ServeHTTP(w, req)
 		return w
@@ -204,7 +205,7 @@ VALUES ($1,$2,'principal','Kepala B','niy','SECRET123',$3::date), ($4,$2,'princi
 		t.Fatal(got)
 	}
 	var total, edits int
-	if err := d.Owner.QueryRow(ctx, `SELECT count(*),count(*) FILTER (WHERE unit_id=$1 AND target_id=$1 AND actor_subject=$2 AND role='principal' AND user_agent='profile-test' AND changes @> '[{"field":"phone","secret":true},{"field":"logoKey","secret":true}]' AND changes::text NOT LIKE '%62231123456%' AND (changes @> '[{"field":"timeZone","new":"Asia/Makassar","old":"Asia/Jakarta"}]' OR NOT changes @> '[{"field":"timeZone"}]')) FROM audit.entry WHERE action='org.unit.update'`, unit, subject).Scan(&total, &edits); err != nil || total != 2 || edits != 2 {
+	if err := d.Owner.QueryRow(ctx, `SELECT count(*),count(*) FILTER (WHERE unit_id=$1 AND target_id=$1 AND actor_subject=$2 AND role='operator' AND source_ip='192.0.2.1' AND user_agent='profile-test' AND changes @> '[{"field":"phone","secret":true},{"field":"logoKey","secret":true}]' AND changes::text NOT LIKE '%62231123456%' AND (changes @> '[{"field":"timeZone","new":"Asia/Makassar","old":"Asia/Jakarta"}]' OR NOT changes @> '[{"field":"timeZone"}]')) FROM audit.entry WHERE action='org.unit.update'`, unit, subject).Scan(&total, &edits); err != nil || total != 2 || edits != 2 {
 		t.Fatal(total, edits, err)
 	}
 }

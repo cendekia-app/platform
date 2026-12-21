@@ -50,6 +50,7 @@ type listMyUnitsInput struct {
 }
 
 type updateUnitProfileInput struct {
+	Source writeSource
 	VersionHeaders
 	Body UpdateUnitProfileRequest
 }
@@ -62,17 +63,20 @@ type listOfficialAppointmentsInput struct {
 }
 
 type createOfficialAppointmentInput struct {
+	Source writeSource
 	CreationHeaders
 	Body CreateOfficialAppointmentRequest
 }
 
 type updateOfficialAppointmentInput struct {
+	Source        writeSource
 	AppointmentID value.ID `path:"appointmentId" format:"uuid" maxLength:"36" doc:"Appointment to change."`
 	VersionHeaders
 	Body UpdateOfficialAppointmentRequest
 }
 
 type cancelOfficialAppointmentInput struct {
+	Source        writeSource
 	AppointmentID value.ID `path:"appointmentId" format:"uuid" maxLength:"36" doc:"Appointment to change."`
 	VersionHeaders
 }
