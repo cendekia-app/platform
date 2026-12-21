@@ -8,12 +8,14 @@ import (
 	"log/slog"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
 	"go.uber.org/fx"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/kernel/event"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster/internal/adapters/postgres"
@@ -30,6 +32,19 @@ func (s staffSet) StaffAssignable(_ context.Context, id value.ID, _ value.Date) 
 	return nil
 }
 
+type groupTrail struct {
+	audit.Service
+	entries []audit.Entry
+	fail    bool
+}
+
+func (a *groupTrail) Record(_ context.Context, _ pgx.Tx, e audit.Entry) error {
+	if a.fail {
+		return errors.New("unavailable")
+	}
+	a.entries = append(a.entries, e)
+	return nil
+}
 func TestHomeroomHistory(t *testing.T) {
 	pool, owner := migrate(t)
 	unit, a, b := value.NewID(), value.NewID(), value.NewID()
@@ -44,9 +59,14 @@ func TestHomeroomHistory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := postgres.NewGroupStore(pool, clock)
+	trail := &groupTrail{fail: true}
+	store := postgres.NewGroupStore(pool, clock, trail)
 	svc := application.ClassGroups{Store: store, Staff: staffSet{a: true, b: true}, Clock: clock}
 	create := application.GroupChange{Key: "create", Year: y.ID, Grade: &grades[0].ID, Name: new("7A"), Staff: a}
+	if _, err := svc.Change(ctx, create); !errors.Is(err, application.ErrAudit) {
+		t.Fatalf("audit failure: %v", err)
+	}
+	trail.fail = false
 	g, err := svc.Change(ctx, create)
 	if err != nil || len(g.History) != 1 {
 		t.Fatalf("create history: %v", err)
@@ -88,6 +108,26 @@ func TestHomeroomHistory(t *testing.T) {
 	for range 2 {
 		if err := store.StaffEnded(ctx, e); err != nil {
 			t.Fatal(err)
+		}
+	}
+	if len(trail.entries) != 3 {
+		t.Fatalf("audit entries: %d", len(trail.entries))
+	}
+	for i, want := range []string{"create", "homeroom", "homeroom"} {
+		entry := trail.entries[i]
+		if entry.Action != "roster.class_group."+want || entry.TargetID != g.ID {
+			t.Fatal("wrong audit target")
+		}
+		if i > 0 {
+			found := false
+			for _, c := range entry.Changes {
+				if c.Field == "staffId" {
+					found = string(c.Old) == `"`+[]string{"", a.String(), b.String()}[i]+`"` && string(c.New) == `"`+[]string{"", b.String(), ""}[i]+`"`
+				}
+			}
+			if !found {
+				t.Fatal("missing staff change")
+			}
 		}
 	}
 	g, err = svc.Get(ctx, g.ID)
@@ -182,7 +222,7 @@ func TestHomeroomHistory(t *testing.T) {
 	if _, _, err := years.ChangeSemesterDates(ctx, y.Semesters[1].ID, 1, &start, nil); !errors.Is(err, domain.ErrOutsideDates) {
 		t.Errorf("semester excluded a placement: %v", err)
 	}
-	febStore := postgres.NewGroupStore(pool, value.FixedClock{T: feb.MidnightUTC()})
+	febStore := postgres.NewGroupStore(pool, value.FixedClock{T: feb.MidnightUTC()}, trail)
 	state, err := febStore.Read(read)
 	if err != nil || len(state.Groups) != 1 || state.Groups[0].EnrolledCount != 1 {
 		t.Fatalf("enrolled count: %v", err)
@@ -204,7 +244,7 @@ func TestHomeroomHistory(t *testing.T) {
 func TestMismatchedDeparture(t *testing.T) {
 	pool, owner := migrate(t)
 	unit := value.NewID()
-	store := postgres.NewGroupStore(pool, value.SystemClock{})
+	store := postgres.NewGroupStore(pool, value.SystemClock{}, noTrail{})
 	e, err := event.New(people.StaffAssignmentEnded, unit, value.SystemClock{}.Now(), people.StaffAssignmentEndedV1{UnitID: value.NewID(), StaffID: value.NewID(), EndsOn: day(t, "2027-03-01")})
 	if err != nil {
 		t.Fatal(err)

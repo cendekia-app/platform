@@ -40,7 +40,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 		fx.Annotate(postgres.NewSchoolYearStore, fx.ParamTags("", `optional:"true"`), fx.As(new(application.SchoolYearStore))),
 		application.NewSchoolYears,
 		fx.Annotate(postgres.NewGradeLevelStore, fx.ParamTags("", `optional:"true"`)),
-		postgres.NewGroupStore,
+		fx.Annotate(postgres.NewGroupStore, fx.ParamTags("", "", `optional:"true"`)),
 		newEnrolmentStore,
 		newGroups,
 		newHTTP,
