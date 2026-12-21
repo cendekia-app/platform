@@ -10,7 +10,10 @@ import type { SupportGrant } from "../model/support-grant";
 import type { SupportAccessRepository } from "../model/support-repository";
 import { SupportAccessPage } from "./support-access-page";
 
-vi.mock("~/hooks", () => ({ useActiveUnit: () => ["unit-a"] }));
+vi.mock("~/hooks", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useActiveUnit: () => ["unit-a"],
+}));
 
 const live: SupportGrant = {
   id: "grant-1",
