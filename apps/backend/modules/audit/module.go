@@ -213,7 +213,7 @@ type officialAudit struct{ Service }
 
 func (a officialAudit) RecordOfficial(ctx context.Context, tx pgx.Tx, action string, id value.ID, before, after map[string]string) error {
 	entry := Entry{Action: action, TargetType: "org.official", TargetID: id}
-	for _, field := range []string{"position", "effectiveFrom", "status", "name", "identifierKind"} {
+	for _, field := range []string{"position", "effectiveFrom", "status", "name", "identifierKind", "identifier", "identifierEvidenceRef"} {
 		if before[field] == after[field] {
 			continue
 		}
@@ -225,7 +225,7 @@ func (a officialAudit) RecordOfficial(ctx context.Context, tx pgx.Tx, action str
 		if err != nil {
 			return fmt.Errorf("encode updated field: %w", err)
 		}
-		entry.Changes = append(entry.Changes, Change{Field: field, Old: old, New: next, Secret: field == "name"})
+		entry.Changes = append(entry.Changes, Change{Field: field, Old: old, New: next, Secret: field == "name" || field == "identifier" || field == "identifierEvidenceRef"})
 	}
 	return a.Record(ctx, tx, entry)
 }
