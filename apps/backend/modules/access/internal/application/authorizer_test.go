@@ -71,6 +71,7 @@ func TestAuthorizerRefuses(t *testing.T) {
 	unit := value.NewID()
 	repo := &fakeMemberships{access: map[string]application.Access{
 		"operator":     member(false, domain.Operator),
+		"teacher":      member(false, domain.HomeroomTeacher),
 		"board-as-op":  member(true, domain.Operator), // a read-only membership caps every role
 		"roleless":     member(false),
 		"elsewhere-op": {}, // a member of another unit only
@@ -84,6 +85,7 @@ func TestAuthorizerRefuses(t *testing.T) {
 		{"no subject", context.Background(), "finance.deposit.read"},
 		{"unknown permission", inUnit("operator", unit, true), "finance.money.print"},
 		{"later-release permission", inUnit("operator", unit, true), "finance.savings_va_instruction.create"},
+		{"homeroom teacher edits profile", inUnit("teacher", unit, true), "org.unit.update"},
 		{"read-only membership writes", inUnit("board-as-op", unit, false), "finance.savings_card.block"},
 		{"member without roles", inUnit("roleless", unit, true), "finance.savings_card.block"},
 		{"not a member of the unit", inUnit("elsewhere-op", unit, true), "finance.savings_card.block"},
@@ -92,6 +94,9 @@ func TestAuthorizerRefuses(t *testing.T) {
 		if err := az.Authorize(tc.ctx, tc.perm); !errors.Is(err, authz.ErrForbidden) {
 			t.Errorf("%s: err = %v, want ErrForbidden", tc.name, err)
 		}
+	}
+	if err := az.Authorize(inUnit("operator", unit, true), "org.unit.update"); err != nil {
+		t.Errorf("operator edits profile: %v", err)
 	}
 	if err := az.Authorize(inUnit("operator", unit, true), "finance.savings_card.block"); err != nil {
 		t.Errorf("operator blocks a savings card: %v", err)

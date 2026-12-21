@@ -31,10 +31,10 @@ const (
 type memberships struct{}
 
 func (memberships) Resolve(_ context.Context, subject string, id value.ID) (tenancy.Scope, error) {
-	if (subject != "operator" && subject != "board") || id.String() != unit {
+	if (subject != "operator" && subject != "board" && subject != "homeroom_teacher") || id.String() != unit {
 		return tenancy.Scope{}, tenancy.ErrForbidden
 	}
-	return tenancy.Scope{Subject: subject, Unit: id, Write: subject == "operator"}, nil
+	return tenancy.Scope{Subject: subject, Unit: id, Write: subject == "operator" || subject == "homeroom_teacher"}, nil
 }
 
 // Only these synthetic roles and scopes authorize contract probes.
@@ -155,6 +155,14 @@ func TestContracts(t *testing.T) {
 				t.Fatalf("expected %d problem, got %d %s %s", status, w.Code, w.Header(), w.Body)
 			}
 		})
+	}
+}
+
+func TestHomeroomTeacherCannotUpdateProfile(t *testing.T) {
+	w := call(t, router(t, allow), "homeroom_teacher", "PATCH", "org/unit", `{"phone":null}`, unit, "")
+	var problem app.ProblemDetails
+	if w.Code != 403 || json.Unmarshal(w.Body.Bytes(), &problem) != nil || problem.Type != "https://cendekia.app/problems/forbidden" {
+		t.Fatalf("%d %s", w.Code, w.Body)
 	}
 }
 

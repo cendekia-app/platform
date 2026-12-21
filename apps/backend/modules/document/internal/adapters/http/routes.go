@@ -23,6 +23,22 @@ type createUploadInput struct {
 	Body CreateUploadRequest
 }
 
+// Resolve names logo errors even when the shared upload schema rejects
+// the declaration before the handler runs (for example, image/gif).
+func (in *createUploadInput) Resolve(_ huma.Context) []error {
+	b := in.Body
+	if b.Purpose != "unit_logo" {
+		return nil
+	}
+	if b.SizeBytes > 1<<20 {
+		return []error{&app.ProblemDetails{Status: 422, Type: "https://cendekia.app/problems/upload-too-large", Title: "Berkas terlalu besar"}}
+	}
+	if b.ContentType != "image/png" && b.ContentType != "image/jpeg" {
+		return []error{&app.ProblemDetails{Status: 422, Type: "https://cendekia.app/problems/upload-type-not-allowed", Title: "Jenis berkas tidak diizinkan"}}
+	}
+	return nil
+}
+
 type createConsoleUploadInput struct {
 	CreationHeaders
 	Body CreateConsoleUploadRequest
@@ -60,12 +76,6 @@ func issueLogo(roles access.Service, issuer LogoIssuer) func(context.Context, *c
 		}
 		if err := roles.Can(ctx, "org.unit.update", access.Target{}); err != nil {
 			return nil, problem(403, "forbidden", "Anda tidak punya akses")
-		}
-		if b.SizeBytes > 1<<20 {
-			return nil, problem(422, "upload-too-large", "Berkas terlalu besar")
-		}
-		if b.ContentType != "image/png" && b.ContentType != "image/jpeg" {
-			return nil, problem(422, "upload-type-not-allowed", "Jenis berkas tidak diizinkan")
 		}
 		lease, err := issuer.IssueLogo(ctx, in.Key, b.ContentType, b.SizeBytes)
 		if errors.Is(err, domain.ErrRetry) {

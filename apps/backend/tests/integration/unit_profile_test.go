@@ -118,14 +118,14 @@ func TestUnitProfileLetterhead(t *testing.T) {
 		return w.Body.String()
 	}
 	png := []byte("\x89PNG\r\n\x1a\n")
-	issue := func(size, want int) document.Upload {
+	issue := func(kind string, size, want int, problem string) document.Upload {
 		t.Helper()
-		req := httptest.NewRequestWithContext(scope(unit), "POST", "/uploads", strings.NewReader(fmt.Sprintf(`{"purpose":"unit_logo","contentType":"image/png","sizeBytes":%d}`, size)))
+		req := httptest.NewRequestWithContext(scope(unit), "POST", "/uploads", strings.NewReader(fmt.Sprintf(`{"purpose":"unit_logo","contentType":%q,"sizeBytes":%d}`, kind, size)))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Idempotency-Key", "request1")
 		w := httptest.NewRecorder()
 		mux.ServeHTTP(w, req)
-		if w.Code != want {
+		if w.Code != want || !strings.Contains(w.Body.String(), problem) {
 			t.Fatalf("issue %d %s", w.Code, w.Body)
 		}
 		var out document.Upload
@@ -134,14 +134,15 @@ func TestUnitProfileLetterhead(t *testing.T) {
 		}
 		return out
 	}
-	issue(8, 403)
+	issue("image/png", 8, 403, "forbidden")
 	permissions.allowed = true
-	issue(1048577, 422)
-	upload := issue(8, 201)
-	if upload.Method != http.MethodPut || !upload.ExpiresAt.Equal(clock.Now().Add(10*time.Minute)) || upload.Headers["Content-Length"] != "8" || issue(8, 201).ID != upload.ID {
+	issue("image/png", 1048577, 422, "upload-too-large")
+	issue("image/gif", 8, 422, "upload-type-not-allowed")
+	upload := issue("image/png", 8, 201, "")
+	if upload.Method != http.MethodPut || !upload.ExpiresAt.Equal(clock.Now().Add(10*time.Minute)) || upload.Headers["Content-Length"] != "8" || issue("image/png", 8, 201, "").ID != upload.ID {
 		t.Fatal(upload)
 	}
-	issue(9, 409)
+	issue("image/png", 9, 409, "idempotency-conflict")
 	id := upload.ID.String()
 	objects["uploads/"+unit.String()+"/"+id] = png
 	body := `{"address":{"street":"Jalan Mawar","village":"A","district":"B","regency":"C","province":"D","postalCode":"12345"},"phone":"+62231123456","letterheadTagline":"Mawar","timeZone":"Asia/Makassar","logoUploadId":"` + id + `"}`
@@ -167,8 +168,10 @@ func TestUnitProfileLetterhead(t *testing.T) {
 		t.Fatal(h, err)
 	}
 	got := call("", 2, 200)
-	if !strings.Contains(got, h.LogoKey) || !strings.Contains(got, `"version":2`) {
-		t.Fatal(got)
+	for _, field := range []string{h.LogoKey, `"version":2`, `"phone":"+62231123456"`, `"street":"Jalan Mawar"`, `"letterheadTagline":"Mawar"`} {
+		if !strings.Contains(got, field) {
+			t.Fatal(got)
+		}
 	}
 	if got := call(`{"logoUploadId":null,"phone":null}`, 2, 200); strings.Contains(got, "logoUrl") || strings.Contains(got, "phone") || !strings.Contains(got, "Mawar") {
 		t.Fatal(got)
