@@ -114,7 +114,7 @@ func (c Consumers) Handle(ctx context.Context, e event.Event) error {
 				continue
 			}
 			r.Maker = id
-			account, lookupErr := c.Accounts.Account(ctx, id)
+			account, lookupErr := c.makerAccount(ctx, e.Name, id)
 			if errors.Is(lookupErr, auth.ErrNotFound) {
 				// Approval recipients are staff IDs. An unknown account cannot safely be excluded.
 				if routes[e.Name].excludesMaker() {
@@ -125,6 +125,7 @@ func (c Consumers) Handle(ctx context.Context, e event.Event) error {
 			if lookupErr != nil {
 				return lookupErr
 			}
+			r.Maker = account.ID
 			if account.StaffID != nil {
 				staff = *account.StaffID
 			}
@@ -137,6 +138,18 @@ func (c Consumers) Handle(ctx context.Context, e event.Event) error {
 		}
 		return c.route(ctx, tx, e, r, staff, unit.Name)
 	})
+}
+
+// Finance stores the requesting staff member. Access checks use the sign-in account.
+func (c Consumers) makerAccount(ctx context.Context, name string, id value.ID) (auth.AccountInfo, error) {
+	if !strings.HasPrefix(name, "finance.") {
+		return c.Accounts.Account(ctx, id)
+	}
+	account, err := c.Accounts.AccountOfStaff(ctx, id)
+	if err == nil && (account.StaffID == nil || *account.StaffID != id) {
+		return auth.AccountInfo{}, auth.ErrNotFound
+	}
+	return account, err
 }
 
 func (c Consumers) route(ctx context.Context, tx pgx.Tx, e event.Event, r refs, staff value.ID, unit string) error {

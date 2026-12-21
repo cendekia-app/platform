@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 
+import { LiveWithdrawals } from "~/features/savings-requests";
 import { shellQueryKey, useCanAct } from "~/features/shell";
 import { WithdrawalsPage } from "~/features/withdrawals";
 import { useActiveUnit } from "~/hooks";
@@ -20,6 +21,16 @@ function WithdrawalsRoute() {
   const canCancel = useCanAct("/savings/withdrawals", "finance.withdrawal.cancel") || isDemo;
   const viewerName = data?.person ?? null;
 
+  if (unit && !isDemo)
+    return (
+      <LiveWithdrawals
+        key={unit}
+        unit={unit}
+        canCreate={canCreate}
+        canApprove={canApprove}
+        canCancel={canCancel}
+      />
+    );
   return (
     <WithdrawalsPage
       key={unit}

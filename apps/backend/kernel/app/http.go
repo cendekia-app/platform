@@ -346,8 +346,7 @@ func tenant(r tenancy.Resolver, log *slog.Logger) groupMiddleware {
 				return
 			}
 			rctx := ctx.Context()
-			write := ctx.Method() != http.MethodGet && ctx.Method() != http.MethodHead
-			if write {
+			if ctx.Method() != http.MethodGet && ctx.Method() != http.MethodHead {
 				rctx = tenancy.WithFresh(rctx) // a removed member never writes, even within the cache TTL
 			}
 			scope, err := r.Resolve(rctx, subject, unit)
@@ -362,7 +361,7 @@ func tenant(r tenancy.Resolver, log *slog.Logger) groupMiddleware {
 				log.ErrorContext(ctx.Context(), "resolve tenancy scope", "error_type", fmt.Sprintf("%T", err))
 				_ = huma.WriteErr(api, ctx, http.StatusServiceUnavailable, "Layanan sedang sibuk, coba lagi sebentar")
 				return
-			case !scope.Write && write:
+			case !scope.Write && writesData(ctx.Method(), ctx.Operation()):
 				_ = huma.WriteErr(api, ctx, http.StatusForbidden, "Anda hanya dapat melihat data unit ini")
 				return
 			}

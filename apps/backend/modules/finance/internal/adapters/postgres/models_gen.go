@@ -83,6 +83,69 @@ type DayCloseCount struct {
 	CountedAt     pgtype.Timestamptz
 }
 
+type DebitApproval struct {
+	UnitID        uuid.UUID
+	ID            uuid.UUID
+	RequestID     uuid.UUID
+	Channel       string
+	Decision      string
+	GuardianID    uuid.UUID
+	DeskStaffID   pgtype.UUID
+	DecidedAt     pgtype.Timestamptz
+	ReceiptNumber pgtype.Text
+}
+
+type DebitBatch struct {
+	UnitID       uuid.UUID
+	ID           uuid.UUID
+	PurposeID    uuid.UUID
+	Amount       int64
+	ClassGroupID pgtype.UUID
+	Note         pgtype.Text
+	CreatedBy    uuid.UUID
+	CreatedAt    pgtype.Timestamptz
+}
+
+type DebitRequest struct {
+	UnitID            uuid.UUID
+	ID                uuid.UUID
+	Kind              string
+	BatchID           pgtype.UUID
+	AccountID         uuid.UUID
+	StudentID         uuid.UUID
+	ClassGroupID      pgtype.UUID
+	PurposeID         pgtype.UUID
+	PaidFromAccountID pgtype.UUID
+	Amount            int64
+	Status            string
+	RequestedBy       uuid.UUID
+	RequestedAt       pgtype.Timestamptz
+	ExpiresAt         pgtype.Timestamptz
+	DecidedAt         pgtype.Timestamptz
+	PostingDate       pgtype.Date
+	JournalID         pgtype.UUID
+	CancelReason      pgtype.Text
+	Version           int32
+	Note              pgtype.Text
+}
+
+type DeductionPurpose struct {
+	UnitID           uuid.UUID
+	ID               uuid.UUID
+	Name             string
+	NameKey          pgtype.Text
+	MaxAmount        pgtype.Int8
+	Status           string
+	PendingAction    pgtype.Text
+	PayableAccountID pgtype.UUID
+	ProposedBy       uuid.UUID
+	ProposedAt       pgtype.Timestamptz
+	DecidedBy        pgtype.UUID
+	DecidedAt        pgtype.Timestamptz
+	DecisionReason   pgtype.Text
+	Version          int32
+}
+
 type Deposit struct {
 	UnitID       uuid.UUID
 	ID           uuid.UUID
@@ -92,6 +155,30 @@ type Deposit struct {
 	RecordedBy   uuid.UUID
 	PostedOn     pgtype.Date
 	Note         string
+}
+
+type DepositCorrection struct {
+	UnitID              uuid.UUID
+	ID                  uuid.UUID
+	DepositLineID       uuid.UUID
+	OriginalAmount      int64
+	Reason              string
+	CorrectedAmount     pgtype.Int8
+	Status              string
+	RequestedBy         uuid.UUID
+	RequestedAt         pgtype.Timestamptz
+	DecidedBy           pgtype.UUID
+	DecidedAt           pgtype.Timestamptz
+	DecisionReason      pgtype.Text
+	ReversalJournalID   pgtype.UUID
+	AdjustmentJournalID pgtype.UUID
+	ReplacementLineID   pgtype.UUID
+	ReceiptID           pgtype.UUID
+	ReceiptNumber       pgtype.Text
+	NetAmount           pgtype.Int8
+	BalanceAfter        pgtype.Int8
+	IssuedOn            pgtype.Date
+	Version             int32
 }
 
 type DepositLine struct {
@@ -285,6 +372,46 @@ type OutboxFailure struct {
 	LastFailedAt  pgtype.Timestamptz
 	NextAttemptAt pgtype.Timestamptz
 	DeadAt        pgtype.Timestamptz
+}
+
+type PinFailure struct {
+	UnitID      uuid.UUID
+	ID          uuid.UUID
+	RequestID   uuid.UUID
+	GuardianID  uuid.UUID
+	DeskStaffID uuid.UUID
+	Outcome     string
+	At          pgtype.Timestamptz
+}
+
+type PurposeEvent struct {
+	UnitID    uuid.UUID
+	ID        uuid.UUID
+	PurposeID uuid.UUID
+	Kind      string
+	Action    string
+	Actor     uuid.UUID
+	Reason    pgtype.Text
+	At        pgtype.Timestamptz
+}
+
+type PurposePayment struct {
+	UnitID            uuid.UUID
+	ID                uuid.UUID
+	PurposeID         uuid.UUID
+	PaidFromAccountID uuid.UUID
+	Amount            int64
+	Recipient         string
+	Reference         string
+	RequestedBy       uuid.UUID
+	RequestedAt       pgtype.Timestamptz
+	Status            string
+	DecidedBy         pgtype.UUID
+	DecidedAt         pgtype.Timestamptz
+	DecisionReason    pgtype.Text
+	PostingDate       pgtype.Date
+	JournalID         pgtype.UUID
+	Version           int32
 }
 
 type ReceiptPrint struct {

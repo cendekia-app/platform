@@ -85,9 +85,6 @@ type Service interface {
 	// CanGrant returns ErrRoleNotGrantable when the caller may not grant one of
 	// roles in the scoped unit (FR-013).
 	CanGrant(ctx context.Context, roles []string) error
-	// IsLastOperator reports whether account is the scoped unit's only active
-	// operator (FR-015).
-	IsLastOperator(ctx context.Context, account value.ID) (bool, error)
 	// GrantFromInvitation creates the membership of an accepted invitation in
 	// the acceptance transaction (FR-016).
 	GrantFromInvitation(ctx context.Context, tx pgx.Tx, unit, account, inviter value.ID, roles []string) error
@@ -120,3 +117,14 @@ type Accounts = postgres.Accounts
 type Account = application.Account
 type Auditor = postgres.Auditor
 type BoardDirectory = application.BoardDirectory
+
+// LockOperators serializes account deactivation with unit membership changes.
+// The caller checks account status in this same transaction.
+func LockOperators(ctx context.Context, tx pgx.Tx, on value.Date) ([]value.ID, error) {
+	return postgres.LockOperators(ctx, tx, on)
+}
+
+// ScopeBoardInvitations applies the same foundation lock and scope as board grants.
+func ScopeBoardInvitations(ctx context.Context, tx pgx.Tx, f value.ID) error {
+	return postgres.ScopeBoardInvitations(ctx, tx, f)
+}

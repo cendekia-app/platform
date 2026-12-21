@@ -27,11 +27,14 @@ const handoverRead = handoverSelect + `, CASE WHEN h.status='disputed' AND h.hol
  (SELECT jsonb_agg(jsonb_build_object('ID',l.id,'Receipt',r.receipt_number,'Amount',l.amount) ORDER BY r.receipt_number)
  FROM handover_line hl JOIN effective_deposit_line l ON l.id=hl.deposit_line_id
  JOIN deposit_line r ON r.id=l.id
- WHERE hl.handover_id=h.id AND l.status='pending') END FROM handover h WHERE `
+ WHERE hl.handover_id=h.id AND l.status='pending') END,
+ CASE WHEN h.status='disputed' THEN ARRAY(
+ SELECT DISTINCT l.class_name FROM handover_line hl JOIN deposit_line l ON l.id=hl.deposit_line_id
+ WHERE hl.handover_id=h.id AND l.class_name<>'' ORDER BY l.class_name) END FROM handover h WHERE `
 
 func scanHandover(row pgx.Row) (domain.Handover, error) {
 	var h domain.Handover
-	err := row.Scan(&h.ID, &h.Cash, &h.Holder, &h.Creator, &h.On, &h.State, &h.Expected, &h.Created, &h.Closed, &h.Version, &h.Corrections, &h.DifferenceID, &h.Counts, &h.CorrectionLines)
+	err := row.Scan(&h.ID, &h.Cash, &h.Holder, &h.Creator, &h.On, &h.State, &h.Expected, &h.Created, &h.Closed, &h.Version, &h.Corrections, &h.DifferenceID, &h.Counts, &h.CorrectionLines, &h.ClassNames)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return h, domain.ErrCashMissing
 	}
@@ -86,7 +89,7 @@ func (s CashStore) ChangeHandover(ctx context.Context, a domain.CashActor, c dom
 		if c.Action == "create" {
 			return x.submit(ctx, c)
 		}
-		h, err := scanHandover(x.QueryRow(ctx, handoverSelect+", NULL::jsonb FROM handover h WHERE h.id=$1 FOR UPDATE OF h", c.ID))
+		h, err := scanHandover(x.QueryRow(ctx, handoverSelect+", NULL::jsonb,NULL::text[] FROM handover h WHERE h.id=$1 FOR UPDATE OF h", c.ID))
 		if err != nil {
 			return h, err
 		}
@@ -153,7 +156,7 @@ func (x *cashTx) submit(ctx context.Context, c domain.HandoverCommand) (domain.H
 		return h, domain.ErrAlreadyOpen
 	}
 	_, err = x.Exec(ctx, `INSERT INTO handover_line(handover_id,deposit_line_id)
- SELECT $1,l.id FROM deposit_line l JOIN deposit d ON (d.unit_id,d.id)=(l.unit_id,l.deposit_id)
+ SELECT $1,l.id FROM effective_deposit_line l JOIN deposit d ON (d.unit_id,d.id)=(l.unit_id,l.deposit_id)
  WHERE d.recorded_by=$2 AND l.status='pending' AND NOT EXISTS
  (SELECT FROM handover_line hl JOIN handover h ON (h.unit_id,h.id)=(hl.unit_id,hl.handover_id)
  WHERE hl.deposit_line_id=l.id AND h.status<>'cancelled')`, h.ID, h.Holder)

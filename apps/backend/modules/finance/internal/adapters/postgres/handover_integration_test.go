@@ -17,6 +17,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/postgres"
@@ -120,6 +121,9 @@ func TestHandoverCorrection(t *testing.T) {
 		if readErr != nil || len(rows) != 1 {
 			t.Fatalf("read dispute: %v", readErr)
 		}
+		if names := rows[0].ClassNames; len(names) != 1 || names[0] != "7A" {
+			t.Fatalf("wrong class labels %v", names)
+		}
 		lines := rows[0].CorrectionLines
 		if actor.Staff == h.Holder {
 			if len(lines) != 1 || lines[0].ID != x.line || lines[0].Receipt == "" || lines[0].Amount != 15000 {
@@ -155,6 +159,10 @@ func TestHandoverCorrection(t *testing.T) {
  AND (SELECT count(*) FROM finance.outbox WHERE payload->>'old_amount'='15000' AND payload->>'new_amount'='5000')=1`).Scan(&correct)
 	if err != nil || !correct {
 		t.Fatalf("balances and event: %v %v", correct, err)
+	}
+	history, err := x.store.Repo.DepositPage(x.ctx, application.DepositFilter{Scope: access.Filter{All: true}, Limit: 2})
+	if err != nil || len(history) != 1 || len(history[0].Lines) != 1 || history[0].Lines[0].Status != "credited" || history[0].Lines[0].Amount != 5000 {
+		t.Fatalf("history must show the corrected and credited amount: %v", err)
 	}
 	foreign := tenancy.With(x.ctx, tenancy.Scope{Unit: value.NewID(), Write: true})
 	rows, err := x.store.Handovers(foreign, x.counter, application.CashFilter{Limit: 2})
@@ -618,11 +626,23 @@ func TestHandoverRestrictedCredit(t *testing.T) {
 			if _, err := x.owner.Exec(x.ctx, `UPDATE finance.savings_account SET status=$1,frozen_reason=CASE WHEN $1='frozen' THEN 'Periksa kembali' END,closed_on=CASE WHEN $1='closed' THEN current_date END WHERE id=$2`, status, x.account); err != nil {
 				t.Fatal(err)
 			}
-			_, _, err := x.store.ChangeHandover(x.ctx, x.counter, domain.HandoverCommand{Action: "count", ID: h.ID, Key: "count", Version: h.Version, Amount: h.Expected})
-			if !errors.Is(err, domain.ErrClosed) {
+			result, _, err := x.store.ChangeHandover(x.ctx, x.counter, domain.HandoverCommand{Action: "count", ID: h.ID, Key: "count", Version: h.Version, Amount: h.Expected})
+			wantLine := "pending"
+			if status == "frozen" {
+				if err != nil || result.State != "closed" || result.Expected != h.Expected {
+					t.Fatalf("frozen account credit: state %s, expected %d, error %v", result.State, result.Expected, err)
+				}
+				wantLine = "credited"
+			} else if !errors.Is(err, domain.ErrClosed) {
 				t.Fatalf("restricted credit: %v", err)
 			}
-			x.conserved(t, "refused credit")
+			var matches bool
+			if err := x.owner.QueryRow(x.ctx, `SELECT a.status=$2 AND l.status=$3 AND l.amount=$4
+ FROM finance.savings_account a JOIN finance.effective_deposit_line l ON l.account_id=a.id WHERE l.id=$1`, x.line, status, wantLine, h.Expected).Scan(&matches); err != nil || !matches {
+				t.Fatalf("expected %s account and %s line at full amount: %v", status, wantLine, err)
+			}
+			x.conserved(t, status+" account credit")
+
 		})
 	}
 }

@@ -84,7 +84,8 @@ func TestPermissionMatrix(t *testing.T) {
 	// Test role permissions with the features available. Disabled custody
 	// features also return 403, independently of the caller's permissions.
 	seed.Queue(`INSERT INTO flag.feature_flags(key,unit_id,enabled)
- VALUES ('finance.cash_custody',$1,true),('finance.day_close',$1,true)`, unit)
+ VALUES ('finance.cash_custody',$1,true),('finance.day_close',$1,true),
+ ('finance.deduction',$1,true),('finance.withdrawal',$1,true)`, unit)
 	agreementID := value.NewID()
 	seed.Queue(`INSERT INTO entitlement.agreement(id,foundation_id,reference,plan_code,student_quota,starts_on,ends_on,created_by)
 VALUES($1,$2,'test','test',1000,'2000-01-01','2100-01-01','test')`, agreementID, f)
@@ -163,10 +164,15 @@ VALUES($1,$2,$3,$4,'2000-01-01','2100-01-01','test')`, value.NewID(), agreementI
 // local developer. No request carries a token, so Clerk is never called.
 func signedInHandler(t *testing.T, appURL string, modules ...fx.Option) http.Handler {
 	t.Helper()
+	return signedInHandlerWithLog(t, appURL, slog.New(slog.DiscardHandler), modules...)
+}
+
+func signedInHandlerWithLog(t *testing.T, appURL string, log *slog.Logger, modules ...fx.Option) http.Handler {
+	t.Helper()
 	cfg := testConfig(appURL)
 	cfg.ClerkSecretKey = "not-a-real-key"
 	var h http.Handler
-	a := fx.New(app.Kernel(t.Context(), cfg, slog.New(slog.DiscardHandler)), testAuth, fx.Options(modules...), app.Handler(&h))
+	a := fx.New(app.Kernel(t.Context(), cfg, log), testAuth, fx.Options(modules...), app.Handler(&h))
 	if err := a.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}

@@ -160,11 +160,11 @@ func (x *cashTx) postCredits(ctx context.Context, h domain.Handover, clearing va
 	return nil
 }
 
-// Lock in account order before moving cash. A concurrent freeze must either
-// precede this check or wait until the entire credit has committed.
+// Lock in account order before moving cash. Serialize with account closure.
+// Under 0001 BR-005 a freeze still permits incoming deposits.
 func (x *cashTx) lockCreditAccounts(ctx context.Context, id value.ID) error {
 	var allowed bool
-	err := x.QueryRow(ctx, `SELECT coalesce(bool_and(status='active'),true) FROM (
+	err := x.QueryRow(ctx, `SELECT coalesce(bool_and(status IN ('active','frozen')),true) FROM (
  SELECT a.status FROM savings_account a WHERE a.id IN (
  SELECT l.account_id FROM handover_line hl JOIN effective_deposit_line l ON l.id=hl.deposit_line_id
  WHERE hl.handover_id=$1 AND l.status='pending')

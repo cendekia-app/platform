@@ -86,3 +86,21 @@ func TestEntitlementFailureLog(t *testing.T) {
 		t.Errorf("unsafe or missing failure log, status %d", r.Code)
 	}
 }
+
+func TestBodyReadRequiresExplicitUnitRead(t *testing.T) {
+	for _, tc := range []struct {
+		method, scope, permission string
+		marked, write             bool
+	}{
+		{http.MethodPost, "unit", "finance.account.read", true, false},
+		{http.MethodPost, "unit", "finance.account.read", false, true},
+		{http.MethodPost, "unit", "finance.account.create", true, true},
+		{http.MethodPost, "foundation", "finance.account.read", true, true},
+		{http.MethodDelete, "unit", "finance.account.read", true, true},
+	} {
+		op := &huma.Operation{Metadata: map[string]any{BodyRead: tc.marked, "permission": tc.permission}, Extensions: map[string]any{"x-scope": tc.scope}}
+		if writesData(tc.method, op) != tc.write {
+			t.Errorf("unexpected write classification for %+v", tc)
+		}
+	}
+}

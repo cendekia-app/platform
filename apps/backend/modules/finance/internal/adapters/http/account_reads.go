@@ -2,11 +2,14 @@ package http
 
 import (
 	"context"
+	"sync"
+	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
@@ -33,15 +36,10 @@ func viewBody(a application.AccountView) SavingsAccount {
 }
 
 func (h *Savings) listAccounts(ctx context.Context, in *listSavingsAccountsInput) (*result[SavingsAccountList], error) {
-	// The unfiltered card scan skips the class filter and the audit read, so it
-	// serves only the local demo; elsewhere a card code goes through the reads.
-	if !h.canRead() && h.LocalDemo && in.CardCode != "" && h.Cards != nil {
-		return h.scan(ctx, in)
-	}
 	if !h.canRead() {
 		return nil, unavailable()
 	}
-	q := application.AccountFilter{Status: in.Status, CardCode: in.CardCode}
+	q := application.AccountFilter{Status: in.Status}
 	for _, target := range []struct {
 		s  string
 		id *value.ID
@@ -57,12 +55,62 @@ func (h *Savings) listAccounts(ctx context.Context, in *listSavingsAccountsInput
 			*target.id = id
 		}
 	}
-	rows, next, err := h.reads.Page(ctx, q, in.Limit, in.Cursor)
+	return h.accountPage(ctx, q, in.Limit, in.Cursor, "listSavingsAccounts")
+}
+
+// Bound scans per authenticated subject across units on this API instance.
+// The invitation limiter is private to auth and also counts shared peer IPs.
+type cardWindow struct {
+	mu     sync.Mutex
+	until  time.Time
+	counts map[string]int
+}
+
+func (w *cardWindow) allow(subject string, now time.Time) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if !now.Before(w.until) {
+		w.until = now.Add(time.Minute)
+		w.counts = make(map[string]int)
+	}
+	if w.counts[subject] >= 60 {
+		return false
+	}
+	w.counts[subject]++
+	return true
+}
+
+func (h *Savings) lookupCard(ctx context.Context, in *lookupSavingsCardInput) (*result[SavingsAccountList], error) {
+	if !h.canRead() {
+		if h.LocalDemo && h.Cards != nil {
+			return h.scan(ctx, in.Body.CardCode)
+		}
+		return nil, unavailable()
+	}
+	subject, ok := tenancy.SubjectFrom(ctx)
+	if !ok || subject == "" {
+		return nil, accountProblem(domain.ErrAccountForbidden)
+	}
+	if !h.cardLimits.allow(subject, h.reads.Clock.Now()) {
+		if err := h.reads.RecordView(ctx, "lookupSavingsCard.rateLimited", nil); err != nil {
+			return nil, accountProblem(err)
+		}
+		return nil, &app.ProblemDetails{Status: 429, Type: "https://cendekia.app/problems/rate-limited", Title: "Terlalu banyak pencarian kartu. Coba lagi sebentar."}
+	}
+	return h.accountPage(ctx, application.AccountFilter{CardCode: in.Body.CardCode}, 1, "", "lookupSavingsCard")
+}
+
+func (h *Savings) accountPage(ctx context.Context, q application.AccountFilter, limit int32, cursor, op string) (*result[SavingsAccountList], error) {
+	rows, next, err := h.reads.Page(ctx, q, limit, cursor)
 	if err != nil {
 		return nil, accountProblem(err)
 	}
-	if err := h.reads.RecordView(ctx, "listSavingsAccounts", rows); err != nil {
+	// Record even a miss with zero targets. Never include the card code.
+	if err := h.reads.RecordView(ctx, op, rows); err != nil {
 		return nil, accountProblem(err)
+	}
+	if q.CardCode != "" && len(rows) == 0 {
+		return nil, accountProblem(domain.ErrAccountNotFound)
 	}
 	body := SavingsAccountList{Items: make([]SavingsAccount, len(rows))}
 	for i, a := range rows {

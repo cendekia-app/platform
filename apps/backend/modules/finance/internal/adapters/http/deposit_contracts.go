@@ -71,6 +71,7 @@ type getDepositInput struct {
 }
 
 type listReceiptsInput struct {
+	Mine      bool       `query:"mine" doc:"Only teller deposits recorded by the signed-in staff member."`
 	AccountID string     `query:"accountId" format:"uuid" maxLength:"36" doc:"Filter by account ID."`
 	DepositID string     `query:"depositId" format:"uuid" maxLength:"36" doc:"Filter by deposit ID."`
 	From      value.Date `query:"from" format:"date" maxLength:"10" doc:"Inclusive start date."`
@@ -131,7 +132,7 @@ type listRegionalChecksInput struct {
 }
 
 func (h *Savings) registerDepositContracts(c app.Contracts) {
-	registerCorrectionContracts(c)
+	h.registerCorrectionContracts(c)
 	h.registerRegionalCheckContracts(c)
 	app.Handle[listDepositSuggestionsInput, result[DepositSuggestionList]](c, "unit", "finance.deposit_suggestion.read", huma.Operation{
 		OperationID: "listDepositSuggestions", Method: nethttp.MethodGet, Path: "/savings/deposit-suggestions",
@@ -146,16 +147,16 @@ func (h *Savings) registerDepositContracts(c app.Contracts) {
 		RequestBody:   &huma.RequestBody{Description: "Teller deposit request."},
 		Errors:        []int{nethttp.StatusConflict},
 	}, h.teller)
-	app.Stub[listDepositsInput, result[DepositList]](c, "unit", "finance.deposit.read", huma.Operation{
+	app.Handle[listDepositsInput, result[DepositList]](c, "unit", "finance.deposit.read", huma.Operation{
 		OperationID: "listDeposits", Method: nethttp.MethodGet, Path: "/savings/deposits",
 		Tags: []string{"savings"}, Summary: "Daftar setoran",
 		Description: "List deposits. Problems: invalid-cursor.",
-	})
-	app.Stub[getDepositInput, result[CollectiveDeposit]](c, "unit", "finance.deposit.read", huma.Operation{
+	}, h.listDeposits)
+	app.Handle[getDepositInput, result[CollectiveDeposit]](c, "unit", "finance.deposit.read", huma.Operation{
 		OperationID: "getDeposit", Method: nethttp.MethodGet, Path: "/savings/deposits/{depositId}",
 		Tags: []string{"savings"}, Summary: "Rincian setoran",
 		Description: "Get deposit.",
-	})
+	}, h.getDeposit)
 	app.Handle[listReceiptsInput, result[ReceiptList]](c, "unit", "finance.receipt.read", huma.Operation{
 		OperationID: "listReceipts", Method: nethttp.MethodGet, Path: "/savings/receipts",
 		Tags: []string{"savings"}, Summary: "Daftar bukti setoran",
@@ -175,44 +176,44 @@ func (h *Savings) registerDepositContracts(c app.Contracts) {
 
 }
 
-func registerCorrectionContracts(c app.Contracts) {
-	app.Stub[createDepositCorrectionInput, result[DepositCorrection]](c, "unit", "finance.correction.create", huma.Operation{
+func (h *Savings) registerCorrectionContracts(c app.Contracts) {
+	app.Handle[createDepositCorrectionInput, result[DepositCorrection]](c, "unit", "finance.correction.create", huma.Operation{
 		OperationID: "createDepositCorrection", Method: nethttp.MethodPost, Path: "/savings/corrections",
 		Tags: []string{"savings"}, Summary: "Ajukan koreksi setoran",
 		Description:   "Create deposit correction. Problems: already-reversed, correction-pending, correction-no-change, savings-not-cleared.",
 		DefaultStatus: nethttp.StatusCreated,
 		RequestBody:   &huma.RequestBody{Description: "Create deposit correction request."},
 		Errors:        []int{nethttp.StatusConflict},
-	})
-	app.Stub[listDepositCorrectionsInput, result[DepositCorrectionList]](c, "unit", "finance.correction.read", huma.Operation{
+	}, h.createDepositCorrection)
+	app.Handle[listDepositCorrectionsInput, result[DepositCorrectionList]](c, "unit", "finance.correction.read", huma.Operation{
 		OperationID: "listDepositCorrections", Method: nethttp.MethodGet, Path: "/savings/corrections",
 		Tags: []string{"savings"}, Summary: "Daftar koreksi setoran",
 		Description: "List deposit corrections. Problems: invalid-cursor.",
-	})
-	app.Stub[getDepositCorrectionInput, result[DepositCorrection]](c, "unit", "finance.correction.read", huma.Operation{
+	}, h.listDepositCorrections)
+	app.Handle[getDepositCorrectionInput, result[DepositCorrection]](c, "unit", "finance.correction.read", huma.Operation{
 		OperationID: "getDepositCorrection", Method: nethttp.MethodGet, Path: "/savings/corrections/{correctionId}",
 		Tags: []string{"savings"}, Summary: "Rincian koreksi setoran",
 		Description: "Get deposit correction.",
-	})
-	app.Stub[approveDepositCorrectionInput, result[DepositCorrection]](c, "unit", "finance.correction.approve", huma.Operation{
+	}, h.getDepositCorrection)
+	app.Handle[approveDepositCorrectionInput, result[DepositCorrection]](c, "unit", "finance.correction.approve", huma.Operation{
 		OperationID: "approveDepositCorrection", Method: nethttp.MethodPost, Path: "/savings/corrections/{correctionId}/approve",
 		Tags: []string{"savings"}, Summary: "Setujui koreksi setoran",
 		Description: "Approve deposit correction. Problems: self-approval, correction-not-pending, already-reversed, correction-no-change, line-in-handover, insufficient-balance, insufficient-cash, ledger-busy.",
 		Errors:      ifMatchErrors(),
-	})
-	app.Stub[rejectDepositCorrectionInput, result[DepositCorrection]](c, "unit", "finance.correction.approve", huma.Operation{
+	}, h.approveDepositCorrection)
+	app.Handle[rejectDepositCorrectionInput, result[DepositCorrection]](c, "unit", "finance.correction.approve", huma.Operation{
 		OperationID: "rejectDepositCorrection", Method: nethttp.MethodPost, Path: "/savings/corrections/{correctionId}/reject",
 		Tags: []string{"savings"}, Summary: "Tolak koreksi setoran",
 		Description: "Reject deposit correction. Problems: correction-not-pending.",
 		RequestBody: &huma.RequestBody{Description: "Decision request."},
 		Errors:      ifMatchErrors(),
-	})
-	app.Stub[cancelDepositCorrectionInput, result[DepositCorrection]](c, "unit", "finance.correction.create", huma.Operation{
+	}, h.rejectDepositCorrection)
+	app.Handle[cancelDepositCorrectionInput, result[DepositCorrection]](c, "unit", "finance.correction.create", huma.Operation{
 		OperationID: "cancelDepositCorrection", Method: nethttp.MethodPost, Path: "/savings/corrections/{correctionId}/cancel",
 		Tags: []string{"savings"}, Summary: "Batalkan koreksi setoran",
 		Description: "Cancel deposit correction. Problems: correction-not-pending.",
 		Errors:      ifMatchErrors(),
-	})
+	}, h.cancelDepositCorrection)
 
 }
 
