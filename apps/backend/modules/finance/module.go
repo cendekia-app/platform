@@ -255,7 +255,7 @@ func newHTTP(in accountInputs) *http.Savings {
 	h.Org = in.Org
 	h.DayCloses = application.DayCloses{Audit: in.Audit, Roles: in.Access, Store: cash, Denominations: denominations{in.Setting}, Clock: in.Clock}
 	h.Deposits = application.Deposits{Store: store}
-	h.History = application.DepositHistory{Store: in.Repo, Access: in.Access, Clock: in.Clock}
+	h.History = application.DepositHistory{Audit: in.Audit, Store: in.Repo, Access: in.Access, Clock: in.Clock}
 	h.Receipts = application.Receipts{Classes: in.Classes, Store: in.Repo, Access: in.Access, Audit: in.Audit, People: in.People, Clock: in.Clock}
 	h.LocalDemo = in.Config.IsLocal() && in.Config.ClerkSecretKey == ""
 	return h

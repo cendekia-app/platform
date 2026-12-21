@@ -85,7 +85,7 @@ func TestReceiptsRelationAndReprint(t *testing.T) {
 	}
 
 	homeroom := use(access.Filter{ClassGroups: []value.ID{a.class}})
-	history := application.DepositHistory{Store: repo, Access: homeroom.Access, Clock: homeroom.Clock}
+	history := application.DepositHistory{Audit: trail, Store: repo, Access: homeroom.Access, Clock: homeroom.Clock}
 	page, next, err := history.List(ctx, application.DepositFilter{Limit: 1, Staff: &a.staff}, "")
 	if err != nil || next != "" || len(page) != 1 || page[0].ID != first.ID || len(page[0].Lines) != 2 || page[0].Lines[0].Status == "" {
 		t.Fatalf("class history: %v %v", page, err)
