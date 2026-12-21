@@ -46,7 +46,7 @@ func (h profileHandlers) get(ctx context.Context, _ *struct{}) (*result[UnitProf
 }
 func (h profileHandlers) update(ctx context.Context, in *updateUnitProfileInput) (*result[UnitProfile], error) {
 	b := in.Body
-	return profileResult(h.store.Update(ctx, in.version(), func(p *domain.Profile) {
+	return profileResult(h.store.Update(in.Source.actor(ctx), in.version(), func(p *domain.Profile) {
 		if b.Address.Set {
 			p.Address = (*domain.PostalAddress)(b.Address.Value)
 		}

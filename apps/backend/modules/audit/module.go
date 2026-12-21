@@ -37,6 +37,7 @@ var migrations embed.FS
 
 // Module is the audit module. Its operations are contract stubs until ST-08.1 and ST-08.6 land.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: []string{"access", "org"}},
+	fx.Provide(func(s Service) org.StructureAuditor { return officialAudit{s} }),
 	fx.Provide(func(s Service) org.ProfileAuditor { return officialAudit{s} }),
 	fx.Provide(func(s Service) org.OfficialAuditor { return officialAudit{s} }),
 	fx.Provide(NewService, func(s Service) access.Auditor { return accessAudit{s} }),
@@ -70,6 +71,10 @@ type service struct {
 // fields remain redacted by default (0009 FR-005).
 func NewService(pool *pgxpool.Pool) Service {
 	fields := map[string][]string{
+		"org.institution.create": {"foundationId"},
+		"org.unit.create":        {"institutionId", "level", "npsn"},
+		"org.unit.move":          {"institutionId"},
+		"org.unit.update":        {"timeZone", "level", "npsn", "nsm"},
 		"billing.activation_record.create": {
 			"id", "unitId", "foundationId", "activatedOn", "studentsSubmitted", "studentsRecorded",
 			"classGroupsSubmitted", "classGroupsRecorded", "studentCompleteness", "classGroupCompleteness",
@@ -78,6 +83,9 @@ func NewService(pool *pgxpool.Pool) Service {
 	}
 	for _, action := range []string{"handover.create", "handover.count", "handover.correct", "handover.resolve", "handover.cancel", "day_close.create", "day_close.recount", "day_close.lock", "shortage.settle", "bank_account.create", "cash_transfer.create"} {
 		fields["finance."+action] = []string{"status", "version"}
+	}
+	for _, op := range []string{"create", "update", "cancel"} {
+		fields["org.official."+op] = []string{"position", "effectiveFrom", "status", "identifierKind"}
 	}
 	for _, op := range []string{"create", "update", "revoke", "expire"} {
 		fields["access.membership."+op] = []string{"roles"}
@@ -214,7 +222,7 @@ type officialAudit struct{ Service }
 
 func (a officialAudit) RecordOfficial(ctx context.Context, tx pgx.Tx, action string, id value.ID, before, after map[string]string) error {
 	entry := Entry{Action: action, TargetType: "org.official", TargetID: id}
-	return a.recordFields(ctx, tx, entry, before, after, []string{"position", "effectiveFrom", "status", "name", "identifierKind", "identifier", "identifierEvidenceRef"})
+	return a.recordFields(ctx, tx, entry, before, after, []string{"position", "effectiveFrom", "status", "name", "staffId", "identifierKind", "identifier", "identifierEvidenceRef"})
 }
 func (a officialAudit) RecordProfile(ctx context.Context, tx pgx.Tx, id value.ID, before, after map[string]string) error {
 	return a.recordFields(ctx, tx, Entry{Action: "org.unit.update", TargetType: "org.unit", TargetID: id}, before, after, []string{"address", "phone", "email", "website", "letterheadTagline", "timeZone", "logoKey"})
@@ -232,7 +240,23 @@ func (a officialAudit) recordFields(ctx context.Context, tx pgx.Tx, entry Entry,
 		if err != nil {
 			return fmt.Errorf("encode updated field: %w", err)
 		}
-		entry.Changes = append(entry.Changes, Change{Field: field, Old: old, New: next, Secret: field == "phone" || field == "email" || field == "address" || field == "name" || field == "identifier" || field == "identifierEvidenceRef"})
+		entry.Changes = append(entry.Changes, Change{Field: field, Old: old, New: next, Secret: field == "staffId" || field == "phone" || field == "email" || field == "address" || field == "name" || field == "identifier" || field == "identifierEvidenceRef"})
 	}
 	return a.Record(ctx, tx, entry)
+}
+
+func (a officialAudit) RecordStructure(ctx context.Context, tx pgx.Tx, action string, id value.ID, before, after map[string]string) error {
+	entry := Entry{Action: action, TargetID: id}
+	switch action {
+	case "org.foundation.create", "org.foundation.update":
+		entry.TargetType = "org.foundation"
+	case "org.institution.create", "org.institution.update":
+		entry.TargetType = "org.institution"
+	case "org.unit.create", "org.unit.update", "org.unit.move":
+		entry.TargetType = "org.unit"
+		entry.Unit = &id
+	default:
+		return fmt.Errorf("unknown structure action %q", action)
+	}
+	return a.recordFields(ctx, tx, entry, before, after, []string{"foundationId", "institutionId", "name", "level", "npsn", "nsm", "regency"})
 }

@@ -31,6 +31,10 @@ type Options struct {
 	Log         *slog.Logger
 	// APIMiddleware wraps every route under /api/, for example authentication.
 	APIMiddleware []Middleware
+	// TrustedProxy accepts forwarding headers, which only Cloud Run guarantees.
+	// BalancerIP is the load balancer in front of it, if there is one.
+	TrustedProxy bool
+	BalancerIP   string
 }
 
 // Router is the root handler of a deploy unit. /health and /version are served
@@ -67,7 +71,7 @@ func NewRouter(o Options) *Router {
 		AllowCredentials: true,
 		MaxAge:           300,
 	})
-	h := chain(root, requestID, requestLogger(o.Log), recoverer(o.Log), c.Handler, timeout(o.Timeout))
+	h := chain(root, requestID, clientIP(o.TrustedProxy, o.BalancerIP), requestLogger(o.Log), recoverer(o.Log), c.Handler, timeout(o.Timeout))
 	return &Router{api: api, handler: h}
 }
 

@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 
 	"github.com/jackc/pgx/v5"
 
@@ -41,7 +42,11 @@ var migrations embed.FS
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires: []string{"access"}},
 	fx.Provide(
 		fx.Private,
-		fx.Annotate(postgres.NewConsoleRepository, fx.As(new(application.ConsoleRepository))),
+		func(r *postgres.ConsoleRepository, in structureIn) application.ConsoleRepository {
+			r.Audit = in.Audit
+			return r
+		},
+		postgres.NewConsoleRepository,
 		application.NewConsole, postgres.NewDirectory,
 	),
 	fx.Provide(
@@ -63,7 +68,21 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 				"(TK, MI, MTs and so on). A unit is the tenant every other module's data belongs to.",
 			Tags:     []*huma.Tag{{Name: "org", Description: "Foundations, institutions and units"}},
 			Register: http.Register, Contracts: func(c app.Contracts) {
-				http.RegisterContracts(c, d, in.Roles, postgres.Profiles{Directory: d, Logos: in.Logos, Audit: in.ProfileAudit}, postgres.Officials{Directory: d, Audit: in.Audit, Verify: in.Verify, Publish: func(ctx context.Context, tx pgx.Tx, unit value.ID, a domain.Appointment) error {
+				http.RegisterContracts(c, d, in.Roles, func(ctx context.Context) ([]byte, error) {
+					scope, ok := tenancy.From(ctx)
+					if !ok || scope.Unit == (value.ID{}) || in.Preview == nil {
+						return nil, ErrNotFound
+					}
+					h, err := (&service{d}).Letterhead(ctx, scope.Unit)
+					if err != nil {
+						return nil, err
+					}
+					body, err := in.Preview.RenderLetterhead(ctx, h)
+					if err != nil && in.Log != nil {
+						in.Log.ErrorContext(ctx, "letterhead preview failed", "unit_id", scope.Unit, "error", err)
+					}
+					return body, err
+				}, postgres.Profiles{Directory: d, Logos: in.Logos, Audit: in.ProfileAudit}, postgres.Officials{Directory: d, Audit: in.Audit, Verify: in.Verify, Publish: func(ctx context.Context, tx pgx.Tx, unit value.ID, a domain.Appointment) error {
 					data, err := json.Marshal(OfficialAppointedV1{UnitID: unit, AppointmentID: a.ID, Position: a.Position, EffectiveFrom: a.Start})
 					if err != nil {
 						return fmt.Errorf("encode appointment event: %w", err)
@@ -217,9 +236,16 @@ func (s *service) Regency(ctx context.Context, unit UnitID) (string, error) {
 
 type accessIn struct {
 	fx.In
-	Logos        LogoStore        `optional:"true"`
-	ProfileAudit ProfileAuditor   `optional:"true"`
-	Audit        OfficialAuditor  `optional:"true"`
-	Verify       OfficialVerifier `optional:"true"`
-	Roles        access.Service   `optional:"true"`
+	Log          *slog.Logger       `optional:"true"`
+	Preview      LetterheadRenderer `optional:"true"`
+	Logos        LogoStore          `optional:"true"`
+	ProfileAudit ProfileAuditor     `optional:"true"`
+	Audit        OfficialAuditor    `optional:"true"`
+	Verify       OfficialVerifier   `optional:"true"`
+	Roles        access.Service     `optional:"true"`
+}
+
+type structureIn struct {
+	fx.In
+	Audit StructureAuditor `optional:"true"`
 }

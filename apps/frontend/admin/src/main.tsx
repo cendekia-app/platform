@@ -4,6 +4,8 @@ import { createRoot } from "react-dom/client";
 
 import { ActivationPage } from "./features/activation/activation-page";
 import { RegionalPage } from "./features/activation/regional-page";
+import { ConsoleCredits } from "./features/billing/credits";
+import { ConsolePlans } from "./features/billing/plans";
 import { RunsPage } from "./features/reconciliation/runs";
 
 import "./app/globals.css";
@@ -21,7 +23,11 @@ createRoot(root).render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}
     >
-      {location.pathname === "/reconciliation-runs" ? (
+      {location.pathname === "/credits" ? (
+        <ConsoleCredits />
+      ) : location.pathname === "/plans" ? (
+        <ConsolePlans />
+      ) : location.pathname === "/reconciliation-runs" ? (
         <RunsPage />
       ) : location.pathname === "/regional-checks" ? (
         <RegionalPage />
