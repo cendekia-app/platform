@@ -11,7 +11,7 @@ import (
 )
 
 func TestHandoverBlindResponse(t *testing.T) {
-	h := domain.Handover{Holder: value.NewID(), State: "open", Expected: 485000}
+	h := domain.Handover{Holder: value.NewID(), State: "open", Expected: 485000, ClassNames: []string{"6A"}}
 	for _, a := range []domain.CashActor{{Staff: h.Holder}, {Treasurer: true}, {Principal: true}} {
 		raw, err := json.Marshal(handoverBody(h, a))
 		if err != nil {
@@ -21,7 +21,7 @@ func TestHandoverBlindResponse(t *testing.T) {
 		if err = json.Unmarshal(raw, &fields); err != nil {
 			t.Fatal(err)
 		}
-		for _, key := range []string{"expectedAmount", "differenceAmount"} {
+		for _, key := range []string{"expectedAmount", "differenceAmount", "classNames"} {
 			if _, exists := fields[key]; exists {
 				t.Fatal("disclosed", key)
 			}
@@ -31,7 +31,7 @@ func TestHandoverBlindResponse(t *testing.T) {
 	h.Creator = value.NewID()
 	h.Counts = []domain.CashCount{{Amount: 470000}, {Amount: 475000}}
 	body := handoverBody(h, domain.CashActor{Treasurer: true})
-	if body.ExpectedAmount == nil || *body.ExpectedAmount != 485000 || body.DifferenceAmount == nil || *body.DifferenceAmount != -10000 {
+	if len(body.ClassNames) != 1 || body.ClassNames[0] != "6A" || body.ExpectedAmount == nil || *body.ExpectedAmount != 485000 || body.DifferenceAmount == nil || *body.DifferenceAmount != -10000 {
 		t.Fatal(body)
 	}
 }
@@ -65,14 +65,14 @@ func TestCorrectionLineVisibility(t *testing.T) {
 
 func TestDisputedRecountBlind(t *testing.T) {
 	a := domain.CashActor{Staff: value.NewID(), Treasurer: true}
-	h := domain.Handover{Holder: value.NewID(), Creator: value.NewID(), State: "disputed", Expected: 15000, Counts: []domain.CashCount{{Staff: a.Staff, Amount: 14000}}}
+	h := domain.Handover{Holder: value.NewID(), Creator: value.NewID(), State: "disputed", ClassNames: []string{"7A"}, Expected: 15000, Counts: []domain.CashCount{{Staff: a.Staff, Amount: 14000}}}
 	for _, actor := range []domain.CashActor{a, {Staff: value.NewID(), Principal: true}} {
 		raw, err := json.Marshal(handoverBody(h, actor))
 		var fields map[string]json.RawMessage
 		if err != nil || json.Unmarshal(raw, &fields) != nil {
 			t.Fatal(err)
 		}
-		for _, key := range []string{"expectedAmount", "differenceAmount", "counts"} {
+		for _, key := range []string{"expectedAmount", "differenceAmount", "classNames", "counts"} {
 			if _, found := fields[key]; found {
 				t.Errorf("leaked %s", key)
 			}

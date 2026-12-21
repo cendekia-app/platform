@@ -121,6 +121,9 @@ func TestHandoverCorrection(t *testing.T) {
 		if readErr != nil || len(rows) != 1 {
 			t.Fatalf("read dispute: %v", readErr)
 		}
+		if names := rows[0].ClassNames; len(names) != 1 || names[0] != "7A" {
+			t.Fatalf("wrong class labels %v", names)
+		}
 		lines := rows[0].CorrectionLines
 		if actor.Staff == h.Holder {
 			if len(lines) != 1 || lines[0].ID != x.line || lines[0].Receipt == "" || lines[0].Amount != 15000 {

@@ -110,6 +110,21 @@ test("a blind handover count survives a lost response at 360px", async ({ page }
   expect(keys).toEqual([keys[0], keys[0]]);
 });
 
+test("closing shows the class and visible amount of a disputed handover", async ({ page }) => {
+  await page.route("**/api/v1/finance/savings/handovers?*", (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          { ...handover, status: "disputed", classNames: ["7A", "7B"], expectedAmount: 485000 },
+        ],
+      },
+    }),
+  );
+  await page.goto("/savings/closing?unit=" + unit);
+  await expect(page.getByRole("link", { name: /7A, 7B.*485.000/ })).toBeVisible();
+  await fits(page, "closing-disputed");
+});
+
 test("a denomination count fits at 360px", async ({ page }) => {
   await page.goto("/savings/closing?unit=" + unit);
   await page.getByLabel(/Jumlah lembar Rp\s*100.000/).focus();

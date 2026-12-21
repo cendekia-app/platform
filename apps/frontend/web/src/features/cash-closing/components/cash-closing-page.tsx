@@ -50,7 +50,15 @@ export function CashClosingPage({
   const allowLock = canLock || (isDemo && canDemoWrite);
 
   if (!isDemo && unit)
-    return <LiveClosing key={unit} unit={unit} canCount={canCount} canLock={canLock} />;
+    return (
+      <LiveClosing
+        readHandovers={readHandovers}
+        key={unit}
+        unit={unit}
+        canCount={canCount}
+        canLock={canLock}
+      />
+    );
   if (!query.data) {
     return <CashClosingState title={m.nav_day_close()} query={query} />;
   }

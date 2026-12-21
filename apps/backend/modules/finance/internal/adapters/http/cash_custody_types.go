@@ -81,6 +81,7 @@ func (CorrectionLine) SchemaDescription() string {
 
 // Handover describes handover.
 type Handover struct {
+	ClassNames       []string         `json:"classNames,omitempty" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$" doc:"Class labels on a disputed handover visible after counting."`
 	HolderName       string           `json:"holderName,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
 	CorrectionLines  []CorrectionLine `json:"correctionLines,omitempty" maxItems:"9000" nullable:"false" doc:"Pending lines visible only to the disputed handover's holder."`
 	ID               value.ID         `json:"id" format:"uuid" maxLength:"36"`

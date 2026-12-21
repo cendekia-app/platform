@@ -27,11 +27,14 @@ const handoverRead = handoverSelect + `, CASE WHEN h.status='disputed' AND h.hol
  (SELECT jsonb_agg(jsonb_build_object('ID',l.id,'Receipt',r.receipt_number,'Amount',l.amount) ORDER BY r.receipt_number)
  FROM handover_line hl JOIN effective_deposit_line l ON l.id=hl.deposit_line_id
  JOIN deposit_line r ON r.id=l.id
- WHERE hl.handover_id=h.id AND l.status='pending') END FROM handover h WHERE `
+ WHERE hl.handover_id=h.id AND l.status='pending') END,
+ CASE WHEN h.status='disputed' THEN ARRAY(
+ SELECT DISTINCT l.class_name FROM handover_line hl JOIN deposit_line l ON l.id=hl.deposit_line_id
+ WHERE hl.handover_id=h.id AND l.class_name<>'' ORDER BY l.class_name) END FROM handover h WHERE `
 
 func scanHandover(row pgx.Row) (domain.Handover, error) {
 	var h domain.Handover
-	err := row.Scan(&h.ID, &h.Cash, &h.Holder, &h.Creator, &h.On, &h.State, &h.Expected, &h.Created, &h.Closed, &h.Version, &h.Corrections, &h.DifferenceID, &h.Counts, &h.CorrectionLines)
+	err := row.Scan(&h.ID, &h.Cash, &h.Holder, &h.Creator, &h.On, &h.State, &h.Expected, &h.Created, &h.Closed, &h.Version, &h.Corrections, &h.DifferenceID, &h.Counts, &h.CorrectionLines, &h.ClassNames)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return h, domain.ErrCashMissing
 	}
@@ -86,7 +89,7 @@ func (s CashStore) ChangeHandover(ctx context.Context, a domain.CashActor, c dom
 		if c.Action == "create" {
 			return x.submit(ctx, c)
 		}
-		h, err := scanHandover(x.QueryRow(ctx, handoverSelect+", NULL::jsonb FROM handover h WHERE h.id=$1 FOR UPDATE OF h", c.ID))
+		h, err := scanHandover(x.QueryRow(ctx, handoverSelect+", NULL::jsonb,NULL::text[] FROM handover h WHERE h.id=$1 FOR UPDATE OF h", c.ID))
 		if err != nil {
 			return h, err
 		}

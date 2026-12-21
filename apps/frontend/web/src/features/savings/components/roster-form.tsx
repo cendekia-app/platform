@@ -242,7 +242,7 @@ export function RosterForm(props: RosterProps) {
         {formatRupiah(sumRupiah(filled.map((l) => l.amount)))}
       </output>
       {reason && <p role="alert">{reason}</p>}
-      {failed && <p role="alert">{m.deposit_storage()}</p>}
+      {failed ? <p role="alert">{m.deposit_storage()}</p> : draft && <p>{m.deposit_expiry()}</p>}
       {locked && !isPending && (
         <output>{draft?.state === "queued" ? m.deposit_offline() : m.deposit_unknown()}</output>
       )}
@@ -285,7 +285,12 @@ function useRecovery(
       },
       Math.max(0, draft.expires - Date.now()),
     );
-    return () => clearTimeout(timer);
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      clearTimeout(timer);
+    };
   }, [scope, draft]);
 }
 

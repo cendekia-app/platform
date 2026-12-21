@@ -68,6 +68,20 @@ func (s CashStore) ChangeCorrection(ctx context.Context, a domain.CashActor, c a
 		if err != nil {
 			return r, err
 		}
+		if c.Action == "create" {
+			err = x.store.Repo.publish(ctx, x.Tx, domain.DepositCorrectionRequested, domain.DepositCorrectionRequestedV1{
+				SchemaVersion: 1, UnitID: x.unit, CorrectionID: r.ID, DepositLineID: r.DepositLineID, AccountID: r.AccountID,
+				OriginalAmount: &r.OriginalAmount, CorrectedAmount: r.CorrectedAmount, RequestedBy: r.RequestedBy,
+			})
+		} else {
+			err = x.store.Repo.publish(ctx, x.Tx, domain.DepositCorrectionDecided, domain.DepositCorrectionDecidedV1{
+				SchemaVersion: 1, UnitID: x.unit, CorrectionID: r.ID, RequestedBy: r.RequestedBy, DecidedBy: x.actor.Staff,
+				Status: r.Status, ReversalJournalID: r.ReversalJournalID, ReceiptID: r.ReceiptID,
+			})
+		}
+		if err != nil {
+			return r, err
+		}
 		return r, x.record(ctx, "correction", c.Action, c.ID, old, r.Status, r.Version)
 	})
 	return out, err

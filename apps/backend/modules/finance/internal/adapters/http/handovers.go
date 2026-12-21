@@ -76,6 +76,9 @@ func handoverBody(row domain.Handover, a domain.CashActor) Handover {
 	if expected == nil {
 		return out
 	}
+	if row.State == "disputed" {
+		out.ClassNames = row.ClassNames
+	}
 	for _, c := range row.Counts[max(0, len(row.Counts)-20):] {
 		out.Counts = append(out.Counts, HandoverCount{CountedAmount: c.Amount, CountedBy: c.Staff, CountedAt: c.At})
 	}
