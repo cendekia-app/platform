@@ -99,6 +99,19 @@ func TestAccountHistory(t *testing.T) {
 	if err != nil || len(dormant) != 1 || dormant[0].Days != 180 || dormant[0].Totals.Closing != 10000 {
 		t.Fatalf("dormant: %v %v", dormant, err)
 	}
+	never, err := r.Open(ctx, value.NewID(), day, "never-moved")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		days int32
+		want int
+	}{{180, 1}, {90, 2}} {
+		rows, err := r.DormantAccounts(ctx, day.AddDays(100), tc.days)
+		if err != nil || len(rows) != tc.want || rows[0].ID != never.ID || rows[0].Last != nil {
+			t.Fatalf("threshold %d: %+v %v", tc.days, rows, err)
+		}
+	}
 	tomorrow := day.AddDays(1)
 	opening, err := r.ReportAccounts(ctx, application.ReportPeriod{From: tomorrow, To: tomorrow}, a.ID, nil)
 	if err != nil || len(opening) != 1 || opening[0].Totals.Opening != 10000 || opening[0].Totals.Closing != 10000 || len(opening[0].Postings) != 0 {
