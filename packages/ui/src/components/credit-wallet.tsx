@@ -3,7 +3,7 @@ import { m } from "@cendekia/i18n/messages";
 import type { ReactNode } from "react";
 
 import { Button } from "./button";
-import { Card, CardHeader } from "./card";
+import { Card, CardBody, CardHeader } from "./card";
 import { Skeleton, SkeletonGroup } from "./skeleton";
 
 export const serviceNames = { ai: "AI", sms: "SMS", whatsapp: "WhatsApp" };
@@ -39,21 +39,25 @@ export function WalletBalance({ balance }: { balance: Balance }) {
   return (
     <Card>
       <CardHeader title={m.prepaid_balance()} />
-      <dl className="flex flex-wrap items-end gap-x-10 gap-y-4 tabular-nums">
-        <div>
-          <dt>{m.prepaid_available()}</dt>
-          <dd className="text-2xl font-semibold text-primary">{formatRupiah(balance.available)}</dd>
-        </div>
-        <div>
-          <dt>{m.prepaid_reserved()}</dt>
-          <dd>{formatRupiah(balance.reserved)}</dd>
-        </div>
-        <div>
-          <dt>{m.prepaid_threshold()}</dt>
-          <dd>{formatRupiah(balance.lowBalanceAlert)}</dd>
-        </div>
-      </dl>
-      {balance.low && <output className="mt-3 text-destructive-ink">{m.prepaid_low()}</output>}
+      <CardBody>
+        <dl className="flex flex-wrap items-end gap-x-10 gap-y-4 tabular-nums">
+          <div>
+            <dt>{m.prepaid_available()}</dt>
+            <dd className="text-2xl font-semibold text-primary">
+              {formatRupiah(balance.available)}
+            </dd>
+          </div>
+          <div>
+            <dt>{m.prepaid_reserved()}</dt>
+            <dd>{formatRupiah(balance.reserved)}</dd>
+          </div>
+          <div>
+            <dt>{m.prepaid_threshold()}</dt>
+            <dd>{formatRupiah(balance.lowBalanceAlert)}</dd>
+          </div>
+        </dl>
+        {balance.low && <output className="mt-3 text-destructive-ink">{m.prepaid_low()}</output>}
+      </CardBody>
     </Card>
   );
 }

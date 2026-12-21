@@ -2,7 +2,7 @@ import { ApiError } from "@cendekia/api-client";
 import { CreateTopUpRequestBody } from "@cendekia/contracts/billing";
 import { formatIsoDate, formatNumber, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
-import { Card, CardHeader } from "@cendekia/ui/components/card";
+import { Card, CardBody, CardHeader } from "@cendekia/ui/components/card";
 import { ConfirmedForm } from "@cendekia/ui/components/confirmed-form";
 import {
   ReadState,
@@ -35,28 +35,30 @@ function Services({ data }: { data: Wallet }) {
   return (
     <Card>
       <CardHeader title={m.prepaid_usage()} />
-      <ul className="divide-y">
-        {Object.entries(serviceNames).map(([id, label]) => {
-          const row = data.usage.services.find((item) => item.feature === id);
-          const tariff = data.tariffs.find((item) => item.feature === id)?.current;
-          return (
-            <li className="flex flex-wrap justify-between gap-2 py-3" key={id}>
-              <div>
-                <strong>{label}</strong>
-                <p className="text-sm text-muted-foreground">
-                  {m.prepaid_tariff()} ·{" "}
-                  {tariff
-                    ? formatRupiah(tariff.unitPrice) + " / " + unitNames[tariff.unitLabel]()
-                    : m.prepaid_missing()}
+      <CardBody>
+        <ul className="divide-y">
+          {Object.entries(serviceNames).map(([id, label]) => {
+            const row = data.usage.services.find((item) => item.feature === id);
+            const tariff = data.tariffs.find((item) => item.feature === id)?.current;
+            return (
+              <li className="flex flex-wrap justify-between gap-2 py-3" key={id}>
+                <div>
+                  <strong>{label}</strong>
+                  <p className="text-sm text-muted-foreground">
+                    {m.prepaid_tariff()} ·{" "}
+                    {tariff
+                      ? formatRupiah(tariff.unitPrice) + " / " + unitNames[tariff.unitLabel]()
+                      : m.prepaid_missing()}
+                  </p>
+                </div>
+                <p className="tabular-nums">
+                  {formatNumber(row?.quantity ?? 0)} · {formatRupiah(row?.amount ?? 0)}
                 </p>
-              </div>
-              <p className="tabular-nums">
-                {formatNumber(row?.quantity ?? 0)} · {formatRupiah(row?.amount ?? 0)}
-              </p>
-            </li>
-          );
-        })}
-      </ul>
+              </li>
+            );
+          })}
+        </ul>
+      </CardBody>
     </Card>
   );
 }
@@ -70,64 +72,66 @@ function Requests({ unit, canWrite, requests }: Props & Pick<Wallet, "requests">
   return (
     <Card>
       <CardHeader title={m.prepaid_pending()} />
-      <div className="grid gap-4">
-        {!requests.length && <p>{m.prepaid_empty()}</p>}
-        {requests.map((row) => (
-          <div key={row.id} className="flex flex-wrap items-center justify-between gap-2">
-            <strong>
-              {row.reference} · {formatRupiah(row.amount)}
-            </strong>
-            {canWrite && (
-              <ConfirmedForm
-                label={m.prepaid_cancel()}
-                refresh={refresh}
-                refusal={refusal}
-                prepare={() => ({
-                  summary: row.reference + " · " + formatRupiah(row.amount),
-                  submit: async (key) => {
-                    await billing.cancel(unit, row.id, key);
-                    setReference((current) => (current === row.reference ? "" : current));
-                  },
-                })}
-              />
-            )}
-          </div>
-        ))}
-        {canWrite && reference && (
-          <output>
-            {reference} · {m.prepaid_sent()}
-          </output>
-        )}
-        {canWrite &&
-          (requests.length >= 3 ? (
-            <p>{m.prepaid_limit()}</p>
-          ) : (
-            <ConfirmedForm
-              label={m.prepaid_request()}
-              refusal={refusal}
-              refresh={refresh}
-              prepare={() => {
-                const parsed = CreateTopUpRequestBody.safeParse({ amount });
-                if (!parsed.success) return null;
-                const value = rupiahNumber(asRupiah(parsed.data.amount));
-                return {
-                  summary: formatRupiah(value),
-                  submit: async (key) => {
-                    const result = await billing.request(unit, value, key);
-                    setAmount(0);
-                    setReference(result.reference);
-                  },
-                };
-              }}
-            >
-              <label>
-                {m.prepaid_amount()}
-                <RupiahInput value={amount} onValueChange={setAmount} />
-              </label>
-              <p className="text-sm text-muted-foreground">{m.prepaid_range()}</p>
-            </ConfirmedForm>
+      <CardBody>
+        <div className="grid gap-4">
+          {!requests.length && <p>{m.prepaid_empty()}</p>}
+          {requests.map((row) => (
+            <div key={row.id} className="flex flex-wrap items-center justify-between gap-2">
+              <strong>
+                {row.reference} · {formatRupiah(row.amount)}
+              </strong>
+              {canWrite && (
+                <ConfirmedForm
+                  label={m.prepaid_cancel()}
+                  refresh={refresh}
+                  refusal={refusal}
+                  prepare={() => ({
+                    summary: row.reference + " · " + formatRupiah(row.amount),
+                    submit: async (key) => {
+                      await billing.cancel(unit, row.id, key);
+                      setReference((current) => (current === row.reference ? "" : current));
+                    },
+                  })}
+                />
+              )}
+            </div>
           ))}
-      </div>
+          {canWrite && reference && (
+            <output>
+              {reference} · {m.prepaid_sent()}
+            </output>
+          )}
+          {canWrite &&
+            (requests.length >= 3 ? (
+              <p>{m.prepaid_limit()}</p>
+            ) : (
+              <ConfirmedForm
+                label={m.prepaid_request()}
+                refusal={refusal}
+                refresh={refresh}
+                prepare={() => {
+                  const parsed = CreateTopUpRequestBody.safeParse({ amount });
+                  if (!parsed.success) return null;
+                  const value = rupiahNumber(asRupiah(parsed.data.amount));
+                  return {
+                    summary: formatRupiah(value),
+                    submit: async (key) => {
+                      const result = await billing.request(unit, value, key);
+                      setAmount(0);
+                      setReference(result.reference);
+                    },
+                  };
+                }}
+              >
+                <label>
+                  {m.prepaid_amount()}
+                  <RupiahInput value={amount} onValueChange={setAmount} />
+                </label>
+                <p className="text-sm text-muted-foreground">{m.prepaid_range()}</p>
+              </ConfirmedForm>
+            ))}
+        </div>
+      </CardBody>
     </Card>
   );
 }

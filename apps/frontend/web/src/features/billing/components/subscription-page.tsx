@@ -7,7 +7,7 @@ import {
   formatRupiah,
 } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
-import { Card, CardHeader } from "@cendekia/ui/components/card";
+import { Card, CardBody, CardHeader } from "@cendekia/ui/components/card";
 import { ReadState, termNames } from "@cendekia/ui/components/credit-wallet";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -41,9 +41,11 @@ function AgreementCards({ data }: { data: Subscription }) {
       render: (className) => (
         <Card className={className}>
           <CardHeader title={m.prepaid_plan()} />
-          <strong className="text-xl text-primary">{plan.name}</strong>
-          <p>{termNames[plan.term]()}</p>
-          <p>{m.prepaid_rate({ rate: formatRupiah(plan.ratePerStudentMonth) })}</p>
+          <CardBody>
+            <strong className="text-xl text-primary">{plan.name}</strong>
+            <p>{termNames[plan.term]()}</p>
+            <p>{m.prepaid_rate({ rate: formatRupiah(plan.ratePerStudentMonth) })}</p>
+          </CardBody>
         </Card>
       ),
     },
@@ -53,8 +55,10 @@ function AgreementCards({ data }: { data: Subscription }) {
       render: (className) => (
         <Card className={className}>
           <CardHeader title={m.prepaid_period()} />
-          <strong>{period(agreement.startsOn, agreement.endsOn)}</strong>
-          <p>{m.prepaid_days({ days: formatNumber(days) })}</p>
+          <CardBody>
+            <strong>{period(agreement.startsOn, agreement.endsOn)}</strong>
+            <p>{m.prepaid_days({ days: formatNumber(days) })}</p>
+          </CardBody>
         </Card>
       ),
     },
@@ -64,16 +68,18 @@ function AgreementCards({ data }: { data: Subscription }) {
       render: (className) => (
         <Card className={className}>
           <CardHeader title={m.prepaid_quota()} />
-          <strong className="text-xl tabular-nums">
-            {formatNumber(count)} / {formatNumber(quota.limit)}
-          </strong>
-          <meter
-            className="block w-full"
-            aria-label={m.prepaid_quota()}
-            value={count}
-            max={quota.limit}
-          />
-          {counted && <p>{formatDateTime(new Date(counted))}</p>}
+          <CardBody>
+            <strong className="text-xl tabular-nums">
+              {formatNumber(count)} / {formatNumber(quota.limit)}
+            </strong>
+            <meter
+              className="block w-full"
+              aria-label={m.prepaid_quota()}
+              value={count}
+              max={quota.limit}
+            />
+            {counted && <p>{formatDateTime(new Date(counted))}</p>}
+          </CardBody>
         </Card>
       ),
     },
@@ -83,19 +89,21 @@ function AgreementCards({ data }: { data: Subscription }) {
       render: (className) => (
         <Card className={className}>
           <CardHeader title={m.prepaid_modules()} />
-          <ul className="divide-y">
-            {modules.map((row) => (
-              <li className="flex flex-wrap justify-between gap-2 py-2" key={row.module}>
-                <div>
-                  {row.title}
-                  <p className="text-sm text-muted-foreground">
-                    {period(row.startsOn, row.endsOn)}
-                  </p>
-                </div>
-                <strong>{stateNames[row.state]()}</strong>
-              </li>
-            ))}
-          </ul>
+          <CardBody>
+            <ul className="divide-y">
+              {modules.map((row) => (
+                <li className="flex flex-wrap justify-between gap-2 py-2" key={row.module}>
+                  <div>
+                    {row.title}
+                    <p className="text-sm text-muted-foreground">
+                      {period(row.startsOn, row.endsOn)}
+                    </p>
+                  </div>
+                  <strong>{stateNames[row.state]()}</strong>
+                </li>
+              ))}
+            </ul>
+          </CardBody>
         </Card>
       ),
     },

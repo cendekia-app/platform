@@ -7,7 +7,7 @@ import {
 import { CreateCreditTariffBody } from "@cendekia/contracts/billing";
 import { formatDate, formatIsoDate, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
-import { Card, CardHeader } from "@cendekia/ui/components/card";
+import { Card, CardBody, CardHeader } from "@cendekia/ui/components/card";
 import { ConfirmedForm } from "@cendekia/ui/components/confirmed-form";
 import { serviceNames, termNames, unitNames } from "@cendekia/ui/components/credit-wallet";
 import { Input } from "@cendekia/ui/components/input";
@@ -147,45 +147,49 @@ export function ConsolePlans() {
     <BillingPage title={m.prepaid_plans()}>
       <Card>
         <CardHeader title={m.prepaid_plan()} />
-        <Records scope="plans" load={plans}>
-          {(items) =>
-            items.map((plan) => (
-              <details key={plan.id + "-" + plan.version} className="py-3">
-                <summary className="cursor-pointer font-semibold">
-                  {plan.name} · {plan.code} · {termNames[plan.term]()} ·{" "}
-                  {formatRupiah(plan.ratePerStudentMonth)} ·{" "}
-                  {plan.active ? m.prepaid_active() : m.prepaid_inactive()}
-                </summary>
-                <PlanForm plan={plan} />
-              </details>
-            ))
-          }
-        </Records>
-        <details className="py-3">
-          <summary className="cursor-pointer font-semibold text-primary">
-            {m.prepaid_create()}
-          </summary>
-          <PlanForm />
-        </details>
+        <CardBody>
+          <Records scope="plans" load={plans}>
+            {(items) =>
+              items.map((plan) => (
+                <details key={plan.id + "-" + plan.version} className="py-3">
+                  <summary className="cursor-pointer font-semibold">
+                    {plan.name} · {plan.code} · {termNames[plan.term]()} ·{" "}
+                    {formatRupiah(plan.ratePerStudentMonth)} ·{" "}
+                    {plan.active ? m.prepaid_active() : m.prepaid_inactive()}
+                  </summary>
+                  <PlanForm plan={plan} />
+                </details>
+              ))
+            }
+          </Records>
+          <details className="py-3">
+            <summary className="cursor-pointer font-semibold text-primary">
+              {m.prepaid_create()}
+            </summary>
+            <PlanForm />
+          </details>
+        </CardBody>
       </Card>
       <Card>
         <CardHeader title={m.prepaid_tariff()} />
-        <Records scope="tariffs" load={tariffs}>
-          {(items) => (
-            <ul className="divide-y">
-              {items.map((item) => (
-                <li className="flex flex-wrap justify-between gap-2 py-3" key={item.id}>
-                  <strong>
-                    {serviceNames[item.feature]} · {formatRupiah(item.unitPrice)} /{" "}
-                    {unitNames[item.unitLabel]()}
-                  </strong>
-                  {formatDate(new Date(item.effectiveFrom))}
-                </li>
-              ))}
-            </ul>
-          )}
-        </Records>
-        <TariffForm />
+        <CardBody>
+          <Records scope="tariffs" load={tariffs}>
+            {(items) => (
+              <ul className="divide-y">
+                {items.map((item) => (
+                  <li className="flex flex-wrap justify-between gap-2 py-3" key={item.id}>
+                    <strong>
+                      {serviceNames[item.feature]} · {formatRupiah(item.unitPrice)} /{" "}
+                      {unitNames[item.unitLabel]()}
+                    </strong>
+                    {formatDate(new Date(item.effectiveFrom))}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Records>
+          <TariffForm />
+        </CardBody>
       </Card>
     </BillingPage>
   );

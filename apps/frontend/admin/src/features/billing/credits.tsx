@@ -16,7 +16,7 @@ import {
 import { formatDateTime, formatIsoDate, formatNumber, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
-import { Card, CardHeader } from "@cendekia/ui/components/card";
+import { Card, CardBody, CardHeader } from "@cendekia/ui/components/card";
 import { ConfirmedForm } from "@cendekia/ui/components/confirmed-form";
 import { CreditHistory, ReadState, WalletBalance } from "@cendekia/ui/components/credit-wallet";
 import { Input } from "@cendekia/ui/components/input";
@@ -68,7 +68,7 @@ function Transfer({ foundation, row, onBack }: TransferProps) {
         <Input required name="receivedOn" max={today} type="date" />
       </label>
       {onBack && (
-        <Button type="button" variant="secondary" onClick={onBack}>
+        <Button type="button" variant="secondary" className="w-fit" onClick={onBack}>
           {m.prepaid_back()}
         </Button>
       )}
@@ -123,7 +123,7 @@ function Reason({ foundation, row, onBack }: TransferProps) {
         <Input required name="reason" minLength={10} maxLength={500} />
       </label>
       {onBack && (
-        <Button type="button" variant="secondary" onClick={onBack}>
+        <Button type="button" variant="secondary" className="w-fit" onClick={onBack}>
           {m.prepaid_back()}
         </Button>
       )}
@@ -193,25 +193,31 @@ function Foundation({ id }: { id: string }) {
       <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <CardHeader title={m.prepaid_direct()} />
-          <Transfer foundation={id} />
+          <CardBody>
+            <Transfer foundation={id} />
+          </CardBody>
         </Card>
         <Card>
           <CardHeader title={m.prepaid_adjustment()} />
-          <Reason foundation={id} />
+          <CardBody>
+            <Reason foundation={id} />
+          </CardBody>
         </Card>
       </div>
       <Card>
         <CardHeader title={m.prepaid_history()} />
-        <Records
-          scope={"entries-" + id}
-          load={async (cursor) => {
-            const response = await listConsoleCreditEntries(id, { cursor }, readOptions);
-            if (response.status !== 200) throw new Error();
-            return response.data;
-          }}
-        >
-          {(items) => <CreditHistory items={items} />}
-        </Records>
+        <CardBody>
+          <Records
+            scope={"entries-" + id}
+            load={async (cursor) => {
+              const response = await listConsoleCreditEntries(id, { cursor }, readOptions);
+              if (response.status !== 200) throw new Error();
+              return response.data;
+            }}
+          >
+            {(items) => <CreditHistory items={items} />}
+          </Records>
+        </CardBody>
       </Card>
     </>
   );
@@ -222,15 +228,17 @@ export function ConsoleCredits() {
     <BillingPage title={m.prepaid_credits()}>
       <Card>
         <CardHeader title={m.prepaid_queue()} />
-        <Records scope="pending" load={queue}>
-          {(items) => (
-            <ul className="divide-y">
-              {items.map((row) => (
-                <Pending key={row.id} row={row} select={setFoundation} />
-              ))}
-            </ul>
-          )}
-        </Records>
+        <CardBody>
+          <Records scope="pending" load={queue}>
+            {(items) => (
+              <ul className="divide-y">
+                {items.map((row) => (
+                  <Pending key={row.id} row={row} select={setFoundation} />
+                ))}
+              </ul>
+            )}
+          </Records>
+        </CardBody>
       </Card>
       <form
         className="flex flex-wrap items-end gap-3"
