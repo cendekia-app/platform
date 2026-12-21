@@ -55,6 +55,7 @@ var relations = map[string]Relation{
 	"finance.correction.read":         RelationClass,
 	"finance.correction.create":       RelationClass,
 	"finance.report.read":             RelationClass,
+	"finance.report.export":           RelationClass,
 	"finance.deposit_suggestion.read": RelationClass,
 }
 
