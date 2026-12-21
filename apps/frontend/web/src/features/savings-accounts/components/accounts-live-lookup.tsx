@@ -48,23 +48,11 @@ function Lookup({
   unitId?: string;
   classGroupId: string | null;
 }) {
-  const [accountId, setAccountId] = useState("");
-  const [selected, select] = useState("");
-  const detail = useQuery({
-    queryKey: ["savings-accounts", "detail", unitId, classGroupId, selected],
-    queryFn: () => repository.getAccount(selected, unitId),
-    enabled: !!selected,
-    retry: false,
-    gcTime: 0,
-  });
-  const loading = detail.isFetching;
-  const account = detail.isError ? null : detail.data;
-  const error = selected && !loading && !account ? m.savings_accounts_lookup_error() : undefined;
-  const open = (id: string) => {
-    setAccountId(id);
-    if (id === selected) void detail.refetch();
-    else select(id);
-  };
+  const { accountId, edit, open, account, error, loading } = useAccountLookup(
+    repository,
+    unitId,
+    classGroupId,
+  );
   const list = useQuery({
     queryKey: ["savings-accounts", "live", unitId ?? null, classGroupId],
     queryFn: () => repository.listLive?.(unitId ?? null, classGroupId) ?? null,
@@ -121,14 +109,11 @@ function Lookup({
               className="flex flex-wrap items-end gap-3"
             >
               <div className="min-w-56 flex-1">
-                <Field label={m.savings_accounts_lookup_label()} error={error ?? undefined}>
+                <Field label={m.savings_accounts_lookup_label()} error={error}>
                   <Input
                     value={accountId}
                     placeholder={m.savings_accounts_lookup_placeholder()}
-                    onChange={(e) => {
-                      setAccountId(e.target.value);
-                      select("");
-                    }}
+                    onChange={(e) => edit(e.target.value)}
                   />
                 </Field>
               </div>
@@ -278,4 +263,34 @@ function AccountSummary({ account }: { account: LookupAccount }) {
       </div>
     </div>
   );
+}
+
+function useAccountLookup(
+  repository: SavingsAccountsRepository,
+  unitId: string | undefined,
+  classGroupId: string | null,
+) {
+  const [accountId, setAccountId] = useState("");
+  const [selected, select] = useState("");
+  const detail = useQuery({
+    queryKey: ["savings-accounts", "detail", unitId, classGroupId, selected],
+    queryFn: () => repository.getAccount(selected, unitId),
+    enabled: !!selected,
+    retry: false,
+    gcTime: 0,
+  });
+  const loading = detail.isFetching;
+  const account = detail.isError ? null : detail.data;
+  const error = selected && !loading && !account ? m.savings_accounts_lookup_error() : undefined;
+  const open = (id: string) => {
+    setAccountId(id);
+    if (id === selected) void detail.refetch();
+    else select(id);
+  };
+
+  function edit(value: string) {
+    setAccountId(value);
+    select("");
+  }
+  return { accountId, edit, open, account, error, loading };
 }

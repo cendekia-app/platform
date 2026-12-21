@@ -76,6 +76,8 @@ export function LiveHistory({ canHand }: { canHand?: boolean }) {
   return <UnitHistory key={unit} unit={unit} canHand={canHand} />;
 }
 
+const handoverLink = <CashLink primary />;
+
 function UnitHistory({ unit, canHand }: { unit: string | null; canHand?: boolean }) {
   const { tellerDeposits } = useRepositories();
   const [pages, setPages] = useState<string[]>([]);
@@ -94,7 +96,7 @@ function UnitHistory({ unit, canHand }: { unit: string | null; canHand?: boolean
   });
   const next = list.data?.nextCursor;
   return (
-    <DeskLayout title={m.teller_mine()} actions={canHand && <CashLink primary />}>
+    <DeskLayout title={m.teller_mine()} actions={canHand && handoverLink}>
       <Block>
         {list.isPending ? (
           <output>{m.cs_loading()}</output>
