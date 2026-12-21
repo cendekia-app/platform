@@ -1,4 +1,5 @@
 import { ApiError } from "@cendekia/api-client";
+import { m } from "@cendekia/i18n/messages";
 
 import type { CalendarData, PeriodRepository } from "~/features/master-data";
 
@@ -25,7 +26,7 @@ export function demoPeriods(
           const schoolYearId = id();
           const b = c.body;
           if (years.some((y) => y.startsOn <= b.endsOn && b.startsOn <= y.endsOn))
-            throw new ApiError(422, "", undefined, "school-year-overlap");
+            throw new ApiError(422, m.period_overlap(), undefined, "school-year-overlap");
           years.push({
             ...b,
             id: schoolYearId,
@@ -44,7 +45,7 @@ export function demoPeriods(
         }
         case "seed": {
           const names = defaults(unit);
-          if (!names.length || grades.length) throw new ApiError(409, "");
+          if (!names.length || grades.length) throw new ApiError(409, m.period_invalid());
           grades.push(
             ...names.map((name, index) => ({
               name,
@@ -58,15 +59,16 @@ export function demoPeriods(
           break;
         }
         case "grade":
-          if (grades.some((g) => g.code === c.body.code)) throw new ApiError(409, "");
+          if (grades.some((g) => g.code === c.body.code))
+            throw new ApiError(409, m.period_invalid());
           grades.push({ ...c.body, id: id(), version: 1, archived: false });
           break;
         default: {
           if (c.kind === "archive" && used(unit, c.row.code))
-            throw new ApiError(409, "", undefined, "grade-level-in-use");
+            throw new ApiError(409, m.period_used(), undefined, "grade-level-in-use");
           const rows = [...years, ...grades, ...years.flatMap((y) => y.semesters)];
           const row = rows.find((r) => r.id === c.row.id);
-          if (!row || row.version !== c.row.version) throw new ApiError(412, "");
+          if (!row || row.version !== c.row.version) throw new ApiError(412, m.period_stale());
           Object.assign(
             row,
             "body" in c

@@ -280,7 +280,7 @@ function Records({
         {can.year && <div>{action(m.period_add_year(), { kind: "year" })}</div>}
         {!data.years.length && <p>{m.period_empty()}</p>}
         {data.years.map((y) => (
-          <Card key={y.id} className="gap-3 p-4">
+          <Card key={y.id} sheetClassName="gap-3 p-4">
             <div className={rowStyle}>
               <div>
                 <h2 className="font-semibold">
@@ -316,7 +316,7 @@ function Records({
       </Block>
       {can.readGrades && (
         <Block>
-          <Card className="gap-3 p-4">
+          <Card sheetClassName="gap-3 p-4">
             <div className={rowStyle}>
               <h2 className="font-semibold">{m.period_grades()}</h2>
               {can.grade && action(m.period_add_grade(), { kind: "grade" })}

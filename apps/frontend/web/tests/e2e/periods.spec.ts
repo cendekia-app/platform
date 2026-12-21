@@ -19,7 +19,7 @@ for (const width of [360, 1280]) {
     await expect(button("Arsipkan 6")).toBeVisible();
     await press("Arsipkan 6");
     await press("Ya, arsipkan");
-    await expect(page.getByText(/Tingkat ini masih dipakai/)).toBeVisible();
+    await expect(page.getByRole("dialog").getByText(/Tingkat ini masih dipakai/)).toBeVisible();
     await press("Batal");
     await press("Tambah tahun ajaran");
     await page.getByLabel("Nama tahun ajaran").fill("2026/2027");
