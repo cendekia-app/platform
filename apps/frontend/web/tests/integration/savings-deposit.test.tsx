@@ -143,6 +143,8 @@ describe("collective deposit", () => {
     const scope = draftScope(ACCOUNT, UNIT_A, OTHER_ACCOUNT);
     const draft = readDraft(scope);
     expect(draft?.lines).toHaveLength(30);
+    expect(screen.getByText(m.deposit_expiry())).toBeVisible();
+    expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(false);
     expect(sessionStorage.getItem(scope)).not.toContain("Murid");
     expect(readDraft(draftScope(ACCOUNT, UNIT_B, OTHER_ACCOUNT))).toBeNull();
     first.unmount();
@@ -177,6 +179,7 @@ describe("collective deposit", () => {
     expect(post).toHaveBeenCalledTimes(2);
     expect(post.mock.calls[1]).toEqual(post.mock.calls[0]);
     expect(readDraft(scope)).toBeNull();
+    expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(true);
   });
 
   it("names the visible class task and distinguishes repeated fields", async () => {
