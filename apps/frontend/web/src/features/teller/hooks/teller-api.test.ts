@@ -78,11 +78,12 @@ const CODE = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".slice(0, 26).replace(/[01 89]/g, "A");
 const KEY = /^[A-Za-z0-9_-]{1,64}$/;
 
 describe("tellerApi.scanCard", () => {
-  it("asks the account list for the card code and answers with the account and the card's UUID", async () => {
+  it("posts the code only in the body and answers with the account and the card's UUID", async () => {
     const seen: (string | null)[] = [];
     server.use(
-      http.get("*/savings/accounts", ({ request }) => {
-        seen.push(new URL(request.url).searchParams.get("cardCode"));
+      http.post("*/savings/cards/lookup", async ({ request }) => {
+        expect(request.url).not.toContain(CODE);
+        seen.push(((await request.json()) as { cardCode: string }).cardCode);
         return HttpResponse.json({
           items: [
             {
@@ -109,7 +110,7 @@ describe("tellerApi.scanCard", () => {
   it("then asks the suggestions by the account, never by class, for the usual amount", async () => {
     const asked: URLSearchParams[] = [];
     server.use(
-      http.get("*/savings/accounts", () =>
+      http.post("*/savings/cards/lookup", () =>
         HttpResponse.json({
           items: [
             {
@@ -153,7 +154,7 @@ describe("tellerApi.scanCard", () => {
     ["a server error", () => HttpResponse.json({ status: 500, title: "Gagal" }, { status: 500 })],
   ])("still answers with the scanned card when the usual amount fails with %s", async (_, fail) => {
     server.use(
-      http.get("*/savings/accounts", () =>
+      http.post("*/savings/cards/lookup", () =>
         HttpResponse.json({
           items: [
             {
@@ -178,12 +179,12 @@ describe("tellerApi.scanCard", () => {
   });
 
   it("rejects when the card lookup itself fails", async () => {
-    server.use(http.get("*/savings/accounts", () => HttpResponse.error()));
+    server.use(http.post("*/savings/cards/lookup", () => HttpResponse.error()));
     await expect(tellerApi.scanCard(CODE, "unit-1")).rejects.toBeInstanceOf(Error);
   });
 
   it("answers null for a card nobody holds", async () => {
-    server.use(http.get("*/savings/accounts", () => HttpResponse.json({ items: [] })));
+    server.use(http.post("*/savings/cards/lookup", () => HttpResponse.json({}, { status: 404 })));
     await expect(tellerApi.scanCard(CODE, null)).resolves.toBeNull();
   });
 });

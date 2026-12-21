@@ -10,17 +10,19 @@ import { Input } from "@cendekia/ui/components/input";
 import { RupiahInput } from "@cendekia/ui/components/rupiah-input";
 import { Tag } from "@cendekia/ui/components/tag";
 import { UserIcon } from "@heroicons/react/24/outline";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 
 import { errorMessage, refusalOf } from "~/api/errors";
 import { Money } from "~/components/dashboard/money";
 import { useClassScope } from "~/hooks";
 
 import { useDeskStudents, useScanCard, useTellerDeposit } from "../hooks/use-live-desk";
+import { scannedCode } from "../model/card-code";
 import { keyFor, type HeldKey } from "../model/submission-key";
 import type { DeskStudent } from "../model/teller-deposit-repository";
 import { tellerProblemOf } from "../model/teller-problem";
 import { CashLink } from "./desk-layout";
+import { PendingReceipt } from "./live-receipts";
 
 const userIcon = <UserIcon />;
 
@@ -100,6 +102,7 @@ function StudentList({
       <div className="flex flex-col gap-3 p-5">
         <CardScan onPick={onPick} />
         <Input
+          id="manual-pupil"
           aria-label={m.teller_search_name()}
           placeholder={m.teller_search_name()}
           value={query}
@@ -143,30 +146,60 @@ function CardScan({ onPick }: { onPick: (pick: DeskPick) => void }) {
   const scan = useScanCard();
   const [code, setCode] = useState("");
   const [note, setNote] = useState<string | null>(null);
+  const [camera, setCamera] = useState(false);
+  function lookup(value: string) {
+    setCamera(false);
+    if (scan.isPending || value.trim().length !== 26) return;
+    setNote(null);
+    setCode("");
+    scan.mutate(value.trim().toUpperCase(), {
+      onSettled: () => scan.reset(),
+      onSuccess: (card) => {
+        if (!card) setNote(m.teller_card_unknown());
+        // A blocked card is told here, before any deposit is tried: the balance stays safe.
+        else if (card.blocked) setNote(m.teller_card_blocked());
+        else
+          onPick({
+            accountId: card.accountId,
+            studentName: card.studentName,
+            cardId: card.cardId,
+            suggestedAmount: card.suggestedAmount,
+            depositedTodayAmount: card.depositedTodayAmount,
+          });
+      },
+      onError: (error) => setNote(tellerProblemOf(error) ?? errorMessage(error)),
+    });
+  }
   return (
     <form
       className="flex flex-col gap-2"
       onSubmit={(e) => {
         e.preventDefault();
-        setNote(null);
-        scan.mutate(code.trim().toUpperCase(), {
-          onSuccess: (card) => {
-            if (!card) setNote(m.teller_card_unknown());
-            // A blocked card is told here, before any deposit is tried: the balance stays safe.
-            else if (card.blocked) setNote(m.teller_card_blocked());
-            else
-              onPick({
-                accountId: card.accountId,
-                studentName: card.studentName,
-                cardId: card.cardId,
-                suggestedAmount: card.suggestedAmount,
-                depositedTodayAmount: card.depositedTodayAmount,
-              });
-          },
-          onError: (error) => setNote(tellerProblemOf(error) ?? errorMessage(error)),
-        });
+        lookup(code);
       }}
     >
+      {camera ? (
+        <Camera
+          onRead={lookup}
+          onDenied={() => {
+            setCamera(false);
+            setNote(m.teller_camera_denied());
+          }}
+          onClose={() => setCamera(false)}
+        />
+      ) : (
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={scan.isPending}
+          onClick={() => {
+            setNote(null);
+            setCamera(true);
+          }}
+        >
+          {m.teller_camera()}
+        </Button>
+      )}
       <Field label={m.teller_card_code()} hint={m.teller_card_hint()}>
         <Input
           value={code}
@@ -178,6 +211,13 @@ function CardScan({ onPick }: { onPick: (pick: DeskPick) => void }) {
       {note && (
         <p role="alert" className="text-sm text-destructive-ink">
           {note}
+          <Button
+            variant="ghost"
+            type="button"
+            onClick={() => document.getElementById("manual-pupil")?.focus()}
+          >
+            {m.savings_accounts_scan_manual()}
+          </Button>
         </p>
       )}
       <Button
@@ -185,7 +225,7 @@ function CardScan({ onPick }: { onPick: (pick: DeskPick) => void }) {
         variant="secondary"
         className="self-start"
         loading={scan.isPending}
-        disabled={code.trim().length !== 26}
+        disabled={scan.isPending || code.trim().length !== 26}
       >
         {m.teller_scan_card()}
       </Button>
@@ -322,6 +362,7 @@ function LiveReceipt({
         <strong className="text-xl tabular">
           <Money value={deposit.total} size="lg" />
         </strong>
+        <PendingReceipt depositId={deposit.id} number={line?.receiptNumber} />
       </div>
       <CardFooter actions>
         {canHand && <CashLink primary />}
@@ -330,5 +371,82 @@ function LiveReceipt({
         </Button>
       </CardFooter>
     </Card>
+  );
+}
+
+// Read frames on device. Only a decoded card code is sent to the lookup endpoint.
+type QRDetector = new (options: { formats: string[] }) => {
+  detect: (video: HTMLVideoElement) => Promise<{ rawValue: string }[]>;
+};
+function Camera({
+  onRead,
+  onDenied,
+  onClose,
+}: {
+  onRead: (value: string) => void;
+  onDenied: () => void;
+  onClose: () => void;
+}) {
+  const video = useRef<HTMLVideoElement>(null);
+  const read = useEffectEvent(onRead);
+  const denied = useEffectEvent(onDenied);
+  useEffect(() => {
+    let stopped = false;
+    let stream: MediaStream | undefined;
+    let timer: number | undefined;
+    const release = () => stream?.getTracks().forEach((track) => track.stop());
+    async function start() {
+      try {
+        const Detector = (window as Window & { BarcodeDetector?: QRDetector }).BarcodeDetector;
+        if (!Detector || !navigator.mediaDevices) {
+          denied();
+          return;
+        }
+        const detector = new Detector({ formats: ["qr_code"] });
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" } },
+          audio: false,
+        });
+        const preview = video.current;
+        if (stopped || !preview) {
+          release();
+          return;
+        }
+        preview.srcObject = stream;
+        await preview.play();
+        async function scan(frame: HTMLVideoElement) {
+          if (stopped) return;
+          try {
+            const cards = await detector.detect(frame);
+            if (stopped) return;
+            const scanned = cards.length === 1 ? scannedCode(cards[0]?.rawValue) : undefined;
+            if (scanned) {
+              read(scanned);
+              return;
+            }
+            timer = window.setTimeout(() => void scan(frame), 200);
+          } catch {
+            if (!stopped) denied();
+          }
+        }
+        await scan(preview);
+      } catch {
+        if (!stopped) denied();
+      }
+    }
+    void start();
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+      release();
+    };
+  }, []);
+  return (
+    <>
+      <video className="w-full" ref={video} muted playsInline aria-label={m.teller_scan()} />
+      <Button type="button" variant="ghost" onClick={onClose}>
+        {m.savings_accounts_cancel()}
+      </Button>
+    </>
   );
 }

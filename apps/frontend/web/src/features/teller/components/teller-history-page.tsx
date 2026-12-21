@@ -10,12 +10,13 @@ import { Block } from "~/components/page/page";
 import { useDesk } from "../hooks/use-desk";
 import { totals } from "../model/teller-repository";
 import { CashLink, DeskLayout, Transactions } from "./desk-layout";
+import { LiveHistory } from "./live-receipts";
 
 const clockIcon = <ClockIcon />;
 
 export function TellerHistoryPage({ canHand }: { canHand?: boolean }) {
   const session = useDesk();
-  if (!session) return <DeskLayout title={m.teller_mine()} />;
+  if (!session) return <LiveHistory canHand={canHand} />;
   const { rows, sent } = session.desk;
   const sum = totals(rows);
   const qrPercent = rows.length > 0 ? (sum.qr / rows.length) * 100 : 0;

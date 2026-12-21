@@ -73,6 +73,7 @@ func (DepositList) SchemaDescription() string { return "Deposit list." }
 
 // Receipt describes receipt.
 type Receipt struct {
+	DepositID             value.ID      `json:"depositId" format:"uuid" maxLength:"36" doc:"Deposit to print through getDepositReceipts."`
 	ID                    value.ID      `json:"id" format:"uuid" maxLength:"36"`
 	Number                string        `json:"number" maxLength:"40" pattern:"^[^\\x00-\\x1f]*$"`
 	Kind                  string        `json:"kind" enum:"deposit,correction"`

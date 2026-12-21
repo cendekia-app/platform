@@ -2,10 +2,13 @@ import { formatDate, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
 import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { server } from "../../../../mocks/server";
 import { demoSavingsAccounts } from "../hooks/demo-savings-accounts";
+import { liveSavingsAccountsApi } from "../hooks/savings-accounts-api";
 import type { SavingsAccountsRepository } from "../model/savings-accounts-repository";
 import { AccountsPage, AccountsScreen } from "./accounts-page";
 
@@ -232,3 +235,75 @@ it("does not expose reopening to a treasurer with update permission", () => {
   expect(sheet.getByText(m.savings_lost_card())).toBeVisible();
   expect(sheet.queryByRole("button", { name: m.savings_accounts_reopen() })).toBeNull();
 });
+
+it.each(["freeze", "close"] as const)(
+  "rechecks cash and version before confirming %s",
+  async (action) => {
+    const row = {
+      id: "a",
+      studentId: "s",
+      studentName: "Siti",
+      balance: 0,
+      pendingAmount: 0,
+      status: "active",
+      version: 2,
+      openedOn: "2026-07-15",
+    };
+    let pending = 0;
+    const writes: string[] = [];
+    server.use(
+      http.get("*/roster/class-groups", () => HttpResponse.json({ items: [] })),
+      http.get("*/savings/accounts", () => HttpResponse.json({ items: [row] })),
+      http.get("*/savings/accounts/a", () => HttpResponse.json({ ...row, pendingAmount: pending })),
+      http.get("*/savings/accounts/a/movements", () => HttpResponse.json({ items: [] })),
+      http.post("*/savings/accounts/a/" + action, async ({ request }) => {
+        writes.push(
+          [
+            request.headers.get("If-Match"),
+            request.headers.get("X-Unit-ID"),
+            await request.text(),
+          ].join("|"),
+        );
+        return HttpResponse.json(row);
+      }),
+    );
+    renderLive(
+      <AccountsScreen
+        unitId="unit-sd"
+        canAct
+        repository={{
+          ...liveSavingsAccountsApi,
+          rights: {
+            treasurer: true,
+            principal: false,
+            status: true,
+            issue: true,
+            block: true,
+            sheet: true,
+            passbook: true,
+            create: true,
+          },
+        }}
+      />,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Siti" }));
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: action === "freeze" ? m.savings_accounts_freeze() : m.savings_accounts_close(),
+      }),
+    );
+    if (action === "close") pending = 500;
+    else
+      fireEvent.change(screen.getByLabelText(m.savings_accounts_reason_label()), {
+        target: { value: "Periksa akun ini" },
+      });
+    expect(writes).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: m.savings_accounts_confirm() }));
+    expect(
+      await screen.findByText(
+        action === "close" ? m.savings_accounts_changed() : m.savings_accounts_saved(),
+      ),
+    ).toBeVisible();
+    expect(writes).toEqual(action === "close" ? [] : ['"2"|unit-sd|{"reason":"Periksa akun ini"}']);
+  },
+);

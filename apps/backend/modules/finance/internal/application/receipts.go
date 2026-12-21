@@ -24,11 +24,11 @@ type ReceiptFilter struct {
 	All     bool
 	Classes []value.ID
 
-	ID, Deposit, Account *value.ID
-	From, To             value.Date
-	After                value.ID
-	AfterPosition        byte
-	Limit                int32
+	ID, Deposit, Account, Teller *value.ID
+	From, To                     value.Date
+	After                        value.ID
+	AfterPosition                byte
+	Limit                        int32
 }
 
 // ReceiptStore reads the receipt snapshots stored with the deposit lines.

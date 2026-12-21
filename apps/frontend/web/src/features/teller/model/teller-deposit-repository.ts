@@ -1,4 +1,9 @@
-import type { CollectiveDeposit, DepositSuggestion } from "@cendekia/api-client/finance";
+import type {
+  CollectiveDeposit,
+  DepositSuggestion,
+  Receipt,
+  ReceiptList,
+} from "@cendekia/api-client/finance";
 
 /** A student the desk can take a deposit for. */
 export type DeskStudent = Pick<
@@ -25,6 +30,9 @@ type ScannedCard = {
  * composition root plugs in the API adapter; the demo desk (`useDesk`) stays separate until the desk's reads exist.
  */
 export interface TellerDepositRepository {
+  mine(unit: string | null, filter: { cursor?: string; depositId?: string }): Promise<ReceiptList>;
+  receipt(row: Receipt, unit: string | null): Promise<Receipt>;
+  print(depositId: string, unit: string | null): Promise<Blob>;
   /** One class's students with an account, or null when the source cannot list them yet (not the same as none). */
   listStudents(unitId: string | null, classGroupId: string): Promise<DeskStudent[] | null>;
   /** The account and card behind a printed card code, or null when no card has that code. */

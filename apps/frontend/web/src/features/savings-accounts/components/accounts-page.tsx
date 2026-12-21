@@ -32,12 +32,14 @@ import { AccountsLiveLookup } from "./accounts-live-lookup";
 import { AccountsOverview } from "./accounts-overview";
 import { accountDate, printPassbooks } from "./passbook";
 export function AccountsPage({
+  rights,
   role,
   actor,
   unitId,
   lens = "kelola",
   canAct,
 }: {
+  rights?: SavingsAccountsRepository["rights"];
   role?: SavingsAccountsRepository["role"];
   actor?: string;
   unitId?: string;
@@ -47,7 +49,7 @@ export function AccountsPage({
   const [repository] = useState<SavingsAccountsRepository>(() =>
     import.meta.env.VITE_API_MOCK === "true"
       ? demoSavingsAccounts(role, actor)
-      : liveSavingsAccountsApi,
+      : { ...liveSavingsAccountsApi, rights },
   );
   return <AccountsScreen repository={repository} unitId={unitId} lens={lens} canAct={canAct} />;
 }

@@ -1,10 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { apiRepositories } from "~/api/repositories";
 import { RepositoriesProvider } from "~/providers/repositories";
 
+import { server } from "../../../../mocks/server";
 import { TellerCashPage } from "./teller-cash-page";
 import { TellerHistoryPage } from "./teller-history-page";
 import { TellerPage } from "./teller-page";
@@ -32,10 +34,27 @@ function renderDesk(mock = true, write = true) {
     cash: () => rerender(view(<TellerCashPage canWrite={write} />)),
   };
 }
-it("keeps the day's list and the cash handover unavailable on the real API", () => {
+it("requests only the current teller's live receipts and keeps cash handover unavailable", async () => {
+  const receipt = {
+    id: "r",
+    depositId: "d",
+    studentName: "Siswa A",
+    number: "RC-01",
+    amount: 2000,
+    balanceAfter: 7000,
+  };
+  server.use(
+    http.get("*/savings/receipts", ({ request }) => {
+      expect(new URL(request.url).searchParams.get("mine")).toBe("true");
+      expect(request.headers.get("X-Unit-ID")).toBe("unit-a");
+      return HttpResponse.json({ items: [receipt] });
+    }),
+    http.get("*/savings/receipts/r", () => HttpResponse.json(receipt)),
+  );
   const pages = renderDesk(false, false);
   pages.mine();
-  expect(screen.getByText(/Layanan kasir belum/)).toBeVisible();
+  fireEvent.click(await screen.findByRole("button", { name: /RC-01/ }));
+  expect(await screen.findByRole("button", { name: /Cetak struk/ })).toBeVisible();
   pages.cash();
   expect(screen.getByText(/Layanan kasir belum/)).toBeVisible();
   expect(screen.queryByRole("button")).toBeNull();

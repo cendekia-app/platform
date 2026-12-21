@@ -21,10 +21,12 @@ const (
 	// AllowUnlinked marks an operation a signed-in Clerk user may call before
 	// their Cendekia account exists (spec 0003 FR-014).
 	AllowUnlinked = "allowUnlinked"
+	// BodyRead identifies a unit read whose sensitive filter belongs in a POST body.
+	BodyRead = "bodyRead"
 )
 
 // flagExtensions names the OpenAPI extension that documents each flag.
-var flagExtensions = []struct{ name, ext string }{{Public, "x-public"}, {AllowUnlinked, "x-allow-unlinked"}}
+var flagExtensions = []struct{ name, ext string }{{Public, "x-public"}, {AllowUnlinked, "x-allow-unlinked"}, {BodyRead, "x-body-read"}}
 
 // documentFlags adds the extension of every flag an operation sets, so an
 // operation registered with huma directly is documented as Handle documents it.
@@ -44,6 +46,19 @@ func documentFlags(o *huma.Operation) {
 func hasFlag(op *huma.Operation, name string) bool {
 	v, _ := op.Metadata[name].(bool)
 	return v
+}
+
+// writesData defaults to a write unless a protected unit lookup explicitly
+// declares both a read permission and a body-only filter.
+func writesData(method string, op *huma.Operation) bool {
+	if method == http.MethodGet || method == http.MethodHead {
+		return false
+	}
+	if method != http.MethodPost || op == nil || !hasFlag(op, BodyRead) {
+		return true
+	}
+	permission, _ := op.Metadata["permission"].(string)
+	return op.Extensions["x-scope"] != "unit" || hasFlag(op, Public) || !strings.HasSuffix(permission, ".read")
 }
 
 // Contracts shares the module prefix and document across both route groups.

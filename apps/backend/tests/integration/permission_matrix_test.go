@@ -163,10 +163,15 @@ VALUES($1,$2,$3,$4,'2000-01-01','2100-01-01','test')`, value.NewID(), agreementI
 // local developer. No request carries a token, so Clerk is never called.
 func signedInHandler(t *testing.T, appURL string, modules ...fx.Option) http.Handler {
 	t.Helper()
+	return signedInHandlerWithLog(t, appURL, slog.New(slog.DiscardHandler), modules...)
+}
+
+func signedInHandlerWithLog(t *testing.T, appURL string, log *slog.Logger, modules ...fx.Option) http.Handler {
+	t.Helper()
 	cfg := testConfig(appURL)
 	cfg.ClerkSecretKey = "not-a-real-key"
 	var h http.Handler
-	a := fx.New(app.Kernel(t.Context(), cfg, slog.New(slog.DiscardHandler)), testAuth, fx.Options(modules...), app.Handler(&h))
+	a := fx.New(app.Kernel(t.Context(), cfg, log), testAuth, fx.Options(modules...), app.Handler(&h))
 	if err := a.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}

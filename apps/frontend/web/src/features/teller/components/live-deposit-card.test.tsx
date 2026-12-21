@@ -53,6 +53,7 @@ const suggestionsFor = (seen: URLSearchParams[] = []) =>
 const students = suggestionsFor();
 
 function renderCard() {
+  server.use(http.get("*/savings/receipts", () => HttpResponse.json({ items: [] })));
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
@@ -96,8 +97,9 @@ const created = () =>
   );
 
 const scanned = (status: "active" | "blocked") =>
-  http.get("*/savings/accounts", ({ request }) => {
-    expect(new URL(request.url).searchParams.get("cardCode")).toBe(CODE);
+  http.post("*/savings/cards/lookup", async ({ request }) => {
+    expect(request.url).not.toContain(CODE);
+    expect(await request.json()).toEqual({ cardCode: CODE });
     return HttpResponse.json({
       items: [
         {
@@ -125,10 +127,88 @@ function deferred() {
 }
 
 afterEach(() => {
+  vi.unstubAllGlobals();
+  Reflect.deleteProperty(navigator, "mediaDevices");
   scope = { chosen: true, className: "4A", classGroupId: CLASS };
 });
 
 describe("live teller desk", () => {
+  it("offers manual entry when the camera permission is denied", async () => {
+    server.use(students);
+    const getUserMedia = vi
+      .fn<MediaDevices["getUserMedia"]>()
+      .mockRejectedValue(new DOMException("Denied", "NotAllowedError"));
+    vi.stubGlobal(
+      "BarcodeDetector",
+      class {
+        detect() {
+          return Promise.resolve([]);
+        }
+      },
+    );
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: { getUserMedia },
+    });
+    renderCard();
+    fireEvent.click(await screen.findByRole("button", { name: m.teller_camera() }));
+    expect(await screen.findByText(m.teller_camera_denied())).toBeVisible();
+    expect(getUserMedia).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("button", { name: m.savings_accounts_scan_manual() }));
+    expect(screen.getByLabelText(m.teller_search_name())).toHaveFocus();
+  });
+  it("waits for the receipt and retries a failed print without repeating the deposit", async () => {
+    const sent: Sent[] = [];
+    server.use(students, recordDeposits(sent, created));
+    renderCard();
+    await pickStudent();
+    fireEvent.click(recordButton());
+    const reload = await screen.findByRole("button", { name: m.savings_accounts_reload() });
+    expect(screen.queryByRole("button", { name: m.teller_print() })).toBeNull();
+    const receipt = {
+      id: "r1",
+      depositId: "d1",
+      number: "RC-0042",
+      studentName: "Aisyah",
+      balanceAfter: 0,
+      amount: 10000,
+    };
+    let prints = 0;
+    server.use(
+      http.get("*/savings/receipts", () => HttpResponse.json({ items: [receipt] })),
+      http.get("*/savings/receipts/r1", () => HttpResponse.json(receipt)),
+      http.get("*/savings/deposits/d1/receipts", () => {
+        prints++;
+        return HttpResponse.error();
+      }),
+    );
+    fireEvent.click(reload);
+    const print = await screen.findByRole("button", { name: m.teller_print() });
+    fireEvent.click(print);
+    expect(await screen.findByText(m.savings_accounts_print_failed())).toBeVisible();
+    fireEvent.click(print);
+    await waitFor(() => expect(prints).toBe(2));
+    expect(sent).toHaveLength(1);
+  });
+  it("offers manual search after refusal and sends duplicate scans once", async () => {
+    const gate = deferred();
+    let hits = 0;
+    server.use(
+      students,
+      http.post("*/savings/cards/lookup", async () => {
+        hits++;
+        await gate.promise;
+        return problem(403, "forbidden", "Ditolak");
+      }),
+    );
+    renderCard();
+    await scanCard();
+    fireEvent.submit(screen.getByLabelText(m.teller_card_code()).closest("form")!);
+    gate.release();
+    fireEvent.click(await screen.findByRole("button", { name: m.savings_accounts_scan_manual() }));
+    expect(screen.getByLabelText(m.teller_search_name())).toHaveFocus();
+    expect(hits).toBe(1);
+  });
   it("records a manual deposit under an Idempotency-Key, without a card", async () => {
     const sent: Sent[] = [];
     server.use(students, recordDeposits(sent, created));
