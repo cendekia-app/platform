@@ -6,6 +6,7 @@ import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
+import { errorMessage } from "~/api/errors";
 import {
   draftScope,
   isDraftCurrent,
@@ -24,25 +25,21 @@ import type { SavingsAccountOption } from "../model/savings-repository";
 import { amountError, parseAmount } from "./deposit-form";
 import { DepositReceipt } from "./deposit-receipt";
 
-export function RosterForm({
-  user,
-  unit,
-  group,
-  className,
-  accounts,
-  roster,
-}: {
+type RosterProps = {
   user: string;
   unit: string;
   group: string;
   className: string | null;
   accounts: readonly SavingsAccountOption[];
   roster: DepositSuggestionList;
-}) {
+};
+
+function useRosterDraft({ user, unit, group, accounts, roster }: RosterProps) {
   const scope = draftScope(user, unit, group);
   const [draft, setDraft] = useState(() => readDraft(scope));
   const [invalid, setInvalid] = useState<Record<string, string>>({});
   const [review, setReview] = useState(false);
+  const [reason, setReason] = useState("");
   const [failed, setFailed] = useState(false);
   const [cleared, setCleared] = useState(false);
   const [receipt, setReceipt] = useState<CollectiveDeposit | null>(null);
@@ -65,6 +62,7 @@ export function RosterForm({
     depositFormSchema.safeParse({ classGroupId: group, lines: filled }).success;
 
   function keep(next: Draft | null) {
+    setReason("");
     const saved = saveDraft(scope, next);
     setFailed(!saved);
     setDraft(next);
@@ -89,10 +87,14 @@ export function RosterForm({
         key: sent.key,
         form: { classGroupId: group, lines: sent.lines },
       });
+      if (readDraft(scope)?.key !== sent.key) return;
       keep(null);
       setReceipt(result);
     } catch (error) {
-      if (isKnownRefusal(error, { firstAttempt: current.state === "queued" }) && readDraft(scope)) {
+      if (
+        isKnownRefusal(error, { firstAttempt: current.state === "queued" }) &&
+        readDraft(scope)?.key === sent.key
+      ) {
         keep(
           newDraft(
             students.map(({ accountId }) => ({
@@ -101,37 +103,76 @@ export function RosterForm({
             })),
           ),
         );
+        setReason(errorMessage(error));
       }
     } finally {
       sending.current = false;
     }
   }
 
-  const retry = useEffectEvent(send);
-  useEffect(() => {
-    function resume() {
-      const current = readDraft(scope);
-      if (current && current.state !== "editing" && navigator.onLine) void retry(current);
+  useRecovery(scope, draft, send, () => {
+    setDraft(null);
+    setReview(false);
+    setInvalid({});
+  });
+  function submit() {
+    if (locked) {
+      void send(draft);
+      return;
     }
-    resume();
-    window.addEventListener("online", resume);
-    return () => window.removeEventListener("online", resume);
-  }, [scope]);
+    if (!valid) return;
+    if (!review) {
+      if (!draft) keep(newDraft(lines));
+      setReview(true);
+      return;
+    }
+    setReview(false);
+    void send({ ...(draft ?? newDraft(filled)), state: "queued", lines: filled });
+  }
+  return {
+    receipt,
+    setReceipt,
+    setCleared,
+    lines,
+    students,
+    invalid,
+    setInvalid,
+    review,
+    setReview,
+    reason,
+    failed,
+    draft,
+    keep,
+    filled,
+    isPending,
+    valid,
+    submit,
+    locked,
+  };
+}
 
-  useEffect(() => {
-    if (!draft) return undefined;
-    const timer = setTimeout(
-      () => {
-        saveDraft(scope, null);
-        setDraft(null);
-        setReview(false);
-        setInvalid({});
-      },
-      Math.max(0, draft.expires - Date.now()),
-    );
-    return () => clearTimeout(timer);
-  }, [scope, draft]);
-
+export function RosterForm(props: RosterProps) {
+  const { className, accounts, roster } = props;
+  const {
+    receipt,
+    setReceipt,
+    setCleared,
+    lines,
+    students,
+    invalid,
+    setInvalid,
+    review,
+    setReview,
+    reason,
+    failed,
+    draft,
+    keep,
+    filled,
+    isPending,
+    valid,
+    submit,
+    locked,
+  } = useRosterDraft(props);
   if (receipt)
     return (
       <DepositReceipt
@@ -153,18 +194,7 @@ export function RosterForm({
       className="flex flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault();
-        if (locked) {
-          void send(draft);
-          return;
-        }
-        if (!valid) return;
-        if (!review) {
-          if (!draft) keep(newDraft(lines));
-          setReview(true);
-          return;
-        }
-        setReview(false);
-        void send({ ...(draft ?? newDraft(filled)), state: "queued", lines: filled });
+        submit();
       }}
     >
       <p>
@@ -211,9 +241,10 @@ export function RosterForm({
         {m.cs_savers({ count: filled.length })} · {m.deposit_receipt_total()}{" "}
         {formatRupiah(sumRupiah(filled.map((l) => l.amount)))}
       </output>
+      {reason && <p role="alert">{reason}</p>}
       {failed && <p role="alert">{m.deposit_storage()}</p>}
       {locked && !isPending && (
-        <output>{draft.state === "queued" ? m.deposit_offline() : m.deposit_unknown()}</output>
+        <output>{draft?.state === "queued" ? m.deposit_offline() : m.deposit_unknown()}</output>
       )}
       {review && (
         <Button variant="secondary" type="button" onClick={() => setReview(false)}>
@@ -221,8 +252,43 @@ export function RosterForm({
         </Button>
       )}
       <Button type="submit" disabled={isPending || (!locked && !valid)}>
-        {locked ? m.deposit_resend() : review ? m.deposit_confirm() : m.deposit_review()}
+        {submitLabel(locked, review)}
       </Button>
     </form>
   );
+}
+
+function useRecovery(
+  scope: string,
+  draft: Draft | null,
+  send: (current: Draft) => Promise<void>,
+  onExpire: () => void,
+) {
+  const retry = useEffectEvent(send);
+  useEffect(() => {
+    function resume() {
+      const current = readDraft(scope);
+      if (current && current.state !== "editing" && navigator.onLine) void retry(current);
+    }
+    resume();
+    window.addEventListener("online", resume);
+    return () => window.removeEventListener("online", resume);
+  }, [scope]);
+
+  const reset = useEffectEvent(onExpire);
+  useEffect(() => {
+    if (!draft) return undefined;
+    const timer = setTimeout(
+      () => {
+        if (readDraft(scope)?.key === draft.key) saveDraft(scope, null);
+        reset();
+      },
+      Math.max(0, draft.expires - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [scope, draft]);
+}
+
+function submitLabel(locked: boolean, review: boolean) {
+  return locked ? m.deposit_resend() : review ? m.deposit_confirm() : m.deposit_review();
 }

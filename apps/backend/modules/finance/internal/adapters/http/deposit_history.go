@@ -36,7 +36,7 @@ func (h *Savings) getDeposit(ctx context.Context, in *getDepositInput) (*result[
 		return nil, receiptProblem(err)
 	}
 	if len(rows) == 0 {
-		return nil, app.Problem(404, "Setoran tidak ditemukan", nil)
+		return nil, &app.ProblemDetails{Status: 404, Type: "https://cendekia.app/problems/not-found", Title: "Setoran tidak ditemukan"}
 	}
 	return &result[CollectiveDeposit]{Body: depositBody(rows[0])}, nil
 }

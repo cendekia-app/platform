@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 
 import {
   clearDrafts,
@@ -32,4 +32,21 @@ it("does not restore expired or malformed amounts or persist a name", () => {
   expect(
     saveDraft(scope, { ...draft, lines: [{ accountId: crypto.randomUUID(), amount: -1 }] }),
   ).toBe(false);
+});
+
+it("keeps 100 editable rows but queues at most 60 and removes abandoned drafts", () => {
+  vi.useFakeTimers();
+  try {
+    const scope = draftScope("teacher", "unit", "group");
+    const draft = newDraft(
+      Array.from({ length: 100 }, () => ({ accountId: crypto.randomUUID(), amount: 0 })),
+    );
+    expect(saveDraft(scope, draft)).toBe(true);
+    expect(saveDraft(scope, { ...draft, state: "queued" })).toBe(false);
+    expect(readDraft(scope)?.lines).toHaveLength(100);
+    vi.advanceTimersByTime(12 * 60 * 60 * 1000);
+    expect(sessionStorage.getItem(scope)).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
 });

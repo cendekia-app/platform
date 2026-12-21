@@ -33,18 +33,10 @@ export function SavingsPage({
   isModuleLapsed?: boolean;
 }) {
   const [unit] = useActiveUnit();
-  const { savings } = useRepositories();
-  const pending = usePendingDeposits();
-  const scope = useClassScope();
+
+  const scope = useCollectionScope(canDeposit);
   // The API narrows by class group id; a source that ignores it (the demo) is narrowed here by class name.
   const accounts = useSavingsAccounts(scope.classGroupId);
-  const group = scope.classGroupId;
-  const live = Boolean(canDeposit && unit && group && savings.collection);
-  const collection = useQuery({
-    queryKey: ["savings", "collection", unit, group],
-    enabled: live,
-    queryFn: () => (unit && group && savings.collection ? savings.collection(unit, group) : null),
-  });
   const narrowedBy = scope.chosen ? scope.className : null;
   const rows = accounts.data;
   const inScope = useMemo(
@@ -86,33 +78,7 @@ export function SavingsPage({
               </CardHeader>
               <CardContent>
                 {/* One form per unit: accounts belong to one unit, so a switch starts with that unit's own lines. */}
-                {live && unit && group ? (
-                  collection.data && rows && !collection.error && !accounts.error ? (
-                    <RosterForm
-                      key={JSON.stringify([collection.data.user, unit, group])}
-                      unit={unit}
-                      group={group}
-                      className={scope.className}
-                      {...collection.data}
-                      accounts={rows}
-                    />
-                  ) : (
-                    <output>
-                      {collection.isPending || accounts.isPending
-                        ? m.cs_loading()
-                        : m.cs_unavailable()}
-                    </output>
-                  )
-                ) : (
-                  <DepositForm
-                    key={`${unit ?? ""}:${scope.classGroupId ?? ""}`}
-                    unit={unit}
-                    pending={pending}
-                    classGroupId={scope.classGroupId}
-                    className={scope.chosen ? scope.className : null}
-                    accounts={inScope ?? []}
-                  />
-                )}
+                <CollectionForm accounts={accounts} inScope={inScope} />
               </CardContent>
             </Card>
           </Block>
@@ -138,4 +104,77 @@ function accountFreshness(accounts: ReturnType<typeof useSavingsAccounts>) {
   return accounts.isSuccess && accounts.data !== null && accounts.dataUpdatedAt
     ? [updatedAt(formatTime(new Date(accounts.dataUpdatedAt)))]
     : undefined;
+}
+
+function LiveCollection({
+  unit,
+  group,
+  className,
+  accounts,
+}: {
+  unit: string;
+  group: string;
+  className: string | null;
+  accounts: ReturnType<typeof useSavingsAccounts>;
+}) {
+  const { savings } = useRepositories();
+  const collection = useQuery({
+    queryKey: ["savings", "collection", unit, group],
+
+    queryFn: () => savings.collection?.(unit, group) ?? null,
+  });
+
+  if (!collection.data || !accounts.data || collection.error || accounts.error)
+    return (
+      <output>
+        {collection.isPending || accounts.isPending ? m.cs_loading() : m.cs_unavailable()}
+      </output>
+    );
+  return (
+    <RosterForm
+      key={JSON.stringify([collection.data.user, unit, group])}
+      unit={unit}
+      group={group}
+      className={className}
+      {...collection.data}
+      accounts={accounts.data}
+    />
+  );
+}
+
+function CollectionForm({
+  accounts,
+  inScope,
+}: {
+  accounts: ReturnType<typeof useSavingsAccounts>;
+  inScope: ReturnType<typeof useSavingsAccounts>["data"];
+}) {
+  const [unit] = useActiveUnit();
+  const scope = useCollectionScope(true);
+  const { savings } = useRepositories();
+  const pending = usePendingDeposits();
+  return unit && scope.classGroupId && savings.collection ? (
+    <LiveCollection
+      unit={unit}
+      group={scope.classGroupId}
+      className={scope.className}
+      accounts={accounts}
+    />
+  ) : (
+    <DepositForm
+      key={`${unit ?? ""}:${scope.classGroupId ?? ""}`}
+      unit={unit}
+      pending={pending}
+      classGroupId={scope.classGroupId}
+      className={scope.chosen ? scope.className : null}
+      accounts={inScope ?? []}
+    />
+  );
+}
+
+function useCollectionScope(canDeposit: boolean) {
+  const scope = useClassScope();
+  const { savings } = useRepositories();
+  if (!canDeposit || !savings.collection || !scope.resolvedClassGroupId) return scope;
+  return { ...scope, classGroupId: scope.resolvedClassGroupId };
 }

@@ -24,6 +24,7 @@ export function ClassSavingsPage({
   const [unit] = useActiveUnit();
   const { classSavings, depositHistory } = useRepositories();
   const scope = useClassScope();
+  const group = scope.resolvedClassGroupId ?? scope.classGroupId;
   const className = scope.chosen ? scope.className : null;
   const { data, isPending, error } = useQuery({
     queryKey: ["class-savings", unit, className],
@@ -32,9 +33,9 @@ export function ClassSavingsPage({
   if (view === "history" && depositHistory && unit)
     return (
       <LiveHistory
-        key={JSON.stringify([unit, scope.classGroupId])}
+        key={JSON.stringify([unit, group])}
         unit={unit}
-        group={scope.classGroupId}
+        group={group}
         repository={depositHistory}
       />
     );

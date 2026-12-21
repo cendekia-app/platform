@@ -3,11 +3,12 @@ import { formatDate, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { Page, PageHeader } from "~/components/page/page";
+import { shareReceipts } from "~/lib/deposit-pdf";
 
 import type { DepositHistoryRepository } from "../model/class-savings-repository";
 
@@ -69,6 +70,7 @@ function Entry({
   toggle,
 }: Props & { row: CollectiveDeposit; open: boolean; toggle: () => void }) {
   const [id, setId] = useState("");
+  const print = useMutation({ mutationFn: () => shareReceipts(row) });
   const detail = useQuery({
     queryKey: ["deposit", unit, group, row.id],
     enabled: open,
@@ -120,7 +122,7 @@ function Entry({
         ) : slip.isPending ? (
           <output>{m.cs_loading()}</output>
         ) : (
-          <section className="flex flex-col gap-2 print:fixed print:inset-0 print:z-50 print:bg-background print:p-6">
+          <section className="flex flex-col gap-2 print:hidden">
             <strong>{m.deposit_receipt_number({ number: slip.data.number })}</strong>
             <p>
               {date(slip.data.issuedOn)} · {slip.data.className} · {slip.data.studentName}
@@ -129,9 +131,22 @@ function Entry({
               {formatRupiah(slip.data.amount)} · {slip.data.recordedByName}
             </p>
             {slip.data.lineStatus && <p>{status[slip.data.lineStatus]()}</p>}
-            <Button className="print:hidden" onClick={() => window.print()}>
-              {m.deposit_print()}
+            <p>
+              {m.withdrawal_fact_balance_after()} · {formatRupiah(slip.data.balanceAfter)}
+            </p>
+            {slip.data.pendingAmount != null && (
+              <p>
+                {m.savings_movement_pending()} · {formatRupiah(slip.data.pendingAmount)}
+              </p>
+            )}
+            <Button
+              disabled={print.isPending}
+              onClick={() => print.mutate()}
+              className="h-auto whitespace-normal"
+            >
+              {m.deposit_receipt_print()} · {m.cs_savers({ count: row.count })}
             </Button>
+            {print.isError && <p role="alert">{m.deposit_receipt_unavailable()}</p>}
           </section>
         ))}
     </Card>

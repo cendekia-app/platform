@@ -27,8 +27,9 @@ func (r *SavingsRepository) DepositPage(ctx context.Context, f application.Depos
  ORDER BY a.posted_on DESC,a.id DESC LIMIT $12
  )
  SELECT p.id,p.posted_on,p.class_group_id,p.recorded_by,p.channel,coalesce(p.note,''),
- l.id,l.account_id,l.amount,l.journal_id,l.receipt_id,l.receipt_number,l.status
+ l.id,l.account_id,e.amount,l.journal_id,l.receipt_id,l.receipt_number,e.status
  FROM page p JOIN deposit_line l ON (l.unit_id,l.deposit_id)=(p.unit_id,p.id)
+ JOIN effective_deposit_line e ON (e.unit_id,e.id)=(l.unit_id,l.id)
  ORDER BY p.posted_on DESC,p.id DESC,l.position`,
 				f.Scope.All, f.Scope.ClassGroups, f.Scope.HolderStaff, f.ID, f.Class, f.Staff, f.Channel, optionalDate(f.From), optionalDate(f.To), optionalDate(f.BeforeDay), f.BeforeID, f.Limit).Query(func(rows pgx.Rows) error {
 				for rows.Next() {

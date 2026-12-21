@@ -108,13 +108,7 @@ function useClearOnSettled(
  * retry under the same key. When a deposit of the unit is confirmed, whichever form of the unit is on screen clears
  * its lines, also a form restored after the deposit was sent, so confirmed lines are never sent again under a new key.
  */
-export function DepositForm({
-  unit,
-  pending,
-  classGroupId = null,
-  className = null,
-  accounts,
-}: {
+type DepositProps = {
   unit: string | null;
   pending: PendingDeposits;
   /** The class chosen in the header; sent with a first attempt, and a resend keeps the class it was made for. */
@@ -123,7 +117,15 @@ export function DepositForm({
   className?: string | null;
   /** The students to pick from: the class chosen in the header, or the unit's accounts. */
   accounts: readonly SavingsAccountOption[];
-}) {
+};
+
+function useDepositForm({
+  unit,
+  pending,
+  classGroupId = null,
+  className = null,
+  accounts,
+}: DepositProps) {
   const deposit = useCollectiveDeposit();
   // Any collective deposit in flight, also one sent from the previous unit's form, blocks a second submission.
   const depositing = useIsMutating({ mutationKey: collectiveDepositKey }) > 0;
@@ -154,6 +156,13 @@ export function DepositForm({
 
   useClearOnSettled(form, settled);
 
+  return { form, problem, invalid, setInvalid, choices, accountList, locked, depositing };
+}
+
+export function DepositForm(props: DepositProps) {
+  const { pending, unit, classGroupId = null } = props;
+  const { form, problem, invalid, setInvalid, choices, accountList, locked, depositing } =
+    useDepositForm(props);
   return (
     <form
       className="flex flex-col gap-4"
