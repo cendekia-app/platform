@@ -239,6 +239,7 @@ export function createDemoShell(store: DemoStore): ShellRepository {
           level: u.level.toUpperCase(),
           students: data.students.filter((s) => s.unitId === u.id).length,
         })),
+        accountId: "demo-" + persona,
         acrossUnits: persona === "superadmin",
         person: personForPersona(persona),
         trial,

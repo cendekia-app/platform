@@ -33,3 +33,9 @@ export function usePageAccess(route: string, permission: string) {
     }),
   };
 }
+
+/** Read access is still available when the workspace disallows writes. */
+export function useReadPermission(permission: string) {
+  const { context } = useShell();
+  return context?.access.permissions.some((item) => item.key === permission) ?? false;
+}
