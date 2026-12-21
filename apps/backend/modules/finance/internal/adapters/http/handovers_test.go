@@ -28,7 +28,8 @@ func TestHandoverBlindResponse(t *testing.T) {
 		}
 	}
 	h.State = "disputed"
-	h.Counts = []domain.CashCount{{Amount: 475000}}
+	h.Creator = value.NewID()
+	h.Counts = []domain.CashCount{{Amount: 470000}, {Amount: 475000}}
 	body := handoverBody(h, domain.CashActor{Treasurer: true})
 	if body.ExpectedAmount == nil || *body.ExpectedAmount != 485000 || body.DifferenceAmount == nil || *body.DifferenceAmount != -10000 {
 		t.Fatal(body)
@@ -59,5 +60,29 @@ func TestCorrectionLineVisibility(t *testing.T) {
 	h.State = "open"
 	if len(handoverBody(h, holder).CorrectionLines) != 0 {
 		t.Fatal("open count leaked deposit details")
+	}
+}
+
+func TestDisputedRecountBlind(t *testing.T) {
+	a := domain.CashActor{Staff: value.NewID(), Treasurer: true}
+	h := domain.Handover{Holder: value.NewID(), Creator: value.NewID(), State: "disputed", Expected: 15000, Counts: []domain.CashCount{{Staff: a.Staff, Amount: 14000}}}
+	for _, actor := range []domain.CashActor{a, {Staff: value.NewID(), Principal: true}} {
+		raw, err := json.Marshal(handoverBody(h, actor))
+		var fields map[string]json.RawMessage
+		if err != nil || json.Unmarshal(raw, &fields) != nil {
+			t.Fatal(err)
+		}
+		for _, key := range []string{"expectedAmount", "differenceAmount", "counts"} {
+			if _, found := fields[key]; found {
+				t.Errorf("leaked %s", key)
+			}
+		}
+	}
+	h.Counts = append(h.Counts, domain.CashCount{Staff: a.Staff, Amount: 13000})
+	if got := handoverBody(h, a); got.ExpectedAmount == nil || got.DifferenceAmount == nil || len(got.Counts) != 2 {
+		t.Fatal("missing result after recount")
+	}
+	if got := handoverBody(h, domain.CashActor{Staff: value.NewID(), Treasurer: true}); got.ExpectedAmount != nil || len(got.Counts) != 0 {
+		t.Fatal("another recounter saw results")
 	}
 }

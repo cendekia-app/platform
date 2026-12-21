@@ -35,12 +35,14 @@ export interface CashClosingPageProps {
   canCount?: boolean;
   canLock?: boolean;
   canDemoWrite?: boolean;
+  readHandovers?: boolean;
 }
 
 export function CashClosingPage({
   canCount = false,
   canLock = false,
   canDemoWrite = false,
+  readHandovers = false,
 }: CashClosingPageProps = {}) {
   const { unit, query } = useCashClosing();
   const isDemo = import.meta.env.VITE_API_MOCK === "true";
@@ -57,6 +59,7 @@ export function CashClosingPage({
     <CashClosingWorkspace
       key={unit ?? "default"}
       snapshot={query.data}
+      readHandovers={readHandovers}
       canCount={allowCount}
       canLock={allowLock}
     />
@@ -74,12 +77,13 @@ function closingSteps() {
 }
 
 interface WorkspaceProps {
+  readHandovers: boolean;
   snapshot: CashClosingSnapshot;
   canCount: boolean;
   canLock: boolean;
 }
 
-function CashClosingWorkspace({ snapshot, canCount, canLock }: WorkspaceProps) {
+function CashClosingWorkspace({ snapshot, canCount, canLock, readHandovers }: WorkspaceProps) {
   const [step, setStep] = useState(0);
   const [counts, setCounts] = useState(() => initialCounts(snapshot.denominations));
   const [countSaved, setCountSaved] = useState(snapshot.locked);
@@ -162,7 +166,9 @@ function CashClosingWorkspace({ snapshot, canCount, canLock }: WorkspaceProps) {
             onFinish={handleLock}
           >
             {step === 0 && <DesksStep desks={snapshot.desks} />}
-            {step === 1 && <EnvelopesStep envelopes={snapshot.envelopes} />}
+            {step === 1 && (
+              <EnvelopesStep readHandovers={readHandovers} envelopes={snapshot.envelopes} />
+            )}
             {step === 2 && (
               <ClosingCountStep
                 denominations={snapshot.denominations}

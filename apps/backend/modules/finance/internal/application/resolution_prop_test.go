@@ -34,3 +34,24 @@ func TestResolveConservesCash(t *testing.T) {
 		}
 	})
 }
+
+func TestCorrectionTotalBound(t *testing.T) {
+	rapid.Check(t, func(t *rapid.T) {
+		original := value.Rupiah(rapid.Int64Range(1, int64(domain.MaxLineAmount)).Draw(t, "original"))
+		var total value.Rupiah
+		for _, n := range rapid.SliceOfN(rapid.Int64Range(0, 2*int64(original)), 1, 40).Draw(t, "edits") {
+			old, next := original+total, value.Rupiah(n)
+			delta, err := domain.CorrectionDelta(original, old, next)
+			if next > original || next == old {
+				if err == nil || delta != 0 {
+					t.Fatal("invalid edit changed total")
+				}
+				continue
+			}
+			total += delta
+			if err != nil || total > 0 || total < -original || original+total != next {
+				t.Fatal("net corrections outside original amount")
+			}
+		}
+	})
+}
