@@ -163,7 +163,8 @@ func (f *fakeTopUpRepo) CreateDirectTopUp(_ context.Context, foundationID, fundi
 	return e, nil
 }
 
-func (f *fakeTopUpRepo) CreateAdjustment(_ context.Context, foundationID, entryID value.ID, amount value.Rupiah, reason, _ string, now time.Time, rec domain.AuditRecord) (domain.CreditEntry, error) {
+func (f *fakeTopUpRepo) CreateAdjustment(_ context.Context, foundationID, entryID value.ID, adj domain.AdjustmentInput, _ string, now time.Time, rec domain.AuditRecord) (domain.CreditEntry, error) {
+	amount, reason := adj.Amount, adj.Reason
 	w := f.wallets[foundationID]
 	if w.Version == 0 {
 		w.Version = 1
@@ -251,7 +252,7 @@ func TestTopUpRequestValidationAndLimit(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			svc := NewTopUps(newFakeTopUpRepo(), nil, clock)
-			got, err := svc.CreateRequest(ctx, tc.amount)
+			got, err := svc.CreateRequest(ctx, tc.amount, "key")
 			if !errors.Is(err, tc.wantErr) {
 				t.Fatalf("CreateRequest(%d) err = %v, want %v", tc.amount, err, tc.wantErr)
 			}
@@ -271,7 +272,7 @@ func TestTopUpRequestValidationAndLimit(t *testing.T) {
 	svc := NewTopUps(repo, nil, clock)
 	var first value.ID
 	for i := range 3 {
-		req, err := svc.CreateRequest(ctx, 100_000)
+		req, err := svc.CreateRequest(ctx, 100_000, "key")
 		if err != nil {
 			t.Fatalf("create %d: %v", i, err)
 		}
@@ -279,7 +280,7 @@ func TestTopUpRequestValidationAndLimit(t *testing.T) {
 			first = req.ID
 		}
 	}
-	if _, err := svc.CreateRequest(ctx, 100_000); !errors.Is(err, domain.ErrTooManyPendingTopUps) {
+	if _, err := svc.CreateRequest(ctx, 100_000, "key"); !errors.Is(err, domain.ErrTooManyPendingTopUps) {
 		t.Fatalf("4th pending: got %v, want ErrTooManyPendingTopUps", err)
 	}
 	if _, err := svc.CancelRequest(ctx, first); err != nil {
@@ -288,7 +289,7 @@ func TestTopUpRequestValidationAndLimit(t *testing.T) {
 	if _, err := svc.CancelRequest(ctx, first); !errors.Is(err, domain.ErrTopUpAlreadyDecided) {
 		t.Fatalf("double cancel: got %v, want ErrTopUpAlreadyDecided", err)
 	}
-	if _, err := svc.CreateRequest(ctx, 100_000); err != nil {
+	if _, err := svc.CreateRequest(ctx, 100_000, "key"); err != nil {
 		t.Fatalf("create after cancel: %v", err)
 	}
 }
@@ -307,7 +308,7 @@ func TestTopUpVerificationDirectTopUpAndAdjustment(t *testing.T) {
 	svc := NewTopUps(repo, fakeFoundationLookup{known: map[value.ID]bool{knownFoundation: true}}, clock)
 
 	// AC-001: request -> verify -> balance rises
-	req, err := svc.CreateRequest(ctx, 500_000)
+	req, err := svc.CreateRequest(ctx, 500_000, "key")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -377,7 +378,7 @@ func TestTopUpVerificationDirectTopUpAndAdjustment(t *testing.T) {
 	}
 
 	// Reject validation
-	req2, _ := svc.CreateRequest(ctx, 200_000)
+	req2, _ := svc.CreateRequest(ctx, 200_000, "key")
 	if _, err := svc.RejectRequest(ctx, req2.ID, "singkat"); !errors.Is(err, domain.ErrInvalidTopUp) {
 		t.Fatalf("short reject reason: got %v, want ErrInvalidTopUp", err)
 	}

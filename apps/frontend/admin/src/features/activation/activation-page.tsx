@@ -28,6 +28,12 @@ export function ActivationPage() {
     <main className="mx-auto grid max-w-6xl gap-5 p-4 sm:p-6 lg:p-8">
       <header className="grid gap-1">
         <p className="text-sm text-muted-foreground">{m.console_title()}</p>
+        <a href="/credits" className="text-sm underline">
+          {m.prepaid_credits()}
+        </a>
+        <a href="/plans" className="text-sm underline">
+          {m.prepaid_plans()}
+        </a>
         <a href="/reconciliation-runs" className="text-sm underline">
           {m.runs_title()}
         </a>
