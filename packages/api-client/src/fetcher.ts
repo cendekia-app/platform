@@ -36,10 +36,23 @@ export class ApiError extends Error {
     readonly type?: string,
     /** Field problems of a validation refusal: `location` is a path such as `body.lines[2].accountId`. */
     readonly errors: readonly { location?: string; message?: string }[] = [],
+    readonly candidateIds: readonly string[] = [],
   ) {
     super(detail ?? title);
     this.name = "ApiError";
   }
+}
+
+function duplicateIds(p: { type?: string; candidateIds?: unknown }): string[] {
+  return p.type === "https://cendekia.app/problems/possible-duplicate" &&
+    Array.isArray(p.candidateIds) &&
+    p.candidateIds.length <= 5 &&
+    p.candidateIds.every(
+      (id: unknown) =>
+        typeof id === "string" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id),
+    )
+    ? p.candidateIds
+    : [];
 }
 
 export async function apiFetch<T>(url: string, init: RequestInit = {}): Promise<T> {
@@ -67,6 +80,7 @@ export async function apiFetch<T>(url: string, init: RequestInit = {}): Promise<
       detail?: string;
       type?: string;
       errors?: { location?: string; message?: string }[];
+      candidateIds?: unknown;
     };
     throw new ApiError(
       res.status,
@@ -74,6 +88,7 @@ export async function apiFetch<T>(url: string, init: RequestInit = {}): Promise<
       p.detail,
       p.type,
       Array.isArray(p.errors) ? p.errors : [],
+      duplicateIds(p),
     );
   }
   return { data: body, status: res.status, headers: res.headers } as T;

@@ -503,6 +503,7 @@ export const sections: readonly Section[] = [
         icon: UsersIcon,
         route: "/people-data/students",
         permission: "people.student",
+        actions: ["people.student.list", "people.student.update"],
         lenses: ["kelola", "pantau", "kelas"],
       },
       {

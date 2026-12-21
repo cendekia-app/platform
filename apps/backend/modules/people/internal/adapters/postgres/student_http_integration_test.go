@@ -15,6 +15,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
@@ -23,12 +24,14 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
+	"github.com/cendekia-app/platform/apps/backend/kernel/server"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
+	"github.com/cendekia-app/platform/apps/backend/modules/setting"
 )
 
 type operator struct {
@@ -39,11 +42,14 @@ type operator struct {
 func (o operator) CurrentStaff(context.Context) (value.ID, error) { return o.id, nil }
 func (operator) Can(context.Context, string, access.Target) error { return nil }
 
-type quota struct{ entitlement.Service }
+type quota struct {
+	entitlement.Service
+	extra int32
+}
 
 func (quota) Check(context.Context, string, bool) error { return nil }
-func (quota) CheckStudentQuota(_ context.Context, active, adding int32, _ value.Date) error {
-	if active+adding > 1 {
+func (q quota) CheckStudentQuota(_ context.Context, active, adding int32, _ value.Date) error {
+	if active+adding > 1+q.extra {
 		return entitlement.ErrQuotaExceeded
 	}
 	return nil
@@ -77,6 +83,12 @@ func randomKey() string {
 	return base64.StdEncoding.EncodeToString(b)
 }
 
+type manualNIS struct{ setting.Service }
+
+func (manualNIS) Policy(_ context.Context, _ string, _ value.Date, out any) error {
+	return json.Unmarshal([]byte("false"), out)
+}
+
 func TestStudentHTTP(t *testing.T) {
 	d := pg.NewDatabase(t)
 	cfg := config.Config{Env: config.Local, DatabaseURL: d.OwnerURL, DBMaxConns: 2, PeopleDigestKey: randomKey(), PeopleEncryptionKeyV1: randomKey()}
@@ -91,9 +103,10 @@ func TestStudentHTTP(t *testing.T) {
 		return tenancy.With(tenancy.WithSubject(t.Context(), "operator"), tenancy.Scope{Unit: current, Foundation: foundation, Subject: "operator", Write: true})
 	}
 	var service people.Service
+	limits := &quota{}
 	router := func(a *trail) http.Handler {
 		var routes app.RoutesIn
-		opts := []fx.Option{app.Kernel(t.Context(), cfg, log), people.Module, fx.Populate(&routes, &service), fx.Provide(func() access.Service { return operator{id: unit} }, func() entitlement.Service { return quota{} })}
+		opts := []fx.Option{app.Kernel(t.Context(), cfg, log), people.Module, fx.Populate(&routes, &service), fx.Provide(func() access.Service { return operator{id: unit} }, func() entitlement.Service { return limits }, func() setting.Service { return manualNIS{} })}
 		if a != nil {
 			opts = append(opts, fx.Provide(func() audit.Service { return a }))
 		}
@@ -102,8 +115,8 @@ func TestStudentHTTP(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _ = instance.Stop(context.Background()) })
-		mux := http.NewServeMux()
-		api := humago.New(mux, huma.DefaultConfig("student test", "1"))
+		mux := server.NewRouter(server.Options{Timeout: time.Minute, Log: log, TrustedProxy: true})
+		api := huma.NewGroup(humago.New(mux.API(), huma.DefaultConfig("student test", "1")), "/api")
 		api.UseMiddleware(func(c huma.Context, next func(huma.Context)) { next(huma.WithContext(c, ctx())) })
 		for _, r := range routes.All {
 			if r.Module == people.Name {
@@ -113,7 +126,7 @@ func TestStudentHTTP(t *testing.T) {
 		return mux
 	}
 	call := func(api http.Handler, method, path, match, body string) *httptest.ResponseRecorder {
-		req := httptest.NewRequestWithContext(ctx(), method, path, strings.NewReader(body))
+		req := httptest.NewRequestWithContext(ctx(), method, "/api"+path, strings.NewReader(body))
 		if body != "" {
 			req.Header.Set("Content-Type", "application/json")
 		}
@@ -162,6 +175,17 @@ func TestStudentHTTP(t *testing.T) {
 	}
 	if err := json.Unmarshal(response.Body.Bytes(), &student); err != nil || student.ID == (value.ID{}) {
 		t.Fatal("missing student")
+	}
+	if !strings.Contains(response.Body.String(), `"status":"active"`) {
+		t.Fatal("missing initial status")
+	}
+	for _, query := range []string{
+		"SELECT count(*) FROM people.student_status_entry WHERE event='registered' AND student_id=$1",
+		"SELECT count(*) FROM people.outbox WHERE name='people.student_created' AND payload->>'studentId'=$1::uuid::text",
+	} {
+		if err := d.Owner.QueryRow(ctx(), query, student.ID).Scan(&count); err != nil || count != 1 {
+			t.Fatal("missing or repeated registration", err)
+		}
 	}
 	path := "/students/" + student.ID.String()
 	duplicate := create(api)
@@ -236,9 +260,61 @@ func TestStudentHTTP(t *testing.T) {
 	expect(check("3", `{"address":"Synthetic address"}`), 503)
 	a.failWrite = false
 	a.failRead = true
-	expect(check("3", `{"address":"Synthetic address"}`), 200)
+	saved := check("3", `{"address":"Synthetic address"}`)
+	expect(saved, 200)
+	if !strings.Contains(saved.Body.String(), `"version":4`) {
+		t.Fatal("missing new version")
+	}
+	stale := check("3", `{"address":"Other address"}`)
+	expect(stale, 412)
+	if !strings.Contains(stale.Body.String(), "version-conflict") {
+		t.Fatal("missing conflict")
+	}
+	expect(call(api, "PATCH", path, "", `{"address":"Other address"}`), 428)
 	expect(call(api, "POST", path+"/withdraw", "\"4\"", `{"effectiveOn":"2028-02-01","reason":"moved_away"}`), 200)
 	if len(a.entries) != 5 {
 		t.Fatalf("write audits %d", len(a.entries))
 	}
+	a.failRead = false
+	limits.extra = 2
+	post := func(data string) *httptest.ResponseRecorder { return call(api, "POST", "/students", "", data) }
+	base := `{"fullName":"Other student","birthDate":"2016-05-12","gender":"male","admission":{"kind":"new"}`
+	for _, tc := range []struct{ fields, problem string }{
+		{`"nis":"A-123"`, "duplicate-nis"},
+		{`"nisn":"0161234567","identityChecks":[{"kind":"nisn","source":"verval_pd","checkedOn":"2026-01-01","result":"confirmed"}]`, "duplicate-nisn"},
+	} {
+		w := post(base + "," + tc.fields + "}")
+		expect(w, 409)
+		if !strings.Contains(w.Body.String(), tc.problem) {
+			t.Error("missing", tc.problem)
+		}
+	}
+	for _, tc := range []struct{ field, bad string }{
+		{"nisn", "123456789"}, {"nik", "12345"}, {"nis", "A B"}, {"birthDate", value.SystemClock{}.Now().AddDate(0, 0, 1).Format(time.DateOnly)}, {"admission.originNpsn", "1234567"},
+	} {
+		data := base + "," + `"` + tc.field + `":"` + tc.bad + `"}`
+		switch tc.field {
+		case "birthDate":
+			data = strings.Replace(base+"}", "2016-05-12", tc.bad, 1)
+		case "admission.originNpsn":
+			data = strings.Replace(base+"}", `"kind":"new"`, `"kind":"transfer_in","originSchoolName":"Example","originNpsn":"`+tc.bad+`"`, 1)
+		}
+		w := post(data)
+		expect(w, 422)
+		var problem struct {
+			Type   string
+			Errors []struct{ Location string }
+		}
+		if json.Unmarshal(w.Body.Bytes(), &problem) != nil || !strings.HasSuffix(problem.Type, "validation-failed") || len(problem.Errors) != 1 || problem.Errors[0].Location != "body."+tc.field || strings.Contains(w.Body.String(), tc.bad) {
+			t.Error("incorrect validation for", tc.field)
+		}
+	}
+	expect(post(base+"}"), 201)
+	other := strings.Replace(base, "Other student", "other student", 1)
+	warning := post(other + "}")
+	expect(warning, 422)
+	if !strings.Contains(warning.Body.String(), "candidateIds") {
+		t.Fatal("missing candidates")
+	}
+	expect(post(other+`,"acknowledgePossibleDuplicate":true}`), 201)
 }
