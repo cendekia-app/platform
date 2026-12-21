@@ -6,6 +6,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { Block, Page, PageHeader } from "~/components/page/page";
+import { useActiveUnit } from "~/hooks";
+import { env } from "~/lib/env";
 
 import { useMembers, useMembershipChanges } from "../hooks/use-members";
 import type { Member } from "../model/access-repository";
@@ -15,8 +17,10 @@ import { MemberTable } from "./member-table";
 import { RevokeDialog } from "./revoke-dialog";
 import { RoleHierarchy } from "./role-hierarchy";
 import { RoleSheet } from "./role-sheet";
+import { StaffAccounts, type StaffRights } from "./staff-accounts";
 
 type Props = {
+  rights?: StaffRights;
   /** The caller's roles in this unit; they decide which roles the picker offers. */
   callerRoles: readonly string[];
   /** Whether the caller holds the write permission; without it the list has no actions (spec 0005 FR-027). */
@@ -27,8 +31,30 @@ const name = (member: Member) => member.name ?? m.access_unnamed();
 
 type Open = { kind: "roles"; accountId: string } | { kind: "revoke"; accountId: string } | null;
 
+function StaffPanel({ rights, callerRoles }: Pick<Props, "rights" | "callerRoles">) {
+  const members = useMembers();
+  const [unit] = useActiveUnit();
+  if (
+    !rights ||
+    !unit ||
+    !members.isSuccess ||
+    !env.VITE_CLERK_PUBLISHABLE_KEY ||
+    env.VITE_API_MOCK
+  )
+    return null;
+  return (
+    <StaffAccounts
+      rights={rights}
+      key={unit}
+      unit={unit}
+      members={members.data.members}
+      self={members.data.selfId}
+      roles={callerRoles}
+    />
+  );
+}
 /** "Pengguna dan peran": who holds which role in the unit, the role hierarchy, and changing or revoking access. */
-export function UsersPage({ callerRoles, canWrite }: Props) {
+export function UsersPage({ callerRoles, canWrite, rights }: Props) {
   const members = useMembers();
   const { changeRoles, revoke } = useMembershipChanges();
   const [open, setOpen] = useState<Open>(null);
@@ -92,6 +118,7 @@ export function UsersPage({ callerRoles, canWrite }: Props) {
           <RoleHierarchy />
         </div>
       </Block>
+      <StaffPanel rights={rights} callerRoles={callerRoles} />
       {target && open?.kind === "roles" && (
         <RoleSheet
           key={target.accountId}

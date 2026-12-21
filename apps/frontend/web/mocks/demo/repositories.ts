@@ -44,6 +44,7 @@ export function createDemoRepositories(
     // The demo desk keeps its own state (useDesk); its live deposit port is never reached in mock mode.
     ledger: { latest: async () => ({ status: "never_run" }) },
     tellerDeposits: apiRepositories.tellerDeposits,
+    identity: apiRepositories.identity,
     shell: createDemoShell(store),
     account: createDemoAccount(now),
     classSavings: {

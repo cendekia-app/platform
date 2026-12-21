@@ -12,6 +12,7 @@ export type WorkspaceUnit = { id: string; name: string; level?: string; students
  * foundation (a foundation administrator or superadmin), which lets them switch between the overview and each unit.
  */
 export type Workspace = {
+  accountId?: string;
   foundation: string | null;
   units: readonly WorkspaceUnit[];
   acrossUnits: boolean;

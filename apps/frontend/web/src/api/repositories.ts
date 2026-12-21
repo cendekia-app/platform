@@ -7,6 +7,7 @@ import {
 import type { ClassSavingsRepository } from "~/features/class-savings";
 import { dashboardsApi, type DashboardRepository } from "~/features/dashboards";
 import type { DeductionRepository } from "~/features/deductions";
+import { identityApi } from "~/features/identity";
 import type { AccountRepository } from "~/features/my-account";
 import type { PurposeRepository } from "~/features/purposes";
 import { ledgerApi, type LedgerRepository } from "~/features/reports";
@@ -15,8 +16,9 @@ import {
   liveSavingsAccountsApi,
   type SavingsAccountsRepository,
 } from "~/features/savings-accounts";
-import { shellApi, type ShellRepository } from "~/features/shell";
+import { authenticatedShell, shellApi, type ShellRepository } from "~/features/shell";
 import { tellerApi, type TellerDepositRepository } from "~/features/teller";
+import { env } from "~/lib/env";
 
 /** Every feature's repository port. Only the composition root (main.tsx) chooses the adapters behind them. */
 export type Repositories = {
@@ -29,6 +31,7 @@ export type Repositories = {
     deductions: DeductionRepository;
     purposes: PurposeRepository;
   };
+  identity: typeof identityApi;
   shell: ShellRepository;
   savings: SavingsRepository;
   tellerDeposits: TellerDepositRepository;
@@ -42,7 +45,8 @@ export const apiRepositories: Repositories = {
   supportAccess: supportAccessApi,
   classBalances: liveSavingsAccountsApi,
   classSavings: null,
-  shell: shellApi,
+  identity: identityApi,
+  shell: env.VITE_CLERK_PUBLISHABLE_KEY && !env.VITE_API_MOCK ? authenticatedShell : shellApi,
   savings: savingsApi,
   tellerDeposits: tellerApi,
   dashboards: dashboardsApi,

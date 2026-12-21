@@ -1,0 +1,121 @@
+import { ApiError } from "@cendekia/api-client";
+import { m } from "@cendekia/i18n/messages";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+
+import { apiRepositories } from "~/api/repositories";
+import { RepositoriesProvider } from "~/providers/repositories";
+
+import { Session } from "./session";
+
+const auth = vi.hoisted(() => ({
+  isLoaded: true,
+  isSignedIn: true,
+  sessionId: "one",
+  getToken: async () => null,
+}));
+vi.mock("@clerk/react", () => ({
+  useAuth: () => auth,
+  useClerk: () => ({}),
+  SignIn: ({ forceRedirectUrl }: { forceRedirectUrl: string }) => <p>{forceRedirectUrl}</p>,
+}));
+vi.mock("@clerk/react/legacy", () => ({ useSignUp: () => ({}) }));
+vi.mock("~/entry-invitation", () => ({ invitation: { token: "example", key: "request" } }));
+afterEach(() => {
+  vi.restoreAllMocks();
+  window.history.replaceState(null, "", "/");
+  auth.isSignedIn = true;
+  auth.sessionId = "one";
+});
+function setup(verified: boolean) {
+  const client = new QueryClient();
+  const account = {
+    id: "a",
+    status: "active",
+    kind: "staff",
+    version: 1,
+    createdAt: "2026-01-01",
+  } as const;
+  const me = vi.fn<typeof apiRepositories.identity.me>(async () => ({
+    linked: true,
+    account,
+    mfa: { required: true, verified },
+  }));
+  const getWorkspace = vi.fn<typeof apiRepositories.shell.getWorkspace>(async () => ({
+    accountId: "a",
+    units: [{ id: "u", name: "School" }],
+    foundation: null,
+    person: null,
+    acrossUnits: false,
+    trial: null,
+  }));
+  const repositories = {
+    ...apiRepositories,
+    identity: { ...apiRepositories.identity, me },
+    shell: { ...apiRepositories.shell, getWorkspace },
+  };
+  const app = () => (
+    <QueryClientProvider client={client}>
+      <RepositoriesProvider repositories={repositories}>
+        <Session>
+          <p>workspace</p>
+        </Session>
+      </RepositoriesProvider>
+    </QueryClientProvider>
+  );
+  const view = render(app());
+  return { me, client, getWorkspace, refresh: () => view.rerender(app()) };
+}
+it("keeps the requested route through an interrupted challenge and clears prior data", async () => {
+  window.history.replaceState(null, "", "/tasks?unit=u");
+  auth.isSignedIn = false;
+  const view = setup(true);
+  await screen.findByText("/tasks?unit=u");
+  view.client.setQueryData(["private"], "old");
+  auth.isSignedIn = true;
+  auth.sessionId = "two";
+  view.refresh();
+  await screen.findByText("workspace");
+  expect(view.client.getQueryData(["private"])).toBeUndefined();
+});
+it("withholds the workspace until server MFA verification", async () => {
+  const view = setup(false);
+  await screen.findByText(m.entry_mfa());
+  expect(view.getWorkspace).not.toHaveBeenCalled();
+});
+it("refuses a deep link outside current memberships", async () => {
+  window.history.replaceState(null, "", "/tasks?unit=other");
+  setup(true);
+  await waitFor(() => expect(screen.getByText(m.entry_no_access())).toBeVisible());
+  expect(screen.queryByText("workspace")).toBeNull();
+});
+
+const refusal = (code: string) =>
+  new ApiError(403, "", undefined, "https://cendekia.app/problems/" + code, []);
+it("distinguishes deactivation from a temporary service failure", async () => {
+  const { me, getWorkspace } = setup(true);
+  me.mockRejectedValue(refusal("account-deactivated"));
+  await screen.findByText(m.entry_disabled());
+  expect(getWorkspace).not.toHaveBeenCalled();
+});
+it("can recheck an invitation after a network interruption and stops on expiry", async () => {
+  window.history.replaceState(null, "", "/invitations");
+  const inspect = vi
+    .spyOn(apiRepositories.identity, "inspect")
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValue({
+      kind: "staff",
+      status: "pending",
+      expiresAt: "2099-01-01T00:00:00Z",
+      maskedEmail: "a***@example.test",
+      roles: [],
+    });
+  vi.spyOn(apiRepositories.identity, "accept").mockRejectedValue(refusal("invitation-expired"));
+  setup(true);
+  fireEvent.click(await screen.findByText(m.list_retry()));
+  fireEvent.click(await screen.findByText(m.entry_accept()));
+  expect(inspect).toHaveBeenCalledTimes(2);
+  await screen.findByText(m.entry_invalid());
+  expect(screen.queryByText(m.entry_accept())).toBeNull();
+});
