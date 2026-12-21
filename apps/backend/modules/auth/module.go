@@ -22,14 +22,18 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
+	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/event"
 	"github.com/cendekia-app/platform/apps/backend/kernel/server"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth/internal/adapters/http"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth/internal/application"
+	"github.com/cendekia-app/platform/apps/backend/modules/org"
+	"github.com/cendekia-app/platform/apps/backend/modules/people"
 )
 
 // Name is the module's name: its schema, URL segment and fx module name.
@@ -40,7 +44,12 @@ var migrations embed.FS
 
 // identityIn takes the Clerk adapter when the composition root provides one.
 type identityIn struct {
-	Roles access.Service `optional:"true"`
+	Staff   people.Service        `optional:"true"`
+	Org     org.Service           `optional:"true"`
+	Audit   audit.Service         `optional:"true"`
+	Boards  access.BoardDirectory `optional:"true"`
+	Console db.ConsolePool        `optional:"true"`
+	Roles   access.Service        `optional:"true"`
 	fx.In
 	Directory tenancy.Directory            `optional:"true"`
 	Identity  application.IdentityProvider `optional:"true"`
@@ -49,10 +58,12 @@ type identityIn struct {
 
 // Module is the auth module. It puts session verification in front of every
 // route under /api/. With an empty CLERK_SECRET_KEY (local development) every
-// request passes and a warning is logged once. It serves the caller account and documents remaining operations
-// (spec 0003) as contract stubs.
-var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: []string{"access"}},
-	app.ProvideMigrations(Name, migrations),
+// request passes and a warning is logged once. It serves accounts and invitations (spec 0003).
+var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: []string{"access", "audit", "org", "people"}},
+	app.ProvideMigrations(Name, migrations), app.ProvideOutbox(Name),
+	fx.Provide(func(pool *pgxpool.Pool, identity IdentityProvider) providerWorker {
+		return providerWorker{postgres.Invitations{Pool: pool, Identity: identity}}
+	}),
 	fx.Provide(http.NewInvitationLimits, func() access.Accounts { return postgres.Accounts{} }),
 	fx.Provide(fx.Annotate(newDirectory, fx.As(new(Service)))),
 	fx.Provide(fx.Annotate(
@@ -61,16 +72,19 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: [
 		},
 		fx.ResultTags(`group:"api_middleware"`),
 	)),
-	fx.Provide(func(pool *pgxpool.Pool, clock value.Clock, in identityIn) *application.StaffInvitations {
+	fx.Provide(func(pool *pgxpool.Pool, clock value.Clock, cfg config.Config, in identityIn) *application.StaffInvitations {
 		var identity application.IdentityProvider = application.UnwiredIdentity{}
 		if in.Identity != nil {
 			identity = in.Identity
 		}
-		// Unconfigured account, role and identity ports still fail closed.
-		return &application.StaffInvitations{
-			Store:       postgres.Invitations{Pool: pool, Effects: invitationEffects{AccessEffects: postgres.AccessEffects{Roles: in.Roles, Directory: in.Directory}, mail: in.Mailer}, Clock: clock},
-			Permissions: application.UnwiredPermissions{}, Identity: identity, Units: application.UnwiredUnits{}, Clock: clock,
+		origin := config.SchoolOrigin(cfg)
+		store := postgres.Invitations{Pool: pool, Clock: clock, Identity: identity, WebOrigin: origin, Roles: in.Roles, Audit: in.Audit, Console: in.Console, Boards: in.Boards,
+			Effects: invitationEffects{AccessEffects: postgres.AccessEffects{Roles: in.Roles, Directory: in.Directory, Accounts: postgres.Accounts{Pool: pool}}, mail: in.Mailer}}
+		var lifecycle application.Lifecycle
+		if in.Roles != nil && in.Audit != nil {
+			lifecycle = store
 		}
+		return &application.StaffInvitations{Store: store, Lifecycle: lifecycle, Permissions: in, Identity: identity, Units: in, Clock: clock, WebOrigin: origin}
 	}),
 	app.ProvideRoutes(func(invitations *application.StaffInvitations, limits *http.InvitationLimits) app.Routes {
 		return app.Routes{Module: Name, Title: "Cendekia Auth API",
@@ -81,13 +95,18 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: [
 	}),
 )
 
+type identityOnly struct {
+	fx.In
+	Provider IdentityProvider `optional:"true"`
+}
 type directory struct {
+	identity IdentityProvider
 	accounts postgres.Accounts
 	access   access.Service
 }
 
-func newDirectory(pool *pgxpool.Pool, permissions access.Service) *directory {
-	return &directory{accounts: postgres.Accounts{Pool: pool}, access: permissions}
+func newDirectory(pool *pgxpool.Pool, permissions access.Service, in identityOnly) *directory {
+	return &directory{identity: in.Provider, accounts: postgres.Accounts{Pool: pool}, access: permissions}
 }
 
 func (d *directory) lookup(ctx context.Context, ids []value.ID, staff *value.ID) ([]AccountInfo, error) {
@@ -147,10 +166,46 @@ func one(rows []AccountInfo, err error) (AccountInfo, error) {
 	return rows[0], nil
 }
 
-var errNotImplemented = errors.New("auth: not implemented")
+func (d *directory) VerifiedEmail(ctx context.Context, id AccountID) (string, error) {
+	if _, err := d.Account(ctx, id); err != nil {
+		return "", err
+	}
+	if d.identity == nil {
+		return "", application.ErrIdentityUnavailable
+	}
+	user, err := d.accounts.Identity(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	return d.identity.PrimaryVerifiedEmail(ctx, user)
+}
 
-func (*directory) VerifiedEmail(context.Context, AccountID) (string, error) {
-	return "", fmt.Errorf("ST-02.4 verified account email: %w", errNotImplemented)
+func (in identityIn) CheckStaff(ctx context.Context, id value.ID, on value.Date) error {
+	if in.Staff == nil {
+		return application.ErrUnavailable
+	}
+	if err := in.Staff.StaffAssignable(ctx, id, on); err != nil {
+		if errors.Is(err, people.ErrNotFound) {
+			return application.ErrMissing
+		}
+		return err
+	}
+	return nil
+}
+
+func (in identityIn) CanGrant(ctx context.Context, roles []string) error {
+	if in.Roles == nil {
+		return application.ErrUnavailable
+	}
+	return in.Roles.CanGrant(ctx, roles)
+}
+
+func (in identityIn) UnitName(ctx context.Context, id value.ID) (string, error) {
+	if in.Org == nil {
+		return "", application.ErrUnavailable
+	}
+	u, err := in.Org.Unit(tenancy.With(ctx, tenancy.Scope{Unit: id}), id)
+	return u.Name, err
 }
 
 type invitationEffects struct {
@@ -160,11 +215,35 @@ type invitationEffects struct {
 
 func (e invitationEffects) Enqueue(ctx context.Context, tx pgx.Tx, i domain.Invitation, link string) error {
 	if e.mail == nil {
-		return e.UnwiredEffects.Enqueue(ctx, tx, i, link)
+		return application.ErrUnavailable
 	}
-	return e.mail(ctx, tx, InvitationMail{ID: i.ID, UnitID: i.UnitID, Address: i.Email, RoleLabel: strings.Join(i.Roles, ", "), ExpiresAt: i.ExpiresAt, Link: link, Reset: i.Purpose == "sign_in_reset"})
+	return e.mail(ctx, tx, InvitationMail{ID: i.ID, UnitID: i.UnitID, Address: i.Email, RoleLabel: roleLabel(i.Roles), ExpiresAt: i.ExpiresAt, Link: link, Reset: i.Purpose == "relink"})
 }
 
 func isUnitRelay(scope tenancy.Scope) bool {
 	return scope.Subject == event.RelaySubject && scope.Write && scope.Unit != (value.ID{}) && scope.Foundation != (value.ID{}) && len(scope.Units) == 0
+}
+
+// Maintain expires outstanding links and reconciles durable provider work on the nightly job login.
+func Maintain(ctx context.Context, url string, identity IdentityProvider, clock value.Clock) error {
+	pool, err := db.OpenPool(ctx, url, Name, 2)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	return (postgres.Invitations{Pool: pool, Clock: clock, Identity: identity, Audit: audit.NewService(pool)}).Maintain(ctx)
+}
+
+type providerWorker struct{ postgres.Invitations }
+
+// Worker subscribes only in the process running the outbox relay.
+var Worker = fx.Invoke(func(w providerWorker, bus event.Bus) error { return w.Subscribe(bus) })
+
+func roleLabel(roles []string) string {
+	labels := map[string]string{"operator": "Operator", "treasurer": "Bendahara", "teller": "Teller", "homeroom_teacher": "Wali kelas", "principal": "Kepala sekolah", "foundation_board": "Pengurus yayasan"}
+	names := make([]string, 0, len(roles))
+	for _, role := range roles {
+		names = append(names, labels[role])
+	}
+	return strings.Join(names, ", ")
 }

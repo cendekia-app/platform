@@ -11,10 +11,12 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/notify"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
 
+	"github.com/cendekia-app/platform/apps/backend/adapters/clerk"
 	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/auth"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance"
 )
 
@@ -75,7 +77,8 @@ func reconcile(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		log.WarnContext(ctx, billing.ErrConsoleUnconfigured.Error())
 		consoleErr = nil
 	}
-	return errors.Join(purgeIdentifiers(ctx, cfg, log, people.PurgeIdentifiers), notifyErr, consoleErr)
+	authErr := auth.Maintain(ctx, cfg.DatabaseURL, clerk.New(cfg.ClerkSecretKey), value.SystemClock{})
+	return errors.Join(authErr, purgeIdentifiers(ctx, cfg, log, people.PurgeIdentifiers), notifyErr, consoleErr)
 }
 
 func purgeIdentifiers(ctx context.Context, cfg config.Config, log *slog.Logger, purge func(context.Context, string) error) error {
