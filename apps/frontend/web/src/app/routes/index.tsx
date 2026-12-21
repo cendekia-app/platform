@@ -4,7 +4,7 @@ import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { FoundationHome, SchoolHome } from "~/features/dashboards";
-import { LedgerStatus } from "~/features/reports";
+import { CashStatus, LiveReports, LedgerStatus } from "~/features/reports";
 import { useHomeContext } from "~/features/shell";
 
 export const Route = createFileRoute("/")({
@@ -32,6 +32,8 @@ function Home() {
       </SkeletonGroup>
     );
   }
+  if (home?.foundationTier && import.meta.env.VITE_API_MOCK !== "true")
+    return <LiveReports board canExport={false} label="" />;
   if (!home?.leads)
     return (
       <>
@@ -42,6 +44,7 @@ function Home() {
   if (home.foundationTier) return <FoundationHome person={home.person} />;
   return (
     <>
+      {home.canReadLedger && import.meta.env.VITE_API_MOCK !== "true" && <CashStatus />}
       <LedgerStatus allowed={home.canReadLedger} />
       <SchoolHome person={home.person} isOn={home.isOn} approvalsRoute={home.approvalsRoute} />
     </>
