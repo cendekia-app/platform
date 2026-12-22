@@ -85,6 +85,7 @@ func depositFailure(err error) error {
 		return &app.ProblemDetails{Status: status, Type: "https://cendekia.app/problems/" + kind, Title: title}
 	}
 	var mismatch domain.ClassMismatch
+	var over domain.LineOverLimit
 	switch {
 	case errors.Is(err, domain.ErrNotCleared):
 		return cashProblem(err)
@@ -99,6 +100,10 @@ func depositFailure(err error) error {
 	case errors.As(err, &mismatch):
 		p := problem(422, "student-not-in-class", "Ada murid yang bukan anggota kelas ini")
 		p.Errors = []app.ProblemDetail{{Location: fmt.Sprintf("body.lines[%d].accountId", mismatch.Index), Message: p.Title}}
+		return p
+	case errors.As(err, &over):
+		p := problem(422, "validation-failed", "Nominal melebihi batas setoran sekolah")
+		p.Errors = []app.ProblemDetail{{Location: fmt.Sprintf("body.lines[%d].amount", over.Index), Message: p.Title}}
 		return p
 	case errors.Is(err, domain.ErrUnavailable):
 		return problem(501, "not-implemented", "Fitur ini belum tersedia")
