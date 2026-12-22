@@ -55,6 +55,12 @@ func newEntitlementFixture(t *testing.T, today time.Time) *entitlementFixture {
 	if _, err := d.Owner.Exec(ctx, `INSERT INTO access.membership_role(unit_id, subject, role) VALUES ($1, 'operator', 'operator'), ($2, 'operator', 'operator')`, u1, u2); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := d.Owner.Exec(ctx, `INSERT INTO access.membership(unit_id, subject, read_only) VALUES ($1, 'principal', false)`, u1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Owner.Exec(ctx, `INSERT INTO access.membership_role(unit_id, subject, role) VALUES ($1, 'principal', 'principal')`, u1); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := d.Owner.Exec(ctx, `
 		INSERT INTO billing.plan(id, code, name, term, rate_per_student_month, term_multiplier_bp, unit_floor_month, onboarding_fee, active, version, created_by)
 		VALUES ($1, 'pilot', 'Paket Uji Coba', 'semester', 5000, 10000, 0, 0, true, 1, 'test'),
@@ -75,6 +81,8 @@ func newEntitlementFixture(t *testing.T, today time.Time) *entitlementFixture {
 				c = tenancy.WithConsoleIdentity(tenancy.WithSubject(c, actor.String()))
 			case "operator":
 				c = tenancy.WithSubject(c, "operator")
+			case "principal":
+				c = tenancy.WithSubject(c, "principal")
 			}
 			next.ServeHTTP(w, r.WithContext(c))
 		})
@@ -152,7 +160,7 @@ func TestEntitlementAgreementsActivationsAndQuota(t *testing.T) {
 	if replay.Code != 201 || replay.Header().Get("Idempotent-Replayed") != "true" {
 		t.Fatalf("replay agreement: %d header=%q %s", replay.Code, replay.Header().Get("Idempotent-Replayed"), replay.Body)
 	}
-	if reuse := fx.console("POST", "/console/agreements", strings.Replace(agBody, "1000", "500", 1), "ag-1", ""); reuse.Code != 409 || !strings.Contains(reuse.Body.String(), "idempotency-key-reused") {
+	if reuse := fx.console("POST", "/console/agreements", strings.Replace(agBody, "1000", "500", 1), "ag-1", ""); reuse.Code != 422 || !strings.Contains(reuse.Body.String(), "idempotency-key-reused") {
 		t.Fatalf("reuse key: %d %s", reuse.Code, reuse.Body)
 	}
 	var auditCount int

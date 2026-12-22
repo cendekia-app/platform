@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	nethttp "net/http"
 	"strconv"
 	"strings"
@@ -32,11 +33,11 @@ type handlers struct {
 func consoleContext(ctx context.Context) (context.Context, value.ID, string, error) {
 	sub, ok := tenancy.SubjectFrom(ctx)
 	if !ok || !tenancy.IsConsoleIdentity(ctx) {
-		return nil, value.ID{}, "", namedProblem(nethttp.StatusForbidden, "forbidden", "Anda tidak punya akses", nil)
+		return nil, value.ID{}, "", namedProblem(nethttp.StatusForbidden, "forbidden", "Anda tidak punya akses")
 	}
 	id, err := value.ParseID(sub)
 	if err != nil {
-		return nil, value.ID{}, "", namedProblem(nethttp.StatusForbidden, "forbidden", "Anda tidak punya akses", nil)
+		return nil, value.ID{}, "", namedProblem(nethttp.StatusForbidden, "forbidden", "Anda tidak punya akses")
 	}
 	cctx := tenancy.WithConsole(ctx)
 	if _, hasActor := tenancy.ActorFrom(cctx); !hasActor {
@@ -76,12 +77,9 @@ func parseOptionalDate(raw string) (*value.Date, error) {
 	return &d, nil
 }
 
-func namedProblem(status int, slug, title string, err error) huma.StatusError {
-	p := &app.ProblemDetails{Type: problemPrefix + slug, Title: title, Status: status}
-	if err != nil {
-		p.Detail = err.Error()
-	}
-	return p
+// namedProblem carries no error text: wrapped errors name internals.
+func namedProblem(status int, slug, title string) huma.StatusError {
+	return &app.ProblemDetails{Type: problemPrefix + slug, Title: title, Status: status}
 }
 
 var errorMappings = []struct {
@@ -107,7 +105,7 @@ var errorMappings = []struct {
 	{domain.ErrUnknownFlag, nethttp.StatusUnprocessableEntity, "unknown-flag", "Fitur tidak dikenal"},
 	{domain.ErrFlagValueExists, nethttp.StatusConflict, "flag-value-exists", "Nilai fitur untuk cakupan ini sudah ada"},
 	{domain.ErrAlreadyRemoved, nethttp.StatusConflict, "already-removed", "Nilai fitur sudah dihapus sebelumnya"},
-	{domain.ErrIdempotencyKeyReused, nethttp.StatusConflict, "idempotency-key-reused", "Kunci idempotensi sudah dipakai untuk permintaan berbeda"},
+	{domain.ErrIdempotencyKeyReused, nethttp.StatusUnprocessableEntity, "idempotency-key-reused", "Kunci idempotensi sudah dipakai untuk permintaan berbeda"},
 	{domain.ErrInvalidCursor, nethttp.StatusBadRequest, "invalid-cursor", "Penanda halaman tidak dikenali, muat ulang daftar"},
 	{domain.ErrInvalidInput, nethttp.StatusUnprocessableEntity, "validation-failed", "Data belum sesuai"},
 	{domain.ErrUnavailable, nethttp.StatusServiceUnavailable, "service-unavailable", "Layanan sedang sibuk, coba lagi sebentar"},
@@ -122,7 +120,6 @@ func mapError(err error) error {
 				Type:   problemPrefix + "version-conflict",
 				Title:  "Data ini baru saja diubah orang lain. Muat ulang untuk melihat versi terbaru.",
 				Status: nethttp.StatusPreconditionFailed,
-				Detail: err.Error(),
 			},
 			CurrentVersion: vc.CurrentVersion,
 		}
@@ -133,15 +130,15 @@ func mapError(err error) error {
 			Type:   problemPrefix + "activation-precondition-failed",
 			Title:  "Syarat aktivasi modul belum terpenuhi",
 			Status: nethttp.StatusConflict,
-			Detail: err.Error(),
 			Errors: []app.ProblemDetail{{Message: pre.Code}},
 		}
 	}
 	for _, m := range errorMappings {
 		if errors.Is(err, m.err) {
-			return namedProblem(m.status, m.slug, m.title, err)
+			return namedProblem(m.status, m.slug, m.title)
 		}
 	}
+	slog.Error("entitlement request failed", "error", err)
 	return app.Problem(nethttp.StatusServiceUnavailable, "Layanan sedang sibuk, coba lagi sebentar", nil)
 }
 

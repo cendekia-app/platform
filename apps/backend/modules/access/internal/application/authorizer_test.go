@@ -217,3 +217,31 @@ func TestMembershipExpiresAfterTTL(t *testing.T) {
 		t.Fatalf("expired read: %v, queries %d", err, repo.reads.Load())
 	}
 }
+
+type consoleStaff string
+
+func (c consoleStaff) ConsoleMember(_ context.Context, subject string) (bool, error) {
+	return subject == string(c), nil
+}
+
+// A permission shared with school roles is decided by console membership for a
+// console identity with no unit (spec 0005 CellConsole).
+func TestAuthorizerSharedConsolePermission(t *testing.T) {
+	t.Parallel()
+	az := application.NewAuthorizer(&fakeMemberships{}, nil, time.Minute, testClock, false)
+	az.Console = consoleStaff("staff")
+	console := func(subject string) context.Context {
+		return tenancy.WithConsoleIdentity(tenancy.WithSubject(context.Background(), subject))
+	}
+	for _, perm := range []string{"entitlement.agreement.read", "billing.plan.read"} {
+		if err := az.Authorize(console("staff"), perm); err != nil {
+			t.Errorf("console staff %s: %v", perm, err)
+		}
+		if err := az.Authorize(console("stranger"), perm); !errors.Is(err, authz.ErrForbidden) {
+			t.Errorf("unlisted console identity %s: %v", perm, err)
+		}
+		if err := az.Authorize(tenancy.WithSubject(context.Background(), "staff"), perm); !errors.Is(err, authz.ErrForbidden) {
+			t.Errorf("tenant identity %s: %v", perm, err)
+		}
+	}
+}

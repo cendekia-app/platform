@@ -255,18 +255,22 @@ func (Admin) Update(ctx context.Context, tx pgx.Tx, id value.ID, expectedVersion
 }
 
 // Remove deletes a flag value row and returns the change row recorded by the history trigger.
-// Removing a missing or already-removed ID returns ErrAlreadyRemoved.
+// An already-removed ID returns ErrAlreadyRemoved, an unknown one ErrNotFound.
 func (Admin) Remove(ctx context.Context, tx pgx.Tx, id value.ID, actor, reason string) (ChangeRow, error) {
 	if err := setAuditSettings(ctx, tx, actor, reason); err != nil {
 		return ChangeRow{}, err
 	}
 	var key string
-	var unit *value.ID
-	var oldEnabled bool
-	err := tx.QueryRow(ctx, `DELETE FROM flag.feature_flags WHERE id = $1 RETURNING key, unit_id, enabled`, id).
-		Scan(&key, &unit, &oldEnabled)
+	err := tx.QueryRow(ctx, `DELETE FROM flag.feature_flags WHERE id = $1 RETURNING key`, id).Scan(&key)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return ChangeRow{}, ErrAlreadyRemoved
+		var existed bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM flag.feature_flag_change WHERE value_id = $1)`, id).Scan(&existed); err != nil {
+			return ChangeRow{}, fmt.Errorf("flag: read removed value: %w", err)
+		}
+		if existed {
+			return ChangeRow{}, ErrAlreadyRemoved
+		}
+		return ChangeRow{}, ErrNotFound
 	}
 	if err != nil {
 		return ChangeRow{}, fmt.Errorf("flag: remove value: %w", err)
@@ -275,9 +279,7 @@ func (Admin) Remove(ctx context.Context, tx pgx.Tx, id value.ID, actor, reason s
 	err = tx.QueryRow(ctx, `
 		SELECT id, key, unit_id, old_enabled, new_enabled, actor, reason, changed_at
 		FROM flag.feature_flag_change
-		WHERE key = $1 AND unit_id IS NOT DISTINCT FROM $2 AND old_enabled = $3 AND new_enabled IS NULL AND actor = $4
-		ORDER BY changed_at DESC, id DESC LIMIT 1`,
-		key, unit, oldEnabled, actor).
+		WHERE value_id = $1 AND new_enabled IS NULL`, id).
 		Scan(&c.ID, &c.Key, &c.UnitID, &c.OldEnabled, &c.NewEnabled, &c.Actor, &c.Reason, &c.ChangedAt)
 	if err != nil {
 		return ChangeRow{}, fmt.Errorf("flag: read remove change: %w", err)

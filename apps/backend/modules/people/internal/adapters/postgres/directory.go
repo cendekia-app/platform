@@ -69,6 +69,10 @@ func (w *writer) Admit(ctx context.Context, adding int32, on value.Date) error {
 		return fmt.Errorf("student count: %w", err)
 	}
 	err = w.store.Quota.CheckStudentQuota(ctx, n, adding, on)
+	var quota *entitlement.QuotaError
+	if errors.As(err, &quota) {
+		return &domain.StudentQuotaError{Limit: quota.Limit}
+	}
 	if errors.Is(err, entitlement.ErrQuotaExceeded) {
 		return domain.ErrStudentQuotaExceeded
 	}

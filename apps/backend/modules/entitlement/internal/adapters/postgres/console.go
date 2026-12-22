@@ -261,6 +261,8 @@ func agreementDiffChanges(cur, out domain.Agreement) ([]audit.Change, error) {
 		{"studentQuota", cur.StudentQuota, out.StudentQuota, cur.StudentQuota != out.StudentQuota},
 		{"startsOn", cur.StartsOn.String(), out.StartsOn.String(), cur.StartsOn != out.StartsOn},
 		{"endsOn", cur.EndsOn.String(), out.EndsOn.String(), cur.EndsOn != out.EndsOn},
+		// Free text: the audit trail records that it changed and redacts the values.
+		{"note", noteText(cur.Note), noteText(out.Note), noteText(cur.Note) != noteText(out.Note)},
 	}
 	var changes []audit.Change
 	for _, p := range pairs {
@@ -735,12 +737,15 @@ func (s *ConsoleStore) CreateActivation(ctx context.Context, in application.Crea
 		if err := s.recordAudit(ctx, tx, &out.UnitID, "entitlement.activation.create", "entitlement.activation", out.ID, changes, ""); err != nil {
 			return err
 		}
+		if _, err := markActivated(ctx, tx, out.ID, value.DayOf(now), now); err != nil {
+			return err
+		}
 		return remember(ctx, tx, in.Subject, in.Key, hash, out, now)
 	})
 	return out, replayed, err
 }
 
-func (s *ConsoleStore) UpdateActivation(ctx context.Context, in application.UpdateActivationInput, today value.Date, now time.Time) (domain.Activation, error) {
+func (s *ConsoleStore) UpdateActivation(ctx context.Context, in application.UpdateActivationInput, today value.Date, now time.Time, runGuards func(context.Context, any, string, value.ID, value.Date) error) (domain.Activation, error) {
 	if err := s.require(); err != nil {
 		return domain.Activation{}, err
 	}
@@ -779,9 +784,15 @@ func (s *ConsoleStore) UpdateActivation(ctx context.Context, in application.Upda
 		if err := ensureCoreCoverage(ctx, tx, cur.UnitID, cur.Module, &cur.ID, next.StartsOn, next.EndsOn); err != nil {
 			return err
 		}
+		if next.StartsOn != cur.StartsOn && runGuards != nil {
+			if err := runGuards(ctx, tx, cur.Module, cur.UnitID, next.StartsOn); err != nil {
+				return err
+			}
+		}
 		out, err = scanActivation(tx.QueryRow(ctx, `
 			UPDATE entitlement.activation
-			SET starts_on=$2, ends_on=$3, version=version+1, updated_at=$4
+			SET starts_on=$2, ends_on=$3, version=version+1, updated_at=$4,
+			    lapsed_event_at = CASE WHEN ends_on = $3::date THEN lapsed_event_at END
 			WHERE id=$1
 			RETURNING `+activationCols, cur.ID, next.StartsOn, next.EndsOn, now))
 		if err != nil {
@@ -1006,6 +1017,9 @@ func (s *ConsoleStore) RemoveFlagValue(ctx context.Context, in application.Remov
 	err := db.InConsoleTx(ctx, s.Console.Pool, func(tx pgx.Tx) error {
 		var err error
 		out, err = s.Flags.Remove(ctx, tx, in.ID, in.ActorSubject, in.Reason)
+		if errors.Is(err, flag.ErrNotFound) {
+			return domain.ErrNotFound
+		}
 		if errors.Is(err, flag.ErrAlreadyRemoved) {
 			return domain.ErrAlreadyRemoved
 		}

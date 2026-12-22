@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"slices"
 	"strings"
@@ -175,7 +176,7 @@ type ConsoleRepo interface {
 
 	ListActivations(ctx context.Context, f ActivationFilter) ([]domain.Activation, string, error)
 	CreateActivation(ctx context.Context, in CreateActivationInput, now time.Time, runGuards func(context.Context, any, string, value.ID, value.Date) error) (domain.Activation, bool, error)
-	UpdateActivation(ctx context.Context, in UpdateActivationInput, today value.Date, now time.Time) (domain.Activation, error)
+	UpdateActivation(ctx context.Context, in UpdateActivationInput, today value.Date, now time.Time, runGuards func(context.Context, any, string, value.ID, value.Date) error) (domain.Activation, error)
 
 	ListQuotaChecks(ctx context.Context, f QuotaCheckFilter) ([]QuotaCheckRow, string, error)
 
@@ -280,10 +281,14 @@ func (c *Console) ListUnitFlags(ctx context.Context, cursor string, limit int) (
 	if limit <= 0 {
 		limit = 100
 	}
+	after, err := decodeKeyCursor(cursor)
+	if err != nil {
+		return nil, "", err
+	}
 	clientDefs := c.Flags.Client()
 	filtered := make([]flag.Definition, 0, limit+1)
 	for _, d := range clientDefs {
-		if d.Key <= cursor {
+		if d.Key <= after {
 			continue
 		}
 		filtered = append(filtered, d)
@@ -294,7 +299,7 @@ func (c *Console) ListUnitFlags(ctx context.Context, cursor string, limit int) (
 	var next string
 	if len(filtered) > limit {
 		filtered = filtered[:limit]
-		next = filtered[limit-1].Key
+		next = encodeKeyCursor(filtered[limit-1].Key)
 	}
 	vals, err := c.Tenant.EffectiveFlags(ctx, scope.Unit, filtered)
 	if err != nil {
@@ -395,21 +400,23 @@ func (c *Console) CreateActivation(ctx context.Context, in CreateActivationInput
 	if err := domain.CheckDateRange(in.StartsOn, in.EndsOn); err != nil {
 		return domain.Activation{}, false, err
 	}
-	runGuards := func(gctx context.Context, tx any, module string, unit value.ID, startsOn value.Date) error {
-		if c.WrapTx != nil && tx != nil {
-			gctx = c.WrapTx(gctx, tx)
-		}
-		for _, g := range c.Guards {
-			if g.Module() != module {
-				continue
-			}
-			if err := g.Allow(gctx, unit, startsOn); err != nil {
-				return err
-			}
-		}
-		return nil
+	return c.Repo.CreateActivation(ctx, in, c.Clock.Now(), c.runGuards)
+}
+
+// runGuards asks every guard of module, inside the adapter's transaction.
+func (c *Console) runGuards(ctx context.Context, tx any, module string, unit value.ID, startsOn value.Date) error {
+	if c.WrapTx != nil && tx != nil {
+		ctx = c.WrapTx(ctx, tx)
 	}
-	return c.Repo.CreateActivation(ctx, in, c.Clock.Now(), runGuards)
+	for _, g := range c.Guards {
+		if g.Module() != module {
+			continue
+		}
+		if err := g.Allow(ctx, unit, startsOn); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // UpdateActivation updates an activation's dates under FR-004 and FR-006.
@@ -417,7 +424,7 @@ func (c *Console) UpdateActivation(ctx context.Context, in UpdateActivationInput
 	if c.Repo == nil {
 		return domain.Activation{}, domain.ErrUnavailable
 	}
-	return c.Repo.UpdateActivation(ctx, in, c.Today(), c.Clock.Now())
+	return c.Repo.UpdateActivation(ctx, in, c.Today(), c.Clock.Now(), c.runGuards)
 }
 
 // ListQuotaChecks lists recorded student quota decisions for an agreement.
@@ -439,6 +446,10 @@ func (c *Console) ListFeatureFlags(ctx context.Context, cursor string, limit int
 	if limit <= 0 {
 		limit = 100
 	}
+	after, err := decodeKeyCursor(cursor)
+	if err != nil {
+		return nil, "", err
+	}
 	globals, err := c.Repo.GlobalFlagValues(ctx)
 	if err != nil {
 		return nil, "", err
@@ -447,11 +458,11 @@ func (c *Console) ListFeatureFlags(ctx context.Context, cursor string, limit int
 	out := make([]FeatureFlagView, 0, limit)
 	var next string
 	for _, d := range all {
-		if d.Key <= cursor {
+		if d.Key <= after {
 			continue
 		}
 		if len(out) == limit {
-			next = out[limit-1].Def.Key
+			next = encodeKeyCursor(out[limit-1].Def.Key)
 			break
 		}
 		v := FeatureFlagView{Def: d}
@@ -519,6 +530,17 @@ func (c *Console) ListFlagChanges(ctx context.Context, f flag.ChangeFilter, curs
 		limit = 50
 	}
 	return c.Repo.ListFlagChanges(ctx, f, cursor, limit)
+}
+
+// Flag keys hold a ".", which a page cursor may not.
+func encodeKeyCursor(key string) string { return base64.RawURLEncoding.EncodeToString([]byte(key)) }
+
+func decodeKeyCursor(cursor string) (string, error) {
+	key, err := base64.RawURLEncoding.DecodeString(cursor)
+	if err != nil {
+		return "", domain.ErrInvalidCursor
+	}
+	return string(key), nil
 }
 
 // IsErrNotFound is a small helper for tests.

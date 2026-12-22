@@ -262,7 +262,7 @@ func registerFlags(c app.Contracts, h *handlers) {
 	}, h.updateFeatureFlagValue)
 	app.Handle(c, "console", "entitlement.flag.update", huma.Operation{
 		OperationID: "removeFeatureFlagValue", Method: "POST", Path: "/console/flag-values/{flagValueId}/remove",
-		Summary: "Hapus pengaturan fitur", Errors: []int{409},
+		Summary: "Hapus pengaturan fitur", Errors: []int{404, 409},
 		Description: "The key falls back to the global value or the default; returns the recorded change. " +
 			"Problems: already-removed.",
 		RequestBody: &huma.RequestBody{Description: "Why the value is removed."},

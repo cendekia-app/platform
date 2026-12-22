@@ -395,7 +395,7 @@ func permit(az authz.Authorizer, cat authz.Catalogue, log *slog.Logger, localDev
 			}
 			// Tenant grants cannot authorize a shared console permission; verified
 			// console identities are checked against CellConsole and console_member below.
-			if isConsolePath(ctx.Operation().Path) && !cat.ConsoleOnly(permission) && !tenancy.IsConsoleIdentity(ctx.Context()) && (!localDev || subject != tenancy.LocalSubject) {
+			if isConsolePath(ctx.Operation().Path) && !cat.ConsoleOnly(permission) && (!tenancy.IsConsoleIdentity(ctx.Context()) || !cat.ConsoleGrant(permission)) && (!localDev || subject != tenancy.LocalSubject) {
 				writeForbidden(api, ctx)
 				return
 			}

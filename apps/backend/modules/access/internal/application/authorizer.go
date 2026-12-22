@@ -175,6 +175,9 @@ func (Catalogue) Declared(permission string) bool {
 	return domain.Known(permission) || domain.Implicit(permission)
 }
 
+// ConsoleGrant implements authz.Catalogue.
+func (Catalogue) ConsoleGrant(permission string) bool { return domain.ConsoleGrant(permission) }
+
 // ConsoleOnly implements authz.Catalogue.
 func (Catalogue) ConsoleOnly(permission string) bool { return domain.ConsoleOnly(permission) }
 

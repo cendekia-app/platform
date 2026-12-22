@@ -76,6 +76,22 @@ func DefaultDefinitions() []Definition {
 			RemoveBy:    "v0.3.0",
 		},
 		{
+			Key:         "finance.deduction",
+			Module:      "finance",
+			Description: "Rollout savings deductions and purpose payments",
+			Default:     false,
+			Client:      true,
+			RemoveBy:    "v0.3.0",
+		},
+		{
+			Key:         "finance.withdrawal",
+			Module:      "finance",
+			Description: "Rollout savings withdrawals",
+			Default:     false,
+			Client:      true,
+			RemoveBy:    "v0.3.0",
+		},
+		{
 			Key:         "people.guardian_pin",
 			Module:      "people",
 			Description: "Rollout guardian PIN entry and verification",
