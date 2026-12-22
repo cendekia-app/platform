@@ -1,8 +1,14 @@
-import { describe, expect, it, vi } from "vitest";
+import { ApiError } from "@cendekia/api-client";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { canAct } from "../model/lenses";
 import { navigationFor } from "../model/navigation";
 import { routeAccess } from "../model/route-access";
 import { authenticatedShell, shellApi } from "./shell-api";
+
+beforeEach(() => {
+  vi.resetAllMocks();
+});
 
 describe("shellApi", () => {
   it("names no unit or person until the workspace is served", async () => {
@@ -19,17 +25,28 @@ describe("shellApi", () => {
     expect(shellApi.requestSystem).toBeNull();
   });
 
-  it("opens only the pages the app had before the shell, and leaves the rest to the real context", async () => {
-    const context = await shellApi.getContext(null);
-    const pages = navigationFor(context).flatMap((s) =>
-      s.groups.filter((g) => g.id !== "my-account").flatMap((g) => g.items.map((i) => i.route)),
-    );
-    expect(pages).toEqual(["/finance/savings"]);
-    expect(routeAccess("/finance/savings", context)).toBe("open");
-    expect(routeAccess("/class-savings/history", context)).not.toBe("open");
-  });
+  it.each([null, ""])(
+    "grants zero entitlements and permissions when unit is %j",
+    async (emptyUnit) => {
+      const context = await shellApi.getContext(emptyUnit);
+      expect(context).toEqual({
+        entitlements: [],
+        flags: [],
+        access: { roles: [], readOnly: true, permissions: [] },
+      });
+      const pages = navigationFor(context).flatMap((s) =>
+        s.groups.filter((g) => g.id !== "my-account").flatMap((g) => g.items.map((i) => i.route)),
+      );
+      expect(pages).toEqual([]);
+      expect(routeAccess("/finance/savings", context)).toBe("module-not-active");
+      expect(
+        canAct("finance.deposit.create", "kelola", { access: context.access, state: "not_active" }),
+      ).toBe(false);
+    },
+  );
 });
 
+const access = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<unknown>>());
 const entitlements = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<unknown>>());
 vi.mock("@cendekia/api-client/entitlement", () => ({
   listUnitEntitlements: entitlements,
@@ -39,23 +56,53 @@ vi.mock("@cendekia/api-client/entitlement", () => ({
   }),
 }));
 vi.mock("@cendekia/api-client/access", () => ({
-  getMyAccess: async () => ({
-    status: 200,
-    data: { unitId: "school", permissions: [{ key: "finance.handover.count", relation: "all" }] },
-  }),
+  getMyAccess: access,
 }));
-it("keeps lapsed finance read-only and never mixes fallback with live grants", async () => {
+
+const schoolAccess = {
+  status: 200,
+  data: {
+    unitId: "school",
+    roles: [],
+    readOnly: false,
+    permissions: [{ key: "finance.handover.count", relation: "all" }],
+  },
+};
+
+it("keeps lapsed finance read-only and fails closed when entitlements fail or return non-200", async () => {
+  access.mockResolvedValue(schoolAccess);
   entitlements
     .mockResolvedValueOnce({
       status: 200,
       data: { items: [{ module: "finance", state: "read_only" }] },
     })
-    .mockRejectedValueOnce(new Error("offline"));
-  expect((await shellApi.getContext("school")).entitlements[0]?.state).toBe("read_only");
-  expect(await shellApi.getContext("school")).toEqual(await shellApi.getContext(null));
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce({ status: 500, data: { items: [] } })
+    .mockResolvedValueOnce({ status: 501, data: { items: [] } })
+    .mockResolvedValueOnce({ status: 403, data: { items: [] } });
+  const ok = await shellApi.getContext("school");
+  expect(ok.entitlements[0]?.state).toBe("read_only");
+  expect(ok.access.permissions).toEqual([{ key: "finance.handover.count", relation: "all" }]);
+  await expect(shellApi.getContext("school")).rejects.toThrow("offline");
+  await expect(shellApi.getContext("school")).rejects.toThrow("Entitlements unavailable");
+  await expect(shellApi.getContext("school")).rejects.toThrow("Entitlements unavailable");
+  await expect(shellApi.getContext("school")).rejects.toThrow("Entitlements unavailable");
+});
+
+it("fails closed when getMyAccess returns 501, errors, or mismatches the unit", async () => {
+  access
+    .mockRejectedValueOnce(new ApiError(501, "Belum tersedia"))
+    .mockResolvedValueOnce({ status: 501, data: { unitId: "school", permissions: [] } })
+    .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+    .mockResolvedValueOnce({ status: 200, data: { unitId: "other", permissions: [] } });
+  await expect(shellApi.getContext("school")).rejects.toMatchObject({ status: 501 });
+  await expect(shellApi.getContext("school")).rejects.toThrow("Access unavailable");
+  await expect(shellApi.getContext("school")).rejects.toThrow("Failed to fetch");
+  await expect(shellApi.getContext("school")).rejects.toThrow("Access unavailable");
 });
 
 it("uses effective flags, denies writes on lapsed Core and never falls back on read failure", async () => {
+  access.mockResolvedValue(schoolAccess);
   entitlements
     .mockResolvedValueOnce({
       status: 200,

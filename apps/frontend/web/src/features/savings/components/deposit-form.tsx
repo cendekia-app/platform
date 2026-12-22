@@ -156,13 +156,17 @@ function useDepositForm({
 
   useClearOnSettled(form, settled);
 
-  return { form, problem, invalid, setInvalid, choices, accountList, locked, depositing };
+  return { form, problem, invalid, setInvalid, choices, accountList, locked, depositing, settled };
 }
 
 export function DepositForm(props: DepositProps) {
   const { pending, unit, classGroupId = null } = props;
-  const { form, problem, invalid, setInvalid, choices, accountList, locked, depositing } =
+  const { form, problem, invalid, setInvalid, choices, accountList, locked, depositing, settled } =
     useDepositForm(props);
+  const focusRow = useRef<number | null>(null);
+  useEffect(() => {
+    if (locked || settled) focusRow.current = null;
+  }, [locked, settled]);
   return (
     <form
       className="flex flex-col gap-4"
@@ -195,6 +199,12 @@ export function DepositForm(props: DepositProps) {
                       }
                     >
                       <StudentInput
+                        inputRef={(node) => {
+                          if (node && !locked && !node.readOnly && focusRow.current === i) {
+                            focusRow.current = null;
+                            node.focus();
+                          }
+                        }}
                         value={field.state.value}
                         choices={choices}
                         readOnly={locked}
@@ -242,7 +252,12 @@ export function DepositForm(props: DepositProps) {
               </div>
             ))}
             {!locked && lines.state.value.length < createCollectiveDepositBodyLinesMax && (
-              <AddLineButton onAdd={() => lines.pushValue(emptyLine)} />
+              <AddLineButton
+                onAdd={() => {
+                  focusRow.current = lines.state.value.length;
+                  lines.pushValue(emptyLine);
+                }}
+              />
             )}
           </div>
         )}
@@ -314,6 +329,7 @@ export function amountError() {
 
 /** The student field: shows a picked student by name while the form keeps the account behind it. */
 function StudentInput(props: {
+  inputRef?: (node: HTMLInputElement | null) => void;
   value: string;
   choices: readonly AccountChoice[];
   readOnly: boolean;
@@ -321,9 +337,10 @@ function StudentInput(props: {
   onBlur: () => void;
   onChange: (accountId: string) => void;
 }) {
-  const { value, choices, readOnly, list, onBlur, onChange } = props;
+  const { inputRef, value, choices, readOnly, list, onBlur, onChange } = props;
   return (
     <Input
+      ref={inputRef}
       value={choices.find((c) => c.id === value)?.label ?? value}
       readOnly={readOnly}
       autoComplete="off"
