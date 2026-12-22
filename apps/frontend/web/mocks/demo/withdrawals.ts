@@ -1,0 +1,158 @@
+import { ApiError } from "@cendekia/api-client";
+import { m } from "@cendekia/i18n/messages";
+
+import {
+  validateWithdrawalAmount,
+  type CashSource,
+  type StudentAccount,
+  type WithdrawalRepository,
+  type WithdrawalRequest,
+  type WithdrawalStatus,
+} from "~/features/withdrawals";
+
+/** Demo policy `finance.withdrawal_max_amount`, whole rupiah. */
+const limit = 500_000;
+const maxPinAttempts = 5;
+/** Synthetic demo-only PIN; real guardian PINs are verified server-side and never shown. */
+const demoPin = "135790";
+/** Series prefix for Penarikan receipts (spec 0010). */
+const prefix = ["P", "N"].join("");
+const receiptOf = (sequence: number) => `${prefix}-${String(sequence).padStart(4, "0")}`;
+
+const sources: CashSource[] = [{ id: "safe", label: "Brankas bendahara", kind: "safe" }];
+
+const people = [
+  ["2404101", "Aisyah Putri", "4B", "Rina Putri (ibu)", 470_000],
+  ["2403108", "Nadia Kurnia", "3B", "Rina Kurnia (ibu)", 640_000],
+  ["2405104", "Bima Pratama", "5A", "Sutrisno (ayah)", 830_000],
+  ["2404112", "Fikri Maulana", "4B", "Dedi Maulana (ayah)", 410_000],
+  ["2404119", "Salsa Ramadhani", "4B", "Wati Ramadhani (ibu)", 290_000],
+] as const;
+
+const problem = (status: number, title: string, slug: string) =>
+  new ApiError(status, title, undefined, `https://cendekia.app/problems/${slug}`);
+
+/** The demo desk: the same rules the API enforces, on synthetic rows kept in memory. */
+export function demoWithdrawals(now: () => Date = () => new Date()): WithdrawalRepository {
+  let accounts: StudentAccount[] = people.map(([nis, name, className, , balance]) => ({
+    accountId: nis,
+    studentId: nis,
+    name,
+    className,
+    balance,
+  }));
+  const at = (hour: number, minute: number) => {
+    const date = now();
+    date.setHours(hour, minute, 0, 0);
+    return date.toISOString();
+  };
+  const row = (
+    sequence: number,
+    nis: string,
+    amount: number,
+    requester: string,
+    hour: number,
+    status: WithdrawalStatus,
+    requestedByViewer = false,
+  ): WithdrawalRequest => {
+    const account = accounts.find((item) => item.accountId === nis)!;
+    return {
+      id: `demo-${sequence}`,
+      studentId: nis,
+      accountId: nis,
+      student: account.name,
+      className: account.className,
+      amount,
+      balance: account.balance,
+      sourceLabel: sources[0]!.label,
+      requester,
+      requestedByViewer,
+      requestedAt: at(hour, 12),
+      expiresAt: at(23, 59),
+      status,
+      receiptNumber: status === "approved" ? receiptOf(sequence) : null,
+      note: null,
+      cancelReason: null,
+      version: 1,
+    };
+  };
+  let rows = [
+    row(412, "2404101", 150_000, "Andi Pratama", 7, "pending"),
+    row(415, "2403108", 500_000, "Andi Pratama", 8, "pending"),
+    row(409, "2405104", 250_000, "Hana Prameswari", 9, "approved"),
+  ];
+  let sequence = 416;
+  const attempts = new Map<string, number>();
+
+  const fresh = (item: WithdrawalRequest): WithdrawalRequest => ({
+    ...item,
+    balance: accounts.find((account) => account.accountId === item.accountId)?.balance ?? null,
+  });
+  const find = (id: string) => {
+    const found = rows.find((item) => item.id === id);
+    if (!found) throw problem(404, m.error_unexpected(), "not-found");
+    return found;
+  };
+  const replace = (next: WithdrawalRequest) => {
+    rows = rows.map((item) => (item.id === next.id ? next : item));
+    return fresh(next);
+  };
+  const pending = (id: string) => {
+    const found = find(id);
+    if (found.status !== "pending")
+      throw problem(409, m.withdrawal_err_not_pending(), "request-not-pending");
+    return found;
+  };
+
+  return {
+    demoPinHint: demoPin,
+    terms: async () => ({ enabled: true, maxPerTransaction: limit }),
+    list: async () => ({ items: rows.map(fresh) }),
+    get: async (_unit, id) => fresh(find(id)),
+    students: async () => accounts.map((account) => ({ ...account })),
+    cashSources: async () => sources,
+    guardians: async (_unit, studentId) => {
+      const person = people.find(([nis]) => nis === studentId);
+      return person ? [{ id: `guardian-${studentId}`, name: person[3] }] : [];
+    },
+    async create(input) {
+      const account = accounts.find((item) => item.accountId === input.accountId);
+      if (!account || validateWithdrawalAmount(input.amount, account.balance, limit))
+        throw problem(422, m.error_unexpected(), "validation-failed");
+      const created: WithdrawalRequest = {
+        ...row(sequence, account.accountId, input.amount, "Hana Prameswari", 13, "pending", true),
+        note: input.note ?? null,
+      };
+      sequence += 1;
+      rows = [created, ...rows];
+      return fresh(created);
+    },
+    cancel: async (id, reason) =>
+      replace({ ...pending(id), status: "cancelled", cancelReason: reason }),
+    async decide(id, { approve, pin }) {
+      const found = pending(id);
+      const left = attempts.get(id) ?? maxPinAttempts;
+      if (left <= 0) throw problem(429, m.withdrawal_pin_locked_heading(), "pin-locked");
+      if (pin !== demoPin) {
+        attempts.set(id, left - 1);
+        throw left - 1 <= 0
+          ? problem(429, m.withdrawal_pin_locked_heading(), "pin-locked")
+          : problem(422, m.withdrawal_pin_wrong({ left: left - 1 }), "pin-incorrect");
+      }
+      attempts.delete(id);
+      if (!approve) return replace({ ...found, status: "declined" });
+      accounts = accounts.map((account) =>
+        account.accountId === found.accountId
+          ? { ...account, balance: account.balance - found.amount }
+          : account,
+      );
+      return replace({
+        ...found,
+        status: "approved",
+        receiptNumber: receiptOf(Number(found.id.split("-")[1])),
+      });
+    },
+    receipt: async (_unit, id) =>
+      new Blob([find(id).receiptNumber ?? ""], { type: "application/pdf" }),
+  };
+}

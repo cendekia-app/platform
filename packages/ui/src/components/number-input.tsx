@@ -89,7 +89,11 @@ export function NumberInput({
     <>
       <div
         data-slot="number-input"
-        className={cn("inline-flex h-9 w-fit items-center p-0.5", controlGroupStates, className)}
+        className={cn(
+          "inline-flex h-9 w-fit items-center p-0.5 pointer-coarse:h-11",
+          controlGroupStates,
+          className,
+        )}
       >
         {/* The input steps by keyboard, so the buttons are for pointers and stay out of the tab order. */}
         <button

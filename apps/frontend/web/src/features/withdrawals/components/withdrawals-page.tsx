@@ -1,139 +1,106 @@
 import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
+import { ActionDock } from "@cendekia/ui/components/action-dock";
 import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
+import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
 import { PlusIcon } from "@heroicons/react/20/solid";
-import { useMemo, useState } from "react";
-import { toast } from "sonner";
+import { useState } from "react";
 
 import { Block, Page, PageHeader } from "~/components/page/page";
+import { ErrorState } from "~/components/states/error-state";
 
-import { demoWithdrawals } from "../hooks/demo-withdrawals";
-import type {
-  CashSource,
-  CreateWithdrawalInput,
-  WithdrawalRepository,
-} from "../model/withdrawal-repository";
+import { useWithdrawalList, useWithdrawalTerms } from "../hooks/use-withdrawals";
 import { DeskBoard } from "./desk-board";
 import { WithdrawalFormSheet } from "./withdrawal-form-sheet";
 
-type WithdrawalsPageProps = {
-  viewerName: string | null;
-  cashSource?: CashSource;
-  canCreate: boolean;
-  canApprove: boolean;
-  canCancel: boolean;
-};
+type Props = { canCreate: boolean; canApprove: boolean; canCancel: boolean };
 
-/**
- * Withdrawals (spec 0013 FR-017..020): a teller or treasurer records the request, the guardian
- * approves it at the desk with their PIN, and cash leaves the safe or teller drawer.
- * Live withdrawals, PIN verification, and approvals stay truthfully gated until the API ships.
- */
-export function WithdrawalsPage({
-  viewerName,
-  cashSource = "safe",
-  canCreate,
-  canApprove,
-  canCancel,
-}: WithdrawalsPageProps) {
-  const [repository] = useState<WithdrawalRepository | null>(() =>
-    import.meta.env.VITE_API_MOCK === "true" ? demoWithdrawals() : null,
-  );
-
-  if (!repository) {
+/** Withdrawals (spec 0013 FR-017..020): record at the desk, approve with the guardian's PIN, pay out. */
+export function WithdrawalsPage({ unit, ...rest }: Props & { unit: string | null }) {
+  if (!unit) {
     return (
       <Page>
         <PageHeader title={m.nav_withdrawals()} />
         <Block>
-          <Card className="p-5 text-sm text-muted-foreground">{m.withdrawal_live()}</Card>
+          <Card className="p-5 text-sm text-muted-foreground">{m.withdrawal_pick_unit()}</Card>
         </Block>
       </Page>
     );
   }
-
-  return (
-    <WithdrawalsDesk
-      repository={repository}
-      viewerName={viewerName}
-      cashSource={cashSource}
-      canCreate={canCreate}
-      canApprove={canApprove}
-      canCancel={canCancel}
-    />
-  );
+  return <Desk unit={unit} {...rest} />;
 }
 
-export function WithdrawalsDesk({
-  repository,
-  viewerName,
-  cashSource = "safe",
-  canCreate,
-  canApprove,
-  canCancel,
-}: {
-  repository: WithdrawalRepository;
-  viewerName: string | null;
-  cashSource?: CashSource;
-  canCreate: boolean;
-  canApprove: boolean;
-  canCancel: boolean;
-}) {
-  const [rows, setRows] = useState(() => repository.list());
+function Desk({ unit, canCreate, canApprove, canCancel }: Props & { unit: string }) {
+  const terms = useWithdrawalTerms(unit);
+  const { rows, query } = useWithdrawalList(unit);
   const [formOpen, setFormOpen] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const allowed = canCreate && !!terms.data?.enabled;
 
-  const handleSave = (input: CreateWithdrawalInput) => {
-    repository.create(input);
-    setRows(repository.list());
-    toast.success(m.withdrawal_toast_recorded(), {
-      description: m.withdrawal_toast_recorded_desc(),
-    });
-  };
-
-  const recordButton = useMemo(
-    () =>
-      canCreate ? (
-        <Button variant="primary" onClick={() => setFormOpen(true)}>
-          <PlusIcon />
-          {m.withdrawal_record()}
-        </Button>
-      ) : undefined,
-    [canCreate],
+  const record = (
+    <Button variant="primary" onClick={() => setFormOpen(true)}>
+      <PlusIcon />
+      {m.withdrawal_record()}
+    </Button>
   );
+  const limit = terms.data?.maxPerTransaction;
 
   return (
     <Page className="wrap-anywhere">
       <PageHeader
         title={m.nav_withdrawals()}
-        meta={[m.withdrawal_limit_meta({ amount: formatRupiah(repository.maxPerTransaction) })]}
-        actions={recordButton}
+        meta={
+          terms.data
+            ? [
+                limit == null
+                  ? m.withdrawal_no_limit()
+                  : m.withdrawal_limit_meta({ amount: formatRupiah(limit) }),
+              ]
+            : []
+        }
+        actions={allowed ? <span className="max-sm:hidden">{record}</span> : undefined}
       />
-      <DeskBoard
-        rows={rows}
-        viewerName={viewerName}
-        canApprove={canApprove}
-        canCancel={canCancel}
-        maxPinAttempts={repository.maxPinAttempts}
-        demoPinHint={repository.demoPinHint}
-        onCancel={(id) => setRows(repository.cancel(id))}
-        onRestore={(id) => setRows(repository.restore(id))}
-        onVerifyPin={(id, pin) => {
-          const result = repository.verifyPin(id, pin);
-          if (result.ok) setRows(result.rows);
-          return result;
-        }}
-        onDecline={(id) => setRows(repository.decline(id))}
-      />
-      {canCreate && (
-        <WithdrawalFormSheet
-          open={formOpen}
-          onOpenChange={setFormOpen}
-          students={repository.students()}
-          maxPerTransaction={repository.maxPerTransaction}
-          from={cashSource}
-          requester={viewerName ?? "Sri Rahayu"}
-          onSave={handleSave}
+      {terms.data && !terms.data.enabled && (
+        <Card className="p-4 text-sm">{m.withdrawal_disabled()}</Card>
+      )}
+      {query.isPending ? (
+        <SkeletonGroup>
+          <Skeleton className="h-14" />
+          <Skeleton className="h-16" />
+          <Skeleton className="h-16" />
+          <Skeleton className="h-16" />
+        </SkeletonGroup>
+      ) : query.isError ? (
+        <ErrorState onRetry={() => void query.refetch()} />
+      ) : (
+        <DeskBoard
+          unit={unit}
+          rows={rows}
+          openId={openId}
+          onOpen={setOpenId}
+          canApprove={canApprove}
+          canCancel={canCancel}
+          more={
+            query.hasNextPage ? (
+              <Button loading={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
+                {m.withdrawal_more()}
+              </Button>
+            ) : null
+          }
         />
+      )}
+      {allowed && (
+        <>
+          <ActionDock>{record}</ActionDock>
+          <WithdrawalFormSheet
+            unit={unit}
+            maxPerTransaction={terms.data?.maxPerTransaction ?? null}
+            open={formOpen}
+            onOpenChange={setFormOpen}
+            onOpenRequest={setOpenId}
+          />
+        </>
       )}
     </Page>
   );

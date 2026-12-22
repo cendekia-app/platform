@@ -3742,6 +3742,11 @@ components:
           format: date
           maxLength: 10
           type: string
+        receiptNumber:
+          description: Present once a desk decision was numbered.
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
         requestedAt:
           format: date-time
           maxLength: 40
@@ -3750,6 +3755,14 @@ components:
           format: uuid
           maxLength: 36
           type: string
+        requestedByName:
+          description: Staff member who recorded the request.
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        requestedByYou:
+          description: The caller recorded it, so they cannot run its desk step.
+          type: boolean
         status:
           enum:
             - pending_approval
@@ -3782,6 +3795,7 @@ components:
         - requestedAt
         - expiresAt
         - version
+        - requestedByYou
       type: object
     WithdrawalPage:
       additionalProperties: false
