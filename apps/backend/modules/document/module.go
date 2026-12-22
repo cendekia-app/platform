@@ -47,8 +47,10 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: [
 		if in.Objects == nil {
 			in.Objects = in.Logo
 		}
-		// Keep staged-object tracking on dedicated pools so concurrent callers
-		// holding every connection in the caller's pool cannot deadlock.
+		// Claims made on another module's transaction track staged objects on
+		// their own connections, so callers holding every connection of that
+		// pool cannot deadlock. The logo claim (logo.go) does the same from
+		// document's pool while its caller holds an org transaction.
 		ctx := context.Background()
 		stagingPool, err := db.OpenPool(ctx, cfg.DatabaseURL, Name, 2)
 		if err != nil {

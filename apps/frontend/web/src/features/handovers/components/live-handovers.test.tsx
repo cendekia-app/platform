@@ -14,6 +14,10 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock("@cendekia/api-client/finance", () => api);
 
+vi.mock("@cendekia/api-client/auth", () => ({
+  getMyAccount: async () => ({ status: 200, data: { account: { staffId: "me" } } }),
+}));
+
 vi.mock("@cendekia/api-client/people", () => ({
   getStaff: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
 }));
@@ -111,6 +115,12 @@ it("leaves only resolution after the business date", async () => {
   expect(await screen.findByText(m.cash_resolve())).toBeVisible();
   expect(screen.queryByText(m.closing_count_recount())).toBeNull();
   expect(screen.queryByText(m.cash_correct())).toBeNull();
+});
+
+it.each(["createdBy", "holderStaffId"])("hides resolution from the %s", async (field) => {
+  open(true, { ...row, status: "disputed", businessDate: "2026-07-19", [field]: "me" });
+  expect(await screen.findByText("Petugas contoh")).toBeVisible();
+  await waitFor(() => expect(screen.queryByText(m.cash_resolve())).toBeNull());
 });
 
 it("sends once and rereads status before releasing a repeated 503", async () => {

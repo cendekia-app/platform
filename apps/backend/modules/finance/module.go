@@ -232,7 +232,7 @@ func newHTTP(in accountInputs) *http.Savings {
 		in.Repo.Console = in.Console
 		h.Reconciliations = in.Repo
 	}
-	reads := &application.AccountReads{Store: in.Repo, Access: in.Access, People: in.People, Roster: in.Roster, Clock: in.Clock, Details: in.Repo.MovementDetails, Audit: in.Audit}
+	reads := &application.AccountReads{Store: in.Repo, Access: in.Access, People: in.People, Roster: in.Roster, Clock: in.Clock, Details: in.Repo.MovementDetails, Audit: in.Audit, Roles: in.Access}
 	h.WithReads(reads)
 	if in.Repo.Region != nil && in.Audit != nil {
 		h.Checks = in.Repo

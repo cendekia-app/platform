@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
+	"github.com/cendekia-app/platform/apps/backend/kernel/authz"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
@@ -33,6 +34,8 @@ type AccountFilter struct {
 	ID, Student, Class value.ID
 	Status, CardCode   string
 	Students           []value.ID
+	// Counter is the reader when they may have to recount a disputed handover; Visible fills it.
+	Counter value.ID
 }
 
 // ReadStore supplies only ledger-backed accounts and postings.
@@ -50,6 +53,24 @@ type AccountReads struct {
 	People  people.Service
 	Clock   value.Clock
 	Details MovementDetails
+	Roles   AccountRoles
+}
+
+// counter returns the caller's staff ID when they may count handovers.
+func (s AccountReads) counter(ctx context.Context) (value.ID, error) {
+	scope, ok := tenancy.From(ctx)
+	if s.Roles == nil || !ok || !scope.Write {
+		return value.ID{}, nil
+	}
+	err := s.Access.Can(ctx, "finance.handover.count", access.Target{})
+	var staff value.ID
+	if err == nil {
+		staff, err = s.Roles.CurrentStaff(ctx)
+	}
+	if errors.Is(err, access.ErrForbidden) || errors.Is(err, authz.ErrForbidden) {
+		return value.ID{}, nil
+	}
+	return staff, err
 }
 
 // MovementDetails resolves the receipt and recorder in the owning deposit store.
@@ -105,6 +126,9 @@ func (s AccountReads) Visible(ctx context.Context, q AccountFilter, permission s
 		for id := range members {
 			q.Students = append(q.Students, id)
 		}
+	}
+	if q.Counter, err = s.counter(ctx); err != nil {
+		return nil, err
 	}
 	rows, err := s.Store.FindAccounts(ctx, q)
 	if err != nil {

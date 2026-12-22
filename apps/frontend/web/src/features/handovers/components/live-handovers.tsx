@@ -19,7 +19,7 @@ import { useCashRows } from "~/hooks/use-cash-write";
 import { useLiveHandovers } from "~/hooks/use-live-handovers";
 import { cashDifference } from "~/lib/cash-difference";
 
-import { useHandoverChange } from "../hooks/use-live-handovers";
+import { useHandoverChange, useMyStaffId } from "../hooks/use-live-handovers";
 
 export type Actions = { canAct: boolean; canCorrect?: boolean; canResolve?: boolean };
 
@@ -98,6 +98,9 @@ function Envelope({
   const disputed = row.status === "disputed";
   const current = row.businessDate === today;
   const showDispute = disputed && !recount;
+  // The server refuses the holder and the creator; do not offer them the form.
+  const me = useMyStaffId(unit);
+  const own = !!me && (me === row.createdBy || me === row.holderStaffId);
   return (
     <Card className="min-w-0 gap-3 p-4 wrap-anywhere">
       <h2 className="font-semibold">{row.holderName ?? m.cash_ref({ id: row.id })}</h2>
@@ -115,7 +118,7 @@ function Envelope({
         {showDispute && current && actions.canCorrect && !!row.correctionLines?.length && (
           <Correction lines={row.correctionLines} submit={write.submit} disabled={write.busy} />
         )}
-        {showDispute && actions.canResolve && (
+        {showDispute && actions.canResolve && !own && (
           <form
             className="grid gap-3"
             onSubmit={(e) => {

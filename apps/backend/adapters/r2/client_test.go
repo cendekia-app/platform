@@ -88,3 +88,26 @@ func TestOpenLogo(t *testing.T) {
 	}
 	_ = stream.Close()
 }
+
+// Abandoned staged evidence lives under its permanent key, so cleanup must delete there.
+func TestDeleteStagedObject(t *testing.T) {
+	cfg := config.Config{R2AccountID: strings.Repeat("a", 32), R2FilesBucket: "files", R2AccessKeyID: "synthetic", R2SecretAccessKey: "example"}
+	c, err := New(cfg, value.FixedClock{T: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var deleted []string
+	c.http.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		deleted = append(deleted, r.Method+" "+r.URL.Path)
+		return &http.Response{StatusCode: http.StatusNoContent, Body: io.NopCloser(strings.NewReader(""))}, nil
+	})
+	const unit, id = "11111111-1111-1111-1111-111111111111", "22222222-2222-2222-2222-222222222222"
+	for _, purpose := range []string{"unit_logo", "billing.activation_evidence"} {
+		if err := c.Delete(t.Context(), "units/"+unit+"/"+purpose+"/"+id); err != nil {
+			t.Errorf("%s: %v", purpose, err)
+		}
+	}
+	if err := c.Delete(t.Context(), "units/"+unit+"/../"+id); err == nil || len(deleted) != 2 {
+		t.Errorf("deleted %v", deleted)
+	}
+}

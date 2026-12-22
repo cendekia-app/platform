@@ -112,7 +112,8 @@ type DayClose struct {
 	Mark                       int64
 }
 
-// CustodyHeld is a staff custody balance recorded at lock (AC-034).
+// CustodyHeld is a staff custody balance recorded at lock (AC-034). A zero
+// Amount is withheld: the reader still has to count that staff member's handover.
 type CustodyHeld struct {
 	Account, Staff value.ID
 	Amount         value.Rupiah
