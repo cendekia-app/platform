@@ -688,6 +688,48 @@ func (s *ConsoleStore) checkActivationAgreement(ctx context.Context, tx pgx.Tx, 
 	return nil
 }
 
+// checkNewActivation locks the unit's module and refuses what FR-003 to FR-005 refuse.
+func (s *ConsoleStore) checkNewActivation(ctx context.Context, tx pgx.Tx, in application.CreateActivationInput, runGuards func(context.Context, any, string, value.ID, value.Date) error) error {
+	if err := s.checkActivationAgreement(ctx, tx, in.AgreementID, in.UnitID, in.StartsOn, in.EndsOn); err != nil {
+		return err
+	}
+	if err := lockUnitModule(ctx, tx, in.UnitID, in.Module); err != nil {
+		return err
+	}
+	if err := checkActivationOverlap(ctx, tx, in.UnitID, in.Module, value.ID{}, in.StartsOn, in.EndsOn); err != nil {
+		return err
+	}
+	if err := ensureCoreCoverage(ctx, tx, in.UnitID, in.Module, nil, in.StartsOn, in.EndsOn); err != nil {
+		return err
+	}
+	if runGuards == nil {
+		return nil
+	}
+	return runGuards(ctx, tx, in.Module, in.UnitID, in.StartsOn)
+}
+
+// checkActivationEdit refuses new dates that break the agreement, another
+// activation, core coverage or the module's guard.
+func checkActivationEdit(ctx context.Context, tx pgx.Tx, cur, next domain.Activation, runGuards func(context.Context, any, string, value.ID, value.Date) error) error {
+	ag, err := scanAgreement(tx.QueryRow(ctx, `SELECT `+agreementCols+` FROM entitlement.agreement WHERE id = $1 FOR SHARE`, cur.AgreementID))
+	if err != nil {
+		return err
+	}
+	if !domain.Inside(next.StartsOn, next.EndsOn, ag.StartsOn, ag.EndsOn) {
+		return domain.ErrDatesOutsideAgreement
+	}
+	if err := checkActivationOverlap(ctx, tx, cur.UnitID, cur.Module, cur.ID, next.StartsOn, next.EndsOn); err != nil {
+		return err
+	}
+	if err := ensureCoreCoverage(ctx, tx, cur.UnitID, cur.Module, &cur.ID, next.StartsOn, next.EndsOn); err != nil {
+		return err
+	}
+	if next.StartsOn == cur.StartsOn || runGuards == nil {
+		return nil
+	}
+	return runGuards(ctx, tx, cur.Module, cur.UnitID, next.StartsOn)
+}
+
 func (s *ConsoleStore) CreateActivation(ctx context.Context, in application.CreateActivationInput, now time.Time, runGuards func(context.Context, any, string, value.ID, value.Date) error) (domain.Activation, bool, error) {
 	if err := s.require(); err != nil {
 		return domain.Activation{}, false, err
@@ -701,22 +743,8 @@ func (s *ConsoleStore) CreateActivation(ctx context.Context, in application.Crea
 		if replayed || err != nil {
 			return err
 		}
-		if err := s.checkActivationAgreement(ctx, tx, in.AgreementID, in.UnitID, in.StartsOn, in.EndsOn); err != nil {
+		if err := s.checkNewActivation(ctx, tx, in, runGuards); err != nil {
 			return err
-		}
-		if err := lockUnitModule(ctx, tx, in.UnitID, in.Module); err != nil {
-			return err
-		}
-		if err := checkActivationOverlap(ctx, tx, in.UnitID, in.Module, value.ID{}, in.StartsOn, in.EndsOn); err != nil {
-			return err
-		}
-		if err := ensureCoreCoverage(ctx, tx, in.UnitID, in.Module, nil, in.StartsOn, in.EndsOn); err != nil {
-			return err
-		}
-		if runGuards != nil {
-			if err := runGuards(ctx, tx, in.Module, in.UnitID, in.StartsOn); err != nil {
-				return err
-			}
 		}
 		out, err = scanActivation(tx.QueryRow(ctx, `
 			INSERT INTO entitlement.activation (id, agreement_id, unit_id, module, starts_on, ends_on, version, created_by, created_at, updated_at)
@@ -771,23 +799,8 @@ func (s *ConsoleStore) UpdateActivation(ctx context.Context, in application.Upda
 		if err := domain.CheckDateEdit(cur.StartsOn, cur.EndsOn, next.StartsOn, next.EndsOn, today); err != nil {
 			return err
 		}
-		ag, err := scanAgreement(tx.QueryRow(ctx, `SELECT `+agreementCols+` FROM entitlement.agreement WHERE id = $1 FOR SHARE`, cur.AgreementID))
-		if err != nil {
+		if err := checkActivationEdit(ctx, tx, cur, next, runGuards); err != nil {
 			return err
-		}
-		if !domain.Inside(next.StartsOn, next.EndsOn, ag.StartsOn, ag.EndsOn) {
-			return domain.ErrDatesOutsideAgreement
-		}
-		if err := checkActivationOverlap(ctx, tx, cur.UnitID, cur.Module, cur.ID, next.StartsOn, next.EndsOn); err != nil {
-			return err
-		}
-		if err := ensureCoreCoverage(ctx, tx, cur.UnitID, cur.Module, &cur.ID, next.StartsOn, next.EndsOn); err != nil {
-			return err
-		}
-		if next.StartsOn != cur.StartsOn && runGuards != nil {
-			if err := runGuards(ctx, tx, cur.Module, cur.UnitID, next.StartsOn); err != nil {
-				return err
-			}
 		}
 		out, err = scanActivation(tx.QueryRow(ctx, `
 			UPDATE entitlement.activation
