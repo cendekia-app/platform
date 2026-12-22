@@ -18,12 +18,12 @@ function problem(status: number, type: string, title: string) {
   );
 }
 
-describe("shell fail-closed access bootstrap (#863)", () => {
-  const quietNotify = () => [
-    http.get("*/api/v1/notify/notifications", () => HttpResponse.json({ items: [] })),
-    http.get("*/api/v1/notify/notifications/unread-count", () => HttpResponse.json({ unread: 0 })),
-  ];
+const quietNotify = () => [
+  http.get("*/api/v1/notify/notifications", () => HttpResponse.json({ items: [] })),
+  http.get("*/api/v1/notify/notifications/unread-count", () => HttpResponse.json({ unread: 0 })),
+];
 
+describe("shell fail-closed access bootstrap (#863)", () => {
   it("shows unavailable state and no finance menu or deposit action when getMyAccess returns 501", async () => {
     queryClient.clear();
     let accessCalls = 0;

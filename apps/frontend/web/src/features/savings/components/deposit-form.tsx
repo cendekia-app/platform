@@ -165,11 +165,8 @@ export function DepositForm(props: DepositProps) {
     useDepositForm(props);
   const focusRow = useRef<number | null>(null);
   useEffect(() => {
-    if (locked) focusRow.current = null;
-  }, [locked]);
-  useEffect(() => {
-    if (settled) focusRow.current = null;
-  }, [settled]);
+    if (locked || settled) focusRow.current = null;
+  }, [locked, settled]);
   return (
     <form
       className="flex flex-col gap-4"
@@ -257,8 +254,6 @@ export function DepositForm(props: DepositProps) {
             {!locked && lines.state.value.length < createCollectiveDepositBodyLinesMax && (
               <AddLineButton
                 onAdd={() => {
-                  if (locked || lines.state.value.length >= createCollectiveDepositBodyLinesMax)
-                    return;
                   focusRow.current = lines.state.value.length;
                   lines.pushValue(emptyLine);
                 }}
