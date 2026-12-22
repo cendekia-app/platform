@@ -190,6 +190,63 @@ describe("collective deposit", () => {
     expect(screen.getByLabelText("Nama murid, baris 1")).toBeInTheDocument();
   });
 
+  it("focuses the new account field when adding a row without losing values or submitting", async () => {
+    queryClient.clear();
+    const post = vi.fn<Repositories["savings"]["recordCollectiveDeposit"]>();
+    render(
+      page({
+        ...apiRepositories,
+        savings: { ...apiRepositories.savings, recordCollectiveDeposit: post },
+      }),
+    );
+    const firstAccount = screen.getByLabelText(m.deposit_account());
+    const firstAmount = screen.getByLabelText(m.deposit_amount());
+    expect(firstAccount).not.toHaveFocus();
+    fireEvent.change(firstAmount, { target: { value: "15000" } });
+
+    const add = screen.getByRole("button", { name: m.deposit_add_line() });
+    add.focus();
+    fireEvent.click(add);
+
+    const secondAccount = await screen.findByLabelText("Nama murid, baris 2");
+    expect(secondAccount).toHaveFocus();
+    expect(screen.getByLabelText("Nominal, baris 1")).toHaveValue("15000");
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it("does not grab focus on initial, locked, restored, or reset deposit forms", async () => {
+    queryClient.clear();
+    const sent: DepositForm[] = [];
+    const repositories: Repositories = {
+      ...apiRepositories,
+      savings: {
+        listAccounts: () => Promise.resolve([]),
+        recordCollectiveDeposit: (form) => {
+          sent.push(form);
+          return sent.length === 1
+            ? Promise.reject(new TypeError("Failed to fetch"))
+            : Promise.resolve({ id: "deposit-1", total: 10_000, count: 1 });
+        },
+      },
+    };
+    const { rerender } = render(page(repositories, UNIT_A));
+    expect(screen.getByLabelText(m.deposit_account())).not.toHaveFocus();
+
+    fillAndSubmit();
+    const resend = await screen.findByRole("button", { name: m.deposit_resend() });
+    expect(screen.getByLabelText(m.deposit_account())).not.toHaveFocus();
+
+    // Restoring an unconfirmed deposit on return to the unit must not steal focus.
+    rerender(page(repositories, UNIT_B));
+    rerender(page(repositories, UNIT_A));
+    expect(screen.getByLabelText(m.deposit_account())).not.toHaveFocus();
+
+    resend.focus();
+    fireEvent.click(screen.getByRole("button", { name: m.deposit_resend() }));
+    await waitFor(() => expect(screen.getByLabelText(m.deposit_account())).toHaveValue(""));
+    expect(screen.getByLabelText(m.deposit_account())).not.toHaveFocus();
+  });
+
   it.each(["Rp 10.000,00", "-5000", "1e3", "١00"])(
     "keeps invalid input %s visible without sending",
     async (raw) => {
