@@ -303,7 +303,7 @@ func TestStudentHTTP(t *testing.T) {
 		}
 	}
 	for _, tc := range []struct{ field, bad string }{
-		{"nisn", "123456789"}, {"nik", "12345"}, {"nis", "A B"}, {"birthDate", value.SystemClock{}.Now().AddDate(0, 0, 1).Format(time.DateOnly)}, {"admission.originNpsn", "1234567"},
+		{"nisn", "123456789"}, {"nik", "12345"}, {"nis", "A B"}, {"birthDate", value.DayOf(value.SystemClock{}.Now().AddDate(0, 0, 1)).String()}, {"admission.originNpsn", "1234567"},
 	} {
 		data := base + "," + `"` + tc.field + `":"` + tc.bad + `"}`
 		switch tc.field {
