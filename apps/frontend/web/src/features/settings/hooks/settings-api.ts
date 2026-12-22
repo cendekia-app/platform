@@ -7,6 +7,7 @@ import {
   listPolicyChanges,
   rejectPolicyChange,
   withdrawPolicyChange,
+  type ListPolicyChangesParams,
 } from "@cendekia/api-client/setting";
 
 import { allPages } from "~/api/all-pages";
@@ -27,6 +28,12 @@ function change(response: { status: number; data: unknown }): PolicyChange {
   return response.data as PolicyChange;
 }
 
+async function changePage(unit: string, params: ListPolicyChangesParams) {
+  const response = await listPolicyChanges(params, options(unit));
+  if (response.status !== 200) throw new Error("Policy changes unavailable");
+  return response.data.items;
+}
+
 export const settingsApi: SettingsRepository = {
   async policies(unit) {
     const response = await listPolicies({ limit: 200 }, options(unit));
@@ -34,9 +41,13 @@ export const settingsApi: SettingsRepository = {
     return response.data.items;
   },
   async changes(unit) {
-    const response = await listPolicyChanges({ limit: 50 }, options(unit));
-    if (response.status !== 200) throw new Error("Policy changes unavailable");
-    return response.data.items;
+    // Proposals are read on their own, so history can never push one out of reach.
+    // One proposal per key keeps them within a single page.
+    const [pending, latest] = await Promise.all([
+      changePage(unit, { status: "proposed", limit: 200 }),
+      changePage(unit, { limit: 50 }),
+    ]);
+    return [...pending, ...latest.filter((c) => c.status !== "proposed")];
   },
   async people(unit) {
     const [accounts, staff] = await Promise.all([

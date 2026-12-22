@@ -47,6 +47,9 @@ const series: NumberSeries[] = [
   },
 ];
 
+const paper = (value: number) => ({ value, form: "note" as const });
+const coin = (value: number) => ({ value, form: "coin" as const });
+
 const money = (
   key: string,
   type: Policy["type"],
@@ -65,15 +68,13 @@ const free = (...args: Parameters<typeof money>): Policy => ({ ...money(...args)
 const amounts = { minAmount: 1, maxAmount: 100_000_000 };
 
 function seed(): Policy[] {
-  const note = (value: number) => ({ value, form: "note" as const });
-  const coin = (value: number) => ({ value, form: "coin" as const });
   return [
     money(
       "finance.cash_denominations",
       "denominations",
       {
         denominations: [
-          ...[100000, 50000, 20000, 10000, 5000, 2000, 1000].map(note),
+          ...[100000, 50000, 20000, 10000, 5000, 2000, 1000].map(paper),
           ...[1000, 500, 200, 100].map(coin),
         ],
       },
@@ -166,36 +167,43 @@ function seed(): Policy[] {
 const refusal = (status: number, code: string, title: string) =>
   new ApiError(status, title, undefined, `https://cendekia.app/problems/${code}`);
 
-/** The demo's policy rules in memory: one proposal per key, money waits for a decision. It does not check who. */
-export function demoSettings(
-  now: () => Date = () => new Date(),
-  newId: () => string = () => crypto.randomUUID(),
-): SettingsRepository {
-  const policies = seed();
-  const me = "demo-operator";
+type Decided = "approved" | "rejected" | "withdrawn";
+type Draft = Pick<PolicyChange, "key" | "value" | "effectiveFrom" | "reason">;
+
+/** One unit's rules: the launch defaults and every change made to them. */
+function unitRules(now: () => Date, newId: () => string) {
+  const defaults = seed();
   const changes: PolicyChange[] = [];
   const sent = new Map<string, PolicyChange>();
-  const find = (key: string) => policies.find((p) => p.key === key)!;
   const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(now());
 
-  function apply(change: PolicyChange) {
-    const policy = find(change.key);
-    if (change.effectiveFrom > today()) policy.upcoming = change;
-    else {
-      policy.value = change.value;
-      policy.isDefault = false;
-      policy.effectiveFrom = change.effectiveFrom;
-    }
+  /** What a key holds today, worked out on every read so a scheduled value arrives on its day. */
+  function read(base: Policy): Policy {
+    const own = changes.filter((c) => c.key === base.key);
+    // Newest first in `changes`, and the sort is stable: a later decision wins the same date.
+    const approved = own
+      .filter((c) => c.status === "approved")
+      .toSorted((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom));
+    const current = approved.find((c) => c.effectiveFrom <= today());
+    return {
+      ...base,
+      ...(current && {
+        value: current.value,
+        isDefault: false,
+        effectiveFrom: current.effectiveFrom,
+      }),
+      upcoming: approved.findLast((c) => c.effectiveFrom > today()),
+      pendingChangeId: own.find((c) => c.status === "proposed")?.id,
+    };
   }
-  function add(
-    partial: Pick<PolicyChange, "key" | "value" | "effectiveFrom" | "reason">,
-    by: string,
-  ) {
-    const policy = find(partial.key);
+  const find = (key: string) => read(defaults.find((p) => p.key === key)!);
+
+  function add(draft: Draft, by: string) {
+    const policy = find(draft.key);
     if (policy.pendingChangeId)
       throw refusal(409, "change-pending", "Masih ada perubahan yang menunggu persetujuan");
     const change: PolicyChange = {
-      ...partial,
+      ...draft,
       id: newId(),
       previousValue: policy.value,
       status: policy.money ? "proposed" : "approved",
@@ -204,18 +212,19 @@ export function demoSettings(
       version: 1,
     };
     changes.unshift(change);
-    if (policy.money) policy.pendingChangeId = change.id;
-    else apply(change);
     return change;
   }
-  function decide(id: string, status: "approved" | "rejected" | "withdrawn", note?: string) {
+
+  function decide(id: string, status: Decided, by: string, note?: string) {
     const change = changes.find((c) => c.id === id);
+    if (status === "withdrawn" && change && change.proposedBy !== by)
+      throw refusal(403, "forbidden", "Anda tidak punya akses");
     if (change?.status !== "proposed")
       throw refusal(409, "already-decided", "Perubahan ini sudah diputuskan");
+    if (status === "approved" && change.proposedBy === by)
+      throw refusal(403, "same-person", "Perubahan harus disetujui orang lain");
     Object.assign(change, { status, decisionNote: note, version: change.version + 1 });
-    delete find(change.key).pendingChangeId;
-    if (status === "approved") apply(change);
-    return { ...change };
+    return structuredClone(change);
   }
 
   add(
@@ -230,17 +239,38 @@ export function demoSettings(
 
   return {
     // Copies, so a later change never rewrites what a screen already holds.
-    policies: async () => structuredClone(policies),
-    changes: async () => structuredClone(changes),
-    people: async () => ({ "demo-bendahara": "Siti Rahmawati" }),
-    async propose(_unit, body, key) {
-      const change = sent.get(key) ?? add(body, me);
+    policies: () => structuredClone(defaults.map(read)),
+    changes: () => structuredClone(changes),
+    propose(body: Draft, key: string, by: string) {
+      const change = sent.get(key) ?? add(body, by);
       sent.set(key, change);
-      return { ...change };
+      return structuredClone(change);
     },
-    approve: async (_unit, id) => decide(id, "approved"),
-    reject: async (_unit, id, note) => decide(id, "rejected", note),
-    withdraw: async (_unit, id) => decide(id, "withdrawn"),
+    decide,
+  };
+}
+
+/** The demo's policy rules in memory, kept per unit: one proposal per key, money waits for another person. */
+export function demoSettings(
+  now: () => Date = () => new Date(),
+  newId: () => string = () => crypto.randomUUID(),
+  actor: () => string = () => "demo-operator",
+): SettingsRepository {
+  const units = new Map<string, ReturnType<typeof unitRules>>();
+  function rules(unit: string) {
+    const held = units.get(unit) ?? unitRules(now, newId);
+    units.set(unit, held);
+    return held;
+  }
+  return {
+    actor,
+    policies: async (unit) => rules(unit).policies(),
+    changes: async (unit) => rules(unit).changes(),
+    people: async () => ({ "demo-bendahara": "Siti Rahmawati" }),
+    propose: async (unit, body, key) => rules(unit).propose(body, key, actor()),
+    approve: async (unit, id) => rules(unit).decide(id, "approved", actor()),
+    reject: async (unit, id, note) => rules(unit).decide(id, "rejected", actor(), note),
+    withdraw: async (unit, id) => rules(unit).decide(id, "withdrawn", actor()),
     numbering: async () => series,
   };
 }

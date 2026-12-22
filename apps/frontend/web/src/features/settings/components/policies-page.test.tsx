@@ -25,6 +25,15 @@ function show(settings: SettingsRepository, props: PoliciesPageProps = {}) {
   );
 }
 
+const refuseAsDecided = () => Promise.reject(new ApiError(409, "Perubahan ini sudah diputuskan"));
+
+/** Holds a request until the test lets it finish. */
+function gate() {
+  let open!: () => void;
+  const wait = new Promise<void>((resolve) => (open = resolve));
+  return { wait, open };
+}
+
 const operator = { canPropose: true, accountId: "demo-operator" };
 
 async function openProposal(label: string) {
@@ -89,8 +98,7 @@ it("retries an unknown outcome with the same key and body", async () => {
 
 it("reloads and explains a proposal someone else already decided", async () => {
   const demo = demoSettings();
-  const approve = () => Promise.reject(new ApiError(409, "Perubahan ini sudah diputuskan"));
-  show({ ...demo, approve }, { canApprove: true, accountId: "demo-principal" });
+  show({ ...demo, approve: refuseAsDecided }, { canApprove: true, accountId: "demo-principal" });
   fireEvent.click(await screen.findByRole("button", { name: "Setujui" }));
   expect(await screen.findByText("Perubahan ini sudah diputuskan")).toBeVisible();
 });
@@ -144,4 +152,65 @@ it("keeps the numbering screen unavailable on the live API", async () => {
   );
   expect(await screen.findByText("Pengaturan ini belum tersedia.")).toBeVisible();
   expect(screen.queryByRole("table")).toBeNull();
+});
+
+it("shows an approved upcoming value next to a pending proposal", async () => {
+  let account = "demo-operator";
+  const demo = demoSettings(undefined, undefined, () => account);
+  const body = { key: "finance.deposit_line_max_amount", reason: "Rapat komite" };
+  const next = await demo.propose(
+    "unit-a",
+    { ...body, value: { amount: 2_000_000 }, effectiveFrom: "2099-01-05" },
+    "first",
+  );
+  account = "demo-principal";
+  await demo.approve("unit-a", next.id);
+  await demo.propose(
+    "unit-a",
+    { ...body, value: { amount: 3_000_000 }, effectiveFrom: "2099-02-02" },
+    "second",
+  );
+  show(demo);
+  fireEvent.click(await screen.findByRole("button", { name: /^Setoran/ }));
+  const row = (await screen.findByText(/Nanti Rp2\.000\.000 mulai/)).closest("li")!;
+  expect(within(row).getByText("Menunggu persetujuan kepala sekolah")).toBeVisible();
+});
+
+it("keeps a newer draft when an earlier approval finishes", async () => {
+  const demo = demoSettings();
+  const held = gate();
+  const approve: SettingsRepository["approve"] = async (unit, id) => {
+    await held.wait;
+    return demo.approve(unit, id);
+  };
+  show({ ...demo, approve }, { canApprove: true, canPropose: true, accountId: "demo-principal" });
+  fireEvent.click(await screen.findByRole("button", { name: "Setujui" }));
+  const sheet = await openProposal("Hari sekolah");
+  fireEvent.change(sheet.getByLabelText("Alasan"), { target: { value: "Lima hari" } });
+  held.open();
+  await waitFor(() => expect(screen.queryByText(/menunggu keputusan/i)).toBeNull());
+  expect(screen.getByLabelText("Alasan")).toHaveValue("Lima hari");
+});
+
+it("keeps a newer draft when a closed sheet's submission finishes", async () => {
+  const demo = demoSettings();
+  const held = gate();
+  const propose: SettingsRepository["propose"] = async (unit, body, key) => {
+    await held.wait;
+    return demo.propose(unit, body, key);
+  };
+  show({ ...demo, propose }, operator);
+  const first = await openProposal("Pecahan uang yang diterima");
+  fireEvent.click(first.getByRole("checkbox", { name: "Koin Rp100" }));
+  fireEvent.change(first.getByLabelText("Alasan"), { target: { value: "Koin jarang dipakai" } });
+  fireEvent.click(first.getByRole("button", { name: "Ajukan perubahan" }));
+  fireEvent.click(first.getByRole("button", { name: "Batal" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Buang isian" }));
+  const second = await openProposal("Hari sekolah");
+  fireEvent.change(second.getByLabelText("Alasan"), { target: { value: "Lima hari" } });
+  held.open();
+  await waitFor(() => expect(screen.queryByText(/Usulkan Pecahan/)).toBeNull());
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(screen.queryByText("Usulan terkirim")).toBeNull();
+  expect(screen.getByLabelText("Alasan")).toHaveValue("Lima hari");
 });

@@ -19,7 +19,7 @@ import type { DemoStore } from "./store";
 const person = "Hana Prameswari";
 type DemoPersona = "homeroom_teacher" | "superadmin" | "guardian" | "student";
 
-function activeDemoPersona(): DemoPersona {
+export function activeDemoPersona(): DemoPersona {
   if (typeof window === "undefined") return "superadmin";
   const raw = new URLSearchParams(window.location.search).get("persona");
   if (raw === "homeroom_teacher" || raw === "guardian" || raw === "student") return raw;

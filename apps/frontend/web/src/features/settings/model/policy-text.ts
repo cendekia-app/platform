@@ -64,7 +64,7 @@ export const jakartaToday = (now: Date = new Date()) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(now);
 
 function weekdays(days: number[]) {
-  const sorted = [...days].sort((a, b) => a - b);
+  const sorted = days.toSorted((a, b) => a - b);
   const [first, last] = [sorted[0]!, sorted.at(-1)!];
   return sorted.length > 2 && last - first === sorted.length - 1
     ? `${weekdayLabel(first)}–${weekdayLabel(last)}`

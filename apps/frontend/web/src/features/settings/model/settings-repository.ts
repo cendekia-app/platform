@@ -13,6 +13,8 @@ export type NumberSeries = {
 };
 
 export interface SettingsRepository {
+  /** Who this adapter writes as, for one that has no signed-in workspace account (the demo). */
+  actor?(): string;
   /** Every listed key with what it holds today. */
   policies(unit: string): Promise<Policy[]>;
   /** The latest changes, newest first. */
