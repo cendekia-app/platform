@@ -85,7 +85,8 @@ test("local savings journey exposes the current backend boundaries", async ({ re
     denominations: [{ value: 10000, form: "note", quantity: 1 }],
   });
   await probe("getSavingsAccount", "/accounts/" + accountId, 200);
-  await probe("getStudentStatement", "/reports/accounts/" + accountId + period, 501);
-  await probe("listClassGroupReport", "/reports/class-groups/" + id + period, 501);
-  await probe("listUnitReport", "/reports/unit" + period, 501);
+  // The reports are served. The legacy account has no student link and the class is unknown.
+  await probe("getStudentStatement", "/reports/accounts/" + accountId + period, 404);
+  await probe("listClassGroupReport", "/reports/class-groups/" + id + period, 404);
+  await probe("listUnitReport", "/reports/unit" + period, 200);
 });
