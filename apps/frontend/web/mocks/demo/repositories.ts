@@ -10,6 +10,7 @@ import { demoPeriods } from "./periods";
 import { demoPurposes } from "./purposes";
 import { accountsOf, recordCollectiveDeposit } from "./savings";
 import { scenario } from "./scenario";
+import { demoSettings } from "./settings";
 import { createDemoShell } from "./shell";
 import { createDemoStore, type DemoStore } from "./store";
 import { createDemoSupportAccess } from "./support-access";
@@ -32,6 +33,7 @@ export function createDemoRepositories(
   const desks = new Map<string, ReturnType<NonNullable<Repositories["savingsDesk"]>>>();
   return {
     access: createDemoAccess(),
+    settings: demoSettings(now, newId),
     supportAccess: createDemoSupportAccess(now, newId),
     savingsDesk(unitId) {
       const key = unit(unitId);

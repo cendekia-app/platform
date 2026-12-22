@@ -109,6 +109,8 @@ export function accessOf(unitId: string | null, persona: DemoPersona = "superadm
       ...(unitId
         ? [
             "document.upload.create",
+            "setting.policy.propose",
+            "setting.policy.approve",
             "people.staff.list",
             "roster.enrolment.read",
             "people.student.list",

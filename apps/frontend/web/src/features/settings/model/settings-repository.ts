@@ -1,15 +1,7 @@
-export type Policy = {
-  key: string;
-  module: string;
-  label: string;
-  value: string;
-  effective: string;
-  isDefault: boolean;
-  locked?: boolean;
-  pending?: string;
-  scheduled?: string;
-  reason?: string;
-};
+import type { Policy, PolicyChange, PolicyChangeCreate } from "@cendekia/api-client/setting";
+
+export type { Policy, PolicyChange, PolicyChangeCreate };
+export type PolicyValue = Policy["value"];
 
 export type NumberSeries = {
   key: string;
@@ -20,14 +12,18 @@ export type NumberSeries = {
   resets: string;
 };
 
-/** Read-only until the settings contract supplies a persistence boundary. */
-export interface SettingsSnapshot {
-  readonly today: string;
-  readonly policies: readonly Policy[];
-  readonly series: readonly NumberSeries[];
-}
-
 export interface SettingsRepository {
-  /** Null until the settings API can serve the active unit. */
-  read(unitId: string | null): Promise<SettingsSnapshot | null>;
+  /** Every listed key with what it holds today. */
+  policies(unit: string): Promise<Policy[]>;
+  /** The latest changes, newest first. */
+  changes(unit: string): Promise<PolicyChange[]>;
+  /** Names by account ID, for the people who may read them; an unknown account is left out. */
+  people(unit: string): Promise<Record<string, string>>;
+  /** `key` is one per submission; the same key and body never records twice. */
+  propose(unit: string, body: PolicyChangeCreate, key: string): Promise<PolicyChange>;
+  approve(unit: string, id: string): Promise<PolicyChange>;
+  reject(unit: string, id: string, note: string): Promise<PolicyChange>;
+  withdraw(unit: string, id: string): Promise<PolicyChange>;
+  /** Null until the numbering screen can read the active unit. */
+  numbering(unit: string): Promise<NumberSeries[] | null>;
 }
