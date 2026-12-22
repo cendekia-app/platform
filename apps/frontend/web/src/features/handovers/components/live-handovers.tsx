@@ -77,6 +77,12 @@ function canCount(row: Handover, current: boolean) {
   return row.status === "open" || (row.status === "disputed" && current);
 }
 
+// The server refuses the holder and the creator; do not offer them the resolve form.
+function useOwnHandover(unit: string, row: Handover) {
+  const me = useMyStaffId(unit);
+  return !!me && (me === row.createdBy || me === row.holderStaffId);
+}
+
 function Envelope({
   unit,
   row,
@@ -98,9 +104,7 @@ function Envelope({
   const disputed = row.status === "disputed";
   const current = row.businessDate === today;
   const showDispute = disputed && !recount;
-  // The server refuses the holder and the creator; do not offer them the form.
-  const me = useMyStaffId(unit);
-  const own = !!me && (me === row.createdBy || me === row.holderStaffId);
+  const own = useOwnHandover(unit, row);
   return (
     <Card className="min-w-0 gap-3 p-4 wrap-anywhere">
       <h2 className="font-semibold">{row.holderName ?? m.cash_ref({ id: row.id })}</h2>
