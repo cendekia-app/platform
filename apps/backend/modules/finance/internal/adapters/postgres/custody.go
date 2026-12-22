@@ -58,12 +58,27 @@ func (s CashStore) allowCustody(ctx context.Context, a domain.CashActor, permiss
 }
 
 // Use the same IDs as handovers and journal postings. Never select a hidden
-// staff balance into the response, even when a treasurer can list the row.
+// staff balance into the response, including when a principal still has an
+// open handover or an open-window disputed handover they have not recounted.
 const custodyRows = `SELECT l.id,CASE WHEN l.kind='bank' THEN 'bank' ELSE l.holder_kind END AS kind,
  CASE WHEN l.holder_kind='staff' THEN l.holder_id END AS holder,
  coalesce(b.label,CASE WHEN l.holder_kind='safe' THEN 'Brankas' ELSE 'Kas petugas' END) AS label,
  b.bank_name,b.account_number_last4,
- CASE WHEN $1 OR (l.holder_kind='staff' AND l.holder_id=$2) OR ($3 AND l.holder_kind<>'staff') THEN l.balance END AS balance,
+ CASE WHEN (l.holder_kind='staff' AND l.holder_id=$2)
+  OR (($1 OR $3) AND l.holder_kind<>'staff')
+  OR ($1 AND l.holder_kind='staff' AND NOT EXISTS (
+   SELECT 1 FROM handover h
+   WHERE h.unit_id=l.unit_id AND h.custody_account_id=l.id
+    AND (h.status='open' OR (
+     h.status='disputed' AND h.business_date>=$5 AND h.created_by<>$2
+     AND NOT EXISTS (
+      SELECT 1 FROM handover_count c
+      WHERE c.unit_id=h.unit_id AND c.handover_id=h.id AND c.counted_by=$2
+       AND c.version>(SELECT min(c0.version) FROM handover_count c0 WHERE c0.unit_id=h.unit_id AND c0.handover_id=h.id)
+     )
+    ))
+  ))
+ THEN l.balance END AS balance,
  CASE WHEN l.status='open' THEN 'active' ELSE 'closed' END AS status,l.opened_at
  FROM ledger_account l LEFT JOIN bank_account b ON (b.unit_id,b.ledger_account_id)=(l.unit_id,l.id)
  WHERE (l.kind='custody_cash' OR (l.kind='bank' AND b.id IS NOT NULL))
@@ -85,12 +100,13 @@ func (s CashStore) Accounts(ctx context.Context, a domain.CashActor, q applicati
 	if err := s.allowCustody(ctx, a, "finance.custody.read", false); err != nil {
 		return nil, err
 	}
+	today := value.Today(s.Repo.clock)
 	var out []domain.CustodyAccount
 	err := db.InTenantBatch(ctx, s.Repo.pool, func(b *pgx.Batch) {
-		b.Queue("WITH visible AS ("+custodyRows+`) SELECT * FROM visible WHERE ($5::uuid IS NULL OR id=$5)
- AND ($6='' OR kind=$6) AND ($7='' OR status=$7)
- AND ($8::uuid IS NULL OR (kind,label,id)>(SELECT kind,label,id FROM visible WHERE id=$8))
- ORDER BY kind,label,id LIMIT $9`, a.Principal, a.Staff, a.Treasurer, a.Board, cashID(q.ID), q.Kind, q.Status, cashID(q.After), q.Limit+1).Query(func(rows pgx.Rows) error {
+		b.Queue("WITH visible AS ("+custodyRows+`) SELECT * FROM visible WHERE ($6::uuid IS NULL OR id=$6)
+ AND ($7='' OR kind=$7) AND ($8='' OR status=$8)
+ AND ($9::uuid IS NULL OR (kind,label,id)>(SELECT kind,label,id FROM visible WHERE id=$9))
+ ORDER BY kind,label,id LIMIT $10`, a.Principal, a.Staff, a.Treasurer, a.Board, today, cashID(q.ID), q.Kind, q.Status, cashID(q.After), q.Limit+1).Query(func(rows pgx.Rows) error {
 			for rows.Next() {
 				r, err := scanCustody(rows)
 				if err != nil {
@@ -134,7 +150,7 @@ func (s CashStore) CreateBank(ctx context.Context, a domain.CashActor, c domain.
 
 func (x *cashTx) custody(ctx context.Context, id value.ID) (domain.CustodyAccount, error) {
 	a := x.actor
-	return scanCustody(x.QueryRow(ctx, custodyRows+" AND l.id=$5", a.Principal, a.Staff, a.Treasurer, a.Board, id))
+	return scanCustody(x.QueryRow(ctx, custodyRows+" AND l.id=$6", a.Principal, a.Staff, a.Treasurer, a.Board, value.Today(x.store.Repo.clock), id))
 }
 
 func (s CashStore) Transfer(ctx context.Context, a domain.CashActor, c domain.TransferCommand) (domain.CashTransfer, bool, error) {

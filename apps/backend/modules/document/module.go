@@ -21,6 +21,7 @@ import (
 	"go.uber.org/fx"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/modules/document/internal/adapters/http"
 	"github.com/cendekia-app/platform/apps/backend/modules/document/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/org"
@@ -42,16 +43,34 @@ type claimInputs struct {
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: []string{"org", "access"}},
 	app.ProvideMigrations(Name, migrations),
 	fx.Provide(func(in logoInputs) org.LetterheadRenderer { return http.Preview{Objects: in.Objects} }),
-	fx.Provide(func(in logoInputs) org.LogoStore { return postgres.Leases{Objects: in.Objects} }),
-	fx.Provide(func(in claimInputs) UploadClaimer {
+	fx.Provide(func(lc fx.Lifecycle, cfg config.Config, in claimInputs) (UploadClaimer, error) {
 		if in.Objects == nil {
 			in.Objects = in.Logo
 		}
-		return postgres.Claims{Objects: in.Objects}
+		// Keep staged-object tracking on dedicated pools so concurrent callers
+		// holding every connection in the caller's pool cannot deadlock.
+		ctx := context.Background()
+		stagingPool, err := db.OpenPool(ctx, cfg.DatabaseURL, Name, 2)
+		if err != nil {
+			return nil, err
+		}
+		stagingConsole, err := db.OpenConsolePool(ctx, cfg.ConsoleDatabaseURL, 2)
+		if err != nil {
+			stagingPool.Close()
+			return nil, err
+		}
+		lc.Append(fx.Hook{OnStop: func(context.Context) error {
+			stagingPool.Close()
+			if stagingConsole.Pool != nil {
+				stagingConsole.Pool.Close()
+			}
+			return nil
+		}})
+		return postgres.Claims{Objects: in.Objects, Pool: stagingPool, Console: stagingConsole}, nil
 	}),
 	fx.Provide(func(pool *pgxpool.Pool, clock value.Clock, in logoInputs) postgres.Leases {
 		return postgres.Leases{Pool: pool, Clock: clock, Objects: in.Objects, Console: in.Console, Units: in.Units, Authorizer: in.Authorizer, Access: in.Access}
-	}, func(l postgres.Leases) UploadSigner { return signer{l} }),
+	}, func(l postgres.Leases) UploadSigner { return signer{l} }, func(l postgres.Leases) org.LogoStore { return l }),
 	app.ProvideRoutes(func(l postgres.Leases) app.Routes {
 		return app.Routes{Module: Name, Title: "Cendekia Document API", Description: "Temporary uploads for units and the console.",
 			Tags: []*huma.Tag{{Name: Name, Description: "Document uploads"}}, Contracts: func(c app.Contracts) {

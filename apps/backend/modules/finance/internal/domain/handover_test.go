@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -77,5 +78,51 @@ func TestCreatorCannotCount(t *testing.T) {
 	h := Handover{Creator: value.NewID(), Holder: value.NewID(), State: "open"}
 	if err := h.Check(CashActor{Staff: h.Creator, Treasurer: true}, HandoverCommand{Action: "count"}, h.On); !errors.Is(err, ErrSelfCount) {
 		t.Fatalf("creator counted: %v", err)
+	}
+}
+
+func TestCreatorCannotResolve(t *testing.T) {
+	h := Handover{
+		Creator:  value.NewID(),
+		Holder:   value.NewID(),
+		State:    "disputed",
+		Expected: 15000,
+		Counts:   []CashCount{{Amount: 10000}},
+		Version:  2,
+	}
+	cmd := HandoverCommand{Action: "resolve", Version: 2, Note: "Selisih sudah diperiksa"}
+	for _, a := range []CashActor{
+		{Staff: h.Creator, Treasurer: true},
+		{Staff: h.Creator, Principal: true},
+	} {
+		if err := h.Check(a, cmd, h.On); !errors.Is(err, ErrSelfCount) {
+			t.Fatalf("creator resolved as %+v: %v, want %v", a, err, ErrSelfCount)
+		}
+	}
+	if err := h.Check(CashActor{Staff: value.NewID(), Treasurer: true}, cmd, h.On); err != nil {
+		t.Fatalf("independent treasurer refused: %v", err)
+	}
+}
+
+func TestHandoverDisputedEventOmitsAmounts(t *testing.T) {
+	ev := HandoverDisputedV1{
+		SchemaVersion: 1,
+		UnitID:        value.NewID(),
+		HandoverID:    value.NewID(),
+		HolderStaffID: value.NewID(),
+		CountedBy:     value.NewID(),
+	}
+	raw, err := json.Marshal(ev)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		t.Fatal(err)
+	}
+	for _, forbidden := range []string{"expected_amount", "counted_amount"} {
+		if _, found := fields[forbidden]; found {
+			t.Fatalf("HandoverDisputedV1 leaked %s: %s", forbidden, raw)
+		}
 	}
 }

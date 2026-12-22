@@ -121,12 +121,14 @@ type CustodyHeld struct {
 // Difference is counted minus expected: negative is a shortage.
 func (d DayClose) Difference() value.Rupiah { return d.Counted - d.Expected }
 
-// CheckLock refuses a lock that needs a note it lacks (FR-024).
+// CheckLock refuses a lock that needs a note it lacks (FR-024). A caller who
+// has not recounted is blind to the difference, so a note is required for them
+// whatever it is: the refusal never reveals that the difference is zero.
 func (d DayClose) CheckLock(note string) error {
 	if d.Status != "counted" {
 		return ErrDayClosed
 	}
-	if d.Difference() != 0 && len([]rune(note)) < 10 {
+	if (d.Blind || d.Difference() != 0) && len([]rune(note)) < 10 {
 		return ErrNoteRequired
 	}
 	return nil

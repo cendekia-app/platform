@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -393,6 +394,7 @@ func (x *cashTx) lockClose(ctx context.Context, c application.DayCloseCommand) (
 	if d.Version != c.Version {
 		return d, domain.ErrStaleVersion
 	}
+	d.Blind = d.Status == "counted" && !slices.Contains(d.Recounters, x.actor.Staff)
 	if err = d.CheckLock(c.Note); err != nil {
 		return d, err
 	}

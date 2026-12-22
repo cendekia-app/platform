@@ -165,12 +165,13 @@ func TestDayCloseRecordsStaffCustody(t *testing.T) {
 	today := value.Today(&stepClock{now: at("2027-01-13", 14)})
 	x, _ := dayCloseFixture(t, at("2027-01-13", 14))
 	d := x.dayClose(t, application.DayCloseCommand{Action: "create", Key: "close", Date: today, Counts: closeCounts(0)})
+	d = x.dayClose(t, application.DayCloseCommand{Action: "recount", Key: "recount", ID: d.ID, Version: d.Version, Counts: closeCounts(0)})
 	locked := x.dayClose(t, application.DayCloseCommand{Action: "lock", Key: "lock", ID: d.ID, Version: d.Version})
 	if len(locked.Custody) != 1 || locked.Custody[0].Staff != x.holder.Staff || locked.Custody[0].Amount != 15000 {
 		t.Fatalf("custody at lock %+v", locked.Custody)
 	}
 	got, err := x.store.DayCloses(x.ctx, application.DayCloseFilter{ID: d.ID, Limit: 1})
-	if err != nil || len(got) != 1 || len(got[0].Recounters) != 0 || len(got[0].Custody) != 1 || got[0].Report != "BA/1" {
+	if err != nil || len(got) != 1 || len(got[0].Recounters) != 1 || len(got[0].Custody) != 1 || got[0].Report != "BA/1" {
 		t.Fatalf("stored close %+v %v", got, err)
 	}
 }
@@ -213,6 +214,7 @@ func TestDayCloseRefusals(t *testing.T) {
 	}
 
 	thu := x.dayClose(t, application.DayCloseCommand{Action: "create", Key: "k5", Date: thursday, Counts: closeCounts(15000), Counted: 15000})
+	thu = x.dayClose(t, application.DayCloseCommand{Action: "recount", Key: "k5-recount", ID: thu.ID, Version: thu.Version, Counts: closeCounts(15000), Counted: 15000})
 	x.dayClose(t, application.DayCloseCommand{Action: "lock", Key: "k6", ID: thu.ID, Version: thu.Version})
 	fri := x.dayClose(t, application.DayCloseCommand{Action: "create", Key: "k7", Date: friday, Counts: counts})
 	if fri.Opening != 15000 || fri.Expected != 15000 {
@@ -227,6 +229,7 @@ func TestDayCloseLockRacesDeposit(t *testing.T) {
 			friday := value.Today(&stepClock{now: at("2027-01-15", 14)})
 			x, _ := dayCloseFixture(t, at("2027-01-15", 14))
 			d := x.dayClose(t, application.DayCloseCommand{Action: "create", Key: "close", Date: friday, Counts: closeCounts(0)})
+			d = x.dayClose(t, application.DayCloseCommand{Action: "recount", Key: "recount", ID: d.ID, Version: d.Version, Counts: closeCounts(0)})
 			var wg sync.WaitGroup
 			var lockErr, depositErr error
 			wg.Go(func() {
@@ -280,6 +283,7 @@ func TestDayCloseTenantIsolation(t *testing.T) {
 	today := value.Today(&stepClock{now: at("2027-01-13", 14)})
 	x, _ := dayCloseFixture(t, at("2027-01-13", 14))
 	d := x.dayClose(t, application.DayCloseCommand{Action: "create", Key: "close", Date: today, Counts: closeCounts(0)})
+	d = x.dayClose(t, application.DayCloseCommand{Action: "recount", Key: "recount", ID: d.ID, Version: d.Version, Counts: closeCounts(0)})
 	x.dayClose(t, application.DayCloseCommand{Action: "lock", Key: "lock", ID: d.ID, Version: d.Version})
 
 	other := value.NewID()
@@ -342,6 +346,7 @@ func TestDayCloseAfterHandoverCorrection(t *testing.T) {
 	if d.Expected != 5000 || len(d.Lines) != 1 || d.Lines[0].Kind != "handover_in" || d.Lines[0].Amount != 5000 {
 		t.Fatalf("day close %+v", d)
 	}
+	d = x.dayClose(t, application.DayCloseCommand{Action: "recount", Key: "recount", ID: d.ID, Version: d.Version, Counts: closeCounts(5000), Counted: 5000})
 	if locked := x.dayClose(t, application.DayCloseCommand{Action: "lock", Key: "lock", ID: d.ID, Version: d.Version}); locked.Status != "locked" {
 		t.Fatalf("lock %+v", locked)
 	}
@@ -435,6 +440,7 @@ func TestHandoverConcurrentClose(t *testing.T) {
 		t.Run(fmt.Sprintf("freeze=%t", freeze), func(t *testing.T) {
 			x, clock := dayCloseFixture(t, at("2027-01-14", 14))
 			d := x.dayClose(t, application.DayCloseCommand{Action: "create", Key: "close", Date: value.Today(clock), Counts: closeCounts(0)})
+			d = x.dayClose(t, application.DayCloseCommand{Action: "recount", Key: "recount", ID: d.ID, Version: d.Version, Counts: closeCounts(0)})
 			h := x.submit(t)
 			tx, err := x.owner.Begin(x.ctx)
 			if err != nil {
@@ -495,5 +501,48 @@ func TestWeeklyReportSnapshot(t *testing.T) {
 		if _, err := x.owner.Exec(x.ctx, stmt); !errors.As(err, &pgErr) || pgErr.Code != "42501" {
 			t.Errorf("owner %s: %v", stmt, err)
 		}
+	}
+}
+
+func TestDayCloseBlindLockHidesZeroDifference(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		counted value.Rupiah
+	}{
+		{"zero_diff", 15000},
+		{"nonzero_diff", 10000},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			today := value.Today(&stepClock{now: at("2027-01-15", 14)})
+			x, _ := dayCloseFixture(t, at("2027-01-15", 14))
+			x.closeHandover(t, "blind-lock")
+			d := x.dayClose(t, application.DayCloseCommand{Action: "create", Key: "create", Date: today, Counts: closeCounts(tc.counted), Counted: tc.counted})
+
+			for _, note := range []string{"", "kurang"} {
+				_, _, err := x.store.ChangeDayClose(x.ctx, x.counter, application.DayCloseCommand{Action: "lock", Key: "lock-" + note, ID: d.ID, Version: d.Version, Note: note})
+				if !errors.Is(err, domain.ErrNoteRequired) {
+					t.Fatalf("blind lock with note=%q returned %v, want %v", note, err, domain.ErrNoteRequired)
+				}
+			}
+
+			// First treasurer recounts and unlocks their view; a second treasurer who has not recounted is still blocked without a note.
+			d = x.dayClose(t, application.DayCloseCommand{Action: "recount", Key: "recount", ID: d.ID, Version: d.Version, Counts: closeCounts(tc.counted), Counted: tc.counted})
+			other := domain.CashActor{Staff: value.NewID(), Treasurer: true}
+			if _, _, err := x.store.ChangeDayClose(x.ctx, other, application.DayCloseCommand{Action: "lock", Key: "other-lock", ID: d.ID, Version: d.Version}); !errors.Is(err, domain.ErrNoteRequired) {
+				t.Fatalf("other blind treasurer lock returned %v, want %v", err, domain.ErrNoteRequired)
+			}
+
+			lock := application.DayCloseCommand{Action: "lock", Key: "final-lock", ID: d.ID, Version: d.Version}
+			if tc.counted != 15000 {
+				if _, _, err := x.store.ChangeDayClose(x.ctx, x.counter, lock); !errors.Is(err, domain.ErrNoteRequired) {
+					t.Fatalf("nonzero diff lock without note returned %v", err)
+				}
+				lock.Note = "Selisih uang sudah diperiksa"
+			}
+			locked := x.dayClose(t, lock)
+			if locked.Status != "locked" {
+				t.Fatalf("expected locked, got %+v", locked)
+			}
+		})
 	}
 }

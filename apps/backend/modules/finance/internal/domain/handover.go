@@ -103,7 +103,7 @@ func (h Handover) Check(a CashActor, c HandoverCommand, on value.Date) error {
 	}
 	switch c.Action {
 	case "resolve":
-		if a.Staff == h.Holder {
+		if a.Staff == h.Holder || a.Staff == h.Creator {
 			return ErrSelfCount
 		}
 		if !a.Treasurer && !a.Principal {
