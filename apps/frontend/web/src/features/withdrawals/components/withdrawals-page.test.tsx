@@ -82,6 +82,13 @@ describe("WithdrawalsPage", () => {
     expect(create.mock.calls[0]![1]).toHaveProperty("Idempotency-Key");
   });
 
+  it("still offers to record when the school policy cannot be read", async () => {
+    setup({ terms: () => Promise.reject(new ApiError(503, "Sibuk")) });
+    expect(
+      (await screen.findAllByRole("button", { name: m.withdrawal_record() }))[0],
+    ).toBeVisible();
+  });
+
   it("retries a lost save with the same key and body", async () => {
     const demo = demoWithdrawals();
     const create = vi

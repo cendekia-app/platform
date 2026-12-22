@@ -1,3 +1,4 @@
+import { ApiError } from "@cendekia/api-client";
 import {
   approveWithdrawal,
   cancelWithdrawal,
@@ -117,9 +118,16 @@ const unitOf = (headers: Record<string, string>) => headers["X-Unit-ID"] ?? "";
 
 export const withdrawalApi: WithdrawalRepository = {
   async terms(unit) {
-    const { items } = await ok<{
-      items: { key: string; value: { amount?: number; boolean?: boolean } }[];
-    }>(listPolicies({ module: "finance", limit: 200 }, json(unit)));
+    let items: { key: string; value: { amount?: number; boolean?: boolean } }[];
+    try {
+      ({ items } = await ok<{ items: typeof items }>(
+        listPolicies({ module: "finance", limit: 200 }, json(unit)),
+      ));
+    } catch (error) {
+      // Until the school settings exist the server applies no limit, and so does the screen.
+      if (!(error instanceof ApiError) || error.status !== 501) throw error;
+      items = [];
+    }
     const value = (key: string) => items.find((item) => item.key === key)?.value;
     return {
       enabled: value("finance.withdrawals_enabled")?.boolean ?? true,

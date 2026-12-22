@@ -933,5 +933,6 @@
   "withdrawal_next_expired": "Expired; no money left. Record it again if needed.",
   "withdrawal_open_request": "Open the request",
   "withdrawal_new": "Record another withdrawal",
-  "withdrawal_done_close": "Done"
+  "withdrawal_done_close": "Done",
+  "withdrawal_limit_none": "No limit"
 }

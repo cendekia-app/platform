@@ -119,6 +119,8 @@ export function accessOf(unitId: string | null, persona: DemoPersona = "superadm
             "people.transfer.accept",
             "people.transfer.decline",
             "finance.account.update_status",
+            "finance.withdrawal.approve",
+            "finance.withdrawal.cancel",
             "notify.delivery.retry",
             "notify.notification.update",
           ]

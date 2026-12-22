@@ -36,7 +36,8 @@ function Desk({ unit, canCreate, canApprove, canCancel }: Props & { unit: string
   const { rows, query } = useWithdrawalList(unit);
   const [formOpen, setFormOpen] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
-  const allowed = canCreate && !!terms.data?.enabled;
+  // An unreadable policy does not block the desk: the server enforces it on save.
+  const allowed = canCreate && !terms.isPending && terms.data?.enabled !== false;
 
   const record = (
     <Button variant="primary" onClick={() => setFormOpen(true)}>

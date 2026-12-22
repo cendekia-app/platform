@@ -33,28 +33,45 @@ func (h *Savings) withdrawals(ctx context.Context, rows []application.Deduction)
 	if h.Names == nil {
 		return out, nil
 	}
+	if err := h.nameStudents(ctx, rows, out); err != nil {
+		return nil, err
+	}
+	if err := h.nameRequesters(ctx, rows, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (h *Savings) nameStudents(ctx context.Context, rows []application.Deduction, out []Withdrawal) error {
 	ids := make([]people.StudentID, len(rows))
 	for i, d := range rows {
 		ids[i] = d.StudentID
 	}
 	students, err := h.Names.StudentsByIDs(ctx, ids)
 	if err != nil {
-		return nil, fmt.Errorf("name withdrawal students: %w", err)
+		return fmt.Errorf("name withdrawal students: %w", err)
 	}
 	names := make(map[value.ID]string, len(students))
 	for _, s := range students {
 		names[s.ID] = s.FullName
 	}
-	staff := map[value.ID]string{}
 	for i, d := range rows {
 		if name, ok := names[d.StudentID]; ok {
 			out[i].StudentName = &name
 		}
+	}
+	return nil
+}
+
+// nameRequesters leaves a requester unnamed when the staff record is gone.
+func (h *Savings) nameRequesters(ctx context.Context, rows []application.Deduction, out []Withdrawal) error {
+	staff := map[value.ID]string{}
+	for i, d := range rows {
 		name, seen := staff[d.RequestedBy]
 		if !seen {
 			info, err := h.Names.Staff(ctx, d.RequestedBy, value.DayOf(d.RequestedAt))
 			if err != nil && !errors.Is(err, people.ErrNotFound) {
-				return nil, fmt.Errorf("name withdrawal requester: %w", err)
+				return fmt.Errorf("name withdrawal requester: %w", err)
 			}
 			name = info.FullName
 			staff[d.RequestedBy] = name
@@ -63,7 +80,7 @@ func (h *Savings) withdrawals(ctx context.Context, rows []application.Deduction)
 			out[i].RequestedByName = &name
 		}
 	}
-	return out, nil
+	return nil
 }
 
 // withdrawal renders one row.

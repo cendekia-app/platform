@@ -227,7 +227,7 @@ function WithdrawalList({
                   </span>
                 </span>
               </span>
-              <span className="text-sm text-muted-foreground">{row.sourceLabel}</span>
+              <span className="text-sm text-muted-foreground">{row.sourceLabel ?? "-"}</span>
               <span className="truncate text-sm text-muted-foreground">{row.requester}</span>
               <span className="text-sm text-muted-foreground tabular">
                 {formatTime(new Date(row.requestedAt))}
@@ -399,7 +399,8 @@ function WithdrawalDetailSheet({
                     {
                       role: m.withdrawal_party_requester(),
                       name: request.requester ?? "-",
-                      when: formatDateTime(new Date(request.requestedAt)),
+                      // A pending request is from today, so the time is enough and leaves room for the name.
+                      when: (pending ? formatTime : formatDateTime)(new Date(request.requestedAt)),
                       state: "done",
                     },
                     {

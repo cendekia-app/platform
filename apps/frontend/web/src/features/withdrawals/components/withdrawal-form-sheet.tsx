@@ -75,7 +75,11 @@ function Form({ unit, maxPerTransaction, open, onOpenChange, onOpenRequest }: Pr
   const write = useCashWrite<WithdrawalRequest>(unit, setSaved);
 
   const student = students.data?.find((item) => item.accountId === accountId);
-  const chosenSource = sourceId || (sources.data?.length === 1 ? sources.data[0]!.id : "");
+  // The server lets a treasurer pay only from the safe and a teller only from their own drawer, which is all they see.
+  const usual =
+    sources.data?.find((item) => item.kind === "safe") ??
+    (sources.data?.length === 1 ? sources.data[0] : undefined);
+  const chosenSource = sourceId || (usual?.id ?? "");
   const amountError = student ? amountMessage(amount, student, maxPerTransaction) : undefined;
   const dirty = !saved && (!!accountId || amount > 0 || !!note);
 
@@ -369,7 +373,7 @@ function StudentCard({
     [m.withdrawal_balance(), formatRupiah(student.balance)],
     [
       m.withdrawal_limit(),
-      maxPerTransaction === null ? m.withdrawal_no_limit() : formatRupiah(maxPerTransaction),
+      maxPerTransaction === null ? m.withdrawal_limit_none() : formatRupiah(maxPerTransaction),
     ],
     [m.withdrawal_remaining(), formatRupiah(Math.max(0, student.balance - amount))],
   ] as const;
