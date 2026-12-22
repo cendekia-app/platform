@@ -70,7 +70,8 @@ func (a *Authorizer) hold(ctx context.Context, permission string) (holding, erro
 	if a.localDev && subject == tenancy.LocalSubject {
 		return holding{all: true}, nil
 	}
-	if domain.ConsoleOnly(permission) {
+	_, inUnit := tenancy.From(ctx)
+	if domain.ConsoleOnly(permission) || (tenancy.IsConsoleIdentity(ctx) && !inUnit && domain.ConsoleGrant(permission)) {
 		return a.consoleAccess(ctx, subject, permission)
 	}
 	return a.holdTenant(ctx, subject, permission)

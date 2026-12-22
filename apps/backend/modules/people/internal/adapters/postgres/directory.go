@@ -74,3 +74,18 @@ func (w *writer) Admit(ctx context.Context, adding int32, on value.Date) error {
 	}
 	return err
 }
+
+// ActiveTotal sums active_student_total across every unit of foundation under
+// the caller's tenant scope.
+func (s *StudentStore) ActiveTotal(ctx context.Context, foundation value.ID) (int32, error) {
+	var total int32
+	err := s.inTx(ctx, func(tx pgx.Tx, _ value.ID) error {
+		var err error
+		total, err = New(tx).ActiveTotal(ctx, foundation)
+		if err != nil {
+			return fmt.Errorf("active students in foundation: %w", err)
+		}
+		return nil
+	})
+	return total, err
+}
