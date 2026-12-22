@@ -53,20 +53,7 @@ const (
 
 func TestSettingContracts(t *testing.T) {
 	closed := settingRouter(t, nil)
-	c := "setting/policy-changes/" + unit
 	for _, tc := range []struct{ method, path, permission, body string }{
-		{"GET", "setting/policies?module=finance&key=finance.school_week", "setting.policy.read", ""},
-		{"GET", "setting/policy-changes?status=proposed", "setting.policy.read", ""},
-		{"GET", c, "setting.policy.read", ""},
-		{"POST", "setting/policy-changes", "setting.policy.propose", policyChange},
-		{"POST", "setting/policy-changes", "setting.policy.propose", strings.Replace(policyChange, `{"amount":500000}`, `{"noLimit":true}`, 1)},
-		{"POST", "setting/policy-changes", "setting.policy.propose",
-			strings.Replace(policyChange, `{"amount":500000}`, `{"denominations":[{"value":100000,"form":"note"},{"value":500,"form":"coin"}]}`, 1)},
-		{"POST", "setting/policy-changes", "setting.policy.propose", strings.Replace(policyChange, `{"amount":500000}`, `{"weekdays":[1,2,3,4,5,6]}`, 1)},
-		{"POST", "setting/policy-changes", "setting.policy.propose", strings.Replace(policyChange, `{"amount":500000}`, `{"timeOfDay":"13:05"}`, 1)},
-		{"POST", c + "/approve", "setting.policy.approve", `{}`},
-		{"POST", c + "/reject", "setting.policy.approve", `{"note":"Belum dibahas di rapat"}`},
-		{"POST", c + "/withdraw", "setting.policy.propose", ""},
 		{"GET", "setting/custom-fields?entity=student&active=true", "setting.custom_field.read", ""},
 		{"POST", "setting/custom-fields", "setting.custom_field.create", customField},
 		{"POST", "setting/custom-fields", "setting.custom_field.create", choiceField},
@@ -97,6 +84,30 @@ func TestNumberSeriesNeedsPermission(t *testing.T) {
 	} {
 		if w := call(t, closed, "operator", tc.method, tc.path, tc.body, unit, ""); !isProblem(w, http.StatusForbidden) {
 			t.Errorf("%s %s: %d %s", tc.method, tc.path, w.Code, w.Body)
+		}
+	}
+}
+
+// The served policy operations (ST-09.1, ST-09.3) answer 403 without a grant, before touching storage.
+func TestPolicyOperationsNeedPermission(t *testing.T) {
+	closed := settingRouter(t, nil)
+	c := "setting/policy-changes/" + unit
+	for _, tc := range []struct{ method, path, permission, body string }{
+		{"GET", "setting/policies?module=finance&key=finance.school_week", "setting.policy.read", ""},
+		{"GET", "setting/policy-changes?status=proposed", "setting.policy.read", ""},
+		{"GET", c, "setting.policy.read", ""},
+		{"POST", "setting/policy-changes", "setting.policy.propose", policyChange},
+		{"POST", "setting/policy-changes", "setting.policy.propose", strings.Replace(policyChange, `{"amount":500000}`, `{"noLimit":true}`, 1)},
+		{"POST", "setting/policy-changes", "setting.policy.propose",
+			strings.Replace(policyChange, `{"amount":500000}`, `{"denominations":[{"value":100000,"form":"note"},{"value":500,"form":"coin"}]}`, 1)},
+		{"POST", "setting/policy-changes", "setting.policy.propose", strings.Replace(policyChange, `{"amount":500000}`, `{"weekdays":[1,2,3,4,5,6]}`, 1)},
+		{"POST", "setting/policy-changes", "setting.policy.propose", strings.Replace(policyChange, `{"amount":500000}`, `{"timeOfDay":"13:05"}`, 1)},
+		{"POST", c + "/approve", "setting.policy.approve", `{}`},
+		{"POST", c + "/reject", "setting.policy.approve", `{"note":"Belum dibahas di rapat"}`},
+		{"POST", c + "/withdraw", "setting.policy.propose", ""},
+	} {
+		if w := call(t, closed, "operator", tc.method, tc.path, tc.body, unit, ""); !isProblem(w, http.StatusForbidden) {
+			t.Errorf("%s %s (%s): %d %s", tc.method, tc.path, tc.permission, w.Code, w.Body)
 		}
 	}
 }
