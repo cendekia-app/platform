@@ -70,7 +70,7 @@ type taskSettings struct{ setting.Service }
 
 func (taskSettings) Policy(_ context.Context, key string, on value.Date, out any) error {
 	if key != "finance.day_close_time" {
-		return setting.ErrNotImplemented
+		return nil
 	}
 	cutoff := out.(*setting.TimeOfDay)
 	cutoff.Hour = 16

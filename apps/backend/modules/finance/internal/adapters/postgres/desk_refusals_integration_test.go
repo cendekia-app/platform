@@ -195,8 +195,6 @@ func (s withdrawalSettings) Policy(_ context.Context, key string, _ value.Date, 
 		*out.(*bool) = s.enabled
 	case "finance.withdrawal_max_amount":
 		*out.(*setting.AmountLimit) = setting.AmountLimit{Amount: s.limit}
-	default:
-		return setting.ErrNotImplemented
 	}
 	return nil
 }
