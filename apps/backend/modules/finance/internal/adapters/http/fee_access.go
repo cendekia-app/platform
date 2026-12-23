@@ -19,7 +19,7 @@ func feeOperation[I, O any](h *Savings, c app.Contracts, permission string, op h
 		if err := h.Fees.Authorize(ctx, permission, op.Method != "GET"); err != nil {
 			return nil, feeProblem(err)
 		}
-		if permission == "finance.fee_invoice.read" || strings.HasPrefix(permission, "finance.fee_bill_run.") || strings.HasPrefix(permission, "finance.fee_plan.") || strings.HasPrefix(permission, "finance.fee_relief.") {
+		if permission == "finance.fee_invoice.read" || strings.HasPrefix(permission, "finance.fee_bill_run.") || permission == "finance.fee_payment.record" || permission == "finance.fee_receipt.read" || permission == "finance.fee_payment.read" || strings.HasPrefix(permission, "finance.fee_plan.") || strings.HasPrefix(permission, "finance.fee_relief.") {
 			cmd := application.FeeCommand{Operation: op.OperationID, Permission: permission, Read: op.Method == "GET"}
 			if !bindFee(&cmd, in) {
 				return nil, feeProblem(application.FeeInvalid)
@@ -48,6 +48,12 @@ func feeProblem(err error) error {
 	}
 	status, title := 503, "Perubahan belum tersimpan. Coba lagi"
 	switch code {
+	case application.FeeAllocationInvalid:
+		status, title = 422, "Periksa jumlah pembayaran dan sisa tagihan"
+	case "bank-credit-duplicate":
+		status, title = 409, "Transfer ini sudah tercatat"
+	case "bank-credit-unverified":
+		status, title = 422, "Pastikan dana sudah masuk ke rekening sekolah"
 	case "preview-stale", application.FeeConflict, "idempotency-conflict", "plan-scope-overlap":
 		status, title = 409, "Data sudah berubah. Muat ulang halaman"
 	case application.FeeVersion:
@@ -186,4 +192,28 @@ func bindFee(cmd *application.FeeCommand, input any) bool {
 		return false
 	}
 	return true
+}
+
+func registerFeeReceipt(h *Savings, c app.Contracts, permission string, op huma.Operation) {
+	if h.Fees == nil {
+		app.Stub[getFeeReceiptInput, result[FeeReceipt]](c, "unit", permission, op)
+		return
+	}
+	app.Handle[getFeeReceiptInput, pdfOutput](c, "unit", permission, op, func(ctx context.Context, in *getFeeReceiptInput) (*pdfOutput, error) {
+		if e := h.Fees.Authorize(ctx, permission, false); e != nil {
+			return nil, feeProblem(e)
+		}
+		raw, e := h.Fees.Execute(ctx, application.FeeCommand{Operation: op.OperationID, Permission: permission, Read: true, Target: in.FeeReceiptID})
+		if e != nil {
+			return nil, feeProblem(e)
+		}
+		if in.Accept == pdfType {
+			var r FeeReceipt
+			if e = json.Unmarshal(raw, &r); e != nil {
+				return nil, feeProblem(e)
+			}
+			return reportDocument(pdfType, application.FeePDF(r)), nil
+		}
+		return reportDocument("application/json", raw), nil
+	})
 }

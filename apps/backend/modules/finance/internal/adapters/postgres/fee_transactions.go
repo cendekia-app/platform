@@ -32,6 +32,7 @@ type FeePupil struct {
 type FeeRepository struct {
 	*SavingsRepository
 	Basis FeeBasis
+	Desk  FeeDesk
 }
 type feeTx struct {
 	*FeeRepository
@@ -65,6 +66,11 @@ func (r *FeeRepository) ExecuteFee(ctx context.Context, c a.FeeCommand) (json.Ra
 	target := c.Permission[:i]
 	err := transaction(ctx, func(tx pgx.Tx) error {
 		f.tx = tx
+		if strings.HasPrefix(c.Operation, "recordFee") || strings.Contains(c.Operation, "Correction") || strings.Contains(c.Operation, "Receipt") || strings.Contains(c.Operation, "Payment") {
+			if e := f.visible(ctx); e != nil {
+				return e
+			}
+		}
 		// Serialise plan overlap, relief decisions and invoice issuance per unit, including absent rows.
 		if !c.Read {
 			if _, e := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", "finance.fees/"+s.Unit.String()); e != nil {
@@ -123,6 +129,10 @@ func (r *FeeRepository) ExecuteFee(ctx context.Context, c a.FeeCommand) (json.Ra
 }
 func (f *feeTx) dispatch(ctx context.Context) (any, error) {
 	switch f.c.Operation {
+	case "getFeeReceipt", "listFeeReceipts", "listFeePayments":
+		return f.collections(ctx)
+	case "recordFeePayment", "recordFeePaymentSession":
+		return f.collect(ctx)
 	case "getFeeInvoice", "listFeeInvoices":
 		return f.invoices(ctx)
 	case "previewFeeBillRun":
