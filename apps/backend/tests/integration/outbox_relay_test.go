@@ -502,3 +502,29 @@ func TestRelayRedeliveryIsProtectedByOnce(t *testing.T) {
 		t.Fatalf("sibling ran %d times (want 2), the Once handler's effect %d times (want 1)", flakyCalls, effects)
 	}
 }
+
+func TestRelayIncomplete(t *testing.T) {
+	r := newRelayEnv(t, 3)
+	r.relay.Backoff = func(int) time.Duration { return time.Hour }
+	calls := 0
+	mustSubscribe(t, r.bus, "test.recover", func(context.Context, event.Event) error {
+		calls++
+		if calls == 1 {
+			return errors.New("offline")
+		}
+		return nil
+	})
+	first, next := r.add(t, "{}"), r.add(t, "{}")
+	if r.relay.Drain(t.Context()) == nil {
+		t.Error("task acknowledged unfinished delivery")
+	}
+	if r.relay.Sweep(t.Context()) == nil {
+		t.Error("sweep ignored backoff")
+	}
+	if _, err := r.d.Owner.Exec(t.Context(), "UPDATE finance.outbox_failure SET next_attempt_at=now()"); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.relay.Drain(t.Context()); err != nil || calls != 3 || !r.published(t, first) || !r.published(t, next) {
+		t.Fatalf("recovery: %d calls, %v", calls, err)
+	}
+}

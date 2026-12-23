@@ -21,8 +21,22 @@ func (r *Relay) Drain(ctx context.Context) error {
 	defer cancel()
 	for {
 		n, err := r.RunOnce(ctx)
-		if err != nil || n == 0 {
+		if err != nil {
 			return err
+		}
+		if n == 0 {
+			// A backed-off handler or concurrent claim can leave the oldest row unpublished.
+			for _, schema := range r.Schemas {
+				var pending bool
+				table := pgx.Identifier{schema, "outbox"}.Sanitize()
+				if err := r.Pool.QueryRow(ctx, "SELECT EXISTS(SELECT FROM "+table+" WHERE published_at IS NULL)").Scan(&pending); err != nil {
+					return fmt.Errorf("check relay progress: %w", err)
+				}
+				if pending {
+					return fmt.Errorf("relay %s has pending deliveries", schema)
+				}
+			}
+			return nil
 		}
 	}
 }
