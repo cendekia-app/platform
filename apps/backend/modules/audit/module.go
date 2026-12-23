@@ -81,6 +81,11 @@ func NewService(pool *pgxpool.Pool) Service {
 			"classGroupsSubmitted", "classGroupsRecorded", "studentCompleteness", "classGroupCompleteness",
 			"regionalCheckId", "deploymentEvidenceId", "signedDocumentUploadId", "supersedes", "recordedBy", "createdAt",
 		},
+		"entitlement.agreement.create":  {"foundationId", "reference", "planCode", "studentQuota", "startsOn", "endsOn"},
+		"entitlement.agreement.update":  {"reference", "planCode", "studentQuota", "startsOn", "endsOn"},
+		"entitlement.activation.create": {"agreementId", "unitId", "module", "startsOn", "endsOn"},
+		"entitlement.activation.update": {"startsOn", "endsOn"},
+		"entitlement.flag.update":       {"key", "unitId", "enabled", "removed"},
 	}
 	for _, action := range []string{"propose", "approve", "reject", "withdraw"} {
 		fields["setting.policy."+action] = []string{
