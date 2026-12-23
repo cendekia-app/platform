@@ -3,6 +3,7 @@
 package integration
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -25,6 +26,15 @@ func TestSavingsRoles(t *testing.T) {
 	const web = "../../../frontend/web"
 	mux := http.NewServeMux()
 	mux.Handle("/api/", w.router)
+	// The synthetic sign-in has no verified session, so the handlers answer getMyAccount with 501. The deposit
+	// form reads the caller's account ID from it.
+	mux.HandleFunc("GET /api/v1/auth/me", func(rw http.ResponseWriter, r *http.Request) {
+		rw.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(rw).Encode(map[string]any{
+			"linked": true, "account": map[string]any{"id": r.Header.Get(testSubject), "kind": "staff", "status": "active"},
+			"mfa": map[string]any{"required": false, "verified": true},
+		})
+	})
 	mux.HandleFunc("/finance/savings", func(rw http.ResponseWriter, r *http.Request) { http.ServeFile(rw, r, web+"/dist/live/index.html") })
 	mux.Handle("/", http.FileServer(http.Dir(web+"/dist/live")))
 	server := httptest.NewServer(mux)
