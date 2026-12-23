@@ -32,6 +32,7 @@ func (f *desk) LockCard(context.Context, pgx.Tx, value.ID) (domain.Card, error) 
 }
 
 func TestTellerDeposit(t *testing.T) {
+	t.Parallel()
 	ctx, repo, _, owner, ids := setup(t, 1)
 	f := &desk{directory: &directory{staff: value.NewID(), class: value.NewID()}, card: domain.Card{ID: value.NewID(), Account: ids[0], Status: "blocked"}}
 	store := postgres.PendingStore{ReceiptNames: receiptNames, Repo: repo, Directory: f, Numbers: f, Cards: f, Flags: f}

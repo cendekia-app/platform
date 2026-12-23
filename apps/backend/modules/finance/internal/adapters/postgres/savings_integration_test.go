@@ -6,17 +6,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"os"
 	"sync/atomic"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"go.uber.org/fx"
-
-	"github.com/cendekia-app/platform/apps/backend/kernel/app"
-	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -53,10 +48,7 @@ type inBatch struct{}
 // migrateAll applies every migration finance needs, as `api migrate` does.
 func migrateAll(t testing.TB, ownerURL string) {
 	t.Helper()
-	cfg := config.Config{Env: config.Local, DatabaseURL: ownerURL, DBMaxConns: 1}
-	if err := fx.New(app.Kernel(t.Context(), cfg, slog.New(slog.DiscardHandler)), finance.Module, app.Migrate).Err(); err != nil {
-		t.Fatal(err)
-	}
+	pg.Migrate(t, ownerURL, finance.Module)
 }
 
 // setup migrates a fresh database and returns a store on the application role

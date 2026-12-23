@@ -11,6 +11,7 @@ import (
 	"net/netip"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -64,6 +65,9 @@ func Loopback() testcontainers.ContainerCustomizer {
 type Server struct {
 	host, port string
 	admin      *pgxpool.Pool
+	// databases holds each test's Database by OwnerURL, and templates one
+	// builder per set of migrations; see Migrate.
+	databases, templates sync.Map
 }
 
 // Main starts the container, runs the package's tests, and stops it. Call it
@@ -138,7 +142,8 @@ type Database struct {
 	Owner *pgxpool.Pool
 }
 
-// NewDatabase creates an empty database for t and drops it when t ends.
+// NewDatabase creates an empty database for t and drops it when t ends. Call
+// Migrate before anything else uses it to get the modules' schema.
 func (s *Server) NewDatabase(t testing.TB) *Database {
 	t.Helper()
 	ctx := context.Background()
@@ -159,7 +164,9 @@ func (s *Server) NewDatabase(t testing.TB) *Database {
 		t.Fatal(err)
 	}
 	d.Owner = owner
+	s.databases.Store(d.OwnerURL, d)
 	t.Cleanup(func() {
+		s.databases.Delete(d.OwnerURL)
 		owner.Close()
 		_, _ = s.admin.Exec(context.Background(), "DROP DATABASE IF EXISTS "+pgx.Identifier{name}.Sanitize()+" WITH (FORCE)")
 	})

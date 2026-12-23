@@ -93,6 +93,7 @@ func (x cashFixture) closeHandover(t *testing.T, key string) {
 
 // AC-029, AC-032, AC-033, AC-034, AC-046 and AC-027: count, recount, lock with a shortage, then post on the next school day.
 func TestDayCloseCountsRecountsLocks(t *testing.T) {
+	t.Parallel()
 	friday := value.Today(&stepClock{now: at("2027-01-15", 14)})
 	x, _ := dayCloseFixture(t, at("2027-01-15", 14))
 	x.closeHandover(t, "friday")
@@ -162,6 +163,7 @@ func TestDayCloseCountsRecountsLocks(t *testing.T) {
 
 // AC-034: custody still held at lock is recorded with the close.
 func TestDayCloseRecordsStaffCustody(t *testing.T) {
+	t.Parallel()
 	today := value.Today(&stepClock{now: at("2027-01-13", 14)})
 	x, _ := dayCloseFixture(t, at("2027-01-13", 14))
 	d := x.dayClose(t, application.DayCloseCommand{Action: "create", Key: "close", Date: today, Counts: closeCounts(0)})
@@ -178,6 +180,7 @@ func TestDayCloseRecordsStaffCustody(t *testing.T) {
 
 // AC-031: a day close waits for the handovers of its date and for earlier days with postings.
 func TestDayCloseRefusals(t *testing.T) {
+	t.Parallel()
 	thursday := value.Today(&stepClock{now: at("2027-01-14", 14)})
 	x, clock := dayCloseFixture(t, at("2027-01-14", 14))
 	counts := closeCounts(0)
@@ -224,6 +227,7 @@ func TestDayCloseRefusals(t *testing.T) {
 
 // AC-028: a deposit racing the lock is dated on the open day and refuses the lock, or lands after it.
 func TestDayCloseLockRacesDeposit(t *testing.T) {
+	t.Parallel()
 	for run := range 8 {
 		t.Run(fmt.Sprint(run), func(t *testing.T) {
 			friday := value.Today(&stepClock{now: at("2027-01-15", 14)})
@@ -264,6 +268,7 @@ func TestDayCloseLockRacesDeposit(t *testing.T) {
 
 // Reads answer only while finance.day_close is on.
 func TestDayCloseReadsNeedTheFlag(t *testing.T) {
+	t.Parallel()
 	x, _ := dayCloseFixture(t, at("2027-01-13", 14))
 	off := x.store
 	off.Flags = cashFlags{}
@@ -280,6 +285,7 @@ func TestDayCloseReadsNeedTheFlag(t *testing.T) {
 
 // Another unit cannot read, insert into or change a day close, and a count can never be edited or removed.
 func TestDayCloseTenantIsolation(t *testing.T) {
+	t.Parallel()
 	today := value.Today(&stepClock{now: at("2027-01-13", 14)})
 	x, _ := dayCloseFixture(t, at("2027-01-13", 14))
 	d := x.dayClose(t, application.DayCloseCommand{Action: "create", Key: "close", Date: today, Counts: closeCounts(0)})
@@ -332,6 +338,7 @@ func TestDayCloseTenantIsolation(t *testing.T) {
 
 // A handover correction moves cash between custody and clearing only; the day still counts and locks.
 func TestDayCloseAfterHandoverCorrection(t *testing.T) {
+	t.Parallel()
 	today := value.Today(&stepClock{now: at("2027-01-13", 14)})
 	x, _ := dayCloseFixture(t, at("2027-01-13", 14))
 	h := x.submit(t)
@@ -368,6 +375,7 @@ func (p *probeNumbers) NextNumber(ctx context.Context, tx pgx.Tx, _ string, _ va
 // AC-035: the report number is taken inside the locking transaction, so a lock that fails afterwards gives
 // it back (setting.NextNumber rolls back with its transaction, #830) and leaves nothing behind.
 func TestDayCloseNumberIsTakenInTheLockTransaction(t *testing.T) {
+	t.Parallel()
 	today := value.Today(&stepClock{now: at("2027-01-13", 14)})
 	x, _ := dayCloseFixture(t, at("2027-01-13", 14))
 	x.closeHandover(t, "one")
@@ -406,6 +414,7 @@ func requireDenied(t *testing.T, ctx context.Context, tx pgx.Tx, query string, a
 }
 
 func TestHandoverLateCount(t *testing.T) {
+	t.Parallel()
 	for _, locked := range []bool{false, true} {
 		t.Run(fmt.Sprintf("locked=%t", locked), func(t *testing.T) {
 			x, clock := dayCloseFixture(t, at("2027-01-14", 14))
@@ -436,6 +445,7 @@ func TestHandoverLateCount(t *testing.T) {
 }
 
 func TestHandoverConcurrentClose(t *testing.T) {
+	t.Parallel()
 	for _, freeze := range []bool{false, true} {
 		t.Run(fmt.Sprintf("freeze=%t", freeze), func(t *testing.T) {
 			x, clock := dayCloseFixture(t, at("2027-01-14", 14))
@@ -485,6 +495,7 @@ func TestHandoverConcurrentClose(t *testing.T) {
 
 // AC-014: an open handover contributes a late signal without copying a staff name.
 func TestWeeklyReportSnapshot(t *testing.T) {
+	t.Parallel()
 	x, clock := dayCloseFixture(t, at("2027-01-15", 14))
 	x.submit(t)
 	friday := value.Today(clock)
@@ -505,6 +516,7 @@ func TestWeeklyReportSnapshot(t *testing.T) {
 }
 
 func TestDayCloseBlindLockHidesZeroDifference(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name    string
 		counted value.Rupiah
@@ -548,6 +560,7 @@ func TestDayCloseBlindLockHidesZeroDifference(t *testing.T) {
 }
 
 func TestPostingRequiresWeekOfLockedDay(t *testing.T) {
+	t.Parallel()
 	x, clock := dayCloseFixture(t, at("2027-01-15", 14))
 	friday := value.Today(clock)
 	d := x.dayClose(t, application.DayCloseCommand{Action: "create", Key: "close", Date: friday, Counts: closeCounts(0)})
