@@ -52,8 +52,8 @@ it("shows old and new to the principal and applies an approval", async () => {
   const card = within(
     await screen.findByRole("listitem", { name: "Batas penarikan per transaksi" }),
   );
-  expect(card.getByText("Rp500.000")).toBeVisible();
-  expect(card.getByText("Rp750.000")).toBeVisible();
+  expect(card.getByText("Rp 500.000")).toBeVisible();
+  expect(card.getByText("Rp 750.000")).toBeVisible();
   expect(await card.findByText(/Diajukan oleh Siti Rahmawati/)).toBeVisible();
   fireEvent.click(card.getByRole("button", { name: "Setujui" }));
   expect(await screen.findByRole("status")).toHaveTextContent("Perubahan disetujui");
@@ -87,7 +87,7 @@ it("retries an unknown outcome with the same key and body", async () => {
     .mockImplementation((...args) => demo.propose(...args));
   show({ ...demo, propose }, operator);
   const sheet = await openProposal("Pecahan uang yang diterima");
-  fireEvent.click(sheet.getByRole("checkbox", { name: "Koin Rp100" }));
+  fireEvent.click(sheet.getByRole("checkbox", { name: "Koin Rp 100" }));
   fireEvent.change(sheet.getByLabelText("Alasan"), { target: { value: "Koin jarang dipakai" } });
   fireEvent.click(sheet.getByRole("button", { name: "Ajukan perubahan" }));
   expect(await sheet.findByText(/Belum pasti tersimpan/)).toBeVisible();
@@ -172,7 +172,7 @@ it("shows an approved upcoming value next to a pending proposal", async () => {
   );
   show(demo);
   fireEvent.click(await screen.findByRole("button", { name: /^Setoran/ }));
-  const row = (await screen.findByText(/Nanti Rp2\.000\.000 mulai/)).closest("li")!;
+  const row = (await screen.findByText(/Nanti Rp 2\.000\.000 mulai/)).closest("li")!;
   expect(within(row).getByText("Menunggu persetujuan kepala sekolah")).toBeVisible();
 });
 
@@ -201,7 +201,7 @@ it("keeps a newer draft when a closed sheet's submission finishes", async () => 
   };
   show({ ...demo, propose }, operator);
   const first = await openProposal("Pecahan uang yang diterima");
-  fireEvent.click(first.getByRole("checkbox", { name: "Koin Rp100" }));
+  fireEvent.click(first.getByRole("checkbox", { name: "Koin Rp 100" }));
   fireEvent.change(first.getByLabelText("Alasan"), { target: { value: "Koin jarang dipakai" } });
   fireEvent.click(first.getByRole("button", { name: "Ajukan perubahan" }));
   fireEvent.click(first.getByRole("button", { name: "Batal" }));

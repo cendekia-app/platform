@@ -38,8 +38,8 @@ test("support sees exact signed evidence and a link to the incident procedure", 
     }),
   );
   for (const value of [
-    "-Rp9.007.199.254.740.991",
-    "-Rp9.007.199.254.740.990",
+    "-Rp 9.007.199.254.740.991",
+    "-Rp 9.007.199.254.740.990",
     "acct",
     "Nominal di luar batas",
     "ledger-difference.md",

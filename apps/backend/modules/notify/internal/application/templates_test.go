@@ -63,7 +63,7 @@ func TestTemplatePrivacy(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			for key, v := range map[string]string{"studentName": "Murid Contoh", "guardianName": "Wali Contoh", "nisn": "1234567890", "className": "7A", "amount": "Rp15.000"} {
+			for key, v := range map[string]string{"studentName": "Murid Contoh", "guardianName": "Wali Contoh", "nisn": "1234567890", "className": "7A", "amount": "Rp 15.000"} {
 				if strings.Contains(c.Title+c.Body+c.Path, v) {
 					t.Fatal("unexpected field", key)
 				}
