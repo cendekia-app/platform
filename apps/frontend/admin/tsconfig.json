@@ -2,7 +2,10 @@
   "extends": "@cendekia/config/tsconfig/react.json",
   "compilerOptions": {
     "types": ["vite/client"],
-    "allowJs": true
+    "allowJs": true,
+    "paths": {
+      "~/*": ["./src/*"]
+    }
   },
   "include": ["src", "tests", "*.config.ts"]
 }

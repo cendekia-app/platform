@@ -47,9 +47,9 @@ export type Correction = {
   version: number;
 };
 
-export type NewCorrection = { depositLineId: string; reason: string; correctedAmount?: number };
+type NewCorrection = { depositLineId: string; reason: string; correctedAmount?: number };
 
-export type HistoryPage<T> = { items: T[]; nextCursor?: string };
+type HistoryPage<T> = { items: T[]; nextCursor?: string };
 
 export interface DepositHistoryRepository {
   /** Deposits the person may read, the newest first; one class when group is given. */

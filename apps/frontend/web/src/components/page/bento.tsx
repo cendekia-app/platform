@@ -1,7 +1,6 @@
+import { Block } from "@cendekia/ui/components/page";
 import { cn } from "@cendekia/ui/lib/utils";
 import { Component, createRef, Fragment, type ReactNode } from "react";
-
-import { Block } from "./page";
 
 /**
  * A card on a bento page. It asks to be wide (8 of 12 columns) or narrow (4) and renders itself with the span class it

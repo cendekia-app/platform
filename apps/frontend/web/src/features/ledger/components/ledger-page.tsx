@@ -1,10 +1,10 @@
 import { m } from "@cendekia/i18n/messages";
 import { Card, CardHeader } from "@cendekia/ui/components/card";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Segmented } from "@cendekia/ui/components/segmented";
 import { useCallback, useMemo, useState } from "react";
 
 import { ExportMenu } from "~/components/data-transfer/export-menu";
-import { Block, Page, PageHeader } from "~/components/page/page";
 import type { ExportTable } from "~/lib/spreadsheet";
 
 import { demoLedger } from "../hooks/demo-ledger";

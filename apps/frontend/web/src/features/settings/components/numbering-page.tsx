@@ -1,9 +1,8 @@
 import { m } from "@cendekia/i18n/messages";
 import { Card, CardHeader } from "@cendekia/ui/components/card";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Table, Cell } from "@cendekia/ui/components/table";
 import { HashtagIcon } from "@heroicons/react/24/outline";
-
-import { Block, Page, PageHeader } from "~/components/page/page";
 
 import { useNumbering } from "../hooks/use-settings";
 import type { NumberSeries } from "../model/settings-repository";

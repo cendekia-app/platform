@@ -22,6 +22,7 @@ type pinView struct {
 
 // AC-046, AC-049 and AC-051 through the API: the PIN rules, one lock for every unit, and an in-person reset.
 func TestGuardianPINOverHTTP(t *testing.T) {
+	t.Parallel()
 	mi, tk := value.NewID(), value.NewID()
 	a := newPeopleAPI(t, mi, true)
 	g := a.guardian(a.createChild("MI1"), "Wati Contoh", "mother", fmt.Sprintf(`"nik":%q,`, parentNIK))

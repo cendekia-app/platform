@@ -210,3 +210,12 @@ describe("the class ledger, where deposits are put right (spec 0001 FR-018, FR-0
     ]);
   });
 });
+
+it("opens the weekly report for the principal, who only ever reads it", () => {
+  const reader: Access = {
+    roles: ["principal"],
+    readOnly: false,
+    permissions: [{ key: "finance.weekly_report.read", relation: "all" }],
+  };
+  expect(lensesFor(feature("/bookkeeping/weekly"), reader)).toEqual(["pantau"]);
+});

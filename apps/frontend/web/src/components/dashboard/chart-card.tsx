@@ -1,13 +1,13 @@
 import { m } from "@cendekia/i18n/messages";
 import { getLocale } from "@cendekia/i18n/runtime";
 import { buttonVariants } from "@cendekia/ui/components/button";
+import { signed } from "@cendekia/ui/components/trend-pill";
 import { cn } from "@cendekia/ui/lib/utils";
 import type { ReactNode } from "react";
 
 import type { Icon } from "./icon";
 import { Money } from "./money";
 import { RouteLink } from "./route-link";
-import { signed } from "./trend-pill";
 
 type ChangeUnit = "percent" | "percentage-points";
 

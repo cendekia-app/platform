@@ -2,6 +2,7 @@ import { m } from "@cendekia/i18n/messages";
 import { SplitMeter } from "@cendekia/ui/charts/split-meter";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Card, CardHeader, CardFooter } from "@cendekia/ui/components/card";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Progress } from "@cendekia/ui/components/progress";
 import { Segmented } from "@cendekia/ui/components/segmented";
 import { cn } from "@cendekia/ui/lib/utils";
@@ -18,7 +19,6 @@ import { KpiStrip } from "~/components/common/kpi-strip";
 import { ChipLegend } from "~/components/dashboard/chip-legend";
 import { Money } from "~/components/dashboard/money";
 import { ExportMenu } from "~/components/data-transfer/export-menu";
-import { Block, Page, PageHeader } from "~/components/page/page";
 
 import { useReports } from "../hooks/use-reports";
 import {

@@ -5,14 +5,14 @@ import { Badge, type BadgeTone } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
+import { ErrorState } from "@cendekia/ui/components/error-state";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
 import { Toolbar } from "@cendekia/ui/components/toolbar";
 import { PlusIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 
 import { Money } from "~/components/dashboard/money";
-import { Block, Page, PageHeader } from "~/components/page/page";
-import { ErrorState } from "~/components/states/error-state";
 import { PageMessage } from "~/components/states/page-message";
 
 import { usePurposes } from "../hooks/use-purposes";

@@ -55,3 +55,8 @@ it("reports all invalid identifiers and future dates together", () => {
     ).toSorted(),
   ).toEqual(["birthDate", "nik", "nis", "nisn", "originNpsn"]);
 });
+it("refuses a birth date that is half typed or does not exist", () => {
+  for (const birthDate of ["", "20/0", "202", "31/02/2016", "2016-04"])
+    expect(validate({ ...fields, birthDate }, "2026-07-01").birthDate).toBeTruthy();
+  expect(validate(fields, "2026-07-01").birthDate).toBeUndefined();
+});

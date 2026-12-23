@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { ClassSavingsPage } from "~/features/class-savings";
-import { AccountsLiveLookup } from "~/features/savings-accounts";
+import { LiveAccounts } from "~/features/savings-accounts";
 import { useCanAct } from "~/features/shell";
 import { useActiveUnit, useClassScope } from "~/hooks";
 import { useRepositories } from "~/providers/repositories";
@@ -14,11 +14,7 @@ function ClassRoute() {
   const { classBalances } = useRepositories();
   if (classBalances && unit) {
     return (
-      <AccountsLiveLookup
-        repository={classBalances}
-        key={unit + ":" + classGroupId}
-        unitId={unit}
-      />
+      <LiveAccounts repository={classBalances} key={unit + ":" + classGroupId} unitId={unit} />
     );
   }
   return <ClassSavingsPage view="balances" canExport={canExport} canDeposit={canDeposit} />;
