@@ -11,6 +11,7 @@ import (
 )
 
 var (
+	ErrKeyReused  = errors.New("idempotency-key-reused")
 	ErrConflict   = errors.New("import-not-editable")
 	ErrVersion    = errors.New("version-conflict")
 	ErrMissing    = errors.New("import-not-found")
@@ -27,6 +28,7 @@ type Submission struct {
 }
 
 type Import struct {
+	Replayed bool
 	Submission
 	Status, Digest    string
 	Counts            map[string]map[string]int32
@@ -52,6 +54,7 @@ type Filter struct {
 }
 
 type Repository interface {
+	Cancel(context.Context, value.ID, int32) (Import, error)
 	Create(context.Context, Submission) (Import, error)
 	Get(context.Context, value.ID) (Import, error)
 	List(context.Context, string, int32, int32) ([]Import, error)
@@ -92,8 +95,8 @@ func (v Validation) Start(ctx context.Context, s Submission) (Import, error) {
 	s.Created = now
 	s.Expires = now.Add(7 * 24 * time.Hour)
 	i, err := v.Create(ctx, s)
-	if err != nil {
-		return Import{}, err
+	if err != nil || i.Replayed {
+		return i, err
 	}
 	return v.enqueue(ctx, i)
 }

@@ -111,6 +111,7 @@ func problem(err error) error {
 		{a.ErrVersion, 412, "Versi data berubah"},
 		{a.ErrMissing, 404, "Data tidak ditemukan"},
 		{a.ErrPurged, 410, "Rincian impor ini sudah dihapus"},
+		{a.ErrKeyReused, 422, "Kunci permintaan sudah dipakai untuk data lain"},
 		{a.ErrConflict, 409, "Impor ini tidak bisa diubah lagi"},
 	} {
 		if errors.Is(err, v.e) {
@@ -140,7 +141,11 @@ func started(i a.Import, err error) (*accepted[Import], error) {
 	if err != nil {
 		return nil, problem(err)
 	}
-	return &accepted[Import]{Location: "/api/v1/importer/jobs/" + i.JobID.String(), Body: view(i)}, nil
+	var replay string
+	if i.Replayed {
+		replay = "true"
+	}
+	return &accepted[Import]{Replayed: replay, Location: "/api/v1/importer/jobs/" + i.JobID.String(), Body: view(i)}, nil
 }
 
 func (h Handler) create(ctx context.Context, in *createImportInput) (*accepted[Import], error) {
@@ -251,4 +256,19 @@ func (h Handler) list(ctx context.Context, in *listImportsInput) (*result[Import
 		page.Items = append(page.Items, view(i))
 	}
 	return &result[ImportPage]{page}, nil
+}
+
+func (h Handler) cancel(ctx context.Context, in *cancelImportInput) (*result[Import], error) {
+	if h.Validation == nil {
+		return nil, unavailable
+	}
+	v, e := strconv.ParseInt(strings.Trim(in.IfMatch, "\""), 10, 32)
+	if e != nil {
+		return nil, problem(a.ErrVersion)
+	}
+	i, e := h.Cancel(ctx, in.ImportID, int32(v))
+	if e != nil {
+		return nil, problem(e)
+	}
+	return &result[Import]{view(i)}, nil
 }

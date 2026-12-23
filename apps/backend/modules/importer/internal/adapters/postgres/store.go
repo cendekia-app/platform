@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"io"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -83,8 +82,8 @@ func (s Store) Create(ctx context.Context, in a.Submission) (i a.Import, err err
 	}
 	err = s.run(ctx, func(tx pgx.Tx, subject string) error {
 		p := in.Provenance
-		tag, e := tx.Exec(ctx, `INSERT INTO importer.import(id,job_id,file_name,kind,source,semester_id,origin,source_unit_namespace,source_unit_identifier,extracted_on,template_revision,created_at,expires_at,status,created_by,request_key,request_hash)
- VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'validating',$14,$15,$16) ON CONFLICT(unit_id,created_by,request_key) DO NOTHING`, in.ID, in.JobID, in.Name, in.Kind, in.Source, in.SemesterID, p.Origin, p.Namespace, p.Identifier, p.Extracted, p.Revision, in.Created, in.Expires, subject, in.Key, in.Hash)
+		tag, e := tx.Exec(ctx, `INSERT INTO importer.import(id,job_id,first_job_id,file_name,kind,source,semester_id,origin,source_unit_namespace,source_unit_identifier,extracted_on,template_revision,created_at,expires_at,status,created_by,request_key,request_hash)
+ VALUES ($1,$2,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'validating',$14,$15,$16) ON CONFLICT(unit_id,created_by,request_key) DO NOTHING`, in.ID, in.JobID, in.Name, in.Kind, in.Source, in.SemesterID, p.Origin, p.Namespace, p.Identifier, p.Extracted, p.Revision, in.Created, in.Expires, subject, in.Key, in.Hash)
 		if e != nil {
 			return e
 		}
@@ -93,10 +92,14 @@ func (s Store) Create(ctx context.Context, in a.Submission) (i a.Import, err err
 			return e
 		}
 		if i.Hash != in.Hash {
-			return a.ErrConflict
+			return a.ErrKeyReused
 		}
 		if tag.RowsAffected() == 0 {
-			return nil
+			// The response contains immutable submission fields and the first job.
+			// The request hash binds the original label even after its removal.
+			i = a.Import{Submission: i.Submission, Status: "validating", Version: 1, Replayed: true}
+			i.Name = in.Name
+			return tx.QueryRow(ctx, "SELECT coalesce(first_job_id,job_id) FROM importer.import WHERE id=$1", i.ID).Scan(&i.JobID)
 		}
 		if s.Objects == nil {
 			return a.ErrUpload
@@ -253,7 +256,11 @@ func (s Store) Validate(ctx context.Context, job value.ID) error {
 func (s Store) Fail(ctx context.Context, job value.ID) error {
 	return s.run(ctx, func(tx pgx.Tx, subject string) error {
 		_, err := tx.Exec(ctx, `WITH failed AS (UPDATE importer.job SET status='failed',error_code='validation-failed',finished_at=now() WHERE id=$1 AND subject=$2 AND status='queued' RETURNING import_id)
- UPDATE importer.import SET status='failed',version=version+1 WHERE job_id=$1 AND id IN(SELECT import_id FROM failed)`, job, subject)
+  , cleared AS (UPDATE importer.import SET status='failed',version=version+1,updated_at=now(),
+ file_name=CASE WHEN kind='workbook' THEN 'impor.xlsx' ELSE 'impor.csv' END,
+ purged_at=CASE WHEN object_key IS NULL THEN now() END
+ WHERE job_id=$1 AND status='validating' AND id IN(SELECT import_id FROM failed) RETURNING id)
+ DELETE FROM importer.import_row WHERE import_id IN(SELECT id FROM cleared)`, job, subject)
 		return err
 	})
 }
@@ -306,16 +313,4 @@ func (s Store) List(ctx context.Context, status string, offset, limit int32) (ou
 		return e
 	})
 	return
-}
-
-// Purge clears terminal staging data, retaining counts and source metadata.
-// The hourly scheduler supplies the cutoff from the retention policy.
-func (s Store) Purge(ctx context.Context, cutoff time.Time) error {
-	return db.InTenantBatch(ctx, s.Pool, func(b *pgx.Batch) {
-		b.Queue(`WITH cleared AS (
- UPDATE importer.import SET file_name=CASE WHEN kind='workbook' THEN 'impor.xlsx' ELSE 'impor.csv' END,
- object_key=NULL,purged_at=now(),updated_at=now(),version=version+1
- WHERE status IN ('expired','committed','cancelled') AND updated_at <= $1 AND purged_at IS NULL RETURNING id)
- DELETE FROM importer.import_row WHERE import_id IN (SELECT id FROM cleared)`, cutoff)
-	})
 }

@@ -2,7 +2,10 @@
 package importer
 
 import (
+	"context"
 	"embed"
+	"log/slog"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -39,6 +42,9 @@ type inputs struct {
 
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires: []string{"org", "document", "people", "roster"}},
 	app.ProvideMigrations(Name, migrations),
+	fx.Provide(func(in inputs) retentionStore {
+		return retentionStore{postgres.Store{Pool: in.Pool, Objects: in.Objects}}
+	}),
 	app.ProvideRoutes(func(in inputs) app.Routes {
 		h := http.Handler{Units: in.Units, Roster: in.Roster}
 		if in.Pool != nil && in.Claims != nil && in.People != nil && in.Roster != nil && in.Queue != nil && in.Clock != nil && in.Objects != nil {
@@ -56,3 +62,39 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 			Contracts:   h.RegisterContracts,
 		}
 	}))
+
+type retentionStore struct{ postgres.Store }
+
+// Worker expires abandoned imports and retries pending file cleanup hourly.
+var Worker = fx.Invoke(func(lc fx.Lifecycle, log *slog.Logger, clock value.Clock, store retentionStore) {
+	var cancel context.CancelFunc
+	done := make(chan struct{})
+	lc.Append(fx.Hook{OnStart: func(context.Context) error {
+		var ctx context.Context
+		ctx, cancel = context.WithCancel(context.Background())
+		go func() {
+			defer close(done)
+			ticker := time.NewTicker(time.Hour)
+			defer ticker.Stop()
+			for {
+				if err := store.Sweep(ctx, clock.Now()); err != nil && ctx.Err() == nil {
+					log.ErrorContext(ctx, "import retention failed")
+				}
+				select {
+				case <-ctx.Done():
+					return
+				case <-ticker.C:
+				}
+			}
+		}()
+		return nil
+	}, OnStop: func(ctx context.Context) error {
+		cancel()
+		select {
+		case <-done:
+			return nil
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}})
+})

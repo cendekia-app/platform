@@ -1273,6 +1273,12 @@ paths:
                 $ref: "#/components/schemas/Export"
           description: Accepted
           headers:
+            Idempotent-Replayed:
+              schema:
+                description: The first response for this key.
+                enum:
+                  - "true"
+                type: string
             Location:
               schema:
                 description: The job to follow.
@@ -1638,7 +1644,7 @@ paths:
       x-permission: importer.import.read
       x-scope: unit
     post:
-      description: "Starts validation as a job; nothing is saved to the records. Problems: upload-invalid, file-too-large, too-many-rows, file-type-not-supported, file-unreadable, no-known-sheet."
+      description: "Starts validation as a job; nothing is saved to the records. Problems: upload-invalid, file-too-large, too-many-rows, file-type-not-supported, file-unreadable, no-known-sheet, idempotency-key-reused."
       operationId: createImport
       parameters:
         - description: One unique key per submission. Reuse it for retries.
@@ -1675,6 +1681,12 @@ paths:
                 $ref: "#/components/schemas/Import"
           description: Accepted
           headers:
+            Idempotent-Replayed:
+              schema:
+                description: The first response for this key.
+                enum:
+                  - "true"
+                type: string
             Location:
               schema:
                 description: The job to follow.
@@ -1996,6 +2008,12 @@ paths:
                 $ref: "#/components/schemas/Import"
           description: Accepted
           headers:
+            Idempotent-Replayed:
+              schema:
+                description: The first response for this key.
+                enum:
+                  - "true"
+                type: string
             Location:
               schema:
                 description: The job to follow.
@@ -2224,6 +2242,12 @@ paths:
                 $ref: "#/components/schemas/Import"
           description: Accepted
           headers:
+            Idempotent-Replayed:
+              schema:
+                description: The first response for this key.
+                enum:
+                  - "true"
+                type: string
             Location:
               schema:
                 description: The job to follow.

@@ -20,6 +20,7 @@ type result[T any] struct{ Body T }
 
 // accepted answers a request that a job finishes later.
 type accepted[T any] struct {
+	Replayed string `header:"Idempotent-Replayed" enum:"true" doc:"The first response for this key."`
 	Location string `header:"Location" maxLength:"100" pattern:"^/api/v1/importer/jobs/[0-9a-f-]{36}$" doc:"The job to follow."`
 	Body     T
 }
@@ -153,7 +154,7 @@ func (h Handler) registerImports(c app.Contracts) {
 	app.Handle[createImportInput, accepted[Import]](c, "unit", "importer.import.create", huma.Operation{
 		OperationID: "createImport", Method: nethttp.MethodPost, Path: "/imports", DefaultStatus: nethttp.StatusAccepted,
 		Summary: "Unggah data untuk diperiksa", Description: "Starts validation as a job; nothing is saved to the records. Problems: upload-invalid, " +
-			"file-too-large, too-many-rows, file-type-not-supported, file-unreadable, no-known-sheet.",
+			"file-too-large, too-many-rows, file-type-not-supported, file-unreadable, no-known-sheet, idempotency-key-reused.",
 		RequestBody: &huma.RequestBody{Description: "The upload, its kind and where it came from."},
 	}, h.create)
 	app.Handle[listImportsInput, result[ImportPage]](c, "unit", "importer.import.read", huma.Operation{
@@ -182,10 +183,10 @@ func (h Handler) registerImports(c app.Contracts) {
 		Errors:      []int{nethttp.StatusConflict},
 		RequestBody: &huma.RequestBody{Description: "The preview the operator approved."},
 	})
-	app.Stub[cancelImportInput, result[Import]](c, "unit", "importer.import.create", huma.Operation{
+	app.Handle[cancelImportInput, result[Import]](c, "unit", "importer.import.create", huma.Operation{
 		OperationID: "cancelImport", Method: nethttp.MethodPost, Path: "/imports/{importId}/cancel",
 		Summary: "Batalkan impor", Description: "Problems: import-not-editable.", Errors: []int{nethttp.StatusConflict},
-	})
+	}, h.cancel)
 	app.Stub[errorReportInput, result[FileLink]](c, "unit", "importer.import.read", huma.Operation{
 		OperationID: "getImportErrorReport", Method: nethttp.MethodGet, Path: "/imports/{importId}/error-report",
 		Summary: "Unduh laporan kesalahan", Description: "A link valid for 15 minutes; the read is audited first. Problems: import-purged, audit-unavailable.",

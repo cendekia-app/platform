@@ -63,3 +63,24 @@ func TestInvalidUploadResponse(t *testing.T) {
 		t.Fatalf("expected 422 upload-invalid, got %v", e)
 	}
 }
+
+type replayedSubmission struct{ a.Repository }
+
+func (replayedSubmission) Create(_ context.Context, s a.Submission) (a.Import, error) {
+	return a.Import{Submission: s, Replayed: true, Status: "validating", Version: 1}, nil
+}
+
+func TestRetrySkipsQueue(t *testing.T) {
+	// A replay succeeds even when the queue is unavailable.
+	h := Handler{Validation: &a.Validation{Repository: replayedSubmission{}, Clock: value.FixedClock{}}}
+	in := &createImportInput{}
+	in.Body.SemesterID.Value = new(value.NewID())
+	r, err := h.create(t.Context(), in)
+	if err != nil || r.Replayed != "true" || r.Body.Status != "validating" {
+		t.Fatal("missing first response")
+	}
+	var p *app.ProblemDetails
+	if !errors.As(problem(a.ErrKeyReused), &p) || p.Status != 422 || !strings.HasSuffix(p.Type, "/idempotency-key-reused") {
+		t.Fatal("key reuse problem")
+	}
+}

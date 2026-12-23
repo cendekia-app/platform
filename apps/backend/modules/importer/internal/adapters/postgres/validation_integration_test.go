@@ -124,6 +124,14 @@ func TestValidationRollback(t *testing.T) {
 	if e != nil || replay.ID != got.ID {
 		t.Fatal("replay")
 	}
+	if replay.Status != i.Status || replay.JobID != i.JobID || replay.Version != i.Version {
+		t.Error("did not replay the original response")
+	}
+	other := req
+	other.Hash = "changed"
+	if _, err := v.Start(ctx, other); err == nil || err.Error() != "idempotency-key-reused" {
+		t.Errorf("wrong mismatch error: %v", err)
+	}
 	e = db.InTenantBatch(ctx, pool, func(b *pgx.Batch) {
 		b.Queue(`UPDATE importer.import SET status='expired',updated_at=created_at WHERE id=$1`, i.ID)
 	})
@@ -139,5 +147,77 @@ func TestValidationRollback(t *testing.T) {
 	}
 	if _, e = v.Rows(ctx, i.ID, a.Filter{}); !errors.Is(e, a.ErrPurged) {
 		t.Fatal("rows after purge")
+	}
+}
+
+func TestWorkerRetention(t *testing.T) {
+	d := pg.NewDatabase(t)
+	ctx := t.Context()
+	cfg := config.Config{Env: config.Local, DatabaseURL: d.OwnerURL, DBMaxConns: 1}
+	if err := fx.New(app.Kernel(ctx, cfg, slog.New(slog.DiscardHandler)), importer.Module, app.Migrate).Err(); err != nil {
+		t.Fatal(err)
+	}
+	worker, err := pgxpool.New(ctx, d.WorkerURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer worker.Close()
+	if _, err = worker.Exec(ctx, "SELECT * FROM importer.due_import_units()"); err != nil {
+		t.Error(err)
+	}
+	scope := tenancy.Scope{Unit: value.NewID(), Subject: "operator", Write: true}
+	ctx = tenancy.With(ctx, scope)
+	f := &files{scope: scope}
+	store := postgres.Store{Pool: worker, Claims: f, Objects: f}
+	now := time.Now().UTC()
+	date, _ := value.ParseDate("2026-01-01")
+	req := a.Submission{ID: value.NewID(), JobID: value.NewID(), Created: now, Expires: now.Add(7 * 24 * time.Hour), Key: "failed", Hash: "hash", UploadID: value.NewID(), Name: "x.csv", Kind: "students", Source: "client_submission", Provenance: a.Provenance{Origin: "emis", Namespace: "nsm", Identifier: "001234567890", Extracted: date, Revision: "1"}}
+	i, err := store.Create(ctx, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = store.Fail(ctx, i.JobID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = store.Rows(ctx, i.ID, a.Filter{}); !errors.Is(err, a.ErrPurged) {
+		t.Error("failed import retained rows")
+	}
+	for _, state := range []string{"cancelled", "expired", "committed", "ready"} {
+		req.ID, req.JobID, req.Key = value.NewID(), value.NewID(), state
+		req.Expires = now.Add(24 * time.Hour)
+		if state == "expired" {
+			req.Created = now.Add(-8 * 24 * time.Hour)
+			req.Expires = now.Add(-time.Hour)
+		}
+		record, e := store.Create(ctx, req)
+		if e != nil {
+			t.Fatal(e)
+		}
+		if state == "cancelled" {
+			if _, e = store.Cancel(ctx, record.ID, record.Version); e != nil {
+				t.Fatal(e)
+			}
+		} else if state != "expired" {
+			if e = db.InTenantBatch(ctx, worker, func(b *pgx.Batch) { b.Queue("UPDATE importer.import SET status=$2 WHERE id=$1", record.ID, state) }); e != nil {
+				t.Fatal(e)
+			}
+		}
+		if state != "ready" {
+			if e = db.InTenantBatch(ctx, worker, func(b *pgx.Batch) { b.Queue("UPDATE importer.import SET object_key='verified' WHERE id=$1", record.ID) }); e != nil {
+				t.Fatal(e)
+			}
+		}
+		f.deleted = false
+		if e = store.Sweep(t.Context(), now); e != nil {
+			t.Fatal(e)
+		}
+		got, e := store.Get(ctx, record.ID)
+		if e != nil || got.Status != state || f.deleted != (state != "ready") {
+			t.Fatalf("cleanup %s: %s %v deleted %v", state, got.Status, e, f.deleted)
+		}
+		var remaining int
+		if e = d.Owner.QueryRow(ctx, "SELECT count(*) FROM importer.import_row WHERE import_id=$1", record.ID).Scan(&remaining); e != nil || (remaining > 0) != (state == "ready") {
+			t.Fatalf("staged rows %s: %d %v", state, remaining, e)
+		}
 	}
 }
