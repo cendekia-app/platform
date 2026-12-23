@@ -91,7 +91,10 @@ func TestLiveStack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.CommandContext(ctx, "pnpm", "exec", "playwright", "test", "--config=playwright.live.config.ts")
+	cmd := exec.CommandContext(ctx, "pnpm", "exec", "playwright", "test", "--config=playwright.live.config.ts", "--workers=1")
+	if pattern := os.Getenv("CDK_LIVE_SPEC"); pattern != "" {
+		cmd.Args = append(cmd.Args, pattern)
+	}
 	cmd.Dir = frontend + "web"
 	cmd.Env = append(os.Environ(), "LIVE_ROLES="+string(urls), "LIVE_SCHOOL="+string(fixture))
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
@@ -107,7 +110,7 @@ func settings(url string) config.Config {
 	return config.Config{
 		Env: config.Local, Version: "live-stack", DatabaseURL: url, DBMaxConns: 4, ReqTimeout: 15 * time.Second,
 		LogLevel: "warn", ClerkSecretKey: clerkKey,
-		PeopleEncryptionKeyV1: key("A"), PeopleDigestKey: key("B"), PeoplePINPepperV1: key("C"),
+		PeopleEncryptionKeyV1: key("A"), PeopleDigestKey: key("B"), PeoplePINPepperV1: key("C"), ImporterDigestKey: key("D"),
 	}
 }
 
@@ -129,11 +132,12 @@ func serveAPI(t *testing.T, d *testpg.Database) http.Handler {
 	cfg := settings(d.AppURL)
 	cfg.ConsoleDatabaseURL = d.ConsoleURL
 	provider := fx.Provide(func() auth.IdentityProvider { return clerk.New(clerkKey) })
+	files := &browserFiles{data: map[string][]byte{}, links: map[string]fileLease{}}
 	var h http.Handler
-	start(t, fx.New(fx.NopLogger, app.Kernel(t.Context(), cfg, logger()), modules.All, provider, app.Handler(&h)))
+	start(t, fx.New(fx.NopLogger, app.Kernel(t.Context(), cfg, logger()), modules.All, provider, files.providers(), app.Handler(&h)))
 	start(t, fx.New(fx.NopLogger, app.Kernel(t.Context(), settings(d.WorkerURL), logger()), modules.All, provider,
 		auth.Worker, notify.Worker, finance.Worker, app.Work))
-	return h
+	return files.serve(h)
 }
 
 func start(t *testing.T, a *fx.App) {
