@@ -2,6 +2,7 @@ import { m } from "@cendekia/i18n/messages";
 import { buttonVariants } from "@cendekia/ui/components/button";
 import { CheckBadgeIcon } from "@heroicons/react/20/solid";
 import { BuildingOffice2Icon } from "@heroicons/react/24/outline";
+import type { ReactNode } from "react";
 
 import { RouteLink } from "~/components/dashboard/route-link";
 import { ExportMenu } from "~/components/data-transfer/export-menu";
@@ -21,10 +22,13 @@ export function SchoolHome({
   person,
   isOn,
   approvalsRoute,
+  children,
 }: {
   person: string | null;
   isOn: IsOn;
   approvalsRoute: string | null;
+  /** What needs attention today, between the greeting and the figures. */
+  children?: ReactNode;
 }) {
   const overview = useSchoolOverview();
   return (
@@ -37,6 +41,7 @@ export function SchoolHome({
           </RouteLink>
         )}
       </DashboardHeader>
+      {children}
       <OverviewState query={overview}>
         {(data) => <PrincipalDashboard overview={data} isOn={isOn} />}
       </OverviewState>

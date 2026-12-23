@@ -4,6 +4,7 @@ import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { apiRepositories } from "~/api/repositories";
+import { Block } from "~/components/page/page";
 import { FoundationHome, SchoolHome } from "~/features/dashboards";
 import { CashStatus, LiveReports, LedgerStatus } from "~/features/reports";
 import { useHomeContext } from "~/features/shell";
@@ -35,7 +36,7 @@ function Home() {
       </SkeletonGroup>
     );
   }
-  if (home?.foundationTier && live) return <LiveReports board canExport={false} label="" />;
+  if (home?.foundationTier && live) return <LiveReports board canExport={false} />;
   if (!home?.leads)
     return (
       <>
@@ -45,10 +46,13 @@ function Home() {
     );
   if (home.foundationTier) return <FoundationHome person={home.person} />;
   return (
-    <>
-      {home.canReadLedger && live && <CashStatus />}
-      <LedgerStatus allowed={home.canReadLedger} />
-      <SchoolHome person={home.person} isOn={home.isOn} approvalsRoute={home.approvalsRoute} />
-    </>
+    <SchoolHome person={home.person} isOn={home.isOn} approvalsRoute={home.approvalsRoute}>
+      {home.canReadLedger && (
+        <Block className="grid gap-3">
+          {live && <CashStatus />}
+          <LedgerStatus allowed />
+        </Block>
+      )}
+    </SchoolHome>
   );
 }

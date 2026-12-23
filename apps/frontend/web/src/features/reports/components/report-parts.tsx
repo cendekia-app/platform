@@ -1,118 +1,109 @@
 import type { MovementTotals } from "@cendekia/api-client/finance";
-import { formatRupiah } from "@cendekia/i18n";
+import { formatDate, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
+import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
-import type { ReactNode } from "react";
-import { isValidElement, useState } from "react";
+import { Card } from "@cendekia/ui/components/card";
+import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
+import { cn } from "@cendekia/ui/lib/utils";
 
-export function Grid({ headers, rows }: { headers: string[]; rows: ReactNode[][] }) {
-  const counts = new Map<string, number>();
-  function rowKey(row: ReactNode[]) {
-    const label = row
-      .map((cell) =>
-        isValidElement(cell)
-          ? cell.key
-          : typeof cell === "string" || typeof cell === "number"
-            ? cell
-            : "",
-      )
-      .join("|");
-    const occurrence = (counts.get(label) ?? 0) + 1;
-    counts.set(label, occurrence);
-    return label + ":" + occurrence;
-  }
-  if (!rows.length) return <p className="p-4 text-sm text-muted-foreground">{m.sr_empty()}</p>;
+import { Money } from "~/components/dashboard/money";
+import { Block } from "~/components/page/page";
+import { ErrorState } from "~/components/states/error-state";
+
+/** An amount the server left out is unknown, never zero. */
+export function money(amount?: number | null) {
+  return amount == null ? "—" : formatRupiah(amount);
+}
+export function day(date?: string | null) {
+  return date ? formatDate(new Date(date)) : "—";
+}
+
+/** How the opening balance became the closing one, so the figures can be added up by hand. */
+export function Movements({ totals }: { totals: MovementTotals }) {
+  const parts = [
+    [m.sr_opening(), totals.openingBalance],
+    [m.sr_deposit(), totals.depositAmount],
+    [m.sr_deduction(), -totals.deductionAmount],
+    [m.sr_withdrawal(), -totals.withdrawalAmount],
+    [m.sr_correction(), totals.correctionNetAmount],
+    [m.sr_payout(), -(totals.payoutAmount ?? 0)],
+  ] as const;
   return (
-    <div className="overflow-x-auto rounded-xl border bg-card">
-      <table className="w-full text-right text-sm whitespace-nowrap tabular-nums">
-        <thead className="bg-muted text-muted-foreground">
-          <tr>
-            {headers.map((header) => (
-              <th className="p-3 font-medium first:text-left" key={header}>
-                {header}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={rowKey(row)} className="border-t">
-              {row.map((cell, i) => (
-                <td className="p-3 first:text-left" key={headers[i]}>
-                  {cell}
-                </td>
-              ))}
-            </tr>
+    <Block>
+      <Card>
+        <div className="flex flex-col gap-1.5 px-5 pt-5 pb-4">
+          <span className="text-sm text-muted-foreground">{m.sr_closing()}</span>
+          <Money value={totals.closingBalance} size="xl" />
+        </div>
+        <dl className="mx-2 mb-2 grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-border text-sm @2xl:grid-cols-3 @5xl:grid-cols-6">
+          {parts.map(([label, amount]) => (
+            <div key={label} className="flex min-w-0 flex-col gap-0.5 bg-subtle px-3 py-2.5">
+              <dt className="truncate text-xs text-muted-foreground">{label}</dt>
+              <dd className={cn("font-semibold tabular", !amount && "text-muted-foreground")}>
+                {formatRupiah(amount || 0)}
+              </dd>
+            </div>
           ))}
-        </tbody>
-      </table>
-    </div>
+        </dl>
+      </Card>
+    </Block>
   );
 }
-export function movements(t: MovementTotals) {
-  return [
-    t.openingBalance,
-    t.depositAmount,
-    t.deductionAmount,
-    t.withdrawalAmount,
-    t.correctionNetAmount,
-    t.payoutAmount ?? 0,
-    t.closingBalance,
-  ].map((n) => formatRupiah(n));
+
+type Loading = { isError: boolean; refetch: () => unknown };
+
+/** The space a report takes while it loads, or the way to try again. */
+export function Wait({ query }: { query: Loading }) {
+  return (
+    <Block>
+      {query.isError ? (
+        <ErrorState title={m.sr_error()} onRetry={() => void query.refetch()} />
+      ) : (
+        <SkeletonGroup label={m.sr_loading()} className="grid gap-3">
+          <Skeleton className="h-40 rounded-xl" />
+          <Skeleton className="h-64 rounded-xl" />
+        </SkeletonGroup>
+      )}
+    </Block>
+  );
 }
-export function movementHeaders() {
-  return [
-    m.sr_opening(),
-    m.sr_deposit(),
-    m.sr_deduction(),
-    m.sr_withdrawal(),
-    m.sr_correction(),
-    m.sr_payout(),
-    m.sr_closing(),
-  ];
-}
-export function usePageCursor() {
-  const [cursor, set] = useState<string>();
-  return {
-    cursor,
-    pager: (next?: string | null) => (
-      <div className="flex gap-2">
-        {cursor && (
-          <Button variant="secondary" onClick={() => set(undefined)}>
-            {m.sr_first()}
-          </Button>
-        )}
-        {next && (
-          <Button variant="secondary" onClick={() => set(next)}>
-            {m.sr_next()}
-          </Button>
-        )}
-      </div>
-    ),
-  };
-}
-export function Wait({
+
+export function More({
   query,
-  missing = false,
 }: {
-  query: { isError: boolean; refetch: () => unknown };
-  missing?: boolean;
+  query: { hasNextPage: boolean; isFetchingNextPage: boolean; fetchNextPage: () => unknown };
 }) {
-  return query.isError ? (
-    <div role="alert">
-      {missing ? m.sr_missing() : m.sr_error()}{" "}
-      <Button variant="secondary" onClick={() => void query.refetch()}>
-        {m.ledger_retry()}
+  if (!query.hasNextPage) return null;
+  return (
+    <div className="border-t p-3">
+      <Button
+        variant="ghost"
+        className="w-full"
+        loading={query.isFetchingNextPage}
+        onClick={() => void query.fetchNextPage()}
+      >
+        {m.sr_more()}
       </Button>
     </div>
-  ) : (
-    <output>{m.sr_loading()}</output>
   );
 }
-export function stateLabel(status: string) {
-  if (status === "locked") return m.sr_locked();
-  return status === "awaiting_close" ? m.sr_waiting() : m.sr_none();
+
+export function CloseBadge({ status }: { status: string }) {
+  if (status === "locked") return <Badge tone="success">{m.sr_locked()}</Badge>;
+  return status === "awaiting_close" ? (
+    <Badge tone="warning">{m.sr_waiting()}</Badge>
+  ) : (
+    <Badge>{m.sr_none()}</Badge>
+  );
 }
-export function roleLabel(role: string) {
-  return role === "principal" ? m.sr_principal() : m.sr_treasurer();
+/** Who has to act: on a day that is still open, or on cash that did not match. Nobody when all is settled. */
+export function nextActor(row: {
+  closeStatus: string;
+  physicalDifference?: number;
+  responsibleRole: string;
+}) {
+  const role = row.responsibleRole === "principal" ? m.sr_principal() : m.sr_treasurer();
+  if (row.closeStatus !== "locked") return m.sr_waits_for({ role });
+  return row.physicalDifference ? m.sr_followed_by({ role }) : undefined;
 }

@@ -22,8 +22,8 @@ test("school checks quota, requests service credit and cancels the pending trans
   const request = page.getByRole("dialog", { name: "Ajukan isi ulang" });
   await request.getByLabel("Jumlah isi ulang").fill("200000");
   await request.getByRole("button", { name: "Kirim pengajuan" }).click();
-  await expect(page.getByText(/Pengajuan KRD-.* terkirim/).first()).toBeVisible();
-  await page.keyboard.press("Escape");
+  await expect(request.getByText(/Pengajuan KRD-.* terkirim/)).toBeVisible();
+  await request.getByRole("button", { name: "Selesai" }).click();
   await page.getByRole("button", { name: /KRD-/ }).click();
   await page.getByRole("button", { name: "Batalkan pengajuan" }).click();
   await page.getByRole("button", { name: "Ya, batalkan pengajuan" }).click();

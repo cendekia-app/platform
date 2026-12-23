@@ -9,10 +9,7 @@ function ReportsRoute() {
   const reportExport = useReadPermission("finance.report.export");
   if (import.meta.env.VITE_API_MOCK !== "true")
     return (
-      <LiveReports
-        label={scope}
-        canExport={reportExport && !roles.some((r) => r.key === "foundation_board")}
-      />
+      <LiveReports canExport={reportExport && !roles.some((r) => r.key === "foundation_board")} />
     );
   return (
     <ReportsPage

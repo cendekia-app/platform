@@ -28,8 +28,8 @@ import {
 import { AccountImport } from "./account-import";
 import { AccountSheet } from "./account-sheet";
 import { AccountStatusBadge, accountStatusLabel } from "./account-status-badge";
-import { AccountsLiveLookup } from "./accounts-live-lookup";
 import { AccountsOverview } from "./accounts-overview";
+import { LiveAccounts } from "./live-accounts";
 import { accountDate, printPassbooks } from "./passbook";
 export function AccountsPage({
   rights,
@@ -67,7 +67,7 @@ export function AccountsScreen({
 }) {
   const initialRows = repository.list();
   if (repository.mode === "live" || initialRows === null) {
-    return <AccountsLiveLookup repository={repository} unitId={unitId} />;
+    return <LiveAccounts repository={repository} unitId={unitId} />;
   }
   if (lens === "pantau") {
     return <AccountsOverview rows={initialRows} updatedAt={repository.updatedAt} />;
