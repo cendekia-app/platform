@@ -312,6 +312,10 @@ func (s *service) Staff(ctx context.Context, id StaffID, on value.Date) (StaffIn
 	return StaffInfo{ID: st.ID, FullName: st.FullName, Email: st.Email, Positions: st.Positions(on)}, nil
 }
 
+func (s *service) StaffNames(ctx context.Context, ids []StaffID) (map[StaffID]string, error) {
+	return s.staff.Names(ctx, ids)
+}
+
 // StaffAssignable is nil only when the staff member holds an active assignment in the scoped unit on the date, so a
 // departed teacher cannot be given a homeroom.
 func (s *service) StaffAssignable(ctx context.Context, id StaffID, on value.Date) error {

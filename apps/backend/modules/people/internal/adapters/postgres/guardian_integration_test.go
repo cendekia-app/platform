@@ -34,6 +34,7 @@ func (a *staffAPI) createChild(nis string) value.ID {
 }
 
 func TestGuardianScopeAndPIN(t *testing.T) {
+	t.Parallel()
 	u, v := value.NewID(), value.NewID()
 	a := newPeopleAPI(t, u, true)
 	child := a.createChild("A1")
@@ -172,6 +173,7 @@ func (u transferUnits) Unit(_ context.Context, id value.ID) (org.UnitInfo, error
 }
 
 func TestTransferDecision(t *testing.T) {
+	t.Parallel()
 	src, dst := value.NewID(), value.NewID()
 	a := newPeopleAPI(t, src, true)
 	a.Peers = []org.TransferUnit{{ID: dst, Name: "Destination School"}}
@@ -264,6 +266,7 @@ type familyQuota struct{ quota }
 func (familyQuota) CheckStudentQuota(context.Context, int32, int32, value.Date) error { return nil }
 
 func TestGuardianMatchAndPrimary(t *testing.T) {
+	t.Parallel()
 	u, v := value.NewID(), value.NewID()
 	a := newPeopleAPI(t, u, true)
 	first := a.createChild("G1")
@@ -317,6 +320,7 @@ func TestGuardianMatchAndPrimary(t *testing.T) {
 }
 
 func TestTransferLifecycle(t *testing.T) {
+	t.Parallel()
 	src, dst := value.NewID(), value.NewID()
 	a := newPeopleAPI(t, src, true)
 	a.Peers = []org.TransferUnit{{ID: dst, Name: "Destination School"}}

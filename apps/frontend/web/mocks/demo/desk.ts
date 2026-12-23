@@ -12,7 +12,7 @@ import type {
 import { receiptPdf } from "./withdrawal-receipt";
 
 /** Synthetic demo-only PIN; real guardian PINs are verified server-side and never shown. */
-export const demoPin = "135790";
+const demoPin = "135790";
 const maxPinAttempts = 5;
 
 export const problem = (status: number, title: string, slug: string) =>

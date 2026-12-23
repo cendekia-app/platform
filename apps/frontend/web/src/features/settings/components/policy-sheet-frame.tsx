@@ -63,7 +63,10 @@ export function PolicySheetFrame(p: FrameProps) {
               </p>
             )}
             {p.failure && (
-              <p role="alert" className="bg-danger-soft text-danger-ink rounded-md p-3 text-sm">
+              <p
+                role="alert"
+                className="rounded-md bg-destructive-soft p-3 text-sm text-destructive-ink"
+              >
                 {p.failure}
               </p>
             )}

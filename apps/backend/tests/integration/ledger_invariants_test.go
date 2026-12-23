@@ -115,9 +115,10 @@ func TestLedgerHistories(t *testing.T) {
 	t.Parallel()
 	l := newLedgerDB(t)
 	for range 10 {
-		t.Run("P2-P8", rapid.MakeCheck(func(r *rapid.T) {
-			checkHistory(t, r, l)
-		}))
+		t.Run("P2-P8", func(t *testing.T) {
+			t.Parallel()
+			rapid.Check(t, func(r *rapid.T) { checkHistory(t, r, l) })
+		})
 	}
 }
 

@@ -68,6 +68,7 @@ func (r *readTrail) RecordRead(_ context.Context, read audit.Read) error {
 // AC-019 and FR-016/FR-017 on real Postgres: receipts follow the deposit's class, another class's receipt is not
 // found, and the second print of a deposit marks every slip a copy and is logged as a read.
 func TestReceiptsRelationAndReprint(t *testing.T) {
+	t.Parallel()
 	ctx, repo, _, owner, ids := setup(t, 4)
 	ctx = tenancy.WithSubject(ctx, "teacher")
 	a, b := &directory{staff: value.NewID(), class: value.NewID()}, &directory{staff: value.NewID(), class: value.NewID()}
@@ -184,6 +185,7 @@ func TestReceiptsRelationAndReprint(t *testing.T) {
 }
 
 func TestReceiptsDepositPages(t *testing.T) {
+	t.Parallel()
 	ctx, repo, _, _, ids := setup(t, 2)
 	ctx = tenancy.WithSubject(ctx, "teacher")
 	a := &directory{staff: value.NewID(), class: value.NewID()}
@@ -214,6 +216,7 @@ func TestReceiptsDepositPages(t *testing.T) {
 }
 
 func TestConcurrentFirstPrint(t *testing.T) {
+	t.Parallel()
 	ctx, repo, _, _, ids := setup(t, 2)
 	ctx = tenancy.WithSubject(ctx, "teacher")
 	d := &directory{staff: value.NewID(), class: value.NewID()}

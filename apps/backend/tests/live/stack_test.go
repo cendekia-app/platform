@@ -74,7 +74,7 @@ func TestLiveStack(t *testing.T) {
 	dist := buildWeb(t)
 	d := pg.NewDatabase(t)
 	migrate(t, d.OwnerURL)
-	api := serveAPI(t, d)
+	api := serveAPI(t, d, idp.keys)
 	school := seed(t, d, api, idp)
 	roles := serveRoles(t, api, idp, school.accounts, dist)
 
@@ -124,11 +124,11 @@ func migrate(t *testing.T, ownerURL string) {
 
 // serveAPI starts the api and the worker as cmd/api and cmd/worker compose
 // them, each on its own database login, and returns the api's handler.
-func serveAPI(t *testing.T, d *testpg.Database) http.Handler {
+func serveAPI(t *testing.T, d *testpg.Database, keys auth.SessionKeys) http.Handler {
 	t.Helper()
 	cfg := settings(d.AppURL)
 	cfg.ConsoleDatabaseURL = d.ConsoleURL
-	provider := fx.Provide(func() auth.IdentityProvider { return clerk.New(clerkKey) })
+	provider := fx.Provide(func() auth.IdentityProvider { return clerk.New(clerkKey) }, func() auth.SessionKeys { return keys })
 	var h http.Handler
 	start(t, fx.New(fx.NopLogger, app.Kernel(t.Context(), cfg, logger()), modules.All, provider, app.Handler(&h)))
 	start(t, fx.New(fx.NopLogger, app.Kernel(t.Context(), settings(d.WorkerURL), logger()), modules.All, provider,

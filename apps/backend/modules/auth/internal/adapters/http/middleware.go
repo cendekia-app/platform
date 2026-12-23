@@ -9,6 +9,7 @@ import (
 
 	"github.com/clerk/clerk-sdk-go/v2"
 	clerkhttp "github.com/clerk/clerk-sdk-go/v2/http"
+	"github.com/clerk/clerk-sdk-go/v2/jwks"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/server"
@@ -16,13 +17,17 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/auth/internal/application"
 )
 
+// SessionKeys fetches the public keys that session tokens are signed with.
+type SessionKeys = clerk.Backend
+
 // Middleware verifies the session JWT against Clerk's JWKS. Verification is
 // local after the first key fetch, so it adds no network call per request.
 //
 // A request without an Authorization header passes on with no subject: the
 // kernel answers it 401 unless its operation is public (app.Public). A token
-// that is present but fails verification is refused here.
-func (l *InvitationLimits) Middleware(secretKey string, log *slog.Logger, sessions *application.Sessions) func(nethttp.Handler) nethttp.Handler {
+// that is present but fails verification is refused here. Nil keys fetch from Clerk with secretKey; the SDK's global key
+// stays unset, so two servers in one process cannot swap keys.
+func (l *InvitationLimits) Middleware(secretKey string, log *slog.Logger, sessions *application.Sessions, keys SessionKeys) func(nethttp.Handler) nethttp.Handler {
 	if secretKey == "" {
 		log.Warn("CLERK_SECRET_KEY is empty: authentication is disabled")
 		return func(next nethttp.Handler) nethttp.Handler {
@@ -31,8 +36,10 @@ func (l *InvitationLimits) Middleware(secretKey string, log *slog.Logger, sessio
 			})
 		}
 	}
-	clerk.SetKey(secretKey)
-	verify := clerkhttp.WithHeaderAuthorization()
+	if keys == nil {
+		keys = clerk.NewBackend(&clerk.BackendConfig{Key: &secretKey})
+	}
+	verify := clerkhttp.WithHeaderAuthorization(clerkhttp.JWKSClient(&jwks.Client{Backend: keys}))
 	return func(next nethttp.Handler) nethttp.Handler {
 		checked := verify(nethttp.HandlerFunc(func(w nethttp.ResponseWriter, r *nethttp.Request) {
 			claims, ok := clerk.SessionClaimsFromContext(r.Context())

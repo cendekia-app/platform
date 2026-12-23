@@ -3,6 +3,7 @@ import { m } from "@cendekia/i18n/messages";
 import { AvatarStack } from "@cendekia/ui/components/avatar";
 import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Segmented } from "@cendekia/ui/components/segmented";
 import { Tag } from "@cendekia/ui/components/tag";
 import {
@@ -14,8 +15,6 @@ import {
 } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-
-import { Block, Page, PageHeader } from "~/components/page/page";
 
 import { demoHandovers } from "../hooks/demo-handovers";
 import { stages, type Handover, type HandoverRepository } from "../model/handover-repository";

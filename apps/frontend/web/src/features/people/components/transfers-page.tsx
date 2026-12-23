@@ -12,10 +12,13 @@ import { formatIsoDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
+import { DataList, NameCell, type DataColumn } from "@cendekia/ui/components/data-list";
+import { DatePicker } from "@cendekia/ui/components/date-picker";
 import { FactGrid } from "@cendekia/ui/components/detail-header";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Select } from "@cendekia/ui/components/select";
 import {
   Sheet,
@@ -26,15 +29,13 @@ import {
   SheetTitle,
 } from "@cendekia/ui/components/sheet";
 import { Toolbar } from "@cendekia/ui/components/toolbar";
+import { useFormCheck } from "@cendekia/ui/lib/use-form-check";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { DataList, NameCell, type DataColumn } from "~/components/common/data-list";
 import { ListState, Pager } from "~/components/directory/directory-card";
-import { Block, Page, PageHeader } from "~/components/page/page";
 import { PageMessage } from "~/components/states/page-message";
-import { useFormCheck } from "~/hooks/use-form-check";
 
 import { decide, offer, offers, transferUnits, type Decision } from "../hooks/student-status-api";
 import { day, offerLabel, studentProblem } from "../model/student-status";
@@ -335,13 +336,7 @@ function AcceptFields({
   return (
     <>
       <Field label={m.transfer_start()} error={errors.date}>
-        <Input
-          type="date"
-          name="date"
-          required
-          min={from}
-          defaultValue={today > from ? today : from}
-        />
+        <DatePicker name="date" required min={from} defaultValue={today > from ? today : from} />
       </Field>
       <Field label={m.transfer_nis()} optional hint={m.transfer_nis_hint()} error={errors.nis}>
         <Input

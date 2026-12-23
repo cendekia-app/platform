@@ -1,6 +1,7 @@
 import { configureApi } from "@cendekia/api-client";
 import { m } from "@cendekia/i18n/messages";
 import { Toaster } from "@cendekia/ui/components/toaster";
+import { loadMotion } from "@cendekia/ui/lib/motion-features";
 import { ClerkProvider } from "@clerk/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { LazyMotion, MotionConfig } from "motion/react";
@@ -10,7 +11,6 @@ import { queryClient } from "~/api/query-client";
 import { apiRepositories, type Repositories } from "~/api/repositories";
 import { Entry, Session } from "~/features/identity";
 import { env } from "~/lib/env";
-import { loadMotion } from "~/lib/motion-features";
 
 import { RepositoriesProvider } from "./repositories";
 

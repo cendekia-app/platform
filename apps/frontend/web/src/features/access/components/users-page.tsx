@@ -2,10 +2,10 @@ import { m } from "@cendekia/i18n/messages";
 import { Card } from "@cendekia/ui/components/card";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { ListError, ListLoading } from "@cendekia/ui/components/list-state";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { Block, Page, PageHeader } from "~/components/page/page";
 import { useActiveUnit } from "~/hooks";
 import { env } from "~/lib/env";
 
@@ -13,11 +13,12 @@ import { useMembers, useMembershipChanges } from "../hooks/use-members";
 import type { Member } from "../model/access-repository";
 import { membershipRefusal, type MembershipRefusal } from "../model/refusal";
 import { grantableRoles, type MemberRole } from "../model/roles";
-import { MemberTable } from "./member-table";
+import type { StaffRights } from "../model/staff-access";
+import { MemberList } from "./member-list";
 import { RevokeDialog } from "./revoke-dialog";
 import { RoleHierarchy } from "./role-hierarchy";
 import { RoleSheet } from "./role-sheet";
-import { StaffAccounts, type StaffRights } from "./staff-accounts";
+import { StaffAccounts } from "./staff-accounts";
 
 type Props = {
   rights?: StaffRights;
@@ -38,8 +39,8 @@ function StaffPanel({ rights, callerRoles }: Pick<Props, "rights" | "callerRoles
     !rights ||
     !unit ||
     !members.isSuccess ||
-    !env.VITE_CLERK_PUBLISHABLE_KEY ||
-    env.VITE_API_MOCK
+    // Accounts live with the identity provider; the demo keeps synthetic ones.
+    !(env.VITE_CLERK_PUBLISHABLE_KEY || env.VITE_API_MOCK)
   )
     return null;
   return (
@@ -91,7 +92,7 @@ export function UsersPage({ callerRoles, canWrite, rights }: Props) {
     <Page>
       <PageHeader title={m.access_users_title()} />
       <Block className="grid gap-4 @4xl:grid-cols-[minmax(0,1fr)_22rem] @4xl:items-start">
-        <div className="min-w-0 @4xl:order-1">
+        <div className="grid min-w-0 gap-4 @4xl:order-1">
           {members.isPending ? (
             <Card>
               <ListLoading columns={3} />
@@ -105,7 +106,7 @@ export function UsersPage({ callerRoles, canWrite, rights }: Props) {
               <EmptyState title={m.access_empty_title()} description={m.access_empty_body()} />
             </Card>
           ) : (
-            <MemberTable
+            <MemberList
               members={list}
               selfId={members.data.selfId}
               grantable={grantable}
@@ -113,12 +114,12 @@ export function UsersPage({ callerRoles, canWrite, rights }: Props) {
               onRevoke={(member) => setOpen({ kind: "revoke", accountId: member.accountId })}
             />
           )}
+          <StaffPanel rights={rights} callerRoles={callerRoles} />
         </div>
         <div className="@4xl:order-2">
           <RoleHierarchy />
         </div>
       </Block>
-      <StaffPanel rights={rights} callerRoles={callerRoles} />
       {target && open?.kind === "roles" && (
         <RoleSheet
           key={target.accountId}

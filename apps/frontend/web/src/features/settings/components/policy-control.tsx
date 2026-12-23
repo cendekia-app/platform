@@ -4,6 +4,7 @@ import { ChoiceGroup, ChoiceItem } from "@cendekia/ui/components/choice-group";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 import { RupiahInput } from "@cendekia/ui/components/rupiah-input";
+import { Select } from "@cendekia/ui/components/select";
 import { type ReactNode, useId } from "react";
 
 import { denominationLabel, optionLabel, weekdayLabel } from "../model/policy-text";
@@ -51,7 +52,7 @@ function Checks({
         ))}
       </div>
       {error && (
-        <p id={`${id}-error`} role="alert" className="text-danger-ink mt-1 text-sm">
+        <p id={`${id}-error`} role="alert" className="mt-1 text-sm text-destructive-ink">
           {error}
         </p>
       )}
@@ -172,17 +173,51 @@ function BooleanControl({ draft, onChange, error, disabled }: ControlProps) {
   );
 }
 
+const steps = (count: number, size: number) =>
+  Array.from({ length: count }, (_, i) => {
+    const value = String(i * size).padStart(2, "0");
+    return { value, label: value };
+  });
+const hours = steps(24, 1);
+const minutes = steps(12, 5);
+
 function TimeControl({ draft, onChange, error, disabled }: ControlProps) {
+  const noteId = useId();
+  const [hour = "", minute = ""] = (draft.timeOfDay ?? "").split(":");
   return (
-    <Field label={m.settings_new_value()} hint={m.policy_time_hint()} error={error}>
-      <Input
-        type="time"
-        step={300}
-        value={draft.timeOfDay ?? ""}
-        disabled={disabled}
-        onChange={(e) => onChange({ timeOfDay: e.target.value })}
-      />
-    </Field>
+    <fieldset aria-describedby={noteId} className="flex min-w-0 flex-col gap-1.5">
+      <legend className="mb-1.5 text-sm font-semibold">{m.settings_new_value()}</legend>
+      <div className="flex items-center gap-2">
+        <Select
+          aria-label={m.policy_hour()}
+          invalid={!!error}
+          className="w-24 tabular"
+          value={hour}
+          placeholder={m.policy_hour()}
+          disabled={disabled}
+          options={hours}
+          onValueChange={(next) => onChange({ timeOfDay: `${next}:${minute || "00"}` })}
+        />
+        <span aria-hidden>.</span>
+        <Select
+          aria-label={m.policy_minute()}
+          invalid={!!error}
+          className="w-24 tabular"
+          value={minute}
+          placeholder={m.policy_minute()}
+          disabled={disabled || !hour}
+          options={minutes}
+          onValueChange={(next) => onChange({ timeOfDay: `${hour}:${next}` })}
+        />
+      </div>
+      <p
+        id={noteId}
+        role={error ? "alert" : undefined}
+        className={error ? "text-sm text-destructive-ink" : "text-sm text-muted-foreground"}
+      >
+        {error ?? m.policy_time_hint()}
+      </p>
+    </fieldset>
   );
 }
 

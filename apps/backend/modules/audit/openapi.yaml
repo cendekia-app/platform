@@ -622,7 +622,7 @@ paths:
       x-scope: console
   /console/entries:
     get:
-      description: "Newest sequence first. Problems: invalid-date-range."
+      description: "Newest sequence first. Problems: invalid-date-range, audit-unavailable."
       operationId: listPlatformAuditEntries
       parameters:
         - description: Maximum records per page.
@@ -760,7 +760,7 @@ paths:
       x-scope: console
   /entries:
     get:
-      description: "Newest sequence first. Problems: invalid-date-range."
+      description: "Newest sequence first. Problems: invalid-date-range, audit-unavailable."
       operationId: listAuditEntries
       parameters:
         - description: Maximum records per page.
@@ -1197,7 +1197,7 @@ paths:
       x-scope: unit
   /reads:
     get:
-      description: "Newest first, then ID. Problems: invalid-date-range."
+      description: "Newest first, then ID. Problems: invalid-date-range, audit-unavailable."
       operationId: listSensitiveReads
       parameters:
         - description: Maximum records per page.
