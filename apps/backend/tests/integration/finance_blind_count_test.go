@@ -68,15 +68,17 @@ type blindCountFixture struct {
 	receipt1ID   value.ID
 	receipt2ID   value.ID
 	tellerRcptID value.ID
-	correctionID value.ID
-	holderCashID value.ID
-	dayCloseID   value.ID
-	handoverID   value.ID
-	weeklyID     value.ID
-	exportJobID  value.ID
-	deductionID  value.ID
-	withdrawalID value.ID
-	day1, day2   string
+	// earlierRcptID is a1's receipt from before the hidden deposit, already counted.
+	earlierRcptID value.ID
+	correctionID  value.ID
+	holderCashID  value.ID
+	dayCloseID    value.ID
+	handoverID    value.ID
+	weeklyID      value.ID
+	exportJobID   value.ID
+	deductionID   value.ID
+	withdrawalID  value.ID
+	day1, day2    string
 }
 
 type blindReadCase struct {
@@ -292,10 +294,18 @@ var classifiedFinanceReads = []blindReadCase{
 			if err := json.Unmarshal(rec.Body.Bytes(), &page); err != nil {
 				t.Fatal(err)
 			}
+			seen := 0
 			for _, item := range page.Items {
-				if item["id"] == f.tellerRcptID.String() && item["pendingAmount"] != float64(2000) {
-					t.Errorf("treasurer's own teller receipt pendingAmount = %v, want 2000 (excluding hidden 11500)", item["pendingAmount"])
+				if item["id"] != f.tellerRcptID.String() && item["id"] != f.earlierRcptID.String() {
+					continue
 				}
+				seen++
+				if pending, ok := item["pendingAmount"]; ok {
+					t.Errorf("receipt %v of a student with uncounted cash shows pendingAmount %v; any figure lets the counter work out the hidden 11500", item["id"], pending)
+				}
+			}
+			if seen != 2 {
+				t.Errorf("listReceipts returned %d of the student's 2 visible receipts", seen)
 			}
 		},
 	},
@@ -718,6 +728,17 @@ func newBlindCountFixture(t *testing.T) *blindCountFixture {
 	w.exec(`INSERT INTO finance.weekly_report(id,unit_id,week_start,staff) VALUES ($1,$2,'2027-02-01','[]'::jsonb)`,
 		f.weeklyID, w.unit)
 
+	// First a1 saves 50000 and the treasurer counts it, so a1 has a settled receipt from before the hidden deposit.
+	earlier := w.must(w.call(w.subjects["homeroom_a"], "POST", "/finance/savings/deposits/collective",
+		fmt.Sprintf(`{"classGroupId":"%s","lines":[{"accountId":"%s","amount":50000}]}`, w.classes["homeroom_a"], w.accounts["a1"])), 201)
+	f.earlierRcptID, _ = value.ParseID(fmt.Sprint(earlier["lines"].([]any)[0].(map[string]any)["receiptId"]))
+	var cashA value.ID
+	if err := d.Owner.QueryRow(t.Context(), `SELECT id FROM finance.ledger_account WHERE unit_id=$1 AND kind='custody_cash' AND holder_id=$2`, w.unit, w.staff["homeroom_a"]).Scan(&cashA); err != nil {
+		t.Fatal(err)
+	}
+	ha := w.must(w.call(w.subjects["homeroom_a"], "POST", "/finance/savings/handovers", fmt.Sprintf(`{"custodyAccountId":"%s"}`, cashA)), 201)
+	w.must(w.call(w.subjects["treasurer"], "POST", "/finance/savings/handovers/"+w.id(ha).String()+"/count", `{"countedAmount":50000}`, "If-Match", fmt.Sprintf(`"%v"`, ha["version"])), 200)
+
 	// Day 1 (2027-02-11): homeroom_a collects 11500 for a1 (held across lock); homeroom_b collects 5000 for b1 and hands it over cleanly.
 	dep1 := w.must(w.call(w.subjects["homeroom_a"], "POST", "/finance/savings/deposits/collective",
 		fmt.Sprintf(`{"classGroupId":"%s","lines":[{"accountId":"%s","amount":11500}]}`, w.classes["homeroom_a"], w.accounts["a1"])), 201)
@@ -738,10 +759,10 @@ func newBlindCountFixture(t *testing.T) *blindCountFixture {
 
 	// Lock Day 1 so staff_custody records homeroom_a's 11500 (AC-034) and ReconciliationSummary has a locked day.
 	dc := w.must(w.call(w.subjects["treasurer"], "POST", "/finance/savings/day-closes",
-		fmt.Sprintf(`{"businessDate":"%s","denominations":[{"value":5000,"form":"note","quantity":1}]}`, f.day1)), 201)
+		fmt.Sprintf(`{"businessDate":"%s","denominations":[{"value":5000,"form":"note","quantity":11}]}`, f.day1)), 201)
 	f.dayCloseID = w.id(dc)
 	dc = w.must(w.call(w.subjects["treasurer"], "POST", "/finance/savings/day-closes/"+f.dayCloseID.String()+"/recount",
-		`{"denominations":[{"value":5000,"form":"note","quantity":1}]}`, "If-Match", fmt.Sprintf(`"%v"`, dc["version"])), 200)
+		`{"denominations":[{"value":5000,"form":"note","quantity":11}]}`, "If-Match", fmt.Sprintf(`"%v"`, dc["version"])), 200)
 	w.must(w.call(w.subjects["treasurer"], "POST", "/finance/savings/day-closes/"+f.dayCloseID.String()+"/lock",
 		`{}`, "If-Match", fmt.Sprintf(`"%v"`, dc["version"])), 200)
 

@@ -122,8 +122,9 @@ export const withdrawalApi: WithdrawalRepository = {
         listPolicies({ module: "finance", limit: 200 }, json(unit)),
       ));
     } catch (error) {
-      // Until the school settings exist the server applies no limit, and so does the screen.
-      if (!(error instanceof ApiError) || error.status !== 501) throw error;
+      // Without readable settings the screen shows no limit; the server still applies the school's.
+      if (!(error instanceof ApiError) || (error.status !== 501 && error.status !== 403))
+        throw error;
       items = [];
     }
     const value = (key: string) => items.find((item) => item.key === key)?.value;

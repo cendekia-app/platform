@@ -132,8 +132,12 @@ func (h *Students) createGuardian(ctx context.Context, in *createGuardianInput) 
 	if err != nil {
 		return nil, guardianWriteError(err)
 	}
+	out, err := h.guardianDetail(ctx, g, "createGuardian")
+	if err != nil {
+		return nil, err
+	}
 	in.replayed(g.Replayed)
-	return h.guardianDetail(ctx, g, "createGuardian")
+	return out, nil
 }
 
 func (h *Students) updateGuardian(ctx context.Context, in *updateGuardianInput) (*result[Guardian], error) {

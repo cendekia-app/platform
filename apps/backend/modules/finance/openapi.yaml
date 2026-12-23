@@ -2197,7 +2197,7 @@ components:
       type: object
     Receipt:
       additionalProperties: false
-      description: Slip at issuance. Deposit slips include lineStatus and pendingAmount.
+      description: Slip at issuance. Deposit slips include lineStatus, and pendingAmount unless the reader still has to count cash that holds it.
       if:
         properties:
           kind:
@@ -2265,7 +2265,7 @@ components:
           pattern: ^[^\x00-\x1f]*$
           type: string
         pendingAmount:
-          description: Deposit receipts only; the account's pending amount at issuance (FR-016, BR-011).
+          description: Deposit receipts only; the account's pending amount at issuance (FR-016, BR-011). Absent while the reader still has to count a handover that holds this account's cash (FR-007).
           format: int64
           maximum: 1000000000000
           minimum: 0
@@ -2293,7 +2293,6 @@ components:
       then:
         required:
           - lineStatus
-          - pendingAmount
       type: object
     ReceiptList:
       additionalProperties: false

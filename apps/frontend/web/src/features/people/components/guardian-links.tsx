@@ -145,8 +145,8 @@ function EndLink({ unit, link, name, close }: LinkProps & { name: string }) {
       submit={() => save.mutate()}
       note={
         <>
-          <strong className="text-foreground">{name}</strong> · {m.family_end_note()}{" "}
-          {link.isPrimary && m.family_end_primary()}
+          <strong className="block text-foreground">{name}</strong>
+          {m.family_end_note()} {link.isPrimary && m.family_end_primary()}
         </>
       }
     >
