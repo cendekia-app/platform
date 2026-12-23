@@ -88,10 +88,12 @@ const incidents = [
     summary: "Daftar kelas terkirim ke penerima yang salah.",
     detectedAt: at(-1),
     processorAwareAt: at(-1),
+    controllerAwareAt: at(-1),
     affectedSubjectCount: 28,
     version: 1,
     notices: [
       { id: id(8, 0), recipient: "foundation", status: "sent", dueAt: at(1), sentAt: at(-0.5) },
+      { id: id(8, 2), recipient: "data_subjects", status: "sent", dueAt: at(2), sentAt: at(-0.5) },
       { id: id(8, 1), recipient: "authority", status: "pending", dueAt: at(2) },
     ],
   },

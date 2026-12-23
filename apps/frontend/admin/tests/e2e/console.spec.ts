@@ -128,3 +128,13 @@ test("a transfer is shown once more before it is matched", async ({ page }) => {
   await expect.poll(() => sent.length).toBe(1);
   expect(sent[0]?.postDataJSON()).toMatchObject({ receivedAmount: 2_000_000 });
 });
+
+test("a public notice is never offered as the way to tell the authority", async ({ page }) => {
+  await serveConsole(page);
+  await page.goto("/incidents");
+  await page.getByRole("button", { name: /Daftar kelas terkirim/ }).click();
+  await expect(page.getByRole("button", { name: "Tambah pengumuman publik" })).toBeVisible();
+  await page.getByRole("button", { name: "Catat terkirim" }).click();
+  await page.getByRole("dialog").last().getByRole("combobox", { name: "Cara kirim" }).click();
+  await expect(page.getByRole("option")).toHaveText(["Email", "Surat", "Portal pemerintah"]);
+});

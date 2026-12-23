@@ -89,6 +89,8 @@ export function IncidentSheet({ incident, onClose }: { incident: Incident; onClo
       <Section
         title={m.console_incident_notices()}
         action={
+          to &&
+          incident.controllerAwareAt &&
           !incident.notices.some((item) => item.recipient === "public") && (
             <Button size="sm" onClick={() => setStep("public")}>
               {m.console_notice_add_public()}

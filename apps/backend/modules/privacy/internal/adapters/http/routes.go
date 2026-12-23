@@ -103,6 +103,7 @@ type listIncidentsInput struct {
 }
 
 type createIncidentInput struct {
+	Source writeSource
 	CreationHeaders
 	Body IncidentCreate
 }
@@ -112,18 +113,21 @@ type IncidentPath struct {
 }
 
 type updateIncidentInput struct {
+	Source writeSource
 	IncidentPath
 	VersionHeaders
 	Body IncidentUpdate
 }
 
 type createIncidentNoticeInput struct {
+	Source writeSource
 	IncidentPath
 	CreationHeaders
 	Body IncidentNoticeCreate
 }
 
 type sendNoticeInput struct {
+	Source   writeSource
 	NoticeID value.ID `path:"noticeId" format:"uuid" maxLength:"36" doc:"Incident notice ID."`
 	Body     IncidentNoticeSend
 }
@@ -133,10 +137,10 @@ var noticeContent = map[string]*huma.MediaType{
 	"application/pdf":  {Schema: &huma.Schema{Type: "string", Format: "binary"}},
 }
 
-// RegisterContracts describes the privacy operations without enabling them.
-func RegisterContracts(c app.Contracts) {
+// RegisterContracts describes the privacy operations. Only incidents work so far; a nil store leaves them unavailable.
+func RegisterContracts(c app.Contracts, incidents IncidentStore) {
 	registerUnit(c)
-	registerConsole(c)
+	registerConsole(c, incidentHandlers{incidents})
 }
 
 func registerUnit(c app.Contracts) {
@@ -189,7 +193,7 @@ func registerUnit(c app.Contracts) {
 	})
 }
 
-func registerConsole(c app.Contracts) {
+func registerConsole(c app.Contracts, h incidentHandlers) {
 	app.Stub[listNoticesInput, result[PrivacyNoticeList]](c, "console", "privacy.notice.manage", huma.Operation{
 		OperationID: "listPrivacyNotices", Method: "GET", Path: "/console/foundations/{foundationId}/notices",
 		Summary: "Daftar pemberitahuan privasi", Description: "Newest version first.",
@@ -208,28 +212,28 @@ func registerConsole(c app.Contracts) {
 		OperationID: "deactivateConsentPurpose", Method: "POST", Path: "/console/consent-purposes/{purposeId}/deactivate",
 		Summary: "Nonaktifkan tujuan persetujuan", Description: "Problems: already-inactive.", Errors: []int{409},
 	})
-	app.Stub[listIncidentsInput, result[IncidentList]](c, "console", "privacy.incident.manage", huma.Operation{
+	app.Handle[listIncidentsInput, result[IncidentList]](c, "console", "privacy.incident.manage", huma.Operation{
 		OperationID: "listIncidents", Method: "GET", Path: "/console/incidents",
 		Summary: "Daftar insiden data", Description: "Newest detection first, then ID.",
-	})
-	app.Stub[createIncidentInput, result[Incident]](c, "console", "privacy.incident.manage", huma.Operation{
+	}, h.list)
+	app.Handle[createIncidentInput, createdIncident](c, "console", "privacy.incident.manage", huma.Operation{
 		OperationID: "createIncident", Method: "POST", Path: "/console/incidents",
-		Summary: "Catat insiden data", Description: "Creates the required notices. Problems: detected-in-future.", DefaultStatus: 201,
+		Summary: "Catat insiden data", Description: "Creates the required notices. Problems: detected-in-future, idempotency-key-reused.", DefaultStatus: 201,
 		RequestBody: &huma.RequestBody{Description: "The incident as detected."},
-	})
-	app.Stub[updateIncidentInput, result[Incident]](c, "console", "privacy.incident.manage", huma.Operation{
+	}, h.create)
+	app.Handle[updateIncidentInput, result[Incident]](c, "console", "privacy.incident.manage", huma.Operation{
 		OperationID: "updateIncident", Method: "PATCH", Path: "/console/incidents/{incidentId}",
 		Summary: "Ubah insiden data", Description: "Problems: invalid-transition.", Errors: []int{409, 412, 428},
 		RequestBody: &huma.RequestBody{Description: "The changed fields."},
-	})
-	app.Stub[createIncidentNoticeInput, result[IncidentNotice]](c, "console", "privacy.incident.manage", huma.Operation{
+	}, h.update)
+	app.Handle[createIncidentNoticeInput, result[IncidentNotice]](c, "console", "privacy.incident.manage", huma.Operation{
 		OperationID: "createIncidentNotice", Method: "POST", Path: "/console/incidents/{incidentId}/notices",
-		Summary: "Tambah pemberitahuan insiden", Description: "Adds a public notice.", DefaultStatus: 201,
+		Summary: "Tambah pemberitahuan insiden", Description: "Adds a public notice, due by the foundation's own deadline. Problems: invalid-transition.", DefaultStatus: 201, Errors: []int{409},
 		RequestBody: &huma.RequestBody{Description: "The recipient."},
-	})
-	app.Stub[sendNoticeInput, result[IncidentNotice]](c, "console", "privacy.incident.manage", huma.Operation{
+	}, h.addPublic)
+	app.Handle[sendNoticeInput, result[IncidentNotice]](c, "console", "privacy.incident.manage", huma.Operation{
 		OperationID: "markIncidentNoticeSent", Method: "POST", Path: "/console/incident-notices/{noticeId}/send",
 		Summary: "Catat pemberitahuan insiden terkirim", Description: "Problems: already-sent.", Errors: []int{409},
 		RequestBody: &huma.RequestBody{Description: "Dispatch details and evidence."},
-	})
+	}, h.send)
 }

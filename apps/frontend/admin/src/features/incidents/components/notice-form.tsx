@@ -22,6 +22,12 @@ const contents = {
 };
 type Content = keyof typeof contents;
 
+/** Only a public notice goes out publicly; it never stands in for telling a person or the authority. */
+function channelsFor({ recipient }: IncidentNotice): Record<string, () => string> {
+  const { public_notice, ...direct } = noticeChannels;
+  return recipient === "public" ? { public_notice } : direct;
+}
+
 /** Records a notice that was already sent by hand; the console itself sends nothing. */
 export function NoticeForm({ notice, onClose }: { notice: IncidentNotice; onClose: () => void }) {
   return (
@@ -50,7 +56,7 @@ export function NoticeForm({ notice, onClose }: { notice: IncidentNotice; onClos
           <ChoiceField
             label={m.console_notice_channel()}
             name="channel"
-            words={noticeChannels}
+            words={channelsFor(notice)}
             error={errors.channel}
           />
           <MomentField label={m.console_notice_when()} name="sent" errors={errors} />

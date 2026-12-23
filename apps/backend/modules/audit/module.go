@@ -102,6 +102,12 @@ func NewService(pool *pgxpool.Pool) Service {
 		"entitlement.activation.update": {"startsOn", "endsOn"},
 		"entitlement.flag.update":       {"key", "unitId", "enabled", "removed"},
 	}
+	for _, op := range []string{"create", "update"} {
+		fields["privacy.incident."+op] = []string{
+			"foundationId", "severity", "status", "processorAwareAt", "controllerAwareAt", "publicNoticeRequired", "affectedSubjectCount",
+		}
+	}
+	fields["privacy.incident_notice.send"] = []string{"status", "recipient", "channel"}
 	for _, action := range []string{"propose", "approve", "reject", "withdraw"} {
 		fields["setting.policy."+action] = []string{
 			"effectiveFrom", "value.choice", "value.choices[]", "value.amount", "value.noLimit", "value.timeOfDay",
