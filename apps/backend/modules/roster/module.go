@@ -45,7 +45,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 		newGroups,
 		newHTTP,
 	),
-	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(ClassNames)), fx.As(new(ReportPlacements)), fx.As(new(ImportGrades)))),
+	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(ClassNames)), fx.As(new(ReportPlacements)), fx.As(new(ImportGrades)), fx.As(new(DailyClasses)))),
 	fx.Invoke(subscribe),
 	app.ProvideOutbox(Name),
 	app.ProvideRoutes(func(h *http.Groups) app.Routes {
