@@ -123,58 +123,58 @@ type JobPath struct {
 	JobID value.ID `path:"jobId" format:"uuid" maxLength:"36" doc:"Job ID."`
 }
 
-// RegisterContracts describes the importer operations without enabling them.
-func RegisterContracts(c app.Contracts) {
-	registerTemplates(c)
-	registerImports(c)
+// RegisterContracts registers the live importer handlers and remaining contract stubs.
+func (h Handler) RegisterContracts(c app.Contracts) {
+	h.registerTemplates(c)
+	h.registerImports(c)
 	registerCompleteness(c)
 	registerExports(c)
 }
 
-func registerTemplates(c app.Contracts) {
-	app.Stub[PageParams, result[ImportTemplatePage]](c, "unit", "importer.template.read", huma.Operation{
+func (h Handler) registerTemplates(c app.Contracts) {
+	app.Handle[PageParams, result[ImportTemplatePage]](c, "unit", "importer.template.read", huma.Operation{
 		OperationID: "listImportTemplates", Method: nethttp.MethodGet, Path: "/templates",
 		Summary: "Daftar templat impor", Description: "The workbook first, then one entry per sheet.",
-	})
+	}, h.templates)
 	binary := func(limit int) *huma.MediaType {
 		return &huma.MediaType{Schema: &huma.Schema{Type: "string", Format: "binary", MaxLength: &limit}}
 	}
-	app.Stub[downloadTemplateInput, templateFile](c, "unit", "importer.template.read", huma.Operation{
+	app.Handle[downloadTemplateInput, templateFile](c, "unit", "importer.template.read", huma.Operation{
 		OperationID: "downloadImportTemplate", Method: nethttp.MethodGet, Path: "/templates/{templateKind}",
 		Summary: "Unduh templat impor", Description: "Returns the file. A workbook has no CSV form and answers 406.",
 		Errors: []int{nethttp.StatusNotAcceptable},
 		Responses: map[string]*huma.Response{"200": {Description: "Template file", Content: map[string]*huma.MediaType{
 			xlsxType: binary(1 << 20), csvType: binary(1 << 16),
 		}}},
-	})
+	}, h.download)
 }
 
-func registerImports(c app.Contracts) {
-	app.Stub[createImportInput, accepted[Import]](c, "unit", "importer.import.create", huma.Operation{
+func (h Handler) registerImports(c app.Contracts) {
+	app.Handle[createImportInput, accepted[Import]](c, "unit", "importer.import.create", huma.Operation{
 		OperationID: "createImport", Method: nethttp.MethodPost, Path: "/imports", DefaultStatus: nethttp.StatusAccepted,
 		Summary: "Unggah data untuk diperiksa", Description: "Starts validation as a job; nothing is saved to the records. Problems: upload-invalid, " +
 			"file-too-large, too-many-rows, file-type-not-supported, file-unreadable, no-known-sheet.",
 		RequestBody: &huma.RequestBody{Description: "The upload, its kind and where it came from."},
-	})
-	app.Stub[listImportsInput, result[ImportPage]](c, "unit", "importer.import.read", huma.Operation{
+	}, h.create)
+	app.Handle[listImportsInput, result[ImportPage]](c, "unit", "importer.import.read", huma.Operation{
 		OperationID: "listImports", Method: nethttp.MethodGet, Path: "/imports",
 		Summary: "Daftar impor", Description: "Newest first, then ID.",
-	})
-	app.Stub[ImportPath, result[Import]](c, "unit", "importer.import.read", huma.Operation{
+	}, h.list)
+	app.Handle[ImportPath, result[Import]](c, "unit", "importer.import.read", huma.Operation{
 		OperationID: "getImport", Method: nethttp.MethodGet, Path: "/imports/{importId}",
 		Summary: "Detail impor", Description: "One import with its counts per sheet and its current or last job.",
-	})
-	app.Stub[listRowsInput, result[ImportRowPage]](c, "unit", "importer.import.read", huma.Operation{
+	}, h.get)
+	app.Handle[listRowsInput, result[ImportRowPage]](c, "unit", "importer.import.read", huma.Operation{
 		OperationID: "listImportRows", Method: nethttp.MethodGet, Path: "/imports/{importId}/rows",
 		Summary: "Hasil pemeriksaan per baris", Description: "By sheet, rows with issues first, then row number. Identifiers are masked. Problems: import-purged.",
 		Errors: []int{nethttp.StatusGone},
-	})
-	app.Stub[setExclusionsInput, accepted[Import]](c, "unit", "importer.import.create", huma.Operation{
+	}, h.rows)
+	app.Handle[setExclusionsInput, accepted[Import]](c, "unit", "importer.import.create", huma.Operation{
 		OperationID: "setImportRowExclusions", Method: nethttp.MethodPost, Path: "/imports/{importId}/exclusions", DefaultStatus: nethttp.StatusAccepted,
 		Summary: "Keluarkan atau masukkan kembali baris", Description: "Checks the whole import again as a job. Problems: import-not-editable.",
 		Errors:      []int{nethttp.StatusConflict},
 		RequestBody: &huma.RequestBody{Description: "The rows and whether to exclude them."},
-	})
+	}, h.exclude)
 	app.Stub[commitImportInput, accepted[Import]](c, "unit", "importer.import.commit", huma.Operation{
 		OperationID: "commitImport", Method: nethttp.MethodPost, Path: "/imports/{importId}/commit", DefaultStatus: nethttp.StatusAccepted,
 		Summary: "Simpan hasil impor", Description: "Saves every included row in one transaction, or none. Problems: import-not-ready, " +
@@ -191,10 +191,10 @@ func registerImports(c app.Contracts) {
 		Summary: "Unduh laporan kesalahan", Description: "A link valid for 15 minutes; the read is audited first. Problems: import-purged, audit-unavailable.",
 		Errors: []int{nethttp.StatusGone},
 	})
-	app.Stub[JobPath, result[ImporterJob]](c, "unit", "importer.import.read", huma.Operation{
+	app.Handle[JobPath, result[ImporterJob]](c, "unit", "importer.import.read", huma.Operation{
 		OperationID: "getImporterJob", Method: nethttp.MethodGet, Path: "/jobs/{jobId}",
 		Summary: "Status pekerjaan", Description: "A user sees only their own jobs.",
-	})
+	}, h.job)
 }
 
 func registerCompleteness(c app.Contracts) {
