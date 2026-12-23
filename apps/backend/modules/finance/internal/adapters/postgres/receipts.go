@@ -27,9 +27,10 @@ func (r *SavingsRepository) Receipts(ctx context.Context, f application.ReceiptF
 		return db.InTenantBatch(ctx, tx, func(b *pgx.Batch) {
 			b.Queue(`SELECT r.receipt_id, l.deposit_id, l.account_id, l.student_id, d.class_group_id, r.receipt_number, d.channel,
  l.status, r.amount, r.balance_after,
- GREATEST(0, l.pending_amount - coalesce((SELECT sum(e2.amount) FROM effective_deposit_line e2
+ l.pending_amount,
+ EXISTS (SELECT FROM effective_deposit_line e2
   WHERE e2.unit_id=l.unit_id AND e2.account_id=l.account_id AND e2.status='pending'
-   AND `+lineHiddenFromCounter("e2.id", "$12", "$13")+`), 0))::bigint,
+   AND `+lineHiddenFromCounter("e2.id", "$12", "$13")+`),
  r.issued_on, d.recorded_by, l.position,
  coalesce(l.student_name,''), coalesce(l.staff_name,''), coalesce(l.class_name,''), r.corrects
  FROM deposit_line l JOIN deposit d ON (d.unit_id, d.id) = (l.unit_id, l.deposit_id)
@@ -58,7 +59,7 @@ func (r *SavingsRepository) Receipts(ctx context.Context, f application.ReceiptF
 					var s domain.ReceiptSlip
 					var on pgtype.Date
 					if err := rows.Scan(&s.ID, &s.Deposit, &s.Account, &s.Student, &s.Class, &s.Number, &s.Channel, &s.Status,
-						&s.Amount, &s.BalanceAfter, &s.Pending, &on, &s.Staff, &s.Position, &s.StudentName, &s.StaffName, &s.ClassName, &s.Corrects); err != nil {
+						&s.Amount, &s.BalanceAfter, &s.Pending, &s.PendingHidden, &on, &s.Staff, &s.Position, &s.StudentName, &s.StaffName, &s.ClassName, &s.Corrects); err != nil {
 						return fmt.Errorf("read receipt: %w", err)
 					}
 					s.On = db.ReadDate(on)
