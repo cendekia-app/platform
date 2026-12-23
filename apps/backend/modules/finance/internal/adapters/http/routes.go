@@ -91,6 +91,7 @@ func RegisterContracts(c app.Contracts) { (&Savings{}).RegisterContracts(c) }
 
 // RegisterContracts registers finance's contract operations, backed by the available services.
 func (h *Savings) RegisterContracts(c app.Contracts) {
+	h.registerFeeContracts(c)
 	h.registerReconciliationContracts(c)
 	h.registerAccountContracts(c)
 	h.registerCardContracts(c)

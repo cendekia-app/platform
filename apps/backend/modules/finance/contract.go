@@ -3,6 +3,9 @@ package finance
 import (
 	"context"
 	"errors"
+	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
+	"github.com/cendekia-app/platform/apps/backend/modules/people"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
@@ -83,3 +86,76 @@ type CleanWeeks interface {
 
 // SeedRegion is the synthetic jurisdiction shared by the local unit and its review.
 const SeedRegion = "Kabupaten Contoh"
+
+// FeePayable exposes only the authorised outstanding amount and due date.
+type FeePayable struct {
+	InvoiceID value.ID
+	Balance   value.Rupiah
+	DueOn     value.Date
+	Version   int32
+}
+
+type FeeReader interface {
+	PayableFeeInvoice(ctx context.Context, invoiceID value.ID) (FeePayable, error)
+}
+
+type FeeAllocation struct {
+	InvoiceID value.ID
+	Amount    value.Rupiah
+}
+
+type VerifiedBankCredit struct {
+	AccountID          value.ID
+	CanonicalReference string
+	EvidenceID         value.ID
+}
+
+type ConfirmedFeePayment struct {
+	CollectionOrderID value.ID
+	ReceivedOn        value.Date
+	Allocations       []FeeAllocation
+	BankCredit        *VerifiedBankCredit
+}
+
+type RecordedFeePayment struct {
+	PaymentID, ReceiptID, JournalID value.ID
+	PostedOn                        value.Date
+}
+
+type ConfirmedFeeRecorder interface {
+	PostConfirmedFeePayment(ctx context.Context, tx pgx.Tx, input ConfirmedFeePayment) (RecordedFeePayment, error)
+}
+
+type CollectionFeeQuery struct {
+	InvoiceID *value.ID
+	StudentID *people.StudentID
+	Purpose   string // guardian_instruction | automated_match | reviewed_match
+}
+
+type CollectionFeeTarget struct {
+	InvoiceID   value.ID
+	StudentID   people.StudentID
+	DueOn       value.Date
+	Balance     value.Rupiah
+	Version     int32
+	Collectible bool
+}
+
+type ConfirmedFeeRefund struct {
+	RefundID, PaymentID value.ID
+	Amount              value.Rupiah
+	ReceivedOn          value.Date // date the provider confirmed return, in Asia/Jakarta
+	Approval            ledger.Approval
+	RefundPayable       ledger.AccountID
+}
+
+type RecordedFeeRefund struct {
+	CorrectionReceiptID, JournalID value.ID
+	PostedOn                       value.Date
+}
+
+type FeeCollectionHandoff interface {
+	SnapshotCollectibleFees(ctx context.Context, tx pgx.Tx, in CollectionFeeQuery) ([]CollectionFeeTarget, error)
+	ClaimSettlementCredit(ctx context.Context, tx pgx.Tx, credit VerifiedBankCredit, settlementID value.ID) error
+	PostConfirmedFeeRefund(ctx context.Context, tx pgx.Tx, in ConfirmedFeeRefund) (RecordedFeeRefund, error)
+}
