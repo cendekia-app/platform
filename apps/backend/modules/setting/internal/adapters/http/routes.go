@@ -1,5 +1,5 @@
-// Package http is setting's HTTP adapter. The operations are contract stubs
-// until their stories land; each returns 501 behind its permission.
+// Package http is setting's HTTP adapter. Custom field operations are contract stubs until ST-09.6; each returns 501
+// behind its permission.
 package http
 
 import (
@@ -51,7 +51,13 @@ type ChangePath struct {
 
 type createChangeInput struct {
 	CreationHeaders
-	Body PolicyChangeCreate
+	Body     PolicyChangeCreate
+	response huma.Context
+}
+
+func (in *createChangeInput) Resolve(ctx huma.Context) []error {
+	in.response = ctx
+	return nil
 }
 
 type decideChangeInput struct {
@@ -108,28 +114,28 @@ type listIssuedInput struct {
 	Period string `query:"period" required:"true" maxLength:"7" pattern:"^([0-9]{4}(-[0-9]{2})?|all)$" doc:"The series period, e.g. 2027, 2027-03 or all."`
 }
 
-// RegisterContracts describes the policy and custom field operations without enabling them (ST-09.1, ST-09.6) and
-// serves the number series operations (ST-09.2).
+// RegisterContracts describes the custom field operations without enabling them (ST-09.6) and serves the number
+// series operations (ST-09.2).
 func (h *Numbering) RegisterContracts(c app.Contracts) {
-	registerPolicies(c)
 	registerCustomFields(c)
 	h.registerNumberSeries(c)
 }
 
-func registerPolicies(c app.Contracts) {
-	app.Stub[listPoliciesInput, result[PolicyList]](c, "unit", "setting.policy.read", huma.Operation{
+// Register serves the policy operations.
+func (h *Policies) Register(c app.Contracts) {
+	app.Handle(c, "unit", "setting.policy.read", huma.Operation{
 		OperationID: "listPolicies", Method: "GET", Path: "/policies",
 		Summary: "Daftar kebijakan", Description: "Every registered key with the value in force today, ordered by key.",
-	})
-	app.Stub[listChangesInput, result[PolicyChangeList]](c, "unit", "setting.policy.read", huma.Operation{
+	}, h.list)
+	app.Handle(c, "unit", "setting.policy.read", huma.Operation{
 		OperationID: "listPolicyChanges", Method: "GET", Path: "/policy-changes",
 		Summary: "Daftar usulan perubahan kebijakan", Description: "Newest first, then ID.",
-	})
-	app.Stub[ChangePath, result[PolicyChange]](c, "unit", "setting.policy.read", huma.Operation{
+	}, h.changes)
+	app.Handle(c, "unit", "setting.policy.read", huma.Operation{
 		OperationID: "getPolicyChange", Method: "GET", Path: "/policy-changes/{changeId}",
 		Summary: "Detail usulan perubahan kebijakan", Description: "One change with its decision.",
-	})
-	app.Stub[createChangeInput, result[PolicyChange]](c, "unit", "setting.policy.propose", huma.Operation{
+	}, h.get)
+	app.Handle(c, "unit", "setting.policy.propose", huma.Operation{
 		OperationID: "createPolicyChange", Method: "POST", Path: "/policy-changes",
 		Summary: "Usulkan perubahan kebijakan", DefaultStatus: 201, Errors: []int{409, 413},
 		Description: "A money policy waits for approval; any other applies as approved. The body is at most 8 KiB. " +
@@ -138,22 +144,22 @@ func registerPolicies(c app.Contracts) {
 		// Huma's uniqueItems pass, which runs before maxItems stops an oversized array.
 		MaxBodyBytes: policyChangeMaxBytes,
 		RequestBody:  &huma.RequestBody{Description: "The key, its new value and when it applies."},
-	})
-	app.Stub[decideChangeInput, result[PolicyChange]](c, "unit", "setting.policy.approve", huma.Operation{
+	}, h.create)
+	app.Handle(c, "unit", "setting.policy.approve", huma.Operation{
 		OperationID: "approvePolicyChange", Method: "POST", Path: "/policy-changes/{changeId}/approve",
 		Summary: "Setujui perubahan kebijakan", Errors: []int{409},
 		Description: "Problems: same-person, effective-date-passed, already-decided.",
 		RequestBody: &huma.RequestBody{Description: "An optional note."},
-	})
-	app.Stub[rejectChangeInput, result[PolicyChange]](c, "unit", "setting.policy.approve", huma.Operation{
+	}, h.approve)
+	app.Handle(c, "unit", "setting.policy.approve", huma.Operation{
 		OperationID: "rejectPolicyChange", Method: "POST", Path: "/policy-changes/{changeId}/reject",
 		Summary: "Tolak perubahan kebijakan", Description: "A note is required. Problems: already-decided.", Errors: []int{409},
 		RequestBody: &huma.RequestBody{Description: "Why it is rejected."},
-	})
-	app.Stub[ChangePath, result[PolicyChange]](c, "unit", "setting.policy.propose", huma.Operation{
+	}, h.reject)
+	app.Handle(c, "unit", "setting.policy.propose", huma.Operation{
 		OperationID: "withdrawPolicyChange", Method: "POST", Path: "/policy-changes/{changeId}/withdraw",
 		Summary: "Tarik usulan perubahan kebijakan", Description: "The proposer only. Problems: already-decided.", Errors: []int{409},
-	})
+	}, h.withdraw)
 }
 
 func registerCustomFields(c app.Contracts) {

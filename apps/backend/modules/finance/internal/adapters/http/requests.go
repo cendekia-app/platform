@@ -34,6 +34,7 @@ func requestProblem(err error) error {
 		{application.ErrRequestExpired, 409, "request-expired", "Permintaan sudah kedaluwarsa"},
 		{application.ErrLineBusy, 409, "line-in-handover", "Tunggu hingga serah terima selesai"},
 		{application.ErrReversed, 409, "already-reversed", "Setoran ini sudah dikoreksi"},
+		{application.ErrDepositLimit, 422, "validation-failed", "Nominal melebihi batas setoran sekolah"},
 		{application.ErrInvalidCorrection, 422, "correction-no-change", "Nominal koreksi sama dengan setoran"},
 		{application.ErrCorrectionExists, 409, "correction-pending", "Koreksi sebelumnya belum diputuskan"},
 		{application.ErrStudentBalance, 422, "insufficient-balance", "Saldo murid tidak cukup"},
