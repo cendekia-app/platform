@@ -12,9 +12,11 @@ import (
 )
 
 type Viewer struct {
-	Trail  application.Trail
-	List   func(context.Context, application.ReadFilter) ([]application.ReadEntry, error)
-	Record func(context.Context, string, string, []value.ID) error
+	Enabled bool
+	Exports application.Exports
+	Trail   application.Trail
+	List    func(context.Context, application.ReadFilter) ([]application.ReadEntry, error)
+	Record  func(context.Context, string, string, []value.ID) error
 }
 
 func unavailable() error {

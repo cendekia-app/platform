@@ -37,7 +37,7 @@ func TestAuditViewerPages(t *testing.T) {
  FROM generate_series(1,3000) n`, u); err != nil {
 		t.Fatal(err)
 	}
-	h := signedInHandler(t, d.AppURL, access.Module, org.Module, audit.Module)
+	h := signedInHandler(t, d.AppURL, access.Module, org.Module, audit.Module, enableAudit)
 	list := func(role, query string) *httptest.ResponseRecorder {
 		req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/v1/audit/entries?"+query, nil)
 		req.Header.Set(testSubject, role)

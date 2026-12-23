@@ -57,7 +57,7 @@ func TestAuditSensitiveReads(t *testing.T) {
 	record(unit, "getStudent", "view", ids[:1])
 	record(unit, "exportStudents", "export", ids)
 	record(value.NewID(), "getStudent", "view", ids[:1])
-	router := signedInHandler(t, d.AppURL, access.Module, org.Module, audit.Module)
+	router := signedInHandler(t, d.AppURL, access.Module, org.Module, audit.Module, enableAudit)
 	list := func(role string) *httptest.ResponseRecorder {
 		req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/v1/audit/reads?targetId="+ids[0].String(), nil)
 		req.Header.Set(testSubject, role)

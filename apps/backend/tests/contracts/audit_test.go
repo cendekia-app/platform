@@ -24,7 +24,7 @@ import (
 func auditRouter(t *testing.T, grant func(huma.Context, string) bool) http.Handler {
 	t.Helper()
 	var routes app.RoutesIn
-	a := fx.New(fx.NopLogger, fx.Supply(config.Config{DatabaseURL: "postgres://127.0.0.1:1/unused", DBMaxConns: 1}),
+	a := fx.New(fx.NopLogger, fx.Supply(config.Config{AuditViewerEnabled: true, DatabaseURL: "postgres://127.0.0.1:1/unused", DBMaxConns: 1}),
 		fx.Provide(func() context.Context { return t.Context() }, fx.Annotate(event.NewLocalBus, fx.As(new(event.Bus)))), audit.Module, fx.Populate(&routes))
 	t.Cleanup(func() { _ = a.Stop(context.Background()) })
 	if err := a.Err(); err != nil {
@@ -103,7 +103,7 @@ func TestAuditContracts(t *testing.T) {
 			}
 			h := auditRouter(t, func(ctx huma.Context, p string) bool { return p == tc.permission && allow(ctx, p) })
 			w := call(t, h, tc.subject, tc.method, tc.path, tc.body, u, "")
-			if tc.permission == "audit.sensitive_read.read" || tc.permission == "audit.entry.read" {
+			if tc.permission == "audit.sensitive_read.read" || tc.permission == "audit.entry.read" || tc.permission == "audit.entry.export" {
 				if p, ok := problemOf(w, 503); !ok || p.Type != "https://cendekia.app/problems/audit-unavailable" {
 					t.Fatalf("expected unavailable problem, got %d %s", w.Code, w.Body)
 				}

@@ -3,6 +3,7 @@ package audit
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"log/slog"
 	"time"
 
@@ -95,4 +96,9 @@ func RunNightly(ctx context.Context, pool *pgxpool.Pool, clock value.Clock, log 
 		log.ErrorContext(ctx, "audit-digest-failed", "severity", "CRITICAL")
 	}
 	return err
+}
+
+type TrailFiles interface {
+	PutTrail(context.Context, string, io.Reader, int64) error
+	DownloadURL(context.Context, string) (string, error)
 }

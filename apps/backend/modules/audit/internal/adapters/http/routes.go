@@ -2,6 +2,8 @@
 package http
 
 import (
+	"context"
+
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
@@ -67,29 +69,29 @@ type listChainBreaksInput struct {
 
 // RegisterContracts registers the audit operations behind their permissions.
 func (v Viewer) RegisterContracts(c app.Contracts) {
-	app.Handle[listEntriesInput, result[AuditEntryList]](c, "unit", "audit.entry.read", huma.Operation{
+	viewHandle[listEntriesInput, result[AuditEntryList]](v.Enabled, c, "unit", "audit.entry.read", huma.Operation{
 		OperationID: "listAuditEntries", Method: "GET", Path: "/entries",
 		Summary: "Daftar catatan audit", Description: "Newest sequence first. Problems: invalid-date-range.",
 	}, v.listEntries)
-	app.Handle[getEntryInput, result[AuditEntry]](c, "unit", "audit.entry.read", huma.Operation{
+	viewHandle[getEntryInput, result[AuditEntry]](v.Enabled, c, "unit", "audit.entry.read", huma.Operation{
 		OperationID: "getAuditEntry", Method: "GET", Path: "/entries/{entryId}",
 		Summary: "Detail catatan audit", Description: "One entry of the unit's chain with its changes.",
 	}, v.getEntry)
-	app.Handle[listReadsInput, result[SensitiveReadList]](c, "unit", "audit.sensitive_read.read", huma.Operation{
+	viewHandle[listReadsInput, result[SensitiveReadList]](v.Enabled, c, "unit", "audit.sensitive_read.read", huma.Operation{
 		OperationID: "listSensitiveReads", Method: "GET", Path: "/reads",
 		Summary: "Daftar akses data sensitif", Description: "Newest first, then ID. Problems: invalid-date-range.",
 	}, v.listReads)
-	app.Stub[createExportInput, result[AuditExport]](c, "unit", "audit.entry.export", huma.Operation{
+	viewHandle[createExportInput, result[AuditExport]](v.Enabled, c, "unit", "audit.entry.export", huma.Operation{
 		OperationID: "createAuditExport", Method: "POST", Path: "/exports",
 		Summary: "Buat ekspor audit", Description: "Queue an export of a period. Problems: period-too-long.",
 		DefaultStatus: 202,
 		RequestBody:   &huma.RequestBody{Description: "The period and filters to export."},
-	})
-	app.Stub[getExportInput, result[AuditExport]](c, "unit", "audit.entry.export", huma.Operation{
+	}, v.createExport)
+	viewHandle[getExportInput, result[AuditExport]](v.Enabled, c, "unit", "audit.entry.export", huma.Operation{
 		OperationID: "getAuditExport", Method: "GET", Path: "/exports/{exportId}",
 		Summary: "Status ekspor audit", Description: "Progress and, when done, a download link that expires after 15 minutes.",
-	})
-	app.Handle[struct{}, result[ChainStatus]](c, "unit", "audit.entry.read", huma.Operation{
+	}, v.getExport)
+	viewHandle[struct{}, result[ChainStatus]](v.Enabled, c, "unit", "audit.entry.read", huma.Operation{
 		OperationID: "getAuditChainStatus", Method: "GET", Path: "/chain-status",
 		Summary: "Status rantai audit", Description: "Entry count, last verification and unresolved breaks.",
 	}, v.status)
@@ -101,4 +103,12 @@ func (v Viewer) RegisterContracts(c app.Contracts) {
 		OperationID: "listChainBreaks", Method: "GET", Path: "/console/chain-breaks",
 		Summary: "Daftar kerusakan rantai audit", Description: "Newest first, then ID.",
 	})
+}
+
+func viewHandle[I, O any](enabled bool, c app.Contracts, scope, permission string, op huma.Operation, handler func(context.Context, *I) (*O, error)) {
+	if !enabled {
+		app.Stub[I, O](c, scope, permission, op)
+		return
+	}
+	app.Handle(c, scope, permission, op, handler)
 }

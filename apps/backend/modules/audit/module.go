@@ -11,6 +11,9 @@ import (
 	"math"
 	"strings"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/config"
+	"github.com/cendekia-app/platform/apps/backend/kernel/event"
+
 	"github.com/cendekia-app/platform/apps/backend/modules/org"
 
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
@@ -43,9 +46,11 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: [
 	fx.Provide(func(s Service) org.ProfileAuditor { return officialAudit{s} }),
 	fx.Provide(func(s Service) org.OfficialAuditor { return officialAudit{s} }),
 	fx.Provide(NewService, func(s Service) access.Auditor { return accessAudit{s} }),
-	app.ProvideRoutes(func(pool *pgxpool.Pool, svc Service) app.Routes {
+	fx.Provide(newExports),
+	fx.Invoke(func(s postgres.Exports, bus event.Bus) error { return s.Subscribe(bus) }),
+	app.ProvideRoutes(func(pool *pgxpool.Pool, svc Service, cfg config.Config, exports postgres.Exports) app.Routes {
 		reads := postgres.NewReads(pool)
-		viewer := http.Viewer{Trail: reads, List: reads.List, Record: func(ctx context.Context, op, kind string, ids []value.ID) error {
+		viewer := http.Viewer{Enabled: cfg.AuditViewerEnabled, Exports: exports, Trail: reads, List: reads.List, Record: func(ctx context.Context, op, kind string, ids []value.ID) error {
 			return svc.RecordRead(ctx, Read{Operation: op, Purpose: "view", TargetType: kind, TargetIDs: ids})
 		}}
 		return app.Routes{
@@ -312,4 +317,21 @@ func (a officialAudit) RecordStructure(ctx context.Context, tx pgx.Tx, action st
 		return fmt.Errorf("unknown structure action %q", action)
 	}
 	return a.recordFields(ctx, tx, entry, before, after, []string{"foundationId", "institutionId", "name", "level", "npsn", "nsm", "regency"})
+}
+
+type exportOptions struct {
+	fx.In
+	Pool    *pgxpool.Pool
+	Files   TrailFiles `optional:"true"`
+	Service Service
+	Config  config.Config
+}
+
+func newExports(in exportOptions) postgres.Exports {
+	if !in.Config.AuditViewerEnabled {
+		in.Files = nil
+	}
+	return postgres.Exports{Pool: in.Pool, Files: in.Files, Audit: func(ctx context.Context, tx pgx.Tx, id value.ID) error {
+		return in.Service.Record(ctx, tx, Entry{Action: "audit.entry.export", TargetType: "audit.export", TargetID: id})
+	}}
 }
