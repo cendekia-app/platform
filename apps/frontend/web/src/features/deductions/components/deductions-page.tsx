@@ -1,125 +1,61 @@
 import { m } from "@cendekia/i18n/messages";
+import { ActionDock } from "@cendekia/ui/components/action-dock";
 import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
-import { PlusIcon } from "@heroicons/react/20/solid";
+import { PlusIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
-import { toast } from "sonner";
 
+import { LiveDeskBoard } from "~/components/desk/live-desk-board";
 import { Block, Page, PageHeader } from "~/components/page/page";
+import { useRepositories } from "~/providers/repositories";
 
-import type { CreateDeductionBatchInput, DeductionRepository } from "../model/deduction-repository";
-import { DeductionBoard } from "./deduction-board";
 import { DeductionFormSheet } from "./deduction-form-sheet";
 
-type DeductionsPageProps = {
-  repository?: DeductionRepository;
-  viewerName: string | null;
+type Props = {
+  unit: string | null;
   canCreate: boolean;
   canApprove: boolean;
   canCancel: boolean;
 };
 
-/**
- * Deductions (spec 0013 FR-006..016): the treasurer asks to charge one student or a whole class for
- * an active purpose; each charge waits for its guardian's PIN at the desk before balances move.
- */
-export function DeductionsPage({
-  repository,
-  viewerName,
-  canCreate,
-  canApprove,
-  canCancel,
-}: DeductionsPageProps) {
-  if (!repository) {
-    return (
-      <Page>
-        <PageHeader title={m.nav_deductions()} />
-        <Block>
-          <Card className="p-5 text-sm text-muted-foreground">{m.deduction_live()}</Card>
-        </Block>
-      </Page>
-    );
-  }
-
-  return (
-    <DeductionsDesk
-      repository={repository}
-      viewerName={viewerName}
-      canCreate={canCreate}
-      canApprove={canApprove}
-      canCancel={canCancel}
-    />
-  );
-}
-
-export function DeductionsDesk({
-  repository,
-  viewerName,
-  canCreate,
-  canApprove,
-  canCancel,
-}: {
-  repository: DeductionRepository;
-  viewerName: string | null;
-  canCreate: boolean;
-  canApprove: boolean;
-  canCancel: boolean;
-}) {
-  const [rows, setRows] = useState(() => repository.list());
+/** Deductions (spec 0013 FR-006 to FR-016): ask for a class or a few students, then each guardian answers by PIN. */
+export function DeductionsPage({ unit, canCreate, canApprove, canCancel }: Props) {
+  const { deductions } = useRepositories();
   const [formOpen, setFormOpen] = useState(false);
-
-  const requestAction = useMemo(
-    () =>
-      canCreate ? (
-        <Button variant="primary" onClick={() => setFormOpen(true)}>
-          <PlusIcon />
-          {m.deduction_request_action()}
-        </Button>
-      ) : null,
-    [canCreate],
+  const [openId, setOpenId] = useState<string | null>(null);
+  const request = useMemo(
+    () => (
+      <Button variant="primary" onClick={() => setFormOpen(true)}>
+        <PlusIcon aria-hidden />
+        {m.deduction_request_action()}
+      </Button>
+    ),
+    [],
   );
-
-  const handleSaveBatch = (input: CreateDeductionBatchInput) => {
-    const { created, rows: nextRows } = repository.createBatch(input);
-    setRows(nextRows);
-    toast.success(m.deduction_toast_created({ count: created.length }), {
-      description: m.deduction_toast_created_desc(),
-    });
-  };
-
+  const headerAction = useMemo(() => <span className="max-sm:hidden">{request}</span>, [request]);
   return (
     <Page className="wrap-anywhere">
       <PageHeader
         title={m.nav_deductions()}
-        meta={[m.deduction_expiry_meta()]}
-        actions={requestAction}
+        actions={unit && canCreate ? headerAction : undefined}
       />
-      <DeductionBoard
-        rows={rows}
-        viewerName={viewerName}
-        canApprove={canApprove}
-        canCancel={canCancel}
-        maxPinAttempts={repository.maxPinAttempts}
-        demoPinHint={repository.demoPinHint}
-        onCancel={(id, reason) => setRows(repository.cancel(id, reason))}
-        onRestore={(id) => setRows(repository.restore(id))}
-        onVerifyPin={(id, pin, decision) => {
-          const result = repository.verifyPin(id, pin, decision);
-          if (result.ok) setRows(result.rows);
-          return result;
-        }}
-        attemptsLeft={(id) => repository.attemptsLeft(id)}
-      />
-      {canCreate && (
-        <DeductionFormSheet
-          open={formOpen}
-          onOpenChange={setFormOpen}
-          purposes={repository.activePurposes()}
-          students={repository.students()}
-          requester={viewerName ?? "Sri Rahayu"}
-          onSave={handleSaveBatch}
+      {unit ? (
+        <LiveDeskBoard
+          unit={unit}
+          kind="deduction"
+          port={deductions}
+          openId={openId}
+          onOpen={setOpenId}
+          canApprove={canApprove}
+          canCancel={canCancel}
         />
+      ) : (
+        <Block>
+          <Card className="p-5 text-sm text-muted-foreground">{m.deduction_pick_unit()}</Card>
+        </Block>
       )}
+      {unit && canCreate && <ActionDock>{request}</ActionDock>}
+      {unit && formOpen && <DeductionFormSheet unit={unit} onClose={() => setFormOpen(false)} />}
     </Page>
   );
 }

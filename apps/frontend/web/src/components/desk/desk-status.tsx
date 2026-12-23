@@ -1,9 +1,9 @@
 import { m } from "@cendekia/i18n/messages";
 import { Badge, type BadgeTone } from "@cendekia/ui/components/badge";
 
-import type { WithdrawalStatus } from "../model/withdrawal-repository";
+import type { DeskStatus } from "./desk-request";
 
-export function statusMeta(status: WithdrawalStatus): { label: string; tone: BadgeTone } {
+export function statusMeta(status: DeskStatus): { label: string; tone: BadgeTone } {
   switch (status) {
     case "pending":
       return { label: m.withdrawal_status_pending(), tone: "warning" };
@@ -18,7 +18,7 @@ export function statusMeta(status: WithdrawalStatus): { label: string; tone: Bad
   }
 }
 
-export function DeskBadge({ status }: { status: WithdrawalStatus }) {
+export function DeskBadge({ status }: { status: DeskStatus }) {
   const meta = statusMeta(status);
   return <Badge tone={meta.tone}>{meta.label}</Badge>;
 }

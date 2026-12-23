@@ -68,14 +68,14 @@ describe("demo repositories", () => {
   });
 });
 
-it("retains a separate purpose catalog and deduction desk for each unit", () => {
-  const repositories = createDemoRepositories(createDemoStore(scenario.tenants[0]!));
-  const first = repositories.savingsDesk!("unit-a");
-  first.purposes.propose({ name: "Alat tulis", proposer: "Staff" });
-  const id = first.deductions.list()[0]!.id;
-  first.deductions.cancel(id, "Duplicate");
-  expect(repositories.savingsDesk!("unit-a").purposes.list()[0]?.name).toBe("Alat tulis");
-  expect(repositories.savingsDesk!("unit-a").deductions.list()[0]?.status).toBe("cancelled");
-  expect(repositories.savingsDesk!("unit-b").deductions.list()[0]?.status).toBe("pending");
-  expect(repositories.savingsDesk!("unit-b").purposes.list()[0]?.name).toBe("Buku paket semester");
+it("retains a separate purpose catalog and deduction desk for each unit", async () => {
+  const { purposes, deductions } = createDemoRepositories(createDemoStore(scenario.tenants[0]!));
+  const headers = { "X-Unit-ID": "unit-a" };
+  await purposes.propose({ name: "Alat tulis" }, headers);
+  const first = (await deductions.list("unit-a")).items[0]!;
+  await deductions.cancel(first.id, "Diajukan dua kali", headers);
+  expect((await purposes.list("unit-a"))[0]?.name).toBe("Alat tulis");
+  expect((await deductions.list("unit-a")).items[0]?.status).toBe("cancelled");
+  expect((await deductions.list("unit-b")).items[0]?.status).toBe("pending");
+  expect((await purposes.list("unit-b"))[0]?.name).toBe("Buku paket semester");
 });

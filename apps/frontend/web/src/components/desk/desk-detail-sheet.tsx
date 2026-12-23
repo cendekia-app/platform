@@ -25,36 +25,38 @@ import { MoneyResult } from "~/components/flow/money-result";
 import { CashWriteState } from "~/components/states/cash-write-state";
 import { useCashWrite } from "~/hooks/use-cash-write";
 import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
-import { useRepositories } from "~/providers/repositories";
 
-import { canVerifyAtDesk, type WithdrawalRequest } from "../model/withdrawal-repository";
+import { deskCopy } from "./desk-copy";
+import { canVerifyAtDesk, type DeskPort, type DeskRequest } from "./desk-request";
 import { DeskBadge, statusMeta } from "./desk-status";
 
 type Props = {
   unit: string;
-  request: WithdrawalRequest;
+  port: DeskPort;
+  request: DeskRequest;
   justDecided: boolean;
   canApprove: boolean;
   canCancel: boolean;
   onClose: () => void;
   onOpenPin: () => void;
-  onChanged: (request: WithdrawalRequest) => void;
+  onChanged: (request: DeskRequest) => void;
 };
 
 /** One request: what was asked, who acts next, and the actions this person has. */
-export function WithdrawalDetailSheet(props: Props) {
-  const { unit, request, onClose, onChanged } = props;
+export function DeskDetailSheet(props: Props) {
+  const { unit, port, request, onClose, onChanged } = props;
+  const words = deskCopy(request.kind);
   const zone = useQuery(unitZoneQuery(unit));
   const timeZone = asTimeZone(zone.data);
-  const receipt = useReceipt(unit, request);
-  const cancel = useCancel(unit, request, onChanged);
+  const receipt = useReceipt(unit, port, request);
+  const cancel = useCancel(unit, port, request, onChanged);
   const result = props.justDecided && request.status === "approved";
 
   return (
     <Sheet open onOpenChange={(open) => !open && !cancel.write.busy && onClose()}>
       <SheetContent width="lg">
         <SheetHeader>
-          <SheetTitle>{m.withdrawal_sheet_title()}</SheetTitle>
+          <SheetTitle>{words.title()}</SheetTitle>
         </SheetHeader>
         <SheetBody>
           {result ? (
@@ -76,16 +78,15 @@ export function WithdrawalDetailSheet(props: Props) {
   );
 }
 
-function useReceipt(unit: string, request: WithdrawalRequest) {
-  const { withdrawals } = useRepositories();
+function useReceipt(unit: string, port: DeskPort, request: DeskRequest) {
   const [failed, setFailed] = useState(false);
   const download = async () => {
     setFailed(false);
     try {
-      const url = URL.createObjectURL(await withdrawals.receipt(unit, request.id));
+      const url = URL.createObjectURL(await port.receipt(unit, request.id));
       const link = document.createElement("a");
       link.href = url;
-      link.download = `${request.receiptNumber ?? "bukti-penarikan"}.pdf`;
+      link.download = `${request.receiptNumber ?? deskCopy(request.kind).file}.pdf`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch {
@@ -97,15 +98,15 @@ function useReceipt(unit: string, request: WithdrawalRequest) {
 
 function useCancel(
   unit: string,
-  request: WithdrawalRequest,
-  onChanged: (request: WithdrawalRequest) => void,
+  port: DeskPort,
+  request: DeskRequest,
+  onChanged: (request: DeskRequest) => void,
 ) {
-  const { withdrawals } = useRepositories();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [short, setShort] = useState(false);
   const [offline, setOffline] = useState(false);
-  const write = useCashWrite<WithdrawalRequest>(unit, (done) => {
+  const write = useCashWrite<DeskRequest>(unit, (done) => {
     setOpen(false);
     onChanged(done);
   });
@@ -115,7 +116,7 @@ function useCancel(
     if (text.length < 10) return;
     setOffline(!navigator.onLine);
     if (!navigator.onLine) return;
-    write.send((headers) => withdrawals.cancel(request.id, text, headers), request.version);
+    write.send((headers) => port.cancel(request.id, text, headers), request.version);
   };
   return { open, setOpen, reason, setReason, short, offline, write, send };
 }
@@ -127,7 +128,7 @@ function Paid({
   receipt,
   onClose,
 }: {
-  request: WithdrawalRequest;
+  request: DeskRequest;
   receipt: ReturnType<typeof useReceipt>;
   onClose: () => void;
 }) {
@@ -143,18 +144,18 @@ function Paid({
   );
   return (
     <MoneyResult
-      title={m.withdrawal_done_paid()}
+      title={deskCopy(request.kind).approved()}
       who={[request.student, request.className].filter(Boolean).join(", ")}
       amount={request.amount}
       receiptLabel={m.withdrawal_done_receipt()}
       receiptNumber={request.receiptNumber}
-      next={m.withdrawal_next_paid()}
+      next={deskCopy(request.kind).nextApproved()}
       actions={actions}
     />
   );
 }
 
-function factsOf(request: WithdrawalRequest, timeZone: TimeZone) {
+function factsOf(request: DeskRequest, timeZone: TimeZone) {
   const pending = request.status === "pending";
   const facts: { label: string; value: string }[] = [];
   if (request.balance !== null) {
@@ -168,7 +169,10 @@ function factsOf(request: WithdrawalRequest, timeZone: TimeZone) {
         value: formatRupiah(request.balance - request.amount),
       });
   }
-  facts.push({ label: m.withdrawal_fact_source(), value: request.sourceLabel ?? "-" });
+  if (request.kind === "deduction")
+    facts.push({ label: m.deduction_fact_purpose(), value: request.purpose ?? "-" });
+  else if (request.sourceLabel)
+    facts.push({ label: m.withdrawal_fact_source(), value: request.sourceLabel });
   if (pending)
     facts.push({
       label: m.withdrawal_fact_expires(),
@@ -177,11 +181,12 @@ function factsOf(request: WithdrawalRequest, timeZone: TimeZone) {
   return facts;
 }
 
-function nextStep(request: WithdrawalRequest): string {
-  if (request.status === "approved") return m.withdrawal_next_paid();
-  if (request.status === "declined") return m.withdrawal_next_declined();
-  if (request.status === "cancelled") return m.withdrawal_next_cancelled();
-  if (request.status === "expired") return m.withdrawal_next_expired();
+function nextStep(request: DeskRequest): string {
+  const words = deskCopy(request.kind);
+  if (request.status === "approved") return words.nextApproved();
+  if (request.status === "declined") return words.nextDeclined();
+  if (request.status === "cancelled") return words.nextCancelled();
+  if (request.status === "expired") return words.nextExpired();
   if (request.requestedByViewer === null) return m.withdrawal_requester_unknown();
   return request.requestedByViewer ? m.withdrawal_next_desk() : m.withdrawal_next_desk_you();
 }
@@ -192,7 +197,7 @@ function Details({
   cancel,
   receiptFailed,
 }: {
-  request: WithdrawalRequest;
+  request: DeskRequest;
   timeZone: TimeZone;
   cancel: Cancel;
   receiptFailed: boolean;
@@ -257,7 +262,7 @@ const guardianState = {
   expired: "waiting",
 } as const;
 
-function Approval({ request, timeZone }: { request: WithdrawalRequest; timeZone: TimeZone }) {
+function Approval({ request, timeZone }: { request: DeskRequest; timeZone: TimeZone }) {
   const pending = request.status === "pending";
   return (
     <section>
@@ -267,10 +272,13 @@ function Approval({ request, timeZone }: { request: WithdrawalRequest; timeZone:
           {
             role: m.withdrawal_party_requester(),
             name: request.requester ?? "-",
-            // A pending request is from today, so the time is enough and leaves room for the name.
-            when: (pending ? formatTime : formatDateTime)(new Date(request.requestedAt), {
-              timeZone,
-            }),
+            // A pending withdrawal is from today, so the time is enough and leaves room for the name.
+            when: (pending && request.kind === "withdrawal" ? formatTime : formatDateTime)(
+              new Date(request.requestedAt),
+              {
+                timeZone,
+              },
+            ),
             state: "done",
           },
           {
@@ -317,7 +325,7 @@ function Actions({
           loading={cancel.write.busy && !cancel.write.retry}
           onClick={cancel.send}
         >
-          {m.withdrawal_cancel_confirm()}
+          {deskCopy(request.kind).cancel()}
         </Button>
       </SheetFooter>
     );

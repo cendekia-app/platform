@@ -3,16 +3,16 @@ import { m } from "@cendekia/i18n/messages";
 import { ActionDock } from "@cendekia/ui/components/action-dock";
 import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
-import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
 import { PlusIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 
+import type { DeskRequest } from "~/components/desk/desk-request";
+import { LiveDeskBoard } from "~/components/desk/live-desk-board";
 import { Block, Page, PageHeader } from "~/components/page/page";
-import { ErrorState } from "~/components/states/error-state";
+import { useRepositories } from "~/providers/repositories";
 
-import { useWithdrawalList, useWithdrawalTerms } from "../hooks/use-withdrawals";
-import type { WithdrawalRequest, WithdrawalTerms } from "../model/withdrawal-repository";
-import { DeskBoard } from "./desk-board";
+import { useWithdrawalTerms } from "../hooks/use-withdrawals";
+import type { WithdrawalTerms } from "../model/withdrawal-repository";
 import { WithdrawalFormSheet } from "./withdrawal-form-sheet";
 
 type Props = { canCreate: boolean; canApprove: boolean; canCancel: boolean };
@@ -42,9 +42,10 @@ function termsMeta(terms: WithdrawalTerms | undefined): string[] {
 }
 
 function Desk({ unit, canCreate, canApprove, canCancel }: Props & { unit: string }) {
+  const { withdrawals } = useRepositories();
   const terms = useWithdrawalTerms(unit);
   const [formOpen, setFormOpen] = useState(false);
-  const [opened, setOpened] = useState<{ id: string; fallback?: WithdrawalRequest } | null>(null);
+  const [opened, setOpened] = useState<{ id: string; fallback?: DeskRequest } | null>(null);
   // An unreadable policy does not block the desk: the server enforces it on save.
   const allowed = canCreate && !terms.isPending && terms.data?.enabled !== false;
 
@@ -69,8 +70,10 @@ function Desk({ unit, canCreate, canApprove, canCancel }: Props & { unit: string
       {terms.data && !terms.data.enabled && (
         <Card className="p-4 text-sm">{m.withdrawal_disabled()}</Card>
       )}
-      <Board
+      <LiveDeskBoard
         unit={unit}
+        kind="withdrawal"
+        port={withdrawals}
         openId={opened?.id ?? null}
         openedFallback={opened?.fallback ?? null}
         onOpen={(id) => setOpened(id ? { id } : null)}
@@ -89,30 +92,4 @@ function Desk({ unit, canCreate, canApprove, canCancel }: Props & { unit: string
       )}
     </Page>
   );
-}
-
-function Board(props: Omit<Parameters<typeof DeskBoard>[0], "rows" | "more">) {
-  const { rows, query } = useWithdrawalList(props.unit);
-  const { fetchNextPage, isFetchingNextPage } = query;
-  const more = useMemo(
-    () => (
-      <Button loading={isFetchingNextPage} onClick={() => void fetchNextPage()}>
-        {m.withdrawal_more()}
-      </Button>
-    ),
-    [fetchNextPage, isFetchingNextPage],
-  );
-  if (query.isPending) {
-    return (
-      <SkeletonGroup>
-        <Skeleton className="h-14" />
-        <Skeleton className="h-16" />
-        <Skeleton className="h-16" />
-        <Skeleton className="h-16" />
-      </SkeletonGroup>
-    );
-  }
-  // A failed refresh keeps the board mounted: it may hold an unresolved cancellation.
-  if (query.isError && !query.data) return <ErrorState onRetry={() => void query.refetch()} />;
-  return <DeskBoard {...props} rows={rows} more={query.hasNextPage ? more : null} />;
 }

@@ -23,23 +23,24 @@ import { PinForget, PinKeypad } from "~/components/flow/pin-keypad";
 import { ErrorState } from "~/components/states/error-state";
 import { asTimeZone, pinLockedText, unitZoneQuery } from "~/lib/pin-lock";
 
-import { useDeskDecision, useGuardians, type DeskState } from "../hooks/use-withdrawals";
-import type { Guardian, WithdrawalRequest } from "../model/withdrawal-repository";
+import { deskCopy } from "./desk-copy";
+import type { DeskPort, DeskRequest, Guardian } from "./desk-request";
+import { useDeskDecision, useGuardians, type DeskState } from "./use-desk";
 
 type Props = {
   unit: string;
-  request: WithdrawalRequest;
-  demoPinHint?: string | undefined;
+  request: DeskRequest;
+  port: DeskPort;
   onClose: () => void;
-  onDecided: (request: WithdrawalRequest) => void;
+  onDecided: (request: DeskRequest) => void;
 };
 
 /**
  * Desk approval (spec 0013 UX-002, UX-003): staff review the request, then hand the device to the guardian, who types
  * a masked 6-digit PIN on the shared 64 px keypad. A refusal needs the guardian's PIN too.
  */
-export function GuardianPinDialog({ unit, request, demoPinHint, onClose, onDecided }: Props) {
-  const flow = usePinFlow(unit, request, onDecided);
+export function GuardianPinDialog({ unit, request, port, onClose, onDecided }: Props) {
+  const flow = usePinFlow(unit, port, request, onDecided);
   const { approve, desk, guardian, handed, locked, sending, unknown } = flow;
   const zone = useQuery(unitZoneQuery(unit));
   const timeZone = asTimeZone(zone.data);
@@ -76,7 +77,12 @@ export function GuardianPinDialog({ unit, request, demoPinHint, onClose, onDecid
             <div className="flex flex-col gap-4">
               <Summary request={request} approve={approve} />
               {!handed && <GuardianPicker flow={flow} />}
-              {handed && unknown && <Unknown onCheck={() => void flow.check()} />}
+              {handed && unknown && (
+                <Unknown
+                  body={deskCopy(request.kind).unknown()}
+                  onCheck={() => void flow.check()}
+                />
+              )}
               {handed && (
                 <>
                   <PinForget key={flow.round + "-" + flow.presses} forget={flow.forget} />
@@ -85,7 +91,7 @@ export function GuardianPinDialog({ unit, request, demoPinHint, onClose, onDecid
                     count={flow.pin.length}
                     disabled={sending}
                     invalid={desk.state.kind === "refused"}
-                    hint={pinHint(desk.state, demoPinHint)}
+                    hint={pinHint(desk.state, port.demoPinHint)}
                     onKey={(k) => void flow.key(k)}
                     onClear={flow.clear}
                   />
@@ -100,9 +106,14 @@ export function GuardianPinDialog({ unit, request, demoPinHint, onClose, onDecid
   );
 }
 
-function usePinFlow(unit: string, request: WithdrawalRequest, onDecided: Props["onDecided"]) {
-  const guardians = useGuardians(unit, request.studentId);
-  const desk = useDeskDecision(unit);
+function usePinFlow(
+  unit: string,
+  port: DeskPort,
+  request: DeskRequest,
+  onDecided: Props["onDecided"],
+) {
+  const guardians = useGuardians(unit, request.studentId, port);
+  const desk = useDeskDecision(unit, port);
   const [chosen, setChosen] = useState("");
   const [handoff, setHandoff] = useState<{ approve: boolean; guardian: Guardian } | null>(null);
   const [pin, setPin] = useState("");
@@ -249,7 +260,7 @@ function Heading({
   );
 }
 
-function Summary({ request, approve }: { request: WithdrawalRequest; approve: boolean }) {
+function Summary({ request, approve }: { request: DeskRequest; approve: boolean }) {
   // A refusal moves no money, so the balance stays as it is.
   const after =
     request.balance === null ? "-" : formatRupiah(request.balance - (approve ? request.amount : 0));
@@ -262,7 +273,7 @@ function Summary({ request, approve }: { request: WithdrawalRequest; approve: bo
         ],
         [
           m.withdrawal_pin_for(),
-          approve ? m.withdrawal_pin_for_cash() : m.withdrawal_pin_decline(),
+          approve ? (request.purpose ?? m.withdrawal_pin_for_cash()) : m.withdrawal_pin_decline(),
         ],
         [m.withdrawal_form_amount(), formatRupiah(request.amount)],
         [m.withdrawal_fact_balance_after(), after],
@@ -308,11 +319,11 @@ function GuardianPicker({ flow }: { flow: Flow }) {
   );
 }
 
-function Unknown({ onCheck }: { onCheck: () => void }) {
+function Unknown({ body, onCheck }: { body: string; onCheck: () => void }) {
   return (
     <div role="alert" className="rounded-lg bg-subtle p-3 text-sm">
       <p className="font-medium">{m.withdrawal_unknown_title()}</p>
-      <p className="text-muted-foreground">{m.withdrawal_unknown_body()}</p>
+      <p className="text-muted-foreground">{body}</p>
       <Button className="mt-2 pointer-coarse:min-h-11" onClick={onCheck}>
         {m.withdrawal_check_status()}
       </Button>

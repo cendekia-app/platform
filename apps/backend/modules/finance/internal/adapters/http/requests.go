@@ -76,14 +76,13 @@ func (h *Savings) listDeductionPurposes(ctx context.Context, in *listDeductionPu
 	if err != nil {
 		return nil, requestProblem(err)
 	}
-	page := DeductionPurposePage{Items: []DeductionPurpose{}}
-	for i, r := range rows {
-		if i == int(q.Limit) {
-			next := rows[i-1].ID.String()
-			page.NextCursor = &next
-			break
-		}
-		page.Items = append(page.Items, DeductionPurpose(r))
+	page := DeductionPurposePage{}
+	if limit := int(q.Limit); len(rows) > limit {
+		next := rows[limit-1].ID.String()
+		page.NextCursor, rows = &next, rows[:limit]
+	}
+	if page.Items, err = h.purposes(ctx, rows); err != nil {
+		return nil, requestProblem(err)
 	}
 	return &result[DeductionPurposePage]{Body: page}, nil
 }
@@ -97,13 +96,48 @@ func (h *Savings) changePurpose(ctx context.Context, c application.PurposeComman
 	if err != nil {
 		return nil, requestProblem(err)
 	}
-	return &result[DeductionPurpose]{Body: DeductionPurpose(p)}, nil
+	out, err := h.purposes(ctx, []application.DeductionPurpose{p})
+	if err != nil {
+		// The change is saved; only the balance could not be cleared for this caller, so it is left out.
+		lookupFailed(ctx, err)
+		p.PayableBalance = nil
+		return &result[DeductionPurpose]{Body: purposeBody(p, makerFacts{})}, nil
+	}
+	return &result[DeductionPurpose]{Body: out[0]}, nil
+}
+
+// purposes shows the money held for a purpose only to those who may read its payments (treasurer, principal, board).
+func (h *Savings) purposes(ctx context.Context, rows []application.DeductionPurpose) ([]DeductionPurpose, error) {
+	_, err := h.Requests.Scope(ctx, "purpose_payment.read")
+	if err != nil && !errors.Is(err, domain.ErrForbidden) {
+		return nil, err
+	}
+	asked := make([]maker, len(rows))
+	for i, p := range rows {
+		asked[i] = maker{Staff: p.ProposedBy, At: p.ProposedAt}
+	}
+	out := make([]DeductionPurpose, len(rows))
+	for i, f := range h.makers(ctx, asked) {
+		if err != nil {
+			rows[i].PayableBalance = nil
+		}
+		out[i] = purposeBody(rows[i], f)
+	}
+	return out, nil
+}
+
+func purposeBody(p application.DeductionPurpose, f makerFacts) DeductionPurpose {
+	return DeductionPurpose{ID: p.ID, Name: p.Name, MaxAmount: p.MaxAmount, Status: p.Status, PendingAction: p.PendingAction, PayableBalance: p.PayableBalance, UseCount: p.UseCount, ProposedBy: p.ProposedBy, ProposedByName: f.Name, ProposedByYou: f.You, ProposedAt: p.ProposedAt, DecidedBy: p.DecidedBy, DecidedAt: p.DecidedAt, DecisionReason: p.DecisionReason, Version: p.Version}
 }
 func (h *Savings) createDeductionPurpose(ctx context.Context, in *createDeductionPurposeInput) (*result[DeductionPurpose], error) {
 	return h.changePurpose(ctx, application.PurposeCommand{Action: "create", Name: in.Body.Name, MaxAmount: in.Body.MaxAmount, Key: in.IdempotencyKey})
 }
-func deductionBody(d application.Deduction) Deduction {
-	return Deduction{ID: d.ID, BatchID: d.BatchID, AccountID: d.AccountID, StudentID: d.StudentID, StudentName: d.StudentName, PurposeID: d.PurposeID, PurposeName: d.PurposeName, Amount: d.Amount, Status: d.Status, Approval: (*Approval)(d.Approval), PostingDate: d.PostingDate, CancelReason: d.CancelReason, RequestedBy: d.RequestedBy, RequestedAt: d.RequestedAt, ExpiresAt: d.ExpiresAt, Version: d.Version}
+func deductionBody(d application.Deduction, f debitFacts) Deduction {
+	out := Deduction{ID: d.ID, BatchID: d.BatchID, AccountID: d.AccountID, StudentID: d.StudentID, StudentName: f.Student, RequestedByName: f.Name, RequestedByYou: f.You, PurposeID: d.PurposeID, PurposeName: d.PurposeName, Amount: d.Amount, Status: d.Status, Approval: (*Approval)(d.Approval), PostingDate: d.PostingDate, CancelReason: d.CancelReason, RequestedBy: d.RequestedBy, RequestedAt: d.RequestedAt, ExpiresAt: d.ExpiresAt, Version: d.Version}
+	if d.ReceiptNumber != "" {
+		out.ReceiptNumber = &d.ReceiptNumber
+	}
+	return out
 }
 func (h *Savings) createDeductions(ctx context.Context, in *createDeductionsInput) (*result[DeductionBatch], error) {
 	a, err := application.CashCaller(ctx, h.Requests.Roles, true)
@@ -115,8 +149,9 @@ func (h *Savings) createDeductions(ctx context.Context, in *createDeductionsInpu
 		return nil, requestProblem(err)
 	}
 	out := DeductionBatch{ID: b.ID, PurposeID: b.PurposeID, Amount: b.Amount, ClassGroupID: b.ClassGroupID, Count: b.Count, Total: b.Total, Skipped: []SkippedStudent{}}
-	for _, d := range b.Deductions {
-		out.Deductions = append(out.Deductions, deductionBody(d))
+	facts := h.writtenDebits(ctx, "createDeductions", "deduction", b.Deductions)
+	for i, d := range b.Deductions {
+		out.Deductions = append(out.Deductions, deductionBody(d, facts[i]))
 	}
 	for _, s := range b.Skipped {
 		out.Skipped = append(out.Skipped, SkippedStudent(s))
@@ -133,14 +168,18 @@ func (h *Savings) listDeductions(ctx context.Context, in *listDeductionsInput) (
 	if err != nil {
 		return nil, requestProblem(err)
 	}
-	page := DeductionPage{Items: []Deduction{}}
+	page := DeductionPage{}
+	if limit := int(q.Limit); len(rows) > limit {
+		next := rows[limit-1].ID.String()
+		page.NextCursor, rows = &next, rows[:limit]
+	}
+	facts, err := h.viewedDebits(ctx, "listDeductions", "deduction", rows)
+	if err != nil {
+		return nil, requestProblem(err)
+	}
+	page.Items = make([]Deduction, len(rows))
 	for i, d := range rows {
-		if i == int(q.Limit) {
-			next := rows[i-1].ID.String()
-			page.NextCursor = &next
-			break
-		}
-		page.Items = append(page.Items, deductionBody(d))
+		page.Items[i] = deductionBody(d, facts[i])
 	}
 	return &result[DeductionPage]{Body: page}, nil
 }
@@ -153,7 +192,7 @@ func (h *Savings) cancelDeduction(ctx context.Context, in *cancelDeductionInput)
 	if err != nil {
 		return nil, requestProblem(err)
 	}
-	return &result[Deduction]{Body: deductionBody(d)}, nil
+	return &result[Deduction]{Body: h.writtenDeduction(ctx, "cancelDeduction", d)}, nil
 }
 
 func (h *Savings) changeCorrection(ctx context.Context, c application.CorrectionCommand) (*result[DepositCorrection], error) {
@@ -179,7 +218,12 @@ func (h *Savings) changeCorrection(ctx context.Context, c application.Correction
 	if err != nil {
 		return nil, requestProblem(err)
 	}
-	return &result[DepositCorrection]{Body: DepositCorrection(r)}, nil
+	out := h.corrections(ctx, []application.DepositCorrection{r})[0]
+	if err := h.recordRead(ctx, c.Action+"DepositCorrection", "finance.correction", []value.ID{r.ID}); err != nil {
+		// The decision is saved, so the money result still reaches the desk, without the student.
+		out.StudentName, out.ClassName = nil, nil
+	}
+	return &result[DepositCorrection]{Body: out}, nil
 }
 
 func (h *Savings) createDepositCorrection(ctx context.Context, in *createDepositCorrectionInput) (*result[DepositCorrection], error) {
@@ -197,14 +241,13 @@ func (h *Savings) listDepositCorrections(ctx context.Context, in *listDepositCor
 	if err != nil {
 		return nil, requestProblem(err)
 	}
-	page := DepositCorrectionList{Items: []DepositCorrection{}}
-	for i, r := range rows {
-		if i == int(q.Limit) {
-			next := rows[i-1].ID.String()
-			page.NextCursor = &next
-			break
-		}
-		page.Items = append(page.Items, DepositCorrection(r))
+	page := DepositCorrectionList{}
+	if limit := int(q.Limit); len(rows) > limit {
+		next := rows[limit-1].ID.String()
+		page.NextCursor, rows = &next, rows[:limit]
+	}
+	if page.Items, err = h.viewedCorrections(ctx, "listDepositCorrections", rows); err != nil {
+		return nil, requestProblem(err)
 	}
 	return &result[DepositCorrectionList]{Body: page}, nil
 }
@@ -223,7 +266,36 @@ func (h *Savings) getDepositCorrection(ctx context.Context, in *getDepositCorrec
 	if len(rows) == 0 {
 		return nil, requestProblem(domain.ErrCashMissing)
 	}
-	return &result[DepositCorrection]{Body: DepositCorrection(rows[0])}, nil
+	out, err := h.viewedCorrections(ctx, "getDepositCorrection", rows)
+	if err != nil {
+		return nil, requestProblem(err)
+	}
+	return &result[DepositCorrection]{Body: out[0]}, nil
+}
+
+// viewedCorrections names the student on each correction, so the read goes on record first (spec 0009 FR-010).
+func (h *Savings) viewedCorrections(ctx context.Context, op string, rows []application.DepositCorrection) ([]DepositCorrection, error) {
+	ids := make([]value.ID, len(rows))
+	for i, r := range rows {
+		ids[i] = r.ID
+	}
+	if err := h.recordRead(ctx, op, "finance.correction", ids); err != nil {
+		return nil, err
+	}
+	return h.corrections(ctx, rows), nil
+}
+
+func (h *Savings) corrections(ctx context.Context, rows []application.DepositCorrection) []DepositCorrection {
+	asked := make([]maker, len(rows))
+	for i, r := range rows {
+		asked[i] = maker{Staff: r.RequestedBy, At: r.RequestedAt}
+	}
+	out := make([]DepositCorrection, len(rows))
+	for i, f := range h.makers(ctx, asked) {
+		r := rows[i]
+		out[i] = DepositCorrection{ID: r.ID, DepositLineID: r.DepositLineID, AccountID: r.AccountID, StudentName: r.StudentName, ClassName: r.ClassName, OriginalReceiptNumber: r.OriginalReceiptNumber, OriginalAmount: r.OriginalAmount, CorrectedAmount: r.CorrectedAmount, Reason: r.Reason, Status: r.Status, RequestedBy: r.RequestedBy, RequestedByName: f.Name, RequestedByYou: f.You, RequestedAt: r.RequestedAt, DecidedBy: r.DecidedBy, DecidedAt: r.DecidedAt, DecisionReason: r.DecisionReason, ReversalJournalID: r.ReversalJournalID, ReplacementLineID: r.ReplacementLineID, ReceiptID: r.ReceiptID, Version: r.Version}
+	}
+	return out
 }
 func (h *Savings) requestPurposeDeactivation(ctx context.Context, in *requestPurposeDeactivationInput) (*result[DeductionPurpose], error) {
 	return h.changePurpose(ctx, application.PurposeCommand{Action: "deactivate", ID: in.PurposeID, Version: cashVersion(in.IfMatch)})

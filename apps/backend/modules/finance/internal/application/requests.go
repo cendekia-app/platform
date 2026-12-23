@@ -23,6 +23,8 @@ type DeductionPurpose struct {
 	DecidedAt      *time.Time
 	DecisionReason *string
 	Version        int32
+	// UseCount is the number of approved deductions.
+	UseCount int32
 }
 type Approval struct {
 	Channel     string
@@ -39,7 +41,6 @@ type Deduction struct {
 	BatchID           value.ID
 	AccountID         value.ID
 	StudentID         value.ID
-	StudentName       *string
 	PurposeID         value.ID
 	PurposeName       *string
 	Amount            value.Rupiah
@@ -83,6 +84,8 @@ type DepositCorrection struct {
 	ReplacementLineID *value.ID
 	ReceiptID         *value.ID
 	Version           int32
+	// As printed on the original receipt.
+	StudentName, ClassName, OriginalReceiptNumber *string
 }
 
 var (
@@ -166,6 +169,9 @@ func (s Requests) Scope(ctx context.Context, permission string) (access.Filter, 
 		return access.Filter{}, domain.ErrUnavailable
 	}
 	f, err := s.Roles.Filter(ctx, "finance."+permission, value.Today(s.Clock))
+	if errors.Is(err, access.ErrForbidden) {
+		return f, domain.ErrForbidden
+	}
 	if err != nil {
 		return f, err
 	}

@@ -1,4 +1,4 @@
-import { formatTime, type TimeZone } from "@cendekia/i18n";
+import { formatDateTime, type TimeZone } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Avatar } from "@cendekia/ui/components/avatar";
 import { Button } from "@cendekia/ui/components/button";
@@ -12,16 +12,16 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Money } from "~/components/dashboard/money";
 import { Block } from "~/components/page/page";
 import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
-import { useRepositories } from "~/providers/repositories";
 
-import type { WithdrawalRequest } from "../model/withdrawal-repository";
+import { deskCopy } from "./desk-copy";
+import { DeskDetailSheet } from "./desk-detail-sheet";
+import type { DeskKind, DeskPort, DeskRequest } from "./desk-request";
 import { DeskBadge } from "./desk-status";
 import { GuardianPinDialog } from "./guardian-pin-dialog";
-import { WithdrawalDetailSheet } from "./withdrawal-detail-sheet";
 
 type Filter = "pending" | "approved" | "closed";
 
-function inFilter(row: WithdrawalRequest, filter: Filter): boolean {
+function inFilter(row: DeskRequest, filter: Filter): boolean {
   if (filter === "pending") return row.status === "pending";
   if (filter === "approved") return row.status === "approved";
   return row.status !== "pending" && row.status !== "approved";
@@ -29,9 +29,11 @@ function inFilter(row: WithdrawalRequest, filter: Filter): boolean {
 
 type DeskBoardProps = {
   unit: string;
-  rows: WithdrawalRequest[];
+  kind: DeskKind;
+  port: DeskPort;
+  rows: DeskRequest[];
   openId: string | null;
-  openedFallback?: WithdrawalRequest | null;
+  openedFallback?: DeskRequest | null;
   onOpen: (id: string | null) => void;
   canApprove: boolean;
   canCancel: boolean;
@@ -39,11 +41,13 @@ type DeskBoardProps = {
 };
 
 /**
- * Work list of withdrawal desk requests. The only way forward is the guardian's PIN at the desk
+ * Work list of one kind of desk request. The only way forward is the guardian's PIN at the desk
  * (spec 0013 BR-002); the person who recorded a request cannot run the desk for it (BR-001).
  */
 export function DeskBoard({
   unit,
+  kind,
+  port,
   rows,
   openId,
   openedFallback,
@@ -56,8 +60,8 @@ export function DeskBoard({
   const [filter, setFilter] = useState<Filter>("pending");
   const [pinOpen, setPinOpen] = useState(false);
   // A row just decided stays on screen with its result, even when the list no longer carries it.
-  const [decided, setDecided] = useState<WithdrawalRequest | null>(null);
-  const { withdrawals } = useRepositories();
+  const [decided, setDecided] = useState<DeskRequest | null>(null);
+  const words = deskCopy(kind);
   const zone = useQuery(unitZoneQuery(unit));
   const timeZone = asTimeZone(zone.data);
 
@@ -66,7 +70,7 @@ export function DeskBoard({
     return rows
       .filter((row) => inFilter(row, filter))
       .filter((row) =>
-        `${row.student} ${row.className ?? ""} ${row.receiptNumber ?? ""}`
+        `${row.student} ${row.className ?? ""} ${row.purpose ?? ""} ${row.receiptNumber ?? ""}`
           .toLowerCase()
           .includes(q),
       );
@@ -79,7 +83,7 @@ export function DeskBoard({
   const statusTabs = {
     value: filter,
     onChange: setFilter,
-    label: m.withdrawal_filter_label(),
+    label: words.filter(),
     options: (
       [
         ["pending", m.withdrawal_filter_pending()],
@@ -112,10 +116,11 @@ export function DeskBoard({
           inset
           search={query}
           onSearch={setQuery}
-          placeholder={m.withdrawal_search_placeholder()}
+          placeholder={words.search()}
           status={statusTabs}
         />
-        <WithdrawalList
+        <DeskList
+          kind={kind}
           rows={shown}
           timeZone={timeZone}
           filter={filter}
@@ -127,8 +132,9 @@ export function DeskBoard({
       </Card>
 
       {selected && !pinOpen && (
-        <WithdrawalDetailSheet
+        <DeskDetailSheet
           unit={unit}
+          port={port}
           request={selected}
           justDecided={decided?.id === selected.id}
           canApprove={canApprove}
@@ -144,7 +150,7 @@ export function DeskBoard({
           key={selected.id}
           unit={unit}
           request={selected}
-          demoPinHint={withdrawals.demoPinHint}
+          port={port}
           onClose={() => setPinOpen(false)}
           onDecided={(done) => {
             setDecided(done);
@@ -156,7 +162,8 @@ export function DeskBoard({
   );
 }
 
-function WithdrawalList({
+function DeskList({
+  kind,
   rows,
   timeZone,
   filter,
@@ -164,7 +171,8 @@ function WithdrawalList({
   onClearSearch,
   onSelect,
 }: {
-  rows: WithdrawalRequest[];
+  kind: DeskKind;
+  rows: DeskRequest[];
   timeZone: TimeZone;
   filter: Filter;
   searching: boolean;
@@ -190,14 +198,14 @@ function WithdrawalList({
     <div className="overflow-x-auto pb-2">
       <div
         aria-hidden
-        className="mx-1 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg bg-muted/60 px-3 py-2 text-xs font-medium text-muted-foreground @3xl:mx-2 @3xl:grid-cols-[minmax(0,2fr)_9rem_9rem_5.5rem_8rem_9.5rem]"
+        className="mx-1 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg bg-muted/60 px-3 py-2 text-xs font-medium text-muted-foreground @4xl:mx-2 @4xl:grid-cols-[minmax(0,2fr)_9rem_9rem_6rem_7.5rem_9.5rem]"
       >
         <span>{m.withdrawal_col_student()}</span>
-        <span className="hidden @3xl:block">{m.withdrawal_col_source()}</span>
-        <span className="hidden @3xl:block">{m.withdrawal_col_requester()}</span>
-        <span className="hidden @3xl:block">{m.withdrawal_col_time()}</span>
+        <span className="hidden @4xl:block">{deskCopy(kind).detail()}</span>
+        <span className="hidden @4xl:block">{m.withdrawal_col_requester()}</span>
+        <span className="hidden @4xl:block">{m.withdrawal_col_time()}</span>
         <span className="text-right">{m.withdrawal_col_amount()}</span>
-        <span className="hidden @3xl:block">{m.withdrawal_col_status()}</span>
+        <span className="hidden @4xl:block">{m.withdrawal_col_status()}</span>
       </div>
       <ul className="divide-y">
         {rows.map((row) => (
@@ -206,40 +214,44 @@ function WithdrawalList({
               type="button"
               data-focus-key={`desk-${row.id}`}
               onClick={() => onSelect(row.id)}
-              className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3.5 text-left transition-colors outline-none hover:bg-subtle focus-visible:shadow-focus @3xl:grid-cols-[minmax(0,2fr)_9rem_9rem_5.5rem_8rem_9.5rem] @3xl:px-5"
+              className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3.5 text-left transition-colors outline-none hover:bg-subtle focus-visible:shadow-focus @4xl:grid-cols-[minmax(0,2fr)_9rem_9rem_6rem_7.5rem_9.5rem] @4xl:px-5"
             >
               <span className="flex min-w-0 items-center gap-3">
                 <Avatar name={row.student} size="md" aria-hidden />
                 <span className="min-w-0">
-                  <span className="line-clamp-2 font-medium text-foreground @3xl:line-clamp-1 @3xl:truncate">
+                  <span className="line-clamp-2 font-medium text-foreground @4xl:line-clamp-1 @4xl:truncate">
                     {row.student}
                   </span>
                   <span className="mt-0.5 flex flex-wrap items-center gap-1">
                     {row.className && <Tag>{row.className}</Tag>}
+                    {row.purpose && <Tag className="@4xl:hidden">{row.purpose}</Tag>}
                     {row.receiptNumber && (
                       <Tag className="hidden @xs:inline-flex">{row.receiptNumber}</Tag>
                     )}
                   </span>
                 </span>
               </span>
-              <span className="hidden truncate text-sm text-muted-foreground @3xl:block">
-                {row.sourceLabel ?? "-"}
+              <span className="hidden truncate text-sm text-muted-foreground @4xl:block">
+                {row.purpose ?? row.sourceLabel ?? "-"}
               </span>
-              <span className="hidden truncate text-sm text-muted-foreground @3xl:block">
+              <span className="hidden truncate text-sm text-muted-foreground @4xl:block">
                 {row.requester ?? "-"}
               </span>
-              <span className="hidden text-sm text-muted-foreground tabular @3xl:block">
-                {formatTime(new Date(row.requestedAt), { timeZone })}
+              <span className="hidden text-sm text-muted-foreground tabular @4xl:block">
+                {formatDateTime(new Date(row.requestedAt), { timeZone })}
               </span>
-              <span className="flex flex-col items-end gap-1 @3xl:block @3xl:text-right">
+              <span className="flex flex-col items-end gap-1 @4xl:block @4xl:text-right">
                 <span className="text-sm font-semibold text-foreground tabular">
                   <Money value={row.amount} />
                 </span>
-                <span className="@3xl:hidden">
-                  <DeskBadge status={row.status} />
-                </span>
+                {/* On a phone the open tab already says "waiting"; the room goes to the name. */}
+                {filter !== "pending" && (
+                  <span className="@4xl:hidden">
+                    <DeskBadge status={row.status} />
+                  </span>
+                )}
               </span>
-              <span className="hidden @3xl:block">
+              <span className="hidden @4xl:block">
                 <DeskBadge status={row.status} />
               </span>
             </button>
