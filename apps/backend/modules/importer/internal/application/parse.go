@@ -138,11 +138,17 @@ func (p parts) walk(name, root string, visit func(xml.Token) error) error {
 		return ErrRead
 	}
 	defer r.Close()
-	d := xml.NewDecoder(r)
+	// Limit how much the decoder can buffer before it returns a token.
+	limited := &io.LimitedReader{R: r}
+	d := xml.NewDecoder(limited)
 	depth := 0
 	seen := false
 	for {
+		limited.N = 16 << 10
 		tok, e := d.Token()
+		if limited.N == 0 {
+			return ErrSize
+		}
 		if errors.Is(e, io.EOF) && complete(seen, depth) {
 			return nil
 		}
@@ -243,12 +249,15 @@ func (p parts) sheets(links map[string]string) ([]Row, error) {
 	if e != nil {
 		return nil, e
 	}
+	if !knownSheet(ids) {
+		return nil, ErrSheet
+	}
 	shared, err := p.strings()
 	if err != nil {
 		return nil, err
 	}
 	var rows []Row
-	found := false
+
 	used := map[string]bool{}
 	for _, s := range sheets {
 		id, ok := ids[key(s.name)]
@@ -264,34 +273,60 @@ func (p parts) sheets(links map[string]string) ([]Row, error) {
 		if err = p.readSheet(part, &t, shared); err != nil {
 			return nil, err
 		}
-		found = true
+
 		rows = append(rows, t.rows...)
 	}
-	if !found {
-		return nil, ErrSheet
-	}
+
 	return rows, nil
 }
+
+func knownSheet(ids map[string]string) bool {
+	for _, s := range sheets {
+		if _, ok := ids[key(s.name)]; ok {
+			return true
+		}
+	}
+	return false
+}
+
+// Keep one extra rune for the cell-too-long diagnostic, including rich text
+// split over multiple runs. Never retain a reference to the decoder buffer.
+type cellText struct {
+	strings.Builder
+	chars int
+}
+
+func (b *cellText) appendText(v []byte) {
+	for len(v) > 0 && b.chars < 501 {
+		_, size := utf8.DecodeRune(v)
+		b.Write(v[:size])
+		b.chars++
+		v = v[size:]
+	}
+}
+func (b *cellText) Reset() { b.Builder.Reset(); b.chars = 0 }
 
 func (p parts) strings() ([]string, error) {
 	var out []string
 	if p["xl/sharedStrings.xml"] == nil {
 		return nil, nil
 	}
-	var b strings.Builder
+	var b cellText
+	remaining := 8 << 20
 	inText := false
 	e := p.walk("xl/sharedStrings.xml", "sst", func(tok xml.Token) error {
 		switch v := tok.(type) {
 		case xml.StartElement:
 			inText = v.Name.Local == "t"
 		case xml.CharData:
-			if inText && b.Len() <= 2000 {
-				b.Write(v)
+			if inText {
+				b.appendText(v)
 			}
 		case xml.EndElement:
 			inText = false
 			if v.Name.Local == "si" {
-				if len(out) >= 4*(maxRows+1)*maxColumns {
+				remaining -= b.Len()
+				if remaining < 0 || len(out) >= (maxRows+1)*maxColumns {
 					return ErrLimit
 				}
 				out = append(out, b.String())
@@ -309,7 +344,7 @@ type sheetReader struct {
 	n                  int32
 	cells              []cell
 	typ                string
-	text               strings.Builder
+	text               cellText
 	row, cell, textual bool
 }
 
@@ -327,8 +362,8 @@ func (r *sheetReader) token(tok xml.Token) error {
 	case xml.StartElement:
 		return r.start(v)
 	case xml.CharData:
-		if r.textual && r.text.Len() <= 2000 {
-			r.text.Write(v)
+		if r.textual {
+			r.text.appendText(v)
 		}
 	case xml.EndElement:
 		switch v.Name.Local {

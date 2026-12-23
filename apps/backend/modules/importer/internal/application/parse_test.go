@@ -150,3 +150,23 @@ func TestCSVBoundaries(t *testing.T) {
 		t.Fatal("Excel date epoch")
 	}
 }
+
+func TestXMLBounds(t *testing.T) {
+	for _, part := range []string{"xl/sharedStrings.xml", "xl/worksheets/sheet4.xml"} {
+		data := sample(t, func(m map[string]string) {
+			huge := strings.Repeat("x", 1<<20)
+			if part == "xl/sharedStrings.xml" {
+				m[part] = "<sst><si><t>" + huge + "</t></si></sst>"
+			} else {
+				m[part] = strings.Replace(m[part], "Nama Lengkap*", huge, 1)
+			}
+		})
+		if _, err := workbook(data); !errors.Is(err, ErrSize) {
+			t.Errorf("unbounded part %s: %v", part, err)
+		}
+	}
+	data := sample(t, func(m map[string]string) { m["xl/workbook.xml"] = "<workbook/>"; m["xl/sharedStrings.xml"] = "!" })
+	if _, err := workbook(data); !errors.Is(err, ErrSheet) {
+		t.Errorf("read unused strings: %v", err)
+	}
+}
