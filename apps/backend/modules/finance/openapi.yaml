@@ -3761,7 +3761,7 @@ components:
           pattern: ^[^\x00-\x1f]*$
           type: string
         requestedByYou:
-          description: The caller recorded it, so they cannot run its desk step.
+          description: The caller recorded it, so they cannot run its desk step. Absent when that could not be checked.
           type: boolean
         status:
           enum:
@@ -3795,7 +3795,6 @@ components:
         - requestedAt
         - expiresAt
         - version
-        - requestedByYou
       type: object
     WithdrawalPage:
       additionalProperties: false
