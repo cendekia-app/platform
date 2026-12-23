@@ -6,20 +6,22 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
-	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
+
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	a "github.com/cendekia-app/platform/apps/backend/modules/importer/internal/application"
-	"github.com/cendekia-app/platform/apps/backend/modules/org"
+
 	"github.com/cendekia-app/platform/apps/backend/modules/roster"
 )
 
 type Handler struct {
 	*a.Validation
-	Units  org.Service
+	Grades roster.ImportGrades
 	Roster roster.Service
 }
 
@@ -47,7 +49,7 @@ func offset(c string) (int32, error) {
 }
 
 func (h Handler) templates(_ context.Context, in *PageParams) (*result[ImportTemplatePage], error) {
-	if h.Units == nil {
+	if h.Grades == nil {
 		return nil, unavailable
 	}
 	start, e := offset(in.Cursor)
@@ -71,20 +73,18 @@ func (h Handler) templates(_ context.Context, in *PageParams) (*result[ImportTem
 }
 
 func (h Handler) download(ctx context.Context, in *downloadTemplateInput) (*templateFile, error) {
-	if h.Units == nil {
+	if h.Grades == nil {
 		return nil, unavailable
 	}
 	csv := strings.HasPrefix(in.Accept, csvType)
 	if csv && in.Kind == "workbook" {
 		return nil, app.Problem(406, "Pilih satu lembar untuk mengunduh CSV", nil)
 	}
-	scope, _ := tenancy.From(ctx)
-	u, e := h.Units.Unit(ctx, scope.Unit)
+	grades, e := h.Grades.ImportGradeLevels(ctx)
 	if e != nil {
-		return nil, app.Problem(503, "Data unit belum tersedia", nil)
+		return nil, problem(e)
 	}
-	grades := map[string][]string{"tk": {"A", "B"}, "ra": {"A", "B"}, "sd": {"1", "2", "3", "4", "5", "6"}, "mi": {"1", "2", "3", "4", "5", "6"}, "smp": {"7", "8", "9"}, "mts": {"7", "8", "9"}, "sma": {"10", "11", "12"}, "ma": {"10", "11", "12"}, "smk": {"10", "11", "12", "13"}}
-	b, e := a.Template(in.Kind, csv, grades[u.Level])
+	b, e := a.Template(in.Kind, csv, grades)
 	if e != nil {
 		return nil, problem(e)
 	}
@@ -128,6 +128,9 @@ func view(i a.Import) Import {
 		Status:     i.Status, CreatedAt: i.Created, ExpiresAt: i.Expires, Version: i.Version,
 		WarningsCount: i.Warnings, PreviewDigest: i.Digest, Counts: []SheetCounts{}, Issues: []ImportIssue{},
 	}
+	for _, issue := range i.Issues {
+		out.Issues = append(out.Issues, ImportIssue{Code: issue.Code, Message: issue.Message, Severity: issue.Severity})
+	}
 	for _, k := range kinds[1:] {
 		if c, ok := i.Counts[k]; ok {
 			out.Counts = append(out.Counts, SheetCounts{Sheet: k, Create: c["create"], Update: c["update"], Unchanged: c["unchanged"], Error: c["error"], Warning: c["warning"], Excluded: c["excluded"]})
@@ -161,7 +164,7 @@ func (h Handler) create(ctx context.Context, in *createImportInput) (*accepted[I
 	}
 	return started(h.Start(ctx, a.Submission{
 		UploadID: b.UploadID, Key: in.Key, Hash: fmt.Sprintf("%x", sha256.Sum256(raw)),
-		Name: filename(b.Kind, b.Kind != "workbook"), Kind: b.Kind, Source: b.Source, SemesterID: semester,
+		Name: originalName(b.FileName, b.Kind), Kind: b.Kind, Source: b.Source, SemesterID: semester,
 		Provenance: a.Provenance{Origin: p.Origin, Namespace: p.SourceUnit.Namespace, Identifier: p.SourceUnit.Identifier, Extracted: p.ExtractedOn, Revision: p.TemplateRevision},
 	}))
 }
@@ -221,10 +224,7 @@ func (h Handler) rows(ctx context.Context, in *listRowsInput) (*result[ImportRow
 			page.NextCursor = new(strconv.Itoa(int(start) + j))
 			break
 		}
-		r := ImportRow{Sheet: o.Sheet, RowNumber: o.Number, Display: o.Cells, RecordID: o.RecordID, Excluded: o.Excluded, Action: o.Action, Issues: []ImportIssue{}}
-		for _, issue := range o.Issues {
-			r.Issues = append(r.Issues, ImportIssue{Code: issue.Code, Message: issue.Message, Column: issue.Column, Severity: issue.Severity})
-		}
+		r := ImportRow{ChangedFields: o.ChangedFields, Sheet: o.Sheet, RowNumber: o.Number, Display: o.Cells, RecordID: o.RecordID, Excluded: o.Excluded, Action: o.Action, Issues: rowIssues(o)}
 		page.Items = append(page.Items, r)
 	}
 	return &result[ImportRowPage]{page}, nil
@@ -251,4 +251,40 @@ func (h Handler) list(ctx context.Context, in *listImportsInput) (*result[Import
 		page.Items = append(page.Items, view(i))
 	}
 	return &result[ImportPage]{page}, nil
+}
+
+func originalName(raw, kind string) string {
+	if raw == "" {
+		return filename(kind, kind != "workbook")
+	}
+	name := path.Base(strings.ReplaceAll(raw, "\\", "/"))
+	name = strings.TrimSpace(strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || unicode.In(r, unicode.Cf) {
+			return -1
+		}
+		return r
+	}, name))
+	if name == "" || name == "." || name == ".." || name == "/" || len([]rune(name)) > 200 {
+		return "invalid"
+	}
+	return name
+}
+
+// The contract allows 30 issues for up to 40 input columns. On wide sheets,
+// combine repeated diagnostics on unnamed columns, retaining every position.
+// Detailed per-cell issues remain available to the error report.
+func rowIssues(o a.Outcome) []ImportIssue {
+	out := make([]ImportIssue, 0, len(o.Issues))
+	groups := map[string]int{}
+	for _, issue := range o.Issues {
+		if len(o.Issues) > 30 && strings.HasPrefix(issue.Column, "Kolom ") {
+			if i, ok := groups[issue.Code]; ok && len(out[i].Column)+2+len(issue.Column) <= 60 {
+				out[i].Column += ", " + issue.Column
+				continue
+			}
+			groups[issue.Code] = len(out)
+		}
+		out = append(out, ImportIssue{Code: issue.Code, Message: issue.Message, Column: issue.Column, Severity: issue.Severity})
+	}
+	return out
 }

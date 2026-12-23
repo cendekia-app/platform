@@ -6,6 +6,8 @@ import (
 	"errors"
 	"time"
 
+	"github.com/cendekia-app/platform/apps/backend/modules/people"
+
 	"github.com/cendekia-app/platform/apps/backend/kernel/job"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
@@ -27,6 +29,7 @@ type Submission struct {
 }
 
 type Import struct {
+	Issues []people.RowIssue
 	Submission
 	Status, Digest    string
 	Counts            map[string]map[string]int32

@@ -56,11 +56,13 @@ type Roster interface {
 }
 
 type Engine struct {
-	People People
-	Roster Roster
+	Semester value.ID
+	People   People
+	Roster   Roster
 }
 
 type Outcome struct {
+	ChangedFields []string
 	Row
 	Action   string
 	RecordID *value.ID
@@ -91,6 +93,7 @@ func (o Outcome) Display() map[string]string {
 }
 
 type Preview struct {
+	Issues         []people.RowIssue
 	Rows           []Outcome
 	Status, Digest string
 	Counts         map[string]map[string]int32
@@ -99,7 +102,7 @@ type Preview struct {
 
 func summarize(rows []Outcome) Preview {
 	h := sha256.New()
-	p := Preview{Rows: rows, Status: "ready", Counts: map[string]map[string]int32{}}
+	p := Preview{Issues: []people.RowIssue{}, Rows: rows, Status: "ready", Counts: map[string]map[string]int32{}}
 	for _, o := range rows {
 		c := p.Counts[o.Sheet]
 		if c == nil {
@@ -119,6 +122,9 @@ func summarize(rows []Outcome) Preview {
 		fmt.Fprintf(h, "%s/%d/%s/%v", o.Sheet, o.Number, o.Action, o.RecordID)
 		for _, i := range o.Issues {
 			fmt.Fprintf(h, "/%s", i.Code)
+			if i.Code == "student-quota-exceeded" && len(p.Issues) == 0 {
+				p.Issues = append(p.Issues, i)
+			}
 
 		}
 		fmt.Fprintln(h)
@@ -193,7 +199,7 @@ func (b *batch) add(r Row, today value.Date) {
 	case "students":
 		b.students = append(b.students, people.StudentRow{Row: n, FullName: c["Nama Lengkap"], Gender: c["Jenis Kelamin"], BirthDate: parsed(c["Tanggal Lahir"]), BirthPlace: c["Tempat Lahir"], NIS: c["NIS"], NISN: c["NISN"], NIK: c["NIK"], Address: c["Alamat"], OriginSchoolName: c["Asal Sekolah"], OriginSchoolNPSN: c["NPSN Asal Sekolah"]})
 	case "guardians":
-		b.guardians = append(b.guardians, people.GuardianRow{Row: n, StudentNIS: c["NIS Siswa"], StudentNISN: c["NISN Siswa"], FullName: c["Nama Wali"], Relationship: c["Hubungan"], IsPrimary: c["Wali Utama"] == "true", NIK: c["NIK Wali"], Phone: c["No. HP Wali"], Email: c["Email Wali"]})
+		b.guardians = append(b.guardians, people.GuardianRow{Row: n, StudentNIS: c["NIS Siswa"], StudentNISN: c["NISN Siswa"], FullName: c["Nama Wali"], Relationship: c["Hubungan"], HasPrimary: c["Wali Utama"] != "", IsPrimary: c["Wali Utama"] == "true", NIK: c["NIK Wali"], Phone: c["No. HP Wali"], Email: c["Email Wali"]})
 	}
 }
 
@@ -222,6 +228,9 @@ func apply[T any](ctx context.Context, rows []T, idx map[int32]*Outcome, fn func
 			return errOutcomes
 		}
 		o.Issues = append(o.Issues, r.Issues...)
+		if !placement || o.Action != "create" {
+			o.ChangedFields = append(o.ChangedFields, r.ChangedFields...)
+		}
 		if !placement {
 			o.RecordID = r.RecordID
 			o.Action = a
@@ -241,6 +250,7 @@ func (e Engine) Apply(ctx context.Context, rows []Row, today value.Date) (Previe
 	if err := apply(ctx, b.staff, b.index["staff"], e.People.ImportStaff, false); err != nil {
 		return Preview{}, err
 	}
+	b.resolveStaff()
 	if err := apply(ctx, b.groups, b.index["class_groups"], e.Roster.ImportClassGroups, false); err != nil {
 		return Preview{}, err
 	}
@@ -252,12 +262,13 @@ func (e Engine) Apply(ctx context.Context, rows []Row, today value.Date) (Previe
 	for _, s := range b.students {
 		o := students[s.Row]
 		if o.Action != "reject" && o.Cells["Rombel"] != "" {
-			placements = append(placements, roster.PlacementRow{Row: s.Row, StudentID: *o.RecordID, ClassGroupName: o.Cells["Rombel"], EffectiveFrom: parsed(o.Cells["Tanggal Masuk Rombel"])})
+			placements = append(placements, roster.PlacementRow{SemesterID: e.Semester, Row: s.Row, StudentID: *o.RecordID, ClassGroupName: o.Cells["Rombel"], EffectiveFrom: parsed(o.Cells["Tanggal Masuk Rombel"])})
 		}
 	}
 	if err := apply(ctx, placements, students, e.Roster.ImportPlacements, true); err != nil {
 		return Preview{}, err
 	}
+	b.resolveStudents()
 	if err := apply(ctx, b.guardians, b.index["guardians"], e.People.ImportGuardians, false); err != nil {
 		return Preview{}, err
 	}
@@ -266,4 +277,45 @@ func (e Engine) Apply(ctx context.Context, rows []Row, today value.Date) (Previe
 
 func invalidOutcome(a string, placement bool, r people.RowOutcome) bool {
 	return a == "" || (!placement && a != "reject" && r.RecordID == nil)
+}
+
+func (b *batch) resolveStaff() {
+	refs := map[string]value.ID{}
+	for _, r := range b.staff {
+		o := b.index["staff"][r.Row]
+		if o.Action == "reject" || o.RecordID == nil {
+			continue
+		}
+		for _, k := range []string{r.NIP, r.NUPTK, r.Email} {
+			if k != "" {
+				refs[strings.ToLower(k)] = *o.RecordID
+			}
+		}
+	}
+	for i, g := range b.groups {
+		b.groups[i].Teacher = refs[strings.ToLower(g.HomeroomIdentifier)]
+	}
+}
+func (b *batch) resolveStudents() {
+	nis := map[string]value.ID{}
+	nisn := map[string]value.ID{}
+	for _, r := range b.students {
+		o := b.index["students"][r.Row]
+		if o.Action == "reject" || o.RecordID == nil {
+			continue
+		}
+		if r.NIS != "" {
+			nis[r.NIS] = *o.RecordID
+		}
+		if r.NISN != "" {
+			nisn[r.NISN] = *o.RecordID
+		}
+	}
+	for i, r := range b.guardians {
+		if r.StudentNIS != "" {
+			b.guardians[i].StudentID = nis[r.StudentNIS]
+		} else {
+			b.guardians[i].StudentID = nisn[r.StudentNISN]
+		}
+	}
 }

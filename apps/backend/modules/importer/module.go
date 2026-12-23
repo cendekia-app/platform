@@ -15,7 +15,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/importer/internal/adapters/http"
 	"github.com/cendekia-app/platform/apps/backend/modules/importer/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/importer/internal/application"
-	"github.com/cendekia-app/platform/apps/backend/modules/org"
+
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster"
 )
@@ -27,7 +27,7 @@ var migrations embed.FS
 
 type inputs struct {
 	fx.In
-	Units   org.Service            `optional:"true"`
+	Grades  roster.ImportGrades    `optional:"true"`
 	People  people.Service         `optional:"true"`
 	Roster  roster.Service         `optional:"true"`
 	Pool    *pgxpool.Pool          `optional:"true"`
@@ -40,7 +40,7 @@ type inputs struct {
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires: []string{"org", "document", "people", "roster"}},
 	app.ProvideMigrations(Name, migrations),
 	app.ProvideRoutes(func(in inputs) app.Routes {
-		h := http.Handler{Units: in.Units, Roster: in.Roster}
+		h := http.Handler{Grades: in.Grades, Roster: in.Roster}
 		if in.Pool != nil && in.Claims != nil && in.People != nil && in.Roster != nil && in.Queue != nil && in.Clock != nil && in.Objects != nil {
 			store := postgres.Store{
 				Pool: in.Pool, Claims: in.Claims, Objects: in.Objects,

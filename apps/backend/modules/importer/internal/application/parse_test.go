@@ -150,3 +150,20 @@ func TestCSVBoundaries(t *testing.T) {
 		t.Fatal("Excel date epoch")
 	}
 }
+
+func TestCustomGradeLabels(t *testing.T) {
+	for _, name := range []string{`7, Utama`, `7" & "X`, strings.Repeat("x", 256)} {
+		grades := []string{name}
+		groups := worksheet(sheets[1], grades)
+		if !strings.Contains(groups, "<formula1>TingkatKelas</formula1>") || strings.Contains(groups, name) {
+			t.Fatal("custom grade embedded in validation expression")
+		}
+		data, err := Template("workbook", false, grades)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = Parse(bytes.NewReader(data), "test.xlsx", "workbook"); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

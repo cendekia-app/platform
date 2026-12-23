@@ -18,6 +18,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth"
 	"github.com/cendekia-app/platform/apps/backend/modules/document"
+	"github.com/cendekia-app/platform/apps/backend/modules/importer"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
@@ -50,7 +51,7 @@ func run(ctx context.Context, args []string) error {
 		}
 		storage := fx.Options()
 		if files != nil {
-			storage = fx.Options(fx.Provide(func() document.LogoObjects { return files }))
+			storage = fx.Options(fx.Provide(func() document.LogoObjects { return files }, func() importer.Objects { return files }))
 		}
 		return app.RunUntilSignal(ctx, cfg, "api", app.Kernel(ctx, cfg, log.With("unit", "api")), modules.All, storage, fx.Provide(func() auth.IdentityProvider { return clerk.New(cfg.ClerkSecretKey) }), app.Serve)
 	case args[0] == "openapi" && len(args) == 2:
