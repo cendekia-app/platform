@@ -3,6 +3,7 @@
 package integration
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -16,6 +17,7 @@ import (
 	"go.uber.org/fx"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/server"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -25,7 +27,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/privacy"
 )
 
-// TestPrivacyIncidents proves spec 0009 AC-023, AC-024 and AC-029 on the console login, except the due alerts.
+// TestPrivacyIncidents proves spec 0009 AC-023, AC-024 and AC-029 on the console login.
 func TestPrivacyIncidents(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -51,6 +53,7 @@ func TestPrivacyIncidents(t *testing.T) {
 	cfg.ConsoleDatabaseURL = d.ConsoleURL
 	cfg.DBMaxConns = 2
 	var h http.Handler
+	var svc privacy.Service
 	auth := server.Middleware(func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			c := tenancy.WithConsoleIdentity(tenancy.WithSubject(r.Context(), staff.String()))
@@ -64,9 +67,10 @@ func TestPrivacyIncidents(t *testing.T) {
 		})
 	})
 	now := time.Date(2027, 1, 4, 3, 0, 0, 0, time.UTC)
-	a := fx.New(fx.NopLogger, app.Kernel(ctx, cfg, slog.New(slog.DiscardHandler)), mods, privacy.Module, app.Handler(&h),
+	clock := &value.FixedClock{T: now}
+	a := fx.New(fx.NopLogger, app.Kernel(ctx, cfg, slog.New(slog.DiscardHandler)), mods, privacy.Module, app.Handler(&h), fx.Populate(&svc),
 		fx.Supply(fx.Annotated{Group: "api_middleware", Target: auth}),
-		fx.Replace(fx.Annotate(&value.FixedClock{T: now}, fx.As(new(value.Clock)))))
+		fx.Replace(fx.Annotate(clock, fx.As(new(value.Clock)))))
 	if err := a.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +120,7 @@ func TestPrivacyIncidents(t *testing.T) {
 	}
 	at := func(hours int) string { return now.Add(time.Duration(hours) * time.Hour).Format(time.RFC3339) }
 	report := func(unit value.ID, detected, summary, extra string) string {
-		return fmt.Sprintf(`{"foundationId":%q,"unitIds":[%q],"detectedAt":%q,"severity":"major","summary":%q%s}`, foundation, unit, detected, summary, extra)
+		return fmt.Sprintf(`{"foundationId":%q,"unitIds":[%q],"detectedAt":%q,"severity":"critical","summary":%q%s}`, foundation, unit, detected, summary, extra)
 	}
 	const summary = "Berkas ekspor terbuka untuk satu sekolah lain"
 	body := report(unit, at(-2), summary, `,"processorAwareAt":"`+at(-1)+`"`)
@@ -172,6 +176,26 @@ func TestPrivacyIncidents(t *testing.T) {
 	want(send("PATCH", path, `{"status":"contained","affectedSubjectCount":12}`, `"3"`, "", ""), 200, `"version":4`, &i)
 	check()
 
+	// AC-023: each unfinished notice warns once four hours ahead and once when overdue, naming no incident.
+	jobs, err := db.OpenPool(ctx, d.ReconcileURL, privacy.Name, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer jobs.Close()
+	var alerts bytes.Buffer
+	for _, tc := range []struct{ hours, logged int }{{18, 0}, {19, 1}, {19, 1}, {23, 2}, {68, 5}, {72, 8}, {80, 8}} {
+		at := &value.FixedClock{T: now.Add(time.Duration(tc.hours) * time.Hour)}
+		if err := privacy.AlertNotices(ctx, jobs, slog.New(slog.NewJSONHandler(&alerts, nil)), at); err != nil {
+			t.Fatal(err)
+		}
+		if n := bytes.Count(alerts.Bytes(), []byte("privacy-notice-due")); n != tc.logged {
+			t.Fatalf("after %d hours: %d alerts, want %d", tc.hours, n, tc.logged)
+		}
+	}
+	if strings.Contains(alerts.String(), i.ID) || strings.Contains(alerts.String(), summary) {
+		t.Fatal("an alert names the incident")
+	}
+
 	dispatch := func(channel string, evidence value.ID, complete bool) string {
 		return fmt.Sprintf(`{"channel":%q,"sentAt":%q,"exposureCategories":"Nama dan kelas siswa","exposureTimingAndMethod":"Tautan ekspor terbuka selama satu jam","mitigationAndRecovery":"Tautan ditutup dan diganti","evidenceRef":%q,"complete":%t}`,
 			channel, at(0), evidence, complete)
@@ -196,6 +220,15 @@ func TestPrivacyIncidents(t *testing.T) {
 	check()
 	want(send("PATCH", path, `{"severity":"minor"}`, `"5"`, "", ""), 409, "invalid-transition", nil)
 	want(send("POST", "incident-notices/"+value.NewID().String()+"/send", dispatch("email", value.NewID(), true), "", "", ""), 404, "not-found", nil)
+
+	critical, err := svc.CriticalIncidents(tenancy.WithConsole(ctx), foundation, value.DayOf(now), value.DayOf(now))
+	if err != nil || len(critical) != 1 || critical[0].ResolvedAt == nil {
+		t.Fatalf("critical incidents: %+v %v", critical, err)
+	}
+	var versions int
+	if err := d.Owner.QueryRow(ctx, "SELECT count(*) FROM privacy.incident_version WHERE incident_id=$1", i.ID).Scan(&versions); err != nil || versions != 5 {
+		t.Fatalf("%d versions kept, %v", versions, err)
+	}
 
 	// Listing: newest detection first, filtered and paged.
 	want(send("POST", "incidents", report(unit, at(-5), summary, ""), "", "", ""), 201, "", nil)

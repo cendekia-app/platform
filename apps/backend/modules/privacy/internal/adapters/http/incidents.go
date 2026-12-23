@@ -43,7 +43,7 @@ type createdIncident struct {
 	Body     Incident
 }
 
-func problem(status int, kind, title string, fields ...app.ProblemDetail) error {
+func fault(status int, kind, title string, fields ...app.ProblemDetail) error {
 	return &app.ProblemDetails{Type: "https://cendekia.app/problems/" + kind, Status: status, Title: title, Errors: fields}
 }
 
@@ -53,23 +53,23 @@ func incidentProblem(err error) error {
 	var step domain.StepError
 	switch {
 	case errors.As(err, &field):
-		return problem(422, "validation-failed", field.Message, app.ProblemDetail{Location: "body." + field.Field, Message: field.Message})
+		return fault(422, "validation-failed", field.Message, app.ProblemDetail{Location: "body." + field.Field, Message: field.Message})
 	case errors.As(err, &stale):
 		return &app.VersionConflict{ProblemDetails: app.ProblemDetails{Type: "https://cendekia.app/problems/version-conflict", Status: 412, Title: "Data sudah berubah, muat ulang halaman"}, CurrentVersion: stale.Current}
 	case errors.As(err, &step):
-		return problem(409, "invalid-transition", step.Reason)
+		return fault(409, "invalid-transition", step.Reason)
 	case errors.Is(err, domain.ErrDetection):
 		const title = "Waktu ditemukan tidak boleh setelah sekarang"
-		return problem(422, "detected-in-future", title, app.ProblemDetail{Location: "body.detectedAt", Message: title})
+		return fault(422, "detected-in-future", title, app.ProblemDetail{Location: "body.detectedAt", Message: title})
 	case errors.Is(err, domain.ErrAlreadySent):
-		return problem(409, "already-sent", "Pemberitahuan ini sudah dicatat terkirim")
+		return fault(409, "already-sent", "Pemberitahuan ini sudah dicatat terkirim")
 	case errors.Is(err, domain.ErrMissing):
-		return problem(404, "not-found", "Data tidak ditemukan")
+		return fault(404, "not-found", "Data tidak ditemukan")
 	case errors.Is(err, domain.ErrKeyReused):
-		return problem(422, "idempotency-key-reused", "Kunci sudah dipakai untuk data lain")
+		return fault(422, "idempotency-key-reused", "Kunci sudah dipakai untuk data lain")
 	case errors.Is(err, domain.ErrCursor):
 		const title = "Penanda halaman tidak valid"
-		return problem(422, "validation-failed", title, app.ProblemDetail{Location: "query.cursor", Message: title})
+		return fault(422, "validation-failed", title, app.ProblemDetail{Location: "query.cursor", Message: title})
 	}
 	return err
 }
@@ -78,12 +78,12 @@ func incidentProblem(err error) error {
 // refuses a caller whose identity cannot be written to the audit trail.
 func (h incidentHandlers) caller(ctx context.Context, s writeSource) (context.Context, value.ID, error) {
 	if h.store == nil {
-		return nil, value.ID{}, problem(501, "not-implemented", "Fitur ini belum tersedia")
+		return nil, value.ID{}, fault(501, "not-implemented", "Fitur ini belum tersedia")
 	}
 	subject, _ := tenancy.SubjectFrom(ctx)
 	id, err := value.ParseID(subject)
 	if err != nil || !tenancy.IsConsoleIdentity(ctx) {
-		return nil, value.ID{}, problem(403, "forbidden", "Anda tidak punya akses")
+		return nil, value.ID{}, fault(403, "forbidden", "Anda tidak punya akses")
 	}
 	actor := tenancy.Actor{Kind: tenancy.ActorUser, Subject: subject, Role: "console_staff", IP: s.ip, UserAgent: s.agent}
 	return tenancy.WithConsole(tenancy.WithActor(ctx, actor)), id, nil
@@ -166,7 +166,7 @@ func (h incidentHandlers) update(ctx context.Context, in *updateIncidentInput) (
 	}
 	version, err := strconv.ParseInt(strings.Trim(in.IfMatch, `"`), 10, 32)
 	if err != nil {
-		return nil, problem(422, "validation-failed", "Versi data tidak valid")
+		return nil, fault(422, "validation-failed", "Versi data tidak valid")
 	}
 	b := in.Body
 	i, err := h.store.Change(ctx, in.IncidentID, int32(version), domain.Change{

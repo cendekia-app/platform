@@ -7,6 +7,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/server"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit/internal/application"
 )
 
 type result[T any] struct{ Body T }
@@ -61,15 +62,16 @@ type listPlatformEntriesInput struct {
 }
 
 type listChainBreaksInput struct {
+	Source readSource
 	PageParams
 	UnitID   string              `query:"unitId" format:"uuid" maxLength:"36" doc:"Only this unit's chain."`
 	Resolved server.OptionalBool `query:"resolved" doc:"Only resolved or only unresolved breaks; absent means both."`
 }
 
-// RegisterContracts describes the audit operations. Exports and chain checks stay stubs until ST-08.4 and ST-08.6; a nil
-// viewer leaves the lists unavailable too.
-func RegisterContracts(c app.Contracts, viewer Viewer) {
-	h := viewHandlers{viewer}
+// RegisterContracts describes the audit operations. A nil viewer leaves the trail unavailable, and nil exports leave
+// only its exports unavailable.
+func RegisterContracts(c app.Contracts, viewer Viewer, exports application.Exports) {
+	h := viewHandlers{viewer, exports}
 	app.Handle[listEntriesInput, result[AuditEntryList]](c, "unit", "audit.entry.read", huma.Operation{
 		OperationID: "listAuditEntries", Method: "GET", Path: "/entries",
 		Summary: "Daftar catatan audit", Description: "Newest sequence first. Problems: invalid-date-range, audit-unavailable.",
@@ -82,26 +84,26 @@ func RegisterContracts(c app.Contracts, viewer Viewer) {
 		OperationID: "listSensitiveReads", Method: "GET", Path: "/reads",
 		Summary: "Daftar akses data sensitif", Description: "Newest first, then ID. Problems: invalid-date-range, audit-unavailable.",
 	}, h.reads)
-	app.Stub[createExportInput, result[AuditExport]](c, "unit", "audit.entry.export", huma.Operation{
+	app.Handle[createExportInput, result[AuditExport]](c, "unit", "audit.entry.export", huma.Operation{
 		OperationID: "createAuditExport", Method: "POST", Path: "/exports",
 		Summary: "Buat ekspor audit", Description: "Queue an export of a period. Problems: period-too-long.",
 		DefaultStatus: 202,
 		RequestBody:   &huma.RequestBody{Description: "The period and filters to export."},
-	})
-	app.Stub[getExportInput, result[AuditExport]](c, "unit", "audit.entry.export", huma.Operation{
+	}, h.createExport)
+	app.Handle[getExportInput, result[AuditExport]](c, "unit", "audit.entry.export", huma.Operation{
 		OperationID: "getAuditExport", Method: "GET", Path: "/exports/{exportId}",
 		Summary: "Status ekspor audit", Description: "Progress and, when done, a download link that expires after 15 minutes.",
-	})
-	app.Stub[struct{}, result[ChainStatus]](c, "unit", "audit.entry.read", huma.Operation{
+	}, h.export)
+	app.Handle[struct{}, result[ChainStatus]](c, "unit", "audit.entry.read", huma.Operation{
 		OperationID: "getAuditChainStatus", Method: "GET", Path: "/chain-status",
 		Summary: "Status rantai audit", Description: "Entry count, last verification and unresolved breaks.",
-	})
+	}, h.status)
 	app.Handle[listPlatformEntriesInput, result[AuditEntryList]](c, "console", "audit.platform_entry.read", huma.Operation{
 		OperationID: "listPlatformAuditEntries", Method: "GET", Path: "/console/entries",
 		Summary: "Daftar catatan audit platform", Description: "Newest sequence first. Problems: invalid-date-range, audit-unavailable.",
 	}, h.platform)
-	app.Stub[listChainBreaksInput, result[ChainBreakList]](c, "console", "audit.platform_entry.read", huma.Operation{
+	app.Handle[listChainBreaksInput, result[ChainBreakList]](c, "console", "audit.platform_entry.read", huma.Operation{
 		OperationID: "listChainBreaks", Method: "GET", Path: "/console/chain-breaks",
 		Summary: "Daftar kerusakan rantai audit", Description: "Newest first, then ID.",
-	})
+	}, h.breaks)
 }

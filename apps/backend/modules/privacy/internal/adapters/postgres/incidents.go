@@ -1,4 +1,3 @@
-// Package postgres stores privacy's records.
 package postgres
 
 import (
@@ -8,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strconv"
 	"time"
 
@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/privacy/internal/domain"
 )
@@ -146,6 +147,9 @@ func (s Incidents) insert(ctx context.Context, tx pgx.Tx, in domain.Incident, no
 	if err := addNotices(ctx, tx, i.ID, i.Notices); err != nil {
 		return i, err
 	}
+	if err := s.keep(ctx, tx, i.ID); err != nil {
+		return i, err
+	}
 	if err := s.Audit(ctx, tx, "privacy.incident.create", i.ID, nil, facts(i)); err != nil {
 		return i, err
 	}
@@ -180,20 +184,33 @@ func facts(i domain.Incident) map[string]string {
 	return out
 }
 
+// keep saves the incident's current version, so an edit never replaces what was reported before it.
+func (s Incidents) keep(ctx context.Context, tx pgx.Tx, id value.ID) error {
+	actor, _ := tenancy.SubjectFrom(ctx)
+	if _, err := tx.Exec(ctx, `INSERT INTO privacy.incident_version(incident_id,version,recorded_by,recorded_at,snapshot)
+ SELECT id,version,$2,$3,to_jsonb(i) FROM privacy.incident i WHERE id=$1`, id, actor, s.Clock.Now()); err != nil {
+		return fmt.Errorf("keep incident version: %w", err)
+	}
+	return nil
+}
+
 func (s Incidents) save(ctx context.Context, tx pgx.Tx, before, next domain.Incident) error {
 	if _, err := tx.Exec(ctx, `UPDATE privacy.incident SET severity=$2,summary=$3,processor_aware_at=$4,controller_aware_at=$5,
- public_notice_required=$6,affected_subject_count=$7,status=$8,version=$9 WHERE id=$1`, next.ID, next.Severity, next.Summary,
-		next.ProcessorAwareAt, next.ControllerAwareAt, next.PublicNotice, next.Affected, next.Status, next.Version); err != nil {
+ public_notice_required=$6,affected_subject_count=$7,status=$8,version=$9,closed_at=CASE WHEN $8='closed' THEN $10::timestamptz END WHERE id=$1`, next.ID, next.Severity, next.Summary,
+		next.ProcessorAwareAt, next.ControllerAwareAt, next.PublicNotice, next.Affected, next.Status, next.Version, s.Clock.Now()); err != nil {
 		return fmt.Errorf("change incident: %w", err)
 	}
 	if err := addNotices(ctx, tx, next.ID, next.Notices); err != nil {
 		return err
 	}
+	if err := s.keep(ctx, tx, next.ID); err != nil {
+		return err
+	}
 	return s.Audit(ctx, tx, "privacy.incident.update", next.ID, facts(before), facts(next))
 }
 
-// lock holds the incident first and reads it after, so the notices it returns are not older than the lock.
-func lock(ctx context.Context, tx pgx.Tx, id value.ID) (domain.Incident, error) {
+// hold locks the incident first and reads it after, so the notices it returns are not older than the lock.
+func hold(ctx context.Context, tx pgx.Tx, id value.ID) (domain.Incident, error) {
 	if _, err := tx.Exec(ctx, "SELECT FROM privacy.incident WHERE id=$1 FOR UPDATE", id); err != nil {
 		return domain.Incident{}, fmt.Errorf("lock incident: %w", err)
 	}
@@ -204,7 +221,7 @@ func lock(ctx context.Context, tx pgx.Tx, id value.ID) (domain.Incident, error) 
 func (s Incidents) Change(ctx context.Context, id value.ID, version int32, c domain.Change) (domain.Incident, error) {
 	var out domain.Incident
 	err := db.InConsoleTx(ctx, s.Pool, func(tx pgx.Tx) error {
-		before, err := lock(ctx, tx, id)
+		before, err := hold(ctx, tx, id)
 		if err != nil {
 			return err
 		}
@@ -228,7 +245,7 @@ func (s Incidents) Change(ctx context.Context, id value.ID, version int32, c dom
 func (s Incidents) AddPublic(ctx context.Context, id value.ID) (domain.Notice, error) {
 	var out domain.Notice
 	err := db.InConsoleTx(ctx, s.Pool, func(tx pgx.Tx) error {
-		before, err := lock(ctx, tx, id)
+		before, err := hold(ctx, tx, id)
 		if err != nil {
 			return err
 		}
@@ -258,7 +275,7 @@ func (s Incidents) Send(ctx context.Context, actor, notice value.ID, d domain.Di
 		if err != nil {
 			return fmt.Errorf("find notice: %w", err)
 		}
-		incident, err := lock(ctx, tx, id)
+		incident, err := hold(ctx, tx, id)
 		if err != nil {
 			return err
 		}
@@ -293,4 +310,33 @@ func (s Incidents) Send(ctx context.Context, actor, notice value.ID, d domain.Di
 			map[string]string{"status": before.Status}, map[string]string{"status": out.Status, "recipient": out.Recipient, "channel": d.Channel})
 	})
 	return out, err
+}
+
+// Alerts warns once four hours before an unfinished notice is due and once more when it is overdue (FR-028).
+func Alerts(ctx context.Context, pool *pgxpool.Pool, log *slog.Logger, at time.Time) error {
+	// Log before commit. A crash may repeat a warning but cannot silence it.
+	err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `UPDATE privacy.incident_notice SET
+ warned_at=coalesce(warned_at,$1),overdue_at=CASE WHEN due_at<=$1 THEN $1 ELSE overdue_at END
+ WHERE status<>'sent' AND due_at<=$1::timestamptz+interval '4 hours'
+ AND (warned_at IS NULL OR (due_at<=$1 AND overdue_at IS NULL)) RETURNING id,recipient,due_at`, at)
+		if err != nil {
+			return fmt.Errorf("claim notice alerts: %w", err)
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var id value.ID
+			var recipient string
+			var due time.Time
+			if err := rows.Scan(&id, &recipient, &due); err != nil {
+				return fmt.Errorf("notice alert: %w", err)
+			}
+			log.ErrorContext(ctx, "privacy-notice-due", "severity", "CRITICAL", "notice_id", id, "recipient_group", recipient, "overdue", !due.After(at))
+		}
+		return rows.Err()
+	})
+	if err != nil {
+		return fmt.Errorf("alerts: %w", err)
+	}
+	return nil
 }

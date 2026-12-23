@@ -274,6 +274,17 @@ func TestConsoleStructure(t *testing.T) {
 	}
 	want(send("GET", "/audit/console/entries?from=2027-01-02&to=2027-01-01", "", "", "x", ""), 422, "invalid-date-range")
 	want(send("GET", "/audit/console/entries", "", "", "x", "operator"), 403, "forbidden")
+	// FR-008: the console sees every break the nightly verification found.
+	if _, err := d.Owner.Exec(ctx, `INSERT INTO audit.chain_break(id,unit_id,kind,seq,day,detected_at,resolved_at,resolution_note) VALUES
+ (uuidv7(),$1,'sequence_gap',2,'2027-01-03','2027-01-04 01:00+07',NULL,NULL),
+ (uuidv7(),$1,'digest_missing',NULL,'2027-01-02','2027-01-03 01:00+07','2027-01-03 09:00+07','Berkas dibuat ulang')`, mts.ID); err != nil {
+		t.Fatal(err)
+	}
+	want(send("GET", "/audit/console/chain-breaks?resolved=false", "", "", "x", ""), 200, `"kind":"sequence_gap"`)
+	if l := read("/audit/console/chain-breaks?limit=1", ""); len(l.Items) != 1 || len(read("/audit/console/chain-breaks?limit=1&cursor="+l.NextCursor, "").Items) != 1 {
+		t.Fatalf("chain breaks: %+v", l)
+	}
+	want(send("GET", "/audit/console/chain-breaks", "", "", "x", "operator"), 403, "forbidden")
 	want(send("GET", "/audit/console/entries", "", "", "x", "outsider"), 403, "forbidden")
 	if n := count("SELECT count(*) FROM audit.read_entry WHERE actor_kind='console' AND operation='listPlatformAuditEntries' AND actor_subject=$1", staff.String()); n != 4 {
 		t.Fatalf("%d logged console reads, want 4", n)

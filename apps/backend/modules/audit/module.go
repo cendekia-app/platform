@@ -11,6 +11,8 @@ import (
 	"math"
 	"strings"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/event"
+
 	"github.com/cendekia-app/platform/apps/backend/modules/org"
 
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
@@ -26,6 +28,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit/internal/adapters/http"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit/internal/adapters/messaging"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit/internal/application"
 )
@@ -42,17 +45,38 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: [
 	fx.Provide(func(s Service) org.ProfileAuditor { return officialAudit{s} }),
 	fx.Provide(func(s Service) org.OfficialAuditor { return officialAudit{s} }),
 	fx.Provide(NewService, func(s Service) access.Auditor { return accessAudit{s} }),
-	app.ProvideRoutes(func(in viewIn) app.Routes {
+	fx.Provide(newExports),
+	app.ProvideRoutes(func(in viewIn, exports postgres.Exports) app.Routes {
 		return app.Routes{
 			Module: Name, Title: "Cendekia Audit API",
 			Description: "The audit trail: every write with who made it, from where and what changed, hash-chained per unit " +
 				"so no one can alter or remove an entry unnoticed, plus the log of reads of children's sensitive data.",
 			Tags:      []*huma.Tag{{Name: "audit", Description: "Jejak audit"}},
-			Contracts: func(c app.Contracts) { http.RegisterContracts(c, viewer(in)) },
+			Contracts: func(c app.Contracts) { http.RegisterContracts(c, viewer(in), exports.Ready()) },
 		}
 	}),
 	app.ProvideMigrations(Name, migrations),
+	app.ProvideOutbox(Name),
+	fx.Invoke(subscribe),
 )
+
+type subscribeIn struct {
+	fx.In
+	Bus     event.Bus     `optional:"true"`
+	Pool    *pgxpool.Pool `optional:"true"`
+	Exports postgres.Exports
+}
+
+// subscribe does nothing without a bus and a database, as when the API is only described.
+func subscribe(in subscribeIn) error {
+	if in.Bus == nil || in.Pool == nil {
+		return nil
+	}
+	if err := in.Exports.Subscribe(in.Bus); err != nil {
+		return fmt.Errorf("subscribe audit exports: %w", err)
+	}
+	return messaging.SubscribeGrants(in.Bus, in.Pool)
+}
 
 type viewIn struct {
 	fx.In
@@ -222,6 +246,16 @@ func (s *service) RecordRead(ctx context.Context, r Read) error {
 	if err != nil {
 		return err
 	}
+	scope, _ := tenancy.From(ctx)
+	if scope.Support != "" || scope.SupportGrantID != (value.ID{}) {
+		if scope.SupportGrantID == (value.ID{}) || scope.Support == "" {
+			return ErrNoActor
+		}
+		r.Purpose = "support"
+		r.SupportGrantID = &scope.SupportGrantID
+	} else if r.Purpose == "support" || r.SupportGrantID != nil {
+		return ErrNoActor
+	}
 	// An empty slice, never nil: a nil slice is SQL NULL and violates NOT NULL on a count-only read.
 	ids := make([]value.ID, min(len(r.TargetIDs), maxReadTargets))
 	copy(ids, r.TargetIDs)
@@ -310,4 +344,17 @@ func (a officialAudit) RecordStructure(ctx context.Context, tx pgx.Tx, action st
 		return fmt.Errorf("unknown structure action %q", action)
 	}
 	return a.recordFields(ctx, tx, entry, before, after, []string{"foundationId", "institutionId", "name", "level", "npsn", "nsm", "regency"})
+}
+
+type exportOptions struct {
+	fx.In
+	Pool    *pgxpool.Pool `optional:"true"`
+	Files   TrailFiles    `optional:"true"`
+	Service Service       `optional:"true"`
+}
+
+func newExports(in exportOptions) postgres.Exports {
+	return postgres.Exports{Pool: in.Pool, Files: in.Files, Audit: func(ctx context.Context, tx pgx.Tx, id value.ID) error {
+		return in.Service.Record(ctx, tx, Entry{Action: "audit.entry.export", TargetType: "audit.export", TargetID: id})
+	}}
 }

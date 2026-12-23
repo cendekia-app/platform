@@ -22,9 +22,14 @@ type Viewer interface {
 	Entry(context.Context, value.ID) (application.Entry, error)
 	Reads(context.Context, application.Filter) ([]application.SensitiveRead, error)
 	Platform(context.Context, *value.ID, application.Filter) ([]application.Entry, error)
+	Status(context.Context) (application.Status, error)
+	Breaks(ctx context.Context, unit *value.ID, resolved *bool, cursor *value.ID, limit int32) ([]application.Break, error)
 }
 
-type viewHandlers struct{ viewer Viewer }
+type viewHandlers struct {
+	viewer  Viewer
+	archive application.Exports
+}
 
 // readSource keeps where an audit read came from, for its own log entry.
 type readSource struct {
@@ -114,6 +119,11 @@ func wireEntry(e application.Entry) (AuditEntry, error) {
 	}
 	if err := json.Unmarshal(e.Changes, &out.Changes); err != nil {
 		return out, fmt.Errorf("decode audit changes: %w", err)
+	}
+	for i, c := range out.Changes {
+		if c.Secret { // never stored; dropped here too, so a stored mistake is not shown
+			out.Changes[i].Old, out.Changes[i].New = nil, nil
+		}
 	}
 	return out, nil
 }
@@ -211,4 +221,61 @@ func (h viewHandlers) platform(ctx context.Context, in *listPlatformEntriesInput
 		return nil, viewProblem(err)
 	}
 	return entryPage(rows, in.Limit, true)
+}
+
+func wireBreak(b application.Break) ChainBreak {
+	out := ChainBreak{ID: b.ID, UnitID: b.Unit, Kind: b.Kind, Day: &b.Day, DetectedAt: b.DetectedAt, Resolved: b.Resolved}
+	if b.Seq != nil {
+		out.Seq = *b.Seq
+	}
+	return out
+}
+
+func wireBreaks(rows []application.Break) []ChainBreak {
+	out := make([]ChainBreak, len(rows))
+	for i, b := range rows {
+		out[i] = wireBreak(b)
+	}
+	return out
+}
+
+func (h viewHandlers) status(ctx context.Context, _ *struct{}) (*result[ChainStatus], error) {
+	if err := h.ready(); err != nil {
+		return nil, err
+	}
+	s, err := h.viewer.Status(ctx)
+	if err != nil {
+		return nil, viewProblem(err)
+	}
+	return &result[ChainStatus]{Body: ChainStatus{
+		EntryCount: s.Count, LastVerifiedAt: s.Verified, LastDigestDay: s.Digest, Breaks: wireBreaks(s.Breaks),
+	}}, nil
+}
+
+func (h viewHandlers) breaks(ctx context.Context, in *listChainBreaksInput) (*result[ChainBreakList], error) {
+	if err := h.ready(); err != nil {
+		return nil, err
+	}
+	ctx, err := in.Source.console(ctx)
+	if err != nil {
+		return nil, err
+	}
+	unit, err := optionalID(in.UnitID)
+	if err != nil {
+		return nil, viewProblem(err)
+	}
+	cursor, err := optionalID(in.Cursor)
+	if err != nil {
+		return nil, viewProblem(err)
+	}
+	var resolved *bool
+	if in.Resolved.IsSet {
+		resolved = &in.Resolved.Value
+	}
+	rows, err := h.viewer.Breaks(ctx, unit, resolved, cursor, in.Limit)
+	if err != nil {
+		return nil, viewProblem(err)
+	}
+	rows, next := cut(rows, in.Limit, func(b application.Break) value.ID { return b.ID })
+	return &result[ChainBreakList]{Body: ChainBreakList{Items: wireBreaks(rows), NextCursor: next}}, nil
 }

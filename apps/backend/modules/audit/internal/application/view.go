@@ -76,3 +76,21 @@ type SensitiveRead struct {
 	TargetCount                    int32
 	Targets                        []value.ID
 }
+
+// Break is one mismatch the nightly verification found in a chain.
+type Break struct {
+	ID, Unit   value.ID
+	Kind       string
+	Seq        *int64
+	Day        value.Date
+	DetectedAt time.Time
+	Resolved   bool
+}
+
+// Status is the health of one unit's chain. Verified and Digest are nil until the nightly jobs have run.
+type Status struct {
+	Count    int64
+	Verified *time.Time
+	Digest   *value.Date
+	Breaks   []Break // unresolved, newest first
+}
