@@ -57,6 +57,9 @@ func TestArchive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, err := d.Owner.Exec(ctx, "ALTER DATABASE "+d.Name+" SET cendekia.environment='production'"); err != nil {
+		t.Fatal(err)
+	}
 	id, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatal(err)
@@ -87,4 +90,75 @@ func TestArchive(t *testing.T) {
 			t.Fatal("invalid backup")
 		}
 	}
+
+	j.database = d.OwnerURL
+	wrong, err := age.GenerateHybridIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(ctx context.Context, key, step string) {
+		t.Helper()
+		delete(store, "drills/2027-01.json")
+		err := j.drill(ctx, key)
+		var result drillResult
+		if e := json.Unmarshal(store["drills/2027-01.json"], &result); e != nil {
+			t.Fatal(e)
+		}
+		if result.Step != step || (err != nil) != (step != "") || (result.Outcome == "passed") != (step == "") {
+			t.Fatalf("want step %q, got %+v, err %v", step, result, err)
+		}
+		if step == "" && (result.Differences == nil || *result.Differences != 0) {
+			t.Fatal("missing reconciliation")
+		}
+		var n int
+		if err := d.Owner.QueryRow(t.Context(), "SELECT count(*) FROM pg_database WHERE datname LIKE 'drill_%'").Scan(&n); err != nil || n != 0 {
+			t.Fatal("scratch database remains", err)
+		}
+		if err := d.Owner.QueryRow(t.Context(), "SELECT count(*) FROM finance.ledger_reconciliation").Scan(&n); err != nil || n != 0 {
+			t.Fatal("source modified", err)
+		}
+	}
+	check(ctx, id.String(), "")
+	for _, step := range []string{"download", "checksum", "decrypt", "restore", "row_counts", "reconcile", "cleanup"} {
+		j.log = slog.New(crashHandler{log.Handler(), step, func() { panic("interrupted") }})
+		check(ctx, id.String(), step)
+	}
+	cancelCtx, cancel := context.WithCancel(ctx)
+	j.log = slog.New(crashHandler{log.Handler(), "restore", cancel})
+	check(cancelCtx, id.String(), "restore")
+	cancel()
+	j.log = log
+	check(ctx, wrong.String(), "decrypt")
+	data := store[m.object()]
+	data[0] ^= 1
+	check(ctx, id.String(), "checksum")
+	data[0] ^= 1
+	delete(store, m.object())
+	check(ctx, id.String(), "download")
+	store[m.object()] = data
+	j.clock = value.FixedClock{T: m.Started.Add(48*time.Hour + time.Second)}
+	check(ctx, id.String(), "download")
+	j.clock = value.FixedClock{T: m.Started}
+	m.Rows["finance.ledger_account"]++
+	store[m.prefix()+".json"], err = json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(ctx, id.String(), "row_counts")
+}
+
+type crashHandler struct {
+	slog.Handler
+	step      string
+	interrupt func()
+}
+
+func (h crashHandler) Handle(ctx context.Context, r slog.Record) error {
+	r.Attrs(func(a slog.Attr) bool {
+		if a.Key == "step" && a.Value.String() == h.step {
+			h.interrupt()
+		}
+		return true
+	})
+	return h.Handler.Handle(ctx, r)
 }

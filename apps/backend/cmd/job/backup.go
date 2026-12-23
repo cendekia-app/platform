@@ -8,7 +8,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-
 	"io"
 	"log/slog"
 	"net/url"
@@ -114,7 +113,7 @@ func discard(f *os.File) {
 func (j archiveJob) writeJSON(ctx context.Context, key string, v any) error {
 	data, err := json.Marshal(v)
 	if err != nil {
-		return err
+		return errors.New("encode archive metadata")
 	}
 	return j.store.Put(ctx, key, bytes.NewReader(data), int64(len(data)))
 }
@@ -151,12 +150,15 @@ func (j archiveJob) dump(ctx context.Context, m *manifest, recipient age.Recipie
 	if err != nil {
 		return errors.New("connect to backup database")
 	}
-	defer conn.Close(context.Background())
+	defer func() { _ = conn.Close(context.WithoutCancel(ctx)) }()
+	if CheckDatabaseMarker(ctx, conn, config.Production, j.database) != nil {
+		return errors.New("production database marker required")
+	}
 	tx, err := conn.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {
 		return errors.New("begin backup transaction")
 	}
-	defer tx.Rollback(context.Background())
+	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
 	var snapshot string
 	err = tx.QueryRow(ctx, `SELECT pg_export_snapshot(), current_setting('server_version_num') FROM pg_roles WHERE rolname=current_user AND rolbypassrls AND pg_has_role('pg_read_all_data','USAGE') AND NOT rolsuper`).Scan(&snapshot, &m.Version)
 	if err != nil {
@@ -181,7 +183,10 @@ func (j archiveJob) dump(ctx context.Context, m *manifest, recipient age.Recipie
 	}
 	m.SHA = hex.EncodeToString(hash.Sum(nil))
 	m.Size, err = f.Seek(0, io.SeekCurrent)
-	return err
+	if err != nil {
+		return errors.New("measure encrypted dump")
+	}
+	return nil
 }
 
 type readerDB interface {
@@ -193,24 +198,24 @@ func inventory(ctx context.Context, db readerDB) (map[string]int64, map[string]i
 	rows, err := db.Query(ctx, `SELECT n.nspname,c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
  WHERE c.relkind IN ('r','p') AND n.nspname !~ '^pg_' AND n.nspname <> 'information_schema' ORDER BY 1,2`)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, errors.New("read table inventory")
 	}
 	type table struct{ Schema, Name string }
 	tables, err := pgx.CollectRows(rows, pgx.RowToStructByPos[table])
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, errors.New("read table inventory")
 	}
 	counts, versions := map[string]int64{}, map[string]int64{}
 	for _, t := range tables {
 		name := pgx.Identifier{t.Schema, t.Name}.Sanitize()
 		var n int64
 		if err := db.QueryRow(ctx, "SELECT count(*) FROM "+name).Scan(&n); err != nil {
-			return nil, nil, err
+			return nil, nil, errors.New("read table inventory")
 		}
 		counts[t.Schema+"."+t.Name] = n
 		if t.Name == "goose_db_version" {
 			if err := db.QueryRow(ctx, "SELECT coalesce(max(version_id),0) FROM "+name+" WHERE is_applied").Scan(&n); err != nil {
-				return nil, nil, err
+				return nil, nil, errors.New("read table inventory")
 			}
 			versions[t.Schema] = n
 		}

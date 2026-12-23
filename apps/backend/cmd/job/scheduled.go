@@ -26,10 +26,6 @@ import (
 // jobFunc is one scheduled Cloud Run Job. It runs to completion and exits.
 type jobFunc func(ctx context.Context, cfg config.Config, log *slog.Logger) error
 
-// errNotBuilt marks a job whose implementation arrives with the ledger and
-// jobs phase of the implementation order.
-var errNotBuilt = errors.New("not built yet")
-
 // jobs lists the jobs Cloud Scheduler triggers; its free tier covers exactly
 // three.
 var jobs = map[string]jobFunc{
@@ -41,7 +37,7 @@ var jobs = map[string]jobFunc{
 	// restore-drill: restore the latest backup into a scratch database inside
 	// the production project (spec 0002; production data never leaves it), check ledger
 	// invariants and record how long the restore took (RTO evidence).
-	"restore-drill": func(context.Context, config.Config, *slog.Logger) error { return errNotBuilt },
+	"restore-drill": restoreDrill,
 }
 
 // scheduled returns the named job, or an error listing the valid names.
