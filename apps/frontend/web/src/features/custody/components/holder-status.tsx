@@ -53,10 +53,10 @@ export function ClassCounts({ unit }: { unit: string }) {
           !row.className ||
           row.channel !== "collective" ||
           !row.issuedOn ||
-          (row.lineStatus !== "credited" && row.lineStatus !== "pending")
+          (row.currentStatus !== "credited" && row.currentStatus !== "pending")
         )
           continue;
-        const counted = row.lineStatus === "credited";
+        const counted = row.currentStatus === "credited";
         const key = JSON.stringify([row.className, row.issuedOn, counted]);
         const group = groups.get(key) ?? {
           name: row.className,

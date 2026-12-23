@@ -83,6 +83,7 @@ type Receipt struct {
 	Amount                value.Rupiah  `json:"amount" format:"int64" minimum:"-100000000" maximum:"100000000" doc:"Deposit amount, or for a correction the net change (corrected minus original)."`
 	BalanceAfter          value.Rupiah  `json:"balanceAfter" format:"int64" minimum:"0" maximum:"1000000000000" doc:"The student's balance when the receipt is issued; a pending line does not change it."`
 	LineStatus            *string       `json:"lineStatus,omitempty" enum:"pending,credited,voided,corrected" doc:"Deposit receipts only; the line's status at issuance (FR-016)." nullable:"false"`
+	CurrentStatus         *string       `json:"currentStatus,omitempty" enum:"pending,credited,voided,corrected" doc:"Deposit receipts only; the line's status now: credited once the treasurer counted the cash." nullable:"false"`
 	PendingAmount         *value.Rupiah `json:"pendingAmount,omitempty" format:"int64" minimum:"0" maximum:"1000000000000" doc:"Deposit receipts only; the account's pending amount at issuance (FR-016, BR-011). Absent while the reader still has to count a handover that holds this account's cash (FR-007)." nullable:"false"`
 	IssuedOn              value.Date    `json:"issuedOn" format:"date" maxLength:"10"`
 	Channel               string        `json:"channel" enum:"collective,teller"`

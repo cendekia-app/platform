@@ -206,10 +206,11 @@ it("tracks a holder submission and groups counted class receipts without student
     channel: "collective",
     className: "Kelas 5B",
     studentName: "Contoh",
-    lineStatus: "credited",
+    lineStatus: "pending",
+    currentStatus: "credited",
   };
   api.listReceipts.mockResolvedValue(
-    page([receipt, receipt, { ...receipt, lineStatus: "pending" }]),
+    page([receipt, receipt, { ...receipt, currentStatus: "pending" }]),
   );
   api.createHandover.mockResolvedValue({ status: 201, data: { id: "own" } });
   api.getHandover.mockResolvedValue({ status: 200, data: { status: "open" } });

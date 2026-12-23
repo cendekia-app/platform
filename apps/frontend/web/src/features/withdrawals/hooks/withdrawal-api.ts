@@ -6,15 +6,14 @@ import {
   declineWithdrawal,
   getWithdrawal,
   listCustodyAccounts,
-  listSavingsAccounts,
   listWithdrawals,
   type CustodyAccount,
-  type SavingsAccount,
   type Withdrawal,
 } from "@cendekia/api-client/finance";
 import { listStudentGuardians } from "@cendekia/api-client/people";
-import { listClassGroups } from "@cendekia/api-client/roster";
 import { listPolicies } from "@cendekia/api-client/setting";
+
+import { readAll, readClassNames, readSavingsAccounts } from "~/api/savings-accounts";
 
 import type {
   StudentAccount,
@@ -31,40 +30,11 @@ async function ok<T>(result: Promise<{ status: number; data: unknown }>): Promis
   return response.data as T;
 }
 
-/** Reads every page: a school has at most a few thousand accounts, and search needs them all. */
-async function all<T>(
-  load: (cursor: string | undefined) => Promise<{ items: T[]; nextCursor?: string }>,
-  cursor?: string,
-): Promise<T[]> {
-  const page = await load(cursor);
-  return page.nextCursor ? [...page.items, ...(await all(load, page.nextCursor))] : page.items;
-}
-
-const paged = (cursor: string | undefined) => (cursor ? { cursor } : {});
-
-const accounts = (unit: string) =>
-  all<SavingsAccount>((cursor) =>
-    ok(listSavingsAccounts({ limit: 200, ...paged(cursor) }, json(unit))),
-  );
-
 const sources = (unit: string) =>
-  all<CustodyAccount>((cursor) => ok(listCustodyAccounts(paged(cursor), json(unit))));
+  readAll<CustodyAccount>((page) => listCustodyAccounts(page, json(unit)));
 
-/**
- * Display facts are optional: a recorded write must not look failed because one could not be read, and a role that
- * may not read the roster still sees the rest of the screen.
- */
+/** Display facts are optional: a recorded write must not look failed because one could not be read. */
 const orNone = <T>(read: Promise<T[]>): Promise<T[]> => read.catch(() => []);
-
-/** Names each class. */
-async function classNames(unit: string): Promise<Map<string, string>> {
-  const groups = await orNone(
-    all<{ id: string; name: string }>((cursor) =>
-      ok(listClassGroups({ limit: 200, ...paged(cursor) }, json(unit))),
-    ),
-  );
-  return new Map(groups.map((group) => [group.id, group.name]));
-}
 
 const statuses: Record<Withdrawal["status"], WithdrawalStatus> = {
   pending_approval: "pending",
@@ -77,8 +47,8 @@ const statuses: Record<Withdrawal["status"], WithdrawalStatus> = {
 async function decorate(unit: string, rows: Withdrawal[]): Promise<WithdrawalRequest[]> {
   if (!rows.length) return [];
   const [accountList, classes, custody] = await Promise.all([
-    orNone(accounts(unit)),
-    classNames(unit),
+    orNone(readSavingsAccounts(unit)),
+    readClassNames(unit),
     orNone(sources(unit)),
   ]);
   const byAccount = new Map(accountList.map((account) => [account.id, account]));
@@ -135,7 +105,7 @@ export const withdrawalApi: WithdrawalRepository = {
   },
   async list(unit, cursor) {
     const page = await ok<{ items: Withdrawal[]; nextCursor?: string }>(
-      listWithdrawals(paged(cursor), json(unit)),
+      listWithdrawals(cursor ? { cursor } : {}, json(unit)),
     );
     return { items: await decorate(unit, page.items), nextCursor: page.nextCursor };
   },
@@ -143,7 +113,10 @@ export const withdrawalApi: WithdrawalRepository = {
     return one(unit, await ok<Withdrawal>(getWithdrawal(id, json(unit))));
   },
   async students(unit) {
-    const [accountList, classes] = await Promise.all([accounts(unit), classNames(unit)]);
+    const [accountList, classes] = await Promise.all([
+      readSavingsAccounts(unit),
+      readClassNames(unit),
+    ]);
     return accountList
       .filter((account) => account.status === "active" && account.studentName)
       .map((account): StudentAccount => ({
@@ -164,12 +137,12 @@ export const withdrawalApi: WithdrawalRepository = {
       }));
   },
   async guardians(unit, studentId) {
-    const links = await all<{
+    const links = await readAll<{
       guardianId: string;
       guardianName?: string;
       authorityStatus?: string;
       endedAt?: string;
-    }>((cursor) => ok(listStudentGuardians(studentId, paged(cursor), json(unit))));
+    }>((page) => listStudentGuardians(studentId, page, json(unit)));
     return links
       .filter(
         (link) => !link.endedAt && (!link.authorityStatus || link.authorityStatus === "verified"),

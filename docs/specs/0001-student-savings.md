@@ -608,6 +608,10 @@ components:
         lineStatus:
           $ref: "#/components/schemas/DepositLineStatus"
           description: Deposit receipts only; the line's status at issuance (FR-016).
+        currentStatus:
+          $ref: "#/components/schemas/DepositLineStatus"
+          description: >-
+            Deposit receipts only; the line's status now, so a history shows whether the treasurer counted the cash.
         pendingAmount:
           type: integer
           format: int64

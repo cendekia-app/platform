@@ -976,6 +976,9 @@ func TestBlindCountOverHTTP(t *testing.T) {
 	if slip["pendingAmount"] != float64(50000) {
 		t.Errorf("principal after recount: earlier receipt pendingAmount=%v, want 50000", slip["pendingAmount"])
 	}
+	if slip["lineStatus"] != "pending" || slip["currentStatus"] != "credited" {
+		t.Errorf("counted receipt: at issue %v, now %v; want pending, credited", slip["lineStatus"], slip["currentStatus"])
+	}
 	pendingWithheld("after-principal-recount", "treasurer")
 	if rec := f.call(f.subjects["principal"], "GET", "/finance/savings/custody-accounts/"+f.holderCashID.String(), ""); rec.Code != 200 || !strings.Contains(rec.Body.String(), "17500") {
 		t.Errorf("principal custody after recount: %d %s", rec.Code, rec.Body.String())

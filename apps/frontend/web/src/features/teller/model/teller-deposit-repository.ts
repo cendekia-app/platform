@@ -1,40 +1,38 @@
-import type {
-  CollectiveDeposit,
-  DepositSuggestion,
-  Receipt,
-  ReceiptList,
-} from "@cendekia/api-client/finance";
+import type { CollectiveDeposit, ReceiptList } from "@cendekia/api-client/finance";
 
 /** A student the desk can take a deposit for. */
-export type DeskStudent = Pick<
-  DepositSuggestion,
-  "accountId" | "accountStatus" | "studentName" | "suggestedAmount" | "depositedTodayAmount"
->;
+export type DeskStudent = {
+  accountId: string;
+  studentName: string;
+  /** Null when the roster does not say, or this role may not read it. */
+  className: string | null;
+  status: "active" | "frozen" | "closed";
+  /** Whole rupiah already counted by the treasurer. */
+  balance: number;
+  /** Cash recorded but not counted yet; absent while the server withholds it. */
+  pendingAmount?: number;
+};
 
 /** What the desk needs to record one deposit: the account, the amount and, when a card was scanned, the card's UUID. */
 export type TellerDepositInput = { accountId: string; amount: number; cardId?: string };
 
 /** The account a scanned card belongs to, with the card's own UUID and whether it is blocked. */
-type ScannedCard = {
-  accountId: string;
-  studentName: string;
-  cardId: string;
-  blocked: boolean;
-  /** The usual amount and what the student already deposited today, when the server has them. */
-  suggestedAmount?: number;
-  depositedTodayAmount?: number;
-};
+export type ScannedCard = Omit<DeskStudent, "className"> & { cardId: string; blocked: boolean };
+
+/** What the student usually deposits, when there is a pattern, and already deposited today. */
+export type UsualDeposit = { suggestedAmount?: number; depositedTodayAmount: number };
 
 /**
- * The teller desk's repository port for the live deposit: who can be served and recording the deposit. The
- * composition root plugs in the API adapter; the demo desk (`useDesk`) stays separate until the desk's reads exist.
+ * The teller desk's repository port for the live deposit: who can be served, recording the deposit and its receipts.
+ * The composition root plugs in the API adapter; the demo desk (`useDesk`) stays separate.
  */
 export interface TellerDepositRepository {
-  mine(unit: string | null, filter: { cursor?: string; depositId?: string }): Promise<ReceiptList>;
-  receipt(row: Receipt, unit: string | null): Promise<Receipt>;
+  /** The signed-in person's own receipts, newest first. */
+  mine(unit: string | null, filter: { cursor?: string }): Promise<ReceiptList>;
   print(depositId: string, unit: string | null): Promise<Blob>;
-  /** One class's students with an account, or null when the source cannot list them yet (not the same as none). */
-  listStudents(unitId: string | null, classGroupId: string): Promise<DeskStudent[] | null>;
+  /** Every student of the unit with a savings account. */
+  students(unit: string): Promise<DeskStudent[]>;
+  usual(accountId: string, unit: string | null): Promise<UsualDeposit | null>;
   /** The account and card behind a printed card code, or null when no card has that code. */
   scanCard(code: string, unitId: string | null): Promise<ScannedCard | null>;
   /**
