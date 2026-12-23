@@ -28,6 +28,7 @@ type Glyph = ComponentType<SVGProps<SVGSVGElement>>;
 
 /** First match wins, so the more specific subjects sit above the general ones. */
 const RULES: [RegExp, Glyph][] = [
+  [/privasi|persetujuan|insiden/, ShieldCheckIcon],
   [/riwayat|mutasi|log\b|aktivitas|jejak|terakhir/, ClockIcon],
   [/alur|langkah|tahap|proses|sinkron/, ArrowPathIcon],
   [/pengaturan|atur|aturan|batas|izin akses|peran/, AdjustmentsHorizontalIcon],

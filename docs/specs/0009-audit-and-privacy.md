@@ -200,40 +200,42 @@ read operation is itself a sensitive read (BR-002).
 
 ### Operations (`privacy`)
 
-| Operation                    | Method and path                                             | Permission                | Idempotency | Success | Errors (codes)                                                                                                | Covers                 |
-| ---------------------------- | ----------------------------------------------------------- | ------------------------- | ----------- | ------- | ------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| `getCurrentPrivacyNotice`    | `GET /notices/current`                                      | `privacy.notice.read`     | —           | 200     | `no-notice`                                                                                                   | FR-017                 |
-| `listConsentPurposes`        | `GET /consent-purposes`                                     | `privacy.consent.read`    | —           | 200     | —                                                                                                             | FR-018                 |
-| `listConsentDecisions`       | `GET /consent-decisions`                                    | `privacy.consent.read`    | —           | 200     | —                                                                                                             | FR-019, FR-020         |
-| `createConsentDecision`      | `POST /consent-decisions`                                   | `privacy.consent.record`  | key         | 201     | `purpose-inactive`, `notice-not-current`, `evidence-required`, `guardian-not-found`, `authority-not-verified` | FR-019, BR-005, UX-003 |
-| `listDataSubjectRequests`    | `GET /data-subject-requests`                                | `privacy.request.read`    | —           | 200     | —                                                                                                             | FR-021, UX-004         |
-| `createDataSubjectRequest`   | `POST /data-subject-requests`                               | `privacy.request.create`  | key         | 201     | `subject-not-found`                                                                                           | FR-021                 |
-| `getDataSubjectRequest`      | `GET /data-subject-requests/{requestId}`                    | `privacy.request.read`    | —           | 200     | —                                                                                                             | FR-021                 |
-| `startDataSubjectRequest`    | `POST /data-subject-requests/{requestId}/start`             | `privacy.request.update`  | —           | 200     | `invalid-transition`                                                                                          | FR-022                 |
-| `completeDataSubjectRequest` | `POST /data-subject-requests/{requestId}/complete`          | `privacy.request.update`  | —           | 200     | `invalid-transition`                                                                                          | FR-022                 |
-| `refuseDataSubjectRequest`   | `POST /data-subject-requests/{requestId}/refuse`            | `privacy.request.refuse`  | —           | 200     | `invalid-transition`                                                                                          | FR-022                 |
-| `listPrivacyNotices`         | `GET /console/foundations/{foundationId}/notices`           | `privacy.notice.manage`   | —           | 200     | —                                                                                                             | FR-016                 |
-| `createPrivacyNotice`        | `POST /console/foundations/{foundationId}/notices`          | `privacy.notice.manage`   | key         | 201     | `effective-date-passed`, `foundation-not-found`                                                               | FR-016                 |
-| `createConsentPurpose`       | `POST /console/foundations/{foundationId}/consent-purposes` | `privacy.purpose.manage`  | key         | 201     | `purpose-code-taken`                                                                                          | FR-018                 |
-| `deactivateConsentPurpose`   | `POST /console/consent-purposes/{purposeId}/deactivate`     | `privacy.purpose.manage`  | —           | 200     | `already-inactive`                                                                                            | FR-018                 |
-| `listIncidents`              | `GET /console/incidents`                                    | `privacy.incident.manage` | —           | 200     | —                                                                                                             | FR-027, UX-006         |
-| `createIncident`             | `POST /console/incidents`                                   | `privacy.incident.manage` | key         | 201     | `detected-in-future`, `idempotency-key-reused`                                                                | FR-027, BR-007         |
-| `updateIncident`             | `PATCH /console/incidents/{incidentId}`                     | `privacy.incident.manage` | If-Match    | 200     | `invalid-transition`                                                                                          | FR-027                 |
-| `createIncidentNotice`       | `POST /console/incidents/{incidentId}/notices`              | `privacy.incident.manage` | key         | 201     | `invalid-transition`                                                                                          | FR-029                 |
-| `markIncidentNoticeSent`     | `POST /console/incident-notices/{noticeId}/send`            | `privacy.incident.manage` | —           | 200     | `already-sent`                                                                                                | FR-028, FR-029, UX-006 |
+| Operation                       | Method and path                                             | Permission                | Idempotency | Success | Errors (codes)                                                                                                | Covers                 |
+| ------------------------------- | ----------------------------------------------------------- | ------------------------- | ----------- | ------- | ------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| `getCurrentPrivacyNotice`       | `GET /notices/current`                                      | `privacy.notice.read`     | —           | 200     | `no-notice`                                                                                                   | FR-017                 |
+| `listConsentPurposes`           | `GET /consent-purposes`                                     | `privacy.consent.read`    | —           | 200     | —                                                                                                             | FR-018                 |
+| `listConsentDecisions`          | `GET /consent-decisions`                                    | `privacy.consent.read`    | —           | 200     | —                                                                                                             | FR-019, FR-020         |
+| `createConsentDecision`         | `POST /consent-decisions`                                   | `privacy.consent.record`  | key         | 201     | `purpose-inactive`, `notice-not-current`, `evidence-required`, `guardian-not-found`, `authority-not-verified` | FR-019, BR-005, UX-003 |
+| `listDataSubjectRequests`       | `GET /data-subject-requests`                                | `privacy.request.read`    | —           | 200     | —                                                                                                             | FR-021, UX-004         |
+| `createDataSubjectRequest`      | `POST /data-subject-requests`                               | `privacy.request.create`  | key         | 201     | `subject-not-found`                                                                                           | FR-021                 |
+| `getDataSubjectRequest`         | `GET /data-subject-requests/{requestId}`                    | `privacy.request.read`    | —           | 200     | —                                                                                                             | FR-021                 |
+| `startDataSubjectRequest`       | `POST /data-subject-requests/{requestId}/start`             | `privacy.request.update`  | —           | 200     | `invalid-transition`                                                                                          | FR-022                 |
+| `completeDataSubjectRequest`    | `POST /data-subject-requests/{requestId}/complete`          | `privacy.request.update`  | —           | 200     | `invalid-transition`                                                                                          | FR-022                 |
+| `refuseDataSubjectRequest`      | `POST /data-subject-requests/{requestId}/refuse`            | `privacy.request.refuse`  | —           | 200     | `invalid-transition`                                                                                          | FR-022                 |
+| `listPrivacyNotices`            | `GET /console/foundations/{foundationId}/notices`           | `privacy.notice.manage`   | —           | 200     | —                                                                                                             | FR-016                 |
+| `createPrivacyNotice`           | `POST /console/foundations/{foundationId}/notices`          | `privacy.notice.manage`   | key         | 201     | `effective-date-passed`, `notice-not-printable`, `foundation-not-found`                                       | FR-016                 |
+| `listFoundationConsentPurposes` | `GET /console/foundations/{foundationId}/consent-purposes`  | `privacy.purpose.manage`  | —           | 200     | —                                                                                                             | FR-018                 |
+| `createConsentPurpose`          | `POST /console/foundations/{foundationId}/consent-purposes` | `privacy.purpose.manage`  | key         | 201     | `purpose-code-taken`                                                                                          | FR-018                 |
+| `deactivateConsentPurpose`      | `POST /console/consent-purposes/{purposeId}/deactivate`     | `privacy.purpose.manage`  | —           | 200     | `already-inactive`                                                                                            | FR-018                 |
+| `listIncidents`                 | `GET /console/incidents`                                    | `privacy.incident.manage` | —           | 200     | —                                                                                                             | FR-027, UX-006         |
+| `createIncident`                | `POST /console/incidents`                                   | `privacy.incident.manage` | key         | 201     | `detected-in-future`, `idempotency-key-reused`                                                                | FR-027, BR-007         |
+| `updateIncident`                | `PATCH /console/incidents/{incidentId}`                     | `privacy.incident.manage` | If-Match    | 200     | `invalid-transition`                                                                                          | FR-027                 |
+| `createIncidentNotice`          | `POST /console/incidents/{incidentId}/notices`              | `privacy.incident.manage` | key         | 201     | `invalid-transition`                                                                                          | FR-029                 |
+| `markIncidentNoticeSent`        | `POST /console/incident-notices/{noticeId}/send`            | `privacy.incident.manage` | —           | 200     | `already-sent`                                                                                                | FR-028, FR-029, UX-006 |
 
 Roles: `privacy.notice.read` every school role; `privacy.consent.read`, `privacy.consent.record`,
 `privacy.request.read`, `privacy.request.create`, `privacy.request.update` operator and principal;
 `privacy.request.refuse` principal; `*.manage` `console_staff` only.
 `getCurrentPrivacyNotice` answers `application/pdf` when asked with `Accept: application/pdf`.
 
-| List                      | Filters                                                             | Order                 | Default / max |
-| ------------------------- | ------------------------------------------------------------------- | --------------------- | ------------- |
-| `listConsentPurposes`     | `active` (boolean)                                                  | `code`                | 100 / 200     |
-| `listConsentDecisions`    | `studentId`, `guardianId`, `purposeId`, `latestOnly` (default true) | `recordedAt desc, id` | 50 / 200      |
-| `listDataSubjectRequests` | `status`, `dueBefore` (date-time)                                   | `dueAt, id`           | 50 / 200      |
-| `listPrivacyNotices`      | —                                                                   | `version desc`        | 50 / 200      |
-| `listIncidents`           | `status`                                                            | `detectedAt desc, id` | 50 / 200      |
+| List                            | Filters                                                             | Order                 | Default / max |
+| ------------------------------- | ------------------------------------------------------------------- | --------------------- | ------------- |
+| `listConsentPurposes`           | `active` (boolean)                                                  | `code`                | 100 / 200     |
+| `listFoundationConsentPurposes` | —                                                                   | `code`                | 100 / 200     |
+| `listConsentDecisions`          | `studentId`, `guardianId`, `purposeId`, `latestOnly` (default true) | `recordedAt desc, id` | 50 / 200      |
+| `listDataSubjectRequests`       | `status`, `dueBefore` (date-time)                                   | `dueAt, id`           | 50 / 200      |
+| `listPrivacyNotices`            | —                                                                   | `version desc`        | 50 / 200      |
+| `listIncidents`                 | `status`                                                            | `detectedAt desc, id` | 50 / 200      |
 
 ### Schemas
 
@@ -826,27 +828,28 @@ components:
 
 ### Errors
 
-| Code                     | Status | Title (shown to users)                                       | When                                                                   |
-| ------------------------ | ------ | ------------------------------------------------------------ | ---------------------------------------------------------------------- |
-| `audit-unavailable`      | 503    | Data belum bisa ditampilkan. Coba lagi sebentar lagi.        | FR-011                                                                 |
-| `invalid-date-range`     | 422    | Tanggal akhir harus sama dengan atau sesudah tanggal awal    | `to` before `from`                                                     |
-| `period-too-long`        | 422    | Periode ekspor paling lama 366 hari                          | FR-014                                                                 |
-| `no-notice`              | 404    | Pemberitahuan privasi belum diterbitkan                      | No notice in effect for the foundation                                 |
-| `authority-not-verified` | 422    | Kewenangan wali belum terverifikasi                          | Consent relies on unverified or expired authority (FR-019).            |
-| `purpose-inactive`       | 422    | Tujuan persetujuan ini sudah tidak aktif                     | FR-019, FR-020                                                         |
-| `notice-not-current`     | 422    | Versi pemberitahuan privasi tidak sesuai tanggal persetujuan | `noticeId` not in effect on `decidedOn`                                |
-| `evidence-required`      | 422    | Lampirkan foto formulir yang ditandatangani                  | `signed_form` without `uploadId` (BR-005)                              |
-| `guardian-not-found`     | 422    | Wali tidak ditemukan                                         | Unknown guardian, or not linked to a student of the unit               |
-| `subject-not-found`      | 422    | Data orang yang dimaksud tidak ditemukan                     | Unknown subject in the unit                                            |
-| `invalid-transition`     | 409    | Status permintaan tidak bisa diubah ke langkah ini           | FR-022; incident status going backwards                                |
-| `grant-active`           | 409    | Masih ada akses dukungan yang aktif                          | A second grant while one is active                                     |
-| `grant-ended`            | 409    | Akses dukungan ini sudah berakhir                            | Revoking an expired or revoked grant                                   |
-| `effective-date-passed`  | 422    | Tanggal berlaku tidak boleh sebelum hari ini                 | Notice effective date in the past                                      |
-| `foundation-not-found`   | 422    | Yayasan tidak ditemukan                                      | Unknown foundation                                                     |
-| `purpose-code-taken`     | 409    | Kode tujuan ini sudah dipakai                                | Duplicate code in the foundation                                       |
-| `already-inactive`       | 409    | Tujuan ini sudah tidak aktif                                 | Second deactivation                                                    |
-| `detected-in-future`     | 422    | Waktu ditemukan tidak boleh di masa depan                    | Detection or awareness time after now                                  |
-| `already-sent`           | 409    | Pemberitahuan ini sudah dicatat terkirim                     | `markIncidentNoticeSent` after full written delivery has been recorded |
+| Code                     | Status | Title (shown to users)                                                                | When                                                                   |
+| ------------------------ | ------ | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `audit-unavailable`      | 503    | Data belum bisa ditampilkan. Coba lagi sebentar lagi.                                 | FR-011                                                                 |
+| `invalid-date-range`     | 422    | Tanggal akhir harus sama dengan atau sesudah tanggal awal                             | `to` before `from`                                                     |
+| `period-too-long`        | 422    | Periode ekspor paling lama 366 hari                                                   | FR-014                                                                 |
+| `no-notice`              | 404    | Pemberitahuan privasi belum diterbitkan                                               | No notice in effect for the foundation                                 |
+| `authority-not-verified` | 422    | Kewenangan wali belum terverifikasi                                                   | Consent relies on unverified or expired authority (FR-019).            |
+| `purpose-inactive`       | 422    | Tujuan persetujuan ini sudah tidak aktif                                              | FR-019, FR-020                                                         |
+| `notice-not-current`     | 422    | Versi pemberitahuan privasi tidak sesuai tanggal persetujuan                          | `noticeId` not in effect on `decidedOn`                                |
+| `evidence-required`      | 422    | Lampirkan foto formulir yang ditandatangani                                           | `signed_form` without `uploadId` (BR-005)                              |
+| `guardian-not-found`     | 422    | Wali tidak ditemukan                                                                  | Unknown guardian, or not linked to a student of the unit               |
+| `subject-not-found`      | 422    | Data orang yang dimaksud tidak ditemukan                                              | Unknown subject in the unit                                            |
+| `invalid-transition`     | 409    | Status permintaan tidak bisa diubah ke langkah ini                                    | FR-022; incident status going backwards                                |
+| `grant-active`           | 409    | Masih ada akses dukungan yang aktif                                                   | A second grant while one is active                                     |
+| `grant-ended`            | 409    | Akses dukungan ini sudah berakhir                                                     | Revoking an expired or revoked grant                                   |
+| `effective-date-passed`  | 422    | Tanggal berlaku tidak boleh sebelum hari ini                                          | Notice effective date in the past                                      |
+| `notice-not-printable`   | 422    | Ada huruf atau tanda yang tidak bisa dicetak. Pakai huruf Latin dan tanda baca biasa. | The PDF copy cannot show every letter of the notice (FR-017)           |
+| `foundation-not-found`   | 422    | Yayasan tidak ditemukan                                                               | Unknown foundation                                                     |
+| `purpose-code-taken`     | 409    | Kode tujuan ini sudah dipakai                                                         | Duplicate code in the foundation                                       |
+| `already-inactive`       | 409    | Tujuan ini sudah tidak aktif                                                          | Second deactivation                                                    |
+| `detected-in-future`     | 422    | Waktu ditemukan tidak boleh di masa depan                                             | Detection or awareness time after now                                  |
+| `already-sent`           | 409    | Pemberitahuan ini sudah dicatat terkirim                                              | `markIncidentNoticeSent` after full written delivery has been recorded |
 
 ### Events
 
@@ -1675,3 +1678,5 @@ Given a held signed slip and a temporary export, when the link expires and the u
 - 5 December 2026: declared full data layouts (typed audit and privacy tables, incident dispatch evidence, retention versions, holds and dispositions).
 
 - 6 December 2026: declared contracts requested by later specs (0017, 0018, 0019, 0021, 0022, 0023, 0024, 0025).
+
+- 24 December 2026, awaiting Fariz's review: added `listFoundationConsentPurposes`, because the console could close a purpose but never list them, and `notice-not-printable`, because a published notice cannot change and the school must be able to print it.
