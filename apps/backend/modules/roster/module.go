@@ -35,6 +35,7 @@ var migrations embed.FS
 
 // Module provides school calendars, grade levels, class groups and enrolments.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires: []string{"access", "org", "people", "audit", "entitlement"}},
+	fx.Provide(fx.Annotate(http.ExportSources, fx.ResultTags(`group:"export.sources,flatten"`))),
 	fx.Provide(
 		fx.Private,
 		fx.Annotate(postgres.NewSchoolYearStore, fx.ParamTags("", `optional:"true"`), fx.As(new(application.SchoolYearStore))),

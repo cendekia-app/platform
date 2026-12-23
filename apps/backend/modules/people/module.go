@@ -42,6 +42,7 @@ var migrations embed.FS
 
 // Module serves students. Guardian, transfer and staff operations follow in their stories.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires: []string{"access", "org", "audit", "setting", "entitlement"}},
+	fx.Provide(fx.Annotate(http.ExportSources, fx.ResultTags(`group:"export.sources,flatten"`))),
 	fx.Provide(func(s *postgres.StaffStore) org.OfficialVerifier { return s }),
 	fx.Provide(fx.Private, postgres.NewVault, newStore, newStaffStore, newHTTP),
 	fx.Provide(func(s *postgres.StudentStore) EvidenceRegistry { return s }),
