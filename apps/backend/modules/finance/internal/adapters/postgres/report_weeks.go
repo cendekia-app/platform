@@ -109,7 +109,7 @@ func (r *SavingsRepository) Snapshot(ctx context.Context, start value.Date) erro
 }
 
 func (r *SavingsRepository) SweepReports(ctx context.Context, entitlements entitlement.Service) error {
-	rows, err := r.pool.Query(ctx, "SELECT unit FROM ledger_reconcile_units() AS unit")
+	rows, err := r.pool.Query(ctx, "SELECT * FROM report_sweep_units()")
 	if err != nil {
 		return fmt.Errorf("report units: %w", err)
 	}
