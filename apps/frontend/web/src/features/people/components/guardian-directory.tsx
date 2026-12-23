@@ -55,7 +55,7 @@ export function GuardianDirectory({
         />
       </Field>
       {search.data?.length === 0 && <output>{m.family_no_results()}</output>}
-      <Button className="justify-self-start pointer-coarse:min-h-11" onClick={back}>
+      <Button className="self-start" onClick={back}>
         {m.family_search_by_number()}
       </Button>
     </GuardianDialog>

@@ -11,42 +11,56 @@ import {
 import { formatIsoDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
-import { Card, CardBody } from "@cendekia/ui/components/card";
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@cendekia/ui/components/dialog";
+import { Card } from "@cendekia/ui/components/card";
+import { FactGrid } from "@cendekia/ui/components/detail-header";
+import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
+import { Select } from "@cendekia/ui/components/select";
+import {
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@cendekia/ui/components/sheet";
+import { Toolbar } from "@cendekia/ui/components/toolbar";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { toast } from "sonner";
 
+import { DataList, NameCell, type DataColumn } from "~/components/common/data-list";
+import { ListState, Pager } from "~/components/directory/directory-card";
 import { Block, Page, PageHeader } from "~/components/page/page";
 import { PageMessage } from "~/components/states/page-message";
+import { useFormCheck } from "~/hooks/use-form-check";
 
 import { decide, offer, offers, transferUnits, type Decision } from "../hooks/student-status-api";
 import { day, offerLabel, studentProblem } from "../model/student-status";
-import { control } from "./student-status-dialog";
 import { Waiting } from "./waiting";
 
 type Access = { read: boolean; accept: boolean; decline: boolean };
+
+const statuses = Object.entries(offerLabel).map(([value, label]) => ({ value, label: label() }));
+
+const columns: DataColumn[] = [
+  { label: m.staff_name(), main: true },
+  { label: m.transfer_origin(), width: "w-52" },
+  { label: m.transfer_moved_on(), width: "w-36" },
+  { label: m.transfer_deadline(), width: "w-36", strong: true },
+];
 
 /** Students another unit of the foundation has sent here, waiting for this unit's answer. */
 export function TransfersPage({ unit, can }: { unit: string | null; can: Access }) {
   return (
     <Page>
       <PageHeader title={m.nav_student_transfers()} />
-      <Block className="flex flex-col gap-4">
-        {!unit ? (
-          <PageMessage>{m.pupil_choose()}</PageMessage>
-        ) : can.read ? (
-          <Offers unit={unit} can={can} />
+      <Block>
+        {unit && can.read ? (
+          <Offers key={unit} unit={unit} can={can} />
         ) : (
-          <PageMessage>{m.pupil_denied()}</PageMessage>
+          <PageMessage>{unit ? m.pupil_denied() : m.pupil_choose()}</PageMessage>
         )}
       </Block>
     </Page>
@@ -57,8 +71,7 @@ function Offers({ unit, can }: { unit: string; can: Access }) {
   const [status, setStatus] = useState<IncomingTransferSummaryStatus>("pending");
   const [pages, setPages] = useState<string[]>([]);
   const [open, setOpen] = useState<string>();
-  const [done, setDone] = useState("");
-  const list = useQuery({
+  const query = useQuery({
     queryKey: ["incoming-transfers", unit, status, pages.length, pages.at(-1)],
     queryFn: () => offers(unit, status, pages.at(-1)),
     gcTime: 0,
@@ -69,101 +82,79 @@ function Offers({ unit, can }: { unit: string; can: Access }) {
   });
   const source = (id: string) =>
     units.data?.find((row) => row.id === id)?.name ?? m.transfer_unknown_source();
-  const next = list.data?.nextCursor;
+  const next = query.data?.nextCursor;
   return (
-    <>
-      <Field label={m.transfer_status()} htmlFor="transfer-status" className="sm:max-w-xs">
-        <select
-          id="transfer-status"
-          className={control}
-          value={status}
-          onChange={(e) => {
-            setStatus(e.target.value as IncomingTransferSummaryStatus);
-            setPages([]);
-            setDone("");
-          }}
-        >
-          {Object.entries(offerLabel).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label()}
-            </option>
-          ))}
-        </select>
-      </Field>
-      {done && <output>{done}</output>}
-      {!list.data ? (
-        <Waiting query={list} />
-      ) : list.data.items.length ? (
-        <Card>
-          <CardBody>
-            <ul className="divide-y">
-              {list.data.items.map((row) => (
-                <Row key={row.id} row={row} source={source(row.sourceUnitId)} open={setOpen} />
-              ))}
-            </ul>
-          </CardBody>
-        </Card>
-      ) : (
-        <PageMessage>{m.transfer_empty()}</PageMessage>
-      )}
-      <div className="flex flex-wrap justify-between gap-2 empty:hidden">
-        {!!pages.length && (
-          <Button variant="secondary" onClick={() => setPages(pages.slice(0, -1))}>
-            {m.pupil_prev()}
-          </Button>
+    <Card>
+      <Toolbar
+        inset
+        className="border-b"
+        filters={
+          <Select
+            aria-label={m.transfer_status()}
+            className="w-52"
+            options={statuses}
+            value={status}
+            onValueChange={(value) => {
+              setStatus(value as IncomingTransferSummaryStatus);
+              setPages([]);
+            }}
+          />
+        }
+      />
+      <ListState
+        query={query}
+        explain={studentProblem}
+        empty={
+          query.data?.items.length === 0 ? (
+            <EmptyState
+              title={m.transfer_empty()}
+              description={status === "pending" ? m.transfer_empty_next() : undefined}
+            />
+          ) : undefined
+        }
+      >
+        {(page) => (
+          <DataList
+            columns={columns}
+            rows={page.items.map((row) => ({
+              key: row.id,
+              cells: cells(row, source(row.sourceUnitId)),
+              onClick: row.status === "pending" ? () => setOpen(row.id) : undefined,
+            }))}
+          />
         )}
-        {next && (
-          <Button variant="secondary" onClick={() => setPages([...pages, next])}>
-            {m.pupil_next()}
-          </Button>
-        )}
-      </div>
+      </ListState>
+      <Pager
+        previous={pages.length ? () => setPages(pages.slice(0, -1)) : undefined}
+        next={next ? () => setPages([...pages, next]) : undefined}
+      />
       {open && (
-        <OfferDialog
+        <OfferSheet
           unit={unit}
           id={open}
           can={can}
           source={source}
           close={(message) => {
             setOpen(undefined);
-            setDone(message ?? "");
-            if (message) void list.refetch();
+            if (!message) return;
+            toast.success(message);
+            void query.refetch();
           }}
         />
       )}
-    </>
+    </Card>
   );
 }
 
-function Row({
-  row,
-  source,
-  open,
-}: {
-  row: IncomingTransferSummary;
-  source: string;
-  open: (id: string) => void;
-}) {
-  return (
-    <li className="flex flex-wrap items-center justify-between gap-2 py-3">
-      <div className="min-w-0 wrap-anywhere">
-        {/* The snapshot is deleted once the offer is decided, so an old offer has no name. */}
-        <h2 className="font-semibold">{row.studentName ?? offerLabel[row.status]()}</h2>
-        <p className="text-sm text-muted-foreground">
-          {m.transfer_from({ school: source, date: day(row.effectiveOn) })}
-        </p>
-        {row.status === "pending" && (
-          <p className="text-sm">{m.transfer_until({ date: day(row.expiresAt) })}</p>
-        )}
-      </div>
-      {row.status === "pending" && (
-        <Button variant="secondary" onClick={() => open(row.id)}>
-          {m.transfer_check()}
-        </Button>
-      )}
-    </li>
-  );
-}
+const cells = (row: IncomingTransferSummary, source: string) => [
+  // The snapshot is deleted once the offer is decided, so an old offer has no name.
+  row.studentName ? <NameCell key="name" name={row.studentName} /> : m.transfer_nameless(),
+  <span key="source" className="truncate">
+    {source}
+  </span>,
+  day(row.effectiveOn),
+  row.status === "pending" ? day(row.expiresAt) : offerLabel[row.status](),
+];
 
 type OfferProps = {
   unit: string;
@@ -173,7 +164,7 @@ type OfferProps = {
   close: (message?: string) => void;
 };
 
-function OfferDialog({ unit, id, can, source, close }: OfferProps) {
+function OfferSheet({ unit, id, can, source, close }: OfferProps) {
   const [busy, setBusy] = useState(false);
   const detail = useQuery({
     queryKey: ["incoming-transfer", unit, id],
@@ -183,16 +174,16 @@ function OfferDialog({ unit, id, can, source, close }: OfferProps) {
   });
   const row = detail.data;
   return (
-    <Dialog
+    <Sheet
       open
       onOpenChange={(visible) => {
         if (!visible && !busy) close();
       }}
     >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{m.transfer_title()}</DialogTitle>
-        </DialogHeader>
+      <SheetContent aria-describedby={undefined}>
+        <SheetHeader>
+          <SheetTitle>{m.transfer_title()}</SheetTitle>
+        </SheetHeader>
         {row ? (
           <DecisionForm
             unit={unit}
@@ -203,12 +194,12 @@ function OfferDialog({ unit, id, can, source, close }: OfferProps) {
             close={close}
           />
         ) : (
-          <DialogBody>
-            <Waiting query={detail} />
-          </DialogBody>
+          <SheetBody>
+            <Waiting query={detail} explain={studentProblem} />
+          </SheetBody>
         )}
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   );
 }
 
@@ -240,6 +231,7 @@ function DecisionForm({
   const [declining, setDeclining] = useState(false);
   // One key per unchanged form, so a retry after a lost answer cannot create a second student.
   const [key, setKey] = useState(() => crypto.randomUUID());
+  const { errors, check, clear } = useFormCheck();
   const save = useMutation({
     gcTime: 0,
     mutationFn: (d: Decision) => decide(unit, row, key, d),
@@ -250,25 +242,31 @@ function DecisionForm({
   const act = declining ? can.decline : can.accept;
   return (
     <>
-      <DialogBody className="grid gap-4">
+      <SheetBody className="flex flex-col gap-6">
         <Facts row={row} source={source} />
         {act && (
           <form
             key={String(declining)}
             id="transfer-decision"
             autoComplete="off"
+            noValidate
             onChange={() => {
+              clear();
               setKey(crypto.randomUUID());
               save.reset();
             }}
             onSubmit={(e) => {
               e.preventDefault();
-              if (!save.isPending)
+              if (check(e.currentTarget) && !save.isPending)
                 save.mutate(readDecision(!declining, new FormData(e.currentTarget)));
             }}
           >
-            <fieldset disabled={save.isPending} className="grid min-w-0 gap-3">
-              {declining ? <DeclineFields /> : <AcceptFields from={row.effectiveOn} />}
+            <fieldset disabled={save.isPending} className="flex min-w-0 flex-col gap-4">
+              {declining ? (
+                <DeclineFields error={errors.reason} />
+              ) : (
+                <AcceptFields from={row.effectiveOn} errors={errors} />
+              )}
             </fieldset>
           </form>
         )}
@@ -277,11 +275,11 @@ function DecisionForm({
             {studentProblem(save.error)}
           </p>
         )}
-      </DialogBody>
-      <DialogFooter>
+      </SheetBody>
+      <SheetFooter>
         {can.decline && (
           <Button
-            variant="secondary"
+            variant="ghost"
             disabled={save.isPending}
             onClick={() => {
               save.reset();
@@ -293,44 +291,50 @@ function DecisionForm({
         )}
         {act && (
           <Button
-            variant="primary"
+            variant={declining ? "danger" : "primary"}
+            className="sm:ml-auto"
             type="submit"
             form="transfer-decision"
-            disabled={save.isPending}
+            loading={save.isPending}
           >
             {declining ? m.transfer_send_decline() : m.transfer_accept()}
           </Button>
         )}
-      </DialogFooter>
+      </SheetFooter>
     </>
   );
 }
 
 function Facts({ row, source }: { row: IncomingTransfer; source: string }) {
-  const facts = [
-    [m.staff_name(), row.studentName],
-    [m.pupil_birthday(), row.studentBirthDate && day(row.studentBirthDate)],
-    [m.pupil_nisn(), row.studentNisn],
-    [m.pupil_origin(), source],
-    [m.transfer_guardians(), String(row.guardianCount ?? 0)],
-  ] as const;
   return (
-    <dl className="grid gap-3 wrap-anywhere sm:grid-cols-2">
-      {facts.map(([label, value]) => (
-        <div key={label}>
-          <dt className="text-sm text-muted-foreground">{label}</dt>
-          <dd>{value || "—"}</dd>
-        </div>
-      ))}
-    </dl>
+    <FactGrid
+      className="@lg:grid-cols-1"
+      items={[
+        { label: m.staff_name(), value: row.studentName || "-" },
+        {
+          label: m.pupil_birthday(),
+          value: row.studentBirthDate ? day(row.studentBirthDate) : "-",
+        },
+        { label: m.pupil_nisn(), value: row.studentNisn || "-" },
+        { label: m.transfer_origin(), value: source },
+        { label: m.transfer_moved_on(), value: day(row.effectiveOn) },
+        { label: m.transfer_guardians(), value: String(row.guardianCount ?? 0) },
+      ]}
+    />
   );
 }
 
-function AcceptFields({ from }: { from: string }) {
+function AcceptFields({
+  from,
+  errors,
+}: {
+  from: string;
+  errors: Readonly<Record<string, string>>;
+}) {
   const [today] = useState(() => formatIsoDate(new Date()));
   return (
     <>
-      <Field label={m.transfer_start()}>
+      <Field label={m.transfer_start()} error={errors.date}>
         <Input
           type="date"
           name="date"
@@ -339,9 +343,10 @@ function AcceptFields({ from }: { from: string }) {
           defaultValue={today > from ? today : from}
         />
       </Field>
-      <Field label={m.transfer_nis()} optional hint={m.transfer_nis_hint()}>
+      <Field label={m.transfer_nis()} optional hint={m.transfer_nis_hint()} error={errors.nis}>
         <Input
           name="nis"
+          title={m.pupil_bad_nis()}
           pattern="[0-9A-Za-z.\/\-]+"
           maxLength={acceptIncomingTransferBodyNisMax}
         />
@@ -350,11 +355,12 @@ function AcceptFields({ from }: { from: string }) {
   );
 }
 
-function DeclineFields() {
+function DeclineFields({ error }: { error?: string }) {
   return (
     <Field
       label={m.student_reason()}
       hint={m.student_reason_hint({ count: declineIncomingTransferBodyReasonMin })}
+      error={error}
     >
       <Input
         name="reason"

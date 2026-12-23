@@ -8,6 +8,7 @@ import {
 } from "@cendekia/ui/components/dialog";
 import { Field } from "@cendekia/ui/components/field";
 import { PIN_LENGTH } from "@cendekia/ui/components/pin-input";
+import { Select } from "@cendekia/ui/components/select";
 import { ArrowRightIcon, CheckIcon, ShieldCheckIcon } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 
@@ -15,7 +16,6 @@ import { PinForget, PinKeypad } from "~/components/flow/pin-keypad";
 
 import { savePin } from "../hooks/guardian-api";
 import { easyPin, guardianProblem, identityLabel, type IdentityCheck } from "../model/guardian";
-import { control } from "./student-status-dialog";
 import { focus } from "./waiting";
 
 type Step = "hand-over" | "first" | "second" | "saving" | "done";
@@ -209,20 +209,16 @@ function Identity({
   change: (value: IdentityCheck | "") => void;
 }) {
   return (
-    <Field label={m.family_pin_identity()} htmlFor="identity-check" className="text-left">
-      <select
-        id="identity-check"
-        className={control}
+    <Field label={m.family_pin_identity()} className="text-left">
+      <Select
+        placeholder={m.pupil_blank()}
         value={value}
-        onChange={(e) => change(e.target.value as IdentityCheck | "")}
-      >
-        <option value="">{m.pupil_blank()}</option>
-        {Object.entries(identityLabel).map(([key, label]) => (
-          <option key={key} value={key}>
-            {label()}
-          </option>
-        ))}
-      </select>
+        onValueChange={(next) => change(next as IdentityCheck)}
+        options={Object.entries(identityLabel).map(([key, label]) => ({
+          value: key,
+          label: label(),
+        }))}
+      />
     </Field>
   );
 }

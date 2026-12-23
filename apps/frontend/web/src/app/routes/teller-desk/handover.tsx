@@ -1,3 +1,4 @@
+import { m } from "@cendekia/i18n/messages";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { CustodyPage } from "~/features/custody";
@@ -14,6 +15,7 @@ function TellerCashPageRoute() {
     <CustodyPage
       key={unit}
       unit={unit}
+      title={m.nav_cash_handover()}
       grants={{ ...grants, handover: canWrite }}
       loading={grants.loading}
     />

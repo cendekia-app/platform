@@ -11,7 +11,7 @@ type PageMessageProps = {
   alert?: boolean;
 };
 
-/** A page with nothing to list yet, such as "Pilih lembaga" or a refusal: one line in the middle of a full card. */
+/** A page with nothing to list yet, such as "Pilih lembaga" or a refusal: one line in the middle of a card. */
 export function PageMessage({ children, description, icon, alert }: PageMessageProps) {
   return (
     <Card role={alert ? "alert" : undefined}>

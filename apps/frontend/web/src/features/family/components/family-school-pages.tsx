@@ -229,7 +229,12 @@ function LeaveRequestSheet({
               <Textarea rows={3} value={note} onChange={(event) => setNote(event.target.value)} />
             </Field>
             <Field label={m.portal_photo_of_the_note()} hint={m.portal_optional()}>
-              <FileDrop files={files} onFiles={setFiles} hint={m.portal_photo_or_pdf_up_to()} />
+              <FileDrop
+                files={files}
+                onFiles={setFiles}
+                maxBytes={5 * 1024 * 1024}
+                hint={m.portal_photo_or_pdf_up_to()}
+              />
             </Field>
           </div>
         </SheetBody>

@@ -15,10 +15,9 @@ import { motionReady } from "~/lib/motion-features";
 let firstPage = true;
 
 /**
- * Page frame: the page spans the surface edge to edge (no max width, no inset card); the shell pads it. The last
- * block and the last card in it grow to the bottom of the screen, so a table with two rows still fills the page
- * (globals.css "Full pages"). A `fill` block (a board, a calendar) also stretches everything inside it. Tips, help and offers sit in the gaps beside the feature they
- * speak about, never as a closing full-width row.
+ * Page frame: the page spans the surface edge to edge (no max width, no inset card); the shell pads it. Blocks keep
+ * the height of what they hold; a `fill` block (a board, a calendar) takes the rest. Tips, help and offers sit in the
+ * gaps beside the feature they speak about, never as a closing full-width row.
  */
 export function Page({ children, className }: { children: ReactNode; className?: string }) {
   // Pages start hidden only when the engine can reveal them, and never for people who ask for reduced motion.

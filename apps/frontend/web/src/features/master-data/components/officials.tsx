@@ -5,21 +5,30 @@ import {
 } from "@cendekia/api-client/org";
 import { formatDate, formatIsoDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
+import { Avatar } from "@cendekia/ui/components/avatar";
+import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
 import { Card, CardBody, CardHeader } from "@cendekia/ui/components/card";
-import {
-  Dialog,
-  DialogHeader,
-  DialogBody,
-  DialogContent,
-  DialogFooter,
-  DialogTitle,
-} from "@cendekia/ui/components/dialog";
+import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
+import { Select } from "@cendekia/ui/components/select";
+import {
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@cendekia/ui/components/sheet";
+import { Tags } from "@cendekia/ui/components/tag";
+import { PencilSimpleIcon, PlusIcon, SignatureIcon } from "@phosphor-icons/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { ListState } from "~/components/directory/directory-card";
+import { Notice } from "~/components/feedback/notice";
 import { useNow } from "~/hooks";
+import { useFormCheck } from "~/hooks/use-form-check";
 
 import { appointments, staffOptions, writeOfficial, type Editor } from "../hooks/profile-api";
 import { profileError, type ProfileAccess } from "../model/profile-form";
@@ -49,22 +58,28 @@ export function Officials({
   const today = formatIsoDate(useNow(), { timeZone: zone });
   return (
     <Card>
-      <CardHeader title={m.school_officials()} />
-      <CardBody>
-        {list.isError ? (
-          <Button onClick={() => void list.refetch()}>{m.period_retry()}</Button>
-        ) : list.data ? (
-          <div className="grid gap-5 lg:grid-cols-2">
+      <CardHeader icon={<SignatureIcon />} title={m.school_officials()} />
+      <ListState query={list}>
+        {(all) => (
+          <CardBody className="grid gap-6 @3xl:grid-cols-2">
             {(["principal", "treasurer"] as const).map((position) => {
-              const rows = list.data
+              const rows = all
                 .filter((r) => r.position === position && r.status === "active")
                 .toSorted((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom));
               const add = { kind: "new", position } as const;
               return (
-                <section key={position} className="grid content-start gap-3">
-                  <h3 className="font-semibold">{positionLabel[position]()}</h3>
+                <section key={position} className="flex min-w-0 flex-col gap-3">
+                  <div className="flex min-h-9 flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-md font-semibold">{positionLabel[position]()}</h3>
+                    {can.create && (
+                      <Button aria-label={title(add)} onClick={() => setEditor(add)}>
+                        <PlusIcon aria-hidden />
+                        {m.school_appoint_action()}
+                      </Button>
+                    )}
+                  </div>
                   {rows.length ? (
-                    <ol className="grid gap-4">
+                    <ol className="divide-y rounded-lg shadow-control">
                       {rows.map((row) => (
                         <Appointment
                           key={row.id}
@@ -76,35 +91,24 @@ export function Officials({
                       ))}
                     </ol>
                   ) : (
-                    <p>{m.school_empty()}</p>
-                  )}
-                  {can.create && (
-                    <Button
-                      variant="secondary"
-                      className="justify-self-start"
-                      onClick={() => setEditor(add)}
-                    >
-                      {title(add)}
-                    </Button>
+                    <p className="text-sm text-muted-foreground">{m.school_empty()}</p>
                   )}
                 </section>
               );
             })}
-          </div>
-        ) : (
-          <p>{m.school_loading()}</p>
+          </CardBody>
         )}
-        {editor && (
-          <OfficialDialog
-            unit={unit}
-            editor={editor}
-            today={today}
-            staff={can.staff}
-            close={() => setEditor(undefined)}
-            refresh={() => list.refetch()}
-          />
-        )}
-      </CardBody>
+      </ListState>
+      {editor && (
+        <OfficialSheet
+          unit={unit}
+          editor={editor}
+          today={today}
+          staff={can.staff}
+          close={() => setEditor(undefined)}
+          refresh={() => list.refetch()}
+        />
+      )}
     </Card>
   );
 }
@@ -121,28 +125,42 @@ function Appointment({
   open: (editor: Editor) => void;
 }) {
   const correct = { kind: "correct", row } as const;
+  const current = row.effectiveFrom <= today && (!row.effectiveTo || row.effectiveTo >= today);
   return (
-    <li className="grid gap-1 border-l-2 border-primary pl-3 wrap-anywhere">
-      <strong>{row.name}</strong>
-      <p>{m.school_since({ date: formatDate(new Date(row.effectiveFrom)) })}</p>
-      {row.effectiveTo && <p>{m.school_until({ date: formatDate(new Date(row.effectiveTo)) })}</p>}
-      <div className="flex flex-wrap gap-2">
+    <li className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm wrap-anywhere">
+      <Avatar name={row.name} aria-hidden />
+      <div className="min-w-40 flex-1">
+        <p className="flex flex-wrap items-center gap-2">
+          <span className="font-medium">{row.name}</span>
+          {current && <Badge tone="success">{m.school_current()}</Badge>}
+        </p>
+        <Tags
+          items={[
+            m.school_since({ date: formatDate(new Date(row.effectiveFrom)) }),
+            row.effectiveTo && m.school_until({ date: formatDate(new Date(row.effectiveTo)) }),
+          ]}
+        />
+      </div>
+      <div className="flex flex-wrap gap-1 empty:hidden">
         {can.correct && (
-          <Button variant="secondary" onClick={() => open(correct)}>
-            {title(correct)}
+          <Button
+            size="icon"
+            variant="ghost"
+            aria-label={title(correct)}
+            onClick={() => open(correct)}
+          >
+            <PencilSimpleIcon aria-hidden />
           </Button>
         )}
         {can.cancel && row.effectiveFrom > today && (
-          <Button variant="secondary" onClick={() => open({ kind: "cancel", row })}>
-            {m.school_cancel()}
-          </Button>
+          <Button onClick={() => open({ kind: "cancel", row })}>{m.school_cancel()}</Button>
         )}
       </div>
     </li>
   );
 }
 
-function OfficialDialog({
+function OfficialSheet({
   unit,
   editor,
   today,
@@ -158,6 +176,7 @@ function OfficialDialog({
   refresh: () => Promise<unknown>;
 }) {
   const row = editor.kind === "new" ? undefined : editor.row;
+  const { errors, check, clear } = useFormCheck();
   const save = useMutation({
     mutationFn: (form: FormData) => writeOfficial(unit, editor, form),
     onSuccess: async () => {
@@ -171,82 +190,82 @@ function OfficialDialog({
     enabled: staff && !row,
   });
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open && !save.isPending) close();
-      }}
-    >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{title(editor)}</DialogTitle>
-        </DialogHeader>
-        <DialogBody>
+    <Sheet open onOpenChange={(open) => !open && !save.isPending && close()}>
+      <SheetContent aria-describedby={undefined}>
+        <SheetHeader>
+          <SheetTitle>{title(editor)}</SheetTitle>
+        </SheetHeader>
+        <SheetBody>
           <form
-            className="grid gap-3"
+            className="flex flex-col gap-4"
             id="official-editor"
+            noValidate
+            onChange={clear}
+            autoComplete="off"
             onSubmit={(e) => {
               e.preventDefault();
-              save.mutate(new FormData(e.currentTarget));
+              if (check(e.currentTarget)) save.mutate(new FormData(e.currentTarget));
             }}
           >
             {editor.kind !== "cancel" && (
               <>
-                <label>
-                  {m.school_name()}
+                <Field label={m.school_name()} error={errors.name}>
                   <Input name="name" required maxLength={200} defaultValue={row?.name} />
-                </label>
+                </Field>
                 {(!row || row.effectiveFrom > today) && (
-                  <label>
-                    {m.school_from()}
+                  <Field label={m.school_from()} error={errors.from}>
                     <Input name="from" type="date" required defaultValue={row?.effectiveFrom} />
-                  </label>
+                  </Field>
                 )}
                 {!row && staff && (
-                  <label>
-                    {m.school_staff()}
-                    <select className="block min-h-11 w-full rounded-md border px-3" name="staff">
-                      <option value="">—</option>
-                      {options.data?.map((person) => (
-                        <option key={person.id} value={person.id}>
-                          {person.fullName}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <Field label={m.school_staff()} optional>
+                    <Select
+                      name="staff"
+                      placeholder={m.group_prompt()}
+                      options={(options.data ?? []).map((person) => ({
+                        value: person.id,
+                        label: person.fullName,
+                      }))}
+                    />
+                  </Field>
                 )}
-                <label>
-                  {m.school_kind()}
-                  <select className="block min-h-11 w-full rounded-md border px-3" name="kind">
-                    {Object.values(OfficialIdentifierKind).map((k) => (
-                      <option key={k} value={k}>
-                        {k.toUpperCase()}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  {m.school_identifier()}
-                  <Input name="identifier" maxLength={30} autoComplete="off" />
-                </label>
-                <label>
-                  {m.school_evidence()}
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <Field label={m.school_kind()}>
+                    <Select
+                      name="kind"
+                      defaultValue={kinds[0]}
+                      options={kinds.map((kind) => ({ value: kind, label: kind.toUpperCase() }))}
+                    />
+                  </Field>
+                  <Field label={m.school_identifier()} optional className="sm:col-span-2">
+                    <Input name="identifier" maxLength={30} />
+                  </Field>
+                </div>
+                <Field label={m.school_evidence()} optional>
                   <Input name="evidence" maxLength={36} />
-                </label>
+                </Field>
               </>
             )}
-            {save.error && <p role="alert">{profileError(save.error)}</p>}
+            {save.error && <Notice tone="danger" title={profileError(save.error)} />}
           </form>
-        </DialogBody>
-        <DialogFooter>
-          <Button variant="secondary" disabled={save.isPending} onClick={close}>
+        </SheetBody>
+        <SheetFooter>
+          <Button variant="ghost" disabled={save.isPending} onClick={close}>
             {m.period_cancel()}
           </Button>
-          <Button type="submit" form="official-editor" disabled={save.isPending}>
+          <Button
+            variant={editor.kind === "cancel" ? "danger" : "primary"}
+            className="sm:ml-auto"
+            type="submit"
+            form="official-editor"
+            loading={save.isPending}
+          >
             {editor.kind === "cancel" ? m.school_cancel() : m.period_save()}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
   );
 }
+
+const kinds = Object.values(OfficialIdentifierKind);

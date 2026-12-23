@@ -1,112 +1,160 @@
+import { FirstAssignmentPosition } from "@cendekia/api-client/people";
 import { m } from "@cendekia/i18n/messages";
+import { ActionDock } from "@cendekia/ui/components/action-dock";
+import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
-import { Card, CardBody } from "@cendekia/ui/components/card";
+import { Card } from "@cendekia/ui/components/card";
+import { EmptyState } from "@cendekia/ui/components/empty-state";
+import { Select } from "@cendekia/ui/components/select";
+import { Tags } from "@cendekia/ui/components/tag";
+import { Toolbar } from "@cendekia/ui/components/toolbar";
+import { MagnifyingGlassIcon, UserPlusIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { toast } from "sonner";
 
+import { DataList, NameCell, type DataColumn } from "~/components/common/data-list";
+import { ListState } from "~/components/directory/directory-card";
 import { Block, Page, PageHeader } from "~/components/page/page";
 import { PageMessage } from "~/components/states/page-message";
 import { useRepositories } from "~/providers/repositories";
 
 import { positions, staffProblem, type StaffPermissions } from "../model/staff";
 import type { StaffRepository } from "../model/staff-repository";
-import { row } from "./group-editor";
 import { StaffEditor, type Editor } from "./staff-editor";
 
+type Person = Awaited<ReturnType<StaffRepository["list"]>>[number];
+
 export function StaffPage({ unit, can }: { unit: string | null; can: StaffPermissions }) {
+  const [editor, setEditor] = useState<Editor>();
+  if (!unit)
+    return (
+      <Page>
+        <PageHeader title={m.nav_staff()} />
+        <Block>
+          <PageMessage>{m.staff_choose()}</PageMessage>
+        </Block>
+      </Page>
+    );
+  const actions = (can.create || (can.match && can.assign)) && (
+    <>
+      {can.match && can.assign && (
+        <Button onClick={() => setEditor({ kind: "match" })}>
+          <MagnifyingGlassIcon aria-hidden />
+          {m.staff_find()}
+        </Button>
+      )}
+      {can.create && (
+        <Button variant="primary" onClick={() => setEditor({ kind: "create" })}>
+          <UserPlusIcon aria-hidden />
+          {m.staff_add()}
+        </Button>
+      )}
+    </>
+  );
   return (
     <Page>
-      <PageHeader title={m.nav_staff()} />
-      <Block className="flex flex-col gap-4">
-        {unit ? <Directory unit={unit} can={can} /> : <PageMessage>{m.staff_choose()}</PageMessage>}
-      </Block>
-    </Page>
-  );
-}
-
-function Directory({ unit, can }: { unit: string; can: StaffPermissions }) {
-  const [editor, setEditor] = useState<Editor>();
-  const [saved, setSaved] = useState(false);
-  function open(next: Editor) {
-    setSaved(false);
-    setEditor(next);
-  }
-  const { staff } = useRepositories();
-  const list = useQuery({
-    queryKey: ["staff", unit],
-    queryFn: () => staff!.list(unit),
-    enabled: can.list,
-    gcTime: 0,
-  });
-  return (
-    <>
-      <div className="flex flex-wrap gap-2">
-        {can.create && <Button onClick={() => open({ kind: "create" })}>{m.staff_add()}</Button>}
-        {can.match && can.assign && (
-          <Button variant="secondary" onClick={() => open({ kind: "match" })}>
-            {m.staff_find()}
-          </Button>
+      <PageHeader
+        title={m.nav_staff()}
+        actions={actions && <span className="contents max-sm:hidden">{actions}</span>}
+      />
+      <Block>
+        {can.list ? (
+          <Directory key={unit} unit={unit} open={can.read ? setEditor : undefined} />
+        ) : (
+          <PageMessage alert>{m.period_denied()}</PageMessage>
         )}
-      </div>
-      {saved && <output>{m.staff_saved()}</output>}
-      {!can.list ? (
-        <PageMessage>{m.period_denied()}</PageMessage>
-      ) : list.isPending ? (
-        <output>{m.staff_loading()}</output>
-      ) : list.isError ? (
-        <div role="alert">
-          {staffProblem(list.error)}{" "}
-          <Button onClick={() => void list.refetch()}>{m.staff_retry()}</Button>
-        </div>
-      ) : (
-        <StaffCards rows={list.data} manage={can.read ? open : undefined} />
-      )}
+      </Block>
+      {actions && <ActionDock>{actions}</ActionDock>}
       {editor && (
         <StaffEditor
           unit={unit}
           can={can}
           editor={editor}
-          close={(success) => {
+          close={(saved) => {
             setEditor(undefined);
-            setSaved(success);
+            if (saved) toast.success(m.staff_saved());
           }}
         />
       )}
-    </>
+    </Page>
   );
 }
 
-function StaffCards({
-  rows,
-  manage,
-}: {
-  rows: Awaited<ReturnType<StaffRepository["list"]>>;
-  manage: ((editor: Editor) => void) | undefined;
-}) {
-  if (!rows.length) return <PageMessage>{m.staff_empty()}</PageMessage>;
+const columns: DataColumn[] = [
+  { label: m.staff_name(), main: true },
+  { label: m.staff_position(), width: "w-28 @sm:w-64", strong: true },
+];
+const any = "all";
+
+function Directory({ unit, open }: { unit: string; open?: (editor: Editor) => void }) {
+  const { staff } = useRepositories();
+  const [search, setSearch] = useState("");
+  const [position, setPosition] = useState(any);
+  const query = useQuery({
+    queryKey: ["staff", unit],
+    queryFn: () => staff!.list(unit),
+    gcTime: 0,
+  });
+  const term = search.trim().toLocaleLowerCase("id-ID");
+  const shown = (query.data ?? []).filter(
+    (row) =>
+      row.fullName.toLocaleLowerCase("id-ID").includes(term) &&
+      (position === any || row.positions.some((held) => held === position)),
+  );
   return (
     <Card>
-      <CardBody>
-        <ul className="min-w-0 divide-y">
-          {rows.map(({ id, fullName, positions: active }) => (
-            <li key={id} className={`${row} py-3`}>
-              <div className="min-w-0 break-words">
-                <h2 className="font-semibold">{fullName}</h2>
-                <p>{active.map((p) => positions[p]()).join(", ") || m.staff_inactive()}</p>
-              </div>
-              {manage && (
-                <Button
-                  variant="secondary"
-                  aria-label={m.staff_manage({ name: fullName })}
-                  onClick={() => manage({ kind: "detail", id, fullName })}
-                >
-                  {m.staff_position()}
-                </Button>
-              )}
-            </li>
-          ))}
-        </ul>
-      </CardBody>
+      <Toolbar
+        inset
+        className="border-b"
+        search={search}
+        onSearch={setSearch}
+        placeholder={m.staff_search()}
+        filters={
+          <Select
+            aria-label={m.staff_position()}
+            className="w-48"
+            value={position}
+            onValueChange={setPosition}
+            options={[
+              { value: any, label: m.staff_all_positions() },
+              ...Object.values(FirstAssignmentPosition).map((value) => ({
+                value,
+                label: positions[value](),
+              })),
+            ]}
+          />
+        }
+      />
+      <ListState
+        query={query}
+        explain={staffProblem}
+        empty={
+          query.data && !shown.length ? (
+            <EmptyState title={query.data.length ? m.staff_no_match() : m.staff_empty()} />
+          ) : undefined
+        }
+      >
+        {() => (
+          <DataList
+            columns={columns}
+            rows={shown.map((row) => ({
+              key: row.id,
+              cells: cells(row),
+              onClick: open && (() => open({ kind: "detail", id: row.id, fullName: row.fullName })),
+            }))}
+          />
+        )}
+      </ListState>
     </Card>
   );
 }
+
+const cells = (row: Person) => [
+  <NameCell key="name" name={row.fullName} />,
+  row.positions.length ? (
+    <Tags key="positions" className="mt-0" items={row.positions.map((held) => positions[held]())} />
+  ) : (
+    <Badge key="positions">{m.staff_inactive()}</Badge>
+  ),
+];

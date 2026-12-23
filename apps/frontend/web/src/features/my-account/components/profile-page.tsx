@@ -10,10 +10,11 @@ import {
   DialogTrigger,
 } from "@cendekia/ui/components/dialog";
 import { Field } from "@cendekia/ui/components/field";
+import { ImagePicker } from "@cendekia/ui/components/image-picker";
 import { Input } from "@cendekia/ui/components/input";
 import { Tag } from "@cendekia/ui/components/tag";
 import { BriefcaseIcon, UserCircleIcon, CheckIcon } from "@heroicons/react/24/outline";
-import { useRef, useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { Page, PageHeader } from "~/components/page/page";
@@ -23,52 +24,29 @@ import { SettingsCard, SettingsSplit } from "./settings";
 
 type Identity = { name: string; scope: string; roles: { key: string; label: string }[] };
 
+const maxPhoto = 5 * 1024 * 1024;
+
 function Photo({ photo, change }: { photo: File | null; change: (file: File | null) => void }) {
-  const avatar = useRef<HTMLImageElement>(null);
-  useEffect(() => {
-    const image = avatar.current;
-    if (!image || !photo) return undefined;
-    const url = URL.createObjectURL(photo);
-    image.src = url;
-    return () => {
-      image.src = "/demo/profile.svg";
-      URL.revokeObjectURL(url);
-    };
-  }, [photo]);
+  const [error, setError] = useState<string>();
+  const pick = (file: File) => {
+    if (file.type !== "image/png" && file.type !== "image/jpeg")
+      return setError(m.account_photo_type());
+    if (file.size > maxPhoto) return setError(m.account_photo_size());
+    setError(undefined);
+    change(file);
+    toast.success(m.account_changed());
+  };
   return (
-    <div className="flex items-center gap-4">
-      <img
-        ref={avatar}
-        src="/demo/profile.svg"
-        alt=""
-        className="size-12 shrink-0 rounded-full object-cover ring-hairline"
-      />
-      <div className="flex flex-wrap gap-2">
-        <Button size="xs" asChild>
-          <label className="cursor-pointer has-focus-visible:shadow-focus">
-            {m.account_photo()}
-            <input
-              type="file"
-              accept="image/*"
-              className="sr-only"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                e.target.value = "";
-                if (file?.type.startsWith("image/")) {
-                  change(file);
-                  toast.success(m.account_changed());
-                }
-              }}
-            />
-          </label>
-        </Button>
-        {photo && (
-          <Button size="xs" variant="ghost" onClick={() => change(null)}>
-            {m.account_remove()}
-          </Button>
-        )}
-      </div>
-    </div>
+    <ImagePicker
+      shape="round"
+      value={photo ?? "/demo/profile.svg"}
+      alt=""
+      action={m.account_photo()}
+      hint={m.account_photo_hint()}
+      error={error}
+      onPick={pick}
+      onRemove={photo ? () => change(null) : undefined}
+    />
   );
 }
 

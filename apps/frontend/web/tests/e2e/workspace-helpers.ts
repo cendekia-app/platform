@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 export async function selectSchool(page: Page) {
   await page
@@ -34,4 +34,11 @@ export async function setTextLayout(page: Page, text: number, rtl: boolean) {
     },
     { text, rtl },
   );
+}
+
+/** Picks an option of one of our Selects by keyboard; the list opens outside the dialog that holds the control. */
+export async function pick(scope: Page | Locator, label: string, option: string) {
+  const page = "page" in scope ? scope.page() : scope;
+  await scope.getByRole("combobox", { name: label, exact: true }).press("Enter");
+  await page.getByRole("option", { name: option, exact: true }).press("Enter");
 }

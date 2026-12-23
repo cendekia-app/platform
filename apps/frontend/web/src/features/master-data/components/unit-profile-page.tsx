@@ -1,21 +1,30 @@
 import { UnitProfileTimeZone, type UnitProfile } from "@cendekia/api-client/org";
 import { m } from "@cendekia/i18n/messages";
+import { ActionDock } from "@cendekia/ui/components/action-dock";
 import { Button } from "@cendekia/ui/components/button";
 import { Card, CardBody, CardHeader } from "@cendekia/ui/components/card";
-import {
-  Dialog,
-  DialogHeader,
-  DialogBody,
-  DialogContent,
-  DialogFooter,
-  DialogTitle,
-} from "@cendekia/ui/components/dialog";
+import { FactGrid } from "@cendekia/ui/components/detail-header";
+import { Field } from "@cendekia/ui/components/field";
+import { ImagePicker } from "@cendekia/ui/components/image-picker";
 import { Input } from "@cendekia/ui/components/input";
+import { Select } from "@cendekia/ui/components/select";
+import {
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@cendekia/ui/components/sheet";
+import { BuildingsIcon, FilePdfIcon, PencilSimpleIcon } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { ListState } from "~/components/directory/directory-card";
+import { Notice } from "~/components/feedback/notice";
 import { Block, Page, PageHeader } from "~/components/page/page";
 import { PageMessage } from "~/components/states/page-message";
+import { useFormCheck } from "~/hooks/use-form-check";
 
 import { preview, readProfile, saveProfile, uploadLogo } from "../hooks/profile-api";
 import { profileChange, profileError, type ProfileAccess } from "../model/profile-form";
@@ -25,17 +34,12 @@ type Props = { unit: string; can: ProfileAccess };
 const profileKey = (unit: string) => ["unit-profile", unit];
 
 export function UnitProfilePage({ unit, can }: { unit: string | null; can: ProfileAccess }) {
+  if (unit && can.read) return <School key={unit} unit={unit} can={can} />;
   return (
     <Page>
       <PageHeader title={m.school_title()} />
-      <Block className="flex flex-col gap-4">
-        {!unit ? (
-          <PageMessage>{m.school_choose()}</PageMessage>
-        ) : can.read ? (
-          <School unit={unit} can={can} />
-        ) : (
-          <PageMessage>{m.school_no_access()}</PageMessage>
-        )}
+      <Block>
+        <PageMessage>{unit ? m.school_no_access() : m.school_choose()}</PageMessage>
       </Block>
     </Page>
   );
@@ -50,85 +54,89 @@ function School({ unit, can }: Props) {
   const [editing, setEditing] = useState<UnitProfile>();
   const pdf = useMutation({ mutationFn: () => preview(unit) });
   const data = profile.data;
-  if (!data)
-    return profile.isError ? (
-      <Button onClick={() => void profile.refetch()}>{m.period_retry()}</Button>
-    ) : (
-      <p>{m.school_loading()}</p>
-    );
-  const { address, foundationName, unit: school } = data;
-  return (
-    <>
-      <Card>
-        <CardHeader title={m.school_identity()} />
-        <CardBody className="gap-3">
-          <h2 className="text-xl font-semibold">{school.name}</h2>
-          <p>{foundationName}</p>
-          <p className="flex flex-wrap gap-4 text-muted-foreground">
-            {school.npsn && <span>NPSN {school.npsn}</span>}
-            {school.nsm && <span>NSM {school.nsm}</span>}
-          </p>
-        </CardBody>
-      </Card>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader title={m.school_contact()} />
-          <CardBody className="gap-3 wrap-anywhere">
-            <p>
-              {address
-                ? [
-                    address.street,
-                    address.village,
-                    address.district,
-                    address.regency,
-                    address.province,
-                    address.postalCode,
-                  ].join(", ")
-                : "—"}
-            </p>
-            <dl className="grid gap-2">
-              {[
-                [m.school_phone(), data.phone],
-                [m.school_email(), data.email],
-                [m.school_website(), data.website],
-                [m.school_zone(), data.timeZone],
-              ].map(([label, value]) => (
-                <div key={label} className="flex flex-wrap justify-between gap-2">
-                  <dt className="text-muted-foreground">{label}</dt>
-                  <dd>{value || "—"}</dd>
-                </div>
-              ))}
-            </dl>
-            {can.edit && (
-              <Button className="mt-auto self-start" onClick={() => setEditing(data)}>
-                {m.school_edit()}
-              </Button>
-            )}
-          </CardBody>
-        </Card>
-        <div className="grid gap-4">
-          <Card>
-            <CardHeader title={m.school_letter()} />
-            <CardBody className="gap-3">
-              <p>{data.letterheadTagline || "—"}</p>
-              <Button
-                className="self-start"
-                variant="secondary"
-                onClick={() => pdf.mutate()}
-                disabled={pdf.isPending}
-              >
-                {m.school_preview()}
-              </Button>
-              {pdf.error && <p role="alert">{profileError(pdf.error)}</p>}
-            </CardBody>
-          </Card>
-          <Logo data={data} unit={unit} editable={can.edit && can.upload} />
-        </div>
-      </div>
-      {can.officials && <Officials unit={unit} can={can} zone={data.timeZone} />}
-      {editing && <EditProfile data={editing} unit={unit} close={() => setEditing(undefined)} />}
-    </>
+  const edit = data && can.edit && (
+    <Button variant="primary" onClick={() => setEditing(data)}>
+      <PencilSimpleIcon aria-hidden />
+      {m.school_edit()}
+    </Button>
   );
+  return (
+    <Page>
+      <PageHeader
+        title={m.school_title()}
+        actions={edit && <span className="contents max-sm:hidden">{edit}</span>}
+      />
+      {data ? (
+        <>
+          {pdf.error && <Notice tone="danger" title={profileError(pdf.error)} />}
+          <Block className="grid gap-3 @4xl:grid-cols-3">
+            <Card className="@4xl:col-span-2">
+              <CardHeader
+                icon={<BuildingsIcon />}
+                title={data.unit.name}
+                description={data.foundationName}
+              />
+              <CardBody>
+                <FactGrid
+                  items={[
+                    { label: "NPSN", value: data.unit.npsn || "-" },
+                    { label: "NSM", value: data.unit.nsm || "-" },
+                    { label: m.school_phone(), value: data.phone || "-" },
+                    { label: m.school_email(), value: data.email || "-" },
+                    { label: m.school_website(), value: data.website || "-" },
+                    { label: m.school_zone(), value: zoneLabel[data.timeZone] },
+                    { label: m.school_address(), value: addressText(data) },
+                  ]}
+                />
+              </CardBody>
+            </Card>
+            <Card>
+              <CardHeader title={m.school_letter()} />
+              <CardBody className="gap-4">
+                <Logo data={data} unit={unit} editable={can.edit && can.upload} />
+                {data.letterheadTagline && <p className="text-sm">{data.letterheadTagline}</p>}
+                <Button
+                  className="mt-auto self-start"
+                  onClick={() => pdf.mutate()}
+                  loading={pdf.isPending}
+                >
+                  <FilePdfIcon aria-hidden />
+                  {m.school_preview()}
+                </Button>
+              </CardBody>
+            </Card>
+          </Block>
+          {can.officials && (
+            <Block>
+              <Officials unit={unit} can={can} zone={data.timeZone} />
+            </Block>
+          )}
+        </>
+      ) : (
+        <Block>
+          <Card>
+            <ListState query={profile} explain={profileError}>
+              {() => null}
+            </ListState>
+          </Card>
+        </Block>
+      )}
+      {edit && <ActionDock>{edit}</ActionDock>}
+      {editing && <EditProfile data={editing} unit={unit} close={() => setEditing(undefined)} />}
+    </Page>
+  );
+}
+
+const zoneLabel: Record<UnitProfile["timeZone"], string> = {
+  "Asia/Jakarta": "WIB",
+  "Asia/Makassar": "WITA",
+  "Asia/Jayapura": "WIT",
+};
+
+function addressText({ address }: UnitProfile) {
+  if (!address) return "-";
+  const { street, village, district, regency, province, postalCode } = address;
+  return [street, village, district, regency, province, postalCode].join(", ");
 }
 
 function Logo({ data, unit, editable }: { data: UnitProfile; unit: string; editable: boolean }) {
@@ -139,39 +147,27 @@ function Logo({ data, unit, editable }: { data: UnitProfile; unit: string; edita
       client.setQueryData(profileKey(unit), updated);
     },
   });
+  if (!editable)
+    return data.logoUrl ? (
+      <img
+        className="size-20 rounded-xl border bg-card object-contain p-2"
+        src={data.logoUrl}
+        alt={m.school_logo()}
+        referrerPolicy="no-referrer"
+      />
+    ) : (
+      <p className="text-sm text-muted-foreground">{m.school_no_logo()}</p>
+    );
   return (
-    <Card>
-      <CardHeader title={m.school_logo()} />
-      <CardBody className="gap-2">
-        {data.logoUrl ? (
-          <img
-            className="size-16 object-contain"
-            src={data.logoUrl}
-            alt={m.school_logo()}
-            referrerPolicy="no-referrer"
-          />
-        ) : (
-          <p>{m.school_no_logo()}</p>
-        )}
-        {editable && (
-          <label>
-            {m.school_replace()}
-            <Input
-              type="file"
-              accept="image/png,image/jpeg"
-              disabled={upload.isPending}
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                event.target.value = "";
-                if (file) upload.mutate(file);
-              }}
-            />
-            <span className="text-sm text-muted-foreground">{m.school_logo_hint()}</span>
-          </label>
-        )}
-        {upload.error && <p role="alert">{profileError(upload.error)}</p>}
-      </CardBody>
-    </Card>
+    <ImagePicker
+      value={data.logoUrl}
+      alt={m.school_logo()}
+      action={data.logoUrl ? m.school_change_logo() : m.school_replace()}
+      hint={m.school_logo_hint()}
+      error={upload.error && profileError(upload.error)}
+      busy={upload.isPending}
+      onPick={(file) => upload.mutate(file)}
+    />
   );
 }
 
@@ -194,6 +190,7 @@ function EditProfile({
   close: () => void;
 }) {
   const client = useQueryClient();
+  const { errors, check, clear } = useFormCheck();
   const [hasAddress, setHasAddress] = useState(Boolean(data.address));
   const save = useMutation({
     mutationFn: (form: FormData) => saveProfile(unit, data.version, profileChange(form)),
@@ -202,86 +199,97 @@ function EditProfile({
       close();
     },
   });
+  const contact = (
+    [
+      ["phone", m.school_phone, "tel", data.phone],
+      ["email", m.school_email, "email", data.email],
+      ["website", m.school_website, "url", data.website],
+    ] as const
+  ).map(([key, label, type, value]) => (
+    <Field key={key} label={label()} optional error={errors[key]}>
+      <Input name={key} type={type} defaultValue={value} />
+    </Field>
+  ));
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open && !save.isPending) close();
-      }}
-    >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{m.school_edit()}</DialogTitle>
-        </DialogHeader>
-        <DialogBody>
+    <Sheet open onOpenChange={(open) => !open && !save.isPending && close()}>
+      <SheetContent width="lg" aria-describedby={undefined}>
+        <SheetHeader>
+          <SheetTitle>{m.school_edit()}</SheetTitle>
+        </SheetHeader>
+        <SheetBody>
           <form
-            className="grid gap-3 sm:grid-cols-2"
+            className="flex flex-col gap-6"
             id="profile-editor"
+            noValidate
             onSubmit={(e) => {
               e.preventDefault();
-              save.mutate(new FormData(e.currentTarget));
+              if (check(e.currentTarget)) save.mutate(new FormData(e.currentTarget));
             }}
             onChange={(e) => {
+              clear();
               const form = new FormData(e.currentTarget);
               setHasAddress(addressFields.some(([key]) => Boolean(form.get(key))));
             }}
           >
-            {addressFields.map(([key, label]) => (
-              <label key={key} className="min-w-0">
-                {label()}
-                <Input
-                  name={key}
-                  required={hasAddress}
-                  defaultValue={data.address?.[key]}
-                  maxLength={key === "street" ? 200 : 100}
-                  pattern={key === "postalCode" ? "[0-9]{5}" : undefined}
-                />
-              </label>
-            ))}
-            <label>
-              {m.school_phone()}
-              <Input name="phone" type="tel" defaultValue={data.phone} />
-            </label>
-            <label>
-              {m.school_email()}
-              <Input name="email" type="email" defaultValue={data.email} />
-            </label>
-            <label>
-              {m.school_website()}
-              <Input name="website" type="url" defaultValue={data.website} />
-            </label>
-            <label>
-              {m.school_zone()}
-              <select
-                className="block min-h-11 w-full rounded-md border px-3"
-                name="zone"
-                defaultValue={data.timeZone}
-              >
-                {Object.values(UnitProfileTimeZone).map((zone) => (
-                  <option key={zone}>{zone}</option>
+            <section className="flex flex-col gap-4">
+              <h3 className="text-md font-semibold">{m.school_address()}</h3>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {addressFields.map(([key, label]) => (
+                  <Field
+                    key={key}
+                    label={label()}
+                    error={errors[key]}
+                    className={key === "street" ? "sm:col-span-2" : undefined}
+                  >
+                    <Input
+                      name={key}
+                      required={hasAddress}
+                      defaultValue={data.address?.[key]}
+                      maxLength={key === "street" ? 200 : 100}
+                      pattern={key === "postalCode" ? "[0-9]{5}" : undefined}
+                      title={key === "postalCode" ? m.staff_digits({ count: 5 }) : undefined}
+                    />
+                  </Field>
                 ))}
-              </select>
-            </label>
-            <label className="sm:col-span-2">
-              {m.school_tagline()}
+              </div>
+            </section>
+            <section className="flex flex-col gap-4">
+              <h3 className="text-md font-semibold">{m.family_contact()}</h3>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {contact}
+                <Field label={m.school_zone()}>
+                  <Select
+                    name="zone"
+                    defaultValue={data.timeZone}
+                    options={Object.values(UnitProfileTimeZone).map((zone) => ({
+                      value: zone,
+                      label: zoneLabel[zone],
+                    }))}
+                  />
+                </Field>
+              </div>
+            </section>
+            <Field label={m.school_tagline()} optional>
               <Input name="tagline" maxLength={200} defaultValue={data.letterheadTagline} />
-            </label>
-            {save.error && (
-              <p className="sm:col-span-2" role="alert">
-                {profileError(save.error)}
-              </p>
-            )}
+            </Field>
+            {save.error && <Notice tone="danger" title={profileError(save.error)} />}
           </form>
-        </DialogBody>
-        <DialogFooter>
-          <Button variant="secondary" disabled={save.isPending} onClick={close}>
+        </SheetBody>
+        <SheetFooter>
+          <Button variant="ghost" disabled={save.isPending} onClick={close}>
             {m.period_cancel()}
           </Button>
-          <Button type="submit" form="profile-editor" disabled={save.isPending}>
+          <Button
+            variant="primary"
+            className="sm:ml-auto"
+            type="submit"
+            form="profile-editor"
+            loading={save.isPending}
+          >
             {m.period_save()}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
   );
 }

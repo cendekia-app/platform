@@ -40,7 +40,7 @@ function statusOf(receipt: Receipt): { label: string; tone: BadgeTone } | undefi
     case "pending":
       return { label: m.teller_status_waiting(), tone: "warning" };
     case "credited":
-      return { label: m.handover_credited(), tone: "success" };
+      return { label: m.teller_status_counted(), tone: "success" };
     case "voided":
       return { label: m.withdrawal_status_cancelled(), tone: "neutral" };
     case "corrected":

@@ -103,8 +103,8 @@ function Inbox({ unit, kinds }: { unit: string; kinds: readonly ApprovalKind[] }
   };
   return (
     <Block className="@container">
-      <div className="grid flex-1 gap-3 @4xl:grid-cols-[22rem_minmax(0,1fr)]">
-        <div className={cn("flex-col *:flex-1", picked ? "hidden @4xl:flex" : "flex")}>
+      <div className="grid items-start gap-3 @4xl:grid-cols-[22rem_minmax(0,1fr)]">
+        <div className={cn("flex-col", picked ? "hidden @4xl:flex" : "flex")}>
           <Queue
             unit={unit}
             items={items}
@@ -113,7 +113,7 @@ function Inbox({ unit, kinds }: { unit: string; kinds: readonly ApprovalKind[] }
             onPick={setPicked}
           />
         </div>
-        <div className={cn("flex-col *:last:flex-1", picked ? "flex" : "hidden @4xl:flex")}>
+        <div className={cn("flex-col", picked ? "flex" : "hidden @4xl:flex")}>
           <DecisionCard
             key={itemKey(current)}
             unit={unit}

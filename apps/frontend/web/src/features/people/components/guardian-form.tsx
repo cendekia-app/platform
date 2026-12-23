@@ -17,6 +17,7 @@ import {
 } from "@cendekia/ui/components/dialog";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
+import { Select } from "@cendekia/ui/components/select";
 import { ArrowsClockwiseIcon, CheckIcon, XCircleIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 
@@ -28,7 +29,6 @@ import {
   type Relation,
   type Relationship,
 } from "../model/guardian";
-import { control } from "./student-status-dialog";
 
 /** "stale" asks the caller to load the record again, because somebody else changed it first. */
 export type Outcome = "saved" | "stale" | undefined;
@@ -72,10 +72,7 @@ export function GuardianDialog(props: DialogProps) {
               if (!busy && !disabled) submit();
             }}
           >
-            <fieldset
-              disabled={busy}
-              className="grid min-w-0 gap-3 pointer-coarse:[&_:is(button,input,select)]:min-h-11"
-            >
+            <fieldset disabled={busy} className="flex min-w-0 flex-col gap-4">
               {children}
             </fieldset>
           </form>
@@ -85,21 +82,23 @@ export function GuardianDialog(props: DialogProps) {
             </p>
           )}
         </DialogBody>
-        <DialogFooter className="max-sm:[&_button]:w-full [&_button]:pointer-coarse:min-h-11">
-          <Button variant="secondary" disabled={busy} onClick={() => close(undefined)}>
+        <DialogFooter>
+          <Button variant="ghost" disabled={busy} onClick={() => close(undefined)}>
             {m.period_cancel()}
           </Button>
           {stale ? (
-            <Button variant="primary" onClick={() => close("stale")}>
+            <Button variant="primary" className="sm:ml-auto" onClick={() => close("stale")}>
               <ArrowsClockwiseIcon aria-hidden />
               {m.pupil_reload()}
             </Button>
           ) : (
             <Button
               variant={danger ? "danger" : "primary"}
+              className="sm:ml-auto"
               form="guardian-form"
               type="submit"
-              disabled={busy || disabled}
+              loading={busy}
+              disabled={disabled}
             >
               {danger ? <XCircleIcon aria-hidden /> : <CheckIcon aria-hidden />}
               {action}
@@ -165,23 +164,17 @@ export function RelationFields({
 }) {
   return (
     <>
-      <Field label={m.family_relationship()} htmlFor="relationship">
-        <select
-          id="relationship"
-          className={control}
+      <Field label={m.family_relationship()}>
+        <Select
           required
+          placeholder={m.pupil_blank()}
           value={value.relationship}
-          onChange={(e) =>
-            change({ ...value, relationship: e.target.value as RelationDraft["relationship"] })
-          }
-        >
-          <option value="">{m.pupil_blank()}</option>
-          {Object.entries(relationshipLabel).map(([key, label]) => (
-            <option key={key} value={key}>
-              {label()}
-            </option>
-          ))}
-        </select>
+          onValueChange={(next) => change({ ...value, relationship: next as Relationship })}
+          options={Object.entries(relationshipLabel).map(([key, label]) => ({
+            value: key,
+            label: label(),
+          }))}
+        />
       </Field>
       <div>
         <label className="flex min-h-10 items-center gap-2">

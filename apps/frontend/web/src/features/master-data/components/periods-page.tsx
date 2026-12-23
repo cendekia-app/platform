@@ -2,8 +2,10 @@ import { ApiError } from "@cendekia/api-client";
 import { getListGradeLevelsQueryKey } from "@cendekia/api-client/roster";
 import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
+import { ActionDock } from "@cendekia/ui/components/action-dock";
+import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
-import { Card } from "@cendekia/ui/components/card";
+import { Card, CardHeader } from "@cendekia/ui/components/card";
 import {
   Dialog,
   DialogBody,
@@ -12,57 +14,64 @@ import {
   DialogFooter,
   DialogHeader,
 } from "@cendekia/ui/components/dialog";
+import { EmptyState } from "@cendekia/ui/components/empty-state";
+import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
+import { ArchiveIcon, PencilSimpleIcon, PlusIcon } from "@phosphor-icons/react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { useState, useRef } from "react";
 
+import { ListState } from "~/components/directory/directory-card";
+import { Notice } from "~/components/feedback/notice";
 import { Block, Page, PageHeader } from "~/components/page/page";
 import { PageMessage } from "~/components/states/page-message";
+import { useFormCheck } from "~/hooks/use-form-check";
 import { useRepositories } from "~/providers/repositories";
 
 import { parsePeriod, type Editor } from "../model/period-form";
 import type { CalendarData, Change } from "../model/period-repository";
 
 type Permissions = Record<Exclude<Change["kind"], "semester" | "seed"> | "readGrades", boolean>;
+type Errors = Readonly<Record<string, string>>;
 type Dates = { startsOn: string; endsOn: string };
 function range(row: Dates) {
-  return formatDate(new Date(row.startsOn)) + " – " + formatDate(new Date(row.endsOn));
+  return m.student_range({
+    from: formatDate(new Date(row.startsOn)),
+    to: formatDate(new Date(row.endsOn)),
+  });
 }
-function dates(i: number, record?: Dates) {
+function dates(errors: Errors, i: number, record?: Dates) {
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <label className="min-w-0">
-        {m.period_start()}
+    <div className="grid gap-4 sm:grid-cols-2">
+      <Field label={m.period_start()} error={errors["date" + i]}>
         <Input name={"date" + i} type="date" required defaultValue={record?.startsOn} />
-      </label>
-      <label className="min-w-0">
-        {m.period_end()}
+      </Field>
+      <Field label={m.period_end()} error={errors["date" + (i + 1)]}>
         <Input name={"date" + (i + 1)} type="date" required defaultValue={record?.endsOn} />
-      </label>
+      </Field>
     </div>
   );
 }
-function fields(editor: Editor) {
+function fields(editor: Editor, errors: Errors) {
   switch (editor.kind) {
     case "archive":
-      return m.period_archive_hint();
+      return <p className="text-sm text-muted-foreground">{m.period_archive_hint()}</p>;
     case "activate":
-      return m.period_activate_hint();
+      return <p className="text-sm text-muted-foreground">{m.period_activate_hint()}</p>;
     case "editYear":
     case "semester":
-      return dates(0, editor.row);
+      return dates(errors, 0, editor.row);
     case "year":
       return (
         <>
-          <label>
-            {m.period_year_name()}
+          <Field label={m.period_year_name()} error={errors.name}>
             <Input name="name" required placeholder="2026/2027" />
-          </label>
-          {dates(0)}
+          </Field>
+          {dates(errors, 0)}
           {[1, 2].map((n) => (
-            <fieldset key={n}>
-              <legend>{m.period_term({ n })}</legend>
-              {dates(2 * n)}
+            <fieldset key={n} className="min-w-0">
+              <legend className="mb-3 text-md font-semibold">{m.period_term({ n })}</legend>
+              {dates(errors, 2 * n)}
             </fieldset>
           ))}
         </>
@@ -72,18 +81,25 @@ function fields(editor: Editor) {
       const grade = editor.kind === "editGrade" ? editor.row : undefined;
       return (
         <>
-          {!grade && (
-            <label>
-              {m.period_code()}
-              <Input name="code" required maxLength={20} pattern="[a-z0-9_]+" />
-            </label>
-          )}
-          <label>
-            {m.period_grade_name()}
+          <Field label={m.period_grade_name()} error={errors.name}>
             <Input name="name" required defaultValue={grade?.name} />
-          </label>
-          <label>
-            {m.period_position()}
+          </Field>
+          {!grade && (
+            <Field label={m.period_code()} hint={m.period_code_hint()} error={errors.code}>
+              <Input
+                name="code"
+                required
+                maxLength={20}
+                pattern="[a-z0-9_]+"
+                title={m.period_code_hint()}
+              />
+            </Field>
+          )}
+          <Field
+            label={m.period_position()}
+            hint={m.period_position_hint()}
+            error={errors.position}
+          >
             <Input
               name="position"
               type="number"
@@ -92,7 +108,7 @@ function fields(editor: Editor) {
               required
               defaultValue={grade?.position}
             />
-          </label>
+          </Field>
         </>
       );
     }
@@ -120,7 +136,6 @@ function problem(error: unknown) {
   }
   return m.period_error();
 }
-const rowStyle = "flex flex-wrap items-center justify-between gap-2";
 function usePeriods(unit: string | null, can: Permissions) {
   const { periods } = useRepositories();
   const client = useQueryClient();
@@ -156,101 +171,154 @@ function usePeriods(unit: string | null, can: Permissions) {
   return { editor, setEditor, error, setError, keyRef, save, query };
 }
 
+const parseProblem = {
+  terms: m.period_terms,
+  year: m.period_year_invalid,
+  invalid: m.period_invalid,
+};
+
 export function PeriodsPage({ unit, can }: { unit: string | null; can: Permissions }) {
   const { editor, setEditor, error, setError, keyRef, save, query } = usePeriods(unit, can);
-  function action(title: string, draft: Editor) {
-    return (
-      <Button
-        variant="secondary"
-        disabled={save.isPending}
-        onClick={() => {
-          setError("");
-          if (draft.kind === "seed") {
-            keyRef.current ||= crypto.randomUUID();
-            save.mutate({ kind: "seed", key: keyRef.current });
-          } else {
-            keyRef.current = crypto.randomUUID();
-            setEditor({ title, draft });
-          }
-        }}
-      >
-        {title}
-      </Button>
-    );
+  const { errors, check, clear } = useFormCheck();
+  function act(title: string, draft: Editor) {
+    setError("");
+    if (draft.kind === "seed") {
+      keyRef.current ||= crypto.randomUUID();
+      save.mutate({ kind: "seed", key: keyRef.current });
+      return;
+    }
+    keyRef.current = crypto.randomUUID();
+    setEditor({ title, draft });
   }
-  const data = query.data;
+  function close() {
+    if (save.isPending) return;
+    setEditor(undefined);
+    setError("");
+    clear();
+  }
+  const add = unit && can.year && query.data && (
+    <Button variant="primary" onClick={() => act(m.period_add_year(), { kind: "year" })}>
+      <PlusIcon aria-hidden />
+      {m.period_add_year()}
+    </Button>
+  );
   return (
     <Page>
-      <PageHeader title={m.nav_school_years()} />
-      {!editor && error && <p role="alert">{error}</p>}
-      {!unit ? (
-        <PageMessage>{m.period_choose()}</PageMessage>
-      ) : query.isError ? (
-        <p role="alert">
-          {problem(query.error)}{" "}
-          <Button onClick={() => void query.refetch()}>{m.period_retry()}</Button>
-        </p>
-      ) : !data ? (
-        <p>{m.period_load()}</p>
-      ) : (
-        <Records data={data} can={can} action={action} />
-      )}
-      <Dialog
-        open={!!editor}
-        onOpenChange={(open) => {
-          if (!open && !save.isPending) {
-            setEditor(undefined);
-            setError("");
-          }
-        }}
-      >
+      <PageHeader
+        title={m.nav_school_years()}
+        actions={add && <span className="contents max-sm:hidden">{add}</span>}
+      />
+      {!editor && error && <Notice tone="danger" title={error} />}
+      <Block className="grid items-start gap-3 @4xl:grid-cols-3">
+        {!unit ? (
+          <div className="@4xl:col-span-3">
+            <PageMessage>{m.period_choose()}</PageMessage>
+          </div>
+        ) : (
+          <>
+            <Card className={can.readGrades ? "@4xl:col-span-2" : "@4xl:col-span-3"}>
+              <ListState
+                query={query}
+                explain={problem}
+                empty={
+                  query.data?.years.length === 0 ? (
+                    <EmptyState title={m.period_empty()} description={m.period_empty_next()} />
+                  ) : undefined
+                }
+              >
+                {(data) => <Years data={data} can={can} act={act} />}
+              </ListState>
+            </Card>
+            {can.readGrades && (
+              <Card>
+                <CardHeader
+                  title={m.period_grades()}
+                  actions={
+                    can.grade &&
+                    query.data && (
+                      <Button
+                        size="icon"
+                        aria-label={m.period_add_grade()}
+                        onClick={() => act(m.period_add_grade(), { kind: "grade" })}
+                      >
+                        <PlusIcon aria-hidden />
+                      </Button>
+                    )
+                  }
+                />
+                <ListState
+                  query={query}
+                  explain={problem}
+                  empty={
+                    query.data?.grades.length === 0 ? (
+                      <EmptyState
+                        title={m.period_no_grade()}
+                        description={can.grade ? m.period_seed_hint() : undefined}
+                        action={
+                          can.grade && (
+                            <Button
+                              loading={save.isPending}
+                              onClick={() => act(m.period_seed(), { kind: "seed" })}
+                            >
+                              {m.period_seed()}
+                            </Button>
+                          )
+                        }
+                      />
+                    ) : undefined
+                  }
+                >
+                  {(data) => <Grades data={data} can={can} act={act} />}
+                </ListState>
+              </Card>
+            )}
+          </>
+        )}
+      </Block>
+      {add && <ActionDock>{add}</ActionDock>}
+      <Dialog open={!!editor} onOpenChange={(open) => !open && close()}>
         {editor && (
-          <DialogContent>
+          <DialogContent aria-describedby={undefined}>
             <DialogHeader>
               <DialogTitle>{editor.title}</DialogTitle>
             </DialogHeader>
             <DialogBody>
               <form
-                className="grid gap-3"
+                className="flex flex-col gap-4"
                 id="period-editor"
+                noValidate
                 onChange={() => {
+                  clear();
                   keyRef.current = crypto.randomUUID();
                   setError("");
                 }}
                 onSubmit={(e) => {
                   e.preventDefault();
+                  if (!check(e.currentTarget)) return;
                   const change = parsePeriod(
                     editor.draft,
                     new FormData(e.currentTarget),
                     keyRef.current,
                   );
-                  if (typeof change === "string")
-                    setError(
-                      change === "terms"
-                        ? m.period_terms()
-                        : change === "year"
-                          ? m.period_year_invalid()
-                          : m.period_invalid(),
-                    );
+                  if (typeof change === "string") setError(parseProblem[change]());
                   else if (!save.isPending) save.mutate(change);
                 }}
               >
-                {fields(editor.draft)}
-                {error && <p role="alert">{error}</p>}
+                {fields(editor.draft, errors)}
+                {error && <Notice tone="danger" title={error} />}
               </form>
             </DialogBody>
             <DialogFooter>
-              <Button
-                variant="secondary"
-                disabled={save.isPending}
-                onClick={() => {
-                  setEditor(undefined);
-                  setError("");
-                }}
-              >
+              <Button variant="ghost" disabled={save.isPending} onClick={close}>
                 {m.period_cancel()}
               </Button>
-              <Button type="submit" form="period-editor" disabled={save.isPending}>
+              <Button
+                variant={editor.draft.kind === "archive" ? "danger" : "primary"}
+                className="sm:ml-auto"
+                type="submit"
+                form="period-editor"
+                loading={save.isPending}
+              >
                 {editor.draft.kind === "activate"
                   ? m.period_confirm_activate()
                   : editor.draft.kind === "archive"
@@ -265,89 +333,124 @@ export function PeriodsPage({ unit, can }: { unit: string | null; can: Permissio
   );
 }
 
-function Records({
-  data,
-  can,
-  action,
-}: {
+type SectionProps = {
   data: CalendarData;
   can: Permissions;
-  action: (title: string, draft: Editor) => React.ReactNode;
-}) {
-  const status = { planned: m.period_planned, active: m.period_active, closed: m.period_closed };
+  act: (title: string, draft: Editor) => void;
+};
+
+const yearStatus = {
+  planned: { label: m.period_planned, tone: "neutral" },
+  active: { label: m.period_active, tone: "success" },
+  closed: { label: m.period_closed, tone: "neutral" },
+} as const;
+
+/** A pencil that names what it changes only to assistive technology; the row beside it says the rest. */
+function EditButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <>
-      <Block className="flex flex-col gap-3">
-        {can.year && <div>{action(m.period_add_year(), { kind: "year" })}</div>}
-        {!data.years.length && <p>{m.period_empty()}</p>}
-        {data.years.map((y) => (
-          <Card key={y.id} sheetClassName="gap-3 p-4">
-            <div className={rowStyle}>
-              <div>
-                <h2 className="font-semibold">
-                  {y.name} · {status[y.status]()}
-                </h2>
-                {range(y)}
+    <Button size="icon" variant="ghost" aria-label={label} onClick={onClick}>
+      <PencilSimpleIcon aria-hidden />
+    </Button>
+  );
+}
+
+function Years({ data, can, act }: SectionProps) {
+  const anyActive = data.years.some((year) => year.status === "active");
+  return (
+    <ul className="divide-y">
+      {data.years.map((year) => {
+        const editable = can.editYear && year.status !== "closed";
+        const edit = m.period_edit({ name: year.name });
+        const activate = m.period_activate({ name: year.name });
+        return (
+          <li key={year.id} className="flex flex-col gap-3 px-5 py-4">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <div className="min-w-40 flex-1">
+                <h3 className="flex flex-wrap items-center gap-2 text-md font-semibold">
+                  {year.name}
+                  <Badge tone={yearStatus[year.status].tone}>
+                    {yearStatus[year.status].label()}
+                  </Badge>
+                </h3>
+                <p className="mt-0.5 text-sm text-muted-foreground tabular">{range(year)}</p>
               </div>
-              <div className="flex flex-wrap gap-2">
-                {can.editYear &&
-                  y.status !== "closed" &&
-                  action(m.period_edit({ name: y.name }), { kind: "editYear", row: y })}
-                {can.activate &&
-                  y.status === "planned" &&
-                  !data.years.some((item) => item.status === "active") &&
-                  action(m.period_activate({ name: y.name }), { kind: "activate", row: y })}
-              </div>
+              {can.activate && year.status === "planned" && !anyActive && (
+                <Button onClick={() => act(activate, { kind: "activate", row: year })}>
+                  {activate}
+                </Button>
+              )}
+              {editable && (
+                <EditButton
+                  label={edit}
+                  onClick={() => act(edit, { kind: "editYear", row: year })}
+                />
+              )}
             </div>
-            {y.semesters.map((s) => (
-              <div className={rowStyle} key={s.id}>
-                <span>
-                  {m.period_term({ n: s.number })} · {range(s)}
-                </span>
-                {can.editYear &&
-                  y.status !== "closed" &&
-                  action(m.period_edit({ name: m.period_term({ n: s.number }) }), {
-                    kind: "semester",
-                    row: s,
-                  })}
-              </div>
-            ))}
-          </Card>
-        ))}
-      </Block>
-      {can.readGrades && (
-        <Block>
-          <Card sheetClassName="gap-3 p-4">
-            <div className={rowStyle}>
-              <h2 className="font-semibold">{m.period_grades()}</h2>
-              {can.grade && action(m.period_add_grade(), { kind: "grade" })}
-            </div>
-            {!data.grades.length && (
-              <div className={rowStyle}>
-                {m.period_no_grade()}
-                {can.grade && action(m.period_seed(), { kind: "seed" })}
-              </div>
-            )}
-            {data.grades.map((g) => (
-              <div className={rowStyle} key={g.id}>
-                <span className="break-all">
-                  {g.position}. {g.name}
-                </span>
-                {g.archived ? (
-                  m.period_archived()
-                ) : (
-                  <div className="flex flex-wrap gap-2">
-                    {can.editGrade &&
-                      action(m.period_edit({ name: g.name }), { kind: "editGrade", row: g })}
-                    {can.archive &&
-                      action(m.period_archive({ name: g.name }), { kind: "archive", row: g })}
-                  </div>
+            <ul className="grid gap-2 @2xl:grid-cols-2">
+              {year.semesters.map((term) => {
+                const name = m.period_term({ n: term.number });
+                const change = m.period_edit({ name });
+                return (
+                  <li
+                    key={term.id}
+                    className="flex items-center gap-2 rounded-lg bg-subtle py-2 pr-2 pl-4 text-sm"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium">{name}</p>
+                      <p className="text-muted-foreground tabular">{range(term)}</p>
+                    </div>
+                    {editable && (
+                      <EditButton
+                        label={change}
+                        onClick={() => act(change, { kind: "semester", row: term })}
+                      />
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function Grades({ data, can, act }: SectionProps) {
+  return (
+    <ul className="divide-y">
+      {data.grades.map((grade) => {
+        const edit = m.period_edit({ name: grade.name });
+        const archive = m.period_archive({ name: grade.name });
+        return (
+          <li key={grade.id} className="flex min-h-13 items-center gap-2 px-5 py-1.5 text-sm">
+            <span className="w-6 shrink-0 text-muted-foreground tabular">{grade.position}</span>
+            <span className="min-w-0 flex-1 font-medium wrap-anywhere">{grade.name}</span>
+            {grade.archived ? (
+              <Badge>{m.period_archived()}</Badge>
+            ) : (
+              <>
+                {can.editGrade && (
+                  <EditButton
+                    label={edit}
+                    onClick={() => act(edit, { kind: "editGrade", row: grade })}
+                  />
                 )}
-              </div>
-            ))}
-          </Card>
-        </Block>
-      )}
-    </>
+                {can.archive && (
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    aria-label={archive}
+                    onClick={() => act(archive, { kind: "archive", row: grade })}
+                  >
+                    <ArchiveIcon aria-hidden />
+                  </Button>
+                )}
+              </>
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
