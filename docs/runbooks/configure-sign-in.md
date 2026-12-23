@@ -30,7 +30,16 @@ tickets or recovery codes. Use only synthetic identities in a sandbox.
 5. Reset a synthetic account from another authorized account. Verify that old sessions end, the user must enrol
    again and a replacement address can sign in only after accepting the relink.
 
+6. For the internal console, put a Cloudflare Access policy that admits only Cendekia staff in front of the admin
+   site. Build it with `VITE_APP_ENV`, the environment's https `VITE_API_URL` and its Clerk publishable key; a build
+   without them refuses to start. Add the console's origin to the API's `CORS_ORIGINS`, then seed the first member
+   with [Seed console membership](seed-console-membership.md).
+
 ## Verify
+
+For the console, open its address in a private window and expect the Access page first. Sign in with three synthetic
+accounts and expect the entry card, never a menu or a record: a school account, a console account without a second
+factor, and a console account without membership. Then a full member reaches the page they asked for.
 
 After inactivity exceeds the configured limit, request a protected page. Expect HTTP 401 and a return to sign-in.
 Repeat at the absolute lifetime with an active session. Verify that deactivation denies writes immediately and reads

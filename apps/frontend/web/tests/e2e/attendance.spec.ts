@@ -103,6 +103,7 @@ for (const width of [360, 1280]) {
     // Going back, like the header's class selector, only changes the URL; unsent marks still ask first.
     await rows.nth(0).getByRole("button").click();
     await main.getByRole("button", { name: "Tandai sisanya hadir" }).click();
+    await expect(page).toHaveURL(/kelas=/);
     await page.goBack();
     const leave = page.getByRole("alertdialog");
     await leave.getByRole("button", { name: "Tetap di sini" }).click();
@@ -113,6 +114,7 @@ for (const width of [360, 1280]) {
     await expect(rows.nth(0)).toContainText("Belum diisi");
     await rows.nth(1).getByRole("button").click();
     await expect(main.getByRole("heading", { name: "Rombel 4B" })).toBeVisible();
+    await expect(page).toHaveURL(/kelas=/); // the class is in the history before going back
     await shoot(page, "kepala-rombel-" + width);
     await page.goBack();
     await expect(rows.nth(0)).toContainText("4A");
