@@ -17,6 +17,7 @@ import { Route as GuardianRouteImport } from "./routes/guardian";
 import { Route as NotificationsRouteImport } from "./routes/notifications";
 import { Route as StudentRouteImport } from "./routes/student";
 import { Route as TasksRouteImport } from "./routes/tasks";
+import { Route as AccessAuditRouteImport } from "./routes/access/audit";
 import { Route as AccessSupportRouteImport } from "./routes/access/support";
 import { Route as AccessUsersRouteImport } from "./routes/access/users";
 import { Route as BookkeepingLedgerRouteImport } from "./routes/bookkeeping/ledger";
@@ -109,6 +110,11 @@ const StudentRoute = StudentRouteImport.update({
 const TasksRoute = TasksRouteImport.update({
   id: "/tasks",
   path: "/tasks",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const AccessAuditRoute = AccessAuditRouteImport.update({
+  id: "/access/audit",
+  path: "/access/audit",
   getParentRoute: () => rootRouteImport,
 } as any);
 const AccessSupportRoute = AccessSupportRouteImport.update({
@@ -389,6 +395,7 @@ export interface FileRoutesByFullPath {
   "/notifications": typeof NotificationsRoute;
   "/student": typeof StudentRoute;
   "/tasks": typeof TasksRoute;
+  "/access/audit": typeof AccessAuditRoute;
   "/access/support": typeof AccessSupportRoute;
   "/access/users": typeof AccessUsersRoute;
   "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
@@ -452,6 +459,7 @@ export interface FileRoutesByTo {
   "/notifications": typeof NotificationsRoute;
   "/student": typeof StudentRoute;
   "/tasks": typeof TasksRoute;
+  "/access/audit": typeof AccessAuditRoute;
   "/access/support": typeof AccessSupportRoute;
   "/access/users": typeof AccessUsersRoute;
   "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
@@ -516,6 +524,7 @@ export interface FileRoutesById {
   "/notifications": typeof NotificationsRoute;
   "/student": typeof StudentRoute;
   "/tasks": typeof TasksRoute;
+  "/access/audit": typeof AccessAuditRoute;
   "/access/support": typeof AccessSupportRoute;
   "/access/users": typeof AccessUsersRoute;
   "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
@@ -581,6 +590,7 @@ export interface FileRouteTypes {
     | "/notifications"
     | "/student"
     | "/tasks"
+    | "/access/audit"
     | "/access/support"
     | "/access/users"
     | "/bookkeeping/ledger"
@@ -644,6 +654,7 @@ export interface FileRouteTypes {
     | "/notifications"
     | "/student"
     | "/tasks"
+    | "/access/audit"
     | "/access/support"
     | "/access/users"
     | "/bookkeeping/ledger"
@@ -707,6 +718,7 @@ export interface FileRouteTypes {
     | "/notifications"
     | "/student"
     | "/tasks"
+    | "/access/audit"
     | "/access/support"
     | "/access/users"
     | "/bookkeeping/ledger"
@@ -771,6 +783,7 @@ export interface RootRouteChildren {
   NotificationsRoute: typeof NotificationsRoute;
   StudentRoute: typeof StudentRoute;
   TasksRoute: typeof TasksRoute;
+  AccessAuditRoute: typeof AccessAuditRoute;
   AccessSupportRoute: typeof AccessSupportRoute;
   AccessUsersRoute: typeof AccessUsersRoute;
   BookkeepingLedgerRoute: typeof BookkeepingLedgerRoute;
@@ -882,6 +895,13 @@ declare module "@tanstack/react-router" {
       path: "/tasks";
       fullPath: "/tasks";
       preLoaderRoute: typeof TasksRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/access/audit": {
+      id: "/access/audit";
+      path: "/access/audit";
+      fullPath: "/access/audit";
+      preLoaderRoute: typeof AccessAuditRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/access/support": {
@@ -1267,6 +1287,7 @@ const rootRouteChildren: RootRouteChildren = {
   NotificationsRoute: NotificationsRoute,
   StudentRoute: StudentRoute,
   TasksRoute: TasksRoute,
+  AccessAuditRoute: AccessAuditRoute,
   AccessSupportRoute: AccessSupportRoute,
   AccessUsersRoute: AccessUsersRoute,
   BookkeepingLedgerRoute: BookkeepingLedgerRoute,

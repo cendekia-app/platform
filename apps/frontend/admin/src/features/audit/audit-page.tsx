@@ -1,5 +1,6 @@
 import { listPlatformAuditEntries, type AuditEntry } from "@cendekia/api-client/audit";
 import { formatDateTime, formatIsoDate } from "@cendekia/i18n";
+import { actionName, fieldName, valueText } from "@cendekia/i18n/audit";
 import { m } from "@cendekia/i18n/messages";
 import { DatePicker } from "@cendekia/ui/components/date-picker";
 import { FactGrid } from "@cendekia/ui/components/detail-header";
@@ -18,8 +19,6 @@ import { useDirectory } from "~/lib/directory";
 import { usePages } from "~/lib/use-pages";
 
 import { ChainBreaks } from "./components/chain-breaks";
-import { actionName, fieldName } from "./model/action-name";
-import { showValue } from "./model/show-value";
 
 const actors = {
   staff: m.console_actor_staff,
@@ -181,11 +180,11 @@ function EntrySheet({ entry, onClose }: { entry: AuditEntry; onClose: () => void
                   <span className="grid grid-cols-2 gap-3 wrap-anywhere">
                     <span className="text-muted-foreground line-through decoration-border">
                       <span className="sr-only">{m.policy_old()}: </span>
-                      {showValue(change.old)}
+                      {valueText(change.field, change.old)}
                     </span>
                     <span>
                       <span className="sr-only">{m.policy_new()}: </span>
-                      {showValue(change.new)}
+                      {valueText(change.field, change.new)}
                     </span>
                   </span>
                 )}

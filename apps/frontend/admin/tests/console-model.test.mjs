@@ -103,9 +103,3 @@ test("rupiah typed with thousand dots is read whole and a decimal is refused", a
   assert.equal(read("2500"), 2500);
   for (const wrong of ["2.5", "1234.567", "1.00", "1,5", ""]) assert.ok(Number.isNaN(read(wrong)));
 });
-
-test("an audited action reads in words and an unknown one keeps its code", async (t) => {
-  const { actionName } = await load(t, "/src/features/audit/model/action-name.ts");
-  assert.equal(actionName("org.unit.move"), "Pindahkan sekolah");
-  assert.equal(actionName("org.unknown.create"), "org.unknown.create");
-});
