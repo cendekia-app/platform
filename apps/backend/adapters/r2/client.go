@@ -132,8 +132,10 @@ func (c *Client) Stage(ctx context.Context, _ pgx.Tx, key string, data []byte) e
 	return nil
 }
 
+// Delete removes a pending upload or an abandoned staged object. The caller
+// proves a permanent key is not committed evidence.
 func (c *Client) Delete(ctx context.Context, key string) error {
-	if !pending.MatchString(key) {
+	if !pending.MatchString(key) && !durable.MatchString(key) {
 		return errInvalid
 	}
 	body, err := c.request(ctx, http.MethodDelete, key, nil)

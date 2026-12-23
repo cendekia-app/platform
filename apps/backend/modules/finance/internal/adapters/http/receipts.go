@@ -42,16 +42,19 @@ func receiptProblem(err error) error {
 }
 
 func receiptBody(r domain.ReceiptSlip) Receipt {
-	status, pending := r.Status, r.Pending
+	status, current, pending := r.Status, r.CurrentStatus, r.Pending
 	var class *string
 	if r.ClassName != "" {
 		class = &r.ClassName
 	}
 	body := Receipt{DepositID: r.Deposit, ClassName: class, ID: r.ID, Number: r.Number, Kind: "deposit", AccountID: r.Account, StudentName: r.StudentName, Amount: r.Amount,
-		BalanceAfter: r.BalanceAfter, LineStatus: &status, PendingAmount: &pending, IssuedOn: r.On, Channel: r.Channel, RecordedByName: r.StaffName}
+		BalanceAfter: r.BalanceAfter, LineStatus: &status, CurrentStatus: &current, PendingAmount: &pending, IssuedOn: r.On, Channel: r.Channel, RecordedByName: r.StaffName}
+	if r.PendingHidden {
+		body.PendingAmount = nil
+	}
 	if r.Corrects != "" {
 		body.Kind = "correction"
-		body.LineStatus = nil
+		body.LineStatus, body.CurrentStatus = nil, nil
 		body.PendingAmount = nil
 		body.CorrectsReceiptNumber = &r.Corrects
 	}
@@ -124,7 +127,11 @@ func (h *Savings) getDepositReceipts(ctx context.Context, in *getDepositReceipts
 		if status == "pending" {
 			status = "Menunggu dihitung bendahara"
 		}
-		pages[i] = application.SlipText{Class: s.ClassName, Status: status, Pending: s.Pending.String(), Number: s.Number, Student: s.StudentName, Amount: s.Amount.String(), Day: indonesianDay(s.On),
+		pending := s.Pending.String()
+		if s.PendingHidden {
+			pending = "Menunggu dihitung"
+		}
+		pages[i] = application.SlipText{Class: s.ClassName, Status: status, Pending: pending, Number: s.Number, Student: s.StudentName, Amount: s.Amount.String(), Day: indonesianDay(s.On),
 			Channel: channelLabel(s.Channel), Staff: s.StaffName, Balance: s.BalanceAfter.String(), Copy: s.Copy}
 	}
 	doc := application.SlipsPDF(pages)

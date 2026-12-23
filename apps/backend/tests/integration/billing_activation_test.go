@@ -118,7 +118,9 @@ func activationWithRegion(t *testing.T, realRegion bool) *activationFixture {
 		modules = append(modules, fx.Provide(func() finance.Service { return f }, fx.Annotate(func() entitlement.ActivationGuard { return f }, fx.ResultTags(`group:"entitlement.guards"`))))
 	}
 	var regional finance.Service
-	a := fx.New(fx.NopLogger, app.Kernel(ctx, testConfig(d.ConsoleURL), slog.New(slog.DiscardHandler)), fx.Options(modules...), fx.Populate(&regional),
+	cfg := testConfig(d.AppURL)
+	cfg.ConsoleDatabaseURL = d.ConsoleURL
+	a := fx.New(fx.NopLogger, app.Kernel(ctx, cfg, slog.New(slog.DiscardHandler)), fx.Options(modules...), fx.Populate(&regional),
 		fx.Replace(fx.Annotate(&value.FixedClock{T: time.Date(2027, 1, 1, 17, 0, 0, 0, time.UTC)}, fx.As(new(value.Clock)))),
 		fx.Provide(func() importer.Service { return f }, func() billing.DeploymentApprovals { return f }, func() finance.CleanWeeks { return f },
 			func() document.EvidenceObjects { return f }), fx.Populate(&routes, &f.claims))

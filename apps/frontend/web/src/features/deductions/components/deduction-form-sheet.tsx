@@ -2,10 +2,9 @@ import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { ChoiceGroup, ChoiceItem } from "@cendekia/ui/components/choice-group";
+import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Field } from "@cendekia/ui/components/field";
 import { RupiahInput } from "@cendekia/ui/components/rupiah-input";
-import { Segmented } from "@cendekia/ui/components/segmented";
-import { Select } from "@cendekia/ui/components/select";
 import {
   Sheet,
   SheetBody,
@@ -15,249 +14,297 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@cendekia/ui/components/sheet";
-import { CheckIcon } from "@heroicons/react/20/solid";
-import { useMemo, useState } from "react";
+import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
+import { CheckIcon, PlusIcon } from "@phosphor-icons/react";
+import { useQuery } from "@tanstack/react-query";
+import { useRef, useState } from "react";
+
+import { DiscardDialog } from "~/components/desk/discard-dialog";
+import { FlowTrail } from "~/components/flow/flow-trail";
+import { CashWriteState } from "~/components/states/cash-write-state";
+import { ErrorState } from "~/components/states/error-state";
+import { useCashWrite } from "~/hooks/use-cash-write";
+import { useRepositories } from "~/providers/repositories";
 
 import {
-  previewDeductionBatch,
-  validateDeductionAmount,
-  type ClassStudent,
-  type CreateDeductionBatchInput,
-  type DeductionPurposeOption,
+  amountCap,
+  deductionProblem,
+  maxStudents,
+  previewDeductions,
+  type DeductionAccount,
+  type DeductionBatch,
+  type DeductionProblem,
+  type DeductionPurpose,
 } from "../model/deduction-repository";
+import { BatchPreview, SkippedList } from "./batch-preview";
+import { TargetPicker, type Target } from "./target-picker";
 
-type Props = {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  purposes: DeductionPurposeOption[];
-  students: ClassStudent[];
-  requester: string;
-  onSave: (input: CreateDeductionBatchInput) => void;
-};
+type Props = { unit: string; onClose: () => void };
 
-export function DeductionFormSheet({
-  open,
-  onOpenChange,
-  purposes,
-  students,
-  requester,
-  onSave,
-}: Props) {
-  const [target, setTarget] = useState<"class" | "student">("class");
-  const [purposeId, setPurposeId] = useState(() => purposes[0]?.id ?? "");
-  const [nis, setNis] = useState<string>("");
-  const [amount, setAmount] = useState(() => purposes[0]?.max ?? 0);
+function useDeductionForm(unit: string) {
+  const { deductions } = useRepositories();
+  const purposes = useQuery({
+    queryKey: ["cash", unit, "active-purposes"],
+    queryFn: () => deductions.purposes(unit),
+  });
+  const accounts = useQuery({
+    queryKey: ["cash", unit, "deduction-accounts"],
+    queryFn: () => deductions.accounts(unit),
+  });
+  const terms = useQuery({
+    queryKey: ["cash", unit, "deduction-terms"],
+    queryFn: () => deductions.terms(unit),
+  });
+  const [purposeId, setPurposeId] = useState("");
+  const [target, setTarget] = useState<Target>({ kind: "class", classId: "" });
+  const [amount, setAmount] = useState(0);
+  const [tried, setTried] = useState(false);
+  const [saved, setSaved] = useState<DeductionBatch | null>(null);
+  const fields = useRef<HTMLFieldSetElement>(null);
+  const write = useCashWrite<DeductionBatch>(unit, setSaved);
 
-  const purpose = purposes.find((item) => item.id === purposeId) ?? purposes[0];
-  const preview = useMemo(
-    () => previewDeductionBatch(students, target, nis || undefined, amount),
-    [students, target, nis, amount],
-  );
+  const purpose = purposes.data?.find((item) => item.id === purposeId);
+  const all = accounts.data ?? [];
+  const chosen = targetAccounts(all, target);
+  const preview = previewDeductions(chosen, amount);
+  const cap = amountCap(purpose, terms.data);
+  const problem = deductionProblem({
+    purpose,
+    chosen: target.kind === "class" ? target.classId !== "" : target.accountIds.length > 0,
+    charged: preview.charged.length,
+    amount,
+    cap,
+  });
 
-  const amountErrorCode = validateDeductionAmount(amount, purpose?.max);
-  const errorText =
-    preview.total === null
-      ? m.deduction_total_invalid()
-      : formatDeductionError(amountErrorCode, purpose?.max);
-  const canSubmit =
-    Boolean(purpose) &&
-    preview.total !== null &&
-    amountErrorCode === null &&
-    preview.charged.length > 0;
-
-  const handlePurposeChange = (nextId: string) => {
-    setPurposeId(nextId);
-    const chosen = purposes.find((item) => item.id === nextId);
-    setAmount(chosen?.max ?? 0);
+  const submit = () => {
+    setTried(true);
+    if (problem) {
+      fields.current
+        ?.querySelector<HTMLElement>(
+          `[data-field="${problem.field}"] :is(input,button,[role=combobox])`,
+        )
+        ?.focus();
+      return;
+    }
+    const who =
+      target.kind === "class"
+        ? { classGroupId: target.classId }
+        : { accountIds: [...target.accountIds] };
+    write.send((headers) => deductions.create({ purposeId, amount, ...who }, headers));
   };
-
-  const handleSubmit = () => {
-    if (!purpose || !canSubmit) return;
-    onSave({
-      purposeId: purpose.id,
-      target,
-      nis: target === "student" ? nis : undefined,
-      amount,
-      requester,
-    });
-    onOpenChange(false);
+  return {
+    purposes,
+    accounts,
+    purpose,
+    setPurposeId,
+    target,
+    setTarget,
+    amount,
+    setAmount,
+    preview,
+    cap,
+    // A cap or an empty class shows at once; a missing answer only after the person tried to save.
+    problem: problem && (tried || problem.code !== "missing") ? problem : null,
+    dirty: !saved && (!!purposeId || amount > 0 || !!chosen.length),
+    saved,
+    fields,
+    write,
+    submit,
+    again: () => {
+      setSaved(null);
+      setTarget({ kind: "class", classId: "" });
+      setAmount(0);
+      setTried(false);
+    },
   };
+}
 
+type FormState = ReturnType<typeof useDeductionForm>;
+
+function targetAccounts(all: DeductionAccount[], target: Target) {
+  if (target.kind === "class") return all.filter((item) => item.classId === target.classId);
+  return target.accountIds.flatMap((id) => all.filter((item) => item.accountId === id));
+}
+
+/** Ask for a deduction: what for, who, and how much, with everyone it touches shown before it is sent (UX-004). */
+export function DeductionFormSheet({ unit, onClose }: Props) {
+  const form = useDeductionForm(unit);
+  const [discarding, setDiscarding] = useState(false);
+  const { saved, write } = form;
+  const close = () => {
+    if (write.busy) return;
+    if (form.dirty) setDiscarding(true);
+    else onClose();
+  };
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet open onOpenChange={(open) => !open && close()}>
       <SheetContent width="lg">
         <SheetHeader>
-          <SheetTitle>{m.deduction_request_action()}</SheetTitle>
-          <SheetDescription>{m.deduction_form_desc()}</SheetDescription>
+          <SheetTitle>
+            {saved
+              ? m.deduction_toast_created({ count: saved.count })
+              : m.deduction_request_action()}
+          </SheetTitle>
+          {!saved && <SheetDescription>{m.deduction_form_desc()}</SheetDescription>}
         </SheetHeader>
         <SheetBody>
-          <div className="flex flex-col gap-5">
-            <Field label={m.deduction_form_purpose()} hint={m.deduction_form_purpose_hint()}>
-              <ChoiceGroup value={purpose?.id ?? ""} onValueChange={handlePurposeChange}>
-                {purposes.map((item) => (
-                  <ChoiceItem key={item.id} value={item.id}>
-                    <span className="flex items-center justify-between gap-2">
-                      <span className="font-medium">{item.name}</span>
-                      <span className="text-muted-foreground tabular">
-                        {item.max
-                          ? m.deduction_form_max_hint({ amount: formatRupiah(item.max) })
-                          : m.deduction_form_no_limit()}
-                      </span>
-                    </span>
-                  </ChoiceItem>
-                ))}
-              </ChoiceGroup>
-            </Field>
-
-            <TargetSelector
-              target={target}
-              onTargetChange={setTarget}
-              nis={nis}
-              onNisChange={setNis}
-              students={students}
-            />
-
-            <Field label={m.deduction_form_amount()} error={amount > 0 ? errorText : undefined}>
-              <RupiahInput value={amount} onValueChange={setAmount} />
-            </Field>
-
-            <BatchPreview
-              chargedCount={preview.charged.length}
-              total={preview.total}
-              skipped={preview.skipped}
-            />
-          </div>
+          {saved ? <Created batch={saved} /> : <Fields form={form} />}
+          <CashWriteState write={write} />
         </SheetBody>
-        <SheetFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            {m.deduction_form_cancel()}
-          </Button>
-          <Button
-            variant="primary"
-            className="sm:ml-auto"
-            disabled={!canSubmit}
-            onClick={handleSubmit}
-          >
-            <CheckIcon />
-            {m.deduction_form_submit({ count: preview.charged.length })}
-          </Button>
-        </SheetFooter>
+        <Footer form={form} onClose={onClose} onCancel={close} />
       </SheetContent>
+      <DiscardDialog
+        body={m.deduction_discard()}
+        open={discarding}
+        onOpenChange={setDiscarding}
+        onDiscard={onClose}
+      />
     </Sheet>
   );
 }
 
-function TargetSelector({
-  target,
-  onTargetChange,
-  nis,
-  onNisChange,
-  students,
-}: {
-  target: "class" | "student";
-  onTargetChange: (value: "class" | "student") => void;
-  nis: string;
-  onNisChange: (value: string) => void;
-  students: ClassStudent[];
-}) {
+function Created({ batch }: { batch: DeductionBatch }) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <Field label={m.deduction_form_target()}>
-        <Segmented
-          label={m.deduction_form_target()}
-          value={target}
-          onChange={onTargetChange}
-          options={[
-            { value: "class", label: m.deduction_form_target_class() },
-            { value: "student", label: m.deduction_form_target_student() },
-          ]}
-        />
-      </Field>
-      {target === "class" ? (
-        <Field label={m.deduction_form_class()}>
-          <Select
-            value="4B"
-            options={[
-              {
-                value: "4B",
-                label: m.deduction_class_tag({ classCode: "4B" }),
-                hint: String(students.length),
-              },
-            ]}
-          />
-        </Field>
-      ) : (
-        <Field label={m.deduction_form_student()}>
-          <Select
-            value={nis || undefined}
-            onValueChange={onNisChange}
-            placeholder={m.deduction_form_student_placeholder()}
-            options={students.map((student) => ({
-              value: student.nis,
-              label: student.name,
-              hint: student.nis,
-            }))}
-          />
-        </Field>
-      )}
+    <div className="flex flex-col gap-4">
+      <FlowTrail
+        done={m.deduction_created_total({ amount: formatRupiah(batch.total) })}
+        next={m.deduction_created_next()}
+      />
+      <SkippedList items={batch.skipped} />
     </div>
   );
 }
 
-function BatchPreview({
-  chargedCount,
-  total,
-  skipped,
-}: {
-  chargedCount: number;
-  total: number | null;
-  skipped: (ClassStudent & { skipReason: string })[];
-}) {
-  return (
-    <div className="rounded-xl bg-subtle p-4">
-      <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2">
-        <div>
-          <div className="text-sm text-muted-foreground">{m.deduction_form_charged_count()}</div>
-          <div className="text-xl font-semibold tabular">{chargedCount}</div>
-        </div>
-        <div>
-          <div className="text-sm text-muted-foreground">{m.deduction_form_total()}</div>
-          <div className="text-xl font-semibold tabular">
-            {total === null ? "—" : formatRupiah(total)}
-          </div>
-        </div>
-      </div>
-      {skipped.length > 0 && (
-        <div className="mt-3 border-t pt-3">
-          <div className="text-sm font-medium">
-            {m.deduction_form_skipped_heading({ count: skipped.length })}
-          </div>
-          <ul className="mt-1.5 flex flex-col gap-1 text-sm text-muted-foreground">
-            {skipped.map((student) => (
-              <li key={student.nis} className="flex justify-between gap-4">
-                <span>{student.name}</span>
-                <span>
-                  {student.skipReason === "frozen"
-                    ? m.deduction_skip_frozen()
-                    : m.deduction_skip_transferred()}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function formatDeductionError(
-  code: ReturnType<typeof validateDeductionAmount>,
-  purposeMax: number | undefined,
-): string | undefined {
-  if (!code || code === "empty") return undefined;
-  if (code === "non_integer") return m.deduction_err_non_integer();
-  if (purposeMax !== undefined) {
-    return m.deduction_err_exceeds_max({ max: formatRupiah(purposeMax) });
+function Fields({ form }: { form: FormState }) {
+  const { purposes, accounts, problem, purpose } = form;
+  if (purposes.isPending || accounts.isPending) {
+    return (
+      <SkeletonGroup>
+        <Skeleton className="h-28" />
+        <Skeleton className="h-10" />
+        <Skeleton className="h-10" />
+      </SkeletonGroup>
+    );
   }
-  return undefined;
+  if (purposes.isError || accounts.isError) {
+    return (
+      <ErrorState
+        onRetry={() => {
+          void purposes.refetch();
+          void accounts.refetch();
+        }}
+      />
+    );
+  }
+  if (!purposes.data.length) {
+    return (
+      <EmptyState title={m.deduction_no_purpose()} description={m.deduction_no_purpose_next()} />
+    );
+  }
+  const errorOf = (field: DeductionProblem["field"]) =>
+    problem?.field === field ? problemText(problem, form.cap) : undefined;
+  return (
+    <fieldset ref={form.fields} disabled={form.write.busy} className="flex min-w-0 flex-col gap-5">
+      <div data-field="purpose">
+        <Field label={m.deduction_form_purpose()} error={errorOf("purpose")}>
+          <ChoiceGroup
+            value={purpose?.id ?? ""}
+            onValueChange={form.setPurposeId}
+            className="max-h-72 overflow-y-auto p-0.5"
+          >
+            {purposes.data.map((item) => (
+              <PurposeChoice key={item.id} purpose={item} />
+            ))}
+          </ChoiceGroup>
+        </Field>
+      </div>
+      <div data-field="target">
+        <TargetPicker
+          accounts={accounts.data}
+          target={form.target}
+          error={errorOf("target")}
+          onChange={form.setTarget}
+        />
+      </div>
+      <div data-field="amount">
+        <Field
+          label={m.deduction_form_amount()}
+          hint={
+            form.cap === null ? undefined : m.deduction_cap_hint({ max: formatRupiah(form.cap) })
+          }
+          error={errorOf("amount")}
+        >
+          <RupiahInput value={form.amount} onValueChange={form.setAmount} />
+        </Field>
+      </div>
+      {form.preview.charged.length + form.preview.skipped.length > 0 && (
+        <BatchPreview preview={form.preview} />
+      )}
+    </fieldset>
+  );
+}
+
+function PurposeChoice({ purpose }: { purpose: DeductionPurpose }) {
+  return (
+    <ChoiceItem value={purpose.id}>
+      <span className="flex items-center justify-between gap-2">
+        <span className="font-medium">{purpose.name}</span>
+        {purpose.maxAmount !== null && (
+          <span className="shrink-0 text-muted-foreground tabular">
+            {m.deduction_form_max_hint({ amount: formatRupiah(purpose.maxAmount) })}
+          </span>
+        )}
+      </span>
+    </ChoiceItem>
+  );
+}
+
+function problemText(problem: DeductionProblem, cap: number | null): string {
+  if (problem.code === "exceeds")
+    return m.deduction_err_exceeds_max({ max: formatRupiah(cap ?? 0) });
+  if (problem.code === "nobody") return m.deduction_err_nobody();
+  if (problem.code === "too_many") return m.deduction_err_too_many({ max: maxStudents });
+  if (problem.field === "purpose") return m.deduction_need_purpose();
+  return problem.field === "target" ? m.deduction_need_target() : m.withdrawal_need_amount();
+}
+
+function Footer({
+  form,
+  onClose,
+  onCancel,
+}: {
+  form: FormState;
+  onClose: () => void;
+  onCancel: () => void;
+}) {
+  if (form.saved) {
+    return (
+      <SheetFooter>
+        <Button variant="ghost" onClick={form.again}>
+          <PlusIcon aria-hidden />
+          {m.deduction_again()}
+        </Button>
+        <Button variant="primary" className="sm:ml-auto" onClick={onClose}>
+          {m.withdrawal_done_close()}
+        </Button>
+      </SheetFooter>
+    );
+  }
+  const count = form.preview.charged.length;
+  return (
+    <SheetFooter>
+      <Button variant="ghost" disabled={form.write.busy} onClick={onCancel}>
+        {m.deduction_form_cancel()}
+      </Button>
+      <Button
+        variant="primary"
+        className="sm:ml-auto"
+        loading={form.write.busy && !form.write.retry}
+        onClick={form.submit}
+      >
+        <CheckIcon aria-hidden />
+        {count ? m.deduction_form_submit({ count }) : m.deduction_request_action()}
+      </Button>
+    </SheetFooter>
+  );
 }

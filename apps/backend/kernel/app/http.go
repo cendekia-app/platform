@@ -398,6 +398,10 @@ func permit(az authz.Authorizer, cat authz.Catalogue, log *slog.Logger, localDev
 				return
 			}
 			role, err := authorizedRole(az, ctx.Context(), permission)
+			// A shared job URL serves two kinds. The handler verifies the permission for the actual kind.
+			if errors.Is(err, authz.ErrForbidden) && ctx.Operation().OperationID == "getImporterJob" && permission == "importer.import.read" {
+				role, err = authorizedRole(az, ctx.Context(), "importer.export.read")
+			}
 			switch {
 			case errors.Is(err, authz.ErrForbidden):
 				writeForbidden(api, ctx)

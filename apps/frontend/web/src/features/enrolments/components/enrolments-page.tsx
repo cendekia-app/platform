@@ -4,53 +4,65 @@ import type {
   ListEnrolmentsStatus,
   Semester,
 } from "@cendekia/api-client/roster";
+import { formatIsoDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
+import { ActionDock } from "@cendekia/ui/components/action-dock";
+import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
-import { Card, CardBody } from "@cendekia/ui/components/card";
-import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { Card } from "@cendekia/ui/components/card";
+import { Select } from "@cendekia/ui/components/select";
+import { UserPlusIcon } from "@phosphor-icons/react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useState, type ReactNode } from "react";
+import { toast } from "sonner";
 
+import { DataList, NameCell, type DataColumn } from "~/components/common/data-list";
+import { DirectoryCard, ListState } from "~/components/directory/directory-card";
+import { usePrivateList } from "~/components/directory/use-private-list";
 import { Block, Page, PageHeader } from "~/components/page/page";
+import { PageMessage } from "~/components/states/page-message";
 
 import { api } from "../hooks/enrolments-api";
+import { problem } from "../model/problem";
 import { AddStudent } from "./add-student";
-import { MoveStudent } from "./move-student";
-import { control, Message, numbers, Search, usePager } from "./search";
+import { EnrolmentSheet } from "./enrolment-sheet";
+
+type Access = { create: boolean; move: boolean };
 
 export function EnrolmentsPage({
   unit,
   read,
   create,
   move,
-}: {
-  unit: string | null;
-  read: boolean;
-  create: boolean;
-  move: boolean;
-}) {
+}: Access & { unit: string | null; read: boolean }) {
+  if (unit && read) return <Terms key={unit} unit={unit} create={create} move={move} />;
+  return (
+    <Frame>
+      <PageMessage alert={!!unit}>{unit ? m.period_denied() : m.group_choose()}</PageMessage>
+    </Frame>
+  );
+}
+
+function Frame({ action, children }: { action?: ReactNode; children: ReactNode }) {
   return (
     <Page>
-      <PageHeader title={m.nav_enrolments()} />
-      <Block className="grid gap-4">
-        {!unit ? (
-          <p>{m.group_choose()}</p>
-        ) : read ? (
-          <Terms unit={unit} create={create} move={move} />
-        ) : (
-          <p role="alert">{m.period_denied()}</p>
-        )}
-      </Block>
+      <PageHeader
+        title={m.nav_enrolments()}
+        actions={action && <span className="contents max-sm:hidden">{action}</span>}
+      />
+      <Block>{children}</Block>
+      {action && <ActionDock>{action}</ActionDock>}
     </Page>
   );
 }
 
-function Terms({ unit, create, move }: { unit: string; create: boolean; move: boolean }) {
+function Terms({ unit, create, move }: Access & { unit: string }) {
   const [selection, select] = useState("");
-  const [today] = useState(() => new Date().toISOString().slice(0, 10));
+  const [today] = useState(() => formatIsoDate(new Date()));
   const years = useQuery({ queryKey: ["enrolment-years", unit], queryFn: () => api.terms(unit) });
-  if (!years.data || years.error)
-    return <Message error={years.error} retry={() => void years.refetch()} />;
-  const terms = years.data.flatMap((year) => year.semesters.map((term) => ({ year, term })));
+  const terms = (years.data ?? []).flatMap((year) =>
+    year.semesters.map((term) => ({ year, term })),
+  );
   const current =
     terms.find(({ term }) => term.id === selection) ??
     terms.find(
@@ -59,212 +71,201 @@ function Terms({ unit, create, move }: { unit: string; create: boolean; move: bo
     ) ??
     terms.find(({ year }) => year.status === "active") ??
     terms[0];
-  if (!current) return <p>{m.period_empty()}</p>;
+  const groups = useQuery({
+    queryKey: ["enrolment-groups", unit, current?.term.schoolYearId],
+    queryFn: () => api.groups(unit, current?.term.schoolYearId ?? ""),
+    enabled: !!current,
+    gcTime: 0,
+  });
+  if (years.data && !current)
+    return (
+      <Frame>
+        <PageMessage>{m.period_empty()}</PageMessage>
+      </Frame>
+    );
+  if (!current || !groups.data)
+    return (
+      <Frame>
+        <Card>
+          {years.data ? (
+            <ListState query={groups} explain={problem}>
+              {() => null}
+            </ListState>
+          ) : (
+            <ListState query={years} explain={problem}>
+              {() => null}
+            </ListState>
+          )}
+        </Card>
+      </Frame>
+    );
+  const open = current.year.status !== "closed";
   return (
-    <>
-      <label>
-        {m.enrol_term()}
-        <select
-          className={control}
+    <Roster
+      key={current.term.id}
+      unit={unit}
+      term={current.term}
+      groups={groups.data}
+      create={create && open}
+      move={move && open}
+      termFilter={
+        <Select
+          aria-label={m.enrol_term()}
+          className="w-56"
           value={current.term.id}
-          onChange={(e) => select(e.target.value)}
-        >
-          {terms.map(({ year, term }) => (
-            <option key={term.id} value={term.id}>
-              {m.enrol_option({ year: year.name, number: term.number })}
-            </option>
-          ))}
-        </select>
-      </label>
-      <Roster
-        key={current.term.id}
-        unit={unit}
-        term={current.term}
-        create={create && current.year.status !== "closed"}
-        move={move && current.year.status !== "closed"}
-      />
-    </>
+          onValueChange={select}
+          options={terms.map(({ year, term }) => ({
+            value: term.id,
+            label: m.enrol_option({ year: year.name, number: term.number }),
+          }))}
+        />
+      }
+    />
   );
 }
+
+const columns: DataColumn[] = [
+  { label: m.staff_name(), main: true },
+  { label: m.pupil_nis(), width: "w-28", hide: "@lg" },
+  { label: m.pupil_nisn(), width: "w-28", hide: "@2xl" },
+  { label: m.enrol_class(), width: "w-20", strong: true },
+  { label: m.enrol_status_short(), width: "w-28" },
+];
+
+const any = "all";
 
 function Roster({
   unit,
   term,
+  groups,
   create,
   move,
-}: {
-  unit: string;
-  term: Semester;
-  create: boolean;
-  move: boolean;
-}) {
-  const groups = useQuery({
-    queryKey: ["enrolment-groups", unit, term.schoolYearId],
-    queryFn: () => api.groups(unit, term.schoolYearId),
+  termFilter,
+}: Access & { unit: string; term: Semester; groups: ClassGroup[]; termFilter: ReactNode }) {
+  const list = usePrivateList();
+  const [group, setGroup] = useState<string>(any);
+  const [status, setStatus] = useState<string>(any);
+  const [adding, add] = useState(false);
+  const [viewing, view] = useState<Enrolment>();
+  const query = useQuery({
+    queryKey: ["enrolments", unit, term.id, group, status, list.token],
+    queryFn: () =>
+      api.list(unit, {
+        semesterId: term.id,
+        classGroupId: group === any ? undefined : group,
+        status: status === any ? undefined : (status as ListEnrolmentsStatus),
+        q: list.term || undefined,
+        cursor: list.cursor,
+      }),
+    placeholderData: keepPreviousData,
     gcTime: 0,
   });
-  const [group, setGroup] = useState("");
-  const [status, setStatus] = useState<ListEnrolmentsStatus>();
-  const [q, search] = useState("");
-  const [moving, setMoving] = useState<Enrolment>();
-  const [moved, setMoved] = useState(false);
-  const pager = usePager();
-  const params = {
-    semesterId: term.id,
-    classGroupId: group || undefined,
-    status,
-    q: q || undefined,
-    cursor: pager.cursor,
-  };
-  const rows = useQuery({
-    queryKey: ["enrolments", unit, params],
-    queryFn: () => api.list(unit, params),
-    gcTime: 0,
-  });
-  if (!groups.data || groups.error)
-    return <Message error={groups.error} retry={() => void groups.refetch()} />;
+  const names = new Map(groups.map((row) => [row.id, row.name]));
+  const openGroups = groups.filter((row) => !row.archived);
+  const filtered = !!list.term || group !== any || status !== any;
+  const action = create && openGroups.length > 0 && (
+    <Button variant="primary" onClick={() => add(true)}>
+      <UserPlusIcon aria-hidden />
+      {m.enrol_add()}
+    </Button>
+  );
   return (
-    <>
-      <Filters
-        groups={groups.data}
-        group={group}
-        status={status}
-        setGroup={(value) => {
-          setGroup(value);
-          pager.reset();
-        }}
-        setStatus={(value) => {
-          setStatus(value);
-          pager.reset();
-        }}
-      />
-      <Search
-        onSearch={(text) => {
-          search(text);
-          pager.reset();
-        }}
-      />
-      {create && (
+    <Frame action={action}>
+      <DirectoryCard
+        list={list}
+        query={query}
+        placeholder={m.enrol_search()}
+        explain={problem}
+        filters={
+          <>
+            {termFilter}
+            <Select
+              aria-label={m.enrol_class()}
+              className="w-40"
+              value={group}
+              onValueChange={(value) => {
+                setGroup(value);
+                list.restart();
+              }}
+              options={[
+                { value: any, label: m.enrol_all_classes() },
+                ...groups.map((row) => ({ value: row.id, label: row.name })),
+              ]}
+            />
+            <Select
+              aria-label={m.enrol_status()}
+              className="w-40"
+              value={status}
+              onValueChange={(value) => {
+                setStatus(value);
+                list.restart();
+              }}
+              options={[
+                { value: any, label: m.enrol_all_statuses() },
+                { value: "active", label: m.enrol_active() },
+                { value: "ended", label: m.enrol_ended() },
+              ]}
+            />
+          </>
+        }
+        empty={
+          filtered
+            ? { title: m.enrol_empty() }
+            : {
+                title: m.enrol_nobody(),
+                description: openGroups.length ? m.enrol_nobody_next() : m.enrol_none(),
+              }
+        }
+      >
+        {(items) => (
+          <DataList
+            columns={columns}
+            rows={items.map((row) => ({
+              key: row.id,
+              cells: cells(row, names.get(row.classGroupId)),
+              onClick: () => view(row),
+            }))}
+          />
+        )}
+      </DirectoryCard>
+      {adding && (
         <AddStudent
           unit={unit}
           term={term}
-          groups={groups.data.filter((g) => !g.archived)}
-          initial={group}
-        />
-      )}
-      {!rows.data?.items.length || rows.error ? (
-        <Message empty={!!rows.data} error={rows.error} retry={() => void rows.refetch()} />
-      ) : (
-        <List
-          items={rows.data.items}
-          groups={groups.data}
-          move={
-            move
-              ? (row) => {
-                  setMoved(false);
-                  setMoving(row);
-                }
-              : undefined
-          }
-        />
-      )}
-      {moved && <output>{m.enrol_moved()}</output>}
-      {moving && (
-        <MoveStudent
-          unit={unit}
-          term={term}
-          groups={groups.data.filter((g) => !g.archived)}
-          row={moving}
+          groups={openGroups}
+          initial={group === any ? "" : group}
           close={(saved) => {
-            setMoving(undefined);
-            setMoved(saved);
-            if (saved) void rows.refetch();
+            add(false);
+            if (saved) toast.success(m.enrol_saved());
           }}
         />
       )}
-      {pager.buttons(rows.data?.nextCursor)}
-    </>
+      {viewing && (
+        <EnrolmentSheet
+          unit={unit}
+          term={term}
+          groups={openGroups}
+          group={names.get(viewing.classGroupId)}
+          row={viewing}
+          canMove={move && viewing.status === "active"}
+          close={(saved) => {
+            view(undefined);
+            if (!saved) return;
+            toast.success(m.enrol_moved());
+            void query.refetch();
+          }}
+        />
+      )}
+    </Frame>
   );
 }
 
-function Filters({
-  groups,
+const cells = (row: Enrolment, group = "-") => [
+  <NameCell key="name" name={row.studentName} />,
+  row.studentNis ?? "-",
+  row.studentNisn ?? "-",
   group,
-  status,
-  setGroup,
-  setStatus,
-}: {
-  groups: ClassGroup[];
-  group: string;
-  status?: ListEnrolmentsStatus;
-  setGroup: (id: string) => void;
-  setStatus: (status?: ListEnrolmentsStatus) => void;
-}) {
-  return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <label>
-        {m.enrol_class()}
-        <select className={control} value={group} onChange={(e) => setGroup(e.target.value)}>
-          <option value="">{m.enrol_all()}</option>
-          {groups.map((g) => (
-            <option key={g.id} value={g.id}>
-              {g.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        {m.enrol_status()}
-        <select
-          className={control}
-          value={status ?? ""}
-          onChange={(e) => setStatus((e.target.value as ListEnrolmentsStatus) || undefined)}
-        >
-          <option value="">{m.enrol_all()}</option>
-          <option value="active">{m.enrol_active()}</option>
-          <option value="ended">{m.enrol_ended()}</option>
-        </select>
-      </label>
-    </div>
-  );
-}
-
-function List({
-  items,
-  groups,
-  move,
-}: {
-  items: Enrolment[];
-  groups: ClassGroup[];
-  move?: (row: Enrolment) => void;
-}) {
-  const names = new Map(groups.map((group) => [group.id, group.name]));
-  return (
-    <Card>
-      <CardBody>
-        <ul className="divide-y wrap-anywhere">
-          {items.map((row) => (
-            <li key={row.id} className="grid gap-1 py-3 sm:flex sm:items-center sm:gap-6">
-              <div className="sm:flex-1">
-                <strong>{row.studentName}</strong>
-                <p className="text-muted-foreground">{numbers(row.studentNis, row.studentNisn)}</p>
-              </div>
-              <span>{names.get(row.classGroupId) ?? "—"}</span>
-              <span>{row.status === "active" ? m.enrol_active() : m.enrol_ended()}</span>
-              {move && row.status === "active" && (
-                <Button
-                  variant="secondary"
-                  className="justify-self-start"
-                  aria-label={m.enrol_move_named({ name: row.studentName })}
-                  onClick={() => move(row)}
-                >
-                  {m.enrol_move()}
-                </Button>
-              )}
-            </li>
-          ))}
-        </ul>
-      </CardBody>
-    </Card>
-  );
-}
+  <Badge key="status" tone={row.status === "active" ? "success" : "neutral"}>
+    {row.status === "active" ? m.enrol_active() : m.enrol_ended()}
+  </Badge>,
+];

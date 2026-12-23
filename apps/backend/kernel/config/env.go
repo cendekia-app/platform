@@ -46,6 +46,10 @@ type Config struct {
 	// CloudRunService is set by the runtime on services behind Google ingress.
 	CloudRunService              string `env:"K_SERVICE"`
 	CloudRunBalancerIP           string `env:"CLOUD_RUN_BALANCER_IP"`
+	RelayURL                     string `env:"RELAY_URL"`
+	RelayInvoker                 string `env:"RELAY_INVOKER"`
+	RelayQueue                   string `env:"RELAY_QUEUE"`
+	RelayDatabaseURL             string `env:"RELAY_DATABASE_URL"`
 	ClerkSecretKey               string `env:"CLERK_SECRET_KEY"`
 	R2AccountID                  string `env:"R2_ACCOUNT_ID"`
 	R2FilesBucket                string `env:"R2_FILES_BUCKET"`
@@ -55,6 +59,7 @@ type Config struct {
 	PeoplePINPepperV1            string `env:"PEOPLE_PIN_PEPPER_V1"`
 	PeoplePINPepperV2            string `env:"PEOPLE_PIN_PEPPER_V2"`
 	PeopleDigestKey              string `env:"PEOPLE_DIGEST_KEY"`
+	ImporterDigestKey            string `env:"IMPORTER_DIGEST_KEY"`
 	PeopleEncryptionKeyV1        string `env:"PEOPLE_ENCRYPTION_KEY_V1"`
 
 	OTLPEndpoint string `env:"OTEL_EXPORTER_OTLP_ENDPOINT"`

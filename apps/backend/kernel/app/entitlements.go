@@ -47,6 +47,7 @@ func entitled(api huma.API, g EntitlementGuard, key string, unit bool, log *slog
 			// Creating a delivery copy is a read for a lapsed entitlement. The route still requires a writable unit and export permission.
 			op := ctx.Operation()
 			export := op.OperationID == "createReportExport" && op.Metadata["permission"] == "finance.report.export"
+			export = export || (op.OperationID == "createExport" && op.Metadata["permission"] == "importer.export.create" && key == "core")
 			err = g.Check(ctx.Context(), key, !export && writesData(ctx.Method(), op))
 		} else {
 			var narrowed tenancy.Scope

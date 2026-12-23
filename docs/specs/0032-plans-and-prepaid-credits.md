@@ -176,7 +176,8 @@ is refused, and the property test proves the balance always equals the sum of it
   group of the sidebar, as a bento grid: plan card (plan name, term, rate "Rp2.500 / siswa / bulan"), period card
   (start and end date, days left), quota card (latest active count / quota with a meter and the time it was counted),
   and a modules card listing each module with its state ("Aktif", "Hanya baca", "Belum aktif") and dates. With no
-  agreement it shows "Belum ada langganan aktif. Hubungi tim Cendekia." and no empty cards.
+  agreement it shows "Belum ada langganan aktif. Hubungi tim Cendekia." and no empty cards. While the console has not
+  described the plan the agreement names, the plan card says so and the other cards still show.
   The agreement fields come from `getCurrentAgreement`, the modules from `listUnitEntitlements` and the plan from
   `lookupPlan` with the agreement's `planCode`. A module that is not active is shown as "Belum aktif" here; its own
   pages answer 404 (see Dependencies on 0006 below).
@@ -190,7 +191,7 @@ is refused, and the property test proves the balance always equals the sum of it
   request appears as "Menunggu verifikasi" with a "Batalkan" action until it is decided. Only operators and principals
   see the action; board members read only.
 - UX-004: Every amount uses the rupiah format of `@cendekia/i18n`; every figure on a card shows its loading skeleton,
-  an error state with "Coba lagi", and never a zero while loading.
+  the app's shared error state with "Muat ulang", and never a zero while loading.
 - UX-005: The console lists pending top-up requests oldest first with foundation, amount, reference and age; verify
   asks for amount received, bank reference and arrival day; reject asks for a reason. It also lists plans, tariffs and
   each foundation's balance with its entries and an adjustment form that needs a reason.

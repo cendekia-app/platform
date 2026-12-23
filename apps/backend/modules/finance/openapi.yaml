@@ -129,6 +129,10 @@ components:
           format: uuid
           maxLength: 36
           type: string
+        holderName:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
         holderStaffId:
           description: Staff the shortage is booked to.
           format: uuid
@@ -790,9 +794,16 @@ components:
           minLength: 2
           pattern: ^[^\x00-\x1f]*$
           type: string
+        canPayWithdrawal:
+          description: True when the caller may pay a student withdrawal from this account.
+          type: boolean
         createdAt:
           format: date-time
           maxLength: 40
+          type: string
+        holderName:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
           type: string
         holderRole:
           enum:
@@ -1056,6 +1067,11 @@ components:
           maxLength: 60
           pattern: ^[^\x00-\x1f]*$
           type: string
+        receiptNumber:
+          description: Present once a desk decision was numbered.
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
         requestedAt:
           format: date-time
           maxLength: 40
@@ -1064,6 +1080,14 @@ components:
           format: uuid
           maxLength: 36
           type: string
+        requestedByName:
+          description: Staff member who recorded the request.
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        requestedByYou:
+          description: The caller recorded it, so they cannot run its desk step. Absent when that could not be checked.
+          type: boolean
         status:
           enum:
             - pending_approval
@@ -1217,6 +1241,14 @@ components:
           format: uuid
           maxLength: 36
           type: string
+        proposedByName:
+          description: Staff member who proposed the pending or last change.
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        proposedByYou:
+          description: The caller proposed it, so they cannot decide it. Absent when that could not be checked.
+          type: boolean
         status:
           enum:
             - proposed
@@ -1224,6 +1256,12 @@ components:
             - rejected
             - deactivated
           type: string
+        useCount:
+          description: Approved deductions so far; pickers list the most used first.
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
         version:
           format: int32
           maximum: 2147483647
@@ -1236,6 +1274,7 @@ components:
         - proposedBy
         - proposedAt
         - version
+        - useCount
       type: object
     DeductionPurposePage:
       additionalProperties: false
@@ -1285,6 +1324,11 @@ components:
           format: uuid
           maxLength: 36
           type: string
+        className:
+          description: As printed on the original receipt.
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
         correctedAmount:
           format: int64
           maximum: 100000000
@@ -1316,6 +1360,10 @@ components:
           maximum: 100000000
           minimum: 1
           type: integer
+        originalReceiptNumber:
+          maxLength: 40
+          pattern: ^[^\x00-\x1f]*$
+          type: string
         reason:
           maxLength: 500
           minLength: 10
@@ -1337,6 +1385,14 @@ components:
           format: uuid
           maxLength: 36
           type: string
+        requestedByName:
+          description: Staff member who asked for the correction.
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        requestedByYou:
+          description: The caller asked for it, so they cannot decide it. Absent when that could not be checked.
+          type: boolean
         reversalJournalId:
           format: uuid
           maxLength: 36
@@ -1347,6 +1403,11 @@ components:
             - approved
             - rejected
             - cancelled
+          type: string
+        studentName:
+          description: As printed on the original receipt.
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
           type: string
         version:
           format: int32
@@ -1934,7 +1995,7 @@ components:
       description: Lock day close request.
       properties:
         note:
-          description: Required when differenceAmount is not 0 (FR-024).
+          description: Required when differenceAmount is not 0 (FR-024), and always from a treasurer who has not recounted this day close.
           maxLength: 500
           minLength: 10
           pattern: ^[^\x00-\x1f]*$
@@ -2153,6 +2214,14 @@ components:
           format: uuid
           maxLength: 36
           type: string
+        requestedByName:
+          description: Staff member who recorded the payment.
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        requestedByYou:
+          description: The caller recorded it, so they cannot decide it. Absent when that could not be checked.
+          type: boolean
         status:
           enum:
             - pending_approval
@@ -2194,7 +2263,7 @@ components:
       type: object
     Receipt:
       additionalProperties: false
-      description: Slip at issuance. Deposit slips include lineStatus and pendingAmount.
+      description: Slip at issuance. Deposit slips include lineStatus, and pendingAmount unless the reader still has to count cash that holds it.
       if:
         properties:
           kind:
@@ -2231,6 +2300,14 @@ components:
           maxLength: 40
           pattern: ^[^\x00-\x1f]*$
           type: string
+        currentStatus:
+          description: "Deposit receipts only; the line's status now: credited once the treasurer counted the cash."
+          enum:
+            - pending
+            - credited
+            - voided
+            - corrected
+          type: string
         depositId:
           description: Deposit to print through getDepositReceipts.
           format: uuid
@@ -2262,7 +2339,7 @@ components:
           pattern: ^[^\x00-\x1f]*$
           type: string
         pendingAmount:
-          description: Deposit receipts only; the account's pending amount at issuance (FR-016, BR-011).
+          description: Deposit receipts only; the account's pending amount at issuance (FR-016, BR-011). Absent while the reader still has to count a handover that holds this account's cash (FR-007).
           format: int64
           maximum: 1000000000000
           minimum: 0
@@ -2290,7 +2367,6 @@ components:
       then:
         required:
           - lineStatus
-          - pendingAmount
       type: object
     ReceiptList:
       additionalProperties: false
@@ -3209,6 +3285,7 @@ components:
       description: Staff custody at lock.
       properties:
         amount:
+          description: Absent while the caller still has to count this staff member's handover.
           format: int64
           maximum: 1000000000000
           minimum: 1
@@ -3224,7 +3301,6 @@ components:
       required:
         - custodyAccountId
         - holderStaffId
-        - amount
       type: object
     StaffSignals:
       additionalProperties: false
@@ -3742,6 +3818,11 @@ components:
           format: date
           maxLength: 10
           type: string
+        receiptNumber:
+          description: Present once a desk decision was numbered.
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
         requestedAt:
           format: date-time
           maxLength: 40
@@ -3750,6 +3831,14 @@ components:
           format: uuid
           maxLength: 36
           type: string
+        requestedByName:
+          description: Staff member who recorded the request.
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        requestedByYou:
+          description: The caller recorded it, so they cannot run its desk step. Absent when that could not be checked.
+          type: boolean
         status:
           enum:
             - pending_approval

@@ -1,6 +1,7 @@
 import { m } from "@cendekia/i18n/messages";
 import { Field } from "@cendekia/ui/components/field";
 import { Textarea } from "@cendekia/ui/components/textarea";
+import { XIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 
 import { useSubmission } from "../hooks/use-submission";
@@ -8,6 +9,8 @@ import { policyLabel } from "../model/policy-text";
 import type { PolicyChange, SettingsRepository } from "../model/settings-repository";
 import { PolicyDiff } from "./policy-diff";
 import { PolicySheetFrame } from "./policy-sheet-frame";
+
+const rejectIcon = <XIcon aria-hidden />;
 
 export interface RejectFormProps {
   change: PolicyChange;
@@ -43,6 +46,7 @@ export function RejectForm({ change, unit, settings, close, done, refresh }: Rej
     <PolicySheetFrame
       title={policyLabel(change.key)}
       action={unknown ? m.policy_retry_send() : m.policy_reject()}
+      actionIcon={rejectIcon}
       dirty={Boolean(note) || unknown}
       busy={busy}
       unknown={unknown ? m.policy_unknown_decision() : ""}

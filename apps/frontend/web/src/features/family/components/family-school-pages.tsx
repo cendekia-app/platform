@@ -229,7 +229,12 @@ function LeaveRequestSheet({
               <Textarea rows={3} value={note} onChange={(event) => setNote(event.target.value)} />
             </Field>
             <Field label={m.portal_photo_of_the_note()} hint={m.portal_optional()}>
-              <FileDrop files={files} onFiles={setFiles} hint={m.portal_photo_or_pdf_up_to()} />
+              <FileDrop
+                files={files}
+                onFiles={setFiles}
+                maxBytes={5 * 1024 * 1024}
+                hint={m.portal_photo_or_pdf_up_to()}
+              />
             </Field>
           </div>
         </SheetBody>
@@ -264,7 +269,7 @@ export function FamilyScheduleView() {
   return (
     <Page>
       <PageHeader title={m.nav_schedule()} />
-      <Block>
+      <Block className="flex flex-col gap-3">
         <Card>
           <CardHeader
             icon={CALENDAR_ICON}
@@ -292,8 +297,6 @@ export function FamilyScheduleView() {
             />
           </div>
         </Card>
-      </Block>
-      <Block>
         <Notice title={m.portal_bring_your_pe_kit_tomorrow()} />
       </Block>
     </Page>

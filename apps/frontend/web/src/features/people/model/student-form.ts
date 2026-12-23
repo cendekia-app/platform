@@ -45,7 +45,7 @@ export type Problems = Partial<Record<keyof Fields, string>>;
 export function validate(f: Fields, today: string) {
   const errors: Problems = {};
   if (!f.fullName.trim()) errors.fullName = m.pupil_bad_name();
-  if (!f.gender) errors.gender = m.pupil_blank();
+  if (!f.gender) errors.gender = m.pupil_bad_gender();
   const oldest = String(Number(today.slice(0, 4)) - 30) + today.slice(4);
   if (f.birthDate < oldest || f.birthDate > today) errors.birthDate = m.pupil_bad_birth();
   if (f.nis && !createStudentBodyNisRegExp.test(f.nis)) errors.nis = m.pupil_bad_nis();

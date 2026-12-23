@@ -1,24 +1,38 @@
 import type { CashDifference, CustodyAccount } from "@cendekia/api-client/finance";
 import { formatDate, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
+import { ActionDock } from "@cendekia/ui/components/action-dock";
+import { Avatar } from "@cendekia/ui/components/avatar";
+import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
-import { Card } from "@cendekia/ui/components/card";
-import { Field } from "@cendekia/ui/components/field";
-import { Input } from "@cendekia/ui/components/input";
-import { RupiahInput } from "@cendekia/ui/components/rupiah-input";
-import { Select } from "@cendekia/ui/components/select";
-import { Skeleton } from "@cendekia/ui/components/skeleton";
+import { Card, CardHeader } from "@cendekia/ui/components/card";
+import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
+import { Tag } from "@cendekia/ui/components/tag";
+import {
+  ArrowsLeftRightIcon,
+  BankIcon,
+  ClockCounterClockwiseIcon,
+  HandCoinsIcon,
+  PlusIcon,
+  UsersIcon,
+  VaultIcon,
+  WarningIcon,
+} from "@phosphor-icons/react";
 import { useState } from "react";
 
+import { DataList } from "~/components/common/data-list";
+import { Money } from "~/components/dashboard/money";
 import { Block, Page, PageHeader } from "~/components/page/page";
 import { CashWriteState } from "~/components/states/cash-write-state";
 import { ErrorState } from "~/components/states/error-state";
-import { useCashRows } from "~/hooks/use-cash-write";
+import { NotFoundScreen } from "~/components/states/not-found-screen";
 
 import { useAccounts, useCustodyChange, useShortages, useTransfers } from "../hooks/use-custody";
+import { BankSheet, SettlementSheet, TransferSheet } from "./custody-forms";
 import { ClassCounts, HolderStatus } from "./holder-status";
 
 type Grants = {
+  loading?: boolean;
   read: boolean;
   readClassReceipts?: boolean;
   readHandovers?: boolean;
@@ -30,278 +44,305 @@ type Grants = {
   staffBalances: boolean;
 };
 
-export function CustodyPage({ unit, grants }: { unit: string | null; grants: Grants }) {
+const vaultIcon = <VaultIcon />;
+const staffIcon = <UsersIcon />;
+const handIcon = <HandCoinsIcon />;
+const shortageIcon = <WarningIcon />;
+const historyIcon = <ClockCounterClockwiseIcon />;
+
+export function CustodyPage({
+  unit,
+  grants,
+  loading = false,
+  title = m.cash_title(),
+}: {
+  unit: string | null;
+  grants: Grants;
+  loading?: boolean;
+  title?: string;
+}) {
+  if (loading || grants.loading) {
+    return (
+      <Page>
+        <PageHeader title={title} />
+        <Block>
+          <SkeletonGroup label={m.shell_nav_loading()} className="grid gap-3">
+            <Skeleton className="h-40 rounded-xl" />
+          </SkeletonGroup>
+        </Block>
+      </Page>
+    );
+  }
+  if (!unit || !grants.read) return <NotFoundScreen />;
+  return <Custody key={unit} unit={unit} grants={grants} title={title} />;
+}
+
+function Custody({ unit, grants, title }: { unit: string; grants: Grants; title: string }) {
+  const accounts = useAccounts(unit);
+  const [form, setForm] = useState<"bank" | "transfer">();
+  const rows = accounts.data ?? [];
+  const school = rows.filter((account) => account.kind !== "staff");
+  const staff = rows.filter((account) => account.kind === "staff");
+  const active = school.filter((account) => account.status === "active");
+  const canTransfer =
+    grants.transfer &&
+    active.some((account) => account.kind === "safe") &&
+    active.some((account) => account.kind === "bank");
+  const actions = (canTransfer || grants.bank) && (
+    <>
+      {grants.bank && (
+        <Button variant={canTransfer ? "secondary" : "primary"} onClick={() => setForm("bank")}>
+          <PlusIcon aria-hidden />
+          {m.cash_bank_add()}
+        </Button>
+      )}
+      {canTransfer && (
+        <Button variant="primary" onClick={() => setForm("transfer")}>
+          <ArrowsLeftRightIcon aria-hidden />
+          {m.cash_transfer()}
+        </Button>
+      )}
+    </>
+  );
   return (
     <Page>
-      <PageHeader title={m.cash_title()} />
-      <Block>
-        {!unit || !grants.read ? (
-          <p>{m.status_forbidden_title()}</p>
-        ) : (
-          <div key={unit} className="grid min-w-0 gap-4 wrap-anywhere">
-            <Accounts unit={unit} grants={grants} />
-            {grants.readClassReceipts && <ClassCounts unit={unit} />}
-            {grants.bank && <Bank unit={unit} />}
-            {grants.settle && <Shortages unit={unit} />}
-            {grants.history && <History unit={unit} />}
-          </div>
-        )}
-      </Block>
+      <PageHeader
+        title={title}
+        actions={actions && <span className="contents max-sm:hidden">{actions}</span>}
+      />
+      {accounts.isPending ? (
+        <Block>
+          <Skeleton className="h-40 rounded-xl" />
+        </Block>
+      ) : accounts.isError && !accounts.data ? (
+        <Block>
+          <Card>
+            <ErrorState onRetry={() => void accounts.refetch()} />
+          </Card>
+        </Block>
+      ) : (
+        <Block className="grid items-start gap-3 @3xl:grid-cols-2">
+          {!rows.length && (
+            <Card className="p-5 text-sm text-muted-foreground">{m.cash_accounts_empty()}</Card>
+          )}
+          {school.length > 0 && <SchoolMoney rows={school} />}
+          {(staff.length > 0 || school.length > 0) && (
+            <StaffMoney unit={unit} rows={staff} grants={grants} own={!school.length} />
+          )}
+          {grants.readClassReceipts && <ClassCounts unit={unit} />}
+          {grants.settle && <Shortages unit={unit} />}
+        </Block>
+      )}
+      {grants.history && <History unit={unit} />}
+      {actions && <ActionDock>{actions}</ActionDock>}
+      {form === "bank" && <BankSheet unit={unit} onClose={() => setForm(undefined)} />}
+      {form === "transfer" && (
+        <TransferSheet unit={unit} accounts={active} onClose={() => setForm(undefined)} />
+      )}
     </Page>
   );
 }
 
-function Accounts({ unit, grants }: { unit: string; grants: Grants }) {
-  const query = useAccounts(unit);
-  const write = useCustodyChange(unit);
-  if (query.isPending) return <Skeleton className="h-40" />;
-  if (query.isError) return <ErrorState onRetry={() => void query.refetch()} />;
-  const rows = query.data;
-  const active = rows.filter((a) => a.status === "active");
+function SchoolMoney({ rows }: { rows: CustodyAccount[] }) {
   return (
-    <>
-      <Card className="gap-3 p-4">
-        {!rows.length && <p>{m.cash_accounts_empty()}</p>}
-        {rows.map((a) => (
-          <div
-            key={a.id}
-            className="flex flex-wrap items-center justify-between gap-3 border-b py-3"
-          >
-            <div className="grid gap-1">
-              <strong>{a.label}</strong>
-              {a.bankName && (
-                <span>
-                  {a.bankName} · •••• {a.accountNumberLast4}
-                </span>
+    <Card>
+      <CardHeader icon={vaultIcon} title={m.cash_school_money()} />
+      <ul className="divide-y px-5 pb-2">
+        {rows.map((account) => (
+          <li key={account.id} className="flex items-center gap-3 py-3">
+            <span
+              aria-hidden
+              className="grid size-8 shrink-0 place-items-center rounded-lg bg-subtle text-muted-foreground [&_svg]:size-4"
+            >
+              {account.kind === "safe" ? <VaultIcon /> : <BankIcon />}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium">{account.label}</p>
+              {(account.bankName || account.status === "closed") && (
+                <p className="mt-0.5 flex flex-wrap gap-1">
+                  {account.bankName && <Tag>{account.bankName}</Tag>}
+                  {account.accountNumberLast4 && (
+                    <Tag className="tabular">•••• {account.accountNumberLast4}</Tag>
+                  )}
+                  {account.status === "closed" && <Tag>{m.savings_accounts_status_closed()}</Tag>}
+                </p>
               )}
-              {a.status === "closed" && <span>{m.savings_accounts_status_closed()}</span>}
             </div>
-            {a.balance !== undefined && (a.kind !== "staff" || grants.staffBalances) && (
-              <span className="tabular">{formatRupiah(a.balance)}</span>
+            {account.balance !== undefined && (
+              <span className="text-base font-semibold tabular">
+                {formatRupiah(account.balance)}
+              </span>
             )}
-            {grants.handover && a.kind === "staff" && a.status === "active" && (
-              <Button
-                disabled={write.busy}
-                onClick={() => write.submit({ custodyAccountId: a.id })}
-              >
-                {m.cash_hand_over()}
-              </Button>
-            )}
-          </div>
+          </li>
         ))}
-        {write.data && grants.readHandovers ? (
-          <HolderStatus unit={unit} id={write.data} />
-        ) : (
-          <Result write={write} />
-        )}
-      </Card>
-      {grants.transfer &&
-        active.some((a) => a.kind === "safe") &&
-        active.some((a) => a.kind === "bank") && <Transfer rows={active} unit={unit} />}
-    </>
-  );
-}
-
-function Result({ write }: { write: ReturnType<typeof useCustodyChange> }) {
-  return write.data ? <output>{m.cash_saved()}</output> : <CashWriteState write={write} />;
-}
-
-function Bank({ unit }: { unit: string }) {
-  const [label, setLabel] = useState("");
-  const [bankName, setBank] = useState("");
-  const [last, setLast] = useState("");
-  const write = useCustodyChange(unit, () => {
-    setLabel("");
-    setBank("");
-    setLast("");
-  });
-  return (
-    <Card className="p-4">
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          write.submit({ bank: { label, bankName, accountNumberLast4: last } });
-        }}
-      >
-        <fieldset disabled={write.busy} className="grid min-w-0 gap-3">
-          <legend className="pb-3 font-semibold">{m.cash_bank_add()}</legend>
-          <Field label={m.cash_label()}>
-            <Input
-              required
-              maxLength={60}
-              value={label}
-              onChange={(e) => setLabel(e.target.value)}
-            />
-          </Field>
-          <Field label={m.cash_bank()}>
-            <Input
-              required
-              maxLength={60}
-              minLength={2}
-              value={bankName}
-              onChange={(e) => setBank(e.target.value)}
-            />
-          </Field>
-          <Field label={m.cash_last()}>
-            <Input
-              required
-              maxLength={4}
-              inputMode="numeric"
-              pattern="[0-9]{4}"
-              value={last}
-              onChange={(e) => setLast(e.target.value)}
-            />
-          </Field>
-          <Button variant="primary" type="submit">
-            {m.cash_bank_add()}
-          </Button>
-        </fieldset>
-      </form>
-      <Result write={write} />
+      </ul>
     </Card>
   );
 }
 
-function Transfer({ unit, rows }: { unit: string; rows: CustodyAccount[] }) {
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-  const [amount, setAmount] = useState(0);
-  const [reference, setReference] = useState("");
-  const write = useCustodyChange(unit, () => {
-    setAmount(0);
-    setReference("");
-    setFrom("");
-    setTo("");
-  });
-  const options = rows
-    .filter((a) => a.kind !== "staff")
-    .map((a) => ({ value: a.id, label: a.label, kind: a.kind }));
-  const source = options.find((a) => a.value === from);
-  const targets = options.filter((a) => source && source.kind !== a.kind);
-  return (
-    <Card className="p-4">
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (targets.some((a) => a.value === to))
-            write.submit({ transfer: { amount, reference, fromAccountId: from, toAccountId: to } });
+/** What each person still holds. A treasurer sees who, never how much, until the money is counted (0012 BR-002). */
+function StaffMoney({
+  unit,
+  rows,
+  grants,
+  own,
+}: {
+  unit: string;
+  rows: CustodyAccount[];
+  grants: Grants;
+  /** The caller sees only the money in their own hands. */
+  own: boolean;
+}) {
+  const [asked, setAsked] = useState<string>();
+  const write = useCustodyChange(unit);
+  const handed = write.data ? asked : undefined;
+  const result =
+    write.data && grants.readHandovers ? (
+      <HolderStatus unit={unit} id={write.data} linked={!own} />
+    ) : write.data ? (
+      <output className="text-sm text-muted-foreground">{m.cash_saved()}</output>
+    ) : (
+      write.error && <CashWriteState write={write} />
+    );
+  const amount = (account: CustodyAccount) =>
+    !grants.staffBalances ? null : account.balance === undefined ? (
+      <Badge tone="warning">{m.savings_movement_pending()}</Badge>
+    ) : (
+      <Money value={account.balance} size={own ? "xl" : "md"} />
+    );
+  const handOver = (account: CustodyAccount) =>
+    grants.handover &&
+    // One submission closes the matter for that drawer; its status takes the place of the button.
+    handed !== account.id &&
+    account.status === "active" &&
+    account.balance !== 0 && (
+      <Button
+        variant={own ? "primary" : "secondary"}
+        size={own ? "md" : "sm"}
+        className={own ? "max-sm:w-full" : undefined}
+        disabled={write.busy}
+        aria-label={
+          own ? undefined : `${m.cash_hand_over()}, ${account.holderName ?? account.label}`
+        }
+        onClick={() => {
+          setAsked(account.id);
+          write.submit({ custodyAccountId: account.id });
         }}
       >
-        <fieldset className="grid min-w-0 gap-3" disabled={write.busy}>
-          <legend className="pb-3 font-semibold">{m.cash_transfer()}</legend>
-          <Field label={m.cash_from()}>
-            <Select
-              disabled={write.busy}
-              value={from || undefined}
-              options={options}
-              onValueChange={(id) => {
-                setFrom(id);
-                setTo("");
-              }}
-            />
-          </Field>
-          <Field label={m.cash_to()}>
-            <Select
-              disabled={write.busy || !source}
-              value={to || undefined}
-              options={targets}
-              onValueChange={setTo}
-            />
-          </Field>
-          <Field label={m.cash_amount()}>
-            <RupiahInput value={amount} onValueChange={setAmount} />
-          </Field>
-          <Field label={m.cash_reference()}>
-            <Input
-              required
-              maxLength={40}
-              value={reference}
-              onChange={(e) => setReference(e.target.value)}
-            />
-          </Field>
-          <Button variant="primary" type="submit" disabled={!to || !amount}>
-            {m.cash_transfer()}
-          </Button>
-        </fieldset>
-      </form>
-      <Result write={write} />
+        <HandCoinsIcon aria-hidden />
+        {m.cash_hand_over()}
+      </Button>
+    );
+  return (
+    <Card>
+      <CardHeader
+        icon={own ? handIcon : staffIcon}
+        title={own ? m.cash_in_hand() : m.cash_staff_money()}
+      />
+      {own ? (
+        rows.map((account) => (
+          <div key={account.id} className="flex flex-col items-start gap-4 px-5 pt-1 pb-5">
+            <div className="flex flex-col items-start gap-1.5">
+              {amount(account)}
+              <span className="text-sm text-muted-foreground">
+                {account.balance === 0
+                  ? m.cash_in_hand_none()
+                  : (account.holderName ?? account.label)}
+              </span>
+            </div>
+            {handOver(account)}
+          </div>
+        ))
+      ) : rows.length ? (
+        <ul className="divide-y px-5 pb-2">
+          {rows.map((account) => (
+            <li key={account.id} className="flex flex-wrap items-center gap-3 py-3">
+              <Avatar aria-hidden size="md" name={account.holderName ?? account.label} />
+              <span className="min-w-24 flex-1 truncate text-sm font-medium">
+                {account.holderName ?? account.label}
+              </span>
+              {amount(account)}
+              {handOver(account)}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="px-5 pb-5 text-sm text-muted-foreground">{m.cash_staff_money_empty()}</p>
+      )}
+      {result && <div className="border-t p-4">{result}</div>}
     </Card>
   );
 }
 
 function Shortages({ unit }: { unit: string }) {
   const query = useShortages(unit);
-  const { rows, hold } = useCashRows(query.data ?? []);
+  const [open, setOpen] = useState<CashDifference>();
+  // Nothing owed is the normal state and needs no card; an open form stays even if a refresh drops its row.
+  if (!open && !query.isError && !query.data?.length) return null;
   return (
-    <>
-      {query.isPending && <Skeleton className="h-24" />}
-      {query.isError && <ErrorState onRetry={() => void query.refetch()} />}
-      {rows.map((row) => (
-        <Settlement
-          key={row.id + ":" + row.version}
-          unit={unit}
-          row={row}
-          onHold={(busy) => hold(row, busy)}
-        />
-      ))}
-    </>
-  );
-}
-
-function Settlement({
-  unit,
-  row,
-  onHold,
-}: {
-  unit: string;
-  row: CashDifference;
-  onHold: (busy: boolean) => void;
-}) {
-  const [amount, setAmount] = useState(0);
-  const write = useCustodyChange(unit, undefined, onHold);
-  return (
-    <Card className="p-4">
-      <h2 className="font-semibold">
-        {m.cash_outstanding()} · {formatRupiah(row.outstandingAmount)}
-      </h2>
-      <p>
-        {formatDate(new Date(row.businessDate))} · {row.holderStaffId}
-      </p>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          write.submit({ shortage: row, amount });
-        }}
-      >
-        <fieldset disabled={write.busy} className="grid min-w-0 gap-3">
-          <Field label={m.cash_amount()}>
-            <RupiahInput value={amount} onValueChange={setAmount} />
-          </Field>
-          <Button type="submit" disabled={!amount || amount > row.outstandingAmount}>
-            {m.cash_settle()}
-          </Button>
-        </fieldset>
-      </form>
-      <Result write={write} />
+    <Card>
+      <CardHeader icon={shortageIcon} title={m.cash_shortages()} />
+      {query.isError ? (
+        <ErrorState onRetry={() => void query.refetch()} />
+      ) : (
+        <ul className="divide-y px-5 pb-2">
+          {query.data?.map((row) => (
+            <li key={row.id} className="flex flex-wrap items-center gap-3 py-3">
+              <div className="min-w-24 flex-1">
+                {row.holderName && <p className="truncate text-sm font-medium">{row.holderName}</p>}
+                <p className="text-sm text-muted-foreground">
+                  {formatDate(new Date(row.businessDate))}
+                </p>
+              </div>
+              <span className="text-base font-semibold text-warning-ink tabular">
+                {formatRupiah(row.outstandingAmount)}
+              </span>
+              <Button size="sm" onClick={() => setOpen(row)}>
+                {m.cash_settle()}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {open && <SettlementSheet unit={unit} shortage={open} onClose={() => setOpen(undefined)} />}
     </Card>
   );
 }
 
 function History({ unit }: { unit: string }) {
   const query = useTransfers(unit);
-  if (query.isPending) return <Skeleton className="h-20" />;
-  if (query.isError) return <ErrorState onRetry={() => void query.refetch()} />;
   return (
-    <Card className="gap-3 p-4">
-      <h2 className="font-semibold">{m.cash_transfers()}</h2>
-      {!query.data.length && <p>{m.cash_none()}</p>}
-      {query.data.map((t) => (
-        <p key={t.id}>
-          {formatDate(new Date(t.businessDate))} ·{" "}
-          {t.kind === "safe_to_bank" ? m.cash_safe_to_bank() : m.cash_bank_to_safe()} ·{" "}
-          {formatRupiah(t.amount)} · {t.reference}
-        </p>
-      ))}
-    </Card>
+    <Block>
+      <Card>
+        <CardHeader icon={historyIcon} title={m.cash_transfers()} />
+        {query.isPending ? (
+          <Skeleton className="m-4 h-16" />
+        ) : query.isError ? (
+          <ErrorState onRetry={() => void query.refetch()} />
+        ) : query.data.length ? (
+          <DataList
+            columns={[
+              { label: m.cash_reference(), main: true },
+              { label: m.cash_transfer_kind(), width: "w-28", hide: "@md" },
+              { label: m.teller_date(), width: "w-40", hide: "@xl" },
+              { label: m.cash_amount(), width: "w-32", align: "right", strong: true },
+            ]}
+            rows={query.data.map((row) => ({
+              key: row.id,
+              cells: [
+                <span key="reference" className="truncate">
+                  {row.reference}
+                </span>,
+                row.kind === "safe_to_bank" ? m.cash_safe_to_bank() : m.cash_bank_to_safe(),
+                formatDate(new Date(row.businessDate)),
+                formatRupiah(row.amount),
+              ],
+            }))}
+          />
+        ) : (
+          <p className="px-5 pb-5 text-sm text-muted-foreground">{m.cash_transfer_none_yet()}</p>
+        )}
+      </Card>
+    </Block>
   );
 }

@@ -128,7 +128,7 @@ func registerSelf(c app.Contracts, h invitationHandlers) {
 		Summary:     "Akun saya",
 		Description: "Returns the caller's account and second-factor state, or linked: false when the Clerk user has no account yet. Every signed-in Clerk user may call it.",
 		Metadata:    map[string]any{app.AllowUnlinked: true},
-	}, getMyAccount)
+	}, h.me)
 	app.Handle(c, globalScope, "auth.invitation.inspect", huma.Operation{
 		OperationID: "inspectInvitation", Method: nethttp.MethodPost, Path: "/invitations/inspect",
 		Summary:     "Lihat undangan",

@@ -379,4 +379,13 @@ describe("NumberInput", () => {
     fireEvent.change(input, { target: { value: "7" } });
     expect(input).toHaveValue("7");
   });
+
+  it("keeps the number input and step buttons at least 44 px tall on coarse pointers", () => {
+    render(<Copies initial={3} max={5} />);
+    expect(screen.getByRole("spinbutton", { name: "Jumlah salinan" })).toHaveClass(
+      "pointer-coarse:min-h-11",
+    );
+    expect(screen.getByRole("button", { name: "Tambah" })).toHaveClass("pointer-coarse:size-11");
+    expect(screen.getByRole("button", { name: "Kurangi" })).toHaveClass("pointer-coarse:size-11");
+  });
 });

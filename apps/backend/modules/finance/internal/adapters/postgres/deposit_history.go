@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 )
@@ -24,6 +25,10 @@ func (r *SavingsRepository) DepositPage(ctx context.Context, f application.Depos
  AND ($6::uuid IS NULL OR a.recorded_by=$6) AND ($7::text='' OR a.channel=$7)
  AND ($8::date IS NULL OR a.posted_on >= $8) AND ($9::date IS NULL OR a.posted_on <= $9)
  AND ($10::date IS NULL OR (a.posted_on,a.id)<($10,$11::uuid))
+ AND NOT EXISTS (SELECT FROM deposit_line dl WHERE (dl.unit_id,dl.deposit_id)=(a.unit_id,a.id)
+  AND (`+lineHiddenFromCounter("dl.id", "$13", "$14")+`
+   OR EXISTS (SELECT FROM deposit_correction dc WHERE (dc.unit_id,dc.deposit_line_id)=(dl.unit_id,dl.id)
+    AND dc.replacement_line_id IS NOT NULL AND `+lineHiddenFromCounter("dc.replacement_line_id", "$13", "$14")+`)))
  ORDER BY a.posted_on DESC,a.id DESC LIMIT $12
  )
  SELECT p.id,p.posted_on,p.class_group_id,p.recorded_by,p.channel,coalesce(p.note,''),
@@ -31,7 +36,7 @@ func (r *SavingsRepository) DepositPage(ctx context.Context, f application.Depos
  FROM page p JOIN deposit_line l ON (l.unit_id,l.deposit_id)=(p.unit_id,p.id)
  JOIN effective_deposit_line e ON (e.unit_id,e.id)=(l.unit_id,l.id)
  ORDER BY p.posted_on DESC,p.id DESC,l.position`,
-				f.Scope.All, f.Scope.ClassGroups, f.Scope.HolderStaff, f.ID, f.Class, f.Staff, f.Channel, optionalDate(f.From), optionalDate(f.To), optionalDate(f.BeforeDay), f.BeforeID, f.Limit).Query(func(rows pgx.Rows) error {
+				f.Scope.All, f.Scope.ClassGroups, f.Scope.HolderStaff, f.ID, f.Class, f.Staff, f.Channel, optionalDate(f.From), optionalDate(f.To), optionalDate(f.BeforeDay), f.BeforeID, f.Limit, optionalID(f.Counter), value.Today(r.clock)).Query(func(rows pgx.Rows) error {
 				for rows.Next() {
 					var d domain.RecordedDeposit
 					var l domain.RecordedLine

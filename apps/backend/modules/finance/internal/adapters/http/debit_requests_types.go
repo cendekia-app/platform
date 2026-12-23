@@ -20,6 +20,9 @@ type DeductionPurpose struct {
 	DecidedAt      *time.Time    `json:"decidedAt,omitempty" format:"date-time" maxLength:"40" nullable:"false"`
 	DecisionReason *string       `json:"decisionReason,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" nullable:"false"`
 	Version        int32         `json:"version" format:"int32" minimum:"1" maximum:"2147483647"`
+	UseCount       int32         `json:"useCount" format:"int32" minimum:"0" maximum:"2147483647" doc:"Approved deductions so far; pickers list the most used first."`
+	ProposedByName *string       `json:"proposedByName,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" doc:"Staff member who proposed the pending or last change." nullable:"false"`
+	ProposedByYou  *bool         `json:"proposedByYou,omitempty" doc:"The caller proposed it, so they cannot decide it. Absent when that could not be checked." nullable:"false"`
 }
 
 // SchemaDescription describes DeductionPurpose in the OpenAPI document.
@@ -80,22 +83,25 @@ func (Approval) SchemaDescription() string { return "Approval." }
 
 // Deduction describes deduction.
 type Deduction struct {
-	ID           value.ID     `json:"id" format:"uuid" maxLength:"36"`
-	BatchID      value.ID     `json:"batchId" format:"uuid" maxLength:"36"`
-	AccountID    value.ID     `json:"accountId" format:"uuid" maxLength:"36"`
-	StudentID    value.ID     `json:"studentId" format:"uuid" maxLength:"36"`
-	StudentName  *string      `json:"studentName,omitempty" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$" doc:"From the people contract" nullable:"false"`
-	PurposeID    value.ID     `json:"purposeId" format:"uuid" maxLength:"36"`
-	PurposeName  *string      `json:"purposeName,omitempty" maxLength:"60" pattern:"^[^\\x00-\\x1f]*$" nullable:"false"`
-	Amount       value.Rupiah `json:"amount" format:"int64" minimum:"1" maximum:"100000000"`
-	Status       string       `json:"status" enum:"pending_approval,approved,declined,expired,cancelled"`
-	Approval     *Approval    `json:"approval,omitempty" nullable:"false"`
-	PostingDate  *value.Date  `json:"postingDate,omitempty" format:"date" maxLength:"10" doc:"Present when approved." nullable:"false"`
-	CancelReason *string      `json:"cancelReason,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" nullable:"false"`
-	RequestedBy  value.ID     `json:"requestedBy" format:"uuid" maxLength:"36"`
-	RequestedAt  time.Time    `json:"requestedAt" format:"date-time" maxLength:"40"`
-	ExpiresAt    time.Time    `json:"expiresAt" format:"date-time" maxLength:"40"`
-	Version      int32        `json:"version" format:"int32" minimum:"1" maximum:"2147483647"`
+	ID              value.ID     `json:"id" format:"uuid" maxLength:"36"`
+	BatchID         value.ID     `json:"batchId" format:"uuid" maxLength:"36"`
+	AccountID       value.ID     `json:"accountId" format:"uuid" maxLength:"36"`
+	StudentID       value.ID     `json:"studentId" format:"uuid" maxLength:"36"`
+	StudentName     *string      `json:"studentName,omitempty" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$" doc:"From the people contract" nullable:"false"`
+	PurposeID       value.ID     `json:"purposeId" format:"uuid" maxLength:"36"`
+	PurposeName     *string      `json:"purposeName,omitempty" maxLength:"60" pattern:"^[^\\x00-\\x1f]*$" nullable:"false"`
+	Amount          value.Rupiah `json:"amount" format:"int64" minimum:"1" maximum:"100000000"`
+	Status          string       `json:"status" enum:"pending_approval,approved,declined,expired,cancelled"`
+	Approval        *Approval    `json:"approval,omitempty" nullable:"false"`
+	PostingDate     *value.Date  `json:"postingDate,omitempty" format:"date" maxLength:"10" doc:"Present when approved." nullable:"false"`
+	CancelReason    *string      `json:"cancelReason,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" nullable:"false"`
+	RequestedBy     value.ID     `json:"requestedBy" format:"uuid" maxLength:"36"`
+	RequestedAt     time.Time    `json:"requestedAt" format:"date-time" maxLength:"40"`
+	ExpiresAt       time.Time    `json:"expiresAt" format:"date-time" maxLength:"40"`
+	Version         int32        `json:"version" format:"int32" minimum:"1" maximum:"2147483647"`
+	RequestedByName *string      `json:"requestedByName,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" doc:"Staff member who recorded the request." nullable:"false"`
+	RequestedByYou  *bool        `json:"requestedByYou,omitempty" doc:"The caller recorded it, so they cannot run its desk step. Absent when that could not be checked." nullable:"false"`
+	ReceiptNumber   *string      `json:"receiptNumber,omitempty" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$" doc:"Present once a desk decision was numbered." nullable:"false"`
 }
 
 // SchemaDescription describes Deduction in the OpenAPI document.
@@ -163,6 +169,9 @@ type Withdrawal struct {
 	RequestedAt       time.Time    `json:"requestedAt" format:"date-time" maxLength:"40"`
 	ExpiresAt         time.Time    `json:"expiresAt" format:"date-time" maxLength:"40"`
 	Version           int32        `json:"version" format:"int32" minimum:"1" maximum:"2147483647"`
+	RequestedByName   *string      `json:"requestedByName,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" doc:"Staff member who recorded the request." nullable:"false"`
+	RequestedByYou    *bool        `json:"requestedByYou,omitempty" doc:"The caller recorded it, so they cannot run its desk step. Absent when that could not be checked." nullable:"false"`
+	ReceiptNumber     *string      `json:"receiptNumber,omitempty" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$" doc:"Present once a desk decision was numbered." nullable:"false"`
 }
 
 // SchemaDescription describes Withdrawal in the OpenAPI document.
@@ -198,6 +207,8 @@ type PurposePayment struct {
 	DecidedBy         *value.ID    `json:"decidedBy,omitempty" format:"uuid" maxLength:"36" nullable:"false"`
 	DecidedAt         *time.Time   `json:"decidedAt,omitempty" format:"date-time" maxLength:"40" nullable:"false"`
 	Version           int32        `json:"version" format:"int32" minimum:"1" maximum:"2147483647"`
+	RequestedByName   *string      `json:"requestedByName,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" doc:"Staff member who recorded the payment." nullable:"false"`
+	RequestedByYou    *bool        `json:"requestedByYou,omitempty" doc:"The caller recorded it, so they cannot decide it. Absent when that could not be checked." nullable:"false"`
 }
 
 // SchemaDescription describes PurposePayment in the OpenAPI document.

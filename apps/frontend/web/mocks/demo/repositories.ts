@@ -5,15 +5,15 @@ import { createDemoAccount } from "./account";
 import { demoBilling } from "./billing";
 import { classSavingsOf } from "./class-savings";
 import { foundationOverviewOf, schoolOverviewOf } from "./dashboards";
-import { demoDeductions } from "./deductions";
 import { demoPeriods } from "./periods";
-import { demoPurposes } from "./purposes";
 import { accountsOf, recordCollectiveDeposit } from "./savings";
+import { demoSavingsRequests } from "./savings-requests";
 import { scenario } from "./scenario";
 import { demoSettings } from "./settings";
 import { createDemoShell, activeDemoPersona } from "./shell";
 import { createDemoStore, type DemoStore } from "./store";
 import { createDemoSupportAccess } from "./support-access";
+import { demoWithdrawals } from "./withdrawals";
 
 /**
  * The demo adapter of every repository port, reading and writing the demo store. Like the API, it reads the active
@@ -30,21 +30,12 @@ export function createDemoRepositories(
     const home = data.units.find((u) => u.modules.finance?.includes("savings")) ?? data.units[0]!;
     return requested ?? home.id;
   };
-  const desks = new Map<string, ReturnType<NonNullable<Repositories["savingsDesk"]>>>();
   return {
     access: createDemoAccess(),
+    withdrawals: demoWithdrawals(now),
     settings: demoSettings(now, newId, () => "demo-" + activeDemoPersona()),
     supportAccess: createDemoSupportAccess(now, newId),
-    savingsDesk(unitId) {
-      const key = unit(unitId);
-      let desk = desks.get(key);
-      if (!desk) {
-        const purposes = demoPurposes();
-        desk = { purposes, deductions: demoDeductions(purposes) };
-        desks.set(key, desk);
-      }
-      return desk;
-    },
+    ...demoSavingsRequests(now),
     // The demo desk keeps its own state (useDesk); its live deposit port is never reached in mock mode.
     ledger: { latest: async () => ({ status: "never_run" }) },
     periods: demoPeriods(

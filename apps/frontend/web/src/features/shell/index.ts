@@ -4,7 +4,13 @@ export { UpcomingPage } from "./components/upcoming-page";
 export { isListedPath } from "./model/page-label";
 export { shellApi, authenticatedShell } from "./hooks/shell-api";
 export { useAccountIdentity } from "./hooks/use-account-identity";
-export { useScopeUnit, useCanAct, usePageAccess, useReadPermission } from "./hooks/use-can-act";
+export {
+  useScopeUnit,
+  useCanAct,
+  useCanDecide,
+  usePageAccess,
+  useReadPermission,
+} from "./hooks/use-can-act";
 export { useHomeContext } from "./hooks/use-home-context";
 export { shellQueryKey } from "./hooks/use-shell";
 export type { ShellRepository } from "./model/shell-repository";
@@ -29,6 +35,7 @@ export {
 } from "./model/navigation";
 export { ALL_CLASSES } from "./model/class-scope";
 export { useCustodyAccess } from "./hooks/use-custody-access";
+export { useGuardianAccess } from "./hooks/use-guardian-access";
 
 export { DeliveryPage } from "./components/delivery-page";
 export { InboxPage } from "./components/notifications";

@@ -20,9 +20,22 @@ type CustodyAccount struct {
 	ID                  value.ID
 	Kind, Label, Status string
 	Holder              *value.ID
+	HolderName          string
 	Bank, Last4         *string
 	Balance             *value.Rupiah
 	Created             time.Time
+	CanPayWithdrawal    bool
+}
+
+// PayableForWithdrawal matches the withdrawal write rule: treasurer from the safe, teller from their own drawer.
+func (a CustodyAccount) PayableForWithdrawal(actor CashActor) bool {
+	if a.Status != "active" {
+		return false
+	}
+	if a.Kind == "safe" {
+		return actor.Treasurer
+	}
+	return a.Kind == "staff" && actor.Teller && a.Holder != nil && *a.Holder == actor.Staff
 }
 
 type BankCommand struct{ Key, Label, Bank, Last4 string }

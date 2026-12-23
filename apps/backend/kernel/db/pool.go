@@ -37,6 +37,16 @@ func OpenPool(ctx context.Context, url, schema string, maxConns int32) (*pgxpool
 // ConsolePool uses a separate login. An unset URL disables console tickets.
 type ConsolePool struct{ Pool *pgxpool.Pool }
 
+// Or returns the console pool, or module when no console login is configured: a
+// job such as the seeder connects the module's own pool as the console role. In
+// the api the module pool is the app login, whose grants refuse console work.
+func (c ConsolePool) Or(module *pgxpool.Pool) *pgxpool.Pool {
+	if c.Pool != nil {
+		return c.Pool
+	}
+	return module
+}
+
 func OpenConsolePool(ctx context.Context, url string, maxConns int32) (ConsolePool, error) {
 	if url == "" {
 		return ConsolePool{}, nil
@@ -78,6 +88,9 @@ func openPool(ctx context.Context, url, schema string, maxConns int32, check fun
 		cfg.ConnConfig.RuntimeParams["application_name"] = "cendekia-console"
 	}
 	cfg.ConnConfig.Tracer = otelpgx.NewTracer()
+	if request, ok := ctx.Value(commitKey{}).(func(context.Context)); ok {
+		cfg.BeforeConnect = traceCommit(request)
+	}
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("db: open %s pool: %w", schema, err)

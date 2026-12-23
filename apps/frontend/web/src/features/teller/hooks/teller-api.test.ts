@@ -36,40 +36,48 @@ const suggestions = (
     return HttpResponse.json(answer(q));
   });
 
-describe("tellerApi.listStudents", () => {
-  it("asks for the chosen class only and reads every page", async () => {
-    const seen: URLSearchParams[] = [];
-    server.use(
-      suggestions((q) => {
-        const first = !q.get("cursor");
-        return {
-          items: [first ? suggestion("a1", "Aisyah") : suggestion("a2", "Budi")],
-          postedOn: "2026-12-20",
-          ...(first && { nextCursor: "next" }),
-        };
-      }, seen),
-    );
-    const rows = await tellerApi.listStudents("unit-1", CLASS);
-    expect(rows?.map((r) => r.studentName)).toEqual(["Aisyah", "Budi"]);
-    expect(seen.map((q) => [q.get("classGroupId"), q.get("accountId")])).toEqual([
-      [CLASS, null],
-      [CLASS, null],
-    ]);
+describe("tellerApi.students", () => {
+  const account = (id: string, name: string) => ({
+    id,
+    studentId: `s-${id}`,
+    studentName: name,
+    classGroupId: CLASS,
+    status: "active",
+    balance: 50_000,
   });
 
-  it("answers null on 501 and rejects with the refusal on 403", async () => {
+  it("reads every page of the unit's accounts and names each class", async () => {
     server.use(
-      http.get("*/savings/deposit-suggestions", () =>
-        problem(501, "not-implemented", "Fitur ini belum tersedia"),
-      ),
+      http.get("*/savings/accounts", ({ request }) => {
+        expect(request.headers.get("X-Unit-ID")).toBe("unit-1");
+        return new URL(request.url).searchParams.get("cursor")
+          ? HttpResponse.json({ items: [account("a2", "Budi")] })
+          : HttpResponse.json({
+              items: [{ ...account("a1", "Aisyah"), pendingAmount: 0 }],
+              nextCursor: "next",
+            });
+      }),
+      http.get("*/class-groups", () => HttpResponse.json({ items: [{ id: CLASS, name: "4A" }] })),
     );
-    await expect(tellerApi.listStudents(null, CLASS)).resolves.toBeNull();
+    const rows = await tellerApi.students("unit-1");
+    expect(rows.map((r) => [r.studentName, r.className])).toEqual([
+      ["Aisyah", "4A"],
+      ["Budi", "4A"],
+    ]);
+    // Zero is a fact; an absent amount is withheld and stays absent.
+    expect(rows[0]).toHaveProperty("pendingAmount", 0);
+    expect(rows[1]).not.toHaveProperty("pendingAmount");
+  });
+
+  it("still lists students when the roster is refused, and rejects when the accounts are", async () => {
+    const refused = () => problem(403, "forbidden", "Anda tidak punya akses");
     server.use(
-      http.get("*/savings/deposit-suggestions", () =>
-        problem(403, "forbidden", "Anda tidak punya akses"),
-      ),
+      http.get("*/savings/accounts", () => HttpResponse.json({ items: [account("a1", "Aisyah")] })),
+      http.get("*/class-groups", refused),
     );
-    await expect(tellerApi.listStudents(null, CLASS)).rejects.toMatchObject({ status: 403 });
+    await expect(tellerApi.students("unit-1")).resolves.toMatchObject([{ className: null }]);
+    server.use(http.get("*/savings/accounts", refused));
+    await expect(tellerApi.students("unit-1")).rejects.toMatchObject({ status: 403 });
   });
 });
 
@@ -107,22 +115,21 @@ describe("tellerApi.scanCard", () => {
     });
   });
 
-  it("then asks the suggestions by the account, never by class, for the usual amount", async () => {
+  it("rejects when the card lookup itself fails", async () => {
+    server.use(http.post("*/savings/cards/lookup", () => HttpResponse.error()));
+    await expect(tellerApi.scanCard(CODE, "unit-1")).rejects.toBeInstanceOf(Error);
+  });
+
+  it("answers null for a card nobody holds", async () => {
+    server.use(http.post("*/savings/cards/lookup", () => HttpResponse.json({}, { status: 404 })));
+    await expect(tellerApi.scanCard(CODE, null)).resolves.toBeNull();
+  });
+});
+
+describe("tellerApi.usual", () => {
+  it("asks by the account, never by class", async () => {
     const asked: URLSearchParams[] = [];
     server.use(
-      http.post("*/savings/cards/lookup", () =>
-        HttpResponse.json({
-          items: [
-            {
-              id: ACCOUNT,
-              studentId: "s1",
-              studentName: "Aisyah",
-              balance: 0,
-              card: { id: CARD, status: "active", version: 1 },
-            },
-          ],
-        }),
-      ),
       suggestions(
         () => ({
           items: [
@@ -137,55 +144,13 @@ describe("tellerApi.scanCard", () => {
         asked,
       ),
     );
-    const scan = await tellerApi.scanCard(CODE, "unit-1");
-    expect(scan).toMatchObject({
-      cardId: CARD,
-      blocked: false,
+    await expect(tellerApi.usual(ACCOUNT, "unit-1")).resolves.toEqual({
       suggestedAmount: 12_000,
       depositedTodayAmount: 3_000,
     });
     expect(asked.map((q) => [q.get("accountId"), q.get("classGroupId")])).toEqual([
       [ACCOUNT, null],
     ]);
-  });
-
-  it.each([
-    ["a transport failure", () => HttpResponse.error()],
-    ["a server error", () => HttpResponse.json({ status: 500, title: "Gagal" }, { status: 500 })],
-  ])("still answers with the scanned card when the usual amount fails with %s", async (_, fail) => {
-    server.use(
-      http.post("*/savings/cards/lookup", () =>
-        HttpResponse.json({
-          items: [
-            {
-              id: ACCOUNT,
-              studentId: "s1",
-              studentName: "Aisyah",
-              balance: 0,
-              card: { id: CARD, status: "active", version: 1 },
-            },
-          ],
-        }),
-      ),
-      http.get("*/savings/deposit-suggestions", fail),
-    );
-    const scan = await tellerApi.scanCard(CODE, "unit-1");
-    expect(scan).toEqual({
-      accountId: ACCOUNT,
-      studentName: "Aisyah",
-      cardId: CARD,
-      blocked: false,
-    });
-  });
-
-  it("rejects when the card lookup itself fails", async () => {
-    server.use(http.post("*/savings/cards/lookup", () => HttpResponse.error()));
-    await expect(tellerApi.scanCard(CODE, "unit-1")).rejects.toBeInstanceOf(Error);
-  });
-
-  it("answers null for a card nobody holds", async () => {
-    server.use(http.post("*/savings/cards/lookup", () => HttpResponse.json({}, { status: 404 })));
-    await expect(tellerApi.scanCard(CODE, null)).resolves.toBeNull();
   });
 });
 

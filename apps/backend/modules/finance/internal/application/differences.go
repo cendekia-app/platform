@@ -5,6 +5,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
+	"github.com/cendekia-app/platform/apps/backend/modules/people"
 )
 
 type DifferenceFilter struct {
@@ -23,8 +24,9 @@ type DifferenceStore interface {
 	Settle(context.Context, domain.CashActor, SettlementCommand) (domain.Settlement, bool, error)
 }
 type Differences struct {
-	Roles AccountRoles
-	Store DifferenceStore
+	People people.Service
+	Roles  AccountRoles
+	Store  DifferenceStore
 }
 
 func (s Differences) List(ctx context.Context, q DifferenceFilter) ([]domain.CashDifference, error) {
@@ -35,7 +37,15 @@ func (s Differences) List(ctx context.Context, q DifferenceFilter) ([]domain.Cas
 	if !a.Treasurer && !a.Principal && !a.Board && !a.Collector {
 		return nil, domain.ErrForbidden
 	}
-	return s.Store.Differences(ctx, a, q)
+	rows, err := s.Store.Differences(ctx, a, q)
+	if err != nil {
+		return nil, err
+	}
+	names := holderNames{people: s.People}
+	for i := range rows {
+		rows[i].HolderName = names.of(ctx, rows[i].Holder)
+	}
+	return rows, nil
 }
 func (s Differences) Settle(ctx context.Context, c SettlementCommand) (domain.Settlement, bool, error) {
 	a, err := CashCaller(ctx, s.Roles, true)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strconv"
 	"time"
 
@@ -61,8 +62,12 @@ func (h *Savings) decideDebit(ctx context.Context, c application.DeskCommand, bo
 	}
 }
 
-func withdrawalBody(d application.Deduction) Withdrawal {
-	return Withdrawal{ID: d.ID, AccountID: d.AccountID, StudentID: d.StudentID, StudentName: d.StudentName, Amount: d.Amount, PaidFromAccountID: d.PaidFromAccountID, Status: d.Status, Approval: (*Approval)(d.Approval), PostingDate: d.PostingDate, Note: d.Note, CancelReason: d.CancelReason, RequestedBy: d.RequestedBy, RequestedAt: d.RequestedAt, ExpiresAt: d.ExpiresAt, Version: d.Version}
+func withdrawalBody(d application.Deduction, f debitFacts) Withdrawal {
+	out := Withdrawal{ID: d.ID, AccountID: d.AccountID, StudentID: d.StudentID, StudentName: f.Student, RequestedByName: f.Name, RequestedByYou: f.You, Amount: d.Amount, PaidFromAccountID: d.PaidFromAccountID, Status: d.Status, Approval: (*Approval)(d.Approval), PostingDate: d.PostingDate, Note: d.Note, CancelReason: d.CancelReason, RequestedBy: d.RequestedBy, RequestedAt: d.RequestedAt, ExpiresAt: d.ExpiresAt, Version: d.Version}
+	if d.ReceiptNumber != "" {
+		out.ReceiptNumber = &d.ReceiptNumber
+	}
+	return out
 }
 
 func (h *Savings) createWithdrawal(ctx context.Context, in *createWithdrawalInput) (*result[Withdrawal], error) {
@@ -76,7 +81,7 @@ func (h *Savings) createWithdrawal(ctx context.Context, in *createWithdrawalInpu
 		return nil, requestProblem(err)
 	}
 	markReplay(in.response, replay)
-	return &result[Withdrawal]{Body: withdrawalBody(d)}, nil
+	return &result[Withdrawal]{Body: h.writtenWithdrawal(ctx, "createWithdrawal", d)}, nil
 }
 func (h *Savings) cancelWithdrawal(ctx context.Context, in *cancelWithdrawalInput) (*result[Withdrawal], error) {
 	a, err := application.CashCaller(ctx, h.Requests.Roles, true)
@@ -87,7 +92,7 @@ func (h *Savings) cancelWithdrawal(ctx context.Context, in *cancelWithdrawalInpu
 	if err != nil {
 		return nil, requestProblem(err)
 	}
-	return &result[Withdrawal]{Body: withdrawalBody(d)}, nil
+	return &result[Withdrawal]{Body: h.writtenWithdrawal(ctx, "cancelWithdrawal", d)}, nil
 }
 
 func (h *Savings) getDebit(ctx context.Context, kind string, id value.ID, accept string) (*pdfOutput, error) {
@@ -114,11 +119,7 @@ func (h *Savings) getDebit(ctx context.Context, kind string, id value.ID, accept
 		}
 	} else {
 		accept = "application/json"
-		if kind == "withdrawal" {
-			data, err = json.Marshal(withdrawalBody(d))
-		} else {
-			data, err = json.Marshal(deductionBody(d))
-		}
+		data, err = h.debitJSON(ctx, kind, d)
 		if err != nil {
 			return nil, requestProblem(err)
 		}
@@ -129,6 +130,25 @@ func (h *Savings) getDebit(ctx context.Context, kind string, id value.ID, accept
 		c.SetHeader("Vary", "Accept")
 		_, _ = c.BodyWriter().Write(data)
 	}}, nil
+}
+func (h *Savings) debitJSON(ctx context.Context, kind string, d application.Deduction) ([]byte, error) {
+	op := "getDeduction"
+	if kind == "withdrawal" {
+		op = "getWithdrawal"
+	}
+	facts, err := h.viewedDebits(ctx, op, kind, []application.Deduction{d})
+	if err != nil {
+		return nil, err
+	}
+	var body any = deductionBody(d, facts[0])
+	if kind == "withdrawal" {
+		body = withdrawalBody(d, facts[0])
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("render %s: %w", kind, err)
+	}
+	return data, nil
 }
 func (h *Savings) debitPDF(ctx context.Context, kind string, d application.Deduction) ([]byte, error) {
 	if d.Status != "approved" || d.Approval == nil || d.Approval.DeskStaffID == nil || d.PostingDate == nil {
@@ -152,7 +172,7 @@ func (h *Savings) debitPDF(ctx context.Context, kind string, d application.Deduc
 	}
 	err = r.Audit.RecordRead(ctx, audit.Read{Operation: op, Purpose: "print", TargetType: "finance." + kind, TargetCount: 1, TargetIDs: []value.ID{d.ID}})
 	if err != nil {
-		return nil, requestProblem(domain.ErrUnavailable)
+		return nil, requestProblem(domain.ErrAuditUnavailable)
 	}
 	return application.DebitReceipt(d, student.FullName, staff.FullName), nil
 }
@@ -167,7 +187,7 @@ func (h *Savings) payment(ctx context.Context, c application.PaymentCommand, res
 		return nil, requestProblem(err)
 	}
 	markReplay(response, replay)
-	return &result[PurposePayment]{Body: PurposePayment(p)}, nil
+	return &result[PurposePayment]{Body: h.payments(ctx, []application.PurposePayment{p})[0]}, nil
 }
 func (h *Savings) createPurposePayment(ctx context.Context, in *createPurposePaymentInput) (*result[PurposePayment], error) {
 	b := in.Body
@@ -187,14 +207,14 @@ func (h *Savings) approveDeduction(ctx context.Context, in *approveDeductionInpu
 	if err != nil {
 		return nil, err
 	}
-	return &result[Deduction]{Body: deductionBody(d)}, nil
+	return &result[Deduction]{Body: h.writtenDeduction(ctx, "approveDeduction", d)}, nil
 }
 func (h *Savings) declineDeduction(ctx context.Context, in *declineDeductionInput) (*result[Deduction], error) {
 	d, err := h.decideDebit(ctx, application.DeskCommand{ID: in.DeductionID, Kind: "deduction", Action: "decline", Key: in.IdempotencyKey, Version: cashVersion(in.IfMatch)}, in.Body, in.response)
 	if err != nil {
 		return nil, err
 	}
-	return &result[Deduction]{Body: deductionBody(d)}, nil
+	return &result[Deduction]{Body: h.writtenDeduction(ctx, "declineDeduction", d)}, nil
 }
 func (h *Savings) getWithdrawal(ctx context.Context, in *getWithdrawalInput) (*pdfOutput, error) {
 	return h.getDebit(ctx, "withdrawal", in.WithdrawalID, in.Accept)
@@ -204,14 +224,14 @@ func (h *Savings) approveWithdrawal(ctx context.Context, in *approveWithdrawalIn
 	if err != nil {
 		return nil, err
 	}
-	return &result[Withdrawal]{Body: withdrawalBody(d)}, nil
+	return &result[Withdrawal]{Body: h.writtenWithdrawal(ctx, "approveWithdrawal", d)}, nil
 }
 func (h *Savings) declineWithdrawal(ctx context.Context, in *declineWithdrawalInput) (*result[Withdrawal], error) {
 	d, err := h.decideDebit(ctx, application.DeskCommand{ID: in.WithdrawalID, Kind: "withdrawal", Action: "decline", Key: in.IdempotencyKey, Version: cashVersion(in.IfMatch)}, in.Body, in.response)
 	if err != nil {
 		return nil, err
 	}
-	return &result[Withdrawal]{Body: withdrawalBody(d)}, nil
+	return &result[Withdrawal]{Body: h.writtenWithdrawal(ctx, "declineWithdrawal", d)}, nil
 }
 func (h *Savings) listWithdrawals(ctx context.Context, in *listWithdrawalsInput) (*result[WithdrawalPage], error) {
 	q, err := h.requestScope(ctx, "withdrawal.read", application.RequestQuery{Kind: "withdrawal", Account: in.AccountID, Cursor: in.Cursor, Limit: in.Limit})
@@ -225,14 +245,18 @@ func (h *Savings) listWithdrawals(ctx context.Context, in *listWithdrawalsInput)
 	if err != nil {
 		return nil, requestProblem(err)
 	}
-	page := WithdrawalPage{Items: []Withdrawal{}}
+	page := WithdrawalPage{}
+	if limit := int(q.Limit); len(rows) > limit {
+		next := rows[limit-1].ID.String()
+		page.NextCursor, rows = &next, rows[:limit]
+	}
+	facts, err := h.viewedDebits(ctx, "listWithdrawals", "withdrawal", rows)
+	if err != nil {
+		return nil, requestProblem(err)
+	}
+	page.Items = make([]Withdrawal, len(rows))
 	for i, d := range rows {
-		if i > 0 && i == int(q.Limit) {
-			next := rows[i-1].ID.String()
-			page.NextCursor = &next
-			break
-		}
-		page.Items = append(page.Items, withdrawalBody(d))
+		page.Items[i] = withdrawalBody(d, facts[i])
 	}
 	return &result[WithdrawalPage]{Body: page}, nil
 }
@@ -248,14 +272,25 @@ func (h *Savings) listPurposePayments(ctx context.Context, in *listPurposePaymen
 	if err != nil {
 		return nil, requestProblem(err)
 	}
-	page := PurposePaymentPage{Items: []PurposePayment{}}
-	for i, d := range rows {
-		if i > 0 && i == int(q.Limit) {
-			next := rows[i-1].ID.String()
-			page.NextCursor = &next
-			break
-		}
-		page.Items = append(page.Items, PurposePayment(d))
+	page := PurposePaymentPage{}
+	if limit := int(q.Limit); len(rows) > limit {
+		next := rows[limit-1].ID.String()
+		page.NextCursor, rows = &next, rows[:limit]
 	}
+	page.Items = h.payments(ctx, rows)
 	return &result[PurposePaymentPage]{Body: page}, nil
+}
+
+func (h *Savings) payments(ctx context.Context, rows []application.PurposePayment) []PurposePayment {
+	asked := make([]maker, len(rows))
+	for i, p := range rows {
+		asked[i] = maker{Staff: p.RequestedBy, At: p.RequestedAt}
+	}
+	out := make([]PurposePayment, len(rows))
+	facts := h.makers(ctx, asked)
+	for i, p := range rows {
+		f := facts[i]
+		out[i] = PurposePayment{ID: p.ID, PurposeID: p.PurposeID, Amount: p.Amount, PaidFromAccountID: p.PaidFromAccountID, Recipient: p.Recipient, Reference: p.Reference, Status: p.Status, PostingDate: p.PostingDate, DecisionReason: p.DecisionReason, RequestedBy: p.RequestedBy, RequestedByName: f.Name, RequestedByYou: f.You, RequestedAt: p.RequestedAt, DecidedBy: p.DecidedBy, DecidedAt: p.DecidedAt, Version: p.Version}
+	}
+	return out
 }

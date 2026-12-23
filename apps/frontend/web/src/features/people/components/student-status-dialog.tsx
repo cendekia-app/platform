@@ -19,8 +19,11 @@ import {
 } from "@cendekia/ui/components/dialog";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
+import { Select } from "@cendekia/ui/components/select";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+
+import { useFormCheck } from "~/hooks/use-form-check";
 
 import { changeStatus, transferUnits } from "../hooks/student-status-api";
 import {
@@ -30,8 +33,6 @@ import {
   studentProblem,
   type ChangeKind,
 } from "../model/student-status";
-
-export const control = "block h-10 w-full min-w-0 rounded-lg bg-card px-3 shadow-control";
 
 export const changeTitle: Record<ChangeKind, () => string> = {
   transfer: m.student_transfer,
@@ -56,6 +57,7 @@ type Props = {
 /** Records one status change. The dialog says what follows, because only the principal can reverse it. */
 export function StudentStatusDialog({ unit, student, kind, close }: Props) {
   const [today] = useState(() => formatIsoDate(new Date()));
+  const { errors, check, clear } = useFormCheck();
   const save = useMutation({
     gcTime: 0,
     mutationFn: (form: FormData) => changeStatus(unit, student, statusChange(kind, form)),
@@ -79,19 +81,25 @@ export function StudentStatusDialog({ unit, student, kind, close }: Props) {
           <form
             id="student-status"
             autoComplete="off"
-            onChange={() => save.reset()}
+            noValidate
+            onChange={() => {
+              clear();
+              save.reset();
+            }}
             onSubmit={(e) => {
               e.preventDefault();
-              if (!save.isPending) save.mutate(new FormData(e.currentTarget));
+              if (check(e.currentTarget) && !save.isPending)
+                save.mutate(new FormData(e.currentTarget));
             }}
           >
-            <fieldset disabled={save.isPending} className="grid min-w-0 gap-3">
-              {kind === "transfer" && <Destination unit={unit} />}
-              {kind === "withdraw" && <WithdrawalReason />}
+            <fieldset disabled={save.isPending} className="flex min-w-0 flex-col gap-4">
+              {kind === "transfer" && <Destination unit={unit} errors={errors} />}
+              {kind === "withdraw" && <WithdrawalReason error={errors.reason} />}
               {kind === "reinstate" ? (
                 <Field
                   label={m.student_reason()}
                   hint={m.student_reason_hint({ count: reinstateStudentBodyReasonMin })}
+                  error={errors.reason}
                 >
                   <Input
                     name="reason"
@@ -101,7 +109,7 @@ export function StudentStatusDialog({ unit, student, kind, close }: Props) {
                   />
                 </Field>
               ) : (
-                <Field label={m.student_date()}>
+                <Field label={m.student_date()} error={errors.date}>
                   <Input
                     type="date"
                     name="date"
@@ -125,10 +133,16 @@ export function StudentStatusDialog({ unit, student, kind, close }: Props) {
           )}
         </DialogBody>
         <DialogFooter>
-          <Button variant="secondary" disabled={save.isPending} onClick={() => close(false)}>
+          <Button variant="ghost" disabled={save.isPending} onClick={() => close(false)}>
             {m.period_cancel()}
           </Button>
-          <Button variant="primary" form="student-status" type="submit" disabled={save.isPending}>
+          <Button
+            variant="primary"
+            className="sm:ml-auto"
+            form="student-status"
+            type="submit"
+            loading={save.isPending}
+          >
             {changeTitle[kind]()}
           </Button>
         </DialogFooter>
@@ -137,7 +151,7 @@ export function StudentStatusDialog({ unit, student, kind, close }: Props) {
   );
 }
 
-function Destination({ unit }: { unit: string }) {
+function Destination({ unit, errors }: { unit: string; errors: Readonly<Record<string, string>> }) {
   const [chosen, choose] = useState("");
   const units = useQuery({
     queryKey: ["transfer-units", unit],
@@ -147,38 +161,33 @@ function Destination({ unit }: { unit: string }) {
     <>
       <Field
         label={m.student_destination()}
-        htmlFor="destination"
         error={
-          units.isError && (
+          errors.destination ??
+          (units.isError && (
             <>
               {m.student_units_error()}{" "}
               <button type="button" className="underline" onClick={() => void units.refetch()}>
                 {m.staff_retry()}
               </button>
             </>
-          )
+          ))
         }
       >
-        <select
-          id="destination"
+        <Select
           name="destination"
-          className={control}
           required
+          placeholder={m.pupil_blank()}
           value={chosen}
-          onChange={(e) => choose(e.target.value)}
-        >
-          <option value="">{m.pupil_blank()}</option>
-          {units.data?.map((row) => (
-            <option key={row.id} value={row.id}>
-              {row.name}
-            </option>
-          ))}
-          <option value={otherSchool}>{m.student_other_school()}</option>
-        </select>
+          onValueChange={choose}
+          options={[
+            ...(units.data ?? []).map((row) => ({ value: row.id, label: row.name })),
+            { value: otherSchool, label: m.student_other_school() },
+          ]}
+        />
       </Field>
       {chosen === otherSchool && (
         <>
-          <Field label={m.student_school()}>
+          <Field label={m.student_school()} error={errors.school}>
             <Input
               name="school"
               required
@@ -186,7 +195,7 @@ function Destination({ unit }: { unit: string }) {
               maxLength={transferStudentOutBodyDestinationTwoSchoolNameMax}
             />
           </Field>
-          <Field label={m.student_npsn()} optional hint={m.pupil_bad_npsn()}>
+          <Field label={m.student_npsn()} optional hint={m.pupil_bad_npsn()} error={errors.npsn}>
             <Input
               name="npsn"
               pattern="[0-9A-Z]{8}"
@@ -199,17 +208,15 @@ function Destination({ unit }: { unit: string }) {
   );
 }
 
-function WithdrawalReason() {
+function WithdrawalReason({ error }: { error?: string }) {
   return (
-    <Field label={m.student_reason()} htmlFor="reason">
-      <select id="reason" name="reason" className={control} required defaultValue="">
-        <option value="">{m.pupil_blank()}</option>
-        {Object.entries(reasonLabel).map(([value, label]) => (
-          <option key={value} value={value}>
-            {label()}
-          </option>
-        ))}
-      </select>
+    <Field label={m.student_reason()} error={error}>
+      <Select
+        name="reason"
+        required
+        placeholder={m.pupil_blank()}
+        options={Object.entries(reasonLabel).map(([value, label]) => ({ value, label: label() }))}
+      />
     </Field>
   );
 }

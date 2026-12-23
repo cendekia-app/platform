@@ -23,6 +23,8 @@ type DeductionPurpose struct {
 	DecidedAt      *time.Time
 	DecisionReason *string
 	Version        int32
+	// UseCount is the number of approved deductions.
+	UseCount int32
 }
 type Approval struct {
 	Channel     string
@@ -39,7 +41,6 @@ type Deduction struct {
 	BatchID           value.ID
 	AccountID         value.ID
 	StudentID         value.ID
-	StudentName       *string
 	PurposeID         value.ID
 	PurposeName       *string
 	Amount            value.Rupiah
@@ -83,6 +84,8 @@ type DepositCorrection struct {
 	ReplacementLineID *value.ID
 	ReceiptID         *value.ID
 	Version           int32
+	// As printed on the original receipt.
+	StudentName, ClassName, OriginalReceiptNumber *string
 }
 
 var (
@@ -137,7 +140,7 @@ type CorrectionCommand struct {
 type RequestQuery struct {
 	Kind                                   string
 	Scope                                  access.Filter
-	ID                                     value.ID
+	ID, Counter                            value.ID
 	Status                                 []string
 	Account, Batch, Purpose, Class, Cursor string
 	Limit                                  int32
@@ -166,6 +169,9 @@ func (s Requests) Scope(ctx context.Context, permission string) (access.Filter, 
 		return access.Filter{}, domain.ErrUnavailable
 	}
 	f, err := s.Roles.Filter(ctx, "finance."+permission, value.Today(s.Clock))
+	if errors.Is(err, access.ErrForbidden) {
+		return f, domain.ErrForbidden
+	}
 	if err != nil {
 		return f, err
 	}
@@ -173,6 +179,11 @@ func (s Requests) Scope(ctx context.Context, permission string) (access.Filter, 
 		return f, domain.ErrForbidden
 	}
 	return f, nil
+}
+
+// Counter returns the caller's staff ID when they may count handovers.
+func (s Requests) Counter(ctx context.Context) (value.ID, error) {
+	return CounterStaff(ctx, s.Roles, s.Roles)
 }
 
 var (

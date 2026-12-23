@@ -33,6 +33,7 @@
     "exceljs": "^4.4.0",
     "motion": "catalog:",
     "nuqs": "^2.10.3",
+    "qr": "^0.7.2",
     "react": "catalog:",
     "react-dom": "catalog:",
     "sonner": "^2.0.8",

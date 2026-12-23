@@ -30,6 +30,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/document"
 	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance"
+	"github.com/cendekia-app/platform/apps/backend/modules/importer"
 	"github.com/cendekia-app/platform/apps/backend/modules/notify"
 	"github.com/cendekia-app/platform/apps/backend/modules/org"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
@@ -43,7 +44,7 @@ import (
 var servingModules = map[string]fx.Option{
 	access.Name: access.Module, audit.Name: audit.Module, auth.Name: auth.Module,
 	billing.Name: billing.Module, document.Name: document.Module, entitlement.Name: entitlement.Module,
-	finance.Name: finance.Module, notify.Name: notify.Module, org.Name: org.Module,
+	finance.Name: finance.Module, importer.Name: importer.Module, notify.Name: notify.Module, org.Name: org.Module,
 	people.Name: people.Module, privacy.Name: privacy.Module, roster.Name: roster.Module,
 	setting.Name: setting.Module,
 }
@@ -136,6 +137,10 @@ VALUES($1,$2,$3,$4,'2000-01-01','2100-01-01','test')`, value.NewID(), agreementI
 		}
 		for _, role := range loginRoles {
 			_, holds := held[role][op.permission]
+			// Spec 0008: whoever may export follows their own export job here; the handler refuses import jobs.
+			if op.id == "getImporterJob" && !holds {
+				_, holds = held[role]["importer.export.read"]
+			}
 			want := slices.Contains(implicitPermissions, op.permission) ||
 				(holds && role != "console_staff" && !strings.Contains(op.path, "/console/"))
 			req := httptest.NewRequestWithContext(ctx, op.method, op.path, strings.NewReader("{}"))

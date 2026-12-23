@@ -114,6 +114,14 @@ func NewService(pool *pgxpool.Pool) Service {
 	for _, op := range []string{"create", "update", "archive", "homeroom"} {
 		fields["roster.class_group."+op] = []string{"schoolYearId", "gradeLevelId", "label", "capacity", "archived", "staffId", "effectiveFrom"}
 	}
+	commit := make([]string, 0, 7+4*6)
+	commit = append(commit, "kind", "source", "created", "updated", "unchanged", "excluded", "labelSupplied")
+	for _, sheet := range []string{"students", "guardians", "staff", "class_groups"} {
+		for _, action := range []string{"create", "update", "unchanged", "excluded", "warning", "error"} {
+			commit = append(commit, "counts."+sheet+"."+action)
+		}
+	}
+	fields["importer.import.commit"] = commit
 	fields["roster.semester.update"] = []string{"startsOn", "endsOn"}
 	for _, op := range []string{"create", "update", "archive"} {
 		fields["roster.grade_level."+op] = []string{"code", "label", "position", "archived"}
@@ -229,10 +237,10 @@ func (s *service) RecordRead(ctx context.Context, r Read) error {
 		// security still bounds it to the units the scope may read.
 		for _, unit := range units {
 			if _, err := tx.Exec(ctx, `INSERT INTO audit.read_entry(id, unit_id, actor_kind, actor_subject, role, source_ip,
- user_agent, operation, purpose, target_type, target_ids, target_count, support_grant_id)
- VALUES ($1, $2, $3, $4, NULLIF($5,''), $6::inet, NULLIF($7,''), $8, $9, $10, $11, $12, $13)`,
+ user_agent, operation, purpose, target_type, target_ids, target_count, support_grant_id, export_details)
+ VALUES ($1, $2, $3, $4, NULLIF($5,''), $6::inet, NULLIF($7,''), $8, $9, $10, $11, $12, $13, $14)`,
 				value.NewID(), unit, who.Kind, who.Subject, who.Role, ip, who.UserAgent, r.Operation, r.Purpose, r.TargetType,
-				ids, count, r.SupportGrantID); err != nil {
+				ids, count, r.SupportGrantID, r.Export); err != nil {
 				return fmt.Errorf("insert read entry: %w", err)
 			}
 		}

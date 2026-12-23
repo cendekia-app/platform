@@ -38,7 +38,7 @@ func dayCloseProblem(err error) error {
 		{domain.ErrDayFuture, 422, "Tanggal tutup kas belum tiba"},
 		{domain.ErrDayClosed, 409, "Hari ini sudah ditutup"},
 		{domain.ErrHandoversPending, 409, "Masih ada serah terima yang belum selesai"},
-		{domain.ErrNoteRequired, 422, "Selisih perlu diberi catatan"},
+		{domain.ErrNoteRequired, 422, "Catatan penutupan kas wajib diisi, minimal 10 karakter"},
 		{domain.ErrUnmappedSource, 501, "Fitur ini belum tersedia"},
 	} {
 		if errors.Is(err, p.err) {
@@ -68,7 +68,11 @@ func dayCloseBody(d domain.DayClose) DayClose {
 		out.ReportNumber, out.LockedBy, out.LockedAt = &d.Report, &d.LockedBy, d.Locked
 		out.StaffCustodyAtLock = []StaffCustodyAtLock{}
 		for _, h := range d.Custody {
-			out.StaffCustodyAtLock = append(out.StaffCustodyAtLock, StaffCustodyAtLock{CustodyAccountID: h.Account, HolderStaffID: h.Staff, Amount: h.Amount})
+			row := StaffCustodyAtLock{CustodyAccountID: h.Account, HolderStaffID: h.Staff}
+			if h.Amount != 0 {
+				row.Amount = new(h.Amount)
+			}
+			out.StaffCustodyAtLock = append(out.StaffCustodyAtLock, row)
 		}
 	}
 	return out
