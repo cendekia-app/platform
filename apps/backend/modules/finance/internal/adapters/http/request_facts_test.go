@@ -45,6 +45,14 @@ func (n deskNames) Staff(_ context.Context, id people.StaffID, _ value.Date) (pe
 	return people.StaffInfo{ID: id, FullName: "Petugas Contoh"}, nil
 }
 
+func withdrawalRows(ctx context.Context, h *Savings, rows []application.Deduction) []Withdrawal {
+	out := make([]Withdrawal, len(rows))
+	for i, f := range h.debitFacts(ctx, rows) {
+		out[i] = withdrawalBody(rows[i], f)
+	}
+	return out
+}
+
 func TestWithdrawalsNameStudentAndRequester(t *testing.T) {
 	me, other, student := value.NewID(), value.NewID(), value.NewID()
 	h := &Savings{Names: deskNames{student: student, staff: me}}
@@ -54,7 +62,7 @@ func TestWithdrawalsNameStudentAndRequester(t *testing.T) {
 		{StudentID: student, RequestedBy: other, RequestedAt: time.Unix(0, 0)},
 	}
 	h.Requests.Roles = staffRoles{staff: me}
-	got := h.withdrawals(ctx, rows)
+	got := withdrawalRows(ctx, h, rows)
 	mine, theirs := got[0], got[1]
 	if mine.RequestedByYou == nil || !*mine.RequestedByYou || theirs.RequestedByYou == nil || *theirs.RequestedByYou {
 		t.Fatalf("requestedByYou = %v, %v", mine.RequestedByYou, theirs.RequestedByYou)
@@ -100,7 +108,7 @@ func TestWithdrawalsSurviveFailedLookups(t *testing.T) {
 
 	h := &Savings{Names: brokenNames{}}
 	h.Requests.Roles = brokenRoles{staffRoles{staff: me}}
-	got := h.withdrawals(t.Context(), rows)
+	got := withdrawalRows(t.Context(), h, rows)
 	if got[0].ID != rows[0].ID || got[0].StudentName != nil || got[0].RequestedByName != nil {
 		t.Fatalf("row = %+v", got[0])
 	}
@@ -109,7 +117,7 @@ func TestWithdrawalsSurviveFailedLookups(t *testing.T) {
 	}
 
 	h.Requests.Roles = unknownCaller{}
-	got = h.withdrawals(t.Context(), rows)
+	got = withdrawalRows(t.Context(), h, rows)
 	if got[0].RequestedByYou != nil {
 		t.Fatal("an unknown caller must not read as not the requester")
 	}
@@ -305,4 +313,77 @@ func toAny(s []string) []any {
 		out[i] = v
 	}
 	return out
+}
+
+// balanceAccess lets everyone read purposes, and only some callers the payments made from them.
+type balanceAccess struct {
+	deskAccess
+	payments bool
+}
+
+func (r balanceAccess) Filter(_ context.Context, permission string, _ value.Date) (access.Filter, error) {
+	if permission == "finance.purpose_payment.read" && !r.payments {
+		return access.Filter{}, access.ErrForbidden
+	}
+	return access.Filter{All: true}, nil
+}
+
+type fakePurposeStore struct {
+	application.RequestStore
+	purpose application.DeductionPurpose
+}
+
+func (s fakePurposeStore) Purposes(context.Context, application.RequestQuery) ([]application.DeductionPurpose, error) {
+	return []application.DeductionPurpose{s.purpose}, nil
+}
+
+// The money held for a purpose is for the treasurer, the principal and the board (spec 0013, DeductionPurpose).
+func TestPurposeBalanceStaysWithPaymentReaders(t *testing.T) {
+	me := value.NewID()
+	held := value.Rupiah(750000)
+	for _, payments := range []bool{true, false} {
+		h := &Savings{Names: deskNames{staff: me}}
+		h.Requests = application.Requests{
+			Store: fakePurposeStore{purpose: application.DeductionPurpose{ID: value.NewID(), Name: "Buku LKS", Status: "active", PayableBalance: &held, UseCount: 3, ProposedBy: me, Version: 1}},
+			Roles: balanceAccess{deskAccess: deskAccess{staff: me}, payments: payments},
+			Clock: value.FixedClock{T: time.Unix(0, 0)},
+		}
+		page, err := h.listDeductionPurposes(t.Context(), &listDeductionPurposesInput{Limit: 200})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := page.Body.Items[0]
+		if (got.PayableBalance != nil) != payments {
+			t.Fatalf("payments=%v: payable balance = %v", payments, got.PayableBalance)
+		}
+		if got.UseCount != 3 || got.ProposedByYou == nil || !*got.ProposedByYou || got.ProposedByName == nil {
+			t.Fatalf("purpose facts = %+v", got)
+		}
+	}
+}
+
+// Deductions follow the withdrawal rule: names leave the server only after the read is on record.
+func TestDeductionReadsAreRecorded(t *testing.T) {
+	me, student := value.NewID(), value.NewID()
+	row := application.Deduction{ID: value.NewID(), StudentID: student, Status: "approved", RequestedBy: me, ReceiptNumber: "KW/2026/000003"}
+	log := &readLog{}
+	h := &Savings{Names: deskNames{student: student, staff: me}}
+	h.Requests = application.Requests{Store: fakeWithdrawalStore{row: row}, Roles: deskAccess{staff: me}, Clock: value.FixedClock{T: time.Unix(0, 0)}}
+	h.Receipts.Audit = log
+	page, err := h.listDeductions(t.Context(), &listDeductionsInput{Limit: 50})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := page.Body.Items[0]
+	if got.StudentName == nil || got.RequestedByName == nil || got.ReceiptNumber == nil || len(log.reads) != 1 || log.reads[0].Operation != "listDeductions" || log.reads[0].TargetType != "finance.deduction" {
+		t.Fatalf("row = %+v, reads = %+v", got, log.reads)
+	}
+	log.err = errors.New("audit down")
+	if _, err := h.listDeductions(t.Context(), &listDeductionsInput{Limit: 50}); err == nil {
+		t.Fatal("an unrecorded read returned data")
+	}
+	written := h.writtenDeduction(t.Context(), "cancelDeduction", row)
+	if written.StudentName != nil || written.RequestedByName != nil || written.RequestedByYou == nil {
+		t.Fatalf("unrecorded write = %+v", written)
+	}
 }

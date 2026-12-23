@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { Block, Page, PageHeader } from "~/components/page/page";
+import { PageMessage } from "~/components/states/page-message";
 import { useRepositories } from "~/providers/repositories";
 
 import { positions, staffProblem, type StaffPermissions } from "../model/staff";
@@ -16,8 +17,8 @@ export function StaffPage({ unit, can }: { unit: string | null; can: StaffPermis
   return (
     <Page>
       <PageHeader title={m.nav_staff()} />
-      <Block className="grid gap-4">
-        {unit ? <Directory unit={unit} can={can} /> : <p>{m.staff_choose()}</p>}
+      <Block className="flex flex-col gap-4">
+        {unit ? <Directory unit={unit} can={can} /> : <PageMessage>{m.staff_choose()}</PageMessage>}
       </Block>
     </Page>
   );
@@ -49,7 +50,7 @@ function Directory({ unit, can }: { unit: string; can: StaffPermissions }) {
       </div>
       {saved && <output>{m.staff_saved()}</output>}
       {!can.list ? (
-        <p>{m.period_denied()}</p>
+        <PageMessage>{m.period_denied()}</PageMessage>
       ) : list.isPending ? (
         <output>{m.staff_loading()}</output>
       ) : list.isError ? (
@@ -82,13 +83,13 @@ function StaffCards({
   rows: Awaited<ReturnType<StaffRepository["list"]>>;
   manage: ((editor: Editor) => void) | undefined;
 }) {
-  if (!rows.length) return <p>{m.staff_empty()}</p>;
+  if (!rows.length) return <PageMessage>{m.staff_empty()}</PageMessage>;
   return (
-    <ul className="grid min-w-0 gap-3">
-      {rows.map(({ id, fullName, positions: active }) => (
-        <li key={id}>
-          <Card>
-            <CardBody className={row}>
+    <Card>
+      <CardBody>
+        <ul className="min-w-0 divide-y">
+          {rows.map(({ id, fullName, positions: active }) => (
+            <li key={id} className={`${row} py-3`}>
               <div className="min-w-0 break-words">
                 <h2 className="font-semibold">{fullName}</h2>
                 <p>{active.map((p) => positions[p]()).join(", ") || m.staff_inactive()}</p>
@@ -102,10 +103,10 @@ function StaffCards({
                   {m.staff_position()}
                 </Button>
               )}
-            </CardBody>
-          </Card>
-        </li>
-      ))}
-    </ul>
+            </li>
+          ))}
+        </ul>
+      </CardBody>
+    </Card>
   );
 }

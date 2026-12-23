@@ -11,6 +11,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { Block, Page, PageHeader } from "~/components/page/page";
+import { PageMessage } from "~/components/states/page-message";
 
 import { api } from "../hooks/enrolments-api";
 import { AddStudent } from "./add-student";
@@ -31,13 +32,13 @@ export function EnrolmentsPage({
   return (
     <Page>
       <PageHeader title={m.nav_enrolments()} />
-      <Block className="grid gap-4">
+      <Block className="flex flex-col gap-4">
         {!unit ? (
-          <p>{m.group_choose()}</p>
+          <PageMessage>{m.group_choose()}</PageMessage>
         ) : read ? (
           <Terms unit={unit} create={create} move={move} />
         ) : (
-          <p role="alert">{m.period_denied()}</p>
+          <PageMessage alert>{m.period_denied()}</PageMessage>
         )}
       </Block>
     </Page>
@@ -59,7 +60,7 @@ function Terms({ unit, create, move }: { unit: string; create: boolean; move: bo
     ) ??
     terms.find(({ year }) => year.status === "active") ??
     terms[0];
-  if (!current) return <p>{m.period_empty()}</p>;
+  if (!current) return <PageMessage>{m.period_empty()}</PageMessage>;
   return (
     <>
       <label>
@@ -153,7 +154,9 @@ function Roster({
         />
       )}
       {!rows.data?.items.length || rows.error ? (
-        <Message empty={!!rows.data} error={rows.error} retry={() => void rows.refetch()} />
+        <Card className="p-5">
+          <Message empty={!!rows.data} error={rows.error} retry={() => void rows.refetch()} />
+        </Card>
       ) : (
         <List
           items={rows.data.items}

@@ -1,241 +1,186 @@
-import { formatRupiah } from "@cendekia/i18n";
+import { formatDate, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
-import { Badge } from "@cendekia/ui/components/badge";
 import { Card, CardHeader } from "@cendekia/ui/components/card";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
-import { Segmented } from "@cendekia/ui/components/segmented";
-import { Facts } from "@cendekia/ui/components/tag";
-import {
-  AdjustmentsHorizontalIcon,
-  BanknotesIcon,
-  DocumentTextIcon,
-  InboxIcon,
-  TagIcon,
-} from "@heroicons/react/24/outline";
-import { useMemo, useState } from "react";
-import { toast } from "sonner";
+import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
+import { Tag } from "@cendekia/ui/components/tag";
+import { cn } from "@cendekia/ui/lib/utils";
+import { CheckCircleIcon } from "@phosphor-icons/react";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
 
 import { Block, Page, PageHeader } from "~/components/page/page";
+import { ErrorState } from "~/components/states/error-state";
+import { PageMessage } from "~/components/states/page-message";
+import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
+import { useRepositories } from "~/providers/repositories";
 
-import { demoApprovals } from "../hooks/demo-approvals";
-import type {
-  ApprovalDecision,
-  ApprovalItem,
-  ApprovalRepository,
-  ApprovalTab,
-  DecisionRecord,
-} from "../model/approval-repository";
+import { itemKey, type ApprovalItem, type ApprovalKind } from "../model/approval-repository";
+import { itemAmount, itemTitle, kindMeta } from "./approval-text";
 import { DecisionCard } from "./decision-card";
+import { PolicyNotice } from "./policy-notice";
 
-function itemMeta(item: ApprovalItem): { title: string; description: string; summary: string } {
-  if (item.tab === "payments") {
-    return {
-      title: `Bayar ${item.purpose.toLowerCase()} ke ${item.recipient}`,
-      description: `${item.id} · dicatat ${item.proposer}, ${item.at}`,
-      summary: `${item.id} · ${formatRupiah(item.amount)}`,
-    };
-  }
-  if (item.tab === "purposes") {
-    return {
-      title: `${item.actionLabel}: ${item.name}`,
-      description: `Diusulkan ${item.proposer}`,
-      summary: item.name,
-    };
-  }
-  if (item.tab === "documents") {
-    return {
-      title: item.title,
-      description: `${item.templateName} · disusun ${item.proposer}, ${item.updated}`,
-      summary: item.title,
-    };
-  }
-  return {
-    title: item.label,
-    description: `${item.module} · diusulkan ${item.proposer}`,
-    summary: item.label,
-  };
-}
-
-function TabIcon({ tab }: { tab: ApprovalTab }) {
-  if (tab === "payments") return <BanknotesIcon className="size-4.5" aria-hidden />;
-  if (tab === "purposes") return <TagIcon className="size-4.5" aria-hidden />;
-  if (tab === "documents") return <DocumentTextIcon className="size-4.5" aria-hidden />;
-  return <AdjustmentsHorizontalIcon className="size-4.5" aria-hidden />;
-}
-
-type ApprovalsPageProps = {
-  viewerName: string | null;
-  canApprove: boolean;
-};
+const allClear = <CheckCircleIcon aria-hidden />;
 
 /**
- * Principal's approval queue (spec 0013 FR-003, FR-022; 0010 UX-003): purpose payments, purpose
- * changes, policy changes, and documents. Rejecting requires a reason; proposers cannot approve their own.
+ * What waits for this person's decision (spec 0013 FR-003, FR-022; corrections 0001 FR-019): the queue on the left,
+ * one decision on the right. A phone shows one at a time.
  */
-export function ApprovalsPage({ viewerName, canApprove }: ApprovalsPageProps) {
-  const [repository] = useState<ApprovalRepository | null>(() =>
-    import.meta.env.VITE_API_MOCK === "true" ? demoApprovals() : null,
-  );
-
-  if (!repository) {
-    return (
-      <Page>
-        <PageHeader title={m.nav_approvals()} />
-        <Block>
-          <Card className="p-5 text-sm text-muted-foreground">{m.approvals_live()}</Card>
-        </Block>
-      </Page>
-    );
-  }
-
-  return <ApprovalsInbox repository={repository} viewerName={viewerName} canApprove={canApprove} />;
-}
-
-export function ApprovalsInbox({
-  repository,
-  viewerName,
-  canApprove,
+export function ApprovalsPage({
+  unit,
+  kinds,
+  canDecidePolicies,
 }: {
-  repository: ApprovalRepository;
-  viewerName: string | null;
-  canApprove: boolean;
+  unit: string | null;
+  kinds: readonly ApprovalKind[];
+  canDecidePolicies: boolean;
 }) {
-  const [allItems] = useState(() => repository.list());
-  const [decisions, setDecisions] = useState<Record<string, DecisionRecord>>(() =>
-    repository.decisions(),
-  );
-  const [tab, setTab] = useState<ApprovalTab>("payments");
-  const [pickedId, setPickedId] = useState<string | null>(null);
-
-  const items = allItems.filter((item) => item.tab === tab);
-  const current =
-    items.find((item) => item.id === pickedId) ??
-    items.find((item) => !decisions[item.id]) ??
-    items[0];
-
-  const paymentsWaiting = allItems.filter((i) => i.tab === "payments" && !decisions[i.id]).length;
-  const purposesWaiting = allItems.filter((i) => i.tab === "purposes" && !decisions[i.id]).length;
-  const policiesWaiting = allItems.filter((i) => i.tab === "policies" && !decisions[i.id]).length;
-  const documentsWaiting = allItems.filter((i) => i.tab === "documents" && !decisions[i.id]).length;
-
-  const tabSwitcher = useMemo(
-    () => (
-      <Segmented
-        className="flex-wrap pointer-coarse:[&_button]:h-11"
-        label={m.approvals_tabs_label()}
-        value={tab}
-        onChange={(nextTab) => {
-          setTab(nextTab);
-          setPickedId(null);
-        }}
-        options={[
-          { value: "payments", label: m.approvals_tab_payments(), count: paymentsWaiting },
-          { value: "purposes", label: m.approvals_tab_purposes(), count: purposesWaiting },
-          { value: "policies", label: m.approvals_tab_policies(), count: policiesWaiting },
-          { value: "documents", label: m.approvals_tab_documents(), count: documentsWaiting },
-        ]}
-      />
-    ),
-    [tab, paymentsWaiting, purposesWaiting, policiesWaiting, documentsWaiting],
-  );
-
-  const emptyIcon = useMemo(() => <InboxIcon />, []);
-
-  const handleDecide = (item: ApprovalItem, decision: ApprovalDecision, reason?: string) => {
-    setDecisions(repository.decide(item.id, decision, reason));
-    const { summary } = itemMeta(item);
-    if (decision === "approved") {
-      toast.success(m.approvals_toast_approved(), { description: summary });
-    } else {
-      toast(m.approvals_toast_rejected(), {
-        description: m.approvals_toast_rejected_desc({ what: summary }),
-      });
-    }
-  };
-
-  const waitingInTab = items.filter((item) => !decisions[item.id]).length;
-
   return (
     <Page className="wrap-anywhere">
-      <PageHeader title={m.nav_approvals()} actions={tabSwitcher} />
-      <Block className="grid flex-1 gap-3 @4xl:grid-cols-[20rem_minmax(0,1fr)]">
-        <QueuePanel
-          items={items}
-          waitingCount={waitingInTab}
-          currentId={current?.id ?? null}
-          decisions={decisions}
-          onPick={setPickedId}
-        />
-        {current ? (
-          <DecisionCard
-            key={current.id}
-            item={current}
-            title={itemMeta(current).title}
-            description={itemMeta(current).description}
-            viewerName={viewerName}
-            canApprove={canApprove}
-            decided={decisions[current.id]}
-            onDecide={(decision, reason) => handleDecide(current, decision, reason)}
-          />
-        ) : (
-          <Card className="grid place-items-center">
-            <EmptyState icon={emptyIcon} title={m.approvals_pick_empty()} />
-          </Card>
-        )}
-      </Block>
+      <PageHeader title={m.nav_approvals()} />
+      {unit && canDecidePolicies && <PolicyNotice unit={unit} />}
+      {unit && kinds.length > 0 && <Inbox unit={unit} kinds={kinds} />}
+      {unit && !kinds.length && (
+        <Block>
+          <PageMessage icon={allClear} description={m.approval_empty_next()}>
+            {m.approvals_queue_empty()}
+          </PageMessage>
+        </Block>
+      )}
+      {!unit && (
+        <Block>
+          <PageMessage>{m.approval_pick_unit()}</PageMessage>
+        </Block>
+      )}
     </Page>
   );
 }
 
-function QueuePanel({
+function Inbox({ unit, kinds }: { unit: string; kinds: readonly ApprovalKind[] }) {
+  const { approvals } = useRepositories();
+  const queue = useQuery({
+    queryKey: ["cash", unit, "approvals", ...kinds],
+    queryFn: () => approvals.pending(unit, kinds),
+  });
+  // The picked item itself, not its key: a decided one must stay on screen after the list drops it.
+  const [picked, setPicked] = useState<ApprovalItem | null>(null);
+  const [busy, setBusy] = useState(false);
+  const back = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (picked || !back.current) return;
+    document.querySelector<HTMLElement>(`[data-focus-key="${back.current}"]`)?.focus();
+    back.current = null;
+  }, [picked]);
+
+  if (queue.isPending) {
+    return (
+      <SkeletonGroup>
+        <Skeleton className="h-16" />
+        <Skeleton className="h-16" />
+        <Skeleton className="h-16" />
+      </SkeletonGroup>
+    );
+  }
+  if (queue.isError && !queue.data) return <ErrorState onRetry={() => void queue.refetch()} />;
+
+  const items = queue.data;
+  if (!items.length && !picked) {
+    return (
+      <Block>
+        <PageMessage icon={allClear} description={m.approval_empty_next()}>
+          {m.approvals_queue_empty()}
+        </PageMessage>
+      </Block>
+    );
+  }
+  // Wide screens open the longest wait at once; a phone keeps the queue until one is tapped.
+  const current = picked ?? items[0]!;
+  const next = items.find((item) => itemKey(item) !== itemKey(current));
+  const close = () => {
+    back.current = itemKey(current);
+    setPicked(null);
+  };
+  return (
+    <Block className="@container">
+      <div className="grid flex-1 gap-3 @4xl:grid-cols-[22rem_minmax(0,1fr)]">
+        <div className={cn("flex-col *:flex-1", picked ? "hidden @4xl:flex" : "flex")}>
+          <Queue
+            unit={unit}
+            items={items}
+            current={itemKey(current)}
+            busy={busy}
+            onPick={setPicked}
+          />
+        </div>
+        <div className={cn("flex-col *:last:flex-1", picked ? "flex" : "hidden @4xl:flex")}>
+          <DecisionCard
+            key={itemKey(current)}
+            unit={unit}
+            item={current}
+            onHold={(held) => {
+              setBusy(held);
+              // Keep what is being decided even if a refresh drops it from the queue.
+              if (held) setPicked(current);
+            }}
+            onBack={close}
+            onNext={next ? () => setPicked(next) : undefined}
+          />
+        </div>
+      </div>
+    </Block>
+  );
+}
+
+function Queue({
+  unit,
   items,
-  waitingCount,
-  currentId,
-  decisions,
+  current,
+  busy,
   onPick,
 }: {
+  unit: string;
   items: ApprovalItem[];
-  waitingCount: number;
-  currentId: string | null;
-  decisions: Record<string, DecisionRecord>;
-  onPick: (id: string) => void;
+  current: string;
+  busy: boolean;
+  onPick: (item: ApprovalItem) => void;
 }) {
-  const emptyIcon = useMemo(() => <InboxIcon />, []);
-
+  const zone = useQuery(unitZoneQuery(unit));
+  const timeZone = asTimeZone(zone.data);
   return (
     <Card>
       <CardHeader
         title={m.approvals_queue_title()}
-        description={m.approvals_queue_waiting({ count: waitingCount })}
+        description={m.approvals_queue_waiting({ count: items.length })}
       />
       {items.length ? (
-        <ul className="flex flex-col gap-0.5 px-2 pt-2 pb-2">
+        <ul className="flex flex-col gap-0.5 p-2">
           {items.map((item) => {
-            const meta = itemMeta(item);
-            const record = decisions[item.id];
+            const meta = kindMeta[item.kind];
+            const amount = itemAmount(item);
+            const key = itemKey(item);
             return (
-              <li key={item.id}>
+              <li key={key}>
                 <button
                   type="button"
-                  onClick={() => onPick(item.id)}
-                  aria-current={item.id === currentId ? "true" : undefined}
-                  className="flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left transition-colors outline-none hover:bg-muted focus-visible:shadow-focus aria-[current]:bg-subtle"
+                  data-focus-key={key}
+                  disabled={busy}
+                  aria-current={key === current ? "true" : undefined}
+                  onClick={() => onPick(item)}
+                  className="flex w-full items-start gap-3 rounded-lg px-3 py-3 text-left outline-none hover:bg-muted focus-visible:shadow-focus @4xl:aria-[current]:bg-subtle"
                 >
-                  <span className="mt-0.5 text-muted-foreground">
-                    <TabIcon tab={item.tab} />
-                  </span>
+                  <meta.icon className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">{meta.title}</span>
-                    <span className="block truncate text-xs text-muted-foreground">
-                      <Facts>{meta.description}</Facts>
+                    <span className="block text-sm font-medium">{itemTitle(item)}</span>
+                    <span className="mt-1 flex flex-wrap gap-1">
+                      <Tag>{meta.label()}</Tag>
+                      <Tag>{formatDate(new Date(item.requestedAt), { timeZone })}</Tag>
                     </span>
                   </span>
-                  {record && (
-                    <Badge tone={record.decision === "approved" ? "success" : "danger"}>
-                      {record.decision === "approved"
-                        ? m.approvals_badge_approved()
-                        : m.approvals_badge_rejected()}
-                    </Badge>
+                  {amount !== null && (
+                    <span className="shrink-0 text-sm font-semibold tabular">
+                      {formatRupiah(amount)}
+                    </span>
                   )}
                 </button>
               </li>
@@ -243,7 +188,7 @@ function QueuePanel({
           })}
         </ul>
       ) : (
-        <EmptyState icon={emptyIcon} title={m.approvals_queue_empty()} />
+        <EmptyState icon={allClear} title={m.approvals_queue_empty()} />
       )}
     </Card>
   );

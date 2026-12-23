@@ -14,12 +14,13 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 )
 
-const purposeColumns = `SELECT p.id,p.name,p.max_amount,p.status,p.pending_action,b.balance,p.proposed_by,p.proposed_at,p.decided_by,p.decided_at,p.decision_reason,p.version
-FROM deduction_purpose p LEFT JOIN ledger_account b ON b.id=p.payable_account_id`
+const purposeColumns = `SELECT p.id,p.name,p.max_amount,p.status,p.pending_action,b.balance,p.proposed_by,p.proposed_at,p.decided_by,p.decided_at,p.decision_reason,p.version,coalesce(u.uses,0)
+FROM deduction_purpose p LEFT JOIN ledger_account b ON b.id=p.payable_account_id
+LEFT JOIN (SELECT purpose_id,count(*) AS uses FROM debit_request WHERE kind='deduction' AND status='approved' GROUP BY purpose_id) u ON u.purpose_id=p.id`
 
 func readPurpose(row pgx.Row) (application.DeductionPurpose, error) {
 	var p application.DeductionPurpose
-	err := row.Scan(&p.ID, &p.Name, &p.MaxAmount, &p.Status, &p.PendingAction, &p.PayableBalance, &p.ProposedBy, &p.ProposedAt, &p.DecidedBy, &p.DecidedAt, &p.DecisionReason, &p.Version)
+	err := row.Scan(&p.ID, &p.Name, &p.MaxAmount, &p.Status, &p.PendingAction, &p.PayableBalance, &p.ProposedBy, &p.ProposedAt, &p.DecidedBy, &p.DecidedAt, &p.DecisionReason, &p.Version, &p.UseCount)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return p, domain.ErrCashMissing
 	}

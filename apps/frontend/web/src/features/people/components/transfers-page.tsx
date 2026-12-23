@@ -26,6 +26,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { Block, Page, PageHeader } from "~/components/page/page";
+import { PageMessage } from "~/components/states/page-message";
 
 import { decide, offer, offers, transferUnits, type Decision } from "../hooks/student-status-api";
 import { day, offerLabel, studentProblem } from "../model/student-status";
@@ -39,13 +40,13 @@ export function TransfersPage({ unit, can }: { unit: string | null; can: Access 
   return (
     <Page>
       <PageHeader title={m.nav_student_transfers()} />
-      <Block className="grid gap-4">
+      <Block className="flex flex-col gap-4">
         {!unit ? (
-          <p>{m.pupil_choose()}</p>
+          <PageMessage>{m.pupil_choose()}</PageMessage>
         ) : can.read ? (
           <Offers unit={unit} can={can} />
         ) : (
-          <p>{m.pupil_denied()}</p>
+          <PageMessage>{m.pupil_denied()}</PageMessage>
         )}
       </Block>
     </Page>
@@ -103,9 +104,9 @@ function Offers({ unit, can }: { unit: string; can: Access }) {
           </CardBody>
         </Card>
       ) : (
-        <p>{m.transfer_empty()}</p>
+        <PageMessage>{m.transfer_empty()}</PageMessage>
       )}
-      <div className="flex flex-wrap justify-between gap-2">
+      <div className="flex flex-wrap justify-between gap-2 empty:hidden">
         {!!pages.length && (
           <Button variant="secondary" onClick={() => setPages(pages.slice(0, -1))}>
             {m.pupil_prev()}

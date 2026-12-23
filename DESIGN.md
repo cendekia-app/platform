@@ -391,9 +391,10 @@ sits above, and the page is one rounded inset panel on `page`.
 - **Bento.** A page is a slim title bar over a full-width bento of cards: 12 columns from tablet width up, gap 12 px.
   A card asks for wide (8) or narrow (4) and placement is first-fit, so a school with only some modules still gets
   full rows. Tables take the full width.
-- **Fill, don't pad.** Content fills its card height; a chart or list never leaves blank space inside its card.
-  Short pages close space by rebalancing the layout, never with filler cards. Work surfaces (task board, chat,
-  calendar, queue with detail) fill the viewport height.
+- **Full pages.** Every page reaches the bottom of the screen. The last card, usually the table or list, grows to fill
+  the height left even with two rows in it, and an empty or failed state sits centred in that card. `Page` does this;
+  a screen only keeps its main card last. Charts grow with their card. Never close space with filler cards, and never
+  stretch notices or buttons.
 - **No nesting.** No white card inside a white card.
 - **Title bar.** Page title in sentence case with no lead sentence, no icon beside it; chips beside it only for what
   is shown nowhere else (period, last updated, deadline); actions on the right.

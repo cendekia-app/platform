@@ -6,7 +6,8 @@ export function ErrorState({ onRetry }: { onRetry: () => void }) {
   return (
     <div
       role="alert"
-      className="flex flex-col items-start gap-3 rounded-xl bg-card p-6 shadow-card"
+      data-fill
+      className="flex flex-col items-center justify-center gap-3 rounded-xl bg-card p-6 text-center shadow-card"
     >
       <p className="font-medium">{m.error_title()}</p>
       <Button onClick={onRetry}>{m.error_retry()}</Button>

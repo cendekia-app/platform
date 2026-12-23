@@ -14,13 +14,13 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/setting"
 )
 
-const correctionFields = `SELECT c.id,c.deposit_line_id,l.account_id,c.original_amount,c.corrected_amount,c.reason,c.status,c.requested_by,c.requested_at,c.decided_by,c.decided_at,c.decision_reason,c.reversal_journal_id,c.replacement_line_id,c.receipt_id,c.version
+const correctionFields = `SELECT c.id,c.deposit_line_id,l.account_id,c.original_amount,c.corrected_amount,c.reason,c.status,c.requested_by,c.requested_at,c.decided_by,c.decided_at,c.decision_reason,c.reversal_journal_id,c.replacement_line_id,c.receipt_id,c.version,l.student_name,l.class_name,l.receipt_number
 FROM deposit_correction c JOIN deposit_line l ON l.id=c.deposit_line_id JOIN deposit d ON d.id=l.deposit_id
 WHERE ($1 OR d.class_group_id=ANY($2::uuid[]))`
 
 func readCorrection(row pgx.Row) (application.DepositCorrection, error) {
 	var r application.DepositCorrection
-	err := row.Scan(&r.ID, &r.DepositLineID, &r.AccountID, &r.OriginalAmount, &r.CorrectedAmount, &r.Reason, &r.Status, &r.RequestedBy, &r.RequestedAt, &r.DecidedBy, &r.DecidedAt, &r.DecisionReason, &r.ReversalJournalID, &r.ReplacementLineID, &r.ReceiptID, &r.Version)
+	err := row.Scan(&r.ID, &r.DepositLineID, &r.AccountID, &r.OriginalAmount, &r.CorrectedAmount, &r.Reason, &r.Status, &r.RequestedBy, &r.RequestedAt, &r.DecidedBy, &r.DecidedAt, &r.DecisionReason, &r.ReversalJournalID, &r.ReplacementLineID, &r.ReceiptID, &r.Version, &r.StudentName, &r.ClassName, &r.OriginalReceiptNumber)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return r, domain.ErrCashMissing
 	}

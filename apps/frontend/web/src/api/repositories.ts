@@ -4,6 +4,7 @@ import {
   type AccessRepository,
   type SupportAccessRepository,
 } from "~/features/access";
+import { approvalApi, type ApprovalRepository } from "~/features/approvals";
 import { billingApi, type BillingRepository } from "~/features/billing";
 import {
   depositHistoryApi,
@@ -11,7 +12,7 @@ import {
   type ClassSavingsRepository,
 } from "~/features/class-savings";
 import { dashboardsApi, type DashboardRepository } from "~/features/dashboards";
-import type { DeductionRepository } from "~/features/deductions";
+import { deductionApi, type DeductionRepository } from "~/features/deductions";
 import { identityApi } from "~/features/identity";
 import {
   staffApi,
@@ -20,7 +21,8 @@ import {
   type PeriodRepository,
 } from "~/features/master-data";
 import type { AccountRepository } from "~/features/my-account";
-import type { PurposeRepository } from "~/features/purposes";
+import { purposePaymentApi, type PurposePaymentRepository } from "~/features/purpose-payments";
+import { purposeApi, type PurposeRepository } from "~/features/purposes";
 import { ledgerApi, type LedgerRepository } from "~/features/reports";
 import { savingsApi, type SavingsRepository } from "~/features/savings";
 import {
@@ -45,10 +47,10 @@ export type Repositories = {
   classBalances?: SavingsAccountsRepository;
   depositHistory?: DepositHistoryRepository;
   classSavings: ClassSavingsRepository | null;
-  savingsDesk?: (unitId: string | null) => {
-    deductions: DeductionRepository;
-    purposes: PurposeRepository;
-  };
+  deductions: DeductionRepository;
+  purposes: PurposeRepository;
+  purposePayments: PurposePaymentRepository;
+  approvals: ApprovalRepository;
   identity: typeof identityApi;
   shell: ShellRepository;
   savings: SavingsRepository;
@@ -75,5 +77,9 @@ export const apiRepositories: Repositories = {
   tellerDeposits: tellerApi,
   dashboards: dashboardsApi,
   withdrawals: withdrawalApi,
+  deductions: deductionApi,
+  purposes: purposeApi,
+  purposePayments: purposePaymentApi,
+  approvals: approvalApi,
   ledger: ledgerApi,
 };

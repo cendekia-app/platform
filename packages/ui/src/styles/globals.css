@@ -820,3 +820,23 @@
     inset 0 0 0 1px rgb(255 255 255 / 0.12),
     0 6px 18px -6px color-mix(in oklab, var(--primary) 70%, transparent);
 }
+
+/*
+ * Full pages: a page never ends halfway down the screen. The last block takes the height that is left, and the last
+ * card in it grows with it, however few rows it holds. In the base layer, so a block's own grid or flex classes win.
+ */
+@layer base {
+  [data-slot="page"]
+    > :nth-last-child(1 of :is([data-slot="block"], [data-slot="card"], [data-fill])) {
+    flex: 1 0 auto;
+  }
+  [data-slot="page"] > [data-slot="block"]:nth-last-child(1 of [data-slot="block"]) {
+    display: flex;
+    flex-direction: column;
+  }
+  [data-slot="page"]
+    > [data-slot="block"]:nth-last-child(1 of [data-slot="block"])
+    > :nth-last-child(1 of :is([data-slot="card"], [data-fill])) {
+    flex: 1 0 auto;
+  }
+}

@@ -264,7 +264,7 @@ export function FamilyScheduleView() {
   return (
     <Page>
       <PageHeader title={m.nav_schedule()} />
-      <Block>
+      <Block className="flex flex-col gap-3">
         <Card>
           <CardHeader
             icon={CALENDAR_ICON}
@@ -292,8 +292,6 @@ export function FamilyScheduleView() {
             />
           </div>
         </Card>
-      </Block>
-      <Block>
         <Notice title={m.portal_bring_your_pe_kit_tomorrow()} />
       </Block>
     </Page>

@@ -127,22 +127,27 @@ func (DecisionRequest) SchemaDescription() string { return "Reason for rejecting
 
 // DepositCorrection describes deposit correction.
 type DepositCorrection struct {
-	ID                value.ID      `json:"id" format:"uuid" maxLength:"36"`
-	DepositLineID     value.ID      `json:"depositLineId" format:"uuid" maxLength:"36"`
-	AccountID         value.ID      `json:"accountId" format:"uuid" maxLength:"36"`
-	OriginalAmount    value.Rupiah  `json:"originalAmount" format:"int64" minimum:"1" maximum:"100000000"`
-	CorrectedAmount   *value.Rupiah `json:"correctedAmount,omitempty" format:"int64" minimum:"1" maximum:"100000000" nullable:"false"`
-	Reason            string        `json:"reason" minLength:"10" maxLength:"500" pattern:"^[^\\x00-\\x1f]*$"`
-	Status            string        `json:"status" enum:"pending,approved,rejected,cancelled"`
-	RequestedBy       value.ID      `json:"requestedBy" format:"uuid" maxLength:"36"`
-	RequestedAt       time.Time     `json:"requestedAt" format:"date-time" maxLength:"40"`
-	DecidedBy         *value.ID     `json:"decidedBy,omitempty" format:"uuid" maxLength:"36" nullable:"false"`
-	DecidedAt         *time.Time    `json:"decidedAt,omitempty" format:"date-time" maxLength:"40" nullable:"false"`
-	DecisionReason    *string       `json:"decisionReason,omitempty" minLength:"10" maxLength:"500" pattern:"^[^\\x00-\\x1f]*$" nullable:"false"`
-	ReversalJournalID *value.ID     `json:"reversalJournalId,omitempty" format:"uuid" maxLength:"36" nullable:"false"`
-	ReplacementLineID *value.ID     `json:"replacementLineId,omitempty" format:"uuid" maxLength:"36" nullable:"false"`
-	ReceiptID         *value.ID     `json:"receiptId,omitempty" format:"uuid" maxLength:"36" nullable:"false"`
-	Version           int32         `json:"version" format:"int32" minimum:"1" maximum:"2147483647"`
+	ID                    value.ID      `json:"id" format:"uuid" maxLength:"36"`
+	DepositLineID         value.ID      `json:"depositLineId" format:"uuid" maxLength:"36"`
+	AccountID             value.ID      `json:"accountId" format:"uuid" maxLength:"36"`
+	OriginalAmount        value.Rupiah  `json:"originalAmount" format:"int64" minimum:"1" maximum:"100000000"`
+	CorrectedAmount       *value.Rupiah `json:"correctedAmount,omitempty" format:"int64" minimum:"1" maximum:"100000000" nullable:"false"`
+	Reason                string        `json:"reason" minLength:"10" maxLength:"500" pattern:"^[^\\x00-\\x1f]*$"`
+	Status                string        `json:"status" enum:"pending,approved,rejected,cancelled"`
+	RequestedBy           value.ID      `json:"requestedBy" format:"uuid" maxLength:"36"`
+	RequestedAt           time.Time     `json:"requestedAt" format:"date-time" maxLength:"40"`
+	DecidedBy             *value.ID     `json:"decidedBy,omitempty" format:"uuid" maxLength:"36" nullable:"false"`
+	DecidedAt             *time.Time    `json:"decidedAt,omitempty" format:"date-time" maxLength:"40" nullable:"false"`
+	DecisionReason        *string       `json:"decisionReason,omitempty" minLength:"10" maxLength:"500" pattern:"^[^\\x00-\\x1f]*$" nullable:"false"`
+	ReversalJournalID     *value.ID     `json:"reversalJournalId,omitempty" format:"uuid" maxLength:"36" nullable:"false"`
+	ReplacementLineID     *value.ID     `json:"replacementLineId,omitempty" format:"uuid" maxLength:"36" nullable:"false"`
+	ReceiptID             *value.ID     `json:"receiptId,omitempty" format:"uuid" maxLength:"36" nullable:"false"`
+	Version               int32         `json:"version" format:"int32" minimum:"1" maximum:"2147483647"`
+	StudentName           *string       `json:"studentName,omitempty" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$" doc:"As printed on the original receipt." nullable:"false"`
+	ClassName             *string       `json:"className,omitempty" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$" doc:"As printed on the original receipt." nullable:"false"`
+	OriginalReceiptNumber *string       `json:"originalReceiptNumber,omitempty" maxLength:"40" pattern:"^[^\\x00-\\x1f]*$" nullable:"false"`
+	RequestedByName       *string       `json:"requestedByName,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" doc:"Staff member who asked for the correction." nullable:"false"`
+	RequestedByYou        *bool         `json:"requestedByYou,omitempty" doc:"The caller asked for it, so they cannot decide it. Absent when that could not be checked." nullable:"false"`
 }
 
 // SchemaDescription describes DepositCorrection in the OpenAPI document.

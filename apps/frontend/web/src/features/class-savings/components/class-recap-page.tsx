@@ -57,7 +57,7 @@ export function ClassRecapPage({ data, canExport }: ClassPageProps) {
             {reports.length}
           </span>
         </h2>
-        <div className="grid gap-3 @3xl:grid-cols-2 @5xl:grid-cols-4">
+        <div className="grid flex-1 gap-3 @3xl:grid-cols-2">
           {reports.map(({ icon: Icon, title, desc, frequency, individual }) => (
             <Card key={title} className="flex min-w-0 flex-col overflow-hidden">
               <div className="flex flex-1 flex-col gap-3 p-4">

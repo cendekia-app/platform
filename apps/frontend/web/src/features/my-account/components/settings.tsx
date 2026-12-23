@@ -8,7 +8,7 @@ import { Block } from "~/components/page/page";
 
 export function SettingsSplit({ children: [main, side] }: { children: [ReactNode, ReactNode] }) {
   return (
-    <Block className="grid gap-3 @5xl:grid-cols-12">
+    <Block className="grid grid-rows-[auto_1fr] gap-3 @5xl:grid-cols-12 @5xl:grid-rows-none">
       <div className="flex min-w-0 flex-col gap-3 @5xl:col-span-8">{main}</div>
       <div className="flex min-w-0 flex-col gap-3 @5xl:col-span-4">{side}</div>
     </Block>
