@@ -66,7 +66,7 @@ func NewHandler(in HandlerIn) (http.Handler, error) {
 		return nil, errors.New("an entitlement guard is required outside local development")
 	}
 	router := server.NewRouter(server.Options{
-		Unit: "api", Version: in.Config.Version, Timeout: in.Config.ReqTimeout,
+		Unit: "api", Version: in.Config.Version, Commit: Commit(), Timeout: in.Config.ReqTimeout,
 		CORSOrigins: in.Config.CORSOrigins, Log: in.Log, APIMiddleware: in.APIMiddleware,
 		TrustedProxy: in.Config.CloudRunService != "", BalancerIP: in.Config.CloudRunBalancerIP,
 	})

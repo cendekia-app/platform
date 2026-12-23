@@ -336,5 +336,6 @@
   "appearance_light": "فاتح",
   "appearance_dark": "داكن",
   "appearance_device_only": "يسري على هذا الجهاز فقط",
-  "appearance_language": "اللغة"
+  "appearance_language": "اللغة",
+  "app_version": "الإصدار {version}"
 }

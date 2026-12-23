@@ -835,5 +835,6 @@
   "enrol_move_to": "Rombel tujuan",
   "enrol_moved": "Murid sudah pindah rombel.",
   "enrol_move_date": "Pilih tanggal setelah penempatan terakhir murid.",
-  "enrol_move_ended": "Pendaftaran murid ini sudah berakhir."
+  "enrol_move_ended": "Pendaftaran murid ini sudah berakhir.",
+  "app_version": "Versi {version}"
 }

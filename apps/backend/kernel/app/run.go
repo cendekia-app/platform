@@ -20,14 +20,14 @@ import (
 const ShutdownTimeout = 9 * time.Second
 
 // Boot loads the config and builds the logger every command starts with.
-// version is the command's build version, set with -ldflags.
-func Boot(version string) (config.Config, *slog.Logger, error) {
+// APP_VERSION names a release; any other build is named after its commit.
+func Boot() (config.Config, *slog.Logger, error) {
 	cfg, err := config.Load()
 	if err != nil {
 		return config.Config{}, nil, err
 	}
 	if cfg.Version == "dev" {
-		cfg.Version = version
+		cfg.Version = BuildVersion()
 	}
 	return cfg, obs.NewLogger(os.Stdout, cfg.LogLevel), nil
 }

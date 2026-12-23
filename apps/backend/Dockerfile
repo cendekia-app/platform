@@ -12,9 +12,9 @@ ENV CGO_ENABLED=0 GOFLAGS=-trimpath
 COPY go.mod go.sum ./
 # No `go mod download`: the module also lists the repo tools (sqlc, vacuum, govulncheck); go build fetches only what the commands import.
 COPY apps/backend ./apps/backend
-ARG VERSION=dev
+ARG COMMIT=unknown
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
-    go build -ldflags="-s -w -X main.version=${VERSION}" -o /out/ ./apps/backend/cmd/...
+    go build -ldflags="-s -w -X github.com/cendekia-app/platform/apps/backend/kernel/app.commit=${COMMIT}" -o /out/ ./apps/backend/cmd/...
 
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 COPY --from=build /out/ /

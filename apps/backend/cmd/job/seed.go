@@ -22,7 +22,7 @@ import (
 
 const seederSubject = "seeder"
 
-func runSeed(ctx context.Context, version string, lookup func(string) (string, bool), unit string) error {
+func runSeed(ctx context.Context, lookup func(string) (string, bool), unit string) error {
 	appEnv, err := ValidateAppEnv(lookup)
 	if err != nil {
 		return err
@@ -41,7 +41,7 @@ func runSeed(ctx context.Context, version string, lookup func(string) (string, b
 	}
 	cfg := config.Config{
 		Env:         appEnv,
-		Version:     version,
+		Version:     app.BuildVersion(),
 		DatabaseURL: dbURL,
 		DBMaxConns:  parseDBMaxConns(lookup),
 		LogLevel:    logLevel,

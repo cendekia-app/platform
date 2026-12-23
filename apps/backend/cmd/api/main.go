@@ -24,9 +24,6 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules"
 )
 
-// version is set at build time with -ldflags "-X main.version=...".
-var version = "dev"
-
 const usage = "usage: api [openapi <dir>|version]"
 
 func main() {
@@ -37,7 +34,7 @@ func main() {
 }
 
 func run(ctx context.Context, args []string) error {
-	cfg, log, err := app.Boot(version)
+	cfg, log, err := app.Boot()
 	if err != nil {
 		return err
 	}
