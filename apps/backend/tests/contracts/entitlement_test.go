@@ -12,6 +12,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
 )
 
@@ -32,14 +33,29 @@ func entitlementRouter(t *testing.T, grant func(huma.Context, string) bool) http
 	}
 	for i, r := range routes.All {
 		if r.Contracts != nil && grant != nil {
-			routes.All[i].Contracts = func(c app.Contracts) { c.Allow = grant; r.Contracts(c) }
+			orig := r.Contracts
+			routes.All[i].Contracts = func(c app.Contracts) {
+				c.Allow = func(ctx huma.Context, p string) bool {
+					if sub, ok := tenancy.SubjectFrom(ctx.Context()); ok && sub == unit && tenancy.IsConsoleIdentity(ctx.Context()) {
+						ctx = huma.WithContext(ctx, tenancy.WithSubject(ctx.Context(), "console"))
+					}
+					return grant(ctx, p)
+				}
+				orig(c)
+			}
 		}
 	}
 	h, err := app.NewHandler(app.HandlerIn{Log: slog.New(slog.DiscardHandler), Routes: routes.All, Resolver: memberships{}, Config: config.Config{Env: config.Local, ReqTimeout: 5 * time.Second}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return h
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if sub, ok := tenancy.SubjectFrom(r.Context()); ok && sub == "console" {
+			ctx := tenancy.WithConsoleIdentity(tenancy.WithSubject(r.Context(), unit))
+			r = r.WithContext(ctx)
+		}
+		h.ServeHTTP(w, r)
+	})
 }
 
 const (
@@ -89,12 +105,23 @@ func TestEntitlementContracts(t *testing.T) {
 			}
 			h := entitlementRouter(t, func(ctx huma.Context, p string) bool { return p == tc.permission && allow(ctx, p) })
 			w := call(t, h, tc.subject, tc.method, tc.path, tc.body, u, "")
-			if tc.path == "entitlement/entitlements" {
-				if !isProblem(w, http.StatusServiceUnavailable) {
-					t.Fatalf("expected closed store to fail closed: %d %s", w.Code, w.Body)
+			switch tc.path {
+			case "entitlement/console/modules":
+				if w.Code != http.StatusOK {
+					t.Fatalf("expected 200 catalogue, got %d %s", w.Code, w.Body)
 				}
-			} else if !notImplemented(w) {
-				t.Fatalf("expected 501 problem, got %d %s", w.Code, w.Body)
+			case ag + "/activations":
+				wantStatus := http.StatusServiceUnavailable
+				if tc.method == http.MethodPost {
+					wantStatus = http.StatusUnprocessableEntity
+				}
+				if !isProblem(w, wantStatus) {
+					t.Fatalf("expected %d problem, got %d %s", wantStatus, w.Code, w.Body)
+				}
+			default:
+				if !isProblem(w, http.StatusServiceUnavailable) {
+					t.Fatalf("expected 503 problem, got %d %s", w.Code, w.Body)
+				}
 			}
 		})
 	}
