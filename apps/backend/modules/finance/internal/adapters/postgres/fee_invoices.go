@@ -60,7 +60,7 @@ func scanInvoice(row pgx.Row, asOf value.Date) (a.FeeInvoice, error) {
 		return i, e
 	}
 	if i.Balance > 0 && due.Before(asOf) {
-		i.OverdueDays = int32(min(asOf.MidnightUTC().Sub(due.MidnightUTC())/(24*time.Hour), math.MaxInt32))
+		i.OverdueDays = int32(min(asOf.MidnightUTC().Sub(due.MidnightUTC())/(24*time.Hour), math.MaxInt32)) // #nosec G115 -- bounded by min
 	}
 	return i, nil
 }

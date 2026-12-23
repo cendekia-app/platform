@@ -79,8 +79,8 @@ type GuardianFeeQuery struct {
 }
 
 type FeePlanScope struct {
-	GradeLevelIDs    []value.ID `json:"gradeLevelIds,omitempty" minItems:"1" maxItems:"20" uniqueItems:"true"`
-	AdmissionYearIDs []value.ID `json:"admissionYearIds,omitempty" minItems:"1" maxItems:"20" uniqueItems:"true"`
+	GradeLevelIDs    []value.ID `json:"gradeLevelIds,omitempty" minItems:"1" maxItems:"20" maxLength:"36" format:"uuid" uniqueItems:"true"`
+	AdmissionYearIDs []value.ID `json:"admissionYearIds,omitempty" minItems:"1" maxItems:"20" maxLength:"36" format:"uuid" uniqueItems:"true"`
 }
 
 type FeeInstallmentTerm struct {
@@ -127,7 +127,7 @@ type FeePlan struct {
 	TargetScope  *FeePlanScope `json:"targetScope,omitempty" nullable:"false"`
 	Schedule     FeeSchedule   `json:"schedule"`
 	Status       string        `json:"status" maxLength:"9" enum:"draft,published,archived"`
-	Version      int32         `json:"version" minimum:"1"`
+	Version      int32         `json:"version" minimum:"1" maximum:"2147483647"`
 	CreatedAt    time.Time     `json:"createdAt" maxLength:"35"`
 	PublishedOn  *string       `json:"publishedOn,omitempty" nullable:"false" maxLength:"10" format:"date"`
 	ArchivedOn   *string       `json:"archivedOn,omitempty" nullable:"false" maxLength:"10" format:"date"`
@@ -165,7 +165,7 @@ type FeeRelief struct {
 	EvidenceReference           string         `json:"evidenceReference" minLength:"1" maxLength:"64" pattern:"^[A-Za-z0-9_-]+$"`
 	Terms                       FeeReliefTerms `json:"terms"`
 	Status                      string         `json:"status" maxLength:"17" enum:"proposed,approved,rejected,partially_revoked,revoked"`
-	Version                     int32          `json:"version" minimum:"1"`
+	Version                     int32          `json:"version" minimum:"1" maximum:"2147483647"`
 	CreatedAt                   time.Time      `json:"createdAt" maxLength:"35"`
 	DecisionReason              *string        `json:"decisionReason,omitempty" nullable:"false" maxLength:"21" enum:"evidence_confirmed,evidence_insufficient,duplicate,policy_mismatch"`
 	RevocationStatus            *string        `json:"revocationStatus,omitempty" nullable:"false" maxLength:"8" enum:"proposed,approved,rejected"`
@@ -183,8 +183,8 @@ type FeeBillSelection struct {
 	FeePlanID     value.ID   `json:"feePlanId" maxLength:"36" format:"uuid"`
 	Occurrence    string     `json:"occurrence" maxLength:"7" pattern:"^(once|[0-9]{4}-(0[1-9]|1[0-2])|term_(0[1-9]|1[0-2]))$"`
 	ScopeMode     string     `json:"scopeMode" maxLength:"13" enum:"plan_eligible,class_groups,students"`
-	ClassGroupIDs []value.ID `json:"classGroupIds,omitempty" minItems:"1" maxItems:"100" uniqueItems:"true"`
-	StudentIDs    []value.ID `json:"studentIds,omitempty" minItems:"1" maxItems:"2000" uniqueItems:"true"`
+	ClassGroupIDs []value.ID `json:"classGroupIds,omitempty" minItems:"1" maxItems:"100" maxLength:"36" format:"uuid" uniqueItems:"true"`
+	StudentIDs    []value.ID `json:"studentIds,omitempty" minItems:"1" maxItems:"2000" maxLength:"36" format:"uuid" uniqueItems:"true"`
 	DueOn         *string    `json:"dueOn,omitempty" nullable:"false" maxLength:"10" format:"date"`
 }
 
@@ -216,12 +216,12 @@ type FeeBillPreview struct {
 	EligibleOn             string              `json:"eligibleOn" maxLength:"10" format:"date"`
 	DueOn                  string              `json:"dueOn" maxLength:"10" format:"date"`
 	Ready                  bool                `json:"ready"`
-	TotalEligibleCount     int32               `json:"totalEligibleCount" minimum:"0"`
-	AlreadyBilledCount     int32               `json:"alreadyBilledCount" minimum:"0"`
-	NotEligibleCount       int32               `json:"notEligibleCount" minimum:"0"`
-	ProcessingRefusedCount int32               `json:"processingRefusedCount" minimum:"0"`
+	TotalEligibleCount     int32               `json:"totalEligibleCount" minimum:"0" maximum:"2147483647"`
+	AlreadyBilledCount     int32               `json:"alreadyBilledCount" minimum:"0" maximum:"2147483647"`
+	NotEligibleCount       int32               `json:"notEligibleCount" minimum:"0" maximum:"2147483647"`
+	ProcessingRefusedCount int32               `json:"processingRefusedCount" minimum:"0" maximum:"2147483647"`
 	TotalNetAmount         value.Rupiah        `json:"totalNetAmount" minimum:"0" maximum:"9007199254740991" format:"int64"`
-	ChunkCount             int32               `json:"chunkCount" minimum:"0"`
+	ChunkCount             int32               `json:"chunkCount" minimum:"0" maximum:"2147483647"`
 	Rows                   []FeeBillPreviewRow `json:"rows" minItems:"0" maxItems:"200"`
 }
 
@@ -230,22 +230,22 @@ type FeeBillRun struct {
 	FeePlanID          value.ID     `json:"feePlanId" maxLength:"36" format:"uuid"`
 	Occurrence         string       `json:"occurrence" maxLength:"7" pattern:"^(once|[0-9]{4}-(0[1-9]|1[0-2])|term_(0[1-9]|1[0-2]))$"`
 	Status             string       `json:"status" maxLength:"9" enum:"running,completed,paused,failed"`
-	TotalChunks        int32        `json:"totalChunks" minimum:"0"`
-	CompletedChunks    int32        `json:"completedChunks" minimum:"0"`
-	TotalEligibleCount int32        `json:"totalEligibleCount" minimum:"0"`
-	IssuedCount        int32        `json:"issuedCount" minimum:"0"`
-	SkippedCount       int32        `json:"skippedCount" minimum:"0"`
+	TotalChunks        int32        `json:"totalChunks" minimum:"0" maximum:"2147483647"`
+	CompletedChunks    int32        `json:"completedChunks" minimum:"0" maximum:"2147483647"`
+	TotalEligibleCount int32        `json:"totalEligibleCount" minimum:"0" maximum:"2147483647"`
+	IssuedCount        int32        `json:"issuedCount" minimum:"0" maximum:"2147483647"`
+	SkippedCount       int32        `json:"skippedCount" minimum:"0" maximum:"2147483647"`
 	BilledAmount       value.Rupiah `json:"billedAmount" minimum:"0" maximum:"9007199254740991" format:"int64"`
 	PostedOn           string       `json:"postedOn" maxLength:"10" format:"date"`
 	PauseReason        *string      `json:"pauseReason,omitempty" nullable:"false" maxLength:"18" enum:"transient_failure,state_changed"`
-	InvoiceIDs         []value.ID   `json:"invoiceIds,omitempty" minItems:"0" maxItems:"200" uniqueItems:"true"`
-	Version            int32        `json:"version" minimum:"1"`
+	InvoiceIDs         []value.ID   `json:"invoiceIds,omitempty" minItems:"0" maxItems:"200" maxLength:"36" format:"uuid" uniqueItems:"true"`
+	Version            int32        `json:"version" minimum:"1" maximum:"2147483647"`
 }
 
 type FeeEarlyIssueCreate struct {
 	FeePlanID                value.ID `json:"feePlanId" maxLength:"36" format:"uuid"`
 	StudentID                value.ID `json:"studentId" maxLength:"36" format:"uuid"`
-	Occurrences              []string `json:"occurrences" minItems:"1" maxItems:"12" uniqueItems:"true"`
+	Occurrences              []string `json:"occurrences" minItems:"1" maxItems:"12" maxLength:"7" pattern:"^(once|[0-9]{4}-(0[1-9]|1[0-2])|term_(0[1-9]|1[0-2]))$" uniqueItems:"true"`
 	RefundPolicyAcknowledged bool     `json:"refundPolicyAcknowledged"`
 }
 
@@ -254,7 +254,7 @@ type FeeEarlyIssueResult struct {
 	StudentID    value.ID     `json:"studentId" maxLength:"36" format:"uuid"`
 	PostedOn     string       `json:"postedOn" maxLength:"10" format:"date"`
 	BilledAmount value.Rupiah `json:"billedAmount" minimum:"0" maximum:"9007199254740991" format:"int64"`
-	InvoiceIDs   []value.ID   `json:"invoiceIds" minItems:"1" maxItems:"12" uniqueItems:"true"`
+	InvoiceIDs   []value.ID   `json:"invoiceIds" minItems:"1" maxItems:"12" maxLength:"36" format:"uuid" uniqueItems:"true"`
 }
 
 type FeeOpeningArrearRowInput struct {
@@ -301,12 +301,12 @@ type FeeOpeningBatch struct {
 	ID                value.ID     `json:"id" maxLength:"36" format:"uuid"`
 	CutoffOn          string       `json:"cutoffOn" maxLength:"10" format:"date"`
 	EvidenceReference string       `json:"evidenceReference" minLength:"1" maxLength:"64" pattern:"^[A-Za-z0-9_-]+$"`
-	RowCount          int32        `json:"rowCount" minimum:"0"`
+	RowCount          int32        `json:"rowCount" minimum:"0" maximum:"2147483647"`
 	TotalAmount       value.Rupiah `json:"totalAmount" minimum:"0" maximum:"9007199254740991" format:"int64"`
 	Status            string       `json:"status" maxLength:"8" enum:"proposed,approved,rejected"`
 	DecisionReason    *string      `json:"decisionReason,omitempty" nullable:"false" maxLength:"21" enum:"evidence_confirmed,evidence_insufficient,duplicate,policy_mismatch"`
 	PostedOn          *string      `json:"postedOn,omitempty" nullable:"false" maxLength:"10" format:"date"`
-	Version           int32        `json:"version" minimum:"1"`
+	Version           int32        `json:"version" minimum:"1" maximum:"2147483647"`
 	CreatedAt         time.Time    `json:"createdAt" maxLength:"35"`
 }
 
@@ -334,9 +334,9 @@ type FeeInvoice struct {
 	CreditAmount        value.Rupiah `json:"creditAmount" minimum:"0" maximum:"9007199254740991" format:"int64"`
 	PaidAmount          value.Rupiah `json:"paidAmount" minimum:"0" maximum:"9007199254740991" format:"int64"`
 	Balance             value.Rupiah `json:"balance" minimum:"0" maximum:"9007199254740991" format:"int64"`
-	OverdueDays         int32        `json:"overdueDays" minimum:"0"`
+	OverdueDays         int32        `json:"overdueDays" minimum:"0" maximum:"2147483647"`
 	Status              string       `json:"status" maxLength:"7" enum:"open,partial,paid,waived"`
-	Version             int32        `json:"version" minimum:"1"`
+	Version             int32        `json:"version" minimum:"1" maximum:"2147483647"`
 }
 
 type GuardianFeeInvoice struct {
@@ -356,7 +356,7 @@ type GuardianFeeInvoice struct {
 	CreditAmount   value.Rupiah `json:"creditAmount" minimum:"0" maximum:"9007199254740991" format:"int64"`
 	PaidAmount     value.Rupiah `json:"paidAmount" minimum:"0" maximum:"9007199254740991" format:"int64"`
 	Balance        value.Rupiah `json:"balance" minimum:"0" maximum:"9007199254740991" format:"int64"`
-	OverdueDays    int32        `json:"overdueDays" minimum:"0"`
+	OverdueDays    int32        `json:"overdueDays" minimum:"0" maximum:"2147483647"`
 	Status         string       `json:"status" maxLength:"7" enum:"open,partial,paid,waived"`
 	ReminderDue    bool         `json:"reminderDue"`
 }
@@ -444,11 +444,11 @@ type FeeCorrection struct {
 	Reason            string        `json:"reason" maxLength:"17" enum:"authorised_relief,billing_error,pupil_withdrawn,duplicate_record,wrong_allocation,wrong_custody"`
 	EvidenceReference string        `json:"evidenceReference" minLength:"1" maxLength:"64" pattern:"^[A-Za-z0-9_-]+$"`
 	Status            string        `json:"status" maxLength:"8" enum:"proposed,approved,rejected"`
-	Version           int32         `json:"version" minimum:"1"`
+	Version           int32         `json:"version" minimum:"1" maximum:"2147483647"`
 	CreatedAt         time.Time     `json:"createdAt" maxLength:"35"`
 	DecisionReason    *string       `json:"decisionReason,omitempty" nullable:"false" maxLength:"21" enum:"evidence_confirmed,evidence_insufficient,duplicate,policy_mismatch"`
 	ReceiptID         *value.ID     `json:"receiptId,omitempty" nullable:"false" maxLength:"36" format:"uuid"`
-	ReceiptIDs        []value.ID    `json:"receiptIds,omitempty" minItems:"1" maxItems:"6"`
+	ReceiptIDs        []value.ID    `json:"receiptIds,omitempty" minItems:"1" maxItems:"6" maxLength:"36" format:"uuid"`
 }
 
 type FeeReceiptLine struct {
@@ -486,12 +486,12 @@ type FeeReceipt struct {
 
 type FeeAgingBucket struct {
 	Bucket       string       `json:"bucket" maxLength:"12" enum:"current,days_1_30,days_31_60,days_61_90,days_over_90"`
-	InvoiceCount int32        `json:"invoiceCount" minimum:"0"`
+	InvoiceCount int32        `json:"invoiceCount" minimum:"0" maximum:"2147483647"`
 	Amount       value.Rupiah `json:"amount" minimum:"0" maximum:"9007199254740991" format:"int64"`
 }
 
 type FeeAgingOriginSummary struct {
-	InvoiceCount int32            `json:"invoiceCount" minimum:"0"`
+	InvoiceCount int32            `json:"invoiceCount" minimum:"0" maximum:"2147483647"`
 	Total        value.Rupiah     `json:"total" minimum:"0" maximum:"9007199254740991" format:"int64"`
 	Buckets      []FeeAgingBucket `json:"buckets" minItems:"5" maxItems:"5"`
 }
@@ -509,7 +509,7 @@ type FeeAging struct {
 
 type FeeChannelTotal struct {
 	Channel      string       `json:"channel" maxLength:"13" enum:"cash,bank_transfer,online"`
-	PaymentCount int32        `json:"paymentCount" minimum:"0"`
+	PaymentCount int32        `json:"paymentCount" minimum:"0" maximum:"2147483647"`
 	Amount       value.Rupiah `json:"amount" minimum:"0" maximum:"9007199254740991" format:"int64"`
 }
 
@@ -535,7 +535,7 @@ type FeeMonthlySummary struct {
 	ReconciliationDifference    value.Rupiah      `json:"reconciliationDifference" minimum:"-9007199254740991" maximum:"9007199254740991" format:"int64"`
 	Reconciliation              string            `json:"reconciliation" maxLength:"9" enum:"pending,matched,unmatched"`
 	VoluntaryContributionsTotal value.Rupiah      `json:"voluntaryContributionsTotal" minimum:"0" maximum:"9007199254740991" format:"int64"`
-	UnclosedSchoolDays          []string          `json:"unclosedSchoolDays" minItems:"0" maxItems:"31"`
+	UnclosedSchoolDays          []string          `json:"unclosedSchoolDays" minItems:"0" maxItems:"31" maxLength:"10" format:"date"`
 	ByChannel                   []FeeChannelTotal `json:"byChannel" minItems:"3" maxItems:"3"`
 	ByKind                      []FeeKindTotal    `json:"byKind" minItems:"5" maxItems:"5"`
 }

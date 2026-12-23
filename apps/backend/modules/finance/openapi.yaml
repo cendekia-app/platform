@@ -1741,6 +1741,7 @@ components:
           type: string
         invoiceCount:
           format: int32
+          maximum: 2147483647
           minimum: 0
           type: integer
       required:
@@ -1759,6 +1760,7 @@ components:
           type: array
         invoiceCount:
           format: int32
+          maximum: 2147483647
           minimum: 0
           type: integer
         total:
@@ -1818,10 +1820,12 @@ components:
       properties:
         alreadyBilledCount:
           format: int32
+          maximum: 2147483647
           minimum: 0
           type: integer
         chunkCount:
           format: int32
+          maximum: 2147483647
           minimum: 0
           type: integer
         dueOn:
@@ -1838,6 +1842,7 @@ components:
           type: string
         notEligibleCount:
           format: int32
+          maximum: 2147483647
           minimum: 0
           type: integer
         previewDigest:
@@ -1851,6 +1856,7 @@ components:
           type: string
         processingRefusedCount:
           format: int32
+          maximum: 2147483647
           minimum: 0
           type: integer
         ready:
@@ -1863,6 +1869,7 @@ components:
           type: array
         totalEligibleCount:
           format: int32
+          maximum: 2147483647
           minimum: 0
           type: integer
         totalNetAmount:
@@ -1931,6 +1938,7 @@ components:
           type: integer
         completedChunks:
           format: int32
+          maximum: 2147483647
           minimum: 0
           type: integer
         feePlanId:
@@ -1943,6 +1951,8 @@ components:
           type: string
         invoiceIds:
           items:
+            format: uuid
+            maxLength: 36
             type: string
           maxItems: 200
           minItems: 0
@@ -1950,6 +1960,7 @@ components:
           uniqueItems: true
         issuedCount:
           format: int32
+          maximum: 2147483647
           minimum: 0
           type: integer
         occurrence:
@@ -1968,6 +1979,7 @@ components:
           type: string
         skippedCount:
           format: int32
+          maximum: 2147483647
           minimum: 0
           type: integer
         status:
@@ -1980,14 +1992,17 @@ components:
           type: string
         totalChunks:
           format: int32
+          maximum: 2147483647
           minimum: 0
           type: integer
         totalEligibleCount:
           format: int32
+          maximum: 2147483647
           minimum: 0
           type: integer
         version:
           format: int32
+          maximum: 2147483647
           minimum: 1
           type: integer
       required:
@@ -2022,6 +2037,8 @@ components:
       properties:
         classGroupIds:
           items:
+            format: uuid
+            maxLength: 36
             type: string
           maxItems: 100
           minItems: 1
@@ -2048,6 +2065,8 @@ components:
           type: string
         studentIds:
           items:
+            format: uuid
+            maxLength: 36
             type: string
           maxItems: 2000
           minItems: 1
@@ -2075,6 +2094,7 @@ components:
           type: string
         paymentCount:
           format: int32
+          maximum: 2147483647
           minimum: 0
           type: integer
       required:
@@ -2174,6 +2194,8 @@ components:
           type: string
         receiptIds:
           items:
+            format: uuid
+            maxLength: 36
             type: string
           maxItems: 6
           minItems: 1
@@ -2191,6 +2213,7 @@ components:
           type: string
         version:
           format: int32
+          maximum: 2147483647
           minimum: 1
           type: integer
       required:
@@ -2291,6 +2314,8 @@ components:
           type: string
         occurrences:
           items:
+            maxLength: 7
+            pattern: ^(once|[0-9]{4}-(0[1-9]|1[0-2])|term_(0[1-9]|1[0-2]))$
             type: string
           maxItems: 12
           minItems: 1
@@ -2322,6 +2347,8 @@ components:
           type: string
         invoiceIds:
           items:
+            format: uuid
+            maxLength: 36
             type: string
           maxItems: 12
           minItems: 1
@@ -2444,6 +2471,7 @@ components:
           type: string
         overdueDays:
           format: int32
+          maximum: 2147483647
           minimum: 0
           type: integer
         paidAmount:
@@ -2492,6 +2520,7 @@ components:
           type: string
         version:
           format: int32
+          maximum: 2147483647
           minimum: 1
           type: integer
       required:
@@ -2649,6 +2678,8 @@ components:
           type: string
         unclosedSchoolDays:
           items:
+            format: date
+            maxLength: 10
             type: string
           maxItems: 31
           minItems: 0
@@ -2757,6 +2788,7 @@ components:
           type: string
         rowCount:
           format: int32
+          maximum: 2147483647
           minimum: 0
           type: integer
         status:
@@ -2773,6 +2805,7 @@ components:
           type: integer
         version:
           format: int32
+          maximum: 2147483647
           minimum: 1
           type: integer
       required:
@@ -3224,6 +3257,7 @@ components:
           type: string
         version:
           format: int32
+          maximum: 2147483647
           minimum: 1
           type: integer
       required:
@@ -3320,6 +3354,8 @@ components:
       properties:
         admissionYearIds:
           items:
+            format: uuid
+            maxLength: 36
             type: string
           maxItems: 20
           minItems: 1
@@ -3327,6 +3363,8 @@ components:
           uniqueItems: true
         gradeLevelIds:
           items:
+            format: uuid
+            maxLength: 36
             type: string
           maxItems: 20
           minItems: 1
@@ -3589,6 +3627,7 @@ components:
           type: string
         version:
           format: int32
+          maximum: 2147483647
           minimum: 1
           type: integer
       required:
@@ -3862,6 +3901,7 @@ components:
           type: string
         overdueDays:
           format: int32
+          maximum: 2147483647
           minimum: 0
           type: integer
         paidAmount:
@@ -6779,6 +6819,7 @@ paths:
           required: true
           schema:
             format: uuid
+            maxLength: 36
             type: string
         - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
           example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
@@ -6904,6 +6945,7 @@ paths:
           required: true
           schema:
             format: uuid
+            maxLength: 36
             type: string
         - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
           example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
@@ -7399,6 +7441,7 @@ paths:
           required: true
           schema:
             format: uuid
+            maxLength: 36
             type: string
         - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
           example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
@@ -7795,6 +7838,7 @@ paths:
           required: true
           schema:
             format: uuid
+            maxLength: 36
             type: string
         - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
           example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
@@ -8393,6 +8437,7 @@ paths:
           required: true
           schema:
             format: uuid
+            maxLength: 36
             type: string
         - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
           example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
@@ -9132,6 +9177,7 @@ paths:
           required: true
           schema:
             format: uuid
+            maxLength: 36
             type: string
         - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
           example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
@@ -9263,6 +9309,7 @@ paths:
           required: true
           schema:
             format: uuid
+            maxLength: 36
             type: string
         - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
           example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
@@ -9393,6 +9440,7 @@ paths:
           required: true
           schema:
             format: uuid
+            maxLength: 36
             type: string
         - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
           example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
@@ -9636,15 +9684,23 @@ paths:
       description: "Read a numbered staff receipt as JSON or PDF. Problems: audit-unavailable, receipt-unavailable."
       operationId: getFeeReceipt
       parameters:
-        - in: header
+        - description: Requested representation.
+          in: header
           name: Accept
           schema:
+            default: application/json
+            description: Requested representation.
+            enum:
+              - application/json
+              - application/pdf
+              - "*/*"
             type: string
         - in: path
           name: feeReceiptId
           required: true
           schema:
             format: uuid
+            maxLength: 36
             type: string
         - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
           example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
@@ -10034,6 +10090,7 @@ paths:
           required: true
           schema:
             format: uuid
+            maxLength: 36
             type: string
         - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
           example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
@@ -10165,6 +10222,7 @@ paths:
           required: true
           schema:
             format: uuid
+            maxLength: 36
             type: string
         - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
           example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
@@ -10296,6 +10354,7 @@ paths:
           required: true
           schema:
             format: uuid
+            maxLength: 36
             type: string
         - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
           example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
@@ -10804,15 +10863,23 @@ paths:
       description: "Read a receipt for one authorised child as JSON or PDF. Problems: audit-unavailable, receipt-unavailable."
       operationId: getGuardianFeeReceipt
       parameters:
-        - in: header
+        - description: Requested representation.
+          in: header
           name: Accept
           schema:
+            default: application/json
+            description: Requested representation.
+            enum:
+              - application/json
+              - application/pdf
+              - "*/*"
             type: string
         - in: path
           name: feeReceiptId
           required: true
           schema:
             format: uuid
+            maxLength: 36
             type: string
         - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
           example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69

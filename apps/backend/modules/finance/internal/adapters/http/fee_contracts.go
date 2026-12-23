@@ -18,19 +18,19 @@ type createFeePlanInput struct {
 }
 type updateFeePlanInput struct {
 	ExpectedVersion
-	FeePlanID value.ID `path:"feePlanId" format:"uuid"`
+	FeePlanID value.ID `path:"feePlanId" format:"uuid" maxLength:"36"`
 	Body      FeePlanPatch
 }
 type publishFeePlanInput struct {
 	SubmissionKey
 	ExpectedVersion
-	FeePlanID value.ID `path:"feePlanId" format:"uuid"`
+	FeePlanID value.ID `path:"feePlanId" format:"uuid" maxLength:"36"`
 	Body      *FeeEmpty
 }
 type archiveFeePlanInput struct {
 	SubmissionKey
 	ExpectedVersion
-	FeePlanID value.ID `path:"feePlanId" format:"uuid"`
+	FeePlanID value.ID `path:"feePlanId" format:"uuid" maxLength:"36"`
 	Body      *FeeEmpty
 }
 type listFeeReliefsInput struct {
@@ -43,19 +43,19 @@ type proposeFeeReliefInput struct {
 type decideFeeReliefInput struct {
 	SubmissionKey
 	ExpectedVersion
-	FeeReliefID value.ID `path:"feeReliefId" format:"uuid"`
+	FeeReliefID value.ID `path:"feeReliefId" format:"uuid" maxLength:"36"`
 	Body        FeeDecision
 }
 type proposeFeeReliefRevocationInput struct {
 	SubmissionKey
 	ExpectedVersion
-	FeeReliefID value.ID `path:"feeReliefId" format:"uuid"`
+	FeeReliefID value.ID `path:"feeReliefId" format:"uuid" maxLength:"36"`
 	Body        FeeReliefRevokeCreate
 }
 type decideFeeReliefRevocationInput struct {
 	SubmissionKey
 	ExpectedVersion
-	FeeReliefID value.ID `path:"feeReliefId" format:"uuid"`
+	FeeReliefID value.ID `path:"feeReliefId" format:"uuid" maxLength:"36"`
 	Body        FeeDecision
 }
 type previewFeeBillRunInput struct {
@@ -67,12 +67,12 @@ type issueFeeBillRunInput struct {
 	Body FeeBillIssue
 }
 type getFeeBillRunInput struct {
-	BillRunID value.ID `path:"billRunId" format:"uuid"`
+	BillRunID value.ID `path:"billRunId" format:"uuid" maxLength:"36"`
 }
 type resumeFeeBillRunInput struct {
 	SubmissionKey
 	ExpectedVersion
-	BillRunID value.ID `path:"billRunId" format:"uuid"`
+	BillRunID value.ID `path:"billRunId" format:"uuid" maxLength:"36"`
 	Body      FeeBillRunResume
 }
 type issueEarlyFeeInvoicesInput struct {
@@ -93,14 +93,14 @@ type proposeOpeningArrearsInput struct {
 type decideOpeningArrearsInput struct {
 	SubmissionKey
 	ExpectedVersion
-	BatchID value.ID `path:"batchId" format:"uuid"`
+	BatchID value.ID `path:"batchId" format:"uuid" maxLength:"36"`
 	Body    FeeDecision
 }
 type listFeeInvoicesInput struct {
 	FeeInvoiceQuery
 }
 type getFeeInvoiceInput struct {
-	FeeInvoiceID value.ID `path:"feeInvoiceId" format:"uuid"`
+	FeeInvoiceID value.ID `path:"feeInvoiceId" format:"uuid" maxLength:"36"`
 }
 type listFeePaymentsInput struct {
 	FeePaymentQuery
@@ -127,15 +127,15 @@ type proposeFeeCorrectionInput struct {
 type decideFeeCorrectionInput struct {
 	SubmissionKey
 	ExpectedVersion
-	FeeCorrectionID value.ID `path:"feeCorrectionId" format:"uuid"`
+	FeeCorrectionID value.ID `path:"feeCorrectionId" format:"uuid" maxLength:"36"`
 	Body            FeeDecision
 }
 type listFeeReceiptsInput struct {
 	FeeReceiptQuery
 }
 type getFeeReceiptInput struct {
-	Accept       string   `header:"Accept"`
-	FeeReceiptID value.ID `path:"feeReceiptId" format:"uuid"`
+	Accept       string   `header:"Accept" enum:"application/json,application/pdf,*/*" default:"application/json" doc:"Requested representation."`
+	FeeReceiptID value.ID `path:"feeReceiptId" format:"uuid" maxLength:"36"`
 }
 type getFeeAgingInput struct {
 	FeeAgingQuery
@@ -150,8 +150,8 @@ type listGuardianFeeReceiptsInput struct {
 	GuardianFeeQuery
 }
 type getGuardianFeeReceiptInput struct {
-	Accept       string   `header:"Accept"`
-	FeeReceiptID value.ID `path:"feeReceiptId" format:"uuid"`
+	Accept       string   `header:"Accept" enum:"application/json,application/pdf,*/*" default:"application/json" doc:"Requested representation."`
+	FeeReceiptID value.ID `path:"feeReceiptId" format:"uuid" maxLength:"36"`
 }
 
 func feeReceiptResponse(c app.Contracts) map[string]*huma.Response {

@@ -30,7 +30,7 @@ func ValidateFeeAllocations(total value.Rupiah, pupils []FeePaymentSessionPupil,
 	return nil
 }
 func (p FeePaymentSessionPupil) validShare(total value.Rupiah) bool {
-	return !(p.StudentID == (value.ID{}) || p.Amount <= 0 || p.Amount > total || len(p.Allocations) < 1 || len(p.Allocations) > 12)
+	return p.StudentID != (value.ID{}) && p.Amount > 0 && p.Amount <= total && len(p.Allocations) >= 1 && len(p.Allocations) <= 12
 }
 func (p FeePaymentSessionPupil) checkInvoices(rows map[value.ID]FeeInvoice, seen map[value.ID]bool) error {
 	left := p.Amount

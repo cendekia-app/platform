@@ -122,7 +122,7 @@ func (f *feeTx) run(ctx context.Context, target string, result *json.RawMessage)
 			return nil
 		}
 		if !errors.Is(e, pgx.ErrNoRows) {
-			return e
+			return feeStorageError("replay", e)
 		}
 	}
 	return f.apply(ctx, target, result, digest[:])
