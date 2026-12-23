@@ -335,7 +335,7 @@ describe("collective deposit", () => {
       ),
     );
     render(page(apiRepositories));
-    expect(await screen.findByText(m.status_forbidden_title())).toBeInTheDocument();
+    expect(await screen.findByText(m.not_found())).toBeInTheDocument();
   });
 
   it("confirms a saved deposit with its count", async () => {

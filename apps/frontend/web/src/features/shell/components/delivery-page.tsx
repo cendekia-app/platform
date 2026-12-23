@@ -6,7 +6,7 @@ import { Select } from "@cendekia/ui/components/select";
 import { Skeleton } from "@cendekia/ui/components/skeleton";
 
 import { Block, Page, PageHeader } from "~/components/page/page";
-import { ForbiddenScreen } from "~/components/states/forbidden-screen";
+import { NotFoundScreen } from "~/components/states/not-found-screen";
 import { useActiveUnit } from "~/hooks";
 
 import { useCanAct } from "../hooks/use-can-act";
@@ -16,7 +16,7 @@ import { NoticeAction } from "./notice-action";
 
 export function DeliveryPage() {
   const [unit] = useActiveUnit();
-  return unit ? <UnitDeliveries key={unit} unit={unit} /> : <ForbiddenScreen reason="forbidden" />;
+  return unit ? <UnitDeliveries key={unit} unit={unit} /> : <NotFoundScreen />;
 }
 
 function UnitDeliveries({ unit }: { unit: string }) {
