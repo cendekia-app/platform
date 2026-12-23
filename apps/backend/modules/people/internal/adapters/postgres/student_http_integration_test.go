@@ -50,7 +50,7 @@ type quota struct {
 func (quota) Check(context.Context, string, bool) error { return nil }
 func (q quota) CheckStudentQuota(_ context.Context, active, adding int32, _ value.Date) error {
 	if active+adding > 1+q.extra {
-		return entitlement.ErrQuotaExceeded
+		return &entitlement.QuotaError{Limit: 1000, Active: active, Adding: adding}
 	}
 	return nil
 }
@@ -249,8 +249,8 @@ func TestStudentHTTP(t *testing.T) {
 	expect(get(api, path), 404)
 	over := create(api)
 	expect(over, 422)
-	if !strings.Contains(over.Body.String(), "student-quota-exceeded") {
-		t.Fatal("missing quota guard")
+	if !strings.Contains(over.Body.String(), "student-quota-exceeded") || !strings.Contains(over.Body.String(), "(1.000 siswa)") || !strings.Contains(over.Body.String(), `"message":"1000","location":"quota.limit"`) {
+		t.Fatal("missing quota guard or limit", over.Body)
 	}
 	if _, err := service.Student(ctx(), student.ID); !errors.Is(err, people.ErrNotFound) {
 		t.Fatal("foreign student visible")

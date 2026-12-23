@@ -127,6 +127,13 @@ type IdentifierCheck struct {
 	RecordedAt   pgtype.Timestamptz
 }
 
+type Inbox struct {
+	EventID     uuid.UUID
+	Handler     string
+	UnitID      uuid.UUID
+	ProcessedAt pgtype.Timestamptz
+}
+
 type Outbox struct {
 	ID          uuid.UUID
 	Name        string
@@ -169,6 +176,8 @@ type Staff struct {
 	Version         int32
 	CreatedAt       pgtype.Timestamptz
 	UpdatedAt       pgtype.Timestamptz
+	EmailBouncedAt  pgtype.Timestamptz
+	EmailBounceKind pgtype.Text
 }
 
 type StaffAssignment struct {

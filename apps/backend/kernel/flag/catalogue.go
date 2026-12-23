@@ -1,0 +1,159 @@
+package flag
+
+import (
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+	"unicode"
+)
+
+// Definition declares one rollout feature flag in the catalogue (spec 0006, BR-006).
+type Definition struct {
+	Key         string
+	Module      string
+	Description string
+	Default     bool
+	Client      bool
+	RemoveBy    string
+}
+
+var (
+	flagKeyPattern  = regexp.MustCompile(`^[a-z][a-z0-9]*\.[a-z][a-z0-9_]*$`)
+	modulePattern   = regexp.MustCompile(`^[a-z][a-z0-9]{1,30}$`)
+	removeByPattern = regexp.MustCompile(`^v[0-9]+\.[0-9]+\.[0-9]+$`)
+)
+
+// ValidateDefinition enforces BR-006: key has the form module.flow, belongs to
+// Module, carries a clean description, and names a semantic removal release.
+func ValidateDefinition(d Definition) error {
+	if !modulePattern.MatchString(d.Module) {
+		return fmt.Errorf("flag: invalid module %q", d.Module)
+	}
+	if !flagKeyPattern.MatchString(d.Key) || len(d.Key) > 80 {
+		return fmt.Errorf("flag: invalid key %q (must match module.flow)", d.Key)
+	}
+	prefix, _, _ := strings.Cut(d.Key, ".")
+	if prefix != d.Module {
+		return fmt.Errorf("flag: key %q does not match module %q", d.Key, d.Module)
+	}
+	if d.Description == "" || len(d.Description) > 300 || strings.IndexFunc(d.Description, unicode.IsControl) >= 0 {
+		return fmt.Errorf("flag: invalid description for %q", d.Key)
+	}
+	if !removeByPattern.MatchString(d.RemoveBy) {
+		return fmt.Errorf("flag: key %q missing valid removeBy version %q", d.Key, d.RemoveBy)
+	}
+	return nil
+}
+
+// DefaultDefinitions lists the rollout flags currently checked by modules in
+// this release. Modules may contribute additional declarations via the "flags"
+// fx group.
+func DefaultDefinitions() []Definition {
+	return []Definition{
+		{
+			Key:         "finance.teller_deposit",
+			Module:      "finance",
+			Description: "Rollout individual teller deposit collection",
+			Default:     false,
+			Client:      true,
+			RemoveBy:    "v0.3.0",
+		},
+		{
+			Key:         "finance.cash_custody",
+			Module:      "finance",
+			Description: "Rollout cash custody accounts and handovers",
+			Default:     false,
+			Client:      true,
+			RemoveBy:    "v0.3.0",
+		},
+		{
+			Key:         "finance.day_close",
+			Module:      "finance",
+			Description: "Rollout daily cash close and blind recount",
+			Default:     false,
+			Client:      true,
+			RemoveBy:    "v0.3.0",
+		},
+		{
+			Key:         "finance.deduction",
+			Module:      "finance",
+			Description: "Rollout savings deductions and purpose payments",
+			Default:     false,
+			Client:      true,
+			RemoveBy:    "v0.3.0",
+		},
+		{
+			Key:         "finance.withdrawal",
+			Module:      "finance",
+			Description: "Rollout savings withdrawals",
+			Default:     false,
+			Client:      true,
+			RemoveBy:    "v0.3.0",
+		},
+		{
+			Key:         "people.guardian_pin",
+			Module:      "people",
+			Description: "Rollout guardian PIN entry and verification",
+			Default:     false,
+			Client:      true,
+			RemoveBy:    "v0.3.0",
+		},
+		{
+			Key:         "people.transfer_within_foundation",
+			Module:      "people",
+			Description: "Rollout student transfers between units of a foundation",
+			Default:     false,
+			Client:      false,
+			RemoveBy:    "v0.3.0",
+		},
+	}
+}
+
+// Catalogue holds validated feature flag definitions sorted by key.
+type Catalogue struct {
+	items []Definition
+	byKey map[string]Definition
+}
+
+// NewCatalogue validates and deduplicates definitions, returning them sorted by key.
+func NewCatalogue(defs ...Definition) (*Catalogue, error) {
+	byKey := make(map[string]Definition, len(defs))
+	for _, d := range defs {
+		if err := ValidateDefinition(d); err != nil {
+			return nil, err
+		}
+		if _, dup := byKey[d.Key]; dup {
+			return nil, fmt.Errorf("flag: duplicate definition %q", d.Key)
+		}
+		byKey[d.Key] = d
+	}
+	items := make([]Definition, 0, len(byKey))
+	for _, d := range byKey {
+		items = append(items, d)
+	}
+	slices.SortFunc(items, func(a, b Definition) int { return strings.Compare(a.Key, b.Key) })
+	return &Catalogue{items: items, byKey: byKey}, nil
+}
+
+// Lookup returns the declared definition for key, if present.
+func (c *Catalogue) Lookup(key string) (Definition, bool) {
+	d, ok := c.byKey[key]
+	return d, ok
+}
+
+// All returns a copy of every definition sorted by key.
+func (c *Catalogue) All() []Definition {
+	return slices.Clone(c.items)
+}
+
+// Client returns every definition exposed to the web app sorted by key.
+func (c *Catalogue) Client() []Definition {
+	out := make([]Definition, 0, len(c.items))
+	for _, d := range c.items {
+		if d.Client {
+			out = append(out, d)
+		}
+	}
+	return out
+}

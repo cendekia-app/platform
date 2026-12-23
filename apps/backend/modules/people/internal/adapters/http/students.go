@@ -37,9 +37,27 @@ func (p *PossibleDuplicateProblem) GetStatus() int { return 422 }
 
 func (p *PossibleDuplicateProblem) ContentType(string) string { return "application/problem+json" }
 
+// indonesianCount groups thousands with ".", as in 1.000.
+func indonesianCount(n int32) string {
+	s := strconv.Itoa(int(n))
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "." + s[i:]
+	}
+	return s
+}
+
 func studentError(err error) error {
 	if ids, ok := application.IsPossibleDuplicate(err); ok {
 		return &PossibleDuplicateProblem{Type: possibleDuplicate, Title: "Siswa mungkin sudah terdaftar", Status: 422, CandidateIDs: ids}
+	}
+	var quota *domain.StudentQuotaError
+	if errors.As(err, &quota) {
+		return &app.ProblemDetails{
+			Type:   "https://cendekia.app/problems/student-quota-exceeded",
+			Title:  "Kuota siswa yayasan sudah penuh (" + indonesianCount(quota.Limit) + " siswa). Hubungi tim Cendekia untuk menambah kuota.",
+			Status: 422,
+			Errors: []app.ProblemDetail{{Location: "quota.limit", Message: strconv.Itoa(int(quota.Limit))}},
+		}
 	}
 	for _, p := range []struct {
 		err         error

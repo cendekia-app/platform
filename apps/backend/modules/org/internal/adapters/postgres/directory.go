@@ -18,6 +18,8 @@ import (
 type Directory struct {
 	pool  *pgxpool.Pool
 	Clock value.Clock
+	// Console reads units for console callers; the app role sees none without a unit.
+	Console db.ConsolePool
 }
 
 // NewDirectory binds the directory to the org pool.
@@ -90,20 +92,26 @@ func (d *Directory) FoundationExists(ctx context.Context, id value.ID) (bool, er
 
 // Regency distinguishes an unknown jurisdiction from a unit outside the caller's scope.
 func (d *Directory) Regency(ctx context.Context, unit value.ID) (string, bool, error) {
-	batch := db.InTenantBatch
-	if tenancy.IsConsole(ctx) {
-		batch = db.InConsoleBatch
-	}
 	var region string
 	var found bool
-	err := batch(ctx, d.pool, func(b *pgx.Batch) {
-		b.Queue("SELECT coalesce(max(regency),''),count(*)=1 FROM unit WHERE id=$1", unit).QueryRow(func(row pgx.Row) error {
+	queue := func(b *pgx.Batch) {
+		b.Queue("SELECT coalesce(max(regency),''),count(*)=1 FROM org.unit WHERE id=$1", unit).QueryRow(func(row pgx.Row) error {
 			if err := row.Scan(&region, &found); err != nil {
 				return fmt.Errorf("read unit regency: %w", err)
 			}
 			return nil
 		})
-	})
+	}
+	if tenancy.IsConsole(ctx) {
+		// Jobs that connect the module pool itself as the console role have no console pool.
+		var conn db.Batcher = d.pool
+		if d.Console.Pool != nil {
+			conn = d.Console.Pool
+		}
+		err := db.InConsoleBatch(ctx, conn, queue)
+		return region, found, err
+	}
+	err := db.InTenantBatch(ctx, d.pool, queue)
 	return region, found, err
 }
 

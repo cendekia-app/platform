@@ -41,4 +41,7 @@ type Catalogue interface {
 	Declared(permission string) bool
 	// ConsoleOnly reports whether only console staff hold permission.
 	ConsoleOnly(permission string) bool
+	// ConsoleGrant reports whether console staff hold permission, alone or
+	// shared with unit roles.
+	ConsoleGrant(permission string) bool
 }
