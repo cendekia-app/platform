@@ -10,10 +10,11 @@ import (
 	"slices"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	a "github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
-	"github.com/jackc/pgx/v5"
 )
 
 type billLine struct {
@@ -58,22 +59,10 @@ func (f *feeTx) snapshot(ctx context.Context, in a.FeeBillSelection, early bool)
 	if e != nil {
 		return snap, out, e
 	}
-	dates, e := a.FeeDates(p.FeePlan, y)
-	t, ok := dates[in.Occurrence]
-	if e != nil || !ok || y.Status != "active" || early != (t.EligibilityOn > f.today.String()) {
-		return snap, out, a.FeeInvalid
-	}
-	if early && p.Kind != "spp" && len(p.Schedule.Installments) == 0 {
-		return snap, out, a.FeeError("early-issue-not-allowed")
-	}
-	if in.DueOn != nil {
-		if _, err := value.ParseDate(*in.DueOn); err != nil || *in.DueOn < t.DueOn || *in.DueOn > y.End {
-			return snap, out, a.FeeInvalid
-		}
-		t.DueOn = *in.DueOn
-	}
-	if t.DueOn < max(f.today.String(), posted.String()) {
-		return snap, out, a.FeeInvalid
+
+	t, e := f.billingTerm(p, y, in, early, posted)
+	if e != nil {
+		return snap, out, e
 	}
 	out.EligibleOn, out.DueOn = t.EligibilityOn, t.DueOn
 	eligible, e := value.ParseDate(t.EligibilityOn)
@@ -83,33 +72,65 @@ func (f *feeTx) snapshot(ctx context.Context, in a.FeeBillSelection, early bool)
 	if early {
 		eligible = f.today
 	}
+	ids, e := f.candidates(ctx, p, in, eligible)
+	if e != nil {
+		return snap, out, e
+	}
+	scope, _ := tenancy.From(ctx)
+	snap = billSnapshot{Plan: p.FeePlan, Term: t, Year: y, Today: f.today, Posted: posted, Unit: scope.Unit, Subject: f.c.Subject, Authority: rule.AuthorityRecordID, Revision: rule.Revision, Early: early}
+	return f.evaluate(ctx, p, snap, out, ids, eligible)
+}
+func (f *feeTx) billingTerm(p planRecord, y a.FeeYear, in a.FeeBillSelection, early bool, posted value.Date) (a.FeeInstallmentTerm, error) {
+	dates, e := a.FeeDates(p.FeePlan, y)
+	t, ok := dates[in.Occurrence]
+	if e != nil || !ok || y.Status != "active" || early != (t.EligibilityOn > f.today.String()) {
+		return t, a.FeeInvalid
+	}
+	if early && p.Kind != "spp" && len(p.Schedule.Installments) == 0 {
+		return t, a.FeeError("early-issue-not-allowed")
+	}
+	if in.DueOn != nil {
+		if _, err := value.ParseDate(*in.DueOn); err != nil || *in.DueOn < t.DueOn || *in.DueOn > y.End {
+			return t, a.FeeInvalid
+		}
+		t.DueOn = *in.DueOn
+	}
+	if t.DueOn < max(f.today.String(), posted.String()) {
+		return t, a.FeeInvalid
+	}
+	return t, nil
+}
+func (f *feeTx) candidates(ctx context.Context, p planRecord, in a.FeeBillSelection, eligible value.Date) ([]value.ID, error) {
+	var e error
 	ids := slices.Clone(in.StudentIDs)
 	switch in.ScopeMode {
 	case "students":
 		if len(ids) == 0 || len(in.ClassGroupIDs) > 0 {
-			return snap, out, a.FeeInvalid
+			return nil, a.FeeInvalid
 		}
 	case "class_groups", "plan_eligible":
 		if len(ids) > 0 || (in.ScopeMode == "class_groups") != (len(in.ClassGroupIDs) > 0) {
-			return snap, out, a.FeeInvalid
+			return nil, a.FeeInvalid
 		}
 		source, ok := f.Basis.(cohortReader)
 		if !ok {
-			return snap, out, a.FeeDependency
+			return nil, a.FeeDependency
 		}
 		ids, e = source.Cohort(ctx, f.tx, p.SchoolYearID, in.ClassGroupIDs, eligible)
 		if e != nil {
-			return snap, out, e
+			return nil, e
 		}
 	default:
-		return snap, out, a.FeeInvalid
+		return nil, a.FeeInvalid
 	}
 	if len(ids) > 200 {
-		return snap, out, a.FeeDependency
+		return nil, a.FeeDependency
 	}
 	slices.SortFunc(ids, func(x, y value.ID) int { return bytes.Compare(x[:], y[:]) })
-	scope, _ := tenancy.From(ctx)
-	snap = billSnapshot{Plan: p.FeePlan, Term: t, Year: y, Today: f.today, Posted: posted, Unit: scope.Unit, Subject: f.c.Subject, Authority: rule.AuthorityRecordID, Revision: rule.Revision, Early: early}
+	return ids, nil
+}
+func (f *feeTx) evaluate(ctx context.Context, p planRecord, snap billSnapshot, out a.FeeBillPreview, ids []value.ID, eligible value.Date) (billSnapshot, a.FeeBillPreview, error) {
+	t := snap.Term
 	for i, id := range ids {
 		if id == (value.ID{}) || i > 0 && id == ids[i-1] {
 			return snap, out, a.FeeInvalid
@@ -145,6 +166,20 @@ func (f *feeTx) snapshot(ctx context.Context, in a.FeeBillSelection, early bool)
 	}
 	return snap, out, nil
 }
+func (f *feeTx) eligiblePupil(l billLine, p planRecord, eligible value.Date, t a.FeeInstallmentTerm) bool {
+	child := l.Placement
+	if !child.Active {
+		late := p.Kind == "spp" && l.Current.EnrolledOn.After(eligible) && !l.Current.EnrolledOn.After(f.today) && l.Current.EnrolledOn.String()[:7] == t.Code
+		if !late && p.Kind != "admission" {
+			return false
+		}
+		child = l.Current
+	}
+	if !child.Active || !child.matches(p.TargetScope) || p.Kind == "admission" && !child.FirstAdmission || p.Kind == "reenrolment" && child.FirstAdmission {
+		return false
+	}
+	return true
+}
 func (f *feeTx) billable(ctx context.Context, p planRecord, id value.ID, t a.FeeInstallmentTerm, eligible value.Date) (billLine, string, error) {
 	l := billLine{Student: id}
 	var e error
@@ -159,22 +194,14 @@ func (f *feeTx) billable(ctx context.Context, p planRecord, id value.ID, t a.Fee
 	if !l.Current.Permitted {
 		return l, "processing_refused", nil
 	}
-	child := l.Placement
-	if !child.Active {
-		late := p.Kind == "spp" && l.Current.EnrolledOn.After(eligible) && !l.Current.EnrolledOn.After(f.today) && l.Current.EnrolledOn.String()[:7] == t.Code
-		if !late && p.Kind != "admission" {
-			return l, "not_eligible", nil
-		}
-		child = l.Current
-	}
-	if !child.Active || !child.matches(p.TargetScope) || p.Kind == "admission" && !child.FirstAdmission || p.Kind == "reenrolment" && child.FirstAdmission {
+	if !f.eligiblePupil(l, p, eligible, t) {
 		return l, "not_eligible", nil
 	}
 	var duplicate bool
 	e = f.tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM fee_invoice i JOIN fee_plan p ON i.plan_id=p.id
  WHERE i.student_id=$1 AND i.school_year_id=$2 AND i.fee_code=$3 AND (i.occurrence=$4 OR (i.kind IN ('admission','reenrolment') AND p.schedule<>$5::jsonb)))`, id, p.SchoolYearID, p.FeeCode, t.Code, p.Schedule).Scan(&duplicate)
 	if e != nil {
-		return l, "", e
+		return l, "", feeStorageError("billable", e)
 	}
 	if duplicate {
 		return l, "already_billed", nil
@@ -186,7 +213,7 @@ func (f *feeTx) billable(ctx context.Context, p planRecord, id value.ID, t a.Fee
 		return l, "eligible", nil
 	}
 	if e != nil {
-		return l, "", e
+		return l, "", feeStorageError("billable", e)
 	}
 	l.Reduction, e = terms.Reduction(t.Amount)
 	return l, "eligible", e
@@ -194,7 +221,7 @@ func (f *feeTx) billable(ctx context.Context, p planRecord, id value.ID, t a.Fee
 func billDigest(s billSnapshot) ([]byte, error) {
 	b, e := json.Marshal(s)
 	if e != nil {
-		return nil, e
+		return nil, feeStorageError("bill digest", e)
 	}
 	digest := sha256.Sum256(b)
 	return digest[:], nil
@@ -213,5 +240,5 @@ func (f *feeTx) preview(ctx context.Context, in a.FeeBillSelection) (any, error)
 	out.PreviewDigest = base64.RawURLEncoding.EncodeToString(digest)
 	f.c.Target = out.PreviewID
 	_, e = f.tx.Exec(ctx, `INSERT INTO fee_preview(id,subject,kind,selection,snapshot,digest,expires_at) VALUES($1,$2,'bill_run',$3,$4,$5,$6)`, out.PreviewID, f.c.Subject, in, s, digest, out.ExpiresAt)
-	return out, e
+	return out, feeStorageError("preview", e)
 }

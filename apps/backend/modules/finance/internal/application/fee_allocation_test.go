@@ -1,9 +1,11 @@
 package application
 
 import (
-	"github.com/cendekia-app/platform/apps/backend/kernel/value"
-	"pgregory.net/rapid"
 	"testing"
+
+	"pgregory.net/rapid"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
 func TestFeeAllocationBalance(t *testing.T) {

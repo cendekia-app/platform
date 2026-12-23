@@ -2,11 +2,13 @@ package postgres
 
 import (
 	"context"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	a "github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
-	"github.com/jackc/pgx/v5"
-	"time"
 )
 
 // Each event contributes once on its own posting date. A reversal does not
@@ -26,7 +28,7 @@ func (f *feeTx) aging(ctx context.Context, on value.Date, year value.ID) (a.FeeA
 	out := a.NewFeeAging(on, optionalFeeID(year))
 	rows, e := f.tx.Query(ctx, postedFees+`SELECT $1::date-due_on,kind='opening_arrear',sum(delta)::bigint FROM history WHERE posted_on<=$1 AND ($2::uuid IS NULL OR school_year_id=$2) GROUP BY invoice,due_on,kind HAVING sum(delta)>0`, on, out.SchoolYearID)
 	if e != nil {
-		return out, e
+		return out, feeStorageError("aging", e)
 	}
 	defer rows.Close()
 	for rows.Next() {
@@ -34,18 +36,18 @@ func (f *feeTx) aging(ctx context.Context, on value.Date, year value.ID) (a.FeeA
 		var opening bool
 		var amount value.Rupiah
 		if e = rows.Scan(&days, &opening, &amount); e != nil {
-			return out, e
+			return out, feeStorageError("aging", e)
 		}
 		out.Add(days, opening, amount)
 	}
 	if e = rows.Err(); e != nil {
-		return out, e
+		return out, feeStorageError("aging", e)
 	}
 	e = f.tx.QueryRow(ctx, `SELECT coalesce((SELECT CASE WHEN mismatch_count=0 AND invoice_total=ledger_total THEN 'matched' ELSE 'unmatched' END FROM fee_reconciliation WHERE through_on=$1 ORDER BY created_at DESC,id DESC LIMIT 1),'pending')`, on).Scan(&out.Reconciliation)
 	if out.Reconciliation != "pending" {
 		out.ReconciledThrough = &out.AsOf
 	}
-	return out, e
+	return out, feeStorageError("aging", e)
 }
 func (f *feeTx) reports(ctx context.Context) (any, error) {
 	if e := f.visible(ctx); e != nil {
@@ -72,6 +74,18 @@ func (f *feeTx) reports(ctx context.Context) (any, error) {
 		end = f.today
 	}
 	out := a.FeeMonthlySummary{Month: q.Month, ThroughOn: end.String(), SchoolYearID: optionalFeeID(q.SchoolYearID), UnclosedSchoolDays: []string{}, Reconciliation: "matched"}
+	if e = f.monthTotals(ctx, &out, start, end); e != nil {
+		return nil, e
+	}
+	if e = f.controlTotal(ctx, &out, start, end); e != nil {
+		return nil, e
+	}
+	if e = f.unclosed(ctx, &out, start, end); e != nil {
+		return nil, e
+	}
+	return out, nil
+}
+func (f *feeTx) monthTotals(ctx context.Context, out *a.FeeMonthlySummary, start, end value.Date) error {
 	kinds := map[string]int{}
 	channels := map[string]int{}
 	for i, k := range []string{"spp", "admission", "reenrolment", "activity", "opening_arrear"} {
@@ -84,7 +98,7 @@ func (f *feeTx) reports(ctx context.Context) (any, error) {
 	}
 	rows, e := f.tx.Query(ctx, postedFees+`SELECT kind,action,posted_on<$1,coalesce(channel,''),count(distinct payment)::integer,sum(amount)::bigint,sum(delta)::bigint FROM history WHERE posted_on<=$2 AND ($3::uuid IS NULL OR school_year_id=$3) GROUP BY kind,action,posted_on<$1,channel`, start, end, out.SchoolYearID)
 	if e != nil {
-		return nil, e
+		return feeStorageError("month totals", e)
 	}
 	defer rows.Close()
 	for rows.Next() {
@@ -93,7 +107,7 @@ func (f *feeTx) reports(ctx context.Context) (any, error) {
 		var n int32
 		var total, delta value.Rupiah
 		if e = rows.Scan(&kind, &action, &prior, &ch, &n, &total, &delta); e != nil {
-			return nil, e
+			return feeStorageError("month totals", e)
 		}
 		if prior {
 			out.OpeningReceivable += delta
@@ -120,38 +134,46 @@ func (f *feeTx) reports(ctx context.Context) (any, error) {
 		}
 	}
 	if e = rows.Err(); e != nil {
-		return nil, e
+		return feeStorageError("month totals", e)
 	}
+	return nil
+}
+func (f *feeTx) controlTotal(ctx context.Context, out *a.FeeMonthlySummary, start, end value.Date) error {
+	var e error
 	for i, ch := range out.ByChannel {
 		if e = f.tx.QueryRow(ctx, postedFees+`SELECT count(distinct payment)::integer FROM history WHERE action='payment' AND posted_on BETWEEN $1 AND $2 AND channel=$3 AND ($4::uuid IS NULL OR school_year_id=$4)`, start, end, ch.Channel, out.SchoolYearID).Scan(&out.ByChannel[i].PaymentCount); e != nil {
-			return nil, e
+			return feeStorageError("control total", e)
 		}
 	}
 	out.ClosingReceivable = out.OpeningReceivable + out.NewBillsNet + out.OpeningArrearsAdded + out.ReversalsAndRefunds - out.CollectionsTotal - out.CreditsTotal
 	if e = f.tx.QueryRow(ctx, `SELECT coalesce(sum(c.amount),0)::bigint FROM fee_contribution c WHERE c.posted_on BETWEEN $1 AND $2 AND NOT EXISTS(SELECT 1 FROM fee_adjustment x WHERE x.original_journal_id=c.journal_id AND x.posted_on<=$2)`, start, end).Scan(&out.VoluntaryContributionsTotal); e != nil {
-		return nil, e
+		return feeStorageError("control total", e)
 	}
 	out.LedgerReceivable, e = f.book().FeeReceivables(ctx, f.tx, end)
 	if e != nil {
-		return nil, e
+		return e
 	}
 	unitTotal := out.ClosingReceivable
 	if out.SchoolYearID != nil {
 		if e = f.tx.QueryRow(ctx, postedFees+"SELECT coalesce(sum(delta),0)::bigint FROM history WHERE posted_on<=$1", end).Scan(&unitTotal); e != nil {
-			return nil, e
+			return feeStorageError("control total", e)
 		}
 	}
 	out.ReconciliationDifference = unitTotal - out.LedgerReceivable
 	if out.ReconciliationDifference != 0 {
 		out.Reconciliation = "unmatched"
 	}
+	return nil
+}
+func (f *feeTx) unclosed(ctx context.Context, out *a.FeeMonthlySummary, start, end value.Date) error {
+	var e error
 	for day := start; !day.After(end); day = day.AddDays(1) {
 		if f.Week == nil {
-			return nil, a.FeeDependency
+			return a.FeeDependency
 		}
 		week, err := f.Week(ctx, day)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		for _, d := range week {
 			if time.Weekday(d%7) != day.Weekday() {
@@ -159,7 +181,7 @@ func (f *feeTx) reports(ctx context.Context) (any, error) {
 			}
 			var locked bool
 			if e = f.tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM day_close WHERE business_date=$1 AND status='locked')", day).Scan(&locked); e != nil {
-				return nil, e
+				return feeStorageError("unclosed", e)
 			}
 			if !locked {
 				out.UnclosedSchoolDays = append(out.UnclosedSchoolDays, day.String())
@@ -167,7 +189,7 @@ func (f *feeTx) reports(ctx context.Context) (any, error) {
 			break
 		}
 	}
-	return out, nil
+	return nil
 }
 
 // FeeNotice queues a staff-only in-app count in the same transaction as its claim.
@@ -183,14 +205,14 @@ func (r *FeeRepository) RemindOn(ctx context.Context, staff value.ID, day value.
 		var n int32
 		if e := tx.QueryRow(ctx, `SELECT count(*)::int FROM fee_invoice i JOIN fee_invoice_balance b ON b.invoice_id=i.id
  WHERE b.balance>0 AND i.due_on<$1 AND i.due_on>=coalesce((SELECT max(school_day) FROM fee_reminder WHERE recipient_staff_id=$2),'-infinity'::date)`, day, staff).Scan(&n); e != nil {
-			return e
+			return feeStorageError("remind on", e)
 		}
 		if n == 0 {
 			return nil
 		}
 		tag, e := tx.Exec(ctx, "INSERT INTO fee_reminder(id,school_day,recipient_staff_id,invoice_count) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING", value.NewID(), day, staff, n)
 		if e != nil || tag.RowsAffected() == 0 || n == 0 {
-			return e
+			return feeStorageError("remind on", e)
 		}
 		return notice.EnqueueFeeCount(ctx, tx, staff, day, n)
 	})
@@ -200,7 +222,7 @@ func (r *FeeRepository) ReconcileFees(ctx context.Context, day value.Date) error
 	if day.IsZero() || !day.Before(value.Today(r.clock)) {
 		return a.FeeInvalid
 	}
-	return pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead}, func(tx pgx.Tx) error {
+	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead}, func(tx pgx.Tx) error {
 		if e := db.ScopeTx(ctx, tx); e != nil {
 			return e
 		}
@@ -213,7 +235,7 @@ func (r *FeeRepository) ReconcileFees(ctx context.Context, day value.Date) error
  UNION ALL SELECT invoice FROM history WHERE posted_on<=$1 GROUP BY invoice HAVING sum(delta)<0
  UNION ALL SELECT c.id FROM fee_contribution c LEFT JOIN fee_receipt r ON r.contribution_id=c.id WHERE c.posted_on<=$1 AND r.amount IS DISTINCT FROM c.amount
  ) SELECT (SELECT coalesce(sum(delta),0)::bigint FROM history WHERE posted_on<=$1),ARRAY(SELECT id FROM bad ORDER BY id LIMIT 200),(SELECT count(*)::int FROM bad)`, day).Scan(&total, &issues, &count); e != nil {
-			return e
+			return feeStorageError("reconcile fees", e)
 		}
 		control, e := r.book().FeeReceivables(ctx, tx, day)
 		if e != nil {
@@ -223,6 +245,7 @@ func (r *FeeRepository) ReconcileFees(ctx context.Context, day value.Date) error
 			count++
 		}
 		_, e = tx.Exec(ctx, "INSERT INTO fee_reconciliation(id,through_on,invoice_total,ledger_total,mismatch_count,issue_ids) VALUES($1,$2,$3,$4,$5,$6)", value.NewID(), day, total, control, count, issues)
-		return e
+		return feeStorageError("reconcile fees", e)
 	})
+	return feeStorageError("reconcile fees", err)
 }

@@ -5,10 +5,12 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+
+	"github.com/jackc/pgx/v5"
+
 	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	a "github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
-	"github.com/jackc/pgx/v5"
 )
 
 const stalePreview a.FeeError = "preview-stale"
@@ -21,7 +23,7 @@ func (f *feeTx) issue(ctx context.Context, in a.FeeBillIssue) (any, error) {
 		return nil, stalePreview
 	}
 	if e != nil {
-		return nil, e
+		return nil, feeStorageError("issue", e)
 	}
 	if selection.FeePlanID != in.FeePlanID || selection.Occurrence != in.Occurrence || base64.RawURLEncoding.EncodeToString(old) != in.PreviewDigest {
 		return nil, stalePreview
@@ -41,7 +43,7 @@ func (f *feeTx) issue(ctx context.Context, in a.FeeBillIssue) (any, error) {
 	f.c.Target = run.ID
 	_, e = f.tx.Exec(ctx, `INSERT INTO fee_bill_run(id,plan_id,occurrence,preview_id,subject,total_chunks,completed_chunks,status,result) VALUES($1,$2,$3,$4,$5,1,1,'completed',$6)`, run.ID, run.FeePlanID, run.Occurrence, in.PreviewID, f.c.Subject, run)
 	if e != nil {
-		return nil, e
+		return nil, feeStorageError("issue", e)
 	}
 	ids := make([]value.ID, len(s.Lines))
 	for i, line := range s.Lines {
@@ -54,13 +56,13 @@ func (f *feeTx) issue(ctx context.Context, in a.FeeBillIssue) (any, error) {
 	}
 	_, e = f.tx.Exec(ctx, `INSERT INTO fee_bill_run_chunk(id,run_id,chunk_index,student_ids,status,billed_amount,committed_at) VALUES($1,$2,1,$3,'completed',$4,$5)`, value.NewID(), run.ID, ids, run.BilledAmount, f.clock.Now())
 	if e != nil {
-		return nil, e
+		return nil, feeStorageError("issue", e)
 	}
 	if _, e = f.tx.Exec(ctx, `UPDATE fee_bill_run SET result=$2 WHERE id=$1`, run.ID, run); e != nil {
-		return nil, e
+		return nil, feeStorageError("issue", e)
 	}
 	_, e = f.tx.Exec(ctx, `UPDATE fee_preview SET consumed_at=$2 WHERE id=$1`, in.PreviewID, f.clock.Now())
-	return run, e
+	return run, feeStorageError("issue", e)
 }
 func (f *feeTx) insertInvoice(ctx context.Context, s billSnapshot, line billLine, run *value.ID) (value.ID, error) {
 	id := value.NewID()
@@ -86,10 +88,10 @@ func (f *feeTx) insertInvoice(ctx context.Context, s billSnapshot, line billLine
 	_, e := f.tx.Exec(ctx, `INSERT INTO fee_invoice(id,student_id,school_year_id,plan_id,run_id,fee_code,kind,title,occurrence,eligible_on,issued_on,posted_on,due_on,early_issued,gross_amount,relief_amount,relief_id,journal_id,authority_record_id,authority_revision)
  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::text::date,$11,$12,$13::text::date,$14,$15,$16,$17,$18,$19,$20)`, id, line.Student, p.SchoolYearID, p.ID, run, p.FeeCode, p.Kind, p.Title, s.Term.Code, s.Term.EligibilityOn, s.Today, s.Posted, s.Term.DueOn, s.Early, s.Term.Amount, line.Reduction, optionalFeeID(line.Relief), journal, s.Authority, s.Revision)
 	if e != nil {
-		return id, e
+		return id, feeStorageError("insert invoice", e)
 	}
 	if _, e = f.tx.Exec(ctx, `INSERT INTO fee_invoice_balance(id,invoice_id,paid_amount,credit_amount,balance) VALUES($1,$1,0,0,$2)`, id, net); e != nil {
-		return id, e
+		return id, feeStorageError("insert invoice", e)
 	}
 	origin := "plan"
 	if s.Early {

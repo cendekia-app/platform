@@ -4,10 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	nethttp "net/http"
+	"strings"
+
+	"github.com/danielgtaylor/huma/v2"
+
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
-	"github.com/danielgtaylor/huma/v2"
-	"strings"
 )
 
 func feeOperation[I, O any](h *Savings, c app.Contracts, permission string, op huma.Operation) {
@@ -16,28 +19,25 @@ func feeOperation[I, O any](h *Savings, c app.Contracts, permission string, op h
 		return
 	}
 	app.Handle[I, result[O]](c, "unit", permission, op, func(ctx context.Context, in *I) (*result[O], error) {
-		if err := h.Fees.Authorize(ctx, permission, op.Method != "GET"); err != nil {
+		if err := h.Fees.Authorize(ctx, permission, op.Method != nethttp.MethodGet); err != nil {
 			return nil, feeProblem(err)
 		}
-		if permission == "finance.fee_invoice.read" || strings.HasPrefix(permission, "finance.fee_bill_run.") || permission == "finance.fee_payment.record" || permission == "finance.fee_receipt.read" || permission == "finance.fee_payment.read" || strings.HasPrefix(permission, "finance.fee_correction.") || permission == "finance.fee_aging.read" || strings.HasPrefix(permission, "finance.guardian_fee_") || strings.HasPrefix(permission, "finance.fee_plan.") || strings.HasPrefix(permission, "finance.fee_relief.") {
-			cmd := application.FeeCommand{Operation: op.OperationID, Permission: permission, Read: op.Method == "GET"}
-			if !bindFee(&cmd, in) {
-				return nil, feeProblem(application.FeeInvalid)
-			}
-			raw, e := h.Fees.Execute(ctx, cmd)
-			if e != nil {
-				return nil, feeProblem(e)
-			}
-			var response result[O]
-			if e = json.Unmarshal(raw, &response.Body); e != nil {
-				return nil, feeProblem(e)
-			}
-			return &response, nil
-		}
-		if strings.HasPrefix(permission, "finance.fee_opening_arrear.") || permission == "finance.fee_payment.record" || permission == "finance.fee_contribution.record" {
+		if strings.HasPrefix(permission, "finance.fee_opening_arrear.") {
 			return nil, feeProblem(application.FeeCustodyUnavailable)
 		}
-		return nil, feeProblem(application.FeeUnauthorised)
+		cmd := application.FeeCommand{Operation: op.OperationID, Permission: permission, Read: op.Method == nethttp.MethodGet}
+		if !bindFee(&cmd, in) {
+			return nil, feeProblem(application.FeeInvalid)
+		}
+		raw, e := h.Fees.Execute(ctx, cmd)
+		if e != nil {
+			return nil, feeProblem(e)
+		}
+		var response result[O]
+		if e = json.Unmarshal(raw, &response.Body); e != nil {
+			return nil, feeProblem(e)
+		}
+		return &response, nil
 	})
 }
 
@@ -46,42 +46,43 @@ func feeProblem(err error) error {
 	if !errors.As(err, &code) {
 		code = application.FeeDependency
 	}
-	status, title := 503, "Perubahan belum tersimpan. Coba lagi"
-	switch code {
-	case application.FeeAllocationInvalid:
-		status, title = 422, "Periksa jumlah pembayaran dan sisa tagihan"
-	case "bank-credit-duplicate":
-		status, title = 409, "Transfer ini sudah tercatat"
-	case "bank-credit-unverified":
-		status, title = 422, "Pastikan dana sudah masuk ke rekening sekolah"
-	case "session-reversal-required":
-		status, title = 409, "Pembayaran beberapa anak harus dibatalkan satu sesi"
-	case "preview-stale", application.FeeConflict, "idempotency-conflict", "plan-scope-overlap":
-		status, title = 409, "Data sudah berubah. Muat ulang halaman"
-	case application.FeeVersion:
-		status, title = 412, "Data sudah berubah. Muat ulang halaman"
-	case application.FeeInvalid:
-		status, title = 422, "Periksa tahun ajaran, periode, dan tanggal"
-	case application.FeeMaker:
-		status, title = 422, "Persetujuan harus dilakukan petugas lain"
-	case "child-processing-refused":
-		status, title = 422, "Dasar pencatatan data murid belum terverifikasi"
-	case application.FeeNotFound:
-		status, title = 404, "Data tidak ditemukan"
-	case "module-not-active":
-		status, title = 403, "Modul keuangan belum aktif"
-	case "module-read-only", application.FeeReadOnly:
-		status, title = 403, "Tagihan hanya dapat dilihat saat ini"
-	case application.FeeForbidden:
-		status, title = 403, "Anda tidak punya akses"
-	case application.FeeUnauthorised:
-		status, title = 422, "Unit ini belum diizinkan memungut biaya tersebut"
-	case application.FeeCustodyUnavailable:
-		status, title = 409, "Kas atau rekening tujuan tidak tersedia"
+	p, ok := feeProblems[code]
+	if !ok {
+		p.status = 503
+		p.title = "Perubahan belum tersimpan. Coba lagi"
 	}
-	return &app.ProblemDetails{Type: "https://cendekia.app/problems/" + string(code), Status: status, Title: title}
+	return &app.ProblemDetails{Type: "https://cendekia.app/problems/" + string(code), Status: p.status, Title: p.title}
 }
+
+var feeProblems = map[application.FeeError]struct {
+	status int
+	title  string
+}{
+	application.FeeAllocationInvalid:  {422, "Periksa jumlah pembayaran dan sisa tagihan"},
+	"bank-credit-duplicate":           {409, "Transfer ini sudah tercatat"},
+	"bank-credit-unverified":          {422, "Pastikan dana sudah masuk ke rekening sekolah"},
+	"session-reversal-required":       {409, "Pembayaran beberapa anak harus dibatalkan satu sesi"},
+	"preview-stale":                   {409, "Data sudah berubah. Muat ulang halaman"},
+	application.FeeConflict:           {409, "Data sudah berubah. Muat ulang halaman"},
+	"idempotency-conflict":            {409, "Data sudah berubah. Muat ulang halaman"},
+	"plan-scope-overlap":              {409, "Data sudah berubah. Muat ulang halaman"},
+	application.FeeVersion:            {412, "Data sudah berubah. Muat ulang halaman"},
+	application.FeeInvalid:            {422, "Periksa tahun ajaran, periode, dan tanggal"},
+	application.FeeMaker:              {422, "Persetujuan harus dilakukan petugas lain"},
+	"child-processing-refused":        {422, "Dasar pencatatan data murid belum terverifikasi"},
+	application.FeeNotFound:           {404, "Data tidak ditemukan"},
+	"module-not-active":               {403, "Modul keuangan belum aktif"},
+	"module-read-only":                {403, "Tagihan hanya dapat dilihat saat ini"},
+	application.FeeReadOnly:           {403, "Tagihan hanya dapat dilihat saat ini"},
+	application.FeeForbidden:          {403, "Anda tidak punya akses"},
+	application.FeeUnauthorised:       {422, "Unit ini belum diizinkan memungut biaya tersebut"},
+	application.FeeCustodyUnavailable: {409, "Kas atau rekening tujuan tidak tersedia"},
+}
+
 func bindFee(cmd *application.FeeCommand, input any) bool {
+	return bindPlan(cmd, input) || bindBill(cmd, input) || bindCollection(cmd, input) || bindReceipt(cmd, input)
+}
+func bindPlan(cmd *application.FeeCommand, input any) bool {
 	switch v := input.(type) {
 	case *listFeePlansInput:
 		cmd.Input = v.FeePlanQuery
@@ -122,6 +123,13 @@ func bindFee(cmd *application.FeeCommand, input any) bool {
 		cmd.Version = cashVersion(v.IfMatch)
 		cmd.Target = v.FeeReliefID
 		cmd.Input = v.Body
+	default:
+		return false
+	}
+	return true
+}
+func bindBill(cmd *application.FeeCommand, input any) bool {
+	switch v := input.(type) {
 	case *previewFeeBillRunInput:
 		cmd.Key = v.IdempotencyKey
 		cmd.Input = v.Body
@@ -151,6 +159,13 @@ func bindFee(cmd *application.FeeCommand, input any) bool {
 		cmd.Version = cashVersion(v.IfMatch)
 		cmd.Target = v.BatchID
 		cmd.Input = v.Body
+	default:
+		return false
+	}
+	return true
+}
+func bindCollection(cmd *application.FeeCommand, input any) bool {
+	switch v := input.(type) {
 	case *listFeeInvoicesInput:
 		cmd.Input = v.FeeInvoiceQuery
 	case *getFeeInvoiceInput:
@@ -176,6 +191,13 @@ func bindFee(cmd *application.FeeCommand, input any) bool {
 		cmd.Version = cashVersion(v.IfMatch)
 		cmd.Target = v.FeeCorrectionID
 		cmd.Input = v.Body
+	default:
+		return false
+	}
+	return true
+}
+func bindReceipt(cmd *application.FeeCommand, input any) bool {
+	switch v := input.(type) {
 	case *listFeeReceiptsInput:
 		cmd.Input = v.FeeReceiptQuery
 	case *getFeeReceiptInput:
@@ -195,7 +217,6 @@ func bindFee(cmd *application.FeeCommand, input any) bool {
 	}
 	return true
 }
-
 func registerFeeReceipt(h *Savings, c app.Contracts, permission string, op huma.Operation) {
 	if h.Fees == nil {
 		app.Stub[getFeeReceiptInput, result[FeeReceipt]](c, "unit", permission, op)

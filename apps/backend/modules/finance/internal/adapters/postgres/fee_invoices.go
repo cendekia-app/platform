@@ -2,11 +2,14 @@ package postgres
 
 import (
 	"context"
-	"github.com/cendekia-app/platform/apps/backend/kernel/value"
-	a "github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
-	"github.com/jackc/pgx/v5"
+	"math"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	a "github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 )
 
 type feeVisibility interface {
@@ -35,7 +38,7 @@ func scanInvoice(row pgx.Row, asOf value.Date) (a.FeeInvoice, error) {
 	var i a.FeeInvoice
 	e := row.Scan(&i.ID, &i.StudentID, &i.SchoolYearID, &i.FeePlanID, &i.OpeningBatchID, &i.LegacyReference, &i.FeeCode, &i.Title, &i.Kind, &i.Occurrence, &i.EligibleOn, &i.IssuedOn, &i.PostedOn, &i.DueOn, &i.EarlyIssued, &i.GrossAmount, &i.ReliefAmount, &i.CreditAmount, &i.PaidAmount, &i.Balance, &i.Version)
 	if e != nil {
-		return i, e
+		return i, feeStorageError("scan invoice", e)
 	}
 	if i.EarlyIssued {
 		original := i.EligibleOn
@@ -57,7 +60,7 @@ func scanInvoice(row pgx.Row, asOf value.Date) (a.FeeInvoice, error) {
 		return i, e
 	}
 	if i.Balance > 0 && due.Before(asOf) {
-		i.OverdueDays = int32(asOf.MidnightUTC().Sub(due.MidnightUTC()) / (24 * time.Hour))
+		i.OverdueDays = int32(min(asOf.MidnightUTC().Sub(due.MidnightUTC())/(24*time.Hour), math.MaxInt32))
 	}
 	return i, nil
 }
@@ -89,7 +92,7 @@ func (f *feeTx) invoices(ctx context.Context) (any, error) {
 	}
 	rows, e := f.tx.Query(ctx, query+` WHERE ($9::date IS NULL OR i.posted_on<=$9) AND ($1::uuid IS NULL OR i.id=$1) AND ($2::uuid IS NULL OR i.student_id=$2) AND ($3::uuid IS NULL OR i.school_year_id=$3) AND ($4::uuid IS NULL OR i.run_id=$4) AND ($5::text='' OR i.kind=$5) AND ($6::text='' OR CASE WHEN b.balance=0 AND b.paid_amount=0 THEN 'waived' WHEN b.balance=0 THEN 'paid' WHEN b.paid_amount>0 THEN 'partial' ELSE 'open' END=$6) AND i.id>$7 ORDER BY i.id LIMIT $8`, optionalFeeID(f.c.Target), optionalFeeID(q.StudentID), optionalFeeID(q.SchoolYearID), optionalFeeID(q.BillRunID), q.Kind, q.Status, after, q.Limit+1, at)
 	if e != nil {
-		return nil, e
+		return nil, feeStorageError("invoices", e)
 	}
 	defer rows.Close()
 	page := a.FeeInvoicePage{Items: []a.FeeInvoice{}}
@@ -105,8 +108,11 @@ func (f *feeTx) invoices(ctx context.Context) (any, error) {
 	}
 	rows.Close()
 	if e = rows.Err(); e != nil {
-		return nil, e
+		return nil, feeStorageError("invoices", e)
 	}
+	return f.invoiceDisplay(ctx, page)
+}
+func (f *feeTx) invoiceDisplay(ctx context.Context, page a.FeeInvoicePage) (any, error) {
 	for n, i := range page.Items {
 		pupil, err := f.Basis.Child(ctx, f.tx, i.StudentID, i.SchoolYearID, f.today)
 		if err != nil {

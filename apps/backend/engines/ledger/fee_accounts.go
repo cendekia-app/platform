@@ -1,27 +1,45 @@
 package ledger
 
+import "slices"
+
 // Keep fee, contribution and savings accounts disjoint even if a caller supplies
 // a valid account ID from the wrong book. Reverse reconstructs the postings.
 func allowsFeeAccount(src Source, k Kind) bool {
 	switch src {
+	case SourceCollectiveDeposit, SourceTellerDeposit, SourceDepositCorrection, SourceHandover, SourceDepositCredit, SourceHandoverCorrection, SourceCashTransfer, SourceShortageSettlement, SourceDayCloseDifference, SourceMigration:
+		return nonFeeAccount(k)
 	case SourceFeeInvoice:
-		return k == KindFeeReceivable || k == KindFeeIncome
+		return slices.Contains([]Kind{KindFeeReceivable, KindFeeIncome}, k)
 	case SourceFeeOpeningArrear:
-		return k == KindFeeReceivable || k == KindOpeningBalance
-	case SourceFeeCredit:
-		return k == KindFeeReceivable || k == KindFeeIncome || k == KindOpeningBalance
+		return slices.Contains([]Kind{KindFeeReceivable, KindOpeningBalance}, k)
+	case SourceInvoiceReduction:
+		return slices.Contains([]Kind{KindFeeReceivable, KindFeeIncome, KindOpeningBalance}, k)
 	case SourceFeePayment:
-		return k == KindFeeReceivable || k == KindFeeCash || k == KindFeeBank
+		return slices.Contains([]Kind{KindFeeReceivable, KindFeeCash, KindFeeBank}, k)
 	case SourceFeeContribution:
-		return k == KindContributionIncome || k == KindContributionBank || k == KindContributionCash
+		return slices.Contains([]Kind{KindContributionIncome, KindContributionBank, KindContributionCash}, k)
 	case SourceFeeRefund:
 		return false
 	case SourceReversal:
 		return true
 	}
+	return nonFeeAccount(k)
+}
+func nonFeeAccount(k Kind) bool {
 	switch k {
+	case KindStudentSavings, KindCustodyCash, KindBank, KindSuspense, KindDepositClearing, KindStaffReceivable, KindPayableRecipient:
+		return true
 	case KindFeeReceivable, KindFeeIncome, KindFeeCash, KindFeeBank, KindContributionIncome, KindContributionCash, KindContributionBank, KindOpeningBalance:
 		return false
+	}
+	return false
+}
+
+func allowedAccounts(src Source, states map[AccountID]accountState) bool {
+	for _, account := range states {
+		if !allowsFeeAccount(src, account.Kind) || account.Kind == KindStudentSavings && !allowsSavingsSource(src) {
+			return false
+		}
 	}
 	return true
 }

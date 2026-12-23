@@ -3,12 +3,14 @@ package postgres
 import (
 	"context"
 	"errors"
+	"slices"
+
+	"github.com/jackc/pgx/v5"
+
 	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	a "github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
-	"github.com/jackc/pgx/v5"
-	"slices"
 )
 
 const correctionSelect = `SELECT id,kind,coalesce(invoice_id,payment_id,session_id,contribution_id),amount,reason,evidence_reference,status,version,created_at,decision_reason,maker_subject,maker_staff,
@@ -26,31 +28,11 @@ func scanCorrection(row pgx.Row) (correctionRecord, error) {
 	if len(r.ReceiptIDs) == 1 {
 		r.ReceiptID = &r.ReceiptIDs[0]
 	}
-	return r, e
+	return r, feeStorageError("scan correction", e)
 }
 func (f *feeTx) corrections(ctx context.Context) (any, error) {
 	if q, ok := f.c.Input.(a.FeeCorrectionQuery); ok {
-		cursor, e := feeCursor(q.Cursor)
-		if e != nil {
-			return nil, e
-		}
-		rows, e := f.tx.Query(ctx, correctionSelect+" WHERE ($1::text='' OR status=$1) AND id>$2 ORDER BY id LIMIT $3", q.Status, cursor, q.Limit+1)
-		if e != nil {
-			return nil, e
-		}
-		defer rows.Close()
-		page := a.FeeCorrectionPage{Items: []a.FeeCorrection{}}
-		for rows.Next() {
-			r, err := scanCorrection(rows)
-			if err != nil {
-				return nil, err
-			}
-			if f.page(r.ID, q.Limit, &page.NextCursor) {
-				break
-			}
-			page.Items = append(page.Items, r.FeeCorrection)
-		}
-		return page, rows.Err()
+		return f.listCorrections(ctx, q)
 	}
 	if f.Desk == nil {
 		return nil, a.FeeCustodyUnavailable
@@ -62,41 +44,11 @@ func (f *feeTx) corrections(ctx context.Context) (any, error) {
 		if in.EvidenceReference == "" || in.TargetID == (value.ID{}) {
 			return nil, a.FeeConflict
 		}
-		var invoice, payment, session, contribution *value.ID
-		switch in.Kind {
-		case "invoice_credit":
-			if in.Amount == nil || *in.Amount < 1 || !slices.Contains([]string{"billing_error", "authorised_relief", "pupil_withdrawn"}, in.Reason) {
-				return nil, a.FeeAllocationInvalid
-			}
-			invoice = &in.TargetID
-		case "payment_reversal":
-			if in.Amount != nil || !slices.Contains([]string{"wrong_allocation", "billing_error", "wrong_custody", "duplicate_record"}, in.Reason) {
-				return nil, a.FeeConflict
-			}
-			payment = &in.TargetID
-		case "payment_session_reversal", "contribution_reversal":
-			if in.Amount != nil || in.Reason != "wrong_custody" && in.Reason != "duplicate_record" {
-				return nil, a.FeeConflict
-			}
-			if in.Kind == "payment_session_reversal" {
-				session = &in.TargetID
-			} else {
-				contribution = &in.TargetID
-			}
-		default:
-			return nil, a.FeeConflict
-		}
-		r.FeeCorrection = a.FeeCorrection{ID: value.NewID(), Kind: in.Kind, TargetID: in.TargetID, Amount: in.Amount, Reason: in.Reason, EvidenceReference: in.EvidenceReference}
-		f.c.Target = r.ID
-		if e = f.adjust(ctx, r, false); e != nil {
-			return nil, e
-		}
-		_, e = f.tx.Exec(ctx, `INSERT INTO fee_correction(id,kind,invoice_id,payment_id,session_id,contribution_id,amount,reason,evidence_reference,maker_subject,maker_staff,status)
- VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'proposed')`, r.ID, in.Kind, invoice, payment, session, contribution, in.Amount, in.Reason, in.EvidenceReference, c.Subject, c.Staff)
+		e = f.proposeCorrection(ctx, in)
 	} else {
 		r, e = scanCorrection(f.tx.QueryRow(ctx, correctionSelect+" WHERE id=$1 FOR UPDATE", c.Target))
 		if e != nil {
-			return nil, e
+			return nil, feeStorageError("corrections", e)
 		}
 		if r.staff == c.Staff || r.subject == c.Subject {
 			return nil, a.FeeMaker
@@ -118,10 +70,70 @@ func (f *feeTx) corrections(ctx context.Context) (any, error) {
 		_, e = f.tx.Exec(ctx, `UPDATE fee_correction SET status=$2,decision_reason=$3,checker_subject=$4,checker_staff=$5,version=version+1 WHERE id=$1`, r.ID, decisionStatus(d), d.DecisionReason, c.Subject, c.Staff)
 	}
 	if e != nil {
+		return nil, feeStorageError("corrections", e)
+	}
+	r, e = scanCorrection(f.tx.QueryRow(ctx, correctionSelect+" WHERE id=$1", f.c.Target))
+	return r.FeeCorrection, feeStorageError("corrections", e)
+}
+func (f *feeTx) listCorrections(ctx context.Context, q a.FeeCorrectionQuery) (any, error) {
+	cursor, e := feeCursor(q.Cursor)
+	if e != nil {
 		return nil, e
 	}
-	r, e = scanCorrection(f.tx.QueryRow(ctx, correctionSelect+" WHERE id=$1", r.ID))
-	return r.FeeCorrection, e
+	rows, e := f.tx.Query(ctx, correctionSelect+" WHERE ($1::text='' OR status=$1) AND id>$2 ORDER BY id LIMIT $3", q.Status, cursor, q.Limit+1)
+	if e != nil {
+		return nil, feeStorageError("list corrections", e)
+	}
+	defer rows.Close()
+	page := a.FeeCorrectionPage{Items: []a.FeeCorrection{}}
+	for rows.Next() {
+		r, err := scanCorrection(rows)
+		if err != nil {
+			return nil, err
+		}
+		if f.page(r.ID, q.Limit, &page.NextCursor) {
+			break
+		}
+		page.Items = append(page.Items, r.FeeCorrection)
+	}
+	return page, feeStorageError("list corrections", rows.Err())
+}
+func (f *feeTx) proposeCorrection(ctx context.Context, in a.FeeCorrectionCreate) error {
+	var r correctionRecord
+	var e error
+	c := f.c
+	var invoice, payment, session, contribution *value.ID
+	switch in.Kind {
+	case "invoice_credit":
+		if in.Amount == nil || *in.Amount < 1 || !slices.Contains([]string{"billing_error", "authorised_relief", "pupil_withdrawn"}, in.Reason) {
+			return a.FeeAllocationInvalid
+		}
+		invoice = &in.TargetID
+	case "payment_reversal":
+		if in.Amount != nil || !slices.Contains([]string{"wrong_allocation", "billing_error", "wrong_custody", "duplicate_record"}, in.Reason) {
+			return a.FeeConflict
+		}
+		payment = &in.TargetID
+	case "payment_session_reversal", "contribution_reversal":
+		if in.Amount != nil || in.Reason != "wrong_custody" && in.Reason != "duplicate_record" {
+			return a.FeeConflict
+		}
+		if in.Kind == "payment_session_reversal" {
+			session = &in.TargetID
+		} else {
+			contribution = &in.TargetID
+		}
+	default:
+		return a.FeeConflict
+	}
+	r.FeeCorrection = a.FeeCorrection{ID: value.NewID(), Kind: in.Kind, TargetID: in.TargetID, Amount: in.Amount, Reason: in.Reason, EvidenceReference: in.EvidenceReference}
+	f.c.Target = r.ID
+	if e = f.adjust(ctx, r, false); e != nil {
+		return e
+	}
+	_, e = f.tx.Exec(ctx, `INSERT INTO fee_correction(id,kind,invoice_id,payment_id,session_id,contribution_id,amount,reason,evidence_reference,maker_subject,maker_staff,status)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'proposed')`, r.ID, in.Kind, invoice, payment, session, contribution, in.Amount, in.Reason, in.EvidenceReference, c.Subject, c.Staff)
+	return feeStorageError("propose correction", e)
 }
 func (f *feeTx) adjust(ctx context.Context, r correctionRecord, apply bool) error {
 	day, e := f.book().OpenDayShared(ctx, f.tx)
@@ -130,56 +142,16 @@ func (f *feeTx) adjust(ctx context.Context, r correctionRecord, apply bool) erro
 	}
 	var amount value.Rupiah
 	if r.Kind == "invoice_credit" {
-		i, err := scanInvoice(f.tx.QueryRow(ctx, invoiceSelect+" WHERE i.id=$1 FOR UPDATE OF b", r.TargetID), day)
-		if err != nil {
-			return err
-		}
 		amount = *r.Amount
-		if amount > i.Balance || r.Reason == "pupil_withdrawn" && !i.EarlyIssued {
-			return a.FeeAllocationInvalid
-		}
-		if f.Basis == nil {
-			return a.FeeDependency
-		}
-		child, err := f.Basis.Child(ctx, f.tx, i.StudentID, i.SchoolYearID, f.today)
-		if err != nil {
-			return err
-		}
-		if !child.Permitted || r.Reason == "pupil_withdrawn" && child.Active {
-			return a.FeeConflict
-		}
-		if !apply {
-			return nil
-		}
-		b := f.book()
-		kind := ledger.KindFeeIncome
-		if i.Kind == "opening_arrear" {
-			kind = ledger.KindOpeningBalance
-		}
-		offset, err := b.EnsureAccount(ctx, f.tx, ledger.AccountSpec{Kind: kind, Holder: ledger.HolderUnit})
-		if err != nil {
-			return err
-		}
-		ar, err := b.EnsureAccount(ctx, f.tx, ledger.AccountSpec{Kind: ledger.KindFeeReceivable, Holder: ledger.HolderStudent, HolderID: i.StudentID})
-		if err != nil {
-			return err
-		}
-		j, err := b.Post(ctx, f.tx, ledger.Journal{Source: ledger.SourceFeeCredit, SourceRef: r.ID, On: day, RecordedBy: f.c.Staff, Postings: []ledger.Posting{{Account: offset, Amount: amount}, {Account: ar, Amount: -amount}}})
-		if err != nil {
-			return err
-		}
-		if _, err = f.tx.Exec(ctx, `UPDATE fee_invoice_balance SET balance=balance-$2,credit_amount=credit_amount+$2,version=version+1 WHERE invoice_id=$1`, i.ID, amount); err != nil {
-			return err
-		}
-		if err = f.note(ctx, r, day, nil, j, amount, &i.StudentID, nil, &i.ID); err != nil {
-			return err
+		if e = f.credit(ctx, r, day, apply); e != nil {
+			return e
 		}
 	} else {
 		var ids []value.ID
 		if r.Kind == "payment_session_reversal" {
 			e = f.tx.QueryRow(ctx, `SELECT ARRAY(SELECT p.id FROM fee_payment p WHERE p.session_id=$1 AND NOT EXISTS(SELECT 1 FROM fee_adjustment x WHERE x.original_journal_id=p.journal_id) ORDER BY p.id)`, r.TargetID).Scan(&ids)
 			if e != nil {
-				return e
+				return feeStorageError("adjust", e)
 			}
 			if len(ids) == 0 {
 				return a.FeeConflict
@@ -201,10 +173,60 @@ func (f *feeTx) adjust(ctx context.Context, r correctionRecord, apply bool) erro
 	var receipt value.ID
 	e = f.tx.QueryRow(ctx, "SELECT r.id FROM fee_receipt r JOIN fee_adjustment x ON x.id=r.adjustment_id WHERE x.correction_id=$1 ORDER BY r.id LIMIT 1", r.ID).Scan(&receipt)
 	if e != nil {
-		return e
+		return feeStorageError("adjust", e)
 	}
 	scope, _ := tenancy.From(ctx)
 	return f.publish(ctx, f.tx, "finance.fee_correction_applied", map[string]any{"unit_id": scope.Unit, "correction_id": r.ID, "target_id": r.TargetID, "receipt_id": receipt, "posted_on": day, "kind": r.Kind, "amount": amount})
+}
+func (f *feeTx) credit(ctx context.Context, r correctionRecord, day value.Date, apply bool) error {
+	i, err := scanInvoice(f.tx.QueryRow(ctx, invoiceSelect+" WHERE i.id=$1 FOR UPDATE OF b", r.TargetID), day)
+	if err != nil {
+		return feeStorageError("credit", err)
+	}
+	amount := *r.Amount
+	if amount > i.Balance || r.Reason == "pupil_withdrawn" && !i.EarlyIssued {
+		return a.FeeAllocationInvalid
+	}
+	if f.Basis == nil {
+		return a.FeeDependency
+	}
+	child, err := f.Basis.Child(ctx, f.tx, i.StudentID, i.SchoolYearID, f.today)
+	if err != nil {
+		return err
+	}
+	if !child.Permitted || r.Reason == "pupil_withdrawn" && child.Active {
+		return a.FeeConflict
+	}
+	if !apply {
+		return nil
+	}
+	return f.postCredit(ctx, r, day, i, amount)
+}
+func (f *feeTx) postCredit(ctx context.Context, r correctionRecord, day value.Date, i a.FeeInvoice, amount value.Rupiah) error {
+	b := f.book()
+	kind := ledger.KindFeeIncome
+	if i.Kind == "opening_arrear" {
+		kind = ledger.KindOpeningBalance
+	}
+	offset, err := b.EnsureAccount(ctx, f.tx, ledger.AccountSpec{Kind: kind, Holder: ledger.HolderUnit})
+	if err != nil {
+		return err
+	}
+	ar, err := b.EnsureAccount(ctx, f.tx, ledger.AccountSpec{Kind: ledger.KindFeeReceivable, Holder: ledger.HolderStudent, HolderID: i.StudentID})
+	if err != nil {
+		return err
+	}
+	j, err := b.Post(ctx, f.tx, ledger.Journal{Source: ledger.SourceInvoiceReduction, SourceRef: r.ID, On: day, RecordedBy: f.c.Staff, Postings: []ledger.Posting{{Account: offset, Amount: amount}, {Account: ar, Amount: -amount}}})
+	if err != nil {
+		return err
+	}
+	if _, err = f.tx.Exec(ctx, `UPDATE fee_invoice_balance SET balance=balance-$2,credit_amount=credit_amount+$2,version=version+1 WHERE invoice_id=$1`, i.ID, amount); err != nil {
+		return feeStorageError("post credit", err)
+	}
+	if err = f.note(ctx, r, day, nil, j, amount, &i.StudentID, nil, &i.ID); err != nil {
+		return err
+	}
+	return nil
 }
 func (f *feeTx) undo(ctx context.Context, r correctionRecord, id value.ID, day value.Date, apply bool) (value.Rupiah, error) {
 	var original, slip value.ID
@@ -220,7 +242,7 @@ func (f *feeTx) undo(ctx context.Context, r correctionRecord, id value.ID, day v
 		return 0, a.FeeConflict
 	}
 	if e != nil {
-		return 0, e
+		return 0, feeStorageError("undo", e)
 	}
 	if session != nil && channel == "bank_transfer" && r.Kind != "payment_session_reversal" && (r.Reason == "duplicate_record" || r.Reason == "wrong_custody") {
 		return 0, a.FeeError("session-reversal-required")
@@ -231,7 +253,7 @@ func (f *feeTx) undo(ctx context.Context, r correctionRecord, id value.ID, day v
 	if student != nil {
 		tag, err := f.tx.Exec(ctx, `UPDATE fee_invoice_balance b SET balance=b.balance+l.amount,paid_amount=b.paid_amount-l.amount,version=b.version+1 FROM fee_payment_allocation l WHERE l.invoice_id=b.invoice_id AND l.payment_id=$1`, id)
 		if err != nil {
-			return 0, err
+			return 0, feeStorageError("undo", err)
 		}
 		if tag.RowsAffected() == 0 {
 			return 0, a.FeeConflict
@@ -247,16 +269,17 @@ func (f *feeTx) note(ctx context.Context, r correctionRecord, day value.Date, or
 	id := value.NewID()
 	_, e := f.tx.Exec(ctx, `INSERT INTO fee_adjustment(id,correction_id,original_journal_id,journal_id,amount,posted_on) VALUES($1,$2,$3,$4,$5,$6)`, id, r.ID, original, j, amount, day)
 	if e != nil {
-		return e
+		return feeStorageError("note", e)
 	}
 	kind := r.Kind
 	if kind == "payment_session_reversal" {
 		kind = "payment_reversal"
 	}
 	description := "Pembatalan pembayaran"
-	if kind == "invoice_credit" {
+	switch kind {
+	case "invoice_credit":
 		description = "Pengurangan tagihan"
-	} else if kind == "contribution_reversal" {
+	case "contribution_reversal":
 		description = "Pembatalan sumbangan"
 	}
 	_, e = f.number(ctx, a.FeeReceipt{Kind: kind, StudentID: student, OriginalReceiptID: slip, PostedOn: day.String(), Amount: amount, Lines: []a.FeeReceiptLine{{Description: description, Amount: amount, InvoiceID: invoice}}}, nil, nil, &id)

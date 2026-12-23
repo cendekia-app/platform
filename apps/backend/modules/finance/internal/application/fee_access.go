@@ -39,14 +39,8 @@ func (a FeeAccess) Authorize(ctx context.Context, permission string, write bool)
 	if !ok || scope.Unit == (value.ID{}) || len(scope.Units) != 0 || !scope.Write && write {
 		return FeeForbidden
 	}
-	if strings.HasPrefix(permission, "finance.guardian_fee_") {
-		if write || !a.GuardianVerification || a.Flags == nil {
-			return FeeForbidden
-		}
-		enabled, e := a.Flags.Enabled(ctx, "finance.guardian_fee_web", scope.Unit, false)
-		if e != nil || !enabled {
-			return FeeForbidden
-		}
+	if err := a.checkRollout(ctx, permission, scope.Unit, write); err != nil {
+		return err
 	}
 	if a.Entitlement == nil || a.Access == nil {
 		return FeeDependency
@@ -63,11 +57,23 @@ func (a FeeAccess) Authorize(ctx context.Context, permission string, write bool)
 	if err := a.Access.Can(ctx, permission, access.Target{}); err != nil {
 		return FeeForbidden
 	}
+	return nil
+}
+func (a FeeAccess) checkRollout(ctx context.Context, permission string, unit value.ID, write bool) error {
+	if strings.HasPrefix(permission, "finance.guardian_fee_") {
+		if write || !a.GuardianVerification || a.Flags == nil {
+			return FeeForbidden
+		}
+		enabled, e := a.Flags.Enabled(ctx, "finance.guardian_fee_web", unit, false)
+		if e != nil || !enabled {
+			return FeeForbidden
+		}
+	}
 	if write {
 		if a.Flags == nil {
 			return FeeReadOnly
 		}
-		enabled, err := a.Flags.Enabled(ctx, "finance.fees", scope.Unit, false)
+		enabled, err := a.Flags.Enabled(ctx, "finance.fees", unit, false)
 		if err != nil {
 			return FeeDependency
 		}
@@ -80,9 +86,8 @@ func (a FeeAccess) Authorize(ctx context.Context, permission string, write bool)
 
 // CheckFeeRule is called again in the posting transaction. A flag cannot substitute for the signed rule.
 func CheckFeeRule(rule org.FeeAuthority, on value.Date, kind string, custody, opening bool) error {
-	if rule.AuthorityRecordID == (value.ID{}) || rule.Revision < 1 || on.IsZero() || rule.ValidFrom.IsZero() || on.Before(rule.ValidFrom) || on.After(rule.ValidThrough) ||
-		(rule.EducationStream != "sekolah" && rule.EducationStream != "madrasah") || (rule.Ownership != "private" && rule.Ownership != "public") {
-		return FeeUnauthorised
+	if e := validAuthority(rule, on); e != nil {
+		return e
 	}
 	if kind == "contribution" {
 		if !rule.AcceptVoluntary || opening {
@@ -93,6 +98,13 @@ func CheckFeeRule(rule org.FeeAuthority, on value.Date, kind string, custody, op
 	}
 	if custody && !rule.CustodyApproved || opening && (!rule.OpeningApproved || !rule.CustodyApproved) {
 		return FeeCustodyUnavailable
+	}
+	return nil
+}
+func validAuthority(rule org.FeeAuthority, on value.Date) error {
+	if rule.AuthorityRecordID == (value.ID{}) || rule.Revision < 1 || on.IsZero() || rule.ValidFrom.IsZero() || on.Before(rule.ValidFrom) || on.After(rule.ValidThrough) ||
+		(rule.EducationStream != "sekolah" && rule.EducationStream != "madrasah") || (rule.Ownership != "private" && rule.Ownership != "public") {
+		return FeeUnauthorised
 	}
 	return nil
 }

@@ -15,3 +15,11 @@ func TestFeeAccounts(t *testing.T) {
 		t.Fatal("normal sides")
 	}
 }
+
+func TestFeeSourcesRejectSavings(t *testing.T) {
+	for _, src := range []Source{SourceFeeInvoice, SourceFeeOpeningArrear, SourceInvoiceReduction, SourceFeeContribution, SourceFeePayment, SourceFeeRefund} {
+		if allowsSavingsSource(src) || allowsFeeAccount(src, KindStudentSavings) {
+			t.Errorf("%s can touch savings", src)
+		}
+	}
+}

@@ -170,7 +170,7 @@ const (
 	SourceFeePayment         Source = "finance.fee_payment"
 	SourceFeeOpeningArrear   Source = "finance.fee_opening_arrear"
 	SourceFeeContribution    Source = "finance.fee_contribution"
-	SourceFeeCredit          Source = "finance.fee_credit"
+	SourceInvoiceReduction   Source = "finance.fee_credit"
 	SourceFeeRefund          Source = "finance.fee_refund"
 	SourceCollectiveDeposit  Source = "finance.collective_deposit" // 0001
 	SourceTellerDeposit      Source = "finance.teller_deposit"     // 0001

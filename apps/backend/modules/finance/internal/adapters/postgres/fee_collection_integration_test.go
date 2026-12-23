@@ -8,15 +8,17 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"strings"
+	"testing"
+
+	"github.com/jackc/pgx/v5"
+
 	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	a "github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
-	"github.com/jackc/pgx/v5"
-	"strings"
-	"testing"
 )
 
-type testCounter struct{ blind bool }
+type testCounter struct{}
 
 func (testCounter) Pocket(_ context.Context, _ pgx.Tx, staff value.ID, stream, channel string, bank *value.ID) (ledger.AccountSpec, error) {
 	cash, account := ledger.KindFeeCash, ledger.KindFeeBank
@@ -67,11 +69,12 @@ func TestFeeTwoDesks(t *testing.T) {
 	var success, refused int
 	for range 2 {
 		e := <-done
-		if e == nil {
+		switch {
+		case e == nil:
 			success++
-		} else if errors.Is(e, a.FeeAllocationInvalid) {
+		case errors.Is(e, a.FeeAllocationInvalid):
 			refused++
-		} else {
+		default:
 			t.Errorf("payment: %v", e)
 		}
 	}

@@ -3,9 +3,10 @@ package application
 import (
 	"context"
 	"encoding/json"
+	"strings"
+
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth"
-	"strings"
 )
 
 type FeeCommand struct {

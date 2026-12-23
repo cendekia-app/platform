@@ -488,7 +488,7 @@ func (x *cashTx) sealClose(ctx context.Context, d domain.DayClose, note string, 
 	}
 	var reserved bool
 	if err = x.QueryRow(ctx, "SELECT EXISTS(SELECT 1"+reservedFunds+")").Scan(&reserved); err != nil {
-		return d, err
+		return d, fmt.Errorf("check pending fee replacements: %w", err)
 	}
 	if reserved {
 		return d, domain.ErrHandoversPending

@@ -3,9 +3,10 @@
 package postgres_test
 
 import (
+	"testing"
+
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	a "github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
-	"testing"
 )
 
 func TestFeeVoluntaryOnly(t *testing.T) {

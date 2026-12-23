@@ -8,7 +8,7 @@ func FeePDF(r FeeReceipt) []byte {
 	if r.UnitAddress != nil {
 		line(*r.UnitAddress)
 	}
-	title := map[string]string{"payment": "Bukti pembayaran", "contribution": "Bukti sumbangan sukarela", "payment_reversal": "Pembatalan pembayaran", "contribution_reversal": "Pembatalan sumbangan", "invoice_credit": "Pengurangan tagihan", "payment_refund": "Pengembalian pembayaran"}[r.Kind]
+	title := receiptTitle(r.Kind)
 	line(title + "   " + r.Number)
 	if r.Reversed {
 		line("DIBATALKAN")
@@ -46,4 +46,22 @@ func FeePDF(r FeeReceipt) []byte {
 		line("Periksa kebutuhan meterai")
 	}
 	return savingsPDF([]page{p})
+}
+
+func receiptTitle(kind string) string {
+	switch kind {
+	case "payment":
+		return "Bukti pembayaran"
+	case "contribution":
+		return "Bukti sumbangan sukarela"
+	case "payment_reversal":
+		return "Pembatalan pembayaran"
+	case "contribution_reversal":
+		return "Pembatalan sumbangan"
+	case "invoice_credit":
+		return "Pengurangan tagihan"
+	case "payment_refund":
+		return "Pengembalian pembayaran"
+	}
+	return "Bukti transaksi"
 }

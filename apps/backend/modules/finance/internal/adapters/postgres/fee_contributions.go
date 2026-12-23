@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+
 	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -34,7 +35,7 @@ func (f *feeTx) contribution(ctx context.Context, in a.FeeContributionCreate) (a
 	_, e = f.tx.Exec(ctx, `INSERT INTO fee_contribution(id,channel,received_on,posted_on,recorder_subject,recorder_staff,custody_account_id,bank_credit_id,journal_id,amount,authority_record_id,authority_revision)
  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`, id, m.channel, m.received, m.posted, f.c.Subject, f.c.Staff, m.account, m.credit, j, m.amount, rule.AuthorityRecordID, rule.Revision)
 	if e != nil {
-		return nil, e
+		return nil, feeStorageError("contribution", e)
 	}
 	receipt, e := f.number(ctx, a.FeeReceipt{Kind: "contribution", ReceivedOn: &in.ReceivedOn, PostedOn: m.posted.String(), Amount: m.amount, Channel: &m.channel, Lines: []a.FeeReceiptLine{{Description: "Sumbangan sukarela", Amount: m.amount}}}, nil, &id, nil)
 	if e != nil {

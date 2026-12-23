@@ -6,6 +6,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -13,9 +18,6 @@ import (
 	pgfees "github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/postgres"
 	a "github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/org"
-	"github.com/jackc/pgx/v5"
-	"testing"
-	"time"
 )
 
 type feeBasis struct{ rule org.FeeAuthority }

@@ -3,13 +3,15 @@ package application
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+
 	"github.com/cendekia-app/platform/apps/backend/kernel/export"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
 func NewFeeAging(on value.Date, year *value.ID) FeeAging {
 	buckets := func() []FeeAgingBucket {
-		out := []FeeAgingBucket{}
+		out := make([]FeeAgingBucket, 0, 5)
 		for _, b := range []string{"current", "days_1_30", "days_31_60", "days_61_90", "days_over_90"} {
 			out = append(out, FeeAgingBucket{Bucket: b})
 		}
@@ -92,7 +94,7 @@ func (s FeeExport) Rows(ctx context.Context, filters map[string]string, yield fu
 	if s.Monthly {
 		var r FeeMonthlySummary
 		if e = json.Unmarshal(data, &r); e != nil {
-			return e
+			return fmt.Errorf("decode fee report: %w", e)
 		}
 		for _, v := range []struct {
 			name   string
@@ -106,7 +108,7 @@ func (s FeeExport) Rows(ctx context.Context, filters map[string]string, yield fu
 	}
 	var r FeeAging
 	if e = json.Unmarshal(data, &r); e != nil {
-		return e
+		return fmt.Errorf("decode fee report: %w", e)
 	}
 	return r.Export(yield)
 }

@@ -1,8 +1,9 @@
 package application
 
 import (
-	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"testing"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
 func TestFeeAgingBoundaries(t *testing.T) {

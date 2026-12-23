@@ -1,8 +1,9 @@
 package application
 
 import (
-	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"time"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
 type FeeEmpty struct {

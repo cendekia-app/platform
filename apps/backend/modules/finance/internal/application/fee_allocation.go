@@ -1,8 +1,9 @@
 package application
 
 import (
-	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"strings"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
 const FeeAllocationInvalid FeeError = "allocation-invalid"
@@ -14,25 +15,34 @@ func ValidateFeeAllocations(total value.Rupiah, pupils []FeePaymentSessionPupil,
 	seen := map[value.ID]bool{}
 	students := map[value.ID]bool{}
 	for _, p := range pupils {
-		if p.StudentID == (value.ID{}) || students[p.StudentID] || p.Amount <= 0 || p.Amount > total || len(p.Allocations) < 1 || len(p.Allocations) > 12 {
+		if !p.validShare(total) || students[p.StudentID] {
 			return FeeAllocationInvalid
 		}
 		students[p.StudentID] = true
 		total -= p.Amount
-		left := p.Amount
-		for _, line := range p.Allocations {
-			i, ok := rows[line.FeeInvoiceID]
-			if !ok || seen[line.FeeInvoiceID] || line.Amount < 1 || line.Amount > left || line.Amount > i.Balance || i.StudentID != p.StudentID {
-				return FeeAllocationInvalid
-			}
-			seen[line.FeeInvoiceID] = true
-			left -= line.Amount
-		}
-		if left != 0 {
-			return FeeAllocationInvalid
+		if e := p.checkInvoices(rows, seen); e != nil {
+			return e
 		}
 	}
 	if total != 0 || len(seen) > 24 {
+		return FeeAllocationInvalid
+	}
+	return nil
+}
+func (p FeePaymentSessionPupil) validShare(total value.Rupiah) bool {
+	return !(p.StudentID == (value.ID{}) || p.Amount <= 0 || p.Amount > total || len(p.Allocations) < 1 || len(p.Allocations) > 12)
+}
+func (p FeePaymentSessionPupil) checkInvoices(rows map[value.ID]FeeInvoice, seen map[value.ID]bool) error {
+	left := p.Amount
+	for _, line := range p.Allocations {
+		i, ok := rows[line.FeeInvoiceID]
+		if !ok || seen[line.FeeInvoiceID] || line.Amount < 1 || line.Amount > left || line.Amount > i.Balance || i.StudentID != p.StudentID {
+			return FeeAllocationInvalid
+		}
+		seen[line.FeeInvoiceID] = true
+		left -= line.Amount
+	}
+	if left != 0 {
 		return FeeAllocationInvalid
 	}
 	return nil

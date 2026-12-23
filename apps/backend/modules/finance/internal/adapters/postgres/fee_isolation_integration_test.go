@@ -3,11 +3,13 @@
 package postgres_test
 
 import (
+	"testing"
+
+	"github.com/jackc/pgx/v5"
+
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
-	"github.com/jackc/pgx/v5"
-	"testing"
 )
 
 func TestFeeIsolation(t *testing.T) {

@@ -3,9 +3,11 @@ package postgres
 import (
 	"context"
 	"errors"
+
+	"github.com/jackc/pgx/v5"
+
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	a "github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
-	"github.com/jackc/pgx/v5"
 )
 
 const reservedFunds = ` FROM fee_payment p
@@ -17,7 +19,7 @@ func (f *feeTx) checkReplacement(ctx context.Context, m *collection, ids []value
 	var blocked bool
 	e := f.tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1"+reservedFunds+` AND p.id IS DISTINCT FROM $1::uuid AND EXISTS(SELECT 1 FROM fee_payment_allocation l WHERE l.payment_id=p.id AND l.invoice_id=ANY($2)))`, m.replaces, ids).Scan(&blocked)
 	if e != nil {
-		return e
+		return feeStorageError("check replacement", e)
 	}
 	if blocked {
 		return a.FeeConflict
@@ -31,7 +33,7 @@ func (f *feeTx) checkReplacement(ctx context.Context, m *collection, ids []value
 		return a.FeeConflict
 	}
 	if e != nil {
-		return e
+		return feeStorageError("check replacement", e)
 	}
 	if account != m.account {
 		return a.FeeCustodyUnavailable

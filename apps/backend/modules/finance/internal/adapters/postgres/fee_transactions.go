@@ -6,13 +6,17 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"math"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	a "github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/org"
-	"github.com/jackc/pgx/v5"
-	"strings"
 )
 
 // FeeBasis must lock the year, placement and processing permission through commit.
@@ -45,8 +49,7 @@ type feeTx struct {
 
 func (r *FeeRepository) ExecuteFee(ctx context.Context, c a.FeeCommand) (json.RawMessage, error) {
 	s, ok := tenancy.From(ctx)
-	guardian := c.Read && strings.HasPrefix(c.Permission, "finance.guardian_fee_") && (c.Operation == "listGuardianFeeInvoices" || c.Operation == "listGuardianFeeReceipts" || c.Operation == "getGuardianFeeReceipt")
-	if !ok || s.Unit == (value.ID{}) || len(s.Units) != 0 || (!c.Read && !s.Write) || !guardian && c.Staff == (value.ID{}) || c.Subject == (value.ID{}) {
+	if !ok || !validFeeScope(c, s) {
 		return nil, a.FeeForbidden
 	}
 	if r.Audit == nil {
@@ -68,66 +71,87 @@ func (r *FeeRepository) ExecuteFee(ctx context.Context, c a.FeeCommand) (json.Ra
 	target := c.Permission[:i]
 	err := transaction(ctx, func(tx pgx.Tx) error {
 		f.tx = tx
-		if !guardian && (strings.HasPrefix(c.Operation, "recordFee") || strings.Contains(c.Operation, "Correction") || strings.Contains(c.Operation, "Receipt") || strings.Contains(c.Operation, "Payment")) {
-			if e := f.visible(ctx); e != nil {
-				return e
-			}
+		if err := f.prepare(ctx, s); err != nil {
+			return err
 		}
-		// Serialise plan overlap, relief decisions and invoice issuance per unit, including absent rows.
-		if !c.Read {
-			if _, e := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", "finance.fees/"+s.Unit.String()); e != nil {
-				return e
-			}
-		}
-		raw, e := json.Marshal(c)
-		if e != nil {
-			return e
-		}
-		digest := sha256.Sum256(raw)
-		if c.Key != "" {
-			var old []byte
-			e = tx.QueryRow(ctx, "SELECT fingerprint,response FROM fee_command WHERE subject=$1 AND command_key=$2", c.Subject, c.Key).Scan(&old, &result)
-			if e == nil {
-				if !bytes.Equal(digest[:], old) {
-					return a.FeeError("idempotency-conflict")
-				}
-				return nil
-			}
-			if !errors.Is(e, pgx.ErrNoRows) {
-				return e
-			}
-		}
-		out, e := f.dispatch(ctx)
-		if errors.Is(e, pgx.ErrNoRows) {
-			return a.FeeNotFound
-		}
-		if e != nil {
-			return e
-		}
-		result, e = json.Marshal(out)
-		if e != nil {
-			return e
-		}
-		if c.Read {
-			return nil
-		}
-		if c.Key != "" {
-			if _, e = tx.Exec(ctx, "INSERT INTO fee_command(id,subject,command_key,fingerprint,operation,response) VALUES ($1,$2,$3,$4,$5,$6)", value.NewID(), c.Subject, c.Key, digest[:], c.Operation, result); e != nil {
-				return e
-			}
-		}
-		if e = r.Audit.Record(ctx, tx, audit.Entry{Action: c.Permission, TargetType: target, TargetID: f.c.Target}); e != nil {
-			return a.FeeError("audit-unavailable")
-		}
-		return nil
+		return f.run(ctx, target, &result)
 	})
 	if err != nil {
 		return nil, err
 	}
-	if c.Read && r.Audit.RecordRead(ctx, audit.Read{Operation: c.Operation, Purpose: "view", TargetType: target, TargetIDs: f.targets, TargetCount: int32(len(f.targets))}) != nil {
+	if c.Read && r.Audit.RecordRead(ctx, audit.Read{Operation: c.Operation, Purpose: "view", TargetType: target, TargetIDs: f.targets, TargetCount: int32(min(len(f.targets), math.MaxInt32))}) != nil {
 		return nil, a.FeeError("audit-unavailable")
 	}
 	return result, nil
+}
+func guardianRequest(c a.FeeCommand) bool {
+	return c.Read && strings.HasPrefix(c.Permission, "finance.guardian_fee_") && (c.Operation == "listGuardianFeeInvoices" || c.Operation == "listGuardianFeeReceipts" || c.Operation == "getGuardianFeeReceipt")
+}
+func validFeeScope(c a.FeeCommand, s tenancy.Scope) bool {
+	return s.Unit != (value.ID{}) && len(s.Units) == 0 && (c.Read || s.Write) && (guardianRequest(c) || c.Staff != (value.ID{})) && c.Subject != (value.ID{})
+}
+func (f *feeTx) prepare(ctx context.Context, s tenancy.Scope) error {
+	c, tx := f.c, f.tx
+	if !guardianRequest(c) && (strings.HasPrefix(c.Operation, "recordFee") || strings.Contains(c.Operation, "Correction") || strings.Contains(c.Operation, "Receipt") || strings.Contains(c.Operation, "Payment")) {
+		if e := f.visible(ctx); e != nil {
+			return e
+		}
+	}
+	// Serialise plan overlap, relief decisions and invoice issuance per unit, including absent rows.
+	if !c.Read {
+		if _, e := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", "finance.fees/"+s.Unit.String()); e != nil {
+			return feeStorageError("prepare", e)
+		}
+	}
+	return nil
+}
+func (f *feeTx) run(ctx context.Context, target string, result *json.RawMessage) error {
+	c, tx := f.c, f.tx
+	raw, e := json.Marshal(c)
+	if e != nil {
+		return feeStorageError("run", e)
+	}
+	digest := sha256.Sum256(raw)
+	if c.Key != "" {
+		var old []byte
+		e = tx.QueryRow(ctx, "SELECT fingerprint,response FROM fee_command WHERE subject=$1 AND command_key=$2", c.Subject, c.Key).Scan(&old, result)
+		if e == nil {
+			if !bytes.Equal(digest[:], old) {
+				return a.FeeError("idempotency-conflict")
+			}
+			return nil
+		}
+		if !errors.Is(e, pgx.ErrNoRows) {
+			return e
+		}
+	}
+	return f.apply(ctx, target, result, digest[:])
+}
+func (f *feeTx) apply(ctx context.Context, target string, result *json.RawMessage, digest []byte) error {
+	c, tx := f.c, f.tx
+	out, e := f.dispatch(ctx)
+	if errors.Is(e, pgx.ErrNoRows) {
+		return a.FeeNotFound
+	}
+	if e != nil {
+		return e
+	}
+	*result, e = json.Marshal(out)
+	if e != nil {
+		return feeStorageError("apply", e)
+	}
+	if c.Read {
+		return nil
+	}
+	if c.Key != "" {
+		if _, e = tx.Exec(ctx, "INSERT INTO fee_command(id,subject,command_key,fingerprint,operation,response) VALUES ($1,$2,$3,$4,$5,$6)", value.NewID(), c.Subject, c.Key, digest, c.Operation, *result); e != nil {
+			return feeStorageError("apply", e)
+		}
+	}
+	if e = f.Audit.Record(ctx, tx, audit.Entry{Action: c.Permission, TargetType: target, TargetID: f.c.Target}); e != nil {
+		return a.FeeError("audit-unavailable")
+	}
+	return nil
 }
 func (f *feeTx) dispatch(ctx context.Context) (any, error) {
 	switch f.c.Operation {
@@ -139,10 +163,17 @@ func (f *feeTx) dispatch(ctx context.Context) (any, error) {
 		return f.corrections(ctx)
 	case "getFeeReceipt", "listFeeReceipts", "listFeePayments":
 		return f.collections(ctx)
+	case "recordFeeContribution":
+		return f.contribution(ctx, f.c.Input.(a.FeeContributionCreate))
 	case "recordFeePayment", "recordFeePaymentSession":
 		return f.collect(ctx)
 	case "getFeeInvoice", "listFeeInvoices":
 		return f.invoices(ctx)
+	}
+	return f.dispatchBilling(ctx)
+}
+func (f *feeTx) dispatchBilling(ctx context.Context) (any, error) {
+	switch f.c.Operation {
 	case "previewFeeBillRun":
 		return f.preview(ctx, f.c.Input.(a.FeeBillSelection))
 	case "issueFeeBillRun":
@@ -153,7 +184,7 @@ func (f *feeTx) dispatch(ctx context.Context) (any, error) {
 		var r a.FeeBillRun
 		f.targets = []value.ID{f.c.Target}
 		e := f.tx.QueryRow(ctx, "SELECT result FROM fee_bill_run WHERE id=$1", f.c.Target).Scan(&r)
-		return r, e
+		return r, feeStorageError("dispatch billing", e)
 	case "listFeePlans", "listFeeReliefs":
 		return f.listPlans(ctx)
 	case "createFeePlan", "updateFeePlan", "publishFeePlan", "archiveFeePlan":
@@ -175,4 +206,11 @@ func (f *feeTx) rule(ctx context.Context, kind string, on value.Date, custody, o
 		return rule, e
 	}
 	return rule, a.CheckFeeRule(rule, on, kind, custody, opening)
+}
+
+func feeStorageError(operation string, err error) error {
+	if err == nil {
+		return nil
+	}
+	return fmt.Errorf("fees %s: %w", operation, err)
 }

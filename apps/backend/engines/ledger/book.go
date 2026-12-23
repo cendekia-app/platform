@@ -249,17 +249,8 @@ func (b *Book) post(ctx context.Context, tx pgx.Tx, j Journal, l *locks) (Journa
 	if id, found, err := b.existing(ctx, tx, j); found || err != nil {
 		return id, err
 	}
-	for _, account := range states {
-		if !allowsFeeAccount(j.Source, account.Kind) {
-			return JournalID{}, ErrInvalidJournal
-		}
-	}
-	if !allowsSavingsSource(j.Source) {
-		for _, account := range states {
-			if account.Kind == KindStudentSavings {
-				return JournalID{}, ErrInvalidJournal
-			}
-		}
+	if !allowedAccounts(j.Source, states) {
+		return JournalID{}, ErrInvalidJournal
 	}
 	after, err := apply(states, j.Postings)
 	if err != nil {

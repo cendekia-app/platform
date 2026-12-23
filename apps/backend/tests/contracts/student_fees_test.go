@@ -3,7 +3,10 @@ package contracts
 import "testing"
 
 func TestFeeContracts(t *testing.T) {
-	checkSavingsStubs(t, []savingsStub{
+	checkSavingsStubs(t, feeStubs())
+}
+func feeStubs() []savingsStub {
+	return []savingsStub{
 		{"listFeePlans", "GET", "finance/fee-plans", "unit", "finance.fee_plan.read", ``},
 		{"createFeePlan", "POST", "finance/fee-plans", "unit", "finance.fee_plan.create", `{"schoolYearId":"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69","feeCode":"spp","kind":"spp","title":"spp","amount":1,"schedule":{"opensOn":"2026-10-10","closesOn":"2026-10-10"}}`},
 		{"updateFeePlan", "PATCH", "finance/fee-plans/0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69", "unit", "finance.fee_plan.update", `{"amount":1000}`},
@@ -39,5 +42,5 @@ func TestFeeContracts(t *testing.T) {
 		{"listGuardianFeeInvoices", "GET", "finance/guardian-fee-invoices", "unit", "finance.guardian_fee_invoice.read", ``},
 		{"listGuardianFeeReceipts", "GET", "finance/guardian-fee-receipts", "unit", "finance.guardian_fee_receipt.read", ``},
 		{"getGuardianFeeReceipt", "GET", "finance/guardian-fee-receipts/0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69", "unit", "finance.guardian_fee_receipt.read", ``},
-	})
+	}
 }

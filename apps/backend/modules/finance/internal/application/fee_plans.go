@@ -2,9 +2,10 @@ package application
 
 import (
 	"fmt"
-	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"slices"
 	"strings"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
 const (
@@ -44,7 +45,7 @@ func FeeDates(p FeePlan, y FeeYear) (map[string]FeeInstallmentTerm, error) {
 	s := p.Schedule
 	start, e := value.ParseDate(s.OpensOn)
 	end, err := value.ParseDate(s.ClosesOn)
-	if e != nil || err != nil || start.After(end) || s.OpensOn < y.Start || s.ClosesOn > y.End || y.Status != "active" && y.Status != "planned" || strings.TrimSpace(p.Title) == "" || p.Amount <= 0 || p.Amount > 100000000 {
+	if !p.validWindow(y, start, end, e, err) {
 		return nil, FeeInvalid
 	}
 	canonical := []string{"spp", "admission", "reenrolment"}
@@ -55,46 +56,67 @@ func FeeDates(p FeePlan, y FeeYear) (map[string]FeeInstallmentTerm, error) {
 	} else if p.Kind != p.FeeCode || !slices.Contains(canonical, p.Kind) {
 		return nil, FeeInvalid
 	}
-	dates := map[string]FeeInstallmentTerm{}
-	valid := func(a, b string) bool {
-		_, x := value.ParseDate(a)
-		_, z := value.ParseDate(b)
-		return x == nil && z == nil && a >= s.OpensOn && a <= b && b <= s.ClosesOn
-	}
 	if p.Kind == "spp" {
-		if s.EligibilityDay == nil || s.DueDay == nil || *s.EligibilityDay < 1 || *s.DueDay > 28 || *s.EligibilityDay > *s.DueDay || s.DueOn != nil || s.EligibilityOn != nil || len(s.Installments) != 0 {
-			return nil, FeeInvalid
-		}
-		for m := start.AddDays(1 - start.MidnightUTC().Day()).MidnightUTC(); !m.After(end.MidnightUTC()); m = m.AddDate(0, 1, 0) {
-			month := m.Format("2006-01")
-			a, b := fmt.Sprintf("%s-%02d", month, *s.EligibilityDay), fmt.Sprintf("%s-%02d", month, *s.DueDay)
-			for _, term := range y.Semesters {
-				if valid(a, b) && a >= term[0] && b <= term[1] {
-					dates[month] = FeeInstallmentTerm{month, p.Amount, a, b}
-				}
+		return p.months(y, start, end)
+	}
+	return p.terms()
+}
+func (p FeePlan) validWindow(y FeeYear, start, end value.Date, e, err error) bool {
+	s := p.Schedule
+	if e != nil || err != nil || start.After(end) || s.OpensOn < y.Start || s.ClosesOn > y.End || y.Status != "active" && y.Status != "planned" || strings.TrimSpace(p.Title) == "" || p.Amount <= 0 || p.Amount > 100000000 {
+		return false
+	}
+	return true
+}
+func (s FeeSchedule) valid(a, b string) bool {
+	_, x := value.ParseDate(a)
+	_, z := value.ParseDate(b)
+	return x == nil && z == nil && a >= s.OpensOn && a <= b && b <= s.ClosesOn
+}
+func (p FeePlan) months(y FeeYear, start, end value.Date) (map[string]FeeInstallmentTerm, error) {
+	s := p.Schedule
+	dates := map[string]FeeInstallmentTerm{}
+	if s.EligibilityDay == nil || s.DueDay == nil || *s.EligibilityDay < 1 || *s.DueDay > 28 || *s.EligibilityDay > *s.DueDay || s.DueOn != nil || s.EligibilityOn != nil || len(s.Installments) != 0 {
+		return nil, FeeInvalid
+	}
+	for m := start.AddDays(1 - start.MidnightUTC().Day()).MidnightUTC(); !m.After(end.MidnightUTC()); m = m.AddDate(0, 1, 0) {
+		month := m.Format("2006-01")
+		a, b := fmt.Sprintf("%s-%02d", month, *s.EligibilityDay), fmt.Sprintf("%s-%02d", month, *s.DueDay)
+		for _, term := range y.Semesters {
+			if s.valid(a, b) && a >= term[0] && b <= term[1] {
+				dates[month] = FeeInstallmentTerm{month, p.Amount, a, b}
 			}
 		}
-		if len(dates) == 0 {
-			return nil, FeeInvalid
-		}
-		return dates, nil
 	}
+	if len(dates) == 0 {
+		return nil, FeeInvalid
+	}
+	return dates, nil
+}
+func (p FeePlan) terms() (map[string]FeeInstallmentTerm, error) {
+	s := p.Schedule
+	dates := map[string]FeeInstallmentTerm{}
 	if s.EligibilityDay != nil || s.DueDay != nil {
 		return nil, FeeInvalid
 	}
 	if len(s.Installments) == 0 {
-		if s.EligibilityOn == nil || s.DueOn == nil || !valid(*s.EligibilityOn, *s.DueOn) {
+		if s.EligibilityOn == nil || s.DueOn == nil || !s.valid(*s.EligibilityOn, *s.DueOn) {
 			return nil, FeeInvalid
 		}
 		dates["once"] = FeeInstallmentTerm{"once", p.Amount, *s.EligibilityOn, *s.DueOn}
 		return dates, nil
 	}
+	return p.installments()
+}
+func (p FeePlan) installments() (map[string]FeeInstallmentTerm, error) {
+	s := p.Schedule
+	dates := map[string]FeeInstallmentTerm{}
 	if s.EligibilityOn != nil || s.DueOn != nil || p.Kind == "activity" || len(s.Installments) < 2 || len(s.Installments) > 12 {
 		return nil, FeeInvalid
 	}
 	last, remaining := "", p.Amount
 	for i, t := range s.Installments {
-		if t.Code != fmt.Sprintf("term_%02d", i+1) || !valid(t.EligibilityOn, t.DueOn) || t.DueOn <= last || t.Amount <= 0 || t.Amount > remaining {
+		if t.Code != fmt.Sprintf("term_%02d", i+1) || !s.valid(t.EligibilityOn, t.DueOn) || t.DueOn <= last || t.Amount <= 0 || t.Amount > remaining {
 			return nil, FeeInvalid
 		}
 		remaining -= t.Amount
@@ -112,7 +134,7 @@ func (r FeeReliefTerms) Reduction(gross value.Rupiah) (value.Rupiah, error) {
 	}
 	switch r.Mode {
 	case "amount":
-		if r.Amount != nil && *r.Amount > 0 && *r.Amount <= 100000000 && r.BasisPoints == nil {
+		if r.fixedAmount() {
 			return min(*r.Amount, gross), nil
 		}
 	case "rate":
@@ -125,4 +147,7 @@ func (r FeeReliefTerms) Reduction(gross value.Rupiah) (value.Rupiah, error) {
 		}
 	}
 	return 0, FeeInvalid
+}
+func (r FeeReliefTerms) fixedAmount() bool {
+	return r.Amount != nil && *r.Amount > 0 && *r.Amount <= 100000000 && r.BasisPoints == nil
 }

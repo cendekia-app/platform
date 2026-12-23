@@ -2,10 +2,12 @@ package postgres
 
 import (
 	"context"
+	"slices"
+
+	"github.com/jackc/pgx/v5"
+
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	a "github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
-	"github.com/jackc/pgx/v5"
-	"slices"
 )
 
 const feePlanSelect = `SELECT id,school_year_id,fee_code,kind,title,amount,scope,schedule,status,version,created_at,published_on::text,archived_on::text,authors,authority_record_id,authority_revision FROM fee_plan`
@@ -20,7 +22,7 @@ type planRecord struct {
 func scanPlan(row pgx.Row) (planRecord, error) {
 	var p planRecord
 	e := row.Scan(&p.ID, &p.SchoolYearID, &p.FeeCode, &p.Kind, &p.Title, &p.Amount, &p.TargetScope, &p.Schedule, &p.Status, &p.Version, &p.CreatedAt, &p.PublishedOn, &p.ArchivedOn, &p.authors, &p.authority, &p.revision)
-	return p, e
+	return p, feeStorageError("scan plan", e)
 }
 func (f *feeTx) loadPlan(ctx context.Context, id value.ID) (planRecord, error) {
 	return scanPlan(f.tx.QueryRow(ctx, feePlanSelect+" WHERE id=$1 FOR UPDATE", id))
@@ -46,7 +48,7 @@ func (f *feeTx) plan(ctx context.Context) (any, error) {
 				return nil, a.FeeConflict
 			}
 			if _, e = f.tx.Exec(ctx, "UPDATE fee_plan SET status='archived',archived_on=$2,version=version+1 WHERE id=$1", p.ID, f.today); e != nil {
-				return nil, e
+				return nil, feeStorageError("plan", e)
 			}
 			p, e = f.loadPlan(ctx, p.ID)
 			return p.FeePlan, e
@@ -59,24 +61,53 @@ func (f *feeTx) plan(ctx context.Context) (any, error) {
 				return nil, a.FeeMaker
 			}
 		} else {
-			in := c.Input.(a.FeePlanPatch)
-			if in.Title == nil && in.Amount == nil && in.TargetScope == nil && in.Schedule == nil {
-				return nil, a.FeeInvalid
-			}
-			if in.Title != nil {
-				p.Title = *in.Title
-			}
-			if in.Amount != nil {
-				p.Amount = *in.Amount
-			}
-			if in.TargetScope != nil {
-				p.TargetScope = in.TargetScope
-			}
-			if in.Schedule != nil {
-				p.Schedule = *in.Schedule
+			if e := p.patch(c.Input.(a.FeePlanPatch)); e != nil {
+				return nil, e
 			}
 		}
 	}
+	return f.savePlan(ctx, p)
+}
+func (p *planRecord) patch(in a.FeePlanPatch) error {
+	if in.Title == nil && in.Amount == nil && in.TargetScope == nil && in.Schedule == nil {
+		return a.FeeInvalid
+	}
+	if in.Title != nil {
+		p.Title = *in.Title
+	}
+	if in.Amount != nil {
+		p.Amount = *in.Amount
+	}
+	if in.TargetScope != nil {
+		p.TargetScope = in.TargetScope
+	}
+	if in.Schedule != nil {
+		p.Schedule = *in.Schedule
+	}
+	return nil
+}
+func (f *feeTx) checkOverlap(ctx context.Context, p planRecord) error {
+	rows, e := f.tx.Query(ctx, "SELECT scope FROM fee_plan WHERE school_year_id=$1 AND fee_code=$2 AND status<>'archived' AND id<>$3", p.SchoolYearID, p.FeeCode, p.ID)
+	if e != nil {
+		return feeStorageError("check overlap", e)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var scope *a.FeePlanScope
+		if e = rows.Scan(&scope); e != nil {
+			return feeStorageError("check overlap", e)
+		}
+		if a.FeeOverlap(p.TargetScope, scope) {
+			return a.FeeError("plan-scope-overlap")
+		}
+	}
+	if e = rows.Err(); e != nil {
+		return feeStorageError("check overlap", e)
+	}
+	return nil
+}
+func (f *feeTx) savePlan(ctx context.Context, p planRecord) (any, error) {
+	c := f.c
 	rule, e := f.rule(ctx, p.Kind, f.today, false, false)
 	if e != nil {
 		return nil, e
@@ -88,21 +119,7 @@ func (f *feeTx) plan(ctx context.Context) (any, error) {
 	if _, e = a.FeeDates(p.FeePlan, y); e != nil {
 		return nil, e
 	}
-	rows, e := f.tx.Query(ctx, "SELECT scope FROM fee_plan WHERE school_year_id=$1 AND fee_code=$2 AND status<>'archived' AND id<>$3", p.SchoolYearID, p.FeeCode, p.ID)
-	if e != nil {
-		return nil, e
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var scope *a.FeePlanScope
-		if e = rows.Scan(&scope); e != nil {
-			return nil, e
-		}
-		if a.FeeOverlap(p.TargetScope, scope) {
-			return nil, a.FeeError("plan-scope-overlap")
-		}
-	}
-	if e = rows.Err(); e != nil {
+	if e = f.checkOverlap(ctx, p); e != nil {
 		return nil, e
 	}
 	authors := []value.ID{c.Subject, c.Staff}
@@ -119,7 +136,7 @@ func (f *feeTx) plan(ctx context.Context) (any, error) {
 		_, e = f.tx.Exec(ctx, `UPDATE fee_plan SET status='published',published_on=$2,checker_subject=$3,checker_staff=$4,version=version+1 WHERE id=$1`, p.ID, f.today, c.Subject, c.Staff)
 	}
 	if e != nil {
-		return nil, e
+		return nil, feeStorageError("save plan", e)
 	}
 	p, e = f.loadPlan(ctx, p.ID)
 	return p.FeePlan, e
@@ -133,7 +150,7 @@ func (f *feeTx) listPlans(ctx context.Context) (any, error) {
 		}
 		rows, e := f.tx.Query(ctx, feePlanSelect+` WHERE ($1::uuid IS NULL OR school_year_id=$1) AND ($2::text='' OR status=$2) AND id>$3 ORDER BY id LIMIT $4`, optionalFeeID(q.SchoolYearID), q.Status, cursor, q.Limit+1)
 		if e != nil {
-			return nil, e
+			return nil, feeStorageError("list plans", e)
 		}
 		defer rows.Close()
 		page := a.FeePlanPage{Items: []a.FeePlan{}}
@@ -147,7 +164,7 @@ func (f *feeTx) listPlans(ctx context.Context) (any, error) {
 			}
 			page.Items = append(page.Items, p.FeePlan)
 		}
-		return page, rows.Err()
+		return page, feeStorageError("list plans", rows.Err())
 	case a.FeeReliefQuery:
 		cursor, e := feeCursor(q.Cursor)
 		if e != nil {
@@ -155,7 +172,7 @@ func (f *feeTx) listPlans(ctx context.Context) (any, error) {
 		}
 		rows, e := f.tx.Query(ctx, reliefSelect+` WHERE ($1::uuid IS NULL OR plan_id=$1) AND ($2::text='' OR status=$2) AND id>$3 AND ($4::uuid IS NULL OR student_id=$4) ORDER BY id LIMIT $5`, optionalFeeID(q.FeePlanID), q.Status, cursor, optionalFeeID(q.StudentID), q.Limit+1)
 		if e != nil {
-			return nil, e
+			return nil, feeStorageError("list plans", e)
 		}
 		defer rows.Close()
 		page := a.FeeReliefPage{Items: []a.FeeRelief{}}
@@ -169,7 +186,7 @@ func (f *feeTx) listPlans(ctx context.Context) (any, error) {
 			}
 			page.Items = append(page.Items, r.FeeRelief)
 		}
-		return page, rows.Err()
+		return page, feeStorageError("list plans", rows.Err())
 	}
 	return nil, a.FeeInvalid
 }
