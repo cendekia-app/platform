@@ -181,6 +181,8 @@ func TestOwnerPreview(t *testing.T) {
 	}
 	exec("DELETE FROM people.active_student_total WHERE unit_id=$1", otherUnit)
 	checkCommit(t, ctx, store, clock, school, seed(data), scope.Unit)
+	update := seed([]a.Row{{Sheet: "students", Number: 2, Cells: map[string]string{"Nama Lengkap": "Siswa 3", "NIS": "1003", "Jenis Kelamin": "male", "Tanggal Lahir": "2014-01-12", "Alamat": "Alamat baru"}}})
+	checkConcurrentField(t, ctx, store, clock, update)
 
 }
 
@@ -348,6 +350,44 @@ func checkCommit(t *testing.T, ctx context.Context, s postgres.Store, clock valu
 		}
 		return nil
 	}); e != nil {
+		t.Fatal(e)
+	}
+}
+
+func checkConcurrentField(t *testing.T, ctx context.Context, s postgres.Store, clock value.Clock, i a.Import) {
+	t.Helper()
+	if i.Counts["students"]["update"] != 1 {
+		t.Fatal("expected update")
+	}
+	s.Clock, s.Audit, s.DigestKey = clock, audit.NewService(s.Pool), make([]byte, 32)
+	j, e := s.Approve(ctx, a.Approval{ID: i.ID, Version: i.Version, Key: i.ID.String(), Hash: i.ID.String(), Digest: i.Digest, At: clock.Now(), Acknowledge: true})
+	if e != nil {
+		t.Fatal(e)
+	}
+	e = db.InTenantBatch(ctx, s.Pool, func(b *pgx.Batch) { b.Queue("UPDATE people.student SET full_name='Siswa berubah' WHERE nis='1003'") })
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = s.Validate(ctx, j.JobID); e != nil {
+		t.Fatal(e)
+	}
+	jobState, e := s.Job(ctx, j.JobID)
+	if e != nil || jobState.Code != "preview-stale" {
+		t.Fatal("changed field silently overwritten", jobState.Code, e)
+	}
+	e = db.InTenantBatch(ctx, s.Pool, func(b *pgx.Batch) {
+		b.Queue("SELECT full_name='Siswa berubah' AND coalesce(address,'')='' FROM people.student WHERE nis='1003'").QueryRow(func(row pgx.Row) error {
+			var preserved bool
+			if err := row.Scan(&preserved); err != nil {
+				return err
+			}
+			if !preserved {
+				return errors.New("stale update escaped rollback")
+			}
+			return nil
+		})
+	})
+	if e != nil {
 		t.Fatal(e)
 	}
 }

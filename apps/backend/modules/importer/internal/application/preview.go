@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -120,6 +121,11 @@ func summarize(rows []Outcome) Preview {
 			c[o.Action]++
 		}
 		fmt.Fprintf(h, "%s/%d/%s/%v", o.Sheet, o.Number, o.Action, o.RecordID)
+		fields := slices.Clone(o.ChangedFields)
+		slices.Sort(fields)
+		for _, field := range fields {
+			fmt.Fprintf(h, "/field:%q", field)
+		}
 		for _, i := range o.Issues {
 			fmt.Fprintf(h, "/%s", i.Code)
 			if i.Code == "student-quota-exceeded" && len(p.Issues) == 0 {
