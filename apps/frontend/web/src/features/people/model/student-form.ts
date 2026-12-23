@@ -10,6 +10,7 @@ import {
   createStudentBodyAdmissionThreeOriginNpsnRegExp,
 } from "@cendekia/contracts/people";
 import { m } from "@cendekia/i18n/messages";
+import { isDate } from "@cendekia/ui/lib/calendar";
 
 export type Access = {
   list: boolean;
@@ -47,7 +48,8 @@ export function validate(f: Fields, today: string) {
   if (!f.fullName.trim()) errors.fullName = m.pupil_bad_name();
   if (!f.gender) errors.gender = m.pupil_bad_gender();
   const oldest = String(Number(today.slice(0, 4)) - 30) + today.slice(4);
-  if (f.birthDate < oldest || f.birthDate > today) errors.birthDate = m.pupil_bad_birth();
+  if (!isDate(f.birthDate) || f.birthDate < oldest || f.birthDate > today)
+    errors.birthDate = m.pupil_bad_birth();
   if (f.nis && !createStudentBodyNisRegExp.test(f.nis)) errors.nis = m.pupil_bad_nis();
   if (f.nisn && !createStudentBodyNisnRegExp.test(f.nisn)) errors.nisn = m.pupil_bad_nisn();
   if (f.nik && !createStudentBodyNikRegExp.test(f.nik)) errors.nik = m.pupil_bad_nik();

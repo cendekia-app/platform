@@ -25,24 +25,11 @@ export function ActivationPage() {
     history.load();
   }
   return (
-    <main className="mx-auto grid max-w-6xl gap-5 p-4 sm:p-6 lg:p-8">
+    <>
       <header className="grid gap-1">
-        <p className="text-sm text-muted-foreground">{m.console_title()}</p>
-        <a href="/credits" className="text-sm underline">
-          {m.prepaid_credits()}
-        </a>
-        <a href="/plans" className="text-sm underline">
-          {m.prepaid_plans()}
-        </a>
-        <a href="/reconciliation-runs" className="text-sm underline">
-          {m.runs_title()}
-        </a>
         <h1 ref={title} tabIndex={-1} className="text-2xl font-semibold">
           {m.activation_title()}
         </h1>
-        <a className="w-fit text-sm text-primary underline" href="/regional-checks">
-          {m.regional_title()}
-        </a>
         {confirmed && <output className="text-sm font-medium">{m.activation_saved()}</output>}
       </header>
       <div className="grid items-start gap-5 lg:grid-cols-2">
@@ -61,6 +48,6 @@ export function ActivationPage() {
         </div>
         <ActivationHistory history={history} onCorrect={edit} saving={saving} />
       </div>
-    </main>
+    </>
   );
 }

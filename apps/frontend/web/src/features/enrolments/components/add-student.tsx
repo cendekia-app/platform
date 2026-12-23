@@ -3,6 +3,7 @@ import { formatIsoDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { ChoiceGroup, ChoiceItem } from "@cendekia/ui/components/choice-group";
+import { DatePicker } from "@cendekia/ui/components/date-picker";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
@@ -101,13 +102,11 @@ export function AddStudent({ unit, groups, term, initial, close }: Props) {
                   label={m.enrol_date()}
                   error={tried && outside ? m.enrol_outside() : undefined}
                 >
-                  <Input
-                    type="date"
-                    required
+                  <DatePicker
                     min={term.startsOn}
                     max={term.endsOn}
                     value={from}
-                    onChange={(event) => edit(setFrom)(event.target.value)}
+                    onChange={edit(setFrom)}
                   />
                 </Field>
               </div>

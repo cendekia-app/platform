@@ -17,6 +17,7 @@
     "@cendekia/contracts": "workspace:*",
     "@cendekia/i18n": "workspace:*",
     "@cendekia/ui": "workspace:*",
+    "@phosphor-icons/react": "catalog:",
     "@tanstack/react-query": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:"

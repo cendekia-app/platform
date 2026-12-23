@@ -2,9 +2,9 @@ import type { StaffAssignment } from "@cendekia/api-client/people";
 import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
+import { DatePicker } from "@cendekia/ui/components/date-picker";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Field } from "@cendekia/ui/components/field";
-import { Input } from "@cendekia/ui/components/input";
 import {
   Sheet,
   SheetBody,
@@ -260,7 +260,7 @@ function TaskFields({ action, errors }: { action: Action | undefined; errors: Er
       </h3>
       {action?.kind === "end" ? (
         <Field label={m.staff_finish()} error={errors.endsOn}>
-          <Input type="date" required name="endsOn" min={action.target.startsOn} />
+          <DatePicker required name="endsOn" min={action.target.startsOn} />
         </Field>
       ) : (
         <AssignmentFields current={action?.target.position} errors={errors} />

@@ -9,6 +9,7 @@ import { Avatar } from "@cendekia/ui/components/avatar";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
 import { Card, CardBody, CardHeader } from "@cendekia/ui/components/card";
+import { DatePicker } from "@cendekia/ui/components/date-picker";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 import { Select } from "@cendekia/ui/components/select";
@@ -214,7 +215,7 @@ function OfficialSheet({
                 </Field>
                 {(!row || row.effectiveFrom > today) && (
                   <Field label={m.school_from()} error={errors.from}>
-                    <Input name="from" type="date" required defaultValue={row?.effectiveFrom} />
+                    <DatePicker name="from" required defaultValue={row?.effectiveFrom} />
                   </Field>
                 )}
                 {!row && staff && (

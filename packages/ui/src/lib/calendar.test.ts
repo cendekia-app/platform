@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { longDate, MONTHS, monthGrid, shift, WEEKDAYS, weekday } from "./calendar";
+import { longDate, MONTHS, monthGrid, shift, typedDate, WEEKDAYS, weekday } from "./calendar";
 
 describe("calendar dates", () => {
   it("names months and weekdays in Indonesian, Monday first", () => {
@@ -25,5 +25,25 @@ describe("calendar dates", () => {
     expect(weekday("2026-12-14")).toBe(0);
     expect(weekday("2026-12-13")).toBe(6);
     expect(longDate("2026-12-09")).toBe("9 Desember 2026");
+  });
+});
+
+describe("typed dates", () => {
+  it.each([
+    ["0", "0"],
+    ["02", "02"],
+    ["020", "02/0"],
+    ["02/", "02/"],
+    ["2/", "02/"],
+    ["2/4/", "02/04/"],
+    ["2/4/2016", "2016-04-02"],
+    ["02042016", "2016-04-02"],
+    ["02-04-2016", "2016-04-02"],
+    ["2016-04-02", "2016-04-02"],
+    ["31022016", "31/02/2016"],
+    ["020420167", "2016-04-02"],
+    ["", ""],
+  ])("reads %j as %j", (text, date) => {
+    expect(typedDate(text)).toBe(date);
   });
 });

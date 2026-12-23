@@ -3,6 +3,7 @@ import { formatIsoDate, formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Card, CardHeader, CardBody } from "@cendekia/ui/components/card";
+import { DatePicker } from "@cendekia/ui/components/date-picker";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 import { Select } from "@cendekia/ui/components/select";
@@ -17,10 +18,7 @@ export function RegionalPage() {
   const [unit, setUnit] = useState("");
   const [busy, setBusy] = useState(false);
   return (
-    <main className="mx-auto grid max-w-6xl gap-5 p-4 sm:p-6 lg:p-8">
-      <a className="w-fit text-sm text-primary underline" href="/">
-        {m.regional_back()}
-      </a>
+    <>
       <h1 className="text-2xl font-semibold">{m.regional_title()}</h1>
       <Field label={m.activation_unit()}>
         <Input
@@ -33,7 +31,7 @@ export function RegionalPage() {
         />
       </Field>
       {unit && <RegionalReview key={unit} unit={unit} onBusy={setBusy} />}
-    </main>
+    </>
   );
 }
 
@@ -46,6 +44,10 @@ function RegionalReview({ unit, onBusy }: { unit: string; onBusy: (busy: boolean
     return () => window.clearInterval(timer);
   }, []);
   const outcomes = outcomeLabels();
+  const edited = () => {
+    setInvalid(false);
+    save.reset();
+  };
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -96,13 +98,7 @@ function RegionalReview({ unit, onBusy }: { unit: string; onBusy: (busy: boolean
       <Card>
         <CardHeader title={m.regional_save()} />
         <CardBody>
-          <form
-            onSubmit={(event) => void submit(event)}
-            onChange={() => {
-              setInvalid(false);
-              save.reset();
-            }}
-          >
+          <form onSubmit={(event) => void submit(event)} onChange={edited}>
             <fieldset className="grid min-w-0 gap-4" disabled={save.isPending}>
               <p className="text-sm text-muted-foreground">{m.regional_scope()}</p>
               <Field label={m.regional_region()}>
@@ -112,10 +108,16 @@ function RegionalReview({ unit, onBusy }: { unit: string; onBusy: (busy: boolean
                 <Input required name="authority" maxLength={200} />
               </Field>
               <Field label={m.regional_checked()}>
-                <Input required name="checkedOn" type="date" defaultValue={today} />
+                <DatePicker
+                  required
+                  name="checkedOn"
+                  defaultValue={today}
+                  today={today}
+                  onChange={edited}
+                />
               </Field>
               <Field label={m.regional_review()}>
-                <Input required name="reviewBy" type="date" />
+                <DatePicker required name="reviewBy" today={today} onChange={edited} />
               </Field>
               <Field label={m.regional_sources()} hint={m.regional_source_hint()}>
                 <Textarea required name="sources" minLength={20} maxLength={2000} />

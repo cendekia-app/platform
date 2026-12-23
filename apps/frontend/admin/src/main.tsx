@@ -1,8 +1,8 @@
-import { m } from "@cendekia/i18n/messages";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
+import { ConsoleShell } from "./app/console-shell";
 import { ActivationPage } from "./features/activation/activation-page";
 import { RegionalPage } from "./features/activation/regional-page";
 import { ConsoleCredits } from "./features/billing/credits";
@@ -24,20 +24,19 @@ createRoot(root).render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}
     >
-      {location.pathname === "/credits" ? (
-        <ConsoleCredits />
-      ) : location.pathname === "/plans" ? (
-        <ConsolePlans />
-      ) : location.pathname === "/reconciliation-runs" ? (
-        <RunsPage />
-      ) : location.pathname === "/regional-checks" ? (
-        <RegionalPage />
-      ) : (
-        <ActivationPage />
-      )}
-      <footer className="px-4 pb-4 text-xs text-muted-foreground sm:px-6 lg:px-8">
-        {m.app_version({ version: import.meta.env.VITE_APP_VERSION })}
-      </footer>
+      <ConsoleShell path={location.pathname}>
+        {location.pathname === "/credits" ? (
+          <ConsoleCredits />
+        ) : location.pathname === "/plans" ? (
+          <ConsolePlans />
+        ) : location.pathname === "/reconciliation-runs" ? (
+          <RunsPage />
+        ) : location.pathname === "/regional-checks" ? (
+          <RegionalPage />
+        ) : (
+          <ActivationPage />
+        )}
+      </ConsoleShell>
     </QueryClientProvider>
   </StrictMode>,
 );

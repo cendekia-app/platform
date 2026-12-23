@@ -2,6 +2,7 @@ import { formatIsoDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Card, CardHeader, CardBody } from "@cendekia/ui/components/card";
+import { DatePicker } from "@cendekia/ui/components/date-picker";
 import { Field } from "@cendekia/ui/components/field";
 import { FileDrop } from "@cendekia/ui/components/file-drop";
 import { Input } from "@cendekia/ui/components/input";
@@ -70,9 +71,9 @@ export function ActivationForm({ correction, onCancel, onSaved, onBusy, onEdit, 
               />
             </Field>
             <Field label={m.activation_date()}>
-              <Input
+              <DatePicker
                 name="date"
-                type="date"
+                onChange={onEdit}
                 required
                 min={offset(-7)}
                 max={offset(7)}

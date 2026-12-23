@@ -183,7 +183,10 @@ function Rules({ unit, settings, refresh, policies, changes, me, who, ...can }: 
       <Block>
         <div className="flex flex-col gap-4">
           {failure && (
-            <p role="alert" className="bg-danger-soft text-danger-ink rounded-xl p-4 text-sm">
+            <p
+              role="alert"
+              className="rounded-xl bg-destructive-soft p-4 text-sm text-destructive-ink"
+            >
               {failure}
             </p>
           )}

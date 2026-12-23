@@ -19,6 +19,8 @@ import { Button } from "@cendekia/ui/components/button";
 import { Card, CardBody, CardHeader } from "@cendekia/ui/components/card";
 import { ConfirmedForm } from "@cendekia/ui/components/confirmed-form";
 import { CreditHistory, ReadState, WalletBalance } from "@cendekia/ui/components/credit-wallet";
+import { DatePicker } from "@cendekia/ui/components/date-picker";
+import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -55,18 +57,15 @@ function Transfer({ foundation, row, onBack }: TransferProps) {
         };
       }}
     >
-      <label>
-        {m.prepaid_received()}
+      <Field label={m.prepaid_received()}>
         <Input required inputMode="numeric" name="receivedAmount" />
-      </label>
-      <label>
-        {m.prepaid_reference()}
+      </Field>
+      <Field label={m.prepaid_reference()}>
         <Input required name="bankReference" />
-      </label>
-      <label>
-        {m.prepaid_day()}
-        <Input required name="receivedOn" max={today} type="date" />
-      </label>
+      </Field>
+      <Field label={m.prepaid_day()}>
+        <DatePicker required name="receivedOn" max={today} today={today} />
+      </Field>
       {onBack && (
         <Button type="button" variant="secondary" className="w-fit" onClick={onBack}>
           {m.prepaid_back()}
@@ -113,15 +112,13 @@ function Reason({ foundation, row, onBack }: TransferProps) {
       }}
     >
       {!row && (
-        <label>
-          {m.prepaid_adjust()}
+        <Field label={m.prepaid_adjust()}>
           <Input required name="amount" />
-        </label>
+        </Field>
       )}
-      <label>
-        {m.prepaid_reason()}
+      <Field label={m.prepaid_reason()}>
         <Input required name="reason" minLength={10} maxLength={500} />
-      </label>
+      </Field>
       {onBack && (
         <Button type="button" variant="secondary" className="w-fit" onClick={onBack}>
           {m.prepaid_back()}
@@ -247,14 +244,13 @@ export function ConsoleCredits() {
           setFoundation(field(new FormData(event.currentTarget), "foundation"));
         }}
       >
-        <label className="min-w-0 grow">
-          {m.prepaid_foundation()}
+        <Field className="min-w-0 grow" label={m.prepaid_foundation()}>
           <Input
             name="foundation"
             required
             pattern="[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}"
           />
-        </label>
+        </Field>
         <Button type="submit">{m.prepaid_show()}</Button>
       </form>
       {foundation && <Foundation key={foundation} id={foundation} />}

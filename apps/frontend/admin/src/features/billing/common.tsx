@@ -37,15 +37,10 @@ export function useDecision() {
 
 export function BillingPage({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <main className="mx-auto grid max-w-6xl gap-5 p-4 wrap-anywhere sm:p-6 lg:p-8">
-      <nav className="flex flex-wrap gap-4 text-sm text-primary underline">
-        <a href="/">{m.console_title()}</a>
-        <a href="/credits">{m.prepaid_credits()}</a>
-        <a href="/plans">{m.prepaid_plans()}</a>
-      </nav>
+    <>
       <h1 className="text-2xl font-semibold">{title}</h1>
       {children}
-    </main>
+    </>
   );
 }
 type Page<T> = { items: T[]; nextCursor?: string };

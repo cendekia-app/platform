@@ -18,16 +18,18 @@ export function ConfirmedForm({ children, label, prepare, refresh, refusal }: Pr
   const [busy, setBusy] = useState(false);
   const [unknown, setUnknown] = useState(false);
   const [message, setMessage] = useState("");
-  const form = useRef<HTMLFormElement>(null);
+  // Fresh controls after a saved decision: a native reset does not reach every control.
+  const [round, setRound] = useState(0);
   const lock = useRef(false);
   async function confirm() {
     if (!decision || lock.current) return;
     lock.current = true;
     setBusy(true);
     let result: string = m.prepaid_saved();
+    let saved = false;
     try {
       await decision.submit(decision.key);
-      form.current?.reset();
+      saved = true;
     } catch (error) {
       const reason = refusal(error);
       if (!reason) {
@@ -43,6 +45,7 @@ export function ConfirmedForm({ children, label, prepare, refresh, refusal }: Pr
     try {
       await refresh();
     } finally {
+      if (saved) setRound((n) => n + 1);
       setUnknown(false);
       setDecision(undefined);
       setBusy(false);
@@ -51,7 +54,6 @@ export function ConfirmedForm({ children, label, prepare, refresh, refusal }: Pr
   }
   return (
     <form
-      ref={form}
       className="grid min-w-0 gap-3"
       onSubmit={(event) => {
         event.preventDefault();
@@ -61,7 +63,7 @@ export function ConfirmedForm({ children, label, prepare, refresh, refusal }: Pr
         if (next) setDecision({ ...next, key: crypto.randomUUID() });
       }}
     >
-      <fieldset disabled={!!decision} className="grid min-w-0 gap-3">
+      <fieldset key={round} disabled={!!decision} className="grid min-w-0 gap-3">
         {children}
       </fieldset>
       {decision ? (
@@ -89,7 +91,7 @@ export function ConfirmedForm({ children, label, prepare, refresh, refusal }: Pr
           {label}
         </Button>
       )}
-      {message && <output>{message}</output>}
+      {message && <output className="text-sm">{message}</output>}
     </form>
   );
 }

@@ -12,6 +12,7 @@ import { formatIsoDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
+import { DatePicker } from "@cendekia/ui/components/date-picker";
 import { FactGrid } from "@cendekia/ui/components/detail-header";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Field } from "@cendekia/ui/components/field";
@@ -335,13 +336,7 @@ function AcceptFields({
   return (
     <>
       <Field label={m.transfer_start()} error={errors.date}>
-        <Input
-          type="date"
-          name="date"
-          required
-          min={from}
-          defaultValue={today > from ? today : from}
-        />
+        <DatePicker name="date" required min={from} defaultValue={today > from ? today : from} />
       </Field>
       <Field label={m.transfer_nis()} optional hint={m.transfer_nis_hint()} error={errors.nis}>
         <Input

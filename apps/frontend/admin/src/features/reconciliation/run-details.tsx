@@ -1,6 +1,8 @@
 import type { ReconciliationRun } from "@cendekia/api-client/finance";
 import { formatDateTime, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
+import { Badge } from "@cendekia/ui/components/badge";
+import { CaretDownIcon } from "@phosphor-icons/react";
 
 export const outcomes = { ok: m.runs_ok, difference: m.runs_difference, failed: m.runs_failed };
 const checks = {
@@ -14,18 +16,27 @@ const checks = {
 
 export function Run({ run }: { run: ReconciliationRun }) {
   return (
-    <details className="rounded-xl border bg-card p-4 text-sm wrap-anywhere">
-      <summary className="cursor-pointer">
-        <strong>
-          {outcomes[run.status]()} · {m.runs_summary({ count: run.differenceCount })}
-        </strong>
-        <span className="mt-1 block">
-          {m.runs_unit()} {run.unitId}
+    <details className="group rounded-lg bg-card p-4 text-sm wrap-anywhere shadow-card">
+      <summary className="flex cursor-pointer list-none items-start gap-3 rounded-md outline-none focus-visible:shadow-focus [&::-webkit-details-marker]:hidden">
+        <span className="grid min-w-0 flex-1 gap-1">
+          <span className="flex flex-wrap items-center gap-2 font-semibold">
+            <Badge tone={run.status === "ok" ? "success" : "danger"}>
+              {outcomes[run.status]()}
+            </Badge>
+            {m.runs_summary({ count: run.differenceCount })}
+          </span>
+          <span className="text-muted-foreground tabular-nums">
+            {formatDateTime(new Date(run.startedAt))} –{" "}
+            {run.finishedAt ? formatDateTime(new Date(run.finishedAt)) : "—"} WIB
+          </span>
+          <span className="text-xs text-muted-foreground">
+            {m.runs_unit()} {run.unitId}
+          </span>
         </span>
-        <span className="block text-muted-foreground tabular-nums">
-          {formatDateTime(new Date(run.startedAt))} –{" "}
-          {run.finishedAt ? formatDateTime(new Date(run.finishedAt)) : "—"} WIB
-        </span>
+        <CaretDownIcon
+          className="mt-1 size-4 shrink-0 text-faint-foreground group-open:rotate-180"
+          aria-hidden
+        />
       </summary>
       <p className="mt-3">
         {m.ledger_counts({

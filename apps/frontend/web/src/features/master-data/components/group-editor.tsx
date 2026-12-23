@@ -2,6 +2,7 @@ import type { ClassGroup } from "@cendekia/api-client/roster";
 import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
+import { DatePicker } from "@cendekia/ui/components/date-picker";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 import { Select } from "@cendekia/ui/components/select";
@@ -176,7 +177,7 @@ function GroupForm({
         </Field>
         {group && (
           <Field label={m.group_from()} error={errors.from}>
-            <Input type="date" name="from" required min={year.startsOn} max={year.endsOn} />
+            <DatePicker name="from" required min={year.startsOn} max={year.endsOn} />
           </Field>
         )}
         {!!error && <Notice tone="danger" title={groupProblem(error)} />}

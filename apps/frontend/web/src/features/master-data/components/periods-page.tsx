@@ -6,6 +6,7 @@ import { ActionDock } from "@cendekia/ui/components/action-dock";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
 import { Card, CardHeader } from "@cendekia/ui/components/card";
+import { DatePicker } from "@cendekia/ui/components/date-picker";
 import {
   Dialog,
   DialogBody,
@@ -44,10 +45,10 @@ function dates(errors: Errors, i: number, record?: Dates) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <Field label={m.period_start()} error={errors["date" + i]}>
-        <Input name={"date" + i} type="date" required defaultValue={record?.startsOn} />
+        <DatePicker name={"date" + i} required defaultValue={record?.startsOn} />
       </Field>
       <Field label={m.period_end()} error={errors["date" + (i + 1)]}>
-        <Input name={"date" + (i + 1)} type="date" required defaultValue={record?.endsOn} />
+        <DatePicker name={"date" + (i + 1)} required defaultValue={record?.endsOn} />
       </Field>
     </div>
   );

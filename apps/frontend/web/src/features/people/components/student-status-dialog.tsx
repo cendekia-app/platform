@@ -9,6 +9,7 @@ import {
 import { formatIsoDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
+import { DatePicker } from "@cendekia/ui/components/date-picker";
 import {
   Dialog,
   DialogBody,
@@ -110,13 +111,7 @@ export function StudentStatusDialog({ unit, student, kind, close }: Props) {
                 </Field>
               ) : (
                 <Field label={m.student_date()} error={errors.date}>
-                  <Input
-                    type="date"
-                    name="date"
-                    required
-                    min={student.statusSince}
-                    defaultValue={today}
-                  />
+                  <DatePicker name="date" required min={student.statusSince} defaultValue={today} />
                 </Field>
               )}
               {(kind === "transfer" || kind === "withdraw") && (
