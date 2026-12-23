@@ -114,7 +114,9 @@ func (r *Incident) Apply(edit Edit) error {
 		r.PublicNoticeRequired = *edit.Public
 	}
 	if edit.Status != nil {
-		if !(r.Status == "open" && *edit.Status == "contained" || r.Status == "contained" && *edit.Status == "closed") {
+		contain := r.Status == "open" && *edit.Status == "contained"
+		closeIncident := r.Status == "contained" && *edit.Status == "closed"
+		if !contain && !closeIncident {
 			return Transition
 		}
 		r.Status = *edit.Status

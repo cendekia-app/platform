@@ -89,7 +89,7 @@ func (s Register) Open(ctx context.Context, key string, in a.Incident) (out a.In
  controller_aware_at,public_notice_required,affected_subject_count,created_by,submission_key,fingerprint)
  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`, out.ID, out.FoundationID, out.UnitIDs, out.DetectedAt, out.Severity, out.Summary, out.ProcessorAwareAt, out.ControllerAwareAt, out.PublicNoticeRequired, out.AffectedSubjectCount, actor, key, sum[:])
 		if err != nil {
-			return err
+			return fmt.Errorf("open: %w", err)
 		}
 		return s.classify(ctx, tx, &out)
 	})
@@ -189,7 +189,7 @@ func (s Register) Send(ctx context.Context, id value.ID, d a.Attempt) (out a.Dis
 			return a.NotFound
 		}
 		if e != nil {
-			return e
+			return fmt.Errorf("send: %w", e)
 		}
 		if status == "sent" {
 			return a.Sent
@@ -201,7 +201,7 @@ func (s Register) Send(ctx context.Context, id value.ID, d a.Attempt) (out a.Dis
  exposure_timing_and_method,mitigation_and_recovery,evidence_ref,delivery_status,recorded_by)
  VALUES($1,$2,$3,$4,$5,$6,$7,$8,CASE WHEN $9 THEN 'complete' ELSE 'partial' END,$10) ON CONFLICT DO NOTHING`, value.NewID(), id, d.SentAt, d.Channel, d.ExposureCategories, d.ExposureTimingAndMethod, d.MitigationAndRecovery, d.EvidenceRef, d.Complete, actor)
 		if e != nil {
-			return e
+			return fmt.Errorf("send: %w", e)
 		}
 		if tag.RowsAffected() == 0 {
 			return a.Replay
@@ -210,7 +210,7 @@ func (s Register) Send(ctx context.Context, id value.ID, d a.Attempt) (out a.Dis
  status=CASE WHEN $3 THEN 'sent' ELSE 'partial' END,evidence_ref=$5 WHERE id=$1
  RETURNING id,recipient,due_at,status,sent_at,channel,evidence_ref`, id, d.Channel, d.Complete, d.SentAt, d.EvidenceRef).Scan(&out.ID, &out.Recipient, &out.DueAt, &out.Status, &out.SentAt, &out.Channel, &out.EvidenceRef)
 		if e != nil {
-			return e
+			return fmt.Errorf("send: %w", e)
 		}
 		return s.record(ctx, tx, "incident.manage", "incident_notice", id)
 	})
@@ -220,14 +220,17 @@ func (s Register) Incidents(ctx context.Context, q a.Search) (out []a.Incident, 
 	err = db.InConsoleTx(ctx, s.Console, func(tx pgx.Tx) error {
 		rows, e := tx.Query(ctx, incidentSelect+"WHERE ($1='' OR status=$1) ORDER BY detected_at DESC,id LIMIT $2 OFFSET $3", q.Status, q.Limit+1, q.Offset)
 		if e != nil {
-			return e
+			return fmt.Errorf("incidents: %w", e)
 		}
 		out, e = pgx.CollectRows(rows, func(row pgx.CollectableRow) (r a.Incident, err error) {
 			err = row.Scan(&r.ID, &r.FoundationID, &r.UnitIDs, &r.DetectedAt, &r.Severity, &r.Summary, &r.ProcessorAwareAt, &r.ControllerAwareAt, &r.PublicNoticeRequired, &r.AffectedSubjectCount, &r.Status, &r.Version)
-			return r, err
+			if err != nil {
+				return r, fmt.Errorf("incidents: %w", err)
+			}
+			return r, nil
 		})
 		if e != nil {
-			return e
+			return fmt.Errorf("incidents: %w", e)
 		}
 		for i := range out {
 			out[i].Notices, e = notices(ctx, tx, out[i].ID)
@@ -241,7 +244,7 @@ func (s Register) Incidents(ctx context.Context, q a.Search) (out []a.Incident, 
 }
 func Alerts(ctx context.Context, pool *pgxpool.Pool, log *slog.Logger, at time.Time) error {
 	// Log before commit. A crash may repeat a warning but cannot silence it.
-	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+	err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `UPDATE privacy.incident_notice SET
  warned_at=coalesce(warned_at,$1),overdue_at=CASE WHEN due_at<=$1 THEN $1 ELSE overdue_at END
  WHERE status<>'sent' AND due_at<=$1::timestamptz+interval '4 hours'
@@ -261,4 +264,8 @@ func Alerts(ctx context.Context, pool *pgxpool.Pool, log *slog.Logger, at time.T
 		}
 		return rows.Err()
 	})
+	if err != nil {
+		return fmt.Errorf("alerts: %w", err)
+	}
+	return nil
 }

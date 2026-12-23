@@ -1,6 +1,7 @@
 package application
 
 import (
+	"errors"
 	"testing"
 	"time"
 )
@@ -11,7 +12,7 @@ func TestRequestTiming(t *testing.T) {
 		r := Request{ReceivedAt: now.Add(delta)}
 		err := r.Receive(now, 72)
 		if delta > 0 || delta < -168*time.Hour {
-			if err != Invalid {
+			if !errors.Is(err, Invalid) {
 				t.Fatal(err)
 			}
 			continue

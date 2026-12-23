@@ -76,7 +76,7 @@ func (s Register) Receive(ctx context.Context, key string, r a.Request) (out a.R
  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT(unit_id,created_by,submission_key) DO NOTHING`,
 			value.NewID(), r.SubjectType, r.SubjectID, r.RequesterRelation, r.Type, r.IdentityCheck, r.Description, r.ReceivedAt, r.DueAt, actor, key)
 		if e != nil {
-			return e
+			return fmt.Errorf("receive: %w", e)
 		}
 		out, e = scanRequest(tx.QueryRow(ctx, "SELECT "+requestFields+" FROM subject_request WHERE created_by=$1 AND submission_key=$2", actor, key))
 		if e != nil {
@@ -90,7 +90,10 @@ func (s Register) Receive(ctx context.Context, key string, r a.Request) (out a.R
 		}
 		return s.transition(ctx, tx, out, actor, "request.create")
 	})
-	return out, err
+	if err != nil {
+		return out, fmt.Errorf("receive: %w", err)
+	}
+	return out, nil
 }
 func sameSubmission(a, b a.Request) bool {
 	return a.SubjectType == b.SubjectType && a.SubjectID == b.SubjectID && a.RequesterRelation == b.RequesterRelation && a.Type == b.Type && a.IdentityCheck == b.IdentityCheck && a.Description == b.Description && a.ReceivedAt.UnixMicro() == b.ReceivedAt.UnixMicro()
@@ -123,7 +126,10 @@ func (s Register) Move(ctx context.Context, id value.ID, to, note string) (out a
 		}
 		return s.transition(ctx, tx, out, actor, action)
 	})
-	return out, err
+	if err != nil {
+		return out, fmt.Errorf("move: %w", err)
+	}
+	return out, nil
 }
 func (s Register) ReadRequests(ctx context.Context, q a.Search, id *value.ID) (out []a.Request, err error) {
 	var due *time.Time
@@ -139,7 +145,10 @@ func (s Register) ReadRequests(ctx context.Context, q a.Search, id *value.ID) (o
  AND ($3::timestamptz IS NULL OR due_at<$3) ORDER BY due_at,id LIMIT $4 OFFSET $5`, id, q.Status, due, q.Limit+1, q.Offset).Query(func(rows pgx.Rows) error {
 			var e error
 			out, e = pgx.CollectRows(rows, pgx.RowToStructByPos[a.Request])
-			return e
+			if e != nil {
+				return fmt.Errorf("read requests: %w", e)
+			}
+			return nil
 		})
 	})
 	if err != nil {

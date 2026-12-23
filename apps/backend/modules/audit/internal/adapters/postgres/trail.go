@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/jackc/pgx/v5"
 
@@ -25,9 +26,15 @@ func (r *Reads) Entries(ctx context.Context, f application.Filter) ([]applicatio
 			entries, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (application.Entry, error) {
 				var e application.Entry
 				err := row.Scan(&e.ID, &e.Seq, &e.At, &e.Actor.Kind, &e.Actor.Subject, &e.Actor.Role, &e.Actor.IP, &e.Actor.UserAgent, &e.Action, &e.TargetType, &e.TargetID, &e.Changes, &e.Note, &e.Hash)
-				return e, err
+				if err != nil {
+					return e, fmt.Errorf("entries: %w", err)
+				}
+				return e, nil
 			})
-			return err
+			if err != nil {
+				return fmt.Errorf("entries: %w", err)
+			}
+			return nil
 		})
 	})
 	return entries, err
@@ -42,7 +49,10 @@ func (r *Reads) Status(ctx context.Context) (application.Status, error) {
 		b.Queue(`SELECT id,unit_id,kind,coalesce(seq,0),day,detected_at FROM audit.chain_break WHERE resolved_at IS NULL ORDER BY detected_at DESC,id LIMIT 20`).Query(func(rows pgx.Rows) error {
 			var err error
 			status.Breaks, err = pgx.CollectRows(rows, pgx.RowToStructByPos[application.Break])
-			return err
+			if err != nil {
+				return fmt.Errorf("status: %w", err)
+			}
+			return nil
 		})
 	})
 	return status, err

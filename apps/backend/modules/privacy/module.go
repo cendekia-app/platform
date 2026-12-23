@@ -6,6 +6,7 @@ import (
 	"context"
 	"embed"
 	"errors"
+	"fmt"
 
 	"github.com/jackc/pgx/v5"
 
@@ -74,10 +75,13 @@ func (s service) CriticalIncidents(ctx context.Context, f value.ID, from, to val
 		rows, e := tx.Query(ctx, `SELECT id,detected_at,closed_at,severity FROM privacy.incident WHERE foundation_id=$1 AND severity='critical'
  AND (detected_at AT TIME ZONE 'Asia/Jakarta')::date BETWEEN $2 AND $3 ORDER BY detected_at,id`, f, from, to)
 		if e != nil {
-			return e
+			return fmt.Errorf("critical incidents: %w", e)
 		}
 		out, e = pgx.CollectRows(rows, pgx.RowToStructByPos[IncidentSummary])
-		return e
+		if e != nil {
+			return fmt.Errorf("critical incidents: %w", e)
+		}
+		return nil
 	})
 	return out, err
 }

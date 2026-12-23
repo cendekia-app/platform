@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -32,9 +33,15 @@ func (r *Reads) List(ctx context.Context, f application.ReadFilter) ([]applicati
 			entries, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (application.ReadEntry, error) {
 				var e application.ReadEntry
 				err := row.Scan(&e.ID, &e.At, &e.Actor.Kind, &e.Actor.Subject, &e.Actor.Role, &e.Actor.IP, &e.Operation, &e.Purpose, &e.TargetType, &e.TargetIDs, &e.TargetCount, &e.SupportGrantID)
-				return e, err
+				if err != nil {
+					return e, fmt.Errorf("list: %w", err)
+				}
+				return e, nil
 			})
-			return err
+			if err != nil {
+				return fmt.Errorf("list: %w", err)
+			}
+			return nil
 		})
 	})
 	return entries, err

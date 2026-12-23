@@ -35,15 +35,8 @@ func (v Viewer) listReads(ctx context.Context, in *listReadsInput) (*result[Sens
 		}
 		f.Target = &id
 	}
-	if in.Cursor != "" {
-		raw, err := base64.RawURLEncoding.DecodeString(in.Cursor)
-		date, key, ok := strings.Cut(string(raw), "|")
-		at, dateErr := time.Parse(time.RFC3339Nano, date)
-		id, idErr := value.ParseID(key)
-		if err != nil || !ok || dateErr != nil || idErr != nil {
-			return nil, app.Problem(422, "Penanda halaman tidak valid", nil)
-		}
-		f.Before = &application.ReadEntry{At: at, ID: id}
+	if err := readCursor(in.Cursor, &f); err != nil {
+		return nil, err
 	}
 	entries, err := v.List(ctx, f)
 	if err != nil {
@@ -74,4 +67,18 @@ func (v Viewer) listReads(ctx context.Context, in *listReadsInput) (*result[Sens
 		page.NextCursor = &next
 	}
 	return &result[SensitiveReadList]{Body: page}, nil
+}
+
+func readCursor(cursor string, f *application.ReadFilter) error {
+	if cursor != "" {
+		raw, err := base64.RawURLEncoding.DecodeString(cursor)
+		date, key, ok := strings.Cut(string(raw), "|")
+		at, dateErr := time.Parse(time.RFC3339Nano, date)
+		id, idErr := value.ParseID(key)
+		if err != nil || !ok || dateErr != nil || idErr != nil {
+			return app.Problem(422, "Penanda halaman tidak valid", nil)
+		}
+		f.Before = &application.ReadEntry{At: at, ID: id}
+	}
+	return nil
 }

@@ -37,7 +37,10 @@ func (c Consent) Latest(ctx context.Context, student, guardian value.ID, purpose
 			if decision != "given" {
 				id = value.ID{}
 			}
-			return err
+			if err != nil {
+				return fmt.Errorf("latest: %w", err)
+			}
+			return nil
 		})
 	})
 	return id, err
@@ -53,20 +56,20 @@ func (c Consent) Append(ctx context.Context, d application.Decision, key string,
 			return err
 		}
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, d.PurposeID.String()); err != nil {
-			return err
+			return fmt.Errorf("append: %w", err)
 		}
 		var existing application.Decision
 		err := tx.QueryRow(ctx, `SELECT id,student_id,guardian_id,authority_id,purpose_id,decision,notice_id,evidence,upload_id,decided_on,recorded_at
  FROM consent_decision WHERE recorded_by=$1 AND submission_key=$2`, actor.Subject, key).Scan(&existing.ID, &existing.StudentID, &existing.GuardianID, &existing.AuthorityID, &existing.PurposeID, &existing.Decision, &existing.NoticeID, &existing.Evidence, &existing.UploadID, &existing.DecidedOn, &existing.RecordedAt)
 		if err == nil {
-			if d.StudentID != existing.StudentID || d.GuardianID != existing.GuardianID || d.PurposeID != existing.PurposeID || d.NoticeID != existing.NoticeID || d.AuthorityID != existing.AuthorityID || d.Decision != existing.Decision || d.DecidedOn != existing.DecidedOn || d.Evidence != existing.Evidence || !sameUpload(d.UploadID, existing.UploadID) {
+			if !sameDecision(d, existing) {
 				return application.Replay
 			}
 			d = existing
 			return nil
 		}
 		if !errors.Is(err, pgx.ErrNoRows) {
-			return err
+			return fmt.Errorf("append: %w", err)
 		}
 		if err := validate(ctx, tx, d); err != nil {
 			return err
@@ -82,7 +85,7 @@ func (c Consent) Append(ctx context.Context, d application.Decision, key string,
 		err = tx.QueryRow(ctx, `INSERT INTO consent_decision(id,student_id,guardian_id,authority_id,purpose_id,decision,notice_id,evidence,upload_id,decided_on,controller_ref,processor_ref,recorded_by,submission_key)
  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING recorded_at`, d.ID, d.StudentID, d.GuardianID, d.AuthorityID, d.PurposeID, d.Decision, d.NoticeID, d.Evidence, d.UploadID, d.DecidedOn, controller, processor, actor.Subject, key).Scan(&d.RecordedAt)
 		if err != nil {
-			return err
+			return fmt.Errorf("append: %w", err)
 		}
 		return c.Audit.Record(ctx, tx, audit.Entry{Action: "privacy.consent.record", TargetType: "privacy.consent_decision", TargetID: d.ID, Changes: []audit.Change{{Field: "decision", Secret: true}}})
 	})
@@ -119,8 +122,15 @@ func (c Consent) ConsentRoles(ctx context.Context, f value.ID, on value.Date) (c
  AND (effective_until IS NULL OR effective_until>=$2)`, f, on).Query(func(rows pgx.Rows) error {
 			pair, e := pgx.CollectExactlyOneRow(rows, pgx.RowToStructByPos[struct{ Controller, Processor value.ID }])
 			controller, processor = pair.Controller, pair.Processor
-			return e
+			if e != nil {
+				return fmt.Errorf("consent roles: %w", e)
+			}
+			return nil
 		})
 	})
 	return controller, processor, err
+}
+
+func sameDecision(d, existing application.Decision) bool {
+	return d.StudentID == existing.StudentID && d.GuardianID == existing.GuardianID && d.PurposeID == existing.PurposeID && d.NoticeID == existing.NoticeID && d.AuthorityID == existing.AuthorityID && d.Decision == existing.Decision && d.DecidedOn == existing.DecidedOn && d.Evidence == existing.Evidence && sameUpload(d.UploadID, existing.UploadID)
 }

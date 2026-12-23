@@ -12,6 +12,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/signal"
 	"syscall"
@@ -67,36 +68,45 @@ func run(ctx context.Context, args []string) error {
 	}
 	switch args[0] {
 	case "privacy-due", "privacy-alerts":
-		if !cfg.PrivacyEnabled || args[0] == "privacy-due" && !cfg.PrivacyRequestsEnabled {
-			return errors.New("request reminders disabled")
-		}
-		if err := db.CheckRole(ctx, cfg.DatabaseURL); err != nil {
-			return err
-		}
-		pool, err := db.OpenPool(ctx, cfg.DatabaseURL, privacy.Name, 1)
-		if err != nil {
-			return err
-		}
-		defer pool.Close()
-		if args[0] == "privacy-alerts" {
-			return privacy.AlertNotices(ctx, pool, log, value.SystemClock{})
-		}
-		return privacy.PublishDue(ctx, pool, value.SystemClock{})
+		return privacyJob(ctx, cfg, log, args[0])
 	case "migrate":
-		if err := fx.New(app.Kernel(ctx, cfg, log), modules.All, app.Migrate).Err(); err != nil {
-			return fmt.Errorf("migrate: %w", err)
-		}
-		return nil
+		return migrate(ctx, cfg, log)
 	case "version":
 		fmt.Println(cfg.Version)
 		return nil
 	}
-	fn, err := scheduled(args[0])
+	return runScheduled(ctx, cfg, log, args[0])
+}
+func privacyJob(ctx context.Context, cfg config.Config, log *slog.Logger, name string) error {
+	if !cfg.PrivacyEnabled || name == "privacy-due" && !cfg.PrivacyRequestsEnabled {
+		return errors.New("request reminders disabled")
+	}
+	if err := db.CheckRole(ctx, cfg.DatabaseURL); err != nil {
+		return err
+	}
+	pool, err := db.OpenPool(ctx, cfg.DatabaseURL, privacy.Name, 1)
 	if err != nil {
 		return err
 	}
-	if err := fn(ctx, cfg, log.With("unit", args[0])); err != nil {
-		return fmt.Errorf("job %s: %w", args[0], err)
+	defer pool.Close()
+	if name == "privacy-alerts" {
+		return privacy.AlertNotices(ctx, pool, log, value.SystemClock{})
+	}
+	return privacy.PublishDue(ctx, pool, value.SystemClock{})
+}
+func migrate(ctx context.Context, cfg config.Config, log *slog.Logger) error {
+	if err := fx.New(app.Kernel(ctx, cfg, log), modules.All, app.Migrate).Err(); err != nil {
+		return fmt.Errorf("migrate: %w", err)
+	}
+	return nil
+}
+func runScheduled(ctx context.Context, cfg config.Config, log *slog.Logger, name string) error {
+	fn, err := scheduled(name)
+	if err != nil {
+		return err
+	}
+	if err := fn(ctx, cfg, log.With("unit", name)); err != nil {
+		return fmt.Errorf("job %s: %w", name, err)
 	}
 	return nil
 }

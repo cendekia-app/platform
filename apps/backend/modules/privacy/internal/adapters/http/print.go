@@ -18,7 +18,7 @@ func printNotice(n a.Notice) ([]byte, error) {
 	for _, line := range strings.Split(text, "\n") {
 		var b bytes.Buffer
 		for _, r := range line {
-			if r > 255 || r >= 127 && r < 160 {
+			if r < 32 || r > 255 || r >= 127 && r < 160 {
 				return nil, errors.New("unsupported notice glyph")
 			}
 			b.WriteByte(byte(r))

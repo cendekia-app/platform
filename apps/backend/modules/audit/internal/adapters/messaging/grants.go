@@ -48,6 +48,9 @@ func recordInterval(ctx context.Context, tx pgx.Tx, e event.Event) error {
 		}
 		return nil
 	}
+	return recordRevoked(ctx, tx, e)
+}
+func recordRevoked(ctx context.Context, tx pgx.Tx, e event.Event) error {
 	var g access.SupportGrantRevokedV1
 	if json.Unmarshal(e.Payload, &g) != nil || g.SchemaVersion != 1 || g.UnitID != e.UnitID || g.GrantID == (value.ID{}) || g.RevokedAt.IsZero() {
 		return event.Poison(errors.New("invalid support revocation"))

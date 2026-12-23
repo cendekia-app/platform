@@ -84,22 +84,29 @@ func (c Consent) Record(ctx context.Context, d Decision, key string) (Decision, 
 		return Decision{}, Evidence
 	}
 	if d.Decision != "withdrawn" {
-		if c.People == nil {
-			return Decision{}, Unavailable
-		}
-		if _, err := c.People.Guardian(ctx, d.GuardianID); err != nil {
-			if errors.Is(err, people.ErrNotFound) {
-				return Decision{}, Guardian
-			}
-			return Decision{}, Unavailable
-		}
-		for _, on := range []value.Date{d.DecidedOn, today} {
-			id, _, _, err := c.People.GuardianAuthority(ctx, d.StudentID, d.GuardianID, on)
-			if err != nil || id == (value.ID{}) || id != d.AuthorityID {
-				return Decision{}, Authority
-			}
+		if err := c.authorize(ctx, d, today); err != nil {
+			return Decision{}, err
 		}
 	}
 	d.ID = value.NewID()
 	return c.Store.Append(ctx, d, key, controller, processor)
+}
+
+func (c Consent) authorize(ctx context.Context, d Decision, today value.Date) error {
+	if c.People == nil {
+		return Unavailable
+	}
+	if _, err := c.People.Guardian(ctx, d.GuardianID); err != nil {
+		if errors.Is(err, people.ErrNotFound) {
+			return Guardian
+		}
+		return Unavailable
+	}
+	for _, on := range []value.Date{d.DecidedOn, today} {
+		id, _, _, err := c.People.GuardianAuthority(ctx, d.StudentID, d.GuardianID, on)
+		if err != nil || id == (value.ID{}) || id != d.AuthorityID {
+			return Authority
+		}
+	}
+	return nil
 }

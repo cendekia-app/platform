@@ -81,7 +81,10 @@ func (n Nightly) days(ctx context.Context, from, to value.Date) ([]daily, error)
 	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (daily, error) {
 		var d daily
 		err := r.Scan(&d.Unit, &d.Day, &d.Count, &d.First, &d.Last, &d.Hash, &d.Previous, &d.Key, &d.Recorded, &d.Matches)
-		return d, err
+		if err != nil {
+			return d, fmt.Errorf("days: %w", err)
+		}
+		return d, nil
 	})
 	if err != nil {
 		return nil, fmt.Errorf("collect digest days: %w", err)
@@ -164,7 +167,10 @@ func (n Nightly) Verify(ctx context.Context) error {
 	findings, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Finding, error) {
 		var f Finding
 		err := row.Scan(&f.Unit, &f.Day, &f.Seq, &f.Kind)
-		return f, err
+		if err != nil {
+			return f, fmt.Errorf("verify: %w", err)
+		}
+		return f, nil
 	})
 	if err != nil {
 		return fmt.Errorf("collect chain errors: %w", err)
@@ -208,7 +214,7 @@ func (n Nightly) Verify(ctx context.Context) error {
 func (n Nightly) record(ctx context.Context, f Finding) error {
 	f.ID, f.At = value.NewID(), n.Clock.Now()
 	n.Log.ErrorContext(ctx, "audit-chain-broken", "severity", "CRITICAL", "kind", f.Kind, "day", f.Day.String(), "unit_id", f.Unit)
-	return pgx.BeginFunc(ctx, n.Pool, func(tx pgx.Tx) error {
+	err := pgx.BeginFunc(ctx, n.Pool, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `INSERT INTO audit.chain_break(id,unit_id,day,seq,kind,detected_at)
  VALUES($1,$2,$3,nullif($4::bigint,0),$5,$6) ON CONFLICT DO NOTHING`, f.ID, f.Unit, f.Day, f.Seq, f.Kind, f.At)
 		if err != nil {
@@ -219,4 +225,8 @@ func (n Nightly) record(ctx context.Context, f Finding) error {
 		}
 		return n.Publish(ctx, tx, f)
 	})
+	if err != nil {
+		return fmt.Errorf("record: %w", err)
+	}
+	return nil
 }

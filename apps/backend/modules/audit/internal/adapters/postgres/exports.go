@@ -74,7 +74,10 @@ func (s Exports) Queue(ctx context.Context, key string, x a.Export) (out a.Expor
 	if err == nil && out.Done {
 		return s.Lookup(ctx, out.ID)
 	}
-	return out, err
+	if err != nil {
+		return out, fmt.Errorf("queue: %w", err)
+	}
+	return out, nil
 }
 
 func object(unit, id value.ID) string {

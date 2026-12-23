@@ -70,10 +70,13 @@ func (s Register) Notices(ctx context.Context, id value.ID, q a.Search) (out []a
 	err = db.InConsoleTx(ctx, s.Console, func(tx pgx.Tx) error {
 		rows, e := tx.Query(ctx, "SELECT "+noticeCols+" FROM privacy.notice WHERE foundation_id=$1 ORDER BY version DESC LIMIT $2 OFFSET $3", id, q.Limit+1, q.Offset)
 		if e != nil {
-			return e
+			return fmt.Errorf("notices: %w", e)
 		}
 		out, e = pgx.CollectRows(rows, pgx.RowToStructByPos[a.Notice])
-		return e
+		if e != nil {
+			return fmt.Errorf("notices: %w", e)
+		}
+		return nil
 	})
 	return out, err
 }
@@ -94,7 +97,7 @@ func (s Register) Publish(ctx context.Context, key string, n a.Notice) (out a.No
 			return nil
 		}
 		if !errors.Is(err, pgx.ErrNoRows) {
-			return err
+			return fmt.Errorf("publish: %w", err)
 		}
 		if n.EffectiveFrom.Before(value.Today(s.Clock)) {
 			return a.Past
@@ -104,7 +107,7 @@ func (s Register) Publish(ctx context.Context, key string, n a.Notice) (out a.No
 		err = tx.QueryRow(ctx, `INSERT INTO privacy.notice(id,foundation_id,version,effective_from,title,body,published_by,submission_key)
  SELECT $1,$2,coalesce(max(version),0)+1,$3,$4,$5,$6,$7 FROM privacy.notice WHERE foundation_id=$2 RETURNING version,published_at`, out.ID, n.FoundationID, n.EffectiveFrom, n.Title, n.Body, actor, key).Scan(&out.Version, &out.PublishedAt)
 		if err != nil {
-			return err
+			return fmt.Errorf("publish: %w", err)
 		}
 		return s.record(ctx, tx, "notice.manage", "notice", out.ID)
 	})
@@ -121,7 +124,7 @@ func (s Register) AddPurpose(ctx context.Context, key string, f value.ID, p a.Pu
 		tag, e := tx.Exec(ctx, `INSERT INTO privacy.consent_purpose(id,foundation_id,code,title,description,submission_key)
  VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING`, out.ID, f, p.Code, p.Title, p.Description, key)
 		if e != nil {
-			return e
+			return fmt.Errorf("add purpose: %w", e)
 		}
 		if tag.RowsAffected() == 0 {
 			e = tx.QueryRow(ctx, "SELECT id,code,title,description,active FROM privacy.consent_purpose WHERE foundation_id=$1 AND submission_key=$2", f, key).Scan(&out.ID, &out.Code, &out.Title, &out.Description, &out.Active)
@@ -129,7 +132,7 @@ func (s Register) AddPurpose(ctx context.Context, key string, f value.ID, p a.Pu
 				return a.Taken
 			}
 			if e != nil {
-				return e
+				return fmt.Errorf("add purpose: %w", e)
 			}
 			if out.Code != p.Code || out.Title != p.Title || out.Description != p.Description {
 				return a.Replay
@@ -150,7 +153,7 @@ func (s Register) Deactivate(ctx context.Context, id value.ID) (p a.Purpose, err
 			return a.Disabled
 		}
 		if e != nil {
-			return e
+			return fmt.Errorf("deactivate: %w", e)
 		}
 		return s.record(ctx, tx, "purpose.manage", "consent_purpose", id)
 	})
@@ -161,7 +164,10 @@ func (s Register) Purposes(ctx context.Context, q a.Search) (out []a.Purpose, er
 		b.Queue("SELECT id,code,title,description,active FROM consent_purpose WHERE ($1::bool IS NULL OR active=$1) ORDER BY code LIMIT $2 OFFSET $3", q.Active, q.Limit+1, q.Offset).Query(func(rows pgx.Rows) error {
 			var e error
 			out, e = pgx.CollectRows(rows, pgx.RowToStructByPos[a.Purpose])
-			return e
+			if e != nil {
+				return fmt.Errorf("purposes: %w", e)
+			}
+			return nil
 		})
 	})
 	return out, err
@@ -174,7 +180,10 @@ func (s Register) Decisions(ctx context.Context, q a.Search) (out []a.Decision, 
  WHERE (NOT $4 OR rn=1) ORDER BY decided_on DESC,recorded_at DESC,id DESC LIMIT $5 OFFSET $6`, q.Student, q.Guardian, q.Purpose, q.Latest, q.Limit+1, q.Offset).Query(func(rows pgx.Rows) error {
 			var e error
 			out, e = pgx.CollectRows(rows, pgx.RowToStructByPos[a.Decision])
-			return e
+			if e != nil {
+				return fmt.Errorf("decisions: %w", e)
+			}
+			return nil
 		})
 	})
 	if err == nil {
