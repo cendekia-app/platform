@@ -12,6 +12,9 @@ import (
 
 	"go.uber.org/fx"
 
+	"github.com/cendekia-app/platform/apps/backend/adapters/cloudtasks"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+
 	"github.com/cendekia-app/platform/apps/backend/adapters/clerk"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance"
@@ -37,6 +40,9 @@ func run(ctx context.Context, args []string) error {
 	}
 	switch {
 	case len(args) == 0:
+		if !cfg.IsLocal() && (cfg.RelayURL == "") != (cfg.RelayInvoker == "") {
+			return fmt.Errorf("relay worker requires both target and invoker")
+		}
 		return app.RunUntilSignal(ctx, cfg, "worker", app.Kernel(ctx, cfg, log.With("unit", "worker")), work(cfg))
 	case len(args) == 1 && args[0] == "version":
 		fmt.Println(cfg.Version)
@@ -51,6 +57,8 @@ func work(cfg config.Config) fx.Option {
 	return fx.Options(
 		modules.All,
 		fx.Provide(func() auth.IdentityProvider { return clerk.New(cfg.ClerkSecretKey) }),
-		auth.Worker, notify.Worker, finance.Worker, app.Work,
+		fx.Provide(func() app.Invoker {
+			return &cloudtasks.Identity{Audience: cfg.RelayURL, Invoker: cfg.RelayInvoker, Clock: value.SystemClock{}}
+		}), auth.Worker, notify.Worker, finance.Worker, app.Work,
 	)
 }

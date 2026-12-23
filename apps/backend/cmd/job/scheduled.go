@@ -89,7 +89,7 @@ func reconcile(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	} else if uploadErr == nil {
 		log.WarnContext(ctx, "upload purge disabled without R2")
 	}
-	return errors.Join(uploadErr, authErr, purgeIdentifiers(ctx, cfg, log, people.PurgeIdentifiers), notifyErr, consoleErr, noticesErr)
+	return errors.Join(sweep(ctx, cfg, log), uploadErr, authErr, purgeIdentifiers(ctx, cfg, log, people.PurgeIdentifiers), notifyErr, consoleErr, noticesErr)
 }
 
 func purgeIdentifiers(ctx context.Context, cfg config.Config, log *slog.Logger, purge func(context.Context, string) error) error {

@@ -13,6 +13,11 @@ import (
 
 	"go.uber.org/fx"
 
+	"github.com/cendekia-app/platform/apps/backend/adapters/cloudtasks"
+	"github.com/cendekia-app/platform/apps/backend/kernel/db"
+	"github.com/cendekia-app/platform/apps/backend/kernel/event"
+	"github.com/cendekia-app/platform/apps/backend/kernel/job"
+
 	"github.com/cendekia-app/platform/apps/backend/adapters/clerk"
 	"github.com/cendekia-app/platform/apps/backend/adapters/r2"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -41,6 +46,17 @@ func run(ctx context.Context, args []string) error {
 	switch {
 	case len(args) == 0:
 		warnBalancer(cfg, log)
+		if !cfg.IsLocal() && (cfg.RelayURL != "" || cfg.RelayQueue != "" || cfg.RelayInvoker != "") {
+			q, err := cloudtasks.New(cfg, value.SystemClock{}, job.NewLocalQueue(log))
+			if err != nil {
+				return err
+			}
+			ctx = db.WithOutboxCommit(ctx, func(ctx context.Context) {
+				if err := event.RequestRelay(context.WithoutCancel(ctx), q); err != nil {
+					log.ErrorContext(ctx, "relay task enqueue failed")
+				}
+			})
+		}
 		files, err := r2.New(cfg, value.SystemClock{})
 		if err != nil {
 			return err
