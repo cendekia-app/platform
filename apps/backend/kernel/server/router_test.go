@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -14,7 +15,8 @@ import (
 func newRouter() http.Handler {
 	return server.NewRouter(server.Options{
 		Unit:    "api",
-		Version: "test",
+		Version: "v1.2.3",
+		Commit:  "0123456789012345678901234567890123456789",
 		Timeout: time.Second,
 		Log:     slog.New(slog.DiscardHandler),
 	})
@@ -33,6 +35,16 @@ func TestHealth(t *testing.T) {
 	}
 	if body["unit"] != "api" {
 		t.Fatalf("unexpected body %v", body)
+	}
+}
+
+func TestVersion(t *testing.T) {
+	t.Parallel()
+	rec := httptest.NewRecorder()
+	newRouter().ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/version", nil))
+	want := `{"commit":"0123456789012345678901234567890123456789","unit":"api","version":"v1.2.3"}`
+	if got := strings.TrimSpace(rec.Body.String()); rec.Code != http.StatusOK || got != want {
+		t.Fatalf("status %d, body %s, want %s", rec.Code, got, want)
 	}
 }
 
