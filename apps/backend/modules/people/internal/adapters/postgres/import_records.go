@@ -243,13 +243,16 @@ func (s *StudentStore) ImportStaff(ctx context.Context, tx pgx.Tx, rows []a.Staf
 		if e != nil {
 			return nil, e
 		}
+		if e = s.pendingNIK(ctx, tx, scope.Subject, "staff", o, r.NIK); e != nil {
+			return nil, e
+		}
 		out[i] = o
 	}
 	return out, nil
 }
 
 func (w *staffWriter) staffImport(ctx context.Context, r a.StaffRow) (a.RowOutcome, error) {
-	staff, nik, e := domain.NewStaff(domain.StaffInput{FullName: r.FullName, Gender: r.Gender, NIK: r.NIK, NIP: r.NIP, NUPTK: r.NUPTK, Email: r.Email, Phone: r.Phone, Position: r.Position, StartsOn: r.StartsOn})
+	staff, _, e := domain.NewStaff(domain.StaffInput{FullName: r.FullName, Gender: r.Gender, NIK: r.NIK, NIP: r.NIP, NUPTK: r.NUPTK, Email: r.Email, Phone: r.Phone, Position: r.Position, StartsOn: r.StartsOn})
 	if e != nil {
 		return invalid(r.Row, e), nil
 	}
@@ -261,30 +264,16 @@ func (w *staffWriter) staffImport(ctx context.Context, r a.StaffRow) (a.RowOutco
 		return reject(r.Row, issue("Email", "rule-violation", "Data pegawai cocok dengan beberapa orang.")), nil
 	}
 	if len(found) == 0 {
-		return w.insertImportStaff(ctx, r, staff, nik)
+		return w.insertImportStaff(ctx, r, staff)
 	}
 	return w.updateImportStaff(ctx, r, staff, found[0])
 }
 
-func (w *staffWriter) insertImportStaff(ctx context.Context, r a.StaffRow, staff domain.Staff, nik string) (a.RowOutcome, error) {
+func (w *staffWriter) insertImportStaff(ctx context.Context, r a.StaffRow, staff domain.Staff) (a.RowOutcome, error) {
 	if r.ProposedID != (value.ID{}) {
 		staff.ID = r.ProposedID
 	}
-	if nik != "" {
-		staff.NIKLastFour = nik[12:]
-		digest, err := w.store.Vault.Digest(nik)
-		if err != nil {
-			return a.RowOutcome{}, err
-		}
-		collisions, err := w.Match(ctx, digest, "", "", "")
-		if err != nil {
-			return a.RowOutcome{}, err
-		}
-		if len(collisions) > 0 {
-			return nikConflict(r.Row, "NIK"), nil
-		}
-	}
-	if e := w.Insert(ctx, staff, nik); e != nil {
+	if e := w.Insert(ctx, staff, ""); e != nil {
 		return a.RowOutcome{}, e
 	}
 	return a.RowOutcome{Row: r.Row, Action: "created", RecordID: &staff.ID}, nil
@@ -357,15 +346,13 @@ func (s *StudentStore) ImportGuardians(ctx context.Context, tx pgx.Tx, rows []a.
 			if e != nil {
 				return nil, e
 			}
+			if e = s.pendingNIK(ctx, tx, scope.Subject, "guardian", o, r.NIK); e != nil {
+				return nil, e
+			}
 			out[i] = o
 		}
 	}
 	return out, nil
-}
-
-// An unverified NIK can block a conflicting insert, never identify an update.
-func nikConflict(row int32, column string) a.RowOutcome {
-	return reject(row, issue(column, "rule-violation", "Periksa kembali NIK sebelum menambah data ini."))
 }
 
 func (s *StudentStore) guardianImport(ctx context.Context, tx pgx.Tx, unit value.ID, r a.GuardianRow, now time.Time) (a.RowOutcome, error) {
@@ -383,14 +370,11 @@ func (s *StudentStore) guardianImport(ctx context.Context, tx pgx.Tx, unit value
 	if r.ProposedID != (value.ID{}) {
 		in.ID = r.ProposedID
 	}
-	tail, e := guardianTail(in.NIK)
+	_, e := guardianTail(in.NIK)
 	if e != nil {
 		return invalid(r.Row, e), nil
 	}
-	nik, e := s.sealGuardian("nik", in.ID, in.NIK)
-	if e != nil {
-		return a.RowOutcome{}, e
-	}
+	in.NIK = nil
 	phone, e := s.sealGuardian("phone", in.ID, in.Phone)
 	if e != nil {
 		return a.RowOutcome{}, e
@@ -399,10 +383,10 @@ func (s *StudentStore) guardianImport(ctx context.Context, tx pgx.Tx, unit value
 	if e != nil {
 		return a.RowOutcome{}, e
 	}
-	return s.saveGuardianImport(ctx, tx, unit, r, now, in, nik, phone, email, tail)
+	return s.saveGuardianImport(ctx, tx, unit, r, now, in, phone, email)
 }
 
-func (s *StudentStore) saveGuardianImport(ctx context.Context, tx pgx.Tx, unit value.ID, r a.GuardianRow, now time.Time, in a.GuardianEdit, nik, phone, email sealed, tail string) (a.RowOutcome, error) {
+func (s *StudentStore) saveGuardianImport(ctx context.Context, tx pgx.Tx, unit value.ID, r a.GuardianRow, now time.Time, in a.GuardianEdit, phone, email sealed) (a.RowOutcome, error) {
 	o := a.RowOutcome{Row: r.Row, Action: "created", RecordID: &in.ID}
 	if r.Phone == "" && r.NIK == "" {
 		var id value.ID
@@ -427,16 +411,7 @@ func (s *StudentStore) saveGuardianImport(ctx context.Context, tx pgx.Tx, unit v
 	} else if r.NIK == "" {
 		o.Issues = []a.RowIssue{warning("No. HP Wali", "guardian-unmatched", "Wali tanpa NIK atau No. HP akan dicatat sebagai wali baru.")}
 	}
-	if nik.digest != nil {
-		var exists bool
-		if err := tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM people.match_guardian($1,NULL))", nik.digest).Scan(&exists); err != nil {
-			return o, fmt.Errorf("check guardian identifier: %w", err)
-		}
-		if exists {
-			return nikConflict(r.Row, "NIK Wali"), nil
-		}
-	}
-	return o, saveGuardian(ctx, tx, unit, in, now, nik, phone, email, tail)
+	return o, saveGuardian(ctx, tx, unit, in, now, sealed{}, phone, email, "")
 }
 func (s *StudentStore) matchGuardianImport(ctx context.Context, tx pgx.Tx, unit, id value.ID, link a.LinkEdit, row a.GuardianRow, now time.Time) (a.RowOutcome, error) {
 	o, e := linkExisting(ctx, tx, unit, id, link, row, now)
@@ -520,4 +495,29 @@ func (w *writer) importActive(ctx context.Context, foundation value.ID) (int32, 
 		return 0, fmt.Errorf("count active students: %w", err)
 	}
 	return n, nil
+}
+
+// A spreadsheet cannot verify a NIK. Never query the foundation digest or
+// publish a last-four value. Keep the same encrypted review evidence for
+// a new identifier and one already registered elsewhere.
+func (s *StudentStore) pendingNIK(ctx context.Context, tx pgx.Tx, subject, kind string, o a.RowOutcome, raw string) error {
+	if raw == "" || o.RecordID == nil || o.Action == "rejected" {
+		return nil
+	}
+	by, err := value.ParseID(subject)
+	if err != nil {
+		return errors.New("missing import actor")
+	}
+	id := value.NewID()
+	ciphertext, err := s.Vault.encrypt([]byte(strings.TrimSpace(raw)), []byte(id.String()))
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO people.identifier_candidate(id,entity_kind,entity_id,namespace,version,ciphertext,key_version,recorded_by)
+ SELECT $1,$2,$3,'nik',coalesce(max(version),0)+1,$4,1,$5 FROM people.identifier_candidate
+ WHERE unit_id=tenancy.current_unit() AND entity_kind=$2 AND entity_id=$3 AND namespace='nik'`, id, kind, *o.RecordID, ciphertext, by)
+	if err != nil {
+		return fmt.Errorf("store pending identifier: %w", err)
+	}
+	return nil
 }
