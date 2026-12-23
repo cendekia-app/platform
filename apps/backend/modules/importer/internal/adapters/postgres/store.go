@@ -281,11 +281,11 @@ func (s Store) Validate(ctx context.Context, job value.ID) error {
 }
 
 func (s Store) Fail(ctx context.Context, job value.ID) error {
-	return s.fail(ctx, job, "validation-failed")
+	return s.fail(ctx, job, "")
 }
 func (s Store) fail(ctx context.Context, job value.ID, code string) error {
 	return s.run(ctx, func(tx pgx.Tx, subject string) error {
-		_, err := tx.Exec(ctx, `WITH failed AS (UPDATE importer.job SET status='failed',error_code=$3,finished_at=now() WHERE id=$1 AND subject=$2 AND status='queued' RETURNING import_id)
+		_, err := tx.Exec(ctx, `WITH failed AS (UPDATE importer.job SET status='failed',error_code=coalesce(nullif($3,''),CASE WHEN kind='import_commit' THEN 'commit-failed' ELSE 'validation-failed' END),finished_at=now() WHERE id=$1 AND subject=$2 AND status='queued' RETURNING import_id)
  , restored AS (UPDATE importer.import SET status='ready',version=version+1 WHERE job_id=$1 AND status='committing' AND id IN(SELECT import_id FROM failed))
   , cleared AS (UPDATE importer.import SET status='failed',version=version+1,updated_at=now(),
  file_name=CASE WHEN kind='workbook' THEN 'impor.xlsx' ELSE 'impor.csv' END,
