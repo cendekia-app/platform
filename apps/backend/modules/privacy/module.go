@@ -50,10 +50,13 @@ type dependencies struct {
 }
 
 func newConsent(d dependencies) *application.Consent {
-	if !d.Config.PrivacyEnabled || !d.Config.PrivacyConsentEnabled || d.Roles == nil {
+	if !d.Config.PrivacyEnabled || !d.Config.PrivacyConsentEnabled {
 		return &application.Consent{}
 	}
 	store := postgres.Consent{Pool: d.Pool, Audit: d.Audit, Documents: d.Documents}
+	if d.Roles == nil {
+		d.Roles = store
+	}
 	return &application.Consent{Store: store, Clock: d.Clock, People: d.People, Roles: d.Roles}
 }
 

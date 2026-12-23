@@ -112,3 +112,15 @@ func validate(ctx context.Context, tx pgx.Tx, d application.Decision) error {
 }
 
 func sameUpload(a, b *value.ID) bool { return a == nil && b == nil || a != nil && b != nil && *a == *b }
+
+func (c Consent) ConsentRoles(ctx context.Context, f value.ID, on value.Date) (controller, processor value.ID, err error) {
+	err = db.InTenantBatch(ctx, c.Pool, func(b *pgx.Batch) {
+		b.Queue(`SELECT controller_ref,processor_ref FROM consent_roles WHERE foundation_id=$1 AND effective_from<=$2
+ AND (effective_until IS NULL OR effective_until>=$2)`, f, on).Query(func(rows pgx.Rows) error {
+			pair, e := pgx.CollectExactlyOneRow(rows, pgx.RowToStructByPos[struct{ Controller, Processor value.ID }])
+			controller, processor = pair.Controller, pair.Processor
+			return e
+		})
+	})
+	return controller, processor, err
+}
