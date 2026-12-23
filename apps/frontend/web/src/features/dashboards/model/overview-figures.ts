@@ -132,7 +132,7 @@ export const dayOfMonth = (isoDate: string) => Number(isoDate.slice(8, 10));
 
 /**
  * The foundation summary as a document table: one row per institution, the figures the page shows, written the way
- * the page writes them ("1.284", "Rp1.250.000", "96,4%"), since Word and PDF print each cell as it is given.
+ * the page writes them ("1.284", "Rp 1.250.000", "96,4%"), since Word and PDF print each cell as it is given.
  */
 export function foundationTable(o: FoundationOverview, header: string[]) {
   return {

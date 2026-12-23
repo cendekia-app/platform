@@ -177,8 +177,8 @@ describe("ListCard, RowsCard, TxTable & DataList", () => {
         ]}
       />,
     );
-    expect(screen.getByText("+Rp1.200.000")).toBeInTheDocument();
-    expect(screen.getByText("-Rp250.000")).toBeInTheDocument();
+    expect(screen.getByText("+Rp 1.200.000")).toBeInTheDocument();
+    expect(screen.getByText("-Rp 250.000")).toBeInTheDocument();
     expect(screen.getByText("BK-0044")).toBeInTheDocument();
   });
 

@@ -15,7 +15,7 @@ import (
 // DepositLine is the amount deposited into one account.
 type DepositLine struct {
 	AccountID value.ID `json:"accountId" format:"uuid" maxLength:"36" example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69"`
-	Amount    int64    `json:"amount" minimum:"1" maximum:"100000000" example:"10000" doc:"Rupiah, at most Rp100.000.000 per line"`
+	Amount    int64    `json:"amount" minimum:"1" maximum:"100000000" example:"10000" doc:"Rupiah, at most Rp 100.000.000 per line"`
 }
 
 // SchemaDescription describes the type in the OpenAPI document.

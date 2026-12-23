@@ -1391,7 +1391,7 @@ components:
           maxLength: 36
           type: string
         amount:
-          description: Rupiah, at most Rp100.000.000 per line
+          description: Rupiah, at most Rp 100.000.000 per line
           examples:
             - 10000
           format: int64

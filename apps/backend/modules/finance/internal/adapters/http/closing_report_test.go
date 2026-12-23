@@ -92,7 +92,7 @@ func TestClosingReportPDF(t *testing.T) {
 		if r.Code != 200 || r.Header().Get("Content-Type") != "application/pdf" {
 			t.Fatal(r.Code, r.Header())
 		}
-		for _, s := range []string{"%PDF-1.4", "Sekolah Contoh", "Jalan Contoh", "BA/2027/1", "Serah terima", "Kertas", "-Rp10.000", "Selisih kas", "Rp12.000", "Bendahara", "Kepala sekolah", "%%EOF"} {
+		for _, s := range []string{"%PDF-1.4", "Sekolah Contoh", "Jalan Contoh", "BA/2027/1", "Serah terima", "Kertas", "-Rp 10.000", "Selisih kas", "Rp 12.000", "Bendahara", "Kepala sekolah", "%%EOF"} {
 			if !strings.Contains(r.Body.String(), s) {
 				t.Fatal("missing", s)
 			}

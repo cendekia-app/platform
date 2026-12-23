@@ -85,7 +85,7 @@ func TestInsufficientBalanceError(t *testing.T) {
 	if target.Account != id || target.Balance != 5000 || target.Shortfall != 2000 {
 		t.Fatalf("unexpected fields: %+v", target)
 	}
-	if !strings.Contains(target.Error(), "Rp5.000") || !strings.Contains(target.Error(), "Rp2.000") {
+	if !strings.Contains(target.Error(), "Rp 5.000") || !strings.Contains(target.Error(), "Rp 2.000") {
 		t.Fatalf("unexpected Error(): %q", target.Error())
 	}
 }
