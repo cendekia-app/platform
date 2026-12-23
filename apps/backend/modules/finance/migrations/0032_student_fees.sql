@@ -49,6 +49,8 @@ CREATE TABLE fee_plan (
 );
 ALTER TABLE fee_plan ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fee_plan FORCE ROW LEVEL SECURITY;
+CREATE POLICY fee_plan_read ON fee_plan FOR SELECT
+    USING ((SELECT tenancy.readable_units()) = ARRAY[unit_id]);
 CREATE POLICY fee_plan_tenant ON fee_plan
     USING (unit_id = (SELECT tenancy.current_unit()))
     WITH CHECK (unit_id = (SELECT tenancy.current_unit()));
@@ -81,6 +83,8 @@ CREATE TABLE fee_relief (
 );
 ALTER TABLE fee_relief ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fee_relief FORCE ROW LEVEL SECURITY;
+CREATE POLICY fee_relief_read ON fee_relief FOR SELECT
+    USING ((SELECT tenancy.readable_units()) = ARRAY[unit_id]);
 CREATE POLICY fee_relief_tenant ON fee_relief
     USING (unit_id = (SELECT tenancy.current_unit()))
     WITH CHECK (unit_id = (SELECT tenancy.current_unit()));
@@ -102,6 +106,8 @@ CREATE TABLE fee_relief_occurrence (
 );
 ALTER TABLE fee_relief_occurrence ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fee_relief_occurrence FORCE ROW LEVEL SECURITY;
+CREATE POLICY fee_relief_occurrence_read ON fee_relief_occurrence FOR SELECT
+    USING ((SELECT tenancy.readable_units()) = ARRAY[unit_id]);
 CREATE POLICY fee_relief_occurrence_tenant ON fee_relief_occurrence
     USING (unit_id = (SELECT tenancy.current_unit()))
     WITH CHECK (unit_id = (SELECT tenancy.current_unit()));
@@ -149,6 +155,8 @@ CREATE TABLE fee_bill_run (
 );
 ALTER TABLE fee_bill_run ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fee_bill_run FORCE ROW LEVEL SECURITY;
+CREATE POLICY fee_bill_run_read ON fee_bill_run FOR SELECT
+    USING ((SELECT tenancy.readable_units()) = ARRAY[unit_id]);
 CREATE POLICY fee_bill_run_tenant ON fee_bill_run
     USING (unit_id = (SELECT tenancy.current_unit()))
     WITH CHECK (unit_id = (SELECT tenancy.current_unit()));
@@ -171,6 +179,8 @@ CREATE TABLE fee_bill_run_chunk (
 );
 ALTER TABLE fee_bill_run_chunk ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fee_bill_run_chunk FORCE ROW LEVEL SECURITY;
+CREATE POLICY fee_bill_run_chunk_read ON fee_bill_run_chunk FOR SELECT
+    USING ((SELECT tenancy.readable_units()) = ARRAY[unit_id]);
 CREATE POLICY fee_bill_run_chunk_tenant ON fee_bill_run_chunk
     USING (unit_id = (SELECT tenancy.current_unit()))
     WITH CHECK (unit_id = (SELECT tenancy.current_unit()));
@@ -200,6 +210,8 @@ CREATE TABLE fee_opening_arrear_batch (
 );
 ALTER TABLE fee_opening_arrear_batch ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fee_opening_arrear_batch FORCE ROW LEVEL SECURITY;
+CREATE POLICY fee_opening_arrear_batch_read ON fee_opening_arrear_batch FOR SELECT
+    USING ((SELECT tenancy.readable_units()) = ARRAY[unit_id]);
 CREATE POLICY fee_opening_arrear_batch_tenant ON fee_opening_arrear_batch
     USING (unit_id = (SELECT tenancy.current_unit()))
     WITH CHECK (unit_id = (SELECT tenancy.current_unit()));
@@ -246,6 +258,8 @@ CREATE TABLE fee_invoice (
 );
 ALTER TABLE fee_invoice ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fee_invoice FORCE ROW LEVEL SECURITY;
+CREATE POLICY fee_invoice_read ON fee_invoice FOR SELECT
+    USING ((SELECT tenancy.readable_units()) = ARRAY[unit_id]);
 CREATE POLICY fee_invoice_tenant ON fee_invoice
     USING (unit_id = (SELECT tenancy.current_unit()))
     WITH CHECK (unit_id = (SELECT tenancy.current_unit()));
@@ -276,6 +290,8 @@ CREATE TABLE fee_opening_arrear_line (
 );
 ALTER TABLE fee_opening_arrear_line ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fee_opening_arrear_line FORCE ROW LEVEL SECURITY;
+CREATE POLICY fee_opening_arrear_line_read ON fee_opening_arrear_line FOR SELECT
+    USING ((SELECT tenancy.readable_units()) = ARRAY[unit_id]);
 CREATE POLICY fee_opening_arrear_line_tenant ON fee_opening_arrear_line
     USING (unit_id = (SELECT tenancy.current_unit()))
     WITH CHECK (unit_id = (SELECT tenancy.current_unit()));
@@ -297,6 +313,8 @@ CREATE TABLE fee_invoice_balance (
 );
 ALTER TABLE fee_invoice_balance ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fee_invoice_balance FORCE ROW LEVEL SECURITY;
+CREATE POLICY fee_invoice_balance_read ON fee_invoice_balance FOR SELECT
+    USING ((SELECT tenancy.readable_units()) = ARRAY[unit_id]);
 CREATE POLICY fee_invoice_balance_tenant ON fee_invoice_balance
     USING (unit_id = (SELECT tenancy.current_unit()))
     WITH CHECK (unit_id = (SELECT tenancy.current_unit()));
@@ -351,6 +369,8 @@ CREATE TABLE fee_payment_session (
 );
 ALTER TABLE fee_payment_session ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fee_payment_session FORCE ROW LEVEL SECURITY;
+CREATE POLICY fee_payment_session_read ON fee_payment_session FOR SELECT
+    USING ((SELECT tenancy.readable_units()) = ARRAY[unit_id]);
 CREATE POLICY fee_payment_session_tenant ON fee_payment_session
     USING (unit_id = (SELECT tenancy.current_unit()))
     WITH CHECK (unit_id = (SELECT tenancy.current_unit()));
@@ -391,6 +411,8 @@ CREATE TABLE fee_payment (
 );
 ALTER TABLE fee_payment ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fee_payment FORCE ROW LEVEL SECURITY;
+CREATE POLICY fee_payment_read ON fee_payment FOR SELECT
+    USING ((SELECT tenancy.readable_units()) = ARRAY[unit_id]);
 CREATE POLICY fee_payment_tenant ON fee_payment
     USING (unit_id = (SELECT tenancy.current_unit()))
     WITH CHECK (unit_id = (SELECT tenancy.current_unit()));
@@ -415,6 +437,8 @@ CREATE TABLE fee_payment_allocation (
 );
 ALTER TABLE fee_payment_allocation ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fee_payment_allocation FORCE ROW LEVEL SECURITY;
+CREATE POLICY fee_payment_allocation_read ON fee_payment_allocation FOR SELECT
+    USING ((SELECT tenancy.readable_units()) = ARRAY[unit_id]);
 CREATE POLICY fee_payment_allocation_tenant ON fee_payment_allocation
     USING (unit_id = (SELECT tenancy.current_unit()))
     WITH CHECK (unit_id = (SELECT tenancy.current_unit()));
@@ -449,6 +473,8 @@ CREATE TABLE fee_contribution (
 );
 ALTER TABLE fee_contribution ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fee_contribution FORCE ROW LEVEL SECURITY;
+CREATE POLICY fee_contribution_read ON fee_contribution FOR SELECT
+    USING ((SELECT tenancy.readable_units()) = ARRAY[unit_id]);
 CREATE POLICY fee_contribution_tenant ON fee_contribution
     USING (unit_id = (SELECT tenancy.current_unit()))
     WITH CHECK (unit_id = (SELECT tenancy.current_unit()));
@@ -486,6 +512,8 @@ CREATE TABLE fee_correction (
 );
 ALTER TABLE fee_correction ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fee_correction FORCE ROW LEVEL SECURITY;
+CREATE POLICY fee_correction_read ON fee_correction FOR SELECT
+    USING ((SELECT tenancy.readable_units()) = ARRAY[unit_id]);
 CREATE POLICY fee_correction_tenant ON fee_correction
     USING (unit_id = (SELECT tenancy.current_unit()))
     WITH CHECK (unit_id = (SELECT tenancy.current_unit()));
@@ -510,6 +538,8 @@ CREATE TABLE fee_adjustment (
 );
 ALTER TABLE fee_adjustment ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fee_adjustment FORCE ROW LEVEL SECURITY;
+CREATE POLICY fee_adjustment_read ON fee_adjustment FOR SELECT
+    USING ((SELECT tenancy.readable_units()) = ARRAY[unit_id]);
 CREATE POLICY fee_adjustment_tenant ON fee_adjustment
     USING (unit_id = (SELECT tenancy.current_unit()))
     WITH CHECK (unit_id = (SELECT tenancy.current_unit()));
@@ -539,6 +569,8 @@ CREATE TABLE fee_applied_refund (
 );
 ALTER TABLE fee_applied_refund ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fee_applied_refund FORCE ROW LEVEL SECURITY;
+CREATE POLICY fee_applied_refund_read ON fee_applied_refund FOR SELECT
+    USING ((SELECT tenancy.readable_units()) = ARRAY[unit_id]);
 CREATE POLICY fee_applied_refund_tenant ON fee_applied_refund
     USING (unit_id = (SELECT tenancy.current_unit()))
     WITH CHECK (unit_id = (SELECT tenancy.current_unit()));
@@ -578,6 +610,8 @@ CREATE TABLE fee_receipt (
 );
 ALTER TABLE fee_receipt ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fee_receipt FORCE ROW LEVEL SECURITY;
+CREATE POLICY fee_receipt_read ON fee_receipt FOR SELECT
+    USING ((SELECT tenancy.readable_units()) = ARRAY[unit_id]);
 CREATE POLICY fee_receipt_tenant ON fee_receipt
     USING (unit_id = (SELECT tenancy.current_unit()))
     WITH CHECK (unit_id = (SELECT tenancy.current_unit()));
@@ -601,6 +635,8 @@ CREATE TABLE fee_reconciliation (
 );
 ALTER TABLE fee_reconciliation ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fee_reconciliation FORCE ROW LEVEL SECURITY;
+CREATE POLICY fee_reconciliation_read ON fee_reconciliation FOR SELECT
+    USING ((SELECT tenancy.readable_units()) = ARRAY[unit_id]);
 CREATE POLICY fee_reconciliation_tenant ON fee_reconciliation
     USING (unit_id = (SELECT tenancy.current_unit()))
     WITH CHECK (unit_id = (SELECT tenancy.current_unit()));
@@ -623,6 +659,8 @@ CREATE TABLE fee_reminder (
 );
 ALTER TABLE fee_reminder ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fee_reminder FORCE ROW LEVEL SECURITY;
+CREATE POLICY fee_reminder_read ON fee_reminder FOR SELECT
+    USING ((SELECT tenancy.readable_units()) = ARRAY[unit_id]);
 CREATE POLICY fee_reminder_tenant ON fee_reminder
     USING (unit_id = (SELECT tenancy.current_unit()))
     WITH CHECK (unit_id = (SELECT tenancy.current_unit()));

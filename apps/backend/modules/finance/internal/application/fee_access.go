@@ -15,6 +15,7 @@ import (
 )
 
 type FeeAccess struct {
+	Store       FeeStore
 	Access      access.Service
 	Entitlement entitlement.Service
 	Flags       *flag.Store

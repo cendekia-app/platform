@@ -52,7 +52,7 @@ const ReceiptSeries = "finance.receipt"
 
 // Module is the finance module. It needs access for the tenant scope of its
 // routes.
-var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access", "roster", "people", "audit", "setting", "entitlement", "org", "document"}},
+var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"auth", "access", "roster", "people", "audit", "setting", "entitlement", "org", "document"}},
 	fx.Provide(
 		fx.Private,
 		fx.Annotate(newRepository, fx.As(new(application.SavingsRepository)), fx.As(fx.Self())),
@@ -230,7 +230,7 @@ func newHTTP(in accountInputs) *http.Savings {
 	in.Repo.Pending = in.Pending
 	h := http.NewSavings(in.Savings).WithAccounts(&application.Accounts{Store: in.Repo, Clock: in.Clock, Roles: in.Access, People: in.People, Roster: in.Roster})
 	if in.Access != nil && in.Entitlement != nil {
-		h.Fees = &application.FeeAccess{Access: in.Access, Entitlement: in.Entitlement, Flags: in.Flags}
+		h.Fees = &application.FeeAccess{Store: &postgres.FeeRepository{SavingsRepository: in.Repo}, Access: in.Access, Entitlement: in.Entitlement, Flags: in.Flags}
 	}
 	h.Reports = application.Reports{Org: in.Org, Origin: config.SchoolOrigin(in.Config), Setting: in.Setting, Store: in.Repo, Placements: in.Placements, Roster: in.Roster, People: in.People, Access: in.Access, Roles: in.Access, Audit: in.Audit, Entitlement: in.Entitlement, Clock: in.Clock}
 	if in.Audit != nil {
