@@ -66,6 +66,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []st
 	}, setting.SeriesDef{
 		Code: postgres.ClosingReportSeries, Title: "Berita acara tutup kas", DefaultFormat: "BA/{YYYY}/{SEQ:4}", DefaultReset: "yearly",
 	}),
+	fx.Provide(func(r *postgres.SavingsRepository) sweeper { return sweeper{r} }),
 	fx.Invoke(subscribeEnrolments),
 	fx.Provide(fx.Annotate(newActivationGuard, fx.ResultTags(`group:"entitlement.guards"`))),
 	fx.Provide(fx.Annotate(newService, fx.As(new(Service)))),
@@ -381,8 +382,11 @@ func (s *service) SeedRegionalCheck(ctx context.Context, unit value.ID) error {
 	return err
 }
 
+// sweeper hands the worker the module's private repository.
+type sweeper struct{ *postgres.SavingsRepository }
+
 // Worker expires overdue requests independently of interactive traffic.
-var Worker = fx.Invoke(func(lc fx.Lifecycle, log *slog.Logger, s *postgres.SavingsRepository, ent entitlement.Service) {
+var Worker = fx.Invoke(func(lc fx.Lifecycle, log *slog.Logger, s sweeper, ent entitlement.Service) {
 	var cancel context.CancelFunc
 	done := make(chan struct{})
 	lc.Append(fx.Hook{OnStart: func(context.Context) error {
