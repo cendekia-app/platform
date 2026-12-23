@@ -102,3 +102,21 @@ it("links an existing guardian in this unit without an identifier", async () => 
     ),
   );
 });
+
+it("renders leading icons on primary buttons in guardian PIN entry and dialogs", () => {
+  const client = new QueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <GuardianPinEntry
+        unit="unit"
+        guardian={{ id: "guardian", fullName: "Wali Contoh" }}
+        reset={false}
+        close={vi.fn<() => void>()}
+      />
+    </QueryClientProvider>,
+  );
+  const start = screen.getByRole("button", { name: "Saya wali murid, mulai" });
+  expect(start.querySelector("svg")).not.toBeNull();
+  fireEvent.click(start);
+  expect(screen.getByRole("button", { name: "Lanjut" }).querySelector("svg")).not.toBeNull();
+});

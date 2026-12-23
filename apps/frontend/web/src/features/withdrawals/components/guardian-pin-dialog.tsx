@@ -12,15 +12,16 @@ import {
 } from "@cendekia/ui/components/dialog";
 import { Field } from "@cendekia/ui/components/field";
 import { PinLocked, PinSummary } from "@cendekia/ui/components/pin-dialog";
-import { PIN_LENGTH, PinInput } from "@cendekia/ui/components/pin-input";
+import { PIN_LENGTH } from "@cendekia/ui/components/pin-input";
 import { Select } from "@cendekia/ui/components/select";
 import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
 import { DeviceMobileIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import { PinForget, PinKeypad } from "~/components/flow/pin-keypad";
 import { ErrorState } from "~/components/states/error-state";
-import { pinLockedText, unitZoneQuery } from "~/lib/pin-lock";
+import { asTimeZone, pinLockedText, unitZoneQuery } from "~/lib/pin-lock";
 
 import { useDeskDecision, useGuardians, type DeskState } from "../hooks/use-withdrawals";
 import type { Guardian, WithdrawalRequest } from "../model/withdrawal-repository";
@@ -35,17 +36,35 @@ type Props = {
 
 /**
  * Desk approval (spec 0013 UX-002, UX-003): staff review the request, then hand the device to the guardian, who types
- * a masked 6-digit PIN. A refusal needs the guardian's PIN too.
+ * a masked 6-digit PIN on the shared 64 px keypad. A refusal needs the guardian's PIN too.
  */
 export function GuardianPinDialog({ unit, request, demoPinHint, onClose, onDecided }: Props) {
   const flow = usePinFlow(unit, request, onDecided);
-  const { approve, desk, guardian, handed, locked, sending } = flow;
-  const zone = useQuery({ ...unitZoneQuery(unit), enabled: locked });
-  const timeZone = zone.data ?? "Asia/Jakarta";
+  const { approve, desk, guardian, handed, locked, sending, unknown } = flow;
+  const zone = useQuery(unitZoneQuery(unit));
+  const timeZone = asTimeZone(zone.data);
+  const blockDismiss = sending || unknown;
 
   return (
-    <Dialog open onOpenChange={(open) => !open && !sending && onClose()}>
-      <DialogContent size="sm">
+    <Dialog open onOpenChange={(open) => !open && !blockDismiss && onClose()}>
+      <DialogContent
+        size="sm"
+        onInteractOutside={(event) => event.preventDefault()}
+        onEscapeKeyDown={(event) => {
+          if (blockDismiss) event.preventDefault();
+        }}
+        onKeyDown={(event) => {
+          if (
+            handed &&
+            !locked &&
+            !sending &&
+            (event.key === "Backspace" || /^\d$/.test(event.key))
+          ) {
+            event.preventDefault();
+            void flow.key(event.key);
+          }
+        }}
+      >
         <Heading locked={locked} handed={handed} guardian={guardian?.name ?? ""} />
         <DialogBody>
           {locked ? (
@@ -57,19 +76,20 @@ export function GuardianPinDialog({ unit, request, demoPinHint, onClose, onDecid
             <div className="flex flex-col gap-4">
               <Summary request={request} approve={approve} />
               {!handed && <GuardianPicker flow={flow} />}
-              {handed && desk.state.kind === "unknown" && (
-                <Unknown onCheck={() => void flow.check()} />
-              )}
+              {handed && unknown && <Unknown onCheck={() => void flow.check()} />}
               {handed && (
-                <fieldset disabled={sending}>
-                  <PinInput
+                <>
+                  <PinForget key={flow.round + "-" + flow.presses} forget={flow.forget} />
+                  <PinKeypad
                     label={m.withdrawal_pin_label()}
-                    pin={flow.pin}
+                    count={flow.pin.length}
+                    disabled={sending}
                     invalid={desk.state.kind === "refused"}
                     hint={pinHint(desk.state, demoPinHint)}
-                    onChange={(digits) => void flow.type(digits)}
+                    onKey={(k) => void flow.key(k)}
+                    onClear={flow.clear}
                   />
-                </fieldset>
+                </>
               )}
             </div>
           )}
@@ -86,7 +106,17 @@ function usePinFlow(unit: string, request: WithdrawalRequest, onDecided: Props["
   const [chosen, setChosen] = useState("");
   const [handoff, setHandoff] = useState<{ approve: boolean; guardian: Guardian } | null>(null);
   const [pin, setPin] = useState("");
+  const pinRef = useRef("");
+  const [round, setRound] = useState(0);
+  const [presses, setPresses] = useState(0);
   const [missing, setMissing] = useState(false);
+
+  useEffect(
+    () => () => {
+      pinRef.current = "";
+    },
+    [],
+  );
 
   const selectedId = chosen || (guardians.data?.length === 1 ? guardians.data[0]!.id : "");
   const selectedGuardian = guardians.data?.find((item) => item.id === selectedId);
@@ -95,25 +125,54 @@ function usePinFlow(unit: string, request: WithdrawalRequest, onDecided: Props["
   const guardianId = handoff?.guardian.id ?? selectedId;
   const approve = handoff?.approve ?? true;
   const handed = handoff !== null;
+  const sending = desk.state.kind === "sending";
+  const unknown = desk.state.kind === "unknown";
 
+  const resetPin = () => {
+    pinRef.current = "";
+    setPin("");
+  };
   const hand = (decision: boolean) => {
     if (!selectedGuardian) {
       setMissing(true);
       return;
     }
     setHandoff({ approve: decision, guardian: selectedGuardian });
-    setPin("");
+    resetPin();
+    setRound((value) => value + 1);
     desk.reset();
   };
   const back = () => {
+    if (sending || unknown) return;
     setHandoff(null);
-    setPin("");
+    resetPin();
   };
-  const type = async (digits: string) => {
-    setPin(digits);
-    if (digits.length < PIN_LENGTH || !handoff) return;
-    setPin("");
-    const done = await desk.decide(request, handoff.approve, handoff.guardian.id, digits);
+  const forget = () => {
+    resetPin();
+    if (!unknown && !sending) setHandoff(null);
+  };
+  const clear = () => {
+    if (sending) return;
+    resetPin();
+    setPresses((value) => value + 1);
+  };
+  const key = async (input: string) => {
+    if (sending || !handoff) return;
+    setPresses((value) => value + 1);
+    if (input === "Backspace") {
+      pinRef.current = pinRef.current.slice(0, -1);
+      setPin(pinRef.current);
+      return;
+    }
+    if (!/^\d$/.test(input)) return;
+    const next = (pinRef.current + input).slice(0, PIN_LENGTH);
+    if (next.length < PIN_LENGTH) {
+      pinRef.current = next;
+      setPin(next);
+      return;
+    }
+    resetPin();
+    const done = await desk.decide(request, handoff.approve, handoff.guardian.id, next);
     if (done) onDecided(done);
   };
   const check = async () => {
@@ -130,12 +189,17 @@ function usePinFlow(unit: string, request: WithdrawalRequest, onDecided: Props["
     approve,
     handed,
     pin,
+    round,
+    presses,
     missing,
     locked: desk.state.kind === "refused" && desk.state.locked,
-    sending: desk.state.kind === "sending",
+    sending,
+    unknown,
     hand,
     back,
-    type,
+    forget,
+    clear,
+    key,
     check,
   };
 }
@@ -249,7 +313,7 @@ function Unknown({ onCheck }: { onCheck: () => void }) {
     <div role="alert" className="rounded-lg bg-subtle p-3 text-sm">
       <p className="font-medium">{m.withdrawal_unknown_title()}</p>
       <p className="text-muted-foreground">{m.withdrawal_unknown_body()}</p>
-      <Button className="mt-2" onClick={onCheck}>
+      <Button className="mt-2 pointer-coarse:min-h-11" onClick={onCheck}>
         {m.withdrawal_check_status()}
       </Button>
     </div>
@@ -260,16 +324,22 @@ function Footer({ flow, onClose }: { flow: Flow; onClose: () => void }) {
   if (flow.locked) {
     return (
       <DialogFooter>
-        <Button className="sm:ml-auto" onClick={onClose}>
+        <Button className="sm:ml-auto pointer-coarse:min-h-11" onClick={onClose}>
           {m.withdrawal_pin_close()}
         </Button>
       </DialogFooter>
     );
   }
   if (flow.handed) {
+    if (flow.unknown) return null;
     return (
       <DialogFooter>
-        <Button variant="ghost" className="sm:ml-auto" disabled={flow.sending} onClick={flow.back}>
+        <Button
+          variant="ghost"
+          className="sm:ml-auto pointer-coarse:min-h-11"
+          disabled={flow.sending}
+          onClick={flow.back}
+        >
           {m.withdrawal_pin_back()}
         </Button>
       </DialogFooter>
@@ -277,13 +347,17 @@ function Footer({ flow, onClose }: { flow: Flow; onClose: () => void }) {
   }
   return (
     <DialogFooter>
-      <Button variant="ghost" onClick={onClose}>
+      <Button variant="ghost" className="pointer-coarse:min-h-11" onClick={onClose}>
         {m.withdrawal_form_cancel()}
       </Button>
-      <Button variant="danger" onClick={() => flow.hand(false)}>
+      <Button variant="danger" className="pointer-coarse:min-h-11" onClick={() => flow.hand(false)}>
         {m.withdrawal_pin_decline()}
       </Button>
-      <Button variant="primary" className="sm:ml-auto" onClick={() => flow.hand(true)}>
+      <Button
+        variant="primary"
+        className="sm:ml-auto pointer-coarse:min-h-11"
+        onClick={() => flow.hand(true)}
+      >
         <DeviceMobileIcon aria-hidden />
         {m.withdrawal_pin_hand_device()}
       </Button>

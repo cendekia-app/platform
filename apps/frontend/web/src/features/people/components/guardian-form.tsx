@@ -17,6 +17,7 @@ import {
 } from "@cendekia/ui/components/dialog";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
+import { ArrowsClockwiseIcon, CheckIcon, XCircleIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 
 import {
@@ -90,6 +91,7 @@ export function GuardianDialog(props: DialogProps) {
           </Button>
           {stale ? (
             <Button variant="primary" onClick={() => close("stale")}>
+              <ArrowsClockwiseIcon aria-hidden />
               {m.pupil_reload()}
             </Button>
           ) : (
@@ -99,6 +101,7 @@ export function GuardianDialog(props: DialogProps) {
               type="submit"
               disabled={busy || disabled}
             >
+              {danger ? <XCircleIcon aria-hidden /> : <CheckIcon aria-hidden />}
               {action}
             </Button>
           )}
