@@ -14,6 +14,8 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth"
+	"github.com/cendekia-app/platform/apps/backend/modules/billing"
+	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster"
 )
@@ -25,6 +27,8 @@ var BindRelations = fx.Invoke(bindRelations)
 type relationInputs struct {
 	fx.In
 	Binder   access.RelationBinder
+	Plans    entitlement.PlanBinder `optional:"true"`
+	Billing  billing.Plans          `optional:"true"`
 	Accounts auth.Service
 	People   people.Service `optional:"true"`
 	Roster   roster.Service
@@ -32,8 +36,24 @@ type relationInputs struct {
 	Bus      event.Bus `optional:"true"`
 }
 
+type billingPlanLookup struct{ plans billing.Plans }
+
+func (l billingPlanLookup) PlanExists(ctx context.Context, code string) (bool, error) {
+	_, err := l.plans.Plan(ctx, code)
+	if errors.Is(err, billing.ErrPlanNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
 func bindRelations(in relationInputs) error {
 	in.Binder.Bind(in)
+	if in.Plans != nil && in.Billing != nil {
+		in.Plans.BindPlans(billingPlanLookup{plans: in.Billing})
+	}
 	// Contract-only applications have no relay or event bus.
 	if in.Bus == nil {
 		return nil
