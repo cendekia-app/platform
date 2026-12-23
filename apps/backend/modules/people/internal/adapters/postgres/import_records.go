@@ -243,7 +243,7 @@ func (s *StudentStore) ImportStaff(ctx context.Context, tx pgx.Tx, rows []a.Staf
 		if e != nil {
 			return nil, e
 		}
-		if e = s.pendingNIK(ctx, tx, scope.Subject, "staff", o, r.NIK); e != nil {
+		if e = s.pendingNIK(ctx, tx, scope.Subject, "staff", &o, r.NIK); e != nil {
 			return nil, e
 		}
 		out[i] = o
@@ -264,9 +264,41 @@ func (w *staffWriter) staffImport(ctx context.Context, r a.StaffRow) (a.RowOutco
 		return reject(r.Row, issue("Email", "rule-violation", "Data pegawai cocok dengan beberapa orang.")), nil
 	}
 	if len(found) == 0 {
-		return w.insertImportStaff(ctx, r, staff)
+		return w.localStaff(ctx, r, staff)
 	}
 	return w.updateImportStaff(ctx, r, staff, found[0])
+}
+
+// A name alone cannot establish identity. A second local occurrence needs
+// an operator to supply a stable contact or staff identifier.
+func (w *staffWriter) localStaff(ctx context.Context, r a.StaffRow, staff domain.Staff) (a.RowOutcome, error) {
+	if staff.NIP != "" || staff.NUPTK != "" || staff.Email != "" {
+		return w.insertImportStaff(ctx, r, staff)
+	}
+	var digest []byte
+	if staff.Phone != "" {
+		var err error
+		digest, err = w.store.Vault.Digest("staff.phone:" + staff.Phone)
+		if err != nil {
+			return a.RowOutcome{}, err
+		}
+	}
+	rows, err := w.tx.Query(ctx, `SELECT DISTINCT s.id FROM people.staff s JOIN people.staff_assignment a ON a.staff_id=s.id
+ WHERE a.unit_id=tenancy.current_unit() AND s.name_key=$1 AND ($2::bytea IS NULL OR s.phone_digest=$2) LIMIT 2`, staff.NameKey, digest)
+	if err != nil {
+		return a.RowOutcome{}, fmt.Errorf("find local staff: %w", err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[value.ID])
+	if err != nil {
+		return a.RowOutcome{}, fmt.Errorf("read local staff: %w", err)
+	}
+	if len(ids) == 0 {
+		return w.insertImportStaff(ctx, r, staff)
+	}
+	if len(ids) > 1 || digest == nil {
+		return reject(r.Row, issue("Email", "rule-violation", "Periksa data pegawai dan lengkapi email, NIP, atau NUPTK.")), nil
+	}
+	return w.updateImportStaff(ctx, r, staff, a.StaffMatchRow{ID: ids[0], Assigned: true})
 }
 
 func (w *staffWriter) insertImportStaff(ctx context.Context, r a.StaffRow, staff domain.Staff) (a.RowOutcome, error) {
@@ -346,7 +378,7 @@ func (s *StudentStore) ImportGuardians(ctx context.Context, tx pgx.Tx, rows []a.
 			if e != nil {
 				return nil, e
 			}
-			if e = s.pendingNIK(ctx, tx, scope.Subject, "guardian", o, r.NIK); e != nil {
+			if e = s.pendingNIK(ctx, tx, scope.Subject, "guardian", &o, r.NIK); e != nil {
 				return nil, e
 			}
 			out[i] = o
@@ -388,28 +420,24 @@ func (s *StudentStore) guardianImport(ctx context.Context, tx pgx.Tx, unit value
 
 func (s *StudentStore) saveGuardianImport(ctx context.Context, tx pgx.Tx, unit value.ID, r a.GuardianRow, now time.Time, in a.GuardianEdit, phone, email sealed) (a.RowOutcome, error) {
 	o := a.RowOutcome{Row: r.Row, Action: "created", RecordID: &in.ID}
-	if r.Phone == "" && r.NIK == "" {
-		var id value.ID
-		err := tx.QueryRow(ctx, `SELECT g.id FROM people.guardian g JOIN people.guardian_link l ON l.guardian_id=g.id
- WHERE l.student_id=$1 AND l.ended_at IS NULL AND g.name_key=$2 AND l.unit_id=tenancy.current_unit() LIMIT 1`, r.StudentID, domain.NameKey(r.FullName)).Scan(&id)
-		if err == nil {
-			return s.matchGuardianImport(ctx, tx, unit, id, in.First, r, now)
-		}
-		if !errors.Is(err, pgx.ErrNoRows) {
-			return o, fmt.Errorf("find linked guardian: %w", err)
-		}
+	rows, err := tx.Query(ctx, `SELECT DISTINCT g.id FROM people.guardian g JOIN people.guardian_link l ON l.guardian_id=g.id
+ WHERE l.unit_id=tenancy.current_unit() AND l.ended_at IS NULL AND g.name_key=$1
+ AND (($2::bytea IS NULL AND l.student_id=$3) OR g.phone_digest=$2) LIMIT 2`, domain.NameKey(r.FullName), phone.digest, r.StudentID)
+	if err != nil {
+		return o, fmt.Errorf("find linked guardian: %w", err)
 	}
-	if r.Phone != "" {
-		var existing value.ID
-		e := tx.QueryRow(ctx, `SELECT g.id FROM people.guardian g JOIN people.match_guardian(NULL,$1) m ON g.id=m.id WHERE m.linked AND g.name_key=$2 LIMIT 1`, phone.digest, domain.NameKey(r.FullName)).Scan(&existing)
-		if e == nil {
-			return s.matchGuardianImport(ctx, tx, unit, existing, in.First, r, now)
-		}
-		if !errors.Is(e, pgx.ErrNoRows) {
-			return o, fmt.Errorf("match guardian: %w", e)
-		}
-	} else if r.NIK == "" {
-		o.Issues = []a.RowIssue{warning("No. HP Wali", "guardian-unmatched", "Wali tanpa NIK atau No. HP akan dicatat sebagai wali baru.")}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[value.ID])
+	if err != nil {
+		return o, fmt.Errorf("read linked guardian: %w", err)
+	}
+	if len(ids) > 1 {
+		return reject(r.Row, issue("Nama Wali", "rule-violation", "Periksa nama dan nomor HP wali.")), nil
+	}
+	if len(ids) == 1 {
+		return s.matchGuardianImport(ctx, tx, unit, ids[0], in.First, r, now)
+	}
+	if r.Phone == "" {
+		o.Issues = []a.RowIssue{warning("No. HP Wali", "guardian-unmatched", "Wali belum ditemukan. Periksa data sebelum menambahkan wali baru.")}
 	}
 	return o, saveGuardian(ctx, tx, unit, in, now, sealed{}, phone, email, "")
 }
@@ -500,9 +528,14 @@ func (w *writer) importActive(ctx context.Context, foundation value.ID) (int32, 
 // A spreadsheet cannot verify a NIK. Never query the foundation digest or
 // publish a last-four value. Keep the same encrypted review evidence for
 // a new identifier and one already registered elsewhere.
-func (s *StudentStore) pendingNIK(ctx context.Context, tx pgx.Tx, subject, kind string, o a.RowOutcome, raw string) error {
+func (s *StudentStore) pendingNIK(ctx context.Context, tx pgx.Tx, subject, kind string, o *a.RowOutcome, raw string) error {
 	if raw == "" || o.RecordID == nil || o.Action == "rejected" {
 		return nil
+	}
+	raw = strings.TrimSpace(raw)
+	same, err := s.submittedNIK(ctx, tx, kind, *o.RecordID, raw)
+	if err != nil || same {
+		return err
 	}
 	by, err := value.ParseID(subject)
 	if err != nil {
@@ -519,5 +552,40 @@ func (s *StudentStore) pendingNIK(ctx context.Context, tx pgx.Tx, subject, kind 
 	if err != nil {
 		return fmt.Errorf("store pending identifier: %w", err)
 	}
+	if o.Action == "unchanged" {
+		o.Action = "updated"
+	}
+	o.ChangedFields = append(o.ChangedFields, "nik")
 	return nil
+}
+
+// Compare only this person's unpurged evidence in the current school.
+// Candidate ciphertext is authenticated against its own record ID.
+func (s *StudentStore) submittedNIK(ctx context.Context, tx pgx.Tx, kind string, person value.ID, raw string) (bool, error) {
+	rows, err := tx.Query(ctx, `SELECT id,ciphertext,key_version FROM people.identifier_candidate
+ WHERE unit_id=tenancy.current_unit() AND entity_kind=$1 AND entity_id=$2 AND namespace='nik'
+ AND ciphertext IS NOT NULL ORDER BY version DESC`, kind, person)
+	if err != nil {
+		return false, fmt.Errorf("list local identifier candidates: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id value.ID
+		var ciphertext []byte
+		var version int16
+		if err = rows.Scan(&id, &ciphertext, &version); err != nil {
+			return false, fmt.Errorf("read local identifier candidate: %w", err)
+		}
+		candidate, e := s.Vault.open(version, ciphertext, id.String())
+		if e != nil {
+			return false, e
+		}
+		if candidate == raw {
+			return true, nil
+		}
+	}
+	if err = rows.Err(); err != nil {
+		return false, fmt.Errorf("scan local identifier candidates: %w", err)
+	}
+	return false, nil
 }
