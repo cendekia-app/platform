@@ -6,11 +6,9 @@
   "module_unavailable": "This menu is not available right now. Try again later or contact the school admin.",
   "error_offline": "No internet connection. Check your network, then try again.",
   "error_unexpected": "Something went wrong on the server. Try again in a moment.",
-  "status_not_found_description": "This link does not exist or has changed. Check the address, or start again from Home.",
+  "status_not_found_description": "This page does not exist or is not available to you. Check the address, or start again from Home.",
   "status_forbidden_title": "This page is outside your access",
   "status_forbidden_description": "This page is not part of your position. Ask the school admin for access if you need it.",
-  "status_module_not_active_title": "This module is not active for your unit",
-  "status_module_not_active_description": "The principal can turn this module on through the Cendekia team.",
   "status_crash_description": "Something went wrong opening this page. Reload, or go back to Home.",
   "status_back": "Back",
   "status_home": "Go to Home"

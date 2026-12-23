@@ -7,8 +7,9 @@ import { HomeButton } from "./home-button";
 import { StatusScreen } from "./status-screen";
 
 /**
- * 404: an address that matches no screen, a flow not released for the unit, or another unit's record, so a record's
- * existence is never revealed (spec 0031 FR-006).
+ * 404: an address that matches no screen, a page of a module that is off, a page the person's role cannot open, a flow
+ * not released for the unit, or another unit's record. One screen for all of them, so none is told apart (spec 0031
+ * FR-006).
  */
 export function NotFoundScreen() {
   const router = useRouter();

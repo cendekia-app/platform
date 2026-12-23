@@ -7,7 +7,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@cendekia/ui/components/card";
-import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { WarningIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
@@ -15,6 +14,7 @@ import { useMemo } from "react";
 import { refusalOf } from "~/api/errors";
 import { Block, Page, PageHeader, updatedAt } from "~/components/page/page";
 import { FeatureBoundary } from "~/components/states/feature-boundary";
+import { NotFoundScreen } from "~/components/states/not-found-screen";
 import { useActiveUnit, useClassScope } from "~/hooks";
 import { useRepositories } from "~/providers/repositories";
 
@@ -44,15 +44,7 @@ export function SavingsPage({
     [rows, narrowedBy],
   );
   if (accounts.error && refusalOf(accounts.error) === "forbidden") {
-    return (
-      <Page>
-        <PageHeader title={m.savings_title()} />
-        <EmptyState
-          title={m.status_forbidden_title()}
-          description={m.status_forbidden_description()}
-        />
-      </Page>
-    );
+    return <NotFoundScreen />;
   }
   return (
     <FeatureBoundary>

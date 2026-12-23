@@ -3,7 +3,6 @@ import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
 import { useEffect, type ReactNode } from "react";
 
 import { ErrorState } from "~/components/states/error-state";
-import { ForbiddenScreen } from "~/components/states/forbidden-screen";
 import { NotFoundScreen } from "~/components/states/not-found-screen";
 
 import { useCurrentRoute } from "../hooks/use-current-route";
@@ -53,7 +52,7 @@ function isHomeReady(
 }
 
 /**
- * Renders the page only when the unit and the person may open it, and the status screen otherwise (spec 0031
+ * Renders the page only when the unit and the person may open it, and the 404 screen otherwise (spec 0031
  * FR-006). A catalogue page or a Beranda topic dashboard waits for the navigation, so it never shows for a frame before a refusal.
  */
 export function RouteGate({ children }: { children: ReactNode }) {
@@ -82,9 +81,5 @@ export function RouteGate({ children }: { children: ReactNode }) {
       </SkeletonGroup>
     );
   }
-  if (access === "module-not-active" || access === "forbidden") {
-    return <ForbiddenScreen reason={access} />;
-  }
-  if (access === "not-found") return <NotFoundScreen />;
-  return children;
+  return access === "open" ? children : <NotFoundScreen />;
 }

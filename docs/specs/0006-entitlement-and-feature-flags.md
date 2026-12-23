@@ -128,7 +128,8 @@ the date-boundary tests pass at 00:00 WIB, and every flag change after ST-05.3 s
 - UX-002: Every screen of a `read_only` module shows the banner "Masa aktif modul ini sudah berakhir. Data tetap bisa
   dilihat dan diunduh. Hubungi tim Cendekia untuk memperpanjang." and hides its create, edit and approve actions.
 - UX-003: When any operation returns 403 `module-not-active` or `module-read-only`, the web app shows the problem's
-  title, refetches the entitlements and redraws the navigation.
+  title, refetches the entitlements and redraws the navigation. When the refused operation loads the page itself, the
+  page shows the 404 screen of spec 0031 FR-006 in place of the title (revised 2026-12-23 at Fariz's direction).
 - UX-004: When an admission is refused for the quota, the form shows "Kuota siswa yayasan sudah penuh (1.000 siswa).
   Hubungi tim Cendekia untuk menambah kuota." with the quota from the problem, and keeps the entered data.
 - UX-005: The console shows each agreement with its quota, the latest recorded count and its time, and each
@@ -1097,7 +1098,7 @@ Given `finance` with endsOn 2027-06-30, when a deposit arrives at 2027-06-30T16:
 
 Covers: UX-002, UX-003
 Given `finance` read-only for the MTs, when a treasurer opens the savings screen on a 360 px wide screen, then the UX-002
-banner is shown, the create buttons are absent, and a screen reader announces the banner; when an API call returns 403
+banner is shown, the create buttons are absent, and a screen reader announces the banner; when an action returns 403
 `module-not-active`, then the problem's title is shown and the navigation redraws without the module.
 
 ### AC-025: C10 weak network: the menu never guesses

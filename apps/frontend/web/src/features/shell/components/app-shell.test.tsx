@@ -224,10 +224,10 @@ describe("AppShell", () => {
     }
   });
 
-  it("shows the 403 forbidden screen on a page the person has no lens on", async () => {
+  it("shows the 404 screen on a page the person has no lens on", async () => {
     renderApp("/finance/savings", repositories({ ...depositor, permissions: [] }));
     expect(
-      await screen.findByRole("heading", { level: 1, name: m.status_forbidden_title() }),
+      await screen.findByRole("heading", { level: 1, name: m.not_found() }),
     ).toBeInTheDocument();
   });
 
@@ -260,7 +260,7 @@ describe("AppShell", () => {
     async (address) => {
       renderApp(address, repositories({ ...depositor, permissions: [] }));
       expect(
-        await screen.findByRole("heading", { level: 1, name: m.status_forbidden_title() }),
+        await screen.findByRole("heading", { level: 1, name: m.not_found() }),
       ).toBeInTheDocument();
       expect(screen.queryByLabelText(m.deposit_account())).not.toBeInTheDocument();
     },

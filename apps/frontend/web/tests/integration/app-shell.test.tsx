@@ -122,14 +122,14 @@ describe("app shell", () => {
     ).toBeInTheDocument();
   });
 
-  it("AC-007: a finance route with finance not active shows the 403 module-not-active screen and no finance entry", async () => {
+  it("AC-007: a finance route with finance not active shows the 404 screen and no finance entry", async () => {
     const store = createDemoStore(sdWithoutFinance);
     renderApp(`/finance/savings?unit=${unitId(store, "sd")}`, createDemoRepositories(store));
 
     expect(
-      await screen.findByRole("heading", { level: 1, name: m.status_module_not_active_title() }),
+      await screen.findByRole("heading", { level: 1, name: m.not_found() }),
     ).toBeInTheDocument();
-    expect(screen.getByText("403")).toBeInTheDocument();
+    expect(screen.getByText("404")).toBeInTheDocument();
     expect(screen.queryByLabelText(m.deposit_account())).not.toBeInTheDocument();
     const systems = screen.getByRole("navigation", { name: m.shell_systems() });
     expect(
@@ -188,9 +188,7 @@ describe("app shell", () => {
     const observeRefusal = new MutationObserver((records) => {
       if (
         records.some((record) =>
-          Array.from(record.addedNodes).some((node) =>
-            node.textContent?.includes(m.status_module_not_active_title()),
-          ),
+          Array.from(record.addedNodes).some((node) => node.textContent?.includes(m.not_found())),
         )
       )
         refused();
@@ -203,7 +201,7 @@ describe("app shell", () => {
       expect(within(rail).queryByRole("button", { name: m.nav_savings() })).not.toBeInTheDocument();
       await waitFor(() => expect(getContext).toHaveBeenCalledWith(sd));
       expect(router.state.location.search).toMatchObject({ unit: sd });
-      expect(within(main).queryByText("403")).not.toBeInTheDocument();
+      expect(within(main).queryByText("404")).not.toBeInTheDocument();
       destination.resolve();
 
       await waitFor(() => expect(router.state.location.pathname).toBe("/"));
@@ -227,7 +225,7 @@ describe("app shell", () => {
       expect(router.state.location.href).toBe(from);
       router.history.forward();
       await waitFor(() => expect(router.state.location.href).toBe(`/?unit=${sd}`));
-      expect(within(main).queryByText("403")).not.toBeInTheDocument();
+      expect(within(main).queryByText("404")).not.toBeInTheDocument();
     } finally {
       destination.resolve();
       observeRefusal.disconnect();

@@ -89,11 +89,9 @@ describe("savings heading matches the visible task", () => {
     },
   );
 
-  it("keeps the existing inactive-module status page instead of opening savings", async () => {
+  it("shows the 404 screen for an inactive module instead of opening savings", async () => {
     openSavings("off");
-    expect(
-      await screen.findByRole("heading", { level: 1, name: m.status_module_not_active_title() }),
-    ).toBeVisible();
+    expect(await screen.findByRole("heading", { level: 1, name: m.not_found() })).toBeVisible();
     expect(
       screen.queryByRole("heading", { level: 1, name: m.nav_class_deposits() }),
     ).not.toBeInTheDocument();
