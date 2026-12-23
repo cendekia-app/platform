@@ -83,7 +83,7 @@ describe("unavailable foundation figures", () => {
     });
     expect(foundationTable(overview, []).rows).toEqual([
       ["off", "100", "", "", "1/2", ""],
-      ["eligible", "100", "Rp0", "0%", "1/2", "Rp0"],
+      ["eligible", "100", "Rp 0", "0%", "1/2", "Rp 0"],
     ]);
   });
 });

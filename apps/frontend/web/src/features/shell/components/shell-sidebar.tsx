@@ -2,6 +2,7 @@ import { m } from "@cendekia/i18n/messages";
 import { cn } from "@cendekia/ui/lib/utils";
 import { useNavigate } from "@tanstack/react-router";
 
+import { AppVersion } from "~/components/app-version";
 import { usePageDestination } from "~/hooks";
 
 import { useCurrentRoute } from "../hooks/use-current-route";
@@ -79,10 +80,21 @@ export function ShellSidebar({
           />
         )}
       </div>
-      <div className={cn("flex flex-col gap-2 pt-2", collapsed ? "items-center" : "px-3")}>
-        {!collapsed && <PlanCard />}
-        <UserMenu collapsed={collapsed} desktop={desktop} onNavigate={onNavigate} />
-      </div>
+      <SidebarFoot collapsed={collapsed} desktop={desktop} onNavigate={onNavigate} />
     </aside>
+  );
+}
+
+function SidebarFoot({
+  collapsed,
+  desktop,
+  onNavigate,
+}: Pick<ShellSidebarProps, "collapsed" | "desktop" | "onNavigate">) {
+  return (
+    <div className={cn("flex flex-col gap-2 pt-2", collapsed ? "items-center" : "px-3")}>
+      {!collapsed && <PlanCard />}
+      <UserMenu collapsed={collapsed} desktop={desktop} onNavigate={onNavigate} />
+      <AppVersion className={collapsed ? "sr-only" : "px-2 pb-1"} />
+    </div>
   );
 }

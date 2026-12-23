@@ -13,6 +13,7 @@ import (
 	"log/slog"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/event"
 
@@ -47,7 +48,12 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 			return r
 		},
 		postgres.NewConsoleRepository,
-		application.NewConsole, postgres.NewDirectory,
+		application.NewConsole,
+		fx.Annotate(func(pool *pgxpool.Pool, clock value.Clock, console db.ConsolePool) *postgres.Directory {
+			d := postgres.NewDirectory(pool, clock)
+			d.Console = console
+			return d
+		}, fx.ParamTags(``, ``, `optional:"true"`)),
 	),
 	fx.Provide(
 		fx.Annotate(func(c db.ConsolePool) access.BoardDirectory { return postgres.BoardDirectory{Console: c} }, fx.ParamTags(`optional:"true"`)),

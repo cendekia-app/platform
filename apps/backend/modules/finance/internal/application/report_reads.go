@@ -316,9 +316,7 @@ func (r Reports) dormantDays(ctx context.Context, days int32, today value.Date) 
 			return 0, domain.ErrUnavailable
 		}
 		err := r.Setting.Policy(ctx, "finance.dormant_after_days", today, &days)
-		if errors.Is(err, setting.ErrNotImplemented) {
-			days = 180
-		} else if err != nil {
+		if err != nil {
 			return 0, fmt.Errorf("dormant policy: %w", err)
 		}
 	}

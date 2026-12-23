@@ -19,7 +19,22 @@ var (
 	ErrModuleReadOnly = app.ErrModuleReadOnly
 	// ErrQuotaExceeded maps to 422 student-quota-exceeded.
 	ErrQuotaExceeded = errors.New("entitlement: student quota exceeded")
+	// ErrPlanNotFound indicates a planCode unknown to billing.
+	ErrPlanNotFound = errors.New("entitlement: unknown plan")
+	// ErrConsoleUnconfigured is returned by RunNotices when CONSOLE_DATABASE_URL is empty.
+	ErrConsoleUnconfigured = errors.New("entitlement: notices require CONSOLE_DATABASE_URL")
 )
+
+// PlanLookup verifies agreement plan codes through billing without creating a
+// module import cycle.
+type PlanLookup interface {
+	PlanExists(ctx context.Context, code string) (bool, error)
+}
+
+// PlanBinder attaches billing's PlanLookup after module construction.
+type PlanBinder interface {
+	BindPlans(PlanLookup)
+}
 
 // State is a module's entitlement state for one unit on one day.
 type State string

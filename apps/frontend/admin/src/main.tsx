@@ -1,3 +1,4 @@
+import { m } from "@cendekia/i18n/messages";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -34,6 +35,9 @@ createRoot(root).render(
       ) : (
         <ActivationPage />
       )}
+      <footer className="px-4 pb-4 text-xs text-muted-foreground sm:px-6 lg:px-8">
+        {m.app_version({ version: import.meta.env.VITE_APP_VERSION })}
+      </footer>
     </QueryClientProvider>
   </StrictMode>,
 );

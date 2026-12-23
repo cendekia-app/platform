@@ -20,9 +20,6 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules"
 )
 
-// version is set at build time with -ldflags "-X main.version=...".
-var version = "dev"
-
 const usage = "usage: job <migrate|seed|erase-address|backup|reconcile|restore-drill|version>\njob erase-address <unit-id> <receipt-ref> reads one address from protected stdin. Run once per unit holding the address. Use the support ticket UUID as the receipt reference"
 
 func main() {
@@ -34,16 +31,16 @@ func main() {
 
 func run(ctx context.Context, args []string) error {
 	if entitlementSeed(args) {
-		return runSeed(ctx, version, os.LookupEnv, args[2])
+		return runSeed(ctx, os.LookupEnv, args[2])
 	}
 	erasing := len(args) == 3 && args[0] == "erase-address"
 	if len(args) != 1 && !erasing {
 		return errors.New(usage)
 	}
 	if args[0] == "seed" {
-		return runSeed(ctx, version, os.LookupEnv, "")
+		return runSeed(ctx, os.LookupEnv, "")
 	}
-	cfg, log, err := app.Boot(version)
+	cfg, log, err := app.Boot()
 	if err != nil {
 		return err
 	}

@@ -546,3 +546,26 @@ func TestDayCloseBlindLockHidesZeroDifference(t *testing.T) {
 		})
 	}
 }
+
+func TestPostingRequiresWeekOfLockedDay(t *testing.T) {
+	x, clock := dayCloseFixture(t, at("2027-01-15", 14))
+	friday := value.Today(clock)
+	d := x.dayClose(t, application.DayCloseCommand{Action: "create", Key: "close", Date: friday, Counts: closeCounts(0)})
+	x.dayClose(t, application.DayCloseCommand{Action: "lock", Key: "lock", ID: d.ID, Version: d.Version, Note: "Dikunci tanpa hitung ulang"})
+	submission := domain.Submission{CollectiveDeposit: deposit("after-lock", []value.ID{x.account}), Class: x.class}
+	submission.Lines[0].Amount = 1000
+	unavailable := errors.New("calendar unavailable")
+	x.store.Repo.Week = func(context.Context, value.Date) ([]int32, error) { return nil, unavailable }
+	if _, err := x.pending.Submit(x.ctx, submission); !errors.Is(err, unavailable) {
+		t.Fatalf("calendar failure: %v", err)
+	}
+	x.store.Repo.Week = func(_ context.Context, on value.Date) ([]int32, error) {
+		if on != friday {
+			t.Fatalf("week on %v, want %v", on, friday)
+		}
+		return []int32{1, 2, 3, 4, 5}, nil
+	}
+	if result, err := x.pending.Submit(x.ctx, submission); err != nil || result.On != friday.AddDays(3) || result.Replayed {
+		t.Fatalf("retry on Monday: %v %v", result.On, err)
+	}
+}

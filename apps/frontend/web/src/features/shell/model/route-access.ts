@@ -4,14 +4,14 @@ import { isReleased } from "./flags";
 import { topicModules } from "./home-navigation";
 import { type NavigationContext, navigationFor } from "./navigation";
 
-/** Whether a route opens, or which status screen stands in for it (spec 0031 FR-006). */
+/** Whether a route opens, or why it does not. Every refusal shows the same 404 screen (spec 0031 FR-006). */
 export type RouteAccess = "open" | "module-not-active" | "forbidden" | "not-found";
 
 /**
  * What the shell shows at `route`. A page the navigation lists opens. Otherwise: no section that offers it is
- * entitled, 403 `module-not-active`; its flow is not released for the unit, 404, so an unfinished page never reveals
- * itself; the person has no lens on it, 403 `forbidden`. A Beranda topic dashboard opens while one of its modules is
- * bought and is 403 `module-not-active` otherwise; any other route outside the catalogue opens.
+ * entitled, `module-not-active`; its flow is not released for the unit, `not-found`; the person has no lens on it,
+ * `forbidden`. A Beranda topic dashboard opens while one of its modules is
+ * bought and is `module-not-active` otherwise; any other route outside the catalogue opens.
  */
 export function routeAccess(route: string, context: NavigationContext): RouteAccess {
   const topic = topicModules(route);

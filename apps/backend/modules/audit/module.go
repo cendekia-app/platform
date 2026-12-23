@@ -81,6 +81,17 @@ func NewService(pool *pgxpool.Pool) Service {
 			"classGroupsSubmitted", "classGroupsRecorded", "studentCompleteness", "classGroupCompleteness",
 			"regionalCheckId", "deploymentEvidenceId", "signedDocumentUploadId", "supersedes", "recordedBy", "createdAt",
 		},
+		"entitlement.agreement.create":  {"foundationId", "reference", "planCode", "studentQuota", "startsOn", "endsOn"},
+		"entitlement.agreement.update":  {"reference", "planCode", "studentQuota", "startsOn", "endsOn"},
+		"entitlement.activation.create": {"agreementId", "unitId", "module", "startsOn", "endsOn"},
+		"entitlement.activation.update": {"startsOn", "endsOn"},
+		"entitlement.flag.update":       {"key", "unitId", "enabled", "removed"},
+	}
+	for _, action := range []string{"propose", "approve", "reject", "withdraw"} {
+		fields["setting.policy."+action] = []string{
+			"effectiveFrom", "value.choice", "value.choices[]", "value.amount", "value.noLimit", "value.timeOfDay",
+			"value.dates[]", "value.denominations[].value", "value.denominations[].form", "value.weekdays[]", "value.integer", "value.boolean",
+		}
 	}
 	for _, action := range []string{"handover.create", "handover.count", "handover.correct", "handover.resolve", "handover.cancel", "day_close.create", "day_close.recount", "day_close.lock", "shortage.settle", "bank_account.create", "cash_transfer.create"} {
 		fields["finance."+action] = []string{"status", "version"}
