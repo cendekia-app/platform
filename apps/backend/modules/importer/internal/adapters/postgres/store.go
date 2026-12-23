@@ -71,7 +71,7 @@ func (s Store) Get(ctx context.Context, id value.ID) (i a.Import, err error) {
 
 func (s Store) Job(ctx context.Context, id value.ID) (j a.Job, err error) {
 	err = s.run(ctx, func(tx pgx.Tx, subject string) error {
-		e := tx.QueryRow(ctx, `SELECT id,import_id,kind,status,progress,coalesce(error_code,''),created_at,finished_at FROM importer.job WHERE id=$1 AND subject=$2`, id, subject).Scan(&j.ID, &j.ImportID, &j.Kind, &j.Status, &j.Progress, &j.Code, &j.Created, &j.Finished)
+		e := tx.QueryRow(ctx, `SELECT id,import_id,export_id,kind,status,progress,coalesce(error_code,''),created_at,finished_at FROM importer.job WHERE id=$1 AND subject=$2`, id, subject).Scan(&j.ID, &j.ImportID, &j.ExportID, &j.Kind, &j.Status, &j.Progress, &j.Code, &j.Created, &j.Finished)
 		if errors.Is(e, pgx.ErrNoRows) {
 			return a.ErrMissing
 		}

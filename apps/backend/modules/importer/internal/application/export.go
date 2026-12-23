@@ -47,21 +47,7 @@ func exportCell(kind string, v any, excel bool) (outputCell, error) {
 	}
 	switch x := v.(type) {
 	case string:
-		switch kind {
-		case export.Phone:
-			if strings.HasPrefix(x, "+62") {
-				x = "0" + x[3:]
-			}
-		case export.NIK:
-			if len(x) < 4 || strings.Trim(x, "0123456789") != "" {
-				return outputCell{}, nil
-			}
-			x = "************" + x[len(x)-4:]
-		case export.Text:
-		default:
-			return outputCell{}, ErrType
-		}
-		return outputCell{text: safeText(x)}, nil
+		return exportString(kind, x)
 	case value.Date:
 		if kind != export.Date {
 			return outputCell{}, ErrType
@@ -201,4 +187,22 @@ func WriteExport(ctx context.Context, src export.Source, req ExportRequest) ([]b
 		return nil, 0, err
 	}
 	return data, count, nil
+}
+
+func exportString(kind, x string) (outputCell, error) {
+	switch kind {
+	case export.Phone:
+		if strings.HasPrefix(x, "+62") {
+			x = "0" + x[3:]
+		}
+	case export.NIK:
+		if len(x) < 4 || strings.Trim(x, "0123456789") != "" {
+			return outputCell{}, nil
+		}
+		x = "************" + x[len(x)-4:]
+	case export.Text:
+	default:
+		return outputCell{}, ErrType
+	}
+	return outputCell{text: safeText(x)}, nil
 }

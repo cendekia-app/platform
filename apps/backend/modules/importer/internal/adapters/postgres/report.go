@@ -114,7 +114,7 @@ func (s Store) purgeExports(ctx context.Context, unit value.ID, now time.Time) e
 		}
 		for _, f := range files {
 			storage, ok := s.Objects.(delivery)
-			if !ok || f.key != "units/"+unit.String()+"/importer.report/"+f.id.String() {
+			if !ok || f.key != exportKey(unit, f.id) && f.key != "units/"+unit.String()+"/importer.report/"+f.id.String() {
 				return errors.New("invalid report storage")
 			}
 			if e := storage.Delete(ctx, f.key); e != nil {

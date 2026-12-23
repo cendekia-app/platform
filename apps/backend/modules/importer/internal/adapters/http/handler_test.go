@@ -15,6 +15,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/authz"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	a "github.com/cendekia-app/platform/apps/backend/modules/importer/internal/application"
@@ -163,6 +164,33 @@ func TestPersonalValuesStayOutOfDiagnostics(t *testing.T) {
 	for _, v := range []string{"SyntheticName", "001234567890"} {
 		if strings.Contains(buf.String()+string(raw)+string(details), v) {
 			t.Fatal("personal value in diagnostic")
+		}
+	}
+}
+
+type oneJob struct {
+	a.Repository
+	kind string
+}
+
+func (j oneJob) Job(context.Context, value.ID) (a.Job, error) {
+	return a.Job{Kind: j.kind, Status: "running"}, nil
+}
+
+func TestJobMatchesGrant(t *testing.T) {
+	for _, kind := range []string{"import_commit", "export"} {
+		for _, grant := range []string{"importer.import.read", "importer.export.read"} {
+			h := Handler{Validation: &a.Validation{Repository: oneJob{kind: kind}}, Exports: &a.Exports{Auth: authz.Func(func(_ context.Context, p string) error {
+				if p == grant {
+					return nil
+				}
+				return authz.ErrForbidden
+			})}}
+			got, e := h.job(t.Context(), &JobPath{})
+			want := (kind == "export") == (grant == "importer.export.read")
+			if (e == nil) != want || want && (got.Body.ExportID != nil) != (kind == "export") {
+				t.Error(kind, grant, e)
+			}
 		}
 	}
 }

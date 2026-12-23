@@ -6,6 +6,8 @@ import (
 	"embed"
 	"encoding/base64"
 	"log/slog"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
@@ -16,6 +18,8 @@ import (
 	"go.uber.org/fx"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/authz"
+	"github.com/cendekia-app/platform/apps/backend/kernel/export"
 	"github.com/cendekia-app/platform/apps/backend/kernel/job"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/document"
@@ -34,6 +38,8 @@ var migrations embed.FS
 
 type inputs struct {
 	fx.In
+	Sources []export.Source        `group:"export.sources"`
+	Auth    authz.Authorizer       `optional:"true"`
 	Config  config.Config          `optional:"true"`
 	Audit   audit.Service          `optional:"true"`
 	Grades  roster.ImportGrades    `optional:"true"`
@@ -66,6 +72,11 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 			}
 			h.Validation = &application.Validation{Repository: store, Queue: in.Queue, Clock: in.Clock}
 			h.Register()
+			if in.Auth != nil {
+				slices.SortFunc(in.Sources, func(a, b export.Source) int { return strings.Compare(a.Name(), b.Name()) })
+				h.Exports = &application.Exports{ExportStore: store, Auth: in.Auth, Sources: in.Sources, Queue: in.Queue}
+				h.Exports.Register()
+			}
 		}
 		return app.Routes{
 			Module: Name, Title: "Cendekia Importer API",

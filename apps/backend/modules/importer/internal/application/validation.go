@@ -39,11 +39,11 @@ type Import struct {
 }
 
 type Job struct {
-	ID, ImportID       value.ID
-	Status, Code, Kind string
-	Progress           int32
-	Created            time.Time
-	Finished           *time.Time
+	ID, ImportID, ExportID value.ID
+	Status, Code, Kind     string
+	Progress               int32
+	Created                time.Time
+	Finished               *time.Time
 }
 
 type Ref struct {
