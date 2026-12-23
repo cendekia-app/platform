@@ -103,6 +103,7 @@ var (
 	ErrRequestExpired    = errors.New("request-expired")
 	ErrLineBusy          = errors.New("handover-in-progress")
 	ErrInvalidCorrection = errors.New("invalid-correction")
+	ErrDepositLimit      = errors.New("amount-above-deposit-limit")
 	ErrCorrectionExists  = errors.New("correction-pending")
 )
 

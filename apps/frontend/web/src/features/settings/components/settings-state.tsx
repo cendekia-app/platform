@@ -5,14 +5,14 @@ import { Skeleton } from "@cendekia/ui/components/skeleton";
 import { Page, PageHeader } from "~/components/page/page";
 import { ErrorState } from "~/components/states/error-state";
 
-import type { useSettings } from "../hooks/use-settings";
+import type { useNumbering } from "../hooks/use-settings";
 
 export function SettingsState({
   title,
   query,
 }: {
   title: string;
-  query: ReturnType<typeof useSettings>["query"];
+  query: ReturnType<typeof useNumbering>["query"];
 }) {
   return (
     <Page>

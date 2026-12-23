@@ -64,7 +64,16 @@ type KeyDef struct {
 	MinInteger int32
 	MaxInteger int32
 	NoLimitOK  bool
+	Earliest   TimeOfDay // time_of_day bounds, inclusive
+	Latest     TimeOfDay
 	Money      bool // maker-checker (BR-003)
+	Unlisted   bool // registered and readable, not yet listed (used from a later release)
+}
+
+// ProvidePolicies registers the policy keys a module owns. Add it to the module's fx options; a duplicate key or an
+// invalid default stops the application at start-up (FR-001).
+func ProvidePolicies(defs ...KeyDef) fx.Option {
+	return fx.Provide(fx.Annotate(func() []KeyDef { return defs }, fx.ResultTags(`group:"setting.policies,flatten"`)))
 }
 
 // SeriesDef is declared by the owner module and registered at start-up.

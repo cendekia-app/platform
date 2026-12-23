@@ -1,0 +1,55 @@
+import { formatRupiah } from "@cendekia/i18n";
+import { m } from "@cendekia/i18n/messages";
+
+import { clock } from "./policy-text";
+import type { Policy, PolicyValue } from "./settings-repository";
+
+const sorted = (v: PolicyValue) =>
+  JSON.stringify({
+    ...v,
+    choices: v.choices?.toSorted(),
+    weekdays: v.weekdays?.toSorted((x, y) => x - y),
+    denominations: v.denominations?.map((d) => `${d.form}${d.value}`).toSorted(),
+  });
+const same = (a: PolicyValue, b: PolicyValue) => sorted(a) === sorted(b);
+
+type Check = (draft: PolicyValue, limits: Policy["constraints"]) => string | null;
+
+const amountLimit: Check = (draft, c) => {
+  const min = c.minAmount ?? 1;
+  const max = c.maxAmount ?? 100_000_000;
+  if (draft.noLimit || (draft.amount! >= min && draft.amount! <= max)) return null;
+  return m.policy_need_amount({ min: formatRupiah(min), max: formatRupiah(max) });
+};
+
+const integer: Check = ({ integer: n }, c) => {
+  const min = c.minInteger ?? 1;
+  const max = c.maxInteger ?? 730;
+  if (n !== undefined && Number.isInteger(n) && n >= min && n <= max) return null;
+  return m.policy_need_number({ min, max });
+};
+
+const timeOfDay: Check = (draft, c) => {
+  const t = draft.timeOfDay ?? "";
+  const earliest = c.earliest ?? "00:00";
+  const latest = c.latest ?? "23:55";
+  if (/^\d\d:\d[05]$/.test(t) && t >= earliest && t <= latest) return null;
+  return m.policy_need_time({ earliest: clock(earliest), latest: clock(latest) });
+};
+
+const checks: Partial<Record<Policy["type"], Check>> = {
+  choices: (draft) => (draft.choices?.length ? null : m.policy_need_choice()),
+  weekdays: (draft) => (draft.weekdays?.length ? null : m.policy_need_day()),
+  denominations: (draft) => (draft.denominations?.length ? null : m.policy_need_denomination()),
+  amount_limit: amountLimit,
+  integer,
+  time_of_day: timeOfDay,
+};
+
+/** What is wrong with a new value, in words that say how to fix it; null when the server will take it. */
+export function draftProblem(policy: Policy, draft: PolicyValue): string | null {
+  return (
+    checks[policy.type]?.(draft, policy.constraints) ??
+    (same(policy.value, draft) ? m.policy_unchanged() : null)
+  );
+}

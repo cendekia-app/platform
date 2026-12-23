@@ -60,6 +60,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []st
 		newHTTP,
 	),
 	// Every guardian receipt takes its number from this series (spec 0010, number series registry).
+	policyKeys(),
 	setting.ProvideSeries(setting.SeriesDef{
 		Code: ReceiptSeries, Title: "Kuitansi", DefaultFormat: "KW/{YYYY}/{SEQ:6}", DefaultReset: "yearly",
 	}, setting.SeriesDef{
@@ -190,20 +191,23 @@ func (in accountInputs) canOnHolder(ctx context.Context, permission string, hold
 	return err
 }
 
-// schoolWeek reads finance.school_week; until the setting is served, the default week applies.
-func (in accountInputs) schoolWeek(ctx context.Context) []int32 {
+// schoolWeek reads the week in force on the last locked day (0012 FR-018).
+func (in accountInputs) schoolWeek(ctx context.Context, locked value.Date) ([]int32, error) {
 	if in.Setting == nil {
-		return nil
+		return nil, domain.ErrUnavailable
 	}
 	var week []int32
-	if err := in.Setting.Policy(ctx, "finance.school_week", value.Today(in.Clock), &week); err != nil {
-		return nil
+	if err := in.Setting.Policy(ctx, "finance.school_week", locked, &week); err != nil {
+		return nil, fmt.Errorf("read school week: %w", err)
 	}
-	return week
+	if len(week) == 0 {
+		return nil, domain.ErrUnavailable
+	}
+	return week, nil
 }
 
-// denominations reads finance.cash_denominations. A day close is refused while the setting is not served, so a
-// count is never checked against a guess.
+// denominations reads finance.cash_denominations. A day close is refused without the setting module, so a count is
+// never checked against a guess.
 type denominations struct{ setting setting.Service }
 
 func (d denominations) Denominations(ctx context.Context, on value.Date) ([]domain.Denomination, error) {
@@ -212,9 +216,6 @@ func (d denominations) Denominations(ctx context.Context, on value.Date) ([]doma
 	}
 	var list []setting.Denomination
 	err := d.setting.Policy(ctx, "finance.cash_denominations", on, &list)
-	if errors.Is(err, setting.ErrNotImplemented) {
-		return nil, domain.ErrUnavailable
-	}
 	if err != nil {
 		return nil, fmt.Errorf("read cash denominations: %w", err)
 	}
@@ -423,3 +424,43 @@ var Worker = fx.Invoke(func(lc fx.Lifecycle, log *slog.Logger, s sweeper, ent en
 		}
 	}})
 })
+
+// policyKeys declares finance's rows of the spec 0010 policy registry with their launch defaults.
+func policyKeys() fx.Option {
+	const maxAmount = value.Rupiah(100_000_000)
+	amount := func(key string, def setting.AmountLimit, noLimit bool) setting.KeyDef {
+		return setting.KeyDef{Key: key, Module: Name, Type: "amount_limit", Default: def, MinAmount: 1, MaxAmount: maxAmount, NoLimitOK: noLimit, Money: true}
+	}
+	clock := func(key string, hour, latest int) setting.KeyDef {
+		return setting.KeyDef{Key: key, Module: Name, Type: "time_of_day", Default: setting.TimeOfDay{Hour: hour},
+			Earliest: setting.TimeOfDay{Hour: 6}, Latest: setting.TimeOfDay{Hour: latest}}
+	}
+	choices := func(key string, def, options []string, money bool) setting.KeyDef {
+		return setting.KeyDef{Key: key, Module: Name, Type: "choices", Default: def, Options: options, MinItems: 1, MaxItems: 2, Money: money}
+	}
+	integer := func(key string, def, low, high int32, money bool) setting.KeyDef {
+		return setting.KeyDef{Key: key, Module: Name, Type: "integer", Default: def, MinInteger: low, MaxInteger: high, Money: money}
+	}
+	note := func(v value.Rupiah) setting.Denomination { return setting.Denomination{Value: v, Form: "note"} }
+	coin := func(v value.Rupiah) setting.Denomination { return setting.Denomination{Value: v, Form: "coin"} }
+	return setting.ProvidePolicies(
+		choices("finance.collection_channels", []string{"collective"}, []string{"collective", "teller"}, true),
+		amount("finance.deposit_line_max_amount", setting.AmountLimit{Amount: maxAmount}, false),
+		choices("finance.receipt_channels", []string{"print"}, []string{"print", "email"}, false),
+		clock("finance.handover_due_time", 13, 20),
+		clock("finance.day_close_time", 15, 23),
+		amount("finance.deduction_max_amount", setting.AmountLimit{NoLimit: true}, true),
+		amount("finance.withdrawal_max_amount", setting.AmountLimit{NoLimit: true}, true),
+		setting.KeyDef{Key: "finance.cash_denominations", Module: Name, Type: "denominations", Money: true,
+			MinItems: 1, MaxItems: 50, MinAmount: 1, MaxAmount: maxAmount,
+			Default: []setting.Denomination{note(100000), note(50000), note(20000), note(10000), note(5000), note(2000), note(1000),
+				coin(1000), coin(500), coin(200), coin(100)}},
+		setting.KeyDef{Key: "finance.school_week", Module: Name, Type: "weekdays", Money: true, MinItems: 1, MaxItems: 7,
+			Default: []int32{1, 2, 3, 4, 5, 6}},
+		integer("finance.deduction_expiry_days", 14, 1, 60, true),
+		setting.KeyDef{Key: "finance.withdrawals_enabled", Module: Name, Type: "boolean", Default: true, Money: true},
+		integer("finance.dormant_after_days", 180, 30, 730, false),
+		// Registered now, used from v0.5.0 (spec 0029): not listed until it does something.
+		setting.KeyDef{Key: "finance.payout_dates", Module: Name, Type: "dates", Default: []value.Date{}, MaxItems: 12, Money: true, Unlisted: true},
+	)
+}

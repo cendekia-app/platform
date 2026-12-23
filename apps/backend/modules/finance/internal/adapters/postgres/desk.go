@@ -20,7 +20,7 @@ func (x *cashTx) withdrawalTerms(ctx context.Context, amount value.Rupiah) error
 	limit := setting.AmountLimit{NoLimit: true}
 	if x.store.Settings != nil {
 		for key, dst := range map[string]any{"finance.withdrawals_enabled": &enabled, "finance.withdrawal_max_amount": &limit} {
-			if err := x.store.Settings.Policy(ctx, key, x.day, dst); err != nil && !errors.Is(err, setting.ErrNotImplemented) {
+			if err := x.store.Settings.Policy(ctx, key, x.day, dst); err != nil {
 				return err
 			}
 		}

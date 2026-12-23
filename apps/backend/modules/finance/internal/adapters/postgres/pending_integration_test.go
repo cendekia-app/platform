@@ -3,6 +3,7 @@
 package postgres_test
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -18,6 +19,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
+	"github.com/cendekia-app/platform/apps/backend/modules/setting"
 )
 
 type directory struct {
@@ -58,9 +60,18 @@ func (f *directory) NextNumber(ctx context.Context, tx pgx.Tx, _ string, _ value
 type channelSettings struct {
 	*directory
 	allowed []string
+	limit   value.Rupiah // zero serves the registry default
 }
 
 func (s channelSettings) Policy(_ context.Context, key string, on value.Date, out any) error {
+	if key == "finance.deposit_line_max_amount" && !on.IsZero() {
+		v, ok := out.(*setting.AmountLimit)
+		if !ok {
+			return domain.ErrUnavailable
+		}
+		*v = setting.AmountLimit{Amount: cmp.Or(s.limit, domain.MaxLineAmount)}
+		return nil
+	}
 	if key != "finance.collection_channels" || on.IsZero() {
 		return domain.ErrUnavailable
 	}
@@ -76,13 +87,13 @@ func TestCollectionChannels(t *testing.T) {
 	ctx, repo, _, owner, ids := setup(t, 1)
 	f := &directory{staff: value.NewID(), class: value.NewID()}
 	teller := &desk{directory: f, enabled: true}
-	store := postgres.PendingStore{ReceiptNames: receiptNames, Repo: repo, Directory: f, Numbers: channelSettings{f, []string{"teller"}}, Flags: teller}
+	store := postgres.PendingStore{ReceiptNames: receiptNames, Repo: repo, Directory: f, Numbers: channelSettings{directory: f, allowed: []string{"teller"}}, Flags: teller}
 	d := domain.Submission{CollectiveDeposit: deposit("class", ids), Class: f.class}
 	if _, err := store.Submit(ctx, d); !errors.Is(err, domain.ErrChannelDisabled) {
 		t.Fatalf("collective: %v", err)
 	}
 	store.Directory = teller
-	store.Numbers = channelSettings{f, []string{"collective"}}
+	store.Numbers = channelSettings{directory: f, allowed: []string{"collective"}}
 	d = domain.Submission{CollectiveDeposit: deposit("desk", ids), Teller: true}
 	if _, err := store.Submit(ctx, d); !errors.Is(err, domain.ErrChannelDisabled) {
 		t.Fatalf("teller: %v", err)
@@ -91,15 +102,56 @@ func TestCollectionChannels(t *testing.T) {
 	if err := owner.QueryRow(ctx, "SELECT count(*) FROM finance.deposit").Scan(&n); err != nil || n != 0 {
 		t.Fatalf("denied submissions: %d %v", n, err)
 	}
-	store.Numbers = channelSettings{f, []string{"teller"}}
+	store.Numbers = channelSettings{directory: f, allowed: []string{"teller"}}
 	saved, err := store.Submit(ctx, d)
 	if err != nil {
 		t.Fatal(err)
 	}
-	store.Numbers = channelSettings{f, []string{"collective"}}
+	store.Numbers = channelSettings{directory: f, allowed: []string{"collective"}}
 	replay, err := store.Submit(ctx, d)
 	if err != nil || !replay.Replayed || replay.ID != saved.ID {
 		t.Fatalf("replay after policy change: %v", err)
+	}
+}
+
+func TestDepositLineLimit(t *testing.T) {
+	ctx, repo, _, owner, ids := setup(t, 2)
+	f := &directory{staff: value.NewID(), class: value.NewID()}
+	teller := &desk{directory: f, enabled: true}
+	both := []string{"collective", "teller"}
+	limited := channelSettings{directory: f, allowed: both, limit: 100_000}
+	for _, c := range []struct {
+		name   string
+		teller bool
+		ids    []value.ID
+	}{{"class", false, ids}, {"desk", true, ids[:1]}} {
+		store := postgres.PendingStore{ReceiptNames: receiptNames, Repo: repo, Directory: f, Numbers: limited, Flags: teller}
+		if c.teller {
+			store.Directory = teller
+		}
+		d := domain.Submission{CollectiveDeposit: deposit(c.name, c.ids), Teller: c.teller, Class: f.class}
+		last := len(d.Lines) - 1
+		d.Lines[last].Amount = 100_001
+		var over domain.LineOverLimit
+		if _, err := store.Submit(ctx, d); !errors.As(err, &over) || over.Index != last {
+			t.Fatalf("%s over the limit: %v", c.name, err)
+		}
+		var n int
+		if err := owner.QueryRow(ctx, "SELECT count(*) FROM finance.deposit WHERE channel = $1",
+			map[bool]string{false: "collective", true: "teller"}[c.teller]).Scan(&n); err != nil || n != 0 {
+			t.Fatalf("%s refused deposit stored: %d %v", c.name, n, err)
+		}
+		d.Lines[last].Amount = 100_000
+		saved, err := store.Submit(ctx, d)
+		if err != nil {
+			t.Fatalf("%s at the limit: %v", c.name, err)
+		}
+		limited.limit = 1
+		store.Numbers = limited
+		if replay, err := store.Submit(ctx, d); err != nil || !replay.Replayed || replay.ID != saved.ID {
+			t.Fatalf("%s replay after the limit was lowered: %v", c.name, err)
+		}
+		limited.limit = 100_000
 	}
 }
 

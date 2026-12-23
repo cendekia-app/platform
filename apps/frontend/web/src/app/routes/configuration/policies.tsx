@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { PoliciesPage } from "~/features/settings";
 import { useCanAct } from "~/features/shell";
+import { useShell } from "~/features/shell/hooks/use-shell";
 
 const route = "/configuration/policies";
 
@@ -10,7 +11,7 @@ function PoliciesRoute() {
     <PoliciesPage
       canApprove={useCanAct(route, "setting.policy.approve")}
       canPropose={useCanAct(route, "setting.policy.propose")}
-      canDemoWrite={useCanAct(route, "setting.policy.create")}
+      accountId={useShell().workspace?.accountId}
     />
   );
 }

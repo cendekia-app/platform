@@ -31,7 +31,7 @@ func (x *cashTx) deductionTerms(ctx context.Context, c application.BatchCommand)
 	days := int32(14)
 	if x.store.Settings != nil {
 		for key, dst := range map[string]any{"finance.deduction_max_amount": &limit, "finance.deduction_expiry_days": &days} {
-			if err = x.store.Settings.Policy(ctx, key, x.day, dst); err != nil && !errors.Is(err, setting.ErrNotImplemented) {
+			if err = x.store.Settings.Policy(ctx, key, x.day, dst); err != nil {
 				return "", 0, err
 			}
 		}

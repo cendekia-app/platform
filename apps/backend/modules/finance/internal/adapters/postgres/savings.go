@@ -33,7 +33,7 @@ type SavingsRepository struct {
 	clock     value.Clock
 	Pending   PendingCheck
 	// Week returns the unit's school weekdays (ISO, 1 is Monday); nil means the default.
-	Week func(context.Context) []int32
+	Week func(context.Context, value.Date) ([]int32, error)
 }
 
 var _ application.SavingsRepository = (*SavingsRepository)(nil)
@@ -49,7 +49,11 @@ func (r *SavingsRepository) book() *ledger.Book {
 	b.SetNextPostingDay(func(ctx context.Context, locked value.Date) (value.Date, error) {
 		var week []int32
 		if r.Week != nil {
-			week = r.Week(ctx)
+			var err error
+			week, err = r.Week(ctx, locked)
+			if err != nil {
+				return value.Date{}, fmt.Errorf("next posting day: %w", err)
+			}
 		}
 		return domain.NextSchoolDay(locked, week), nil
 	})

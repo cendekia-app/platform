@@ -71,7 +71,7 @@ func (s CashStore) closeDeadlines(ctx context.Context, q application.TaskFilter)
 		cutoff := setting.TimeOfDay{Hour: 15}
 		if s.Settings != nil {
 			err := s.Settings.Policy(ctx, "finance.day_close_time", on, &cutoff)
-			if err != nil && !errors.Is(err, setting.ErrNotImplemented) {
+			if err != nil {
 				return nil, fmt.Errorf("read close time: %w", err)
 			}
 		}
