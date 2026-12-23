@@ -22,6 +22,7 @@ var (
 )
 
 type Submission struct {
+	LabelSupplied                 bool
 	ID, JobID, UploadID           value.ID
 	SemesterID                    *value.ID
 	Key, Hash, Name, Kind, Source string

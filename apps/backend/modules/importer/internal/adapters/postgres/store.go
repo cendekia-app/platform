@@ -50,12 +50,12 @@ func (s Store) run(ctx context.Context, fn func(pgx.Tx, string) error) error {
 	})
 }
 
-const columns = `id,job_id,file_name,kind,source,semester_id,origin,source_unit_namespace,source_unit_identifier,extracted_on,template_revision,created_at,expires_at,status,version,counts,warnings_count,coalesce(preview_digest,''),request_hash,issues`
+const columns = `id,job_id,file_name,label_supplied,kind,source,semester_id,origin,source_unit_namespace,source_unit_identifier,extracted_on,template_revision,created_at,expires_at,status,version,counts,warnings_count,coalesce(preview_digest,''),request_hash,issues`
 
 func scan(row pgx.Row) (a.Import, error) {
 	var i a.Import
 	p := &i.Provenance
-	err := row.Scan(&i.ID, &i.JobID, &i.Name, &i.Kind, &i.Source, &i.SemesterID, &p.Origin, &p.Namespace, &p.Identifier, &p.Extracted, &p.Revision, &i.Created, &i.Expires, &i.Status, &i.Version, &i.Counts, &i.Warnings, &i.Digest, &i.Hash, &i.Issues)
+	err := row.Scan(&i.ID, &i.JobID, &i.Name, &i.LabelSupplied, &i.Kind, &i.Source, &i.SemesterID, &p.Origin, &p.Namespace, &p.Identifier, &p.Extracted, &p.Revision, &i.Created, &i.Expires, &i.Status, &i.Version, &i.Counts, &i.Warnings, &i.Digest, &i.Hash, &i.Issues)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return i, a.ErrMissing
 	}
@@ -88,8 +88,8 @@ func (s Store) Create(ctx context.Context, in a.Submission) (i a.Import, err err
 	}
 	err = s.run(ctx, func(tx pgx.Tx, subject string) error {
 		p := in.Provenance
-		tag, e := tx.Exec(ctx, `INSERT INTO importer.import(id,job_id,first_job_id,file_name,kind,source,semester_id,origin,source_unit_namespace,source_unit_identifier,extracted_on,template_revision,created_at,expires_at,status,created_by,request_key,request_hash)
- VALUES ($1,$2,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'validating',$14,$15,$16) ON CONFLICT(unit_id,created_by,request_key) DO NOTHING`, in.ID, in.JobID, in.Name, in.Kind, in.Source, in.SemesterID, p.Origin, p.Namespace, p.Identifier, p.Extracted, p.Revision, in.Created, in.Expires, subject, in.Key, in.Hash)
+		tag, e := tx.Exec(ctx, `INSERT INTO importer.import(id,job_id,first_job_id,file_name,label_supplied,kind,source,semester_id,origin,source_unit_namespace,source_unit_identifier,extracted_on,template_revision,created_at,expires_at,status,created_by,request_key,request_hash)
+ VALUES ($1,$2,$2,$3,$17,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'validating',$14,$15,$16) ON CONFLICT(unit_id,created_by,request_key) DO NOTHING`, in.ID, in.JobID, in.Name, in.Kind, in.Source, in.SemesterID, p.Origin, p.Namespace, p.Identifier, p.Extracted, p.Revision, in.Created, in.Expires, subject, in.Key, in.Hash, in.LabelSupplied)
 		if e != nil {
 			return e
 		}

@@ -311,6 +311,15 @@ func checkCommit(t *testing.T, ctx context.Context, s postgres.Store, clock valu
 		if err := tx.QueryRow(ctx, `SELECT count(*) FROM audit.entry WHERE action LIKE 'people.%' OR action LIKE 'roster.%'`).Scan(&entries); err != nil || entries < 314 {
 			t.Fatalf("per-record audit %d %v", entries, err)
 		}
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM audit.entry WHERE action='roster.enrolment.create'`).Scan(&entries); err != nil || entries != 120 {
+			t.Errorf("placement audit count %d %v", entries, err)
+		}
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM audit.entry WHERE action='roster.class_group.create' AND changes<>'[]'::jsonb`).Scan(&entries); err != nil || entries != 4 {
+			t.Errorf("class change count %d %v", entries, err)
+		}
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM audit.entry WHERE action='importer.import.commit' AND target_id=$1 AND changes @> '[{"field":"labelSupplied","new":true},{"field":"counts.students.create","new":120},{"field":"counts.class_groups.create","new":4}]' AND changes::text NOT LIKE '%Data Sekolah%'`, school.ID).Scan(&entries); err != nil || entries != 1 {
+			t.Errorf("sheet audit count %d %v", entries, err)
+		}
 		for table, want := range map[string]int{"people.student": 120, "people.staff": 10, "people.guardian_link": 180, "roster.class_group": 4, "roster.placement": 120, "importer.import_key": 314, "importer.outbox": 1} {
 			var count int
 			if err := tx.QueryRow(ctx, "SELECT count(*) FROM "+table+" WHERE unit_id=$1", unit).Scan(&count); err != nil || count != want {

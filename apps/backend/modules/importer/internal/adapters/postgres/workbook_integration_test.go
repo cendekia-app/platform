@@ -114,6 +114,7 @@ func checkWorkbook(t *testing.T, ctx context.Context, store postgres.Store, cloc
 	queue := job.NewLocalQueue(slog.New(slog.DiscardHandler))
 	validation := a.Validation{Repository: store, Queue: queue, Clock: clock}
 	validation.Register()
+	req.LabelSupplied = true
 	req.Key, req.Kind, req.Name = "school", "workbook", "Data Sekolah"
 	i, err := validation.Start(ctx, req)
 	if err != nil {

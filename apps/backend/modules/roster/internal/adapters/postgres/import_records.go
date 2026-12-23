@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -119,7 +120,20 @@ func (s *EnrolmentStore) writeImportGroup(ctx context.Context, q *Queries, r a.C
 	if o.Action == "unchanged" {
 		return o, nil
 	}
-	return o, s.save(ctx, q, g, subject, assign)
+	if err := s.save(ctx, q, g, subject, assign); err != nil {
+		return o, err
+	}
+	op, before, after := "update", groupFields(old), groupFields(g)
+	if assign {
+		maps.Copy(after, assignmentFields(g.History[len(g.History)-1]))
+		if ok {
+			maps.Copy(before, assignmentFields(current))
+		}
+	}
+	if old.Version == 0 {
+		op, before = "create", nil
+	}
+	return o, recordSetup(ctx, s.Audit, q, "roster.class_group", op, g.ID, before, after)
 }
 
 func groupIssue(n int32, col string, err error) people.RowOutcome {

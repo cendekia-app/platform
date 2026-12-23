@@ -148,11 +148,15 @@ func (s Store) keyDigest(unit value.ID, o a.Outcome) []byte {
 
 func (s Store) auditCommit(ctx context.Context, tx pgx.Tx, i a.Import, p a.Preview, totals map[string]int32) error {
 	for _, o := range p.Rows {
-		if o.Excluded || o.Action == "unchanged" || o.RecordID == nil {
+		if o.Excluded || o.Action == "unchanged" || o.RecordID == nil || o.Sheet == "class_groups" {
 			continue
 		}
-		target := map[string]string{"students": "people.student", "staff": "people.staff", "guardians": "people.guardian", "class_groups": "roster.class_group"}[o.Sheet]
-		if err := s.Audit.Record(ctx, tx, audit.Entry{Action: target + "." + o.Action, TargetType: target, TargetID: *o.RecordID}); err != nil {
+		target := map[string]string{"students": "people.student", "staff": "people.staff", "guardians": "people.guardian"}[o.Sheet]
+		changes := make([]audit.Change, 0, len(o.ChangedFields))
+		for _, field := range o.ChangedFields {
+			changes = append(changes, audit.Change{Field: field, Secret: true})
+		}
+		if err := s.Audit.Record(ctx, tx, audit.Entry{Action: target + "." + o.Action, TargetType: target, TargetID: *o.RecordID, Changes: changes}); err != nil {
 			return a.ErrAudit
 		}
 	}
@@ -160,7 +164,7 @@ func (s Store) auditCommit(ctx context.Context, tx pgx.Tx, i a.Import, p a.Previ
 	for _, pair := range []struct {
 		k string
 		v any
-	}{{"fileName", i.Name}, {"kind", i.Kind}, {"source", i.Source}, {"created", totals["create"]}, {"updated", totals["update"]}, {"unchanged", totals["unchanged"]}, {"excluded", totals["excluded"]}} {
+	}{{"labelSupplied", i.LabelSupplied}, {"counts", p.Counts}, {"kind", i.Kind}, {"source", i.Source}, {"created", totals["create"]}, {"updated", totals["update"]}, {"unchanged", totals["unchanged"]}, {"excluded", totals["excluded"]}} {
 		raw, err := json.Marshal(pair.v)
 		if err != nil {
 			return fmt.Errorf("marshal import audit: %w", err)
