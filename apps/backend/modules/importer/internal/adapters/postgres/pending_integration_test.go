@@ -88,6 +88,7 @@ func TestPendingNIK(t *testing.T) {
 			t.Fatal(err)
 		}
 		checkCandidates(t, ctx, tx, p, student, value.Today(clock), known)
+		repeatedLocalRows(t, ctx, tx, p, student, value.Today(clock), known)
 		if trial {
 			err = tx.Rollback(ctx)
 		} else {
@@ -106,7 +107,7 @@ func checkCandidates(t *testing.T, ctx context.Context, tx pgx.Tx, p people.Serv
 			t.Error("staff action", n, e)
 		}
 		guardians, e := p.ImportGuardians(ctx, tx, []people.GuardianRow{{Row: 2, StudentID: student, FullName: fmt.Sprintf("Wali %d", n), NIK: nik, Relationship: "mother"}})
-		if e != nil || len(guardians) != 1 || guardians[0].Action != "created" || len(guardians[0].Issues) != 0 {
+		if e != nil || len(guardians) != 1 || guardians[0].Action != "created" || len(guardians[0].Issues) != 1 || guardians[0].Issues[0].Code != "guardian-unmatched" {
 			t.Error("guardian action", n, e)
 		}
 	}
@@ -115,5 +116,26 @@ func checkCandidates(t *testing.T, ctx context.Context, tx pgx.Tx, p people.Serv
 		if e := tx.QueryRow(ctx, `SELECT count(*) FROM people.identifier_candidate WHERE entity_kind=$1 AND namespace='nik' AND ciphertext IS NOT NULL AND key_version=1`, kind).Scan(&count); e != nil || count != 2 {
 			t.Error("pending candidates", kind, count, e)
 		}
+	}
+}
+
+func repeatedLocalRows(t *testing.T, ctx context.Context, tx pgx.Tx, p people.Service, student value.ID, on value.Date, known string) {
+	t.Helper()
+	for n, nik := range []string{known, "9999888877776666"} {
+		g, err := p.ImportGuardians(ctx, tx, []people.GuardianRow{{Row: 2, StudentID: student, FullName: fmt.Sprintf("Wali %d", n), NIK: nik, Relationship: "mother"}})
+		if err != nil || len(g) != 1 || g[0].Action != "unchanged" {
+			t.Errorf("repeat guardian %d %v", n, err)
+		}
+	}
+	only := []people.StaffRow{{Row: 2, FullName: "Pegawai Kedua", Gender: "male", NIK: known, Position: "teacher", StartsOn: on}}
+	for i := range 2 {
+		out, err := p.ImportStaff(ctx, tx, only)
+		if err != nil || len(out) != 1 || i == 1 && out[0].Action != "rejected" {
+			t.Errorf("ambiguous staff %d %v", i, err)
+		}
+	}
+	var guardians, links, staff int
+	if err := tx.QueryRow(ctx, `SELECT (SELECT count(*) FROM people.guardian WHERE unit_id=tenancy.current_unit()),(SELECT count(*) FROM people.guardian_link),(SELECT count(*) FROM people.staff WHERE unit_id=tenancy.current_unit())`).Scan(&guardians, &links, &staff); err != nil || guardians != 2 || links != 2 || staff != 3 {
+		t.Errorf("local rows %d %d %d %v", guardians, links, staff, err)
 	}
 }
