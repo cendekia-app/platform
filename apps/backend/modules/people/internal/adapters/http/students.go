@@ -136,11 +136,8 @@ func (h *Students) allow(ctx context.Context, action string, id *value.ID, write
 }
 
 func (h *Students) recordRead(ctx context.Context, op string, id value.ID) error {
-	purpose := "view"
-	if op == "revealStudentNik" {
-		purpose = "reveal"
-	}
-	if h.Audit == nil || h.Audit.RecordRead(ctx, audit.Read{Operation: op, Purpose: purpose, TargetType: "people.student", TargetIDs: []value.ID{id}, TargetCount: 1}) != nil {
+	// Both are views. The operation identifies a full NIK reveal separately from masked detail.
+	if h.Audit == nil || h.Audit.RecordRead(ctx, audit.Read{Operation: op, Purpose: "view", TargetType: "people.student", TargetIDs: []value.ID{id}, TargetCount: 1}) != nil {
 		return studentError(application.ErrAudit)
 	}
 	return nil
