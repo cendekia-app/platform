@@ -7,6 +7,8 @@ import (
 	"embed"
 	"errors"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/modules/org"
@@ -35,6 +37,7 @@ var migrations embed.FS
 
 type dependencies struct {
 	fx.In
+	Targets   org.ConsoleTargets `optional:"true"`
 	Config    config.Config
 	Console   db.ConsolePool
 	Org       org.Service `optional:"true"`
@@ -54,25 +57,43 @@ func newConsent(d dependencies) *application.Consent {
 	return &application.Consent{Store: store, Clock: d.Clock, People: d.People, Roles: d.Roles}
 }
 
-type service struct{ *application.Consent }
+type service struct {
+	*application.Consent
+	console *pgxpool.Pool
+	enabled bool
+}
 
-func (service) CriticalIncidents(context.Context, value.ID, value.Date, value.Date) ([]IncidentSummary, error) {
-	return nil, errors.New("privacy: incidents unavailable")
+func (s service) CriticalIncidents(ctx context.Context, f value.ID, from, to value.Date) (out []IncidentSummary, err error) {
+	if !s.enabled || s.console == nil {
+		return nil, errors.New("incidents disabled")
+	}
+	err = db.InConsoleTx(ctx, s.console, func(tx pgx.Tx) error {
+		rows, e := tx.Query(ctx, `SELECT id,detected_at,closed_at,severity FROM privacy.incident WHERE foundation_id=$1 AND severity='critical'
+ AND (detected_at AT TIME ZONE 'Asia/Jakarta')::date BETWEEN $2 AND $3 ORDER BY detected_at,id`, f, from, to)
+		if e != nil {
+			return e
+		}
+		out, e = pgx.CollectRows(rows, pgx.RowToStructByPos[IncidentSummary])
+		return e
+	})
+	return out, err
 }
 
 // Module serves privacy operations and the child-specific consent check.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: []string{"access", "audit", "org", "people", "document"}},
 	app.ProvideMigrations(Name, migrations), app.ProvideOutbox(Name),
 	fx.Provide(fx.Private, newConsent),
-	fx.Provide(func(c *application.Consent) Service { return service{c} }),
+	fx.Provide(func(c *application.Consent, d dependencies) Service {
+		return service{c, d.Console.Pool, d.Config.PrivacyEnabled}
+	}),
 	app.ProvideRoutes(func(consent *application.Consent, d dependencies) app.Routes {
-		register := postgres.Register{Hours: d.Config.PrivacyResponseHours, Pool: d.Pool, Console: d.Console.Pool, Clock: d.Clock, People: d.People, Org: d.Org, Audit: d.Audit}
+		register := postgres.Register{Targets: d.Targets, Hours: d.Config.PrivacyResponseHours, Pool: d.Pool, Console: d.Console.Pool, Clock: d.Clock, People: d.People, Org: d.Org, Audit: d.Audit}
 		return app.Routes{
 			Module: Name, Title: "Cendekia Privacy API",
 			Description: "UU PDP duties for each foundation: privacy notices, guardian consent per purpose, data subject " +
 				"requests tracked against their due time, and personal data breach incidents with their notices.",
 			Tags:      []*huma.Tag{{Name: "privacy", Description: "Privasi data pribadi"}},
-			Contracts: http.Handler{Requests: register, RequestsEnabled: d.Config.PrivacyRequestsEnabled, Consent: consent, Register: register, Enabled: d.Config.PrivacyEnabled, ConsentEnabled: d.Config.PrivacyConsentEnabled}.RegisterContracts,
+			Contracts: http.Handler{Cases: register, Requests: register, RequestsEnabled: d.Config.PrivacyRequestsEnabled, Consent: consent, Register: register, Enabled: d.Config.PrivacyEnabled, ConsentEnabled: d.Config.PrivacyConsentEnabled}.RegisterContracts,
 		}
 	}),
 )

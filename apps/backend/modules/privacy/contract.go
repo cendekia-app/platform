@@ -2,6 +2,7 @@ package privacy
 
 import (
 	"context"
+	"log/slog"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -34,4 +35,8 @@ type RoleReferences interface {
 
 func PublishDue(ctx context.Context, pool *pgxpool.Pool, clock value.Clock) error {
 	return postgres.Due(ctx, pool, clock.Now())
+}
+
+func AlertNotices(ctx context.Context, pool *pgxpool.Pool, log *slog.Logger, clock value.Clock) error {
+	return postgres.Alerts(ctx, pool, log, clock.Now())
 }

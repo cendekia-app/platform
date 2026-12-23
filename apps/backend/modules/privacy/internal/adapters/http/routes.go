@@ -210,30 +210,30 @@ func (h Handler) registerConsole(c app.Contracts) {
 		OperationID: "deactivateConsentPurpose", Method: "POST", Path: "/console/consent-purposes/{purposeId}/deactivate",
 		Summary: "Nonaktifkan tujuan persetujuan", Description: "Problems: already-inactive.", Errors: []int{409},
 	}, h.deactivate)
-	app.Stub[listIncidentsInput, result[IncidentList]](c, "console", "privacy.incident.manage", huma.Operation{
+	live[listIncidentsInput, result[IncidentList]](h.Enabled, c, "console", "privacy.incident.manage", huma.Operation{
 		OperationID: "listIncidents", Method: "GET", Path: "/console/incidents",
 		Summary: "Daftar insiden data", Description: "Newest detection first, then ID.",
-	})
-	app.Stub[createIncidentInput, result[Incident]](c, "console", "privacy.incident.manage", huma.Operation{
+	}, h.incidents)
+	live[createIncidentInput, result[Incident]](h.Enabled, c, "console", "privacy.incident.manage", huma.Operation{
 		OperationID: "createIncident", Method: "POST", Path: "/console/incidents",
 		Summary: "Catat insiden data", Description: "Creates the required notices. Problems: detected-in-future.", DefaultStatus: 201,
 		RequestBody: &huma.RequestBody{Description: "The incident as detected."},
-	})
-	app.Stub[updateIncidentInput, result[Incident]](c, "console", "privacy.incident.manage", huma.Operation{
+	}, h.open)
+	live[updateIncidentInput, result[Incident]](h.Enabled, c, "console", "privacy.incident.manage", huma.Operation{
 		OperationID: "updateIncident", Method: "PATCH", Path: "/console/incidents/{incidentId}",
 		Summary: "Ubah insiden data", Description: "Problems: invalid-transition.", Errors: []int{409, 412, 428},
 		RequestBody: &huma.RequestBody{Description: "The changed fields."},
-	})
-	app.Stub[createIncidentNoticeInput, result[IncidentNotice]](c, "console", "privacy.incident.manage", huma.Operation{
+	}, h.update)
+	live[createIncidentNoticeInput, result[IncidentNotice]](h.Enabled, c, "console", "privacy.incident.manage", huma.Operation{
 		OperationID: "createIncidentNotice", Method: "POST", Path: "/console/incidents/{incidentId}/notices",
 		Summary: "Tambah pemberitahuan insiden", Description: "Adds a public notice.", DefaultStatus: 201,
 		RequestBody: &huma.RequestBody{Description: "The recipient."},
-	})
-	app.Stub[sendNoticeInput, result[IncidentNotice]](c, "console", "privacy.incident.manage", huma.Operation{
+	}, h.public)
+	live[sendNoticeInput, result[IncidentNotice]](h.Enabled, c, "console", "privacy.incident.manage", huma.Operation{
 		OperationID: "markIncidentNoticeSent", Method: "POST", Path: "/console/incident-notices/{noticeId}/send",
 		Summary: "Catat pemberitahuan insiden terkirim", Description: "Problems: already-sent.", Errors: []int{409},
 		RequestBody: &huma.RequestBody{Description: "Dispatch details and evidence."},
-	})
+	}, h.send)
 }
 
 func live[I, O any](enabled bool, c app.Contracts, scope, permission string, op huma.Operation, fn func(context.Context, *I) (*O, error)) {

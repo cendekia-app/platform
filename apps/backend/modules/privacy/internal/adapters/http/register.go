@@ -27,6 +27,7 @@ func problem(err error) error {
 	}
 	r := map[a.Problem]reason{
 		"audit-unavailable": {503, "Pencatatan aktivitas belum tersedia"},
+		a.Future:            {422, "Waktu kejadian tidak boleh di masa depan"},
 		a.Past:              {422, "Tanggal berlaku sudah lewat"},
 		a.Missing:           {404, "Belum ada pemberitahuan privasi"},
 		a.Foundation:        {404, "Yayasan tidak ditemukan"},
@@ -38,7 +39,7 @@ func problem(err error) error {
 		a.UnknownSubject:    {404, "Pemilik data tidak ditemukan"},
 		a.Transition:        {409, "Status tidak dapat diubah"},
 		a.Sent:              {409, "Pemberitahuan sudah dikirim"},
-		a.Version:           {409, "Data sudah berubah. Muat ulang halaman."},
+		a.Version:           {412, "Data sudah berubah. Muat ulang halaman."},
 	}[code]
 	if r.status == 0 {
 		return decisionProblem(err)

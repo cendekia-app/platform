@@ -9,6 +9,7 @@ import (
 )
 
 type Handler struct {
+	Cases                   application.Incidents
 	Requests                application.Requests
 	RequestsEnabled         bool
 	Consent                 *application.Consent

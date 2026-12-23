@@ -18,6 +18,7 @@ import (
 )
 
 type Register struct {
+	Targets       org.ConsoleTargets
 	Hours         map[string]int
 	Pool, Console *pgxpool.Pool
 	Audit         audit.Service

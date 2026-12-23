@@ -66,8 +66,8 @@ func run(ctx context.Context, args []string) error {
 		return eraseAddress(ctx, cfg, log, args[1:], os.Stdin)
 	}
 	switch args[0] {
-	case "privacy-due":
-		if !cfg.PrivacyEnabled || !cfg.PrivacyRequestsEnabled {
+	case "privacy-due", "privacy-alerts":
+		if !cfg.PrivacyEnabled || args[0] == "privacy-due" && !cfg.PrivacyRequestsEnabled {
 			return errors.New("request reminders disabled")
 		}
 		if err := db.CheckRole(ctx, cfg.DatabaseURL); err != nil {
@@ -78,6 +78,9 @@ func run(ctx context.Context, args []string) error {
 			return err
 		}
 		defer pool.Close()
+		if args[0] == "privacy-alerts" {
+			return privacy.AlertNotices(ctx, pool, log, value.SystemClock{})
+		}
 		return privacy.PublishDue(ctx, pool, value.SystemClock{})
 	case "migrate":
 		if err := fx.New(app.Kernel(ctx, cfg, log), modules.All, app.Migrate).Err(); err != nil {
