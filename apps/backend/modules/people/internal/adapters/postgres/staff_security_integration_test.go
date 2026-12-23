@@ -433,3 +433,20 @@ func TestOfficialStaffScope(t *testing.T) {
 		}
 	}
 }
+
+// Someone who left keeps their name in the unit's records; another unit of the foundation never learns it.
+func TestStaffNamesStayInTheUnit(t *testing.T) {
+	t.Parallel()
+	unit := value.NewID()
+	a := newStaffAPI(t, unit)
+	id, assignment := a.createStaff(staffBody(1))
+	a.want(a.do("POST", "/staff-assignments/"+assignment.String()+"/end", "", `"1"`, `{"endsOn":"2026-08-01"}`), 200, "")
+	ids := []value.ID{id, value.NewID()}
+	if names, err := a.people.StaffNames(a.ctx(), ids); err != nil || len(names) != 1 || names[id] != "Guru 1" {
+		t.Fatal("names in the unit", names, err)
+	}
+	a.as(value.NewID(), "operator")
+	if names, err := a.people.StaffNames(a.ctx(), ids); err != nil || len(names) != 0 {
+		t.Fatal("names outside the unit", len(names), err)
+	}
+}
