@@ -26,18 +26,41 @@ const emptyContext: NavigationContext = {
 
 const scoped = (unit: string) => ({ headers: { "X-Unit-ID": unit } });
 
+const emptyWorkspace = {
+  foundation: null,
+  units: [],
+  acrossUnits: false,
+  person: null,
+  trial: null,
+};
+
 export const shellApi: ShellRepository = {
-  getWorkspace: () =>
-    Promise.resolve({ foundation: null, units: [], acrossUnits: false, person: null, trial: null }),
+  getWorkspace: () => authenticatedShell.getWorkspace().catch(() => emptyWorkspace),
   async getContext(unit) {
     if (!unit) return emptyContext;
     const options = scoped(unit);
-    const response = await getMyAccess(options);
-    if (response.status !== 200 || response.data.unitId !== unit)
-      throw new Error("Access unavailable");
-    const result = await listUnitEntitlements({ limit: 100 }, options);
-    if (result.status !== 200) throw new Error("Entitlements unavailable");
-    return { flags: [], entitlements: result.data.items, access: response.data };
+    const access = await getMyAccess(options);
+    if (access.status !== 200 || access.data.unitId !== unit) throw new Error("Access unavailable");
+    const entitlements = await allPages(async (cursor) => {
+      const result = await listUnitEntitlements({ limit: 100, cursor }, options);
+      if (result.status !== 200) throw new Error("Entitlements unavailable");
+      return result.data;
+    });
+    const flags = await allPages(async (cursor) => {
+      const result = await listUnitFlags({ limit: 100, cursor }, options);
+      if (result.status !== 200) throw new Error("Flags unavailable");
+      return result.data;
+    }).catch((error: unknown) => {
+      // Until the flags endpoint ships, every gated flow stays closed.
+      if (error instanceof ApiError && error.status === 501) return [];
+      throw error;
+    });
+    const core = entitlements.find((e) => e.module === "core");
+    return {
+      entitlements,
+      flags,
+      access: { ...access.data, readOnly: access.data.readOnly || core?.state !== "active" },
+    };
   },
   async getNotices(unit, cursor) {
     if (!unit) return [];
@@ -96,7 +119,7 @@ export const shellApi: ShellRepository = {
   requestSystem: null,
 };
 
-/** Keep the unconfigured local adapter's legacy permissions out of authenticated sessions. */
+/** The shell of a signed-in session: a failed account read is an error here, not an empty workspace. */
 export const authenticatedShell: ShellRepository = {
   ...shellApi,
   async getWorkspace() {
@@ -126,34 +149,8 @@ export const authenticatedShell: ShellRepository = {
         name: unit.name,
         level: unit.level.toUpperCase(),
       })),
-      person: null,
+      person: me.data.displayName ?? null,
       trial: null,
-    };
-  },
-  async getContext(unit) {
-    if (!unit) return emptyContext;
-    const options = scoped(unit);
-    const access = await getMyAccess(options);
-    if (access.status !== 200 || access.data.unitId !== unit) throw new Error("Access unavailable");
-    const entitlements = await allPages(async (cursor) => {
-      const result = await listUnitEntitlements({ limit: 100, cursor }, options);
-      if (result.status !== 200) throw new Error("Entitlements unavailable");
-      return result.data;
-    });
-    const flags = await allPages(async (cursor) => {
-      const result = await listUnitFlags({ limit: 100, cursor }, options);
-      if (result.status !== 200) throw new Error("Flags unavailable");
-      return result.data;
-    }).catch((error: unknown) => {
-      // Until the flags endpoint ships, every gated flow stays closed.
-      if (error instanceof ApiError && error.status === 501) return [];
-      throw error;
-    });
-    const core = entitlements.find((e) => e.module === "core");
-    return {
-      entitlements,
-      flags,
-      access: { ...access.data, readOnly: access.data.readOnly || core?.state !== "active" },
     };
   },
 };

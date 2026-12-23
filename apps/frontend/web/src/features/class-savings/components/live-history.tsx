@@ -130,7 +130,7 @@ function Entry({
             <p>
               {formatRupiah(slip.data.amount)} · {slip.data.recordedByName}
             </p>
-            {slip.data.lineStatus && <p>{status[slip.data.lineStatus]()}</p>}
+            {slip.data.currentStatus && <p>{status[slip.data.currentStatus]()}</p>}
             <p>
               {m.withdrawal_fact_balance_after()} · {formatRupiah(slip.data.balanceAfter)}
             </p>

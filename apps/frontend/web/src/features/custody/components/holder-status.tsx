@@ -4,6 +4,7 @@ import { m } from "@cendekia/i18n/messages";
 import { Card } from "@cendekia/ui/components/card";
 import { useQuery } from "@tanstack/react-query";
 
+import { Notice } from "~/components/feedback/notice";
 import { ErrorState } from "~/components/states/error-state";
 
 export function HolderStatus({ unit, id }: { unit: string; id: string }) {
@@ -27,7 +28,13 @@ export function HolderStatus({ unit, id }: { unit: string; id: string }) {
     closed_over: m.cs_counted,
     cancelled: m.closing_status_returned,
   };
-  return <output>{labels[query.data]()}</output>;
+  const tone =
+    query.data === "disputed"
+      ? "warning"
+      : query.data === "open" || query.data === "cancelled"
+        ? "info"
+        : "success";
+  return <Notice tone={tone} title={labels[query.data]()} />;
 }
 
 // The receipt API applies the teacher's current class relation. Keep student details out of the status view.
@@ -46,10 +53,10 @@ export function ClassCounts({ unit }: { unit: string }) {
           !row.className ||
           row.channel !== "collective" ||
           !row.issuedOn ||
-          (row.lineStatus !== "credited" && row.lineStatus !== "pending")
+          (row.currentStatus !== "credited" && row.currentStatus !== "pending")
         )
           continue;
-        const counted = row.lineStatus === "credited";
+        const counted = row.currentStatus === "credited";
         const key = JSON.stringify([row.className, row.issuedOn, counted]);
         const group = groups.get(key) ?? {
           name: row.className,
@@ -66,14 +73,18 @@ export function ClassCounts({ unit }: { unit: string }) {
   if (query.isError) return <ErrorState onRetry={() => void query.refetch()} />;
   if (!query.data?.length) return null;
   return (
-    <Card className="gap-2 p-4">
-      <h2 className="font-semibold">{m.cash_recent_receipts()}</h2>
-      {query.data.map(([key, row]) => (
-        <p key={key}>
-          {row.name} · {formatDate(new Date(row.date))} ·{" "}
-          {row.counted ? m.cs_counted() : m.cs_pending()} ({row.count})
-        </p>
-      ))}
+    <Card className="gap-3 p-4 sm:p-5">
+      <h2 className="text-base font-semibold text-foreground">{m.cash_recent_receipts()}</h2>
+      <ul className="divide-y text-sm">
+        {query.data.map(([key, row]) => (
+          <li key={key} className="py-2 first:pt-0 last:pb-0">
+            <p className="text-foreground">
+              {row.name}, {formatDate(new Date(row.date))},{" "}
+              {row.counted ? m.cs_counted() : m.cs_pending()} ({row.count})
+            </p>
+          </li>
+        ))}
+      </ul>
     </Card>
   );
 }

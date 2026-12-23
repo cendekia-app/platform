@@ -5,8 +5,13 @@ import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
 import { Segmented } from "@cendekia/ui/components/segmented";
 import { Tag } from "@cendekia/ui/components/tag";
-import { ListBulletIcon, Squares2X2Icon } from "@heroicons/react/16/solid";
-import { ArrowRightIcon, FunnelIcon, PlusIcon } from "@heroicons/react/20/solid";
+import {
+  ArrowRightIcon,
+  FunnelIcon,
+  ListBulletsIcon,
+  PlusIcon,
+  SquaresFourIcon,
+} from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 
@@ -53,7 +58,7 @@ export function Board({ repository, canAct }: { repository: HandoverRepository; 
         value: "board" as const,
         label: (
           <>
-            <Squares2X2Icon className="size-4" aria-hidden />
+            <SquaresFourIcon className="size-4" aria-hidden />
             {m.handover_board()}
           </>
         ),
@@ -62,7 +67,7 @@ export function Board({ repository, canAct }: { repository: HandoverRepository; 
         value: "list" as const,
         label: (
           <>
-            <ListBulletIcon className="size-4" aria-hidden />
+            <ListBulletsIcon className="size-4" aria-hidden />
             {m.handover_list()}
           </>
         ),

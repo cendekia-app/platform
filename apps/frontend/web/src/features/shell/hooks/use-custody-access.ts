@@ -3,10 +3,11 @@ import { useShell } from "./use-shell";
 
 /** The desk spans several permission resources, including actions on the caller's own cash. */
 export function useCustodyAccess() {
-  const { context } = useShell();
+  const { context, loading, switchRouteState } = useShell();
   const has = (key: string) => context?.access.permissions.some((p) => p.key === key) ?? false;
   const route = "/savings/custody";
   return {
+    loading: loading || switchRouteState === "loading" || !context,
     readHandovers: has("finance.handover.read"),
     readClassReceipts:
       context?.access.permissions.some(

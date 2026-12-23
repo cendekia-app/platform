@@ -48,7 +48,7 @@ export function CountSheet({
         <SheetHeader>
           <SheetTitle>{m.handover_title({ code: row.code })}</SheetTitle>
           <SheetDescription>
-            {row.id} · {row.teacher} · {date} · {row.at}
+            {row.teacher}, {date}, {row.at}
           </SheetDescription>
         </SheetHeader>
         <SheetBody className="flex flex-col gap-5 text-sm">

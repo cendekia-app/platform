@@ -1,11 +1,12 @@
 import { ApiError } from "@cendekia/api-client";
-import { formatTime } from "@cendekia/i18n";
+import { formatDateTime, formatTime } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Repositories } from "~/api/repositories";
+import { pinLockedText } from "~/lib/pin-lock";
 import { RepositoriesProvider } from "~/providers/repositories";
 
 import { demoWithdrawals } from "../../../../mocks/demo/withdrawals";
@@ -18,11 +19,15 @@ import { WithdrawalsPage } from "./withdrawals-page";
 
 const demoPin = "135790";
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
 
 function setup(overrides: Partial<WithdrawalRepository> = {}, canApprove = true) {
   const repository = { ...demoWithdrawals(), ...overrides };
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client.setQueryData(["unit-time-zone", "unit-1"], "Asia/Jakarta");
   render(
     <QueryClientProvider client={client}>
       <RepositoriesProvider repositories={{ withdrawals: repository } as unknown as Repositories}>
@@ -41,12 +46,14 @@ async function openDesk(name: RegExp) {
   fireEvent.click(hand);
 }
 
-const typePin = (pin: string) =>
-  fireEvent.change(screen.getByLabelText(m.withdrawal_pin_label()), { target: { value: pin } });
+const typePin = (pin: string) => {
+  const dialog = screen.getByRole("dialog");
+  for (const digit of pin) fireEvent.keyDown(dialog, { key: digit });
+};
 
 async function typeWrongPins(times: number): Promise<void> {
   if (!times) return;
-  await waitFor(() => expect(screen.getByLabelText(m.withdrawal_pin_label())).not.toBeDisabled());
+  await waitFor(() => expect(screen.getByRole("button", { name: "1" })).not.toBeDisabled());
   typePin("999999");
   const left = times - 1;
   await screen.findByText(
@@ -161,7 +168,7 @@ describe("WithdrawalsPage", () => {
     expect(decide.mock.calls[1]![1].guardianId).toBe("g-a");
   });
 
-  it("shows the server lockout retry time instead of a fixed 30-minute message", async () => {
+  it("shows the server lockout retry time in the unit time zone via pinLockedText", async () => {
     const lockedUntil = "2026-12-23T07:31:00Z";
     const decide = vi
       .fn<WithdrawalRepository["decide"]>()
@@ -176,14 +183,11 @@ describe("WithdrawalsPage", () => {
           lockedUntil,
         ),
       );
-    setup({ decide });
+    const { client } = setup({ decide });
+    client.setQueryData(["unit-time-zone", "unit-1"], "Asia/Makassar");
     await openDesk(/Aisyah Putri/);
     typePin("000000");
-    expect(
-      await screen.findByText(
-        m.withdrawal_pin_locked_until({ time: formatTime(new Date(lockedUntil)) }),
-      ),
-    ).toBeVisible();
+    expect(await screen.findByText(pinLockedText(lockedUntil, "Asia/Makassar"))).toBeVisible();
   });
 
   it("retries a lost save with the same key and body", async () => {
@@ -295,21 +299,66 @@ describe("WithdrawalsPage", () => {
     expect(JSON.stringify(cached)).not.toContain(demoPin);
   });
 
-  it("keeps the key after an unknown outcome and asks for the PIN again", async () => {
+  it("keeps the key after an unknown outcome, blocks dismissal, and asks for the PIN again", async () => {
     const demo = demoWithdrawals();
     const decide = vi
       .fn<WithdrawalRepository["decide"]>((...args) => demo.decide(...args))
       .mockRejectedValueOnce(new ApiError(503, "Sibuk"));
     setup({ ...demo, decide });
     await openDesk(/Aisyah Putri/);
+    // Shared 64 px masked keypad: no text input field for the PIN.
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.getByRole("button", { name: "1" }).className).toContain("h-16");
     typePin(demoPin);
     expect(await screen.findByText(m.withdrawal_unknown_title())).toBeVisible();
     expect(screen.queryByText(m.withdrawal_done_paid())).toBeNull();
+    // Dialog cannot be dismissed while outcome is unknown.
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(screen.getByText(m.withdrawal_unknown_title())).toBeVisible();
+    expect(screen.queryByRole("button", { name: m.withdrawal_pin_back() })).toBeNull();
     typePin(demoPin);
     expect(await screen.findByText(m.withdrawal_done_paid())).toBeVisible();
     expect(decide.mock.calls[1]![2]["Idempotency-Key"]).toBe(
       decide.mock.calls[0]![2]["Idempotency-Key"],
     );
+  });
+
+  it.each(["timeout", "hide"])(
+    "forgets a partial withdrawal PIN and returns to review on %s",
+    async (trigger) => {
+      setup();
+      await openDesk(/Aisyah Putri/);
+      vi.useFakeTimers();
+      typePin("123");
+      expect(screen.getByText(m.family_pin_filled({ count: 3 }))).toBeInTheDocument();
+      if (trigger === "hide") {
+        vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+        fireEvent(document, new Event("visibilitychange"));
+      } else {
+        act(() => vi.advanceTimersByTime(60_000));
+      }
+      expect(screen.getByRole("button", { name: m.withdrawal_pin_hand_device() })).toBeVisible();
+    },
+  );
+
+  it("renders withdrawal list, detail, and expiry times in the unit time zone (WITA)", async () => {
+    const requestedAt = "2026-12-23T02:15:00Z";
+    const expiresAt = "2026-12-23T08:00:00Z";
+    const demo = demoWithdrawals();
+    const list = async (unit: string) => {
+      const page = await demo.list(unit);
+      const items = [...page.items];
+      if (items[0]) items[0] = { ...items[0], requestedAt, expiresAt };
+      return { ...page, items };
+    };
+    const { client } = setup({ list });
+    client.setQueryData(["unit-time-zone", "unit-1"], "Asia/Makassar");
+    const witaTime = formatTime(new Date(requestedAt), { timeZone: "Asia/Makassar" });
+    const witaExpires = formatDateTime(new Date(expiresAt), { timeZone: "Asia/Makassar" });
+    expect(await screen.findByText(witaTime)).toBeInTheDocument();
+    expect(witaTime).toContain("WITA");
+    fireEvent.click(screen.getByRole("button", { name: /Aisyah Putri/ }));
+    expect(await screen.findByText(witaExpires)).toBeVisible();
   });
 
   it("finds out that a lost answer had gone through", async () => {

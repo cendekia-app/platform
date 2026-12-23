@@ -1,6 +1,12 @@
 import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { it, expect, vi } from "vitest";
 
@@ -41,10 +47,14 @@ function renderDay(locked = false) {
     status: 200,
     data: { today: date, todayLocked: locked, postingDate: "2026-07-21" },
   });
-  const client = new QueryClient();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const root = createRootRoute({
+    component: () => (locked ? <LockedBanner /> : <LiveClosing unit="school" canCount canLock />),
+  });
+  const router = createRouter({ routeTree: root, history: createMemoryHistory() });
   render(
     <QueryClientProvider client={client}>
-      {locked ? <LockedBanner /> : <LiveClosing unit="school" canCount canLock />}
+      <RouterProvider router={router} />
     </QueryClientProvider>,
   );
   return client;
@@ -127,9 +137,13 @@ it("reconciles five notes and excludes denominations outside the policy", () => 
 it("shows readers that no count has been saved", async () => {
   api.getBusinessDay.mockResolvedValue({ status: 200, data: { today: date } });
   api.listDayCloses.mockResolvedValue({ status: 200, data: { items: [] } });
+  const root = createRootRoute({
+    component: () => <LiveClosing unit="school" canCount={false} canLock={false} />,
+  });
+  const router = createRouter({ routeTree: root, history: createMemoryHistory() });
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <LiveClosing unit="school" canCount={false} canLock={false} />
+      <RouterProvider router={router} />
     </QueryClientProvider>,
   );
   expect(await screen.findByText("Belum ada hitungan kas untuk tanggal ini.")).toBeVisible();
@@ -167,4 +181,16 @@ it("retains a lock note and retry across read failures and new versions", async 
   }
   await refresh();
   await refresh();
+});
+
+it("shows awaiting-count wording instead of zero when day close reconciliation is withheld before recount", async () => {
+  api.listDayCloses.mockResolvedValue({
+    status: 200,
+    data: { items: [{ id: "close", version: 1, businessDate: date, status: "counted" }] },
+  });
+  renderDay();
+  expect(await screen.findByText(m.closing_recon_withheld())).toBeVisible();
+  expect(screen.queryByText(formatRupiah(0))).toBeNull();
+  expect(await screen.findByRole("button", { name: m.closing_count_recount() })).toBeVisible();
+  expect(screen.getByRole("button", { name: m.closing_finish_lock() })).toBeDisabled();
 });

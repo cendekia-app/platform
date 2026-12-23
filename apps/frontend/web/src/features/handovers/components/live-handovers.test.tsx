@@ -1,6 +1,13 @@
 import { ApiError } from "@cendekia/api-client";
+import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
@@ -31,9 +38,13 @@ const row = {
 function open(canAct: boolean, data: object = row) {
   api.listHandovers.mockResolvedValue({ status: 200, data: { items: [data] } });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const root = createRootRoute({
+    component: () => <HandoversPage unit="unit-a" canAct={canAct} canCorrect canResolve />,
+  });
+  const router = createRouter({ routeTree: root, history: createMemoryHistory() });
   render(
     <QueryClientProvider client={client}>
-      <HandoversPage unit="unit-a" canAct={canAct} canCorrect canResolve />
+      <RouterProvider router={router} />
     </QueryClientProvider>,
   );
   return client;
@@ -153,4 +164,14 @@ it("sends once and rereads status before releasing a repeated 503", async () => 
   fireEvent.click(cancel);
   await waitFor(() => expect(button).toBeEnabled());
   expect(api.listHandovers).toHaveBeenCalledTimes(1);
+});
+
+it("shows awaiting-count wording instead of zero when a disputed expected amount is withheld", async () => {
+  open(true, {
+    ...row,
+    status: "disputed",
+    counts: [{ countedAmount: 475000, countedAt: "now" }],
+  });
+  expect(await screen.findByText(m.savings_movement_pending())).toBeVisible();
+  expect(screen.queryByText(formatRupiah(0))).toBeNull();
 });

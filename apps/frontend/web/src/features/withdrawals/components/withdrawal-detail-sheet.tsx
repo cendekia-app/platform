@@ -1,4 +1,4 @@
-import { formatDateTime, formatRupiah, formatTime } from "@cendekia/i18n";
+import { formatDateTime, formatRupiah, formatTime, type TimeZone } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { ApprovalBlock } from "@cendekia/ui/components/approval-block";
 import { Avatar } from "@cendekia/ui/components/avatar";
@@ -16,6 +16,7 @@ import {
 } from "@cendekia/ui/components/sheet";
 import { Tag } from "@cendekia/ui/components/tag";
 import { PrinterIcon, ShieldCheckIcon, XIcon } from "@phosphor-icons/react";
+import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 
 import { Money } from "~/components/dashboard/money";
@@ -23,6 +24,7 @@ import { FlowTrail } from "~/components/flow/flow-trail";
 import { MoneyResult } from "~/components/flow/money-result";
 import { CashWriteState } from "~/components/states/cash-write-state";
 import { useCashWrite } from "~/hooks/use-cash-write";
+import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
 import { useRepositories } from "~/providers/repositories";
 
 import { canVerifyAtDesk, type WithdrawalRequest } from "../model/withdrawal-repository";
@@ -42,6 +44,8 @@ type Props = {
 /** One request: what was asked, who acts next, and the actions this person has. */
 export function WithdrawalDetailSheet(props: Props) {
   const { unit, request, onClose, onChanged } = props;
+  const zone = useQuery(unitZoneQuery(unit));
+  const timeZone = asTimeZone(zone.data);
   const receipt = useReceipt(unit, request);
   const cancel = useCancel(unit, request, onChanged);
   const result = props.justDecided && request.status === "approved";
@@ -56,7 +60,12 @@ export function WithdrawalDetailSheet(props: Props) {
           {result ? (
             <Paid request={request} receipt={receipt} onClose={onClose} />
           ) : (
-            <Details request={request} cancel={cancel} receiptFailed={receipt.failed} />
+            <Details
+              request={request}
+              timeZone={timeZone}
+              cancel={cancel}
+              receiptFailed={receipt.failed}
+            />
           )}
         </SheetBody>
         {!result && (
@@ -145,7 +154,7 @@ function Paid({
   );
 }
 
-function factsOf(request: WithdrawalRequest) {
+function factsOf(request: WithdrawalRequest, timeZone: TimeZone) {
   const pending = request.status === "pending";
   const facts: { label: string; value: string }[] = [];
   if (request.balance !== null) {
@@ -163,7 +172,7 @@ function factsOf(request: WithdrawalRequest) {
   if (pending)
     facts.push({
       label: m.withdrawal_fact_expires(),
-      value: formatDateTime(new Date(request.expiresAt)),
+      value: formatDateTime(new Date(request.expiresAt), { timeZone }),
     });
   return facts;
 }
@@ -179,10 +188,12 @@ function nextStep(request: WithdrawalRequest): string {
 
 function Details({
   request,
+  timeZone,
   cancel,
   receiptFailed,
 }: {
   request: WithdrawalRequest;
+  timeZone: TimeZone;
   cancel: Cancel;
   receiptFailed: boolean;
 }) {
@@ -205,11 +216,11 @@ function Details({
   return (
     <div className="@container flex flex-col gap-5">
       <DetailHeader title={request.student} figureLabel={m.withdrawal_col_amount()} {...header} />
-      <FactGrid items={factsOf(request)} />
+      <FactGrid items={factsOf(request, timeZone)} />
       {(request.note || request.cancelReason) && (
         <p className="text-sm text-muted-foreground">{request.cancelReason ?? request.note}</p>
       )}
-      <Approval request={request} />
+      <Approval request={request} timeZone={timeZone} />
       <FlowTrail done={statusMeta(request.status).label} next={nextStep(request)} />
       {cancel.open && (
         <Field
@@ -246,7 +257,7 @@ const guardianState = {
   expired: "waiting",
 } as const;
 
-function Approval({ request }: { request: WithdrawalRequest }) {
+function Approval({ request, timeZone }: { request: WithdrawalRequest; timeZone: TimeZone }) {
   const pending = request.status === "pending";
   return (
     <section>
@@ -257,7 +268,9 @@ function Approval({ request }: { request: WithdrawalRequest }) {
             role: m.withdrawal_party_requester(),
             name: request.requester ?? "-",
             // A pending request is from today, so the time is enough and leaves room for the name.
-            when: (pending ? formatTime : formatDateTime)(new Date(request.requestedAt)),
+            when: (pending ? formatTime : formatDateTime)(new Date(request.requestedAt), {
+              timeZone,
+            }),
             state: "done",
           },
           {

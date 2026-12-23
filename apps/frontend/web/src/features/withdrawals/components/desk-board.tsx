@@ -1,4 +1,4 @@
-import { formatTime } from "@cendekia/i18n";
+import { formatTime, type TimeZone } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Avatar } from "@cendekia/ui/components/avatar";
 import { Button } from "@cendekia/ui/components/button";
@@ -6,10 +6,12 @@ import { Card } from "@cendekia/ui/components/card";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Tag } from "@cendekia/ui/components/tag";
 import { Toolbar } from "@cendekia/ui/components/toolbar";
+import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState, type ReactNode } from "react";
 
 import { Money } from "~/components/dashboard/money";
 import { Block } from "~/components/page/page";
+import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
 import { useRepositories } from "~/providers/repositories";
 
 import type { WithdrawalRequest } from "../model/withdrawal-repository";
@@ -56,6 +58,8 @@ export function DeskBoard({
   // A row just decided stays on screen with its result, even when the list no longer carries it.
   const [decided, setDecided] = useState<WithdrawalRequest | null>(null);
   const { withdrawals } = useRepositories();
+  const zone = useQuery(unitZoneQuery(unit));
+  const timeZone = asTimeZone(zone.data);
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -113,6 +117,7 @@ export function DeskBoard({
         />
         <WithdrawalList
           rows={shown}
+          timeZone={timeZone}
           filter={filter}
           searching={query.trim().length > 0}
           onClearSearch={() => setQuery("")}
@@ -153,12 +158,14 @@ export function DeskBoard({
 
 function WithdrawalList({
   rows,
+  timeZone,
   filter,
   searching,
   onClearSearch,
   onSelect,
 }: {
   rows: WithdrawalRequest[];
+  timeZone: TimeZone;
   filter: Filter;
   searching: boolean;
   onClearSearch: () => void;
@@ -183,7 +190,7 @@ function WithdrawalList({
     <div className="overflow-x-auto pb-2">
       <div
         aria-hidden
-        className="mx-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg bg-muted/60 px-3 py-2 text-xs font-medium text-muted-foreground @3xl:grid-cols-[minmax(0,2fr)_9rem_9rem_5.5rem_8rem_9.5rem]"
+        className="mx-1 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg bg-muted/60 px-3 py-2 text-xs font-medium text-muted-foreground @3xl:mx-2 @3xl:grid-cols-[minmax(0,2fr)_9rem_9rem_5.5rem_8rem_9.5rem]"
       >
         <span>{m.withdrawal_col_student()}</span>
         <span className="hidden @3xl:block">{m.withdrawal_col_source()}</span>
@@ -204,10 +211,14 @@ function WithdrawalList({
               <span className="flex min-w-0 items-center gap-3">
                 <Avatar name={row.student} size="md" aria-hidden />
                 <span className="min-w-0">
-                  <span className="block truncate font-medium text-foreground">{row.student}</span>
+                  <span className="line-clamp-2 font-medium text-foreground @3xl:line-clamp-1 @3xl:truncate">
+                    {row.student}
+                  </span>
                   <span className="mt-0.5 flex flex-wrap items-center gap-1">
                     {row.className && <Tag>{row.className}</Tag>}
-                    {row.receiptNumber && <Tag>{row.receiptNumber}</Tag>}
+                    {row.receiptNumber && (
+                      <Tag className="hidden @xs:inline-flex">{row.receiptNumber}</Tag>
+                    )}
                   </span>
                 </span>
               </span>
@@ -218,7 +229,7 @@ function WithdrawalList({
                 {row.requester ?? "-"}
               </span>
               <span className="hidden text-sm text-muted-foreground tabular @3xl:block">
-                {formatTime(new Date(row.requestedAt))}
+                {formatTime(new Date(row.requestedAt), { timeZone })}
               </span>
               <span className="flex flex-col items-end gap-1 @3xl:block @3xl:text-right">
                 <span className="text-sm font-semibold text-foreground tabular">

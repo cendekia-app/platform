@@ -6,7 +6,7 @@ import { Button } from "@cendekia/ui/components/button";
 import { CardHeader } from "@cendekia/ui/components/card";
 import { NumberStepper } from "@cendekia/ui/components/number-stepper";
 import { cn } from "@cendekia/ui/lib/utils";
-import { BanknotesIcon, LockClosedIcon, ScaleIcon } from "@heroicons/react/24/outline";
+import { LockSimpleIcon, MoneyIcon, ScalesIcon } from "@phosphor-icons/react";
 import { AnimatePresence, useReducedMotion } from "motion/react";
 import * as motion from "motion/react-m";
 
@@ -28,7 +28,8 @@ const DENOM_COLOR: Record<number, string> = {
   100: "bg-muted-foreground/40",
 };
 
-const scaleIcon = <ScaleIcon />;
+const scaleIcon = <ScalesIcon aria-hidden />;
+const moneyIcon = <MoneyIcon aria-hidden />;
 interface ClosingCountStepProps {
   denominations: readonly DenominationSpec[];
   counts: DenominationCounts;
@@ -63,7 +64,7 @@ export function ClosingCountStep(props: ClosingCountStepProps) {
   } = props;
   const disabled = locked || !canCount;
   const header = {
-    icon: <BanknotesIcon />,
+    icon: moneyIcon,
     actions: !disabled && (
       <Button size="xs" variant="ghost" onClick={onClearCounts}>
         {m.closing_count_clear()}
@@ -135,7 +136,8 @@ export function ClosingCountStep(props: ClosingCountStepProps) {
             </span>
           </div>
           {!disabled && (
-            <Button variant="primary" onClick={onSaveCount}>
+            <Button variant="primary" className="pointer-coarse:min-h-11" onClick={onSaveCount}>
+              <ScalesIcon aria-hidden />
               {countSaved ? m.closing_count_recount() : m.closing_count_save()}
             </Button>
           )}
@@ -179,7 +181,7 @@ function ReconciliationPanel({
       <CardHeader icon={scaleIcon} title={m.closing_recon_title()} />
       {!revealed ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
-          <LockClosedIcon className="size-6 text-muted-foreground" aria-hidden />
+          <LockSimpleIcon className="size-6 text-muted-foreground" aria-hidden />
           <p className="text-sm font-medium">{m.closing_recon_blind_title()}</p>
           <p className="text-xs text-muted-foreground">{m.closing_recon_blind_hint()}</p>
         </div>
