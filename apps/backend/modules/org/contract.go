@@ -172,6 +172,10 @@ type FeeAuthority struct {
 	Revision                                                          int32
 }
 
+// ErrNoFeeAuthority means no approved rule covers the day. The unit may not collect.
+var ErrNoFeeAuthority = domain.ErrNoFeeAuthority
+
+// FeeAuthorityReader reads the rule in force inside the caller's transaction and holds it until commit.
 type FeeAuthorityReader interface {
 	FeeAuthority(context.Context, pgx.Tx, value.Date) (FeeAuthority, error)
 }

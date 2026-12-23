@@ -183,9 +183,10 @@ func (f *feeTx) custody(ctx context.Context, m *collection, stream string) error
 			return a.FeeCustodyUnavailable
 		}
 	} else {
-		if spec.Kind != bank || spec.HolderID != *m.bank {
+		if spec.Kind != bank || spec.Holder != ledger.HolderBankAccount {
 			return a.FeeCustodyUnavailable
 		}
+		m.bank = &spec.HolderID
 		if err := f.reserveCredit(ctx, m, stream); err != nil {
 			return err
 		}

@@ -30,9 +30,16 @@ type FeePupil struct {
 	Display                           string
 	Grade, AdmissionYear              value.ID
 	Active, FirstAdmission, Permitted bool
+	AdmissionUnknown                  bool // neither an admission nor a re-enrolment fee can be billed
 	EnrolledOn                        value.Date
 	Revision                          int64
 }
+
+// feeNames maps pupils to their names; a pupil the unit may not see is left out.
+type feeNames interface {
+	Names(context.Context, []value.ID) (map[value.ID]string, error)
+}
+
 type FeeRepository struct {
 	Links GuardianLinks
 	*SavingsRepository

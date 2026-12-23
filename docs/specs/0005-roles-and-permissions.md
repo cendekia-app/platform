@@ -161,6 +161,9 @@ record the caller holds or made (FR-024).
 | `org.unit.create`                    | 0004 | —   | —   | —   | —   | —   | —   | C   |                                                              |
 | `org.unit_identity.update`           | 0004 | —   | —   | —   | —   | —   | —   | C   |                                                              |
 | `org.unit.move`                      | 0004 | —   | —   | —   | —   | —   | —   | C   |                                                              |
+| `org.fee_authority.read`             | 0004 | —   | —   | —   | —   | —   | —   | C   |                                                              |
+| `org.fee_authority.propose`          | 0004 | —   | —   | —   | —   | —   | —   | C   | signed decree for one unit                                   |
+| `org.fee_authority.decide`           | 0004 | —   | —   | —   | —   | —   | —   | C   | approver differs from proposer                               |
 | `org.level.read`                     | 0004 | Y   | Y   | Y   | Y   | Y   | Y   | C   | every signed-in account, even without membership             |
 | `org.me.read`                        | 0004 | Y   | Y   | Y   | Y   | Y   | Y   | C   | every signed-in account. Lists only own units                |
 | `document.upload.create`             | 0004 | Y   | —   | —   | —   | —   | —   | sW  | per purpose, see 0004                                        |

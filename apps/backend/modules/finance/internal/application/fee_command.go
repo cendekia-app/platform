@@ -21,9 +21,11 @@ type FeeStore interface {
 }
 
 func (a FeeAccess) Execute(ctx context.Context, c FeeCommand) (json.RawMessage, error) {
+	// Authorize has already checked the permission. An account that cannot be tied to a person is a fault in the school's records,
+	// not a refusal, and nothing is read or written for it.
 	subject, ok := auth.Subject(ctx)
 	if !ok || subject == (value.ID{}) {
-		return nil, FeeForbidden
+		return nil, FeeDependency
 	}
 	if strings.HasPrefix(c.Permission, "finance.guardian_fee_") {
 		if !a.GuardianVerification || !c.Read || a.Store == nil {
@@ -34,7 +36,7 @@ func (a FeeAccess) Execute(ctx context.Context, c FeeCommand) (json.RawMessage, 
 	}
 	staff, e := a.Access.CurrentStaff(ctx)
 	if e != nil || staff == (value.ID{}) {
-		return nil, FeeForbidden
+		return nil, FeeDependency
 	}
 	c.Subject, c.Staff = subject, staff
 	if a.Store == nil {

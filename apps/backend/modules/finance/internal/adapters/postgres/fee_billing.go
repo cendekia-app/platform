@@ -160,12 +160,34 @@ func (f *feeTx) evaluate(ctx context.Context, p planRecord, snap billSnapshot, o
 		}
 		out.Rows = append(out.Rows, row)
 	}
+	if err := f.nameRows(ctx, out.Rows, ids); err != nil {
+		return snap, out, err
+	}
 	out.Ready = len(snap.Lines) > 0
 	if out.Ready {
 		out.ChunkCount = 1
 	}
 	return snap, out, nil
 }
+
+// nameRows names the pupils whose data may be used.
+func (f *feeTx) nameRows(ctx context.Context, rows []a.FeeBillPreviewRow, ids []value.ID) error {
+	names, ok := f.Basis.(feeNames)
+	if !ok {
+		return nil
+	}
+	found, err := names.Names(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for i, row := range rows {
+		if name := found[row.StudentID]; name != "" && row.RowStatus != "processing_refused" {
+			rows[i].StudentDisplay = &name
+		}
+	}
+	return nil
+}
+
 func (f *feeTx) eligiblePupil(l billLine, p planRecord, eligible value.Date, t a.FeeInstallmentTerm) bool {
 	child := l.Placement
 	if !child.Active {
@@ -175,8 +197,16 @@ func (f *feeTx) eligiblePupil(l billLine, p planRecord, eligible value.Date, t a
 		}
 		child = l.Current
 	}
-	if !child.Active || !child.matches(p.TargetScope) || p.Kind == "admission" && !child.FirstAdmission || p.Kind == "reenrolment" && child.FirstAdmission {
-		return false
+	return child.Active && child.matches(p.TargetScope) && child.owes(p.Kind)
+}
+
+// owes reports whether a one-off fee fits the pupil: admission for the new, re-enrolment for the rest, neither when unknown.
+func (p FeePupil) owes(kind string) bool {
+	switch kind {
+	case "admission":
+		return p.FirstAdmission && !p.AdmissionUnknown
+	case "reenrolment":
+		return !p.FirstAdmission && !p.AdmissionUnknown
 	}
 	return true
 }

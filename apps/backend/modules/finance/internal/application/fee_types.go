@@ -201,12 +201,13 @@ type FeeBillRunResume struct {
 }
 
 type FeeBillPreviewRow struct {
-	StudentID    value.ID      `json:"studentId" maxLength:"36" format:"uuid"`
-	RowStatus    string        `json:"rowStatus" maxLength:"18" enum:"eligible,not_eligible,already_billed,processing_refused"`
-	LateJoiner   *bool         `json:"lateJoiner,omitempty" nullable:"false"`
-	GrossAmount  *value.Rupiah `json:"grossAmount,omitempty" nullable:"false" minimum:"0" maximum:"9007199254740991" format:"int64"`
-	ReliefAmount *value.Rupiah `json:"reliefAmount,omitempty" nullable:"false" minimum:"0" maximum:"9007199254740991" format:"int64"`
-	NetAmount    *value.Rupiah `json:"netAmount,omitempty" nullable:"false" minimum:"0" maximum:"9007199254740991" format:"int64"`
+	StudentID      value.ID      `json:"studentId" maxLength:"36" format:"uuid"`
+	StudentDisplay *string       `json:"studentDisplay,omitempty" nullable:"false" minLength:"1" maxLength:"200" pattern:"^[^\\x00-\\x1F\\x7F]+$" doc:"Left out when the pupil's data may not be used."`
+	RowStatus      string        `json:"rowStatus" maxLength:"18" enum:"eligible,not_eligible,already_billed,processing_refused"`
+	LateJoiner     *bool         `json:"lateJoiner,omitempty" nullable:"false"`
+	GrossAmount    *value.Rupiah `json:"grossAmount,omitempty" nullable:"false" minimum:"0" maximum:"9007199254740991" format:"int64"`
+	ReliefAmount   *value.Rupiah `json:"reliefAmount,omitempty" nullable:"false" minimum:"0" maximum:"9007199254740991" format:"int64"`
+	NetAmount      *value.Rupiah `json:"netAmount,omitempty" nullable:"false" minimum:"0" maximum:"9007199254740991" format:"int64"`
 }
 
 type FeeBillPreview struct {

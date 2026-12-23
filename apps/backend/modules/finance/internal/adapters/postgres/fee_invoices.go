@@ -112,16 +112,34 @@ func (f *feeTx) invoices(ctx context.Context) (any, error) {
 	}
 	return f.invoiceDisplay(ctx, page)
 }
+
+// invoiceDisplay names each pupil. A bill is the school's own financial record, so it stays listed when consent for the child's
+// data has ended; only the name is withheld.
 func (f *feeTx) invoiceDisplay(ctx context.Context, page a.FeeInvoicePage) (any, error) {
+	names := map[value.ID]string{}
+	if source, ok := f.Basis.(feeNames); ok {
+		ids := make([]value.ID, len(page.Items))
+		for n, i := range page.Items {
+			ids[n] = i.StudentID
+		}
+		var err error
+		if names, err = source.Names(ctx, ids); err != nil {
+			return nil, err
+		}
+	}
 	for n, i := range page.Items {
 		pupil, err := f.Basis.Child(ctx, f.tx, i.StudentID, i.SchoolYearID, f.today)
 		if err != nil {
 			return nil, err
 		}
-		if !pupil.Permitted {
-			return nil, a.FeeForbidden
+		name := names[i.StudentID]
+		if name == "" {
+			name = pupil.Display
 		}
-		page.Items[n].StudentDisplay = pupil.Display
+		if !pupil.Permitted || name == "" {
+			name = "Nama murid dibatasi"
+		}
+		page.Items[n].StudentDisplay = name
 	}
 	if f.c.Operation == "getFeeInvoice" {
 		if len(page.Items) != 1 {

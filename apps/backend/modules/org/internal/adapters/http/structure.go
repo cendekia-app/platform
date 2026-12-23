@@ -24,6 +24,9 @@ type StructureStore interface {
 	CreateUnit(ctx context.Context, actor value.ID, key string, in domain.NewUnit) (domain.Summary, bool, error)
 	ChangeIdentity(ctx context.Context, actor, id value.ID, version int32, c domain.IdentityChange) (domain.Summary, error)
 	MoveUnit(ctx context.Context, id value.ID, version int32, institution value.ID) (domain.Summary, error)
+	FeeAuthorities(ctx context.Context, unit value.ID) ([]domain.FeeAuthorityRecord, error)
+	ProposeFeeAuthority(ctx context.Context, actor value.ID, key string, unit value.ID, rule domain.FeeRule) (domain.FeeAuthorityRecord, bool, error)
+	DecideFeeAuthority(ctx context.Context, actor, unit, id value.ID, version int32, decision, note string) (domain.FeeAuthorityRecord, error)
 }
 
 type structureHandlers struct{ store StructureStore }
@@ -51,6 +54,14 @@ func structureProblem(err error) error {
 		return problem(409, "school-number-taken", "NPSN atau NSM sudah dipakai sekolah lain")
 	case errors.Is(err, domain.ErrAcrossFoundation):
 		return problem(422, "unit-move-across-foundation", "Sekolah tidak bisa dipindah ke yayasan lain")
+	case errors.Is(err, domain.ErrAuthorityPending):
+		return problem(409, "fee-authority-pending", "Masih ada izin biaya yang menunggu keputusan")
+	case errors.Is(err, domain.ErrAuthorityDecided):
+		return problem(409, "fee-authority-decided", "Izin biaya ini sudah diputuskan")
+	case errors.Is(err, domain.ErrAuthoritySelf):
+		return problem(403, "same-person-refused", "Pengusul tidak boleh menyetujui usulannya sendiri")
+	case errors.Is(err, domain.ErrAuthorityApproval):
+		return problem(409, "fee-authority-approval-off", "Persetujuan izin biaya belum dibuka untuk sekolah ini")
 	case errors.Is(err, domain.ErrCursor):
 		return problem(422, "validation-failed", "Penanda halaman tidak valid", app.ProblemDetail{Location: "query.cursor", Message: "Penanda halaman tidak valid"})
 	case errors.Is(err, domain.ErrReplay):

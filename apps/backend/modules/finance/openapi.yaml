@@ -1920,6 +1920,12 @@ components:
             - processing_refused
           maxLength: 18
           type: string
+        studentDisplay:
+          description: Left out when the pupil's data may not be used.
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00-\x1F\x7F]+$
+          type: string
         studentId:
           format: uuid
           maxLength: 36
