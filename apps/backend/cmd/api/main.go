@@ -46,16 +46,9 @@ func run(ctx context.Context, args []string) error {
 	switch {
 	case len(args) == 0:
 		warnBalancer(cfg, log)
-		if !cfg.IsLocal() && (cfg.RelayURL != "" || cfg.RelayQueue != "" || cfg.RelayInvoker != "") {
-			q, err := cloudtasks.New(cfg, value.SystemClock{}, job.NewLocalQueue(log))
-			if err != nil {
-				return err
-			}
-			ctx = db.WithOutboxCommit(ctx, func(ctx context.Context) {
-				if err := event.RequestRelay(context.WithoutCancel(ctx), q); err != nil {
-					log.ErrorContext(ctx, "relay task enqueue failed")
-				}
-			})
+		ctx, err = withRelay(ctx, cfg, log)
+		if err != nil {
+			return err
 		}
 		files, err := r2.New(cfg, value.SystemClock{})
 		if err != nil {
@@ -83,4 +76,21 @@ func warnBalancer(cfg config.Config, log *slog.Logger) {
 	if cfg.CloudRunService != "" && cfg.CloudRunBalancerIP == "" {
 		log.Warn("CLOUD_RUN_BALANCER_IP is unset. Notification rate limits assume direct Cloud Run traffic and may group clients behind a load balancer.")
 	}
+}
+
+// Leave existing polling deployments unchanged until Cloud Tasks is configured.
+func withRelay(ctx context.Context, cfg config.Config, log *slog.Logger) (context.Context, error) {
+	if !cfg.IsLocal() && (cfg.RelayURL != "" || cfg.RelayQueue != "" || cfg.RelayInvoker != "") {
+		q, err := cloudtasks.New(cfg, value.SystemClock{}, job.NewLocalQueue(log))
+		if err != nil {
+			return ctx, err
+		}
+		ctx = db.WithOutboxCommit(ctx, func(ctx context.Context) {
+			if err := event.RequestRelay(context.WithoutCancel(ctx), q); err != nil {
+				log.ErrorContext(ctx, "relay task enqueue failed")
+			}
+		})
+	}
+
+	return ctx, nil
 }
