@@ -337,6 +337,7 @@ Never write a raw colour (hex, rgb, `bg-blue-500`) in a component: add or reuse 
 ## Typography
 
 Plus Jakarta Sans Variable for every UI text; the wordmark (Sora SemiBold, lowercase) is a logo, not a UI font.
+The font's own space is narrow (0.17em), so every element adds `word-spacing: 0.08em` in `globals.css`.
 
 - **Headlines** (`headline-display` 48, `headline-lg` 32, `headline-md` 24) are weight 600 with tight tracking. 48 is
   for the one hero figure of a screen; page titles are 20 to 24 px (`title-lg` or `headline-md`).
