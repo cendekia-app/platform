@@ -118,18 +118,11 @@
   "access_role_guardian_summary": "Melihat tabungan dan tagihan anaknya.",
   "access_role_guardian_scope": "Anak sendiri",
   "access_members_title": "Pengguna",
-  "access_col_name": "Nama",
-  "access_col_roles": "Peran",
-  "access_col_state": "Akun",
-  "access_col_actions": "Tindakan",
-  "access_state_active": "Aktif",
   "access_state_deactivated": "Dinonaktifkan",
   "access_you": "Anda",
   "access_unnamed": "Tanpa nama",
   "access_change_roles": "Ubah peran",
-  "access_change_roles_for": "Ubah peran {name}",
   "access_revoke": "Cabut akses",
-  "access_revoke_for": "Cabut akses {name}",
   "access_sheet_help": "Pilih peran yang dipegang {name} di lembaga ini.",
   "access_sheet_save": "Simpan peran",
   "access_pick_one": "Pilih paling sedikit satu peran.",
@@ -341,5 +334,6 @@
   "policy_status_superseded": "Diganti",
   "policy_since_default": "Belum pernah diubah",
   "policy_upcoming": "Nanti {value} mulai {date}",
-  "policy_pick_unit": "Pilih satu lembaga di kiri atas untuk melihat aturannya."
+  "policy_pick_unit": "Pilih satu lembaga di kiri atas untuk melihat aturannya.",
+  "access_manage": "Atur akses {name}"
 }
