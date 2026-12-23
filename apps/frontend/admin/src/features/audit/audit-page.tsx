@@ -18,6 +18,7 @@ import { useDirectory } from "~/lib/directory";
 import { usePages } from "~/lib/use-pages";
 
 import { ChainBreaks } from "./components/chain-breaks";
+import { actionName, fieldName } from "./model/action-name";
 import { showValue } from "./model/show-value";
 
 const actors = {
@@ -86,21 +87,21 @@ function Entries() {
                   value={filter.from}
                   max={filter.to || today}
                   onChange={(from) => set({ from })}
-                  className="w-40"
+                  className="w-[calc(50%-0.25rem)] sm:w-40"
                 />
                 <DatePicker
                   label={m.prepaid_to()}
-                  placeholder={m.prepaid_to()}
+                  placeholder={m.console_until()}
                   clearable
                   value={filter.to}
                   min={filter.from || undefined}
                   max={today}
                   onChange={(to) => set({ to })}
-                  className="w-40"
+                  className="w-[calc(50%-0.25rem)] sm:w-40"
                 />
                 <SearchSelect
                   aria-label={m.console_unit()}
-                  className="w-56"
+                  className="w-full sm:w-56"
                   value={filter.unitId}
                   onValueChange={(unitId) => set({ unitId })}
                   placeholder={m.console_all_units()}
@@ -118,13 +119,17 @@ function Entries() {
           { label: m.console_audit_action(), main: true },
           { label: m.console_audit_actor(), width: "w-36", hide: "@xl" },
           { label: m.console_unit(), width: "w-40", hide: "@2xl" },
-          { label: m.console_time(), width: "w-40", strong: true },
+          { label: m.console_time(), width: "w-36", strong: true },
         ]}
         row={(entry) => ({
           key: entry.id,
           onClick: () => setOpen(entry.id),
           cells: [
-            <TwoLine key="action" title={entry.action} note={entry.targetType} />,
+            <TwoLine
+              key="action"
+              title={actionName(entry.action)}
+              note={entry.changes.map((change) => fieldName(change.field)).join(", ") || undefined}
+            />,
             <span key="who" className="truncate">
               {who(entry)}
             </span>,
@@ -149,7 +154,7 @@ function EntrySheet({ entry, onClose }: { entry: AuditEntry; onClose: () => void
   const { nameOf } = useDirectory();
   return (
     <DetailSheet
-      title={entry.action}
+      title={actionName(entry.action)}
       status={<Tag>{actors[entry.actorKind]()}</Tag>}
       onClose={onClose}
     >
@@ -158,7 +163,7 @@ function EntrySheet({ entry, onClose }: { entry: AuditEntry; onClose: () => void
         items={[
           { label: m.console_audit_actor(), value: who(entry) },
           { label: m.console_time(), value: formatDateTime(new Date(entry.occurredAt)) },
-          { label: m.console_audit_target(), value: entry.targetType },
+          { label: m.console_audit_code(), value: entry.action },
           ...(entry.unitId ? [{ label: m.console_unit(), value: nameOf(entry.unitId) }] : []),
           ...(entry.note ? [{ label: m.console_note(), value: entry.note }] : []),
           { label: m.console_audit_number(), value: entry.seq },
@@ -169,7 +174,7 @@ function EntrySheet({ entry, onClose }: { entry: AuditEntry; onClose: () => void
           <ul className="divide-y text-sm">
             {entry.changes.map((change) => (
               <li key={change.field} className="grid gap-1 py-2.5">
-                <span className="font-medium">{change.field}</span>
+                <span className="font-medium">{fieldName(change.field)}</span>
                 {change.secret ? (
                   <span className="text-muted-foreground">{m.console_audit_secret()}</span>
                 ) : (

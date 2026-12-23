@@ -1,5 +1,4 @@
-// Package http is audit's HTTP adapter. The operations are contract stubs
-// until their stories land; each returns 501 behind its permission.
+// Package http is audit's HTTP adapter.
 package http
 
 import (
@@ -53,6 +52,7 @@ type getExportInput struct {
 }
 
 type listPlatformEntriesInput struct {
+	Source readSource
 	PageParams
 	Period
 	ActorSubject string `query:"actorSubject" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$" doc:"Only entries by this subject."`
@@ -66,20 +66,22 @@ type listChainBreaksInput struct {
 	Resolved server.OptionalBool `query:"resolved" doc:"Only resolved or only unresolved breaks; absent means both."`
 }
 
-// RegisterContracts describes the audit operations without enabling them.
-func RegisterContracts(c app.Contracts) {
-	app.Stub[listEntriesInput, result[AuditEntryList]](c, "unit", "audit.entry.read", huma.Operation{
+// RegisterContracts describes the audit operations. Exports and chain checks stay stubs until ST-08.4 and ST-08.6; a nil
+// viewer leaves the lists unavailable too.
+func RegisterContracts(c app.Contracts, viewer Viewer) {
+	h := viewHandlers{viewer}
+	app.Handle[listEntriesInput, result[AuditEntryList]](c, "unit", "audit.entry.read", huma.Operation{
 		OperationID: "listAuditEntries", Method: "GET", Path: "/entries",
-		Summary: "Daftar catatan audit", Description: "Newest sequence first. Problems: invalid-date-range.",
-	})
-	app.Stub[getEntryInput, result[AuditEntry]](c, "unit", "audit.entry.read", huma.Operation{
+		Summary: "Daftar catatan audit", Description: "Newest sequence first. Problems: invalid-date-range, audit-unavailable.",
+	}, h.entries)
+	app.Handle[getEntryInput, result[AuditEntry]](c, "unit", "audit.entry.read", huma.Operation{
 		OperationID: "getAuditEntry", Method: "GET", Path: "/entries/{entryId}",
 		Summary: "Detail catatan audit", Description: "One entry of the unit's chain with its changes.",
-	})
-	app.Stub[listReadsInput, result[SensitiveReadList]](c, "unit", "audit.sensitive_read.read", huma.Operation{
+	}, h.entry)
+	app.Handle[listReadsInput, result[SensitiveReadList]](c, "unit", "audit.sensitive_read.read", huma.Operation{
 		OperationID: "listSensitiveReads", Method: "GET", Path: "/reads",
-		Summary: "Daftar akses data sensitif", Description: "Newest first, then ID. Problems: invalid-date-range.",
-	})
+		Summary: "Daftar akses data sensitif", Description: "Newest first, then ID. Problems: invalid-date-range, audit-unavailable.",
+	}, h.reads)
 	app.Stub[createExportInput, result[AuditExport]](c, "unit", "audit.entry.export", huma.Operation{
 		OperationID: "createAuditExport", Method: "POST", Path: "/exports",
 		Summary: "Buat ekspor audit", Description: "Queue an export of a period. Problems: period-too-long.",
@@ -94,10 +96,10 @@ func RegisterContracts(c app.Contracts) {
 		OperationID: "getAuditChainStatus", Method: "GET", Path: "/chain-status",
 		Summary: "Status rantai audit", Description: "Entry count, last verification and unresolved breaks.",
 	})
-	app.Stub[listPlatformEntriesInput, result[AuditEntryList]](c, "console", "audit.platform_entry.read", huma.Operation{
+	app.Handle[listPlatformEntriesInput, result[AuditEntryList]](c, "console", "audit.platform_entry.read", huma.Operation{
 		OperationID: "listPlatformAuditEntries", Method: "GET", Path: "/console/entries",
-		Summary: "Daftar catatan audit platform", Description: "Newest sequence first. Problems: invalid-date-range.",
-	})
+		Summary: "Daftar catatan audit platform", Description: "Newest sequence first. Problems: invalid-date-range, audit-unavailable.",
+	}, h.platform)
 	app.Stub[listChainBreaksInput, result[ChainBreakList]](c, "console", "audit.platform_entry.read", huma.Operation{
 		OperationID: "listChainBreaks", Method: "GET", Path: "/console/chain-breaks",
 		Summary: "Daftar kerusakan rantai audit", Description: "Newest first, then ID.",

@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/fx"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
@@ -31,7 +32,7 @@ func TestConsoleStructure(t *testing.T) {
 	d := pg.NewDatabase(t)
 	mods := fx.Options(access.Module, audit.Module, org.Module)
 	migrate(t, d.OwnerURL, mods)
-	staff, outsider := value.NewID(), value.NewID()
+	staff, outsider, principal := value.NewID(), value.NewID(), value.NewID()
 	if _, err := d.Owner.Exec(ctx, "INSERT INTO access.console_member(account_id,created_by) VALUES($1,$1)", staff); err != nil {
 		t.Fatal(err)
 	}
@@ -44,6 +45,8 @@ func TestConsoleStructure(t *testing.T) {
 			c := tenancy.WithSubject(r.Context(), staff.String())
 			switch r.Header.Get("X-Test-As") {
 			case "operator":
+			case "principal":
+				c = tenancy.WithSubject(r.Context(), principal.String())
 			case "outsider":
 				c = tenancy.WithConsoleIdentity(tenancy.WithSubject(r.Context(), outsider.String()))
 			default:
@@ -72,8 +75,15 @@ func TestConsoleStructure(t *testing.T) {
 		NextCursor string   `json:"nextCursor"`
 	}
 	keys := 0
+	school := ""
 	send := func(method, path, body, version, key, as string) *httptest.ResponseRecorder {
-		req := httptest.NewRequestWithContext(ctx, method, "/api/v1/org/console/"+path, strings.NewReader(body))
+		if !strings.HasPrefix(path, "/") {
+			path = "/org/console/" + path
+		}
+		req := httptest.NewRequestWithContext(ctx, method, "/api/v1"+path, strings.NewReader(body))
+		if as == "principal" {
+			req.Header.Set(tenancy.Header, school)
+		}
 		if body != "" {
 			req.Header.Set("Content-Type", "application/json")
 		}
@@ -232,5 +242,66 @@ func TestConsoleStructure(t *testing.T) {
 	// FR-025: every change has its entry: 2 foundations, 3 institutions, 3 units, 2 identity edits, 1 move, 2 renames.
 	if n := count("SELECT count(*) FROM audit.entry WHERE actor_kind='console' AND actor_subject=$1", staff.String()); n != 13 {
 		t.Fatalf("%d audit entries, want 13", n)
+	}
+
+	// Spec 0009 FR-004 and FR-012: the console reads every chain, and a principal only the school's own.
+	type trail struct {
+		Items []struct {
+			ID, Action, UnitID, SourceIP string
+			Seq                          int64
+			Changes                      []map[string]any
+		} `json:"items"`
+		NextCursor string `json:"nextCursor"`
+	}
+	read := func(path, as string) trail {
+		t.Helper()
+		w := send("GET", path, "", "", "x", as)
+		var l trail
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &l) != nil {
+			t.Fatalf("%s: %d %s", path, w.Code, w.Body)
+		}
+		return l
+	}
+	all := read("/audit/console/entries?limit=10", "")
+	if len(all.Items) != 10 || all.Items[0].Action != "org.institution.update" || len(read("/audit/console/entries?limit=10&cursor="+all.NextCursor, "").Items) != 3 {
+		t.Fatalf("platform pages: %+v", all)
+	}
+	if l := read("/audit/console/entries?unitId="+mts.ID, ""); len(l.Items) != 4 || l.Items[0].Seq != 4 || l.Items[0].Action != "org.unit.move" || l.Items[0].UnitID != mts.ID {
+		t.Fatalf("one school's chain: %+v", l)
+	}
+	if l := read("/audit/console/entries?from=2000-01-01&to=2000-01-31", ""); len(l.Items) != 0 {
+		t.Fatalf("entries outside the period: %+v", l)
+	}
+	want(send("GET", "/audit/console/entries?from=2027-01-02&to=2027-01-01", "", "", "x", ""), 422, "invalid-date-range")
+	want(send("GET", "/audit/console/entries", "", "", "x", "operator"), 403, "forbidden")
+	want(send("GET", "/audit/console/entries", "", "", "x", "outsider"), 403, "forbidden")
+	if n := count("SELECT count(*) FROM audit.read_entry WHERE actor_kind='console' AND operation='listPlatformAuditEntries' AND actor_subject=$1", staff.String()); n != 4 {
+		t.Fatalf("%d logged console reads, want 4", n)
+	}
+
+	school = mts.ID
+	if _, err := d.Owner.Exec(ctx, "INSERT INTO access.membership(unit_id,subject) VALUES($1,$2)", mts.ID, principal.String()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Owner.Exec(ctx, "INSERT INTO access.membership_role(unit_id,subject,role) VALUES($1,$2,'principal')", mts.ID, principal.String()); err != nil {
+		t.Fatal(err)
+	}
+	own := read("/audit/entries?action=org.unit_identity.update", "principal")
+	if len(own.Items) != 2 || own.Items[0].Seq != 3 {
+		t.Fatalf("the school's own entries: %+v", own)
+	}
+	want(send("GET", "/audit/entries/"+own.Items[0].ID, "", "", "x", "principal"), 200, `"npsn"`)
+	want(send("GET", "/audit/entries/"+all.Items[0].ID, "", "", "x", "principal"), 404, "not-found")
+	want(send("GET", "/audit/entries?cursor="+all.Items[0].ID, "", "", "x", "principal"), 422, "query.cursor")
+	if l := read("/audit/reads", "principal"); len(l.Items) != 3 {
+		t.Fatalf("logged reads of the school: %+v", l)
+	}
+	console, err := pgxpool.New(ctx, d.ConsoleURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(console.Close)
+	if _, err := console.Exec(ctx, "SELECT source_ip FROM audit.entry"); !isPrivilegeError(err) {
+		t.Fatalf("the console login may read where school staff connected from: %v", err)
 	}
 }

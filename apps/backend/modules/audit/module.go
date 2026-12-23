@@ -36,23 +36,37 @@ const Name = "audit"
 //go:embed migrations/*.sql
 var migrations embed.FS
 
-// Module is the audit module. Its operations are contract stubs until ST-08.1 and ST-08.6 land.
+// Module is the audit module.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: []string{"access", "org"}},
 	fx.Provide(func(s Service) org.StructureAuditor { return officialAudit{s} }),
 	fx.Provide(func(s Service) org.ProfileAuditor { return officialAudit{s} }),
 	fx.Provide(func(s Service) org.OfficialAuditor { return officialAudit{s} }),
 	fx.Provide(NewService, func(s Service) access.Auditor { return accessAudit{s} }),
-	app.ProvideRoutes(func() app.Routes {
+	app.ProvideRoutes(func(in viewIn) app.Routes {
 		return app.Routes{
 			Module: Name, Title: "Cendekia Audit API",
 			Description: "The audit trail: every write with who made it, from where and what changed, hash-chained per unit " +
 				"so no one can alter or remove an entry unnoticed, plus the log of reads of children's sensitive data.",
 			Tags:      []*huma.Tag{{Name: "audit", Description: "Jejak audit"}},
-			Contracts: http.RegisterContracts,
+			Contracts: func(c app.Contracts) { http.RegisterContracts(c, viewer(in)) },
 		}
 	}),
 	app.ProvideMigrations(Name, migrations),
 )
+
+type viewIn struct {
+	fx.In
+	Pool    *pgxpool.Pool  `optional:"true"`
+	Console db.ConsolePool `optional:"true"`
+}
+
+// viewer is nil without a database, which leaves the lists unavailable.
+func viewer(in viewIn) http.Viewer {
+	if in.Pool == nil {
+		return nil
+	}
+	return postgres.Viewer{Pool: in.Pool, Console: in.Console.Or(in.Pool), Actor: actor}
+}
 
 // ErrNoActor means the context names nobody, so a write cannot be attributed and must fail.
 var ErrNoActor = errors.New("audit: no actor in context")
@@ -214,19 +228,13 @@ func (s *service) RecordRead(ctx context.Context, r Read) error {
 		if err := db.ScopeTx(ctx, tx); err != nil {
 			return err
 		}
-		var ip any
-		if who.IP.IsValid() {
-			ip = who.IP.Unmap().String()
+		row := postgres.ReadRow{Operation: r.Operation, Purpose: r.Purpose, TargetType: r.TargetType, Targets: ids, Count: count, Grant: r.SupportGrantID}
+		if r.Export != nil {
+			row.Export = r.Export
 		}
-		// unit_id is explicit: a read-only or foundation scope has no write unit for the column default. Row-level
-		// security still bounds it to the units the scope may read.
 		for _, unit := range units {
-			if _, err := tx.Exec(ctx, `INSERT INTO audit.read_entry(id, unit_id, actor_kind, actor_subject, role, source_ip,
- user_agent, operation, purpose, target_type, target_ids, target_count, support_grant_id, export_details)
- VALUES ($1, $2, $3, $4, NULLIF($5,''), $6::inet, NULLIF($7,''), $8, $9, $10, $11, $12, $13, $14)`,
-				value.NewID(), unit, who.Kind, who.Subject, who.Role, ip, who.UserAgent, r.Operation, r.Purpose, r.TargetType,
-				ids, count, r.SupportGrantID, r.Export); err != nil {
-				return fmt.Errorf("insert read entry: %w", err)
+			if err := postgres.LogRead(ctx, tx, who, unit, row); err != nil {
+				return err
 			}
 		}
 		return nil

@@ -131,20 +131,33 @@ const flags = [
     removeBy: on(90),
   },
 ];
-const audit = [
-  {
-    id: id(12, 0),
-    seq: 41,
-    action: "entitlement.agreement.update",
-    actorKind: "console",
-    actorName: "Tim Cendekia",
-    targetType: "agreement",
-    unitId: id(3, 0),
-    occurredAt: at(-0.1),
-    hash: "x",
-    changes: [{ field: "studentQuota", old: 250, new: 300, secret: false }],
-  },
-];
+const audit = (
+  [
+    ["org.unit.move", "org.unit", 1, [["institutionId", id(2, 0), id(2, 1)]]],
+    [
+      "entitlement.agreement.update",
+      "entitlement.agreement",
+      undefined,
+      [["studentQuota", 250, 300]],
+    ],
+    ["org.unit_identity.update", "org.unit", 0, [["npsn", "20109998", "20109999"], ["name"]]],
+    ["access.membership.revoke", "access.membership", 0, [["roles", ["teller"], []]]],
+    ["billing.topup.verify", "billing.topup", undefined, []],
+    ["org.foundation.create", "org.foundation", undefined, [["name"]]],
+  ] as const
+).map(([action, targetType, unit, changes], n) => ({
+  id: id(12, n),
+  seq: 46 - n,
+  action,
+  actorKind: action.startsWith("access") ? "staff" : "console",
+  targetType,
+  unitId: unit === undefined ? undefined : id(3, unit),
+  occurredAt: at(-0.1 - n * 0.7),
+  hash: "x",
+  changes: changes.map(([field, old, next]) =>
+    old === undefined ? { field, secret: true } : { field, old, new: next, secret: false },
+  ),
+}));
 
 const list = (items: unknown[]) => ({ items });
 const byFoundation = <T extends { foundationId: string }>(items: T[], url: URL) => {
