@@ -323,7 +323,12 @@ func (b bound) ImportPlacements(ctx context.Context, rows []roster.PlacementRow)
 }
 
 func (s Store) parse(ctx context.Context, f document.StoredFile, in a.Submission) ([]a.Row, error) {
-	if (in.Kind == "workbook") != (f.ContentType != "text/csv") {
+	name := "upload.xlsx"
+	switch f.ContentType {
+	case "text/csv":
+		name = "upload.csv"
+	case "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
+	default:
 		return nil, a.ErrType
 	}
 	stream, err := s.Objects.OpenImport(ctx, f.Key)
@@ -331,7 +336,7 @@ func (s Store) parse(ctx context.Context, f document.StoredFile, in a.Submission
 		return nil, a.ErrUpload
 	}
 	defer stream.Close()
-	return a.Parse(stream, in.Name, in.Kind)
+	return a.Parse(stream, name, in.Kind)
 }
 
 func (s Store) List(ctx context.Context, status string, offset, limit int32) (out []a.Import, err error) {

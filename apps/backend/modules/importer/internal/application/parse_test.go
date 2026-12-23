@@ -197,3 +197,5 @@ func TestCSVLogicalRows(t *testing.T) {
 		t.Errorf("formula in header: %v", e)
 	}
 }
+
+func workbook(b []byte) ([]Row, error) { return readWorkbook(b, "workbook") }

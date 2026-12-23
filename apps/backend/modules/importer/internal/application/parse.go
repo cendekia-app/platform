@@ -30,9 +30,7 @@ func Parse(file io.Reader, name, kind string) ([]Row, error) {
 			}
 		}
 	case ".xlsx":
-		if kind == "workbook" {
-			return workbook(b)
-		}
+		return readWorkbook(b, kind)
 	}
 	return nil, ErrType
 }
@@ -179,7 +177,7 @@ func (p parts) walk(name, root string, visit func(xml.Token) error) error {
 	}
 }
 
-func workbook(b []byte) ([]Row, error) {
+func readWorkbook(b []byte, kind string) ([]Row, error) {
 	p, e := unpack(b)
 	if e != nil {
 		return nil, e
@@ -197,7 +195,7 @@ func workbook(b []byte) ([]Row, error) {
 	if e != nil {
 		return nil, e
 	}
-	return p.sheets(links)
+	return p.sheets(links, kind)
 }
 
 func (p parts) links() (map[string]string, error) {
@@ -227,7 +225,7 @@ func (p parts) links() (map[string]string, error) {
 	return links, nil
 }
 
-func (p parts) sheets(links map[string]string) ([]Row, error) {
+func (p parts) sheets(links map[string]string, kind string) ([]Row, error) {
 	ids := map[string]string{}
 	epoch := false
 	e := p.walk("xl/workbook.xml", "workbook", func(tok xml.Token) error {
@@ -248,7 +246,7 @@ func (p parts) sheets(links map[string]string) ([]Row, error) {
 	if e != nil {
 		return nil, e
 	}
-	if !knownSheet(ids) {
+	if !knownSheet(ids, kind) {
 		return nil, ErrSheet
 	}
 	shared, err := p.strings()
@@ -279,13 +277,17 @@ func (p parts) sheets(links map[string]string) ([]Row, error) {
 	return rows, nil
 }
 
-func knownSheet(ids map[string]string) bool {
+func knownSheet(ids map[string]string, kind string) bool {
+	found := false
 	for _, s := range sheets {
 		if _, ok := ids[key(s.name)]; ok {
-			return true
+			if kind != "workbook" && kind != s.kind {
+				return false
+			}
+			found = true
 		}
 	}
-	return false
+	return found
 }
 
 // Keep one extra rune for the cell-too-long diagnostic, including rich text
