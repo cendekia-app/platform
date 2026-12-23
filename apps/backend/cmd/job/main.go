@@ -16,6 +16,10 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/db"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/privacy"
+
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/kernel/obs"
 
@@ -62,6 +66,19 @@ func run(ctx context.Context, args []string) error {
 		return eraseAddress(ctx, cfg, log, args[1:], os.Stdin)
 	}
 	switch args[0] {
+	case "privacy-due":
+		if !cfg.PrivacyEnabled || !cfg.PrivacyRequestsEnabled {
+			return errors.New("request reminders disabled")
+		}
+		if err := db.CheckRole(ctx, cfg.DatabaseURL); err != nil {
+			return err
+		}
+		pool, err := db.OpenPool(ctx, cfg.DatabaseURL, privacy.Name, 1)
+		if err != nil {
+			return err
+		}
+		defer pool.Close()
+		return privacy.PublishDue(ctx, pool, value.SystemClock{})
 	case "migrate":
 		if err := fx.New(app.Kernel(ctx, cfg, log), modules.All, app.Migrate).Err(); err != nil {
 			return fmt.Errorf("migrate: %w", err)

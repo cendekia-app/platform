@@ -34,10 +34,11 @@ const (
 // Config holds every setting the backend reads at startup. Secrets come from
 // Secret Manager in the cloud and from .env (via compose) locally.
 type Config struct {
-	AuditViewerEnabled     bool `env:"AUDIT_VIEWER_ENABLED" envDefault:"false"`
-	PrivacyEnabled         bool `env:"PRIVACY_ENABLED" envDefault:"false"`
-	PrivacyConsentEnabled  bool `env:"PRIVACY_CONSENT_ENABLED" envDefault:"false"`
-	PrivacyRequestsEnabled bool `env:"PRIVACY_REQUESTS_ENABLED" envDefault:"false"`
+	PrivacyResponseHours   map[string]int `env:"PRIVACY_RESPONSE_HOURS"`
+	AuditViewerEnabled     bool           `env:"AUDIT_VIEWER_ENABLED" envDefault:"false"`
+	PrivacyEnabled         bool           `env:"PRIVACY_ENABLED" envDefault:"false"`
+	PrivacyConsentEnabled  bool           `env:"PRIVACY_CONSENT_ENABLED" envDefault:"false"`
+	PrivacyRequestsEnabled bool           `env:"PRIVACY_REQUESTS_ENABLED" envDefault:"false"`
 
 	Env                string        `env:"APP_ENV" envDefault:"local"`
 	Version            string        `env:"APP_VERSION" envDefault:"dev"`
