@@ -19,18 +19,17 @@ test("homeroom and teller deposits remain pending until the treasurer counts", a
   request,
 }) => {
   const headers = (subject: string) => ({ "X-Test-Subject": subject, "X-Unit-ID": unit });
+  // The browser's date must match the server fixture's clock (tests/integration/finance_journeys_test.go).
+  await page.clock.setFixedTime(new Date("2027-02-12T03:00:00Z"));
   await page.setExtraHTTPHeaders({ "X-Test-Subject": teacher });
   await page.goto(api + "/finance/savings?unit=" + unit);
-  const field = page.getByLabel("Nama murid", { exact: true });
-  await expect(field).toHaveAttribute("list", /.+/);
-  const list = await field.getAttribute("list");
-  const option = page.locator(`[id="${list}"] option`).first();
-  await field.fill((await option.getAttribute("value")) ?? "");
-  await page.getByLabel("Nominal", { exact: true }).fill("10000");
+  // The class list is preloaded; row 1 is the first student by name, not the teller's "desk" one.
+  await page.getByRole("textbox", { name: /, baris 1$/ }).fill("10000");
   const submitted = page.waitForResponse(
     (res) => res.url() === savings + "/deposits/collective" && res.request().method() === "POST",
   );
-  await page.getByRole("button", { name: "Catat setoran" }).click();
+  await page.getByRole("button", { name: "Simpan setoran" }).click();
+  await page.getByRole("button", { name: "Konfirmasi setoran" }).click();
   const deposit = await submitted;
   expect(deposit.status()).toBe(201);
   const { id, lines } = await deposit.json();
@@ -129,7 +128,7 @@ test("homeroom and teller deposits remain pending until the treasurer counts", a
         savings + "/reports/" + path + "?from=2027-02-01&to=2027-02-12",
         { headers: headers(subject) },
       );
-      expect.soft(report.status()).toBe(501);
+      expect.soft(report.status()).toBe(200);
     }),
   );
 });
