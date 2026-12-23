@@ -162,6 +162,13 @@ func ConsoleOnly(permission string) bool {
 	return held
 }
 
+// ConsoleGrant reports whether the permission's Pilot row grants CellConsole
+// to console staff (whether or not unit roles also hold it).
+func ConsoleGrant(permission string) bool {
+	g, ok := pilot[permission]
+	return ok && g.Cell(ConsoleStaff) == CellConsole
+}
+
 // IsRead reports whether permission only reads: its action is read or list
 // (BR-001). A read-only membership holds nothing else (BR-003).
 func IsRead(permission string) bool {
