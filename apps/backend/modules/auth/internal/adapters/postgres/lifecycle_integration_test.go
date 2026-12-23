@@ -5,7 +5,6 @@ package postgres_test
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"slices"
 	"strings"
 	"testing"
@@ -13,10 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"go.uber.org/fx"
 
-	"github.com/cendekia-app/platform/apps/backend/kernel/app"
-	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/event"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
@@ -96,9 +92,7 @@ func fixture(t *testing.T) (postgres.Invitations, context.Context, domain.Invita
 	t.Helper()
 	d := pg.NewDatabase(t)
 	ctx := t.Context()
-	if err := fx.New(app.Kernel(ctx, config.Config{DatabaseURL: d.OwnerURL, DBMaxConns: 2}, slog.New(slog.DiscardHandler)), auth.Module, audit.Module, access.Module, app.Migrate).Err(); err != nil {
-		t.Fatal(err)
-	}
+	pg.Migrate(t, d.OwnerURL, auth.Module, audit.Module, access.Module)
 	pool, err := db.OpenPool(ctx, d.AppURL, auth.Name, 4)
 	if err != nil {
 		t.Fatal(err)

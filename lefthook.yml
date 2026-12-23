@@ -55,5 +55,9 @@ pre-push:
       run: pnpm install --frozen-lockfile --lockfile-only
     - name: knip
       run: pnpm exec knip
+    # The web tests narrow further, to those that import a changed file; the merge into develop runs them all.
+    # One task at a time and four web test workers: more runs a laptop out of memory, and slow tests then time out.
     - name: affected
-      run: pnpm nx affected -t lint typecheck test --base=origin/develop --head=HEAD
+      run: >-
+        VITEST_MAX_WORKERS=4 VITEST_CHANGED_FROM="$(git merge-base origin/develop HEAD)"
+        pnpm nx affected -t lint typecheck test --base=origin/develop --head=HEAD --parallel=1

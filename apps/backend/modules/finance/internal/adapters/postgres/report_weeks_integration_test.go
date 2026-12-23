@@ -31,9 +31,7 @@ func TestSweepReports(t *testing.T) {
 	clock := &value.FixedClock{T: time.Date(2027, 1, 11, 0, 0, 0, 0, time.UTC)}
 	cfg := config.Config{Env: config.Local, DatabaseURL: d.OwnerURL, DBMaxConns: 1}
 	log := slog.New(slog.DiscardHandler)
-	if err := fx.New(app.Kernel(ctx, cfg, log), finance.Module, entitlement.Module, app.Migrate).Err(); err != nil {
-		t.Fatal(err)
-	}
+	pg.Migrate(t, d.OwnerURL, finance.Module, entitlement.Module)
 	cfg.DatabaseURL = d.ConsoleURL
 	var seed entitlement.Seeder
 	console := fx.New(app.Kernel(ctx, cfg, log), entitlement.Module, fx.Populate(&seed))

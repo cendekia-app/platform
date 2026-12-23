@@ -13,6 +13,7 @@ import (
 // FR-007: the task list and per-student pending amounts must not give a pending
 // recounter the expected amount of a disputed handover.
 func TestBlindRecountTasksAndPendingAmounts(t *testing.T) {
+	t.Parallel()
 	x, clock := dayCloseFixture(t, at("2027-01-13", 10))
 	other := domain.CashActor{Staff: value.NewID(), Treasurer: true}
 	h := x.submit(t)
@@ -79,6 +80,7 @@ func TestBlindRecountTasksAndPendingAmounts(t *testing.T) {
 // FR-007, AC-034: a lock records staff custody, and withholds the amount from a
 // caller who still has to count that staff member's handover.
 func TestCustodyAtLockWithheldFromPendingCounter(t *testing.T) {
+	t.Parallel()
 	today := value.Today(&stepClock{now: at("2027-01-13", 14)})
 	x, clock := dayCloseFixture(t, at("2027-01-13", 14))
 	d := x.dayClose(t, application.DayCloseCommand{Action: "create", Key: "close", Date: today, Counts: closeCounts(0)})

@@ -18,10 +18,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"go.uber.org/fx"
 
-	"github.com/cendekia-app/platform/apps/backend/kernel/app"
-	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/event"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
@@ -103,10 +100,7 @@ func setup(t *testing.T) fixture {
 	t.Helper()
 	d := pg.NewDatabase(t)
 	ctx := t.Context()
-	log := slog.New(slog.DiscardHandler)
-	if err := fx.New(app.Kernel(ctx, config.Config{DatabaseURL: d.OwnerURL}, log), notify.Module, app.Migrate).Err(); err != nil {
-		t.Fatal(err)
-	}
+	pg.Migrate(t, d.OwnerURL, notify.Module)
 	pool, err := db.OpenPool(ctx, d.WorkerURL, notify.Name, 5)
 	if err != nil {
 		t.Fatal(err)
@@ -142,6 +136,7 @@ func (f fixture) deliveries(t *testing.T, status string) []a.EmailDelivery {
 }
 
 func TestNoticeScopeAndReplay(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	consumer := postgres.Consumers{Store: f.Store, Org: units{}, Log: slog.New(slog.DiscardHandler)}
 	for _, name := range []string{"finance.handover_submitted", "finance.deduction_requested"} {
@@ -207,6 +202,7 @@ func TestNoticeScopeAndReplay(t *testing.T) {
 }
 
 func TestApprovalEmail(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	for _, kind := range []string{"Penarikan", "Keperluan"} {
 		f.queueMessage(t, a.Message{Template: a.ApprovalRequested, To: []a.Recipient{{StaffID: f.staff}}, Params: map[string]string{"unitName": "Sekolah", "requestKind": kind, "count": "1"}, SourceKey: kind}, false)
@@ -223,6 +219,7 @@ func TestApprovalEmail(t *testing.T) {
 }
 
 func TestDeliveryRetryAndCoalescing(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	for i := range 12 {
 		f.enqueue(t, fmt.Sprint(i))
@@ -295,6 +292,7 @@ func (f fixture) callback(t *testing.T, id, unit value.ID, kind string) {
 }
 
 func TestDeliverySuppression(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	for i := range 3 {
 		f.enqueue(t, fmt.Sprint(i))
@@ -357,6 +355,7 @@ func (f fixture) queueMessage(t *testing.T, m a.Message, rollback bool) {
 }
 
 func TestInvitationTransactionAndErasure(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	m := a.Message{Template: a.Invitation, To: []a.Recipient{{Address: "staff@example.invalid"}}, Params: map[string]string{"unitName": "Sekolah", "roleLabel": "Operator", "expiresOn": "2026-12-08"}, SecretParams: map[string]string{"link": "https://example.invalid/accept"}, SourceKey: "invite"}
 	f.queueMessage(t, m, true)
@@ -406,6 +405,7 @@ func TestInvitationTransactionAndErasure(t *testing.T) {
 }
 
 func TestHourlyBudgetAndHardBounce(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	for i := range 11 {
 		f.queueMessage(t, a.Message{Template: a.WeeklyReportReady, To: []a.Recipient{{StaffID: f.staff}}, Params: map[string]string{"unitName": "Sekolah", "link": "/tasks"}, SourceKey: fmt.Sprint(i)}, false)
@@ -509,6 +509,7 @@ func TestInboxLatency(t *testing.T) {
 }
 
 func TestRetentionWindows(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	f.queueMessage(t, a.Message{Template: a.Invitation, To: []a.Recipient{{Address: "staff@example.invalid"}}, Params: map[string]string{"unitName": "Sekolah", "roleLabel": "Operator", "expiresOn": "2026-12-08"}, SecretParams: map[string]string{"link": "https://example.invalid/accept"}, SourceKey: "aging"}, false)
 	for _, days := range []int{7, 31, 91} {
@@ -542,6 +543,7 @@ func (f fixture) otherUnit() fixture {
 }
 
 func TestRetryIsolation(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	f.enqueue(t, "original")
 	if _, err := f.db.Owner.Exec(f.ctx, "UPDATE notify.email_delivery SET status='failed'"); err != nil {
@@ -569,6 +571,7 @@ func TestRetryIsolation(t *testing.T) {
 }
 
 func TestScheduleContinues(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	other := f.otherUnit()
 	if f.unit.String() > other.unit.String() {
@@ -611,6 +614,7 @@ func (missingAccount) Account(context.Context, auth.AccountID) (auth.AccountInfo
 }
 
 func TestUnknownMaker(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	c := postgres.Consumers{Store: f.Store, Org: units{}, Accounts: missingAccount{}, Log: slog.New(slog.DiscardHandler)}
 	e, err := event.New("finance.withdrawal_requested", f.unit, f.clock.T, map[string]value.ID{"requested_by": value.NewID()})
@@ -627,6 +631,7 @@ func TestUnknownMaker(t *testing.T) {
 }
 
 func TestEventRetention(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	if err := f.db.Owner.QueryRow(f.ctx, "SELECT now()").Scan(&f.clock.T); err != nil {
 		t.Fatal(err)
@@ -648,6 +653,7 @@ func TestEventRetention(t *testing.T) {
 }
 
 func TestEventRetentionIsolation(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	other := value.NewID()
 	for _, u := range []value.ID{f.unit, other} {
@@ -696,6 +702,7 @@ func (d refusalDirectory) MembersWithRole(ctx context.Context, role string) ([]v
 }
 
 func TestOperatorExpiryRefused(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	d := refusalDirectory{value.NewID(), value.NewID(), permissions{id: f.staff}}
 	f.Access = d
@@ -772,6 +779,7 @@ func (noticeDirectory) Staff(_ context.Context, id value.ID, _ value.Date) (peop
 }
 
 func TestRoutedNotices(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	other, account := value.NewID(), value.NewID()
 	p := &noticePermissions{permissions: permissions{id: f.staff}, holders: []value.ID{f.staff, other}, principal: other}
@@ -834,6 +842,7 @@ func TestRoutedNotices(t *testing.T) {
 }
 
 func TestRejectUndeclaredNotice(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	err := pgx.BeginFunc(f.ctx, f.Pool, func(tx pgx.Tx) error {
 		if e := db.ScopeTx(f.ctx, tx); e != nil {
@@ -851,6 +860,7 @@ func TestRejectUndeclaredNotice(t *testing.T) {
 }
 
 func TestFourthAttemptSent(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	f.enqueue(t, "retry")
 	f.provider.fail = 3

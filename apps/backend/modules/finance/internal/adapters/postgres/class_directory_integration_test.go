@@ -103,6 +103,7 @@ func classes(s *school) (a, b value.ID) {
 
 // BR-005: a homeroom teacher deposits for their own class and is refused for another class.
 func TestHomeroomDepositsOnlyForOwnClass(t *testing.T) {
+	t.Parallel()
 	ctx, store, s, accounts, owner := seed(t, 2)
 	a, b := classes(s)
 	own := domain.Submission{CollectiveDeposit: deposit("own", accounts[a]), Class: a}
@@ -139,6 +140,7 @@ func recorded(t *testing.T, owner *pgxpool.Pool) (journals, lines int) {
 // A closed account takes no deposit, on the class path and on the teller path: the refusal is domain.ErrClosed
 // (409 account-closed) and nothing is recorded.
 func TestClosedAccountTakesNoDeposit(t *testing.T) {
+	t.Parallel()
 	ctx, store, s, accounts, owner := seed(t, 2)
 	a, _ := classes(s)
 	if err := closeAccount(ctx, store, accounts[a][0]); err != nil {
@@ -159,6 +161,7 @@ func TestClosedAccountTakesNoDeposit(t *testing.T) {
 
 // A homeroom teacher cannot probe the teller path: an unknown and a real account answer the same.
 func TestTellerPathRefusesHomeroomBeforeLookup(t *testing.T) {
+	t.Parallel()
 	ctx, store, s, accounts, _ := seed(t, 1)
 	a, _ := classes(s)
 	for name, id := range map[string]value.ID{"real": accounts[a][0], "unknown": value.NewID()} {
@@ -263,6 +266,7 @@ func TestCloseWaitsForDeposit(t *testing.T) { orderedWrites(t, true) }
 func TestDepositWaitsForClose(t *testing.T) { orderedWrites(t, false) }
 
 func TestOverlappingDepositsDoNotDeadlock(t *testing.T) {
+	t.Parallel()
 	ctx, store, s, accounts, _ := seed(t, 6)
 	a, _ := classes(s)
 	var wg sync.WaitGroup

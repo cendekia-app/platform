@@ -13,6 +13,7 @@ import (
 )
 
 func TestSavingsTasks(t *testing.T) {
+	t.Parallel()
 	x, clock := dayCloseFixture(t, at("2027-01-13", 14))
 	q := application.TaskFilter{Limit: 10}
 	if rows, err := x.store.Tasks(x.ctx, x.counter, q); err != nil || len(rows) != 0 {
@@ -77,6 +78,7 @@ func (taskSettings) Policy(_ context.Context, key string, on value.Date, out any
 	return nil
 }
 func TestSavingsTasksCloseCutoff(t *testing.T) {
+	t.Parallel()
 	x, clock := dayCloseFixture(t, at("2027-01-13", 15))
 	x.store.Settings = taskSettings{}
 	q := application.TaskFilter{Limit: 2}

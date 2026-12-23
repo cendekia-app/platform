@@ -47,7 +47,7 @@
     },
     "test": {
       "dependsOn": ["^gen", "gen"],
-      "inputs": ["default", "^production"],
+      "inputs": ["default", "^production", { "env": "VITEST_CHANGED_FROM" }],
       "cache": true
     },
     "e2e": {

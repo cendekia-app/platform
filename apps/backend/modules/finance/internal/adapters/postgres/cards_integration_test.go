@@ -13,6 +13,7 @@ import (
 )
 
 func TestIssueReplaceBlock(t *testing.T) {
+	t.Parallel()
 	ctx, r, _, owner, ids := setup(t, 2)
 	s := postgres.CardStore{Repo: r, Audit: cashAudit{}}
 	first, err := s.Issue(ctx, ids[0], "one")
@@ -64,6 +65,7 @@ func TestIssueReplaceBlock(t *testing.T) {
 }
 
 func TestCardFoundationScope(t *testing.T) {
+	t.Parallel()
 	ctx, r, _, owner, ids := setup(t, 1)
 	unit, _ := tenancy.From(ctx)
 	s := postgres.CardStore{Repo: r, Audit: cashAudit{}}

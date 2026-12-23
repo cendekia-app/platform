@@ -13,6 +13,7 @@ import (
 )
 
 func TestReconciliationBlocksLock(t *testing.T) {
+	t.Parallel()
 	x, _ := dayCloseFixture(t, at("2027-01-15", 14))
 	scope, _ := tenancy.From(x.ctx)
 	d := x.dayClose(t, application.DayCloseCommand{Action: "create", Key: "count", Date: value.Today(&stepClock{now: at("2027-01-15", 14)}), Counts: closeCounts(0)})

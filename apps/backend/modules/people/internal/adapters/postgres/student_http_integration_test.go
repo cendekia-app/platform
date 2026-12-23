@@ -90,12 +90,11 @@ func (manualNIS) Policy(_ context.Context, _ string, _ value.Date, out any) erro
 }
 
 func TestStudentHTTP(t *testing.T) {
+	t.Parallel()
 	d := pg.NewDatabase(t)
 	cfg := config.Config{Env: config.Local, DatabaseURL: d.OwnerURL, DBMaxConns: 2, PeopleDigestKey: randomKey(), PeopleEncryptionKeyV1: randomKey()}
 	log := slog.New(slog.DiscardHandler)
-	if err := fx.New(app.Kernel(t.Context(), cfg, log), people.Module, app.Migrate).Err(); err != nil {
-		t.Fatal(err)
-	}
+	pg.Migrate(t, d.OwnerURL, people.Module)
 	cfg.DatabaseURL = d.AppURL
 	unit, foundation := value.NewID(), value.NewID()
 	current := unit

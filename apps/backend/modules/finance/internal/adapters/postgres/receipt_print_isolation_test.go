@@ -15,6 +15,7 @@ import (
 )
 
 func TestReceiptPrintIsolation(t *testing.T) {
+	t.Parallel()
 	ctx, repo, _, owner, ids := setup(t, 2)
 	scope, _ := tenancy.From(ctx)
 	var forced bool

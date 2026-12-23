@@ -59,7 +59,7 @@
       "inputs": ["go"],
       "options": {
         "cwd": "apps/backend",
-        "command": "go test -race -count=1 ./..."
+        "command": "go test -race ./..."
       }
     },
     "test-integration": {
@@ -68,7 +68,7 @@
       "cache": true,
       "options": {
         "cwd": "apps/backend",
-        "command": "go test -race -count=1 -tags=integration ./tests/integration/..."
+        "command": "go test -race -tags=integration ./tests/integration/..."
       }
     },
     "test-e2e": {

@@ -84,6 +84,7 @@ func (s channelSettings) Policy(_ context.Context, key string, on value.Date, ou
 }
 
 func TestCollectionChannels(t *testing.T) {
+	t.Parallel()
 	ctx, repo, _, owner, ids := setup(t, 1)
 	f := &directory{staff: value.NewID(), class: value.NewID()}
 	teller := &desk{directory: f, enabled: true}
@@ -115,6 +116,7 @@ func TestCollectionChannels(t *testing.T) {
 }
 
 func TestDepositLineLimit(t *testing.T) {
+	t.Parallel()
 	ctx, repo, _, owner, ids := setup(t, 2)
 	f := &directory{staff: value.NewID(), class: value.NewID()}
 	teller := &desk{directory: f, enabled: true}
@@ -156,6 +158,7 @@ func TestDepositLineLimit(t *testing.T) {
 }
 
 func TestPendingDeposit(t *testing.T) {
+	t.Parallel()
 	ctx, repo, _, owner, ids := setup(t, 30)
 	f := &directory{staff: value.NewID(), class: value.NewID(), failAt: 2}
 	store := postgres.PendingStore{ReceiptNames: receiptNames, Repo: repo, Directory: f, Numbers: f}
@@ -212,6 +215,7 @@ func TestPendingDeposit(t *testing.T) {
 }
 
 func TestSuggestionAudit(t *testing.T) {
+	t.Parallel()
 	clock := &value.FixedClock{T: time.Date(2026, time.January, 5, 6, 0, 0, 0, time.UTC)}
 	ctx, repo, _, owner, ids := setupClock(t, 3, clock)
 	f := &directory{staff: value.NewID(), class: value.NewID()}

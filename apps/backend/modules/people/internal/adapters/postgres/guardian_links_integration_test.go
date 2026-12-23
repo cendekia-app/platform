@@ -67,6 +67,7 @@ func (a *staffAPI) matchToken(body string) string {
 
 // AC-038 and AC-039: a guardian is recorded with a first link, and duplicates across the foundation name no one.
 func TestGuardianFirstLinkAndDuplicates(t *testing.T) {
+	t.Parallel()
 	mi, mts := value.NewID(), value.NewID()
 	a := newPeopleAPI(t, mi, true)
 	ahmad := a.createChild("MI1")
@@ -102,6 +103,7 @@ func TestGuardianFirstLinkAndDuplicates(t *testing.T) {
 
 // AC-040 and AC-041: a sibling's guardian is linked by a token, which works once for one operator, unit and 15 minutes.
 func TestGuardianLinkByToken(t *testing.T) {
+	t.Parallel()
 	mi, mts := value.NewID(), value.NewID()
 	a := newPeopleAPI(t, mi, true)
 	ahmad := a.createChild("MI1")
@@ -143,6 +145,7 @@ func TestGuardianLinkByToken(t *testing.T) {
 
 // AC-042 and AC-043: linking a new primary replaces the old one, and an ended link stays as history.
 func TestGuardianPrimaryAndEndedLink(t *testing.T) {
+	t.Parallel()
 	a := newPeopleAPI(t, value.NewID(), true)
 	child := a.createChild("MI1")
 	mother := a.guardian(child, "Ibu Contoh", "mother", "")
@@ -181,6 +184,7 @@ func TestGuardianPrimaryAndEndedLink(t *testing.T) {
 // A retry with the same Idempotency-Key answers with the first result, so a lost response never records a guardian or a
 // link twice. The stored key keeps no identifier.
 func TestGuardianRequestsReplay(t *testing.T) {
+	t.Parallel()
 	mi, mts := value.NewID(), value.NewID()
 	a := newPeopleAPI(t, mi, true)
 	child := a.createChild("MI1")

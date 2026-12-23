@@ -46,6 +46,7 @@ func (a *groupTrail) Record(_ context.Context, _ pgx.Tx, e audit.Entry) error {
 	return nil
 }
 func TestHomeroomHistory(t *testing.T) {
+	t.Parallel()
 	pool, owner := migrate(t)
 	unit, a, b := value.NewID(), value.NewID(), value.NewID()
 	ctx := scope(unit, true)
@@ -251,6 +252,7 @@ func TestHomeroomHistory(t *testing.T) {
 }
 
 func TestMismatchedDeparture(t *testing.T) {
+	t.Parallel()
 	pool, owner := migrate(t)
 	unit := value.NewID()
 	store := postgres.NewGroupStore(pool, value.SystemClock{}, noTrail{})

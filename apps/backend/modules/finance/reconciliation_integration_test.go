@@ -5,7 +5,6 @@ package finance_test
 import (
 	"context"
 	"encoding/json"
-	"log/slog"
 	"os"
 	"strings"
 	"testing"
@@ -14,10 +13,8 @@ import (
 	"github.com/danielgtaylor/huma/v2/humatest"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"go.uber.org/fx"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
-	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -63,10 +60,7 @@ func (a *reconciliationAudit) Record(ctx context.Context, _ pgx.Tx, e audit.Entr
 
 func TestReconciliationReads(t *testing.T) {
 	d := pg.NewDatabase(t)
-	cfg := config.Config{Env: config.Local, DatabaseURL: d.OwnerURL, DBMaxConns: 1}
-	if err := fx.New(app.Kernel(t.Context(), cfg, slog.New(slog.DiscardHandler)), finance.Module, app.Migrate).Err(); err != nil {
-		t.Fatal(err)
-	}
+	pg.Migrate(t, d.OwnerURL, finance.Module)
 	pool, err := db.OpenPool(t.Context(), d.AppURL, "finance", 2)
 	if err != nil {
 		t.Fatal(err)
