@@ -1299,6 +1299,107 @@ paths:
       x-permission: privacy.purpose.manage
       x-scope: console
   /console/foundations/{foundationId}/consent-purposes:
+    get:
+      description: Active and closed purposes, by code.
+      operationId: listFoundationConsentPurposes
+      parameters:
+        - description: Foundation ID.
+          in: path
+          name: foundationId
+          required: true
+          schema:
+            description: Foundation ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token returned by the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token returned by the previous page.
+            maxLength: 200
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsentPurposeList"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Daftar tujuan persetujuan yayasan
+      tags:
+        - privacy
+      x-permission: privacy.purpose.manage
+      x-scope: console
     post:
       description: "Problems: purpose-code-taken."
       operationId: createConsentPurpose
@@ -1506,7 +1607,7 @@ paths:
       x-permission: privacy.notice.manage
       x-scope: console
     post:
-      description: "Problems: effective-date-passed, foundation-not-found."
+      description: "Problems: effective-date-passed, notice-not-printable, foundation-not-found."
       operationId: createPrivacyNotice
       parameters:
         - description: Foundation ID.

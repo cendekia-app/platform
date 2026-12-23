@@ -35,16 +35,17 @@ type seededStudent struct {
 }
 
 type school struct {
-	units    [2]value.ID
-	accounts map[string]value.ID
-	classes  map[string]value.ID
-	students map[string][]seededStudent // by class name
+	foundation value.ID
+	units      [2]value.ID
+	accounts   map[string]value.ID
+	classes    map[string]value.ID
+	students   map[string][]seededStudent // by class name
 }
 
 // fixture is what a spec needs to know about the school.
 func (s school) fixture() map[string]any {
 	return map[string]any{
-		"units": s.units, "accounts": s.accounts, "classes": s.classes, "students": s.students, "guardianPin": guardianPIN,
+		"foundation": s.foundation, "units": s.units, "accounts": s.accounts, "classes": s.classes, "students": s.students, "guardianPin": guardianPIN,
 	}
 }
 
@@ -111,12 +112,15 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 		classes: map[string]value.ID{}, students: map[string][]seededStudent{},
 	}
 	foundation, institution := value.NewID(), value.NewID()
+	out.foundation = foundation
 	org := &pgx.Batch{}
 	org.Queue("INSERT INTO org.foundation(id,name) VALUES($1,'Yayasan Contoh Harapan')", foundation)
 	org.Queue("INSERT INTO org.institution(id,name,foundation_id) VALUES($1,'Perguruan Contoh Harapan',$2)", institution, foundation)
 	for i, level := range []string{"sd", "smp"} {
 		org.Queue("INSERT INTO org.unit(id,name,institution_id,level) VALUES($1,$2,$3,$4)", out.units[i], unitNames[i], institution, level)
 	}
+	// Who decides over the data and who processes it is agreed on paper; no login may write it.
+	org.Queue("INSERT INTO privacy.consent_roles(foundation_id,effective_from,controller_ref,processor_ref) VALUES($1,'2026-01-01',$2,$3)", foundation, value.NewID(), value.NewID())
 	ownerExec(t, d, org)
 	for _, unit := range out.units {
 		d.ClearSavings(t, unit)
