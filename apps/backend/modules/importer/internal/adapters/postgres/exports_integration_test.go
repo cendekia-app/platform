@@ -58,7 +58,7 @@ func TestExportFlow(t *testing.T) {
 	if err := fx.New(app.Kernel(t.Context(), cfg, log), audit.Module, importer.Module, app.Migrate).Err(); err != nil {
 		t.Fatal(err)
 	}
-	scope := tenancy.Scope{Subject: "operator", Unit: value.NewID(), Write: true}
+	scope := tenancy.Scope{Subject: value.NewID().String(), Unit: value.NewID(), Write: true}
 	ctx := tenancy.With(tenancy.WithSubject(t.Context(), scope.Subject), scope)
 	pool, err := pgxpool.New(ctx, d.AppURL)
 	if err != nil {
@@ -66,7 +66,7 @@ func TestExportFlow(t *testing.T) {
 	}
 	defer pool.Close()
 	files := &reportStorage{}
-	store := postgres.Store{Pool: pool, Objects: files, Audit: audit.NewService(pool), Clock: value.FixedClock{T: time.Now().UTC()}}
+	store := postgres.Store{Authority: allowed(), Pool: pool, Objects: files, Audit: audit.NewService(pool), Clock: value.FixedClock{T: time.Now().UTC()}}
 	q := job.NewLocalQueue(log)
 	list := &testList{37}
 	svc := a.Exports{ExportStore: store, Queue: q, Sources: []export.Source{list}, Auth: authz.Func(func(context.Context, string) error { return nil })}
@@ -83,6 +83,7 @@ func TestExportFlow(t *testing.T) {
 	}
 	verifyExport(t, ctx, store, svc, x, req)
 	checkFailedExports(t, ctx, store, svc, list, files, req)
+	checkDisabledExport(t, ctx, store, svc, files, x, req)
 	measureExports(t, ctx, svc, list, q, req)
 	worker, err := pgxpool.New(ctx, d.WorkerURL)
 	if err != nil {
@@ -204,5 +205,26 @@ func measureExports(t *testing.T, ctx context.Context, svc a.Exports, list *test
 	t.Log("10,000 rows, 20 jobs, synthetic source and object storage, p95", times[18])
 	if times[18] >= time.Minute {
 		t.Fatal("10,000 row p95 exceeds one minute")
+	}
+}
+
+func checkDisabledExport(t *testing.T, ctx context.Context, store postgres.Store, svc a.Exports, files *reportStorage, done a.Export, req a.ExportRequest) {
+	t.Helper()
+	pending, err := store.Reserve(ctx, "disabled", req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.Authority.Accounts = &accountState{disabled: true}
+	svc.ExportStore = store
+	files.calls = nil
+	if err = svc.Run(ctx, pending.ID); err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.Lookup(ctx, pending.ID)
+	if err != nil || got.Code != "forbidden" {
+		t.Errorf("disabled export %s %v", got.Code, err)
+	}
+	if x, e := svc.GetExport(ctx, done.ID); !errors.Is(e, a.ErrForbidden) || x.URL != "" || len(files.calls) != 0 {
+		t.Errorf("disabled link %v", e)
 	}
 }
