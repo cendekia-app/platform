@@ -90,9 +90,14 @@ test("UX-006: class deposit actions keep their touch and keyboard order at 200%"
   else await page.keyboard.press("Space");
 
   const rows = page.getByLabel(/^Nama murid, baris \d+$/);
+  const amounts = page.getByLabel(/^Nominal, baris \d+$/);
   await expect(rows).toHaveCount(2);
   await expect(rows.first()).toHaveAccessibleName("Nama murid, baris 1");
   await expect(rows.last()).toHaveAccessibleName("Nama murid, baris 2");
+  await expect(rows.last()).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(amounts.last()).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(add).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(submit).toBeFocused();
@@ -102,3 +107,33 @@ test("UX-006: class deposit actions keep their touch and keyboard order at 200%"
   await expect(rows.first()).toHaveAccessibleDescription("Pilih murid dari daftar.");
   await expect(page).toHaveURL(url);
 });
+
+for (const width of [360, 1280]) {
+  test(`#727: adding a collective deposit row focuses the new account at ${width}px`, async ({
+    page,
+  }) => {
+    const { add, submit } = await openDeposit(page, width, "light");
+    let depositsPosted = 0;
+    await page.route("**/savings/deposits/collective", (route) => {
+      depositsPosted += 1;
+      return route.abort();
+    });
+
+    await page.getByLabel("Nominal", { exact: true }).fill("15000");
+    await add.focus();
+    await page.keyboard.press("Space");
+
+    const rows = page.getByLabel(/^Nama murid, baris \d+$/);
+    const amounts = page.getByLabel(/^Nominal, baris \d+$/);
+    await expect(rows).toHaveCount(2);
+    await expect(rows.last()).toBeFocused();
+    await expect(amounts.first()).toHaveValue("15000");
+    await page.keyboard.press("Tab");
+    await expect(amounts.last()).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(add).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(submit).toBeFocused();
+    expect(depositsPosted).toBe(0);
+  });
+}
