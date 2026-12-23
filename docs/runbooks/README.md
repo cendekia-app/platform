@@ -33,3 +33,8 @@ Never put secrets, real personal data, or customer names in a runbook; refer to 
 | [Purge superseded identifiers](purge-identifiers.md)            | Retry retention after failure or restore                         | Not yet     |
 | [Purge expired uploads](purge-uploads.md)                       | Configure the files bucket and retry failed deletions            | Not yet     |
 | [Resolve blocked custody](resolve-blocked-custody.md)           | Handle credits blocked by closed accounts                        | Not yet     |
+| [Respond to an incident](respond-to-an-incident.md)             | Contain an incident, keep evidence, notify on time               | Not yet     |
+| [Send a breach notice](send-a-breach-notice.md)                 | Written notice within 24 hours, with Indonesian templates        | Not yet     |
+| [Release a version](release-a-version.md)                       | Move a tested version to staging, then production                | Not yet     |
+| [Roll back a release](roll-back-a-release.md)                   | Return traffic to the last version that worked                   | Not yet     |
+| [Take in a support request](take-in-a-support-request.md)       | Record, answer and route a school's request                      | Not yet     |
