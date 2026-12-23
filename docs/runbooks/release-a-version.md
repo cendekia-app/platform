@@ -41,13 +41,19 @@ on school days, when classes deposit and tellers close.
      --format 'value(status.traffic)'
    ```
 
-   Check: write the revision name in the release PR. The project is `cendekia-dev` for staging and `cendekia-prod` for
+   Record both API and worker revisions and resolved image digests, plus the image digest, command and schedule of each
+   deployed job (including migrate, backup, reconcile and restore-drill). Use the Cloud Run revision and job details.
+   Record queue and scheduler pause states. Check that the old worker can consume any new event payloads and that the
+   old jobs can run against the migrated schema. Block release if rollback would require an incompatible consumer.
+
+   Check: write these rollback targets in the release PR. The project is `cendekia-dev` for staging and `cendekia-prod` for
    production.
 
 3. After the deploy workflow: the merge deploys staging. It runs `/job migrate` first, creates the revision without
    traffic, tests it, then moves traffic.
 
-   Check: the run is green, and the version matches.
+   Check that the run is green and the API, worker and jobs use the intended release digests. Verify a synthetic
+   outbox event reaches the worker and the last executions of enabled scheduled jobs succeeded.
 
    ```sh
    curl -fsS https://<staging-api>/health
