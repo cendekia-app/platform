@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -27,4 +29,28 @@ func TestArchiveGuards(t *testing.T) {
 	if m.prefix() != "daily/2027-01-01" {
 		t.Fatal(m.prefix())
 	}
+}
+
+func TestArchiveTransport(t *testing.T) {
+	for _, mode := range []string{"disable", "allow", "prefer", "require", "verify-ca", "verify-full&sslmode=disable"} {
+		if _, err := pgCommand(t.Context(), "postgres://job@direct/db?sslmode="+mode, "pg_restore"); err == nil {
+			t.Errorf("accepted %s", mode)
+		}
+	}
+	cmd, err := pgCommand(t.Context(), "postgres://job@direct/db", "pg_dump")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"PGSSLMODE=verify-full", "PGSSLROOTCERT=system", "SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt"} {
+		if !strings.Contains(strings.Join(cmd.Env, " "), want) {
+			t.Errorf("missing %s", want)
+		}
+	}
+}
+func pgCommand(ctx context.Context, raw, binary string, args ...string) (*exec.Cmd, error) {
+	direct, err := archiveURL(raw)
+	if err != nil {
+		return nil, err
+	}
+	return clientCommand(ctx, direct, binary, args...)
 }

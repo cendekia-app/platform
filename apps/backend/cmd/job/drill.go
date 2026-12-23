@@ -11,18 +11,15 @@ import (
 	"io/fs"
 	"log/slog"
 	"maps"
-	"net/url"
 	"os"
 	"strings"
 	"time"
 
 	"filippo.io/age"
-	"github.com/jackc/pgx/v5"
 
 	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
-	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance"
 )
 
@@ -160,65 +157,6 @@ func (j archiveJob) drill(ctx context.Context, key string) (err error) {
 	}
 	r.Step = "restore"
 	return j.checkScratch(ctx, &r, m, plain)
-}
-
-func (j archiveJob) checkScratch(ctx context.Context, r *drillResult, m manifest, plain io.Reader) (err error) {
-	name := "drill_" + strings.ReplaceAll(value.NewID().String(), "-", "")
-	ident := pgx.Identifier{name}.Sanitize()
-	// Never derive a restore or DROP target from configuration or the archive.
-	if _, err := pgCommand(ctx, j.database, "pg_restore"); err != nil {
-		return err
-	}
-	u, err := url.Parse(j.database)
-	if err != nil {
-		return errors.New("invalid maintenance URL")
-	}
-	u.Path = "/" + name
-	u.RawPath = ""
-	cmd, err := pgCommand(ctx, u.String(), "pg_restore", "--no-password", "--exit-on-error", "--no-owner", "--no-privileges", "--dbname="+name)
-	if err != nil {
-		return err
-	}
-	admin, err := pgx.Connect(ctx, j.database)
-	if err != nil {
-		return errors.New("open maintenance connection")
-	}
-	defer func() { _ = admin.Close(context.WithoutCancel(ctx)) }()
-	var allowed bool
-	if e := admin.QueryRow(ctx, "SELECT rolcreatedb AND rolbypassrls AND NOT rolsuper FROM pg_roles WHERE rolname=current_user").Scan(&allowed); e != nil || !allowed {
-		return errors.New("dedicated drill login required")
-	}
-	if CheckDatabaseMarker(ctx, admin, config.Production, j.database) != nil {
-		return errors.New("production maintenance database marker required")
-	}
-	// Let CREATE finish even on cancellation so we know whether we own the database.
-	create, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
-	defer cancel()
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	if _, err := admin.Exec(create, "CREATE DATABASE "+ident+" TEMPLATE template0 ALLOW_CONNECTIONS false"); err != nil {
-		return errors.New("create scratch")
-	}
-	defer func() {
-		drop, stop := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-		defer stop()
-		if _, e := admin.Exec(drop, "DROP DATABASE "+ident+" WITH (FORCE)"); e != nil {
-			r.Step = "cleanup"
-			j.log.ErrorContext(drop, "scratch cleanup required", "database", name)
-			err = errors.New("drop scratch")
-			return
-		}
-	}()
-	if _, err := admin.Exec(create, "REVOKE CONNECT ON DATABASE "+ident+" FROM PUBLIC; ALTER DATABASE "+ident+" ALLOW_CONNECTIONS true"); err != nil {
-		return errors.New("restrict scratch")
-	}
-	j.step(ctx, r, "restore")
-	cmd.Stdin = plain
-	if err := cmd.Run(); err != nil {
-		return errors.New("restore archive")
-	}
-	return j.verify(ctx, r, m, u.String())
 }
 
 func (j archiveJob) verify(ctx context.Context, r *drillResult, m manifest, raw string) error {
