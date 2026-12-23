@@ -19,6 +19,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
+	"github.com/cendekia-app/platform/apps/backend/modules/setting"
 	"github.com/cendekia-app/platform/apps/backend/tests/testpg"
 )
 
@@ -115,6 +116,7 @@ func TestRequestCorrection(t *testing.T) {
 	for _, credited := range []bool{false, true} {
 		x := cashSetup(t)
 		x.store.Numbers = &seqNumbers{}
+		x.store.Settings = &depositCap{limit: 100_000_000}
 		amount := value.Rupiah(9000)
 		create := application.CorrectionCommand{Key: "new", Action: "create", Line: x.line, Amount: &amount, Decision: application.Decision{Reason: "Salah jumlah setoran"}, Scope: access.Filter{All: true}}
 		r, err := x.store.ChangeCorrection(x.ctx, x.holder, create)
@@ -302,5 +304,65 @@ func TestRequestCorrectionDismissed(t *testing.T) {
 		if _, err = x.store.ChangeCorrection(x.ctx, x.counter, c); !errors.Is(err, application.ErrRequestClosed) {
 			t.Fatal(err)
 		}
+	}
+}
+
+type depositCap struct {
+	setting.Service
+	limit value.Rupiah
+}
+
+func (s *depositCap) Policy(_ context.Context, key string, _ value.Date, out any) error {
+	if key == "finance.deposit_line_max_amount" {
+		*out.(*setting.AmountLimit) = setting.AmountLimit{Amount: s.limit}
+	}
+	return nil
+}
+
+func TestRequestCorrectionDepositLimit(t *testing.T) {
+	x := cashSetup(t)
+	x.store.Numbers = &seqNumbers{}
+	limit := &depositCap{limit: 20_000}
+	x.store.Settings = limit
+	command := func(key string, amount value.Rupiah) application.CorrectionCommand {
+		return application.CorrectionCommand{Key: key, Action: "create", Line: x.line, Amount: &amount, Decision: application.Decision{Reason: "Salah jumlah setoran"}, Scope: access.Filter{All: true}}
+	}
+	if _, err := x.store.ChangeCorrection(x.ctx, x.holder, command("over", 20_001)); !errors.Is(err, application.ErrDepositLimit) {
+		t.Fatalf("request over the limit: %v", err)
+	}
+	r, err := x.store.ChangeCorrection(x.ctx, x.holder, command("at", 20_000))
+	if err != nil {
+		t.Fatalf("request at the limit: %v", err)
+	}
+	approve := application.CorrectionCommand{Key: "approve", Action: "approve", Decision: application.Decision{ID: r.ID, Version: 1}, Scope: access.Filter{All: true}}
+	limit.limit = 19_999
+	if _, err := x.store.ChangeCorrection(x.ctx, x.counter, approve); !errors.Is(err, application.ErrDepositLimit) {
+		t.Fatalf("approval after the limit was lowered: %v", err)
+	}
+	limit.limit = 20_000
+	if r, err = x.store.ChangeCorrection(x.ctx, x.counter, approve); err != nil || r.Status != "approved" {
+		t.Fatalf("approval at the limit: %v %v", r.Status, err)
+	}
+}
+
+func TestPendingReplacementLimit(t *testing.T) {
+	x := cashSetup(t)
+	x.store.Numbers = &seqNumbers{}
+	cap := &depositCap{limit: 8000}
+	x.store.Settings = cap
+	amount := value.Rupiah(9000)
+	c := application.CorrectionCommand{Action: "create", Key: "replacement", Line: x.line, Amount: &amount, Decision: application.Decision{Reason: "Salah jumlah setoran"}, Scope: access.Filter{All: true}}
+	if _, err := x.store.ChangeCorrection(x.ctx, x.holder, c); !errors.Is(err, application.ErrDepositLimit) {
+		t.Fatalf("replacement above cap: %v", err)
+	}
+	cap.limit = 10000
+	r, err := x.store.ChangeCorrection(x.ctx, x.holder, c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cap.limit = 8000
+	approve := application.CorrectionCommand{Action: "approve", Key: "approve", Decision: application.Decision{ID: r.ID, Version: 1}, Scope: c.Scope}
+	if _, err = x.store.ChangeCorrection(x.ctx, x.counter, approve); !errors.Is(err, application.ErrDepositLimit) {
+		t.Errorf("replacement approved after cap fell: %v", err)
 	}
 }
