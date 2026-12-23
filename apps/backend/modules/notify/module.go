@@ -85,15 +85,21 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: [
 	}),
 )
 
-// Worker runs the relay consumers only in the worker process.
-var Worker = fx.Invoke(func(lc fx.Lifecycle, bus event.Bus, log *slog.Logger, service Service, accounts auth.Service, units org.Service, peers org.RelayDirectory) error {
+// RelayConsumers registers the same handlers for worker and nightly delivery.
+var RelayConsumers = fx.Invoke(func(bus event.Bus, log *slog.Logger, service Service, accounts auth.Service, units org.Service, peers org.RelayDirectory) error {
 	s, ok := service.(*postgres.Store)
 	if !ok {
 		return errors.New("notify: worker store unavailable")
 	}
 	c := postgres.Consumers{Store: s, Accounts: accounts, Org: units, Peers: peers, Log: log}
-	if err := c.Subscribe(bus); err != nil {
-		return err
+	return c.Subscribe(bus)
+})
+
+// Worker also retries notification deliveries in the long-lived worker.
+var Worker = fx.Options(RelayConsumers, fx.Invoke(func(lc fx.Lifecycle, log *slog.Logger, service Service) error {
+	s, ok := service.(*postgres.Store)
+	if !ok {
+		return errors.New("notify: worker store unavailable")
 	}
 	var cancel context.CancelFunc
 	done := make(chan struct{})
@@ -126,7 +132,7 @@ var Worker = fx.Invoke(func(lc fx.Lifecycle, bus event.Bus, log *slog.Logger, se
 		}
 	}})
 	return nil
-})
+}))
 
 // Retain applies the unit retention schedule under the reconcile login.
 func Retain(ctx context.Context, url string, clock value.Clock) error {
