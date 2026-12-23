@@ -382,6 +382,11 @@ components:
       properties:
         account:
           $ref: "#/components/schemas/Account"
+        displayName:
+          description: The signed-in staff member's name when available.
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
         linked:
           description: false when the Clerk user has no account yet (only invitations work).
           type: boolean

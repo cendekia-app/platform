@@ -183,7 +183,7 @@ function WithdrawalList({
     <div className="overflow-x-auto pb-2">
       <div
         aria-hidden
-        className="mx-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg bg-muted/60 px-3 py-2 text-xs font-medium text-muted-foreground @3xl:grid-cols-[minmax(0,2fr)_9rem_9rem_5.5rem_8rem_9.5rem]"
+        className="mx-1 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg bg-muted/60 px-3 py-2 text-xs font-medium text-muted-foreground @3xl:mx-2 @3xl:grid-cols-[minmax(0,2fr)_9rem_9rem_5.5rem_8rem_9.5rem]"
       >
         <span>{m.withdrawal_col_student()}</span>
         <span className="hidden @3xl:block">{m.withdrawal_col_source()}</span>
@@ -204,10 +204,14 @@ function WithdrawalList({
               <span className="flex min-w-0 items-center gap-3">
                 <Avatar name={row.student} size="md" aria-hidden />
                 <span className="min-w-0">
-                  <span className="block truncate font-medium text-foreground">{row.student}</span>
+                  <span className="line-clamp-2 font-medium text-foreground @3xl:line-clamp-1 @3xl:truncate">
+                    {row.student}
+                  </span>
                   <span className="mt-0.5 flex flex-wrap items-center gap-1">
                     {row.className && <Tag>{row.className}</Tag>}
-                    {row.receiptNumber && <Tag>{row.receiptNumber}</Tag>}
+                    {row.receiptNumber && (
+                      <Tag className="hidden @xs:inline-flex">{row.receiptNumber}</Tag>
+                    )}
                   </span>
                 </span>
               </span>

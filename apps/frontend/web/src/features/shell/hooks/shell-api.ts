@@ -126,7 +126,7 @@ export const authenticatedShell: ShellRepository = {
         name: unit.name,
         level: unit.level.toUpperCase(),
       })),
-      person: null,
+      person: me.data.displayName ?? null,
       trial: null,
     };
   },

@@ -1,11 +1,11 @@
 import { ApiError } from "@cendekia/api-client";
-import { formatTime } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Repositories } from "~/api/repositories";
+import { pinLockedText } from "~/lib/pin-lock";
 import { RepositoriesProvider } from "~/providers/repositories";
 
 import { demoWithdrawals } from "../../../../mocks/demo/withdrawals";
@@ -23,6 +23,7 @@ afterEach(() => vi.restoreAllMocks());
 function setup(overrides: Partial<WithdrawalRepository> = {}, canApprove = true) {
   const repository = { ...demoWithdrawals(), ...overrides };
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client.setQueryData(["unit-time-zone", "unit-1"], "Asia/Jakarta");
   render(
     <QueryClientProvider client={client}>
       <RepositoriesProvider repositories={{ withdrawals: repository } as unknown as Repositories}>
@@ -161,7 +162,7 @@ describe("WithdrawalsPage", () => {
     expect(decide.mock.calls[1]![1].guardianId).toBe("g-a");
   });
 
-  it("shows the server lockout retry time instead of a fixed 30-minute message", async () => {
+  it("shows the server lockout retry time in the unit time zone via pinLockedText", async () => {
     const lockedUntil = "2026-12-23T07:31:00Z";
     const decide = vi
       .fn<WithdrawalRepository["decide"]>()
@@ -176,14 +177,11 @@ describe("WithdrawalsPage", () => {
           lockedUntil,
         ),
       );
-    setup({ decide });
+    const { client } = setup({ decide });
+    client.setQueryData(["unit-time-zone", "unit-1"], "Asia/Makassar");
     await openDesk(/Aisyah Putri/);
     typePin("000000");
-    expect(
-      await screen.findByText(
-        m.withdrawal_pin_locked_until({ time: formatTime(new Date(lockedUntil)) }),
-      ),
-    ).toBeVisible();
+    expect(await screen.findByText(pinLockedText(lockedUntil, "Asia/Makassar"))).toBeVisible();
   });
 
   it("retries a lost save with the same key and body", async () => {

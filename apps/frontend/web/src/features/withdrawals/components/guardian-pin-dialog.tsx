@@ -1,4 +1,4 @@
-import { formatRupiah, formatTime } from "@cendekia/i18n";
+import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import {
@@ -16,9 +16,11 @@ import { PIN_LENGTH, PinInput } from "@cendekia/ui/components/pin-input";
 import { Select } from "@cendekia/ui/components/select";
 import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
 import { DeviceMobileIcon } from "@phosphor-icons/react";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { ErrorState } from "~/components/states/error-state";
+import { pinLockedText, unitZoneQuery } from "~/lib/pin-lock";
 
 import { useDeskDecision, useGuardians, type DeskState } from "../hooks/use-withdrawals";
 import type { Guardian, WithdrawalRequest } from "../model/withdrawal-repository";
@@ -38,6 +40,8 @@ type Props = {
 export function GuardianPinDialog({ unit, request, demoPinHint, onClose, onDecided }: Props) {
   const flow = usePinFlow(unit, request, onDecided);
   const { approve, desk, guardian, handed, locked, sending } = flow;
+  const zone = useQuery({ ...unitZoneQuery(unit), enabled: locked });
+  const timeZone = zone.data ?? "Asia/Jakarta";
 
   return (
     <Dialog open onOpenChange={(open) => !open && !sending && onClose()}>
@@ -45,7 +49,10 @@ export function GuardianPinDialog({ unit, request, demoPinHint, onClose, onDecid
         <Heading locked={locked} handed={handed} guardian={guardian?.name ?? ""} />
         <DialogBody>
           {locked ? (
-            <PinLocked heading={lockedHeading(desk.state)} hint={m.withdrawal_pin_locked_hint()} />
+            <PinLocked
+              heading={lockedHeading(desk.state, timeZone)}
+              hint={m.withdrawal_pin_locked_hint()}
+            />
           ) : (
             <div className="flex flex-col gap-4">
               <Summary request={request} approve={approve} />
@@ -135,11 +142,11 @@ function usePinFlow(unit: string, request: WithdrawalRequest, onDecided: Props["
 
 type Flow = ReturnType<typeof usePinFlow>;
 
-function lockedHeading(state: DeskState): string {
+function lockedHeading(state: DeskState, timeZone: string): string {
   if (state.kind === "refused" && state.lockedUntil) {
     const until = new Date(state.lockedUntil);
     if (!Number.isNaN(until.getTime())) {
-      return m.withdrawal_pin_locked_until({ time: formatTime(until) });
+      return pinLockedText(state.lockedUntil, timeZone);
     }
   }
   return m.withdrawal_pin_locked_heading();
