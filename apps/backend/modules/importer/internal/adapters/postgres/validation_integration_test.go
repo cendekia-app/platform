@@ -71,7 +71,7 @@ func TestValidationRollback(t *testing.T) {
 	d := pg.NewDatabase(t)
 	cfg := config.Config{Env: config.Local, DatabaseURL: d.OwnerURL, DBMaxConns: 1}
 	log := slog.New(slog.DiscardHandler)
-	if err := fx.New(app.Kernel(t.Context(), cfg, log), importer.Module, app.Migrate).Err(); err != nil {
+	if err := fx.New(app.Kernel(t.Context(), cfg, log), audit.Module, importer.Module, app.Migrate).Err(); err != nil {
 		t.Fatal(err)
 	}
 	scope := tenancy.Scope{Unit: value.NewID(), Subject: value.NewID().String(), Write: true}
@@ -83,7 +83,7 @@ func TestValidationRollback(t *testing.T) {
 	defer pool.Close()
 	f := &files{scope: scope}
 	q := job.NewLocalQueue(log)
-	store := postgres.Store{Authority: allowed(), Pool: pool, Claims: f, Objects: f, People: writer{}, Roster: groups{}}
+	store := postgres.Store{Authority: allowed(), Audit: audit.NewService(pool), Pool: pool, Claims: f, Objects: f, People: writer{}, Roster: groups{}}
 	v := a.Validation{Repository: store, Queue: q, Clock: value.FixedClock{T: time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)}}
 	v.Register()
 	date, _ := value.ParseDate("2026-01-01")

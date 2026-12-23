@@ -88,7 +88,7 @@ func TestOwnerPreview(t *testing.T) {
 	}
 	q := job.NewLocalQueue(log)
 	f := &files{scope: scope}
-	store := postgres.Store{Authority: allowed(), Pool: pool, Claims: f, Objects: f, People: p, Roster: r}
+	store := postgres.Store{Authority: allowed(), Audit: audit.NewService(pool), Pool: pool, Claims: f, Objects: f, People: p, Roster: r}
 	v := a.Validation{Repository: store, Queue: q, Clock: clock}
 	v.Register()
 	date, _ := value.ParseDate("2026-01-01")

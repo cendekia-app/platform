@@ -210,7 +210,19 @@ func (s Store) Rows(ctx context.Context, id value.ID, f a.Filter) (out []a.Outco
 		})
 		return e
 	})
-	return
+	if err != nil {
+		return nil, err
+	}
+	if len(out) > 0 {
+		var n int32
+		for range out {
+			n++
+		}
+		if s.Audit == nil || s.Audit.RecordRead(ctx, audit.Read{Operation: "listImportRows", Purpose: "view", TargetType: "importer.import", TargetIDs: []value.ID{id}, TargetCount: n}) != nil {
+			return nil, a.ErrAudit
+		}
+	}
+	return out, nil
 }
 
 func (s Store) Validate(ctx context.Context, job value.ID) error {
