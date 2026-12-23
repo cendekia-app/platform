@@ -83,13 +83,17 @@ export function NumberInput({
     action();
   };
   const stepButton =
-    "grid size-8 shrink-0 place-items-center rounded-xs text-muted-foreground transition-colors outline-none enabled:hover:bg-muted enabled:hover:text-foreground enabled:active:translate-y-px disabled:opacity-40";
+    "grid size-8 shrink-0 place-items-center rounded-xs pointer-coarse:size-11 text-muted-foreground transition-colors outline-none enabled:hover:bg-muted enabled:hover:text-foreground enabled:active:translate-y-px disabled:opacity-40";
 
   return (
     <>
       <div
         data-slot="number-input"
-        className={cn("inline-flex h-9 w-fit items-center p-0.5", controlGroupStates, className)}
+        className={cn(
+          "inline-flex h-9 w-fit items-center p-0.5 pointer-coarse:h-auto",
+          controlGroupStates,
+          className,
+        )}
       >
         {/* The input steps by keyboard, so the buttons are for pointers and stay out of the tab order. */}
         <button
@@ -122,7 +126,7 @@ export function NumberInput({
             commit();
             onBlur?.(e);
           }}
-          className="h-full w-12 min-w-0 bg-transparent text-center font-medium outline-none disabled:cursor-not-allowed"
+          className="h-full w-12 min-w-0 bg-transparent text-center font-medium outline-none disabled:cursor-not-allowed pointer-coarse:min-h-11"
         />
         <button
           type="button"

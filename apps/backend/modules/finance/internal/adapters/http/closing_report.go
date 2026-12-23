@@ -50,7 +50,11 @@ func renderClose(head org.Letterhead, d domain.DayClose) []byte {
 	}
 	rows = append(rows, "Uang terhitung    "+d.Counted.String(), "Selisih    "+d.Difference().String(), "Catatan    "+d.Note, "", "Kas pada petugas saat penutupan")
 	for _, c := range d.Custody {
-		rows = append(rows, fmt.Sprintf("%s   %18s", c.Staff, c.Amount.String()))
+		amount := "Disembunyikan"
+		if c.Amount != 0 {
+			amount = c.Amount.String()
+		}
+		rows = append(rows, fmt.Sprintf("%s   %18s", c.Staff, amount))
 	}
 	if len(d.Custody) == 0 {
 		rows = append(rows, "Tidak ada saldo pada petugas.")

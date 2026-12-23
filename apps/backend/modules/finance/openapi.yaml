@@ -790,6 +790,9 @@ components:
           minLength: 2
           pattern: ^[^\x00-\x1f]*$
           type: string
+        canPayWithdrawal:
+          description: True when the caller may pay a student withdrawal from this account.
+          type: boolean
         createdAt:
           format: date-time
           maxLength: 40
@@ -1934,7 +1937,7 @@ components:
       description: Lock day close request.
       properties:
         note:
-          description: Required when differenceAmount is not 0 (FR-024).
+          description: Required when differenceAmount is not 0 (FR-024), and always from a treasurer who has not recounted this day close.
           maxLength: 500
           minLength: 10
           pattern: ^[^\x00-\x1f]*$
@@ -2194,7 +2197,7 @@ components:
       type: object
     Receipt:
       additionalProperties: false
-      description: Slip at issuance. Deposit slips include lineStatus and pendingAmount.
+      description: Slip at issuance. Deposit slips include lineStatus, and pendingAmount unless the reader still has to count cash that holds it.
       if:
         properties:
           kind:
@@ -2262,7 +2265,7 @@ components:
           pattern: ^[^\x00-\x1f]*$
           type: string
         pendingAmount:
-          description: Deposit receipts only; the account's pending amount at issuance (FR-016, BR-011).
+          description: Deposit receipts only; the account's pending amount at issuance (FR-016, BR-011). Absent while the reader still has to count a handover that holds this account's cash (FR-007).
           format: int64
           maximum: 1000000000000
           minimum: 0
@@ -2290,7 +2293,6 @@ components:
       then:
         required:
           - lineStatus
-          - pendingAmount
       type: object
     ReceiptList:
       additionalProperties: false
@@ -3209,6 +3211,7 @@ components:
       description: Staff custody at lock.
       properties:
         amount:
+          description: Absent while the caller still has to count this staff member's handover.
           format: int64
           maximum: 1000000000000
           minimum: 1
@@ -3224,7 +3227,6 @@ components:
       required:
         - custodyAccountId
         - holderStaffId
-        - amount
       type: object
     StaffSignals:
       additionalProperties: false
@@ -3742,6 +3744,11 @@ components:
           format: date
           maxLength: 10
           type: string
+        receiptNumber:
+          description: Present once a desk decision was numbered.
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
         requestedAt:
           format: date-time
           maxLength: 40
@@ -3750,6 +3757,14 @@ components:
           format: uuid
           maxLength: 36
           type: string
+        requestedByName:
+          description: Staff member who recorded the request.
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        requestedByYou:
+          description: The caller recorded it, so they cannot run its desk step. Absent when that could not be checked.
+          type: boolean
         status:
           enum:
             - pending_approval
