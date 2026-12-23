@@ -54,3 +54,23 @@ func TestUnexpectedErrorStaysOnTheServer(t *testing.T) {
 		}
 	}
 }
+
+// A person who leaves the page cancels its requests. Nothing failed, so nothing is logged as a failure.
+func TestCancelledRequestIsNotLoggedAsFailure(t *testing.T) {
+	var logs bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(old) })
+
+	mux := http.NewServeMux()
+	api := humago.New(mux, huma.DefaultConfig("test", "1"))
+	huma.Get(api, "/slow", func(ctx context.Context, _ *struct{}) (*struct{}, error) {
+		return nil, fmt.Errorf("list: %w", ctx.Err())
+	})
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	mux.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(ctx, http.MethodGet, "/slow", nil))
+	if logs.Len() != 0 {
+		t.Fatalf("logged a cancelled request: %s", logs.String())
+	}
+}

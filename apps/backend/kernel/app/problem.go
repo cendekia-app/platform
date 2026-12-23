@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -130,8 +131,12 @@ func init() {
 }
 
 // logUnexpected records what kind of failure an operation hit. The error's text
-// may quote a row, so only its type and SQLSTATE are kept.
+// may quote a row, so only its type and SQLSTATE are kept. A request the caller
+// left before it finished did not fail.
 func logUnexpected(ctx huma.Context, errs []error) {
+	if errors.Is(ctx.Context().Err(), context.Canceled) && errors.Is(errors.Join(errs...), context.Canceled) {
+		return
+	}
 	attrs := []any{}
 	if op := ctx.Operation(); op != nil {
 		attrs = append(attrs, "operation", op.OperationID)
