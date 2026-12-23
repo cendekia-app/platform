@@ -178,7 +178,7 @@ func (x *cashTx) finish(ctx context.Context, h domain.Handover, c domain.Handove
 			return err
 		}
 	} else if h.State == "disputed" && c.Action == "count" {
-		err = x.store.Repo.publish(ctx, x.Tx, domain.HandoverDisputed, domain.HandoverDisputedV1{SchemaVersion: 1, UnitID: x.unit, HandoverID: h.ID, HolderStaffID: h.Holder, CountedBy: x.actor.Staff, ExpectedAmount: h.Expected, CountedAmount: c.Amount})
+		err = x.store.Repo.publish(ctx, x.Tx, domain.HandoverDisputed, domain.HandoverDisputedV1{SchemaVersion: 1, UnitID: x.unit, HandoverID: h.ID, HolderStaffID: h.Holder, CountedBy: x.actor.Staff})
 		if err != nil {
 			return err
 		}

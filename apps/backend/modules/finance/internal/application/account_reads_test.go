@@ -208,3 +208,42 @@ func TestBatchClassAndMissingNames(t *testing.T) {
 		t.Fatalf("page rows=%d single=%d err=%v", len(page), g.single, err)
 	}
 }
+
+type counterStore struct {
+	readAccounts
+	got *value.ID
+}
+
+func (s counterStore) FindAccounts(ctx context.Context, q application.AccountFilter) ([]application.AccountView, error) {
+	*s.got = q.Counter
+	return s.readAccounts.FindAccounts(ctx, q)
+}
+
+type countPolicy struct {
+	readPolicy
+	counts bool
+}
+
+func (p *countPolicy) Can(context.Context, string, access.Target) error {
+	if !p.counts {
+		return access.ErrForbidden
+	}
+	return nil
+}
+
+// Only someone who may count a handover is treated as a possible recounter.
+func TestVisibleMarksPossibleRecounters(t *testing.T) {
+	staff := value.NewID()
+	for _, counts := range []bool{true, false} {
+		var got value.ID
+		policy := &countPolicy{readPolicy: readPolicy{filter: access.Filter{All: true}}, counts: counts}
+		s := application.AccountReads{Store: counterStore{got: &got}, Access: policy, Roles: cashRoles{staff, "any"}, People: names{}, Clock: value.SystemClock{}}
+		ctx := tenancy.With(t.Context(), tenancy.Scope{Unit: value.NewID(), Write: true})
+		if _, err := s.Visible(ctx, application.AccountFilter{}, "finance.account.read"); err != nil {
+			t.Fatal(err)
+		}
+		if (got == staff) != counts {
+			t.Errorf("counts %v: counter = %v", counts, got)
+		}
+	}
+}

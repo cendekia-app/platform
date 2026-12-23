@@ -33,9 +33,10 @@ func (Account) SchemaDescription() string {
 
 // MyAccount is the caller's account, or the news that there is none yet.
 type MyAccount struct {
-	Linked  bool     `json:"linked" doc:"false when the Clerk user has no account yet (only invitations work)."`
-	Account *Account `json:"account,omitempty" nullable:"false"`
-	MFA     MFAState `json:"mfa"`
+	Linked      bool     `json:"linked" doc:"false when the Clerk user has no account yet (only invitations work)."`
+	Account     *Account `json:"account,omitempty" nullable:"false"`
+	DisplayName *string  `json:"displayName,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" nullable:"false" doc:"The signed-in staff member's name when available."`
+	MFA         MFAState `json:"mfa"`
 }
 
 // SchemaDescription describes MyAccount in the OpenAPI document.

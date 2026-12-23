@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 
+	"github.com/cendekia-app/platform/apps/backend/modules/roster/internal/application"
+
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -32,24 +34,11 @@ type SemesterInfo struct {
 }
 
 // ClassGroupRow is one row of the import template's Rombel sheet (0008).
-type ClassGroupRow struct {
-	Row                        int32
-	SchoolYearName, GradeLevel string // grade level name or code
-	Name                       string
-	HomeroomIdentifier         string // NIK, NIP, NUPTK or email; empty when absent
-	Capacity                   *int32
-	AcknowledgedWarnings       []string
-}
+type ClassGroupRow = application.ClassGroupRow
 
 // PlacementRow is the placement part of one Siswa row: the student the
 // importer created or matched, and the class group named in the file.
-type PlacementRow struct {
-	Row                  int32
-	StudentID            people.StudentID
-	ClassGroupName       string
-	EffectiveFrom        value.Date // "Tanggal Masuk Rombel"; empty means the semester start
-	AcknowledgedWarnings []string
-}
+type PlacementRow = application.PlacementRow
 
 type Service interface {
 	ClassGroupOf(ctx context.Context, s people.StudentID, on value.Date) (ClassGroupID, error)
@@ -78,4 +67,8 @@ type ReportSpan struct {
 	Name                  string
 	Position              int16
 	From, To              value.Date
+}
+
+type ImportGrades interface {
+	ImportGradeLevels(context.Context) ([]string, error)
 }

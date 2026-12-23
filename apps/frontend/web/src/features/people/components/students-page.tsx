@@ -9,21 +9,24 @@ import { useState } from "react";
 import { Block, Page, PageHeader } from "~/components/page/page";
 
 import { students } from "../hooks/student-api";
+import type { GuardianAccess } from "../model/guardian";
 import type { Access } from "../model/student-form";
 import { statusLabel } from "../model/student-status";
-import { focus, StudentDetail } from "./student-detail";
+import { StudentDetail } from "./student-detail";
 import { StudentEditor } from "./student-editor";
 import { control } from "./student-status-dialog";
+import { focus } from "./waiting";
 
-export function StudentsPage({ unit, can }: { unit: string | null; can: Access }) {
+type Props = { can: Access; guardians: GuardianAccess };
+export function StudentsPage({ unit, ...access }: Props & { unit: string | null }) {
   return (
     <Page>
       <PageHeader title={m.nav_students()} />
       <Block className="grid gap-4">
         {!unit ? (
           <p>{m.pupil_choose()}</p>
-        ) : can.list ? (
-          <Directory unit={unit} can={can} />
+        ) : access.can.list ? (
+          <Directory unit={unit} {...access} />
         ) : (
           <p>{m.pupil_denied()}</p>
         )}
@@ -32,7 +35,7 @@ export function StudentsPage({ unit, can }: { unit: string | null; can: Access }
   );
 }
 
-function Directory({ unit, can }: { unit: string; can: Access }) {
+function Directory({ unit, can, guardians }: Props & { unit: string }) {
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [pages, setPages] = useState<string[]>([]);
@@ -61,6 +64,7 @@ function Directory({ unit, can }: { unit: string; can: Access }) {
         unit={unit}
         id={viewing}
         can={can}
+        guardians={guardians}
         back={() => {
           setLast(viewing);
           view(undefined);

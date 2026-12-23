@@ -92,9 +92,10 @@ spreadsheet formula.
 - FR-020: If a commit is not allowed, then the system shall refuse it: `import-not-ready` when the import is not `ready`, `warnings-not-acknowledged` when warnings are not acknowledged, `import-in-progress` when another import of the unit is committing, `import-expired` when it expired.
 - FR-021: When the client loses its connection during validation or commit, the system shall finish or roll back the
   job on the server, and a later `getImport` shall show the final state.
-- FR-022: When a commit succeeds, the system shall record one audit entry with the file name, kind, source and the row
-  counts per action in the same transaction as the data, besides the per-record audit entries of 0007, and publish
-  `importer.import_committed`.
+- FR-022: When a commit succeeds, the system shall record one audit entry with the import ID, kind, source, counts
+  per action for each sheet and whether a file name was supplied. A file name may contain a child's name. The audit
+  entry shall omit its value. The import row shall show the file name until purge. Record the entry and the per-record
+  audit entries of 0007 in the same transaction as the data and publish `importer.import_committed`.
 - FR-023: When a student row names a class group, the system shall enrol a student not yet enrolled in the target semester from the "Tanggal Masuk Rombel" cell or the semester's start; for a student enrolled in another class group it shall warn `class-change` and move them from that cell's date or the commit date.
 
 ### Error report
@@ -910,8 +911,9 @@ progress and the final state (`committed` or rolled back) with no partial data.
 ### AC-019: C7 audit: the import is audited and announced
 
 Covers: FR-022
-Given a committed import, when the audit log is read, then one entry holds file name, kind, source and counts per
-action next to the per-record entries, and one `importer.import_committed` is published.
+Given a committed import, when the audit log is read, then one entry holds the import ID, kind, source, counts per
+action for each sheet and whether a file name was supplied. The entry omits the file name value. The import row
+shows the name until purge. The per-record entries are present and one `importer.import_committed` is published.
 
 ### AC-020: C1 happy path: placement from the student sheet
 
@@ -1102,3 +1104,5 @@ Given an operator-prepared EMIS workbook with an NSM containing leading zeros, a
 - 5 December 2026: declared full data layouts (module-local outbox and replay layouts).
 
 - 6 December 2026: declared contracts requested by later specs (0020, 0021, 0027).
+
+- FR-022 and AC-019 revised at Fariz's direction of 23 December 2026 to follow the researched flow; awaiting his review.

@@ -71,10 +71,40 @@ func TestCheckLock(t *testing.T) {
 		{DayClose{Status: "counted", Expected: 5000, Counted: 0}, "", ErrNoteRequired},
 		{DayClose{Status: "counted", Expected: 5000, Counted: 0}, "kurang", ErrNoteRequired},
 		{DayClose{Status: "counted", Expected: 5000, Counted: 0}, "Uang kembalian hilang", nil},
+		{DayClose{Status: "counted", Blind: true, Expected: 5000, Counted: 5000}, "", ErrNoteRequired},
+		{DayClose{Status: "counted", Blind: true, Expected: 5000, Counted: 0}, "", ErrNoteRequired},
+		{DayClose{Status: "counted", Blind: true, Expected: 5000, Counted: 5000}, "kurang", ErrNoteRequired},
+		{DayClose{Status: "counted", Blind: true, Expected: 5000, Counted: 5000}, "Uang kembalian hilang", nil},
+		{DayClose{Status: "counted", Blind: true, Expected: 5000, Counted: 0}, "Uang kembalian hilang", nil},
 		{DayClose{Status: "locked"}, "", ErrDayClosed},
+		{DayClose{Status: "locked", Blind: true}, "", ErrDayClosed},
 	} {
 		if err := tc.d.CheckLock(tc.note); !errors.Is(err, tc.want) {
 			t.Errorf("%+v %q: %v, want %v", tc.d, tc.note, err, tc.want)
+		}
+	}
+}
+
+func TestCloseKind(t *testing.T) {
+	for _, tc := range []struct {
+		source string
+		inflow bool
+		want   string
+		err    error
+	}{
+		{"finance.handover", true, "handover_in", nil},
+		{"finance.shortage_settlement", true, "shortage_settlement_in", nil},
+		{"finance.cash_transfer", true, "bank_to_safe", nil},
+		{"finance.cash_transfer", false, "safe_to_bank", nil},
+		{"finance.withdrawal", false, "withdrawal_out", nil},
+		{"finance.payout", false, "purpose_payment_out", nil},
+		{"finance.withdrawal", true, "", ErrUnmappedSource},
+		{"finance.payout", true, "", ErrUnmappedSource},
+		{"finance.unknown", false, "", ErrUnmappedSource},
+	} {
+		got, err := CloseKind(tc.source, tc.inflow)
+		if !errors.Is(err, tc.err) || got != tc.want {
+			t.Errorf("CloseKind(%q, %v) = (%q, %v), want (%q, %v)", tc.source, tc.inflow, got, err, tc.want, tc.err)
 		}
 	}
 }

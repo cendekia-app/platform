@@ -1,0 +1,98 @@
+# Release a version
+
+- Purpose: move a tested version from `develop` to staging, then to production
+- When to use: a milestone is complete, or a fix has to reach schools
+- Environments: staging, then production
+- Owner: the release owner
+- Last tested: not yet
+
+**Status: the deploy workflow does not exist yet and the infrastructure is not applied.** Steps 1, 2 and 6 work today.
+Steps marked "after the deploy workflow" describe required behaviour and must be rehearsed before the first release.
+
+## Impact
+
+None expected: the new revision takes traffic only after its smoke tests pass. Avoid 06.30–08.00 and 13.00–15.00 WIB
+on school days, when classes deposit and tellers close.
+
+## Before you start
+
+- Only the owner approves production.
+- Every issue in the milestone is closed or moved, with no open `critical` incident.
+- Migrations only add, or remove what no running version uses, so the previous version still works on the new schema.
+  If not, split the release: a rollback would fail.
+- Production only: the latest backup succeeded and is under 24 hours old. **There is no backup job yet, so there is no
+  production release yet.**
+
+## Steps
+
+1. Open the staging release.
+
+   ```sh
+   gh pr create --base staging --head develop --title "chore: release v<version> to staging"
+   gh pr checks <number> --watch
+   ```
+
+   Check: the required `ci` check passes. Merge with a merge commit, never a squash.
+
+2. Record what is serving, so a rollback has a target.
+
+   ```sh
+   gcloud run services describe cendekia-<environment>-api --region asia-southeast1 --project <project> \
+     --format 'value(status.traffic)'
+   ```
+
+   Check: write the revision name in the release PR. The project is `cendekia-dev` for staging and `cendekia-prod` for
+   production.
+
+3. After the deploy workflow: the merge deploys staging. It runs `/job migrate` first, creates the revision without
+   traffic, tests it, then moves traffic.
+
+   Check: the run is green, and the version matches.
+
+   ```sh
+   curl -fsS https://<staging-api>/health
+   curl -fsS https://<staging-api>/version
+   ```
+
+4. Walk through staging with synthetic data, at phone and desktop width: sign in, record a class deposit, hand it over,
+   close the day, open a guardian's balance, and open the console.
+
+   Check: each finishes, and the reconcile job for that unit reports zero differences.
+
+5. Open the production release from `staging` to `main`, with the staging result and the rollback revision in its body.
+   The owner approves and merges it with a merge commit.
+
+6. Tag the merge commit. A tag is a production release request; do not create it before the owner has approved.
+
+   ```sh
+   git fetch origin main
+   git tag -a v<version> origin/main -m "v<version>"
+   git push origin v<version>
+   ```
+
+   Check: `git ls-remote --tags origin v<version>` lists it.
+
+7. After the deploy workflow: the owner approves the production job. The same image digest goes to production; it is
+   never rebuilt.
+
+   Check: `/version` in production shows the tag, and the footer of both apps says "Versi v<version>".
+
+## Verify
+
+Watch error rate and latency for 30 minutes. Confirm one real deposit and one sign-in finished on the new version, from
+metrics, without opening anyone's record. Then tell schools about visible changes in plain Indonesian.
+
+## Roll back
+
+[Roll back a release](roll-back-a-release.md). Decide within 10 minutes of a problem that stops work; investigate
+afterwards. After a migration that removes something, going back is no longer possible.
+
+## Escalation
+
+A failed migration or smoke test leaves the old revision serving: do not retry blindly, read the job log first. If both
+versions fail, open a `critical` incident with [Respond to an incident](respond-to-an-incident.md).
+
+## References
+
+[Delivery rules](../specs/0002-core-platform-for-the-pilot.md) (FR-005 to FR-017) · [Releases](../../CONTRIBUTING.md#releases) ·
+[Infrastructure](../../infra/README.md)

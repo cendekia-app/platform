@@ -20,7 +20,7 @@ func (c Leases) ClaimLogo(ctx context.Context, tx pgx.Tx, id value.ID) (string, 
 	if c.Objects == nil {
 		return "", "", "", domain.ErrUploadNotFound
 	}
-	file, err := (Claims{Objects: c.Objects}).ClaimUpload(ctx, tx, nil, id, "unit_logo")
+	file, err := (Claims{Objects: c.Objects, Pool: c.Pool, Console: c.Console}).ClaimUpload(ctx, tx, nil, id, "unit_logo")
 	var invalid domain.Invalid
 	if errors.As(err, &invalid) {
 		return "", "", invalid.Reason, nil

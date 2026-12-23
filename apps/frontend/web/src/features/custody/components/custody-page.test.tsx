@@ -1,6 +1,12 @@
 import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { expect, it, vi, beforeEach } from "vitest";
@@ -29,8 +35,14 @@ const grants = {
   staffBalances: false,
 };
 function show(node: ReactNode) {
-  const client = new QueryClient();
-  render(<QueryClientProvider client={client}>{node}</QueryClientProvider>);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const root = createRootRoute({ component: () => <>{node}</> });
+  const router = createRouter({ routeTree: root, history: createMemoryHistory() });
+  render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
   return client;
 }
 const page = (items: object[]) => ({ status: 200, data: { items } });
@@ -53,7 +65,7 @@ it("shows the treasurer the safe without a staff balance or bank creation", asyn
 it("sends only the last four digits when a principal adds a bank", async () => {
   api.createBankAccount.mockResolvedValue({ status: 201, data: { id: "bank" } });
   show(<CustodyPage unit="school" grants={{ ...grants, bank: true }} />);
-  const last = screen.getByLabelText(m.cash_last());
+  const last = await screen.findByLabelText(m.cash_last());
   expect(last).toHaveAttribute("maxlength", "4");
   fireEvent.change(last, { target: { value: "0012" } });
   fireEvent.change(screen.getByLabelText(m.cash_label()), { target: { value: "Sekolah" } });
@@ -116,9 +128,27 @@ it("announces an empty task list", async () => {
   show(<SavingsTasks unit="school" allowed />);
   expect(await screen.findByText(m.cash_empty())).toBeVisible();
 });
-it("does not read tasks without a grant", () => {
+it("does not read tasks without a grant and renders NotFoundScreen once loaded", async () => {
   show(<SavingsTasks unit="school" allowed={false} />);
   expect(api.listSavingsTasks).not.toHaveBeenCalled();
+  expect(await screen.findByRole("heading", { level: 1, name: m.not_found() })).toBeVisible();
+});
+
+it("shows a loading skeleton instead of NotFoundScreen while custody or task grants load", async () => {
+  show(<CustodyPage unit="school" grants={{ ...grants, read: false }} loading />);
+  expect(await screen.findByRole("heading", { level: 1, name: m.cash_title() })).toBeVisible();
+  expect(screen.queryByRole("heading", { level: 1, name: m.not_found() })).toBeNull();
+});
+
+it("shows NotFoundScreen on CustodyPage once grants are loaded and denied", async () => {
+  show(<CustodyPage unit="school" grants={{ ...grants, read: false }} loading={false} />);
+  expect(await screen.findByRole("heading", { level: 1, name: m.not_found() })).toBeVisible();
+});
+
+it("shows a loading skeleton instead of NotFoundScreen while task grants load", async () => {
+  show(<SavingsTasks unit="school" allowed={false} loading />);
+  expect(await screen.findByRole("heading", { level: 1, name: m.cash_tasks() })).toBeVisible();
+  expect(screen.queryByRole("heading", { level: 1, name: m.not_found() })).toBeNull();
 });
 
 it("keeps unfamiliar tasks visible", async () => {
@@ -145,16 +175,42 @@ it("retains the settlement draft when the open list loses its row", async () => 
   expect(await screen.findByLabelText(m.cash_amount())).toHaveValue("10.000");
   expect(screen.getByText(m.cash_retry())).toBeVisible();
 });
+it("shows awaiting-count wording instead of zero when a staff balance is omitted", async () => {
+  api.listCustodyAccounts.mockResolvedValue(
+    page([{ id: "b", kind: "staff", label: "Kas petugas", status: "active" }]),
+  );
+  show(<CustodyPage unit="school" grants={{ ...grants, staffBalances: true }} />);
+  expect(await screen.findByText(m.savings_movement_pending())).toBeVisible();
+  expect(screen.queryByText(formatRupiah(0))).toBeNull();
+});
+
+it("shows awaiting-count wording instead of zero when a disputed task amount is omitted", async () => {
+  api.listSavingsTasks.mockResolvedValue(
+    page([
+      {
+        kind: "handover_disputed",
+        targetId: "h1",
+        businessDate: "2026-07-20",
+        since: "2026-07-20T07:00:00Z",
+      },
+    ]),
+  );
+  show(<SavingsTasks unit="school" allowed />);
+  expect(await screen.findByText(m.savings_movement_pending())).toBeVisible();
+  expect(screen.queryByText(formatRupiah(0))).toBeNull();
+});
+
 it("tracks a holder submission and groups counted class receipts without student details", async () => {
   const receipt = {
     issuedOn: "2026-07-20",
     channel: "collective",
     className: "Kelas 5B",
     studentName: "Contoh",
-    lineStatus: "credited",
+    lineStatus: "pending",
+    currentStatus: "credited",
   };
   api.listReceipts.mockResolvedValue(
-    page([receipt, receipt, { ...receipt, lineStatus: "pending" }]),
+    page([receipt, receipt, { ...receipt, currentStatus: "pending" }]),
   );
   api.createHandover.mockResolvedValue({ status: 201, data: { id: "own" } });
   api.getHandover.mockResolvedValue({ status: 200, data: { status: "open" } });

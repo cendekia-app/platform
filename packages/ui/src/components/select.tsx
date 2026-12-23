@@ -91,7 +91,7 @@ export function Select({
         data-slot="select-trigger"
         {...trigger}
         className={cn(
-          "flex h-9 w-full items-center gap-2 rounded-sm bg-card px-3 text-left text-sm text-foreground shadow-control transition-shadow outline-none hover:shadow-control-hover focus-visible:shadow-focus disabled:cursor-not-allowed disabled:bg-subtle disabled:opacity-60 data-[placeholder]:text-faint-foreground data-[state=open]:shadow-focus",
+          "flex h-9 w-full items-center gap-2 rounded-sm bg-card px-3 text-left text-sm text-foreground shadow-control transition-shadow outline-none hover:shadow-control-hover focus-visible:shadow-focus disabled:cursor-not-allowed disabled:bg-subtle disabled:opacity-60 data-[placeholder]:text-faint-foreground data-[state=open]:shadow-focus pointer-coarse:h-11",
           "aria-invalid:shadow-danger-ring aria-invalid:hover:shadow-danger-ring aria-invalid:focus-visible:shadow-danger-ring",
           className,
         )}

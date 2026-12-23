@@ -84,7 +84,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: [
 		if in.Roles != nil && in.Audit != nil {
 			lifecycle = store
 		}
-		return &application.StaffInvitations{Store: store, Lifecycle: lifecycle, Permissions: in, Identity: identity, Units: in, Clock: clock, WebOrigin: origin}
+		return &application.StaffInvitations{Store: store, Lifecycle: lifecycle, Permissions: in, Identity: identity, Units: in, Names: in, Clock: clock, WebOrigin: origin}
 	}),
 	app.ProvideRoutes(func(invitations *application.StaffInvitations, limits *http.InvitationLimits) app.Routes {
 		return app.Routes{Module: Name, Title: "Cendekia Auth API",
@@ -206,6 +206,23 @@ func (in identityIn) UnitName(ctx context.Context, id value.ID) (string, error) 
 	}
 	u, err := in.Org.Unit(tenancy.With(ctx, tenancy.Scope{Unit: id}), id)
 	return u.Name, err
+}
+
+func (in identityIn) PersonName(ctx context.Context, account, staff, foundation value.ID, on value.Date) string {
+	if in.Roles == nil || in.Staff == nil {
+		return ""
+	}
+	memberships, err := in.Roles.MembershipsOf(tenancy.WithSubject(ctx, account.String()), account)
+	if err != nil {
+		return ""
+	}
+	for _, m := range memberships {
+		info, err := in.Staff.Staff(tenancy.With(ctx, tenancy.Scope{Unit: m.UnitID, Foundation: foundation, Subject: account.String()}), staff, on)
+		if err == nil && info.FullName != "" {
+			return info.FullName
+		}
+	}
+	return ""
 }
 
 type invitationEffects struct {

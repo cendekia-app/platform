@@ -56,6 +56,7 @@ func ifMatchErrors() []int {
 type Savings struct {
 	Reports         application.Reports
 	Requests        application.Requests
+	Names           NameDirectory
 	cardLimits      cardWindow
 	Reconciliations ReconciliationStore
 	Checks          CheckStore

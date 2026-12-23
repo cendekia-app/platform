@@ -148,15 +148,14 @@ type HandoverClosedV1 struct {
 	CountedAmount  value.Rupiah `json:"counted_amount"`
 }
 
-// HandoverDisputedV1 describes handover disputed.
+// HandoverDisputedV1 describes handover disputed. Amounts are omitted so
+// downstream consumers, logs, and inboxes cannot leak blind-recount targets.
 type HandoverDisputedV1 struct {
-	SchemaVersion  int32        `json:"schema_version"`
-	UnitID         value.ID     `json:"unit_id"`
-	HandoverID     value.ID     `json:"handover_id"`
-	HolderStaffID  value.ID     `json:"holder_staff_id"`
-	CountedBy      value.ID     `json:"counted_by"`
-	ExpectedAmount value.Rupiah `json:"expected_amount"`
-	CountedAmount  value.Rupiah `json:"counted_amount"`
+	SchemaVersion int32    `json:"schema_version"`
+	UnitID        value.ID `json:"unit_id"`
+	HandoverID    value.ID `json:"handover_id"`
+	HolderStaffID value.ID `json:"holder_staff_id"`
+	CountedBy     value.ID `json:"counted_by"`
 }
 
 // DepositCorrectedV1 describes deposit corrected.

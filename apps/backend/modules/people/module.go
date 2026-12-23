@@ -333,16 +333,16 @@ func (s *service) ActiveStudentsInFoundation(ctx context.Context, foundation val
 	return s.store.ActiveTotal(ctx, foundation)
 }
 
-func (*service) ImportStaff(context.Context, pgx.Tx, []StaffRow) ([]RowOutcome, error) {
-	return nil, pending("ST-07.3 staff import")
+func (s *service) ImportStaff(ctx context.Context, tx pgx.Tx, rows []StaffRow) ([]RowOutcome, error) {
+	return s.store.ImportStaff(ctx, tx, rows, s.clock.Now())
 }
 
-func (*service) ImportStudents(context.Context, pgx.Tx, []StudentRow) ([]RowOutcome, error) {
-	return nil, pending("ST-07.3 student import")
+func (s *service) ImportStudents(ctx context.Context, tx pgx.Tx, rows []StudentRow) ([]RowOutcome, error) {
+	return s.store.ImportStudents(ctx, tx, rows, s.clock.Now())
 }
 
-func (*service) ImportGuardians(context.Context, pgx.Tx, []GuardianRow) ([]RowOutcome, error) {
-	return nil, pending("ST-07.3 guardian import")
+func (s *service) ImportGuardians(ctx context.Context, tx pgx.Tx, rows []GuardianRow) ([]RowOutcome, error) {
+	return s.store.ImportGuardians(ctx, tx, rows, s.clock.Now())
 }
 
 func (*service) CompletenessCounts(context.Context) (Completeness, error) {
@@ -398,4 +398,8 @@ func (l *pinLimits) allow(id GuardianID, now time.Time) bool {
 	w.attempts++
 	l.byGuardian[id] = w
 	return true
+}
+
+func (s *service) ImportTeacher(ctx context.Context, tx pgx.Tx, key string) (value.ID, error) {
+	return s.store.ImportTeacher(ctx, tx, key, value.Today(s.clock))
 }

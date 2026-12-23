@@ -1,4 +1,4 @@
-import { DevicePhoneMobileIcon, LockClosedIcon } from "@heroicons/react/24/outline";
+import { DeviceMobileIcon, LockIcon } from "@phosphor-icons/react";
 
 import { Button } from "./button";
 
@@ -21,7 +21,7 @@ export function PinLocked({ heading, hint }: { heading: string; hint: string }) 
   return (
     <div className="flex flex-col items-center gap-3 py-4 text-center">
       <span className="grid size-10 place-items-center rounded-lg bg-muted text-muted-foreground">
-        <LockClosedIcon className="size-5" aria-hidden />
+        <LockIcon className="size-5" aria-hidden />
       </span>
       <p className="text-sm font-medium">{heading}</p>
       <p className="text-sm text-muted-foreground">{hint}</p>
@@ -49,7 +49,7 @@ export function PinFooter({
           {labels.cancel}
         </Button>
         <Button variant="primary" className="sm:ml-auto" onClick={() => onStepChange("pin")}>
-          <DevicePhoneMobileIcon />
+          <DeviceMobileIcon aria-hidden />
           {labels.handDevice}
         </Button>
       </>

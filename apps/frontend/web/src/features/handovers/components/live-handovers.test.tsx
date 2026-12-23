@@ -1,6 +1,13 @@
 import { ApiError } from "@cendekia/api-client";
+import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
@@ -13,6 +20,10 @@ const api = vi.hoisted(() => ({
   countHandover: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
 }));
 vi.mock("@cendekia/api-client/finance", () => api);
+
+vi.mock("@cendekia/api-client/auth", () => ({
+  getMyAccount: async () => ({ status: 200, data: { account: { staffId: "me" } } }),
+}));
 
 vi.mock("@cendekia/api-client/people", () => ({
   getStaff: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
@@ -27,9 +38,13 @@ const row = {
 function open(canAct: boolean, data: object = row) {
   api.listHandovers.mockResolvedValue({ status: 200, data: { items: [data] } });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const root = createRootRoute({
+    component: () => <HandoversPage unit="unit-a" canAct={canAct} canCorrect canResolve />,
+  });
+  const router = createRouter({ routeTree: root, history: createMemoryHistory() });
   render(
     <QueryClientProvider client={client}>
-      <HandoversPage unit="unit-a" canAct={canAct} canCorrect canResolve />
+      <RouterProvider router={router} />
     </QueryClientProvider>,
   );
   return client;
@@ -113,6 +128,26 @@ it("leaves only resolution after the business date", async () => {
   expect(screen.queryByText(m.cash_correct())).toBeNull();
 });
 
+it.each(["createdBy", "holderStaffId"])("hides count and resolution from the %s", async (field) => {
+  open(true, { ...row, status: "disputed", businessDate: "2026-07-20", [field]: "me" });
+  expect(await screen.findByText("Petugas contoh")).toBeVisible();
+  await waitFor(() => {
+    expect(screen.queryByText(m.closing_count_recount())).toBeNull();
+    expect(screen.queryByText(m.cash_resolve())).toBeNull();
+  });
+});
+
+it.each(["createdBy", "holderStaffId"])(
+  "hides blind count on an open envelope from the %s",
+  async (field) => {
+    open(true, { ...row, status: "open", businessDate: "2026-07-20", [field]: "me" });
+    expect(await screen.findByText("Petugas contoh")).toBeVisible();
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: m.handover_compare() })).toBeNull(),
+    );
+  },
+);
+
 it("sends once and rereads status before releasing a repeated 503", async () => {
   open(true);
   api.countHandover.mockReset().mockRejectedValue(new ApiError(503, "Unavailable"));
@@ -129,4 +164,14 @@ it("sends once and rereads status before releasing a repeated 503", async () => 
   fireEvent.click(cancel);
   await waitFor(() => expect(button).toBeEnabled());
   expect(api.listHandovers).toHaveBeenCalledTimes(1);
+});
+
+it("shows awaiting-count wording instead of zero when a disputed expected amount is withheld", async () => {
+  open(true, {
+    ...row,
+    status: "disputed",
+    counts: [{ countedAmount: 475000, countedAt: "now" }],
+  });
+  expect(await screen.findByText(m.savings_movement_pending())).toBeVisible();
+  expect(screen.queryByText(formatRupiah(0))).toBeNull();
 });

@@ -44,24 +44,26 @@ export function Notice({ tone = "info", title, children, action, className }: No
         className,
       )}
     >
-      {quiet && children ? (
-        <Tooltip content={children}>
-          <button
-            type="button"
-            aria-label={m.notice_explain()}
-            className="shrink-0 rounded-sm outline-none focus-visible:shadow-focus"
-          >
-            {icon}
-          </button>
-        </Tooltip>
-      ) : (
-        icon
-      )}
-      <div className="min-w-0 flex-1 text-sm">
-        <span className={quiet ? "text-muted-foreground" : "font-medium text-foreground"}>
-          {title}
-        </span>
-        {children && !quiet && <span className="text-muted-foreground"> {children}</span>}
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        {quiet && children ? (
+          <Tooltip content={children}>
+            <button
+              type="button"
+              aria-label={m.notice_explain()}
+              className="shrink-0 rounded-sm outline-none focus-visible:shadow-focus"
+            >
+              {icon}
+            </button>
+          </Tooltip>
+        ) : (
+          icon
+        )}
+        <div className="min-w-0 flex-1 text-sm">
+          <span className={quiet ? "text-muted-foreground" : "font-medium text-foreground"}>
+            {title}
+          </span>
+          {children && !quiet && <span className="text-muted-foreground"> {children}</span>}
+        </div>
       </div>
       {action}
     </div>

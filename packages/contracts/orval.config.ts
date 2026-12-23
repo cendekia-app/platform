@@ -54,6 +54,7 @@ const overrides: Partial<Record<string, OverrideOutput>> = {
   document: contractValidation,
   billing: contractValidation,
   entitlement: contractValidation,
+  importer: contractValidation,
   notify: { operations: rawBodies },
   people: { zod: { ...contractValidation.zod, generateXor: true } },
   privacy: contractValidation,

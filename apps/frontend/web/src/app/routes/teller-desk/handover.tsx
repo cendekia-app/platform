@@ -10,6 +10,13 @@ function TellerCashPageRoute() {
   const grants = useCustodyAccess();
   const canWrite = useCanAct("/teller-desk/handover", "finance.handover.create");
   if (import.meta.env.VITE_API_MOCK === "true") return <TellerCashPage canWrite={canWrite} />;
-  return <CustodyPage key={unit} unit={unit} grants={{ ...grants, handover: canWrite }} />;
+  return (
+    <CustodyPage
+      key={unit}
+      unit={unit}
+      grants={{ ...grants, handover: canWrite }}
+      loading={grants.loading}
+    />
+  );
 }
 export const Route = createFileRoute("/teller-desk/handover")({ component: TellerCashPageRoute });

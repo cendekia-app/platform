@@ -1,12 +1,17 @@
 import type { SavingsTaskKind } from "@cendekia/api-client/finance";
 import { formatDate, formatDateTime, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
+import { Badge } from "@cendekia/ui/components/badge";
+import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
-import { Skeleton } from "@cendekia/ui/components/skeleton";
+import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
+import { ArrowRightIcon } from "@phosphor-icons/react";
+import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import { Block, Page, PageHeader } from "~/components/page/page";
 import { ErrorState } from "~/components/states/error-state";
+import { NotFoundScreen } from "~/components/states/not-found-screen";
 
 import { useTasks } from "../hooks/use-custody";
 
@@ -20,12 +25,52 @@ const labels: Record<SavingsTaskKind, () => string> = {
   purpose_payment_awaiting_approval: m.cash_task_payment,
 };
 
-export function SavingsTasks({ unit, allowed }: { unit: string | null; allowed: boolean }) {
+const routes: Partial<
+  Record<
+    SavingsTaskKind,
+    | "/savings/handovers"
+    | "/savings/closing"
+    | "/savings/custody"
+    | "/savings/deductions"
+    | "/approvals"
+  >
+> = {
+  handover_awaiting_count: "/savings/handovers",
+  handover_disputed: "/savings/handovers",
+  day_unclosed: "/savings/closing",
+  shortage_open: "/savings/custody",
+  deduction_awaiting_guardian: "/savings/deductions",
+  purpose_change_awaiting_approval: "/approvals",
+  purpose_payment_awaiting_approval: "/approvals",
+};
+
+export function SavingsTasks({
+  unit,
+  allowed,
+  loading = false,
+}: {
+  unit: string | null;
+  allowed: boolean;
+  loading?: boolean;
+}) {
+  if (loading) {
+    return (
+      <Page>
+        <PageHeader title={m.cash_tasks()} />
+        <Block>
+          <SkeletonGroup label={m.shell_nav_loading()} className="grid gap-3">
+            <Skeleton className="h-32 rounded-xl" />
+          </SkeletonGroup>
+        </Block>
+      </Page>
+    );
+  }
+  if (!allowed || !unit) return <NotFoundScreen />;
   return (
     <Page>
       <PageHeader title={m.cash_tasks()} />
       <Block>
-        {allowed && unit ? <TaskList unit={unit} /> : <p>{m.status_forbidden_title()}</p>}
+        <TaskList unit={unit} />
       </Block>
     </Page>
   );
@@ -38,29 +83,60 @@ function TaskList({ unit }: { unit: string }) {
     const timer = setInterval(() => setNow(Date.now()), 60000);
     return () => clearInterval(timer);
   }, []);
-  if (query.isPending) return <Skeleton className="h-32" />;
+  if (query.isPending) return <Skeleton className="h-32 rounded-xl" />;
   if (query.isError) return <ErrorState onRetry={() => void query.refetch()} />;
-  if (!query.data.length) return <Card className="p-4">{m.cash_empty()}</Card>;
+  if (!query.data.length) {
+    return <Card className="p-5 text-sm text-muted-foreground">{m.cash_empty()}</Card>;
+  }
   return (
     <ol className="grid min-w-0 gap-3 wrap-anywhere">
       {query.data.map((task) => {
         const since = new Date(task.since);
         const hours = Math.max(0, Math.floor((now - since.getTime()) / 3600000));
+        const to = Object.hasOwn(routes, task.kind) ? routes[task.kind] : undefined;
         return (
           <li key={[task.kind, task.targetId, task.businessDate, task.since].join(":")}>
-            <Card className="gap-2 p-4">
-              <h2 className="font-semibold">
-                {Object.hasOwn(labels, task.kind) ? labels[task.kind]() : m.cash_task_other()}
-              </h2>
-              <span>
-                {task.businessDate ? formatDate(new Date(task.businessDate)) : task.holderStaffId}
-              </span>
-              {task.kind !== "handover_awaiting_count" && task.amount !== undefined && (
-                <strong className="tabular">{formatRupiah(task.amount)}</strong>
-              )}
-              <span className="text-sm text-muted-foreground">
-                {m.cash_since({ date: formatDateTime(since), hours })}
-              </span>
+            <Card className="gap-2 p-4 sm:p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="grid min-w-0 gap-1">
+                  <h2 className="font-semibold text-foreground">
+                    {Object.hasOwn(labels, task.kind) ? labels[task.kind]() : m.cash_task_other()}
+                  </h2>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                    <span>
+                      {task.businessDate
+                        ? formatDate(new Date(task.businessDate))
+                        : task.holderStaffId}
+                    </span>
+                    <span>{m.cash_since({ date: formatDateTime(since), hours })}</span>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {task.kind === "handover_disputed" && task.amount === undefined ? (
+                    <Badge tone="warning">{m.savings_movement_pending()}</Badge>
+                  ) : (
+                    task.kind !== "handover_awaiting_count" &&
+                    task.amount !== undefined && (
+                      <strong className="font-semibold text-foreground tabular">
+                        {formatRupiah(task.amount)}
+                      </strong>
+                    )
+                  )}
+                  {to && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      className="pointer-coarse:min-h-11"
+                      asChild
+                    >
+                      <Link to={to} search={true}>
+                        {m.family_work_on()}
+                        <ArrowRightIcon aria-hidden />
+                      </Link>
+                    </Button>
+                  )}
+                </div>
+              </div>
             </Card>
           </li>
         );
