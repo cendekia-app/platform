@@ -32,10 +32,6 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/roster"
 )
 
-type importTrail struct{ audit.Service }
-
-func (importTrail) Record(context.Context, pgx.Tx, audit.Entry) error { return nil }
-
 type importQuota struct {
 	entitlement.Service
 	max int32
@@ -54,7 +50,7 @@ func TestOwnerPreview(t *testing.T) {
 	d := pg.NewDatabase(t)
 	cfg := config.Config{Env: config.Local, DatabaseURL: d.OwnerURL, DBMaxConns: 3, PeopleEncryptionKeyV1: "QUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUE=", PeopleDigestKey: "QkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI="}
 	log := slog.New(slog.DiscardHandler)
-	mods := fx.Options(importer.Module, people.Module, roster.Module)
+	mods := fx.Options(importer.Module, people.Module, roster.Module, audit.Module)
 	if err := fx.New(app.Kernel(t.Context(), cfg, log), mods, app.Migrate).Err(); err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +62,7 @@ func TestOwnerPreview(t *testing.T) {
 	var r roster.Service
 	var grades roster.ImportGrades
 	quota := &importQuota{max: 1000}
-	instance := fx.New(app.Kernel(ctx, cfg, log), mods, fx.Decorate(func() value.Clock { return clock }), fx.Provide(func() audit.Service { return importTrail{} }, func() entitlement.Service { return quota }), fx.Populate(&p, &r, &grades))
+	instance := fx.New(app.Kernel(ctx, cfg, log), mods, fx.Decorate(func() value.Clock { return clock }), fx.Provide(func() entitlement.Service { return quota }), fx.Populate(&p, &r, &grades))
 	if e := instance.Start(ctx); e != nil {
 		t.Fatal(e)
 	}
@@ -276,20 +272,9 @@ func checkLargeCSV(t *testing.T, ctx context.Context, store postgres.Store, cloc
 	t.Logf("1,000 students parsed, queued, validated and staged in %s", time.Since(start))
 }
 
-type commitTrail struct {
-	audit.Service
-	entries []audit.Entry
-}
-
-func (c *commitTrail) Record(_ context.Context, _ pgx.Tx, e audit.Entry) error {
-	c.entries = append(c.entries, e)
-	return nil
-}
-
 func checkCommit(t *testing.T, ctx context.Context, s postgres.Store, clock value.Clock, school, other a.Import, unit value.ID) {
 	t.Helper()
-	trail := &commitTrail{}
-	s.Audit = trail
+	s.Audit = audit.NewService(s.Pool)
 	s.Clock = clock
 	s.DigestKey = make([]byte, 32)
 	approval := func(i a.Import) a.Approval {
@@ -313,12 +298,16 @@ func checkCommit(t *testing.T, ctx context.Context, s postgres.Store, clock valu
 	if e != nil || !replay.Replayed || replay.JobID != first.JobID {
 		t.Fatal("commit replay")
 	}
-	if len(trail.entries) < 315 || trail.entries[len(trail.entries)-1].Action != "importer.import.commit" {
-		t.Fatal("audit missing")
-	}
 	if e = pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		if err := db.ScopeTx(ctx, tx); err != nil {
 			return err
+		}
+		var entries int
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM audit.entry WHERE action='importer.import.commit' AND target_id=$1 AND changes @> '[{"field":"created","new":314}]'`, school.ID).Scan(&entries); err != nil || entries != 1 {
+			t.Fatalf("missing import audit counts %d %v", entries, err)
+		}
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM audit.entry WHERE action LIKE 'people.%' OR action LIKE 'roster.%'`).Scan(&entries); err != nil || entries < 314 {
+			t.Fatalf("per-record audit %d %v", entries, err)
 		}
 		for table, want := range map[string]int{"people.student": 120, "people.staff": 10, "people.guardian_link": 180, "roster.class_group": 4, "roster.placement": 120, "importer.import_key": 314, "importer.outbox": 1} {
 			var count int

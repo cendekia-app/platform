@@ -3,10 +3,14 @@ package http
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"testing"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/job"
 
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
 
@@ -116,6 +120,49 @@ func TestWideRowIssues(t *testing.T) {
 	for _, issue := range o.Issues {
 		if seen[issue.Column] != issue.Code {
 			t.Fatal("missing diagnostic")
+		}
+	}
+}
+
+type failedValidation struct{ a.Repository }
+
+func (failedValidation) Create(_ context.Context, s a.Submission) (a.Import, error) {
+	return a.Import{Submission: s, Status: "validating"}, nil
+}
+func (failedValidation) Validate(context.Context, value.ID) error {
+	return errors.New("SyntheticName-001234567890")
+}
+func (failedValidation) Fail(context.Context, value.ID) error {
+	return errors.New("SyntheticName-001234567890")
+}
+
+func TestPersonalValuesStayOutOfDiagnostics(t *testing.T) {
+	var buf bytes.Buffer
+	queue := job.NewLocalQueue(slog.New(slog.NewJSONHandler(&buf, nil)))
+	v := a.Validation{Repository: failedValidation{}, Queue: queue, Clock: value.FixedClock{}}
+	v.Register()
+	if _, e := v.Start(t.Context(), a.Submission{Name: "SyntheticName-001234567890.csv"}); e != nil {
+		t.Fatal(e)
+	}
+	queue.Wait()
+	if !strings.Contains(buf.String(), "job failed") {
+		t.Fatal("missing job failure log")
+	}
+	raw, e := json.Marshal(problem(errors.New("SyntheticName-001234567890")))
+	if e != nil {
+		t.Fatal(e)
+	}
+	rows, e := a.Parse(strings.NewReader("Nama Lengkap,NISN,Tanggal Lahir\nSyntheticName,001234567890,SyntheticName\n"), "data.csv", "students")
+	if e != nil || len(rows) != 1 || len(rows[0].Problems) == 0 {
+		t.Fatal("missing date issue")
+	}
+	details, e := json.Marshal(rows[0].Problems)
+	if e != nil {
+		t.Fatal(e)
+	}
+	for _, v := range []string{"SyntheticName", "001234567890"} {
+		if strings.Contains(buf.String()+string(raw)+string(details), v) {
+			t.Fatal("personal value in diagnostic")
 		}
 	}
 }

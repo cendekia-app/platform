@@ -41,13 +41,21 @@ func TestImportRowIsolation(t *testing.T) {
 		if e != nil {
 			return e
 		}
+		_, e = tx.Exec(ctx, `INSERT INTO importer.import_key(id,import_id,kind,key_digest,source,recorded) VALUES ($1,$2,'students',$3,'client_submission',true)`, value.NewID(), id, make([]byte, 32))
+		if e != nil {
+			return e
+		}
+		_, e = tx.Exec(ctx, `INSERT INTO importer.export(id,subject,source,format,status) VALUES ($1,'subject','import_errors','csv','queued')`, value.NewID())
+		if e != nil {
+			return e
+		}
 		_, e = tx.Exec(ctx, `INSERT INTO importer.import_row(id,import_id,sheet,row_number,cells,display) VALUES ($1,$2,'students',2,'{}','{}')`, value.NewID(), id)
 		return e
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, table := range []string{"import", "job", "import_row"} {
+	for _, table := range []string{"import", "job", "import_row", "export", "import_key"} {
 		for _, tc := range []struct {
 			scope tenancy.Scope
 			want  int
@@ -66,7 +74,7 @@ func TestImportRowIsolation(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if tc.scope.Unit != unit {
+			if tc.scope.Unit != unit && table != "import_key" {
 				err = as(tc.scope, func(tx pgx.Tx) error {
 					tag, e := tx.Exec(ctx, "UPDATE importer."+table+" SET id=id")
 					if tag.RowsAffected() != 0 {
@@ -94,5 +102,11 @@ func TestImportRowIsolation(t *testing.T) {
 		return e
 	}); err == nil {
 		t.Fatal("cross-unit insert")
+	}
+
+	for _, statement := range []string{"UPDATE importer.import_key SET recorded=false", "DELETE FROM importer.import_key", "SELECT * FROM importer.due_import_units()", "SELECT * FROM importer.due_export_units()", "SELECT * FROM importer.outbox_failure"} {
+		if err = as(tenancy.Scope{Unit: unit, Write: true}, func(tx pgx.Tx) error { _, e := tx.Exec(ctx, statement); return e }); err == nil {
+			t.Fatal("application could change retained keys or run relay operations")
+		}
 	}
 }

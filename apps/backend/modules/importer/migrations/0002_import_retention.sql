@@ -11,7 +11,7 @@ CREATE FUNCTION due_import_units() RETURNS SETOF uuid LANGUAGE sql STABLE SECURI
 SET search_path = pg_catalog, pg_temp AS $$
  SELECT DISTINCT unit_id FROM importer.import WHERE purged_at IS NULL AND
  (status IN ('failed','cancelled','expired','committed') OR
- (status IN ('validating','ready','has_errors') AND expires_at<=now()))
+ (status IN ('validating','ready','has_errors','committing') AND expires_at<=now()))
 $$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION due_import_units() FROM PUBLIC;

@@ -184,10 +184,10 @@ func TestWorkerRetention(t *testing.T) {
 	if _, err = store.Rows(ctx, i.ID, a.Filter{}); !errors.Is(err, a.ErrPurged) {
 		t.Error("failed import retained rows")
 	}
-	for _, state := range []string{"cancelled", "expired", "committed", "ready"} {
+	for _, state := range []string{"cancelled", "expired", "committed", "ready", "committing"} {
 		req.ID, req.JobID, req.Key = value.NewID(), value.NewID(), state
 		req.Expires = now.Add(24 * time.Hour)
-		if state == "expired" {
+		if state == "expired" || state == "committing" {
 			req.Created = now.Add(-8 * 24 * time.Hour)
 			req.Expires = now.Add(-time.Hour)
 		}
@@ -214,6 +214,9 @@ func TestWorkerRetention(t *testing.T) {
 			t.Fatal(e)
 		}
 		got, e := store.Get(ctx, record.ID)
+		if state == "committing" {
+			state = "expired"
+		}
 		if e != nil || got.Status != state || f.deleted != (state != "ready") {
 			t.Fatalf("cleanup %s: %s %v deleted %v", state, got.Status, e, f.deleted)
 		}

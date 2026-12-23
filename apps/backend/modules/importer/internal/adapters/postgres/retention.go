@@ -59,12 +59,12 @@ func (s Store) Purge(ctx context.Context, cutoff time.Time) error {
 	var storageErr error
 	err := s.run(ctx, func(tx pgx.Tx, _ string) error {
 		rows, e := tx.Query(ctx, `UPDATE importer.import SET
- status=CASE WHEN status IN ('validating','ready','has_errors') THEN 'expired' ELSE status END,
+ status=CASE WHEN status IN ('validating','ready','has_errors','committing') THEN 'expired' ELSE status END,
  file_name=CASE WHEN kind='workbook' THEN 'impor.xlsx' ELSE 'impor.csv' END,
  purged_at=CASE WHEN object_key IS NULL THEN now() END,updated_at=now(),version=version+1
  WHERE purged_at IS NULL AND unit_id=tenancy.current_unit() AND
  (status IN ('failed','expired','cancelled','committed') OR
- (status IN ('validating','ready','has_errors') AND expires_at <= $1))
+ (status IN ('validating','ready','has_errors','committing') AND expires_at <= $1))
  RETURNING id,coalesce(object_key,'')`, cutoff)
 		if e != nil {
 			return fmt.Errorf("expire imports: %w", e)
