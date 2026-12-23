@@ -763,6 +763,7 @@ func newBlindCountFixture(t *testing.T) *blindCountFixture {
 	h := w.must(w.call(w.subjects["homeroom_a"], "POST", "/finance/savings/handovers", fmt.Sprintf(`{"custodyAccountId":"%s"}`, f.holderCashID)), 201)
 	f.handoverID = w.id(h)
 
+	w.enableTeller()
 	// Treasurer also records a 2000 teller deposit on a1; their own receipt's pendingAmount must not reveal the hidden 11500.
 	tellerDep := w.must(w.call(w.subjects["treasurer"], "POST", "/finance/savings/deposits/teller",
 		fmt.Sprintf(`{"accountId":"%s","amount":2000}`, w.accounts["a1"])), 201)
