@@ -9,6 +9,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/server"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
@@ -211,6 +212,15 @@ func (h *Students) listStudents(ctx context.Context, in *listStudentsInput) (*re
 	items := make([]StudentSummary, len(rows))
 	for i, s := range rows {
 		items[i] = summary(s)
+	}
+	if scope, ok := tenancy.From(ctx); ok && scope.Support != "" {
+		ids := make([]value.ID, len(items))
+		for i, item := range items {
+			ids[i] = item.ID
+		}
+		if h.Audit == nil || h.Audit.RecordRead(ctx, audit.Read{Operation: "listStudents", Purpose: "support", TargetType: "people.student", TargetIDs: ids}) != nil {
+			return nil, studentError(application.ErrAudit)
+		}
 	}
 	return &result[StudentSummaryPage]{StudentSummaryPage{Items: items, NextCursor: optional(next)}}, nil
 }

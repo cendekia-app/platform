@@ -1,5 +1,4 @@
-// Package http is audit's HTTP adapter. The operations are contract stubs
-// until their stories land; each returns 501 behind its permission.
+// Package http is audit's HTTP adapter. Unit reads require a principal.
 package http
 
 import (
@@ -66,20 +65,20 @@ type listChainBreaksInput struct {
 	Resolved server.OptionalBool `query:"resolved" doc:"Only resolved or only unresolved breaks; absent means both."`
 }
 
-// RegisterContracts describes the audit operations without enabling them.
-func RegisterContracts(c app.Contracts) {
-	app.Stub[listEntriesInput, result[AuditEntryList]](c, "unit", "audit.entry.read", huma.Operation{
+// RegisterContracts registers the audit operations behind their permissions.
+func (v Viewer) RegisterContracts(c app.Contracts) {
+	app.Handle[listEntriesInput, result[AuditEntryList]](c, "unit", "audit.entry.read", huma.Operation{
 		OperationID: "listAuditEntries", Method: "GET", Path: "/entries",
 		Summary: "Daftar catatan audit", Description: "Newest sequence first. Problems: invalid-date-range.",
-	})
-	app.Stub[getEntryInput, result[AuditEntry]](c, "unit", "audit.entry.read", huma.Operation{
+	}, v.listEntries)
+	app.Handle[getEntryInput, result[AuditEntry]](c, "unit", "audit.entry.read", huma.Operation{
 		OperationID: "getAuditEntry", Method: "GET", Path: "/entries/{entryId}",
 		Summary: "Detail catatan audit", Description: "One entry of the unit's chain with its changes.",
-	})
-	app.Stub[listReadsInput, result[SensitiveReadList]](c, "unit", "audit.sensitive_read.read", huma.Operation{
+	}, v.getEntry)
+	app.Handle[listReadsInput, result[SensitiveReadList]](c, "unit", "audit.sensitive_read.read", huma.Operation{
 		OperationID: "listSensitiveReads", Method: "GET", Path: "/reads",
 		Summary: "Daftar akses data sensitif", Description: "Newest first, then ID. Problems: invalid-date-range.",
-	})
+	}, v.listReads)
 	app.Stub[createExportInput, result[AuditExport]](c, "unit", "audit.entry.export", huma.Operation{
 		OperationID: "createAuditExport", Method: "POST", Path: "/exports",
 		Summary: "Buat ekspor audit", Description: "Queue an export of a period. Problems: period-too-long.",
@@ -90,10 +89,10 @@ func RegisterContracts(c app.Contracts) {
 		OperationID: "getAuditExport", Method: "GET", Path: "/exports/{exportId}",
 		Summary: "Status ekspor audit", Description: "Progress and, when done, a download link that expires after 15 minutes.",
 	})
-	app.Stub[struct{}, result[ChainStatus]](c, "unit", "audit.entry.read", huma.Operation{
+	app.Handle[struct{}, result[ChainStatus]](c, "unit", "audit.entry.read", huma.Operation{
 		OperationID: "getAuditChainStatus", Method: "GET", Path: "/chain-status",
 		Summary: "Status rantai audit", Description: "Entry count, last verification and unresolved breaks.",
-	})
+	}, v.status)
 	app.Stub[listPlatformEntriesInput, result[AuditEntryList]](c, "console", "audit.platform_entry.read", huma.Operation{
 		OperationID: "listPlatformAuditEntries", Method: "GET", Path: "/console/entries",
 		Summary: "Daftar catatan audit platform", Description: "Newest sequence first. Problems: invalid-date-range.",

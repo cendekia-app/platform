@@ -1,6 +1,7 @@
 package contracts
 
 import (
+	"context"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
+	"github.com/cendekia-app/platform/apps/backend/kernel/event"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 )
 
@@ -22,7 +24,9 @@ import (
 func auditRouter(t *testing.T, grant func(huma.Context, string) bool) http.Handler {
 	t.Helper()
 	var routes app.RoutesIn
-	a := fx.New(fx.NopLogger, audit.Module, fx.Populate(&routes))
+	a := fx.New(fx.NopLogger, fx.Supply(config.Config{DatabaseURL: "postgres://127.0.0.1:1/unused", DBMaxConns: 1}),
+		fx.Provide(func() context.Context { return t.Context() }, fx.Annotate(event.NewLocalBus, fx.As(new(event.Bus)))), audit.Module, fx.Populate(&routes))
+	t.Cleanup(func() { _ = a.Stop(context.Background()) })
 	if err := a.Err(); err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +102,14 @@ func TestAuditContracts(t *testing.T) {
 				t.Fatalf("no authorizer: %d %s", w.Code, w.Body)
 			}
 			h := auditRouter(t, func(ctx huma.Context, p string) bool { return p == tc.permission && allow(ctx, p) })
-			if w := call(t, h, tc.subject, tc.method, tc.path, tc.body, u, ""); !notImplemented(w) {
+			w := call(t, h, tc.subject, tc.method, tc.path, tc.body, u, "")
+			if tc.permission == "audit.sensitive_read.read" || tc.permission == "audit.entry.read" {
+				if p, ok := problemOf(w, 503); !ok || p.Type != "https://cendekia.app/problems/audit-unavailable" {
+					t.Fatalf("expected unavailable problem, got %d %s", w.Code, w.Body)
+				}
+				return
+			}
+			if !notImplemented(w) {
 				t.Fatalf("expected 501 problem, got %d %s", w.Code, w.Body)
 			}
 		})

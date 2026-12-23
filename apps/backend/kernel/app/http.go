@@ -397,7 +397,8 @@ func permit(az authz.Authorizer, cat authz.Catalogue, log *slog.Logger, localDev
 				writeForbidden(api, ctx)
 				return
 			}
-			switch err := az.Authorize(ctx.Context(), permission); {
+			role, err := authorizedRole(az, ctx.Context(), permission)
+			switch {
 			case errors.Is(err, authz.ErrForbidden):
 				writeForbidden(api, ctx)
 				return
@@ -406,9 +407,23 @@ func permit(az authz.Authorizer, cat authz.Catalogue, log *slog.Logger, localDev
 				_ = huma.WriteErr(api, ctx, http.StatusServiceUnavailable, "Layanan sedang sibuk, coba lagi sebentar")
 				return
 			}
+			if role != "" {
+				actor, _ := tenancy.ActorFrom(ctx.Context())
+				actor.Kind, actor.Subject, actor.Role = tenancy.ActorUser, subject, role
+				ctx = huma.WithContext(ctx, tenancy.WithActor(ctx.Context(), actor))
+			}
 			next(ctx)
 		}
 	}
+}
+
+func authorizedRole(az authz.Authorizer, ctx context.Context, permission string) (string, error) {
+	if a, ok := az.(interface {
+		AuthorizeRole(context.Context, string) (string, error)
+	}); ok {
+		return a.AuthorizeRole(ctx, permission)
+	}
+	return "", az.Authorize(ctx, permission)
 }
 
 // consoleCaller reports whether the authorizer may decide a console route for
