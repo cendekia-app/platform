@@ -34,7 +34,7 @@ var errNotBuilt = errors.New("not built yet")
 // three.
 var jobs = map[string]jobFunc{
 	// backup: pg_dump -Fc, encrypt with age, upload to the backup bucket in R2.
-	"backup": func(context.Context, config.Config, *slog.Logger) error { return errNotBuilt },
+	"backup": backup,
 	// reconcile: check that every journal balances and every balance matches
 	// its entries, per unit.
 	"reconcile": reconcile,
