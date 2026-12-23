@@ -12,6 +12,7 @@ import { AppVersion } from "~/components/app-version";
 import { invitation } from "~/entry-invitation";
 import { clearDrafts } from "~/lib/deposit-draft";
 import { env } from "~/lib/env";
+import { forgetWorkspace } from "~/lib/workspace-choice";
 import { useRepositories } from "~/providers/repositories";
 
 function Frame({ title, children }: { title: string; children: ReactNode }) {
@@ -27,6 +28,13 @@ function Frame({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+function clearAccount(client: ReturnType<typeof useQueryClient>) {
+  const workspace = client.getQueryData<{ accountId?: string }>(["shell", "workspace"]);
+  const me = client.getQueryData<{ account?: { id: string } }>(["identity"]);
+  forgetWorkspace(workspace?.accountId ?? me?.account?.id);
+  clearDrafts();
+}
+
 function Exit() {
   const { signOut } = useClerk();
   const client = useQueryClient();
@@ -34,8 +42,8 @@ function Exit() {
     <Button
       variant="secondary"
       onClick={() => {
+        clearAccount(client);
         client.clear();
-        clearDrafts();
         void signOut({ redirectUrl: "/signed-out" });
       }}
     >
@@ -316,9 +324,9 @@ export function Session({ children }: { children: ReactNode }) {
   const clerk = useClerk();
   const leaving = ["/signed-out", "/session-expired"].includes(window.location.pathname);
   useEffect(() => {
-    if (leaving) clearDrafts();
+    if (leaving) clearAccount(client);
     if (isSignedIn && leaving) void clerk.signOut({ redirectUrl: window.location.pathname });
-  }, [clerk, isSignedIn, leaving]);
+  }, [clerk, client, isSignedIn, leaving]);
   const [ready, setReady] = useState<string | null>();
   useEffect(() => {
     if (!isLoaded) return;
@@ -330,8 +338,8 @@ export function Session({ children }: { children: ReactNode }) {
     async function reset() {
       await client.cancelQueries();
       if (!current) return;
+      if (!sessionId || !isSignedIn) clearAccount(client);
       client.clear();
-      if (!sessionId) clearDrafts();
       configureApi({ getUnitId: () => null });
       setReady(sessionId ?? null);
     }
@@ -339,7 +347,7 @@ export function Session({ children }: { children: ReactNode }) {
     return () => {
       current = false;
     };
-  }, [client, isLoaded, sessionId]);
+  }, [client, isLoaded, isSignedIn, sessionId]);
   if ((leaving && isSignedIn) || !isLoaded || ready !== (sessionId ?? null))
     return <output>{m.entry_wait()}</output>;
   const path = window.location.pathname;
