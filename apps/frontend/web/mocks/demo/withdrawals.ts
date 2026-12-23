@@ -1,14 +1,19 @@
 import { ApiError } from "@cendekia/api-client";
+import { formatDateTime, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 
 import {
   validateWithdrawalAmount,
   type CashSource,
+  type CreateWithdrawalInput,
+  type DeskDecision,
   type StudentAccount,
   type WithdrawalRepository,
   type WithdrawalRequest,
   type WithdrawalStatus,
 } from "~/features/withdrawals";
+
+import { receiptPdf } from "./withdrawal-receipt";
 
 /** Demo policy `finance.withdrawal_max_amount`, whole rupiah. */
 const limit = 500_000;
@@ -32,8 +37,13 @@ const people = [
 const problem = (status: number, title: string, slug: string) =>
   new ApiError(status, title, undefined, `https://cendekia.app/problems/${slug}`);
 
-/** The demo desk: the same rules the API enforces, on synthetic rows kept in memory. */
-export function demoWithdrawals(now: () => Date = () => new Date()): WithdrawalRepository {
+const guardians = (studentId: string) => {
+  const person = people.find(([nis]) => nis === studentId);
+  return person ? [{ id: `guardian-${studentId}`, name: person[3], authorityKnown: true }] : [];
+};
+
+/** One unit's synthetic desk, kept in memory. */
+function unitDesk(now: () => Date) {
   let accounts: StudentAccount[] = people.map(([nis, name, className, , balance]) => ({
     accountId: nis,
     studentId: nis,
@@ -105,17 +115,10 @@ export function demoWithdrawals(now: () => Date = () => new Date()): WithdrawalR
   };
 
   return {
-    demoPinHint: demoPin,
-    terms: async () => ({ enabled: true, maxPerTransaction: limit }),
-    list: async () => ({ items: rows.map(fresh) }),
-    get: async (_unit, id) => fresh(find(id)),
-    students: async () => accounts.map((account) => ({ ...account })),
-    cashSources: async () => sources,
-    guardians: async (_unit, studentId) => {
-      const person = people.find(([nis]) => nis === studentId);
-      return person ? [{ id: `guardian-${studentId}`, name: person[3] }] : [];
-    },
-    async create(input) {
+    list: () => rows.map(fresh),
+    get: (id: string) => fresh(find(id)),
+    students: () => accounts.map((account) => ({ ...account })),
+    create(input: CreateWithdrawalInput) {
       const account = accounts.find((item) => item.accountId === input.accountId);
       if (!account || validateWithdrawalAmount(input.amount, account.balance, limit))
         throw problem(422, m.error_unexpected(), "validation-failed");
@@ -127,9 +130,9 @@ export function demoWithdrawals(now: () => Date = () => new Date()): WithdrawalR
       rows = [created, ...rows];
       return fresh(created);
     },
-    cancel: async (id, reason) =>
+    cancel: (id: string, reason: string) =>
       replace({ ...pending(id), status: "cancelled", cancelReason: reason }),
-    async decide(id, { approve, pin }) {
+    decide(id: string, { approve, pin }: DeskDecision) {
       const found = pending(id);
       const left = attempts.get(id) ?? maxPinAttempts;
       if (left <= 0) throw problem(429, m.withdrawal_pin_locked_heading(), "pin-locked");
@@ -141,18 +144,49 @@ export function demoWithdrawals(now: () => Date = () => new Date()): WithdrawalR
       }
       attempts.delete(id);
       if (!approve) return replace({ ...found, status: "declined" });
-      accounts = accounts.map((account) =>
-        account.accountId === found.accountId
-          ? { ...account, balance: account.balance - found.amount }
-          : account,
-      );
+      const account = accounts.find((item) => item.accountId === found.accountId)!;
+      account.balance -= found.amount;
       return replace({
         ...found,
         status: "approved",
         receiptNumber: receiptOf(Number(found.id.split("-")[1])),
       });
     },
-    receipt: async (_unit, id) =>
-      new Blob([find(id).receiptNumber ?? ""], { type: "application/pdf" }),
+    receipt(id: string) {
+      const found = find(id);
+      return receiptPdf([
+        "Bukti penarikan tabungan (data contoh)",
+        `Nomor: ${found.receiptNumber ?? "-"}`,
+        `Murid: ${found.student}${found.className ? `, ${found.className}` : ""}`,
+        `Jumlah: ${formatRupiah(found.amount)}`,
+        `Tanggal: ${formatDateTime(new Date(found.requestedAt))}`,
+        `Persetujuan: PIN wali di loket, dicatat oleh ${found.requester ?? "-"}`,
+      ]);
+    },
+  };
+}
+
+/** The demo desk: the same rules the API enforces, with each unit's rows and balances apart. */
+export function demoWithdrawals(now: () => Date = () => new Date()): WithdrawalRepository {
+  const units = new Map<string, ReturnType<typeof unitDesk>>();
+  const of = (unit: string | undefined) => {
+    const key = unit ?? "";
+    const desk = units.get(key) ?? unitDesk(now);
+    units.set(key, desk);
+    return desk;
+  };
+
+  return {
+    demoPinHint: demoPin,
+    terms: async () => ({ enabled: true, maxPerTransaction: limit }),
+    list: async (unit) => ({ items: of(unit).list() }),
+    get: async (unit, id) => of(unit).get(id),
+    students: async (unit) => of(unit).students(),
+    cashSources: async () => sources,
+    guardians: async (_unit, studentId) => guardians(studentId),
+    create: async (input, headers) => of(headers["X-Unit-ID"]).create(input),
+    cancel: async (id, reason, headers) => of(headers["X-Unit-ID"]).cancel(id, reason),
+    decide: async (id, decision, headers) => of(headers["X-Unit-ID"]).decide(id, decision),
+    receipt: async (unit, id) => of(unit).receipt(id),
   };
 }

@@ -1134,6 +1134,8 @@
   "withdrawal_done_receipt": "Nomor bukti",
   "withdrawal_next_desk": "Berikutnya: petugas lain membuka permintaan ini, lalu wali memasukkan PIN. Pencatat tidak boleh meminta PIN sendiri.",
   "withdrawal_next_desk_you": "Berikutnya: serahkan layar ke wali untuk memasukkan PIN.",
+  "withdrawal_authority_unknown": "Status kewenangan wali ini tidak terlihat oleh Anda. Server memeriksanya saat PIN dikirim.",
+  "withdrawal_requester_unknown": "Belum bisa memastikan siapa pencatatnya. Muat ulang halaman sebelum meminta PIN.",
   "withdrawal_next_paid": "Berikutnya: serahkan uang dan bukti kepada wali.",
   "withdrawal_next_declined": "Tidak ada uang keluar. Catat penarikan baru bila diperlukan.",
   "withdrawal_next_cancelled": "Tidak ada uang keluar.",

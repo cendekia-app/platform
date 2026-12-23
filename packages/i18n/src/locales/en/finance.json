@@ -927,6 +927,8 @@
   "withdrawal_done_receipt": "Receipt number",
   "withdrawal_next_desk": "Next: another staff member opens this request and the guardian enters the PIN. The person who recorded it cannot do this step.",
   "withdrawal_next_desk_you": "Next: hand the screen to the guardian to enter the PIN.",
+  "withdrawal_authority_unknown": "You cannot see this guardian's authority status. The server checks it when the PIN is sent.",
+  "withdrawal_requester_unknown": "Could not check who recorded this. Reload the page before asking for the PIN.",
   "withdrawal_next_paid": "Next: give the guardian the cash and the receipt.",
   "withdrawal_next_declined": "No money left the school. Record a new one if needed.",
   "withdrawal_next_cancelled": "No money left the school.",

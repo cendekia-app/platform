@@ -5,7 +5,7 @@ import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
 import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
 import { PlusIcon } from "@heroicons/react/20/solid";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { Block, Page, PageHeader } from "~/components/page/page";
 import { ErrorState } from "~/components/states/error-state";
@@ -33,18 +33,21 @@ export function WithdrawalsPage({ unit, ...rest }: Props & { unit: string | null
 
 function Desk({ unit, canCreate, canApprove, canCancel }: Props & { unit: string }) {
   const terms = useWithdrawalTerms(unit);
-  const { rows, query } = useWithdrawalList(unit);
   const [formOpen, setFormOpen] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   // An unreadable policy does not block the desk: the server enforces it on save.
   const allowed = canCreate && !terms.isPending && terms.data?.enabled !== false;
 
-  const record = (
-    <Button variant="primary" onClick={() => setFormOpen(true)}>
-      <PlusIcon />
-      {m.withdrawal_record()}
-    </Button>
+  const record = useMemo(
+    () => (
+      <Button variant="primary" onClick={() => setFormOpen(true)}>
+        <PlusIcon />
+        {m.withdrawal_record()}
+      </Button>
+    ),
+    [],
   );
+  const headerAction = useMemo(() => <span className="max-sm:hidden">{record}</span>, [record]);
   const limit = terms.data?.maxPerTransaction;
 
   return (
@@ -60,49 +63,54 @@ function Desk({ unit, canCreate, canApprove, canCancel }: Props & { unit: string
               ]
             : []
         }
-        actions={allowed ? <span className="max-sm:hidden">{record}</span> : undefined}
+        actions={allowed ? headerAction : undefined}
       />
       {terms.data && !terms.data.enabled && (
         <Card className="p-4 text-sm">{m.withdrawal_disabled()}</Card>
       )}
-      {query.isPending ? (
-        <SkeletonGroup>
-          <Skeleton className="h-14" />
-          <Skeleton className="h-16" />
-          <Skeleton className="h-16" />
-          <Skeleton className="h-16" />
-        </SkeletonGroup>
-      ) : query.isError ? (
-        <ErrorState onRetry={() => void query.refetch()} />
-      ) : (
-        <DeskBoard
+      <Board
+        unit={unit}
+        openId={openId}
+        onOpen={setOpenId}
+        canApprove={canApprove}
+        canCancel={canCancel}
+      />
+      {allowed && <ActionDock>{record}</ActionDock>}
+      {(allowed || formOpen) && (
+        <WithdrawalFormSheet
           unit={unit}
-          rows={rows}
-          openId={openId}
-          onOpen={setOpenId}
-          canApprove={canApprove}
-          canCancel={canCancel}
-          more={
-            query.hasNextPage ? (
-              <Button loading={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
-                {m.withdrawal_more()}
-              </Button>
-            ) : null
-          }
+          maxPerTransaction={terms.data?.maxPerTransaction ?? null}
+          open={formOpen}
+          onOpenChange={setFormOpen}
+          onOpenRequest={setOpenId}
         />
-      )}
-      {allowed && (
-        <>
-          <ActionDock>{record}</ActionDock>
-          <WithdrawalFormSheet
-            unit={unit}
-            maxPerTransaction={terms.data?.maxPerTransaction ?? null}
-            open={formOpen}
-            onOpenChange={setFormOpen}
-            onOpenRequest={setOpenId}
-          />
-        </>
       )}
     </Page>
   );
+}
+
+function Board(props: Omit<Parameters<typeof DeskBoard>[0], "rows" | "more">) {
+  const { rows, query } = useWithdrawalList(props.unit);
+  const { fetchNextPage, isFetchingNextPage } = query;
+  const more = useMemo(
+    () => (
+      <Button loading={isFetchingNextPage} onClick={() => void fetchNextPage()}>
+        {m.withdrawal_more()}
+      </Button>
+    ),
+    [fetchNextPage, isFetchingNextPage],
+  );
+  if (query.isPending) {
+    return (
+      <SkeletonGroup>
+        <Skeleton className="h-14" />
+        <Skeleton className="h-16" />
+        <Skeleton className="h-16" />
+        <Skeleton className="h-16" />
+      </SkeletonGroup>
+    );
+  }
+  // A failed refresh keeps the board mounted: it may hold an unresolved cancellation.
+  if (query.isError && !query.data) return <ErrorState onRetry={() => void query.refetch()} />;
+  return <DeskBoard {...props} rows={rows} more={query.hasNextPage ? more : null} />;
 }

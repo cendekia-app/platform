@@ -74,8 +74,8 @@ export function Segmented<T extends string>({
               "relative inline-flex items-center justify-center gap-1.5 rounded-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:shadow-focus",
               fill && "min-w-0 flex-1",
               size === "xs"
-                ? "h-7 px-2.5 text-xs pointer-coarse:h-11"
-                : "h-8 px-3 text-sm pointer-coarse:h-11",
+                ? "h-7 px-2.5 text-xs pointer-coarse:h-11 pointer-coarse:min-w-11"
+                : "h-8 px-3 text-sm pointer-coarse:h-11 pointer-coarse:min-w-11",
               active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
             )}
           >

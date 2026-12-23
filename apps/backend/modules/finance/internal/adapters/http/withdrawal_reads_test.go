@@ -2,6 +2,7 @@ package http
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -44,12 +45,9 @@ func TestWithdrawalsNameStudentAndRequester(t *testing.T) {
 		{StudentID: student, RequestedBy: other, RequestedAt: time.Unix(0, 0)},
 	}
 	h.Requests.Roles = staffRoles{staff: me}
-	got, err := h.withdrawals(ctx, rows)
-	if err != nil {
-		t.Fatal(err)
-	}
+	got := h.withdrawals(ctx, rows)
 	mine, theirs := got[0], got[1]
-	if !mine.RequestedByYou || theirs.RequestedByYou {
+	if mine.RequestedByYou == nil || !*mine.RequestedByYou || theirs.RequestedByYou == nil || *theirs.RequestedByYou {
 		t.Fatalf("requestedByYou = %v, %v", mine.RequestedByYou, theirs.RequestedByYou)
 	}
 	if mine.StudentName == nil || *mine.StudentName != "Siswa Contoh" || mine.RequestedByName == nil || *mine.RequestedByName != "Petugas Contoh" {
@@ -60,5 +58,50 @@ func TestWithdrawalsNameStudentAndRequester(t *testing.T) {
 	}
 	if mine.ReceiptNumber == nil || *mine.ReceiptNumber != "TRK-1" || theirs.ReceiptNumber != nil {
 		t.Fatalf("receipt numbers = %v, %v", mine.ReceiptNumber, theirs.ReceiptNumber)
+	}
+}
+
+// brokenRoles knows who is signed in but cannot list role members.
+type brokenRoles struct{ staffRoles }
+
+func (brokenRoles) MembersWithRole(context.Context, string) ([]value.ID, error) {
+	return nil, errors.New("directory down")
+}
+
+type unknownCaller struct{ staffRoles }
+
+func (unknownCaller) CurrentStaff(context.Context) (value.ID, error) {
+	return value.ID{}, errors.New("directory down")
+}
+
+type brokenNames struct{}
+
+func (brokenNames) StudentsByIDs(context.Context, []people.StudentID) ([]people.StudentInfo, error) {
+	return nil, errors.New("directory down")
+}
+
+func (brokenNames) Staff(context.Context, people.StaffID, value.Date) (people.StaffInfo, error) {
+	return people.StaffInfo{}, errors.New("directory down")
+}
+
+// A withdrawal that is already recorded stays readable when the optional facts cannot be looked up.
+func TestWithdrawalsSurviveFailedLookups(t *testing.T) {
+	me := value.NewID()
+	rows := []application.Deduction{{ID: value.NewID(), StudentID: value.NewID(), RequestedBy: me, RequestedAt: time.Unix(0, 0)}}
+
+	h := &Savings{Names: brokenNames{}}
+	h.Requests.Roles = brokenRoles{staffRoles{staff: me}}
+	got := h.withdrawals(t.Context(), rows)
+	if got[0].ID != rows[0].ID || got[0].StudentName != nil || got[0].RequestedByName != nil {
+		t.Fatalf("row = %+v", got[0])
+	}
+	if got[0].RequestedByYou == nil || !*got[0].RequestedByYou {
+		t.Fatal("the requester must be recognised without the role lists")
+	}
+
+	h.Requests.Roles = unknownCaller{}
+	got = h.withdrawals(t.Context(), rows)
+	if got[0].RequestedByYou != nil {
+		t.Fatal("an unknown caller must not read as not the requester")
 	}
 }

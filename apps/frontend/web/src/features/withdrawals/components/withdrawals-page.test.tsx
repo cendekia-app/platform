@@ -43,6 +43,14 @@ async function openDesk(name: RegExp) {
 const typePin = (pin: string) =>
   fireEvent.change(screen.getByLabelText(m.withdrawal_pin_label()), { target: { value: pin } });
 
+async function typeWrongPins(times: number): Promise<void> {
+  if (!times) return;
+  await waitFor(() => expect(screen.getByLabelText(m.withdrawal_pin_label())).not.toBeDisabled());
+  typePin("999999");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  return typeWrongPins(times - 1);
+}
+
 describe("withdrawal rules", () => {
   it("enforces whole rupiah, the limit and the balance", () => {
     expect(validateWithdrawalAmount(150_000, 470_000, 500_000)).toBeNull();
@@ -56,6 +64,8 @@ describe("withdrawal rules", () => {
     expect(canVerifyAtDesk({ status: "pending", requestedByViewer: true }, true)).toBe(false);
     expect(canVerifyAtDesk({ status: "pending", requestedByViewer: false }, true)).toBe(true);
     expect(canVerifyAtDesk({ status: "approved", requestedByViewer: false }, true)).toBe(false);
+    expect(canVerifyAtDesk({ status: "pending", requestedByViewer: false }, false)).toBe(false);
+    expect(canVerifyAtDesk({ status: "pending", requestedByViewer: null }, true)).toBe(false);
   });
 });
 
@@ -109,6 +119,46 @@ describe("WithdrawalsPage", () => {
     expect(create.mock.calls[1]).toEqual(create.mock.calls[0]);
   });
 
+  it("keeps an unresolved save open, so the retry stays", async () => {
+    const demo = demoWithdrawals();
+    const create = vi
+      .fn<WithdrawalRepository["create"]>((...args) => demo.create(...args))
+      .mockRejectedValueOnce(new TypeError("network"));
+    setup({ create });
+    fireEvent.click((await screen.findAllByRole("button", { name: m.withdrawal_record() }))[0]!);
+    fireEvent.change(await screen.findByLabelText(m.withdrawal_search_student()), {
+      target: { value: "Fikri" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Fikri Maulana/ }));
+    fireEvent.change(screen.getByLabelText(m.withdrawal_form_amount()), {
+      target: { value: "20000" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: m.withdrawal_form_submit() }));
+    await screen.findByRole("button", { name: m.cash_retry() });
+    fireEvent.click(screen.getByRole("button", { name: m.withdrawal_form_cancel() }));
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(screen.getByRole("button", { name: m.cash_retry() })).toBeVisible();
+  });
+
+  it("shows the unchanged balance when the guardian refuses", async () => {
+    setup();
+    fireEvent.click(await screen.findByRole("button", { name: /Aisyah Putri/ }));
+    fireEvent.click(screen.getByRole("button", { name: m.withdrawal_pin_action() }));
+    await screen.findByText(m.withdrawal_party_guardian(), { selector: "label" });
+    fireEvent.click(screen.getByRole("button", { name: m.withdrawal_pin_decline() }));
+    const after = screen.getByText(m.withdrawal_fact_balance_after()).parentElement!;
+    expect(after).toHaveTextContent("470.000");
+  });
+
+  it("says when a guardian's authority cannot be seen", async () => {
+    setup({
+      guardians: async () => [{ id: "g1", name: "Wali Satu", authorityKnown: false }],
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /Aisyah Putri/ }));
+    fireEvent.click(screen.getByRole("button", { name: m.withdrawal_pin_action() }));
+    expect(await screen.findByText(m.withdrawal_authority_unknown())).toBeVisible();
+  });
+
   it("refuses to send while offline", async () => {
     const demo = demoWithdrawals();
     const decide = vi.fn<WithdrawalRepository["decide"]>((...args) => demo.decide(...args));
@@ -122,7 +172,7 @@ describe("WithdrawalsPage", () => {
 
   it("shows the receipt only after the server confirms, sends the version, and caches no PIN", async () => {
     const demo = demoWithdrawals();
-    let release = () => {};
+    let release!: () => void;
     const gate = new Promise<void>((resolve) => (release = resolve));
     const decide = vi.fn<WithdrawalRepository["decide"]>(async (...args) => {
       await gate;
@@ -186,13 +236,7 @@ describe("WithdrawalsPage", () => {
     await openDesk(/Nadia Kurnia/);
     typePin("000000");
     expect(await screen.findByText(m.withdrawal_pin_wrong({ left: 4 }))).toBeVisible();
-    for (let attempt = 0; attempt < 4; attempt += 1) {
-      await waitFor(() =>
-        expect(screen.getByLabelText(m.withdrawal_pin_label())).not.toBeDisabled(),
-      );
-      typePin("999999");
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    }
+    await typeWrongPins(4);
     expect(await screen.findByText(m.withdrawal_pin_locked_heading())).toBeVisible();
   });
 

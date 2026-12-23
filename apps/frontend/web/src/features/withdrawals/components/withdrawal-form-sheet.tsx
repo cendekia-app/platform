@@ -25,7 +25,7 @@ import {
   SheetTitle,
 } from "@cendekia/ui/components/sheet";
 import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { FlowTrail } from "~/components/flow/flow-trail";
 import { CashWriteState } from "~/components/states/cash-write-state";
@@ -56,7 +56,7 @@ export function WithdrawalFormSheet(props: Props) {
 
 type Problem = { field: "student" | "amount" | "source"; message: string };
 
-function Form({ unit, maxPerTransaction, open, onOpenChange, onOpenRequest }: Props) {
+function useWithdrawalForm({ unit, maxPerTransaction, onOpenChange }: Props) {
   const { withdrawals } = useRepositories();
   const students = useStudentAccounts(unit);
   const sources = useCashSources(unit);
@@ -85,49 +85,90 @@ function Form({ unit, maxPerTransaction, open, onOpenChange, onOpenRequest }: Pr
 
   const close = () => onOpenChange(false);
   const request = (next: boolean) => {
-    if (next) return;
-    if (dirty && !write.busy) setDiscarding(true);
+    // An unresolved save keeps its key and body here; closing would drop both and a second save could post twice.
+    if (next || write.busy) return;
+    if (dirty) setDiscarding(true);
     else close();
   };
 
+  const firstProblem = (): Problem | null => {
+    if (!student) return { field: "student", message: m.withdrawal_need_student() };
+    if (amount <= 0) return { field: "amount", message: m.withdrawal_need_amount() };
+    if (amountError) return { field: "amount", message: amountError };
+    return chosenSource ? null : { field: "source", message: m.withdrawal_need_source() };
+  };
+  const focus = (field: Problem["field"]) => {
+    if (field === "student") studentRef.current?.focus();
+    else
+      (field === "amount" ? amountRef : sourceRef).current
+        ?.querySelector<HTMLElement>("input,button")
+        ?.focus();
+  };
   const submit = () => {
-    const found: Problem | null = !student
-      ? { field: "student", message: m.withdrawal_need_student() }
-      : amount <= 0
-        ? { field: "amount", message: m.withdrawal_need_amount() }
-        : amountError
-          ? { field: "amount", message: amountError }
-          : !chosenSource
-            ? { field: "source", message: m.withdrawal_need_source() }
-            : null;
+    const found = firstProblem();
     setProblem(found);
-    if (found) {
-      const target =
-        found.field === "student"
-          ? studentRef.current
-          : (found.field === "amount" ? amountRef : sourceRef).current?.querySelector<HTMLElement>(
-              "input,button",
-            );
-      target?.focus();
-      return;
-    }
+    if (found) return focus(found.field);
     setOffline(!navigator.onLine);
     if (!navigator.onLine) return;
-    write.send((headers) =>
-      withdrawals.create(
-        {
-          accountId,
-          amount,
-          paidFromAccountId: chosenSource,
-          ...(note.trim() && { note: note.trim() }),
-        },
-        headers,
-      ),
-    );
+    const input = {
+      accountId,
+      amount,
+      paidFromAccountId: chosenSource,
+      ...(note.trim() && { note: note.trim() }),
+    };
+    write.send((headers) => withdrawals.create(input, headers));
+  };
+  const again = () => {
+    setSaved(null);
+    setAccountId("");
+    setSearch("");
+    setAmount(0);
+    setNote("");
+  };
+  const pickStudent = (id: string) => {
+    setAccountId(id);
+    setSearch("");
+    setProblem(null);
   };
 
+  return {
+    students,
+    sources,
+    search,
+    setSearch,
+    amount,
+    setAmount,
+    note,
+    setNote,
+    problem,
+    setProblem,
+    offline,
+    discarding,
+    setDiscarding,
+    saved,
+    studentRef,
+    amountRef,
+    sourceRef,
+    write,
+    student,
+    chosenSource,
+    setSourceId,
+    amountError,
+    close,
+    request,
+    submit,
+    again,
+    pickStudent,
+  };
+}
+
+type FormState = ReturnType<typeof useWithdrawalForm>;
+
+function Form(props: Props) {
+  const form = useWithdrawalForm(props);
+  const { saved, write } = form;
   return (
-    <Sheet open={open} onOpenChange={request}>
+    <Sheet open={props.open} onOpenChange={form.request}>
       <SheetContent>
         <SheetHeader>
           <SheetTitle>{saved ? m.withdrawal_done_recorded() : m.withdrawal_record()}</SheetTitle>
@@ -135,163 +176,198 @@ function Form({ unit, maxPerTransaction, open, onOpenChange, onOpenRequest }: Pr
         </SheetHeader>
         <SheetBody>
           {saved ? (
-            <FlowTrail
-              done={`${saved.student} · ${formatRupiah(saved.amount)}`}
-              next={
-                saved.requestedByViewer ? m.withdrawal_next_desk() : m.withdrawal_next_desk_you()
-              }
-              action={
-                <Button
-                  onClick={() => {
-                    close();
-                    onOpenRequest(saved.id);
-                  }}
-                >
-                  {m.withdrawal_open_request()}
-                </Button>
-              }
-            />
-          ) : students.isPending || sources.isPending ? (
-            <SkeletonGroup>
-              <Skeleton className="h-10" />
-              <Skeleton className="h-24" />
-              <Skeleton className="h-10" />
-            </SkeletonGroup>
-          ) : students.isError || sources.isError ? (
-            <ErrorState
-              onRetry={() => {
-                void students.refetch();
-                void sources.refetch();
+            <Recorded
+              saved={saved}
+              onOpen={() => {
+                form.close();
+                props.onOpenRequest(saved.id);
               }}
             />
           ) : (
-            <fieldset disabled={write.busy} className="flex min-w-0 flex-col gap-4">
-              {student ? (
-                <StudentCard
-                  student={student}
-                  maxPerTransaction={maxPerTransaction}
-                  amount={amountError ? 0 : amount}
-                  onChange={() => {
-                    setAccountId("");
-                    setSearch("");
-                  }}
-                />
-              ) : (
-                <StudentSearch
-                  ref={studentRef}
-                  students={students.data}
-                  search={search}
-                  onSearch={setSearch}
-                  onPick={(id) => {
-                    setAccountId(id);
-                    setProblem(null);
-                  }}
-                  error={problem?.field === "student" ? problem.message : undefined}
-                />
-              )}
-              <div ref={amountRef}>
-                <Field
-                  label={m.withdrawal_form_amount()}
-                  error={amountError ?? (problem?.field === "amount" ? problem.message : undefined)}
-                >
-                  <RupiahInput
-                    value={amount}
-                    onValueChange={(value) => {
-                      setAmount(value);
-                      setProblem(null);
-                    }}
-                  />
-                </Field>
-              </div>
-              <div ref={sourceRef}>
-                {sources.data.length === 0 ? (
-                  <p role="alert" className="text-sm text-destructive-ink">
-                    {m.withdrawal_source_none()}
-                  </p>
-                ) : (
-                  <Field
-                    label={m.withdrawal_source_label()}
-                    error={problem?.field === "source" ? problem.message : undefined}
-                  >
-                    <Select
-                      value={chosenSource || undefined}
-                      onValueChange={(id) => {
-                        setSourceId(id);
-                        setProblem(null);
-                      }}
-                      options={sources.data.map((item) => ({ value: item.id, label: item.label }))}
-                    />
-                  </Field>
-                )}
-              </div>
-              <Field label={m.withdrawal_note()}>
-                <Input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} />
-              </Field>
-            </fieldset>
+            <Fields form={form} maxPerTransaction={props.maxPerTransaction} />
           )}
-          {offline && (
+          {form.offline && (
             <p role="alert" className="mt-3 text-sm text-destructive-ink">
               {m.withdrawal_offline()}
             </p>
           )}
           <CashWriteState write={write} />
         </SheetBody>
-        <SheetFooter>
-          {saved ? (
-            <>
-              <Button variant="ghost" onClick={close}>
-                {m.withdrawal_done_close()}
-              </Button>
-              <Button
-                variant="primary"
-                className="sm:ml-auto"
-                onClick={() => {
-                  setSaved(null);
-                  setAccountId("");
-                  setSearch("");
-                  setAmount(0);
-                  setNote("");
-                }}
-              >
-                {m.withdrawal_new()}
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button variant="ghost" onClick={() => request(false)}>
-                {m.withdrawal_form_cancel()}
-              </Button>
-              <Button
-                variant="primary"
-                className="sm:ml-auto"
-                loading={write.busy && !write.retry}
-                onClick={submit}
-              >
-                {m.withdrawal_form_submit()}
-              </Button>
-            </>
-          )}
-        </SheetFooter>
+        <Footer form={form} />
       </SheetContent>
-      <AlertDialog open={discarding} onOpenChange={setDiscarding}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{m.withdrawal_discard_title()}</AlertDialogTitle>
-            <AlertDialogDescription>{m.withdrawal_discard_body()}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel asChild>
-              <Button variant="primary">{m.withdrawal_keep_editing()}</Button>
-            </AlertDialogCancel>
-            <AlertDialogAction asChild>
-              <Button variant="danger" onClick={close}>
-                {m.withdrawal_discard_confirm()}
-              </Button>
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <Discard open={form.discarding} onOpenChange={form.setDiscarding} onDiscard={form.close} />
     </Sheet>
+  );
+}
+
+function Recorded({ saved, onOpen }: { saved: WithdrawalRequest; onOpen: () => void }) {
+  const action = useMemo(
+    () => <Button onClick={onOpen}>{m.withdrawal_open_request()}</Button>,
+    [onOpen],
+  );
+  return (
+    <FlowTrail
+      done={`${saved.student} · ${formatRupiah(saved.amount)}`}
+      next={saved.requestedByViewer ? m.withdrawal_next_desk() : m.withdrawal_next_desk_you()}
+      action={action}
+    />
+  );
+}
+
+function Fields({
+  form,
+  maxPerTransaction,
+}: {
+  form: FormState;
+  maxPerTransaction: number | null;
+}) {
+  const { students, sources, student, problem, amountError } = form;
+  if (students.isPending || sources.isPending) {
+    return (
+      <SkeletonGroup>
+        <Skeleton className="h-10" />
+        <Skeleton className="h-24" />
+        <Skeleton className="h-10" />
+      </SkeletonGroup>
+    );
+  }
+  if (students.isError || sources.isError) {
+    return (
+      <ErrorState
+        onRetry={() => {
+          void students.refetch();
+          void sources.refetch();
+        }}
+      />
+    );
+  }
+  return (
+    <fieldset disabled={form.write.busy} className="flex min-w-0 flex-col gap-4">
+      {student ? (
+        <StudentCard
+          student={student}
+          maxPerTransaction={maxPerTransaction}
+          amount={amountError ? 0 : form.amount}
+          onChange={() => form.pickStudent("")}
+        />
+      ) : (
+        <StudentSearch
+          ref={form.studentRef}
+          students={students.data}
+          search={form.search}
+          onSearch={form.setSearch}
+          onPick={form.pickStudent}
+          error={problem?.field === "student" ? problem.message : undefined}
+        />
+      )}
+      <div ref={form.amountRef}>
+        <Field
+          label={m.withdrawal_form_amount()}
+          error={amountError ?? (problem?.field === "amount" ? problem.message : undefined)}
+        >
+          <RupiahInput
+            value={form.amount}
+            onValueChange={(value) => {
+              form.setAmount(value);
+              form.setProblem(null);
+            }}
+          />
+        </Field>
+      </div>
+      <div ref={form.sourceRef}>
+        <Source form={form} />
+      </div>
+      <Field label={m.withdrawal_note()}>
+        <Input value={form.note} maxLength={200} onChange={(e) => form.setNote(e.target.value)} />
+      </Field>
+    </fieldset>
+  );
+}
+
+function Source({ form }: { form: FormState }) {
+  const items = form.sources.data ?? [];
+  if (items.length === 0) {
+    return (
+      <p role="alert" className="text-sm text-destructive-ink">
+        {m.withdrawal_source_none()}
+      </p>
+    );
+  }
+  return (
+    <Field
+      label={m.withdrawal_source_label()}
+      error={form.problem?.field === "source" ? form.problem.message : undefined}
+    >
+      <Select
+        value={form.chosenSource || undefined}
+        onValueChange={(id) => {
+          form.setSourceId(id);
+          form.setProblem(null);
+        }}
+        options={items.map((item) => ({ value: item.id, label: item.label }))}
+      />
+    </Field>
+  );
+}
+
+function Footer({ form }: { form: FormState }) {
+  if (form.saved) {
+    return (
+      <SheetFooter>
+        <Button variant="ghost" onClick={form.close}>
+          {m.withdrawal_done_close()}
+        </Button>
+        <Button variant="primary" className="sm:ml-auto" onClick={form.again}>
+          {m.withdrawal_new()}
+        </Button>
+      </SheetFooter>
+    );
+  }
+  return (
+    <SheetFooter>
+      <Button variant="ghost" disabled={form.write.busy} onClick={() => form.request(false)}>
+        {m.withdrawal_form_cancel()}
+      </Button>
+      <Button
+        variant="primary"
+        className="sm:ml-auto"
+        loading={form.write.busy && !form.write.retry}
+        onClick={form.submit}
+      >
+        {m.withdrawal_form_submit()}
+      </Button>
+    </SheetFooter>
+  );
+}
+
+function Discard({
+  open,
+  onOpenChange,
+  onDiscard,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onDiscard: () => void;
+}) {
+  return (
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{m.withdrawal_discard_title()}</AlertDialogTitle>
+          <AlertDialogDescription>{m.withdrawal_discard_body()}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel asChild>
+            <Button variant="primary">{m.withdrawal_keep_editing()}</Button>
+          </AlertDialogCancel>
+          <AlertDialogAction asChild>
+            <Button variant="danger" onClick={onDiscard}>
+              {m.withdrawal_discard_confirm()}
+            </Button>
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 

@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/authz"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
@@ -16,30 +18,46 @@ type NameDirectory interface {
 	Staff(ctx context.Context, id people.StaffID, on value.Date) (people.StaffInfo, error)
 }
 
-// withdrawals renders rows with the student's and requester's names and whether the caller recorded them.
-func (h *Savings) withdrawals(ctx context.Context, rows []application.Deduction) ([]Withdrawal, error) {
+// withdrawals renders rows with the student's and requester's names and whether the caller recorded them. These are
+// optional: a row may describe a write that already committed, so a failed lookup is logged and its field omitted.
+func (h *Savings) withdrawals(ctx context.Context, rows []application.Deduction) []Withdrawal {
 	out := make([]Withdrawal, len(rows))
 	for i, d := range rows {
 		out[i] = withdrawalBody(d)
 	}
 	if len(rows) == 0 {
-		return out, nil
+		return out
 	}
-	if a, err := application.CashCaller(ctx, h.Requests.Roles, false); err == nil && a.Staff != (value.ID{}) {
-		for i, d := range rows {
-			out[i].RequestedByYou = d.RequestedBy == a.Staff
-		}
-	}
+	h.markRequester(ctx, rows, out)
 	if h.Names == nil {
-		return out, nil
+		return out
 	}
 	if err := h.nameStudents(ctx, rows, out); err != nil {
-		return nil, err
+		lookupFailed(ctx, err)
 	}
 	if err := h.nameRequesters(ctx, rows, out); err != nil {
-		return nil, err
+		lookupFailed(ctx, err)
 	}
-	return out, nil
+	return out
+}
+
+// markRequester leaves RequestedByYou absent when the caller cannot be identified.
+func (h *Savings) markRequester(ctx context.Context, rows []application.Deduction, out []Withdrawal) {
+	staff, err := h.Requests.Roles.CurrentStaff(ctx)
+	// Forbidden means the caller has no staff record, so they recorded nothing.
+	if err != nil && !errors.Is(err, authz.ErrForbidden) {
+		lookupFailed(ctx, err)
+		return
+	}
+	for i, d := range rows {
+		mine := staff != (value.ID{}) && d.RequestedBy == staff
+		out[i].RequestedByYou = &mine
+	}
+}
+
+// lookupFailed records the error type only, since a directory error can carry personal data.
+func lookupFailed(ctx context.Context, err error) {
+	slog.WarnContext(ctx, "withdrawal detail lookup failed", "error_type", fmt.Sprintf("%T", err))
 }
 
 func (h *Savings) nameStudents(ctx context.Context, rows []application.Deduction, out []Withdrawal) error {
@@ -84,10 +102,6 @@ func (h *Savings) nameRequesters(ctx context.Context, rows []application.Deducti
 }
 
 // withdrawal renders one row.
-func (h *Savings) withdrawal(ctx context.Context, d application.Deduction) (Withdrawal, error) {
-	rows, err := h.withdrawals(ctx, []application.Deduction{d})
-	if err != nil {
-		return Withdrawal{}, requestProblem(err)
-	}
-	return rows[0], nil
+func (h *Savings) withdrawal(ctx context.Context, d application.Deduction) Withdrawal {
+	return h.withdrawals(ctx, []application.Deduction{d})[0]
 }

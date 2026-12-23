@@ -164,7 +164,7 @@ type Withdrawal struct {
 	ExpiresAt         time.Time    `json:"expiresAt" format:"date-time" maxLength:"40"`
 	Version           int32        `json:"version" format:"int32" minimum:"1" maximum:"2147483647"`
 	RequestedByName   *string      `json:"requestedByName,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" doc:"Staff member who recorded the request." nullable:"false"`
-	RequestedByYou    bool         `json:"requestedByYou" doc:"The caller recorded it, so they cannot run its desk step."`
+	RequestedByYou    *bool        `json:"requestedByYou,omitempty" doc:"The caller recorded it, so they cannot run its desk step. Absent when that could not be checked." nullable:"false"`
 	ReceiptNumber     *string      `json:"receiptNumber,omitempty" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$" doc:"Present once a desk decision was numbered." nullable:"false"`
 }
 

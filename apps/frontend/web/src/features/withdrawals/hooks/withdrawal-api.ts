@@ -33,15 +33,10 @@ async function ok<T>(result: Promise<{ status: number; data: unknown }>): Promis
 /** Reads every page: a school has at most a few thousand accounts, and search needs them all. */
 async function all<T>(
   load: (cursor: string | undefined) => Promise<{ items: T[]; nextCursor?: string }>,
+  cursor?: string,
 ): Promise<T[]> {
-  const items: T[] = [];
-  let cursor: string | undefined;
-  do {
-    const page = await load(cursor);
-    items.push(...page.items);
-    cursor = page.nextCursor;
-  } while (cursor);
-  return items;
+  const page = await load(cursor);
+  return page.nextCursor ? [...page.items, ...(await all(load, page.nextCursor))] : page.items;
 }
 
 const paged = (cursor: string | undefined) => (cursor ? { cursor } : {});
@@ -56,16 +51,20 @@ const sources = (unit: string) =>
     ok(listCustodyAccounts(paged(cursor), json(unit))),
   );
 
-/** Names a class; a role that may not read the roster still sees the rest of the screen. */
+/**
+ * Display facts are optional: a recorded write must not look failed because one could not be read, and a role that
+ * may not read the roster still sees the rest of the screen.
+ */
+const orNone = <T>(read: Promise<T[]>): Promise<T[]> => read.catch(() => []);
+
+/** Names each class. */
 async function classNames(unit: string): Promise<Map<string, string>> {
-  try {
-    const groups = await all<{ id: string; name: string }>((cursor) =>
+  const groups = await orNone(
+    all<{ id: string; name: string }>((cursor) =>
       ok(listClassGroups({ limit: 200, ...paged(cursor) }, json(unit))),
-    );
-    return new Map(groups.map((group) => [group.id, group.name]));
-  } catch {
-    return new Map();
-  }
+    ),
+  );
+  return new Map(groups.map((group) => [group.id, group.name]));
 }
 
 const statuses: Record<Withdrawal["status"], WithdrawalStatus> = {
@@ -79,9 +78,9 @@ const statuses: Record<Withdrawal["status"], WithdrawalStatus> = {
 async function decorate(unit: string, rows: Withdrawal[]): Promise<WithdrawalRequest[]> {
   if (!rows.length) return [];
   const [accountList, classes, custody] = await Promise.all([
-    accounts(unit),
+    orNone(accounts(unit)),
     classNames(unit),
-    sources(unit),
+    orNone(sources(unit)),
   ]);
   const byAccount = new Map(accountList.map((account) => [account.id, account]));
   const labels = new Map(custody.map((source) => [source.id, source.label]));
@@ -97,7 +96,7 @@ async function decorate(unit: string, rows: Withdrawal[]): Promise<WithdrawalReq
       balance: account?.balance ?? null,
       sourceLabel: labels.get(row.paidFromAccountId) ?? null,
       requester: row.requestedByName ?? null,
-      requestedByViewer: row.requestedByYou,
+      requestedByViewer: row.requestedByYou ?? null,
       requestedAt: row.requestedAt,
       expiresAt: row.expiresAt,
       status: statuses[row.status],
@@ -175,11 +174,16 @@ export const withdrawalApi: WithdrawalRepository = {
       .filter(
         (link) => !link.endedAt && (!link.authorityStatus || link.authorityStatus === "verified"),
       )
-      .map((link) => ({ id: link.guardianId, name: link.guardianName ?? "" }));
+      .map((link) => ({
+        id: link.guardianId,
+        name: link.guardianName ?? "",
+        authorityKnown: link.authorityStatus === "verified",
+      }));
   },
   async create(input, headers) {
     const row = await ok<Withdrawal>(createWithdrawal(input, { headers }));
-    return one(unitOf(headers), row);
+    // Whoever just created it is its recorder, even when the server could not check that again.
+    return { ...(await one(unitOf(headers), row)), requestedByViewer: true };
   },
   async cancel(id, reason, headers) {
     const row = await ok<Withdrawal>(cancelWithdrawal(id, { reason }, { headers }));

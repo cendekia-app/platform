@@ -12,7 +12,12 @@ export type StudentAccount = {
 
 export type CashSource = { id: string; label: string; kind: "safe" | "staff" };
 
-export type Guardian = { id: string; name: string };
+export type Guardian = {
+  id: string;
+  name: string;
+  /** False when this role cannot see the authority status; the server decides when the PIN is sent. */
+  authorityKnown: boolean;
+};
 
 export type WithdrawalRequest = {
   id: string;
@@ -26,8 +31,8 @@ export type WithdrawalRequest = {
   balance: number | null;
   sourceLabel: string | null;
   requester: string | null;
-  /** The signed-in person recorded it, so someone else runs the desk step (BR-001). */
-  requestedByViewer: boolean;
+  /** The signed-in person recorded it, so someone else runs the desk step (BR-001); null when unchecked. */
+  requestedByViewer: boolean | null;
   requestedAt: string;
   expiresAt: string;
   status: WithdrawalStatus;
@@ -66,7 +71,7 @@ export interface WithdrawalRepository {
   get(unit: string, id: string): Promise<WithdrawalRequest>;
   students(unit: string): Promise<StudentAccount[]>;
   cashSources(unit: string): Promise<CashSource[]>;
-  /** Only verified, current guardians of the student. */
+  /** Current guardians of the student, without those known to lack verified authority. */
   guardians(unit: string, studentId: string): Promise<Guardian[]>;
   create(input: CreateWithdrawalInput, headers: WriteHeaders): Promise<WithdrawalRequest>;
   cancel(id: string, reason: string, headers: WriteHeaders): Promise<WithdrawalRequest>;
@@ -94,5 +99,5 @@ export function canVerifyAtDesk(
   request: Pick<WithdrawalRequest, "status" | "requestedByViewer">,
   canApprove: boolean,
 ): boolean {
-  return request.status === "pending" && canApprove && !request.requestedByViewer;
+  return request.status === "pending" && canApprove && request.requestedByViewer === false;
 }

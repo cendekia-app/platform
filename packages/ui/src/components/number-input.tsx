@@ -83,14 +83,14 @@ export function NumberInput({
     action();
   };
   const stepButton =
-    "grid size-8 shrink-0 place-items-center rounded-xs text-muted-foreground transition-colors outline-none enabled:hover:bg-muted enabled:hover:text-foreground enabled:active:translate-y-px disabled:opacity-40";
+    "grid size-8 shrink-0 place-items-center rounded-xs pointer-coarse:size-11 text-muted-foreground transition-colors outline-none enabled:hover:bg-muted enabled:hover:text-foreground enabled:active:translate-y-px disabled:opacity-40";
 
   return (
     <>
       <div
         data-slot="number-input"
         className={cn(
-          "inline-flex h-9 w-fit items-center p-0.5 pointer-coarse:h-11",
+          "inline-flex h-9 w-fit items-center p-0.5 pointer-coarse:h-auto",
           controlGroupStates,
           className,
         )}
