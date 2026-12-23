@@ -24,7 +24,7 @@ type ReportStore interface {
 	FinishExport(context.Context, value.ID, []byte) error
 	ReadExport(context.Context, value.ID, bool) (Export, error)
 	Weeks(context.Context, value.ID) ([]Week, error)
-	ReportClose(context.Context, value.Date) (ReportClose, error)
+	ReportClose(context.Context, value.Date, value.ID) (ReportClose, error)
 	LatestReconciliation(context.Context) (domain.Reconciliation, error)
 	DormantAccounts(context.Context, value.Date, int32) ([]DormantRow, error)
 	ReportAccounts(context.Context, ReportPeriod, value.ID, []value.ID) ([]ReportAccount, error)
@@ -39,6 +39,7 @@ type Reports struct {
 	Roster      roster.Service
 	People      people.Service
 	Access      access.Service
+	Roles       AccountRoles
 	Audit       audit.Service
 	Entitlement entitlement.Service
 	Clock       value.Clock

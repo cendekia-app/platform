@@ -28,6 +28,7 @@ type ReceiptFilter struct {
 	From, To                     value.Date
 	After                        value.ID
 	AfterPosition                byte
+	Counter                      value.ID
 	Limit                        int32
 }
 
@@ -54,6 +55,7 @@ type Receipts struct {
 	}
 	Store  ReceiptStore
 	Access access.Service
+	Roles  AccountRoles
 	Audit  audit.Service
 	People people.Service
 	Clock  value.Clock
@@ -72,6 +74,9 @@ func (r Receipts) scope(ctx context.Context, f ReceiptFilter) (ReceiptFilter, bo
 		return f, false, fmt.Errorf("receipt access: %w", err)
 	}
 	f.All, f.Classes = seen.All, seen.ClassGroups
+	if f.Counter, err = CounterStaff(ctx, r.Access, r.Roles); err != nil {
+		return f, false, fmt.Errorf("receipt counter: %w", err)
+	}
 	return f, !seen.IsEmpty(), nil
 }
 

@@ -55,8 +55,15 @@ function TaskList({ unit }: { unit: string }) {
               <span>
                 {task.businessDate ? formatDate(new Date(task.businessDate)) : task.holderStaffId}
               </span>
-              {task.kind !== "handover_awaiting_count" && task.amount !== undefined && (
-                <strong className="tabular">{formatRupiah(task.amount)}</strong>
+              {task.kind === "handover_disputed" && task.amount === undefined ? (
+                <span className="text-sm text-muted-foreground">
+                  {m.savings_movement_pending()}
+                </span>
+              ) : (
+                task.kind !== "handover_awaiting_count" &&
+                task.amount !== undefined && (
+                  <strong className="tabular">{formatRupiah(task.amount)}</strong>
+                )
               )}
               <span className="text-sm text-muted-foreground">
                 {m.cash_since({ date: formatDateTime(since), hours })}

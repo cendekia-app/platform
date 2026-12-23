@@ -30,6 +30,7 @@ import {
 import { settingsApi, type SettingsRepository } from "~/features/settings";
 import { authenticatedShell, shellApi, type ShellRepository } from "~/features/shell";
 import { tellerApi, type TellerDepositRepository } from "~/features/teller";
+import { withdrawalApi, type WithdrawalRepository } from "~/features/withdrawals";
 import { env } from "~/lib/env";
 
 /** Every feature's repository port. Only the composition root (main.tsx) chooses the adapters behind them. */
@@ -53,6 +54,7 @@ export type Repositories = {
   savings: SavingsRepository;
   tellerDeposits: TellerDepositRepository;
   dashboards: DashboardRepository;
+  withdrawals: WithdrawalRepository;
   ledger: LedgerRepository;
 };
 
@@ -72,5 +74,6 @@ export const apiRepositories: Repositories = {
   savings: savingsApi,
   tellerDeposits: tellerApi,
   dashboards: dashboardsApi,
+  withdrawals: withdrawalApi,
   ledger: ledgerApi,
 };

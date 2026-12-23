@@ -93,11 +93,13 @@ func TestResolveShortageAndSettle(t *testing.T) {
 	if prior.Expected != 0 {
 		t.Fatal("resolution backdated")
 	}
+	prior = x.dayClose(t, application.DayCloseCommand{Action: "recount", Key: "prior-recount", ID: prior.ID, Version: prior.Version, Counts: closeCounts(0)})
 	x.dayClose(t, application.DayCloseCommand{Action: "lock", Key: "prior-lock", ID: prior.ID, Version: prior.Version})
 	d := x.dayClose(t, application.DayCloseCommand{Action: "create", Key: "close", Date: value.Today(clock), Counts: closeCounts(15000), Counted: 15000})
 	if d.Expected != 15000 || len(d.Lines) != 2 {
 		t.Fatalf("settlement missing: %+v", d)
 	}
+	d = x.dayClose(t, application.DayCloseCommand{Action: "recount", Key: "recount", ID: d.ID, Version: d.Version, Counts: closeCounts(15000), Counted: 15000})
 	x.dayClose(t, application.DayCloseCommand{Action: "lock", Key: "lock", ID: d.ID, Version: d.Version})
 }
 

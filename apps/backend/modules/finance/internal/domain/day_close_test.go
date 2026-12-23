@@ -71,7 +71,13 @@ func TestCheckLock(t *testing.T) {
 		{DayClose{Status: "counted", Expected: 5000, Counted: 0}, "", ErrNoteRequired},
 		{DayClose{Status: "counted", Expected: 5000, Counted: 0}, "kurang", ErrNoteRequired},
 		{DayClose{Status: "counted", Expected: 5000, Counted: 0}, "Uang kembalian hilang", nil},
+		{DayClose{Status: "counted", Blind: true, Expected: 5000, Counted: 5000}, "", ErrNoteRequired},
+		{DayClose{Status: "counted", Blind: true, Expected: 5000, Counted: 0}, "", ErrNoteRequired},
+		{DayClose{Status: "counted", Blind: true, Expected: 5000, Counted: 5000}, "kurang", ErrNoteRequired},
+		{DayClose{Status: "counted", Blind: true, Expected: 5000, Counted: 5000}, "Uang kembalian hilang", nil},
+		{DayClose{Status: "counted", Blind: true, Expected: 5000, Counted: 0}, "Uang kembalian hilang", nil},
 		{DayClose{Status: "locked"}, "", ErrDayClosed},
+		{DayClose{Status: "locked", Blind: true}, "", ErrDayClosed},
 	} {
 		if err := tc.d.CheckLock(tc.note); !errors.Is(err, tc.want) {
 			t.Errorf("%+v %q: %v, want %v", tc.d, tc.note, err, tc.want)

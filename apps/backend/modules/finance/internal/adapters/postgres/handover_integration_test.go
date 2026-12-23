@@ -659,3 +659,40 @@ func TestHandoverOriginalCap(t *testing.T) {
 	}
 	x.conserved(t, "refused correction")
 }
+
+func TestHandoverDisputedOutboxHasNoAmounts(t *testing.T) {
+	x := cashSetup(t)
+	h := x.submit(t)
+	h, _, err := x.store.ChangeHandover(x.ctx, x.counter, domain.HandoverCommand{Action: "count", ID: h.ID, Key: "dispute", Version: h.Version, Amount: 10000})
+	if err != nil || h.State != "disputed" {
+		t.Fatalf("dispute: %+v %v", h, err)
+	}
+	var leaked bool
+	err = x.owner.QueryRow(x.ctx, `SELECT payload ? 'expected_amount' OR payload ? 'counted_amount'
+ FROM finance.outbox WHERE name='finance.handover_disputed' AND payload->>'handover_id'=$1`, h.ID.String()).Scan(&leaked)
+	if err != nil {
+		t.Fatalf("read outbox: %v", err)
+	}
+	if leaked {
+		t.Fatal("finance.handover_disputed outbox payload leaked expected_amount or counted_amount")
+	}
+}
+
+func TestHandoverCreatorCannotResolve(t *testing.T) {
+	x := cashSetup(t)
+	creator := domain.CashActor{Staff: value.NewID(), Treasurer: true}
+	h, _, err := x.store.ChangeHandover(x.ctx, creator, domain.HandoverCommand{Action: "create", Key: "by-creator", Cash: x.cash})
+	if err != nil || h.Creator != creator.Staff {
+		t.Fatalf("submit by creator: %+v %v", h, err)
+	}
+	h, _, err = x.store.ChangeHandover(x.ctx, x.counter, domain.HandoverCommand{Action: "count", ID: h.ID, Key: "short", Version: h.Version, Amount: 10000})
+	if err != nil || h.State != "disputed" {
+		t.Fatalf("count: %+v %v", h, err)
+	}
+	if _, _, err := x.store.ChangeHandover(x.ctx, creator, domain.HandoverCommand{Action: "resolve", ID: h.ID, Key: "creator-resolve", Version: h.Version, Note: "Selisih sudah diperiksa"}); !errors.Is(err, domain.ErrSelfCount) {
+		t.Fatalf("creator resolved own handover: %v, want %v", err, domain.ErrSelfCount)
+	}
+	if h, _, err = x.store.ChangeHandover(x.ctx, x.counter, domain.HandoverCommand{Action: "resolve", ID: h.ID, Key: "other-resolve", Version: h.Version, Note: "Selisih sudah diperiksa"}); err != nil || h.State != "closed_short" {
+		t.Fatalf("independent treasurer resolve: %+v %v", h, err)
+	}
+}

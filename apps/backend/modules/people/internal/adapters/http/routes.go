@@ -79,7 +79,17 @@ type listGuardiansInput struct {
 	SearchQuery
 }
 
+type guardianResponseHeaders struct{ response huma.Context }
+
+func (in *guardianResponseHeaders) Resolve(ctx huma.Context) []error { in.response = ctx; return nil }
+func (in *guardianResponseHeaders) replayed(replayed bool) {
+	if replayed && in.response != nil {
+		in.response.SetHeader("Idempotent-Replayed", "true")
+	}
+}
+
 type createGuardianInput struct {
+	guardianResponseHeaders
 	CreationHeaders
 	Body CreateGuardianRequest
 }
@@ -90,7 +100,10 @@ type updateGuardianInput struct {
 	Body UpdateGuardianRequest
 }
 
-type matchGuardiansInput struct{ Body GuardianMatchRequest }
+type matchGuardiansInput struct {
+	guardianResponseHeaders
+	Body GuardianMatchRequest
+}
 
 type listStudentGuardiansInput struct {
 	StudentPath
@@ -99,6 +112,7 @@ type listStudentGuardiansInput struct {
 }
 
 type linkGuardianInput struct {
+	guardianResponseHeaders
 	StudentPath
 	CreationHeaders
 	Body LinkGuardianRequest
@@ -117,6 +131,7 @@ type endGuardianLinkInput struct {
 }
 
 type pinInput[B any] struct {
+	guardianResponseHeaders
 	GuardianPath
 	CreationHeaders
 	Body B

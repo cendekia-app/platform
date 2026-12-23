@@ -1,6 +1,6 @@
 import { m } from "@cendekia/i18n/messages";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { createDemoRepositories } from "../../mocks/demo/repositories";
 import { scenario } from "../../mocks/demo/scenario";
@@ -23,6 +23,10 @@ async function openSearch() {
 }
 
 describe("command search", () => {
+  // The search loads on first open. Compiling it can outlast a query on a busy machine; command-palette.test.tsx
+  // covers slow and failed loads.
+  beforeAll(() => import("~/features/shell/components/command-search"));
+
   it("opens tasks from home without a router destination mismatch", async () => {
     const warn = vi.spyOn(console, "warn");
     try {

@@ -17,9 +17,9 @@ import (
 
 // Open handovers appear immediately. A dispute starts with its first count.
 // Only treasurers can settle shortages or close days.
-const savingsTasksSQL = `WITH tasks(kind,target,holder,on_date,amount,since) AS (
+var savingsTasksSQL = `WITH tasks(kind,target,holder,on_date,amount,since) AS (
  SELECT CASE WHEN status='open' THEN 'handover_awaiting_count' ELSE 'handover_disputed' END,
- h.id,h.holder_staff_id,h.business_date,CASE WHEN status='disputed' THEN expected_amount END,
+ h.id,h.holder_staff_id,h.business_date,CASE WHEN status='disputed' AND NOT ` + handoverMustCount("$2", "$12") + ` THEN expected_amount END,
  CASE WHEN status='open' THEN h.created_at ELSE coalesce((SELECT min(counted_at) FROM handover_count WHERE handover_id=h.id),h.created_at) END
  FROM handover h WHERE $1 AND status IN ('open','disputed') AND holder_staff_id<>$2 AND ($3 OR holder_staff_id=ANY($4::uuid[]))
  UNION ALL
@@ -119,7 +119,7 @@ func (s CashStore) taskPage(ctx context.Context, a domain.CashActor, q applicati
 	}
 	var out []application.SavingsTask
 	err := db.InTenantBatch(ctx, s.Repo.pool, func(b *pgx.Batch) {
-		b.Queue(savingsTasksSQL, custody, a.Staff, a.Treasurer, q.Treasurers, deadlines, q.After, q.ID, q.Limit+1, flag == nil, a.Principal, s.Repo.clock.Now()).Query(func(rows pgx.Rows) error {
+		b.Queue(savingsTasksSQL, custody, a.Staff, a.Treasurer, q.Treasurers, deadlines, q.After, q.ID, q.Limit+1, flag == nil, a.Principal, s.Repo.clock.Now(), value.Today(s.Repo.clock)).Query(func(rows pgx.Rows) error {
 			for rows.Next() {
 				var task application.SavingsTask
 				if err := rows.Scan(&task.Kind, &task.Target, &task.Holder, &task.On, &task.Amount, &task.Since); err != nil {

@@ -50,17 +50,19 @@ func (x cashFixture) custodyAccount(t *testing.T, a domain.CashActor, kind strin
 
 func TestCustodyVisibility(t *testing.T) {
 	x := cashSetup(t)
+	principal := domain.CashActor{Staff: value.NewID(), Principal: true}
+	if r := x.custodyAccount(t, principal, "staff"); r.Balance == nil || *r.Balance != 15000 {
+		t.Fatalf("principal balance without open handover: %+v", r)
+	}
 	x.submit(t)
 	x.deposit(t, "more", 30000)
-	principal := domain.CashActor{Staff: value.NewID(), Principal: true}
-	for _, a := range []domain.CashActor{x.holder, principal} {
-		r := x.custodyAccount(t, a, "staff")
-		if r.ID != x.cash || r.Balance == nil || *r.Balance != 45000 {
-			t.Fatalf("staff balance: %+v", r)
-		}
+	if r := x.custodyAccount(t, x.holder, "staff"); r.ID != x.cash || r.Balance == nil || *r.Balance != 45000 {
+		t.Fatalf("holder balance: %+v", r)
 	}
-	if x.custodyAccount(t, x.counter, "staff").Balance != nil {
-		t.Fatal("disclosed staff balance")
+	for _, a := range []domain.CashActor{principal, x.counter} {
+		if r := x.custodyAccount(t, a, "staff"); r.Balance != nil {
+			t.Fatalf("disclosed staff balance during open handover to %+v: %d", a, *r.Balance)
+		}
 	}
 	other := domain.CashActor{Staff: value.NewID(), Collector: true}
 	rows, err := x.store.Accounts(x.ctx, other, application.CustodyFilter{ID: x.cash, Limit: 1})
@@ -69,6 +71,49 @@ func TestCustodyVisibility(t *testing.T) {
 	}
 	if _, _, err = x.store.CreateBank(x.ctx, x.counter, domain.BankCommand{}); !errors.Is(err, domain.ErrForbidden) {
 		t.Fatal(err)
+	}
+}
+
+func TestCustodyBalanceWithheldDuringBlindRecount(t *testing.T) {
+	x, clock := dayCloseFixture(t, at("2027-01-13", 10))
+	principal := domain.CashActor{Staff: value.NewID(), Principal: true}
+	secondTreasurer := domain.CashActor{Staff: value.NewID(), Treasurer: true}
+	h := x.submit(t)
+	h, _, err := x.store.ChangeHandover(x.ctx, x.counter, domain.HandoverCommand{Action: "count", ID: h.ID, Key: "short-1", Version: h.Version, Amount: 10000})
+	if err != nil || h.State != "disputed" {
+		t.Fatalf("dispute: %+v %v", h, err)
+	}
+	for name, a := range map[string]domain.CashActor{
+		"principal_before_recount":        principal,
+		"first_counter_before_recount":    x.counter,
+		"second_treasurer_before_recount": secondTreasurer,
+	} {
+		if r := x.custodyAccount(t, a, "staff"); r.Balance != nil {
+			t.Fatalf("%s saw staff custody balance %d during disputed handover", name, *r.Balance)
+		}
+	}
+	if r := x.custodyAccount(t, x.holder, "staff"); r.Balance == nil || *r.Balance != 15000 {
+		t.Fatalf("holder lost own custody balance: %+v", r)
+	}
+	// Dual-role principal+treasurer who recounts can see balance as principal; treasurers still cannot per BR-002.
+	h, _, err = x.store.ChangeHandover(x.ctx, principal, domain.HandoverCommand{Action: "count", ID: h.ID, Key: "recount-p", Version: h.Version, Amount: 12000})
+	if err != nil || h.State != "disputed" {
+		t.Fatalf("principal recount: %+v %v", h, err)
+	}
+	if r := x.custodyAccount(t, principal, "staff"); r.Balance == nil || *r.Balance != 15000 {
+		t.Fatalf("principal after recount: %+v", r)
+	}
+	if r := x.custodyAccount(t, x.counter, "staff"); r.Balance != nil {
+		t.Fatalf("treasurer who has not recounted saw staff balance: %d", *r.Balance)
+	}
+	// Another principal who has not recounted still has the balance withheld until the recount window closes.
+	otherPrincipal := domain.CashActor{Staff: value.NewID(), Principal: true}
+	if r := x.custodyAccount(t, otherPrincipal, "staff"); r.Balance != nil {
+		t.Fatalf("other principal before recount saw balance: %d", *r.Balance)
+	}
+	clock.set(at("2027-01-14", 10))
+	if r := x.custodyAccount(t, otherPrincipal, "staff"); r.Balance == nil || *r.Balance != 15000 {
+		t.Fatalf("principal after recount window closed: %+v", r)
 	}
 }
 
@@ -162,6 +207,7 @@ func TestCustodyTransfersAndAudit(t *testing.T) {
 	if d.Expected != 5000 || len(d.Lines) != 3 {
 		t.Fatalf("close: %+v", d)
 	}
+	d = x.dayClose(t, application.DayCloseCommand{Action: "recount", Key: "recount", ID: d.ID, Version: d.Version, Counts: closeCounts(5000), Counted: 5000})
 	x.dayClose(t, application.DayCloseCommand{Action: "lock", Key: "lock", ID: d.ID, Version: d.Version})
 }
 

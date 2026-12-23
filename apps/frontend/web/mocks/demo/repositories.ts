@@ -14,6 +14,7 @@ import { demoSettings } from "./settings";
 import { createDemoShell, activeDemoPersona } from "./shell";
 import { createDemoStore, type DemoStore } from "./store";
 import { createDemoSupportAccess } from "./support-access";
+import { demoWithdrawals } from "./withdrawals";
 
 /**
  * The demo adapter of every repository port, reading and writing the demo store. Like the API, it reads the active
@@ -33,6 +34,7 @@ export function createDemoRepositories(
   const desks = new Map<string, ReturnType<NonNullable<Repositories["savingsDesk"]>>>();
   return {
     access: createDemoAccess(),
+    withdrawals: demoWithdrawals(now),
     settings: demoSettings(now, newId, () => "demo-" + activeDemoPersona()),
     supportAccess: createDemoSupportAccess(now, newId),
     savingsDesk(unitId) {

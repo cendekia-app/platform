@@ -20,11 +20,13 @@ type DepositFilter struct {
 	Channel             string
 	From, To, BeforeDay value.Date
 	BeforeID            value.ID
+	Counter             value.ID
 	Limit               int32
 }
 
 type DepositHistory struct {
 	Access access.Service
+	Roles  AccountRoles
 	Audit  audit.Service
 	Clock  value.Clock
 	Store  interface {
@@ -53,6 +55,9 @@ func (h DepositHistory) List(ctx context.Context, f DepositFilter, cursor string
 		return nil, "", nil
 	}
 	f.Scope = scope
+	if f.Counter, err = CounterStaff(ctx, h.Access, h.Roles); err != nil {
+		return nil, "", fmt.Errorf("deposit counter: %w", err)
+	}
 	f.Limit++
 	rows, err := h.Store.DepositPage(ctx, f)
 	if err != nil {

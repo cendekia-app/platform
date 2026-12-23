@@ -90,7 +90,7 @@ func (h *Savings) coverage(ctx context.Context, scope tenancy.Scope, period appl
 }
 func (h *Savings) coverUnit(scoped context.Context, row *UnitReportRow, period application.ReportPeriod, on value.Date, total *application.ReportAmounts) error {
 	r := h.Reports
-	c, err := r.Store.ReportClose(scoped, on)
+	c, err := r.Store.ReportClose(scoped, on, value.ID{})
 	switch {
 	case errors.Is(err, application.ErrNoClosedDay):
 		row.CoverageReason = new("no_locked_day")

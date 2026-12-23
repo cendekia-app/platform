@@ -29,8 +29,8 @@ import { Block, Page, PageHeader } from "~/components/page/page";
 
 import { decide, offer, offers, transferUnits, type Decision } from "../hooks/student-status-api";
 import { day, offerLabel, studentProblem } from "../model/student-status";
-import { Waiting } from "./student-detail";
 import { control } from "./student-status-dialog";
+import { Waiting } from "./waiting";
 
 type Access = { read: boolean; accept: boolean; decline: boolean };
 

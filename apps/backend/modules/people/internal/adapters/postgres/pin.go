@@ -21,7 +21,21 @@ func publishPeople(ctx context.Context, tx pgx.Tx, unit value.ID, at time.Time, 
 	return event.Publish(ctx, tx, "people", e)
 }
 
-func (s *StudentStore) SetPIN(ctx context.Context, id value.ID, pin, confirmation, check string, now time.Time) error {
+type pinSubmission struct {
+	Guardian                         value.ID
+	PIN, Confirmation, IdentityCheck string
+}
+
+func (s *StudentStore) SetPIN(ctx context.Context, id value.ID, key, pin, confirmation, check string, now time.Time) (application.PINReceipt, error) {
+	out := application.PINReceipt{Guardian: id, SetAt: now}
+	command := pinSubmission{id, pin, confirmation, check}
+	err := guardianWrite(ctx, s, key, command, &out, func(tx pgx.Tx, unit value.ID) (value.ID, error) {
+		return id, s.writePIN(ctx, tx, unit, id, pin, confirmation, check, now)
+	})
+	return out, err
+}
+
+func (s *StudentStore) writePIN(ctx context.Context, tx pgx.Tx, unit, id value.ID, pin, confirmation, check string, now time.Time) error {
 	if pin != confirmation {
 		return application.ErrPINMismatch
 	}
@@ -33,38 +47,36 @@ func (s *StudentStore) SetPIN(ctx context.Context, id value.ID, pin, confirmatio
 	}
 	version := s.Vault.current
 	hash := HashPIN(pin, s.Vault.peppers[version])
-	return s.inTx(ctx, func(tx pgx.Tx, unit value.ID) error {
-		var found bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM people.guardian WHERE id=$1)`, id).Scan(&found); err != nil {
+	var found bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM people.guardian WHERE id=$1)`, id).Scan(&found); err != nil {
+		return peopleError("set pin", err)
+	}
+	if !found {
+		return domain.ErrNotFound
+	}
+	action := "people.guardian.set_pin"
+	if check == "" {
+		tag, err := tx.Exec(ctx, `INSERT INTO people.guardian_pin(guardian_id,pin_hash,pepper_version,set_at) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING`, id, hash, version, now)
+		if err != nil {
 			return peopleError("set pin", err)
 		}
-		if !found {
-			return domain.ErrNotFound
+		if tag.RowsAffected() == 0 {
+			return application.ErrPINExists
 		}
-		action := "people.guardian.set_pin"
-		if check == "" {
-			tag, err := tx.Exec(ctx, `INSERT INTO people.guardian_pin(guardian_id,pin_hash,pepper_version,set_at) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING`, id, hash, version, now)
-			if err != nil {
-				return peopleError("set pin", err)
-			}
-			if tag.RowsAffected() == 0 {
-				return application.ErrPINExists
-			}
-		} else {
-			action = "people.guardian.reset_pin"
-			tag, err := tx.Exec(ctx, `UPDATE people.guardian_pin SET unit_id=tenancy.current_unit(),pin_hash=$2,pepper_version=$3,set_at=$4,failed_attempts=0,locked_until=NULL,version=version+1 WHERE guardian_id=$1`, id, hash, version, now)
-			if err != nil {
-				return peopleError("set pin", err)
-			}
-			if tag.RowsAffected() == 0 {
-				return application.ErrNoPIN
-			}
-			if err := publishPeople(ctx, tx, unit, now, "guardian_pin_reset", map[string]any{"guardianId": id, "unitId": unit, "identityCheck": check}); err != nil {
-				return err
-			}
+	} else {
+		action = "people.guardian.reset_pin"
+		tag, err := tx.Exec(ctx, `UPDATE people.guardian_pin SET unit_id=tenancy.current_unit(),pin_hash=$2,pepper_version=$3,set_at=$4,failed_attempts=0,locked_until=NULL,version=version+1 WHERE guardian_id=$1`, id, hash, version, now)
+		if err != nil {
+			return peopleError("set pin", err)
 		}
-		return s.audit.Record(ctx, tx, application.AuditEntry{Permission: action, TargetID: id, Changes: []domain.Change{{Field: "identityCheck", New: check}}})
-	})
+		if tag.RowsAffected() == 0 {
+			return application.ErrNoPIN
+		}
+		if err := publishPeople(ctx, tx, unit, now, "guardian_pin_reset", map[string]any{"guardianId": id, "unitId": unit, "identityCheck": check}); err != nil {
+			return err
+		}
+	}
+	return s.audit.Record(ctx, tx, application.AuditEntry{Permission: action, TargetID: id, Changes: []domain.Change{{Field: "identityCheck", New: check}}})
 }
 
 type PINResult struct {

@@ -93,11 +93,12 @@ export function AccountDetail(props: DetailProps) {
   const { account, rights } = props;
   return (
     <div className="space-y-4">
-      {account.pendingAmount !== undefined && (
-        <p>
-          {m.savings_accounts_pending()} {formatRupiah(account.pendingAmount)}
-        </p>
-      )}
+      <p>
+        {m.savings_accounts_pending()}{" "}
+        {account.pendingAmount !== undefined
+          ? formatRupiah(account.pendingAmount)
+          : m.savings_movement_pending()}
+      </p>
       {account.frozenReason && <p>{account.frozenReason}</p>}
       {rights && (
         <>

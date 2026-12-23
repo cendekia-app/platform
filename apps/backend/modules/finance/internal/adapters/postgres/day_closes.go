@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -102,6 +103,34 @@ func scanDayClose(row pgx.Row) (domain.DayClose, error) {
 	return d, nil
 }
 
+// withholdCustody blanks the amounts of staff whose handover the reader still has to count.
+func (s CashStore) withholdCustody(ctx context.Context, a domain.CashActor, closes []domain.DayClose) error {
+	if !a.Treasurer && !a.Principal || !slices.ContainsFunc(closes, func(d domain.DayClose) bool { return len(d.Custody) > 0 }) {
+		return nil
+	}
+	var pending []value.ID
+	err := db.InTenantBatch(ctx, s.Repo.pool, func(b *pgx.Batch) {
+		b.Queue(`SELECT h.holder_staff_id FROM handover h WHERE `+handoverMustCount("$1", "$2"), a.Staff, value.Today(s.Repo.clock)).Query(func(rows pgx.Rows) error {
+			var err error
+			if pending, err = pgx.CollectRows(rows, pgx.RowTo[value.ID]); err != nil {
+				return fmt.Errorf("collect uncounted handovers: %w", err)
+			}
+			return nil
+		})
+	})
+	if err != nil {
+		return fmt.Errorf("find uncounted handovers: %w", err)
+	}
+	for _, d := range closes {
+		for i := range d.Custody {
+			if slices.Contains(pending, d.Custody[i].Staff) {
+				d.Custody[i].Amount = 0
+			}
+		}
+	}
+	return nil
+}
+
 // DayCloses lists closes newest date first.
 func (s CashStore) DayCloses(ctx context.Context, q application.DayCloseFilter) ([]domain.DayClose, error) {
 	if err := s.guard(ctx, false); err != nil {
@@ -126,7 +155,10 @@ func (s CashStore) DayCloses(ctx context.Context, q application.DayCloseFilter) 
 			return rows.Err()
 		})
 	})
-	return out, err
+	if err != nil {
+		return nil, err
+	}
+	return out, s.withholdCustody(ctx, q.Actor, out)
 }
 
 // BusinessDay reports the posting date and whether today is locked (FR-018).
@@ -172,7 +204,7 @@ func (s CashStore) ChangeDayClose(ctx context.Context, a domain.CashActor, c app
 	if err := s.dayCloseEnabled(ctx); err != nil {
 		return domain.DayClose{}, false, err
 	}
-	return cashWrite(ctx, s, a, c.Key, c, c.Action != "lock", func(x *cashTx) (domain.DayClose, error) {
+	d, replay, err := cashWrite(ctx, s, a, c.Key, c, c.Action != "lock", func(x *cashTx) (domain.DayClose, error) {
 		switch c.Action {
 		case "create":
 			return x.openClose(ctx, c)
@@ -182,6 +214,12 @@ func (s CashStore) ChangeDayClose(ctx context.Context, a domain.CashActor, c app
 			return x.lockClose(ctx, c)
 		}
 	})
+	if err != nil {
+		return d, replay, err
+	}
+	out := []domain.DayClose{d}
+	err = s.withholdCustody(ctx, a, out)
+	return out[0], replay, err
 }
 
 // safeMovements totals the safe's postings: the balance before date, through date, the BR-011 lines of date and
@@ -393,6 +431,7 @@ func (x *cashTx) lockClose(ctx context.Context, c application.DayCloseCommand) (
 	if d.Version != c.Version {
 		return d, domain.ErrStaleVersion
 	}
+	d.Blind = d.Status == "counted" && !slices.Contains(d.Recounters, x.actor.Staff)
 	if err = d.CheckLock(c.Note); err != nil {
 		return d, err
 	}

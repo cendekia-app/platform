@@ -137,7 +137,7 @@ type CorrectionCommand struct {
 type RequestQuery struct {
 	Kind                                   string
 	Scope                                  access.Filter
-	ID                                     value.ID
+	ID, Counter                            value.ID
 	Status                                 []string
 	Account, Batch, Purpose, Class, Cursor string
 	Limit                                  int32
@@ -173,6 +173,11 @@ func (s Requests) Scope(ctx context.Context, permission string) (access.Filter, 
 		return f, domain.ErrForbidden
 	}
 	return f, nil
+}
+
+// Counter returns the caller's staff ID when they may count handovers.
+func (s Requests) Counter(ctx context.Context) (value.ID, error) {
+	return CounterStaff(ctx, s.Roles, s.Roles)
 }
 
 var (

@@ -47,7 +47,7 @@ function student({
     version: 1,
   };
 }
-function directory(request: Request) {
+export function directory(request: Request) {
   const unit = request.headers.get("X-Unit-ID") ?? "";
   let rows = units.get(unit);
   if (!rows) {

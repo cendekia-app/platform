@@ -26,7 +26,12 @@ func (r *SavingsRepository) Receipts(ctx context.Context, f application.ReceiptF
 	err := r.write(ctx, func(tx pgx.Tx) error {
 		return db.InTenantBatch(ctx, tx, func(b *pgx.Batch) {
 			b.Queue(`SELECT r.receipt_id, l.deposit_id, l.account_id, l.student_id, d.class_group_id, r.receipt_number, d.channel,
- l.status, r.amount, r.balance_after, l.pending_amount, r.issued_on, d.recorded_by, l.position,
+ l.status, r.amount, r.balance_after,
+ l.pending_amount,
+ EXISTS (SELECT FROM effective_deposit_line e2
+  WHERE e2.unit_id=l.unit_id AND e2.account_id=l.account_id AND e2.status='pending'
+   AND `+lineHiddenFromCounter("e2.id", "$12", "$13")+`),
+ r.issued_on, d.recorded_by, l.position,
  coalesce(l.student_name,''), coalesce(l.staff_name,''), coalesce(l.class_name,''), r.corrects
  FROM deposit_line l JOIN deposit d ON (d.unit_id, d.id) = (l.unit_id, l.deposit_id)
  CROSS JOIN LATERAL (
@@ -42,15 +47,19 @@ func (r *SavingsRepository) Receipts(ctx context.Context, f application.ReceiptF
  AND ($6::date IS NULL OR r.issued_on >= $6) AND ($7::date IS NULL OR r.issued_on <= $7)
  AND ($8::uuid IS NULL OR (CASE WHEN $4::uuid IS NULL THEN 0 ELSE l.position END, r.receipt_id) > ($10::int, $8))
  AND ($11::uuid IS NULL OR (d.recorded_by = $11 AND d.channel = 'teller'))
+ AND NOT `+lineHiddenFromCounter("l.id", "$12", "$13")+`
+ AND NOT EXISTS (SELECT FROM deposit_correction dc WHERE (dc.unit_id,dc.deposit_line_id)=(l.unit_id,l.id)
+  AND dc.replacement_line_id IS NOT NULL AND `+lineHiddenFromCounter("dc.replacement_line_id", "$12", "$13")+`)
  ORDER BY CASE WHEN $4::uuid IS NULL THEN 0 ELSE l.position END, r.receipt_id
  LIMIT $9`,
 				f.All, f.Classes, f.ID, f.Deposit, f.Account,
-				optionalDate(f.From), optionalDate(f.To), optionalID(f.After), limitOr(f.Limit), f.AfterPosition, f.Teller).Query(func(rows pgx.Rows) error {
+				optionalDate(f.From), optionalDate(f.To), optionalID(f.After), limitOr(f.Limit), f.AfterPosition, f.Teller,
+				optionalID(f.Counter), value.Today(r.clock)).Query(func(rows pgx.Rows) error {
 				for rows.Next() {
 					var s domain.ReceiptSlip
 					var on pgtype.Date
 					if err := rows.Scan(&s.ID, &s.Deposit, &s.Account, &s.Student, &s.Class, &s.Number, &s.Channel, &s.Status,
-						&s.Amount, &s.BalanceAfter, &s.Pending, &on, &s.Staff, &s.Position, &s.StudentName, &s.StaffName, &s.ClassName, &s.Corrects); err != nil {
+						&s.Amount, &s.BalanceAfter, &s.Pending, &s.PendingHidden, &on, &s.Staff, &s.Position, &s.StudentName, &s.StaffName, &s.ClassName, &s.Corrects); err != nil {
 						return fmt.Errorf("read receipt: %w", err)
 					}
 					s.On = db.ReadDate(on)

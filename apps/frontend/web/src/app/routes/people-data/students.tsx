@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { StudentsPage } from "~/features/people";
-import { useCanAct, useReadPermission, useScopeUnit } from "~/features/shell";
+import { useCanAct, useGuardianAccess, useReadPermission, useScopeUnit } from "~/features/shell";
 
 const path = "/people-data/students";
 function StudentsRoute() {
@@ -18,6 +18,14 @@ function StudentsRoute() {
     withdraw: useCanAct(path, "people.student.withdraw"),
     reinstate: useCanAct(path, "people.student.reinstate"),
   };
-  return <StudentsPage key={JSON.stringify([unit, can])} unit={unit} can={can} />;
+  const guardians = useGuardianAccess(path);
+  return (
+    <StudentsPage
+      key={JSON.stringify([unit, can, guardians])}
+      unit={unit}
+      can={can}
+      guardians={guardians}
+    />
+  );
 }
 export const Route = createFileRoute("/people-data/students")({ component: StudentsRoute });

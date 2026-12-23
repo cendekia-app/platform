@@ -115,7 +115,7 @@ func (s *StudentStore) guardianAttempt(ctx context.Context, now time.Time) error
 }
 
 func (s *StudentStore) MatchGuardians(ctx context.Context, nik, phone string, now time.Time) ([]application.Match, error) {
-	if err := s.guardianAttempt(ctx, now); err != nil {
+	if err := s.matchAttempt(ctx, now); err != nil {
 		return nil, err
 	}
 	var n, p []byte
@@ -175,6 +175,7 @@ func (s *StudentStore) sealGuardian(field string, id value.ID, plain *string) (s
 
 func (s *StudentStore) EditGuardian(ctx context.Context, in application.GuardianEdit, now time.Time) (g application.Guardian, err error) {
 	create := in.Version == 0
+	asked := in
 	if create {
 		in.ID = value.NewID()
 	}
@@ -202,20 +203,20 @@ func (s *StudentStore) EditGuardian(ctx context.Context, in application.Guardian
 	if err != nil {
 		return g, err
 	}
-	err = s.inTx(ctx, func(tx pgx.Tx, unit value.ID) error {
+	err = guardianWrite(ctx, s, in.Key, asked, &g, func(tx pgx.Tx, unit value.ID) (value.ID, error) {
 		action := "people.guardian.update"
 		if create {
 			action = "people.guardian.create"
 		}
 		if e := saveGuardian(ctx, tx, unit, in, now, nik, phone, email, tail); e != nil {
-			return e
+			return in.ID, e
 		}
 		if e := s.audit.Record(ctx, tx, application.AuditEntry{Permission: action, TargetID: in.ID}); e != nil {
-			return e
+			return in.ID, e
 		}
 		var e error
 		g, e = s.guardian(ctx, tx, in.ID, now)
-		return e
+		return in.ID, e
 	})
 	return g, err
 }
@@ -282,4 +283,36 @@ func guardianTail(raw *string) (string, error) {
 		return "", e
 	}
 	return n[len(n)-4:], nil
+}
+
+func (s *StudentStore) matchAttempt(ctx context.Context, now time.Time) error {
+	actor, err := s.Vault.Digest("guardian.match:" + subject(ctx))
+	if err != nil {
+		return err
+	}
+	return s.inTx(ctx, func(tx pgx.Tx, unit value.ID) error {
+		// A subject can work at several schools. Serialize their attempts across all of them.
+		if _, e := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended(encode($1::bytea,'hex'),0))`, actor); e != nil {
+			return peopleError("lock guardian matches", e)
+		}
+		// Retain the per-school ceiling as well as the rolling subject limit.
+		if _, e := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('people.guardian_match:' || $1::text,0))`, unit); e != nil {
+			return peopleError("lock unit guardian matches", e)
+		}
+		var seconds int
+		if e := tx.QueryRow(ctx, `SELECT least(3600,greatest(0,people.guardian_match_wait($1,$2),
+ (SELECT ceil(extract(epoch FROM created_at + interval '1 hour' - $2::timestamptz))::integer
+ FROM people.guardian_match_attempt WHERE unit_id=tenancy.current_unit() AND created_at>$2::timestamptz-interval '1 hour'
+ ORDER BY created_at DESC OFFSET 199 LIMIT 1)))`, actor, now).Scan(&seconds); e != nil {
+			return peopleError("count guardian matches", e)
+		}
+		if seconds > 0 {
+			return &application.MatchLimit{Seconds: seconds}
+		}
+		_, e := tx.Exec(ctx, `INSERT INTO people.guardian_match_attempt(id,subject_digest,created_at) VALUES ($1,$2,$3)`, value.NewID(), actor, now)
+		if e != nil {
+			return peopleError("record guardian match", e)
+		}
+		return nil
+	})
 }

@@ -125,8 +125,9 @@ test("wide account search retains the inline prompt without a visible extra row"
     return {
       fieldHeight: node.getBoundingClientRect().height,
       hasVisibleLabel: Boolean(label && label.height > 1),
+      touch: matchMedia("(pointer: coarse)").matches,
     };
   });
   expect(geometry.hasVisibleLabel).toBe(false);
-  expect(geometry.fieldHeight).toBe(36);
+  expect(geometry.fieldHeight).toBe(geometry.touch ? 44 : 36);
 });

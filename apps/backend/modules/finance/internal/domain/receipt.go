@@ -19,7 +19,10 @@ type ReceiptSlip struct {
 	ID, Deposit, Account, Student, Class value.ID
 	Number, Channel, Status, Corrects    string
 	Amount, BalanceAfter, Pending        value.Rupiah
-	On                                   value.Date
-	Staff                                value.ID
-	StudentName, StaffName, ClassName    string
+	// PendingHidden withholds Pending from a counter until the student's uncounted cash is counted. The recorded
+	// snapshot is never adjusted: subtracting the hidden part would reveal it.
+	PendingHidden                     bool
+	On                                value.Date
+	Staff                             value.ID
+	StudentName, StaffName, ClassName string
 }
