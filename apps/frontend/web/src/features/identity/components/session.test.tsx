@@ -119,3 +119,20 @@ it("can recheck an invitation after a network interruption and stops on expiry",
   await screen.findByText(m.entry_invalid());
   expect(screen.queryByText(m.entry_accept())).toBeNull();
 });
+
+it("clears only the departing account's workspace on sign-out", async () => {
+  localStorage.setItem("workspace:a", "u");
+  localStorage.setItem("workspace:b", "other");
+  try {
+    const view = setup(true);
+    await screen.findByText("workspace");
+    auth.isSignedIn = false;
+    auth.sessionId = "";
+    view.refresh();
+    await waitFor(() => expect(localStorage.getItem("workspace:a")).toBeNull());
+    expect(localStorage.getItem("workspace:b")).toBe("other");
+  } finally {
+    localStorage.removeItem("workspace:a");
+    localStorage.removeItem("workspace:b");
+  }
+});
