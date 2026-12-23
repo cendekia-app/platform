@@ -568,6 +568,96 @@ var classifiedFinanceReads = []blindReadCase{
 		},
 		allowedStatuses: []int{403},
 	},
+	{
+		opID: "listFeePlans", counterRole: "homeroom_a",
+		request: func(*blindCountFixture) (string, string, string, []string) {
+			return "GET", "/finance/fee-plans", "", nil
+		}, allowedStatuses: []int{403},
+	},
+	{
+		opID: "listFeeReliefs", counterRole: "homeroom_a",
+		request: func(*blindCountFixture) (string, string, string, []string) {
+			return "GET", "/finance/fee-reliefs", "", nil
+		}, allowedStatuses: []int{403},
+	},
+	{
+		opID: "getFeeBillRun", counterRole: "homeroom_a",
+		request: func(*blindCountFixture) (string, string, string, []string) {
+			return "GET", "/finance/fee-bill-runs/00112233-4455-4677-8899-aabbccddeeff", "", nil
+		}, allowedStatuses: []int{403},
+	},
+	{
+		opID: "listOpeningArrearBatches", counterRole: "homeroom_a",
+		request: func(*blindCountFixture) (string, string, string, []string) {
+			return "GET", "/finance/fee-opening-arrears", "", nil
+		}, allowedStatuses: []int{403},
+	},
+	{
+		opID: "listFeeInvoices", counterRole: "homeroom_a",
+		request: func(*blindCountFixture) (string, string, string, []string) {
+			return "GET", "/finance/fee-invoices", "", nil
+		}, allowedStatuses: []int{403},
+	},
+	{
+		opID: "getFeeInvoice", counterRole: "homeroom_a",
+		request: func(*blindCountFixture) (string, string, string, []string) {
+			return "GET", "/finance/fee-invoices/00112233-4455-4677-8899-aabbccddeeff", "", nil
+		}, allowedStatuses: []int{403},
+	},
+	{
+		opID: "listFeePayments", counterRole: "homeroom_a",
+		request: func(*blindCountFixture) (string, string, string, []string) {
+			return "GET", "/finance/fee-payments", "", nil
+		}, allowedStatuses: []int{403},
+	},
+	{
+		opID: "listFeeCorrections", counterRole: "homeroom_a",
+		request: func(*blindCountFixture) (string, string, string, []string) {
+			return "GET", "/finance/fee-corrections", "", nil
+		}, allowedStatuses: []int{403},
+	},
+	{
+		opID: "listFeeReceipts", counterRole: "homeroom_a",
+		request: func(*blindCountFixture) (string, string, string, []string) {
+			return "GET", "/finance/fee-receipts", "", nil
+		}, allowedStatuses: []int{403},
+	},
+	{
+		opID: "getFeeReceipt", counterRole: "homeroom_a",
+		request: func(*blindCountFixture) (string, string, string, []string) {
+			return "GET", "/finance/fee-receipts/00112233-4455-4677-8899-aabbccddeeff", "", nil
+		}, allowedStatuses: []int{403},
+	},
+	{
+		opID: "getFeeAging", counterRole: "homeroom_a",
+		request: func(*blindCountFixture) (string, string, string, []string) {
+			return "GET", "/finance/fee-aging", "", nil
+		}, allowedStatuses: []int{403},
+	},
+	{
+		opID: "getFeeMonthlySummary", counterRole: "homeroom_a",
+		request: func(*blindCountFixture) (string, string, string, []string) {
+			return "GET", "/finance/fee-monthly-summary?month=2026-12", "", nil
+		}, allowedStatuses: []int{403},
+	},
+	{
+		opID: "listGuardianFeeInvoices", counterRole: "homeroom_a",
+		request: func(*blindCountFixture) (string, string, string, []string) {
+			return "GET", "/finance/guardian-fee-invoices", "", nil
+		}, allowedStatuses: []int{403},
+	},
+	{
+		opID: "listGuardianFeeReceipts", counterRole: "homeroom_a",
+		request: func(*blindCountFixture) (string, string, string, []string) {
+			return "GET", "/finance/guardian-fee-receipts", "", nil
+		}, allowedStatuses: []int{403},
+	},
+	{
+		opID: "getGuardianFeeReceipt", counterRole: "homeroom_a",
+		request: func(*blindCountFixture) (string, string, string, []string) {
+			return "GET", "/finance/guardian-fee-receipts/00112233-4455-4677-8899-aabbccddeeff", "", nil
+		}, allowedStatuses: []int{403},
+	},
 }
 
 // TestFinanceReadOperationsClassified fails if any GET operation (or BodyRead /

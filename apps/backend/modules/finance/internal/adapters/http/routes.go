@@ -54,6 +54,7 @@ func ifMatchErrors() []int {
 
 // Savings serves the savings operations.
 type Savings struct {
+	Fees            *application.FeeAccess
 	Reports         application.Reports
 	Requests        application.Requests
 	Names           NameDirectory

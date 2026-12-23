@@ -114,7 +114,7 @@ func Implicit(permission string) bool { return slices.Contains(implicit, permiss
 var pilot = func() map[string]Grant {
 	m := make(map[string]Grant, len(matrix))
 	for _, g := range matrix {
-		if g.Release == "" {
+		if g.Release == "" || g.Spec == "0019" {
 			m[g.Permission] = g
 		}
 	}
@@ -192,7 +192,7 @@ func Holds(r Role, permission string) Cell {
 func Permissions(r Role) []Grant {
 	var out []Grant
 	for _, g := range matrix {
-		if g.Release == "" && Holds(r, g.Permission) != CellNone {
+		if (g.Release == "" || g.Spec == "0019") && Holds(r, g.Permission) != CellNone {
 			out = append(out, g)
 		}
 	}

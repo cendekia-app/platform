@@ -161,3 +161,17 @@ type StructureAuditor interface {
 type LetterheadRenderer interface {
 	RenderLetterhead(context.Context, Letterhead) ([]byte, error)
 }
+
+// FeeAuthority is the signed unit rule, read under a shared lock through posting.
+type FeeAuthority struct {
+	Ownership, EducationStream                                        string
+	AllowedFeeKinds                                                   []string
+	AcceptVoluntary, ReliefApproved, CustodyApproved, OpeningApproved bool
+	ValidFrom, ValidThrough                                           value.Date
+	AuthorityRecordID                                                 value.ID
+	Revision                                                          int32
+}
+
+type FeeAuthorityReader interface {
+	FeeAuthority(context.Context, pgx.Tx, value.Date) (FeeAuthority, error)
+}
