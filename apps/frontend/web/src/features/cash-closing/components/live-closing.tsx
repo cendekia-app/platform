@@ -147,8 +147,8 @@ function hasReconciliation(
   );
 }
 
-function needsNote(difference: number, note: string) {
-  return (difference !== 0 || note.trim() !== "") && note.trim().length < 10;
+function needsNote(difference: number | null, note: string) {
+  return (difference === null || difference !== 0 || note.trim() !== "") && note.trim().length < 10;
 }
 
 function CountForm({
@@ -229,15 +229,20 @@ function ReconciliationCard({
           </Button>
         )}
       </div>
-      {hasReconciliation(row) && (
-        <>
-          <ReconciliationSummary row={row} />
-          {locked ? (
-            <LockedResult reportNumber={row.reportNumber} />
-          ) : (
-            canLock && <LockDayForm difference={row.differenceAmount} write={write} />
-          )}
-        </>
+      {hasReconciliation(row) ? (
+        <ReconciliationSummary row={row} />
+      ) : (
+        <Notice title={m.closing_recon_withheld()} />
+      )}
+      {locked ? (
+        <LockedResult reportNumber={row.reportNumber} />
+      ) : (
+        canLock && (
+          <LockDayForm
+            difference={hasReconciliation(row) ? row.differenceAmount : null}
+            write={write}
+          />
+        )
       )}
     </Card>
   );
@@ -295,10 +300,12 @@ function ReconciliationSummary({
 function LockedResult({ reportNumber }: { reportNumber?: string }) {
   return (
     <div className="grid gap-3">
-      <Notice tone="success" title={m.closing_locked_chip()} description={reportNumber} />
+      <Notice tone="success" title={m.closing_locked_chip()}>
+        {reportNumber}
+      </Notice>
       <div>
         <Button variant="secondary" className="pointer-coarse:min-h-11" asChild>
-          <Link to="/savings/reports" search={true}>
+          <Link to="/bookkeeping/reports" search={true}>
             {m.nav_reports()}
             <ArrowRightIcon aria-hidden />
           </Link>
@@ -312,7 +319,7 @@ function LockDayForm({
   difference,
   write,
 }: {
-  difference: number;
+  difference: number | null;
   write: ReturnType<typeof useCloseChange>;
 }) {
   const [note, setNote] = useState("");
@@ -324,9 +331,12 @@ function LockDayForm({
         write.lock(note.trim());
       }}
     >
-      <Field label={m.closing_review_note()}>
+      <Field
+        label={m.closing_review_note()}
+        hint={difference === 0 ? undefined : m.closing_lock_note_hint()}
+      >
         <Input
-          required={difference !== 0}
+          required={difference === null || difference !== 0}
           minLength={10}
           maxLength={500}
           disabled={write.busy}

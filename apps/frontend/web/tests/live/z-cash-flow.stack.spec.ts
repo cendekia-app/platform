@@ -4,22 +4,23 @@ import { expect, type Page, test } from "@playwright/test";
 
 import { asRole, school } from "./stack";
 
-const financeMessages = JSON.parse(
-  readFileSync(
-    new URL("../../../../../packages/i18n/src/locales/id/finance.json", import.meta.url),
-    "utf8",
-  ),
-) as Record<string, string>;
+const loadLocale = (file: string) =>
+  JSON.parse(
+    readFileSync(
+      new URL(`../../../../../packages/i18n/src/locales/id/${file}`, import.meta.url),
+      "utf8",
+    ),
+  ) as Record<string, string>;
 
-const commonMessages = JSON.parse(
-  readFileSync(
-    new URL("../../../../../packages/i18n/src/locales/id/common.json", import.meta.url),
-    "utf8",
-  ),
-) as Record<string, string>;
+const messages: Record<string, string> = {
+  ...loadLocale("common.json"),
+  ...loadLocale("errors.json"),
+  ...loadLocale("nav.json"),
+  ...loadLocale("finance.json"),
+};
 
 function msg(key: string): string {
-  const value = financeMessages[key] ?? commonMessages[key];
+  const value = messages[key];
   if (!value) throw new Error(`Missing message key: ${key}`);
   return value;
 }
@@ -79,15 +80,17 @@ for (const [index, width] of [360, 1280].entries()) {
     await expect(counted).toBeVisible();
     await shot(treasurer, "cash-03-handover-blind");
 
-    // Deliberate mismatch to exercise dispute + recount hiding expected/difference.
+    // Deliberate mismatch to exercise dispute (withheld amount says awaiting count, never Rp 0) + recount.
     await counted.fill(String(wrongAmount));
     await treasurer.getByRole("button", { name: msg("handover_compare") }).click();
-    await expect(treasurer.getByText(/Selisih Rp\s*5\.000 kurang/)).toBeVisible();
+    await expect(treasurer.getByText(msg("handover_difference"))).toBeVisible();
+    await expect(treasurer.getByText(msg("savings_movement_pending"))).toBeVisible();
+    await expect(treasurer.getByRole("main")).not.toContainText(/Rp\s*0\b/);
     await shot(treasurer, "cash-04-handover-dispute");
 
     // Recount hides the dispute summary until submitted.
     await treasurer.getByRole("button", { name: msg("closing_count_recount") }).click();
-    await expect(treasurer.getByText(/Selisih Rp\s*5\.000 kurang/)).toHaveCount(0);
+    await expect(treasurer.getByText(msg("savings_movement_pending"))).toHaveCount(0);
     const recountInput = treasurer.getByRole("textbox", { name: msg("handover_amount") });
     await recountInput.fill(String(amount));
     await treasurer.getByRole("button", { name: msg("closing_count_recount") }).click();
@@ -107,13 +110,28 @@ for (const [index, width] of [360, 1280].entries()) {
       const tenThousand = treasurer.getByRole("spinbutton", { name: /Rp\s*10\.000/ }).first();
       await tenThousand.fill("10");
       await treasurer.getByRole("button", { name: msg("closing_count_save") }).click();
-      await expect(treasurer.getByText(msg("closing_recon_title"))).toBeVisible();
-      await shot(treasurer, "cash-08-closing-recon");
+      // First blind count withholds expected figures until recount (never Rp 0).
+      await expect(treasurer.getByText(msg("closing_recon_withheld"))).toBeVisible();
+      await shot(treasurer, "cash-08-closing-withheld");
       await treasurer.getByRole("button", { name: msg("closing_count_recount") }).click();
       await expect(treasurer.getByText(msg("closing_recon_title"))).toHaveCount(0);
-      await treasurer.getByRole("button", { name: msg("account_cancel") }).click();
+      await treasurer
+        .getByRole("spinbutton", { name: /Rp\s*10\.000/ })
+        .first()
+        .fill("10");
+      await treasurer.getByRole("button", { name: msg("closing_count_recount") }).click();
+      await expect(treasurer.getByText(msg("closing_recon_expected"))).toBeVisible();
+      await shot(treasurer, "cash-08-closing-recon");
     } else {
-      await expect(treasurer.getByText(msg("closing_recon_title"))).toBeVisible();
+      await expect(treasurer.getByText(msg("closing_recon_expected"))).toBeVisible();
+      // A new handover arrived after the 360 px count, so recount before locking.
+      await treasurer.getByRole("button", { name: msg("closing_count_recount") }).click();
+      await treasurer
+        .getByRole("spinbutton", { name: /Rp\s*10\.000/ })
+        .first()
+        .fill("37");
+      await treasurer.getByRole("button", { name: msg("closing_count_recount") }).click();
+      await expect(treasurer.getByText(msg("closing_recon_expected"))).toBeVisible();
       await shot(treasurer, "cash-08-closing-recon");
       const note = treasurer.getByRole("textbox", { name: msg("closing_review_note") });
       await note.fill("Catatan tutup kas uji coba harian");
@@ -125,7 +143,7 @@ for (const [index, width] of [360, 1280].entries()) {
     // 6. Policies & /tasks screenshots at 360/1280 for visual verification of Step 1 fixes.
     const principal = await asRole(browser, "principal", { width });
     principal.setDefaultTimeout(15_000);
-    await principal.goto("/settings/policies?unit=" + unit);
+    await principal.goto("/configuration/policies?unit=" + unit);
     await expect(principal.getByRole("heading", { level: 1 }).first()).toBeVisible();
     await shot(principal, "step1-policies");
 

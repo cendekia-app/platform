@@ -145,9 +145,7 @@ function Accounts({ unit, grants }: { unit: string; grants: Grants }) {
 
 function Result({ write }: { write: ReturnType<typeof useCustodyChange> }) {
   return write.data ? (
-    <output className="block">
-      <Notice tone="success" title={m.cash_saved()} />
-    </output>
+    <Notice tone="success" title={m.cash_saved()} />
   ) : (
     <CashWriteState write={write} />
   );

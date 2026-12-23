@@ -18,7 +18,7 @@ type CardProps = ComponentProps<"section"> & {
 /**
  * The one card in Cendekia (DESIGN.md "Cards"): a white island, 16px radius, a hairline and a faint lift.
  * Children are sorted automatically: `<CardHeader>` on top, `<CardFooter>` below a hairline, everything else in
- * the body sheet.
+ * the body sheet. A `gap-*` on the card also spaces the body.
  */
 export function Card({ className, sheetClassName, children, ...props }: CardProps) {
   const header: ReactNode[] = [];
@@ -42,7 +42,10 @@ export function Card({ className, sheetClassName, children, ...props }: CardProp
       {...props}
     >
       {header}
-      <div data-slot="card-sheet" className={cn("flex min-w-0 flex-1 flex-col", sheetClassName)}>
+      <div
+        data-slot="card-sheet"
+        className={cn("flex min-w-0 flex-1 flex-col gap-[inherit]", sheetClassName)}
+      >
         {body}
       </div>
       {footer}

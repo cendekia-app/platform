@@ -422,6 +422,8 @@
   "closing_count_total": "إجمالي المعدود",
   "closing_recon_title": "المطابقة",
   "closing_recon_blind_title": "عُد النقد قبل رؤية الرصيد الدفتري",
+  "closing_recon_withheld": "أعد العد لعرض الرصيد الدفتري والفرق.",
+  "closing_lock_note_hint": "مطلوب، 10 أحرف على الأقل.",
   "closing_recon_blind_hint": "احفظ الجرد الفعلي أولًا لإظهار الرصيد الدفتري والفرق.",
   "closing_recon_opening": "الرصيد الافتتاحي للخزينة",
   "closing_recon_expected": "المفترض في الخزينة",

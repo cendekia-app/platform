@@ -26,9 +26,16 @@ const emptyContext: NavigationContext = {
 
 const scoped = (unit: string) => ({ headers: { "X-Unit-ID": unit } });
 
+const emptyWorkspace = {
+  foundation: null,
+  units: [],
+  acrossUnits: false,
+  person: null,
+  trial: null,
+};
+
 export const shellApi: ShellRepository = {
-  getWorkspace: () =>
-    Promise.resolve({ foundation: null, units: [], acrossUnits: false, person: null, trial: null }),
+  getWorkspace: () => authenticatedShell.getWorkspace().catch(() => emptyWorkspace),
   async getContext(unit) {
     if (!unit) return emptyContext;
     const options = scoped(unit);

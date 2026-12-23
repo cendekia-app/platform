@@ -545,6 +545,8 @@
   "closing_open_handovers": "Buka serah terima",
   "closing_recon_title": "Rekonsiliasi",
   "closing_recon_blind_title": "Hitung dulu tanpa melihat angka buku",
+  "closing_recon_withheld": "Hitung ulang untuk melihat saldo buku dan selisih.",
+  "closing_lock_note_hint": "Wajib diisi, minimal 10 huruf.",
   "closing_recon_blind_hint": "Simpan hitungan fisik terlebih dahulu untuk membuka saldo buku dan selisih.",
   "closing_recon_opening": "Saldo awal brankas",
   "closing_recon_expected": "Seharusnya di brankas",

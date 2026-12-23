@@ -34,11 +34,7 @@ export function HolderStatus({ unit, id }: { unit: string; id: string }) {
       : query.data === "open" || query.data === "cancelled"
         ? "info"
         : "success";
-  return (
-    <output className="block">
-      <Notice tone={tone} title={labels[query.data]()} />
-    </output>
-  );
+  return <Notice tone={tone} title={labels[query.data]()} />;
 }
 
 // The receipt API applies the teacher's current class relation. Keep student details out of the status view.

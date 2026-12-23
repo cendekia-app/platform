@@ -489,6 +489,8 @@
   "closing_open_handovers": "Open handovers",
   "closing_recon_title": "Reconciliation",
   "closing_recon_blind_title": "Count before seeing the book figure",
+  "closing_recon_withheld": "Recount to see the book balance and the difference.",
+  "closing_lock_note_hint": "Required, at least 10 characters.",
   "closing_recon_blind_hint": "Save the physical count first to reveal the expected balance and difference.",
   "closing_recon_opening": "Opening safe balance",
   "closing_recon_expected": "Expected in safe",

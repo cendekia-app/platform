@@ -68,11 +68,7 @@ function HandoverList({ unit, ...actions }: Actions & { unit: string }) {
       <PageHeader title={m.nav_handovers()} meta={headerMeta} actions={headerClosingAction} />
       <Block>
         <div className="grid min-w-0 gap-4">
-          {notice && (
-            <output className="block">
-              <Notice tone="success" title={notice} />
-            </output>
-          )}
+          {notice && <Notice tone="success" title={notice} />}
           {query.isPending ? (
             <SkeletonGroup label={m.shell_nav_loading()} className="grid gap-3">
               <Skeleton className="h-28 rounded-xl" />

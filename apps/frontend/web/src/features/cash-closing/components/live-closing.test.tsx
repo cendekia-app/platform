@@ -182,3 +182,15 @@ it("retains a lock note and retry across read failures and new versions", async 
   await refresh();
   await refresh();
 });
+
+it("shows awaiting-count wording instead of zero when day close reconciliation is withheld before recount", async () => {
+  api.listDayCloses.mockResolvedValue({
+    status: 200,
+    data: { items: [{ id: "close", version: 1, businessDate: date, status: "counted" }] },
+  });
+  renderDay();
+  expect(await screen.findByText(m.closing_recon_withheld())).toBeVisible();
+  expect(screen.queryByText(formatRupiah(0))).toBeNull();
+  expect(await screen.findByRole("button", { name: m.closing_count_recount() })).toBeVisible();
+  expect(screen.getByRole("button", { name: m.closing_finish_lock() })).toBeDisabled();
+});

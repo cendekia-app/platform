@@ -212,12 +212,12 @@ func (in identityIn) PersonName(ctx context.Context, account, staff, foundation 
 	if in.Roles == nil || in.Staff == nil {
 		return ""
 	}
-	memberships, err := in.Roles.MembershipsOf(ctx, account)
+	memberships, err := in.Roles.MembershipsOf(tenancy.WithSubject(ctx, account.String()), account)
 	if err != nil {
 		return ""
 	}
 	for _, m := range memberships {
-		info, err := in.Staff.Staff(tenancy.With(ctx, tenancy.Scope{Unit: m.UnitID, Foundation: foundation}), staff, on)
+		info, err := in.Staff.Staff(tenancy.With(ctx, tenancy.Scope{Unit: m.UnitID, Foundation: foundation, Subject: account.String()}), staff, on)
 		if err == nil && info.FullName != "" {
 			return info.FullName
 		}
