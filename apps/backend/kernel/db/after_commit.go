@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 	"regexp"
+	"sync"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/multitracer"
@@ -57,6 +58,38 @@ func (t *outboxCommit) finish(ctx context.Context, c *pgx.Conn, ok bool) {
 	pending := t.pending
 	t.pending = false
 	if pending && ok && !c.IsClosed() {
+		if a, ok := ctx.Value(deferredKey{}).(*afterRequest); ok {
+			a.mu.Lock()
+			if !a.finished {
+				a.send = func() { t.request(ctx) }
+				a.mu.Unlock()
+				return
+			}
+			a.mu.Unlock()
+		}
 		t.request(ctx)
+	}
+}
+
+type deferredKey struct{}
+type afterRequest struct {
+	mu       sync.Mutex
+	finished bool
+	send     func()
+}
+
+// DeferRelay collects commits across pools until the handler has returned its
+// connections. A late background commit still requests its own delivery.
+func DeferRelay(ctx context.Context) (context.Context, func()) {
+	a := &afterRequest{}
+	return context.WithValue(ctx, deferredKey{}, a), func() {
+		a.mu.Lock()
+		a.finished = true
+		send := a.send
+		a.send = nil
+		a.mu.Unlock()
+		if send != nil {
+			send()
+		}
 	}
 }
