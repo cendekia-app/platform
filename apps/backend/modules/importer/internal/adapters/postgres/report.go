@@ -45,10 +45,6 @@ func (s Store) ErrorReport(ctx context.Context, id value.ID, format string, unti
 		if err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `INSERT INTO importer.export(id,subject,source,format,status,object_key,expires_at) VALUES($1,$2,'import_errors',$3,'running',$4,$5)`, export, subject, format, key, until)
-		if err != nil {
-			return fmt.Errorf("reserve report: %w", err)
-		}
 		return nil
 	})
 	if err != nil {
@@ -57,8 +53,25 @@ func (s Store) ErrorReport(ctx context.Context, id value.ID, format string, unti
 	if s.Audit == nil || s.Audit.RecordRead(ctx, audit.Read{Operation: "getImportErrorReport", Purpose: "export", TargetType: "importer.import", TargetIDs: []value.ID{id}, TargetCount: 1}) != nil {
 		return "", a.ErrAudit
 	}
-	if err = storage.Stage(ctx, nil, key, data); err != nil {
+	err = s.run(ctx, func(tx pgx.Tx, subject string) error {
+		_, err := tx.Exec(ctx, `INSERT INTO importer.export(id,subject,source,format,status,object_key,expires_at) VALUES($1,$2,'import_errors',$3,'running',$4,$5)`, export, subject, format, key, until)
+		if err != nil {
+			return fmt.Errorf("reserve report: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
 		return "", err
+	}
+	if err = storage.Stage(ctx, nil, key, data); err != nil {
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		return "", errors.Join(err, s.run(cleanup, func(tx pgx.Tx, _ string) error {
+			if _, e := tx.Exec(cleanup, "UPDATE importer.export SET status='failed',expires_at=now() WHERE id=$1", export); e != nil {
+				return fmt.Errorf("fail report: %w", e)
+			}
+			return nil
+		}))
 	}
 	err = s.run(ctx, func(tx pgx.Tx, _ string) error {
 		_, e := tx.Exec(ctx, "UPDATE importer.export SET status='succeeded' WHERE id=$1", export)
@@ -97,22 +110,31 @@ func diagnostics(ctx context.Context, tx pgx.Tx, id value.ID) a.ReportRows {
 }
 
 func (s Store) purgeExports(ctx context.Context, unit value.ID, now time.Time) error {
-	return s.run(ctx, func(tx pgx.Tx, _ string) error {
-		rows, err := tx.Query(ctx, "SELECT id,object_key FROM importer.export WHERE object_key IS NOT NULL AND expires_at<=$1 AND unit_id=tenancy.current_unit() FOR UPDATE", now)
-		if err != nil {
-			return fmt.Errorf("find expired exports: %w", err)
+	var ids []value.ID
+	err := s.run(ctx, func(tx pgx.Tx, _ string) error {
+		rows, e := tx.Query(ctx, "SELECT id FROM importer.export WHERE object_key IS NOT NULL AND expires_at<=$1 AND unit_id=tenancy.current_unit()", now)
+		if e != nil {
+			return fmt.Errorf("find expired exports: %w", e)
 		}
-		files, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (expiredFile, error) {
-			var f expiredFile
-			if e := r.Scan(&f.id, &f.key); e != nil {
-				return f, fmt.Errorf("read export: %w", e)
+		ids, e = pgx.CollectRows(rows, pgx.RowTo[value.ID])
+		if e != nil {
+			return fmt.Errorf("collect expired exports: %w", e)
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		err = errors.Join(err, s.run(ctx, func(tx pgx.Tx, _ string) error {
+			f := expiredFile{id: id}
+			e := tx.QueryRow(ctx, "SELECT object_key FROM importer.export WHERE id=$1 AND object_key IS NOT NULL AND expires_at<=$2 AND unit_id=tenancy.current_unit() FOR UPDATE SKIP LOCKED", id, now).Scan(&f.key)
+			if errors.Is(e, pgx.ErrNoRows) {
+				return nil
 			}
-			return f, nil
-		})
-		if err != nil {
-			return fmt.Errorf("list expired exports: %w", err)
-		}
-		for _, f := range files {
+			if e != nil {
+				return fmt.Errorf("lock expired export: %w", e)
+			}
 			storage, ok := s.Objects.(delivery)
 			if !ok || f.key != exportKey(unit, f.id) && f.key != "units/"+unit.String()+"/importer.report/"+f.id.String() {
 				return errors.New("invalid report storage")
@@ -123,7 +145,8 @@ func (s Store) purgeExports(ctx context.Context, unit value.ID, now time.Time) e
 			if _, e := tx.Exec(ctx, "UPDATE importer.export SET status='expired',object_key=NULL,updated_at=now() WHERE id=$1", f.id); e != nil {
 				return fmt.Errorf("expire report: %w", e)
 			}
-		}
-		return nil
-	})
+			return nil
+		}))
+	}
+	return err
 }

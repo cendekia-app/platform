@@ -22,6 +22,7 @@ var (
 )
 
 type Submission struct {
+	LabelSupplied                 bool
 	ID, JobID, UploadID           value.ID
 	SemesterID                    *value.ID
 	Key, Hash, Name, Kind, Source string
@@ -117,7 +118,9 @@ func (v Validation) Recheck(ctx context.Context, id value.ID, version int32, ref
 func (v Validation) enqueue(ctx context.Context, i Import) (Import, error) {
 	if i.Status == "validating" || i.Status == "committing" {
 		if err := v.Queue.Enqueue(ctx, validateJob, i.JobID); err != nil {
-			return Import{}, err
+			cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+			defer cancel()
+			return Import{}, errors.Join(err, v.Fail(cleanup, i.JobID))
 		}
 	}
 	return i, nil

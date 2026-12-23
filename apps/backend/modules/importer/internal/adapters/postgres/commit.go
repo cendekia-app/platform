@@ -19,7 +19,17 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	a "github.com/cendekia-app/platform/apps/backend/modules/importer/internal/application"
+	"github.com/cendekia-app/platform/apps/backend/modules/people"
 )
+
+// Commit acknowledgements always use a generic label. The original name
+// remains available on getImport until purge and is never copied into job.
+type acceptedPreview struct {
+	Counts   map[string]map[string]int32
+	Warnings int32
+	Digest   string
+	Issues   []people.RowIssue
+}
 
 func (s Store) Approve(ctx context.Context, r a.Approval) (i a.Import, err error) {
 	err = s.run(ctx, func(tx pgx.Tx, subject string) error {
@@ -28,14 +38,24 @@ func (s Store) Approve(ctx context.Context, r a.Approval) (i a.Import, err error
 		if e != nil {
 			return e
 		}
+		label := "impor.csv"
+		if i.Kind == "workbook" {
+			label = "impor.xlsx"
+		}
+		i.Name = label
+		var original *acceptedPreview
 		var hash string
 		var job value.ID
 		var version int32
-		e = tx.QueryRow(ctx, "SELECT id,request_hash,accepted_version FROM importer.job WHERE request_key=$1 AND subject=$2", r.Key, subject).Scan(&job, &hash, &version)
+		e = tx.QueryRow(ctx, "SELECT id,request_hash,accepted_version,accepted_preview FROM importer.job WHERE request_key=$1 AND subject=$2 AND import_id=$3", r.Key, subject, r.ID).Scan(&job, &hash, &version, &original)
 		if e == nil {
 			if hash != r.Hash {
 				return a.ErrKeyReused
 			}
+			if original == nil {
+				return a.ErrConflict
+			}
+			i.Counts, i.Warnings, i.Issues, i.Digest = original.Counts, original.Warnings, original.Issues, original.Digest
 			i.JobID, i.Version, i.Status, i.Replayed = job, version, "committing", true
 			return nil
 		}
@@ -53,7 +73,8 @@ func (s Store) Approve(ctx context.Context, r a.Approval) (i a.Import, err error
 		if e != nil {
 			return e
 		}
-		_, e = tx.Exec(ctx, `INSERT INTO importer.job(id,import_id,kind,status,subject,request_key,request_hash,accepted_version) VALUES ($1,$2,'import_commit','queued',$3,$4,$5,$6)`, job, r.ID, subject, r.Key, r.Hash, i.Version)
+		i.Name = label
+		_, e = tx.Exec(ctx, `INSERT INTO importer.job(id,import_id,kind,status,subject,request_key,request_hash,accepted_version,accepted_preview) VALUES ($1,$2,'import_commit','queued',$3,$4,$5,$6,$7)`, job, r.ID, subject, r.Key, r.Hash, i.Version, acceptedPreview{i.Counts, i.Warnings, i.Digest, i.Issues})
 		if e != nil {
 			return fmt.Errorf("queue commit: %w", e)
 		}
@@ -127,11 +148,15 @@ func (s Store) keyDigest(unit value.ID, o a.Outcome) []byte {
 
 func (s Store) auditCommit(ctx context.Context, tx pgx.Tx, i a.Import, p a.Preview, totals map[string]int32) error {
 	for _, o := range p.Rows {
-		if o.Excluded || o.Action == "unchanged" || o.RecordID == nil {
+		if o.Excluded || o.Action == "unchanged" || o.RecordID == nil || o.Sheet == "class_groups" {
 			continue
 		}
-		target := map[string]string{"students": "people.student", "staff": "people.staff", "guardians": "people.guardian", "class_groups": "roster.class_group"}[o.Sheet]
-		if err := s.Audit.Record(ctx, tx, audit.Entry{Action: target + "." + o.Action, TargetType: target, TargetID: *o.RecordID}); err != nil {
+		target := map[string]string{"students": "people.student", "staff": "people.staff", "guardians": "people.guardian"}[o.Sheet]
+		changes := make([]audit.Change, 0, len(o.ChangedFields))
+		for _, field := range o.ChangedFields {
+			changes = append(changes, audit.Change{Field: field, Secret: true})
+		}
+		if err := s.Audit.Record(ctx, tx, audit.Entry{Action: target + "." + o.Action, TargetType: target, TargetID: *o.RecordID, Changes: changes}); err != nil {
 			return a.ErrAudit
 		}
 	}
@@ -139,7 +164,7 @@ func (s Store) auditCommit(ctx context.Context, tx pgx.Tx, i a.Import, p a.Previ
 	for _, pair := range []struct {
 		k string
 		v any
-	}{{"fileName", i.Name}, {"kind", i.Kind}, {"source", i.Source}, {"created", totals["create"]}, {"updated", totals["update"]}, {"unchanged", totals["unchanged"]}, {"excluded", totals["excluded"]}} {
+	}{{"labelSupplied", i.LabelSupplied}, {"counts", p.Counts}, {"kind", i.Kind}, {"source", i.Source}, {"created", totals["create"]}, {"updated", totals["update"]}, {"unchanged", totals["unchanged"]}, {"excluded", totals["excluded"]}} {
 		raw, err := json.Marshal(pair.v)
 		if err != nil {
 			return fmt.Errorf("marshal import audit: %w", err)

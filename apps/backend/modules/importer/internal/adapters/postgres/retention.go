@@ -34,7 +34,7 @@ func (s Store) Cancel(ctx context.Context, id value.ID, version int32) (i a.Impo
 // Sweep discovers only unit IDs. Every read and write of an import runs
 // under a single writable unit, including retries after object-store errors.
 func (s Store) Sweep(ctx context.Context, now time.Time) error {
-	rows, err := s.Pool.Query(ctx, "SELECT * FROM importer.due_import_units() UNION SELECT * FROM importer.due_export_units()")
+	rows, err := s.Pool.Query(ctx, "SELECT * FROM importer.due_import_units() UNION SELECT * FROM importer.due_export_units() UNION SELECT * FROM importer.stalled_import_units()")
 	if err != nil {
 		return fmt.Errorf("discover import retention: %w", err)
 	}
@@ -56,6 +56,9 @@ type expiredFile struct {
 }
 
 func (s Store) Purge(ctx context.Context, cutoff time.Time) error {
+	if err := s.recoverStalled(ctx, cutoff); err != nil {
+		return err
+	}
 	var storageErr error
 	err := s.run(ctx, func(tx pgx.Tx, _ string) error {
 		rows, e := tx.Query(ctx, `UPDATE importer.import SET
@@ -101,4 +104,24 @@ func (s Store) Purge(ctx context.Context, cutoff time.Time) error {
 		return nil
 	})
 	return errors.Join(err, storageErr)
+}
+
+// Validate holds the job lock through owner writes and commit. Skip its live
+// transaction. A later delivery can claim only a job still marked queued.
+func (s Store) recoverStalled(ctx context.Context, now time.Time) error {
+	return s.run(ctx, func(tx pgx.Tx, _ string) error {
+		_, err := tx.Exec(ctx, `WITH stalled AS (
+ SELECT id FROM importer.job WHERE unit_id=tenancy.current_unit() AND kind IN ('import_validate','import_commit')
+ AND status IN ('queued','running') AND created_at<$1 FOR UPDATE SKIP LOCKED
+ ), failed AS (
+ UPDATE importer.job j SET status='failed',finished_at=$2,error_code=CASE WHEN kind='import_commit' THEN 'commit-failed' ELSE 'validation-failed' END
+ FROM stalled WHERE j.id=stalled.id RETURNING j.id,j.import_id
+ )
+ UPDATE importer.import i SET status=CASE WHEN i.status='committing' THEN 'ready' ELSE 'failed' END,version=version+1,updated_at=$2
+ FROM failed WHERE i.id=failed.import_id AND i.job_id=failed.id AND i.status IN ('committing','validating')`, now.Add(-15*time.Minute), now)
+		if err != nil {
+			return fmt.Errorf("recover stalled imports: %w", err)
+		}
+		return nil
+	})
 }

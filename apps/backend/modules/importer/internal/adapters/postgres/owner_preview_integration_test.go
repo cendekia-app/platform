@@ -88,7 +88,7 @@ func TestOwnerPreview(t *testing.T) {
 	}
 	q := job.NewLocalQueue(log)
 	f := &files{scope: scope}
-	store := postgres.Store{Pool: pool, Claims: f, Objects: f, People: p, Roster: r}
+	store := postgres.Store{Authority: allowed(), Audit: audit.NewService(pool), Pool: pool, Claims: f, Objects: f, People: p, Roster: r}
 	v := a.Validation{Repository: store, Queue: q, Clock: clock}
 	v.Register()
 	date, _ := value.ParseDate("2026-01-01")
@@ -181,6 +181,8 @@ func TestOwnerPreview(t *testing.T) {
 	}
 	exec("DELETE FROM people.active_student_total WHERE unit_id=$1", otherUnit)
 	checkCommit(t, ctx, store, clock, school, seed(data), scope.Unit)
+	update := seed([]a.Row{{Sheet: "students", Number: 2, Cells: map[string]string{"Nama Lengkap": "Siswa 3", "NIS": "1003", "Jenis Kelamin": "male", "Tanggal Lahir": "2014-01-12", "Alamat": "Alamat baru"}}})
+	checkConcurrentField(t, ctx, store, clock, update)
 
 }
 
@@ -309,6 +311,15 @@ func checkCommit(t *testing.T, ctx context.Context, s postgres.Store, clock valu
 		if err := tx.QueryRow(ctx, `SELECT count(*) FROM audit.entry WHERE action LIKE 'people.%' OR action LIKE 'roster.%'`).Scan(&entries); err != nil || entries < 314 {
 			t.Fatalf("per-record audit %d %v", entries, err)
 		}
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM audit.entry WHERE action='roster.enrolment.create'`).Scan(&entries); err != nil || entries != 120 {
+			t.Errorf("placement audit count %d %v", entries, err)
+		}
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM audit.entry WHERE action='roster.class_group.create' AND changes<>'[]'::jsonb`).Scan(&entries); err != nil || entries != 4 {
+			t.Errorf("class change count %d %v", entries, err)
+		}
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM audit.entry WHERE action='importer.import.commit' AND target_id=$1 AND changes @> '[{"field":"labelSupplied","new":true},{"field":"counts.students.create","new":120},{"field":"counts.class_groups.create","new":4}]' AND changes::text NOT LIKE '%Data Sekolah%'`, school.ID).Scan(&entries); err != nil || entries != 1 {
+			t.Errorf("sheet audit count %d %v", entries, err)
+		}
 		for table, want := range map[string]int{"people.student": 120, "people.staff": 10, "people.guardian_link": 180, "roster.class_group": 4, "roster.placement": 120, "importer.import_key": 314, "importer.outbox": 1} {
 			var count int
 			if err := tx.QueryRow(ctx, "SELECT count(*) FROM "+table+" WHERE unit_id=$1", unit).Scan(&count); err != nil || count != want {
@@ -348,6 +359,44 @@ func checkCommit(t *testing.T, ctx context.Context, s postgres.Store, clock valu
 		}
 		return nil
 	}); e != nil {
+		t.Fatal(e)
+	}
+}
+
+func checkConcurrentField(t *testing.T, ctx context.Context, s postgres.Store, clock value.Clock, i a.Import) {
+	t.Helper()
+	if i.Counts["students"]["update"] != 1 {
+		t.Fatal("expected update")
+	}
+	s.Clock, s.Audit, s.DigestKey = clock, audit.NewService(s.Pool), make([]byte, 32)
+	j, e := s.Approve(ctx, a.Approval{ID: i.ID, Version: i.Version, Key: i.ID.String(), Hash: i.ID.String(), Digest: i.Digest, At: clock.Now(), Acknowledge: true})
+	if e != nil {
+		t.Fatal(e)
+	}
+	e = db.InTenantBatch(ctx, s.Pool, func(b *pgx.Batch) { b.Queue("UPDATE people.student SET full_name='Siswa berubah' WHERE nis='1003'") })
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = s.Validate(ctx, j.JobID); e != nil {
+		t.Fatal(e)
+	}
+	jobState, e := s.Job(ctx, j.JobID)
+	if e != nil || jobState.Code != "preview-stale" {
+		t.Fatal("changed field silently overwritten", jobState.Code, e)
+	}
+	e = db.InTenantBatch(ctx, s.Pool, func(b *pgx.Batch) {
+		b.Queue("SELECT full_name='Siswa berubah' AND coalesce(address,'')='' FROM people.student WHERE nis='1003'").QueryRow(func(row pgx.Row) error {
+			var preserved bool
+			if err := row.Scan(&preserved); err != nil {
+				return err
+			}
+			if !preserved {
+				return errors.New("stale update escaped rollback")
+			}
+			return nil
+		})
+	})
+	if e != nil {
 		t.Fatal(e)
 	}
 }

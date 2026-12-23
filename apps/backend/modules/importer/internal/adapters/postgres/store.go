@@ -26,6 +26,7 @@ type Objects interface {
 }
 
 type Store struct {
+	Authority Authority
 	Audit     audit.Service
 	DigestKey []byte
 	Clock     value.Clock
@@ -49,12 +50,12 @@ func (s Store) run(ctx context.Context, fn func(pgx.Tx, string) error) error {
 	})
 }
 
-const columns = `id,job_id,file_name,kind,source,semester_id,origin,source_unit_namespace,source_unit_identifier,extracted_on,template_revision,created_at,expires_at,status,version,counts,warnings_count,coalesce(preview_digest,''),request_hash,issues`
+const columns = `id,job_id,file_name,label_supplied,kind,source,semester_id,origin,source_unit_namespace,source_unit_identifier,extracted_on,template_revision,created_at,expires_at,status,version,counts,warnings_count,coalesce(preview_digest,''),request_hash,issues`
 
 func scan(row pgx.Row) (a.Import, error) {
 	var i a.Import
 	p := &i.Provenance
-	err := row.Scan(&i.ID, &i.JobID, &i.Name, &i.Kind, &i.Source, &i.SemesterID, &p.Origin, &p.Namespace, &p.Identifier, &p.Extracted, &p.Revision, &i.Created, &i.Expires, &i.Status, &i.Version, &i.Counts, &i.Warnings, &i.Digest, &i.Hash, &i.Issues)
+	err := row.Scan(&i.ID, &i.JobID, &i.Name, &i.LabelSupplied, &i.Kind, &i.Source, &i.SemesterID, &p.Origin, &p.Namespace, &p.Identifier, &p.Extracted, &p.Revision, &i.Created, &i.Expires, &i.Status, &i.Version, &i.Counts, &i.Warnings, &i.Digest, &i.Hash, &i.Issues)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return i, a.ErrMissing
 	}
@@ -87,8 +88,8 @@ func (s Store) Create(ctx context.Context, in a.Submission) (i a.Import, err err
 	}
 	err = s.run(ctx, func(tx pgx.Tx, subject string) error {
 		p := in.Provenance
-		tag, e := tx.Exec(ctx, `INSERT INTO importer.import(id,job_id,first_job_id,file_name,kind,source,semester_id,origin,source_unit_namespace,source_unit_identifier,extracted_on,template_revision,created_at,expires_at,status,created_by,request_key,request_hash)
- VALUES ($1,$2,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'validating',$14,$15,$16) ON CONFLICT(unit_id,created_by,request_key) DO NOTHING`, in.ID, in.JobID, in.Name, in.Kind, in.Source, in.SemesterID, p.Origin, p.Namespace, p.Identifier, p.Extracted, p.Revision, in.Created, in.Expires, subject, in.Key, in.Hash)
+		tag, e := tx.Exec(ctx, `INSERT INTO importer.import(id,job_id,first_job_id,file_name,label_supplied,kind,source,semester_id,origin,source_unit_namespace,source_unit_identifier,extracted_on,template_revision,created_at,expires_at,status,created_by,request_key,request_hash)
+ VALUES ($1,$2,$2,$3,$17,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'validating',$14,$15,$16) ON CONFLICT(unit_id,created_by,request_key) DO NOTHING`, in.ID, in.JobID, in.Name, in.Kind, in.Source, in.SemesterID, p.Origin, p.Namespace, p.Identifier, p.Extracted, p.Revision, in.Created, in.Expires, subject, in.Key, in.Hash, in.LabelSupplied)
 		if e != nil {
 			return e
 		}
@@ -209,10 +210,30 @@ func (s Store) Rows(ctx context.Context, id value.ID, f a.Filter) (out []a.Outco
 		})
 		return e
 	})
-	return
+	if err != nil {
+		return nil, err
+	}
+	if len(out) > 0 {
+		var n int32
+		for range out {
+			n++
+		}
+		if s.Audit == nil || s.Audit.RecordRead(ctx, audit.Read{Operation: "listImportRows", Purpose: "view", TargetType: "importer.import", TargetIDs: []value.ID{id}, TargetCount: n}) != nil {
+			return nil, a.ErrAudit
+		}
+	}
+	return out, nil
 }
 
 func (s Store) Validate(ctx context.Context, job value.ID) error {
+	j, e := s.Job(ctx, job)
+	if e != nil || j.Status != "queued" {
+		return e
+	}
+	if code := s.Authority.denial(ctx, j.Kind); code != "" {
+		return s.fail(ctx, job, code)
+	}
+
 	return s.run(ctx, func(tx pgx.Tx, subject string) error {
 		var id value.ID
 		var kind string
@@ -227,59 +248,67 @@ func (s Store) Validate(ctx context.Context, job value.ID) error {
 		if err != nil {
 			return err
 		}
-		data, err := stagedRows(ctx, tx, id)
-		if err != nil {
-			return err
+		return s.applyPreview(ctx, tx, i, kind)
+	})
+}
+
+func (s Store) applyPreview(ctx context.Context, tx pgx.Tx, i a.Import, kind string) error {
+	id, job := i.ID, i.JobID
+	data, err := stagedRows(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	trial, err := tx.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	owners := bound{trial, s.People, s.Roster}
+	engine := a.Engine{People: owners, Roster: owners}
+	if i.SemesterID != nil {
+		engine.Semester = *i.SemesterID
+	}
+	at := i.Created
+	if s.Clock != nil {
+		at = s.Clock.Now()
+	}
+	p, applyErr := engine.Apply(ctx, data, value.DayOf(at))
+	if applyErr == nil && canCommit(kind, p, i) {
+		if e := trial.Commit(ctx); e != nil {
+			return e
 		}
-		trial, err := tx.Begin(ctx)
-		if err != nil {
-			return err
+		return s.finish(ctx, tx, i, p, at)
+	}
+	if err = trial.Rollback(ctx); err != nil {
+		return err
+	}
+	if applyErr != nil {
+		return applyErr
+	}
+	return db.InTenantBatch(ctx, tx, func(b *pgx.Batch) {
+		for _, o := range p.Rows {
+			b.Queue(`UPDATE importer.import_row SET action=$4,issues=$5,display=$6,record_id=$7,changed_fields=$8 WHERE import_id=$1 AND sheet=$2 AND row_number=$3`, id, o.Sheet, o.Number, o.Action, o.Issues, o.Display(), o.RecordID, o.ChangedFields)
 		}
-		owners := bound{trial, s.People, s.Roster}
-		engine := a.Engine{People: owners, Roster: owners}
-		if i.SemesterID != nil {
-			engine.Semester = *i.SemesterID
+		b.Queue(`UPDATE importer.import SET status=$2,counts=$3,warnings_count=$4,preview_digest=$5,issues=$6,version=version+1,updated_at=now() WHERE id=$1`, id, p.Status, p.Counts, p.Warnings, p.Digest, p.Issues)
+		if kind == "import_commit" {
+			b.Queue(`UPDATE importer.job SET status='failed',error_code='preview-stale',finished_at=now() WHERE id=$1`, job)
+		} else {
+			b.Queue(`UPDATE importer.job SET status='succeeded',progress=100,finished_at=now() WHERE id=$1`, job)
 		}
-		at := i.Created
-		if s.Clock != nil {
-			at = s.Clock.Now()
-		}
-		p, applyErr := engine.Apply(ctx, data, value.DayOf(at))
-		if applyErr == nil && canCommit(kind, p, i) {
-			if e := trial.Commit(ctx); e != nil {
-				return e
-			}
-			return s.finish(ctx, tx, i, p, at)
-		}
-		if err = trial.Rollback(ctx); err != nil {
-			return err
-		}
-		if applyErr != nil {
-			return applyErr
-		}
-		return db.InTenantBatch(ctx, tx, func(b *pgx.Batch) {
-			for _, o := range p.Rows {
-				b.Queue(`UPDATE importer.import_row SET action=$4,issues=$5,display=$6,record_id=$7,changed_fields=$8 WHERE import_id=$1 AND sheet=$2 AND row_number=$3`, id, o.Sheet, o.Number, o.Action, o.Issues, o.Display(), o.RecordID, o.ChangedFields)
-			}
-			b.Queue(`UPDATE importer.import SET status=$2,counts=$3,warnings_count=$4,preview_digest=$5,issues=$6,version=version+1,updated_at=now() WHERE id=$1`, id, p.Status, p.Counts, p.Warnings, p.Digest, p.Issues)
-			if kind == "import_commit" {
-				b.Queue(`UPDATE importer.job SET status='failed',error_code='preview-stale',finished_at=now() WHERE id=$1`, job)
-			} else {
-				b.Queue(`UPDATE importer.job SET status='succeeded',progress=100,finished_at=now() WHERE id=$1`, job)
-			}
-		})
 	})
 }
 
 func (s Store) Fail(ctx context.Context, job value.ID) error {
+	return s.fail(ctx, job, "")
+}
+func (s Store) fail(ctx context.Context, job value.ID, code string) error {
 	return s.run(ctx, func(tx pgx.Tx, subject string) error {
-		_, err := tx.Exec(ctx, `WITH failed AS (UPDATE importer.job SET status='failed',error_code='validation-failed',finished_at=now() WHERE id=$1 AND subject=$2 AND status='queued' RETURNING import_id)
+		_, err := tx.Exec(ctx, `WITH failed AS (UPDATE importer.job SET status='failed',error_code=coalesce(nullif($3,''),CASE WHEN kind='import_commit' THEN 'commit-failed' ELSE 'validation-failed' END),finished_at=now() WHERE id=$1 AND subject=$2 AND status='queued' RETURNING import_id)
  , restored AS (UPDATE importer.import SET status='ready',version=version+1 WHERE job_id=$1 AND status='committing' AND id IN(SELECT import_id FROM failed))
   , cleared AS (UPDATE importer.import SET status='failed',version=version+1,updated_at=now(),
  file_name=CASE WHEN kind='workbook' THEN 'impor.xlsx' ELSE 'impor.csv' END,
  purged_at=CASE WHEN object_key IS NULL THEN now() END
  WHERE job_id=$1 AND status='validating' AND id IN(SELECT import_id FROM failed) RETURNING id)
- DELETE FROM importer.import_row WHERE import_id IN(SELECT id FROM cleared)`, job, subject)
+ DELETE FROM importer.import_row WHERE import_id IN(SELECT id FROM cleared)`, job, subject, code)
 		return err
 	})
 }
@@ -323,7 +352,12 @@ func (b bound) ImportPlacements(ctx context.Context, rows []roster.PlacementRow)
 }
 
 func (s Store) parse(ctx context.Context, f document.StoredFile, in a.Submission) ([]a.Row, error) {
-	if (in.Kind == "workbook") != (f.ContentType != "text/csv") {
+	name := "upload.xlsx"
+	switch f.ContentType {
+	case "text/csv":
+		name = "upload.csv"
+	case "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
+	default:
 		return nil, a.ErrType
 	}
 	stream, err := s.Objects.OpenImport(ctx, f.Key)
@@ -331,7 +365,7 @@ func (s Store) parse(ctx context.Context, f document.StoredFile, in a.Submission
 		return nil, a.ErrUpload
 	}
 	defer stream.Close()
-	return a.Parse(stream, in.Name, in.Kind)
+	return a.Parse(stream, name, in.Kind)
 }
 
 func (s Store) List(ctx context.Context, status string, offset, limit int32) (out []a.Import, err error) {

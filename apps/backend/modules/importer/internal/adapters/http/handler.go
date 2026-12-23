@@ -176,7 +176,7 @@ func (h Handler) create(ctx context.Context, in *createImportInput) (*accepted[I
 	}
 	return started(h.Start(ctx, a.Submission{
 		UploadID: b.UploadID, Key: in.Key, Hash: fmt.Sprintf("%x", sha256.Sum256(raw)),
-		Name: originalName(b.FileName, b.Kind), Kind: b.Kind, Source: b.Source, SemesterID: semester,
+		LabelSupplied: b.FileName != "", Name: originalName(b.FileName, b.Kind), Kind: b.Kind, Source: b.Source, SemesterID: semester,
 		Provenance: a.Provenance{Origin: p.Origin, Namespace: p.SourceUnit.Namespace, Identifier: p.SourceUnit.Identifier, Extracted: p.ExtractedOn, Revision: p.TemplateRevision},
 	}))
 }

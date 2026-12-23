@@ -118,3 +118,17 @@ func TestProvenance(t *testing.T) {
 		}
 	}
 }
+
+func TestDigestCoversChangedFields(t *testing.T) {
+	o := Outcome{Row: Row{Sheet: "students", Number: 2}, Action: "update", ChangedFields: []string{"address"}}
+	first := summarize([]Outcome{o}).Digest
+	o.ChangedFields = []string{"fullName", "address"}
+	second := summarize([]Outcome{o}).Digest
+	if first == second {
+		t.Fatal("changed overwrite set kept the digest")
+	}
+	o.ChangedFields = []string{"address", "fullName"}
+	if second != summarize([]Outcome{o}).Digest {
+		t.Fatal("field order changed digest")
+	}
+}
