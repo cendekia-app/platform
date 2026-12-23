@@ -22,12 +22,22 @@ func (Mark) SchemaDescription() string { return "A daily mark. Late is allowed o
 
 var (
 	ErrInvalid     = errors.New("attendance: incomplete or invalid marks")
-	ErrChanged     = errors.New("attendance: preview changed")
-	ErrClosed      = errors.New("attendance: school day closed")
+	ErrLimit       = errors.New("attendance: class is over the pupil limit")
+	ErrChanged     = errors.New("attendance: class or calendar changed since the preview")
+	ErrVersion     = errors.New("attendance: another revision was accepted first")
+	ErrExists      = errors.New("attendance: the class already has a register for this day")
+	ErrReused      = errors.New("attendance: request key already used for other marks")
+	ErrClosed      = errors.New("attendance: not a school day")
+	ErrWindow      = errors.New("attendance: entry or correction window has passed")
+	ErrCalendar    = errors.New("attendance: school calendar not confirmed")
+	ErrNoSemester  = errors.New("attendance: no semester covers the day")
+	ErrOff         = errors.New("attendance: not switched on for this unit")
+	ErrNoStaff     = errors.New("attendance: account has no staff record")
 	ErrDenied      = errors.New("attendance: inaccessible class")
 	ErrUnavailable = errors.New("attendance: source unavailable")
 )
 
+// Calendar is the unit's effective school days and how long a register stays open.
 type Calendar struct {
 	Confirmed bool
 	Week      []int32
@@ -35,17 +45,19 @@ type Calendar struct {
 	Window    int32
 }
 
+// Open reports whether day is a confirmed school day.
 func (c Calendar) Open(day value.Date) bool {
-	weekday := int32(day.Weekday())
+	weekday := int(day.Weekday())
 	if weekday == 0 {
 		weekday = 7
 	}
-	return c.Confirmed && slices.Contains(c.Week, weekday) && !slices.Contains(c.Holidays, day)
+	return c.Confirmed && slices.ContainsFunc(c.Week, func(n int32) bool { return int(n) == weekday }) && !slices.Contains(c.Holidays, day)
 }
 
+// Deadline is the Nth school day after today, the last day a routine entry or correction is accepted.
 func (c Calendar) Deadline(today value.Date) (value.Date, error) {
 	if !c.Confirmed || c.Window < 1 || c.Window > 10 || len(c.Week) == 0 {
-		return value.Date{}, ErrClosed
+		return value.Date{}, ErrCalendar
 	}
 	left := c.Window
 	for i := 1; i <= 7*(len(c.Holidays)+int(c.Window)); i++ {
@@ -57,7 +69,7 @@ func (c Calendar) Deadline(today value.Date) (value.Date, error) {
 			}
 		}
 	}
-	return value.Date{}, ErrClosed
+	return value.Date{}, ErrCalendar
 }
 
 type Facts struct {
@@ -126,6 +138,7 @@ type Totals struct {
 	Expected, Recorded, Present, Sick, Excused, Unexcused, Late, Missing, Held int
 }
 
+// Count adds one class day. A register whose class or calendar has since changed is held, never read as absence.
 func (t *Totals) Count(f Facts, r *Revision) {
 	if f.Open {
 		t.Expected += len(f.Pupils)
@@ -140,7 +153,12 @@ func (t *Totals) Count(f Facts, r *Revision) {
 		t.Held += len(r.Marks)
 		return
 	}
-	for _, m := range r.Marks {
+	t.Add(r.Marks)
+}
+
+// Add counts accepted marks. A late pupil is also present.
+func (t *Totals) Add(marks []Mark) {
+	for _, m := range marks {
 		t.Recorded++
 		switch m.Status {
 		case "hadir":

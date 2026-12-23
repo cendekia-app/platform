@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"time"
 
@@ -42,9 +43,12 @@ type Entry struct {
 	Revision    d.Revision
 	Semester    value.ID
 	Fingerprint string
+	Late        bool // a principal's first entry after the routine window
 }
 type Session interface {
 	Latest(context.Context, value.ID, value.Date) (*d.Revision, error)
+	OnDay(context.Context, value.Date) (map[value.ID]*d.Revision, error)
+	Between(ctx context.Context, class value.ID, first, last value.Date) (map[value.Date]*d.Revision, error)
 	Replay(context.Context, value.ID, string, string) (*d.Revision, error)
 	Append(context.Context, Entry) error
 }
@@ -61,17 +65,71 @@ type Preview struct {
 	Names    []Group
 	Accepted *d.Revision
 	Stale    bool
+	Editable bool       // this person may enter or correct the register now
+	Through  value.Date // the last day of the routine window
+}
+
+// Day is the state of the school calendar on one date.
+type Day string
+
+const (
+	SchoolDay   Day = "open"
+	NotSchool   Day = "closed"
+	Unconfirmed Day = "unconfirmed"
+)
+
+// ClassDay is one class and, once submitted, its accepted marks for the day.
+type ClassDay struct {
+	Group
+	Accepted *d.Revision
+}
+
+// Overview is what a person may open on one day.
+type Overview struct {
+	Day     Day
+	Classes []ClassDay
 }
 
 func (s *Service) Today() value.Date { return value.DayOf(s.Clock.Now()) }
 
-func (s *Service) Classes(ctx context.Context, on value.Date) ([]Group, error) {
+// Classes lists the classes the caller may open on a day and which already have a register.
+func (s *Service) Classes(ctx context.Context, on value.Date) (Overview, error) {
+	out := Overview{Day: NotSchool}
 	actor, err := s.School.Viewer(ctx)
 	if err != nil {
-		return nil, err
+		return out, err
+	}
+	if on.After(s.Today()) {
+		return out, d.ErrClosed
 	}
 	_, groups, err := s.School.Classes(ctx, actor, on, s.Today())
-	return groups, err
+	if err != nil {
+		return out, err
+	}
+	cal, err := s.School.Calendar(ctx, on)
+	if err != nil {
+		return out, err
+	}
+	switch {
+	case !cal.Confirmed:
+		out.Day = Unconfirmed
+	case cal.Open(on):
+		out.Day = SchoolDay
+	}
+	var accepted map[value.ID]*d.Revision
+	err = s.Store.Within(ctx, false, func(tx Session) error {
+		var e error
+		accepted, e = tx.OnDay(ctx, on)
+		return e
+	})
+	if err != nil {
+		return out, err
+	}
+	out.Classes = make([]ClassDay, 0, len(groups))
+	for _, g := range groups {
+		out.Classes = append(out.Classes, ClassDay{Group: g, Accepted: accepted[g.ID]})
+	}
+	return out, nil
 }
 
 func (s *Service) facts(ctx context.Context, actor Actor, class value.ID, day, today value.Date) (d.Facts, d.Calendar, error) {
@@ -92,21 +150,31 @@ func (s *Service) facts(ctx context.Context, actor Actor, class value.ID, day, t
 	if err != nil {
 		return f, cal, err
 	}
+	if !cal.Confirmed {
+		return f, cal, d.ErrCalendar
+	}
 	f.Open = cal.Open(day)
 	f.Pupils, err = s.School.Pupils(ctx, class, day)
 	if len(f.Pupils) > 200 {
-		return f, cal, d.ErrInvalid
+		return f, cal, d.ErrLimit
 	}
 	return f, cal, err
 }
 
+// Preview returns the dated roster and the marks already accepted for it.
 func (s *Service) Preview(ctx context.Context, class value.ID, day value.Date) (Preview, error) {
 	var p Preview
 	actor, err := s.School.Viewer(ctx)
 	if err != nil {
 		return p, err
 	}
-	p.Facts, _, err = s.facts(ctx, actor, class, day, s.Today())
+	today := s.Today()
+	var cal d.Calendar
+	p.Facts, cal, err = s.facts(ctx, actor, class, day, today)
+	if err != nil {
+		return p, err
+	}
+	p.Through, err = cal.Deadline(day)
 	if err != nil {
 		return p, err
 	}
@@ -126,6 +194,11 @@ func (s *Service) Preview(ctx context.Context, class value.ID, day value.Date) (
 		}
 		return nil
 	})
+	if p.Accepted != nil {
+		p.Through = p.Accepted.Deadline
+	}
+	inTime := !today.After(p.Through) || p.Accepted == nil && actor.Principal
+	p.Editable = p.Facts.Open && !p.Stale && len(p.Facts.Pupils) > 0 && inTime
 	return p, err
 }
 
@@ -134,11 +207,12 @@ type Receipt struct {
 	Replay   bool
 }
 
+// Submit records a whole class at once, or replays the answer an earlier attempt with the same key received.
 func (s *Service) Submit(ctx context.Context, c Command) (Receipt, error) {
 	var out Receipt
 	body, err := json.Marshal(c)
 	if err != nil {
-		return out, err
+		return out, fmt.Errorf("encode attendance request: %w", err)
 	}
 	sum := sha256.Sum256(body)
 	hash := hex.EncodeToString(sum[:])
@@ -153,12 +227,6 @@ func (s *Service) Submit(ctx context.Context, c Command) (Receipt, error) {
 		if e != nil {
 			return e
 		}
-		if c.Basis != f.Basis() {
-			return d.ErrChanged
-		}
-		if e = f.Validate(c.Marks); e != nil {
-			return e
-		}
 		old, e := tx.Replay(ctx, actor.ID, c.Key, hash)
 		if e != nil {
 			return e
@@ -167,16 +235,22 @@ func (s *Service) Submit(ctx context.Context, c Command) (Receipt, error) {
 			out = Receipt{*old, true}
 			return nil
 		}
+		if c.Basis != f.Basis() {
+			return d.ErrChanged
+		}
+		if e = f.Validate(c.Marks); e != nil {
+			return e
+		}
 		current, e := tx.Latest(ctx, c.Class, c.Day)
 		if e != nil {
 			return e
 		}
-		next, e := advance(c, current, cal, now)
+		next, late, e := advance(c, current, cal, now, actor.Principal)
 		if e != nil {
 			return e
 		}
 		out.Revision = next
-		return tx.Append(ctx, Entry{c, actor, next, f.Semester, hash})
+		return tx.Append(ctx, Entry{Command: c, Actor: actor, Revision: next, Semester: f.Semester, Fingerprint: hash, Late: late})
 	})
 	if err != nil {
 		return Receipt{}, err
@@ -184,33 +258,51 @@ func (s *Service) Submit(ctx context.Context, c Command) (Receipt, error) {
 	return out, nil
 }
 
-func advance(c Command, current *d.Revision, cal d.Calendar, now time.Time) (d.Revision, error) {
+// advance builds the next revision, and reports a principal's first entry made after the routine window.
+func advance(c Command, current *d.Revision, cal d.Calendar, now time.Time, principal bool) (d.Revision, bool, error) {
 	today := value.DayOf(now)
 	next := d.Revision{At: now, Marks: c.Marks, Basis: c.Basis, Version: 1}
-	if current == nil {
-		if c.Register != (value.ID{}) || c.Previous != 0 || c.Reason != "" {
-			return next, d.ErrChanged
-		}
-		next.ID = value.NewID()
-		deadline, err := cal.Deadline(today)
-		next.Deadline = deadline
-		return next, err
+	if c.Register == (value.ID{}) {
+		return first(c, next, current, cal, today, principal)
 	}
-	if current.ID != c.Register || current.Version != c.Previous || current.Basis != c.Basis {
-		return next, d.ErrChanged
+	if current == nil || current.ID != c.Register {
+		return next, false, d.ErrDenied
+	}
+	if current.Version != c.Previous {
+		return next, false, d.ErrVersion
+	}
+	if current.Basis != c.Basis {
+		return next, false, d.ErrChanged
 	}
 	if today.After(current.Deadline) {
-		return next, d.ErrClosed
+		return next, false, d.ErrWindow
 	}
 	switch c.Reason {
 	case "entry_error", "guardian_confirmation", "reviewed_evidence":
 	default:
-		return next, d.ErrInvalid
+		return next, false, d.ErrInvalid
 	}
 	next.ID = current.ID
 	next.Version = current.Version + 1
 	next.Deadline = current.Deadline
-	return next, nil
+	return next, false, nil
+}
+
+func first(c Command, next d.Revision, current *d.Revision, cal d.Calendar, today value.Date, principal bool) (d.Revision, bool, error) {
+	if current != nil {
+		return next, false, d.ErrExists
+	}
+	routine, err := cal.Deadline(c.Day)
+	if err != nil {
+		return next, false, err
+	}
+	late := today.After(routine)
+	if late && !principal {
+		return next, false, d.ErrWindow
+	}
+	next.ID = value.NewID()
+	next.Deadline, err = cal.Deadline(today)
+	return next, late, err
 }
 
 // Month counts expected pupil-days, never treating a missing register as an absence.
@@ -231,25 +323,27 @@ func (s *Service) Month(ctx context.Context, class value.ID, first value.Date) (
 	if !actor.Principal {
 		return totals, last, d.ErrDenied
 	}
-	found := false
-	err = s.Store.Within(ctx, false, func(tx Session) error {
-		for day := first; !day.After(last); day = day.AddDays(1) {
-			f, _, e := s.facts(ctx, actor, class, day, today)
-			if errors.Is(e, d.ErrDenied) || errors.Is(e, d.ErrClosed) {
-				continue
-			}
-			if e != nil {
-				return e
-			}
-			found = true
-			r, e := tx.Latest(ctx, class, day)
-			if e != nil {
-				return e
-			}
-			totals.Count(f, r)
+	var days []d.Facts
+	for day := first; !day.After(last); day = day.AddDays(1) {
+		f, _, e := s.facts(ctx, actor, class, day, today)
+		if errors.Is(e, d.ErrDenied) || errors.Is(e, d.ErrNoSemester) || errors.Is(e, d.ErrCalendar) {
+			continue
 		}
-		if !found {
-			return d.ErrDenied
+		if e != nil {
+			return totals, last, e
+		}
+		days = append(days, f)
+	}
+	if len(days) == 0 {
+		return totals, last, d.ErrDenied
+	}
+	err = s.Store.Within(ctx, false, func(tx Session) error {
+		accepted, e := tx.Between(ctx, class, first, last)
+		if e != nil {
+			return e
+		}
+		for _, f := range days {
+			totals.Count(f, accepted[f.Day])
 		}
 		return nil
 	})

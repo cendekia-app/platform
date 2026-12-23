@@ -37,7 +37,7 @@ func (s Store) Within(ctx context.Context, write bool, fn func(a.Session) error)
 	if write && (s.Audit == nil || s.Roster == nil) {
 		return d.ErrUnavailable
 	}
-	return pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
+	err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		if err := db.ScopeTx(ctx, tx); err != nil {
 			return err
 		}
@@ -54,6 +54,10 @@ func (s Store) Within(ctx context.Context, write bool, fn func(a.Session) error)
 		}
 		return fn(session{tx, s.Audit})
 	})
+	if err != nil {
+		return fmt.Errorf("attendance transaction: %w", err)
+	}
+	return nil
 }
 
 const fields = `SELECT register_id,revision,basis,marks,created_at,correct_through,fingerprint
@@ -70,7 +74,7 @@ func read(row pgx.Row, hash string) (*d.Revision, error) {
 		return nil, fmt.Errorf("read attendance revision: %w", err)
 	}
 	if hash != "" && stored != hash {
-		return nil, d.ErrChanged
+		return nil, d.ErrReused
 	}
 	return &r, nil
 }
@@ -81,6 +85,40 @@ func (s session) Latest(ctx context.Context, class value.ID, day value.Date) (*d
 func (s session) Replay(ctx context.Context, actor value.ID, key, hash string) (*d.Revision, error) {
 	return read(s.tx.QueryRow(ctx, fields+`actor_id=$1 AND request_key=$2`, actor, key), hash)
 }
+
+// OnDay returns the latest register of every class on a day, keyed by class.
+func (s session) OnDay(ctx context.Context, day value.Date) (map[value.ID]*d.Revision, error) {
+	return latest[value.ID](ctx, s.tx, `SELECT DISTINCT ON (class_group_id) class_group_id,register_id,revision,basis,marks,created_at,correct_through
+ FROM register_revision WHERE unit_id=tenancy.current_unit() AND school_day=$1 ORDER BY class_group_id,revision DESC`, day)
+}
+
+// Between returns a class's latest register for each day of a period, keyed by day.
+func (s session) Between(ctx context.Context, class value.ID, first, last value.Date) (map[value.Date]*d.Revision, error) {
+	return latest[value.Date](ctx, s.tx, `SELECT DISTINCT ON (school_day) school_day,register_id,revision,basis,marks,created_at,correct_through
+ FROM register_revision WHERE unit_id=tenancy.current_unit() AND class_group_id=$1 AND school_day BETWEEN $2 AND $3 ORDER BY school_day,revision DESC`, class, first, last)
+}
+
+func latest[K comparable](ctx context.Context, tx pgx.Tx, query string, args ...any) (map[K]*d.Revision, error) {
+	rows, err := tx.Query(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("read attendance revisions: %w", err)
+	}
+	defer rows.Close()
+	out := map[K]*d.Revision{}
+	for rows.Next() {
+		var key K
+		var r d.Revision
+		if err := rows.Scan(&key, &r.ID, &r.Version, &r.Basis, &r.Marks, &r.At, &r.Deadline); err != nil {
+			return nil, fmt.Errorf("scan attendance revision: %w", err)
+		}
+		out[key] = &r
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read attendance revisions: %w", err)
+	}
+	return out, nil
+}
+
 func (s session) Append(ctx context.Context, e a.Entry) error {
 	r := e.Revision
 	_, err := s.tx.Exec(ctx, `INSERT INTO register_revision
@@ -101,8 +139,12 @@ func (s session) Append(ctx context.Context, e a.Entry) error {
 	if e.Actor.Principal {
 		who.Role = "principal"
 	}
+	note := e.Reason
+	if e.Late {
+		note = "late_entry"
+	}
 	return s.audit.Record(tenancy.WithActor(ctx, who), s.tx, audit.Entry{
-		Action: action, TargetType: "attendance.register", TargetID: r.ID, Note: e.Reason,
+		Action: action, TargetType: "attendance.register", TargetID: r.ID, Note: note,
 		Changes: []audit.Change{{Field: "marks", Secret: true}},
 	})
 }
