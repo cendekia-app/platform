@@ -17,11 +17,12 @@ import (
 	"time"
 
 	"filippo.io/age"
+	"go.uber.org/fx"
+
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules"
-	"go.uber.org/fx"
 )
 
 type objects map[string][]byte
@@ -51,7 +52,7 @@ func TestArchive(t *testing.T) {
 	if err := fx.New(app.Kernel(ctx, cfg, log), modules.All, app.Migrate).Err(); err != nil {
 		t.Fatal(err)
 	}
-	_, err := d.Owner.Exec(ctx, `CREATE ROLE backup_test LOGIN PASSWORD 'synthetic' IN ROLE pg_read_all_data;
+	_, err := d.Owner.Exec(ctx, `CREATE ROLE drill_test LOGIN PASSWORD 'synthetic' CREATEDB BYPASSRLS; CREATE ROLE backup_test LOGIN PASSWORD 'synthetic' IN ROLE pg_read_all_data;
  INSERT INTO finance.ledger_account(id,unit_id,kind,holder_kind,normal_side)
  SELECT gen_random_uuid(),gen_random_uuid(),'suspense','unit','credit' FROM generate_series(1,2)`)
 	if err != nil {
@@ -91,7 +92,7 @@ func TestArchive(t *testing.T) {
 		}
 	}
 
-	j.database = d.OwnerURL
+	j.database = strings.Replace(d.OwnerURL, "owner:owner", "drill_test:synthetic", 1)
 	wrong, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatal(err)
@@ -111,10 +112,10 @@ func TestArchive(t *testing.T) {
 			t.Fatal("missing reconciliation")
 		}
 		var n int
-		if err := d.Owner.QueryRow(t.Context(), "SELECT count(*) FROM pg_database WHERE datname LIKE 'drill_%'").Scan(&n); err != nil || n != 0 {
+		if err := d.Owner.QueryRow(context.WithoutCancel(ctx), "SELECT count(*) FROM pg_database WHERE datname LIKE 'drill_%'").Scan(&n); err != nil || n != 0 {
 			t.Fatal("scratch database remains", err)
 		}
-		if err := d.Owner.QueryRow(t.Context(), "SELECT count(*) FROM finance.ledger_reconciliation").Scan(&n); err != nil || n != 0 {
+		if err := d.Owner.QueryRow(context.WithoutCancel(ctx), "SELECT count(*) FROM finance.ledger_reconciliation").Scan(&n); err != nil || n != 0 {
 			t.Fatal("source modified", err)
 		}
 	}

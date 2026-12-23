@@ -45,6 +45,13 @@ func restoreDrill(ctx context.Context, cfg config.Config, log *slog.Logger) erro
 	return j.drill(ctx, os.Getenv("BACKUP_PRIVATE_KEY"))
 }
 
+func (m manifest) valid(prefix string, now time.Time) bool {
+	if m.prefix() != prefix || m.Started.After(now) || now.Sub(m.Started) > 48*time.Hour || m.Finished.Before(m.Started) || m.Finished.After(now) {
+		return false
+	}
+	return digest.MatchString("sha256:"+m.SHA) && digest.MatchString(m.Image) && m.Size > 0 && len(m.Rows) > 0 && len(m.Schemas) > 0 && m.Version != ""
+}
+
 // A daily manifest is the commit marker. Only three Jakarta dates can
 // intersect the last 48 hours. Never fall back past a broken manifest.
 func (j archiveJob) latest(ctx context.Context, now time.Time) (manifest, error) {
@@ -60,7 +67,7 @@ func (j archiveJob) latest(ctx context.Context, now time.Time) (manifest, error)
 		defer func() { _ = body.Close() }()
 		data, err := io.ReadAll(io.LimitReader(body, 1<<20))
 		var m manifest
-		if err != nil || json.Unmarshal(data, &m) != nil || m.prefix() != prefix || m.Started.After(now) || now.Sub(m.Started) > 48*time.Hour || m.Finished.Before(m.Started) || m.Finished.After(now) || !digest.MatchString("sha256:"+m.SHA) || !digest.MatchString(m.Image) || m.Size <= 0 || len(m.Rows) == 0 || len(m.Schemas) == 0 || m.Version == "" {
+		if err != nil || json.Unmarshal(data, &m) != nil || !m.valid(prefix, now) {
 			return manifest{}, errors.New("invalid or stale backup manifest")
 		}
 		return m, nil
@@ -73,6 +80,26 @@ func (j archiveJob) step(ctx context.Context, r *drillResult, step string) {
 	j.log.InfoContext(ctx, "restore-drill-step", "step", step)
 }
 
+func (j archiveJob) record(ctx context.Context, r drillResult, err error) error {
+	r.Finished = j.clock.Now()
+	if err == nil {
+		r.Outcome = "passed"
+		r.Step = ""
+	} else {
+		j.log.ErrorContext(ctx, "restore-drill-failed", "failed_step", r.Step)
+		err = fmt.Errorf("restore drill failed at %s", r.Step)
+	}
+	r.Duration = max(0, int64(r.Finished.Sub(r.Started)/time.Second))
+	record, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	if e := j.writeJSON(record, "drills/"+r.Month+".json", r); e != nil {
+		j.log.ErrorContext(record, "restore-drill-failed", "failed_step", "record")
+		err = errors.Join(err, errors.New("record drill result"))
+	}
+
+	return err
+}
+
 func (j archiveJob) drill(ctx context.Context, key string) (err error) {
 	now := j.clock.Now()
 	r := drillResult{Started: now, Month: now.In(wib).Format("2006-01"), Outcome: "failed"}
@@ -80,21 +107,7 @@ func (j archiveJob) drill(ctx context.Context, key string) (err error) {
 		if recover() != nil {
 			err = errors.New("drill interrupted")
 		}
-		r.Finished = j.clock.Now()
-		if err == nil {
-			r.Outcome = "passed"
-			r.Step = ""
-		} else {
-			j.log.ErrorContext(ctx, "restore-drill-failed", "failed_step", r.Step)
-			err = fmt.Errorf("restore drill failed at %s", r.Step)
-		}
-		r.Duration = max(0, int64(r.Finished.Sub(r.Started)/time.Second))
-		record, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-		defer cancel()
-		if e := j.writeJSON(record, "drills/"+r.Month+".json", r); e != nil {
-			j.log.ErrorContext(record, "restore-drill-failed", "failed_step", "record")
-			err = errors.Join(err, errors.New("record drill result"))
-		}
+		err = j.record(ctx, r, err)
 	}()
 	j.step(ctx, &r, "download")
 	m, err := j.latest(ctx, now)
@@ -171,6 +184,10 @@ func (j archiveJob) checkScratch(ctx context.Context, r *drillResult, m manifest
 		return errors.New("open maintenance connection")
 	}
 	defer func() { _ = admin.Close(context.WithoutCancel(ctx)) }()
+	var allowed bool
+	if e := admin.QueryRow(ctx, "SELECT rolcreatedb AND rolbypassrls AND NOT rolsuper FROM pg_roles WHERE rolname=current_user").Scan(&allowed); e != nil || !allowed {
+		return errors.New("dedicated drill login required")
+	}
 	if CheckDatabaseMarker(ctx, admin, config.Production, j.database) != nil {
 		return errors.New("production maintenance database marker required")
 	}
@@ -201,8 +218,12 @@ func (j archiveJob) checkScratch(ctx context.Context, r *drillResult, m manifest
 	if err := cmd.Run(); err != nil {
 		return errors.New("restore archive")
 	}
+	return j.verify(ctx, r, m, u.String())
+}
+
+func (j archiveJob) verify(ctx context.Context, r *drillResult, m manifest, raw string) error {
 	j.step(ctx, r, "row_counts")
-	pool, err := db.OpenPool(ctx, u.String(), finance.Name, 2)
+	pool, err := db.OpenPool(ctx, raw, finance.Name, 2)
 	if err != nil {
 		return err
 	}

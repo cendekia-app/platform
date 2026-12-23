@@ -18,10 +18,11 @@ import (
 	"time"
 
 	"filippo.io/age"
+	"github.com/jackc/pgx/v5"
+
 	"github.com/cendekia-app/platform/apps/backend/adapters/r2"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
-	"github.com/jackc/pgx/v5"
 )
 
 type bucket interface {
@@ -136,7 +137,16 @@ func pgCommand(ctx context.Context, raw, binary string, args ...string) (*exec.C
 		mode = "require"
 	}
 	pass, _ := u.User.Password()
-	cmd := exec.CommandContext(ctx, binary, args...)
+	var cmd *exec.Cmd
+	switch binary {
+	case "pg_dump":
+		cmd = exec.CommandContext(ctx, "pg_dump")
+	case "pg_restore":
+		cmd = exec.CommandContext(ctx, "pg_restore")
+	default:
+		return nil, errors.New("unknown archive client")
+	}
+	cmd.Args = append(cmd.Args, args...)
 	cmd.Env = []string{"PGHOST=" + u.Hostname(), "PGPORT=" + u.Port(), "PGUSER=" + u.User.Username(), "PGPASSWORD=" + pass, "PGDATABASE=" + u.Path[1:], "PGSSLMODE=" + mode, "PGCHANNELBINDING=" + cmp.Or(q.Get("channel_binding"), "prefer")}
 	return cmd, nil
 }

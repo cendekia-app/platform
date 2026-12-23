@@ -37,7 +37,10 @@ func (b *Backups) Put(ctx context.Context, key string, data io.Reader, size int6
 	if err != nil {
 		return err
 	}
-	return body.Close()
+	if err := body.Close(); err != nil {
+		return fmt.Errorf("close backup response: %w", err)
+	}
+	return nil
 }
 
 func (b *Backups) transfer(ctx context.Context, method, key string, data io.Reader, size int64) (io.ReadCloser, error) {
