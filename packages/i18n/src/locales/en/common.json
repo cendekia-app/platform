@@ -419,5 +419,6 @@
   "appearance_light": "Light",
   "appearance_dark": "Dark",
   "appearance_device_only": "Applies only on this device",
-  "appearance_language": "Language"
+  "appearance_language": "Language",
+  "app_version": "Version {version}"
 }
