@@ -100,6 +100,8 @@ for (const [index, width] of [360, 1280].entries()) {
     // 4. Custody & tasks screens render cleanly for treasurer.
     await treasurer.goto("/savings/custody?unit=" + unit);
     await expect(treasurer.getByRole("heading", { name: msg("cash_title") })).toBeVisible();
+    // Each drawer carries its holder's name, never what it holds.
+    await expect(treasurer.getByText("Wati Wali Kelas").last()).toBeVisible();
     await shot(treasurer, "cash-06-custody");
 
     // 5. Day close blind count -> recount -> (lock on final 1280 px pass so 360 px does not lock today early).

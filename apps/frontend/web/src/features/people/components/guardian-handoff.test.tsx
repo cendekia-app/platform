@@ -91,7 +91,10 @@ it("links an existing guardian in this unit without an identifier", async () => 
   fireEvent.change(screen.getByLabelText("Cari nama wali"), { target: { value: "Wali" } });
   click("Cari");
   fireEvent.click(await screen.findByRole("radio", { name: /Wali Contoh/ }));
-  fireEvent.change(screen.getByLabelText("Hubungan dengan murid"), { target: { value: "mother" } });
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Hubungan dengan murid" }), {
+    key: "Enter",
+  });
+  fireEvent.click(await screen.findByRole("option", { name: "Ibu" }));
   click("Hubungkan");
   await waitFor(() =>
     expect(link).toHaveBeenCalledWith(

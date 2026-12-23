@@ -190,7 +190,7 @@ components:
   schemas:
     DeductionPurpose:
       type: object
-      required: [id, name, status, proposedBy, proposedAt, version]
+      required: [id, name, status, useCount, proposedBy, proposedAt, version]
       properties:
         id: { $ref: "#/components/schemas/Id" }
         name: { type: string, minLength: 3, maxLength: 60, pattern: "^[^\\x00-\\x1f]*$" }
@@ -209,6 +209,14 @@ components:
         decidedBy: { $ref: "#/components/schemas/Id" }
         decidedAt: { $ref: "#/components/schemas/Instant" }
         decisionReason: { $ref: "#/components/schemas/Text200" }
+        useCount:
+          { type: integer, format: int32, minimum: 0, description: Approved deductions so far. }
+        proposedByName: { $ref: "#/components/schemas/Text200" }
+        proposedByYou:
+          {
+            type: boolean,
+            description: The caller proposed it; absent when that could not be checked.,
+          }
         version: { $ref: "#/components/schemas/Version" }
     CreateDeductionPurposeRequest:
       type: object
@@ -304,6 +312,13 @@ components:
         requestedBy: { $ref: "#/components/schemas/Id" }
         requestedAt: { $ref: "#/components/schemas/Instant" }
         expiresAt: { $ref: "#/components/schemas/Instant" }
+        requestedByName: { $ref: "#/components/schemas/Text200" }
+        requestedByYou:
+          {
+            type: boolean,
+            description: The caller recorded it; absent when that could not be checked.,
+          }
+        receiptNumber: { type: string, maxLength: 100, description: Present when approved. }
         version: { $ref: "#/components/schemas/Version" }
     SkippedStudent:
       type: object
@@ -434,6 +449,12 @@ components:
         requestedAt: { $ref: "#/components/schemas/Instant" }
         decidedBy: { $ref: "#/components/schemas/Id" }
         decidedAt: { $ref: "#/components/schemas/Instant" }
+        requestedByName: { $ref: "#/components/schemas/Text200" }
+        requestedByYou:
+          {
+            type: boolean,
+            description: The caller recorded it; absent when that could not be checked.,
+          }
         version: { $ref: "#/components/schemas/Version" }
 ```
 
@@ -1035,3 +1056,8 @@ release notes for the threshold decision.
 - 5 December 2026: declared full data layouts (unit-qualified purpose, batch and debit-request keys).
 
 - 6 December 2026: declared contracts requested by later specs (0021, 0027).
+
+- 23 December 2026 (revised under Fariz's delegation, awaiting his review): deductions, purposes and purpose payments
+  name who asked and say whether it was the caller, so a screen can explain BR-001 before the person tries; deductions
+  carry their receipt number and purposes their use count (UX-001). Reads that name a student are recorded (0009
+  FR-010). No rule about who may do what changed.

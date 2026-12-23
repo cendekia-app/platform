@@ -137,6 +137,10 @@ VALUES($1,$2,$3,$4,'2000-01-01','2100-01-01','test')`, value.NewID(), agreementI
 		}
 		for _, role := range loginRoles {
 			_, holds := held[role][op.permission]
+			// Spec 0008: whoever may export follows their own export job here; the handler refuses import jobs.
+			if op.id == "getImporterJob" && !holds {
+				_, holds = held[role]["importer.export.read"]
+			}
 			want := slices.Contains(implicitPermissions, op.permission) ||
 				(holds && role != "console_staff" && !strings.Contains(op.path, "/console/"))
 			req := httptest.NewRequestWithContext(ctx, op.method, op.path, strings.NewReader("{}"))

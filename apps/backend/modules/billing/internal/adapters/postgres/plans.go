@@ -22,14 +22,15 @@ import (
 
 // Plans is the PostgreSQL implementation of application.PlanRepository.
 type Plans struct {
-	pool  *pgxpool.Pool
-	audit audit.Service
+	pool    *pgxpool.Pool
+	console db.ConsolePool
+	audit   audit.Service
 }
 
 var _ application.PlanRepository = (*Plans)(nil)
 
-func NewPlans(pool *pgxpool.Pool, auditSvc audit.Service) *Plans {
-	return &Plans{pool: pool, audit: auditSvc}
+func NewPlans(pool *pgxpool.Pool, console db.ConsolePool, auditSvc audit.Service) *Plans {
+	return &Plans{pool: pool, console: console, audit: auditSvc}
 }
 
 const selectPlanCols = `id, code, name, term, rate_per_student_month, term_multiplier_bp, unit_floor_month, onboarding_fee, active, version`
@@ -57,12 +58,12 @@ func (r *Plans) ListPlans(ctx context.Context, cursor string, limit int) (domain
 		afterCode = string(raw)
 	}
 	items := make([]domain.Plan, 0, limit)
-	err := db.InConsoleBatch(ctx, r.pool, func(b *pgx.Batch) {
+	err := inConsoleBatch(ctx, r.console, func(b *pgx.Batch) {
 		var q *pgx.QueuedQuery
 		if afterCode == "" {
-			q = b.Queue(`SELECT `+selectPlanCols+` FROM plan ORDER BY code ASC LIMIT $1`, limit+1)
+			q = b.Queue(`SELECT `+selectPlanCols+` FROM billing.plan ORDER BY code ASC LIMIT $1`, limit+1)
 		} else {
-			q = b.Queue(`SELECT `+selectPlanCols+` FROM plan WHERE code > $1 ORDER BY code ASC LIMIT $2`, afterCode, limit+1)
+			q = b.Queue(`SELECT `+selectPlanCols+` FROM billing.plan WHERE code > $1 ORDER BY code ASC LIMIT $2`, afterCode, limit+1)
 		}
 		q.Query(func(rows pgx.Rows) error {
 			for rows.Next() {
@@ -90,14 +91,14 @@ func (r *Plans) GetPlanByID(ctx context.Context, id value.ID) (domain.Plan, erro
 	var p domain.Plan
 	var err error
 	query := func(b *pgx.Batch) {
-		b.Queue(`SELECT `+selectPlanCols+` FROM plan WHERE id = $1`, id).QueryRow(func(row pgx.Row) error {
+		b.Queue(`SELECT `+selectPlanCols+` FROM billing.plan WHERE id = $1`, id).QueryRow(func(row pgx.Row) error {
 			var scanErr error
 			p, scanErr = scanPlan(row)
 			return scanErr
 		})
 	}
 	if tenancy.IsConsole(ctx) {
-		err = db.InConsoleBatch(ctx, r.pool, query)
+		err = inConsoleBatch(ctx, r.console, query)
 	} else {
 		err = db.InTenantBatch(ctx, r.pool, query)
 	}
@@ -114,7 +115,7 @@ func (r *Plans) GetPlanByCode(ctx context.Context, code string) (domain.Plan, er
 	var p domain.Plan
 	var err error
 	query := func(b *pgx.Batch) {
-		b.Queue(`SELECT `+selectPlanCols+` FROM plan WHERE code = $1`, code).QueryRow(func(row pgx.Row) error {
+		b.Queue(`SELECT `+selectPlanCols+` FROM billing.plan WHERE code = $1`, code).QueryRow(func(row pgx.Row) error {
 			var scanErr error
 			p, scanErr = scanPlan(row)
 			return scanErr
@@ -122,11 +123,11 @@ func (r *Plans) GetPlanByCode(ctx context.Context, code string) (domain.Plan, er
 	}
 	switch {
 	case tenancy.IsConsole(ctx):
-		err = db.InConsoleBatch(ctx, r.pool, query)
+		err = inConsoleBatch(ctx, r.console, query)
 	case func() bool { _, ok := tenancy.From(ctx); return ok }():
 		err = db.InTenantBatch(ctx, r.pool, query)
 	default:
-		p, err = scanPlan(r.pool.QueryRow(ctx, `SELECT `+selectPlanCols+` FROM plan WHERE code = $1`, code))
+		p, err = scanPlan(r.pool.QueryRow(ctx, `SELECT `+selectPlanCols+` FROM billing.plan WHERE code = $1`, code))
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Plan{}, domain.ErrPlanNotFound
@@ -138,13 +139,13 @@ func (r *Plans) GetPlanByCode(ctx context.Context, code string) (domain.Plan, er
 }
 
 const insertPlanSQL = `
-INSERT INTO plan (
+INSERT INTO billing.plan (
 	id, code, name, term, rate_per_student_month, term_multiplier_bp,
 	unit_floor_month, onboarding_fee, active, version, created_by, created_at, updated_at
 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12)`
 
 func (r *Plans) CreatePlan(ctx context.Context, plan domain.Plan, createdBy string, now time.Time, rec domain.AuditRecord) (domain.Plan, error) {
-	err := inConsoleTx(ctx, r.pool, func(tx pgx.Tx) error {
+	err := inConsoleTx(ctx, r.console, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, insertPlanSQL,
 			plan.ID, plan.Code, plan.Name, plan.Term,
 			int64(plan.RatePerStudentMonth), plan.TermMultiplierBP,
@@ -167,14 +168,14 @@ func (r *Plans) CreatePlan(ctx context.Context, plan domain.Plan, createdBy stri
 }
 
 const updatePlanSQL = `
-UPDATE plan
+UPDATE billing.plan
 SET name = $1, active = $2, term = $3, rate_per_student_month = $4,
     term_multiplier_bp = $5, unit_floor_month = $6, onboarding_fee = $7,
     version = $8, updated_at = $9
 WHERE id = $10 AND version = $11`
 
 func (r *Plans) UpdatePlan(ctx context.Context, id value.ID, expectedVersion int32, next domain.Plan, now time.Time, rec domain.AuditRecord) (domain.Plan, error) {
-	err := inConsoleTx(ctx, r.pool, func(tx pgx.Tx) error {
+	err := inConsoleTx(ctx, r.console, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, updatePlanSQL,
 			next.Name, next.Active, next.Term,
 			int64(next.RatePerStudentMonth), next.TermMultiplierBP,
@@ -186,7 +187,7 @@ func (r *Plans) UpdatePlan(ctx context.Context, id value.ID, expectedVersion int
 		}
 		if tag.RowsAffected() == 0 {
 			var curVersion int32
-			if err := tx.QueryRow(ctx, `SELECT version FROM plan WHERE id = $1`, id).Scan(&curVersion); err != nil {
+			if err := tx.QueryRow(ctx, `SELECT version FROM billing.plan WHERE id = $1`, id).Scan(&curVersion); err != nil {
 				if errors.Is(err, pgx.ErrNoRows) {
 					return domain.ErrPlanNotFound
 				}
@@ -200,10 +201,6 @@ func (r *Plans) UpdatePlan(ctx context.Context, id value.ID, expectedVersion int
 		return domain.Plan{}, err
 	}
 	return next, nil
-}
-
-func inConsoleTx(ctx context.Context, pool *pgxpool.Pool, fn func(tx pgx.Tx) error) error {
-	return db.InConsoleTx(ctx, pool, fn)
 }
 
 func recordPlatformAudit(ctx context.Context, tx pgx.Tx, svc audit.Service, rec domain.AuditRecord) error {

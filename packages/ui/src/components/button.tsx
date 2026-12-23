@@ -108,7 +108,7 @@ function blockActivation(event: MouseEvent<HTMLElement>) {
 }
 
 /** A 16 px ring in the current text colour; still under reduced motion, where the kept label carries the state. */
-function Spinner() {
+export function Spinner() {
   return (
     <svg
       viewBox="0 0 16 16"

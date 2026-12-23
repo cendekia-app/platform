@@ -1,17 +1,17 @@
 import { ApiError } from "@cendekia/api-client";
-import { formatDateTime, formatTime } from "@cendekia/i18n";
+import { formatDateTime } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Repositories } from "~/api/repositories";
+import { canVerifyAtDesk } from "~/components/desk/desk-request";
 import { pinLockedText } from "~/lib/pin-lock";
 import { RepositoriesProvider } from "~/providers/repositories";
 
 import { demoWithdrawals } from "../../../../mocks/demo/withdrawals";
 import {
-  canVerifyAtDesk,
   validateWithdrawalAmount,
   type WithdrawalRepository,
 } from "../model/withdrawal-repository";
@@ -353,10 +353,10 @@ describe("WithdrawalsPage", () => {
     };
     const { client } = setup({ list });
     client.setQueryData(["unit-time-zone", "unit-1"], "Asia/Makassar");
-    const witaTime = formatTime(new Date(requestedAt), { timeZone: "Asia/Makassar" });
+    const witaRequested = formatDateTime(new Date(requestedAt), { timeZone: "Asia/Makassar" });
     const witaExpires = formatDateTime(new Date(expiresAt), { timeZone: "Asia/Makassar" });
-    expect(await screen.findByText(witaTime)).toBeInTheDocument();
-    expect(witaTime).toContain("WITA");
+    expect(await screen.findByText(witaRequested)).toBeInTheDocument();
+    expect(witaRequested).toContain("10.15");
     fireEvent.click(screen.getByRole("button", { name: /Aisyah Putri/ }));
     expect(await screen.findByText(witaExpires)).toBeVisible();
   });

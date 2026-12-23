@@ -1,113 +1,104 @@
-export type DeductionStatus = "pending" | "approved" | "declined" | "expired" | "cancelled";
+import type { DeskPort, WriteHeaders } from "~/components/desk/desk-request";
 
-export type DeductionPurposeOption = {
+export type DeductionPurpose = {
   id: string;
   name: string;
-  /** Optional whole rupiah integer limit per student. */
-  max?: number;
-  uses: number;
+  /** Whole rupiah per student; null when there is no cap. */
+  maxAmount: number | null;
 };
 
-export type ClassStudent = {
-  nis: string;
+export type DeductionAccount = {
+  accountId: string;
+  studentId: string;
   name: string;
-  classCode: string;
-  guardian: string;
-  /** Whole rupiah integer balance. */
-  balance: number;
-  /** Present when the student cannot be charged (frozen account, transferred, etc.). */
-  skipReason?: "frozen" | "transferred";
-};
-
-export type DeductionRequest = {
-  id: string;
-  nis: string;
-  cancelReason?: string;
-  student: string;
-  classCode: string;
-  guardian: string;
+  classId: string | null;
+  className: string | null;
   /** Whole rupiah integer. */
-  amount: number;
-  /** Whole rupiah integer before deduction. */
   balance: number;
-  purpose: string;
-  requester: string;
-  at: string;
-  expires: string;
-  status: DeductionStatus;
+  status: "active" | "frozen" | "closed";
 };
 
-export type CreateDeductionBatchInput = {
+export type DeductionTerms = {
+  /** The school's own cap per student, whole rupiah; null when there is none. */
+  maxAmount: number | null;
+};
+
+export type SkipReason = "no_account" | "account_frozen" | "account_closed";
+
+export type DeductionBatch = {
+  count: number;
+  total: number;
+  skipped: { name: string | null; reason: SkipReason }[];
+};
+
+export type CreateDeductionsInput = {
   purposeId: string;
-  target: "class" | "student";
-  nis?: string;
-  /** Whole rupiah integer per student. */
+  /** Whole rupiah per student. */
   amount: number;
-  requester: string;
+} & ({ classGroupId: string } | { accountIds: string[] });
+
+export interface DeductionRepository extends DeskPort {
+  terms(unit: string): Promise<DeductionTerms>;
+  /** Active purposes only, the most used first (spec 0013 UX-001). */
+  purposes(unit: string): Promise<DeductionPurpose[]>;
+  /** Every savings account, so a class shows who will be skipped and why. */
+  accounts(unit: string): Promise<DeductionAccount[]>;
+  create(input: CreateDeductionsInput, headers: WriteHeaders): Promise<DeductionBatch>;
+}
+
+/** One request covers at most this many students (spec 0013 CreateDeductionsRequest). */
+export const maxStudents = 60;
+
+export type DeductionPreview = {
+  charged: DeductionAccount[];
+  skipped: DeductionAccount[];
+  /** Charged students whose balance is below the amount today; their guardian cannot approve until it is topped up. */
+  short: DeductionAccount[];
+  total: number;
 };
 
-export type Decision = "approve" | "decline";
-export type DeductionPinResult =
-  | { ok: true; rows: DeductionRequest[] }
-  | { ok: false; reason: "pin" | "insufficient"; attemptsLeft: number; locked: boolean };
-
-export type DeductionAmountError = "empty" | "non_integer" | "exceeds_max";
-
-export interface DeductionRepository {
-  maxPinAttempts: number;
-  demoPinHint?: string;
-  list(): DeductionRequest[];
-  activePurposes(): DeductionPurposeOption[];
-  students(): ClassStudent[];
-  createBatch(input: CreateDeductionBatchInput): {
-    created: DeductionRequest[];
-    rows: DeductionRequest[];
-  };
-  cancel(id: string, reason: string): DeductionRequest[];
-  restore(id: string): DeductionRequest[];
-  verifyPin(id: string, pin: string, decision: Decision): DeductionPinResult;
-  attemptsLeft(id: string): number;
-}
-
-export function validateDeductionAmount(
+/** Who a request will charge, before it is sent (UX-004). */
+export function previewDeductions(
+  accounts: readonly DeductionAccount[],
   amount: number,
-  purposeMax: number | undefined,
-): DeductionAmountError | null {
-  if (!Number.isSafeInteger(amount)) return "non_integer";
-  if (amount <= 0) return "empty";
-  if (purposeMax !== undefined && amount > purposeMax) return "exceeds_max";
-  return null;
-}
-
-export function previewDeductionBatch(
-  students: ClassStudent[],
-  target: "class" | "student",
-  nis: string | undefined,
-  amount: number,
-): {
-  charged: ClassStudent[];
-  skipped: (ClassStudent & { skipReason: string })[];
-  total: number | null;
-} {
-  const pool = target === "class" ? students : students.filter((student) => student.nis === nis);
-  const charged = pool.filter((student) => !student.skipReason);
-  const skipped = pool.filter((student): student is ClassStudent & { skipReason: string } =>
-    Boolean(student.skipReason),
-  );
-  const safeAmount = Number.isSafeInteger(amount) && amount > 0 ? amount : 0;
-  const total = charged.length * safeAmount;
+): DeductionPreview {
+  const charged = accounts.filter((item) => item.status === "active");
   return {
     charged,
-    skipped,
-    total: Number.isSafeInteger(total) ? total : null,
+    skipped: accounts.filter((item) => item.status !== "active"),
+    short: charged.filter((item) => item.balance < amount),
+    total: charged.length * amount,
   };
 }
 
-/** Maker-checker rule (spec 0013 BR-001): requester cannot run guardian PIN at the desk. */
-export function canApproveDeductionAtDesk(
-  request: Pick<DeductionRequest, "status" | "requester">,
-  viewerName: string | null,
-  canApprove: boolean,
-): boolean {
-  return request.status === "pending" && canApprove && viewerName !== request.requester;
+/** The tighter of the purpose's cap and the school's; null when neither is set. */
+export function amountCap(
+  purpose: DeductionPurpose | undefined,
+  terms: DeductionTerms | undefined,
+) {
+  const caps = [purpose?.maxAmount, terms?.maxAmount].filter((cap) => cap != null);
+  return caps.length ? Math.min(...caps) : null;
+}
+
+export type DeductionField = "purpose" | "target" | "amount";
+export type DeductionProblem = {
+  field: DeductionField;
+  code: "missing" | "exceeds" | "nobody" | "too_many";
+};
+
+export function deductionProblem(draft: {
+  purpose: DeductionPurpose | undefined;
+  chosen: boolean;
+  charged: number;
+  amount: number;
+  cap: number | null;
+}): DeductionProblem | null {
+  if (!draft.purpose) return { field: "purpose", code: "missing" };
+  if (!draft.chosen) return { field: "target", code: "missing" };
+  if (draft.charged === 0) return { field: "target", code: "nobody" };
+  if (draft.charged > maxStudents) return { field: "target", code: "too_many" };
+  if (!Number.isSafeInteger(draft.amount) || draft.amount <= 0)
+    return { field: "amount", code: "missing" };
+  if (draft.cap !== null && draft.amount > draft.cap) return { field: "amount", code: "exceeds" };
+  return null;
 }

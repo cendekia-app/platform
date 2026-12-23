@@ -14,8 +14,8 @@ type ToolbarStatus<T extends string> = {
 };
 
 /**
- * Work-list toolbar: optional segmented status tabs on the left, then search box, filter chips, and actions on the
- * right. Every control is 36 px so the row reads as one line on wide screens. On narrow ones the search box takes its
+ * Work-list toolbar: optional segmented status tabs on the left, with search and filters on the right; without
+ * tabs, search and filters start on the left. Actions sit on the right. Every control is 36 px so the row reads as one line on wide screens. On narrow ones the search box takes its
  * own full-width row and the filters and actions wrap under it.
  */
 export function Toolbar<T extends string = string>({
@@ -40,7 +40,7 @@ export function Toolbar<T extends string = string>({
 }) {
   const searchId = useId();
   const searchInput = useRef<HTMLInputElement>(null);
-  // Status tabs sit on the left; tools that narrow the list sit on the right, every control 36 px. Below @lg the
+  // Every control is 36 px. Below @lg the
   // search box fills a row of its own; filters and actions wrap to keep the card within its available width.
   return (
     <div className={cn("@container", inset && "px-4 pb-3 first:pt-4", className)}>
@@ -53,7 +53,12 @@ export function Toolbar<T extends string = string>({
             label={status.label}
           />
         )}
-        <div className="order-1 flex min-w-0 flex-wrap items-center gap-2 @3xl:order-none @3xl:ml-auto @3xl:justify-end">
+        <div
+          className={cn(
+            "order-1 flex min-w-0 flex-wrap items-center gap-2 @3xl:order-none",
+            status ? "@3xl:ml-auto @3xl:justify-end" : "@3xl:flex-1",
+          )}
+        >
           {onSearch && (
             <div className="min-w-0 basis-full @lg:flex-1 @lg:basis-48 @3xl:w-64 @3xl:flex-none @3xl:basis-auto">
               <label
@@ -96,7 +101,9 @@ export function Toolbar<T extends string = string>({
             </div>
           )}
           {filters && (
-            <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2">{filters}</div>
+            <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2 *:data-[slot=select-trigger]:grow @max-lg:w-full @lg:*:data-[slot=select-trigger]:grow-0">
+              {filters}
+            </div>
           )}
           {actions && (
             <div className="ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2">

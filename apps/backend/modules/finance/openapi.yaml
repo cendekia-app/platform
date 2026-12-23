@@ -129,6 +129,10 @@ components:
           format: uuid
           maxLength: 36
           type: string
+        holderName:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
         holderStaffId:
           description: Staff the shortage is booked to.
           format: uuid
@@ -797,6 +801,10 @@ components:
           format: date-time
           maxLength: 40
           type: string
+        holderName:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
         holderRole:
           enum:
             - homeroom_teacher
@@ -1059,6 +1067,11 @@ components:
           maxLength: 60
           pattern: ^[^\x00-\x1f]*$
           type: string
+        receiptNumber:
+          description: Present once a desk decision was numbered.
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
         requestedAt:
           format: date-time
           maxLength: 40
@@ -1067,6 +1080,14 @@ components:
           format: uuid
           maxLength: 36
           type: string
+        requestedByName:
+          description: Staff member who recorded the request.
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        requestedByYou:
+          description: The caller recorded it, so they cannot run its desk step. Absent when that could not be checked.
+          type: boolean
         status:
           enum:
             - pending_approval
@@ -1220,6 +1241,14 @@ components:
           format: uuid
           maxLength: 36
           type: string
+        proposedByName:
+          description: Staff member who proposed the pending or last change.
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        proposedByYou:
+          description: The caller proposed it, so they cannot decide it. Absent when that could not be checked.
+          type: boolean
         status:
           enum:
             - proposed
@@ -1227,6 +1256,12 @@ components:
             - rejected
             - deactivated
           type: string
+        useCount:
+          description: Approved deductions so far; pickers list the most used first.
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
         version:
           format: int32
           maximum: 2147483647
@@ -1239,6 +1274,7 @@ components:
         - proposedBy
         - proposedAt
         - version
+        - useCount
       type: object
     DeductionPurposePage:
       additionalProperties: false
@@ -1288,6 +1324,11 @@ components:
           format: uuid
           maxLength: 36
           type: string
+        className:
+          description: As printed on the original receipt.
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
         correctedAmount:
           format: int64
           maximum: 100000000
@@ -1319,6 +1360,10 @@ components:
           maximum: 100000000
           minimum: 1
           type: integer
+        originalReceiptNumber:
+          maxLength: 40
+          pattern: ^[^\x00-\x1f]*$
+          type: string
         reason:
           maxLength: 500
           minLength: 10
@@ -1340,6 +1385,14 @@ components:
           format: uuid
           maxLength: 36
           type: string
+        requestedByName:
+          description: Staff member who asked for the correction.
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        requestedByYou:
+          description: The caller asked for it, so they cannot decide it. Absent when that could not be checked.
+          type: boolean
         reversalJournalId:
           format: uuid
           maxLength: 36
@@ -1350,6 +1403,11 @@ components:
             - approved
             - rejected
             - cancelled
+          type: string
+        studentName:
+          description: As printed on the original receipt.
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
           type: string
         version:
           format: int32
@@ -2156,6 +2214,14 @@ components:
           format: uuid
           maxLength: 36
           type: string
+        requestedByName:
+          description: Staff member who recorded the payment.
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        requestedByYou:
+          description: The caller recorded it, so they cannot decide it. Absent when that could not be checked.
+          type: boolean
         status:
           enum:
             - pending_approval

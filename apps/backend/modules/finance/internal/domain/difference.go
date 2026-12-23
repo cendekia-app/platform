@@ -12,6 +12,7 @@ func (h Handover) Difference() value.Rupiah { return h.Expected - h.Counts[len(h
 type CashDifference struct {
 	ID, SourceID, Cash   value.ID
 	Holder               *value.ID
+	HolderName           string
 	Kind, Source, Status string
 	Amount, Outstanding  value.Rupiah
 	On                   value.Date

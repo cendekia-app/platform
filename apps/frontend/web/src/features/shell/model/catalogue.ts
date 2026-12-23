@@ -505,6 +505,7 @@ export const sections: readonly Section[] = [
         permission: "people.student",
         actions: ["people.student.list", "people.student.update", "people.student.reinstate"],
         lenses: ["kelola", "pantau", "kelas"],
+        classScoped: false,
       },
       {
         key: "enrolments",
@@ -514,6 +515,7 @@ export const sections: readonly Section[] = [
         permission: "roster.enrolment",
         actions: ["roster.enrolment.create", "roster.enrolment.move"],
         lenses: ["kelola", "pantau", "kelas"],
+        classScoped: false,
       },
       {
         key: "guardians",
@@ -522,6 +524,7 @@ export const sections: readonly Section[] = [
         route: "/people-data/guardians",
         permission: "people.guardian",
         lenses: ["kelola", "pantau", "kelas"],
+        classScoped: false,
       },
       {
         key: "staff",
@@ -1098,6 +1101,7 @@ export const sections: readonly Section[] = [
         route: "/savings/handovers",
         permission: "finance.handover",
         lenses: ["kelola", "pantau", "kelas"],
+        classScoped: false,
         place: { system: "savings", group: "cash" },
       },
       {
@@ -1158,6 +1162,7 @@ export const sections: readonly Section[] = [
         route: "/savings/custody",
         permission: "finance.custody",
         lenses: ["kelola", "pantau", "kelas"],
+        classScoped: false,
         place: { system: "savings", group: "cash" },
       },
       {
@@ -1201,8 +1206,8 @@ export const sections: readonly Section[] = [
         label: m.nav_class_ledger,
         icon: ClockIcon,
         route: "/class-savings/history",
-        permission: "finance.passbook",
-        lenses: ["kelola", "kelas"],
+        permission: "finance.correction",
+        lenses: ["kelola", "pantau", "kelas"],
         place: { system: "savings", group: "reports" },
       },
       {
@@ -1258,6 +1263,7 @@ export const sections: readonly Section[] = [
         route: "/teller-desk/mine",
         permission: "finance.custody",
         lenses: ["kelola", "kelas"],
+        classScoped: false,
         place: { system: "savings", group: "reports" },
       },
       {
@@ -1267,6 +1273,7 @@ export const sections: readonly Section[] = [
         route: "/teller-desk/handover",
         permission: "finance.handover",
         lenses: ["kelola", "kelas"],
+        classScoped: false,
         place: { system: "savings", group: "cash" },
       },
     ],

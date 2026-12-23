@@ -62,13 +62,15 @@ func newTopUpFixture(t *testing.T) *topUpFixture {
 	scopes := map[value.ID]tenancy.Scope{}
 	resolver := staticResolver{scopes: scopes}
 
-	tenantHandler, creds := startTopUpHandler(t, d.AppURL, clock, aud, resolver)
-	consoleHandler, _ := startTopUpHandler(t, d.ConsoleURL, clock, aud, resolver)
+	// As deployed: one api, with the app login for schools and the console login for Cendekia staff.
+	cfg := testConfig(d.AppURL)
+	cfg.ConsoleDatabaseURL = d.ConsoleURL
+	handler, creds := startTopUpHandler(t, cfg, clock, aud, resolver)
 
 	return &topUpFixture{
 		clock:          clock,
-		tenantHandler:  tenantHandler,
-		consoleHandler: consoleHandler,
+		tenantHandler:  handler,
+		consoleHandler: handler,
 		credits:        creds,
 		audits:         aud,
 		owner:          d.Owner,
@@ -76,14 +78,14 @@ func newTopUpFixture(t *testing.T) *topUpFixture {
 	}
 }
 
-func startTopUpHandler(t *testing.T, dbURL string, clock *value.FixedClock, aud audit.Service, resolver staticResolver) (http.Handler, billing.Credits) {
+func startTopUpHandler(t *testing.T, cfg config.Config, clock *value.FixedClock, aud audit.Service, resolver staticResolver) (http.Handler, billing.Credits) {
 	t.Helper()
 	ctx := t.Context()
 	var routes app.RoutesIn
 	var creds billing.Credits
 	a := fx.New(
 		fx.NopLogger,
-		app.Kernel(ctx, testConfig(dbURL), slog.New(slog.DiscardHandler)),
+		app.Kernel(ctx, cfg, slog.New(slog.DiscardHandler)),
 		billing.Module,
 		fx.Replace(fx.Annotate(clock, fx.As(new(value.Clock)))),
 		fx.Provide(fx.Annotate(func() audit.Service { return aud }, fx.As(new(audit.Service)))),
