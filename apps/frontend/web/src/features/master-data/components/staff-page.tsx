@@ -14,6 +14,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { DataList, NameCell, type DataColumn } from "~/components/common/data-list";
+import { ExportList } from "~/components/data-transfer/export-list";
 import { ListState } from "~/components/directory/directory-card";
 import { Block, Page, PageHeader } from "~/components/page/page";
 import { PageMessage } from "~/components/states/page-message";
@@ -111,19 +112,25 @@ function Directory({ unit, open }: { unit: string; open?: (editor: Editor) => vo
         onSearch={setSearch}
         placeholder={m.staff_search()}
         filters={
-          <Select
-            aria-label={m.staff_position()}
-            className="w-48"
-            value={position}
-            onValueChange={setPosition}
-            options={[
-              { value: any, label: m.staff_all_positions() },
-              ...Object.values(FirstAssignmentPosition).map((value) => ({
-                value,
-                label: positions[value](),
-              })),
-            ]}
-          />
+          <>
+            <Select
+              aria-label={m.staff_position()}
+              className="w-48"
+              value={position}
+              onValueChange={setPosition}
+              options={[
+                { value: any, label: m.staff_all_positions() },
+                ...Object.values(FirstAssignmentPosition).map((value) => ({
+                  value,
+                  label: positions[value](),
+                })),
+              ]}
+            />
+            <ExportList
+              source="people.staff"
+              filters={{ q: term, position: position === any ? "" : position }}
+            />
+          </>
         }
       />
       <ListState

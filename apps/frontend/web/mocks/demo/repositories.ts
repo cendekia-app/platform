@@ -1,4 +1,5 @@
 import { apiRepositories, type Repositories } from "~/api/repositories";
+import { reportApi } from "~/features/importer/hooks/report-api";
 
 import { createDemoAccess } from "./access";
 import { createDemoAccount } from "./account";
@@ -31,6 +32,7 @@ export function createDemoRepositories(
     return requested ?? home.id;
   };
   return {
+    importer: reportApi,
     access: createDemoAccess(),
     withdrawals: demoWithdrawals(now),
     settings: demoSettings(now, newId, () => "demo-" + activeDemoPersona()),

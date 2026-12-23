@@ -5,6 +5,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { DataList, NameCell, type DataColumn } from "~/components/common/data-list";
+import { ExportList } from "~/components/data-transfer/export-list";
 import { DirectoryCard } from "~/components/directory/directory-card";
 import { usePrivateList } from "~/components/directory/use-private-list";
 import { Block, Page, PageHeader } from "~/components/page/page";
@@ -61,6 +62,7 @@ function Directory({ unit, can }: { unit: string; can: GuardianAccess }) {
       <PageHeader title={m.family_title()} />
       <Block>
         <DirectoryCard
+          filters={<ExportList source="people.guardians" filters={{ q: list.term }} />}
           list={list}
           query={query}
           placeholder={m.family_search()}

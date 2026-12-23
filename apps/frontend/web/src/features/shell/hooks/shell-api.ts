@@ -140,6 +140,7 @@ export const authenticatedShell: ShellRepository = {
     });
     return {
       accountId: account.id,
+      foundationId: memberships[0]?.unit.foundationId,
       foundation: memberships[0]?.foundationName ?? null,
       acrossUnits:
         account.kind === "board" &&

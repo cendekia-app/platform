@@ -6,6 +6,7 @@ export { shellApi, authenticatedShell } from "./hooks/shell-api";
 export { useAccountIdentity } from "./hooks/use-account-identity";
 export {
   useScopeUnit,
+  useDataReports,
   useCanAct,
   useCanDecide,
   usePageAccess,

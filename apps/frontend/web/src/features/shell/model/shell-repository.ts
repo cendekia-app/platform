@@ -13,6 +13,7 @@ export type WorkspaceUnit = { id: string; name: string; level?: string; students
  */
 export type Workspace = {
   accountId?: string;
+  foundationId?: string;
   foundation: string | null;
   units: readonly WorkspaceUnit[];
   acrossUnits: boolean;

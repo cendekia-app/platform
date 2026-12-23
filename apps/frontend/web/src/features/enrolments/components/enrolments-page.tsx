@@ -17,6 +17,7 @@ import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { DataList, NameCell, type DataColumn } from "~/components/common/data-list";
+import { ExportList } from "~/components/data-transfer/export-list";
 import { DirectoryCard, ListState } from "~/components/directory/directory-card";
 import { usePrivateList } from "~/components/directory/use-private-list";
 import { Block, Page, PageHeader } from "~/components/page/page";
@@ -179,6 +180,15 @@ function Roster({
         filters={
           <>
             {termFilter}
+            <ExportList
+              source="roster.enrolments"
+              filters={{
+                semesterId: term.id,
+                classGroupId: group === any ? "" : group,
+                status: status === any ? "" : status,
+                q: list.term,
+              }}
+            />
             <Select
               aria-label={m.enrol_class()}
               className="w-40"

@@ -562,7 +562,7 @@ export const sections: readonly Section[] = [
         icon: UploadSimpleIcon,
         route: "/data-quality/import",
         permission: "importer.import",
-        lenses: ["kelola"],
+        lenses: ["kelola", "pantau"],
       },
       {
         key: "sync",
@@ -581,11 +581,21 @@ export const sections: readonly Section[] = [
         lenses: ["kelola"],
       },
       {
+        key: "exports",
+        label: m.imp_exports,
+        icon: UploadSimpleIcon,
+        route: "/data-quality/exports",
+        permission: "importer.export",
+        lenses: ["kelola", "pantau", "kelas"],
+        flag: "importer.reports",
+      },
+      {
         key: "readiness",
         label: m.nav_cutoff_readiness,
         icon: ClipboardTextIcon,
         route: "/data-quality/readiness",
         permission: "importer.completeness",
+        flag: "importer.reports",
         lenses: ["kelola", "pantau"],
       },
       {

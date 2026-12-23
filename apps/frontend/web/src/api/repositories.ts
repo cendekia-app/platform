@@ -14,6 +14,7 @@ import {
 import { dashboardsApi, type DashboardRepository } from "~/features/dashboards";
 import { deductionApi, type DeductionRepository } from "~/features/deductions";
 import { identityApi } from "~/features/identity";
+import { reportApi } from "~/features/importer/hooks/report-api";
 import {
   staffApi,
   type StaffRepository,
@@ -37,6 +38,7 @@ import { env } from "~/lib/env";
 
 /** Every feature's repository port. Only the composition root (main.tsx) chooses the adapters behind them. */
 export type Repositories = {
+  importer: typeof reportApi;
   billing: BillingRepository;
   settings: SettingsRepository;
   access: AccessRepository;
@@ -62,6 +64,7 @@ export type Repositories = {
 
 /** The adapters on the real API: the default everywhere but mock mode. */
 export const apiRepositories: Repositories = {
+  importer: reportApi,
   billing: billingApi,
   access: accessApi,
   settings: settingsApi,

@@ -12,6 +12,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
 import { DataList, type DataColumn } from "~/components/common/data-list";
+import { ExportList } from "~/components/data-transfer/export-list";
 import { ListState } from "~/components/directory/directory-card";
 import { Block, Page, PageHeader } from "~/components/page/page";
 import { PageMessage } from "~/components/states/page-message";
@@ -136,13 +137,16 @@ function Groups({ unit, can }: { unit: string; can: Permissions }) {
               inset
               className="border-b"
               filters={
-                <Select
-                  aria-label={m.group_year()}
-                  className="w-44"
-                  value={year.id}
-                  onValueChange={setSelection}
-                  options={years.map((row) => ({ value: row.id, label: row.name }))}
-                />
+                <>
+                  <Select
+                    aria-label={m.group_year()}
+                    className="w-44"
+                    value={year.id}
+                    onValueChange={setSelection}
+                    options={years.map((row) => ({ value: row.id, label: row.name }))}
+                  />
+                  <ExportList source="roster.class_groups" filters={{ schoolYearId: year.id }} />
+                </>
               }
             />
           )}
