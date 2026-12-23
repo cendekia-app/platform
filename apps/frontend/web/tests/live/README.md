@@ -26,7 +26,7 @@ key set: the test signs tokens itself (`apps/backend/tests/live/identity_test.go
 In a spec, `asRole(browser, "treasurer", { width: 360 })` from `./stack` returns a signed-in page. Add
 `?unit=` to deep links, as the app's own links do.
 
-Not included: invitation and notification delivery, file storage, and `finance.Worker` (expiry sweeps).
+Not included: invitation and notification delivery, and file storage.
 
 ## Savings suites with one identity
 

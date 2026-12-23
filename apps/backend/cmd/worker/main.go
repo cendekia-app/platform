@@ -19,6 +19,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/notify"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/modules"
 )
 
@@ -39,11 +40,20 @@ func run(ctx context.Context, args []string) error {
 	}
 	switch {
 	case len(args) == 0:
-		return app.RunUntilSignal(ctx, cfg, "worker", app.Kernel(ctx, cfg, log.With("unit", "worker")), modules.All, fx.Provide(func() auth.IdentityProvider { return clerk.New(cfg.ClerkSecretKey) }), auth.Worker, notify.Worker, finance.Worker, app.Work)
+		return app.RunUntilSignal(ctx, cfg, "worker", app.Kernel(ctx, cfg, log.With("unit", "worker")), work(cfg))
 	case len(args) == 1 && args[0] == "version":
 		fmt.Println(cfg.Version)
 		return nil
 	default:
 		return fmt.Errorf("unknown arguments %q; usage: worker [version]", args)
 	}
+}
+
+// work is everything the worker runs, shared with the test that proves it wires.
+func work(cfg config.Config) fx.Option {
+	return fx.Options(
+		modules.All,
+		fx.Provide(func() auth.IdentityProvider { return clerk.New(cfg.ClerkSecretKey) }),
+		auth.Worker, notify.Worker, finance.Worker, app.Work,
+	)
 }
