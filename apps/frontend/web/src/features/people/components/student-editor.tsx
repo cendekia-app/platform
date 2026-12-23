@@ -4,6 +4,7 @@ import { formatIsoDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Checkbox } from "@cendekia/ui/components/checkbox";
+import { Notice } from "@cendekia/ui/components/notice";
 import {
   Sheet,
   SheetBody,
@@ -17,7 +18,6 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
 import { DiscardDialog } from "~/components/desk/discard-dialog";
-import { Notice } from "~/components/feedback/notice";
 
 import { candidate, read, save } from "../hooks/student-api";
 import {

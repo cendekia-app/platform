@@ -46,9 +46,14 @@ func (a *Authorizer) Authorize(ctx context.Context, permission string) error {
 	return err
 }
 
-// holding is how the caller holds a permission: through every record of the
-// unit, or only through the relations of their own cells.
+// AuthorizeRole returns the role from the same decision used to admit a request.
+func (a *Authorizer) AuthorizeRole(ctx context.Context, permission string) (string, error) {
+	h, err := a.hold(ctx, permission)
+	return h.role, err
+}
+
 type holding struct {
+	role      string
 	fresh     bool
 	all       bool
 	relations []domain.Relation
@@ -80,7 +85,7 @@ func (a *Authorizer) holdTenant(ctx context.Context, subject, permission string)
 	scope, inUnit := tenancy.From(ctx)
 	if tenancy.IsConsoleIdentity(ctx) && inUnit {
 		if scope.Subject == subject && scope.SupportGrantID != (value.ID{}) && domain.Supports(scope.Support, permission) {
-			return holding{all: true, fresh: true}, nil
+			return holding{all: true, fresh: true, role: "support"}, nil
 		}
 		return holding{}, authz.ErrForbidden
 	}
@@ -109,16 +114,19 @@ func (a *Authorizer) holdFoundation(ctx context.Context, scope tenancy.Scope, su
 	if !domain.IsRead(permission) || scope.Subject != subject {
 		return holding{}, authz.ErrForbidden
 	}
+	var result holding
 	for _, unit := range scope.Units {
 		acc, err := a.access(ctx, subject, unit, true, true)
 		if err != nil {
 			return holding{}, err
 		}
-		if h, held := holdingOf(acc.Roles, permission); !acc.Member || !held || !h.all {
+		h, held := holdingOf(acc.Roles, permission)
+		result = h
+		if !acc.Member || !held || !h.all {
 			return holding{}, authz.ErrForbidden
 		}
 	}
-	return holding{all: true}, nil
+	return result, nil
 }
 
 // holdingOf is how roles hold permission together; held is false when none
@@ -127,8 +135,11 @@ func holdingOf(roles []domain.Role, permission string) (h holding, held bool) {
 	for _, r := range roles {
 		switch domain.Holds(r, permission) {
 		case domain.CellAll:
-			return holding{all: true}, true
+			return holding{all: true, role: string(r)}, true
 		case domain.CellOwn:
+			if !held {
+				h.role = string(r)
+			}
 			held = true
 			h.relations = append(h.relations, domain.RelationOf(r, permission))
 		case domain.CellNone, domain.CellSupportRead, domain.CellSupportWrite, domain.CellConsole:
@@ -191,7 +202,7 @@ func (a *Authorizer) consoleAccess(ctx context.Context, subject, permission stri
 			return holding{}, fmt.Errorf("check console membership: %w", err)
 		}
 		if ok {
-			return holding{all: true, fresh: true}, nil
+			return holding{all: true, fresh: true, role: "console"}, nil
 		}
 	}
 	return holding{}, fmt.Errorf("%w: %s needs console staff", authz.ErrForbidden, permission)

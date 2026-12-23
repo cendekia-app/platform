@@ -1,14 +1,18 @@
 import type { LedgerReconciliation } from "@cendekia/api-client/finance";
 import { formatDate, formatNumber, formatTime } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
+import { Card, CardHeader } from "@cendekia/ui/components/card";
 import { ListError } from "@cendekia/ui/components/list-state";
-import { CheckCircleIcon, ClockIcon, ExclamationTriangleIcon } from "@heroicons/react/24/outline";
+import { cn } from "@cendekia/ui/lib/utils";
+import { CheckCircleIcon, ClockIcon, ListChecksIcon, WarningIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
 import { isClientError } from "~/api/errors";
 import { useActiveUnit } from "~/hooks";
 import { useRepositories } from "~/providers/repositories";
+
+const checks = <ListChecksIcon />;
 
 export function LedgerSummary({
   run,
@@ -23,15 +27,15 @@ export function LedgerSummary({
   const checked = date ? new Date(date) : null;
   const stale = checked && now - checked.getTime() > 86400000;
   const issue = run.status === "difference" || run.status === "failed";
-  const Icon = issue
-    ? ExclamationTriangleIcon
+  const [Icon, ink] = issue
+    ? [WarningIcon, "text-destructive"]
     : run.status === "never_run" || stale
-      ? ClockIcon
-      : CheckCircleIcon;
+      ? [ClockIcon, "text-warning"]
+      : [CheckCircleIcon, "text-success"];
   return (
     <div className="space-y-2 text-sm">
       <output className="flex items-start gap-2">
-        <Icon aria-hidden="true" className="size-5 shrink-0" />
+        <Icon aria-hidden="true" weight="fill" className={cn("size-5 shrink-0", ink)} />
         <span>
           {checked &&
             m.ledger_last({
@@ -46,14 +50,13 @@ export function LedgerSummary({
           {stale && m.ledger_stale()}
         </span>
       </output>
-      {detail && <LedgerDetails run={run} issue={issue} />}{" "}
+      {detail && <LedgerDetails run={run} issue={issue} />}
     </div>
   );
 }
 function LedgerDetails({ run, issue }: { run: LedgerReconciliation; issue: boolean }) {
   return (
     <>
-      {" "}
       {run.status !== "never_run" && (
         <p className="text-muted-foreground tabular-nums">
           {m.ledger_counts({
@@ -80,8 +83,8 @@ export function LedgerStatus({ detail = false, allowed }: { detail?: boolean; al
     refetchInterval: 60000,
   });
   const hidden = !enabled || (isClientError(query.error) && query.error.status === 403);
-  if (hidden && !detail) return null;
-  const body = hidden ? null : query.isError ? (
+  if (hidden) return null;
+  const body = query.isError ? (
     <ListError message={m.ledger_error()} onRetry={() => void query.refetch()} />
   ) : query.data ? (
     <LedgerSummary run={query.data} now={query.dataUpdatedAt} detail={detail} />
@@ -93,7 +96,7 @@ export function LedgerStatus({ detail = false, allowed }: { detail?: boolean; al
       <Link
         search={true}
         to="/bookkeeping/reconciliation"
-        className="block rounded-lg border p-3 hover:bg-muted"
+        className="block rounded-xl bg-card px-5 py-4 shadow-card transition-shadow outline-none hover:shadow-raised focus-visible:shadow-focus"
       >
         {body}
       </Link>
@@ -101,12 +104,9 @@ export function LedgerStatus({ detail = false, allowed }: { detail?: boolean; al
       body
     );
   return (
-    <section className="space-y-4">
-      <h1 className="text-xl font-semibold">{m.ledger_title()}</h1>
-      {body}
-      <Link search={true} className="inline-flex min-h-11 items-center underline" to="/">
-        {m.ledger_back()}
-      </Link>
-    </section>
+    <Card>
+      <CardHeader icon={checks} title={m.ledger_title()} />
+      <div className="px-5 pb-5">{body}</div>
+    </Card>
   );
 }

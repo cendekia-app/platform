@@ -1,5 +1,5 @@
 import { m } from "@cendekia/i18n/messages";
-import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/20/solid";
+import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/20/solid";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 
 import { longDate, MONTHS, monthGrid, parts, shift, WEEKDAYS, weekday } from "../lib/calendar";
@@ -32,6 +32,61 @@ function keyMove(key: string, focus: string) {
   if (key === "Home") return { days: -weekday(focus) };
   if (key === "End") return { days: 6 - weekday(focus) };
   return KEY_MOVES[key];
+}
+
+type View = "days" | "months" | "years";
+const YEARS = 12;
+
+/** The twelve months of a year, or twelve years around one, for a date that is far from the month on screen. */
+function Jump({
+  view,
+  focus,
+  min,
+  max,
+  onPick,
+}: {
+  view: Exclude<View, "days">;
+  focus: string;
+  min?: string;
+  max?: string;
+  onPick: (date: string) => void;
+}) {
+  const { y, m: month } = parts(focus);
+  const first = y - (y % YEARS);
+  const cells = Array.from({ length: YEARS }, (_, i) => {
+    const year = view === "years" ? first + i : y;
+    const key = view === "years" ? String(year) : `${y}-${String(i + 1).padStart(2, "0")}`;
+    return {
+      key,
+      text: view === "years" ? key : MONTHS[i],
+      name: view === "years" ? key : `${MONTHS[i]} ${y}`,
+      months: view === "years" ? (year - y) * 12 : i - month,
+    };
+  });
+  return (
+    <div className="grid h-62 grid-cols-3 gap-1.5">
+      {cells.map(({ key, text, name, months }) => (
+        <button
+          key={key}
+          type="button"
+          aria-label={name}
+          aria-pressed={months === 0}
+          disabled={
+            (!!min && key < min.slice(0, key.length)) || (!!max && key > max.slice(0, key.length))
+          }
+          onClick={() => onPick(shift(focus, { months }))}
+          className={cn(
+            "rounded-md text-sm tabular transition-colors outline-none focus-visible:shadow-focus disabled:pointer-events-none disabled:opacity-30",
+            months === 0
+              ? "bg-primary font-semibold text-primary-foreground shadow-control"
+              : "hover:bg-subtle",
+          )}
+        >
+          {text}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 type Band = "between" | "start" | "end" | null;
@@ -106,7 +161,7 @@ const navButton =
 
 /**
  * Month grid, Monday first, Indonesian names. Arrow keys move a day or a week, PageUp and PageDown a month, Home and
- * End the week's ends, Enter picks. Today carries a ring; the chosen day is filled; a range tints the days between.
+ * End the week's ends, Enter picks. The title opens the months, then the years, to reach a distant date. Today carries a ring; the chosen day is filled; a range tints the days between.
  */
 export function Calendar({
   value,
@@ -122,15 +177,31 @@ export function Calendar({
   // The roving focus always rests on a day that can be picked, since a disabled button cannot take focus.
   const within = (d: string) => (min && d < min ? min : max && d > max ? max : d);
   const [focus, setFocus] = useState(() => within(value ?? today));
+  const [view, setView] = useState<View>("days");
   const { y, m: month } = parts(focus);
   const ref = useRef<HTMLDivElement>(null);
   const moved = useRef(false);
+  const switched = useRef(false);
   useEffect(() => {
     if (!moved.current) return;
     // Only a key move takes focus; a later month click leaves it on the button that was pressed.
     moved.current = false;
     ref.current?.querySelector<HTMLButtonElement>(`[data-date="${focus}"]`)?.focus();
   }, [focus]);
+  const show = (next: View) => {
+    setView(next);
+    switched.current = true;
+  };
+  useEffect(() => {
+    if (!switched.current) return;
+    switched.current = false;
+    // The button that was pressed is gone, so focus moves to what is chosen in the new view.
+    ref.current
+      ?.querySelector<HTMLButtonElement>(
+        view === "days" ? "[data-date][tabindex='0']" : "[aria-pressed='true']",
+      )
+      ?.focus();
+  }, [view]);
   const onKey = (e: KeyboardEvent) => {
     const by = keyMove(e.key, focus);
     if (!by) return;
@@ -143,63 +214,103 @@ export function Calendar({
   const both = range && value && end;
   const lo = both ? (value < end ? value : end) : undefined;
   const hi = both ? (value < end ? end : value) : undefined;
-  const title = `${MONTHS[month]} ${y}`;
+  const decade = y - (y % YEARS);
+  const title = {
+    days: `${MONTHS[month]} ${y}`,
+    months: String(y),
+    years: `${decade}–${decade + YEARS - 1}`,
+  }[view];
+  const step = { days: 1, months: 12, years: 12 * YEARS }[view];
+  const [previous, next] = {
+    days: [m.calendar_previous_month(), m.calendar_next_month()],
+    months: [m.calendar_previous_year(), m.calendar_next_year()],
+    years: [m.calendar_previous_years(), m.calendar_next_years()],
+  }[view];
   return (
     <div ref={ref} className={cn("w-72 select-none", fitWidth && "max-w-full", className)}>
       <div className="flex items-center justify-between pb-2">
         <button
           type="button"
-          aria-label={m.calendar_previous_month()}
-          onClick={() => setFocus(within(shift(focus, { months: -1 })))}
+          aria-label={previous}
+          onClick={() => setFocus(within(shift(focus, { months: -step })))}
           className={navButton}
         >
           <ChevronLeftIcon />
         </button>
-        <span className="text-sm font-semibold" aria-live="polite">
-          {title}
-        </span>
+        {view === "years" ? (
+          <span className="text-sm font-semibold tabular" aria-live="polite">
+            {title}
+          </span>
+        ) : (
+          <button
+            type="button"
+            onClick={() => show(view === "days" ? "months" : "years")}
+            className="flex h-8 items-center gap-1 rounded-md pr-1.5 pl-2.5 text-sm font-semibold outline-none hover:bg-subtle focus-visible:shadow-focus"
+          >
+            <span className="tabular" aria-live="polite">
+              {title}
+            </span>
+            <span className="sr-only">
+              {view === "days" ? m.calendar_pick_month() : m.calendar_pick_year()}
+            </span>
+            <ChevronDownIcon className="size-4 text-faint-foreground" aria-hidden />
+          </button>
+        )}
         <button
           type="button"
-          aria-label={m.calendar_next_month()}
-          onClick={() => setFocus(within(shift(focus, { months: 1 })))}
+          aria-label={next}
+          onClick={() => setFocus(within(shift(focus, { months: step })))}
           className={navButton}
         >
           <ChevronRightIcon />
         </button>
       </div>
-      <fieldset className={cn("grid grid-cols-7 gap-y-0.5", fitWidth && "min-w-0")}>
-        <legend className="sr-only">{title}</legend>
-        {WEEKDAYS.map((w) => (
-          <div
-            key={w}
-            aria-hidden
-            className={cn(
-              "pb-1 text-center text-xs font-medium text-faint-foreground",
-              fitWidth && "self-end leading-tight wrap-anywhere",
-            )}
-          >
-            {w}
-          </div>
-        ))}
-        {monthGrid(y, month).map(({ date, inMonth }) => (
-          <Day
-            key={date}
-            date={date}
-            inMonth={inMonth}
-            focused={date === focus}
-            picked={date === value || (!!range && date === end)}
-            today={date === today}
-            disabled={(!!min && date < min) || (!!max && date > max)}
-            band={bandOf(date, lo, hi)}
-            fitWidth={fitWidth}
-            onKeyDown={onKey}
-            onPick={() => {
-              setFocus(date);
-              onSelect(date);
-            }}
-          />
-        ))}
-      </fieldset>
+      {view === "days" ? (
+        <fieldset className={cn("grid grid-cols-7 gap-y-0.5", fitWidth && "min-w-0")}>
+          <legend className="sr-only">{title}</legend>
+          {WEEKDAYS.map((w) => (
+            <div
+              key={w}
+              aria-hidden
+              className={cn(
+                "pb-1 text-center text-xs font-medium text-faint-foreground",
+                fitWidth && "self-end leading-tight wrap-anywhere",
+              )}
+            >
+              {w}
+            </div>
+          ))}
+          {monthGrid(y, month).map(({ date, inMonth }) => (
+            <Day
+              key={date}
+              date={date}
+              inMonth={inMonth}
+              focused={date === focus}
+              picked={date === value || (!!range && date === end)}
+              today={date === today}
+              disabled={(!!min && date < min) || (!!max && date > max)}
+              band={bandOf(date, lo, hi)}
+              fitWidth={fitWidth}
+              onKeyDown={onKey}
+              onPick={() => {
+                setFocus(date);
+                onSelect(date);
+              }}
+            />
+          ))}
+        </fieldset>
+      ) : (
+        <Jump
+          view={view}
+          focus={focus}
+          min={min}
+          max={max}
+          onPick={(date) => {
+            setFocus(within(date));
+            show(view === "years" ? "months" : "days");
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -46,6 +46,7 @@ func (x cashFixture) resolveDispute(t *testing.T, counted value.Rupiah, clock *s
 }
 
 func TestResolveShortageAndSettle(t *testing.T) {
+	t.Parallel()
 	x, clock := dayCloseFixture(t, at("2027-01-13", 14))
 	h := x.resolveDispute(t, 5000, clock)
 	if h.State != "closed_short" {
@@ -104,6 +105,7 @@ func TestResolveShortageAndSettle(t *testing.T) {
 }
 
 func TestResolveSurplus(t *testing.T) {
+	t.Parallel()
 	x := cashSetup(t)
 	h := x.resolveDispute(t, 20000, nil)
 	if h.State != "closed_over" {
@@ -124,6 +126,7 @@ func TestResolveSurplus(t *testing.T) {
 }
 
 func TestSettlementIsolationAndRace(t *testing.T) {
+	t.Parallel()
 	x := cashSetup(t)
 	h := x.resolveDispute(t, 0, nil)
 	c := application.SettlementCommand{ID: *h.DifferenceID, Version: 1, Amount: 10000, Key: "other"}
@@ -172,6 +175,7 @@ func TestSettlementIsolationAndRace(t *testing.T) {
 }
 
 func TestShortageRequiresAnotherTreasurer(t *testing.T) {
+	t.Parallel()
 	x := cashSetup(t)
 	h := x.resolveDispute(t, 5000, nil)
 	c := application.SettlementCommand{ID: *h.DifferenceID, Amount: 10000, Version: 1, Key: "self"}

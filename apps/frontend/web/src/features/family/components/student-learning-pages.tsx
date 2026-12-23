@@ -2,6 +2,7 @@ import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
 import { Card, CardBody, CardFooter, CardHeader } from "@cendekia/ui/components/card";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Progress } from "@cendekia/ui/components/progress";
 import { Segmented } from "@cendekia/ui/components/segmented";
 import { Facts, Tags } from "@cendekia/ui/components/tag";
@@ -17,7 +18,6 @@ import { useMemo, useState } from "react";
 
 import { MeterList } from "~/components/dashboard/meter-list";
 import { StatusWord } from "~/components/display/status-word";
-import { Block, Page, PageHeader } from "~/components/page/page";
 
 import { useFamilyState, taskStatus } from "../hooks/demo-family";
 import { FamilyLiveGate } from "./family-live-gate";

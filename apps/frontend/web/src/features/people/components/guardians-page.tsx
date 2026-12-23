@@ -1,13 +1,13 @@
 import type { GuardianSummary } from "@cendekia/api-client/people";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
+import { DataList, NameCell, type DataColumn } from "@cendekia/ui/components/data-list";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { DataList, NameCell, type DataColumn } from "~/components/common/data-list";
 import { DirectoryCard } from "~/components/directory/directory-card";
 import { usePrivateList } from "~/components/directory/use-private-list";
-import { Block, Page, PageHeader } from "~/components/page/page";
 import { PageMessage } from "~/components/states/page-message";
 
 import { guardians } from "../hooks/guardian-api";

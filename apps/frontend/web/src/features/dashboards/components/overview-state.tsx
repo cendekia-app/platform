@@ -1,11 +1,10 @@
 import { m } from "@cendekia/i18n/messages";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { ListError } from "@cendekia/ui/components/list-state";
+import { Block } from "@cendekia/ui/components/page";
 import { Skeleton } from "@cendekia/ui/components/skeleton";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-
-import { Block } from "~/components/page/page";
 
 const CARDS = ["a", "b", "c", "d"];
 

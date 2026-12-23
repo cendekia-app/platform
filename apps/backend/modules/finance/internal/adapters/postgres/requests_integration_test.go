@@ -24,6 +24,7 @@ import (
 )
 
 func TestRequestDecisions(t *testing.T) {
+	t.Parallel()
 	x := cashSetup(t)
 	capAmount := value.Rupiah(5000)
 	c := application.PurposeCommand{Action: "create", Key: "purpose", Name: " Buku ", MaxAmount: &capAmount}
@@ -113,6 +114,7 @@ func TestRequestDecisions(t *testing.T) {
 }
 
 func TestRequestCorrection(t *testing.T) {
+	t.Parallel()
 	for _, credited := range []bool{false, true} {
 		x := cashSetup(t)
 		x.store.Numbers = &seqNumbers{}
@@ -209,6 +211,7 @@ func (l *auditLog) Record(ctx context.Context, _ pgx.Tx, e audit.Entry) error {
 
 // TestRequestEvents covers the outbox rows of AC-007 and AC-018 and the expiry job on the worker's own login.
 func TestRequestEvents(t *testing.T) {
+	t.Parallel()
 	x := cashSetup(t)
 	scope, _ := tenancy.From(x.ctx)
 	p, err := x.store.ChangePurpose(x.ctx, x.holder, application.PurposeCommand{Action: "create", Key: "purpose", Name: "Buku"})
@@ -277,6 +280,7 @@ func (requestRoster) ClassGroupOf(context.Context, value.ID, value.Date) (value.
 }
 
 func TestRequestCorrectionDismissed(t *testing.T) {
+	t.Parallel()
 	x := cashSetup(t)
 	before := x.pendingOf(t)
 	for _, action := range []string{"reject", "cancel"} {
@@ -320,6 +324,7 @@ func (s *depositCap) Policy(_ context.Context, key string, _ value.Date, out any
 }
 
 func TestRequestCorrectionDepositLimit(t *testing.T) {
+	t.Parallel()
 	x := cashSetup(t)
 	x.store.Numbers = &seqNumbers{}
 	limit := &depositCap{limit: 20_000}
@@ -346,6 +351,7 @@ func TestRequestCorrectionDepositLimit(t *testing.T) {
 }
 
 func TestPendingReplacementLimit(t *testing.T) {
+	t.Parallel()
 	x := cashSetup(t)
 	x.store.Numbers = &seqNumbers{}
 	cap := &depositCap{limit: 8000}

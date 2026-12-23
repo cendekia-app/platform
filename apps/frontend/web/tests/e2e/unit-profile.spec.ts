@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 
+import { pickDate } from "../pick-date";
 import { openSchoolHome } from "./workspace-helpers";
 
 for (const width of [360, 1280]) {
@@ -50,10 +51,10 @@ for (const width of [360, 1280]) {
     await expect(logo).toHaveAttribute("src", previous ?? "");
     await button("Tetapkan Kepala sekolah").click();
     await dialog.getByLabel("Nama lengkap").fill("Dedi");
-    await dialog.getByLabel("Berlaku mulai").fill("2026-07-01");
+    await pickDate(dialog, "Berlaku mulai", "2026-07-01");
     await save();
     await expect(dialog.getByRole("alert")).toContainText("setelah penetapan terakhir");
-    await dialog.getByLabel("Berlaku mulai").fill("2099-01-04");
+    await pickDate(dialog, "Berlaku mulai", "2099-01-04");
     await save();
     await expect(page.getByText("Berlaku sejak 4 Januari 2099")).toBeVisible();
     await button("Koreksi Rina").click();

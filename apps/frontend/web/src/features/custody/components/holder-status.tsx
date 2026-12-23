@@ -3,12 +3,12 @@ import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Card, CardHeader } from "@cendekia/ui/components/card";
+import { ErrorState } from "@cendekia/ui/components/error-state";
+import { Notice } from "@cendekia/ui/components/notice";
 import { ReceiptIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 
 import { RouteLink } from "~/components/dashboard/route-link";
-import { Notice } from "~/components/feedback/notice";
-import { ErrorState } from "~/components/states/error-state";
 
 const receiptIcon = <ReceiptIcon />;
 

@@ -44,3 +44,31 @@ export function longDate(s: string): string {
   const { y, m, d } = parts(s);
   return `${d} ${MONTHS[m]} ${y}`;
 }
+
+/** True for a day that exists, written "YYYY-MM-DD". */
+export function isDate(s: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) && shift(s, {}) === s;
+}
+
+/**
+ * What a person types into a date field, day first: digits gain their slashes ("0204" reads "02/04") and a full,
+ * real date becomes ISO. Anything unfinished or impossible stays as typed, so a form can refuse it.
+ */
+export function typedDate(text: string): string {
+  if (isDate(text)) return text;
+  const pieces = text.split(/\D+/);
+  const digits = pieces
+    .map((piece, i) => (i < 2 && i < pieces.length - 1 && piece ? piece.padStart(2, "0") : piece))
+    .join("")
+    .slice(0, 8);
+  const open = /\D$/.test(text);
+  const slash = (at: number) => (digits.length > at || (open && digits.length === at) ? "/" : "");
+  const written = `${digits.slice(0, 2)}${slash(2)}${digits.slice(2, 4)}${slash(4)}${digits.slice(4)}`;
+  return toIso(written) ?? written;
+}
+
+/** "02/04/2016" as ISO, when that day exists. */
+export function toIso(written: string): string | undefined {
+  const date = written.replace(/^(\d{2})\/(\d{2})\/(\d{4})$/, "$3-$2-$1");
+  return isDate(date) ? date : undefined;
+}

@@ -34,6 +34,7 @@ func (p *deskPeople) VerifyGuardianPINFor(_ context.Context, _ value.ID, pin str
 	return nil
 }
 func TestDeskWithdrawal(t *testing.T) {
+	t.Parallel()
 	x := cashSetup(t)
 	h := x.submit(t)
 	if _, _, err := x.store.ChangeHandover(x.ctx, x.counter, domain.HandoverCommand{Action: "count", ID: h.ID, Key: "close", Version: 1, Amount: 15000}); err != nil {
@@ -111,6 +112,7 @@ func TestDeskWithdrawal(t *testing.T) {
 }
 
 func TestDeskPayment(t *testing.T) {
+	t.Parallel()
 	x := cashSetup(t)
 	h := x.submit(t)
 	if _, _, err := x.store.ChangeHandover(x.ctx, x.counter, domain.HandoverCommand{Action: "count", ID: h.ID, Key: "close", Version: 1, Amount: 15000}); err != nil {
@@ -197,6 +199,7 @@ type revokedFinance struct{ cashAccess }
 func (revokedFinance) Check(context.Context, string, bool) error { return domain.ErrForbidden }
 
 func TestDeskConcurrentDecision(t *testing.T) {
+	t.Parallel()
 
 	x := cashSetup(t)
 	h := x.submit(t)

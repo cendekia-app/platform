@@ -17,10 +17,10 @@ export type DeskStudent = {
 export type TellerDepositInput = { accountId: string; amount: number; cardId?: string };
 
 /** The account a scanned card belongs to, with the card's own UUID and whether it is blocked. */
-export type ScannedCard = Omit<DeskStudent, "className"> & { cardId: string; blocked: boolean };
+type ScannedCard = Omit<DeskStudent, "className"> & { cardId: string; blocked: boolean };
 
 /** What the student usually deposits, when there is a pattern, and already deposited today. */
-export type UsualDeposit = { suggestedAmount?: number; depositedTodayAmount: number };
+type UsualDeposit = { suggestedAmount?: number; depositedTodayAmount: number };
 
 /**
  * The teller desk's repository port for the live deposit: who can be served, recording the deposit and its receipts.

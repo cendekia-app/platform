@@ -4,6 +4,8 @@ import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
+import { ErrorState } from "@cendekia/ui/components/error-state";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Segmented } from "@cendekia/ui/components/segmented";
 import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
 import { Tag } from "@cendekia/ui/components/tag";
@@ -11,8 +13,6 @@ import { useInfiniteQuery, useQuery, type UseInfiniteQueryResult } from "@tansta
 import { useState, type ReactNode } from "react";
 
 import { Money } from "~/components/dashboard/money";
-import { Block, Page, PageHeader } from "~/components/page/page";
-import { ErrorState } from "~/components/states/error-state";
 import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
 
 import type { Correction, DepositEntry, DepositHistoryRepository } from "../model/deposit-history";

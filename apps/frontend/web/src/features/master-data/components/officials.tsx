@@ -9,8 +9,10 @@ import { Avatar } from "@cendekia/ui/components/avatar";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
 import { Card, CardBody, CardHeader } from "@cendekia/ui/components/card";
+import { DatePicker } from "@cendekia/ui/components/date-picker";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
+import { Notice } from "@cendekia/ui/components/notice";
 import { Select } from "@cendekia/ui/components/select";
 import {
   Sheet,
@@ -21,14 +23,13 @@ import {
   SheetTitle,
 } from "@cendekia/ui/components/sheet";
 import { Tags } from "@cendekia/ui/components/tag";
+import { useFormCheck } from "@cendekia/ui/lib/use-form-check";
 import { PencilSimpleIcon, PlusIcon, SignatureIcon } from "@phosphor-icons/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { ListState } from "~/components/directory/directory-card";
-import { Notice } from "~/components/feedback/notice";
 import { useNow } from "~/hooks";
-import { useFormCheck } from "~/hooks/use-form-check";
 
 import { appointments, staffOptions, writeOfficial, type Editor } from "../hooks/profile-api";
 import { profileError, type ProfileAccess } from "../model/profile-form";
@@ -214,7 +215,7 @@ function OfficialSheet({
                 </Field>
                 {(!row || row.effectiveFrom > today) && (
                   <Field label={m.school_from()} error={errors.from}>
-                    <Input name="from" type="date" required defaultValue={row?.effectiveFrom} />
+                    <DatePicker name="from" required defaultValue={row?.effectiveFrom} />
                   </Field>
                 )}
                 {!row && staff && (

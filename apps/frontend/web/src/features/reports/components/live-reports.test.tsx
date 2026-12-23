@@ -2,8 +2,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { it, expect, vi } from "vitest";
 
+import { CashStatus } from "./cash-status";
 import { LiveReports } from "./live-reports";
-import { CashStatus } from "./oversight";
+import { LiveWeekly } from "./weekly-signals";
 
 const totals = {
   openingBalance: 10,
@@ -34,6 +35,21 @@ vi.mock("@cendekia/api-client/finance", () => ({
       responsibleRole: "principal",
     },
   }),
+  listWeeklyReports: () => ({
+    status: 200,
+    data: { items: [{ id: "w", weekStart: "2026-01-05", weekEnd: "2026-01-11" }] },
+  }),
+  getWeeklyReport: () => ({
+    status: 200,
+    data: {
+      weekStart: "2026-01-05",
+      weekEnd: "2026-01-11",
+      staff: [
+        { staffId: "calm", staffName: "Petugas Tenang", reversalCount: 0 },
+        { staffId: "asked", staffName: "Petugas Ditanya", shortageCount: 2, shortageAmount: 5000 },
+      ],
+    },
+  }),
   listFoundationReport: () => ({
     status: 200,
     data: {
@@ -49,6 +65,9 @@ vi.mock("@cendekia/api-client/finance", () => ({
     },
   }),
 }));
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ children }: { children: React.ReactNode }) => <a href="/">{children}</a>,
+}));
 vi.mock("@cendekia/api-client/org", () => ({
   listMyUnits: () => ({
     status: 200,
@@ -59,8 +78,8 @@ function show(view: React.ReactNode) {
   render(<QueryClientProvider client={new QueryClient()}>{view}</QueryClientProvider>);
 }
 it("allows a reader to open an empty statement without offering an export", async () => {
-  show(<LiveReports recap label="" canExport={false} />);
-  fireEvent.click(await screen.findByRole("button", { name: "Contoh" }));
+  show(<LiveReports recap canExport={false} />);
+  fireEvent.click(await screen.findByRole("button", { name: /Contoh/ }));
   expect(await screen.findByText("Belum ada data pada periode ini.")).toBeVisible();
   expect(screen.queryByText("Unduh laporan")).toBeNull();
 });
@@ -72,8 +91,19 @@ it("distinguishes physical and ledger differences on the principal dashboard", a
   expect(screen.getByText(/Kepala sekolah/)).toBeVisible();
 });
 it("keeps an unavailable unit visible without reporting a zero balance", async () => {
-  show(<LiveReports board label="" canExport={false} />);
+  show(<LiveReports board canExport={false} />);
   expect(await screen.findByText("Unit A")).toBeVisible();
-  expect(screen.getByText(/Cakupan sebagian/)).toBeVisible();
+  expect(screen.getByText(/belum lengkap/)).toBeVisible();
   expect(screen.queryByText(/Rp/)).toBeNull();
+});
+it("lists people with something to ask about first and never turns an unknown count into zero", async () => {
+  show(<LiveWeekly />);
+  const people = await screen.findAllByRole("button", { name: /Petugas/ });
+  expect(people[0]).toHaveTextContent("Petugas Ditanya");
+  expect(people[0]).toHaveTextContent("Uang kurang 2");
+  expect(people[1]).toHaveTextContent("Tidak ada catatan");
+  fireEvent.click(screen.getByRole("button", { name: /Petugas Ditanya/ }));
+  const sheet = await screen.findByRole("dialog", { name: "Petugas Ditanya" });
+  expect(sheet).toHaveTextContent(/Rp\s5\.000/);
+  expect(sheet).toHaveTextContent("—");
 });

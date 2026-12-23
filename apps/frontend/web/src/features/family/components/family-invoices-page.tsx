@@ -1,6 +1,7 @@
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Card, CardBody, CardFooter, CardHeader } from "@cendekia/ui/components/card";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Facts } from "@cendekia/ui/components/tag";
 import { CheckIcon } from "@heroicons/react/20/solid";
 import { DocumentTextIcon } from "@heroicons/react/24/outline";
@@ -9,7 +10,6 @@ import { toast } from "sonner";
 
 import { Money } from "~/components/dashboard/money";
 import { StatusWord } from "~/components/display/status-word";
-import { Block, Page, PageHeader } from "~/components/page/page";
 
 import { demoFamilyData, useFamilyState } from "../hooks/demo-family";
 import { FamilyLiveGate } from "./family-live-gate";

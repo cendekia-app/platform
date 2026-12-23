@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 
+import { pickDate } from "../pick-date";
 import { openSchoolHome, pick } from "./workspace-helpers";
 
 for (const width of [360, 1280]) {
@@ -31,7 +32,7 @@ for (const width of [360, 1280]) {
     await pick(dialog, "Sekolah tujuan", "Sekolah lain di luar yayasan");
     await expect(dialog.getByLabel("Nama sekolah tujuan")).toBeVisible();
     await pick(dialog, "Sekolah tujuan", "MTs Contoh");
-    await dialog.getByLabel("Tanggal berlaku").fill("2027-01-12");
+    await pickDate(dialog, "Tanggal berlaku", "2027-01-12");
     if (process.env.STUDENT_SCREENSHOTS) await shoot("transfer-" + width);
     await dialog.getByRole("button", { name: "Pindahkan sekolah" }).press("Enter");
     await expect(page.getByText("Data murid ini hanya bisa dilihat.")).toBeVisible();
@@ -70,7 +71,9 @@ for (const width of [360, 1280]) {
     const dialog = page.getByRole("dialog");
     await page.getByRole("button", { name: /^Murid Pindahan/ }).press("Enter");
     await expect(dialog.getByText("MI Contoh")).toBeVisible();
-    await expect(dialog.getByText("15 Januari 2027")).toBeVisible();
+    await expect(
+      dialog.getByRole("definition").filter({ hasText: "15 Januari 2027" }),
+    ).toBeVisible();
     await expect(dialog.getByText("17 Agustus 2014")).toBeVisible();
     await dialog.getByRole("button", { name: "Tolak" }).press("Enter");
     await expect(dialog.getByLabel("Alasan")).toBeVisible();
