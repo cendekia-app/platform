@@ -18,14 +18,19 @@ type Authority struct {
 	Core     entitlement.Service
 }
 
-func (a Authority) denial(ctx context.Context, kind string) string {
+func (a Authority) active(ctx context.Context) bool {
 	scope, ok := tenancy.From(ctx)
 	id, signed := auth.Subject(ctx)
-	if !ok || !signed || scope.Subject != id.String() || !scope.Write || a.Accounts == nil || a.Access == nil || a.Core == nil {
-		return "forbidden"
+	if !ok || !signed || scope.Subject != id.String() || a.Accounts == nil {
+		return false
 	}
-	account, e := a.Accounts.Account(ctx, id)
-	if e != nil || account.ID != id || account.Status != auth.StatusActive {
+	account, err := a.Accounts.Account(ctx, id)
+	return err == nil && account.ID == id && account.Status == auth.StatusActive
+}
+
+func (a Authority) denial(ctx context.Context, kind string) string {
+	scope, _ := tenancy.From(ctx)
+	if !scope.Write || !a.active(ctx) || a.Access == nil || a.Core == nil {
 		return "forbidden"
 	}
 	perm := "importer.import.create"

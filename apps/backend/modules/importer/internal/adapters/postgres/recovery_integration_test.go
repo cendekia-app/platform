@@ -3,11 +3,13 @@
 package postgres_test
 
 import (
-	"github.com/cendekia-app/platform/apps/backend/kernel/db"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 )
 
 func TestStalledImport(t *testing.T) {

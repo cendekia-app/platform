@@ -3,12 +3,14 @@
 package postgres_test
 
 import (
-	"github.com/cendekia-app/platform/apps/backend/kernel/db"
-	a "github.com/cendekia-app/platform/apps/backend/modules/importer/internal/application"
-	"github.com/jackc/pgx/v5"
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/db"
+	a "github.com/cendekia-app/platform/apps/backend/modules/importer/internal/application"
 )
 
 func TestAcceptedCommitReplay(t *testing.T) {

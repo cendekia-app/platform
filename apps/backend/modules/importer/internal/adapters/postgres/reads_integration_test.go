@@ -4,10 +4,12 @@ package postgres_test
 
 import (
 	"errors"
+	"testing"
+
+	"github.com/jackc/pgx/v5"
+
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	a "github.com/cendekia-app/platform/apps/backend/modules/importer/internal/application"
-	"github.com/jackc/pgx/v5"
-	"testing"
 )
 
 func TestReadAuditUnavailable(t *testing.T) {

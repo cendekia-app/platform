@@ -102,7 +102,8 @@ func NewService(pool *pgxpool.Pool) Service {
 	for _, op := range []string{"create", "update", "archive", "homeroom"} {
 		fields["roster.class_group."+op] = []string{"schoolYearId", "gradeLevelId", "label", "capacity", "archived", "staffId", "effectiveFrom"}
 	}
-	commit := []string{"kind", "source", "created", "updated", "unchanged", "excluded", "labelSupplied"}
+	commit := make([]string, 0, 7+4*6)
+	commit = append(commit, "kind", "source", "created", "updated", "unchanged", "excluded", "labelSupplied")
 	for _, sheet := range []string{"students", "guardians", "staff", "class_groups"} {
 		for _, action := range []string{"create", "update", "unchanged", "excluded", "warning", "error"} {
 			commit = append(commit, "counts."+sheet+"."+action)
