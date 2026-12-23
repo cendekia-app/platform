@@ -16,7 +16,7 @@ const limit: Policy = {
 
 it("refuses an unchanged value and an amount outside the limits", () => {
   expect(draftProblem(limit, { noLimit: true })).toContain("Nilai masih sama");
-  expect(draftProblem(limit, {})).toContain("Rp1");
+  expect(draftProblem(limit, {})).toContain("Rp 1");
   expect(draftProblem(limit, { amount: 100_000_001 })).not.toBeNull();
   expect(draftProblem(limit, { amount: 300_000 })).toBeNull();
 });

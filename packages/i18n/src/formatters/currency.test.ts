@@ -4,11 +4,11 @@ import { formatRupiah, formatRupiahCompact } from "./currency";
 
 describe("formatRupiah", () => {
   it("matches the backend's Rupiah.String", () => {
-    expect(formatRupiah(0)).toBe("Rp0");
-    expect(formatRupiah(999)).toBe("Rp999");
-    expect(formatRupiah(1000)).toBe("Rp1.000");
-    expect(formatRupiah(1_250_000)).toBe("Rp1.250.000");
-    expect(formatRupiah(-5000)).toBe("-Rp5.000");
+    expect(formatRupiah(0)).toBe("Rp 0");
+    expect(formatRupiah(999)).toBe("Rp 999");
+    expect(formatRupiah(1000)).toBe("Rp 1.000");
+    expect(formatRupiah(1_250_000)).toBe("Rp 1.250.000");
+    expect(formatRupiah(-5000)).toBe("-Rp 5.000");
   });
   it("refuses fractions", () => {
     expect(() => formatRupiah(0.5)).toThrow(RangeError);
