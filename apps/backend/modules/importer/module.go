@@ -23,6 +23,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/authz"
 	"github.com/cendekia-app/platform/apps/backend/kernel/export"
+	"github.com/cendekia-app/platform/apps/backend/kernel/flag"
 	"github.com/cendekia-app/platform/apps/backend/kernel/job"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/document"
@@ -42,6 +43,7 @@ var migrations embed.FS
 
 type inputs struct {
 	fx.In
+	Flags    *flag.Store            `optional:"true"`
 	Sources  []export.Source        `group:"export.sources"`
 	Auth     authz.Authorizer       `optional:"true"`
 	Accounts auth.Service           `optional:"true"`
@@ -63,9 +65,10 @@ type inputs struct {
 
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires: []string{"org", "auth", "access", "entitlement", "document", "people", "roster", "audit"}},
 	app.ProvideMigrations(Name, migrations),
+	fx.Supply(fx.Annotated{Group: "flags", Target: flag.Definition{Key: application.ReportsFlag, Module: Name, Client: true, Default: false, Description: "School list exports and completeness reports", RemoveBy: "v0.3.0"}}),
 	app.ProvideOutbox(Name),
-	fx.Provide(func(pool *pgxpool.Pool) Service {
-		return countService{application.Reports{Keys: postgres.Store{Pool: pool}}}
+	fx.Provide(func(pool *pgxpool.Pool, flags *flag.Store) Service {
+		return countService{application.Reports{Rollout: rollout(flags), Keys: postgres.Store{Pool: pool}}}
 	}),
 	fx.Provide(func(in inputs) retentionStore {
 		return retentionStore{postgres.Store{Pool: in.Pool, Objects: in.Objects}}
@@ -73,7 +76,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 	app.ProvideRoutes(func(in inputs) app.Routes {
 		h := http.Handler{Grades: in.Grades, Roster: in.Roster, Org: in.Org}
 		if in.Pool != nil && in.People != nil && in.Roster != nil && in.Classes != nil && in.Clock != nil {
-			h.Reports = &application.Reports{Keys: postgres.Store{Pool: in.Pool}, People: in.People, Roster: in.Roster, Classes: in.Classes, Clock: in.Clock}
+			h.Reports = &application.Reports{Rollout: rollout(in.Flags), Keys: postgres.Store{Pool: in.Pool}, People: in.People, Roster: in.Roster, Classes: in.Classes, Clock: in.Clock}
 		}
 		if in.Pool != nil && in.Claims != nil && in.People != nil && in.Roster != nil && in.Queue != nil && in.Clock != nil && in.Objects != nil {
 			key, err := base64.StdEncoding.DecodeString(in.Config.ImporterDigestKey)
@@ -89,7 +92,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 			h.Register()
 			if in.Auth != nil {
 				slices.SortFunc(in.Sources, func(a, b export.Source) int { return strings.Compare(a.Name(), b.Name()) })
-				h.Exports = &application.Exports{ExportStore: store, Auth: in.Auth, Sources: in.Sources, Queue: in.Queue}
+				h.Exports = &application.Exports{Rollout: rollout(in.Flags), ExportStore: store, Auth: in.Auth, Sources: in.Sources, Queue: in.Queue}
 				h.Exports.Register()
 			}
 		}
@@ -146,4 +149,14 @@ func (s countService) Completeness(ctx context.Context, unit org.UnitID) (Comple
 	}
 	students, classes := r.Kinds["students"], r.Kinds["class_groups"]
 	return Completeness{StudentsSubmitted: students.Submitted, StudentsRecorded: students.Recorded, ClassGroupsSubmitted: classes.Submitted, ClassGroupsRecorded: classes.Recorded}, nil
+}
+
+func rollout(flags *flag.Store) application.Rollout {
+	return func(ctx context.Context, unit value.ID) bool {
+		if flags == nil {
+			return false
+		}
+		on, err := flags.Enabled(ctx, application.ReportsFlag, unit, false)
+		return err == nil && on
+	}
 }

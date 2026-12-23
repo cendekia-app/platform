@@ -29,6 +29,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
 	"github.com/cendekia-app/platform/apps/backend/modules/importer"
+	"github.com/cendekia-app/platform/apps/backend/modules/importer/internal/adapters/postgres"
 	a "github.com/cendekia-app/platform/apps/backend/modules/importer/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster"
@@ -150,7 +151,7 @@ func TestOwnerExports(t *testing.T) {
 			t.Fatal(name, count, err)
 		}
 	}
-	svc := a.Exports{Sources: inputs.Sources, Auth: authz.Func(func(_ context.Context, p string) error {
+	svc := a.Exports{Rollout: func(context.Context, value.ID) bool { return true }, ExportStore: postgres.Store{Authority: allowed()}, Sources: inputs.Sources, Auth: authz.Func(func(_ context.Context, p string) error {
 		if p == "people.student.list" {
 			return authz.ErrForbidden
 		}

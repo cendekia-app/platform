@@ -62,7 +62,7 @@ func TestFoundationCounts(t *testing.T) {
 	}
 	ctx := tenancy.With(t.Context(), scope)
 	counts := boardCounts{large: scope.Units[0]}
-	h := Handler{Org: directory, Reports: &a.Reports{Keys: counts, People: counts, Roster: noSemester{}, Clock: value.FixedClock{}}}
+	h := Handler{Org: directory, Reports: &a.Reports{Rollout: func(context.Context, value.ID) bool { return true }, Keys: counts, People: counts, Roster: noSemester{}, Clock: value.FixedClock{}}}
 	page, err := h.foundationReport(ctx, &foundationCompletenessInput{FoundationID: f})
 	if err != nil || len(page.Body.Units) != 3 || page.Body.StudentAndClassPercentTenths != 980 || !page.Body.ActivationThresholdMet {
 		t.Fatal("weighted counts", err)
@@ -76,5 +76,20 @@ func TestFoundationCounts(t *testing.T) {
 	var p *app.ProblemDetails
 	if !errors.As(err, &p) || p.Status != 403 || !strings.HasSuffix(p.Type, "/no-membership") {
 		t.Fatal("another foundation", err)
+	}
+}
+
+func TestReportsOffByDefault(t *testing.T) {
+	unit := value.NewID()
+	ctx := tenancy.With(t.Context(), tenancy.Scope{Unit: unit})
+	h := Handler{Reports: &a.Reports{}, Exports: &a.Exports{}}
+	if _, err := h.sources(ctx, &PageParams{}); err == nil {
+		t.Fatal("sources exposed")
+	}
+	if _, err := h.Reports.Submitted(ctx, unit); !errors.Is(err, a.ErrForbidden) {
+		t.Fatal("report exposed")
+	}
+	if _, err := h.Exports.Start(ctx, "test", a.ExportRequest{}); !errors.Is(err, a.ErrForbidden) {
+		t.Fatal("export exposed")
 	}
 }

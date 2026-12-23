@@ -3,8 +3,10 @@ package postgres
 import (
 	"context"
 	"fmt"
-	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+
 	"github.com/jackc/pgx/v5"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
 func (s *EnrolmentStore) PlacedStudents(ctx context.Context, semester value.ID, on value.Date) (ids []value.ID, err error) {

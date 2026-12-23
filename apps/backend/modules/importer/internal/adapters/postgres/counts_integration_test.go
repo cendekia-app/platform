@@ -72,7 +72,7 @@ func TestSubmissionCounts(t *testing.T) {
 	exec("INSERT INTO roster.semester(id,unit_id,school_year_id,number,starts_on,ends_on) VALUES ($1,$2,$3,2,'2027-01-04','2027-06-30')", sem, scope.Unit, year)
 	exec("INSERT INTO roster.grade_level(id,unit_id,code,name,position) VALUES ($1,$2,'seven','7',7)", grade, scope.Unit)
 	store := postgres.Store{Authority: allowed(), Pool: pool, Claims: &files{scope: scope}, Objects: &files{scope: scope}, People: p, Roster: r, Audit: audit.NewService(pool), Clock: clock, DigestKey: make([]byte, 32)}
-	reports := a.Reports{Keys: store, People: p, Roster: r, Classes: counter, Clock: clock}
+	reports := a.Reports{Rollout: func(context.Context, value.ID) bool { return true }, Keys: store, People: p, Roster: r, Classes: counter, Clock: clock}
 	commitRows(t, ctx, store, sem, "client_submission")
 	first, err := reports.Submitted(ctx, scope.Unit)
 	if err != nil || first.Kinds["students"].Submitted != 400 || first.Kinds["students"].Recorded != 385 || first.Kinds["students"].Tenths() != 962 || first.Kinds["students"].Excluded["invalid-date"] != 15 || first.Kinds["class_groups"].Recorded != 12 || first.Kinds["class_groups"].Tenths() != 1000 || first.Combined.Tenths() != 963 {

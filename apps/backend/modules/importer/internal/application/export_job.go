@@ -42,6 +42,7 @@ type ExportStore interface {
 }
 
 type Exports struct {
+	Rollout Rollout
 	ExportStore
 	Sources []export.Source
 	Queue   job.Queue
@@ -51,6 +52,9 @@ type Exports struct {
 const exportJob = "importer.export"
 
 func (s *Exports) source(ctx context.Context, name string) (export.Source, error) {
+	if !s.Rollout.Enabled(ctx) {
+		return nil, ErrForbidden
+	}
 	for _, src := range s.Sources {
 		if src.Name() == name {
 			if !s.ActiveAccount(ctx) || s.Auth.Authorize(ctx, src.Permission()) != nil {

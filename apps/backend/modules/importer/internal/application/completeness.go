@@ -48,6 +48,7 @@ type ReportCounts struct {
 }
 
 type Reports struct {
+	Rollout Rollout
 	Keys    KeyReader
 	People  people.Service
 	Roster  roster.Service
@@ -69,6 +70,9 @@ func (s Reports) Submitted(ctx context.Context, id value.ID) (ReportCounts, erro
 	ctx, err := ReadUnit(ctx, id)
 	if err != nil {
 		return ReportCounts{}, err
+	}
+	if !s.Rollout.Enabled(ctx) {
+		return ReportCounts{}, ErrForbidden
 	}
 	rows, err := s.Keys.Counts(ctx)
 	if err != nil {
