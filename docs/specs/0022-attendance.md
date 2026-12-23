@@ -1,13 +1,34 @@
 # 0022. Attendance
 
-Status: Draft
+Status: Adopted for build under Fariz's delegation, 2026-12-23; awaiting his review
 Owner: Fariz
 Lane: 3
 Release: v0.4.0
 Epics: EP-28
 Modules: attendance, roster, people, access, entitlement, setting, audit, privacy, notify, org, document
 Depends on: 0003, 0004, 0005, 0006, 0007, 0008, 0009, 0010, 0015
-Updated: 2026-12-05
+Updated: 2026-12-23
+
+## Daily build boundary
+
+This section governs the first release candidate. The extended requirements and schemas below describe subsequent
+work wherever they go beyond this boundary. Keep the attendance entitlement and `attendance.daily_register` off
+until the school confirms its calendar and the access and offline checks pass.
+
+- Deliver daily class selection, preview (including the accepted revision), submission, in-window correction with
+  a reason code, and a principal's class recap. The class picker reads `GET /classes` with `attendance.register.read`.
+  Preview and submission follow the named operations below. The recap reads `GET /monthly-reports` for a class
+  and a bounded month. Show expected, recorded, missing and stale coverage. Late counts only with presence.
+- Homeroom teachers need the same class assignment today and on the recorded day. Principals may inspect and
+  correct within their own school. No other role sees pupil marks or this recap. Recheck before replay.
+- On a 360 px phone allow an explicit fill of unmarked rows, one-tap exceptions and a totals check. Measure 40
+  pupils in under one minute including a network interruption after preview. Keep the draft in the open tab only.
+  Warn before leaving. Do not persist a roster or a mark on disk. Retain one immutable command while disconnected,
+  retry it on reconnection and show success only after acknowledgement. Conflicts require a refreshed comparison.
+  Persistent encrypted recovery after closing a tab is deferred.
+- Refuse late corrections until independent review exists. Never alter an accepted revision in place. Defer lesson
+  registers, grading, exports, foundation aggregates and parent communication. A parent receives no notice or
+  inference about a child's attendance. Collect no face, location, medical notes or free-text explanation.
 
 ## Objective
 
@@ -1206,6 +1227,8 @@ The contract story publishes 501 stubs and shared client/interface types so web 
 - [NON-BLOCKING] Confirm unit controller retention schedules, readiness of the report recipient role and whether the proposed board suppression thresholds and publication delay fit foundation reporting. Default assumed: no widening or publication until approved.
 
 ## Changes
+
+- 2026-12-23: Adopted the daily scope under delegation, pending review. Clarified phone entry, offline limits, audience and deferred work.
 
 - 2026-12-05: Drafted dated daily and optional per-lesson registers, offline replay, correction review, guardian alerts, monthly and semester reporting, and the e-Rapor handoff.
 
