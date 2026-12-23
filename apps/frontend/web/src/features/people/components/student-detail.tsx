@@ -8,6 +8,7 @@ import { useState, type ReactNode } from "react";
 
 import { read } from "../hooks/student-api";
 import { classHistory, revealNik, statusHistory } from "../hooks/student-status-api";
+import type { GuardianAccess } from "../model/guardian";
 import type { Access } from "../model/student-form";
 import {
   day,
@@ -19,13 +20,24 @@ import {
   studentProblem,
   type ChangeKind,
 } from "../model/student-status";
+import { GuardianDetail } from "./guardian-detail";
 import { StudentEditor } from "./student-editor";
+import { StudentGuardians } from "./student-guardians";
 import { changeTitle, StudentStatusDialog } from "./student-status-dialog";
+import { focus, Waiting } from "./waiting";
 
-type Props = { unit: string; id: string; can: Access; back: () => void };
+type Props = {
+  unit: string;
+  id: string;
+  can: Access;
+  guardians: GuardianAccess;
+  back: () => void;
+};
 
 /** One student: identity, class history and status history. Opening it is an audited read. */
-export function StudentDetail({ unit, id, can, back }: Props) {
+export function StudentDetail({ unit, id, can, guardians, back }: Props) {
+  const [guardian, viewGuardian] = useState<string>();
+  const [lastGuardian, setLastGuardian] = useState<string>();
   const [open, setOpen] = useState<ChangeKind | "edit">();
   const [saved, setSaved] = useState(false);
   const detail = useQuery({
@@ -54,9 +66,26 @@ export function StudentDetail({ unit, id, can, back }: Props) {
     void history.refetch();
     if (can.classes) void classes.refetch();
   }
+  if (guardian)
+    return (
+      <GuardianDetail
+        unit={unit}
+        id={guardian}
+        can={guardians}
+        back={() => {
+          setLastGuardian(guardian);
+          viewGuardian(undefined);
+        }}
+      />
+    );
   return (
     <>
-      <Button ref={focus} variant="secondary" className="justify-self-start" onClick={back}>
+      <Button
+        ref={lastGuardian ? undefined : focus}
+        variant="secondary"
+        className="justify-self-start"
+        onClick={back}
+      >
         {m.student_back()}
       </Button>
       {saved && <output>{m.pupil_saved()}</output>}
@@ -79,6 +108,15 @@ export function StudentDetail({ unit, id, can, back }: Props) {
               <Identity key={student.id} unit={unit} student={student} reveal={can.reveal} />
             </CardBody>
           </Card>
+          {guardians.read && (
+            <StudentGuardians
+              unit={unit}
+              student={student}
+              can={guardians}
+              last={lastGuardian}
+              open={viewGuardian}
+            />
+          )}
           {can.classes && <Classes rows={classes} />}
           <Statuses rows={history} />
           {open === "edit" && <StudentEditor unit={unit} can={can} id={id} close={close} />}
@@ -92,8 +130,6 @@ export function StudentDetail({ unit, id, can, back }: Props) {
     </>
   );
 }
-
-export const focus = (element: HTMLElement | null) => element?.focus();
 
 function Actions({
   student,
@@ -260,17 +296,5 @@ function History({
         )}
       </CardBody>
     </Card>
-  );
-}
-
-export function Waiting({ query }: { query: UseQueryResult }) {
-  if (!query.isError) return <output>{m.pupil_loading()}</output>;
-  return (
-    <div role="alert">
-      {studentProblem(query.error)}{" "}
-      <Button variant="secondary" onClick={() => void query.refetch()}>
-        {m.staff_retry()}
-      </Button>
-    </div>
   );
 }

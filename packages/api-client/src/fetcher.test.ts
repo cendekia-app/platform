@@ -68,3 +68,26 @@ it("returns no data on 204", async () => {
   );
   await expect(apiFetch("/empty")).resolves.toMatchObject({ status: 204, data: undefined });
 });
+
+it.each(["pin-locked", "rate-limited"])(
+  "preserves an unlock deadline only for a PIN lock (%s)",
+  async (code) => {
+    const lockedUntil = "2027-01-03T03:45:00Z";
+
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(
+          Response.json(
+            { type: "https://cendekia.app/problems/" + code, lockedUntil },
+            { status: 429 },
+          ),
+        ),
+    );
+    await expect(apiFetch("/decision")).rejects.toMatchObject({
+      status: 429,
+      lockedUntil: code === "pin-locked" ? lockedUntil : undefined,
+    });
+  },
+);

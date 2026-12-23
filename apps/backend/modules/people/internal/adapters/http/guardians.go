@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strconv"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
@@ -60,7 +62,14 @@ func linkBody(l application.Link, authority bool) GuardianLink {
 	return out
 }
 
-func (h *Students) guardianDetail(ctx context.Context, g application.Guardian) (*result[Guardian], error) {
+func guardianWriteError(err error) error {
+	if errors.Is(err, domain.ErrIdempotencyKeyReused) {
+		return &app.ProblemDetails{Type: "https://cendekia.app/problems/idempotency-key-reused", Title: "Kunci idempotensi sudah dipakai", Status: 422}
+	}
+	return studentError(err)
+}
+
+func (h *Students) guardianDetail(ctx context.Context, g application.Guardian, operation string) (*result[Guardian], error) {
 	out := Guardian{GuardianSummary: guardianSummary(g), NIKMasked: optional(g.MaskedNIK), Phone: optional(g.Phone), Email: optional(g.Email), PINLockedUntil: g.LockedUntil, Links: []GuardianLink{}}
 	show := h.canAttest(ctx)
 	for _, link := range g.Links {
@@ -81,6 +90,9 @@ func (h *Students) guardianDetail(ctx context.Context, g application.Guardian) (
 	}
 	if out.LinkedStudentCount == 0 {
 		return nil, studentError(domain.ErrNotFound)
+	}
+	if err := h.sensitive(ctx, operation, "guardian", []value.ID{g.ID}); err != nil {
+		return nil, err
 	}
 	return &result[Guardian]{out}, nil
 }
@@ -108,14 +120,7 @@ func (h *Students) getGuardian(ctx context.Context, in *GuardianPath) (*result[G
 	if err != nil {
 		return nil, studentError(err)
 	}
-	out, err := h.guardianDetail(ctx, g)
-	if err != nil {
-		return nil, err
-	}
-	if err := h.sensitive(ctx, "getGuardian", "guardian", []value.ID{g.ID}); err != nil {
-		return nil, err
-	}
-	return out, nil
+	return h.guardianDetail(ctx, g, "getGuardian")
 }
 
 func (h *Students) createGuardian(ctx context.Context, in *createGuardianInput) (*result[Guardian], error) {
@@ -123,11 +128,12 @@ func (h *Students) createGuardian(ctx context.Context, in *createGuardianInput) 
 	if err := h.guardianAccess(ctx, ".create", &b.Link.StudentID, true); err != nil {
 		return nil, err
 	}
-	g, err := h.Guardians.EditGuardian(ctx, application.GuardianEdit{Name: &b.FullName, NIK: b.NIK.Value, Email: b.Email.Value, Phone: b.Phone.Value, Acknowledge: get(b.AcknowledgePossibleDuplicate), First: application.LinkEdit{Student: b.Link.StudentID, Primary: &b.Link.IsPrimary, Relationship: string(b.Link.Relationship)}}, h.Clock.Now())
+	g, err := h.Guardians.EditGuardian(ctx, application.GuardianEdit{Key: in.Key, Name: &b.FullName, NIK: b.NIK.Value, Email: b.Email.Value, Phone: b.Phone.Value, Acknowledge: get(b.AcknowledgePossibleDuplicate), First: application.LinkEdit{Student: b.Link.StudentID, Primary: &b.Link.IsPrimary, Relationship: string(b.Link.Relationship)}}, h.Clock.Now())
 	if err != nil {
-		return nil, studentError(err)
+		return nil, guardianWriteError(err)
 	}
-	return h.guardianDetail(ctx, g)
+	in.replayed(g.Replayed)
+	return h.guardianDetail(ctx, g, "createGuardian")
 }
 
 func (h *Students) updateGuardian(ctx context.Context, in *updateGuardianInput) (*result[Guardian], error) {
@@ -139,7 +145,7 @@ func (h *Students) updateGuardian(ctx context.Context, in *updateGuardianInput) 
 	if err != nil {
 		return nil, studentError(err)
 	}
-	return h.guardianDetail(ctx, g)
+	return h.guardianDetail(ctx, g, "updateGuardian")
 }
 
 func (h *Students) matchGuardians(ctx context.Context, in *matchGuardiansInput) (*result[GuardianMatchList], error) {
@@ -148,6 +154,10 @@ func (h *Students) matchGuardians(ctx context.Context, in *matchGuardiansInput) 
 	}
 	rows, err := h.Guardians.MatchGuardians(ctx, get(in.Body.NIK), get(in.Body.Phone), h.Clock.Now())
 	if err != nil {
+		var limit *application.MatchLimit
+		if errors.As(err, &limit) && in.response != nil {
+			in.response.SetHeader("Retry-After", strconv.Itoa(limit.Seconds))
+		}
 		return nil, studentError(err)
 	}
 	ids := make([]value.ID, len(rows))
@@ -189,10 +199,13 @@ func (h *Students) listStudentGuardians(ctx context.Context, in *listStudentGuar
 	return &result[GuardianLinkPage]{out}, nil
 }
 
-func (h *Students) writeLink(ctx context.Context, e application.LinkEdit) (*result[GuardianLink], error) {
+func (h *Students) writeLink(ctx context.Context, e application.LinkEdit, headers *guardianResponseHeaders) (*result[GuardianLink], error) {
 	l, err := h.Guardians.EditLink(ctx, e, h.Clock.Now())
 	if err != nil {
-		return nil, studentError(err)
+		return nil, guardianWriteError(err)
+	}
+	if headers != nil {
+		headers.replayed(l.Replayed)
 	}
 	return &result[GuardianLink]{linkBody(l, h.canAttest(ctx))}, nil
 }
@@ -202,7 +215,7 @@ func (h *Students) linkGuardian(ctx context.Context, in *linkGuardianInput) (*re
 		return nil, err
 	}
 	b := in.Body
-	return h.writeLink(ctx, application.LinkEdit{Student: in.StudentID, Guardian: get(b.GuardianID), Token: get(b.MatchToken), Primary: &b.IsPrimary, Relationship: string(b.Relationship)})
+	return h.writeLink(ctx, application.LinkEdit{Key: in.Key, Student: in.StudentID, Guardian: get(b.GuardianID), Token: get(b.MatchToken), Primary: &b.IsPrimary, Relationship: string(b.Relationship)}, &in.guardianResponseHeaders)
 }
 
 func (h *Students) updateGuardianLink(ctx context.Context, in *updateGuardianLinkInput) (*result[GuardianLink], error) {
@@ -232,17 +245,17 @@ func (h *Students) updateGuardianLink(ctx context.Context, in *updateGuardianLin
 		}
 		e.Authority = a
 	}
-	return h.writeLink(ctx, e)
+	return h.writeLink(ctx, e, nil)
 }
 
 func (h *Students) endGuardianLink(ctx context.Context, in *endGuardianLinkInput) (*result[GuardianLink], error) {
 	if err := h.guardianAccess(ctx, "_link.end", nil, true); err != nil {
 		return nil, err
 	}
-	return h.writeLink(ctx, application.LinkEdit{ID: in.LinkID, Version: version(in.IfMatch), Reason: in.Body.Reason})
+	return h.writeLink(ctx, application.LinkEdit{ID: in.LinkID, Version: version(in.IfMatch), Reason: in.Body.Reason}, nil)
 }
 
-func (h *Students) writePIN(ctx context.Context, id value.ID, b SetPINRequest, check string) (*result[PINState], error) {
+func (h *Students) writePIN(ctx context.Context, id value.ID, b SetPINRequest, check, key string, headers *guardianResponseHeaders) (*result[PINState], error) {
 	action := ".set_pin"
 	if check != "" {
 		action = ".reset_pin"
@@ -250,17 +263,18 @@ func (h *Students) writePIN(ctx context.Context, id value.ID, b SetPINRequest, c
 	if err := h.guardianAccess(ctx, action, nil, true); err != nil {
 		return nil, err
 	}
-	now := h.Clock.Now()
-	if err := h.Guardians.SetPIN(ctx, id, b.PIN, b.PINConfirmation, check, now); err != nil {
-		return nil, studentError(err)
+	receipt, err := h.Guardians.SetPIN(ctx, id, key, b.PIN, b.PINConfirmation, check, h.Clock.Now())
+	if err != nil {
+		return nil, guardianWriteError(err)
 	}
-	return &result[PINState]{PINState{GuardianID: id, PINStatus: "active", SetAt: &now}}, nil
+	headers.replayed(receipt.Replayed)
+	return &result[PINState]{PINState{GuardianID: id, PINStatus: "active", SetAt: &receipt.SetAt}}, nil
 }
 
 func (h *Students) setGuardianPin(ctx context.Context, in *pinInput[SetPINRequest]) (*result[PINState], error) {
-	return h.writePIN(ctx, in.GuardianID, in.Body, "")
+	return h.writePIN(ctx, in.GuardianID, in.Body, "", in.Key, &in.guardianResponseHeaders)
 }
 
 func (h *Students) resetGuardianPin(ctx context.Context, in *pinInput[ResetPINRequest]) (*result[PINState], error) {
-	return h.writePIN(ctx, in.GuardianID, in.Body.SetPINRequest, in.Body.IdentityCheck)
+	return h.writePIN(ctx, in.GuardianID, in.Body.SetPINRequest, in.Body.IdentityCheck, in.Key, &in.guardianResponseHeaders)
 }
