@@ -2,6 +2,7 @@ package http
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -63,5 +64,71 @@ func TestCustodyHandoverNotFound(t *testing.T) {
 	h.registerHandoverContracts(app.Contracts{Unit: api, Allow: func(huma.Context, string) bool { return true }})
 	if r := api.Get("/savings/handovers/" + value.NewID().String()); r.Code != 404 || !strings.Contains(r.Body.String(), "not-found") {
 		t.Fatal(r.Code, r.Body.String())
+	}
+}
+
+type multiRoles struct {
+	staff value.ID
+	roles map[string]bool
+}
+
+func (r multiRoles) CurrentStaff(context.Context) (value.ID, error) { return r.staff, nil }
+func (r multiRoles) MembersWithRole(_ context.Context, role string) ([]value.ID, error) {
+	if r.roles[role] {
+		return []value.ID{r.staff}, nil
+	}
+	return nil, nil
+}
+
+type fakeCustodyStore struct {
+	application.CustodyStore
+	rows []domain.CustodyAccount
+}
+
+func (s fakeCustodyStore) Accounts(context.Context, domain.CashActor, application.CustodyFilter) ([]domain.CustodyAccount, error) {
+	return s.rows, nil
+}
+
+func TestCustodyCanPayWithdrawalMatchesWriteRule(t *testing.T) {
+	me, other := value.NewID(), value.NewID()
+	rows := []domain.CustodyAccount{
+		{ID: value.NewID(), Kind: "safe", Label: "Brankas", Status: "active"},
+		{ID: value.NewID(), Kind: "safe", Label: "Brankas lama", Status: "closed"},
+		{ID: value.NewID(), Kind: "staff", Holder: &me, Label: "Kas saya", Status: "active"},
+		{ID: value.NewID(), Kind: "staff", Holder: &other, Label: "Kas lain", Status: "active"},
+		{ID: value.NewID(), Kind: "bank", Label: "Bank", Status: "active"},
+	}
+	for _, tc := range []struct {
+		name  string
+		roles map[string]bool
+		want  []bool
+	}{
+		{"treasurer only", map[string]bool{"treasurer": true}, []bool{true, false, false, false, false}},
+		{"teller only", map[string]bool{"teller": true}, []bool{false, false, true, false, false}},
+		{"treasurer and teller", map[string]bool{"treasurer": true, "teller": true}, []bool{true, false, true, false, false}},
+		{"treasurer and homeroom", map[string]bool{"treasurer": true, "homeroom_teacher": true}, []bool{true, false, false, false, false}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, api := humatest.New(t)
+			scope := tenancy.Scope{Unit: value.NewID(), Write: true}
+			api.UseMiddleware(func(c huma.Context, next func(huma.Context)) {
+				next(huma.WithContext(c, tenancy.With(tenancy.WithSubject(c.Context(), "staff"), scope)))
+			})
+			h := Savings{Custody: application.Custody{Roles: multiRoles{staff: me, roles: tc.roles}, Store: fakeCustodyStore{rows: rows}}}
+			h.registerCustodyContracts(app.Contracts{Unit: api, Allow: func(huma.Context, string) bool { return true }})
+			res := api.Get("/savings/custody-accounts")
+			if res.Code != 200 {
+				t.Fatalf("status %d body %s", res.Code, res.Body.String())
+			}
+			var page CustodyAccountPage
+			if err := json.Unmarshal(res.Body.Bytes(), &page); err != nil {
+				t.Fatal(err)
+			}
+			for i, want := range tc.want {
+				if page.Items[i].CanPayWithdrawal != want {
+					t.Errorf("row %d (%s): canPayWithdrawal=%v, want %v", i, page.Items[i].Label, page.Items[i].CanPayWithdrawal, want)
+				}
+			}
+		})
 	}
 }

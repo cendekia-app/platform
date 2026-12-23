@@ -42,6 +42,17 @@ const guardians = (studentId: string) => {
   return person ? [{ id: `guardian-${studentId}`, name: person[3], authorityKnown: true }] : [];
 };
 
+const receiptLines = (found: WithdrawalRequest): string[] => [
+  m.withdrawal_receipt_demo_title(),
+  m.withdrawal_receipt_line_number({ number: found.receiptNumber ?? "-" }),
+  m.withdrawal_receipt_line_student({
+    student: `${found.student}${found.className ? `, ${found.className}` : ""}`,
+  }),
+  m.withdrawal_receipt_line_amount({ amount: formatRupiah(found.amount) }),
+  m.withdrawal_receipt_line_date({ date: formatDateTime(new Date(found.requestedAt)) }),
+  m.withdrawal_receipt_line_approval({ requester: found.requester ?? "-" }),
+];
+
 /** One unit's synthetic desk, kept in memory. */
 function unitDesk(now: () => Date) {
   let accounts: StudentAccount[] = people.map(([nis, name, className, , balance]) => ({
@@ -152,17 +163,7 @@ function unitDesk(now: () => Date) {
         receiptNumber: receiptOf(Number(found.id.split("-")[1])),
       });
     },
-    receipt(id: string) {
-      const found = find(id);
-      return receiptPdf([
-        "Bukti penarikan tabungan (data contoh)",
-        `Nomor: ${found.receiptNumber ?? "-"}`,
-        `Murid: ${found.student}${found.className ? `, ${found.className}` : ""}`,
-        `Jumlah: ${formatRupiah(found.amount)}`,
-        `Tanggal: ${formatDateTime(new Date(found.requestedAt))}`,
-        `Persetujuan: PIN wali di loket, dicatat oleh ${found.requester ?? "-"}`,
-      ]);
-    },
+    receipt: (id: string) => receiptPdf(receiptLines(find(id))),
   };
 }
 

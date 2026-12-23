@@ -38,6 +38,7 @@ func requestProblem(err error) error {
 		{application.ErrCorrectionExists, 409, "correction-pending", "Koreksi sebelumnya belum diputuskan"},
 		{application.ErrStudentBalance, 422, "insufficient-balance", "Saldo murid tidak cukup"},
 		{application.ErrSafeBalance, 422, "insufficient-cash", "Kas brankas tidak cukup"},
+		{domain.ErrAuditUnavailable, 503, "audit-unavailable", "Data belum bisa ditampilkan. Coba lagi sebentar lagi."},
 		{domain.ErrInvalidStatus, 422, "invalid-request", "Periksa kembali isian"},
 	} {
 		if errors.Is(err, p.err) {

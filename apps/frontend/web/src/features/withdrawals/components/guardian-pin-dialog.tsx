@@ -1,4 +1,4 @@
-import { formatRupiah } from "@cendekia/i18n";
+import { formatRupiah, formatTime } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import {
@@ -15,6 +15,7 @@ import { PinLocked, PinSummary } from "@cendekia/ui/components/pin-dialog";
 import { PIN_LENGTH, PinInput } from "@cendekia/ui/components/pin-input";
 import { Select } from "@cendekia/ui/components/select";
 import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
+import { DeviceMobileIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 
 import { ErrorState } from "~/components/states/error-state";
@@ -44,10 +45,7 @@ export function GuardianPinDialog({ unit, request, demoPinHint, onClose, onDecid
         <Heading locked={locked} handed={handed} guardian={guardian?.name ?? ""} />
         <DialogBody>
           {locked ? (
-            <PinLocked
-              heading={m.withdrawal_pin_locked_heading()}
-              hint={m.withdrawal_pin_locked_hint()}
-            />
+            <PinLocked heading={lockedHeading(desk.state)} hint={m.withdrawal_pin_locked_hint()} />
           ) : (
             <div className="flex flex-col gap-4">
               <Summary request={request} approve={approve} />
@@ -79,34 +77,36 @@ function usePinFlow(unit: string, request: WithdrawalRequest, onDecided: Props["
   const guardians = useGuardians(unit, request.studentId);
   const desk = useDeskDecision(unit);
   const [chosen, setChosen] = useState("");
-  const [approve, setApprove] = useState(true);
-  const [handed, setHanded] = useState(false);
+  const [handoff, setHandoff] = useState<{ approve: boolean; guardian: Guardian } | null>(null);
   const [pin, setPin] = useState("");
   const [missing, setMissing] = useState(false);
 
-  const guardianId = chosen || (guardians.data?.length === 1 ? guardians.data[0]!.id : "");
-  const guardian: Guardian | undefined = guardians.data?.find((item) => item.id === guardianId);
+  const selectedId = chosen || (guardians.data?.length === 1 ? guardians.data[0]!.id : "");
+  const selectedGuardian = guardians.data?.find((item) => item.id === selectedId);
+  // Keep the handed-off guardian fixed while on the PIN step so a background refetch cannot clear it.
+  const guardian = handoff?.guardian ?? selectedGuardian;
+  const guardianId = handoff?.guardian.id ?? selectedId;
+  const approve = handoff?.approve ?? true;
+  const handed = handoff !== null;
 
   const hand = (decision: boolean) => {
-    if (!guardianId) {
+    if (!selectedGuardian) {
       setMissing(true);
       return;
     }
-    setApprove(decision);
-    setHanded(true);
+    setHandoff({ approve: decision, guardian: selectedGuardian });
     setPin("");
     desk.reset();
   };
   const back = () => {
-    setApprove(true);
-    setHanded(false);
+    setHandoff(null);
     setPin("");
   };
   const type = async (digits: string) => {
     setPin(digits);
-    if (digits.length < PIN_LENGTH) return;
+    if (digits.length < PIN_LENGTH || !handoff) return;
     setPin("");
-    const done = await desk.decide(request, approve, guardianId, digits);
+    const done = await desk.decide(request, handoff.approve, handoff.guardian.id, digits);
     if (done) onDecided(done);
   };
   const check = async () => {
@@ -134,6 +134,16 @@ function usePinFlow(unit: string, request: WithdrawalRequest, onDecided: Props["
 }
 
 type Flow = ReturnType<typeof usePinFlow>;
+
+function lockedHeading(state: DeskState): string {
+  if (state.kind === "refused" && state.lockedUntil) {
+    const until = new Date(state.lockedUntil);
+    if (!Number.isNaN(until.getTime())) {
+      return m.withdrawal_pin_locked_until({ time: formatTime(until) });
+    }
+  }
+  return m.withdrawal_pin_locked_heading();
+}
 
 function pinHint(state: DeskState, demoPinHint: string | undefined) {
   if (state.kind === "refused") return state.message;
@@ -267,6 +277,7 @@ function Footer({ flow, onClose }: { flow: Flow; onClose: () => void }) {
         {m.withdrawal_pin_decline()}
       </Button>
       <Button variant="primary" className="sm:ml-auto" onClick={() => flow.hand(true)}>
+        <DeviceMobileIcon aria-hidden />
         {m.withdrawal_pin_hand_device()}
       </Button>
     </DialogFooter>

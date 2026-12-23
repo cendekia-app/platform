@@ -1,3 +1,4 @@
+import { m } from "@cendekia/i18n/messages";
 import { describe, expect, it } from "vitest";
 
 import { demoWithdrawals } from "../../../../mocks/demo/withdrawals";
@@ -15,11 +16,17 @@ describe("demo withdrawals", () => {
     expect(await balance("unit-b")).toBe(470_000);
   });
 
-  it("gives a receipt that opens as a PDF", async () => {
+  it("gives a receipt that opens as a PDF using Paraglide labels", async () => {
     const text = await (await demoWithdrawals().receipt("unit-a", "demo-409")).text();
     expect(text.startsWith("%PDF-1.4\n")).toBe(true);
     expect(text.endsWith("%%EOF")).toBe(true);
-    for (const fact of ["Bima Pratama", "Rp250.000", "-0409"]) expect(text).toContain(fact);
+    for (const fact of [
+      m.withdrawal_receipt_demo_title().replace(/[\\()]/g, "\\$&"),
+      m.withdrawal_receipt_line_student({ student: "Bima Pratama, 5A" }),
+      "Rp250.000",
+      "-0409",
+    ])
+      expect(text).toContain(fact);
     const table = Number(/startxref\n(\d+)/.exec(text)![1]);
     expect(text.slice(table, table + 4)).toBe("xref");
     const offsets = [...text.matchAll(/^(\d{10}) 00000 n /gm)].map((match) => Number(match[1]));

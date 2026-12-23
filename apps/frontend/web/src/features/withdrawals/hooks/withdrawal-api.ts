@@ -8,6 +8,7 @@ import {
   listCustodyAccounts,
   listSavingsAccounts,
   listWithdrawals,
+  type CustodyAccount,
   type SavingsAccount,
   type Withdrawal,
 } from "@cendekia/api-client/finance";
@@ -47,9 +48,7 @@ const accounts = (unit: string) =>
   );
 
 const sources = (unit: string) =>
-  all<{ id: string; label: string; kind: string; status: string }>((cursor) =>
-    ok(listCustodyAccounts(paged(cursor), json(unit))),
-  );
+  all<CustodyAccount>((cursor) => ok(listCustodyAccounts(paged(cursor), json(unit))));
 
 /**
  * Display facts are optional: a recorded write must not look failed because one could not be read, and a role that
@@ -156,7 +155,7 @@ export const withdrawalApi: WithdrawalRepository = {
   },
   async cashSources(unit) {
     return (await sources(unit))
-      .filter((source) => source.status === "active" && source.kind !== "bank")
+      .filter((source) => source.status === "active" && source.canPayWithdrawal)
       .map((source) => ({
         id: source.id,
         label: source.label,

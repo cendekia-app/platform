@@ -1,4 +1,5 @@
 import { ApiError } from "@cendekia/api-client";
+import { formatTime } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -95,10 +96,93 @@ describe("WithdrawalsPage", () => {
     expect(create.mock.calls[0]![1]).toHaveProperty("Idempotency-Key");
   });
 
-  it("still offers to record when the school policy cannot be read", async () => {
+  it("still offers to record when the school policy cannot be read, without calling the limit unlimited", async () => {
     setup({ terms: () => Promise.reject(new ApiError(503, "Sibuk")) });
+    fireEvent.click((await screen.findAllByRole("button", { name: m.withdrawal_record() }))[0]!);
+    fireEvent.change(await screen.findByLabelText(m.withdrawal_search_student()), {
+      target: { value: "Bima" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Bima Pratama/ }));
+    const limit = screen.getByText(m.withdrawal_limit()).parentElement!;
+    expect(limit).toHaveTextContent(m.withdrawal_limit_unknown());
+    expect(limit).not.toHaveTextContent(m.withdrawal_limit_none());
+  });
+
+  it("opens the newly recorded request even when the list refresh fails", async () => {
+    const demo = demoWithdrawals();
+    const list = vi
+      .fn<WithdrawalRepository["list"]>((...args) => demo.list(...args))
+      .mockResolvedValueOnce(await demo.list("unit-1"))
+      .mockRejectedValue(new TypeError("network"));
+    setup({ ...demo, list });
+    fireEvent.click((await screen.findAllByRole("button", { name: m.withdrawal_record() }))[0]!);
+    fireEvent.change(await screen.findByLabelText(m.withdrawal_search_student()), {
+      target: { value: "Fikri" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Fikri Maulana/ }));
+    fireEvent.change(screen.getByLabelText(m.withdrawal_form_amount()), {
+      target: { value: "20000" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: m.withdrawal_form_submit() }));
+    fireEvent.click(await screen.findByRole("button", { name: m.withdrawal_open_request() }));
+    expect(await screen.findByText(m.withdrawal_same_requester_note())).toBeVisible();
+  });
+
+  it("keeps the handed-off guardian fixed even if guardians refetch with a second guardian", async () => {
+    const demo = demoWithdrawals();
+    const guardians = vi
+      .fn<WithdrawalRepository["guardians"]>()
+      .mockResolvedValueOnce([{ id: "g-a", name: "Wali A", authorityKnown: true }])
+      .mockResolvedValue([
+        { id: "g-a", name: "Wali A", authorityKnown: true },
+        { id: "g-b", name: "Wali B", authorityKnown: true },
+      ]);
+    const decide = vi
+      .fn<WithdrawalRepository["decide"]>((...args) => demo.decide(...args))
+      .mockRejectedValueOnce(
+        new ApiError(
+          422,
+          "PIN salah",
+          undefined,
+          "https://cendekia.app/problems/pin-incorrect",
+          [],
+          [],
+          undefined,
+          4,
+        ),
+      );
+    setup({ ...demo, guardians, decide });
+    await openDesk(/Aisyah Putri/);
+    typePin("000000");
+    expect(await screen.findByText(m.withdrawal_pin_wrong({ left: 4 }))).toBeVisible();
+    await waitFor(() => expect(guardians).toHaveBeenCalledTimes(2));
+    typePin(demoPin);
+    expect(await screen.findByText(m.withdrawal_done_paid())).toBeVisible();
+    expect(decide.mock.calls[1]![1].guardianId).toBe("g-a");
+  });
+
+  it("shows the server lockout retry time instead of a fixed 30-minute message", async () => {
+    const lockedUntil = "2026-12-23T07:31:00Z";
+    const decide = vi
+      .fn<WithdrawalRepository["decide"]>()
+      .mockRejectedValueOnce(
+        new ApiError(
+          429,
+          "PIN terkunci sementara",
+          undefined,
+          "https://cendekia.app/problems/pin-locked",
+          [],
+          [],
+          lockedUntil,
+        ),
+      );
+    setup({ decide });
+    await openDesk(/Aisyah Putri/);
+    typePin("000000");
     expect(
-      (await screen.findAllByRole("button", { name: m.withdrawal_record() }))[0],
+      await screen.findByText(
+        m.withdrawal_pin_locked_until({ time: formatTime(new Date(lockedUntil)) }),
+      ),
     ).toBeVisible();
   });
 

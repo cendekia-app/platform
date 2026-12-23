@@ -25,6 +25,7 @@ import {
   SheetTitle,
 } from "@cendekia/ui/components/sheet";
 import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
+import { ArrowLeftIcon, CheckIcon, PlusIcon } from "@phosphor-icons/react";
 import { useMemo, useRef, useState } from "react";
 
 import { FlowTrail } from "~/components/flow/flow-trail";
@@ -42,10 +43,11 @@ import {
 
 type Props = {
   unit: string;
-  maxPerTransaction: number | null;
+  /** Undefined when the policy could not be read; null when confirmed unlimited. */
+  maxPerTransaction: number | null | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onOpenRequest: (id: string) => void;
+  onOpenRequest: (request: WithdrawalRequest) => void;
 };
 
 /** Record a withdrawal: find the student, see balance, limit and what remains, then save. */
@@ -75,7 +77,7 @@ function useWithdrawalForm({ unit, maxPerTransaction, onOpenChange }: Props) {
   const write = useCashWrite<WithdrawalRequest>(unit, setSaved);
 
   const student = students.data?.find((item) => item.accountId === accountId);
-  // The server lets a treasurer pay only from the safe and a teller only from their own drawer, which is all they see.
+  // cashSources keeps only accounts the caller may pay from (safe for a treasurer, own drawer for a teller).
   const usual =
     sources.data?.find((item) => item.kind === "safe") ??
     (sources.data?.length === 1 ? sources.data[0] : undefined);
@@ -172,7 +174,7 @@ function Form(props: Props) {
       <SheetContent>
         <SheetHeader>
           <SheetTitle>{saved ? m.withdrawal_done_recorded() : m.withdrawal_record()}</SheetTitle>
-          {!saved && <SheetDescription>{m.withdrawal_pin_review_desc()}</SheetDescription>}
+          {!saved && <SheetDescription>{m.withdrawal_record_hint()}</SheetDescription>}
         </SheetHeader>
         <SheetBody>
           {saved ? (
@@ -180,7 +182,7 @@ function Form(props: Props) {
               saved={saved}
               onOpen={() => {
                 form.close();
-                props.onOpenRequest(saved.id);
+                props.onOpenRequest(saved);
               }}
             />
           ) : (
@@ -207,7 +209,10 @@ function Recorded({ saved, onOpen }: { saved: WithdrawalRequest; onOpen: () => v
   );
   return (
     <FlowTrail
-      done={`${saved.student} · ${formatRupiah(saved.amount)}`}
+      done={m.withdrawal_recorded_summary({
+        student: saved.student,
+        amount: formatRupiah(saved.amount),
+      })}
       next={saved.requestedByViewer ? m.withdrawal_next_desk() : m.withdrawal_next_desk_you()}
       action={action}
     />
@@ -219,7 +224,7 @@ function Fields({
   maxPerTransaction,
 }: {
   form: FormState;
-  maxPerTransaction: number | null;
+  maxPerTransaction: number | null | undefined;
 }) {
   const { students, sources, student, problem, amountError } = form;
   if (students.isPending || sources.isPending) {
@@ -318,6 +323,7 @@ function Footer({ form }: { form: FormState }) {
           {m.withdrawal_done_close()}
         </Button>
         <Button variant="primary" className="sm:ml-auto" onClick={form.again}>
+          <PlusIcon aria-hidden />
           {m.withdrawal_new()}
         </Button>
       </SheetFooter>
@@ -334,6 +340,7 @@ function Footer({ form }: { form: FormState }) {
         loading={form.write.busy && !form.write.retry}
         onClick={form.submit}
       >
+        <CheckIcon aria-hidden />
         {m.withdrawal_form_submit()}
       </Button>
     </SheetFooter>
@@ -358,7 +365,10 @@ function Discard({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel asChild>
-            <Button variant="primary">{m.withdrawal_keep_editing()}</Button>
+            <Button variant="primary">
+              <ArrowLeftIcon aria-hidden />
+              {m.withdrawal_keep_editing()}
+            </Button>
           </AlertDialogCancel>
           <AlertDialogAction asChild>
             <Button variant="danger" onClick={onDiscard}>
@@ -441,16 +451,19 @@ function StudentCard({
   onChange,
 }: {
   student: StudentAccount;
-  maxPerTransaction: number | null;
+  maxPerTransaction: number | null | undefined;
   amount: number;
   onChange: () => void;
 }) {
+  const limitText =
+    maxPerTransaction === undefined
+      ? m.withdrawal_limit_unknown()
+      : maxPerTransaction === null
+        ? m.withdrawal_limit_none()
+        : formatRupiah(maxPerTransaction);
   const facts = [
     [m.withdrawal_balance(), formatRupiah(student.balance)],
-    [
-      m.withdrawal_limit(),
-      maxPerTransaction === null ? m.withdrawal_limit_none() : formatRupiah(maxPerTransaction),
-    ],
+    [m.withdrawal_limit(), limitText],
     [m.withdrawal_remaining(), formatRupiah(Math.max(0, student.balance - amount))],
   ] as const;
   return (
@@ -470,7 +483,7 @@ function StudentCard({
       </div>
       <dl className="mt-3 grid grid-cols-3 gap-2 text-sm">
         {facts.map(([label, value]) => (
-          <div key={label}>
+          <div key={label} className="flex flex-col justify-between gap-0.5">
             <dt className="text-xs text-muted-foreground">{label}</dt>
             <dd className="font-semibold tabular">{value}</dd>
           </div>
@@ -483,7 +496,7 @@ function StudentCard({
 function amountMessage(
   amount: number,
   student: StudentAccount,
-  maxPerTransaction: number | null,
+  maxPerTransaction: number | null | undefined,
 ): string | undefined {
   const code = validateWithdrawalAmount(amount, student.balance, maxPerTransaction);
   if (!code || code === "empty") return undefined;

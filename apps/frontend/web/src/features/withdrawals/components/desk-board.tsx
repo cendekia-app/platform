@@ -1,11 +1,11 @@
 import { formatTime } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Avatar } from "@cendekia/ui/components/avatar";
-import { Card, CardHeader } from "@cendekia/ui/components/card";
+import { Button } from "@cendekia/ui/components/button";
+import { Card } from "@cendekia/ui/components/card";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Tag } from "@cendekia/ui/components/tag";
 import { Toolbar } from "@cendekia/ui/components/toolbar";
-import { BanknotesIcon } from "@heroicons/react/24/outline";
 import { useMemo, useState, type ReactNode } from "react";
 
 import { Money } from "~/components/dashboard/money";
@@ -29,6 +29,7 @@ type DeskBoardProps = {
   unit: string;
   rows: WithdrawalRequest[];
   openId: string | null;
+  openedFallback?: WithdrawalRequest | null;
   onOpen: (id: string | null) => void;
   canApprove: boolean;
   canCancel: boolean;
@@ -43,6 +44,7 @@ export function DeskBoard({
   unit,
   rows,
   openId,
+  openedFallback,
   onOpen,
   canApprove,
   canCancel,
@@ -67,8 +69,8 @@ export function DeskBoard({
   }, [rows, filter, query]);
 
   const listed = rows.find((row) => row.id === openId);
-  const selected = decided?.id === openId ? decided : listed;
-  const headerIcon = useMemo(() => <BanknotesIcon aria-hidden />, []);
+  const fallback = openedFallback?.id === openId ? openedFallback : undefined;
+  const selected = decided?.id === openId ? decided : (listed ?? fallback);
 
   const statusTabs = {
     value: filter,
@@ -88,15 +90,20 @@ export function DeskBoard({
   };
 
   const close = () => {
+    const returnId = openId;
     onOpen(null);
     setDecided(null);
     setPinOpen(false);
+    if (returnId) {
+      queueMicrotask(() => {
+        document.querySelector<HTMLElement>(`[data-focus-key="desk-${returnId}"]`)?.focus();
+      });
+    }
   };
 
   return (
     <Block>
-      <Card>
-        <CardHeader icon={headerIcon} title={m.nav_withdrawals()} />
+      <Card className="@container">
         <Toolbar
           inset
           search={query}
@@ -104,7 +111,13 @@ export function DeskBoard({
           placeholder={m.withdrawal_search_placeholder()}
           status={statusTabs}
         />
-        <WithdrawalList rows={shown} filter={filter} onSelect={onOpen} />
+        <WithdrawalList
+          rows={shown}
+          filter={filter}
+          searching={query.trim().length > 0}
+          onClearSearch={() => setQuery("")}
+          onSelect={onOpen}
+        />
         {more && <div className="flex justify-center p-3">{more}</div>}
       </Card>
 
@@ -141,16 +154,28 @@ export function DeskBoard({
 function WithdrawalList({
   rows,
   filter,
+  searching,
+  onClearSearch,
   onSelect,
 }: {
   rows: WithdrawalRequest[];
   filter: Filter;
+  searching: boolean;
+  onClearSearch: () => void;
   onSelect: (id: string) => void;
 }) {
+  const clearAction = useMemo(
+    () =>
+      searching ? (
+        <Button onClick={onClearSearch}>{m.withdrawal_clear_search()}</Button>
+      ) : undefined,
+    [searching, onClearSearch],
+  );
   if (!rows.length) {
     return (
       <EmptyState
         title={filter === "pending" ? m.withdrawal_empty_pending() : m.withdrawal_empty_other()}
+        action={clearAction}
       />
     );
   }
@@ -158,14 +183,14 @@ function WithdrawalList({
     <div className="overflow-x-auto pb-2">
       <div
         aria-hidden
-        className="mx-3 hidden items-center gap-3 rounded-lg bg-muted/60 px-3 py-2 text-xs font-medium text-muted-foreground @3xl:grid @3xl:grid-cols-[minmax(0,2fr)_9rem_9rem_4.5rem_8rem_8rem]"
+        className="mx-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg bg-muted/60 px-3 py-2 text-xs font-medium text-muted-foreground @3xl:grid-cols-[minmax(0,2fr)_9rem_9rem_5.5rem_8rem_9.5rem]"
       >
         <span>{m.withdrawal_col_student()}</span>
-        <span>{m.withdrawal_col_source()}</span>
-        <span>{m.withdrawal_col_requester()}</span>
-        <span>{m.withdrawal_col_time()}</span>
+        <span className="hidden @3xl:block">{m.withdrawal_col_source()}</span>
+        <span className="hidden @3xl:block">{m.withdrawal_col_requester()}</span>
+        <span className="hidden @3xl:block">{m.withdrawal_col_time()}</span>
         <span className="text-right">{m.withdrawal_col_amount()}</span>
-        <span>{m.withdrawal_col_status()}</span>
+        <span className="hidden @3xl:block">{m.withdrawal_col_status()}</span>
       </div>
       <ul className="divide-y">
         {rows.map((row) => (
@@ -174,7 +199,7 @@ function WithdrawalList({
               type="button"
               data-focus-key={`desk-${row.id}`}
               onClick={() => onSelect(row.id)}
-              className="grid w-full grid-cols-1 gap-2 px-5 py-3.5 text-left transition-colors outline-none hover:bg-subtle focus-visible:shadow-focus @3xl:grid-cols-[minmax(0,2fr)_9rem_9rem_4.5rem_8rem_8rem] @3xl:items-center @3xl:gap-3"
+              className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3.5 text-left transition-colors outline-none hover:bg-subtle focus-visible:shadow-focus @3xl:grid-cols-[minmax(0,2fr)_9rem_9rem_5.5rem_8rem_9.5rem] @3xl:px-5"
             >
               <span className="flex min-w-0 items-center gap-3">
                 <Avatar name={row.student} size="md" aria-hidden />
@@ -186,15 +211,24 @@ function WithdrawalList({
                   </span>
                 </span>
               </span>
-              <span className="text-sm text-muted-foreground">{row.sourceLabel ?? "-"}</span>
-              <span className="truncate text-sm text-muted-foreground">{row.requester}</span>
-              <span className="text-sm text-muted-foreground tabular">
+              <span className="hidden truncate text-sm text-muted-foreground @3xl:block">
+                {row.sourceLabel ?? "-"}
+              </span>
+              <span className="hidden truncate text-sm text-muted-foreground @3xl:block">
+                {row.requester ?? "-"}
+              </span>
+              <span className="hidden text-sm text-muted-foreground tabular @3xl:block">
                 {formatTime(new Date(row.requestedAt))}
               </span>
-              <span className="text-sm font-semibold text-foreground tabular @3xl:text-right">
-                <Money value={row.amount} />
+              <span className="flex flex-col items-end gap-1 @3xl:block @3xl:text-right">
+                <span className="text-sm font-semibold text-foreground tabular">
+                  <Money value={row.amount} />
+                </span>
+                <span className="@3xl:hidden">
+                  <DeskBadge status={row.status} />
+                </span>
               </span>
-              <span>
+              <span className="hidden @3xl:block">
                 <DeskBadge status={row.status} />
               </span>
             </button>

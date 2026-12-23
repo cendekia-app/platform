@@ -73,4 +73,40 @@ describe("withdrawalApi after a recorded write", () => {
       { id: "g2", name: "Wali Dua", authorityKnown: true },
     ]);
   });
+
+  it("offers only active custody sources the caller may pay withdrawals from", async () => {
+    vi.mocked(finance.listCustodyAccounts).mockResolvedValue(
+      answer({
+        items: [
+          {
+            id: "safe-1",
+            label: "Brankas",
+            kind: "safe",
+            status: "active",
+            canPayWithdrawal: true,
+          },
+          {
+            id: "safe-closed",
+            label: "Brankas lama",
+            kind: "safe",
+            status: "closed",
+            canPayWithdrawal: true,
+          },
+          { id: "other-drawer", label: "Kas petugas", kind: "staff", status: "active" },
+          {
+            id: "own-drawer",
+            label: "Kas petugas",
+            kind: "staff",
+            status: "active",
+            canPayWithdrawal: true,
+          },
+          { id: "bank-1", label: "Bank", kind: "bank", status: "active" },
+        ],
+      }),
+    );
+    expect(await withdrawalApi.cashSources("unit-1")).toEqual([
+      { id: "safe-1", label: "Brankas", kind: "safe" },
+      { id: "own-drawer", label: "Kas petugas", kind: "staff" },
+    ]);
+  });
 });

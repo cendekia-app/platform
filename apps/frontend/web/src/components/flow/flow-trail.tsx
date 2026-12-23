@@ -1,4 +1,4 @@
-import { CheckIcon } from "@heroicons/react/20/solid";
+import { CheckIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 
 /** After a save: what happened, who acts next, and the way there. */

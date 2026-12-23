@@ -33,7 +33,14 @@ func (s Custody) Accounts(ctx context.Context, q CustodyFilter) ([]domain.Custod
 	if !a.Treasurer && !a.Principal && !a.Collector && !a.Board {
 		return nil, domain.ErrForbidden
 	}
-	return s.Store.Accounts(ctx, a, q)
+	rows, err := s.Store.Accounts(ctx, a, q)
+	if err != nil {
+		return nil, err
+	}
+	for i := range rows {
+		rows[i].CanPayWithdrawal = rows[i].PayableForWithdrawal(a)
+	}
+	return rows, nil
 }
 func (s Custody) CreateBank(ctx context.Context, c domain.BankCommand) (domain.CustodyAccount, bool, error) {
 	a, err := CashCaller(ctx, s.Roles, true)

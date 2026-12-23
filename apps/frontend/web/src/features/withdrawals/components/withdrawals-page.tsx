@@ -4,13 +4,14 @@ import { ActionDock } from "@cendekia/ui/components/action-dock";
 import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
 import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
-import { PlusIcon } from "@heroicons/react/20/solid";
+import { PlusIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 
 import { Block, Page, PageHeader } from "~/components/page/page";
 import { ErrorState } from "~/components/states/error-state";
 
 import { useWithdrawalList, useWithdrawalTerms } from "../hooks/use-withdrawals";
+import type { WithdrawalRequest, WithdrawalTerms } from "../model/withdrawal-repository";
 import { DeskBoard } from "./desk-board";
 import { WithdrawalFormSheet } from "./withdrawal-form-sheet";
 
@@ -31,38 +32,38 @@ export function WithdrawalsPage({ unit, ...rest }: Props & { unit: string | null
   return <Desk unit={unit} {...rest} />;
 }
 
+function termsMeta(terms: WithdrawalTerms | undefined): string[] {
+  if (!terms) return [];
+  return [
+    terms.maxPerTransaction == null
+      ? m.withdrawal_no_limit()
+      : m.withdrawal_limit_meta({ amount: formatRupiah(terms.maxPerTransaction) }),
+  ];
+}
+
 function Desk({ unit, canCreate, canApprove, canCancel }: Props & { unit: string }) {
   const terms = useWithdrawalTerms(unit);
   const [formOpen, setFormOpen] = useState(false);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [opened, setOpened] = useState<{ id: string; fallback?: WithdrawalRequest } | null>(null);
   // An unreadable policy does not block the desk: the server enforces it on save.
   const allowed = canCreate && !terms.isPending && terms.data?.enabled !== false;
 
   const record = useMemo(
     () => (
       <Button variant="primary" onClick={() => setFormOpen(true)}>
-        <PlusIcon />
+        <PlusIcon aria-hidden />
         {m.withdrawal_record()}
       </Button>
     ),
     [],
   );
   const headerAction = useMemo(() => <span className="max-sm:hidden">{record}</span>, [record]);
-  const limit = terms.data?.maxPerTransaction;
 
   return (
     <Page className="wrap-anywhere">
       <PageHeader
         title={m.nav_withdrawals()}
-        meta={
-          terms.data
-            ? [
-                limit == null
-                  ? m.withdrawal_no_limit()
-                  : m.withdrawal_limit_meta({ amount: formatRupiah(limit) }),
-              ]
-            : []
-        }
+        meta={termsMeta(terms.data)}
         actions={allowed ? headerAction : undefined}
       />
       {terms.data && !terms.data.enabled && (
@@ -70,8 +71,9 @@ function Desk({ unit, canCreate, canApprove, canCancel }: Props & { unit: string
       )}
       <Board
         unit={unit}
-        openId={openId}
-        onOpen={setOpenId}
+        openId={opened?.id ?? null}
+        openedFallback={opened?.fallback ?? null}
+        onOpen={(id) => setOpened(id ? { id } : null)}
         canApprove={canApprove}
         canCancel={canCancel}
       />
@@ -79,10 +81,10 @@ function Desk({ unit, canCreate, canApprove, canCancel }: Props & { unit: string
       {(allowed || formOpen) && (
         <WithdrawalFormSheet
           unit={unit}
-          maxPerTransaction={terms.data?.maxPerTransaction ?? null}
+          maxPerTransaction={terms.data?.maxPerTransaction}
           open={formOpen}
           onOpenChange={setFormOpen}
-          onOpenRequest={setOpenId}
+          onOpenRequest={(saved) => setOpened({ id: saved.id, fallback: saved })}
         />
       )}
     </Page>

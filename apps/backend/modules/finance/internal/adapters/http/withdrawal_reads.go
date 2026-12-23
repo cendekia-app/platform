@@ -43,12 +43,14 @@ func (h *Savings) withdrawals(ctx context.Context, rows []application.Deduction)
 	return out
 }
 
-// viewedWithdrawals is withdrawals for a read. Names go out only once the read is on record; without the record the
-// rows are still served, so a person can see whether their save went through.
-func (h *Savings) viewedWithdrawals(ctx context.Context, op string, rows []application.Deduction) []Withdrawal {
-	out := h.withdrawals(ctx, rows)
-	if len(out) == 0 {
-		return out
+// viewedWithdrawals is withdrawals for a read. Per spec 0009 FR-010/FR-011, the read entry is recorded before any row
+// leaves the server; if auditing fails, no data is returned and the caller gets 503 audit-unavailable.
+func (h *Savings) viewedWithdrawals(ctx context.Context, op string, rows []application.Deduction) ([]Withdrawal, error) {
+	if h.Receipts.Audit == nil {
+		return nil, domain.ErrAuditUnavailable
+	}
+	if len(rows) == 0 {
+		return []Withdrawal{}, nil
 	}
 	ids := make([]value.ID, len(rows))
 	var count int32
@@ -56,17 +58,38 @@ func (h *Savings) viewedWithdrawals(ctx context.Context, op string, rows []appli
 		ids[i] = d.ID
 		count++
 	}
-	err := domain.ErrUnavailable
+	if err := h.Receipts.Audit.RecordRead(ctx, audit.Read{Operation: op, Purpose: "view", TargetType: "finance.withdrawal", TargetIDs: ids, TargetCount: count}); err != nil {
+		return nil, fmt.Errorf("record withdrawal read: %w", domain.ErrAuditUnavailable)
+	}
+	return h.withdrawals(ctx, rows), nil
+}
+
+// writtenWithdrawal renders a committed withdrawal write (including replays). Names are attached only after a
+// sensitive read is recorded (spec 0009 FR-010/BR-002); if auditing fails after the write committed, the money result
+// still reaches the desk without the names.
+func (h *Savings) writtenWithdrawal(ctx context.Context, op string, d application.Deduction) Withdrawal {
+	rows := []application.Deduction{d}
+	out := []Withdrawal{withdrawalBody(d)}
+	out[0].StudentName = nil
+	h.markRequester(ctx, rows, out)
+	err := domain.ErrAuditUnavailable
 	if h.Receipts.Audit != nil {
-		err = h.Receipts.Audit.RecordRead(ctx, audit.Read{Operation: op, Purpose: "view", TargetType: "finance.withdrawal", TargetIDs: ids, TargetCount: count})
+		err = h.Receipts.Audit.RecordRead(ctx, audit.Read{Operation: op, Purpose: "view", TargetType: "finance.withdrawal", TargetIDs: []value.ID{d.ID}, TargetCount: 1})
 	}
 	if err != nil {
 		lookupFailed(ctx, err)
-		for i := range out {
-			out[i].StudentName, out[i].RequestedByName = nil, nil
-		}
+		return out[0]
 	}
-	return out
+	if h.Names == nil {
+		return out[0]
+	}
+	if err := h.nameStudents(ctx, rows, out); err != nil {
+		lookupFailed(ctx, err)
+	}
+	if err := h.nameRequesters(ctx, rows, out); err != nil {
+		lookupFailed(ctx, err)
+	}
+	return out[0]
 }
 
 // markRequester leaves RequestedByYou absent when the caller cannot be identified.
@@ -127,9 +150,4 @@ func (h *Savings) nameRequesters(ctx context.Context, rows []application.Deducti
 		}
 	}
 	return nil
-}
-
-// withdrawal renders one row.
-func (h *Savings) withdrawal(ctx context.Context, d application.Deduction) Withdrawal {
-	return h.withdrawals(ctx, []application.Deduction{d})[0]
 }

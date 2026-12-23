@@ -80,7 +80,7 @@ func (h *Savings) createWithdrawal(ctx context.Context, in *createWithdrawalInpu
 		return nil, requestProblem(err)
 	}
 	markReplay(in.response, replay)
-	return &result[Withdrawal]{Body: h.withdrawal(ctx, d)}, nil
+	return &result[Withdrawal]{Body: h.writtenWithdrawal(ctx, "createWithdrawal", d)}, nil
 }
 func (h *Savings) cancelWithdrawal(ctx context.Context, in *cancelWithdrawalInput) (*result[Withdrawal], error) {
 	a, err := application.CashCaller(ctx, h.Requests.Roles, true)
@@ -91,7 +91,7 @@ func (h *Savings) cancelWithdrawal(ctx context.Context, in *cancelWithdrawalInpu
 	if err != nil {
 		return nil, requestProblem(err)
 	}
-	return &result[Withdrawal]{Body: h.withdrawal(ctx, d)}, nil
+	return &result[Withdrawal]{Body: h.writtenWithdrawal(ctx, "cancelWithdrawal", d)}, nil
 }
 
 func (h *Savings) getDebit(ctx context.Context, kind string, id value.ID, accept string) (*pdfOutput, error) {
@@ -119,12 +119,19 @@ func (h *Savings) getDebit(ctx context.Context, kind string, id value.ID, accept
 	} else {
 		accept = "application/json"
 		if kind == "withdrawal" {
-			data, err = json.Marshal(h.viewedWithdrawals(ctx, "getWithdrawal", []application.Deduction{d})[0])
+			viewed, err := h.viewedWithdrawals(ctx, "getWithdrawal", []application.Deduction{d})
+			if err != nil {
+				return nil, requestProblem(err)
+			}
+			data, err = json.Marshal(viewed[0])
+			if err != nil {
+				return nil, requestProblem(err)
+			}
 		} else {
 			data, err = json.Marshal(deductionBody(d))
-		}
-		if err != nil {
-			return nil, requestProblem(err)
+			if err != nil {
+				return nil, requestProblem(err)
+			}
 		}
 	}
 	return &pdfOutput{Body: func(c huma.Context) {
@@ -156,7 +163,7 @@ func (h *Savings) debitPDF(ctx context.Context, kind string, d application.Deduc
 	}
 	err = r.Audit.RecordRead(ctx, audit.Read{Operation: op, Purpose: "print", TargetType: "finance." + kind, TargetCount: 1, TargetIDs: []value.ID{d.ID}})
 	if err != nil {
-		return nil, requestProblem(domain.ErrUnavailable)
+		return nil, requestProblem(domain.ErrAuditUnavailable)
 	}
 	return application.DebitReceipt(d, student.FullName, staff.FullName), nil
 }
@@ -208,14 +215,14 @@ func (h *Savings) approveWithdrawal(ctx context.Context, in *approveWithdrawalIn
 	if err != nil {
 		return nil, err
 	}
-	return &result[Withdrawal]{Body: h.withdrawal(ctx, d)}, nil
+	return &result[Withdrawal]{Body: h.writtenWithdrawal(ctx, "approveWithdrawal", d)}, nil
 }
 func (h *Savings) declineWithdrawal(ctx context.Context, in *declineWithdrawalInput) (*result[Withdrawal], error) {
 	d, err := h.decideDebit(ctx, application.DeskCommand{ID: in.WithdrawalID, Kind: "withdrawal", Action: "decline", Key: in.IdempotencyKey, Version: cashVersion(in.IfMatch)}, in.Body, in.response)
 	if err != nil {
 		return nil, err
 	}
-	return &result[Withdrawal]{Body: h.withdrawal(ctx, d)}, nil
+	return &result[Withdrawal]{Body: h.writtenWithdrawal(ctx, "declineWithdrawal", d)}, nil
 }
 func (h *Savings) listWithdrawals(ctx context.Context, in *listWithdrawalsInput) (*result[WithdrawalPage], error) {
 	q, err := h.requestScope(ctx, "withdrawal.read", application.RequestQuery{Kind: "withdrawal", Account: in.AccountID, Cursor: in.Cursor, Limit: in.Limit})
@@ -234,7 +241,11 @@ func (h *Savings) listWithdrawals(ctx context.Context, in *listWithdrawalsInput)
 		next := rows[limit-1].ID.String()
 		page.NextCursor, rows = &next, rows[:limit]
 	}
-	page.Items = h.viewedWithdrawals(ctx, "listWithdrawals", rows)
+	items, err := h.viewedWithdrawals(ctx, "listWithdrawals", rows)
+	if err != nil {
+		return nil, requestProblem(err)
+	}
+	page.Items = items
 	return &result[WithdrawalPage]{Body: page}, nil
 }
 func (h *Savings) listPurposePayments(ctx context.Context, in *listPurposePaymentsInput) (*result[PurposePaymentPage], error) {

@@ -15,7 +15,7 @@ import {
   SheetTitle,
 } from "@cendekia/ui/components/sheet";
 import { Tag } from "@cendekia/ui/components/tag";
-import { PrinterIcon, ShieldCheckIcon, XMarkIcon } from "@heroicons/react/20/solid";
+import { PrinterIcon, ShieldCheckIcon, XIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 
 import { Money } from "~/components/dashboard/money";
@@ -125,7 +125,7 @@ function Paid({
   const actions = (
     <>
       <Button variant="primary" onClick={() => void receipt.download()}>
-        <PrinterIcon />
+        <PrinterIcon aria-hidden />
         {m.withdrawal_print_receipt()}
       </Button>
       <Button onClick={onClose}>{m.withdrawal_done_close()}</Button>
@@ -284,7 +284,7 @@ function Actions({
     return (
       <SheetFooter>
         <Button variant="primary" className="sm:ml-auto" onClick={onReceipt}>
-          <PrinterIcon />
+          <PrinterIcon aria-hidden />
           {m.withdrawal_print_receipt()}
         </Button>
       </SheetFooter>
@@ -313,13 +313,13 @@ function Actions({
     <SheetFooter>
       {canCancel && (
         <Button variant="danger" onClick={() => cancel.setOpen(true)}>
-          <XMarkIcon />
+          <XIcon aria-hidden />
           {m.withdrawal_cancel()}
         </Button>
       )}
       {canRunPin && (
         <Button variant="primary" className="sm:ml-auto" onClick={onOpenPin}>
-          <ShieldCheckIcon />
+          <ShieldCheckIcon aria-hidden />
           {m.withdrawal_pin_action()}
         </Button>
       )}

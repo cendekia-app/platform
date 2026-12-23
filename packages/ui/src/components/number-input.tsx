@@ -126,7 +126,7 @@ export function NumberInput({
             commit();
             onBlur?.(e);
           }}
-          className="h-full w-12 min-w-0 bg-transparent text-center font-medium outline-none disabled:cursor-not-allowed"
+          className="h-full w-12 min-w-0 bg-transparent text-center font-medium outline-none disabled:cursor-not-allowed pointer-coarse:min-h-11"
         />
         <button
           type="button"

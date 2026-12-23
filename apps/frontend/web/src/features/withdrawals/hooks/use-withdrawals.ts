@@ -46,8 +46,21 @@ export function useGuardians(unit: string, studentId: string) {
 export type DeskState =
   | { kind: "idle" }
   | { kind: "sending" }
-  | { kind: "refused"; message: string; locked: boolean }
+  | { kind: "refused"; message: string; locked: boolean; lockedUntil?: string | undefined }
   | { kind: "unknown" };
+
+function refusalState(error: ApiError): DeskState {
+  const message =
+    error.type?.endsWith("/pin-incorrect") && typeof error.attemptsLeft === "number"
+      ? m.withdrawal_pin_wrong({ left: error.attemptsLeft })
+      : error.title;
+  return {
+    kind: "refused",
+    message,
+    locked: !!error.type?.endsWith("/pin-locked"),
+    lockedUntil: error.lockedUntil,
+  };
+}
 
 /**
  * The guardian's decision at the desk. The PIN goes straight to the request, never into a query or mutation cache.
@@ -113,11 +126,7 @@ export function useDeskDecision(unit: string) {
           const current = await check(request.id);
           if (current) return current;
         }
-        setState({
-          kind: "refused",
-          message: error.title,
-          locked: !!error.type?.endsWith("/pin-locked"),
-        });
+        setState(refusalState(error));
         await client.invalidateQueries({ queryKey: ["cash", unit] });
         return null;
       }

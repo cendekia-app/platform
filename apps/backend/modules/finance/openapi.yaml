@@ -790,6 +790,9 @@ components:
           minLength: 2
           pattern: ^[^\x00-\x1f]*$
           type: string
+        canPayWithdrawal:
+          description: True when the caller may pay a student withdrawal from this account.
+          type: boolean
         createdAt:
           format: date-time
           maxLength: 40

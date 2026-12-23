@@ -85,11 +85,11 @@ export type WithdrawalAmountError = "empty" | "non_integer" | "exceeds_max" | "e
 export function validateWithdrawalAmount(
   amount: number,
   balance: number,
-  maxPerTransaction: number | null,
+  maxPerTransaction: number | null | undefined,
 ): WithdrawalAmountError | null {
   if (!Number.isSafeInteger(amount)) return "non_integer";
   if (amount <= 0) return "empty";
-  if (maxPerTransaction !== null && amount > maxPerTransaction) return "exceeds_max";
+  if (maxPerTransaction != null && amount > maxPerTransaction) return "exceeds_max";
   if (amount > balance) return "exceeds_balance";
   return null;
 }
