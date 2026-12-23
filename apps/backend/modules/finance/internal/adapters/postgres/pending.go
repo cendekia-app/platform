@@ -50,10 +50,21 @@ type Rollout interface {
 type PendingStore struct {
 	ReceiptNames func(context.Context, value.ID, value.ID, value.Date) (staff, class string, err error)
 	Repo         *SavingsRepository
+	Access       access.Service
 	Directory    Directory
 	Numbers      Numbering
 	Cards        CardLocker
 	Flags        Rollout
+}
+
+func (s PendingStore) counter(ctx context.Context, a application.Access) (value.ID, error) {
+	if s.Access != nil {
+		return application.CounterStaff(ctx, s.Access, s.Access)
+	}
+	if a.Role == "treasurer" {
+		return a.Staff, nil
+	}
+	return value.ID{}, nil
 }
 
 type session struct {
@@ -305,7 +316,7 @@ func (s PendingStore) post(ctx context.Context, x session, d domain.Submission, 
 		}
 		return err
 	}
-	suggestions, err := x.history(ctx, members, d.Teller)
+	suggestions, err := x.history(ctx, members, d.Teller, value.ID{}, value.Today(s.Repo.clock))
 	if err != nil {
 		return err
 	}

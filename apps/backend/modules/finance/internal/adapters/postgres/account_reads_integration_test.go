@@ -79,7 +79,7 @@ func TestAccountHistory(t *testing.T) {
 			t.Fatalf("snapshot mutation: %v", err)
 		}
 	}
-	if _, err := r.ReportClose(ctx, day); !errors.Is(err, application.ErrNoClosedDay) {
+	if _, err := r.ReportClose(ctx, day, value.ID{}); !errors.Is(err, application.ErrNoClosedDay) {
 		t.Fatalf("unlocked: %v", err)
 	}
 	testExportLimit(t, r, unit)

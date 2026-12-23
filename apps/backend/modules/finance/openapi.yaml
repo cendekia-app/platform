@@ -1934,7 +1934,7 @@ components:
       description: Lock day close request.
       properties:
         note:
-          description: Required when differenceAmount is not 0 (FR-024).
+          description: Required when differenceAmount is not 0 (FR-024), and always from a treasurer who has not recounted this day close.
           maxLength: 500
           minLength: 10
           pattern: ^[^\x00-\x1f]*$
@@ -3209,6 +3209,7 @@ components:
       description: Staff custody at lock.
       properties:
         amount:
+          description: Absent while the caller still has to count this staff member's handover.
           format: int64
           maximum: 1000000000000
           minimum: 1
@@ -3224,7 +3225,6 @@ components:
       required:
         - custodyAccountId
         - holderStaffId
-        - amount
       type: object
     StaffSignals:
       additionalProperties: false

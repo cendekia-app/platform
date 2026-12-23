@@ -27,6 +27,8 @@ type DayCloseFilter struct {
 	Before   value.Date
 	Status   string
 	Limit    int32
+	// Actor is the reader; List fills it.
+	Actor domain.CashActor
 }
 
 // DayCloseStore keeps day closes and their journals in one transaction.
@@ -100,6 +102,7 @@ func (s DayCloses) List(ctx context.Context, q DayCloseFilter) ([]domain.DayClos
 	if err != nil {
 		return nil, err
 	}
+	q.Actor = a
 	rows, err := s.Store.DayCloses(ctx, q)
 	for i, d := range rows {
 		rows[i].Blind = d.Status == "counted" && a.Treasurer && !slices.Contains(d.Recounters, a.Staff)

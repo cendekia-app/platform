@@ -232,7 +232,7 @@ func (RecountDayCloseRequest) SchemaDescription() string { return "Recount day c
 
 // LockDayCloseRequest describes lock day close request.
 type LockDayCloseRequest struct {
-	Note *string `json:"note,omitempty" minLength:"10" maxLength:"500" pattern:"^[^\\x00-\\x1f]*$" doc:"Required when differenceAmount is not 0 (FR-024)." nullable:"false"`
+	Note *string `json:"note,omitempty" minLength:"10" maxLength:"500" pattern:"^[^\\x00-\\x1f]*$" doc:"Required when differenceAmount is not 0 (FR-024), and always from a treasurer who has not recounted this day close." nullable:"false"`
 }
 
 // SchemaDescription describes LockDayCloseRequest in the OpenAPI document.
@@ -250,9 +250,9 @@ func (DayCloseLine) SchemaDescription() string { return "Day close line." }
 
 // StaffCustodyAtLock describes staff custody at lock.
 type StaffCustodyAtLock struct {
-	CustodyAccountID value.ID     `json:"custodyAccountId" format:"uuid" maxLength:"36"`
-	HolderStaffID    value.ID     `json:"holderStaffId" format:"uuid" maxLength:"36"`
-	Amount           value.Rupiah `json:"amount" format:"int64" minimum:"1" maximum:"1000000000000"`
+	CustodyAccountID value.ID      `json:"custodyAccountId" format:"uuid" maxLength:"36"`
+	HolderStaffID    value.ID      `json:"holderStaffId" format:"uuid" maxLength:"36"`
+	Amount           *value.Rupiah `json:"amount,omitempty" nullable:"false" format:"int64" minimum:"1" maximum:"1000000000000" doc:"Absent while the caller still has to count this staff member's handover."`
 }
 
 // SchemaDescription describes StaffCustodyAtLock in the OpenAPI document.
