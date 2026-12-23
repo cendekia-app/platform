@@ -24,6 +24,9 @@ overrides:
   "minimatch@>=11.0.6 <11.0.10": "11.0.10"
   # GHSA-238p-pmpm-9mq7 (low), pulled in by mermaid 11, which the diagram lint uses only to parse.
   "mermaid>katex@<0.18.2": "0.18.11"
+  # GHSA advisories fixed in unzipper 0.12.5 (high) and uuid 11.1.1 (medium), both pinned by exceljs 4.
+  "exceljs>unzipper@<0.12.5": "0.12.5"
+  "exceljs>uuid@<11.1.1": "11.1.1"
 
 # Shared versions for packages used by several workspace projects.
 catalog:
