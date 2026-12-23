@@ -822,21 +822,17 @@
 }
 
 /*
- * Full pages: a page never ends halfway down the screen. The last block takes the height that is left, and the last
- * card in it grows with it, however few rows it holds. In the base layer, so a block's own grid or flex classes win.
+ * A card is as tall as what it holds. A card or panel with nothing to list yet keeps room around its one message, so
+ * the message reads as the page's answer and not as a thin strip.
  */
 @layer base {
   [data-slot="page"]
-    > :nth-last-child(1 of :is([data-slot="block"], [data-slot="card"], [data-fill])) {
-    flex: 1 0 auto;
-  }
-  [data-slot="page"] > [data-slot="block"]:nth-last-child(1 of [data-slot="block"]) {
-    display: flex;
-    flex-direction: column;
-  }
-  [data-slot="page"]
-    > [data-slot="block"]:nth-last-child(1 of [data-slot="block"])
-    > :nth-last-child(1 of :is([data-slot="card"], [data-fill])) {
-    flex: 1 0 auto;
+    :is(
+      [data-slot="card"]:has(
+        > [data-slot="card-sheet"] > :is([data-slot="empty-state"], [data-fill])
+      ),
+      [data-slot="block"] > [data-fill]
+    ) {
+    min-height: min(22rem, 50dvh);
   }
 }
