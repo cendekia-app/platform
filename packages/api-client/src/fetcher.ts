@@ -37,6 +37,7 @@ export class ApiError extends Error {
     /** Field problems of a validation refusal: `location` is a path such as `body.lines[2].accountId`. */
     readonly errors: readonly { location?: string; message?: string }[] = [],
     readonly candidateIds: readonly string[] = [],
+    readonly lockedUntil?: string,
   ) {
     super(detail ?? title);
     this.name = "ApiError";
@@ -81,6 +82,7 @@ export async function apiFetch<T>(url: string, init: RequestInit = {}): Promise<
       type?: string;
       errors?: { location?: string; message?: string }[];
       candidateIds?: unknown;
+      lockedUntil?: unknown;
     };
     throw new ApiError(
       res.status,
@@ -89,7 +91,17 @@ export async function apiFetch<T>(url: string, init: RequestInit = {}): Promise<
       p.type,
       Array.isArray(p.errors) ? p.errors : [],
       duplicateIds(p),
+      pinLockDeadline(res.status, p),
     );
   }
   return { data: body, status: res.status, headers: res.headers } as T;
+}
+
+function pinLockDeadline(status: number, p: { type?: string; lockedUntil?: unknown }) {
+  return status === 429 &&
+    p.type === "https://cendekia.app/problems/pin-locked" &&
+    typeof p.lockedUntil === "string" &&
+    Number.isFinite(Date.parse(p.lockedUntil))
+    ? p.lockedUntil
+    : undefined;
 }

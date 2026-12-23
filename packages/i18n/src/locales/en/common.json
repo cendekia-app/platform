@@ -1,5 +1,9 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
+  "family_local": "Choose a guardian in this unit",
+  "family_local_note": "Check the guardian’s name against the student record before linking.",
+  "family_search_by_number": "Search by NIK or phone",
+  "family_pin_saving": "Saving PIN…",
   "wizard_back": "Back",
   "wizard_next": "Next",
   "wizard_save": "Save",

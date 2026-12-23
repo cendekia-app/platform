@@ -71,7 +71,10 @@ export function GuardianDialog(props: DialogProps) {
               if (!busy && !disabled) submit();
             }}
           >
-            <fieldset disabled={busy} className="grid min-w-0 gap-3">
+            <fieldset
+              disabled={busy}
+              className="grid min-w-0 gap-3 pointer-coarse:[&_:is(button,input,select)]:min-h-11"
+            >
               {children}
             </fieldset>
           </form>
@@ -81,7 +84,7 @@ export function GuardianDialog(props: DialogProps) {
             </p>
           )}
         </DialogBody>
-        <DialogFooter>
+        <DialogFooter className="max-sm:[&_button]:w-full [&_button]:pointer-coarse:min-h-11">
           <Button variant="secondary" disabled={busy} onClick={() => close(undefined)}>
             {m.period_cancel()}
           </Button>

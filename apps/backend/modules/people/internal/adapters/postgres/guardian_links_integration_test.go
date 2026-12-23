@@ -192,7 +192,7 @@ func TestGuardianRequestsReplay(t *testing.T) {
 	if first.ID != again.ID || len(a.children(child, "")) != 1 {
 		t.Fatalf("the retry returned %s with %d links, want %s once", again.ID, len(a.children(child, "")), first.ID)
 	}
-	a.want(a.do("POST", "/guardians", key, "", strings.Replace(body, "Wati", "Sari", 1)), 409, "idempotency-key-reused")
+	a.want(a.do("POST", "/guardians", key, "", strings.Replace(body, "Wati", "Sari", 1)), 422, "idempotency-key-reused")
 
 	a.as(mts, "operator")
 	path := "/students/" + a.createChild("MTS1").String() + "/guardians"

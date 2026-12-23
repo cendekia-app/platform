@@ -6,14 +6,15 @@ import { Card, CardBody } from "@cendekia/ui/components/card";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { editGuardian, guardian, unitTimeZone } from "../hooks/guardian-api";
+import { pinLockedText, unitZoneQuery } from "~/lib/pin-lock";
+
+import { editGuardian, guardian } from "../hooks/guardian-api";
 import {
   checkContact,
   contact,
   contactChanges,
   guardianProblem,
   pinLabel,
-  pinLockedText,
   type ContactProblems,
   type GuardianAccess,
 } from "../model/guardian";
@@ -109,10 +110,8 @@ function Identity({
 }) {
   const until = person.pinStatus === "locked" ? person.pinLockedUntil : undefined;
   const zone = useQuery({
-    queryKey: ["unit-time-zone", unit],
-    queryFn: () => unitTimeZone(unit),
+    ...unitZoneQuery(unit),
     enabled: !!until,
-    staleTime: Infinity,
   });
   const pin =
     person.pinStatus === "not_set"

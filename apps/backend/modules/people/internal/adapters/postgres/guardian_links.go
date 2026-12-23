@@ -56,12 +56,7 @@ func (s *StudentStore) GuardianAuthority(ctx context.Context, student, guardian 
 }
 
 func (s *StudentStore) EditLink(ctx context.Context, in application.LinkEdit, now time.Time) (out application.Link, err error) {
-	show := func(tx pgx.Tx, id value.ID) error {
-		var e error
-		out, e = findLink(ctx, tx, in.Student, id, value.DayOf(now))
-		return e
-	}
-	err = s.createOnce(ctx, in.Key, in, show, func(tx pgx.Tx, unit value.ID) (value.ID, error) {
+	err = guardianWrite(ctx, s, in.Key, in, &out, func(tx pgx.Tx, unit value.ID) (value.ID, error) {
 		var e error
 		out, e = editLink(ctx, tx, unit, in, now, false)
 		if e != nil {

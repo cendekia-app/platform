@@ -1,4 +1,3 @@
-import { getUnitProfile } from "@cendekia/api-client/org";
 import {
   createGuardian,
   endGuardianLink,
@@ -71,7 +70,7 @@ export async function register(unit: string, body: CreateGuardianRequest, key: s
 export async function link(
   unit: string,
   student: string,
-  body: Relation & { matchToken: string },
+  body: Relation & ({ matchToken: string } | { guardianId: string }),
   key: string,
 ) {
   await linkGuardian(student, body, keyed(unit, key));
@@ -99,15 +98,10 @@ export async function savePin(
   id: string,
   pin: { first: string; second: string },
   check: IdentityCheck | undefined,
+  signal: AbortSignal,
 ) {
   const body = { pin: pin.first, pinConfirmation: pin.second };
-  const options = keyed(unit, crypto.randomUUID());
+  const options = { ...keyed(unit, crypto.randomUUID()), signal, cache: "no-store" as const };
   if (check) await resetGuardianPin(id, { ...body, identityCheck: check }, options);
   else await setGuardianPin(id, body, options);
-}
-
-export async function unitTimeZone(unit: string) {
-  const result = await getUnitProfile(scope(unit));
-  if (result.status !== 200) throw new Error("getUnitProfile");
-  return result.data.timeZone;
 }

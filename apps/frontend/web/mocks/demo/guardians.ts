@@ -212,9 +212,16 @@ export const demoGuardianHandlers = [
     return HttpResponse.json({ items });
   }),
   http.post("*/api/v1/people/students/:id/guardians", async ({ request, params }) => {
-    const { matchToken, relationship, isPrimary } = (await request.json()) as LinkGuardianRequest;
+    const { guardianId, matchToken, relationship, isPrimary } =
+      (await request.json()) as LinkGuardianRequest;
     const here = family(request);
-    const person = tokens.get(matchToken ?? "");
+    const person = guardianId
+      ? here.people.find(
+          (row) =>
+            row.id === guardianId &&
+            here.links.some((link) => link.guardianId === row.id && !link.endedAt),
+        )
+      : tokens.get(matchToken ?? "");
     if (!person) return problem("match-token-invalid", 422);
     const studentId = String(params.id);
     const linked = here.links.some(

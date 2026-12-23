@@ -1,4 +1,4 @@
-import type { GuardianMatch, Student } from "@cendekia/api-client/people";
+import type { GuardianMatch, GuardianSummary, Student } from "@cendekia/api-client/people";
 import { createGuardianBodyNikMax } from "@cendekia/contracts/people";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
@@ -20,6 +20,7 @@ import {
   type Contact,
   type ContactProblems,
 } from "../model/guardian";
+import { GuardianDirectory } from "./guardian-directory";
 import {
   complete,
   ContactFields,
@@ -34,7 +35,8 @@ type Kind = "nik" | "phone";
 type Search = { kind: Kind; typed: string };
 type Step =
   | { name: "search" }
-  | { name: "choose"; matches: GuardianMatch[] }
+  | { name: "directory" }
+  | { name: "choose"; matches: (GuardianMatch | GuardianSummary)[] }
   | { name: "register"; known: Partial<Record<Kind, string>> };
 type Props = {
   unit: string;
@@ -49,7 +51,27 @@ export function GuardianAddDialog(props: Props) {
   const [step, go] = useState<Step>({ name: "search" });
   const [search, setSearch] = useState<Search>({ kind: "nik", typed: "" });
   const again = () => go({ name: "search" });
-  if (step.name === "choose") return <Choose {...props} matches={step.matches} again={again} />;
+  if (step.name === "directory")
+    return (
+      <GuardianDirectory
+        unit={props.unit}
+        close={props.close}
+        back={again}
+        choose={(matches) => go({ name: "choose", matches })}
+      />
+    );
+  if (step.name === "choose")
+    return (
+      <Choose
+        {...props}
+        matches={step.matches}
+        again={() =>
+          go(
+            step.matches[0] && "id" in step.matches[0] ? { name: "directory" } : { name: "search" },
+          )
+        }
+      />
+    );
   if (step.name === "register") return <Register {...props} known={step.known} again={again} />;
   return <Find {...props} search={search} setSearch={setSearch} go={go} />;
 }
@@ -91,6 +113,13 @@ function Find({
         if (!wrong) found.mutate();
       }}
     >
+      <Button
+        variant="secondary"
+        className="pointer-coarse:min-h-11"
+        onClick={() => go({ name: "directory" })}
+      >
+        {m.family_local()}
+      </Button>
       <Field label={m.family_search_by()} htmlFor="search-by">
         <select
           id="search-by"
@@ -127,6 +156,10 @@ function Find({
 const draft = (primary?: string): RelationDraft => ({ relationship: "", isPrimary: !primary });
 const replacing = (primary?: string) => primary && m.family_replaces({ name: primary });
 
+function choiceKey(row: GuardianMatch | GuardianSummary) {
+  return "id" in row ? row.id : row.matchToken;
+}
+
 function Choose({
   unit,
   student,
@@ -134,15 +167,19 @@ function Choose({
   close,
   matches,
   again,
-}: Props & { matches: GuardianMatch[]; again: () => void }) {
-  const [token, pick] = useState(matches.length === 1 ? matches[0]?.matchToken : undefined);
+}: Props & { matches: (GuardianMatch | GuardianSummary)[]; again: () => void }) {
+  const [selected, pick] = useState(matches.length === 1 ? matches[0] : undefined);
+  const local = matches[0] && "id" in matches[0];
   const [relation, setRelation] = useState(() => draft(primary));
   const [key, setKey] = useState(() => crypto.randomUUID());
   const save = useMutation({
     gcTime: 0,
     mutationFn: async () => {
-      if (token && complete(relation))
-        await link(unit, student.id, { ...relation, matchToken: token }, key);
+      if (selected && complete(relation)) {
+        const target =
+          "id" in selected ? { guardianId: selected.id } : { matchToken: selected.matchToken };
+        await link(unit, student.id, { ...relation, ...target }, key);
+      }
     },
     onSuccess: () => close("saved"),
   });
@@ -153,9 +190,9 @@ function Choose({
   return (
     <GuardianDialog
       title={m.family_add()}
-      note={m.family_found_note()}
+      note={local ? m.family_local_note() : m.family_found_note()}
       action={m.family_link()}
-      disabled={!token || !complete(relation)}
+      disabled={!selected || !complete(relation)}
       busy={save.isPending}
       error={save.error}
       close={close}
@@ -163,16 +200,25 @@ function Choose({
     >
       <Field label={m.family_found()}>
         <ChoiceGroup
-          value={token ?? ""}
+          value={selected ? choiceKey(selected) : ""}
           onValueChange={(value) => {
-            pick(value);
+            pick(matches.find((row) => choiceKey(row) === value));
             changed();
           }}
         >
           {matches.map((row) => (
-            <ChoiceItem key={row.matchToken} value={row.matchToken}>
-              {row.maskedName}
-              {row.linkedInThisUnit && (
+            <ChoiceItem key={choiceKey(row)} value={choiceKey(row)}>
+              {"id" in row ? (
+                <>
+                  {row.fullName}
+                  <span className="block text-muted-foreground">
+                    {m.family_child_count({ count: row.linkedStudentCount })}
+                  </span>
+                </>
+              ) : (
+                row.maskedName
+              )}
+              {"linkedInThisUnit" in row && row.linkedInThisUnit && (
                 <span className="block text-muted-foreground">{m.family_known_here()}</span>
               )}
             </ChoiceItem>

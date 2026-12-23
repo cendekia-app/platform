@@ -22,6 +22,7 @@ var (
 )
 
 type Guardian struct {
+	Replayed                                 bool `json:"-"`
 	ID                                       value.ID
 	Name, MaskedNIK, Phone, Email, PINStatus string
 	LockedUntil                              *time.Time
@@ -30,6 +31,7 @@ type Guardian struct {
 }
 
 type Link struct {
+	Replayed                                      bool `json:"-" db:"-"`
 	ID, Student, Guardian                         value.ID
 	ChildName, GuardianName, Relationship, Status string
 	AuthorityID                                   *value.ID
@@ -73,6 +75,17 @@ type Match struct {
 	Name, Token string
 }
 
+type PINReceipt struct {
+	Guardian value.ID
+	SetAt    time.Time
+	Replayed bool `json:"-"`
+}
+
+type MatchLimit struct{ Seconds int }
+
+func (e *MatchLimit) Error() string { return ErrRateLimited.Error() }
+func (e *MatchLimit) Unwrap() error { return ErrRateLimited }
+
 type Guardians interface {
 	FindGuardian(context.Context, value.ID, time.Time) (Guardian, error)
 	ListGuardians(context.Context, string, string, int32, time.Time) ([]Guardian, string, error)
@@ -80,5 +93,5 @@ type Guardians interface {
 	MatchGuardians(context.Context, string, string, time.Time) ([]Match, error)
 	StudentLinks(context.Context, value.ID, bool, time.Time) ([]Link, error)
 	EditLink(context.Context, LinkEdit, time.Time) (Link, error)
-	SetPIN(context.Context, value.ID, string, string, string, time.Time) error
+	SetPIN(context.Context, value.ID, string, string, string, string, time.Time) (PINReceipt, error)
 }
