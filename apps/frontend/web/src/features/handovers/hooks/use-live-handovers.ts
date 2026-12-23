@@ -14,15 +14,16 @@ type Change =
   | { note: string }
   | { depositLineId: string; correctAmount: number; reason: string };
 
-/** The signed-in staff record, which may not resolve its own envelope. */
+/** The signed-in staff record, which may not count or resolve its own envelope. */
 export function useMyStaffId(unit: string) {
-  return useQuery({
+  const query = useQuery({
     queryKey: ["cash", unit, "me"],
     queryFn: async () => {
       const me = await getMyAccount({ headers: { "X-Unit-ID": unit } });
       return (me.status === 200 && me.data.account?.staffId) || null;
     },
-  }).data;
+  });
+  return { staffId: query.data ?? null, ready: !query.isPending };
 }
 
 export function useHandoverChange(

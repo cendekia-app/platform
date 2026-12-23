@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
-	"github.com/cendekia-app/platform/apps/backend/kernel/authz"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
@@ -24,6 +23,7 @@ import (
 type AccountView struct {
 	domain.Account
 	Pending          value.Rupiah
+	PendingHidden    bool
 	Name, CardStatus string
 	Class, CardID    value.ID
 	CardVersion      int32
@@ -54,23 +54,6 @@ type AccountReads struct {
 	Clock   value.Clock
 	Details MovementDetails
 	Roles   AccountRoles
-}
-
-// counter returns the caller's staff ID when they may count handovers.
-func (s AccountReads) counter(ctx context.Context) (value.ID, error) {
-	scope, ok := tenancy.From(ctx)
-	if s.Roles == nil || !ok || !scope.Write {
-		return value.ID{}, nil
-	}
-	err := s.Access.Can(ctx, "finance.handover.count", access.Target{})
-	var staff value.ID
-	if err == nil {
-		staff, err = s.Roles.CurrentStaff(ctx)
-	}
-	if errors.Is(err, access.ErrForbidden) || errors.Is(err, authz.ErrForbidden) {
-		return value.ID{}, nil
-	}
-	return staff, err
 }
 
 // MovementDetails resolves the receipt and recorder in the owning deposit store.
@@ -127,7 +110,7 @@ func (s AccountReads) Visible(ctx context.Context, q AccountFilter, permission s
 			q.Students = append(q.Students, id)
 		}
 	}
-	if q.Counter, err = s.counter(ctx); err != nil {
+	if q.Counter, err = CounterStaff(ctx, s.Access, s.Roles); err != nil {
 		return nil, err
 	}
 	rows, err := s.Store.FindAccounts(ctx, q)

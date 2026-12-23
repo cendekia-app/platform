@@ -35,7 +35,9 @@ func (s CashStore) Corrections(ctx context.Context, q application.RequestQuery) 
  AND (coalesce(cardinality($3::text[]),0)=0 OR c.status=ANY($3))
  AND ($4='' OR c.id<nullif($4,'')::uuid)
  AND ($5::uuid='00000000-0000-0000-0000-000000000000' OR c.id=$5)
- ORDER BY c.id DESC LIMIT $6`, q.Scope.All, q.Scope.ClassGroups, q.Status, q.Cursor, q.ID, q.Limit+1)
+ AND NOT `+lineHiddenFromCounter("c.deposit_line_id", "$7", "$8")+`
+ AND (c.replacement_line_id IS NULL OR NOT `+lineHiddenFromCounter("c.replacement_line_id", "$7", "$8")+`)
+ ORDER BY c.id DESC LIMIT $6`, q.Scope.All, q.Scope.ClassGroups, q.Status, q.Cursor, q.ID, q.Limit+1, optionalID(q.Counter), value.Today(s.Repo.clock))
 		if err != nil {
 			return requestFailure("corrections", err)
 		}
@@ -121,6 +123,13 @@ func (x *cashTx) proposeCorrection(ctx context.Context, c application.Correction
 	if !c.Scope.All && !slices.Contains(c.Scope.ClassGroups, l.Class) {
 		return domain.ErrCashMissing
 	}
+	var hidden bool
+	if err := x.QueryRow(ctx, `SELECT `+lineHiddenFromCounter("$1::uuid", "$2", "$3"), c.Line, optionalID(x.actor.Staff), value.Today(x.store.Repo.clock)).Scan(&hidden); err != nil {
+		return requestFailure("corrections", err)
+	}
+	if hidden {
+		return application.ErrLineBusy
+	}
 	if l.Status != "pending" && l.Status != "credited" {
 		return application.ErrReversed
 	}
@@ -156,6 +165,13 @@ func (x *cashTx) decideCorrection(ctx context.Context, r application.DepositCorr
 	case "cancel":
 		r.Status = "cancelled"
 	case "reject":
+		var hidden bool
+		if err := x.QueryRow(ctx, `SELECT `+lineHiddenFromCounter("$1::uuid", "$2", "$3"), r.DepositLineID, optionalID(x.actor.Staff), value.Today(x.store.Repo.clock)).Scan(&hidden); err != nil {
+			return requestFailure("corrections", err)
+		}
+		if hidden {
+			return application.ErrLineBusy
+		}
 		r.Status = "rejected"
 	default:
 		return domain.ErrForbidden

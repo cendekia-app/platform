@@ -57,6 +57,11 @@ func (h *Savings) requestScope(ctx context.Context, perm string, q application.R
 		return q, requestProblem(err)
 	}
 	q.Scope = f
+	if perm == "correction.read" {
+		if q.Counter, err = h.Requests.Counter(ctx); err != nil {
+			return q, requestProblem(err)
+		}
+	}
 	return q, nil
 }
 

@@ -239,10 +239,11 @@ func TestSavingsDepositsByRole(t *testing.T) {
 	handover := w.must(w.call(teller, "POST", "/finance/savings/handovers", fmt.Sprintf(`{"custodyAccountId":"%s"}`, cash), "Idempotency-Key", "handover"), 201)
 	w.must(w.call(treasurer, "POST", "/finance/savings/handovers/"+w.id(handover).String()+"/count", `{"countedAmount":5000}`,
 		"Idempotency-Key", "short", "If-Match", fmt.Sprintf(`"%v"`, handover["version"])), 200)
-	for subject, want := range map[string]float64{treasurer: 0, teller: 7000} {
-		if got := w.must(w.call(subject, "GET", "/finance/savings/accounts/"+w.accounts["desk"].String(), ""), 200)["pendingAmount"]; got != want {
-			t.Errorf("pending amount under a disputed handover for %s: %v, want %v", subject, got, want)
-		}
+	if got := w.must(w.call(treasurer, "GET", "/finance/savings/accounts/"+w.accounts["desk"].String(), ""), 200)["pendingAmount"]; got != nil {
+		t.Errorf("pending amount under a disputed handover for treasurer: %v, want omitted", got)
+	}
+	if got := w.must(w.call(teller, "GET", "/finance/savings/accounts/"+w.accounts["desk"].String(), ""), 200)["pendingAmount"]; got != float64(7000) {
+		t.Errorf("pending amount under a disputed handover for teller: %v, want 7000", got)
 	}
 	w.must(w.call(treasurer, "POST", "/finance/savings/accounts/"+w.accounts["b1"].String()+"/close", "", "If-Match", `"1"`), 200)
 	closed := w.call(teller, "POST", "/finance/savings/deposits/teller", fmt.Sprintf(`{"accountId":"%s","amount":7000}`, w.accounts["b1"]))

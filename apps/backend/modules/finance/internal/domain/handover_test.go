@@ -126,3 +126,57 @@ func TestHandoverDisputedEventOmitsAmounts(t *testing.T) {
 		}
 	}
 }
+
+func TestHandoverMustCount(t *testing.T) {
+	holder := CashActor{Staff: value.NewID(), Collector: true}
+	creator := CashActor{Staff: value.NewID(), Treasurer: true}
+	first := CashActor{Staff: value.NewID(), Treasurer: true}
+	second := CashActor{Staff: value.NewID(), Principal: true}
+	board := CashActor{Board: true}
+	base := Handover{Holder: holder.Staff, Creator: creator.Staff, Expected: 15000}
+
+	open := base
+	open.State = "open"
+	for name, tc := range map[string]struct {
+		actor CashActor
+		want  bool
+	}{
+		"holder":    {holder, false},
+		"creator":   {creator, false},
+		"board":     {board, false},
+		"treasurer": {first, true},
+		"principal": {second, true},
+	} {
+		if got := open.MustCount(tc.actor); got != tc.want {
+			t.Errorf("open %s: MustCount = %v, want %v", name, got, tc.want)
+		}
+	}
+
+	disputed := base
+	disputed.State = "disputed"
+	disputed.Counts = []CashCount{{Amount: 10000, Staff: first.Staff}}
+	if !disputed.MustCount(first) || !disputed.MustCount(second) {
+		t.Fatal("first counter and second counter must both still recount")
+	}
+	if disputed.MustCount(holder) || disputed.MustCount(creator) || disputed.MustCount(board) {
+		t.Fatal("holder, creator and board never recount")
+	}
+	disputed.Counts = append(disputed.Counts, CashCount{Amount: 12000, Staff: second.Staff})
+	if disputed.MustCount(second) {
+		t.Fatal("second counter already recounted")
+	}
+	if !disputed.MustCount(first) {
+		t.Fatal("first counter has not recounted yet")
+	}
+	disputed.RecountWindowClosed = true
+	if disputed.MustCount(first) {
+		t.Fatal("recount window closed")
+	}
+	for _, state := range []string{"closed", "closed_short", "closed_over", "cancelled"} {
+		done := base
+		done.State = state
+		if done.MustCount(first) || done.MustCount(second) {
+			t.Errorf("%s: MustCount should be false", state)
+		}
+	}
+}

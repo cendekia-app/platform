@@ -57,15 +57,6 @@ func (s CashStore) allowCustody(ctx context.Context, a domain.CashActor, permiss
 	return nil
 }
 
-// recountPending holds for a disputed handover h that staff has not recounted
-// while the recount window, which closes after today, is open (FR-007).
-func recountPending(staff, today string) string {
-	return `h.status='disputed' AND h.business_date>=` + today + ` AND h.created_by<>` + staff + `
- AND NOT EXISTS (SELECT FROM handover_count c
-  WHERE c.unit_id=h.unit_id AND c.handover_id=h.id AND c.counted_by=` + staff + `
-  AND c.version>(SELECT min(c0.version) FROM handover_count c0 WHERE c0.unit_id=h.unit_id AND c0.handover_id=h.id))`
-}
-
 // Use the same IDs as handovers and journal postings. Never select a hidden
 // staff balance into the response, including when a principal still has an
 // open handover or an open-window disputed handover they have not recounted.
@@ -78,7 +69,7 @@ var custodyRows = `SELECT l.id,CASE WHEN l.kind='bank' THEN 'bank' ELSE l.holder
   OR ($1 AND l.holder_kind='staff' AND NOT EXISTS (
    SELECT 1 FROM handover h
    WHERE h.unit_id=l.unit_id AND h.custody_account_id=l.id
-    AND (h.status='open' OR (` + recountPending("$2", "$5") + `))
+    AND ` + handoverMustCount("$2", "$5") + `
   ))
  THEN l.balance END AS balance,
  CASE WHEN l.status='open' THEN 'active' ELSE 'closed' END AS status,l.opened_at

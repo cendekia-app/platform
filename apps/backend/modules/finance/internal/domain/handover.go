@@ -74,22 +74,33 @@ type HandoverCommand struct {
 	Amount            value.Rupiah
 }
 
+// MustCount reports whether a may still count or recount h, so h's expected
+// amount must not be disclosed to a (spec 0012 FR-007, BR-002).
+func (h Handover) MustCount(a CashActor) bool {
+	if !a.Treasurer && !a.Principal {
+		return false
+	}
+	if a.Staff == h.Holder || a.Staff == h.Creator {
+		return false
+	}
+	if h.State == "open" {
+		return true
+	}
+	if h.State != "disputed" || h.RecountWindowClosed {
+		return false
+	}
+	for i, c := range h.Counts {
+		if i > 0 && c.Staff == a.Staff {
+			return false
+		}
+	}
+	return true
+}
+
 // VisibleAmounts enforces the blind count for every caller, including the holder.
 func (h Handover) VisibleAmounts(a CashActor) (expected, difference *value.Rupiah) {
-	if h.State == "open" || !a.Principal && !a.Treasurer && h.Holder != a.Staff {
+	if h.State == "open" || (!a.Principal && !a.Treasurer && h.Holder != a.Staff) || h.MustCount(a) {
 		return nil, nil
-	}
-	if h.State == "disputed" && !h.RecountWindowClosed && a.Staff != h.Holder && a.Staff != h.Creator {
-		recounted := false
-		for i, c := range h.Counts {
-			if i > 0 && c.Staff == a.Staff {
-				recounted = true
-				break
-			}
-		}
-		if !recounted {
-			return nil, nil
-		}
 	}
 	if len(h.Counts) > 0 {
 		difference = new(h.Counts[len(h.Counts)-1].Amount - h.Expected)

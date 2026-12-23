@@ -77,10 +77,11 @@ function canCount(row: Handover, current: boolean) {
   return row.status === "open" || (row.status === "disputed" && current);
 }
 
-// The server refuses the holder and the creator; do not offer them the resolve form.
+// The server refuses the holder and the creator for counting and resolving;
+// keep both actions hidden until the signed-in staff ID is known.
 function useOwnHandover(unit: string, row: Handover) {
-  const me = useMyStaffId(unit);
-  return !!me && (me === row.createdBy || me === row.holderStaffId);
+  const { staffId, ready } = useMyStaffId(unit);
+  return !ready || (!!staffId && (staffId === row.createdBy || staffId === row.holderStaffId));
 }
 
 function Envelope({
@@ -111,7 +112,7 @@ function Envelope({
       <p>{formatDate(new Date(row.businessDate))}</p>
       {showDispute && <Dispute row={row} />}
       <fieldset disabled={write.busy} className="grid min-w-0 gap-4">
-        {actions.canAct && canCount(row, current) && (
+        {actions.canAct && canCount(row, current) && !own && (
           <BlindHandover
             disputed={disputed}
             recount={recount}

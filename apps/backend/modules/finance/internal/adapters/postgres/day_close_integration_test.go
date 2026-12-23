@@ -128,7 +128,7 @@ func TestDayCloseCountsRecountsLocks(t *testing.T) {
 	}
 	lock.Note = "Uang kembalian hilang"
 	locked := x.dayClose(t, lock)
-	report, reportErr := x.store.Repo.ReportClose(x.ctx, friday.AddDays(1))
+	report, reportErr := x.store.Repo.ReportClose(x.ctx, friday.AddDays(1), value.ID{})
 	if reportErr != nil || report.Date != friday || report.Safe != 10000 || report.Receivable != 5000 || report.Counted-report.Expected != -5000 || report.Difference != 0 {
 		t.Fatalf("latest locked report: %+v %v", report, reportErr)
 	}

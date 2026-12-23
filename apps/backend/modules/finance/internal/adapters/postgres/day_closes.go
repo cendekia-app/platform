@@ -110,8 +110,7 @@ func (s CashStore) withholdCustody(ctx context.Context, a domain.CashActor, clos
 	}
 	var pending []value.ID
 	err := db.InTenantBatch(ctx, s.Repo.pool, func(b *pgx.Batch) {
-		b.Queue(`SELECT h.holder_staff_id FROM handover h WHERE h.holder_staff_id<>$1
- AND (h.status='open' OR (`+recountPending("$1", "$2")+`))`, a.Staff, value.Today(s.Repo.clock)).Query(func(rows pgx.Rows) error {
+		b.Queue(`SELECT h.holder_staff_id FROM handover h WHERE `+handoverMustCount("$1", "$2"), a.Staff, value.Today(s.Repo.clock)).Query(func(rows pgx.Rows) error {
 			var err error
 			if pending, err = pgx.CollectRows(rows, pgx.RowTo[value.ID]); err != nil {
 				return fmt.Errorf("collect uncounted handovers: %w", err)

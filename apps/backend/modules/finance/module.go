@@ -228,7 +228,7 @@ func (d denominations) Denominations(ctx context.Context, on value.Date) ([]doma
 func newHTTP(in accountInputs) *http.Savings {
 	in.Repo.Pending = in.Pending
 	h := http.NewSavings(in.Savings).WithAccounts(&application.Accounts{Store: in.Repo, Clock: in.Clock, Roles: in.Access, People: in.People, Roster: in.Roster})
-	h.Reports = application.Reports{Org: in.Org, Origin: config.SchoolOrigin(in.Config), Setting: in.Setting, Store: in.Repo, Placements: in.Placements, Roster: in.Roster, People: in.People, Access: in.Access, Audit: in.Audit, Entitlement: in.Entitlement, Clock: in.Clock}
+	h.Reports = application.Reports{Org: in.Org, Origin: config.SchoolOrigin(in.Config), Setting: in.Setting, Store: in.Repo, Placements: in.Placements, Roster: in.Roster, People: in.People, Access: in.Access, Roles: in.Access, Audit: in.Audit, Entitlement: in.Entitlement, Clock: in.Clock}
 	if in.Audit != nil {
 		in.Repo.Console = in.Console
 		h.Reconciliations = in.Repo
@@ -261,8 +261,8 @@ func newHTTP(in accountInputs) *http.Savings {
 	h.Org = in.Org
 	h.DayCloses = application.DayCloses{Audit: in.Audit, Roles: in.Access, Store: cash, Denominations: denominations{in.Setting}, Clock: in.Clock}
 	h.Deposits = application.Deposits{Store: store}
-	h.History = application.DepositHistory{Audit: in.Audit, Store: in.Repo, Access: in.Access, Clock: in.Clock}
-	h.Receipts = application.Receipts{Classes: in.Classes, Store: in.Repo, Access: in.Access, Audit: in.Audit, People: in.People, Clock: in.Clock}
+	h.History = application.DepositHistory{Audit: in.Audit, Store: in.Repo, Access: in.Access, Roles: in.Access, Clock: in.Clock}
+	h.Receipts = application.Receipts{Classes: in.Classes, Store: in.Repo, Access: in.Access, Roles: in.Access, Audit: in.Audit, People: in.People, Clock: in.Clock}
 	h.LocalDemo = in.Config.IsLocal() && in.Config.ClerkSecretKey == ""
 	return h
 }
@@ -313,6 +313,7 @@ func (in accountInputs) depositStore() postgres.PendingStore {
 	in.Repo.Week = in.schoolWeek
 	// Deposits stay fail-closed (501) until every cross-module provider is present.
 	if in.Access != nil && in.People != nil && in.Roster != nil && in.Setting != nil && store.ReceiptNames != nil {
+		store.Access = in.Access
 		store.Directory = postgres.ClassDirectory{Access: in.Access, Roster: in.Roster, People: in.People}
 		store.Numbers = in.Setting
 		store.Cards = in.Repo

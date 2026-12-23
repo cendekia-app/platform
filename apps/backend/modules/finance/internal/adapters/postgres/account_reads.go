@@ -22,17 +22,20 @@ func (r *SavingsRepository) FindAccounts(ctx context.Context, q application.Acco
 			return fmt.Errorf("find pending deposits: %w", err)
 		}
 		pending := "0::bigint"
+		hidden := "false"
 		if deposits {
 			// Corrected amounts count, credited lines do not, and lines under an open handover, or a disputed one the
 			// reader still has to recount, are hidden so per-student sums never reveal the expected amount of a blind
 			// count (FR-007, BR-002).
+			hiddenPred := `(h.status='open' OR ` + handoverMustCount("$6", "$7") + `)`
 			pending = `(SELECT coalesce(sum(dl.amount),0)::bigint FROM effective_deposit_line dl WHERE dl.account_id=a.id AND dl.status='pending'
- AND NOT EXISTS (SELECT FROM handover_line hl JOIN handover h ON (h.unit_id,h.id)=(hl.unit_id,hl.handover_id) WHERE hl.deposit_line_id=dl.id
-  AND (h.status='open' OR (h.holder_staff_id<>$6 AND ` + recountPending("$6", "$7") + `))))`
+ AND NOT EXISTS (SELECT FROM handover_line hl JOIN handover h ON (h.unit_id,h.id)=(hl.unit_id,hl.handover_id) WHERE hl.deposit_line_id=dl.id AND ` + hiddenPred + `))`
+			hidden = `EXISTS (SELECT FROM effective_deposit_line dl WHERE dl.account_id=a.id AND dl.status='pending'
+ AND EXISTS (SELECT FROM handover_line hl JOIN handover h ON (h.unit_id,h.id)=(hl.unit_id,hl.handover_id) WHERE hl.deposit_line_id=dl.id AND ` + hiddenPred + `))`
 		}
 		return db.InTenantBatch(ctx, tx, func(b *pgx.Batch) {
 			b.Queue(`SELECT a.id,a.student_id,a.ledger_account_id,a.status,a.version,a.opened_on,a.closed_on,a.frozen_reason,l.balance,
- coalesce(c.id,'00000000-0000-0000-0000-000000000000'::uuid),coalesce(c.status,''),coalesce(c.version,0),`+pending+`
+ coalesce(c.id,'00000000-0000-0000-0000-000000000000'::uuid),coalesce(c.status,''),coalesce(c.version,0),`+pending+`,`+hidden+`
  FROM savings_account a JOIN ledger_account l ON (l.unit_id,l.id)=(a.unit_id,a.ledger_account_id)
  LEFT JOIN savings_card c ON (c.unit_id,c.account_id)=(a.unit_id,a.id)
  AND (($1='' AND c.status='active') OR c.code=$1)
@@ -42,7 +45,7 @@ func (r *SavingsRepository) FindAccounts(ctx context.Context, q application.Acco
 				q.CardCode, q.Status, optionalID(q.ID), optionalID(q.Student), q.Students, optionalID(q.Counter), value.Today(r.clock)).Query(func(rows pgx.Rows) error {
 				for rows.Next() {
 					var a application.AccountView
-					if err := rows.Scan(&a.ID, &a.StudentID, &a.LedgerAccountID, &a.Status, &a.Version, &a.OpenedOn, &a.ClosedOn, &a.FrozenReason, &a.Balance, &a.CardID, &a.CardStatus, &a.CardVersion, &a.Pending); err != nil {
+					if err := rows.Scan(&a.ID, &a.StudentID, &a.LedgerAccountID, &a.Status, &a.Version, &a.OpenedOn, &a.ClosedOn, &a.FrozenReason, &a.Balance, &a.CardID, &a.CardStatus, &a.CardVersion, &a.Pending, &a.PendingHidden); err != nil {
 						return fmt.Errorf("read account: %w", err)
 					}
 					if err := exactAccountAmounts(a.Balance, a.Pending); err != nil {

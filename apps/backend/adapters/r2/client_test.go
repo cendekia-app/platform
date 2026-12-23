@@ -45,7 +45,7 @@ func TestBoundUploads(t *testing.T) {
 		t.Fatal("signed expired upload")
 	}
 	if err := c.Delete(ctx, permanent); err == nil {
-		t.Fatal("deleted durable key")
+		t.Fatal("deleted malformed units key")
 	}
 	c.http.Transport = transport(func(r *http.Request) (*http.Response, error) {
 		if r.Method != http.MethodDelete || r.URL.Path != "/files/"+key {

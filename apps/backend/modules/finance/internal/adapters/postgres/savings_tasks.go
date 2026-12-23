@@ -19,7 +19,7 @@ import (
 // Only treasurers can settle shortages or close days.
 var savingsTasksSQL = `WITH tasks(kind,target,holder,on_date,amount,since) AS (
  SELECT CASE WHEN status='open' THEN 'handover_awaiting_count' ELSE 'handover_disputed' END,
- h.id,h.holder_staff_id,h.business_date,CASE WHEN status='disputed' AND NOT (` + recountPending("$2", "$12") + `) THEN expected_amount END,
+ h.id,h.holder_staff_id,h.business_date,CASE WHEN status='disputed' AND NOT ` + handoverMustCount("$2", "$12") + ` THEN expected_amount END,
  CASE WHEN status='open' THEN h.created_at ELSE coalesce((SELECT min(counted_at) FROM handover_count WHERE handover_id=h.id),h.created_at) END
  FROM handover h WHERE $1 AND status IN ('open','disputed') AND holder_staff_id<>$2 AND ($3 OR holder_staff_id=ANY($4::uuid[]))
  UNION ALL
