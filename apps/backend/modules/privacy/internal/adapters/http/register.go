@@ -28,6 +28,7 @@ func problem(err error) error {
 	r := map[a.Problem]reason{
 		"audit-unavailable": {503, "Pencatatan aktivitas belum tersedia"},
 		a.Past:              {422, "Tanggal berlaku sudah lewat"},
+		a.Unprintable:       {422, "Ada huruf atau tanda yang tidak bisa dicetak. Pakai huruf Latin dan tanda baca biasa."},
 		a.Missing:           {404, "Belum ada pemberitahuan privasi"},
 		a.Foundation:        {404, "Yayasan tidak ditemukan"},
 		a.Taken:             {409, "Kode tujuan sudah dipakai"},
@@ -80,7 +81,12 @@ func (h Handler) notices(ctx context.Context, in *listNoticesInput) (*result[Pri
 	return &result[PrivacyNoticeList]{PrivacyNoticeList{items, next}}, nil
 }
 func (h Handler) publish(ctx context.Context, in *createNoticeInput) (*result[PrivacyNotice], error) {
-	n, err := h.Register.Publish(ctx, in.Key, a.Notice{FoundationID: in.FoundationID, EffectiveFrom: in.Body.EffectiveFrom, Title: in.Body.Title, Body: in.Body.Body})
+	draft := a.Notice{FoundationID: in.FoundationID, EffectiveFrom: in.Body.EffectiveFrom, Title: in.Body.Title, Body: in.Body.Body}
+	// A published notice never changes, so one a school could not print is refused here.
+	if _, err := printNotice(draft); err != nil {
+		return nil, problem(a.Unprintable)
+	}
+	n, err := h.Register.Publish(ctx, in.Key, draft)
 	if err != nil {
 		return nil, problem(err)
 	}
@@ -99,6 +105,18 @@ func (h Handler) deactivate(ctx context.Context, in *PurposePath) (*result[Conse
 		return nil, problem(err)
 	}
 	return &result[ConsentPurpose]{ConsentPurpose(p)}, nil
+}
+func (h Handler) foundationPurposes(ctx context.Context, in *listFoundationPurposesInput) (*result[ConsentPurposeList], error) {
+	q, err := search(in.Limit, in.Cursor)
+	if err != nil {
+		return nil, err
+	}
+	ps, err := h.Register.FoundationPurposes(ctx, in.FoundationID, q)
+	if err != nil {
+		return nil, problem(err)
+	}
+	items, next := page(ps, q, func(p a.Purpose) ConsentPurpose { return ConsentPurpose(p) })
+	return &result[ConsentPurposeList]{ConsentPurposeList{items, next}}, nil
 }
 func (h Handler) purposes(ctx context.Context, in *listPurposesInput) (*result[ConsentPurposeList], error) {
 	q, err := search(in.Limit, in.Cursor)

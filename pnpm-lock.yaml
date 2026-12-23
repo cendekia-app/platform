@@ -287,6 +287,9 @@ importers:
       '@cendekia/ui':
         specifier: workspace:*
         version: link:../../../packages/ui
+      '@clerk/react':
+        specifier: ^6.19.7
+        version: 6.19.7(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@heroicons/react':
         specifier: 'catalog:'
         version: 2.2.0(react@19.3.1)
@@ -7486,7 +7489,7 @@ snapshots:
 
   '@clerk/shared@4.50.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@tanstack/query-core': 5.108.4
+      '@tanstack/query-core': 5.108.7
       dequal: 2.0.3
       glob-to-regexp: 0.4.1
       js-cookie: 3.0.8

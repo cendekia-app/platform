@@ -56,6 +56,14 @@ func DefaultDefinitions() []Definition {
 		{Key: "finance.gateway_applied_refunds", Module: "finance", Default: false, Client: true, RemoveBy: "v0.4.0", Description: "Confirmed full fee refunds"},
 
 		{
+			Key:         "attendance.daily_register",
+			Module:      "attendance",
+			Description: "Rollout daily class attendance and monthly recaps",
+			Default:     false,
+			Client:      true,
+			RemoveBy:    "v0.5.0",
+		},
+		{
 			Key:         "finance.teller_deposit",
 			Module:      "finance",
 			Description: "Rollout individual teller deposit collection",

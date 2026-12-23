@@ -48,7 +48,7 @@ function state(p: Policy) {
     p.pendingChangeId && m.policy_waiting_principal(),
     p.upcoming &&
       m.policy_upcoming({
-        value: valueText(p.upcoming.value),
+        value: valueText(p.upcoming.value, p.key),
         date: schoolDay(p.upcoming.effectiveFrom),
       }),
   ].filter(Boolean);
@@ -62,7 +62,7 @@ function valueCell(p: Policy) {
   return (
     <span className="flex items-center gap-2">
       {p.isDefault && <Tag>{m.settings_default()}</Tag>}
-      {valueText(p.value)}
+      {valueText(p.value, p.key)}
     </span>
   );
 }

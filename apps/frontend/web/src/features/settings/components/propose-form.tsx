@@ -85,7 +85,7 @@ export function ProposeForm({ policy, unit, settings, close, done, refresh }: Pr
       close={close}
     >
       <p className="text-sm text-muted-foreground">
-        {m.policy_now({ value: valueText(policy.value) })}
+        {m.policy_now({ value: valueText(policy.value, policy.key) })}
       </p>
       <PolicyControl
         policy={policy}
