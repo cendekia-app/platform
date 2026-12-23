@@ -2,13 +2,12 @@ import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Card, CardFooter } from "@cendekia/ui/components/card";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
+import { ErrorState } from "@cendekia/ui/components/error-state";
 import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
 import { Toolbar } from "@cendekia/ui/components/toolbar";
 import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-
-import { ErrorState } from "~/components/states/error-state";
 
 import type { PrivateList } from "./use-private-list";
 

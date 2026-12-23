@@ -21,10 +21,9 @@ import {
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 import { Select } from "@cendekia/ui/components/select";
+import { useFormCheck } from "@cendekia/ui/lib/use-form-check";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-
-import { useFormCheck } from "~/hooks/use-form-check";
 
 import { changeStatus, transferUnits } from "../hooks/student-status-api";
 import {

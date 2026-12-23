@@ -4,13 +4,13 @@ import { Avatar } from "@cendekia/ui/components/avatar";
 import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
+import { Block } from "@cendekia/ui/components/page";
 import { Tag } from "@cendekia/ui/components/tag";
 import { Toolbar } from "@cendekia/ui/components/toolbar";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState, type ReactNode } from "react";
 
 import { Money } from "~/components/dashboard/money";
-import { Block } from "~/components/page/page";
 import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
 
 import { deskCopy } from "./desk-copy";

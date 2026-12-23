@@ -1,10 +1,10 @@
 import { m } from "@cendekia/i18n/messages";
 import { ListError } from "@cendekia/ui/components/list-state";
+import { Block } from "@cendekia/ui/components/page";
 import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { apiRepositories } from "~/api/repositories";
-import { Block } from "~/components/page/page";
 import { FoundationHome, SchoolHome } from "~/features/dashboards";
 import { CashStatus, LiveReports, LedgerStatus } from "~/features/reports";
 import { useHomeContext } from "~/features/shell";

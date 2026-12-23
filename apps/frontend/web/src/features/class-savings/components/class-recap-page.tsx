@@ -1,12 +1,12 @@
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Card, CardFooter } from "@cendekia/ui/components/card";
+import { Block, Page, PageHeader, updatedAt } from "@cendekia/ui/components/page";
 import { Segmented } from "@cendekia/ui/components/segmented";
 import { TableCellsIcon, UsersIcon } from "@heroicons/react/24/outline";
 import { useState, useMemo } from "react";
 
 import { ExportMenu } from "~/components/data-transfer/export-menu";
-import { Block, Page, PageHeader, updatedAt } from "~/components/page/page";
 
 import { monthLabel, recapTable, type Period } from "../model/class-reports";
 import type { ClassPageProps } from "../model/class-savings-repository";

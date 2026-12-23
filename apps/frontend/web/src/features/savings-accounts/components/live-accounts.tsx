@@ -2,17 +2,17 @@ import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
+import { DataList, NameCell } from "@cendekia/ui/components/data-list";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { ListError, ListLoading } from "@cendekia/ui/components/list-state";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Toolbar } from "@cendekia/ui/components/toolbar";
 import { PlusIcon, PrinterIcon } from "@phosphor-icons/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { refusalOf } from "~/api/errors";
-import { DataList, NameCell } from "~/components/common/data-list";
 import { Pagination } from "~/components/data-grid/pagination";
-import { Block, Page, PageHeader } from "~/components/page/page";
 import { useClassScope } from "~/hooks";
 import { openPdf } from "~/lib/open-pdf";
 

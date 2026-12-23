@@ -10,6 +10,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test tests/*.test.mjs",
+    "e2e": "playwright test",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
@@ -17,13 +18,18 @@
     "@cendekia/contracts": "workspace:*",
     "@cendekia/i18n": "workspace:*",
     "@cendekia/ui": "workspace:*",
-    "@phosphor-icons/react": "catalog:",
+    "@heroicons/react": "catalog:",
+    "@tanstack/react-hotkeys": "^0.35.0",
     "@tanstack/react-query": "catalog:",
+    "@tanstack/react-router": "^1.170.46",
+    "motion": "catalog:",
     "react": "catalog:",
-    "react-dom": "catalog:"
+    "react-dom": "catalog:",
+    "sonner": "^2.0.8"
   },
   "devDependencies": {
     "@cendekia/config": "workspace:*",
+    "@playwright/test": "^1.65.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",

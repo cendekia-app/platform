@@ -6,6 +6,7 @@ import { Button } from "@cendekia/ui/components/button";
 import { DatePicker } from "@cendekia/ui/components/date-picker";
 import { FactGrid } from "@cendekia/ui/components/detail-header";
 import { Field } from "@cendekia/ui/components/field";
+import { Notice } from "@cendekia/ui/components/notice";
 import { Select } from "@cendekia/ui/components/select";
 import {
   Sheet,
@@ -17,8 +18,6 @@ import {
 } from "@cendekia/ui/components/sheet";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-
-import { Notice } from "~/components/feedback/notice";
 
 import { api } from "../hooks/enrolments-api";
 import { problem } from "../model/problem";

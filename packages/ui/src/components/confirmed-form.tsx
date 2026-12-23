@@ -71,7 +71,7 @@ export function ConfirmedForm({ children, label, prepare, refresh, refusal }: Pr
           <strong>{label}</strong>
           {decision.summary}
           <div className="flex flex-wrap gap-2">
-            <Button type="button" loading={busy} onClick={() => void confirm()}>
+            <Button type="button" variant="primary" loading={busy} onClick={() => void confirm()}>
               {unknown ? m.prepaid_retry() : m.prepaid_confirm()}
             </Button>
             {!unknown && (
@@ -87,7 +87,7 @@ export function ConfirmedForm({ children, label, prepare, refresh, refusal }: Pr
           </div>
         </div>
       ) : (
-        <Button type="submit" className="w-fit">
+        <Button type="submit" variant="primary" className="w-fit">
           {label}
         </Button>
       )}

@@ -3,10 +3,12 @@ import { formatDate, formatIsoDate, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Avatar } from "@cendekia/ui/components/avatar";
 import { Button } from "@cendekia/ui/components/button";
+import { DataList } from "@cendekia/ui/components/data-list";
 import { DetailHeader, FactGrid } from "@cendekia/ui/components/detail-header";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { ListError, ListLoading } from "@cendekia/ui/components/list-state";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@cendekia/ui/components/menu";
+import { Notice } from "@cendekia/ui/components/notice";
 import {
   Sheet,
   SheetBody,
@@ -20,8 +22,6 @@ import { CaretDownIcon, PrinterIcon } from "@phosphor-icons/react";
 import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { DataList } from "~/components/common/data-list";
-import { Notice } from "~/components/feedback/notice";
 import { openPdf } from "~/lib/open-pdf";
 import { presetPeriod, type Period } from "~/lib/period";
 

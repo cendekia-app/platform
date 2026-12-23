@@ -1006,5 +1006,7 @@
   "entry_invite_cancelled": "Undangan dibatalkan",
   "entry_reset_done": "Cara masuk diatur ulang",
   "entry_disabled_done": "Akun dinonaktifkan",
-  "entry_enabled_done": "Akun aktif kembali"
+  "entry_enabled_done": "Akun aktif kembali",
+  "search_select_prompt": "Pilih",
+  "search_select_none": "Tidak ada yang cocok"
 }

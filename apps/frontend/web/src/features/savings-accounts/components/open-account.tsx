@@ -1,5 +1,6 @@
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
+import { NameCell } from "@cendekia/ui/components/data-list";
 import {
   Dialog,
   DialogBody,
@@ -15,8 +16,6 @@ import { ListError, ListLoading } from "@cendekia/ui/components/list-state";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDeferredValue, useRef, useState } from "react";
 import { toast } from "sonner";
-
-import { NameCell } from "~/components/common/data-list";
 
 import type { AccountCommands } from "../model/live-actions";
 import type { LookupAccount } from "../model/savings-accounts-repository";

@@ -1,14 +1,14 @@
 import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Card, CardBody, CardHeader } from "@cendekia/ui/components/card";
+import { FigureStrip } from "@cendekia/ui/components/figure-strip";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Cell, Table } from "@cendekia/ui/components/table";
 import { BanknotesIcon, LockClosedIcon, UsersIcon } from "@heroicons/react/24/outline";
 import { useMemo } from "react";
 
-import { FigureStrip } from "~/components/common/figure-strip";
 import { Money } from "~/components/dashboard/money";
 import { Steps } from "~/components/display/steps";
-import { Block, Page, PageHeader } from "~/components/page/page";
 
 import {
   groupActiveByClass,

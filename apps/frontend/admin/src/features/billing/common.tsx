@@ -1,18 +1,24 @@
 import { ApiError } from "@cendekia/api-client";
 import { m } from "@cendekia/i18n/messages";
-import { Button } from "@cendekia/ui/components/button";
-import { ReadState } from "@cendekia/ui/components/credit-wallet";
-import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@cendekia/ui/components/sheet";
+import { useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-
-import { consoleError } from "../activation/hooks/console-api";
 
 export function field(data: FormData, name: string) {
   const v = data.get(name);
   return typeof v === "string" ? v.trim() : "";
 }
+/** A whole number typed with or without thousand dots; NaN for anything else. */
 export function integer(data: FormData, name: string) {
-  const raw = field(data, name);
+  const typed = field(data, name);
+  const raw = /^-?\d{1,3}(\.\d{3})+$/.test(typed) ? typed.replaceAll(".", "") : typed;
   if (!/^-?\d{1,16}$/.test(raw)) return Number.NaN;
   const value = Number(BigInt(raw));
   return Number.isSafeInteger(value) ? value : Number.NaN;
@@ -35,45 +41,27 @@ export function useDecision() {
   };
 }
 
-export function BillingPage({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <>
-      <h1 className="text-2xl font-semibold">{title}</h1>
-      {children}
-    </>
-  );
-}
-type Page<T> = { items: T[]; nextCursor?: string };
-export function Records<T>({
-  scope,
-  load,
+/** Holds a form that is checked once more before it is sent. Stays open after saving, so the answer is read there. */
+export function DecisionSheet({
+  title,
+  description,
+  onClose,
   children,
 }: {
-  scope: string;
-  load: (cursor?: string) => Promise<Page<T>>;
-  children: (items: T[]) => ReactNode;
+  title: string;
+  description?: string;
+  onClose: () => void;
+  children: ReactNode;
 }) {
-  const query = useInfiniteQuery({
-    queryKey: ["billing", scope],
-    initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => load(pageParam),
-    getNextPageParam: (last) => last.nextCursor,
-  });
-  if (!query.isSuccess)
-    return (
-      <ReadState failed={query.isError} retry={() => void query.refetch()}>
-        {consoleError(query.error)}
-      </ReadState>
-    );
-  const items = query.data.pages.flatMap((p) => p.items);
   return (
-    <>
-      {items.length ? children(items) : <p>{m.prepaid_empty()}</p>}
-      {query.hasNextPage && (
-        <Button loading={query.isFetching} onClick={() => void query.fetchNextPage()}>
-          {m.prepaid_more()}
-        </Button>
-      )}
-    </>
+    <Sheet open onOpenChange={(open) => !open && onClose()}>
+      <SheetContent {...(description ? {} : { "aria-describedby": undefined })}>
+        <SheetHeader>
+          <SheetTitle>{title}</SheetTitle>
+          {description && <SheetDescription>{description}</SheetDescription>}
+        </SheetHeader>
+        <SheetBody>{children}</SheetBody>
+      </SheetContent>
+    </Sheet>
   );
 }

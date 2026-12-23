@@ -10,6 +10,7 @@ import { Avatar } from "@cendekia/ui/components/avatar";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Card, CardHeader } from "@cendekia/ui/components/card";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Select } from "@cendekia/ui/components/select";
 import {
   Sheet,
@@ -23,7 +24,6 @@ import { CaretRightIcon } from "@phosphor-icons/react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { Block, Page, PageHeader } from "~/components/page/page";
 import { useActiveUnit } from "~/hooks";
 
 import { byNotes, noted, signalsOf } from "../model/staff-signals";

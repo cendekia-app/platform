@@ -5,6 +5,7 @@ import { Button } from "@cendekia/ui/components/button";
 import { DatePicker } from "@cendekia/ui/components/date-picker";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
+import { Notice } from "@cendekia/ui/components/notice";
 import { Select } from "@cendekia/ui/components/select";
 import {
   Sheet,
@@ -15,12 +16,11 @@ import {
   SheetTitle,
 } from "@cendekia/ui/components/sheet";
 import { Trail } from "@cendekia/ui/components/timeline-trail";
+import { useFormCheck } from "@cendekia/ui/lib/use-form-check";
 import { useQuery } from "@tanstack/react-query";
 import type { FormEvent } from "react";
 
 import { ListState } from "~/components/directory/directory-card";
-import { Notice } from "~/components/feedback/notice";
-import { useFormCheck } from "~/hooks/use-form-check";
 
 import { classGroupsApi, type GroupWrite } from "../hooks/class-groups-api";
 import { groupProblem } from "../model/group-problem";

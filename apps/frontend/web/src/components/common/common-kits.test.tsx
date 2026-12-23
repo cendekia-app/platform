@@ -1,3 +1,5 @@
+import { DataList, NameCell } from "@cendekia/ui/components/data-list";
+import { FigureStrip } from "@cendekia/ui/components/figure-strip";
 import { Cell } from "@cendekia/ui/components/table";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
@@ -13,8 +15,6 @@ import {
   type CrudLogEntry,
   type CrudStore,
 } from "./crud-page";
-import { DataList, NameCell } from "./data-list";
-import { FigureStrip } from "./figure-strip";
 import { KpiStrip } from "./kpi-strip";
 import { ListCard } from "./list-card";
 import { RecordSheet } from "./record-sheet";

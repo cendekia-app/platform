@@ -7,6 +7,7 @@ import { DatePicker } from "@cendekia/ui/components/date-picker";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
+import { Notice } from "@cendekia/ui/components/notice";
 import { Select } from "@cendekia/ui/components/select";
 import {
   Sheet,
@@ -22,7 +23,6 @@ import { useRef, useState } from "react";
 
 import { ListState, Pager } from "~/components/directory/directory-card";
 import { usePrivateList } from "~/components/directory/use-private-list";
-import { Notice } from "~/components/feedback/notice";
 
 import { api } from "../hooks/enrolments-api";
 import { problem } from "../model/problem";

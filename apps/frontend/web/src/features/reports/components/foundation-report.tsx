@@ -2,14 +2,14 @@ import { listFoundationReport } from "@cendekia/api-client/finance";
 import { listMyUnits } from "@cendekia/api-client/org";
 import { m } from "@cendekia/i18n/messages";
 import { Card, CardHeader } from "@cendekia/ui/components/card";
+import { DataList } from "@cendekia/ui/components/data-list";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
+import { Notice } from "@cendekia/ui/components/notice";
+import { Block } from "@cendekia/ui/components/page";
 import { Tag } from "@cendekia/ui/components/tag";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
-import { DataList } from "~/components/common/data-list";
-import { Notice } from "~/components/feedback/notice";
-import { Block } from "~/components/page/page";
 import type { Period } from "~/lib/period";
 
 import { ReportDownload } from "./report-download";

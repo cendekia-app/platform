@@ -4,12 +4,12 @@ import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
+import { ErrorState } from "@cendekia/ui/components/error-state";
+import { Block } from "@cendekia/ui/components/page";
 import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
 import { cn } from "@cendekia/ui/lib/utils";
 
 import { Money } from "~/components/dashboard/money";
-import { Block } from "~/components/page/page";
-import { ErrorState } from "~/components/states/error-state";
 
 /** An amount the server left out is unknown, never zero. */
 export function money(amount?: number | null) {
