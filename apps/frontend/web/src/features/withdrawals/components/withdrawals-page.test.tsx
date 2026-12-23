@@ -19,13 +19,13 @@ const demoPin = "135790";
 
 afterEach(() => vi.restoreAllMocks());
 
-function setup(overrides: Partial<WithdrawalRepository> = {}) {
+function setup(overrides: Partial<WithdrawalRepository> = {}, canApprove = true) {
   const repository = { ...demoWithdrawals(), ...overrides };
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
       <RepositoriesProvider repositories={{ withdrawals: repository } as unknown as Repositories}>
-        <WithdrawalsPage unit="unit-1" canCreate canApprove canCancel />
+        <WithdrawalsPage unit="unit-1" canCreate canApprove={canApprove} canCancel />
       </RepositoriesProvider>
     </QueryClientProvider>,
   );
@@ -47,7 +47,10 @@ async function typeWrongPins(times: number): Promise<void> {
   if (!times) return;
   await waitFor(() => expect(screen.getByLabelText(m.withdrawal_pin_label())).not.toBeDisabled());
   typePin("999999");
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  const left = times - 1;
+  await screen.findByText(
+    left ? m.withdrawal_pin_wrong({ left }) : m.withdrawal_pin_locked_heading(),
+  );
   return typeWrongPins(times - 1);
 }
 
@@ -157,6 +160,13 @@ describe("WithdrawalsPage", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Aisyah Putri/ }));
     fireEvent.click(screen.getByRole("button", { name: m.withdrawal_pin_action() }));
     expect(await screen.findByText(m.withdrawal_authority_unknown())).toBeVisible();
+  });
+
+  it("offers no desk step without the permission", async () => {
+    setup({}, false);
+    fireEvent.click(await screen.findByRole("button", { name: /Aisyah Putri/ }));
+    expect(screen.getByRole("button", { name: m.withdrawal_cancel() })).toBeVisible();
+    expect(screen.queryByRole("button", { name: m.withdrawal_pin_action() })).toBeNull();
   });
 
   it("refuses to send while offline", async () => {

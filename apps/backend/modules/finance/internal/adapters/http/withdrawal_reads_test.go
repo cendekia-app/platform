@@ -9,6 +9,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
 )
@@ -103,5 +104,40 @@ func TestWithdrawalsSurviveFailedLookups(t *testing.T) {
 	got = h.withdrawals(t.Context(), rows)
 	if got[0].RequestedByYou != nil {
 		t.Fatal("an unknown caller must not read as not the requester")
+	}
+}
+
+type readLog struct {
+	audit.Service
+	reads []audit.Read
+	err   error
+}
+
+func (l *readLog) RecordRead(_ context.Context, r audit.Read) error {
+	l.reads = append(l.reads, r)
+	return l.err
+}
+
+// Names leave the server only after the read is on record (audit FR-010).
+func TestWithdrawalReadsAreRecorded(t *testing.T) {
+	me, student := value.NewID(), value.NewID()
+	rows := []application.Deduction{{ID: value.NewID(), StudentID: student, RequestedBy: me, RequestedAt: time.Unix(0, 0)}}
+	log := &readLog{}
+	h := &Savings{Names: deskNames{student: student, staff: me}}
+	h.Requests.Roles = staffRoles{staff: me}
+	h.Receipts.Audit = log
+
+	got := h.viewedWithdrawals(t.Context(), "listWithdrawals", rows)
+	if got[0].StudentName == nil || got[0].RequestedByName == nil {
+		t.Fatalf("row = %+v", got[0])
+	}
+	if len(log.reads) != 1 || log.reads[0].Operation != "listWithdrawals" || log.reads[0].TargetCount != 1 || log.reads[0].TargetIDs[0] != rows[0].ID {
+		t.Fatalf("reads = %+v", log.reads)
+	}
+
+	log.err = errors.New("audit down")
+	got = h.viewedWithdrawals(t.Context(), "getWithdrawal", rows)
+	if got[0].StudentName != nil || got[0].RequestedByName != nil {
+		t.Fatal("an unrecorded read must not carry names")
 	}
 }

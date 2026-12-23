@@ -119,7 +119,7 @@ func (h *Savings) getDebit(ctx context.Context, kind string, id value.ID, accept
 	} else {
 		accept = "application/json"
 		if kind == "withdrawal" {
-			data, err = json.Marshal(h.withdrawal(ctx, d))
+			data, err = json.Marshal(h.viewedWithdrawals(ctx, "getWithdrawal", []application.Deduction{d})[0])
 		} else {
 			data, err = json.Marshal(deductionBody(d))
 		}
@@ -234,7 +234,7 @@ func (h *Savings) listWithdrawals(ctx context.Context, in *listWithdrawalsInput)
 		next := rows[limit-1].ID.String()
 		page.NextCursor, rows = &next, rows[:limit]
 	}
-	page.Items = h.withdrawals(ctx, rows)
+	page.Items = h.viewedWithdrawals(ctx, "listWithdrawals", rows)
 	return &result[WithdrawalPage]{Body: page}, nil
 }
 func (h *Savings) listPurposePayments(ctx context.Context, in *listPurposePaymentsInput) (*result[PurposePaymentPage], error) {

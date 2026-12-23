@@ -8,7 +8,9 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/authz"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
 )
 
@@ -37,6 +39,32 @@ func (h *Savings) withdrawals(ctx context.Context, rows []application.Deduction)
 	}
 	if err := h.nameRequesters(ctx, rows, out); err != nil {
 		lookupFailed(ctx, err)
+	}
+	return out
+}
+
+// viewedWithdrawals is withdrawals for a read. Names go out only once the read is on record; without the record the
+// rows are still served, so a person can see whether their save went through.
+func (h *Savings) viewedWithdrawals(ctx context.Context, op string, rows []application.Deduction) []Withdrawal {
+	out := h.withdrawals(ctx, rows)
+	if len(out) == 0 {
+		return out
+	}
+	ids := make([]value.ID, len(rows))
+	var count int32
+	for i, d := range rows {
+		ids[i] = d.ID
+		count++
+	}
+	err := domain.ErrUnavailable
+	if h.Receipts.Audit != nil {
+		err = h.Receipts.Audit.RecordRead(ctx, audit.Read{Operation: op, Purpose: "view", TargetType: "finance.withdrawal", TargetIDs: ids, TargetCount: count})
+	}
+	if err != nil {
+		lookupFailed(ctx, err)
+		for i := range out {
+			out[i].StudentName, out[i].RequestedByName = nil, nil
+		}
 	}
 	return out
 }
