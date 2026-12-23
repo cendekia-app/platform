@@ -81,3 +81,39 @@ func TestRelayCommitAndSweep(t *testing.T) {
 		t.Fatalf("delivered %d: %v", n, err)
 	}
 }
+
+func TestRelayAfterRelease(t *testing.T) {
+	d := pg.NewDatabase(t)
+	migrate(t, d.OwnerURL, finance.Module)
+	blocked := make(chan struct{}, 4)
+	release := make(chan struct{})
+	ctx := db.WithOutboxCommit(t.Context(), func(context.Context) { blocked <- struct{}{}; <-release })
+	p, err := db.OpenPool(ctx, d.OwnerURL, finance.Name, 4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+	defer close(release)
+	for range 4 {
+		go func() {
+			request, finish := db.DeferRelay(ctx)
+			defer finish()
+			_, err := p.Exec(request, "INSERT INTO outbox(id,name,unit_id,occurred_at,payload) VALUES($1,$2,$3,now(),'{}')", value.NewID(), finance.DepositCreated, value.NewID())
+			if err != nil {
+				t.Error(err)
+			}
+		}()
+	}
+	for range 4 {
+		select {
+		case <-blocked:
+		case <-time.After(5 * time.Second):
+			t.Fatal("request did not reach queue")
+		}
+	}
+	ping, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	if err := p.Ping(ping); err != nil {
+		t.Fatal("slow queue exhausted pool", err)
+	}
+}
