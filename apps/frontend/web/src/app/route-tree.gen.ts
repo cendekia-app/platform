@@ -31,6 +31,7 @@ import { Route as ConfigurationNumberingRouteImport } from "./routes/configurati
 import { Route as ConfigurationPoliciesRouteImport } from "./routes/configuration/policies";
 import { Route as ConfigurationSubscriptionRouteImport } from "./routes/configuration/subscription";
 import { Route as DataQualityExportsRouteImport } from "./routes/data-quality/exports";
+import { Route as DataQualityImportRouteImport } from "./routes/data-quality/import";
 import { Route as DataQualityReadinessRouteImport } from "./routes/data-quality/readiness";
 import { Route as DataQualityTransfersRouteImport } from "./routes/data-quality/transfers";
 import { Route as FamilyFeesInvoicesRouteImport } from "./routes/family-fees/invoices";
@@ -183,6 +184,11 @@ const ConfigurationSubscriptionRoute =
 const DataQualityExportsRoute = DataQualityExportsRouteImport.update({
   id: "/data-quality/exports",
   path: "/data-quality/exports",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const DataQualityImportRoute = DataQualityImportRouteImport.update({
+  id: "/data-quality/import",
+  path: "/data-quality/import",
   getParentRoute: () => rootRouteImport,
 } as any);
 const DataQualityReadinessRoute = DataQualityReadinessRouteImport.update({
@@ -415,6 +421,7 @@ export interface FileRoutesByFullPath {
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/configuration/subscription": typeof ConfigurationSubscriptionRoute;
   "/data-quality/exports": typeof DataQualityExportsRoute;
+  "/data-quality/import": typeof DataQualityImportRoute;
   "/data-quality/readiness": typeof DataQualityReadinessRoute;
   "/data-quality/transfers": typeof DataQualityTransfersRoute;
   "/family-fees/invoices": typeof FamilyFeesInvoicesRoute;
@@ -480,6 +487,7 @@ export interface FileRoutesByTo {
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/configuration/subscription": typeof ConfigurationSubscriptionRoute;
   "/data-quality/exports": typeof DataQualityExportsRoute;
+  "/data-quality/import": typeof DataQualityImportRoute;
   "/data-quality/readiness": typeof DataQualityReadinessRoute;
   "/data-quality/transfers": typeof DataQualityTransfersRoute;
   "/family-fees/invoices": typeof FamilyFeesInvoicesRoute;
@@ -546,6 +554,7 @@ export interface FileRoutesById {
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/configuration/subscription": typeof ConfigurationSubscriptionRoute;
   "/data-quality/exports": typeof DataQualityExportsRoute;
+  "/data-quality/import": typeof DataQualityImportRoute;
   "/data-quality/readiness": typeof DataQualityReadinessRoute;
   "/data-quality/transfers": typeof DataQualityTransfersRoute;
   "/family-fees/invoices": typeof FamilyFeesInvoicesRoute;
@@ -613,6 +622,7 @@ export interface FileRouteTypes {
     | "/configuration/policies"
     | "/configuration/subscription"
     | "/data-quality/exports"
+    | "/data-quality/import"
     | "/data-quality/readiness"
     | "/data-quality/transfers"
     | "/family-fees/invoices"
@@ -678,6 +688,7 @@ export interface FileRouteTypes {
     | "/configuration/policies"
     | "/configuration/subscription"
     | "/data-quality/exports"
+    | "/data-quality/import"
     | "/data-quality/readiness"
     | "/data-quality/transfers"
     | "/family-fees/invoices"
@@ -743,6 +754,7 @@ export interface FileRouteTypes {
     | "/configuration/policies"
     | "/configuration/subscription"
     | "/data-quality/exports"
+    | "/data-quality/import"
     | "/data-quality/readiness"
     | "/data-quality/transfers"
     | "/family-fees/invoices"
@@ -809,6 +821,7 @@ export interface RootRouteChildren {
   ConfigurationPoliciesRoute: typeof ConfigurationPoliciesRoute;
   ConfigurationSubscriptionRoute: typeof ConfigurationSubscriptionRoute;
   DataQualityExportsRoute: typeof DataQualityExportsRoute;
+  DataQualityImportRoute: typeof DataQualityImportRoute;
   DataQualityReadinessRoute: typeof DataQualityReadinessRoute;
   DataQualityTransfersRoute: typeof DataQualityTransfersRoute;
   FamilyFeesInvoicesRoute: typeof FamilyFeesInvoicesRoute;
@@ -1006,6 +1019,13 @@ declare module "@tanstack/react-router" {
       path: "/data-quality/exports";
       fullPath: "/data-quality/exports";
       preLoaderRoute: typeof DataQualityExportsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/data-quality/import": {
+      id: "/data-quality/import";
+      path: "/data-quality/import";
+      fullPath: "/data-quality/import";
+      preLoaderRoute: typeof DataQualityImportRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/data-quality/readiness": {
@@ -1321,6 +1341,7 @@ const rootRouteChildren: RootRouteChildren = {
   ConfigurationPoliciesRoute: ConfigurationPoliciesRoute,
   ConfigurationSubscriptionRoute: ConfigurationSubscriptionRoute,
   DataQualityExportsRoute: DataQualityExportsRoute,
+  DataQualityImportRoute: DataQualityImportRoute,
   DataQualityReadinessRoute: DataQualityReadinessRoute,
   DataQualityTransfersRoute: DataQualityTransfersRoute,
   FamilyFeesInvoicesRoute: FamilyFeesInvoicesRoute,

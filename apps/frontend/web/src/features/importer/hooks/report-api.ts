@@ -11,11 +11,11 @@ import {
   listImports,
 } from "@cendekia/api-client/importer";
 
-export const scoped = (unit: string) => ({
-  headers: { "X-Unit-ID": unit },
-  cache: "no-store" as const,
-});
+import { importApi } from "./import-api";
+import { scoped } from "./scope";
+
 export const reportApi = {
+  ...importApi,
   async completeness(unit: string | null, foundation: string) {
     if (unit) {
       const r = await getCompletenessReport(scoped(unit));

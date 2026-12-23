@@ -562,6 +562,7 @@ export const sections: readonly Section[] = [
         icon: UploadSimpleIcon,
         route: "/data-quality/import",
         permission: "importer.import",
+        flag: "importer.reports",
         lenses: ["kelola", "pantau"],
       },
       {
