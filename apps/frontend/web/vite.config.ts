@@ -7,6 +7,9 @@ import { defineConfig } from "vite";
 
 const src = fileURLToPath(new URL("./src", import.meta.url));
 
+// index.html and the footer show it; the deploy sets the release tag.
+process.env.VITE_APP_VERSION ??= "dev";
+
 export default defineConfig({
   plugins: [
     tanstackRouter({
