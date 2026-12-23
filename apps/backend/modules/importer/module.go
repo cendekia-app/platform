@@ -29,6 +29,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/importer/internal/adapters/http"
 	"github.com/cendekia-app/platform/apps/backend/modules/importer/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/importer/internal/application"
+	"github.com/cendekia-app/platform/apps/backend/modules/org"
 
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster"
@@ -56,16 +57,24 @@ type inputs struct {
 	Objects  Objects                `optional:"true"`
 	Queue    job.Queue              `optional:"true"`
 	Clock    value.Clock            `optional:"true"`
+	Org      org.Service            `optional:"true"`
+	Classes  roster.ClassCounter    `optional:"true"`
 }
 
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires: []string{"org", "auth", "access", "entitlement", "document", "people", "roster", "audit"}},
 	app.ProvideMigrations(Name, migrations),
 	app.ProvideOutbox(Name),
+	fx.Provide(func(pool *pgxpool.Pool) Service {
+		return countService{application.Reports{Keys: postgres.Store{Pool: pool}}}
+	}),
 	fx.Provide(func(in inputs) retentionStore {
 		return retentionStore{postgres.Store{Pool: in.Pool, Objects: in.Objects}}
 	}),
 	app.ProvideRoutes(func(in inputs) app.Routes {
-		h := http.Handler{Grades: in.Grades, Roster: in.Roster}
+		h := http.Handler{Grades: in.Grades, Roster: in.Roster, Org: in.Org}
+		if in.Pool != nil && in.People != nil && in.Roster != nil && in.Classes != nil && in.Clock != nil {
+			h.Reports = &application.Reports{Keys: postgres.Store{Pool: in.Pool}, People: in.People, Roster: in.Roster, Classes: in.Classes, Clock: in.Clock}
+		}
 		if in.Pool != nil && in.Claims != nil && in.People != nil && in.Roster != nil && in.Queue != nil && in.Clock != nil && in.Objects != nil {
 			key, err := base64.StdEncoding.DecodeString(in.Config.ImporterDigestKey)
 			if err != nil {
@@ -127,3 +136,14 @@ var Worker = fx.Invoke(func(lc fx.Lifecycle, log *slog.Logger, clock value.Clock
 		}
 	}})
 })
+
+type countService struct{ reports application.Reports }
+
+func (s countService) Completeness(ctx context.Context, unit org.UnitID) (Completeness, error) {
+	r, err := s.reports.Submitted(ctx, unit)
+	if err != nil {
+		return Completeness{}, err
+	}
+	students, classes := r.Kinds["students"], r.Kinds["class_groups"]
+	return Completeness{StudentsSubmitted: students.Submitted, StudentsRecorded: students.Recorded, ClassGroupsSubmitted: classes.Submitted, ClassGroupsRecorded: classes.Recorded}, nil
+}

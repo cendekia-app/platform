@@ -13,6 +13,7 @@ import (
 	"unicode"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/modules/org"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	a "github.com/cendekia-app/platform/apps/backend/modules/importer/internal/application"
@@ -21,6 +22,8 @@ import (
 )
 
 type Handler struct {
+	Reports *a.Reports
+	Org     org.Service
 	*a.Validation
 	Exports *a.Exports
 	Grades  roster.ImportGrades

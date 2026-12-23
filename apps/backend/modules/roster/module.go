@@ -7,6 +7,7 @@ import (
 	"embed"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
@@ -46,7 +47,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 		newGroups,
 		newHTTP,
 	),
-	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(ClassNames)), fx.As(new(ReportPlacements)), fx.As(new(ImportGrades)))),
+	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(ClassNames)), fx.As(new(ReportPlacements)), fx.As(new(ImportGrades)), fx.As(new(ClassCounter)))),
 	fx.Invoke(subscribe),
 	app.ProvideOutbox(Name),
 	app.ProvideRoutes(func(h *http.Groups) app.Routes {
@@ -147,6 +148,7 @@ func subscribe(in subscriptions) error {
 }
 
 type service struct {
+	people  people.Service
 	imports *postgres.EnrolmentStore
 	grades  *postgres.GradeLevelStore
 	groups  *application.ClassGroups
@@ -154,8 +156,8 @@ type service struct {
 	store   *postgres.GroupStore
 }
 
-func newService(groups *application.ClassGroups, years *application.SchoolYears, store *postgres.GroupStore, imports *postgres.EnrolmentStore, grades *postgres.GradeLevelStore) *service {
-	return &service{imports, grades, groups, years, store}
+func newService(in groupInputs, groups *application.ClassGroups, years *application.SchoolYears, store *postgres.GroupStore, imports *postgres.EnrolmentStore, grades *postgres.GradeLevelStore) *service {
+	return &service{in.People, imports, grades, groups, years, store}
 }
 
 func (s *service) ClassGroupOf(ctx context.Context, student value.ID, on value.Date) (value.ID, error) {
@@ -210,8 +212,50 @@ func (s *service) StudentsIn(ctx context.Context, group value.ID, on value.Date)
 	return s.store.StudentsIn(ctx, group, on)
 }
 
-func (*service) PlacementCompleteness(context.Context, value.ID) (int32, int32, error) {
-	return 0, 0, fmt.Errorf("placement completeness: %w", ErrNotImplemented)
+func (s *service) PlacementCompleteness(ctx context.Context, semester value.ID) (int32, int32, error) {
+	if s.people == nil {
+		return 0, 0, application.ErrUnavailable
+	}
+	counts, err := s.people.CompletenessCounts(ctx)
+	if err != nil {
+		return 0, 0, err
+	}
+	on := value.Today(s.groups.Clock)
+	ids, err := s.imports.PlacedStudents(ctx, semester, on)
+	if err != nil {
+		return 0, 0, err
+	}
+	var placed int32
+	for batch := range slices.Chunk(ids, 500) {
+		students, e := s.people.StudentsByIDs(ctx, batch)
+		if e != nil {
+			return 0, 0, e
+		}
+		for _, student := range students {
+			if student.Status == "active" {
+				placed++
+			}
+		}
+	}
+	return placed, counts.ActiveStudents, nil
+}
+
+func (s *service) ClassCounts(ctx context.Context, year value.ID, on value.Date) (int32, int32, error) {
+	state, err := s.store.Read(ctx)
+	if err != nil {
+		return 0, 0, err
+	}
+	var groups, assigned int32
+	for _, g := range state.Groups {
+		if g.Archived || g.SchoolYearID != year {
+			continue
+		}
+		groups++
+		if _, ok := g.Homeroom(on); ok {
+			assigned++
+		}
+	}
+	return groups, assigned, nil
 }
 
 // Bulk imports belong to spec 0008.

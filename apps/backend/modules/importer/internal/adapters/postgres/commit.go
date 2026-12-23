@@ -65,7 +65,7 @@ func (s Store) Approve(ctx context.Context, r a.Approval) (i a.Import, err error
 		if e = r.Check(i); e != nil {
 			return e
 		}
-		if i.Source == "client_submission" && len(s.DigestKey) < 32 {
+		if len(s.DigestKey) < 32 {
 			return errors.New("import digest key unavailable")
 		}
 		job = value.NewID()
@@ -113,14 +113,21 @@ func (s Store) finish(ctx context.Context, tx pgx.Tx, i a.Import, p a.Preview, a
 		return err
 	}
 	return db.InTenantBatch(ctx, tx, func(b *pgx.Batch) {
-		if i.Source == "client_submission" {
-			for _, o := range p.Rows {
-				var code *string
-				if o.Excluded {
-					code = new("excluded")
-				}
-				b.Queue(`INSERT INTO importer.import_key(id,import_id,kind,key_digest,source,recorded,excluded_code) VALUES($1,$2,$3,$4,$5,$6,$7)`, value.NewID(), i.ID, o.Sheet, s.keyDigest(scope.Unit, o), i.Source, !o.Excluded, code)
+		for _, o := range p.Rows {
+			if i.Source == "correction" && o.Excluded {
+				continue
 			}
+			var code *string
+			if o.Excluded {
+				code = new("excluded")
+				if o.ExclusionReason != "" {
+					code = &o.ExclusionReason
+				}
+			}
+			b.Queue(`INSERT INTO importer.import_key(id,import_id,kind,key_digest,source,recorded,excluded_code)
+ SELECT $1,$2,$3,$4,$5,$6,$7 WHERE $5::text='client_submission' OR EXISTS(
+ SELECT FROM importer.import_key WHERE unit_id=tenancy.current_unit() AND kind=$3 AND key_digest=$4 AND source='client_submission')`,
+				value.NewID(), i.ID, o.Sheet, s.keyDigest(scope.Unit, o), i.Source, !o.Excluded, code)
 		}
 		b.Queue(`UPDATE importer.import SET status='committed',committed_at=$2,updated_at=$2,version=version+1 WHERE id=$1`, i.ID, at)
 		b.Queue(`UPDATE importer.job SET status='succeeded',progress=100,finished_at=$2 WHERE id=$1`, i.JobID, at)
@@ -133,9 +140,9 @@ func (s Store) keyDigest(unit value.ID, o a.Outcome) []byte {
 	fmt.Fprintf(mac, "%s/%s/", unit, o.Sheet)
 	for _, k := range columns[o.Sheet] {
 		if v := o.Cells[k]; v != "" {
-			fmt.Fprintf(mac, "%s/%s", k, strings.ToLower(v))
+			fmt.Fprintf(mac, "%s/%s", k, strings.ToLower(strings.TrimSpace(v)))
 			if k == "No. HP Wali" {
-				fmt.Fprint(mac, "/", strings.ToLower(o.Cells["Nama Wali"]))
+				fmt.Fprint(mac, "/", strings.ToLower(strings.Join(strings.Fields(o.Cells["Nama Wali"]), " ")))
 			}
 			return mac.Sum(nil)
 		}

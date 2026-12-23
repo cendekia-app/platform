@@ -233,8 +233,6 @@ func (s *service) StudentsByIDs(ctx context.Context, ids []StudentID) ([]Student
 	return out, nil
 }
 
-func pending(story string) error { return fmt.Errorf("%s: %w", story, ErrNotImplemented) }
-
 func (s *service) Guardian(ctx context.Context, id GuardianID) (GuardianInfo, error) {
 	g, err := s.store.FindGuardian(ctx, id, s.clock.Now())
 	if errors.Is(err, domain.ErrNotFound) {
@@ -346,8 +344,9 @@ func (s *service) ImportGuardians(ctx context.Context, tx pgx.Tx, rows []Guardia
 	return s.store.ImportGuardians(ctx, tx, rows, s.clock.Now())
 }
 
-func (*service) CompletenessCounts(context.Context) (Completeness, error) {
-	return Completeness{}, pending("ST-07.7 completeness")
+func (s *service) CompletenessCounts(ctx context.Context) (Completeness, error) {
+	counts, err := s.store.FieldCounts(ctx)
+	return Completeness(counts), err
 }
 
 // PurgeIdentifiers runs the nightly retention routine with the reconcile login.

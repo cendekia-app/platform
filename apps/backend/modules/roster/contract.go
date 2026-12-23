@@ -72,3 +72,8 @@ type ReportSpan struct {
 type ImportGrades interface {
 	ImportGradeLevels(context.Context) ([]string, error)
 }
+
+// ClassCounter counts unarchived class groups and their current homeroom assignments.
+type ClassCounter interface {
+	ClassCounts(context.Context, SchoolYearID, value.Date) (groups, assigned int32, err error)
+}
