@@ -155,14 +155,7 @@ func (s PendingStore) Submit(ctx context.Context, d domain.Submission) (domain.R
 		if err != nil || found {
 			return err
 		}
-		var channels []string
-		if err := s.Numbers.Policy(ctx, "finance.collection_channels", x.on, &channels); err != nil {
-			return fmt.Errorf("read collection channels: %w: %w", domain.ErrUnavailable, err)
-		}
-		if !slices.Contains(channels, channel) {
-			return domain.ErrChannelDisabled
-		}
-		if err := s.checkLineLimit(ctx, x.on, d.Lines); err != nil {
+		if err := s.checkPolicies(ctx, channel, x.on, d.Lines); err != nil {
 			return err
 		}
 		if err := s.Repo.RequireClearance(ctx, x.tx, x.on); err != nil {
@@ -186,6 +179,18 @@ func (s PendingStore) Submit(ctx context.Context, d domain.Submission) (domain.R
 		return domain.RecordedDeposit{}, fmt.Errorf("submit deposit: %w", err)
 	}
 	return out, nil
+}
+
+// checkPolicies applies the unit's rules for the posting day: the channel, then each line's limit.
+func (s PendingStore) checkPolicies(ctx context.Context, channel string, on value.Date, lines []domain.DepositLine) error {
+	var channels []string
+	if err := s.Numbers.Policy(ctx, "finance.collection_channels", on, &channels); err != nil {
+		return fmt.Errorf("read collection channels: %w: %w", domain.ErrUnavailable, err)
+	}
+	if !slices.Contains(channels, channel) {
+		return domain.ErrChannelDisabled
+	}
+	return s.checkLineLimit(ctx, on, lines)
 }
 
 // checkLineLimit refuses the whole submission if a line is above the unit's limit on the posting day (spec 0001).
