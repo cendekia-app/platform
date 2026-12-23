@@ -46,6 +46,7 @@ func (o objects) Get(_ context.Context, k string) (io.ReadCloser, error) {
 func TestArchive(t *testing.T) {
 	ctx := t.Context()
 	d := pg.NewDatabase(t)
+	maintenance := pg.NewDatabase(t)
 	var logs bytes.Buffer
 	log := slog.New(slog.NewJSONHandler(&logs, nil))
 	cfg := config.Config{DatabaseURL: d.OwnerURL, Env: config.Local, DBMaxConns: 2}
@@ -66,13 +67,39 @@ func TestArchive(t *testing.T) {
 		t.Fatal(err)
 	}
 	store := objects{}
-	j := archiveJob{store, value.FixedClock{T: time.Date(2026, 12, 31, 18, 0, 0, 0, time.UTC)}, log, strings.Replace(d.OwnerURL, "owner:owner", "backup_test:synthetic", 1)}
+	if _, err := maintenance.Owner.Exec(ctx, "ALTER DATABASE "+maintenance.Name+" SET cendekia.environment='production'"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Owner.Exec(ctx, "REVOKE CONNECT ON DATABASE "+d.Name+" FROM PUBLIC; GRANT CONNECT ON DATABASE "+d.Name+" TO backup_test"); err != nil {
+		t.Fatal(err)
+	}
+	// Only synthetic testpg bypasses the production URL constructor.
+	j := archiveJob{store: store, clock: value.FixedClock{T: time.Date(2026, 12, 31, 18, 0, 0, 0, time.UTC)}, policy: archivePolicy{"backup_test", "drill_test", d.Name, maintenance.Name}, log: log, database: strings.Replace(d.OwnerURL, "owner:owner", "backup_test:synthetic", 1)}
 	save := func() error { return j.save(ctx, id.Recipient().String(), "sha256:"+strings.Repeat("a", 64)) }
 	if err := save(); err == nil || len(store) != 0 {
 		t.Fatal("backup accepted a login without BYPASSRLS")
 	}
 	if _, err := d.Owner.Exec(ctx, "ALTER ROLE backup_test BYPASSRLS"); err != nil {
 		t.Fatal(err)
+	}
+	exec := func(sql string) {
+		t.Helper()
+		if _, e := d.Owner.Exec(ctx, sql); e != nil {
+			t.Fatal(e)
+		}
+	}
+	for _, pair := range [][2]string{
+		{"GRANT pg_write_all_data TO backup_test", "REVOKE pg_write_all_data FROM backup_test"},
+		{"ALTER ROLE backup_test CREATEDB", "ALTER ROLE backup_test NOCREATEDB"},
+		{"GRANT UPDATE ON finance.ledger_account TO backup_test", "REVOKE UPDATE ON finance.ledger_account FROM backup_test"},
+		{"ALTER TABLE finance.goose_db_version RENAME TO absent_version", "ALTER TABLE finance.absent_version RENAME TO goose_db_version"},
+	} {
+		exec(pair[0])
+		if save() == nil {
+			t.Errorf("unsafe backup accepted %s", pair[0])
+			clear(store)
+		}
+		exec(pair[1])
 	}
 	if err := save(); err != nil {
 		t.Fatal(err)
@@ -92,7 +119,7 @@ func TestArchive(t *testing.T) {
 		}
 	}
 
-	j.database = strings.Replace(d.OwnerURL, "owner:owner", "drill_test:synthetic", 1)
+	j.database = strings.Replace(maintenance.OwnerURL, "owner:owner", "drill_test:synthetic", 1)
 	wrong, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatal(err)
@@ -119,7 +146,21 @@ func TestArchive(t *testing.T) {
 			t.Fatal("source modified", err)
 		}
 	}
+	exec("GRANT pg_read_all_data TO drill_test")
+	check(ctx, id.String(), "restore")
+	exec("REVOKE pg_read_all_data FROM drill_test")
+	exec("GRANT CONNECT ON DATABASE " + d.Name + " TO drill_test")
+	check(ctx, id.String(), "restore")
+	exec("REVOKE CONNECT ON DATABASE " + d.Name + " FROM drill_test")
 	check(ctx, id.String(), "")
+	j.log = slog.New(crashHandler{log.Handler(), "restore", func() {
+		var killed bool
+		if e := d.Owner.QueryRow(ctx, "SELECT pg_terminate_backend(pid,3000) FROM pg_stat_activity WHERE usename='drill_test' AND datname=$1", maintenance.Name).Scan(&killed); e != nil || !killed {
+			t.Fatal("maintenance connection not terminated", e)
+		}
+	}})
+	check(ctx, id.String(), "")
+	j.log = log
 	for _, step := range []string{"download", "checksum", "decrypt", "restore", "row_counts", "reconcile", "cleanup"} {
 		j.log = slog.New(crashHandler{log.Handler(), step, func() { panic("interrupted") }})
 		check(ctx, id.String(), step)
