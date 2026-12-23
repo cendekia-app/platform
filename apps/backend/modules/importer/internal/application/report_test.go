@@ -3,10 +3,11 @@ package application
 import (
 	"archive/zip"
 	"bytes"
-	"github.com/cendekia-app/platform/apps/backend/modules/people"
 	"io"
 	"strings"
 	"testing"
+
+	"github.com/cendekia-app/platform/apps/backend/modules/people"
 )
 
 func TestMaskedReport(t *testing.T) {

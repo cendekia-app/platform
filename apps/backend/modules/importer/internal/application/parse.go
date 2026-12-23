@@ -43,6 +43,9 @@ func parseCSV(b []byte, s sheet) ([]Row, error) {
 	}
 	b = bytes.TrimPrefix(b, []byte("\xef\xbb\xbf"))
 	header, _, _ := bytes.Cut(b, []byte("\n"))
+	if len(b) == 0 || len(bytes.TrimSpace(header)) == 0 {
+		return nil, ErrSheet
+	}
 	rd := csv.NewReader(bytes.NewReader(b))
 	rd.FieldsPerRecord = -1
 	if bytes.Count(header, []byte(";")) > bytes.Count(header, []byte(",")) {
@@ -52,7 +55,7 @@ func parseCSV(b []byte, s sheet) ([]Row, error) {
 		return nil, err
 	}
 	t := table{def: s}
-	for {
+	for line := 1; ; line++ {
 		fields, err := rd.Read()
 		if errors.Is(err, io.EOF) {
 			break
@@ -60,8 +63,7 @@ func parseCSV(b []byte, s sheet) ([]Row, error) {
 		if err != nil {
 			return nil, ErrRead
 		}
-		line, _ := rd.FieldPos(0)
-		if len(fields) > maxColumns || line < 1 || line > maxRows+1 {
+		if len(fields) > maxColumns || line > maxRows+1 {
 			return nil, ErrLimit
 		}
 		cells := make([]cell, len(fields))
@@ -71,9 +73,6 @@ func parseCSV(b []byte, s sheet) ([]Row, error) {
 		if err = t.add(int32(line), cells); err != nil {
 			return nil, err
 		}
-	}
-	if len(b) == 0 || len(bytes.TrimSpace(header)) == 0 {
-		return nil, ErrSheet
 	}
 	return t.rows, nil
 }

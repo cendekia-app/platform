@@ -86,7 +86,7 @@ func key(s string) string {
 func (t *table) header(cells []cell) error {
 	seen := map[string]bool{}
 	for i, c := range cells {
-		if c.formula || utf8.RuneCountInString(c.raw) > 500 {
+		if c.formula || strings.HasPrefix(strings.TrimSpace(c.raw), "=") || utf8.RuneCountInString(c.raw) > 500 {
 			return ErrRead
 		}
 		for _, label := range t.def.columns {

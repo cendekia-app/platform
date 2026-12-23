@@ -187,3 +187,13 @@ func TestCustomGradeLabels(t *testing.T) {
 		}
 	}
 }
+
+func TestCSVLogicalRows(t *testing.T) {
+	data := "Nama Lengkap,NIS\n\"Baris\nlanjutan\",1\n" + strings.Repeat("Siswa,2\n", 4999)
+	if rows, e := Parse(strings.NewReader(data), "a.csv", "students"); e != nil || len(rows) != 5000 {
+		t.Errorf("logical records: %v", e)
+	}
+	if _, e := Parse(strings.NewReader("NIS,=1\n1,2\n"), "a.csv", "students"); !errors.Is(e, ErrRead) {
+		t.Errorf("formula in header: %v", e)
+	}
+}

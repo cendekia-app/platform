@@ -159,6 +159,9 @@ func (s Store) Exclude(ctx context.Context, id value.ID, version int32, refs []a
 			return a.ErrConflict
 		}
 		i, e = scan(tx.QueryRow(ctx, `UPDATE importer.import SET status='validating',version=version+1,job_id=$2,preview_digest=NULL,counts='{}',issues='[]',warnings_count=0,updated_at=now() WHERE id=$1 AND expires_at>now() RETURNING `+columns, id, value.NewID()))
+		if errors.Is(e, a.ErrMissing) {
+			return a.ErrExpired
+		}
 		if e != nil {
 			return e
 		}

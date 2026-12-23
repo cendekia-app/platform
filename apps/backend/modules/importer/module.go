@@ -34,7 +34,7 @@ var migrations embed.FS
 
 type inputs struct {
 	fx.In
-	Config  config.Config
+	Config  config.Config          `optional:"true"`
 	Audit   audit.Service          `optional:"true"`
 	Grades  roster.ImportGrades    `optional:"true"`
 	People  people.Service         `optional:"true"`
