@@ -79,8 +79,8 @@ func nullableID(id value.ID) any {
 // FoundationExists is a console-only lookup for billing.
 func (d *Directory) FoundationExists(ctx context.Context, id value.ID) (bool, error) {
 	var exists bool
-	err := db.InConsoleBatch(ctx, d.pool, func(b *pgx.Batch) {
-		b.Queue("SELECT EXISTS(SELECT 1 FROM foundation WHERE id=$1)", id).QueryRow(func(row pgx.Row) error {
+	err := db.InConsoleBatch(ctx, d.Console.Or(d.pool), func(b *pgx.Batch) {
+		b.Queue("SELECT EXISTS(SELECT 1 FROM org.foundation WHERE id=$1)", id).QueryRow(func(row pgx.Row) error {
 			if err := row.Scan(&exists); err != nil {
 				return fmt.Errorf("read foundation: %w", err)
 			}
@@ -103,12 +103,7 @@ func (d *Directory) Regency(ctx context.Context, unit value.ID) (string, bool, e
 		})
 	}
 	if tenancy.IsConsole(ctx) {
-		// Jobs that connect the module pool itself as the console role have no console pool.
-		var conn db.Batcher = d.pool
-		if d.Console.Pool != nil {
-			conn = d.Console.Pool
-		}
-		err := db.InConsoleBatch(ctx, conn, queue)
+		err := db.InConsoleBatch(ctx, d.Console.Or(d.pool), queue)
 		return region, found, err
 	}
 	err := db.InTenantBatch(ctx, d.pool, queue)
