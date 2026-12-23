@@ -15,10 +15,11 @@ import (
 )
 
 type FeeAccess struct {
-	Store       FeeStore
-	Access      access.Service
-	Entitlement entitlement.Service
-	Flags       *flag.Store
+	GuardianVerification bool
+	Store                FeeStore
+	Access               access.Service
+	Entitlement          entitlement.Service
+	Flags                *flag.Store
 }
 
 type FeeError string
@@ -35,8 +36,17 @@ const (
 
 func (a FeeAccess) Authorize(ctx context.Context, permission string, write bool) error {
 	scope, ok := tenancy.From(ctx)
-	if !ok || scope.Unit == (value.ID{}) || len(scope.Units) != 0 || !scope.Write && write || strings.HasPrefix(permission, "finance.guardian_fee_") {
+	if !ok || scope.Unit == (value.ID{}) || len(scope.Units) != 0 || !scope.Write && write {
 		return FeeForbidden
+	}
+	if strings.HasPrefix(permission, "finance.guardian_fee_") {
+		if write || !a.GuardianVerification || a.Flags == nil {
+			return FeeForbidden
+		}
+		enabled, e := a.Flags.Enabled(ctx, "finance.guardian_fee_web", scope.Unit, false)
+		if e != nil || !enabled {
+			return FeeForbidden
+		}
 	}
 	if a.Entitlement == nil || a.Access == nil {
 		return FeeDependency

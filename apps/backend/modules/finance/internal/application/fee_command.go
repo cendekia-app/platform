@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth"
+	"strings"
 )
 
 type FeeCommand struct {
@@ -22,6 +23,13 @@ func (a FeeAccess) Execute(ctx context.Context, c FeeCommand) (json.RawMessage, 
 	subject, ok := auth.Subject(ctx)
 	if !ok || subject == (value.ID{}) {
 		return nil, FeeForbidden
+	}
+	if strings.HasPrefix(c.Permission, "finance.guardian_fee_") {
+		if !a.GuardianVerification || !c.Read || a.Store == nil {
+			return nil, FeeForbidden
+		}
+		c.Subject = subject
+		return a.Store.ExecuteFee(ctx, c)
 	}
 	staff, e := a.Access.CurrentStaff(ctx)
 	if e != nil || staff == (value.ID{}) {

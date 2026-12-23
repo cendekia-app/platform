@@ -19,7 +19,7 @@ func feeOperation[I, O any](h *Savings, c app.Contracts, permission string, op h
 		if err := h.Fees.Authorize(ctx, permission, op.Method != "GET"); err != nil {
 			return nil, feeProblem(err)
 		}
-		if permission == "finance.fee_invoice.read" || strings.HasPrefix(permission, "finance.fee_bill_run.") || permission == "finance.fee_payment.record" || permission == "finance.fee_receipt.read" || permission == "finance.fee_payment.read" || strings.HasPrefix(permission, "finance.fee_correction.") || permission == "finance.fee_aging.read" || strings.HasPrefix(permission, "finance.fee_plan.") || strings.HasPrefix(permission, "finance.fee_relief.") {
+		if permission == "finance.fee_invoice.read" || strings.HasPrefix(permission, "finance.fee_bill_run.") || permission == "finance.fee_payment.record" || permission == "finance.fee_receipt.read" || permission == "finance.fee_payment.read" || strings.HasPrefix(permission, "finance.fee_correction.") || permission == "finance.fee_aging.read" || strings.HasPrefix(permission, "finance.guardian_fee_") || strings.HasPrefix(permission, "finance.fee_plan.") || strings.HasPrefix(permission, "finance.fee_relief.") {
 			cmd := application.FeeCommand{Operation: op.OperationID, Permission: permission, Read: op.Method == "GET"}
 			if !bindFee(&cmd, in) {
 				return nil, feeProblem(application.FeeInvalid)

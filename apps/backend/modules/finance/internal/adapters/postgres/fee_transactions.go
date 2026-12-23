@@ -30,6 +30,7 @@ type FeePupil struct {
 	Revision                          int64
 }
 type FeeRepository struct {
+	Links GuardianLinks
 	*SavingsRepository
 	Basis FeeBasis
 	Desk  FeeDesk
@@ -44,7 +45,8 @@ type feeTx struct {
 
 func (r *FeeRepository) ExecuteFee(ctx context.Context, c a.FeeCommand) (json.RawMessage, error) {
 	s, ok := tenancy.From(ctx)
-	if !ok || s.Unit == (value.ID{}) || len(s.Units) != 0 || (!c.Read && !s.Write) || c.Staff == (value.ID{}) || c.Subject == (value.ID{}) {
+	guardian := c.Read && strings.HasPrefix(c.Permission, "finance.guardian_fee_") && (c.Operation == "listGuardianFeeInvoices" || c.Operation == "listGuardianFeeReceipts" || c.Operation == "getGuardianFeeReceipt")
+	if !ok || s.Unit == (value.ID{}) || len(s.Units) != 0 || (!c.Read && !s.Write) || !guardian && c.Staff == (value.ID{}) || c.Subject == (value.ID{}) {
 		return nil, a.FeeForbidden
 	}
 	if r.Audit == nil {
@@ -66,7 +68,7 @@ func (r *FeeRepository) ExecuteFee(ctx context.Context, c a.FeeCommand) (json.Ra
 	target := c.Permission[:i]
 	err := transaction(ctx, func(tx pgx.Tx) error {
 		f.tx = tx
-		if strings.HasPrefix(c.Operation, "recordFee") || strings.Contains(c.Operation, "Correction") || strings.Contains(c.Operation, "Receipt") || strings.Contains(c.Operation, "Payment") {
+		if !guardian && (strings.HasPrefix(c.Operation, "recordFee") || strings.Contains(c.Operation, "Correction") || strings.Contains(c.Operation, "Receipt") || strings.Contains(c.Operation, "Payment")) {
 			if e := f.visible(ctx); e != nil {
 				return e
 			}
@@ -129,6 +131,8 @@ func (r *FeeRepository) ExecuteFee(ctx context.Context, c a.FeeCommand) (json.Ra
 }
 func (f *feeTx) dispatch(ctx context.Context) (any, error) {
 	switch f.c.Operation {
+	case "listGuardianFeeInvoices", "listGuardianFeeReceipts", "getGuardianFeeReceipt":
+		return f.guardian(ctx)
 	case "getFeeAging", "getFeeMonthlySummary":
 		return f.reports(ctx)
 	case "listFeeCorrections", "proposeFeeCorrection", "decideFeeCorrection":
