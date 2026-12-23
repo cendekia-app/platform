@@ -70,6 +70,7 @@ type blindCountFixture struct {
 	tellerRcptID value.ID
 	// earlierRcptID is a1's receipt from before the hidden deposit, already counted.
 	earlierRcptID value.ID
+	earlierDepID  value.ID
 	correctionID  value.ID
 	holderCashID  value.ID
 	dayCloseID    value.ID
@@ -731,6 +732,7 @@ func newBlindCountFixture(t *testing.T) *blindCountFixture {
 	// First a1 saves 50000 and the treasurer counts it, so a1 has a settled receipt from before the hidden deposit.
 	earlier := w.must(w.call(w.subjects["homeroom_a"], "POST", "/finance/savings/deposits/collective",
 		fmt.Sprintf(`{"classGroupId":"%s","lines":[{"accountId":"%s","amount":50000}]}`, w.classes["homeroom_a"], w.accounts["a1"])), 201)
+	f.earlierDepID = w.id(earlier)
 	f.earlierRcptID, _ = value.ParseID(fmt.Sprint(earlier["lines"].([]any)[0].(map[string]any)["receiptId"]))
 	var cashA value.ID
 	if err := d.Owner.QueryRow(t.Context(), `SELECT id FROM finance.ledger_account WHERE unit_id=$1 AND kind='custody_cash' AND holder_id=$2`, w.unit, w.staff["homeroom_a"]).Scan(&cashA); err != nil {
@@ -899,8 +901,24 @@ func TestBlindCountOverHTTP(t *testing.T) {
 		}
 	}
 
+	// An earlier, counted receipt of a student whose later cash is uncounted omits the pending amount in every format.
+	pendingWithheld := func(phase, subject string) {
+		t.Helper()
+		path := "/finance/savings/receipts/" + f.earlierRcptID.String()
+		if slip := f.must(f.call(f.subjects[subject], "GET", path, ""), 200); slip["pendingAmount"] != nil {
+			t.Errorf("%s: %s reads pendingAmount %v on the earlier receipt", phase, subject, slip["pendingAmount"])
+		}
+		pdf := f.call(f.subjects[subject], "GET", "/finance/savings/deposits/"+f.earlierDepID.String()+"/receipts", "", "Accept", "application/pdf")
+		if pdf.Code != 200 || !strings.Contains(pdf.Body.String(), "Menunggu dihitung") {
+			t.Errorf("%s: %s earlier receipt PDF has no withheld placeholder: %d", phase, subject, pdf.Code)
+		}
+		assertNoSecretAmounts(t, phase+"/earlier receipt PDF ("+subject+")", pdf.Body.Bytes())
+	}
+
 	// Phase 1: open handover — neither treasurer nor principal can read/sum 17500, 11500 or 6000.
 	runSuite("open")
+	pendingWithheld("open", "treasurer")
+	pendingWithheld("open", "principal")
 
 	// Holder keeps seeing their own deposits, receipts (JSON + PDF), and custody balance; board sees AC-034 custody at lock.
 	if rec := f.call(f.subjects["homeroom_a"], "GET", "/finance/savings/deposits/"+f.deposit1ID.String(), ""); rec.Code != 200 || !strings.Contains(rec.Body.String(), "11500") {
@@ -926,6 +944,8 @@ func TestBlindCountOverHTTP(t *testing.T) {
 		t.Fatalf("first count response: %v", disputed)
 	}
 	runSuite("disputed-treasurer")
+	pendingWithheld("disputed", "treasurer")
+	pendingWithheld("disputed", "principal")
 	// Check principal as second pending recounter on the protected reads they have access to.
 	for _, path := range []string{
 		"/finance/savings/handovers/" + f.handoverID.String(),
@@ -952,6 +972,11 @@ func TestBlindCountOverHTTP(t *testing.T) {
 	if recounted["expectedAmount"] != float64(17500) {
 		t.Errorf("principal after recount: expectedAmount=%v, want 17500", recounted["expectedAmount"])
 	}
+	slip := f.must(f.call(f.subjects["principal"], "GET", "/finance/savings/receipts/"+f.earlierRcptID.String(), ""), 200)
+	if slip["pendingAmount"] != float64(50000) {
+		t.Errorf("principal after recount: earlier receipt pendingAmount=%v, want 50000", slip["pendingAmount"])
+	}
+	pendingWithheld("after-principal-recount", "treasurer")
 	if rec := f.call(f.subjects["principal"], "GET", "/finance/savings/custody-accounts/"+f.holderCashID.String(), ""); rec.Code != 200 || !strings.Contains(rec.Body.String(), "17500") {
 		t.Errorf("principal custody after recount: %d %s", rec.Code, rec.Body.String())
 	}
