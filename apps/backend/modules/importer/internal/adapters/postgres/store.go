@@ -26,6 +26,7 @@ type Objects interface {
 }
 
 type Store struct {
+	Authority Authority
 	Audit     audit.Service
 	DigestKey []byte
 	Clock     value.Clock
@@ -213,6 +214,14 @@ func (s Store) Rows(ctx context.Context, id value.ID, f a.Filter) (out []a.Outco
 }
 
 func (s Store) Validate(ctx context.Context, job value.ID) error {
+	j, e := s.Job(ctx, job)
+	if e != nil || j.Status != "queued" {
+		return e
+	}
+	if code := s.Authority.denial(ctx, j.Kind); code != "" {
+		return s.fail(ctx, job, code)
+	}
+
 	return s.run(ctx, func(tx pgx.Tx, subject string) error {
 		var id value.ID
 		var kind string
@@ -272,14 +281,17 @@ func (s Store) Validate(ctx context.Context, job value.ID) error {
 }
 
 func (s Store) Fail(ctx context.Context, job value.ID) error {
+	return s.fail(ctx, job, "validation-failed")
+}
+func (s Store) fail(ctx context.Context, job value.ID, code string) error {
 	return s.run(ctx, func(tx pgx.Tx, subject string) error {
-		_, err := tx.Exec(ctx, `WITH failed AS (UPDATE importer.job SET status='failed',error_code='validation-failed',finished_at=now() WHERE id=$1 AND subject=$2 AND status='queued' RETURNING import_id)
+		_, err := tx.Exec(ctx, `WITH failed AS (UPDATE importer.job SET status='failed',error_code=$3,finished_at=now() WHERE id=$1 AND subject=$2 AND status='queued' RETURNING import_id)
  , restored AS (UPDATE importer.import SET status='ready',version=version+1 WHERE job_id=$1 AND status='committing' AND id IN(SELECT import_id FROM failed))
   , cleared AS (UPDATE importer.import SET status='failed',version=version+1,updated_at=now(),
  file_name=CASE WHEN kind='workbook' THEN 'impor.xlsx' ELSE 'impor.csv' END,
  purged_at=CASE WHEN object_key IS NULL THEN now() END
  WHERE job_id=$1 AND status='validating' AND id IN(SELECT import_id FROM failed) RETURNING id)
- DELETE FROM importer.import_row WHERE import_id IN(SELECT id FROM cleared)`, job, subject)
+ DELETE FROM importer.import_row WHERE import_id IN(SELECT id FROM cleared)`, job, subject, code)
 		return err
 	})
 }

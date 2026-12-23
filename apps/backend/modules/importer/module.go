@@ -9,7 +9,10 @@ import (
 	"time"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
+	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
+	"github.com/cendekia-app/platform/apps/backend/modules/auth"
+	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -34,19 +37,22 @@ var migrations embed.FS
 
 type inputs struct {
 	fx.In
-	Config  config.Config          `optional:"true"`
-	Audit   audit.Service          `optional:"true"`
-	Grades  roster.ImportGrades    `optional:"true"`
-	People  people.Service         `optional:"true"`
-	Roster  roster.Service         `optional:"true"`
-	Pool    *pgxpool.Pool          `optional:"true"`
-	Claims  document.UploadClaimer `optional:"true"`
-	Objects Objects                `optional:"true"`
-	Queue   job.Queue              `optional:"true"`
-	Clock   value.Clock            `optional:"true"`
+	Accounts auth.Service           `optional:"true"`
+	Access   access.Service         `optional:"true"`
+	Core     entitlement.Service    `optional:"true"`
+	Config   config.Config          `optional:"true"`
+	Audit    audit.Service          `optional:"true"`
+	Grades   roster.ImportGrades    `optional:"true"`
+	People   people.Service         `optional:"true"`
+	Roster   roster.Service         `optional:"true"`
+	Pool     *pgxpool.Pool          `optional:"true"`
+	Claims   document.UploadClaimer `optional:"true"`
+	Objects  Objects                `optional:"true"`
+	Queue    job.Queue              `optional:"true"`
+	Clock    value.Clock            `optional:"true"`
 }
 
-var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires: []string{"org", "document", "people", "roster", "audit"}},
+var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires: []string{"org", "auth", "access", "entitlement", "document", "people", "roster", "audit"}},
 	app.ProvideMigrations(Name, migrations),
 	app.ProvideOutbox(Name),
 	fx.Provide(func(in inputs) retentionStore {
@@ -60,7 +66,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 				key = nil
 			}
 			store := postgres.Store{
-				Pool: in.Pool, Claims: in.Claims, Objects: in.Objects,
+				Authority: postgres.Authority{Accounts: in.Accounts, Access: in.Access, Core: in.Core}, Pool: in.Pool, Claims: in.Claims, Objects: in.Objects,
 				People: in.People, Roster: in.Roster,
 				Audit: in.Audit, Clock: in.Clock, DigestKey: key,
 			}

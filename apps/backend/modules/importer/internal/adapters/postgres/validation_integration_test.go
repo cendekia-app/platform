@@ -74,8 +74,8 @@ func TestValidationRollback(t *testing.T) {
 	if err := fx.New(app.Kernel(t.Context(), cfg, log), importer.Module, app.Migrate).Err(); err != nil {
 		t.Fatal(err)
 	}
-	scope := tenancy.Scope{Unit: value.NewID(), Subject: "operator", Write: true}
-	ctx := tenancy.With(t.Context(), scope)
+	scope := tenancy.Scope{Unit: value.NewID(), Subject: value.NewID().String(), Write: true}
+	ctx := tenancy.With(tenancy.WithSubject(t.Context(), scope.Subject), scope)
 	pool, err := pgxpool.New(ctx, d.AppURL)
 	if err != nil {
 		t.Fatal(err)
@@ -83,7 +83,7 @@ func TestValidationRollback(t *testing.T) {
 	defer pool.Close()
 	f := &files{scope: scope}
 	q := job.NewLocalQueue(log)
-	store := postgres.Store{Pool: pool, Claims: f, Objects: f, People: writer{}, Roster: groups{}}
+	store := postgres.Store{Authority: allowed(), Pool: pool, Claims: f, Objects: f, People: writer{}, Roster: groups{}}
 	v := a.Validation{Repository: store, Queue: q, Clock: value.FixedClock{T: time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)}}
 	v.Register()
 	date, _ := value.ParseDate("2026-01-01")
