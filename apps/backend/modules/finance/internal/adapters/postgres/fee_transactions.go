@@ -129,6 +129,8 @@ func (r *FeeRepository) ExecuteFee(ctx context.Context, c a.FeeCommand) (json.Ra
 }
 func (f *feeTx) dispatch(ctx context.Context) (any, error) {
 	switch f.c.Operation {
+	case "listFeeCorrections", "proposeFeeCorrection", "decideFeeCorrection":
+		return f.corrections(ctx)
 	case "getFeeReceipt", "listFeeReceipts", "listFeePayments":
 		return f.collections(ctx)
 	case "recordFeePayment", "recordFeePaymentSession":

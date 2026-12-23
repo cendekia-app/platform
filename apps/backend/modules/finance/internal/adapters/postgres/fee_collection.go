@@ -48,9 +48,7 @@ func (f *feeTx) collect(ctx context.Context) (any, error) {
 		received = in.ReceivedOn
 		pupils = in.Pupils
 	}
-	if m.replaces != nil {
-		return nil, a.FeeConflict
-	}
+
 	var e error
 	if e = f.collectionDay(ctx, &m, received); e != nil {
 		return nil, e
@@ -96,7 +94,10 @@ func (f *feeTx) collect(ctx context.Context) (any, error) {
 	if e = f.custody(ctx, &m, "fee"); e != nil {
 		return nil, e
 	}
-	if m.session != nil {
+	if e = f.checkReplacement(ctx, &m, ids); e != nil {
+		return nil, e
+	}
+	if m.session != nil && m.replaces == nil {
 		_, e = f.tx.Exec(ctx, `INSERT INTO fee_payment_session(id,channel,received_on,posted_on,recorder_subject,recorder_staff,custody_account_id,bank_credit_id,total_amount,pupil_count) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, *m.session, m.channel, m.received, m.posted, f.c.Subject, f.c.Staff, m.account, m.credit, m.amount, len(pupils))
 		if e != nil {
 			return nil, e
@@ -110,7 +111,7 @@ func (f *feeTx) collect(ctx context.Context) (any, error) {
 		}
 		payments = append(payments, payment)
 	}
-	if m.session == nil {
+	if m.session == nil || m.replaces != nil {
 		f.c.Target = payments[0].ID
 		return payments[0], nil
 	}
@@ -127,7 +128,7 @@ func (f *feeTx) collectionDay(ctx context.Context, m *collection, day string) er
 	}
 	switch m.channel {
 	case "cash":
-		if received != f.today || m.bank != nil || m.reference != nil || m.evidence != nil || m.checked != nil {
+		if received != f.today && m.replaces == nil || m.bank != nil || m.reference != nil || m.evidence != nil || m.checked != nil {
 			return a.FeeAllocationInvalid
 		}
 	case "bank_transfer":
@@ -164,6 +165,18 @@ func (f *feeTx) custody(ctx context.Context, m *collection, stream string) error
 		digest, err := f.Desk.BankDigest(ctx, f.tx, *m.bank, *m.reference)
 		if err != nil || len(digest) != 32 {
 			return a.FeeError("bank-credit-unverified")
+		}
+		if m.replaces != nil {
+			var matches bool
+			err = f.tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM fee_payment p JOIN fee_bank_credit b ON b.id=p.bank_credit_id WHERE p.id=$1 AND b.bank_account_id=$2 AND b.credit_digest=$3)", *m.replaces, *m.bank, digest).Scan(&matches)
+			if err != nil {
+				return err
+			}
+			if !matches {
+				return a.FeeConflict
+			}
+			m.account, e = f.book().EnsureAccount(ctx, f.tx, spec)
+			return e
 		}
 		id := value.NewID()
 		tag, err := f.tx.Exec(ctx, `INSERT INTO fee_bank_credit(id,bank_account_id,credit_digest,verified_amount,verified_on,evidence_reference,verifier_subject,claim_owner)

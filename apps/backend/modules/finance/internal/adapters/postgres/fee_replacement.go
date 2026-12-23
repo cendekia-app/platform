@@ -1,0 +1,40 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	a "github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
+	"github.com/jackc/pgx/v5"
+)
+
+const reservedFunds = ` FROM fee_payment p
+ JOIN fee_adjustment x ON x.original_journal_id=p.journal_id
+ JOIN fee_correction c ON c.id=x.correction_id AND c.status='approved'
+ WHERE c.reason IN ('wrong_allocation','billing_error') AND NOT EXISTS(SELECT 1 FROM fee_payment next WHERE next.replaces_payment_id=p.id)`
+
+func (f *feeTx) checkReplacement(ctx context.Context, m *collection, ids []value.ID) error {
+	var blocked bool
+	e := f.tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1"+reservedFunds+` AND p.id IS DISTINCT FROM $1::uuid AND EXISTS(SELECT 1 FROM fee_payment_allocation l WHERE l.payment_id=p.id AND l.invoice_id=ANY($2)))`, m.replaces, ids).Scan(&blocked)
+	if e != nil {
+		return e
+	}
+	if blocked {
+		return a.FeeConflict
+	}
+	if m.replaces == nil {
+		return nil
+	}
+	var account value.ID
+	e = f.tx.QueryRow(ctx, "SELECT p.session_id,p.bank_credit_id,p.custody_account_id"+reservedFunds+` AND p.id=$1 AND p.amount=$2 AND p.received_on=$3 AND p.channel=$4 AND p.origin='counter'`, *m.replaces, m.amount, m.received, m.channel).Scan(&m.session, &m.credit, &account)
+	if errors.Is(e, pgx.ErrNoRows) {
+		return a.FeeConflict
+	}
+	if e != nil {
+		return e
+	}
+	if account != m.account {
+		return a.FeeCustodyUnavailable
+	}
+	return nil
+}
