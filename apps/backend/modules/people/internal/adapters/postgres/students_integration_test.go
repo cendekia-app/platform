@@ -7,7 +7,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"errors"
-	"log/slog"
 	"os"
 	"strconv"
 	"sync"
@@ -16,10 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"go.uber.org/fx"
 
-	"github.com/cendekia-app/platform/apps/backend/kernel/app"
-	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/kernel/event"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -108,10 +104,7 @@ func (f *fakes) StudentStatusChanged(ctx context.Context, s domain.Student, e do
 func setup(t *testing.T) (*application.Students, *fakes, *pgxpool.Pool) {
 	t.Helper()
 	d := pg.NewDatabase(t)
-	cfg := config.Config{Env: config.Local, DatabaseURL: d.OwnerURL, DBMaxConns: 1}
-	if err := fx.New(app.Kernel(t.Context(), cfg, slog.New(slog.DiscardHandler)), people.Module, app.Migrate).Err(); err != nil {
-		t.Fatal(err)
-	}
+	pg.Migrate(t, d.OwnerURL, people.Module)
 	pc, err := pgxpool.ParseConfig(d.AppURL)
 	if err != nil {
 		t.Fatal(err)
@@ -373,6 +366,7 @@ func TestStudentIsolation(t *testing.T) {
 }
 
 func TestGraduateAndSearchIsolation(t *testing.T) {
+	t.Parallel()
 	uc, _, _ := setup(t)
 	unit := value.NewID()
 	ctx := scope(unit, true)

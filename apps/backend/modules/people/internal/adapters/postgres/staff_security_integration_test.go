@@ -55,9 +55,7 @@ func newPeopleAPI(t *testing.T, unit value.ID, guardians bool) *staffAPI {
 	d := pg.NewDatabase(t)
 	cfg := config.Config{Env: config.Local, DatabaseURL: d.OwnerURL, DBMaxConns: 8, PeoplePINPepperV1: randomKey(), PeopleDigestKey: randomKey(), PeopleEncryptionKeyV1: randomKey()}
 	log := slog.New(slog.DiscardHandler)
-	if err := fx.New(app.Kernel(t.Context(), cfg, log), people.Module, app.Migrate).Err(); err != nil {
-		t.Fatal(err)
-	}
+	pg.Migrate(t, d.OwnerURL, people.Module)
 	cfg.DatabaseURL = d.AppURL
 	a := &staffAPI{t: t, d: d, unit: unit, subject: "operator", Trail: &staffTrail{}, Foundry: value.NewID(), cfg: cfg}
 	var routes app.RoutesIn
@@ -159,6 +157,7 @@ func staffBody(n int) string {
 
 // HIGH 1: every match attempt, hit or miss, counts toward a per-subject and a per-unit limit, even under concurrency.
 func TestStaffMatchIsThrottled(t *testing.T) {
+	t.Parallel()
 	mi := value.NewID()
 	a := newStaffAPI(t, mi)
 	miss := func() int {
@@ -210,6 +209,7 @@ func TestStaffMatchIsThrottled(t *testing.T) {
 
 // HIGH 2: a match is a sensitive read; when it cannot be recorded, nothing is returned or stored.
 func TestStaffMatchIsAudited(t *testing.T) {
+	t.Parallel()
 	mi, mts := value.NewID(), value.NewID()
 	a := newStaffAPI(t, mi)
 	id, _ := a.createStaff(staffBody(1))
@@ -234,6 +234,7 @@ func TestStaffMatchIsAudited(t *testing.T) {
 
 // MEDIUM-HIGH 3: failed creates and updates count against the same limit as matches.
 func TestStaffExistsOracleIsThrottled(t *testing.T) {
+	t.Parallel()
 	mi, mts := value.NewID(), value.NewID()
 	a := newStaffAPI(t, mi)
 	a.createStaff(staffBody(1))
@@ -257,6 +258,7 @@ func TestStaffExistsOracleIsThrottled(t *testing.T) {
 
 // MEDIUM 4: an ended assignment no longer reads or edits shared identity fields.
 func TestStaffEndedAssignmentLosesAccess(t *testing.T) {
+	t.Parallel()
 	mi := value.NewID()
 	a := newStaffAPI(t, mi)
 	id, assignment := a.createStaff(staffBody(1))
@@ -274,6 +276,7 @@ func TestStaffEndedAssignmentLosesAccess(t *testing.T) {
 
 // MEDIUM 5 and 6: NIK and phone are stored encrypted and bound to the staff row's registering unit.
 func TestStaffSealedFields(t *testing.T) {
+	t.Parallel()
 	mi, mts := value.NewID(), value.NewID()
 	a := newStaffAPI(t, mi)
 	id, _ := a.createStaff(`{"fullName":"Rina Susanti","gender":"female","nik":"3201010101010001","phone":"+6281234567890","assignment":{"position":"teacher","startsOn":"2026-07-01"}}`)
@@ -324,6 +327,7 @@ func TestStaffSealedFields(t *testing.T) {
 
 // A match token is spent by the assignment it creates.
 func TestStaffMatchTokenIsSingleUse(t *testing.T) {
+	t.Parallel()
 	mi, mts := value.NewID(), value.NewID()
 	a := newStaffAPI(t, mi)
 	a.createStaff(staffBody(1))
@@ -343,6 +347,7 @@ func TestStaffMatchTokenIsSingleUse(t *testing.T) {
 
 // Without a subject the sensitive staff operations fail closed.
 func TestStaffNeedsSubject(t *testing.T) {
+	t.Parallel()
 	mi := value.NewID()
 	a := newStaffAPI(t, mi)
 	a.as(mi, "")
@@ -363,6 +368,7 @@ func TestStaffNeedsSubject(t *testing.T) {
 
 // Two requests with one idempotency key at once both return the same staff member.
 func TestStaffConcurrentSameKey(t *testing.T) {
+	t.Parallel()
 	mi := value.NewID()
 	a := newStaffAPI(t, mi)
 	var wg sync.WaitGroup
@@ -395,6 +401,7 @@ func TestStaffConcurrentSameKey(t *testing.T) {
 }
 
 func TestOfficialStaffScope(t *testing.T) {
+	t.Parallel()
 	unit := value.NewID()
 	a := newStaffAPI(t, unit)
 	id, _ := a.createStaff(staffBody(1))

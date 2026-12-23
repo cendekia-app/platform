@@ -54,6 +54,7 @@ func TestGuardianConcurrentCreateRetry(t *testing.T) {
 }
 
 func TestGuardianResetRetry(t *testing.T) {
+	t.Parallel()
 	a := newPeopleAPI(t, value.NewID(), true)
 	g := a.guardian(a.createChild("XYZ1"), "Synthetic Parent", "mother", "")
 	path := "/guardians/" + g.ID.String() + "/pin"
@@ -90,6 +91,7 @@ func TestGuardianResetRetry(t *testing.T) {
 }
 
 func TestGuardianSharedContact(t *testing.T) {
+	t.Parallel()
 	u, v := value.NewID(), value.NewID()
 	a := newPeopleAPI(t, u, true)
 	first := a.createChild("AAA1")
@@ -147,6 +149,7 @@ func TestGuardianSharedContact(t *testing.T) {
 }
 
 func TestGuardianMatchLimit(t *testing.T) {
+	t.Parallel()
 	a := newPeopleAPI(t, value.NewID(), true)
 	payload := fmt.Sprintf(`{"nik":%q}`, parentNIK)
 	for i := range 20 {
@@ -169,6 +172,7 @@ func TestGuardianMatchLimit(t *testing.T) {
 }
 
 func TestGuardianUpdateReadAudit(t *testing.T) {
+	t.Parallel()
 	a := newPeopleAPI(t, value.NewID(), true)
 	g := a.guardian(a.createChild("XX1"), "Synthetic Parent", "mother", "")
 	a.Trail.readFail = true

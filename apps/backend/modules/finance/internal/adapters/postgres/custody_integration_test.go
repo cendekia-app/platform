@@ -20,6 +20,7 @@ import (
 )
 
 func TestCustodyActivation(t *testing.T) {
+	t.Parallel()
 	ctx, r, _, owner, _ := setup(t, 0)
 	scope, _ := tenancy.From(ctx)
 	e, err := event.New(entitlement.ModuleActivated, scope.Unit, value.SystemClock{}.Now(), entitlement.ModuleActivatedV1{UnitID: scope.Unit, Module: "finance"})
@@ -49,6 +50,7 @@ func (x cashFixture) custodyAccount(t *testing.T, a domain.CashActor, kind strin
 }
 
 func TestCustodyVisibility(t *testing.T) {
+	t.Parallel()
 	x := cashSetup(t)
 	principal := domain.CashActor{Staff: value.NewID(), Principal: true}
 	if r := x.custodyAccount(t, principal, "staff"); r.Balance == nil || *r.Balance != 15000 {
@@ -75,6 +77,7 @@ func TestCustodyVisibility(t *testing.T) {
 }
 
 func TestCustodyBalanceWithheldDuringBlindRecount(t *testing.T) {
+	t.Parallel()
 	x, clock := dayCloseFixture(t, at("2027-01-13", 10))
 	principal := domain.CashActor{Staff: value.NewID(), Principal: true}
 	secondTreasurer := domain.CashActor{Staff: value.NewID(), Treasurer: true}
@@ -150,6 +153,7 @@ func (x cashFixture) bank(t *testing.T) domain.CustodyAccount {
 }
 
 func TestCustodyTransfersAndAudit(t *testing.T) {
+	t.Parallel()
 	x, clock := dayCloseFixture(t, at("2027-01-13", 14))
 	log := &custodyAudit{}
 	x.store.Audit = log
@@ -212,6 +216,7 @@ func TestCustodyTransfersAndAudit(t *testing.T) {
 }
 
 func TestCustodyIsolation(t *testing.T) {
+	t.Parallel()
 	x := cashSetup(t)
 	x.closeHandover(t, "isolation")
 	bank := x.bank(t)
@@ -268,6 +273,7 @@ func (a custodyAccess) Check(_ context.Context, _ string, write bool) error {
 }
 
 func TestCustodyEntitlement(t *testing.T) {
+	t.Parallel()
 	x := cashSetup(t)
 	x.store.Entitlement = custodyAccess{}
 	if _, err := x.store.DayCloses(x.ctx, application.DayCloseFilter{Limit: 1}); err != nil {
@@ -286,6 +292,7 @@ func TestCustodyEntitlement(t *testing.T) {
 }
 
 func TestCustodyWriteActions(t *testing.T) {
+	t.Parallel()
 	x, clock := dayCloseFixture(t, at("2027-01-13", 14))
 	log := &custodyAudit{}
 	x.store.Audit = log

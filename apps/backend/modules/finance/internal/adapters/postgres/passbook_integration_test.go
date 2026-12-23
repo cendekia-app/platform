@@ -18,6 +18,7 @@ import (
 )
 
 func TestStatementSnapshot(t *testing.T) {
+	t.Parallel()
 	unit := value.NewID()
 	ctx := tenancy.With(t.Context(), tenancy.Scope{Unit: unit, Write: true})
 	d := pg.NewDatabase(t)
