@@ -1,0 +1,99 @@
+//go:build e2e
+
+package live
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"net"
+	"net/http"
+	"os"
+	"path"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+)
+
+// apiPlaceholder is the API URL the school app is built with; each origin
+// serves the build with its own address in its place.
+const apiPlaceholder = "http://api.live-stack.invalid"
+
+var roleNames = []string{"operator", "treasurer", "teller", "homeroom_teacher", "principal", "foundation_board", "console"}
+
+// serveRoles opens one 127.0.0.1 origin per role. It serves the web build (the
+// console's for "console") and hands /api/ to the api with that role's session,
+// so any browser acts as a role by opening its URL.
+func serveRoles(t *testing.T, api http.Handler, idp identity, accounts map[string]value.ID, dist string) map[string]string {
+	t.Helper()
+	first := 0
+	if raw := os.Getenv(portEnv); raw != "" {
+		var err error
+		if first, err = strconv.Atoi(raw); err != nil {
+			t.Fatalf("%s: %v", portEnv, err)
+		}
+	}
+	out := map[string]string{}
+	for i, role := range roleNames {
+		port := 0
+		if first != 0 {
+			port = first + i
+		}
+		l, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", fmt.Sprintf("127.0.0.1:%d", port))
+		if err != nil {
+			t.Fatal(err)
+		}
+		host := l.Addr().String()
+		app := "web"
+		if role == "console" {
+			app = "admin"
+		}
+		server := &http.Server{
+			Handler:           origin(api, "Bearer "+idp.token(t, accounts[role]), host, os.DirFS(filepath.Join(dist, app))),
+			ReadHeaderTimeout: 5 * time.Second,
+		}
+		go func() {
+			if err := server.Serve(l); !errors.Is(err, http.ErrServerClosed) {
+				t.Error(err)
+			}
+		}()
+		t.Cleanup(func() { _ = server.Shutdown(context.WithoutCancel(t.Context())) })
+		out[role] = "http://" + host
+	}
+	return out
+}
+
+func origin(api http.Handler, session, host string, build fs.FS) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Another site resolving its own name to 127.0.0.1 gets nothing.
+		if r.Host != host {
+			http.Error(w, "unknown host", http.StatusForbidden)
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			r.Header.Set("Authorization", session)
+			api.ServeHTTP(w, r)
+			return
+		}
+		name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
+		if info, err := fs.Stat(build, name); err != nil || info.IsDir() {
+			name = "index.html" // the router owns every other path
+		}
+		body, err := fs.ReadFile(build, name)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		if strings.HasSuffix(name, ".js") {
+			body = bytes.ReplaceAll(body, []byte(apiPlaceholder), []byte("http://"+host))
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(body))
+	})
+}
