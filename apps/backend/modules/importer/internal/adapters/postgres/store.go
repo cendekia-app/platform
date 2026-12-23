@@ -248,47 +248,52 @@ func (s Store) Validate(ctx context.Context, job value.ID) error {
 		if err != nil {
 			return err
 		}
-		data, err := stagedRows(ctx, tx, id)
-		if err != nil {
-			return err
+		return s.applyPreview(ctx, tx, i, kind)
+	})
+}
+
+func (s Store) applyPreview(ctx context.Context, tx pgx.Tx, i a.Import, kind string) error {
+	id, job := i.ID, i.JobID
+	data, err := stagedRows(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	trial, err := tx.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	owners := bound{trial, s.People, s.Roster}
+	engine := a.Engine{People: owners, Roster: owners}
+	if i.SemesterID != nil {
+		engine.Semester = *i.SemesterID
+	}
+	at := i.Created
+	if s.Clock != nil {
+		at = s.Clock.Now()
+	}
+	p, applyErr := engine.Apply(ctx, data, value.DayOf(at))
+	if applyErr == nil && canCommit(kind, p, i) {
+		if e := trial.Commit(ctx); e != nil {
+			return e
 		}
-		trial, err := tx.Begin(ctx)
-		if err != nil {
-			return err
+		return s.finish(ctx, tx, i, p, at)
+	}
+	if err = trial.Rollback(ctx); err != nil {
+		return err
+	}
+	if applyErr != nil {
+		return applyErr
+	}
+	return db.InTenantBatch(ctx, tx, func(b *pgx.Batch) {
+		for _, o := range p.Rows {
+			b.Queue(`UPDATE importer.import_row SET action=$4,issues=$5,display=$6,record_id=$7,changed_fields=$8 WHERE import_id=$1 AND sheet=$2 AND row_number=$3`, id, o.Sheet, o.Number, o.Action, o.Issues, o.Display(), o.RecordID, o.ChangedFields)
 		}
-		owners := bound{trial, s.People, s.Roster}
-		engine := a.Engine{People: owners, Roster: owners}
-		if i.SemesterID != nil {
-			engine.Semester = *i.SemesterID
+		b.Queue(`UPDATE importer.import SET status=$2,counts=$3,warnings_count=$4,preview_digest=$5,issues=$6,version=version+1,updated_at=now() WHERE id=$1`, id, p.Status, p.Counts, p.Warnings, p.Digest, p.Issues)
+		if kind == "import_commit" {
+			b.Queue(`UPDATE importer.job SET status='failed',error_code='preview-stale',finished_at=now() WHERE id=$1`, job)
+		} else {
+			b.Queue(`UPDATE importer.job SET status='succeeded',progress=100,finished_at=now() WHERE id=$1`, job)
 		}
-		at := i.Created
-		if s.Clock != nil {
-			at = s.Clock.Now()
-		}
-		p, applyErr := engine.Apply(ctx, data, value.DayOf(at))
-		if applyErr == nil && canCommit(kind, p, i) {
-			if e := trial.Commit(ctx); e != nil {
-				return e
-			}
-			return s.finish(ctx, tx, i, p, at)
-		}
-		if err = trial.Rollback(ctx); err != nil {
-			return err
-		}
-		if applyErr != nil {
-			return applyErr
-		}
-		return db.InTenantBatch(ctx, tx, func(b *pgx.Batch) {
-			for _, o := range p.Rows {
-				b.Queue(`UPDATE importer.import_row SET action=$4,issues=$5,display=$6,record_id=$7,changed_fields=$8 WHERE import_id=$1 AND sheet=$2 AND row_number=$3`, id, o.Sheet, o.Number, o.Action, o.Issues, o.Display(), o.RecordID, o.ChangedFields)
-			}
-			b.Queue(`UPDATE importer.import SET status=$2,counts=$3,warnings_count=$4,preview_digest=$5,issues=$6,version=version+1,updated_at=now() WHERE id=$1`, id, p.Status, p.Counts, p.Warnings, p.Digest, p.Issues)
-			if kind == "import_commit" {
-				b.Queue(`UPDATE importer.job SET status='failed',error_code='preview-stale',finished_at=now() WHERE id=$1`, job)
-			} else {
-				b.Queue(`UPDATE importer.job SET status='succeeded',progress=100,finished_at=now() WHERE id=$1`, job)
-			}
-		})
 	})
 }
 
