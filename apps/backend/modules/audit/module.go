@@ -72,10 +72,11 @@ type service struct {
 // fields remain redacted by default (0009 FR-005).
 func NewService(pool *pgxpool.Pool) Service {
 	fields := map[string][]string{
-		"org.institution.create": {"foundationId"},
-		"org.unit.create":        {"institutionId", "level", "npsn"},
-		"org.unit.move":          {"institutionId"},
-		"org.unit.update":        {"timeZone", "level", "npsn", "nsm"},
+		"org.institution.create":   {"foundationId"},
+		"org.unit.create":          {"institutionId", "level", "npsn", "nsm"},
+		"org.unit.move":            {"institutionId"},
+		"org.unit.update":          {"timeZone", "level", "npsn", "nsm"},
+		"org.unit_identity.update": {"npsn", "nsm"},
 		"billing.activation_record.create": {
 			"id", "unitId", "foundationId", "activatedOn", "studentsSubmitted", "studentsRecorded",
 			"classGroupsSubmitted", "classGroupsRecorded", "studentCompleteness", "classGroupCompleteness",
@@ -288,7 +289,7 @@ func (a officialAudit) RecordStructure(ctx context.Context, tx pgx.Tx, action st
 		entry.TargetType = "org.foundation"
 	case "org.institution.create", "org.institution.update":
 		entry.TargetType = "org.institution"
-	case "org.unit.create", "org.unit.update", "org.unit.move":
+	case "org.unit.create", "org.unit.update", "org.unit.move", "org.unit_identity.update":
 		entry.TargetType = "org.unit"
 		entry.Unit = &id
 	default:
