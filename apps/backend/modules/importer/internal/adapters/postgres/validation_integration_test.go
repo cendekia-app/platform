@@ -22,6 +22,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/job"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/document"
 	"github.com/cendekia-app/platform/apps/backend/modules/importer"
 	"github.com/cendekia-app/platform/apps/backend/modules/importer/internal/adapters/postgres"
@@ -101,6 +102,7 @@ func TestValidationRollback(t *testing.T) {
 	if e != nil || got.Status != "has_errors" || got.Name != "x.csv" || !f.deleted || got.Counts["students"]["create"] != 1 {
 		t.Fatalf("rollback or counts: status %s err %v", got.Status, e)
 	}
+	checkReportAccess(t, ctx, store, i.ID)
 	if _, e = v.Get(tenancy.With(ctx, tenancy.Scope{Unit: value.NewID(), Subject: scope.Subject, Write: true}), i.ID); !errors.Is(e, a.ErrMissing) {
 		t.Fatal("visible in another unit")
 	}
@@ -218,6 +220,55 @@ func TestWorkerRetention(t *testing.T) {
 		var remaining int
 		if e = d.Owner.QueryRow(ctx, "SELECT count(*) FROM importer.import_row WHERE import_id=$1", record.ID).Scan(&remaining); e != nil || (remaining > 0) != (state == "ready") {
 			t.Fatalf("staged rows %s: %d %v", state, remaining, e)
+		}
+	}
+}
+
+type reportStorage struct {
+	postgres.Objects
+	audit.Service
+	fail  bool
+	calls []string
+}
+
+func (r *reportStorage) RecordRead(_ context.Context, read audit.Read) error {
+	r.calls = append(r.calls, "audit")
+	if r.fail || read.Purpose != "export" || read.Operation != "getImportErrorReport" {
+		return errors.New("audit unavailable")
+	}
+	return nil
+}
+func (r *reportStorage) Stage(_ context.Context, _ pgx.Tx, _ string, _ []byte) error {
+	r.calls = append(r.calls, "stage")
+	return nil
+}
+func (r *reportStorage) DownloadURL(context.Context, string) (string, error) {
+	r.calls = append(r.calls, "sign")
+	return "https://example.invalid/file", nil
+}
+func (r *reportStorage) Delete(context.Context, string) error {
+	r.calls = append(r.calls, "delete")
+	return nil
+}
+
+func checkReportAccess(t *testing.T, ctx context.Context, s postgres.Store, id value.ID) {
+	t.Helper()
+	r := &reportStorage{Objects: s.Objects, fail: true}
+	s.Audit = r
+	s.Objects = r
+	until := time.Now().Add(15 * time.Minute)
+	bad := tenancy.With(ctx, tenancy.Scope{Unit: value.NewID(), Subject: "operator", Write: true})
+	if _, e := s.ErrorReport(bad, id, "xlsx", until); !errors.Is(e, a.ErrMissing) {
+		t.Fatalf("foreign report %v", e)
+	}
+	if _, e := s.ErrorReport(ctx, id, "csv", until); !errors.Is(e, a.ErrAudit) || strings.Join(r.calls, ",") != "audit" {
+		t.Fatalf("audit failure %v", e)
+	}
+	r.fail = false
+	for _, format := range []string{"csv", "xlsx"} {
+		r.calls = nil
+		if _, e := s.ErrorReport(ctx, id, format, until); e != nil || strings.Join(r.calls, ",") != "audit,stage,sign" {
+			t.Fatalf("report %v", e)
 		}
 	}
 }

@@ -187,11 +187,11 @@ func (h Handler) registerImports(c app.Contracts) {
 		OperationID: "cancelImport", Method: nethttp.MethodPost, Path: "/imports/{importId}/cancel",
 		Summary: "Batalkan impor", Description: "Problems: import-not-editable.", Errors: []int{nethttp.StatusConflict},
 	}, h.cancel)
-	app.Stub[errorReportInput, result[FileLink]](c, "unit", "importer.import.read", huma.Operation{
+	app.Handle[errorReportInput, result[FileLink]](c, "unit", "importer.import.read", huma.Operation{
 		OperationID: "getImportErrorReport", Method: nethttp.MethodGet, Path: "/imports/{importId}/error-report",
 		Summary: "Unduh laporan kesalahan", Description: "A link valid for 15 minutes; the read is audited first. Problems: import-purged, audit-unavailable.",
 		Errors: []int{nethttp.StatusGone},
-	})
+	}, h.report)
 	app.Handle[JobPath, result[ImporterJob]](c, "unit", "importer.import.read", huma.Operation{
 		OperationID: "getImporterJob", Method: nethttp.MethodGet, Path: "/jobs/{jobId}",
 		Summary: "Status pekerjaan", Description: "A user sees only their own jobs.",

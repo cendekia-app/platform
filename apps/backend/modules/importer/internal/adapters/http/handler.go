@@ -9,6 +9,7 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
@@ -320,4 +321,16 @@ func (h Handler) commit(ctx context.Context, in *commitImportInput) (*accepted[I
 	}
 	hash := sha256.Sum256(fmt.Appendf(nil, "%s/%d/%s/%t", in.ImportID, v, in.Body.PreviewDigest, in.Body.AcknowledgeWarnings))
 	return started(h.Commit(ctx, a.Approval{ID: in.ImportID, Key: in.Key, Version: int32(v), Hash: fmt.Sprintf("%x", hash), Digest: in.Body.PreviewDigest, Acknowledge: in.Body.AcknowledgeWarnings}))
+}
+
+func (h Handler) report(ctx context.Context, in *errorReportInput) (*result[FileLink], error) {
+	if h.Validation == nil {
+		return nil, unavailable
+	}
+	until := h.Clock.Now().Add(15 * time.Minute)
+	url, e := h.ErrorReport(ctx, in.ImportID, in.Format, until)
+	if e != nil {
+		return nil, problem(e)
+	}
+	return &result[FileLink]{FileLink{URL: url, ExpiresAt: until}}, nil
 }

@@ -57,6 +57,7 @@ type Filter struct {
 }
 
 type Repository interface {
+	ErrorReport(context.Context, value.ID, string, time.Time) (string, error)
 	Approve(context.Context, Approval) (Import, error)
 	Cancel(context.Context, value.ID, int32) (Import, error)
 	Create(context.Context, Submission) (Import, error)

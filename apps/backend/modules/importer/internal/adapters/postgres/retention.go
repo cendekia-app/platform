@@ -34,7 +34,7 @@ func (s Store) Cancel(ctx context.Context, id value.ID, version int32) (i a.Impo
 // Sweep discovers only unit IDs. Every read and write of an import runs
 // under a single writable unit, including retries after object-store errors.
 func (s Store) Sweep(ctx context.Context, now time.Time) error {
-	rows, err := s.Pool.Query(ctx, "SELECT * FROM importer.due_import_units()")
+	rows, err := s.Pool.Query(ctx, "SELECT * FROM importer.due_import_units() UNION SELECT * FROM importer.due_export_units()")
 	if err != nil {
 		return fmt.Errorf("discover import retention: %w", err)
 	}
@@ -45,7 +45,7 @@ func (s Store) Sweep(ctx context.Context, now time.Time) error {
 	var result error
 	for _, unit := range units {
 		scoped := tenancy.With(ctx, tenancy.Scope{Unit: unit, Write: true, Subject: "import-retention"})
-		result = errors.Join(result, s.Purge(scoped, now))
+		result = errors.Join(result, s.Purge(scoped, now), s.purgeExports(scoped, unit, now))
 	}
 	return result
 }

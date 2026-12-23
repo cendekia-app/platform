@@ -35,6 +35,10 @@ func Template(kind string, asCSV bool, grades []string) ([]byte, error) {
 	if asCSV || len(selected) == 1 {
 		return nil, ErrType
 	}
+	return buildWorkbook(selected, grades, func(z *zip.Writer, name string, s sheet) error { return part(z, name, worksheet(s, grades)) })
+}
+
+func buildWorkbook(selected []sheet, grades []string, write func(*zip.Writer, string, sheet) error) ([]byte, error) {
 	var b bytes.Buffer
 	z := zip.NewWriter(&b)
 	var wb, rels, types strings.Builder
@@ -46,7 +50,7 @@ func Template(kind string, asCSV bool, grades []string) ([]byte, error) {
 		fmt.Fprintf(&wb, `<sheet name="%s" sheetId="%d" r:id="r%d"/>`, s.name, id, id)
 		fmt.Fprintf(&rels, `<Relationship Id="r%d" Type="%s/worksheet" Target="worksheets/sheet%d.xml"/>`, id, relNS, id)
 		fmt.Fprintf(&types, `<Override PartName="/xl/worksheets/sheet%d.xml" ContentType="%sworksheet+xml"/>`, id, sheetType)
-		if err := part(z, fmt.Sprintf("xl/worksheets/sheet%d.xml", id), worksheet(s, grades)); err != nil {
+		if err := write(z, fmt.Sprintf("xl/worksheets/sheet%d.xml", id), s); err != nil {
 			return nil, fmt.Errorf("write template: %w", err)
 		}
 	}
