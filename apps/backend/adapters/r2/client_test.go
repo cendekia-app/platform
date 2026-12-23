@@ -111,3 +111,19 @@ func TestDeleteStagedObject(t *testing.T) {
 		t.Errorf("deleted %v", deleted)
 	}
 }
+
+func TestExportLinkLifetime(t *testing.T) {
+	cfg := config.Config{R2AccountID: strings.Repeat("a", 32), R2FilesBucket: "files", R2AccessKeyID: "synthetic", R2SecretAccessKey: "example"}
+	c, err := New(cfg, value.FixedClock{T: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := c.DownloadURL(t.Context(), "units/"+value.NewID().String()+"/importer.export/"+value.NewID().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Query().Get("X-Amz-Expires") != "900" {
+		t.Fatal("incorrect export lifetime")
+	}
+}

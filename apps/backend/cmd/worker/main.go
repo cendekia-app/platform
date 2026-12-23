@@ -13,7 +13,9 @@ import (
 	"go.uber.org/fx"
 
 	"github.com/cendekia-app/platform/apps/backend/adapters/cloudtasks"
+	"github.com/cendekia-app/platform/apps/backend/adapters/r2"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/importer"
 
 	"github.com/cendekia-app/platform/apps/backend/adapters/clerk"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth"
@@ -54,11 +56,20 @@ func run(ctx context.Context, args []string) error {
 
 // work is everything the worker runs, shared with the test that proves it wires.
 func work(cfg config.Config) fx.Option {
+	files, err := r2.New(cfg, value.SystemClock{})
+	if err != nil {
+		return fx.Error(err)
+	}
+	storage := fx.Options()
+	if files != nil {
+		storage = fx.Provide(func() importer.Objects { return files })
+	}
 	return fx.Options(
 		modules.All,
 		fx.Provide(func() auth.IdentityProvider { return clerk.New(cfg.ClerkSecretKey) }),
 		fx.Provide(func() app.Invoker {
 			return &cloudtasks.Identity{Audience: cfg.RelayURL, Invoker: cfg.RelayInvoker, Clock: value.SystemClock{}}
-		}), auth.Worker, notify.Worker, finance.Worker, app.Work,
+		}),
+		storage, importer.Worker, auth.Worker, notify.Worker, finance.Worker, app.Work,
 	)
 }
