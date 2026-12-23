@@ -179,6 +179,7 @@ func (f *claimFixture) consoleCtx() context.Context {
 }
 
 func TestClaimUploadDoesNotHoldRowLockDuringRead(t *testing.T) {
+	t.Parallel()
 	pdf := []byte("%PDF-1.7\nsynthetic-evidence\n%%EOF")
 
 	t.Run("concurrent_lock_succeeds", func(t *testing.T) {
@@ -248,6 +249,7 @@ func TestClaimUploadDoesNotHoldRowLockDuringRead(t *testing.T) {
 }
 
 func TestClaimUploadValidation(t *testing.T) {
+	t.Parallel()
 	f := newClaimFixture(t)
 	wrongTypeID, _, _ := f.seedUpload(t, "billing.activation_evidence", "application/pdf", []byte("not-a-pdf"), time.Hour)
 	expiredID, _, _ := f.seedUpload(t, "billing.activation_evidence", "application/pdf", []byte("%PDF-1.7\nok"), -time.Minute)
@@ -281,6 +283,7 @@ func TestClaimUploadValidation(t *testing.T) {
 }
 
 func TestClaimUploadRollbackAndCleanupRetry(t *testing.T) {
+	t.Parallel()
 	f := newClaimFixture(t)
 	pdf := []byte("%PDF-1.7\nsecret-activation-evidence\n%%EOF")
 	id, _, permanent := f.seedUpload(t, "billing.activation_evidence", "application/pdf", pdf, time.Hour)
@@ -336,6 +339,7 @@ func TestClaimUploadRollbackAndCleanupRetry(t *testing.T) {
 }
 
 func TestClaimUploadRetryProtectsCommittedEvidence(t *testing.T) {
+	t.Parallel()
 	f := newClaimFixture(t)
 	pdf := []byte("%PDF-1.7\ncommitted-evidence\n%%EOF")
 	id, _, permanent := f.seedUpload(t, "billing.activation_evidence", "application/pdf", pdf, time.Hour)
@@ -374,6 +378,7 @@ func TestClaimUploadRetryProtectsCommittedEvidence(t *testing.T) {
 }
 
 func TestClaimUploadRacingClaimsCommitOnce(t *testing.T) {
+	t.Parallel()
 	f := newClaimFixture(t)
 	pdf := []byte("%PDF-1.7\nracing-evidence\n%%EOF")
 	id, _, permanent := f.seedUpload(t, "billing.activation_evidence", "application/pdf", pdf, time.Hour)
@@ -423,6 +428,7 @@ func TestClaimUploadRacingClaimsCommitOnce(t *testing.T) {
 }
 
 func TestStagedObjectIsolation(t *testing.T) {
+	t.Parallel()
 	f := newClaimFixture(t)
 	logo := []byte("\x89PNG\r\n\x1a\n")
 	logoID, _, logoKey := f.seedUpload(t, "unit_logo", "image/png", logo, time.Hour)

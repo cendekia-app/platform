@@ -5,7 +5,6 @@ package postgres_test
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"os"
 
 	"sync"
@@ -14,10 +13,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"go.uber.org/fx"
 
-	"github.com/cendekia-app/platform/apps/backend/kernel/app"
-	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -60,9 +56,7 @@ func TestAcceptRace(t *testing.T) {
 	t.Parallel()
 	d := pg.NewDatabase(t)
 	ctx := t.Context()
-	if err := fx.New(app.Kernel(ctx, config.Config{DatabaseURL: d.OwnerURL}, slog.New(slog.DiscardHandler)), auth.Module, audit.Module, app.Migrate).Err(); err != nil {
-		t.Fatal(err)
-	}
+	pg.Migrate(t, d.OwnerURL, auth.Module, audit.Module)
 	pool, err := db.OpenPool(ctx, d.AppURL, auth.Name, 4)
 	if err != nil {
 		t.Fatal(err)

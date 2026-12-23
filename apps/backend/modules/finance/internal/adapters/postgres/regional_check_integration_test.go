@@ -48,6 +48,7 @@ func (a *regionalAudit) Record(_ context.Context, _ pgx.Tx, e audit.Entry) error
 }
 
 func TestRegionalGate(t *testing.T) {
+	t.Parallel()
 	d := pg.NewDatabase(t)
 	migrateAll(t, d.OwnerURL)
 	clock := value.SystemClock{}
@@ -155,6 +156,7 @@ func TestRegionalGate(t *testing.T) {
 }
 
 func TestRegionalLookupFailure(t *testing.T) {
+	t.Parallel()
 	ctx, r, _, _, _ := setup(t, 0)
 	scope, _ := tenancy.From(ctx)
 	r.Region = func(context.Context, value.ID) (string, error) { return "", errors.New("lookup failed") }
@@ -164,6 +166,7 @@ func TestRegionalLookupFailure(t *testing.T) {
 }
 
 func TestBackdatedClearance(t *testing.T) {
+	t.Parallel()
 	clock := &value.FixedClock{T: time.Date(2100, 1, 1, 0, 0, 0, 0, time.UTC)}
 	d := pg.NewDatabase(t)
 	migrateAll(t, d.OwnerURL)
@@ -188,6 +191,7 @@ func TestBackdatedClearance(t *testing.T) {
 }
 
 func TestConcurrentRegionalBan(t *testing.T) {
+	t.Parallel()
 	ctx, r, _, owner, ids := setup(t, 1)
 	scope, _ := tenancy.From(ctx)
 	tx, err := owner.Begin(ctx)
