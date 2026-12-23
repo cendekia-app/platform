@@ -38,6 +38,7 @@ export class ApiError extends Error {
     readonly errors: readonly { location?: string; message?: string }[] = [],
     readonly candidateIds: readonly string[] = [],
     readonly lockedUntil?: string,
+    readonly attemptsLeft?: number,
   ) {
     super(detail ?? title);
     this.name = "ApiError";
@@ -54,6 +55,28 @@ function duplicateIds(p: { type?: string; candidateIds?: unknown }): string[] {
     )
     ? p.candidateIds
     : [];
+}
+
+function toApiError(status: number, body: unknown): ApiError {
+  const p = (body ?? {}) as {
+    title?: string;
+    detail?: string;
+    type?: string;
+    errors?: { location?: string; message?: string }[];
+    candidateIds?: unknown;
+    lockedUntil?: unknown;
+    attemptsLeft?: unknown;
+  };
+  return new ApiError(
+    status,
+    p.title ?? "Terjadi kesalahan",
+    p.detail,
+    p.type,
+    Array.isArray(p.errors) ? p.errors : [],
+    duplicateIds(p),
+    pinLockDeadline(status, p),
+    typeof p.attemptsLeft === "number" ? p.attemptsLeft : undefined,
+  );
 }
 
 export async function apiFetch<T>(url: string, init: RequestInit = {}): Promise<T> {
@@ -75,25 +98,7 @@ export async function apiFetch<T>(url: string, init: RequestInit = {}): Promise<
         ? await res.blob()
         : await res.json().catch(() => undefined);
   }
-  if (!res.ok) {
-    const p = (body ?? {}) as {
-      title?: string;
-      detail?: string;
-      type?: string;
-      errors?: { location?: string; message?: string }[];
-      candidateIds?: unknown;
-      lockedUntil?: unknown;
-    };
-    throw new ApiError(
-      res.status,
-      p.title ?? "Terjadi kesalahan",
-      p.detail,
-      p.type,
-      Array.isArray(p.errors) ? p.errors : [],
-      duplicateIds(p),
-      pinLockDeadline(res.status, p),
-    );
-  }
+  if (!res.ok) throw toApiError(res.status, body);
   return { data: body, status: res.status, headers: res.headers } as T;
 }
 

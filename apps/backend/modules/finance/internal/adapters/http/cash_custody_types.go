@@ -32,6 +32,7 @@ type CustodyAccount struct {
 	Status             string        `json:"status" enum:"active,closed"`
 	Version            int32         `json:"version" format:"int32" minimum:"1" maximum:"2147483647"`
 	CreatedAt          time.Time     `json:"createdAt" format:"date-time" maxLength:"40"`
+	CanPayWithdrawal   bool          `json:"canPayWithdrawal,omitempty" doc:"True when the caller may pay a student withdrawal from this account."`
 }
 
 // SchemaDescription describes CustodyAccount in the OpenAPI document.

@@ -311,6 +311,36 @@ calm, institutional, clean and premium, like a well-kept passbook rather than a 
 - **Same everywhere.** A component looks and behaves the same in every module, and its states come from the
   primitive, never from the page.
 
+## Interaction principles
+
+Every screen follows the principles of Apple's Human Interface Guidelines (HIG)
+and Uber's Base. Fariz decided this on 23 December 2026 ([D19](docs/plans/decisions.md#d19)). Cendekia keeps its own look: the tokens, type, icons and components in this file. What it takes from
+HIG and Base is how a screen behaves. Read on 23 December 2026: HIG buttons, entering data, feedback, loading, sheets,
+writing and accessibility; Base button and content heuristics.
+
+1. **One primary action per screen or panel**, for the step the person most likely takes next. Rank buttons by style,
+   not by size: buttons side by side share one height. ([HIG](https://developer.apple.com/design/human-interface-guidelines/buttons),
+   [Base](https://base.uber.com/6d2425e9f/p/756216-button))
+2. **On a phone the primary action spans the width and stays docked at the bottom**, above the keyboard and the safe
+   area, in reach of a thumb. On desktop it sits at the end of the form or in the title bar.
+3. **Touch targets are at least 44 by 44 px for every role**, not only parents, whenever the pointer is coarse. Mouse
+   layouts may show 36 px controls. PIN keys stay 64 px.
+4. **Ask for less.** Prefill what the system knows, offer choices before typing, use the right phone keyboard, and check
+   each value as soon as it is entered. The submit button stays enabled: pressing it moves focus to the first problem and
+   says how to fix it. HIG would keep it disabled, but a disabled button does not tell a treasurer what is missing.
+5. **One sheet at a time for one short task.** It always has a way out without saving. With unsaved input, closing it
+   asks first. Work of several steps, or work that needs comparison, gets a page.
+6. **Put status beside the thing it describes.** Match the interruption to the stakes: inline for progress, a toast for
+   a small success, a dialog only for a loss that cannot be undone. Confirm a money action with a full result screen:
+   the amount, the receipt number, who acts next and the next action.
+7. **A destructive action is never the primary button.** Name what is lost and confirm once. Cancelling a form or signing
+   out is not destructive.
+8. **Show structure at once.** Skeletons match the final layout so nothing jumps. A wait with a known length shows real
+   progress.
+9. **Labels say what happens next**, as a verb and its object, and keep the same word through the whole flow. Every text
+   passes four checks: the person can act on it, it matters now, it is complete, and it can be scanned.
+10. **Every gesture and scan has a visible alternative**, such as typing a card number when the camera fails.
+
 ## Colors
 
 The palette is cool neutrals around one brand blue, with three status colours that always come with a word.
@@ -368,7 +398,7 @@ sits above, and the page is one rounded inset panel on `page`.
 - **Title bar.** Page title in sentence case with no lead sentence, no icon beside it; chips beside it only for what
   is shown nowhere else (period, last updated, deadline); actions on the right.
 - **Toolbars.** Views (tabs or segmented control) on the left, search, filter and view options on the right, every
-  control 36 px high.
+  control 36 px high with a mouse and at least 44 px to a coarse pointer.
 - **Page patterns.** Settings pages use two panes (categories left, option cards right). Approvals and other queues
   use a list on the left and the detail on the right. Coming back from a detail restores focus and scroll.
 - **Dashboards.** Every dashboard opens with a row of four separate KPI cards and has a period picker. Below it, each
@@ -454,9 +484,9 @@ Components live in `packages/ui/src/components` (shadcn on Radix, styled with th
 its look and its states; pages compose primitives and never restyle them.
 
 - **Button** (`@packages/ui/src/components/button.tsx`): variants primary (layered brand blue, one per view),
-  secondary, ghost, danger and link, nothing else. Default height 36 px so a row of controls lines up; a loading
+  secondary, ghost, danger and link, nothing else. Default height 36 px with a mouse (a 44 by 44 px hit area on touch) so a row of controls lines up; a loading
   state; focus always visible.
-- **Input, Select, Textarea, DatePicker, RupiahInput** (`input.tsx`, `select.tsx`, `textarea.tsx`, `date-picker.tsx` and `rupiah-input.tsx`): 36 px, label above
+- **Input, Select, Textarea, DatePicker, RupiahInput** (`input.tsx`, `select.tsx`, `textarea.tsx`, `date-picker.tsx` and `rupiah-input.tsx`): 36 px (44 px on a coarse pointer), label above
   in `label-md`, hint below in `body-sm` muted, error below with an icon and `aria-invalid`, never colour alone. Money
   always uses RupiahInput; one-time codes use the OTP input.
 - **Five control states**, from the primitive: rest (`shadow-control`), hover (`shadow-control-hover`), focus or open
@@ -528,7 +558,10 @@ hand; logos inside illustrations are flat and single colour.
 
 WCAG 2.2 AA. Text contrast at least 4.5:1 (3:1 at 24 px and up). Focus is always visible; nothing removes an outline
 without a replacement ring. Every control works by keyboard, touch and mouse. Status is never shown by colour alone.
-Layouts survive text zoom. Touch targets are at least 44 by 44 px on anything parents use; PIN keys are 64 px.
+Layouts survive text zoom. Touch targets are at least 44 by 44 px for every role on a coarse pointer; PIN keys are 64 px.
+
+- On a phone, a page's primary action is docked at the bottom with `ActionDock` (`action-dock.tsx`); from 640 px up it sits
+  in the title bar. A form in a sheet or dialog keeps it in the footer.
 
 | Width           | Layout                                                                  |
 | --------------- | ----------------------------------------------------------------------- |

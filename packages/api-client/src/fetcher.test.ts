@@ -55,6 +55,33 @@ describe("apiFetch", () => {
     await expect(apiFetch("/x")).rejects.toMatchObject({ status: 403, type });
   });
 
+  it("preserves PIN lockout time and remaining attempts from problem+json", async () => {
+    const lockedUntil = "2026-12-23T07:31:00Z";
+    const locked = new Response(
+      JSON.stringify({
+        type: "https://cendekia.app/problems/pin-locked",
+        title: "PIN terkunci sementara",
+        status: 429,
+        lockedUntil,
+      }),
+      { status: 429 },
+    );
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(locked));
+    await expect(apiFetch("/x")).rejects.toMatchObject({ status: 429, lockedUntil });
+
+    const wrong = new Response(
+      JSON.stringify({
+        type: "https://cendekia.app/problems/pin-incorrect",
+        title: "PIN salah",
+        status: 422,
+        attemptsLeft: 3,
+      }),
+      { status: 422 },
+    );
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(wrong));
+    await expect(apiFetch("/x")).rejects.toMatchObject({ status: 422, attemptsLeft: 3 });
+  });
+
   it("tells adapters which unit the calls act on", () => {
     configureApi({ getUnitId: () => "inst-2" });
     expect(activeUnitId()).toBe("inst-2");

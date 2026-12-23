@@ -12,12 +12,12 @@ import { cn } from "../lib/utils";
  * - danger: destructive actions; the confirm step lives in a dialog.
  * - link: inline text actions.
  *
- * Every button shows a 2 px focus ring for keyboard users only, nudges down 1 px on press, keeps a 40 px hit area on
+ * Every button shows a 2 px focus ring for keyboard users only, nudges down 1 px on press, keeps a 44 by 44 px hit area on
  * touch screens without changing its drawn size, marks a toggle that is on (`aria-pressed`) with the soft brand fill,
  * and shows `loading` as a spinner over the kept label so the width never jumps.
  */
 const buttonVariants = cva(
-  "relative inline-flex shrink-0 items-center justify-center gap-1.5 font-medium whitespace-nowrap transition-control select-none active:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-busy:pointer-events-none aria-pressed:bg-primary-soft aria-pressed:text-primary-ink aria-pressed:shadow-ring pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:top-1/2 pointer-coarse:after:h-10 pointer-coarse:after:-translate-y-1/2 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "relative inline-flex shrink-0 items-center justify-center gap-1.5 font-medium whitespace-nowrap transition-control select-none active:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-busy:pointer-events-none aria-pressed:bg-primary-soft aria-pressed:text-primary-ink aria-pressed:shadow-ring pointer-coarse:after:absolute pointer-coarse:after:top-1/2 pointer-coarse:after:left-1/2 pointer-coarse:after:h-11 pointer-coarse:after:w-full pointer-coarse:after:min-w-11 pointer-coarse:after:-translate-x-1/2 pointer-coarse:after:-translate-y-1/2 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {

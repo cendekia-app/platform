@@ -37,7 +37,11 @@ export function RupiahInput({ value, onValueChange, className, ref, ...props }: 
   return (
     <div
       data-slot="rupiah-input"
-      className={cn("flex h-9 items-center gap-1.5 px-3", controlGroupStates, className)}
+      className={cn(
+        "flex h-9 items-center gap-1.5 px-3 pointer-coarse:h-11",
+        controlGroupStates,
+        className,
+      )}
     >
       <span className="shrink-0 text-faint-foreground select-none">Rp</span>
       {/* The caller's props come first, so the digit parsing below can never be replaced. */}
