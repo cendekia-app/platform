@@ -35,9 +35,16 @@ export function PolicyGroupCard({
   );
 }
 
+function inactive(key: Policy["key"]) {
+  if (key === "finance.handover_due_time") return m.policy_handover_inactive();
+  if (key === "finance.receipt_channels") return m.policy_receipt_inactive();
+  return undefined;
+}
+
 // A pending proposal never hides an approved change that is still to come (spec 0010 UX-001).
 function state(p: Policy) {
   const news = [
+    inactive(p.key),
     p.pendingChangeId && m.policy_waiting_principal(),
     p.upcoming &&
       m.policy_upcoming({
@@ -89,7 +96,11 @@ function Row({
       sub={state(p)}
       tone={p.pendingChangeId ? "pending" : undefined}
       value={valueCell(p)}
-      control={canPropose && !p.pendingChangeId ? proposeButton(p, onPropose) : undefined}
+      control={
+        canPropose && !inactive(p.key) && !p.pendingChangeId
+          ? proposeButton(p, onPropose)
+          : undefined
+      }
     />
   );
 }

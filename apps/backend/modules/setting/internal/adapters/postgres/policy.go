@@ -45,14 +45,23 @@ func scanChange(row pgx.Row) (domain.Change, error) {
 	return c, nil
 }
 
+// A selected unit gives RLS exactly one readable unit, even for read-only members.
+// An unselected foundation scope could mix several schools in one result.
+func (p *Policies) read(ctx context.Context, fn func(*pgx.Batch)) error {
+	if _, ok := tenancyUnit(ctx); !ok {
+		return db.ErrNoUnit
+	}
+	return db.InTenantBatch(ctx, p.pool, fn)
+}
+
 const inForceSQL = `SELECT ` + changeColumns + ` FROM setting.policy_change
-	WHERE unit_id = (SELECT tenancy.current_unit()) AND key = $1 AND status = 'approved' AND effective_from <= $2
+	WHERE key = $1 AND status = 'approved' AND effective_from <= $2
 	ORDER BY effective_from DESC LIMIT 1`
 
 // InForce returns the approved change in force on day on, or nil.
 func (p *Policies) InForce(ctx context.Context, key string, on value.Date) (*domain.Change, error) {
 	var out *domain.Change
-	err := db.InTenantBatch(ctx, p.pool, func(b *pgx.Batch) {
+	err := p.read(ctx, func(b *pgx.Batch) {
 		b.Queue(inForceSQL, key, on).Query(func(rows pgx.Rows) error {
 			for rows.Next() {
 				c, err := scanChange(rows)
@@ -84,8 +93,8 @@ func collect(rows pgx.Rows, add func(domain.Change)) error {
 // Overview reads the current, upcoming and pending change of every key in one round trip.
 func (p *Policies) Overview(ctx context.Context, today value.Date) (domain.Overview, error) {
 	o := domain.Overview{Current: map[string]domain.Change{}, Upcoming: map[string]domain.Change{}, Pending: map[string]domain.Change{}}
-	const from = ` ` + changeColumns + ` FROM setting.policy_change WHERE unit_id = (SELECT tenancy.current_unit()) AND `
-	err := db.InTenantBatch(ctx, p.pool, func(b *pgx.Batch) {
+	const from = ` ` + changeColumns + ` FROM setting.policy_change WHERE `
+	err := p.read(ctx, func(b *pgx.Batch) {
 		queue := func(m map[string]domain.Change, sql string, args ...any) {
 			b.Queue(sql, args...).Query(func(rows pgx.Rows) error {
 				return collect(rows, func(c domain.Change) { m[c.Key] = c })
@@ -108,9 +117,9 @@ func (p *Policies) Changes(ctx context.Context, f application.ChangeFilter) ([]d
 		afterAt, afterID = f.After.CreatedAt, f.After.ID
 	}
 	var out []domain.Change
-	err := db.InTenantBatch(ctx, p.pool, func(b *pgx.Batch) {
+	err := p.read(ctx, func(b *pgx.Batch) {
 		b.Queue(`SELECT `+changeColumns+` FROM setting.policy_change
-			WHERE unit_id = (SELECT tenancy.current_unit()) AND ($1 = '' OR key = $1) AND ($2 = '' OR status = $2)
+			WHERE ($1 = '' OR key = $1) AND ($2 = '' OR status = $2)
 			  AND ($3::timestamptz IS NULL OR created_at < $3 OR created_at = $3 AND id > $4)
 			ORDER BY created_at DESC, id LIMIT $5`, f.Key, f.Status, afterAt, afterID, f.Limit).Query(func(rows pgx.Rows) error {
 			return collect(rows, func(c domain.Change) { out = append(out, c) })
@@ -125,8 +134,8 @@ func (p *Policies) Changes(ctx context.Context, f application.ChangeFilter) ([]d
 // Change returns one change of the unit.
 func (p *Policies) Change(ctx context.Context, id value.ID) (domain.Change, error) {
 	var out *domain.Change
-	err := db.InTenantBatch(ctx, p.pool, func(b *pgx.Batch) {
-		b.Queue(`SELECT `+changeColumns+` FROM setting.policy_change WHERE unit_id = (SELECT tenancy.current_unit()) AND id = $1`,
+	err := p.read(ctx, func(b *pgx.Batch) {
+		b.Queue(`SELECT `+changeColumns+` FROM setting.policy_change WHERE id = $1`,
 			id).Query(func(rows pgx.Rows) error {
 			return collect(rows, func(c domain.Change) { out = &c })
 		})
@@ -174,7 +183,7 @@ const supersedeSQL = `UPDATE setting.policy_change SET status = 'superseded', ve
 func replay(ctx context.Context, tx pgx.Tx, s application.Submission, out *domain.Change) (bool, error) {
 	var hash, raw []byte
 	err := tx.QueryRow(ctx, `SELECT request_hash, response FROM setting.idempotency
-		WHERE unit_id = (SELECT tenancy.current_unit()) AND key = $1`, s.Key).Scan(&hash, &raw)
+		WHERE unit_id = (SELECT tenancy.current_unit()) AND key = $1 AND created_at > now()-interval '7 days'`, s.Key).Scan(&hash, &raw)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
@@ -184,9 +193,15 @@ func replay(ctx context.Context, tx pgx.Tx, s application.Submission, out *domai
 	if !bytes.Equal(hash, s.Digest[:]) {
 		return false, domain.ErrKeyReused
 	}
-	if err := json.Unmarshal(raw, out); err != nil {
+	var stored domain.Change
+	if err := json.Unmarshal(raw, &stored); err != nil {
 		return false, fmt.Errorf("decode response: %w", err)
 	}
+	if stored.ProposedBy != out.ProposedBy {
+		return false, domain.ErrKeyReused
+	}
+	stored.Replayed = true
+	*out = stored
 	return true, nil
 }
 
@@ -225,7 +240,9 @@ func (p *Policies) Create(ctx context.Context, c domain.Change, s application.Su
 		if err != nil {
 			return fmt.Errorf("encode response: %w", err)
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO setting.idempotency (key, request_hash, response) VALUES ($1,$2,$3)`,
+		if _, err := tx.Exec(ctx, `INSERT INTO setting.idempotency (key, request_hash, response) VALUES ($1,$2,$3)
+			ON CONFLICT (unit_id,key) DO UPDATE SET request_hash=excluded.request_hash,
+			response=excluded.response,created_at=excluded.created_at`,
 			s.Key, s.Digest[:], raw); err != nil {
 			return fmt.Errorf("store submission: %w", err)
 		}

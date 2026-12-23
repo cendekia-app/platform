@@ -66,6 +66,8 @@
   "settings_reset": "إعادة البدء",
   "policy_collection_channels": "طريقة إيداع الادخار",
   "policy_deposit_line_max": "حد الإيداع لكل طالب",
+  "policy_handover_inactive": "لا يُستخدم هذا الموعد بعد لتمييز عمليات التسليم المتأخرة.",
+  "policy_receipt_inactive": "لا يغيّر هذا الخيار بعد طريقة إرسال الإيصال. ما زال البريد الإلكتروني يتطلب الموافقة.",
   "policy_receipt_channels": "طريقة إرسال الإيصال",
   "policy_withdrawals_enabled": "السحب النقدي",
   "policy_withdrawal_max": "حد السحب لكل عملية",

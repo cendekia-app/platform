@@ -76,6 +76,7 @@ ALTER TABLE outbox_failure FORCE ROW LEVEL SECURITY;
 CREATE POLICY outbox_failure_relay ON outbox_failure TO cendekia_relay USING (true) WITH CHECK (true);
 
 GRANT SELECT, INSERT ON policy_change, idempotency, outbox TO cendekia_app;
+GRANT UPDATE (request_hash, response, created_at) ON idempotency TO cendekia_app;
 GRANT UPDATE (status, decided_by, decided_at, decision_note, version) ON policy_change TO cendekia_app;
 GRANT USAGE ON SCHEMA setting TO cendekia_relay;
 GRANT SELECT, UPDATE (published_at) ON outbox TO cendekia_relay;

@@ -116,6 +116,7 @@ func TestRequestCorrection(t *testing.T) {
 	for _, credited := range []bool{false, true} {
 		x := cashSetup(t)
 		x.store.Numbers = &seqNumbers{}
+		x.store.Settings = &depositCap{limit: 100_000_000}
 		amount := value.Rupiah(9000)
 		create := application.CorrectionCommand{Key: "new", Action: "create", Line: x.line, Amount: &amount, Decision: application.Decision{Reason: "Salah jumlah setoran"}, Scope: access.Filter{All: true}}
 		r, err := x.store.ChangeCorrection(x.ctx, x.holder, create)
@@ -341,5 +342,27 @@ func TestRequestCorrectionDepositLimit(t *testing.T) {
 	limit.limit = 20_000
 	if r, err = x.store.ChangeCorrection(x.ctx, x.counter, approve); err != nil || r.Status != "approved" {
 		t.Fatalf("approval at the limit: %v %v", r.Status, err)
+	}
+}
+
+func TestPendingReplacementLimit(t *testing.T) {
+	x := cashSetup(t)
+	x.store.Numbers = &seqNumbers{}
+	cap := &depositCap{limit: 8000}
+	x.store.Settings = cap
+	amount := value.Rupiah(9000)
+	c := application.CorrectionCommand{Action: "create", Key: "replacement", Line: x.line, Amount: &amount, Decision: application.Decision{Reason: "Salah jumlah setoran"}, Scope: access.Filter{All: true}}
+	if _, err := x.store.ChangeCorrection(x.ctx, x.holder, c); !errors.Is(err, application.ErrDepositLimit) {
+		t.Fatalf("replacement above cap: %v", err)
+	}
+	cap.limit = 10000
+	r, err := x.store.ChangeCorrection(x.ctx, x.holder, c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cap.limit = 8000
+	approve := application.CorrectionCommand{Action: "approve", Key: "approve", Decision: application.Decision{ID: r.ID, Version: 1}, Scope: c.Scope}
+	if _, err = x.store.ChangeCorrection(x.ctx, x.counter, approve); !errors.Is(err, application.ErrDepositLimit) {
+		t.Errorf("replacement approved after cap fell: %v", err)
 	}
 }

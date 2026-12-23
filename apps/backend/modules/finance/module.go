@@ -191,16 +191,19 @@ func (in accountInputs) canOnHolder(ctx context.Context, permission string, hold
 	return err
 }
 
-// schoolWeek reads finance.school_week; without the setting module the default week applies.
-func (in accountInputs) schoolWeek(ctx context.Context) []int32 {
+// schoolWeek reads the week in force on the last locked day (0012 FR-018).
+func (in accountInputs) schoolWeek(ctx context.Context, locked value.Date) ([]int32, error) {
 	if in.Setting == nil {
-		return nil
+		return nil, domain.ErrUnavailable
 	}
 	var week []int32
-	if err := in.Setting.Policy(ctx, "finance.school_week", value.Today(in.Clock), &week); err != nil {
-		return nil
+	if err := in.Setting.Policy(ctx, "finance.school_week", locked, &week); err != nil {
+		return nil, fmt.Errorf("read school week: %w", err)
 	}
-	return week
+	if len(week) == 0 {
+		return nil, domain.ErrUnavailable
+	}
+	return week, nil
 }
 
 // denominations reads finance.cash_denominations. A day close is refused without the setting module, so a count is
@@ -441,8 +444,7 @@ func policyKeys() fx.Option {
 	note := func(v value.Rupiah) setting.Denomination { return setting.Denomination{Value: v, Form: "note"} }
 	coin := func(v value.Rupiah) setting.Denomination { return setting.Denomination{Value: v, Form: "coin"} }
 	return setting.ProvidePolicies(
-		// Decision D5 (docs/plans/decisions.md): every channel is on at launch unless the unit turns one off.
-		choices("finance.collection_channels", []string{"collective", "teller"}, []string{"collective", "teller"}, true),
+		choices("finance.collection_channels", []string{"collective"}, []string{"collective", "teller"}, true),
 		amount("finance.deposit_line_max_amount", setting.AmountLimit{Amount: maxAmount}, false),
 		choices("finance.receipt_channels", []string{"print"}, []string{"print", "email"}, false),
 		clock("finance.handover_due_time", 13, 20),

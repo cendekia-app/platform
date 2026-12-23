@@ -216,6 +216,8 @@
   "console_denied": "This account cannot access this page.",
   "policy_collection_channels": "How savings are deposited",
   "policy_deposit_line_max": "Deposit limit per student",
+  "policy_handover_inactive": "This deadline does not yet flag late handovers.",
+  "policy_receipt_inactive": "This setting does not yet change receipt delivery. Email still requires consent.",
   "policy_receipt_channels": "Receipt delivery",
   "policy_withdrawals_enabled": "Cash withdrawals",
   "policy_withdrawal_max": "Withdrawal limit per transaction",

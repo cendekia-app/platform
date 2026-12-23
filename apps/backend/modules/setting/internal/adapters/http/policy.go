@@ -194,10 +194,14 @@ func (h *Policies) create(ctx context.Context, in *createChangeInput) (*result[P
 	if err != nil {
 		return nil, fmt.Errorf("encode proposal: %w", err)
 	}
-	return changeResult(h.policies.Propose(ctx, application.Proposal{
+	c, err := h.policies.Propose(ctx, application.Proposal{
 		Key: in.Body.Key, Value: v, EffectiveFrom: in.Body.EffectiveFrom, Reason: in.Body.Reason,
 		Submission: application.Submission{Key: in.Key, Digest: sha256.Sum256(raw)},
-	}))
+	})
+	if c.Replayed {
+		in.response.SetHeader("Idempotent-Replayed", "true")
+	}
+	return changeResult(c, err)
 }
 
 func (h *Policies) approve(ctx context.Context, in *decideChangeInput) (*result[PolicyChange], error) {

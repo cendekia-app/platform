@@ -80,6 +80,33 @@ type PolicyDef struct {
 	Unlisted               bool // registered and readable, not yet shown (used from a later release)
 }
 
+func copyPointer[T any](v *T) *T {
+	if v == nil {
+		return nil
+	}
+	return new(*v)
+}
+
+func copyList[T any](v *[]T) *[]T {
+	if v == nil {
+		return nil
+	}
+	return new(slices.Clone(*v))
+}
+
+// Clone gives each caller its own options and default, including list elements.
+func (d PolicyDef) Clone() PolicyDef {
+	d.Options = slices.Clone(d.Options)
+	v := d.Default
+	d.Default = Value{
+		Choice: copyPointer(v.Choice), Choices: copyList(v.Choices), Amount: copyPointer(v.Amount),
+		NoLimit: copyPointer(v.NoLimit), TimeOfDay: copyPointer(v.TimeOfDay), Dates: copyList(v.Dates),
+		Denominations: copyList(v.Denominations), Weekdays: copyList(v.Weekdays),
+		Integer: copyPointer(v.Integer), Boolean: copyPointer(v.Boolean),
+	}
+	return d
+}
+
 func (v Value) members() int {
 	n := 0
 	for _, set := range []bool{v.Choice != nil, v.Choices != nil, v.Amount != nil, v.NoLimit != nil, v.TimeOfDay != nil,
@@ -168,6 +195,7 @@ func checkDenominations(d PolicyDef, v Value) bool {
 
 // Change is one proposed or decided change of a key. It is never edited beyond its decision (BR-001).
 type Change struct {
+	Replayed      bool `json:"-"`
 	ID            value.ID
 	Key           string
 	Value         Value

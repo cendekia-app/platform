@@ -214,3 +214,40 @@ it("keeps a newer draft when a closed sheet's submission finishes", async () => 
   expect(screen.queryByText("Usulan terkirim")).toBeNull();
   expect(screen.getByLabelText("Alasan")).toHaveValue("Lima hari");
 });
+
+it("returns focus to the proposal trigger on Escape", async () => {
+  show(demoSettings(), operator);
+  const button = await screen.findByRole("button", { name: "Usulkan Hari sekolah" });
+  button.focus();
+  fireEvent.click(button);
+  fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await waitFor(() => expect(button).toHaveFocus());
+});
+
+it("rechecks the effective date when submitting across midnight in Jakarta", async () => {
+  vi.setSystemTime(new Date("2027-02-12T16:59:59Z"));
+  try {
+    show(demoSettings(), operator);
+    const sheet = await openProposal("Hari sekolah");
+    fireEvent.change(sheet.getByLabelText("Alasan"), { target: { value: "Keputusan rapat" } });
+    vi.setSystemTime(new Date("2027-02-12T17:00:01Z"));
+    fireEvent.click(sheet.getByRole("button", { name: "Ajukan perubahan" }));
+    expect(await sheet.findByText("Pilih hari ini atau sesudahnya.")).toBeVisible();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("identifies settings that do not yet affect operations", async () => {
+  show(demoSettings(), operator);
+  expect(
+    await screen.findByText("Batas ini belum dipakai untuk menandai serah terima yang terlambat."),
+  ).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: /^Setoran/ }));
+  expect(
+    screen.getByText(
+      "Pilihan ini belum mengubah cara kirim kuitansi. Email tetap perlu persetujuan.",
+    ),
+  ).toBeVisible();
+});

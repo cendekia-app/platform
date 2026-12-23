@@ -47,19 +47,27 @@ type PolicyStore interface {
 
 // Policies reads the registry's values and changes them under maker-checker.
 type Policies struct {
-	Store PolicyStore
-	Clock value.Clock
-	// Registry holds every key, sorted by key.
-	Registry []domain.PolicyDef
+	Store    PolicyStore
+	Clock    value.Clock
+	registry []domain.PolicyDef
+}
+
+// NewPolicies takes a private copy of the sorted registry.
+func NewPolicies(store PolicyStore, clock value.Clock, defs []domain.PolicyDef) *Policies {
+	registry := make([]domain.PolicyDef, len(defs))
+	for i, d := range defs {
+		registry[i] = d.Clone()
+	}
+	return &Policies{Store: store, Clock: clock, registry: registry}
 }
 
 // Def returns the registered key.
 func (p *Policies) Def(key string) (domain.PolicyDef, bool) {
-	i, ok := slices.BinarySearchFunc(p.Registry, key, func(d domain.PolicyDef, k string) int { return strings.Compare(d.Key, k) })
+	i, ok := slices.BinarySearchFunc(p.registry, key, func(d domain.PolicyDef, k string) int { return strings.Compare(d.Key, k) })
 	if !ok {
 		return domain.PolicyDef{}, false
 	}
-	return p.Registry[i], true
+	return p.registry[i].Clone(), true
 }
 
 // Value returns the value of key in force on day on (FR-002).
@@ -97,14 +105,14 @@ func (p *Policies) List(ctx context.Context, module, key, after string, limit in
 		return nil
 	}
 	var out []State
-	for _, d := range p.Registry {
+	for _, d := range p.registry {
 		if d.Unlisted || d.Key <= after || module != "" && d.Module != module || key != "" && d.Key != key {
 			continue
 		}
 		if len(out) == limit {
 			break
 		}
-		out = append(out, State{Def: d, Current: pick(o.Current, d.Key), Upcoming: pick(o.Upcoming, d.Key), Pending: pick(o.Pending, d.Key)})
+		out = append(out, State{Def: d.Clone(), Current: pick(o.Current, d.Key), Upcoming: pick(o.Upcoming, d.Key), Pending: pick(o.Pending, d.Key)})
 	}
 	return out, nil
 }

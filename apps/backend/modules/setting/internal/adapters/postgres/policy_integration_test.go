@@ -26,10 +26,10 @@ func policies(t *testing.T, fail error) (env, *application.Policies) {
 	e := setup(t)
 	store := postgres.NewPolicies(e.pool, func(context.Context, pgx.Tx, string, domain.Change) error { return fail })
 	no := true
-	return e, &application.Policies{Store: store, Clock: value.SystemClock{}, Registry: []domain.PolicyDef{{
+	return e, application.NewPolicies(store, value.SystemClock{}, []domain.PolicyDef{{
 		Key: limitKey, Module: "finance", Type: domain.TypeAmountLimit, Default: domain.Value{NoLimit: &no},
 		MinAmount: 1, MaxAmount: 100_000_000, NoLimitOK: true, Money: true,
-	}}}
+	}})
 }
 
 func proposal(key string, amount value.Rupiah, on value.Date) application.Proposal {
@@ -114,5 +114,144 @@ func TestPolicyValuesByDateStayFast(t *testing.T) {
 	t.Logf("p95 %s", p95)
 	if p95 > 5*time.Millisecond {
 		t.Errorf("p95 %s, want at most 5ms", p95)
+	}
+}
+
+func TestPolicyReadOnlyAndReplay(t *testing.T) {
+	_, p := policies(t, nil)
+	ctx := unitCtx(t.Context())
+	scope, _ := tenancy.From(ctx)
+	scope.Subject = "principal"
+	checker := tenancy.With(ctx, scope)
+	scope.Write = false
+	reader := tenancy.With(ctx, scope)
+	day := value.Today(p.Clock)
+	first, err := p.Propose(ctx, proposal("first", 10000, day))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = p.Decide(checker, first.ID, domain.Approve, nil); err != nil {
+		t.Fatal(err)
+	}
+	second := proposal("second", 20000, day)
+	if _, err = p.Propose(ctx, second); err != nil {
+		t.Fatal(err)
+	}
+	replay, err := p.Propose(ctx, second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if replay.Previous.NoLimit != nil || replay.Previous.Amount == nil || *replay.Previous.Amount != 10000 {
+		t.Errorf("replayed previous value %+v", replay.Previous)
+	}
+	if _, v, err := p.Value(reader, limitKey, day); err != nil || v.Amount == nil || *v.Amount != 10000 {
+		t.Errorf("reader value %+v %v", v, err)
+	}
+	if rows, err := p.List(reader, "", "", "", 10); err != nil || len(rows) != 1 || rows[0].Current == nil || rows[0].Pending == nil {
+		t.Errorf("overview %+v %v", rows, err)
+	}
+	if rows, err := p.Store.Changes(reader, application.ChangeFilter{Limit: 10}); err != nil || len(rows) != 2 {
+		t.Errorf("history %+v %v", rows, err)
+	}
+	if _, err := p.Store.Change(reader, first.ID); err != nil {
+		t.Error(err)
+	}
+	foundation := tenancy.With(ctx, tenancy.Scope{Subject: "board", Units: []value.ID{scope.Unit, value.NewID()}})
+	if _, err := p.List(foundation, "", "", "", 10); err == nil {
+		t.Error("overview without a selected unit succeeded")
+	}
+	if _, err := p.Decide(reader, replay.ID, domain.Approve, nil); err == nil {
+		t.Error("read-only approval succeeded")
+	}
+	if _, err := p.Propose(checker, second); !errors.Is(err, domain.ErrKeyReused) {
+		t.Errorf("another subject replayed: %v", err)
+	}
+}
+
+func TestPolicyDefaultIsPrivate(t *testing.T) {
+	_, p := policies(t, nil)
+	ctx := unitCtx(t.Context())
+	day := value.Today(p.Clock)
+	_, v, err := p.Value(ctx, limitKey, day)
+	if err != nil {
+		t.Fatal(err)
+	}
+	*v.NoLimit = false
+	d, _ := p.Def(limitKey)
+	if !*d.Default.NoLimit {
+		t.Error("value aliases the registry")
+	}
+	rows, err := p.List(ctx, "", "", "", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	*rows[0].Def.Default.NoLimit = false
+	d, _ = p.Def(limitKey)
+	if !*d.Default.NoLimit {
+		t.Error("list aliases the registry")
+	}
+}
+
+func TestPolicyExpiredSubmission(t *testing.T) {
+	e, p := policies(t, nil)
+	ctx := unitCtx(t.Context())
+	day := value.Today(p.Clock)
+	first, err := p.Propose(ctx, proposal("reuse", 1000, day))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = p.Decide(ctx, first.ID, domain.Withdraw, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = e.owner.Exec(ctx, "UPDATE setting.idempotency SET created_at=now()-interval '8 days'"); err != nil {
+		t.Fatal(err)
+	}
+	next, err := p.Propose(ctx, proposal("reuse", 2000, day))
+	if err != nil || next.ID == first.ID {
+		t.Fatalf("expired submission: %v %v", next.ID, err)
+	}
+}
+
+func TestPolicyReplayKeepsOtherUnitDefaults(t *testing.T) {
+	_, p := policies(t, nil)
+	ctx, other := unitCtx(t.Context()), unitCtx(t.Context())
+	scope, _ := tenancy.From(ctx)
+	scope.Subject = "checker"
+	checker := tenancy.With(ctx, scope)
+	day := value.Today(p.Clock)
+	const key = "finance.collection_channels"
+	defaults := []string{"collective"}
+	defs := []domain.PolicyDef{{Key: key, Module: "finance", Type: domain.TypeChoices, Options: []string{"collective", "teller"}, Default: domain.Value{Choices: &defaults}, MinItems: 1, MaxItems: 2, Money: true}}
+	p = application.NewPolicies(p.Store, p.Clock, defs)
+	defaults[0] = "changed"
+	defs[0].Options[0] = "changed"
+	first := proposal("first", 1, day)
+	first.Key = key
+	first.Value = domain.Value{Choices: &[]string{"teller"}}
+	c, err := p.Propose(ctx, first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = p.Decide(checker, c.ID, domain.Approve, nil); err != nil {
+		t.Fatal(err)
+	}
+	second := first
+	second.Submission.Key = "second"
+	second.Value = domain.Value{Choices: &[]string{"collective", "teller"}}
+	for range 2 {
+		if _, err = p.Propose(ctx, second); err != nil {
+			t.Fatal(err)
+		}
+		_, v, err := p.Value(other, key, day)
+		if err != nil || v.Choices == nil || !slices.Equal(*v.Choices, []string{"collective"}) {
+			t.Fatalf("other unit choices %+v %v", v, err)
+		}
+	}
+	d, _ := p.Def(key)
+	d.Options[0] = "changed"
+	(*d.Default.Choices)[0] = "changed"
+	d, _ = p.Def(key)
+	if d.Options[0] != "collective" || (*d.Default.Choices)[0] != "collective" {
+		t.Error("definition aliases registered slices")
 	}
 }

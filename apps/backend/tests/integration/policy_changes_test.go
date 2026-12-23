@@ -57,13 +57,20 @@ func TestPolicyChangesUnderMakerChecker(t *testing.T) {
 		return items[0].(map[string]any)
 	}
 	shown := func(v any) string { raw, _ := json.Marshal(v); return string(raw) }
+	replays := 0
 	propose := func(subject, key, val, from string, headers ...string) (int, map[string]any) {
 		t.Helper()
 		rec := w.call(subject, "POST", "/setting/policy-changes",
 			fmt.Sprintf(`{"key":%q,"value":%s,"effectiveFrom":%q,"reason":"Keputusan rapat"}`, key, val, from), headers...)
+		if rec.Code == 201 && rec.Header().Get("Idempotent-Replayed") == "true" {
+			replays++
+		}
 		var out map[string]any
 		_ = json.Unmarshal(rec.Body.Bytes(), &out)
 		return rec.Code, out
+	}
+	if p := policy("finance.collection_channels"); shown(p["value"]) != `{"choices":["collective"]}` {
+		t.Errorf("default channel %v", p["value"])
 	}
 	const limit = "finance.withdrawal_max_amount"
 
@@ -96,6 +103,9 @@ func TestPolicyChangesUnderMakerChecker(t *testing.T) {
 		t.Fatalf("pending: %v", p)
 	}
 
+	if replays != 1 {
+		t.Errorf("replay headers %d, want one", replays)
+	}
 	// The operator cannot approve; the principal can, once.
 	w.must(w.call(operator, "POST", "/setting/policy-changes/"+id+"/approve", `{}`), 403)
 	approved := w.must(w.call(principal, "POST", "/setting/policy-changes/"+id+"/approve", `{}`), 200)
@@ -163,6 +173,9 @@ func TestPolicyChangesUnderMakerChecker(t *testing.T) {
 		}
 	}
 
+	if n := w.count(`SELECT count(*) FROM audit.entry WHERE unit_id=$1 AND target_id=$2 AND changes @> '[{"field":"effectiveFrom","new":"2027-02-12"},{"field":"value.noLimit","old":true},{"field":"value.amount","new":300000}]'`, w.unit, id); n != 2 {
+		t.Errorf("proposal and approval with values and date: %d", n)
+	}
 	// Another unit's header is refused.
 	w.must(w.call(operator, "GET", "/setting/policies", "", tenancy.Header, value.NewID().String()), 403)
 }
@@ -200,4 +213,11 @@ func TestTreasurerClosesTheDayWithServedDenominations(t *testing.T) {
 	if locked["status"] != "locked" {
 		t.Fatalf("lock: %v", locked)
 	}
+}
+
+func (w *savingsWorld) enableTeller() {
+	w.t.Helper()
+	principal := w.principal("kepala")
+	id := w.id(w.must(w.call(w.subjects["operator"], "POST", "/setting/policy-changes", `{"key":"finance.collection_channels","value":{"choices":["collective","teller"]},"effectiveFrom":"2027-02-12","reason":"Setoran langsung di loket"}`), 201))
+	w.must(w.call(principal, "POST", "/setting/policy-changes/"+id.String()+"/approve", "{}"), 200)
 }

@@ -178,7 +178,7 @@ func newPolicies(in policiesIn) (*application.Policies, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &application.Policies{Store: in.Store, Clock: in.Clock, Registry: defs}, nil
+	return application.NewPolicies(in.Store, in.Clock, defs), nil
 }
 
 // maxListItems is the longest list the contract carries (50 denominations).

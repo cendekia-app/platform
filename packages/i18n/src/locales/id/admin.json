@@ -243,6 +243,8 @@
   "console_denied": "Akun ini tidak memiliki akses ke halaman ini.",
   "policy_collection_channels": "Cara setor tabungan",
   "policy_deposit_line_max": "Batas setoran per murid",
+  "policy_handover_inactive": "Batas ini belum dipakai untuk menandai serah terima yang terlambat.",
+  "policy_receipt_inactive": "Pilihan ini belum mengubah cara kirim kuitansi. Email tetap perlu persetujuan.",
   "policy_receipt_channels": "Cara kirim kuitansi",
   "policy_withdrawals_enabled": "Penarikan tunai",
   "policy_withdrawal_max": "Batas penarikan per transaksi",

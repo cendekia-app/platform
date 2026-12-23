@@ -40,7 +40,7 @@ export function ProposeForm({ policy, unit, settings, close, done, refresh }: Pr
   function prepare() {
     const found = {
       value: draftProblem(policy, draft) ?? undefined,
-      from: from < today ? m.policy_need_date() : undefined,
+      from: from < jakartaToday() ? m.policy_need_date() : undefined,
       text: reason.trim().length < 3 ? m.policy_need_reason() : undefined,
     };
     setErrors(found);

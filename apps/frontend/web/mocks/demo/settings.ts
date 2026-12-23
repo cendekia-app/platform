@@ -83,7 +83,7 @@ function seed(): Policy[] {
     money(
       "finance.collection_channels",
       "choices",
-      { choices: ["collective", "teller"] },
+      { choices: ["collective"] },
       { options: ["collective", "teller"], minItems: 1, maxItems: 2 },
     ),
     free(

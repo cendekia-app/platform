@@ -51,7 +51,13 @@ type ChangePath struct {
 
 type createChangeInput struct {
 	CreationHeaders
-	Body PolicyChangeCreate
+	Body     PolicyChangeCreate
+	response huma.Context
+}
+
+func (in *createChangeInput) Resolve(ctx huma.Context) []error {
+	in.response = ctx
+	return nil
 }
 
 type decideChangeInput struct {

@@ -40,6 +40,7 @@ func TestSavingsCardsByRole(t *testing.T) {
 		t.Fatal("class sheet", sheet.Code, sheet.Header().Get("Content-Type"))
 	}
 	w.must(w.call(treasurer, "POST", "/finance/savings/cards/"+w.id(second).String()+"/block", `{"reason":"lost"}`, "If-Match", `"1"`), 200)
+	w.enableTeller()
 	w.exec(`INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('finance.teller_deposit',$1,true)`, w.unit)
 	const deposit = "/finance/savings/deposits/teller"
 	blocked := w.call(teller, "POST", deposit, fmt.Sprintf(`{"cardId":"%s","accountId":"%s","amount":7000}`, w.id(second), w.accounts["desk"]))
@@ -63,6 +64,7 @@ func TestSavingsCardsByRole(t *testing.T) {
 
 func TestFreezeCloseDepositRace(t *testing.T) {
 	w := newSavingsWorld(t)
+	w.enableTeller()
 	w.exec(`INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('finance.teller_deposit',$1,true)`, w.unit)
 	path := "/finance/savings/accounts/" + w.accounts["desk"].String()
 	start := make(chan struct{})

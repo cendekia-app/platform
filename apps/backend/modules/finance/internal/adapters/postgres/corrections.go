@@ -128,7 +128,7 @@ func (x *cashTx) proposeCorrection(ctx context.Context, c application.Correction
 	if c.Amount != nil && *c.Amount == l.Amount || c.Amount == nil && l.Amount == 0 {
 		return application.ErrInvalidCorrection
 	}
-	if err := x.checkCorrectionLimit(ctx, l.Amount, c.Amount); err != nil {
+	if err := x.checkCorrectionLimit(ctx, l, c.Amount); err != nil {
 		return err
 	}
 	tag, err := x.Exec(ctx, `INSERT INTO deposit_correction(id,deposit_line_id,original_amount,corrected_amount,reason,requested_by,requested_at) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING`, c.ID, c.Line, l.Amount, c.Amount, c.Reason, x.actor.Staff, x.store.Repo.clock.Now())
@@ -177,7 +177,7 @@ func (x *cashTx) applyCorrection(ctx context.Context, r application.DepositCorre
 	if err != nil {
 		return err
 	}
-	if err := x.checkCorrectionLimit(ctx, line.Amount, r.CorrectedAmount); err != nil {
+	if err := x.checkCorrectionLimit(ctx, line, r.CorrectedAmount); err != nil {
 		return err
 	}
 	if x.store.Numbers == nil {
@@ -216,11 +216,14 @@ func (x *cashTx) applyCorrection(ctx context.Context, r application.DepositCorre
 	return x.store.Repo.publish(ctx, x.Tx, domain.DepositCorrected, domain.DepositCorrectedV1{SchemaVersion: 1, UnitID: x.unit, CorrectionID: r.ID, DepositLineID: r.DepositLineID, AccountID: r.AccountID, StudentID: line.Student, OldAmount: line.Amount, NewAmount: target, BalanceAfter: balance, CorrectedBy: x.actor.Staff, BusinessDate: x.day})
 }
 
-// checkCorrectionLimit keeps a correction from raising a line above the unit's deposit limit on the day it is
-// asked for or approved. A reduction is always allowed: it only moves the record towards the limit.
-func (x *cashTx) checkCorrectionLimit(ctx context.Context, current value.Rupiah, target *value.Rupiah) error {
-	if x.store.Settings == nil || target == nil || *target <= current {
+// Pending corrections create a replacement line. Only cancellations and reductions
+// of already credited deposits avoid posting a new or increased amount.
+func (x *cashTx) checkCorrectionLimit(ctx context.Context, line correctionLine, target *value.Rupiah) error {
+	if target == nil || (line.Status == "credited" && *target <= line.Amount) {
 		return nil
+	}
+	if x.store.Settings == nil {
+		return domain.ErrUnavailable
 	}
 	var limit setting.AmountLimit
 	if err := x.store.Settings.Policy(ctx, "finance.deposit_line_max_amount", x.day, &limit); err != nil {
