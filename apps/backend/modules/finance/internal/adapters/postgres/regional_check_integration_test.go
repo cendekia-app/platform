@@ -191,7 +191,6 @@ func TestBackdatedClearance(t *testing.T) {
 }
 
 func TestConcurrentRegionalBan(t *testing.T) {
-	t.Parallel()
 	ctx, r, _, owner, ids := setup(t, 1)
 	scope, _ := tenancy.From(ctx)
 	tx, err := owner.Begin(ctx)

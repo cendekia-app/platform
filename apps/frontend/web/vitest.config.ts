@@ -21,7 +21,7 @@ export default defineConfig({
     changed: process.env.VITEST_CHANGED_FROM || false,
     forceRerunTriggers: [
       ...configDefaults.forceRerunTriggers,
-      "**/packages/i18n/{src/locales/**,vitest-plugin.ts}",
+      "**/packages/i18n/{src/locales/**,project.inlang/settings.json,vitest-plugin.ts}",
       "**/openapi.yaml",
       "**/pnpm-lock.yaml",
       "**/mocks/**",

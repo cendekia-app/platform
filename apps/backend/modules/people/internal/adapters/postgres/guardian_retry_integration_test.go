@@ -11,7 +11,6 @@ import (
 )
 
 func TestGuardianConcurrentCreateRetry(t *testing.T) {
-	t.Parallel()
 	a := newPeopleAPI(t, value.NewID(), true)
 	child := a.createChild("ABC1")
 	ctx := t.Context()

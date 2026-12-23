@@ -231,7 +231,7 @@ jobs:
           WEB_ALL: ${{ needs.changes.outputs.web_all }}
           FULL: ${{ needs.changes.outputs.full }}
           STAGE: ${{ needs.changes.outputs.stage }}
-          # A story pull request runs the unit tests that import a changed file; every other run, all of them.
+          # A story pull request runs the unit tests that import a changed file; every other run, all tests of each selected project.
           VITEST_CHANGED_FROM: ${{ github.event_name == 'pull_request' && needs.changes.outputs.stage == '1' && needs.changes.outputs.web_all != 'true' && needs.changes.outputs.full != 'true' && needs.changes.outputs.base || '' }}
         run: |
           if [ "$WEB_ALL" = true ] || [ "$FULL" = true ] || [ "$STAGE" -ge 2 ] || [ -z "$NX_BASE" ]; then

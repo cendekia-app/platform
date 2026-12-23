@@ -38,8 +38,8 @@ request costs a CI run.
   - Web unit tests are split by what they need: `*.test.ts` runs in Node, `*.test.tsx` and `*.dom.test.ts` get jsdom
     and the API mocks. The 3,000 generated messages and the icon packages load as single modules.
   - A story pull request and a push run only the web unit tests that import a changed file
-    (`VITEST_CHANGED_FROM`). Changes to messages, contracts, API mocks, the lockfile or test settings run them all, and so
-    does every merge into `develop` and every release gate.
+    (`VITEST_CHANGED_FROM`). Changes to messages, contracts, API mocks, the lockfile or test settings run them all.
+    A merge into `develop` runs every test of each affected project, and the release gates run every project.
   - Go database tests migrate once per package into a template database and copy it for each test
     (`testpg.Server.Migrate`). A test of an upgrade still runs the real migrations over its own rows. Tests that
     measure latency do not run in parallel.

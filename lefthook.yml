@@ -55,7 +55,7 @@ pre-push:
       run: pnpm install --frozen-lockfile --lockfile-only
     - name: knip
       run: pnpm exec knip
-    # The web tests narrow further, to those that import a changed file; CI on develop runs them all.
+    # The web tests narrow further, to those that import a changed file; the merge into develop runs them all.
     # One task at a time and four web test workers: more runs a laptop out of memory, and slow tests then time out.
     - name: affected
       run: >-

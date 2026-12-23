@@ -37,7 +37,7 @@ go run ./cmd/job version  # or migrate, seed, backup, reconcile, restore-drill
 | `tests/`        | `integration/`, `e2e/`, `testpg/` helpers                                           | anything                                   |
 
 A database test calls `pg.NewDatabase(t)`, then `pg.Migrate(t, d.OwnerURL, finance.Module)`: the schema is built once
-per package and copied. Start it with `t.Parallel()` unless it measures time.
+per package and copied. Start it with `t.Parallel()` unless it measures or waits on time.
 
 Inside a module: `module.go` (manifest, fx wiring), `contract.go` and `events.go` (the only public surface),
 `migrations/`, and `internal/` with `domain` ← `application` ← `adapters/{http,postgres,messaging}`.
