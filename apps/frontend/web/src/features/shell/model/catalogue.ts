@@ -690,6 +690,8 @@ export const sections: readonly Section[] = [
         icon: FingerprintIcon,
         route: "/attendance/students",
         permission: "attendance.register",
+        actions: ["attendance.register.create", "attendance.correction.create"],
+        flag: "attendance.daily_register",
         lenses: ["kelola", "pantau", "kelas"],
       },
       {

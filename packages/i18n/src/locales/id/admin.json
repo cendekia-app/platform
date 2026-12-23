@@ -944,5 +944,15 @@
   "console_purposes_none_next": "Tambahkan hanya penggunaan data di luar kegiatan belajar, seperti foto untuk brosur.",
   "console_purpose_close": "Tutup",
   "console_purpose_close_title": "Tutup penggunaan data ini?",
-  "console_purpose_close_body": "Semua persetujuan untuk {title} berhenti berlaku. Penggunaan data yang ditutup tidak bisa dibuka lagi."
+  "console_purpose_close_body": "Semua persetujuan untuk {title} berhenti berlaku. Penggunaan data yang ditutup tidak bisa dibuka lagi.",
+  "policy_confirmed": "Sudah dikonfirmasi",
+  "policy_unconfirmed": "Belum dikonfirmasi",
+  "policy_no_dates": "Belum ada hari libur",
+  "policy_date_range": "{from} sampai {through}",
+  "policy_date_from": "Mulai libur",
+  "policy_date_through": "Sampai",
+  "policy_date_through_hint": "Kosongkan jika hanya satu hari.",
+  "policy_date_add": "Tambah hari libur",
+  "policy_date_remove": "Hapus {range}",
+  "policy_need_fewer_dates": "Paling banyak {max} hari dalam satu perubahan."
 }

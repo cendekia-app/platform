@@ -73,7 +73,7 @@ A _wali kelas_ (homeroom teacher) records daily attendance for a whole class on 
 
 ### User experience
 
-- UX-001: When marking, the system shall initially show `Belum diisi`, offer deliberate `Tandai semua hadir`, label every choice, disable late for absences, and show unresolved rows and totals before `Kirim absensi`.
+- UX-001: When marking, the system shall initially show `Belum diisi`, offer deliberate `Tandai sisanya hadir`, label every choice, disable late for absences, and show unresolved rows and totals before `Kirim presensi`.
 - UX-002: While queuing or syncing, the system shall distinguish `Draf di perangkat`, `Menunggu koneksi`, `Terkirim` and `Periksa perubahan`. Conflicts shall show saved and pending selections side by side. The commit time appears after server acknowledgement.
 - UX-003: When previewing a report or export, the system shall show unit, covered dates, scope, as-of day, withheld/missing counts and source version. The workbook for manually entering e-Rapor counts shall be labelled `Salin rekap ke e-Rapor`.
 - UX-004: When an absence notice is delivered, the system shall use neutral Indonesian and an authenticated destination. It shall omit the pupil's name, class, illness and absence category from email, push and lock-screen copy.
@@ -799,16 +799,16 @@ Write headers use AttendanceKey and AttendanceIfMatch. Scoped GETs have no reque
 
 | Code                             | Status | Title (shown to users)                  | When                                                                                                              |
 | -------------------------------- | ------ | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `attendance-source-unavailable`  | 503    | Data absensi belum bisa diperiksa       | Roster, policy, audit or report evidence is temporarily inaccessible.                                             |
+| `attendance-source-unavailable`  | 503    | Data presensi belum bisa diperiksa      | Roster, policy, audit or report evidence is temporarily inaccessible.                                             |
 | `attendance-semester-missing`    | 422    | Semester belum tersedia                 | No effective semester or a requested semester/class pair is invalid in scope.                                     |
-| `attendance-lesson-disabled`     | 403    | Absensi pelajaran belum tersedia        | Lesson flag, opt-in or timetable dependency is unavailable.                                                       |
+| `attendance-lesson-disabled`     | 403    | Presensi pelajaran belum tersedia       | Lesson flag, opt-in or timetable dependency is unavailable.                                                       |
 | `attendance-day-closed`          | 422    | Tanggal ini bukan hari masuk            | Future or non-working school day.                                                                                 |
-| `attendance-basis-conflict`      | 409    | Data kelas atau kalender berubah        | Preview digest no longer matches, or a daily pupil claim conflicts with another accepted class.                   |
-| `attendance-register-exists`     | 409    | Absensi kelas sudah tercatat            | Natural key matches a register previously accepted by a different command.                                        |
-| `attendance-roster-mismatch`     | 422    | Daftar siswa perlu diperiksa            | Missing, duplicate or ineligible mark, or empty roster.                                                           |
-| `attendance-class-limit`         | 422    | Jumlah siswa melebihi batas             | In-scope class has more than 200 eligible students.                                                               |
+| `attendance-basis-conflict`      | 409    | Data rombel atau kalender berubah       | Preview digest no longer matches, or a daily pupil claim conflicts with another accepted class.                   |
+| `attendance-register-exists`     | 409    | Presensi rombel sudah tercatat          | Natural key matches a register previously accepted by a different command.                                        |
+| `attendance-roster-mismatch`     | 422    | Daftar murid perlu diperiksa            | Missing, duplicate or ineligible mark, or empty roster.                                                           |
+| `attendance-class-limit`         | 422    | Jumlah murid melebihi batas             | In-scope class has more than 200 eligible students.                                                               |
 | `attendance-correction-window`   | 409    | Masa pengisian atau koreksi sudah lewat | The routine entry or amendment deadline passed. A principal may record a late first entry with an audited reason. |
-| `attendance-exception-open`      | 409    | Absensi perlu ditinjau                  | Held register requires principal review.                                                                          |
+| `attendance-exception-open`      | 409    | Presensi perlu ditinjau                 | Held register requires principal review.                                                                          |
 | `attendance-request-pending`     | 409    | Masih ada pengajuan koreksi             | One request for the register is already pending.                                                                  |
 | `attendance-request-decided`     | 409    | Pengajuan sudah diproses                | Request terminal or superseded.                                                                                   |
 | `attendance-maker-checker`       | 422    | Pengajuan perlu ditinjau petugas lain   | Maker and reviewer identify the same person.                                                                      |
@@ -1235,6 +1235,8 @@ The contract story publishes 501 stubs and shared client/interface types so web 
 - [NON-BLOCKING] Confirm unit controller retention schedules, readiness of the report recipient role and whether the proposed board suppression thresholds and publication delay fit foundation reporting. Default assumed: no widening or publication until approved.
 
 ## Changes
+
+- 2026-12-24: The daily screens say _presensi_, _rombel_ and _murid_, the words e-Rapor and the current curriculum use, and error titles follow. Late is a fifth one-tap choice stored as present with a late flag, so the row needs no second control. The day, class and view live in the URL; changing them, or the class in the header, asks before unsent marks are dropped. The four attendance settings follow maker and checker: an operator proposes, the principal approves.
 
 - 2026-12-23: Adopted the daily scope under delegation, pending review. Clarified phone entry, offline limits, audience and deferred work.
 

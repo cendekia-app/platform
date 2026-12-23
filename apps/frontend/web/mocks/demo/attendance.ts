@@ -1,0 +1,196 @@
+import type {
+  Class,
+  Correction,
+  Mark,
+  MonthlyReport,
+  Pupil,
+  Register,
+  RegisterPreview,
+  Submission,
+} from "@cendekia/api-client/attendance";
+import { http, HttpResponse } from "msw";
+
+import { familyNames, femaleNames, maleNames } from "./names";
+import { createRandom } from "./random";
+import { activeDemoPersona } from "./shell";
+
+const base = "*/api/v1/attendance";
+const classes = [
+  { id: "demo-class-4a", name: "4A", pupils: 28 },
+  { id: "demo-class-4b", name: "4B", pupils: 27 },
+  { id: "demo-class-5a", name: "5A", pupils: 26 },
+].map(({ id, name, pupils }) => ({ id, name, pupils: roll(id, pupils) }));
+
+function roll(id: string, count: number): Pupil[] {
+  const random = createRandom(24).fork(id);
+  return Array.from({ length: count }, (_, i) => ({
+    id: `${id}-${i + 1}`,
+    name: `${random.pick(i % 2 ? maleNames : femaleNames)} ${random.pick(familyNames)}`,
+  })).toSorted((a, b) => a.name.localeCompare(b.name, "id"));
+}
+/** Most pupils are present; the few exceptions differ per class and day. */
+function typical(pupils: readonly Pupil[], seed: string): Mark[] {
+  const random = createRandom(7).fork(seed);
+  return pupils.map(({ id }) => {
+    const roll = random.next();
+    const status = roll < 0.92 ? "hadir" : roll < 0.96 ? "sakit" : roll < 0.985 ? "izin" : "alpa";
+    return { studentId: id, status, late: status === "hadir" && random.next() < 0.04 };
+  });
+}
+
+const jakarta = (date: Date) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(date);
+const shift = (day: string, days: number) =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+const isSchoolDay = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay() !== 0;
+/** The third school day after `day`, the launch default for corrections. */
+function deadline(day: string) {
+  let left = 3;
+  let at = day;
+  while (left > 0) {
+    at = shift(at, 1);
+    if (isSchoolDay(at)) left -= 1;
+  }
+  return at;
+}
+
+const registers = new Map<string, Register>();
+/** Earlier days are complete. Today every class but the teacher's own has been sent. */
+function registerOf(unit: string, group: (typeof classes)[number], day: string) {
+  const key = `${unit}:${group.id}:${day}`;
+  const today = jakarta(new Date());
+  if (!registers.has(key) && isSchoolDay(day) && (day < today || group.name !== "4A"))
+    registers.set(key, {
+      id: key,
+      version: 1,
+      marks: typical(group.pupils, key),
+      submittedAt: `${day}T00:1${group.name === "4B" ? 2 : 6}:00Z`,
+      correctThrough: deadline(day),
+    });
+  return registers.get(key);
+}
+const count = (marks: readonly Mark[], status: Mark["status"]) =>
+  marks.filter((mark) => mark.status === status).length;
+
+const refuse = (status: number, code: string, title: string) =>
+  HttpResponse.json(
+    { type: `https://cendekia.app/problems/${code}`, title, status },
+    { status, headers: { "Content-Type": "application/problem+json" } },
+  );
+const unitOf = (request: Request) => request.headers.get("X-Unit-ID") ?? "";
+const find = (id: unknown) => classes.find((group) => group.id === id);
+
+export const demoAttendanceHandlers = [
+  http.get(`${base}/classes`, ({ request }) => {
+    const today = jakarta(new Date());
+    const day = new URL(request.url).searchParams.get("day") ?? today;
+    const own = activeDemoPersona() === "homeroom_teacher";
+    const items = classes
+      .filter(({ name }) => !own || name === "4A")
+      .map((group): Class => {
+        const r = registerOf(unitOf(request), group, day);
+        return {
+          id: group.id,
+          name: group.name,
+          register: r && {
+            submittedAt: r.submittedAt,
+            corrected: r.version > 1,
+            hadir: count(r.marks, "hadir"),
+            sakit: count(r.marks, "sakit"),
+            izin: count(r.marks, "izin"),
+            alpa: count(r.marks, "alpa"),
+            late: r.marks.filter(({ late }) => late).length,
+          },
+        };
+      });
+    return HttpResponse.json({ items, today, calendar: isSchoolDay(day) ? "open" : "closed" });
+  }),
+  http.get(`${base}/class-groups/:id/register-preview`, ({ request, params }) => {
+    const group = find(params.id);
+    if (!group) return refuse(404, "attendance-class-unknown", "Rombel tidak ditemukan");
+    const today = jakarta(new Date());
+    const day = new URL(request.url).searchParams.get("day") ?? today;
+    const accepted = registerOf(unitOf(request), group, day);
+    const until = accepted?.correctThrough ?? deadline(day);
+    const body: RegisterPreview = {
+      semesterId: "demo-term",
+      basis: "0".repeat(64),
+      eligible: isSchoolDay(day),
+      stale: false,
+      editable: isSchoolDay(day) && today <= until,
+      routineThrough: until,
+      pupils: group.pupils,
+      accepted,
+    };
+    return HttpResponse.json(body);
+  }),
+  http.post<never, Submission>(`${base}/registers`, async ({ request }) => {
+    const body = await request.json();
+    const key = `${unitOf(request)}:${body.classGroupId}:${body.day}`;
+    if (registers.has(key))
+      return refuse(409, "attendance-register-exists", "Presensi rombel sudah tercatat");
+    const register = {
+      id: key,
+      version: 1,
+      marks: body.marks,
+      submittedAt: new Date().toISOString(),
+      correctThrough: deadline(jakarta(new Date())),
+    };
+    registers.set(key, register);
+    return HttpResponse.json(register, { status: 201 });
+  }),
+  http.post<{ id: string }, Correction>(
+    `${base}/registers/:id/corrections`,
+    async ({ request, params }) => {
+      const body = await request.json();
+      const current = registers.get(params.id);
+      if (!current) return refuse(404, "attendance-class-unknown", "Rombel tidak ditemukan");
+      if (request.headers.get("If-Match") !== `"${current.version}"`)
+        return refuse(412, "attendance-version-conflict", "Presensi sudah dikoreksi orang lain");
+      const next = {
+        ...current,
+        version: current.version + 1,
+        marks: body.marks,
+        submittedAt: new Date().toISOString(),
+      };
+      registers.set(params.id, next);
+      return HttpResponse.json(next, { status: 201 });
+    },
+  ),
+  http.get(`${base}/monthly-reports`, ({ request }) => {
+    const query = new URL(request.url).searchParams;
+    const group = find(query.get("classGroupId"));
+    if (!group) return refuse(404, "attendance-class-unknown", "Rombel tidak ditemukan");
+    const today = jakarta(new Date());
+    const from = `${query.get("month")}-01`;
+    const end = shift(`${shift(from, 31).slice(0, 7)}-01`, -1);
+    const report: MonthlyReport = {
+      from,
+      through: end > today ? today : end,
+      expected: 0,
+      recorded: 0,
+      hadir: 0,
+      sakit: 0,
+      izin: 0,
+      alpa: 0,
+      late: 0,
+      missing: 0,
+      held: 0,
+    };
+    for (let day = from; day <= report.through; day = shift(day, 1)) {
+      if (!isSchoolDay(day)) continue;
+      report.expected += group.pupils.length;
+      const marks = registerOf(unitOf(request), group, day)?.marks;
+      if (!marks) {
+        report.missing += group.pupils.length;
+        continue;
+      }
+      report.recorded += marks.length;
+      for (const mark of marks) {
+        report[mark.status] += 1;
+        if (mark.late) report.late += 1;
+      }
+    }
+    return HttpResponse.json(report);
+  }),
+];

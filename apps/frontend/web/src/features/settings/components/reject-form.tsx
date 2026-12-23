@@ -55,7 +55,7 @@ export function RejectForm({ change, unit, settings, close, done, refresh }: Rej
       submit={() => void submit()}
       close={close}
     >
-      <PolicyDiff before={change.previousValue} after={change.value} />
+      <PolicyDiff policy={change.key} before={change.previousValue} after={change.value} />
       <Field label={m.policy_reject_note()} error={problem}>
         <Textarea
           rows={3}

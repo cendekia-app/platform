@@ -13,6 +13,7 @@ import {
   CubeIcon,
   DocumentTextIcon,
   FingerPrintIcon,
+  HeartIcon,
   IdentificationIcon,
   LinkIcon,
   PencilSquareIcon,
@@ -21,6 +22,7 @@ import {
   ShieldCheckIcon,
   TrophyIcon,
   UserGroupIcon,
+  UserMinusIcon,
 } from "@heroicons/react/24/outline";
 import type { ComponentType, SVGProps } from "react";
 
@@ -35,7 +37,9 @@ const RULES: [RegExp, Glyph][] = [
   [/catatan|keterangan|deskripsi|ringkasan/, PencilSquareIcon],
   [/integrasi|koneksi|tautan|terhubung/, LinkIcon],
   [/prestasi|juara|lomba/, TrophyIcon],
-  [/hadir|alpa|izin|sakit|terlambat|presensi|absen/, FingerPrintIcon],
+  [/alpa/, UserMinusIcon],
+  [/sakit/, HeartIcon],
+  [/hadir|izin|terlambat|presensi|absen/, FingerPrintIcon],
   [/soal|ujian|token|tka|cbt|kuis/, ClipboardDocumentListIcon],
   [/nilai|rapor|tuntas|kktp|skor|remedial|capaian|sumatif/, AcademicCapIcon],
   [

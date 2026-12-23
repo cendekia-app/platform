@@ -8,6 +8,7 @@ const sorted = (v: PolicyValue) =>
   JSON.stringify({
     ...v,
     choices: v.choices?.toSorted(),
+    dates: v.dates?.toSorted(),
     weekdays: v.weekdays?.toSorted((x, y) => x - y),
     denominations: v.denominations?.map((d) => `${d.form}${d.value}`).toSorted(),
   });
@@ -44,6 +45,8 @@ const checks: Partial<Record<Policy["type"], Check>> = {
   amount_limit: amountLimit,
   integer,
   time_of_day: timeOfDay,
+  dates: (draft, { maxItems = 50 }) =>
+    (draft.dates?.length ?? 0) > maxItems ? m.policy_need_fewer_dates({ max: maxItems }) : null,
 };
 
 /** What is wrong with a new value, in words that say how to fix it; null when the server will take it. */

@@ -25,20 +25,20 @@ var problems = []struct {
 	status      int
 	kind, title string
 }{
-	{domain.ErrOff, 403, "attendance-off", "Absensi harian belum dibuka untuk sekolah ini"},
-	{domain.ErrDenied, 404, "attendance-class-unknown", "Kelas tidak ditemukan"},
+	{domain.ErrOff, 403, "attendance-off", "Presensi harian belum dibuka untuk sekolah ini"},
+	{domain.ErrDenied, 404, "attendance-class-unknown", "Rombel tidak ditemukan"},
 	{domain.ErrNoStaff, 409, "attendance-no-staff-record", "Akun Anda belum terhubung ke data guru"},
 	{domain.ErrCalendar, 409, "attendance-calendar-unconfirmed", "Kalender sekolah belum dikonfirmasi kepala sekolah"},
 	{domain.ErrNoSemester, 422, "attendance-semester-missing", "Semester belum tersedia"},
 	{domain.ErrClosed, 422, "attendance-day-closed", "Tanggal ini bukan hari masuk"},
-	{domain.ErrInvalid, 422, "attendance-roster-mismatch", "Daftar siswa perlu diperiksa"},
-	{domain.ErrLimit, 422, "attendance-class-limit", "Jumlah siswa melebihi batas"},
+	{domain.ErrInvalid, 422, "attendance-roster-mismatch", "Daftar murid perlu diperiksa"},
+	{domain.ErrLimit, 422, "attendance-class-limit", "Jumlah murid melebihi batas"},
 	{domain.ErrReused, 422, "idempotency-key-reused", "Kunci sudah dipakai untuk data lain"},
-	{domain.ErrChanged, 409, "attendance-basis-conflict", "Data kelas atau kalender berubah"},
-	{domain.ErrExists, 409, "attendance-register-exists", "Absensi kelas sudah tercatat"},
+	{domain.ErrChanged, 409, "attendance-basis-conflict", "Data rombel atau kalender berubah"},
+	{domain.ErrExists, 409, "attendance-register-exists", "Presensi rombel sudah tercatat"},
 	{domain.ErrWindow, 409, "attendance-correction-window", "Masa pengisian atau koreksi sudah lewat"},
-	{domain.ErrVersion, 412, "attendance-version-conflict", "Absensi sudah dikoreksi orang lain"},
-	{domain.ErrUnavailable, 503, "attendance-source-unavailable", "Data absensi belum bisa diperiksa"},
+	{domain.ErrVersion, 412, "attendance-version-conflict", "Presensi sudah dikoreksi orang lain"},
+	{domain.ErrUnavailable, 503, "attendance-source-unavailable", "Data presensi belum bisa diperiksa"},
 }
 
 func problem(err error) error {
