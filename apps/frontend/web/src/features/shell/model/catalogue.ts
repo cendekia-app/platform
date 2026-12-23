@@ -1201,8 +1201,8 @@ export const sections: readonly Section[] = [
         label: m.nav_class_ledger,
         icon: ClockIcon,
         route: "/class-savings/history",
-        permission: "finance.passbook",
-        lenses: ["kelola", "kelas"],
+        permission: "finance.correction",
+        lenses: ["kelola", "pantau", "kelas"],
         place: { system: "savings", group: "reports" },
       },
       {

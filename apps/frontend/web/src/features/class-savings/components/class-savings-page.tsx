@@ -1,25 +1,29 @@
 import { m } from "@cendekia/i18n/messages";
-import { Card } from "@cendekia/ui/components/card";
 import { useQuery } from "@tanstack/react-query";
 
-import { Page, PageHeader } from "~/components/page/page";
+import { Block, Page, PageHeader } from "~/components/page/page";
+import { PageMessage } from "~/components/states/page-message";
 import { useActiveUnit, useClassScope } from "~/hooks";
 import { useRepositories } from "~/providers/repositories";
 
 import { ClassHistoryPage } from "./class-history-page";
 import { ClassRecapPage } from "./class-recap-page";
 import { ClassStudentsPage } from "./class-students-page";
-import { LiveHistory } from "./live-history";
+import { DepositHistoryPage } from "./deposit-history-page";
 
 const pages = { balances: ClassStudentsPage, history: ClassHistoryPage, recap: ClassRecapPage };
 export function ClassSavingsPage({
   view,
   canExport,
   canDeposit = false,
+  canCorrect = false,
+  canReadCorrections = false,
 }: {
   view: keyof typeof pages;
   canExport: boolean;
   canDeposit?: boolean;
+  canCorrect?: boolean;
+  canReadCorrections?: boolean;
 }) {
   const [unit] = useActiveUnit();
   const { classSavings, depositHistory } = useRepositories();
@@ -32,11 +36,13 @@ export function ClassSavingsPage({
   });
   if (view === "history" && depositHistory && unit)
     return (
-      <LiveHistory
+      <DepositHistoryPage
         key={JSON.stringify([unit, group])}
         unit={unit}
         group={group}
         repository={depositHistory}
+        canCorrect={canCorrect}
+        canReadCorrections={canReadCorrections}
       />
     );
   if (error) throw error;
@@ -55,9 +61,9 @@ export function ClassSavingsPage({
       <PageHeader
         title={{ balances: m.cs_balances, history: m.cs_history, recap: m.cs_recap }[view]()}
       />
-      <Card className="p-5 text-sm text-muted-foreground">
-        <output>{isPending ? m.cs_loading() : m.cs_unavailable()}</output>
-      </Card>
+      <Block>
+        <PageMessage>{isPending ? m.cs_loading() : m.cs_unavailable()}</PageMessage>
+      </Block>
     </Page>
   );
 }
