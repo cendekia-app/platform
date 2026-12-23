@@ -233,7 +233,11 @@ function Rows({ unit, id, record, write, back }: Props & { record: Import }) {
             <div className="mt-4 grid gap-4">
               {record.warningsCount > 0 && (
                 <label className="flex items-center gap-2">
-                  <Checkbox checked={ack} onCheckedChange={(v) => setAck(v === true)} />
+                  <Checkbox
+                    aria-label={m.imp_ack()}
+                    checked={ack}
+                    onCheckedChange={(v) => setAck(v === true)}
+                  />
                   {m.imp_ack()}
                 </label>
               )}

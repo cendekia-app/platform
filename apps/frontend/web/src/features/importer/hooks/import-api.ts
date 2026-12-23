@@ -37,15 +37,17 @@ export const importApi = {
       : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     const r = await createUpload(
       { contentType, purpose: "importer.import", sizeBytes: file.size },
-      scoped(unit),
+      { headers: { ...scoped(unit).headers, "Idempotency-Key": crypto.randomUUID() } },
     );
     if (r.status !== 201) throw new Error("upload");
     const target = new URL(r.data.uploadUrl);
     if (target.protocol !== "https:" && target.origin !== location.origin)
       throw new Error("upload");
+    const signed = new Headers(r.data.headers);
+    signed.delete("Content-Length");
     const sent = await fetch(target, {
       method: "PUT",
-      headers: { "Content-Type": contentType },
+      headers: signed,
       body: file,
       credentials: "omit",
       redirect: "error",

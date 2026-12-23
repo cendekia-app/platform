@@ -5,6 +5,7 @@ import { Card, CardHeader, CardBody } from "@cendekia/ui/components/card";
 import { Progress } from "@cendekia/ui/components/progress";
 import { Skeleton } from "@cendekia/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 
 import { Page, PageHeader, Block } from "~/components/page/page";
 import { NotFoundScreen } from "~/components/states/not-found-screen";
@@ -37,16 +38,30 @@ export function CompletenessPage({
   units: readonly { id: string; name: string }[];
 }) {
   const { importer } = useRepositories();
-  const open = !!foundation || (!!unit && enabled && can);
+  const [across, setAcross] = useState(false);
+  const all = !!foundation && across;
+  const open = !!unit && enabled && can;
   const q = useQuery({
-    queryKey: ["completeness", unit, foundation],
-    queryFn: () => importer.completeness(unit, foundation ?? ""),
+    queryKey: ["completeness", unit, foundation, all],
+    queryFn: () => importer.completeness(all ? null : unit, foundation ?? ""),
     enabled: open,
   });
   if (!open) return <NotFoundScreen />;
   return (
     <Page>
       <PageHeader title={m.imp_ready()} />
+      {foundation && (
+        <Block>
+          <Button aria-pressed={all} onClick={() => setAcross(!across)}>
+            {m.shell_all_units()}
+          </Button>
+          {all && q.data && (
+            <output>
+              {m.imp_target()} · {percentage(q.data.studentAndClassPercentTenths)}
+            </output>
+          )}
+        </Block>
+      )}
       {q.isPending ? (
         <Block>
           <Skeleton className="h-40 w-full" />
@@ -58,14 +73,14 @@ export function CompletenessPage({
         >
           {m.imp_failed()}
         </PageMessage>
-      ) : q.data.length === 0 ? (
+      ) : q.data.units.length === 0 ? (
         <PageMessage>{m.imp_empty()}</PageMessage>
       ) : (
-        q.data.map((report) => (
+        q.data.units.map((report) => (
           <Report
             key={report.unitId}
             report={report}
-            title={foundation ? units.find((u) => u.id === report.unitId)?.name : undefined}
+            title={all ? units.find((u) => u.id === report.unitId)?.name : undefined}
           />
         ))
       )}

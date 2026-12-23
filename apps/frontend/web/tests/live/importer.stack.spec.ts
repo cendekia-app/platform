@@ -13,6 +13,12 @@ async function capture(page: Page, name: string, width: number) {
       await page.evaluate(async (theme) => {
         document.documentElement.classList.toggle("dark", theme === "dark");
         await document.fonts.ready;
+        await Promise.all(
+          document
+            .getAnimations()
+            .filter((a) => a.effect?.getComputedTiming().iterations === 1)
+            .map((a) => a.finished.catch(() => undefined)),
+        );
       }, mode);
       await page.screenshot({
         path: out + "/" + name + "-" + w + "-" + mode + ".png",
@@ -34,6 +40,9 @@ for (const width of [360, 1280]) {
       await page.goto("/data-quality/import?unit=" + unit);
       await expect(page.getByText("Jenis data", { exact: true })).toBeVisible();
       await capture(page, "upload", width);
+      const template = page.waitForEvent("download");
+      await page.getByRole("button", { name: "Unduh templat" }).click();
+      expect(await (await template).failure()).toBeNull();
       await page.getByRole("combobox").first().click();
       await page.getByRole("option", { name: "Murid", exact: true }).click();
       await page.locator("input[type=file]").setInputFiles({
@@ -58,6 +67,13 @@ for (const width of [360, 1280]) {
       expect(await (await file).failure()).toBeNull();
       await omit.click();
       const save = page.getByRole("button", { name: "Simpan", exact: true });
+      await expect(page.getByText("Murid (Baris 2)", { exact: true })).toBeVisible();
+      const warning = page.getByRole("checkbox", { name: "Saya sudah memeriksa peringatan ini" });
+      if (await warning.isVisible()) {
+        await expect(save).toBeDisabled();
+        await warning.press("Space");
+        await expect(warning).toBeChecked();
+      }
       await expect(save).toBeEnabled();
       await save.click();
       await page.getByRole("button", { name: "Simpan data" }).click();

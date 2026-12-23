@@ -1,5 +1,5 @@
 import type { Import, CreateImportRequest } from "@cendekia/api-client/importer";
-import { formatIsoDate } from "@cendekia/i18n";
+import { formatDate, formatIsoDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Card, CardBody, CardHeader } from "@cendekia/ui/components/card";
@@ -75,7 +75,7 @@ function Earlier({ unit, open }: Props) {
               <div className="grid min-w-0 gap-1">
                 <strong className="wrap-anywhere">{x.fileName}</strong>
                 <span className="text-sm text-muted-foreground">
-                  {kinds[x.kind]()} ({formatIsoDate(new Date(x.createdAt))})
+                  {kinds[x.kind]()} ({formatDate(new Date(x.createdAt))})
                 </span>
               </div>
               <Button onClick={() => open(x.id)}>{m.imp_review()}</Button>

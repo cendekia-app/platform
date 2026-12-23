@@ -65,8 +65,7 @@ export function useDataReports() {
   return {
     unit: scope?.kind === "unit" ? scope.unit.id : null,
     units: workspace?.units ?? [],
-    foundation:
-      scope?.kind === "foundation" && workspace?.acrossUnits ? workspace.foundationId : undefined,
+    foundation: workspace?.acrossUnits ? workspace.foundationId : undefined,
     enabled: context?.flags.some((f) => f.key === "importer.reports" && f.enabled) ?? false,
   };
 }

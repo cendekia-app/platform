@@ -1,5 +1,5 @@
 import type { Export } from "@cendekia/api-client/importer";
-import { formatIsoDate } from "@cendekia/i18n";
+import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Card, CardBody } from "@cendekia/ui/components/card";
@@ -103,7 +103,7 @@ function FileRow({ unit, item: x }: { unit: string; item: Export }) {
         <strong>
           {(sourceNames[x.source] ?? m.imp_exports)()} ({x.format === "xlsx" ? "Excel" : "CSV"})
         </strong>
-        <span className="text-muted-foreground">{formatIsoDate(new Date(x.createdAt))}</span>
+        <span className="text-muted-foreground">{formatDate(new Date(x.createdAt))}</span>
       </div>
       <span>{statuses[x.status]()}</span>
       <span className="tabular-nums">

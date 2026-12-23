@@ -20,14 +20,14 @@ export const reportApi = {
     if (unit) {
       const r = await getCompletenessReport(scoped(unit));
       if (r.status !== 200) throw new Error("getCompletenessReport");
-      return [r.data];
+      return { units: [r.data], studentAndClassPercentTenths: r.data.studentAndClassPercentTenths };
     }
     const r = await getFoundationCompletenessReport({
       headers: { "X-Foundation-ID": foundation },
       cache: "no-store",
     });
     if (r.status !== 200) throw new Error("getFoundationCompletenessReport");
-    return r.data.units;
+    return r.data;
   },
   async imports(unit: string, cursor?: string) {
     const r = await listImports({ limit: 20, cursor }, scoped(unit));
