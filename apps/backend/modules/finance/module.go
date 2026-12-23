@@ -24,6 +24,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/event"
+	"github.com/cendekia-app/platform/apps/backend/kernel/export"
 	"github.com/cendekia-app/platform/apps/backend/kernel/flag"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -68,6 +69,9 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []st
 	}),
 	fx.Provide(func(r *postgres.SavingsRepository) sweeper { return sweeper{r} }),
 	fx.Invoke(subscribeEnrolments),
+	fx.Provide(fx.Annotate(func(h *http.Savings) []export.Source {
+		return []export.Source{application.FeeExport{Fees: h.Fees}, application.FeeExport{Fees: h.Fees, Monthly: true}}
+	}, fx.ResultTags(`group:"export.sources,flatten"`))),
 	fx.Provide(fx.Annotate(newActivationGuard, fx.ResultTags(`group:"entitlement.guards"`))),
 	fx.Provide(fx.Annotate(newService, fx.As(new(Service)))),
 	app.ProvideRoutes(func(h *http.Savings) app.Routes {

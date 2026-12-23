@@ -5,6 +5,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	a "github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/jackc/pgx/v5"
+	"strings"
 	"time"
 )
 
@@ -65,8 +66,19 @@ func (f *feeTx) invoices(ctx context.Context) (any, error) {
 		return nil, e
 	}
 	q, _ := f.c.Input.(a.FeeInvoiceQuery)
+	on := f.today
+	query := invoiceSelect
+	var at *value.Date
 	if q.AsOf != "" {
-		return nil, a.FeeDependency
+		v, err := value.ParseDate(q.AsOf)
+		if err != nil || v.After(on) {
+			return nil, a.FeeInvalid
+		}
+		on = v
+		at = &v
+		query = postedFees + strings.Replace(invoiceSelect, "fee_invoice_balance b", `(SELECT invoice invoice_id,coalesce(sum(amount) FILTER(WHERE action='credit'),0)::bigint credit_amount,
+ coalesce(sum(CASE WHEN action='payment' THEN amount WHEN action='restore' THEN -amount ELSE 0 END),0)::bigint paid_amount,
+ sum(delta)::bigint balance,count(*)::int version FROM history WHERE posted_on<=$9 GROUP BY invoice) b`, 1)
 	}
 	if q.Limit == 0 {
 		q.Limit = 50
@@ -75,14 +87,14 @@ func (f *feeTx) invoices(ctx context.Context) (any, error) {
 	if e != nil {
 		return nil, e
 	}
-	rows, e := f.tx.Query(ctx, invoiceSelect+` WHERE ($1::uuid IS NULL OR i.id=$1) AND ($2::uuid IS NULL OR i.student_id=$2) AND ($3::uuid IS NULL OR i.school_year_id=$3) AND ($4::uuid IS NULL OR i.run_id=$4) AND ($5::text='' OR i.kind=$5) AND ($6::text='' OR CASE WHEN b.balance=0 AND b.paid_amount=0 THEN 'waived' WHEN b.balance=0 THEN 'paid' WHEN b.paid_amount>0 THEN 'partial' ELSE 'open' END=$6) AND i.id>$7 ORDER BY i.id LIMIT $8`, optionalFeeID(f.c.Target), optionalFeeID(q.StudentID), optionalFeeID(q.SchoolYearID), optionalFeeID(q.BillRunID), q.Kind, q.Status, after, q.Limit+1)
+	rows, e := f.tx.Query(ctx, query+` WHERE ($9::date IS NULL OR i.posted_on<=$9) AND ($1::uuid IS NULL OR i.id=$1) AND ($2::uuid IS NULL OR i.student_id=$2) AND ($3::uuid IS NULL OR i.school_year_id=$3) AND ($4::uuid IS NULL OR i.run_id=$4) AND ($5::text='' OR i.kind=$5) AND ($6::text='' OR CASE WHEN b.balance=0 AND b.paid_amount=0 THEN 'waived' WHEN b.balance=0 THEN 'paid' WHEN b.paid_amount>0 THEN 'partial' ELSE 'open' END=$6) AND i.id>$7 ORDER BY i.id LIMIT $8`, optionalFeeID(f.c.Target), optionalFeeID(q.StudentID), optionalFeeID(q.SchoolYearID), optionalFeeID(q.BillRunID), q.Kind, q.Status, after, q.Limit+1, at)
 	if e != nil {
 		return nil, e
 	}
 	defer rows.Close()
 	page := a.FeeInvoicePage{Items: []a.FeeInvoice{}}
 	for rows.Next() {
-		i, err := scanInvoice(rows, f.today)
+		i, err := scanInvoice(rows, on)
 		if err != nil {
 			return nil, err
 		}
