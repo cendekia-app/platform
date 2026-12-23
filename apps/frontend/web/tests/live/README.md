@@ -1,33 +1,45 @@
-# Savings against local PostgreSQL
+# Live specs: the real API on local PostgreSQL
 
-Run these from `apps/backend` with Docker, the workspace dependencies and Playwright Chromium available.
-Both tests create disposable databases. Run them in sequence because the web builds share a preview port.
+Needs Docker, `pnpm install` and `pnpm exec playwright install chromium`. Data is synthetic.
+
+## Live stack: several roles at once
+
+Every module and the outbox relay on a fresh database, one seeded foundation (SD and SMP units), and one
+`127.0.0.1` origin per role that serves the real web build (`VITE_API_MOCK=false`). The origin adds that
+role's session, so any browser acts as a role by opening its URL. Run from the repository root:
+
+```sh
+pnpm nx run backend:live-test   # run the *.stack.spec.ts specs
+pnpm nx run backend:live        # stay up, print URLs, account IDs and guardian PIN; Ctrl-C stops
+```
+
+Ports are free ones unless `CDK_LIVE_PORT=4310` sets the first of seven. `CDK_LIVE_DIST=<folder>` keeps the
+web builds and reuses them on the next run (delete it after changing the web app).
+
+Roles: `operator` (both units), `treasurer`, `teller`, `homeroom_teacher` (class 4A), `principal`,
+`foundation_board` (read-only, both units) and `console` (the admin app). Class 4B starts with balances of
+Rp50.000, Rp100.000 and Rp150.000, 4A with none. The guardian PIN is `739214`.
+
+The session middleware, account lookup and permission checks are production code. The only fake is Clerk's
+key set: the test signs tokens itself (`apps/backend/tests/live/identity_test.go`).
+
+In a spec, `asRole(browser, "treasurer", { width: 360 })` from `./stack` returns a signed-in page. Add
+`?unit=` to deep links, as the app's own links do.
+
+Not included: invitation and notification delivery, file storage, and `finance.Worker` (expiry sweeps).
+
+## Savings suites with one identity
+
+Run from `apps/backend`, one after the other (they share port 4183):
 
 ```sh
 go test -tags=e2e,web -run '^TestSavingsBrowser$' -v ./tests/e2e
 go test -tags=integration,web -run '^TestSavingsRoles$' -v ./tests/integration
 ```
 
-The first command builds and starts the API binary. It runs the migration and seed jobs, including
-`seed --entitlements` for the selected unit. With Clerk disabled the API uses one local subject.
-The fixture links that subject to a treasurer. The scenario's opening balances have no ledger links,
-so the class list is empty and the local deposit follows the legacy path.
-
-The second command uses the integration suite's synthetic sign-in identities with the real HTTP
-handlers, authorization, roster, ledger and database. It serves the web build on the same origin
-as the test API. Only the test handler understands the identity header. The browser submits a class
-deposit. Playwright sends the teller request with an active card and checks balances under each role.
-
-Both use `playwright.live.config.ts` with browser service workers blocked and `VITE_API_MOCK=false`.
-A 501 assertion records an unavailable operation. Replace it with a successful journey assertion
-when the provider ships. Passing these tests does not establish readiness for real money or verify Clerk.
-
-The teller starts with a known empty staff custody account. The role test checks the pending amount
-before submission, verifies that the open handover hides it, then records a short count. It checks
-the holder name and confirms that only the teller receives the disputed deposit's receipt choice.
-The local binary uses a synthetic handover ID and expects a missing-record response. Its legacy
-opening-balance deposit has no printable receipt. The role fixture checks a real receipt PDF.
+The first starts the API binary with Clerk off, where every request is one local treasurer. The second uses
+the integration suite's synthetic identities. In both, a 501 assertion records an unavailable operation:
+replace it with the successful journey when the provider ships. Neither verifies Clerk.
 
 For responsive layout and lost-response checks only, run
 `pnpm exec playwright test --config=playwright.custody.config.ts` in `apps/frontend/web`.
-That suite supplies HTTP fixtures and saves screenshots in the Playwright results directory.

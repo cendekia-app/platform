@@ -8,6 +8,7 @@ package testpg
 import (
 	"context"
 	"fmt"
+	"net/netip"
 	"os"
 	"strings"
 	"testing"
@@ -15,6 +16,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/api/types/network"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 	"github.com/testcontainers/testcontainers-go/wait"
@@ -49,6 +52,14 @@ const (
 	reconcilePassword = "reconcile_rw"
 )
 
+// Loopback publishes the container's port on 127.0.0.1 only, for a server that
+// stays up while someone browses it.
+func Loopback() testcontainers.ContainerCustomizer {
+	return testcontainers.WithHostConfigModifier(func(h *container.HostConfig) {
+		h.PortBindings = network.PortMap{network.MustParsePort("5432/tcp"): {{HostIP: netip.AddrFrom4([4]byte{127, 0, 0, 1})}}}
+	})
+}
+
 // Server is one running PostgreSQL container.
 type Server struct {
 	host, port string
@@ -57,15 +68,15 @@ type Server struct {
 
 // Main starts the container, runs the package's tests, and stops it. Call it
 // from TestMain: os.Exit(testpg.Main(m, &srv)).
-func Main(m *testing.M, out **Server) int {
+func Main(m *testing.M, out **Server, opts ...testcontainers.ContainerCustomizer) int {
 	ctx := context.Background()
-	pg, err := postgres.Run(ctx, Image,
+	pg, err := postgres.Run(ctx, Image, append([]testcontainers.ContainerCustomizer{
 		postgres.WithDatabase("postgres"),
 		postgres.WithUsername("owner"),
 		postgres.WithPassword("owner"),
 		testcontainers.WithWaitStrategy(wait.ForLog("database system is ready to accept connections").
-			WithOccurrence(2).WithStartupTimeout(60*time.Second)),
-	)
+			WithOccurrence(2).WithStartupTimeout(60 * time.Second)),
+	}, opts...)...)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "testpg: start postgres:", err)
 		return 1
