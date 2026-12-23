@@ -19,7 +19,7 @@ func feeOperation[I, O any](h *Savings, c app.Contracts, permission string, op h
 		if err := h.Fees.Authorize(ctx, permission, op.Method != "GET"); err != nil {
 			return nil, feeProblem(err)
 		}
-		if strings.HasPrefix(permission, "finance.fee_plan.") || strings.HasPrefix(permission, "finance.fee_relief.") {
+		if permission == "finance.fee_invoice.read" || strings.HasPrefix(permission, "finance.fee_bill_run.") || strings.HasPrefix(permission, "finance.fee_plan.") || strings.HasPrefix(permission, "finance.fee_relief.") {
 			cmd := application.FeeCommand{Operation: op.OperationID, Permission: permission, Read: op.Method == "GET"}
 			if !bindFee(&cmd, in) {
 				return nil, feeProblem(application.FeeInvalid)
@@ -48,7 +48,7 @@ func feeProblem(err error) error {
 	}
 	status, title := 503, "Perubahan belum tersimpan. Coba lagi"
 	switch code {
-	case application.FeeConflict, "idempotency-conflict", "plan-scope-overlap":
+	case "preview-stale", application.FeeConflict, "idempotency-conflict", "plan-scope-overlap":
 		status, title = 409, "Data sudah berubah. Muat ulang halaman"
 	case application.FeeVersion:
 		status, title = 412, "Data sudah berubah. Muat ulang halaman"

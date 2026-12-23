@@ -140,11 +140,11 @@ func (b *Book) EnsureAccount(ctx context.Context, tx pgx.Tx, s AccountSpec) (Acc
 	}
 	var id AccountID
 	err := tx.QueryRow(ctx, `
-		INSERT INTO ledger_account (id, kind, holder_kind, holder_id, normal_side)
-		VALUES ($1, $2, $3, $4, $5)
+		INSERT INTO ledger_account (id, kind, holder_kind, holder_id, normal_side, allow_negative)
+		VALUES ($1, $2, $3, $4, $5, $6)
 		ON CONFLICT (unit_id, kind, holder_kind, holder_id) DO NOTHING
 		RETURNING id`,
-		value.NewID(), string(s.Kind), string(s.Holder), nullID(s.HolderID), string(s.Kind.NormalSide()),
+		value.NewID(), string(s.Kind), string(s.Holder), nullID(s.HolderID), string(s.Kind.NormalSide()), s.Kind.AllowsNegative(),
 	).Scan(&id)
 	if err == nil {
 		return id, nil
@@ -248,6 +248,11 @@ func (b *Book) post(ctx context.Context, tx pgx.Tx, j Journal, l *locks) (Journa
 	// this transaction waited for the account locks; READ COMMITTED sees it now.
 	if id, found, err := b.existing(ctx, tx, j); found || err != nil {
 		return id, err
+	}
+	for _, account := range states {
+		if !allowsFeeAccount(j.Source, account.Kind) {
+			return JournalID{}, ErrInvalidJournal
+		}
 	}
 	if !allowsSavingsSource(j.Source) {
 		for _, account := range states {

@@ -23,6 +23,7 @@ type FeeBasis interface {
 	Child(context.Context, pgx.Tx, value.ID, value.ID, value.Date) (FeePupil, error)
 }
 type FeePupil struct {
+	Display                           string
 	Grade, AdmissionYear              value.ID
 	Active, FirstAdmission, Permitted bool
 	EnrolledOn                        value.Date
@@ -122,6 +123,19 @@ func (r *FeeRepository) ExecuteFee(ctx context.Context, c a.FeeCommand) (json.Ra
 }
 func (f *feeTx) dispatch(ctx context.Context) (any, error) {
 	switch f.c.Operation {
+	case "getFeeInvoice", "listFeeInvoices":
+		return f.invoices(ctx)
+	case "previewFeeBillRun":
+		return f.preview(ctx, f.c.Input.(a.FeeBillSelection))
+	case "issueFeeBillRun":
+		return f.issue(ctx, f.c.Input.(a.FeeBillIssue))
+	case "issueEarlyFeeInvoices":
+		return f.early(ctx, f.c.Input.(a.FeeEarlyIssueCreate))
+	case "getFeeBillRun":
+		var r a.FeeBillRun
+		f.targets = []value.ID{f.c.Target}
+		e := f.tx.QueryRow(ctx, "SELECT result FROM fee_bill_run WHERE id=$1", f.c.Target).Scan(&r)
+		return r, e
 	case "listFeePlans", "listFeeReliefs":
 		return f.listPlans(ctx)
 	case "createFeePlan", "updateFeePlan", "publishFeePlan", "archiveFeePlan":

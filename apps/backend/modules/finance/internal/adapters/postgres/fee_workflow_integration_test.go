@@ -27,7 +27,7 @@ func (b feeBasis) Year(context.Context, pgx.Tx, value.ID) (a.FeeYear, error) {
 	return a.FeeYear{Start: "2026-07-01", End: "2027-06-30", Status: "active", Semesters: [][2]string{{"2026-07-01", "2026-12-31"}, {"2027-01-01", "2027-06-30"}}}, nil
 }
 func (b feeBasis) Child(context.Context, pgx.Tx, value.ID, value.ID, value.Date) (pgfees.FeePupil, error) {
-	return pgfees.FeePupil{Permitted: true, Active: true}, nil
+	return pgfees.FeePupil{Display: "Murid Uji", Permitted: true, Active: true}, nil
 }
 
 type feeAudit struct{ cashAudit }
@@ -136,4 +136,58 @@ func TestFeeReadOnlyScope(t *testing.T) {
 	if e != nil || json.Unmarshal(data, &page) != nil || len(page.Items) != 1 || page.Items[0].ID != f.plan {
 		t.Fatal("scoped history", e)
 	}
+}
+
+func (f *feeFixture) bill(t *testing.T) a.FeeBillRun {
+	t.Helper()
+	f.publish(t)
+	due := "2026-12-15"
+	in := a.FeeBillSelection{FeePlanID: f.plan, ScopeMode: "students", StudentIDs: []value.ID{f.student}, Occurrence: "2026-12", DueOn: &due}
+	var p a.FeeBillPreview
+	f.call(t, f.maker, "previewFeeBillRun", value.ID{}, 0, in, &p, nil)
+	if !p.Ready || p.TotalNetAmount != 150003 {
+		t.Fatal("preview totals")
+	}
+	issue := a.FeeBillIssue{FeePlanID: f.plan, PreviewID: p.PreviewID, PreviewDigest: p.PreviewDigest, Occurrence: in.Occurrence}
+	f.call(t, f.checker, "issueFeeBillRun", value.ID{}, 0, issue, nil, stale)
+	var r a.FeeBillRun
+	c := f.maker
+	c.Key = "bill"
+	f.call(t, c, "issueFeeBillRun", value.ID{}, 0, issue, &r, nil)
+	id := r.ID
+	f.call(t, c, "issueFeeBillRun", value.ID{}, 0, issue, &r, nil)
+	if r.ID != id || len(r.InvoiceIDs) != 1 || r.BilledAmount != 150003 {
+		t.Fatal("bill replay")
+	}
+	f.call(t, f.maker, "issueFeeBillRun", value.ID{}, 0, issue, nil, stale)
+	f.call(t, f.maker, "previewFeeBillRun", value.ID{}, 0, in, &p, nil)
+	if p.Ready || p.AlreadyBilledCount != 1 {
+		t.Fatal("rebilling")
+	}
+	if f.invoice(t, r.InvoiceIDs[0]).Balance != 150003 {
+		t.Fatal("invoice balance")
+	}
+	return r
+}
+
+const stale a.FeeError = "preview-stale"
+
+func TestFeeBillReplay(t *testing.T) { newFees(t).bill(t) }
+
+func (feeBasis) MaySeeFeeBalances(context.Context, pgx.Tx, value.ID, value.ID) (bool, error) {
+	return true, nil
+}
+func (f *feeFixture) invoice(t *testing.T, id value.ID) a.FeeInvoice {
+	t.Helper()
+	c := f.maker
+	c.Operation = "getFeeInvoice"
+	c.Permission = "finance.fee_invoice.read"
+	c.Read = true
+	c.Target = id
+	data, e := f.repo.ExecuteFee(f.ctx, c)
+	var i a.FeeInvoice
+	if e != nil || json.Unmarshal(data, &i) != nil {
+		t.Fatal("invoice read", e)
+	}
+	return i
 }

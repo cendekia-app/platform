@@ -34,7 +34,15 @@ const (
 	// KindSuspense is a liability: unexplained surplus, one per unit.
 	KindSuspense Kind = "suspense"
 	// KindDepositClearing holds deposits awaiting a counted handover.
-	KindDepositClearing Kind = "deposit_clearing"
+	KindFeeReceivable      Kind = "student_fee_receivable"
+	KindFeeIncome          Kind = "fee_income"
+	KindFeeBank            Kind = "fee_bank"
+	KindFeeCash            Kind = "fee_cash"
+	KindContributionBank   Kind = "contribution_bank"
+	KindContributionCash   Kind = "contribution_cash"
+	KindContributionIncome Kind = "contribution_income"
+	KindOpeningBalance     Kind = "opening_balance"
+	KindDepositClearing    Kind = "deposit_clearing"
 	// KindStaffReceivable is an asset: a shortage a staff member owes.
 	KindStaffReceivable Kind = "staff_receivable"
 	// KindPayableRecipient is a liability: owed to a recipient of a deduction (canteen, vendor).
@@ -54,7 +62,7 @@ const (
 // Valid reports whether k is one of the defined account kinds.
 func (k Kind) Valid() bool {
 	switch k {
-	case KindStudentSavings, KindCustodyCash, KindBank, KindSuspense, KindDepositClearing, KindStaffReceivable, KindPayableRecipient:
+	case KindFeeReceivable, KindFeeIncome, KindFeeBank, KindFeeCash, KindContributionBank, KindContributionCash, KindContributionIncome, KindOpeningBalance, KindStudentSavings, KindCustodyCash, KindBank, KindSuspense, KindDepositClearing, KindStaffReceivable, KindPayableRecipient:
 		return true
 	default:
 		return false
@@ -64,17 +72,17 @@ func (k Kind) Valid() bool {
 // NormalSide returns Debit for asset kinds, Credit for liability kinds, and "" for unknown kinds.
 func (k Kind) NormalSide() Side {
 	switch k {
-	case KindCustodyCash, KindBank, KindStaffReceivable:
+	case KindFeeReceivable, KindFeeBank, KindFeeCash, KindContributionBank, KindContributionCash, KindCustodyCash, KindBank, KindStaffReceivable:
 		return Debit
-	case KindStudentSavings, KindSuspense, KindDepositClearing, KindPayableRecipient:
+	case KindFeeIncome, KindOpeningBalance, KindContributionIncome, KindStudentSavings, KindSuspense, KindDepositClearing, KindPayableRecipient:
 		return Credit
 	default:
 		return ""
 	}
 }
 
-// AllowsNegative reports whether k may go below zero. False for all kinds in v0.2.0.
-func (Kind) AllowsNegative() bool { return false }
+// AllowsNegative reports whether k may go below zero. Only the opening offset may do so.
+func (k Kind) AllowsNegative() bool { return k == KindOpeningBalance }
 
 // HolderKind says whose account it is; HolderID is that holder's ID in its owning module.
 type HolderKind string
@@ -107,13 +115,13 @@ type AccountSpec struct {
 func (s AccountSpec) Valid() bool {
 	hasID := s.HolderID != (value.ID{})
 	switch s.Kind {
-	case KindStudentSavings:
+	case KindFeeReceivable, KindStudentSavings:
 		return s.Holder == HolderStudent && hasID
-	case KindCustodyCash:
+	case KindFeeCash, KindContributionCash, KindCustodyCash:
 		return (s.Holder == HolderStaff && hasID) || (s.Holder == HolderSafe && !hasID)
-	case KindBank:
+	case KindFeeBank, KindContributionBank, KindBank:
 		return s.Holder == HolderBankAccount && hasID
-	case KindSuspense, KindDepositClearing:
+	case KindOpeningBalance, KindFeeIncome, KindContributionIncome, KindSuspense, KindDepositClearing:
 		return s.Holder == HolderUnit && !hasID
 	case KindStaffReceivable:
 		return s.Holder == HolderStaff && hasID
@@ -158,6 +166,12 @@ type Source string
 
 // Sources in v0.2.0. Owners add theirs here in the same PR as their spec.
 const (
+	SourceFeeInvoice         Source = "finance.fee_invoice"
+	SourceFeePayment         Source = "finance.fee_payment"
+	SourceFeeOpeningArrear   Source = "finance.fee_opening_arrear"
+	SourceFeeContribution    Source = "finance.fee_contribution"
+	SourceFeeCredit          Source = "finance.fee_credit"
+	SourceFeeRefund          Source = "finance.fee_refund"
 	SourceCollectiveDeposit  Source = "finance.collective_deposit" // 0001
 	SourceTellerDeposit      Source = "finance.teller_deposit"     // 0001
 	SourceDepositCorrection  Source = "finance.deposit_correction" // 0001 replacement after a reversal
