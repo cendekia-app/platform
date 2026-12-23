@@ -3,6 +3,14 @@ package audit
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/event"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit/internal/adapters/postgres"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit/internal/application"
 
 	"github.com/jackc/pgx/v5"
 
@@ -56,4 +64,35 @@ type Service interface {
 	Record(ctx context.Context, tx pgx.Tx, e Entry) error
 	// RecordRead commits a read entry in its own transaction before the caller responds (FR-010, FR-011).
 	RecordRead(ctx context.Context, r Read) error
+}
+
+// DigestObjects is a job-only store. Use separate credentials for write and verify.
+type DigestObjects interface {
+	CreateDigest(context.Context, string, []byte) error
+	ReadDigest(context.Context, string) ([]byte, error)
+}
+
+func RunNightly(ctx context.Context, pool *pgxpool.Pool, clock value.Clock, log *slog.Logger, store DigestObjects, verify bool) error {
+	n := postgres.Nightly{Pool: pool, Clock: clock, Log: log, Store: store, Publish: func(ctx context.Context, tx pgx.Tx, f postgres.Finding) error {
+		e, err := event.New(ChainBroken, f.Unit, f.At, ChainBrokenV1{UnitID: f.Unit, BreakID: f.ID, Kind: f.Kind, Seq: f.Seq, DetectedAt: f.At})
+		if err != nil {
+			return err
+		}
+		return event.Publish(ctx, tx, Name, e)
+	}}
+	if verify {
+		return n.Verify(ctx)
+	}
+	err := application.RetryDigest(ctx, clock, n.Write, func(ctx context.Context, d time.Duration) error {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(d):
+			return nil
+		}
+	})
+	if err != nil {
+		log.ErrorContext(ctx, "audit-digest-failed", "severity", "CRITICAL")
+	}
+	return err
 }

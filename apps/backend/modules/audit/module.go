@@ -57,6 +57,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: [
 		}
 	}),
 	app.ProvideMigrations(Name, migrations),
+	app.ProvideOutbox(Name),
 	fx.Invoke(messaging.SubscribeGrants),
 )
 

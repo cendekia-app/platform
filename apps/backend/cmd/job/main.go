@@ -42,6 +42,9 @@ func run(ctx context.Context, args []string) error {
 	if len(args) != 1 && !erasing {
 		return errors.New(usage)
 	}
+	if args[0] == "audit-digest" || args[0] == "audit-verify" {
+		return auditJob(ctx, args[0] == "audit-verify")
+	}
 	if args[0] == "seed" {
 		return runSeed(ctx, os.LookupEnv, "")
 	}
