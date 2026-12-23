@@ -1,12 +1,12 @@
 import { m } from "@cendekia/i18n/messages";
 import { ActionDock } from "@cendekia/ui/components/action-dock";
 import { Button } from "@cendekia/ui/components/button";
-import { Card } from "@cendekia/ui/components/card";
 import { PlusIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 
 import { LiveDeskBoard } from "~/components/desk/live-desk-board";
 import { Block, Page, PageHeader } from "~/components/page/page";
+import { PageMessage } from "~/components/states/page-message";
 import { useRepositories } from "~/providers/repositories";
 
 import { DeductionFormSheet } from "./deduction-form-sheet";
@@ -51,7 +51,7 @@ export function DeductionsPage({ unit, canCreate, canApprove, canCancel }: Props
         />
       ) : (
         <Block>
-          <Card className="p-5 text-sm text-muted-foreground">{m.deduction_pick_unit()}</Card>
+          <PageMessage>{m.deduction_pick_unit()}</PageMessage>
         </Block>
       )}
       {unit && canCreate && <ActionDock>{request}</ActionDock>}

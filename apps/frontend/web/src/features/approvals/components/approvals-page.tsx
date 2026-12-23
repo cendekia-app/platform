@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { Block, Page, PageHeader } from "~/components/page/page";
 import { ErrorState } from "~/components/states/error-state";
+import { PageMessage } from "~/components/states/page-message";
 import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
 import { useRepositories } from "~/providers/repositories";
 
@@ -39,9 +40,16 @@ export function ApprovalsPage({
       <PageHeader title={m.nav_approvals()} />
       {unit && canDecidePolicies && <PolicyNotice unit={unit} />}
       {unit && kinds.length > 0 && <Inbox unit={unit} kinds={kinds} />}
+      {unit && !kinds.length && (
+        <Block>
+          <PageMessage icon={allClear} description={m.approval_empty_next()}>
+            {m.approvals_queue_empty()}
+          </PageMessage>
+        </Block>
+      )}
       {!unit && (
         <Block>
-          <Card className="p-5 text-sm text-muted-foreground">{m.approval_pick_unit()}</Card>
+          <PageMessage>{m.approval_pick_unit()}</PageMessage>
         </Block>
       )}
     </Page>
@@ -80,13 +88,9 @@ function Inbox({ unit, kinds }: { unit: string; kinds: readonly ApprovalKind[] }
   if (!items.length && !picked) {
     return (
       <Block>
-        <Card>
-          <EmptyState
-            icon={allClear}
-            title={m.approvals_queue_empty()}
-            description={m.approval_empty_next()}
-          />
-        </Card>
+        <PageMessage icon={allClear} description={m.approval_empty_next()}>
+          {m.approvals_queue_empty()}
+        </PageMessage>
       </Block>
     );
   }
@@ -99,8 +103,8 @@ function Inbox({ unit, kinds }: { unit: string; kinds: readonly ApprovalKind[] }
   };
   return (
     <Block className="@container">
-      <div className="grid items-start gap-3 @4xl:grid-cols-[22rem_minmax(0,1fr)]">
-        <div className={cn(picked && "hidden @4xl:block")}>
+      <div className="grid flex-1 gap-3 @4xl:grid-cols-[22rem_minmax(0,1fr)]">
+        <div className={cn("flex-col *:flex-1", picked ? "hidden @4xl:flex" : "flex")}>
           <Queue
             unit={unit}
             items={items}
@@ -109,7 +113,7 @@ function Inbox({ unit, kinds }: { unit: string; kinds: readonly ApprovalKind[] }
             onPick={setPicked}
           />
         </div>
-        <div className={cn(!picked && "hidden @4xl:block")}>
+        <div className={cn("flex-col *:last:flex-1", picked ? "flex" : "hidden @4xl:flex")}>
           <DecisionCard
             key={itemKey(current)}
             unit={unit}

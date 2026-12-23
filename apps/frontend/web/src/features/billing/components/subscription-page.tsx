@@ -14,6 +14,7 @@ import { useState } from "react";
 
 import { Bento, type BentoItem } from "~/components/page/bento";
 import { Page, PageHeader } from "~/components/page/page";
+import { PageMessage } from "~/components/states/page-message";
 import { useRepositories } from "~/providers/repositories";
 
 import type { Subscription } from "../model/billing-repository";
@@ -122,7 +123,7 @@ export function SubscriptionPage({ unit }: { unit: string | null }) {
     <Page>
       <PageHeader title={m.prepaid_subscription()} />
       {!unit ? (
-        <p>{m.prepaid_unit()}</p>
+        <PageMessage>{m.prepaid_unit()}</PageMessage>
       ) : query.isSuccess ? (
         query.data ? (
           <AgreementCards data={query.data} />

@@ -84,7 +84,7 @@ export function DecisionCard({ unit, item, onHold, onBack, onNext }: Props) {
     <>
       <Button
         variant="ghost"
-        className="mb-2 @4xl:hidden pointer-coarse:min-h-11"
+        className="mb-2 self-start @4xl:hidden pointer-coarse:min-h-11"
         disabled={flow.write.busy}
         onClick={onBack}
       >

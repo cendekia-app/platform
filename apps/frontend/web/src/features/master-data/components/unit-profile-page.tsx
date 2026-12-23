@@ -15,6 +15,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { Block, Page, PageHeader } from "~/components/page/page";
+import { PageMessage } from "~/components/states/page-message";
 
 import { preview, readProfile, saveProfile, uploadLogo } from "../hooks/profile-api";
 import { profileChange, profileError, type ProfileAccess } from "../model/profile-form";
@@ -27,13 +28,13 @@ export function UnitProfilePage({ unit, can }: { unit: string | null; can: Profi
   return (
     <Page>
       <PageHeader title={m.school_title()} />
-      <Block className="grid gap-4">
+      <Block className="flex flex-col gap-4">
         {!unit ? (
-          <p>{m.school_choose()}</p>
+          <PageMessage>{m.school_choose()}</PageMessage>
         ) : can.read ? (
           <School unit={unit} can={can} />
         ) : (
-          <p>{m.school_no_access()}</p>
+          <PageMessage>{m.school_no_access()}</PageMessage>
         )}
       </Block>
     </Page>

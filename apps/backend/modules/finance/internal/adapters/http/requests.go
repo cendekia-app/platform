@@ -117,11 +117,12 @@ func (h *Savings) purposes(ctx context.Context, rows []application.DeductionPurp
 		asked[i] = maker{Staff: p.ProposedBy, At: p.ProposedAt}
 	}
 	out := make([]DeductionPurpose, len(rows))
-	for i, f := range h.makers(ctx, asked) {
+	facts := h.makers(ctx, asked)
+	for i, p := range rows {
 		if err != nil {
-			rows[i].PayableBalance = nil
+			p.PayableBalance = nil
 		}
-		out[i] = purposeBody(rows[i], f)
+		out[i] = purposeBody(p, facts[i])
 	}
 	return out, nil
 }
@@ -291,8 +292,9 @@ func (h *Savings) corrections(ctx context.Context, rows []application.DepositCor
 		asked[i] = maker{Staff: r.RequestedBy, At: r.RequestedAt}
 	}
 	out := make([]DepositCorrection, len(rows))
-	for i, f := range h.makers(ctx, asked) {
-		r := rows[i]
+	facts := h.makers(ctx, asked)
+	for i, r := range rows {
+		f := facts[i]
 		out[i] = DepositCorrection{ID: r.ID, DepositLineID: r.DepositLineID, AccountID: r.AccountID, StudentName: r.StudentName, ClassName: r.ClassName, OriginalReceiptNumber: r.OriginalReceiptNumber, OriginalAmount: r.OriginalAmount, CorrectedAmount: r.CorrectedAmount, Reason: r.Reason, Status: r.Status, RequestedBy: r.RequestedBy, RequestedByName: f.Name, RequestedByYou: f.You, RequestedAt: r.RequestedAt, DecidedBy: r.DecidedBy, DecidedAt: r.DecidedAt, DecisionReason: r.DecisionReason, ReversalJournalID: r.ReversalJournalID, ReplacementLineID: r.ReplacementLineID, ReceiptID: r.ReceiptID, Version: r.Version}
 	}
 	return out

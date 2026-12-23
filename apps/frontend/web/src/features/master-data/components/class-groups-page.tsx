@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
 import { Block, Page, PageHeader } from "~/components/page/page";
+import { PageMessage } from "~/components/states/page-message";
 
 import { classGroupsApi, type GroupWrite } from "../hooks/class-groups-api";
 import { groupProblem } from "../model/group-problem";
@@ -17,8 +18,8 @@ export function ClassGroupsPage({ unit, can }: { unit: string | null; can: Permi
   return (
     <Page>
       <PageHeader title={m.nav_class_groups()} />
-      <Block className="grid gap-4">
-        {unit ? <Groups unit={unit} can={can} /> : <p>{m.group_choose()}</p>}
+      <Block className="flex flex-col gap-4">
+        {unit ? <Groups unit={unit} can={can} /> : <PageMessage>{m.group_choose()}</PageMessage>}
       </Block>
     </Page>
   );

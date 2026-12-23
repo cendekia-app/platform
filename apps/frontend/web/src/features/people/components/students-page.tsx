@@ -7,6 +7,7 @@ import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { Block, Page, PageHeader } from "~/components/page/page";
+import { PageMessage } from "~/components/states/page-message";
 
 import { students } from "../hooks/student-api";
 import type { GuardianAccess } from "../model/guardian";
@@ -22,13 +23,13 @@ export function StudentsPage({ unit, ...access }: Props & { unit: string | null 
   return (
     <Page>
       <PageHeader title={m.nav_students()} />
-      <Block className="grid gap-4">
+      <Block className="flex flex-col gap-4">
         {!unit ? (
-          <p>{m.pupil_choose()}</p>
+          <PageMessage>{m.pupil_choose()}</PageMessage>
         ) : access.can.list ? (
           <Directory unit={unit} {...access} />
         ) : (
-          <p>{m.pupil_denied()}</p>
+          <PageMessage>{m.pupil_denied()}</PageMessage>
         )}
       </Block>
     </Page>
@@ -130,7 +131,7 @@ function Directory({ unit, can, guardians }: Props & { unit: string }) {
         last={last}
         open={can.read ? view : undefined}
       />
-      <div className="flex flex-wrap justify-between gap-2">
+      <div className="flex flex-wrap justify-between gap-2 empty:hidden">
         {!!pages.length && (
           <Button variant="secondary" onClick={() => load(pages.slice(0, -1))}>
             {m.pupil_prev()}
@@ -195,7 +196,7 @@ function Results({
   open?: (id: string) => void;
 }) {
   return list.isPending ? (
-    <p>{m.pupil_loading()}</p>
+    <Card className="p-5">{m.pupil_loading()}</Card>
   ) : list.isError ? (
     <Button onClick={() => void list.refetch()}>{m.staff_retry()}</Button>
   ) : list.data.items.length ? (
@@ -227,6 +228,6 @@ function Results({
       </CardBody>
     </Card>
   ) : (
-    <p>{filtered ? m.pupil_no_results() : m.pupil_empty()}</p>
+    <PageMessage>{filtered ? m.pupil_no_results() : m.pupil_empty()}</PageMessage>
   );
 }

@@ -13,6 +13,7 @@ import { useMemo, useState } from "react";
 import { Money } from "~/components/dashboard/money";
 import { Block, Page, PageHeader } from "~/components/page/page";
 import { ErrorState } from "~/components/states/error-state";
+import { PageMessage } from "~/components/states/page-message";
 
 import { usePurposes } from "../hooks/use-purposes";
 import {
@@ -65,7 +66,7 @@ export function PurposesPage({ unit, canPropose }: { unit: string | null; canPro
         {unit ? (
           <Catalogue unit={unit} canPropose={canPropose} proposing={open} onProposing={setOpen} />
         ) : (
-          <Card className="p-5 text-sm text-muted-foreground">{m.purpose_pick_unit()}</Card>
+          <PageMessage>{m.purpose_pick_unit()}</PageMessage>
         )}
       </Block>
       {unit && canPropose && <ActionDock>{propose}</ActionDock>}

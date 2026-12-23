@@ -165,6 +165,7 @@ export function ProfilePage({
           </form>
         </SettingsCard>
         <SettingsCard
+          fill
           icon={BriefcaseIcon}
           title={m.account_posts()}
           fact={m.account_roles({ count: identity.roles.length })}

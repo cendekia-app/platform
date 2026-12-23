@@ -287,8 +287,9 @@ func (h *Savings) payments(ctx context.Context, rows []application.PurposePaymen
 		asked[i] = maker{Staff: p.RequestedBy, At: p.RequestedAt}
 	}
 	out := make([]PurposePayment, len(rows))
-	for i, f := range h.makers(ctx, asked) {
-		p := rows[i]
+	facts := h.makers(ctx, asked)
+	for i, p := range rows {
+		f := facts[i]
 		out[i] = PurposePayment{ID: p.ID, PurposeID: p.PurposeID, Amount: p.Amount, PaidFromAccountID: p.PaidFromAccountID, Recipient: p.Recipient, Reference: p.Reference, Status: p.Status, PostingDate: p.PostingDate, DecisionReason: p.DecisionReason, RequestedBy: p.RequestedBy, RequestedByName: f.Name, RequestedByYou: f.You, RequestedAt: p.RequestedAt, DecidedBy: p.DecidedBy, DecidedAt: p.DecidedAt, Version: p.Version}
 	}
 	return out

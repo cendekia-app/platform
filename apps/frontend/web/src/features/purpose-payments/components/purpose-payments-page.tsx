@@ -15,6 +15,7 @@ import { useMemo, useState } from "react";
 import { Money } from "~/components/dashboard/money";
 import { Block, Page, PageHeader } from "~/components/page/page";
 import { ErrorState } from "~/components/states/error-state";
+import { PageMessage } from "~/components/states/page-message";
 import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
 import { useRepositories } from "~/providers/repositories";
 
@@ -56,7 +57,7 @@ export function PurposePaymentsPage({
         {unit ? (
           <Payments unit={unit} recording={open} onRecording={setOpen} />
         ) : (
-          <Card className="p-5 text-sm text-muted-foreground">{m.purpose_payment_pick_unit()}</Card>
+          <PageMessage>{m.purpose_payment_pick_unit()}</PageMessage>
         )}
       </Block>
       {unit && canCreate && <ActionDock>{record}</ActionDock>}

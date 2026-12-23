@@ -9,6 +9,7 @@ import { useMemo, useState } from "react";
 import type { DeskRequest } from "~/components/desk/desk-request";
 import { LiveDeskBoard } from "~/components/desk/live-desk-board";
 import { Block, Page, PageHeader } from "~/components/page/page";
+import { PageMessage } from "~/components/states/page-message";
 import { useRepositories } from "~/providers/repositories";
 
 import { useWithdrawalTerms } from "../hooks/use-withdrawals";
@@ -24,7 +25,7 @@ export function WithdrawalsPage({ unit, ...rest }: Props & { unit: string | null
       <Page>
         <PageHeader title={m.nav_withdrawals()} />
         <Block>
-          <Card className="p-5 text-sm text-muted-foreground">{m.withdrawal_pick_unit()}</Card>
+          <PageMessage>{m.withdrawal_pick_unit()}</PageMessage>
         </Block>
       </Page>
     );

@@ -15,6 +15,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { Page, PageHeader } from "~/components/page/page";
+import { PageMessage } from "~/components/states/page-message";
 import { asRupiah, rupiahNumber } from "~/lib/rupiah";
 import { useRepositories } from "~/providers/repositories";
 
@@ -160,7 +161,11 @@ export function CreditsPage({ canWrite, unit }: { canWrite: boolean; unit: strin
   return (
     <Page>
       <PageHeader title={m.prepaid_credits()} />
-      {unit ? <Credits key={unit} unit={unit} canWrite={canWrite} /> : <p>{m.prepaid_unit()}</p>}
+      {unit ? (
+        <Credits key={unit} unit={unit} canWrite={canWrite} />
+      ) : (
+        <PageMessage>{m.prepaid_unit()}</PageMessage>
+      )}
     </Page>
   );
 }

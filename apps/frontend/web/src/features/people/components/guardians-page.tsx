@@ -8,6 +8,7 @@ import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { Block, Page, PageHeader } from "~/components/page/page";
+import { PageMessage } from "~/components/states/page-message";
 
 import { guardians } from "../hooks/guardian-api";
 import { guardianProblem, pinLabel, type GuardianAccess } from "../model/guardian";
@@ -18,13 +19,13 @@ export function GuardiansPage({ unit, can }: { unit: string | null; can: Guardia
   return (
     <Page>
       <PageHeader title={m.family_title()} />
-      <Block className="grid gap-4">
+      <Block className="flex flex-col gap-4">
         {!unit ? (
-          <p>{m.family_choose()}</p>
+          <PageMessage>{m.family_choose()}</PageMessage>
         ) : can.list ? (
           <Directory unit={unit} can={can} />
         ) : (
-          <p>{m.family_denied()}</p>
+          <PageMessage>{m.family_denied()}</PageMessage>
         )}
       </Block>
     </Page>
@@ -100,7 +101,7 @@ function Directory({ unit, can }: { unit: string; can: GuardianAccess }) {
         )}
       </form>
       <Results list={list} filtered={!!query} last={last} open={can.read ? view : undefined} />
-      <div className="flex flex-wrap justify-between gap-2">
+      <div className="flex flex-wrap justify-between gap-2 empty:hidden">
         {!!pages.length && (
           <Button onClick={() => load(pages.slice(0, -1))}>{m.pupil_prev()}</Button>
         )}
@@ -123,7 +124,8 @@ function Results({
   open?: (id: string) => void;
 }) {
   if (!list.data) return <Waiting query={list} explain={guardianProblem} />;
-  if (!list.data.items.length) return <p>{filtered ? m.family_no_results() : m.family_empty()}</p>;
+  if (!list.data.items.length)
+    return <PageMessage>{filtered ? m.family_no_results() : m.family_empty()}</PageMessage>;
   return (
     <Card>
       <CardBody>

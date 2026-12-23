@@ -17,6 +17,7 @@ import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { useState, useRef } from "react";
 
 import { Block, Page, PageHeader } from "~/components/page/page";
+import { PageMessage } from "~/components/states/page-message";
 import { useRepositories } from "~/providers/repositories";
 
 import { parsePeriod, type Editor } from "../model/period-form";
@@ -183,7 +184,7 @@ export function PeriodsPage({ unit, can }: { unit: string | null; can: Permissio
       <PageHeader title={m.nav_school_years()} />
       {!editor && error && <p role="alert">{error}</p>}
       {!unit ? (
-        <p>{m.period_choose()}</p>
+        <PageMessage>{m.period_choose()}</PageMessage>
       ) : query.isError ? (
         <p role="alert">
           {problem(query.error)}{" "}
@@ -276,7 +277,7 @@ function Records({
   const status = { planned: m.period_planned, active: m.period_active, closed: m.period_closed };
   return (
     <>
-      <Block className="grid gap-3">
+      <Block className="flex flex-col gap-3">
         {can.year && <div>{action(m.period_add_year(), { kind: "year" })}</div>}
         {!data.years.length && <p>{m.period_empty()}</p>}
         {data.years.map((y) => (
