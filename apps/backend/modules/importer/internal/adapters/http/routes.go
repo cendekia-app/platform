@@ -176,13 +176,13 @@ func (h Handler) registerImports(c app.Contracts) {
 		Errors:      []int{nethttp.StatusConflict},
 		RequestBody: &huma.RequestBody{Description: "The rows and whether to exclude them."},
 	}, h.exclude)
-	app.Stub[commitImportInput, accepted[Import]](c, "unit", "importer.import.commit", huma.Operation{
+	app.Handle[commitImportInput, accepted[Import]](c, "unit", "importer.import.commit", huma.Operation{
 		OperationID: "commitImport", Method: nethttp.MethodPost, Path: "/imports/{importId}/commit", DefaultStatus: nethttp.StatusAccepted,
 		Summary: "Simpan hasil impor", Description: "Saves every included row in one transaction, or none. Problems: import-not-ready, " +
 			"warnings-not-acknowledged, import-in-progress, import-expired.",
 		Errors:      []int{nethttp.StatusConflict},
 		RequestBody: &huma.RequestBody{Description: "The preview the operator approved."},
-	})
+	}, h.commit)
 	app.Handle[cancelImportInput, result[Import]](c, "unit", "importer.import.create", huma.Operation{
 		OperationID: "cancelImport", Method: nethttp.MethodPost, Path: "/imports/{importId}/cancel",
 		Summary: "Batalkan impor", Description: "Problems: import-not-editable.", Errors: []int{nethttp.StatusConflict},

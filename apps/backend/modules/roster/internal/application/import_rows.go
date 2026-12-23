@@ -14,6 +14,7 @@ type PlacementRow struct {
 	AcknowledgedWarnings []string
 }
 type ClassGroupRow struct {
+	ProposedID                 value.ID
 	Teacher                    value.ID
 	Row                        int32
 	SchoolYearName, GradeLevel string // grade level name or code

@@ -4,6 +4,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 
 	"github.com/jackc/pgx/v5"
@@ -12,6 +13,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/document"
 	a "github.com/cendekia-app/platform/apps/backend/modules/importer/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
@@ -24,11 +26,14 @@ type Objects interface {
 }
 
 type Store struct {
-	People  people.Service
-	Roster  roster.Service
-	Pool    *pgxpool.Pool
-	Claims  document.UploadClaimer
-	Objects Objects
+	Audit     audit.Service
+	DigestKey []byte
+	Clock     value.Clock
+	People    people.Service
+	Roster    roster.Service
+	Pool      *pgxpool.Pool
+	Claims    document.UploadClaimer
+	Objects   Objects
 }
 
 func (s Store) run(ctx context.Context, fn func(pgx.Tx, string) error) error {
@@ -66,7 +71,7 @@ func (s Store) Get(ctx context.Context, id value.ID) (i a.Import, err error) {
 
 func (s Store) Job(ctx context.Context, id value.ID) (j a.Job, err error) {
 	err = s.run(ctx, func(tx pgx.Tx, subject string) error {
-		e := tx.QueryRow(ctx, `SELECT id,import_id,status,progress,coalesce(error_code,''),created_at,finished_at FROM importer.job WHERE id=$1 AND subject=$2`, id, subject).Scan(&j.ID, &j.ImportID, &j.Status, &j.Progress, &j.Code, &j.Created, &j.Finished)
+		e := tx.QueryRow(ctx, `SELECT id,import_id,kind,status,progress,coalesce(error_code,''),created_at,finished_at FROM importer.job WHERE id=$1 AND subject=$2`, id, subject).Scan(&j.ID, &j.ImportID, &j.Kind, &j.Status, &j.Progress, &j.Code, &j.Created, &j.Finished)
 		if errors.Is(e, pgx.ErrNoRows) {
 			return a.ErrMissing
 		}
@@ -207,26 +212,19 @@ func (s Store) Rows(ctx context.Context, id value.ID, f a.Filter) (out []a.Outco
 func (s Store) Validate(ctx context.Context, job value.ID) error {
 	return s.run(ctx, func(tx pgx.Tx, subject string) error {
 		var id value.ID
-		err := tx.QueryRow(ctx, `UPDATE importer.job SET status='running' WHERE id=$1 AND subject=$2 AND status='queued' RETURNING import_id`, job, subject).Scan(&id)
+		var kind string
+		err := tx.QueryRow(ctx, `UPDATE importer.job SET status='running' WHERE id=$1 AND subject=$2 AND status='queued' RETURNING import_id,kind`, job, subject).Scan(&id, &kind)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
 		if err != nil {
 			return err
 		}
-		i, err := scan(tx.QueryRow(ctx, `SELECT `+columns+` FROM importer.import WHERE id=$1 AND job_id=$2 AND status='validating' FOR UPDATE`, id, job))
+		i, err := scan(tx.QueryRow(ctx, `SELECT `+columns+` FROM importer.import WHERE id=$1 AND job_id=$2 AND status IN ('validating','committing') FOR UPDATE`, id, job))
 		if err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT sheet,row_number,cells,parse_issues,excluded FROM importer.import_row WHERE import_id=$1`, id)
-		if err != nil {
-			return err
-		}
-		data, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (a.Row, error) {
-			var v a.Row
-			e := r.Scan(&v.Sheet, &v.Number, &v.Cells, &v.Problems, &v.Excluded)
-			return v, e
-		})
+		data, err := stagedRows(ctx, tx, id)
 		if err != nil {
 			return err
 		}
@@ -239,7 +237,17 @@ func (s Store) Validate(ctx context.Context, job value.ID) error {
 		if i.SemesterID != nil {
 			engine.Semester = *i.SemesterID
 		}
-		p, applyErr := engine.Apply(ctx, data, value.DayOf(i.Created))
+		at := i.Created
+		if s.Clock != nil {
+			at = s.Clock.Now()
+		}
+		p, applyErr := engine.Apply(ctx, data, value.DayOf(at))
+		if applyErr == nil && canCommit(kind, p, i) {
+			if e := trial.Commit(ctx); e != nil {
+				return e
+			}
+			return s.finish(ctx, tx, i, p, at)
+		}
 		if err = trial.Rollback(ctx); err != nil {
 			return err
 		}
@@ -251,7 +259,11 @@ func (s Store) Validate(ctx context.Context, job value.ID) error {
 				b.Queue(`UPDATE importer.import_row SET action=$4,issues=$5,display=$6,record_id=$7,changed_fields=$8 WHERE import_id=$1 AND sheet=$2 AND row_number=$3`, id, o.Sheet, o.Number, o.Action, o.Issues, o.Display(), o.RecordID, o.ChangedFields)
 			}
 			b.Queue(`UPDATE importer.import SET status=$2,counts=$3,warnings_count=$4,preview_digest=$5,issues=$6,version=version+1,updated_at=now() WHERE id=$1`, id, p.Status, p.Counts, p.Warnings, p.Digest, p.Issues)
-			b.Queue(`UPDATE importer.job SET status='succeeded',progress=100,finished_at=now() WHERE id=$1`, job)
+			if kind == "import_commit" {
+				b.Queue(`UPDATE importer.job SET status='failed',error_code='preview-stale',finished_at=now() WHERE id=$1`, job)
+			} else {
+				b.Queue(`UPDATE importer.job SET status='succeeded',progress=100,finished_at=now() WHERE id=$1`, job)
+			}
 		})
 	})
 }
@@ -259,6 +271,7 @@ func (s Store) Validate(ctx context.Context, job value.ID) error {
 func (s Store) Fail(ctx context.Context, job value.ID) error {
 	return s.run(ctx, func(tx pgx.Tx, subject string) error {
 		_, err := tx.Exec(ctx, `WITH failed AS (UPDATE importer.job SET status='failed',error_code='validation-failed',finished_at=now() WHERE id=$1 AND subject=$2 AND status='queued' RETURNING import_id)
+ , restored AS (UPDATE importer.import SET status='ready',version=version+1 WHERE job_id=$1 AND status='committing' AND id IN(SELECT import_id FROM failed))
   , cleared AS (UPDATE importer.import SET status='failed',version=version+1,updated_at=now(),
  file_name=CASE WHEN kind='workbook' THEN 'impor.xlsx' ELSE 'impor.csv' END,
  purged_at=CASE WHEN object_key IS NULL THEN now() END
@@ -328,4 +341,30 @@ func (s Store) List(ctx context.Context, status string, offset, limit int32) (ou
 		return e
 	})
 	return
+}
+
+func stagedRows(ctx context.Context, tx pgx.Tx, id value.ID) ([]a.Row, error) {
+	rows, err := tx.Query(ctx, `SELECT sheet,row_number,cells,parse_issues,excluded,CASE WHEN action='create' THEN record_id END FROM importer.import_row WHERE import_id=$1`, id)
+	if err != nil {
+		return nil, fmt.Errorf("read staged rows: %w", err)
+	}
+	data, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (a.Row, error) {
+		var v a.Row
+		var proposed *value.ID
+		e := r.Scan(&v.Sheet, &v.Number, &v.Cells, &v.Problems, &v.Excluded, &proposed)
+		if proposed != nil {
+			v.ProposedID = *proposed
+		}
+		if e != nil {
+			return v, fmt.Errorf("read row: %w", e)
+		}
+		return v, nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read staged rows: %w", err)
+	}
+	return data, nil
+}
+func canCommit(kind string, p a.Preview, i a.Import) bool {
+	return kind == "import_commit" && p.Status == "ready" && p.Digest == i.Digest
 }

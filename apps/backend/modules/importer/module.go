@@ -4,8 +4,12 @@ package importer
 import (
 	"context"
 	"embed"
+	"encoding/base64"
 	"log/slog"
 	"time"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/config"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -30,6 +34,8 @@ var migrations embed.FS
 
 type inputs struct {
 	fx.In
+	Config  config.Config
+	Audit   audit.Service          `optional:"true"`
 	Grades  roster.ImportGrades    `optional:"true"`
 	People  people.Service         `optional:"true"`
 	Roster  roster.Service         `optional:"true"`
@@ -40,17 +46,23 @@ type inputs struct {
 	Clock   value.Clock            `optional:"true"`
 }
 
-var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires: []string{"org", "document", "people", "roster"}},
+var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires: []string{"org", "document", "people", "roster", "audit"}},
 	app.ProvideMigrations(Name, migrations),
+	app.ProvideOutbox(Name),
 	fx.Provide(func(in inputs) retentionStore {
 		return retentionStore{postgres.Store{Pool: in.Pool, Objects: in.Objects}}
 	}),
 	app.ProvideRoutes(func(in inputs) app.Routes {
 		h := http.Handler{Grades: in.Grades, Roster: in.Roster}
 		if in.Pool != nil && in.Claims != nil && in.People != nil && in.Roster != nil && in.Queue != nil && in.Clock != nil && in.Objects != nil {
+			key, err := base64.StdEncoding.DecodeString(in.Config.ImporterDigestKey)
+			if err != nil {
+				key = nil
+			}
 			store := postgres.Store{
 				Pool: in.Pool, Claims: in.Claims, Objects: in.Objects,
 				People: in.People, Roster: in.Roster,
+				Audit: in.Audit, Clock: in.Clock, DigestKey: key,
 			}
 			h.Validation = &application.Validation{Repository: store, Queue: in.Queue, Clock: in.Clock}
 			h.Register()

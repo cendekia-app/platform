@@ -39,11 +39,11 @@ type Import struct {
 }
 
 type Job struct {
-	ID, ImportID value.ID
-	Status, Code string
-	Progress     int32
-	Created      time.Time
-	Finished     *time.Time
+	ID, ImportID       value.ID
+	Status, Code, Kind string
+	Progress           int32
+	Created            time.Time
+	Finished           *time.Time
 }
 
 type Ref struct {
@@ -57,6 +57,7 @@ type Filter struct {
 }
 
 type Repository interface {
+	Approve(context.Context, Approval) (Import, error)
 	Cancel(context.Context, value.ID, int32) (Import, error)
 	Create(context.Context, Submission) (Import, error)
 	Get(context.Context, value.ID) (Import, error)
@@ -113,7 +114,7 @@ func (v Validation) Recheck(ctx context.Context, id value.ID, version int32, ref
 }
 
 func (v Validation) enqueue(ctx context.Context, i Import) (Import, error) {
-	if i.Status == "validating" {
+	if i.Status == "validating" || i.Status == "committing" {
 		if err := v.Queue.Enqueue(ctx, validateJob, i.JobID); err != nil {
 			return Import{}, err
 		}

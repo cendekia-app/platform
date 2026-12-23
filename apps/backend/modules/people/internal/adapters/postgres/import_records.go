@@ -147,6 +147,15 @@ func (w *writer) studentImport(ctx context.Context, r a.StudentRow, now time.Tim
 	var id value.ID
 	// A submitted national identifier is a pending candidate, never a match key.
 	e = w.tx.QueryRow(ctx, `SELECT id FROM student WHERE nis=$1 AND $1<>''`, student.NIS).Scan(&id)
+	if student.NISN != "" {
+		var collision bool
+		if err := w.tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM student WHERE nisn=$1 AND id<>$2)", student.NISN, id).Scan(&collision); err != nil {
+			return a.RowOutcome{}, fmt.Errorf("check student identifier: %w", err)
+		}
+		if collision {
+			return reject(r.Row, issue("NISN", "rule-violation", "NISN sudah terdaftar. Periksa data siswa.")), nil
+		}
+	}
 	if e == nil {
 		return w.updateImport(ctx, id, r, today)
 	}
@@ -158,6 +167,9 @@ func (w *writer) studentImport(ctx context.Context, r a.StudentRow, now time.Tim
 		return a.RowOutcome{}, e
 	}
 	student.ID = value.NewID()
+	if r.ProposedID != (value.ID{}) {
+		student.ID = r.ProposedID
+	}
 	student.CreatedAt = now
 	student.NISN = ""
 	student.NIK = ""
@@ -255,6 +267,9 @@ func (w *staffWriter) staffImport(ctx context.Context, r a.StaffRow) (a.RowOutco
 }
 
 func (w *staffWriter) insertImportStaff(ctx context.Context, r a.StaffRow, staff domain.Staff, nik string) (a.RowOutcome, error) {
+	if r.ProposedID != (value.ID{}) {
+		staff.ID = r.ProposedID
+	}
 	if nik != "" {
 		staff.NIKLastFour = nik[12:]
 		digest, err := w.store.Vault.Digest(nik)
@@ -365,6 +380,9 @@ func (s *StudentStore) guardianImport(ctx context.Context, tx pgx.Tx, unit value
 		return reject(r.Row, issue("Hubungan", "invalid-format", "Pilih hubungan wali dengan siswa.")), nil
 	}
 	in := a.GuardianEdit{ID: value.NewID(), Name: &r.FullName, NIK: optionalImport(r.NIK), Phone: optionalImport(r.Phone), Email: optionalImport(r.Email), Acknowledge: true, First: a.LinkEdit{Student: r.StudentID, Relationship: r.Relationship, Primary: &r.IsPrimary}}
+	if r.ProposedID != (value.ID{}) {
+		in.ID = r.ProposedID
+	}
 	tail, e := guardianTail(in.NIK)
 	if e != nil {
 		return invalid(r.Row, e), nil

@@ -5,6 +5,7 @@ import (
 )
 
 type StaffRow struct {
+	ProposedID           value.ID
 	Row                  int32
 	FullName, Gender     string
 	NIK, NIP, NUPTK      string // empty when absent
@@ -14,6 +15,7 @@ type StaffRow struct {
 	AcknowledgedWarnings []string
 }
 type StudentRow struct {
+	ProposedID                          value.ID
 	Row                                 int32
 	FullName, Gender                    string
 	BirthDate                           value.Date
@@ -22,6 +24,7 @@ type StudentRow struct {
 	AcknowledgedWarnings                []string
 }
 type GuardianRow struct {
+	ProposedID              value.ID
 	StudentID               value.ID
 	Row                     int32
 	StudentNIS, StudentNISN string // one required

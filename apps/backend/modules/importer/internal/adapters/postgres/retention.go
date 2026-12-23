@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	a "github.com/cendekia-app/platform/apps/backend/modules/importer/internal/application"
-	"github.com/jackc/pgx/v5"
-	"time"
 )
 
 func (s Store) Cancel(ctx context.Context, id value.ID, version int32) (i a.Import, err error) {
@@ -70,7 +72,10 @@ func (s Store) Purge(ctx context.Context, cutoff time.Time) error {
 		files, e := pgx.CollectRows(rows, func(r pgx.CollectableRow) (expiredFile, error) {
 			var f expiredFile
 			err := r.Scan(&f.id, &f.key)
-			return f, err
+			if err != nil {
+				return f, fmt.Errorf("scan expired object: %w", err)
+			}
+			return f, nil
 		})
 		if e != nil {
 			return fmt.Errorf("read expired imports: %w", e)

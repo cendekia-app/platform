@@ -188,18 +188,18 @@ func (b *batch) add(r Row, today value.Date) {
 		if start.IsZero() {
 			start = today
 		}
-		b.staff = append(b.staff, people.StaffRow{Row: n, FullName: c["Nama Lengkap"], Gender: c["Jenis Kelamin"], NIK: c["NIK"], NIP: c["NIP"], NUPTK: c["NUPTK"], Email: c["Email"], Phone: c["No. HP"], Position: c["Jabatan"], StartsOn: start})
+		b.staff = append(b.staff, people.StaffRow{ProposedID: r.ProposedID, Row: n, FullName: c["Nama Lengkap"], Gender: c["Jenis Kelamin"], NIK: c["NIK"], NIP: c["NIP"], NUPTK: c["NUPTK"], Email: c["Email"], Phone: c["No. HP"], Position: c["Jabatan"], StartsOn: start})
 	case "class_groups":
 		var capacity *int32
 		if c["Kapasitas"] != "" {
 			v, _ := strconv.ParseInt(c["Kapasitas"], 10, 32)
 			capacity = new(int32(v))
 		}
-		b.groups = append(b.groups, roster.ClassGroupRow{Row: n, SchoolYearName: c["Tahun Ajaran"], GradeLevel: c["Tingkat"], Name: c["Nama Rombel"], HomeroomIdentifier: c["Wali Kelas"], Capacity: capacity})
+		b.groups = append(b.groups, roster.ClassGroupRow{ProposedID: r.ProposedID, Row: n, SchoolYearName: c["Tahun Ajaran"], GradeLevel: c["Tingkat"], Name: c["Nama Rombel"], HomeroomIdentifier: c["Wali Kelas"], Capacity: capacity})
 	case "students":
-		b.students = append(b.students, people.StudentRow{Row: n, FullName: c["Nama Lengkap"], Gender: c["Jenis Kelamin"], BirthDate: parsed(c["Tanggal Lahir"]), BirthPlace: c["Tempat Lahir"], NIS: c["NIS"], NISN: c["NISN"], NIK: c["NIK"], Address: c["Alamat"], OriginSchoolName: c["Asal Sekolah"], OriginSchoolNPSN: c["NPSN Asal Sekolah"]})
+		b.students = append(b.students, people.StudentRow{ProposedID: r.ProposedID, Row: n, FullName: c["Nama Lengkap"], Gender: c["Jenis Kelamin"], BirthDate: parsed(c["Tanggal Lahir"]), BirthPlace: c["Tempat Lahir"], NIS: c["NIS"], NISN: c["NISN"], NIK: c["NIK"], Address: c["Alamat"], OriginSchoolName: c["Asal Sekolah"], OriginSchoolNPSN: c["NPSN Asal Sekolah"]})
 	case "guardians":
-		b.guardians = append(b.guardians, people.GuardianRow{Row: n, StudentNIS: c["NIS Siswa"], StudentNISN: c["NISN Siswa"], FullName: c["Nama Wali"], Relationship: c["Hubungan"], HasPrimary: c["Wali Utama"] != "", IsPrimary: c["Wali Utama"] == "true", NIK: c["NIK Wali"], Phone: c["No. HP Wali"], Email: c["Email Wali"]})
+		b.guardians = append(b.guardians, people.GuardianRow{ProposedID: r.ProposedID, Row: n, StudentNIS: c["NIS Siswa"], StudentNISN: c["NISN Siswa"], FullName: c["Nama Wali"], Relationship: c["Hubungan"], HasPrimary: c["Wali Utama"] != "", IsPrimary: c["Wali Utama"] == "true", NIK: c["NIK Wali"], Phone: c["No. HP Wali"], Email: c["Email Wali"]})
 	}
 }
 

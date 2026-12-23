@@ -10,10 +10,11 @@ import (
 	"fmt"
 	"os"
 
+	"go.uber.org/fx"
+
 	"github.com/cendekia-app/platform/apps/backend/adapters/r2"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/importer"
-	"go.uber.org/fx"
 
 	"github.com/cendekia-app/platform/apps/backend/adapters/clerk"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth"

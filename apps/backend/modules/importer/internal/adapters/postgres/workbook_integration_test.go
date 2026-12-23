@@ -106,7 +106,7 @@ func schoolRows(sheet string) string {
 	return rows.String()
 }
 
-func checkWorkbook(t *testing.T, ctx context.Context, store postgres.Store, clock value.Clock, req a.Submission) {
+func checkWorkbook(t *testing.T, ctx context.Context, store postgres.Store, clock value.Clock, req a.Submission) a.Import {
 	t.Helper()
 	upload := workbookUpload{store.Claims, store.Objects, schoolWorkbook(t)}
 	store.Claims = upload
@@ -129,4 +129,5 @@ func checkWorkbook(t *testing.T, ctx context.Context, store postgres.Store, cloc
 			t.Fatalf("unexpected preview counts %v", got.Counts)
 		}
 	}
+	return got
 }

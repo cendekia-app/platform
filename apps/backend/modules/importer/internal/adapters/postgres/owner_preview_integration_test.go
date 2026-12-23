@@ -4,6 +4,7 @@ package postgres_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -130,7 +131,7 @@ func TestOwnerPreview(t *testing.T) {
 		{Sheet: "students", Number: 2, Cells: map[string]string{"Nama Lengkap": "Contoh Siswa", "Jenis Kelamin": "male", "Tanggal Lahir": "2014-01-01", "NIS": "1001", "NISN": "0161234567", "Rombel": "7A"}},
 		{Sheet: "guardians", Number: 2, Cells: map[string]string{"Nama Wali": "Contoh Wali", "Hubungan": "mother", "NIS Siswa": "1001", "Wali Utama": "true"}},
 	}
-	checkWorkbook(t, ctx, store, clock, req)
+	school := checkWorkbook(t, ctx, store, clock, req)
 	got := seed(data)
 	if got.Status != "ready" || got.Counts["students"]["create"] != 1 {
 		t.Fatalf("preview status %s counts %v", got.Status, got.Counts)
@@ -182,6 +183,8 @@ func TestOwnerPreview(t *testing.T) {
 	if i := seed(more); i.Status != "has_errors" || len(i.Issues) != 1 || i.Issues[0].Code != "student-quota-exceeded" {
 		t.Fatal("quota")
 	}
+	exec("DELETE FROM people.active_student_total WHERE unit_id=$1", otherUnit)
+	checkCommit(t, ctx, store, clock, school, seed(data), scope.Unit)
 
 }
 
@@ -271,4 +274,91 @@ func checkLargeCSV(t *testing.T, ctx context.Context, store postgres.Store, cloc
 		t.Fatalf("large CSV %v %s %v", e, got.Status, got.Counts)
 	}
 	t.Logf("1,000 students parsed, queued, validated and staged in %s", time.Since(start))
+}
+
+type commitTrail struct {
+	audit.Service
+	entries []audit.Entry
+}
+
+func (c *commitTrail) Record(_ context.Context, _ pgx.Tx, e audit.Entry) error {
+	c.entries = append(c.entries, e)
+	return nil
+}
+
+func checkCommit(t *testing.T, ctx context.Context, s postgres.Store, clock value.Clock, school, other a.Import, unit value.ID) {
+	t.Helper()
+	trail := &commitTrail{}
+	s.Audit = trail
+	s.Clock = clock
+	s.DigestKey = make([]byte, 32)
+	approval := func(i a.Import) a.Approval {
+		return a.Approval{ID: i.ID, Version: i.Version, Key: i.ID.String(), Hash: i.ID.String(), Digest: i.Digest, At: clock.Now(), Acknowledge: true}
+	}
+	first, e := s.Approve(ctx, approval(school))
+	if e != nil {
+		t.Fatal(e)
+	}
+	if _, e = s.Approve(ctx, approval(other)); !errors.Is(e, a.ErrInProgress) {
+		t.Fatalf("second commit %v", e)
+	}
+	if e = s.Validate(ctx, first.JobID); e != nil {
+		t.Fatal(e)
+	}
+	got, e := s.Get(ctx, first.ID)
+	if e != nil || got.Status != "committed" {
+		t.Fatalf("commit %s %v %v", got.Status, got.Counts, e)
+	}
+	replay, e := s.Approve(ctx, approval(school))
+	if e != nil || !replay.Replayed || replay.JobID != first.JobID {
+		t.Fatal("commit replay")
+	}
+	if len(trail.entries) < 315 || trail.entries[len(trail.entries)-1].Action != "importer.import.commit" {
+		t.Fatal("audit missing")
+	}
+	if e = pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
+		if err := db.ScopeTx(ctx, tx); err != nil {
+			return err
+		}
+		for table, want := range map[string]int{"people.student": 120, "people.staff": 10, "people.guardian_link": 180, "roster.class_group": 4, "roster.placement": 120, "importer.import_key": 314, "importer.outbox": 1} {
+			var count int
+			if err := tx.QueryRow(ctx, "SELECT count(*) FROM "+table+" WHERE unit_id=$1", unit).Scan(&count); err != nil || count != want {
+				t.Fatalf("%s %d %v", table, count, err)
+			}
+		}
+		_, err := tx.Exec(ctx, "UPDATE people.student SET nisn='0161234567' WHERE nis='1002'")
+		return err
+	}); e != nil {
+		t.Fatal(e)
+	}
+	queue := job.NewLocalQueue(slog.New(slog.DiscardHandler))
+	v := a.Validation{Repository: s, Queue: queue, Clock: clock}
+	v.Register()
+	disconnected, cancel := context.WithCancel(ctx)
+	stale, e := v.Commit(disconnected, approval(other))
+	cancel()
+	if e != nil {
+		t.Fatal(e)
+	}
+	queue.Wait()
+	j, e := s.Job(ctx, stale.JobID)
+	if e != nil || j.Code != "preview-stale" {
+		t.Fatalf("stale job %v %s", e, j.Code)
+	}
+	refreshed, e := s.Get(ctx, other.ID)
+	if e != nil || refreshed.Status != "has_errors" || refreshed.Counts["students"]["error"] != 1 {
+		t.Fatal("stale identifier collision was not rejected")
+	}
+	if e = pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
+		if err := db.ScopeTx(ctx, tx); err != nil {
+			return err
+		}
+		var n int
+		if err := tx.QueryRow(ctx, "SELECT count(*) FROM people.staff").Scan(&n); err != nil || n != 10 {
+			t.Fatal("partial commit")
+		}
+		return nil
+	}); e != nil {
+		t.Fatal(e)
+	}
 }

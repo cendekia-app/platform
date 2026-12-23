@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
 )
 
@@ -58,11 +59,12 @@ func identifier(s string) bool {
 }
 
 type Row struct {
-	Sheet    string
-	Number   int32
-	Cells    map[string]string
-	Problems []people.RowIssue
-	Excluded bool
+	ProposedID value.ID
+	Sheet      string
+	Number     int32
+	Cells      map[string]string
+	Problems   []people.RowIssue
+	Excluded   bool
 }
 
 type cell struct {

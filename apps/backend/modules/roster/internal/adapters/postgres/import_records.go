@@ -68,7 +68,7 @@ func (s *EnrolmentStore) importGroup(ctx context.Context, q *Queries, state a.Gr
 		}
 	}
 	for _, g := range state.Grades {
-		if !g.Archived && (strings.EqualFold(g.Name, r.GradeLevel) || strings.EqualFold(g.Code, r.GradeLevel)) {
+		if matchesGrade(g, r.GradeLevel) {
 			grade = g
 		}
 	}
@@ -82,6 +82,9 @@ func (s *EnrolmentStore) importGroup(ctx context.Context, q *Queries, state a.Gr
 		return rejectImport(r.Row, "Wali Kelas", "reference-not-found"), nil
 	}
 	old := domain.ClassGroup{ID: value.NewID(), SchoolYearID: year.ID}
+	if r.ProposedID != (value.ID{}) {
+		old.ID = r.ProposedID
+	}
 	for _, g := range state.Groups {
 		if g.SchoolYearID == year.ID && strings.EqualFold(r.Name, g.Name) {
 			old = g
@@ -235,4 +238,7 @@ func rosterImportScope(ctx context.Context, tx pgx.Tx) (tenancy.Scope, error) {
 		return scope, fmt.Errorf("select roster schema: %w", e)
 	}
 	return scope, nil
+}
+func matchesGrade(g domain.GradeLevel, label string) bool {
+	return !g.Archived && (strings.EqualFold(g.Name, label) || strings.EqualFold(g.Code, label))
 }

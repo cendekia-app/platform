@@ -111,6 +111,7 @@ func problem(err error) error {
 		{a.ErrVersion, 412, "Versi data berubah"},
 		{a.ErrMissing, 404, "Data tidak ditemukan"},
 		{a.ErrPurged, 410, "Rincian impor ini sudah dihapus"},
+		{a.ErrWarnings, 422, "Periksa semua peringatan sebelum menyimpan"}, {a.ErrExpired, 409, "Impor sudah kedaluwarsa"}, {a.ErrNotReady, 409, "Impor belum siap disimpan"}, {a.ErrInProgress, 409, "Impor lain sedang disimpan"}, {a.ErrAudit, 503, "Riwayat akses belum bisa dicatat"},
 		{a.ErrKeyReused, 422, "Kunci permintaan sudah dipakai untuk data lain"},
 		{a.ErrConflict, 409, "Impor ini tidak bisa diubah lagi"},
 	} {
@@ -208,7 +209,7 @@ func (h Handler) job(ctx context.Context, in *JobPath) (*result[ImporterJob], er
 	if e != nil {
 		return nil, problem(e)
 	}
-	return &result[ImporterJob]{ImporterJob{ID: j.ID, Kind: "import_validate", ImportID: &j.ImportID, Status: j.Status, Progress: j.Progress, CreatedAt: j.Created, FinishedAt: j.Finished, ErrorCode: j.Code}}, nil
+	return &result[ImporterJob]{ImporterJob{ID: j.ID, Kind: j.Kind, ImportID: &j.ImportID, Status: j.Status, Progress: j.Progress, CreatedAt: j.Created, FinishedAt: j.Finished, ErrorCode: j.Code}}, nil
 }
 
 func (h Handler) rows(ctx context.Context, in *listRowsInput) (*result[ImportRowPage], error) {
@@ -307,4 +308,16 @@ func rowIssues(o a.Outcome) []ImportIssue {
 		out = append(out, ImportIssue{Code: issue.Code, Message: issue.Message, Column: issue.Column, Severity: issue.Severity})
 	}
 	return out
+}
+
+func (h Handler) commit(ctx context.Context, in *commitImportInput) (*accepted[Import], error) {
+	if h.Validation == nil {
+		return nil, unavailable
+	}
+	v, e := strconv.ParseInt(strings.Trim(in.IfMatch, "\""), 10, 32)
+	if e != nil {
+		return nil, problem(a.ErrVersion)
+	}
+	hash := sha256.Sum256(fmt.Appendf(nil, "%s/%d/%s/%t", in.ImportID, v, in.Body.PreviewDigest, in.Body.AcknowledgeWarnings))
+	return started(h.Commit(ctx, a.Approval{ID: in.ImportID, Key: in.Key, Version: int32(v), Hash: fmt.Sprintf("%x", hash), Digest: in.Body.PreviewDigest, Acknowledge: in.Body.AcknowledgeWarnings}))
 }

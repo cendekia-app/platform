@@ -149,7 +149,7 @@ func (p parts) walk(name, root string, visit func(xml.Token) error) error {
 		if limited.N == 0 {
 			return ErrSize
 		}
-		if errors.Is(e, io.EOF) && complete(seen, depth) {
+		if complete(e, seen, depth) {
 			return nil
 		}
 		if e != nil {
@@ -299,7 +299,7 @@ type cellText struct {
 func (b *cellText) appendText(v []byte) {
 	for len(v) > 0 && b.chars < 501 {
 		_, size := utf8.DecodeRune(v)
-		b.Write(v[:size])
+		_, _ = b.Write(v[:size])
 		b.chars++
 		v = v[size:]
 	}
@@ -480,8 +480,8 @@ func badRoot(depth int, seen bool, v xml.StartElement, root string) bool {
 	return depth == 0 && (seen || v.Name.Local != root)
 }
 
-func outside(depth int, v xml.CharData) bool { return depth == 0 && len(bytes.TrimSpace(v)) != 0 }
-func complete(seen bool, depth int) bool     { return seen && depth == 0 }
+func outside(depth int, v xml.CharData) bool      { return depth == 0 && len(bytes.TrimSpace(v)) != 0 }
+func complete(e error, seen bool, depth int) bool { return errors.Is(e, io.EOF) && seen && depth == 0 }
 
 // Bound the field count before encoding/csv allocates a slice for every field
 // in a record. Escaped quotes toggle twice. The CSV reader checks the grammar.
