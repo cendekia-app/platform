@@ -27,7 +27,10 @@ twice. The database is **not** rolled back.
 
 ## Steps
 
-1. Find the revision that served before.
+1. Pause affected Cloud Tasks queues, scheduler triggers and polling consumers. Let active jobs and handlers finish
+   or stop them under the incident lead. Check for a live scratch restore before interrupting any drill. Compare
+   schema and pending event versions with the old API, worker and jobs. Keep incompatible consumers paused and
+   escalate to Fariz for a forward fix. Find the revision that served before.
 
    ```sh
    gcloud run revisions list --service cendekia-<environment>-api --region asia-southeast1 --project <project>
@@ -41,6 +44,10 @@ twice. The database is **not** rolled back.
    gcloud run services update-traffic cendekia-<environment>-api \
      --to-revisions <previous-revision>=100 --region asia-southeast1 --project <project>
    ```
+
+   Repeat the traffic change for the worker using its own previous revision. For each affected Cloud Run job, restore
+   the recorded immutable image digest and command. Verify both service revisions and every job against the release
+   record before resuming previously enabled consumers. Leave any pre-existing pauses in place.
 
    Check: `/version` returns the previous version.
 
@@ -59,6 +66,8 @@ twice. The database is **not** rolled back.
 
 - `/health` returns 200, and the error rate is back to its level before the release.
 - The flow that failed works again.
+- Worker deliveries drain the backlog without new dead letters. Each resumed scheduled job runs its recorded digest
+  successfully at the next scheduled time. Check the heartbeat and stale outbox count.
 - If money was recorded on the bad version, run reconcile for the affected units and require zero differences. Correct
   wrong entries with reversing entries.
 
