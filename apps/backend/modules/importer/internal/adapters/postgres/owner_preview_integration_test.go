@@ -181,6 +181,7 @@ func TestOwnerPreview(t *testing.T) {
 	}
 	exec("DELETE FROM people.active_student_total WHERE unit_id=$1", otherUnit)
 	checkCommit(t, ctx, store, clock, school, seed(data), scope.Unit)
+	checkCandidateCommits(t, ctx, store, clock, seed)
 	update := seed([]a.Row{{Sheet: "students", Number: 2, Cells: map[string]string{"Nama Lengkap": "Siswa 3", "NIS": "1003", "Jenis Kelamin": "male", "Tanggal Lahir": "2014-01-12", "Alamat": "Alamat baru"}}})
 	checkConcurrentField(t, ctx, store, clock, update)
 
@@ -398,5 +399,56 @@ func checkConcurrentField(t *testing.T, ctx context.Context, s postgres.Store, c
 	})
 	if e != nil {
 		t.Fatal(e)
+	}
+}
+
+func checkCandidateCommits(t *testing.T, ctx context.Context, s postgres.Store, clock value.Clock, seed func([]a.Row) a.Import) {
+	t.Helper()
+	s.DigestKey = make([]byte, 32)
+	s.Clock = clock
+	for i, nik := range []string{"", "1111222233334444", "1111222233334444"} {
+		rows := []a.Row{
+			{Sheet: "staff", Number: 2, Cells: map[string]string{"Nama Lengkap": "Guru 0", "Jenis Kelamin": "female", "Email": "guru0@example.invalid", "Jabatan": "teacher", "NIK": nik}},
+			{Sheet: "guardians", Number: 2, Cells: map[string]string{"Nama Wali": "Wali 0", "NIS Siswa": "1000", "Hubungan": "mother", "No. HP Wali": "+628123450000", "NIK Wali": nik}},
+		}
+		preview := seed(rows)
+		want := "unchanged"
+		if i == 1 {
+			want = "update"
+		}
+		for _, sheet := range []string{"staff", "guardians"} {
+			if preview.Counts[sheet][want] != 1 {
+				t.Errorf("candidate round %d %s want %s got %v", i, sheet, want, preview.Counts)
+			}
+		}
+		accepted, err := s.Approve(ctx, a.Approval{ID: preview.ID, Version: preview.Version, Key: preview.ID.String(), Hash: preview.ID.String(), Digest: preview.Digest, At: clock.Now(), Acknowledge: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = s.Validate(ctx, accepted.JobID); err != nil {
+			t.Fatal(err)
+		}
+		got, err := s.Get(ctx, preview.ID)
+		if err != nil || got.Status != "committed" {
+			t.Fatal("candidate commit", got.Status, err)
+		}
+	}
+	if err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
+		if e := db.ScopeTx(ctx, tx); e != nil {
+			return e
+		}
+		for _, kind := range []string{"staff", "guardian"} {
+			var candidates, entries int
+			if e := tx.QueryRow(ctx, `SELECT (SELECT count(*) FROM people.identifier_candidate WHERE entity_kind=$1 AND namespace='nik'),
+ (SELECT count(*) FROM audit.entry WHERE action=$2 AND changes='[{"field":"nik","secret":true}]'::jsonb)`, kind, "people."+kind+".update").Scan(&candidates, &entries); e != nil {
+				return e
+			}
+			if candidates != 1 || entries != 1 {
+				t.Errorf("%s candidates %d audit %d", kind, candidates, entries)
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
 	}
 }

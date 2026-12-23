@@ -243,7 +243,7 @@ func (s *StudentStore) ImportStaff(ctx context.Context, tx pgx.Tx, rows []a.Staf
 		if e != nil {
 			return nil, e
 		}
-		if e = s.pendingNIK(ctx, tx, scope.Subject, "staff", o, r.NIK); e != nil {
+		if e = s.pendingNIK(ctx, tx, scope.Subject, "staff", &o, r.NIK); e != nil {
 			return nil, e
 		}
 		out[i] = o
@@ -378,7 +378,7 @@ func (s *StudentStore) ImportGuardians(ctx context.Context, tx pgx.Tx, rows []a.
 			if e != nil {
 				return nil, e
 			}
-			if e = s.pendingNIK(ctx, tx, scope.Subject, "guardian", o, r.NIK); e != nil {
+			if e = s.pendingNIK(ctx, tx, scope.Subject, "guardian", &o, r.NIK); e != nil {
 				return nil, e
 			}
 			out[i] = o
@@ -528,9 +528,14 @@ func (w *writer) importActive(ctx context.Context, foundation value.ID) (int32, 
 // A spreadsheet cannot verify a NIK. Never query the foundation digest or
 // publish a last-four value. Keep the same encrypted review evidence for
 // a new identifier and one already registered elsewhere.
-func (s *StudentStore) pendingNIK(ctx context.Context, tx pgx.Tx, subject, kind string, o a.RowOutcome, raw string) error {
+func (s *StudentStore) pendingNIK(ctx context.Context, tx pgx.Tx, subject, kind string, o *a.RowOutcome, raw string) error {
 	if raw == "" || o.RecordID == nil || o.Action == "rejected" {
 		return nil
+	}
+	raw = strings.TrimSpace(raw)
+	same, err := s.submittedNIK(ctx, tx, kind, *o.RecordID, raw)
+	if err != nil || same {
+		return err
 	}
 	by, err := value.ParseID(subject)
 	if err != nil {
@@ -547,5 +552,40 @@ func (s *StudentStore) pendingNIK(ctx context.Context, tx pgx.Tx, subject, kind 
 	if err != nil {
 		return fmt.Errorf("store pending identifier: %w", err)
 	}
+	if o.Action == "unchanged" {
+		o.Action = "updated"
+	}
+	o.ChangedFields = append(o.ChangedFields, "nik")
 	return nil
+}
+
+// Compare only this person's unpurged evidence in the current school.
+// Candidate ciphertext is authenticated against its own record ID.
+func (s *StudentStore) submittedNIK(ctx context.Context, tx pgx.Tx, kind string, person value.ID, raw string) (bool, error) {
+	rows, err := tx.Query(ctx, `SELECT id,ciphertext,key_version FROM people.identifier_candidate
+ WHERE unit_id=tenancy.current_unit() AND entity_kind=$1 AND entity_id=$2 AND namespace='nik'
+ AND ciphertext IS NOT NULL ORDER BY version DESC`, kind, person)
+	if err != nil {
+		return false, fmt.Errorf("list local identifier candidates: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id value.ID
+		var ciphertext []byte
+		var version int16
+		if err = rows.Scan(&id, &ciphertext, &version); err != nil {
+			return false, fmt.Errorf("read local identifier candidate: %w", err)
+		}
+		candidate, e := s.Vault.open(version, ciphertext, id.String())
+		if e != nil {
+			return false, e
+		}
+		if candidate == raw {
+			return true, nil
+		}
+	}
+	if err = rows.Err(); err != nil {
+		return false, fmt.Errorf("scan local identifier candidates: %w", err)
+	}
+	return false, nil
 }
