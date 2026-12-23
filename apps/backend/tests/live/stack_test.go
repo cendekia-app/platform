@@ -33,6 +33,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/modules"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance"
 	"github.com/cendekia-app/platform/apps/backend/modules/notify"
 	"github.com/cendekia-app/platform/apps/backend/tests/testpg"
 )
@@ -131,10 +132,7 @@ func serveAPI(t *testing.T, d *testpg.Database) http.Handler {
 	var h http.Handler
 	start(t, fx.New(fx.NopLogger, app.Kernel(t.Context(), cfg, logger()), modules.All, provider, app.Handler(&h)))
 	start(t, fx.New(fx.NopLogger, app.Kernel(t.Context(), settings(d.WorkerURL), logger()), modules.All, provider,
-		// finance.Worker (the 5-minute expiry sweeps) is left out: modules/finance/module.go:387 needs a
-		// repository the module keeps private (module.go:57), so cmd/worker does not start either. Add it back
-		// with that fix.
-		auth.Worker, notify.Worker, app.Work))
+		auth.Worker, notify.Worker, finance.Worker, app.Work))
 	return h
 }
 
