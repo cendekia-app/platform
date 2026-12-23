@@ -50,6 +50,7 @@ func (ImportProvenance) SchemaDescription() string {
 }
 
 type CreateImportRequest struct {
+	FileName   string                      `json:"fileName,omitempty" minLength:"1" maxLength:"200" pattern:"^[^\\x00-\\x1f\\x7f]+$" doc:"Original spreadsheet filename without its path."`
 	UploadID   value.ID                    `json:"uploadId" format:"uuid" maxLength:"36"`
 	Kind       string                      `json:"kind" enum:"workbook,staff,class_groups,students,guardians" doc:"workbook for an Excel file, or the one sheet a CSV file holds."`
 	Provenance ImportProvenance            `json:"provenance"`

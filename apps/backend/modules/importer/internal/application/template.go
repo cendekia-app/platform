@@ -50,10 +50,14 @@ func Template(kind string, asCSV bool, grades []string) ([]byte, error) {
 			return nil, fmt.Errorf("write template: %w", err)
 		}
 	}
+	wb.WriteString("</sheets>")
+	if useGradeRange(grades) {
+		fmt.Fprintf(&wb, `<definedNames><definedName name="TingkatKelas">Petunjuk!$A$2:$A$%d</definedName></definedNames>`, len(grades)+1)
+	}
 	for _, f := range [][2]string{
 		{"[Content_Types].xml", types.String() + "</Types>"},
 		{"_rels/.rels", fmt.Sprintf(`<Relationships xmlns="%srelationships"><Relationship Id="r1" Type="%s/officeDocument" Target="xl/workbook.xml"/></Relationships>`, packageNS, relNS)},
-		{"xl/workbook.xml", wb.String() + "</sheets></workbook>"},
+		{"xl/workbook.xml", wb.String() + "</workbook>"},
 		{"xl/_rels/workbook.xml.rels", rels.String() + "</Relationships>"},
 		{"xl/styles.xml", `<styleSheet xmlns="` + mainNS + `"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`},
 	} {
@@ -79,6 +83,13 @@ func part(z *zip.Writer, name, body string) error {
 	return nil
 }
 
+// Excel inline lists treat commas and quotes as syntax and cap the list at
+// 255 characters. Store custom labels as text cells when they need a range.
+func useGradeRange(grades []string) bool {
+	joined := strings.Join(grades, ",")
+	return len(joined) > 255 || strings.ContainsAny(joined, `";`) || strings.Count(joined, ",") >= len(grades) && len(grades) > 0
+}
+
 func worksheet(s sheet, grades []string) string {
 	var cols, headers, rules strings.Builder
 	count := 0
@@ -100,14 +111,27 @@ func worksheet(s sheet, grades []string) string {
 		}
 		if len(list) > 0 {
 			count++
-			fmt.Fprintf(&rules, `<dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="%c2:%c5001"><formula1>"`, letter, letter)
+			fmt.Fprintf(&rules, `<dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="%c2:%c5001"><formula1>`, letter, letter)
+			if col == "Tingkat" && useGradeRange(grades) {
+				rules.WriteString("TingkatKelas</formula1></dataValidation>")
+				continue
+			}
+			rules.WriteString(`"`)
 			_ = xml.EscapeText(&rules, []byte(strings.Join(list, ",")))
 			rules.WriteString(`"</formula1></dataValidation>`)
+		}
+	}
+	headers.WriteString("</row>")
+	if s.name == "Petunjuk" && useGradeRange(grades) {
+		for i, grade := range grades {
+			fmt.Fprintf(&headers, `<row r="%d"><c r="A%d" t="inlineStr"><is><t>`, i+2, i+2)
+			_ = xml.EscapeText(&headers, []byte(grade))
+			headers.WriteString("</t></is></c></row>")
 		}
 	}
 	validations := ""
 	if count > 0 {
 		validations = fmt.Sprintf(`<dataValidations count="%d">%s</dataValidations>`, count, rules.String())
 	}
-	return fmt.Sprintf(`<worksheet xmlns="%s"><cols>%s</cols><sheetData><row r="1">%s</row></sheetData>%s</worksheet>`, mainNS, cols.String(), headers.String(), validations)
+	return fmt.Sprintf(`<worksheet xmlns="%s"><cols>%s</cols><sheetData><row r="1">%s</sheetData>%s</worksheet>`, mainNS, cols.String(), headers.String(), validations)
 }

@@ -288,7 +288,9 @@ func (w *staffWriter) Update(ctx context.Context, s domain.Staff, previous int32
 		}
 	}
 	tag, err := w.tx.Exec(ctx, `UPDATE staff SET version = $3, full_name = $4, name_key = $5, gender = $6, nip = $7, nuptk = $8,
- email = $9, phone_ciphertext = $10, phone_key_version = $11, phone_digest = $12, updated_at = now(),
+ email = $9, email_bounced_at = CASE WHEN email IS DISTINCT FROM $9 THEN NULL ELSE email_bounced_at END,
+ email_bounce_kind = CASE WHEN email IS DISTINCT FROM $9 THEN NULL ELSE email_bounce_kind END,
+ phone_ciphertext = $10, phone_key_version = $11, phone_digest = $12, updated_at = now(),
  nik_ciphertext = CASE WHEN $13 THEN $14 ELSE nik_ciphertext END, nik_key_version = CASE WHEN $13 THEN $15 ELSE nik_key_version END,
  nik_digest = CASE WHEN $13 THEN $16 ELSE nik_digest END, nik_last_four = CASE WHEN $13 THEN $17 ELSE nik_last_four END
  WHERE id = $1 AND version = $2`, s.ID, previous, s.Version, s.FullName, s.NameKey, string(s.Gender), nilIfEmpty(s.NIP),

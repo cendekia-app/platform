@@ -44,12 +44,12 @@ func (s Store) run(ctx context.Context, fn func(pgx.Tx, string) error) error {
 	})
 }
 
-const columns = `id,job_id,file_name,kind,source,semester_id,origin,source_unit_namespace,source_unit_identifier,extracted_on,template_revision,created_at,expires_at,status,version,counts,warnings_count,coalesce(preview_digest,''),request_hash`
+const columns = `id,job_id,file_name,kind,source,semester_id,origin,source_unit_namespace,source_unit_identifier,extracted_on,template_revision,created_at,expires_at,status,version,counts,warnings_count,coalesce(preview_digest,''),request_hash,issues`
 
 func scan(row pgx.Row) (a.Import, error) {
 	var i a.Import
 	p := &i.Provenance
-	err := row.Scan(&i.ID, &i.JobID, &i.Name, &i.Kind, &i.Source, &i.SemesterID, &p.Origin, &p.Namespace, &p.Identifier, &p.Extracted, &p.Revision, &i.Created, &i.Expires, &i.Status, &i.Version, &i.Counts, &i.Warnings, &i.Digest, &i.Hash)
+	err := row.Scan(&i.ID, &i.JobID, &i.Name, &i.Kind, &i.Source, &i.SemesterID, &p.Origin, &p.Namespace, &p.Identifier, &p.Extracted, &p.Revision, &i.Created, &i.Expires, &i.Status, &i.Version, &i.Counts, &i.Warnings, &i.Digest, &i.Hash, &i.Issues)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return i, a.ErrMissing
 	}
@@ -153,7 +153,7 @@ func (s Store) Exclude(ctx context.Context, id value.ID, version int32, refs []a
 		if i.Status != "ready" && i.Status != "has_errors" {
 			return a.ErrConflict
 		}
-		i, e = scan(tx.QueryRow(ctx, `UPDATE importer.import SET status='validating',version=version+1,job_id=$2,preview_digest=NULL,counts='{}',warnings_count=0,updated_at=now() WHERE id=$1 AND expires_at>now() RETURNING `+columns, id, value.NewID()))
+		i, e = scan(tx.QueryRow(ctx, `UPDATE importer.import SET status='validating',version=version+1,job_id=$2,preview_digest=NULL,counts='{}',issues='[]',warnings_count=0,updated_at=now() WHERE id=$1 AND expires_at>now() RETURNING `+columns, id, value.NewID()))
 		if e != nil {
 			return e
 		}
@@ -188,7 +188,7 @@ func (s Store) Rows(ctx context.Context, id value.ID, f a.Filter) (out []a.Outco
 		if purged {
 			return a.ErrPurged
 		}
-		rows, e := tx.Query(ctx, `SELECT sheet,row_number,display,action,excluded,record_id,issues FROM importer.import_row WHERE import_id=$1 AND action IS NOT NULL AND EXISTS (SELECT 1 FROM importer.import WHERE id=$1 AND status NOT IN ('validating','failed')) AND ($2='' OR sheet=$2)
+		rows, e := tx.Query(ctx, `SELECT sheet,row_number,display,action,excluded,record_id,issues,changed_fields FROM importer.import_row WHERE import_id=$1 AND action IS NOT NULL AND EXISTS (SELECT 1 FROM importer.import WHERE id=$1 AND status NOT IN ('validating','failed')) AND ($2='' OR sheet=$2)
  AND ($3='' OR ($3='excluded' AND excluded) OR (NOT excluded AND (action=$3 OR ($3='error' AND action='reject') OR ($3='warning' AND issues @> '[{"Severity":"warning"}]'))))
  ORDER BY array_position(ARRAY['staff','class_groups','students','guardians'],sheet),action='reject' DESC,issues<>'[]' DESC,row_number,id LIMIT $4 OFFSET $5`, id, f.Sheet, f.Outcome, f.Limit, f.Offset)
 		if e != nil {
@@ -196,7 +196,7 @@ func (s Store) Rows(ctx context.Context, id value.ID, f a.Filter) (out []a.Outco
 		}
 		out, e = pgx.CollectRows(rows, func(row pgx.CollectableRow) (a.Outcome, error) {
 			var o a.Outcome
-			e := row.Scan(&o.Sheet, &o.Number, &o.Cells, &o.Action, &o.Excluded, &o.RecordID, &o.Issues)
+			e := row.Scan(&o.Sheet, &o.Number, &o.Cells, &o.Action, &o.Excluded, &o.RecordID, &o.Issues, &o.ChangedFields)
 			return o, e
 		})
 		return e
@@ -236,6 +236,9 @@ func (s Store) Validate(ctx context.Context, job value.ID) error {
 		}
 		owners := bound{trial, s.People, s.Roster}
 		engine := a.Engine{People: owners, Roster: owners}
+		if i.SemesterID != nil {
+			engine.Semester = *i.SemesterID
+		}
 		p, applyErr := engine.Apply(ctx, data, value.DayOf(i.Created))
 		if err = trial.Rollback(ctx); err != nil {
 			return err
@@ -245,9 +248,9 @@ func (s Store) Validate(ctx context.Context, job value.ID) error {
 		}
 		return db.InTenantBatch(ctx, tx, func(b *pgx.Batch) {
 			for _, o := range p.Rows {
-				b.Queue(`UPDATE importer.import_row SET action=$4,issues=$5,display=$6,record_id=$7 WHERE import_id=$1 AND sheet=$2 AND row_number=$3`, id, o.Sheet, o.Number, o.Action, o.Issues, o.Display(), o.RecordID)
+				b.Queue(`UPDATE importer.import_row SET action=$4,issues=$5,display=$6,record_id=$7,changed_fields=$8 WHERE import_id=$1 AND sheet=$2 AND row_number=$3`, id, o.Sheet, o.Number, o.Action, o.Issues, o.Display(), o.RecordID, o.ChangedFields)
 			}
-			b.Queue(`UPDATE importer.import SET status=$2,counts=$3,warnings_count=$4,preview_digest=$5,version=version+1,updated_at=now() WHERE id=$1`, id, p.Status, p.Counts, p.Warnings, p.Digest)
+			b.Queue(`UPDATE importer.import SET status=$2,counts=$3,warnings_count=$4,preview_digest=$5,issues=$6,version=version+1,updated_at=now() WHERE id=$1`, id, p.Status, p.Counts, p.Warnings, p.Digest, p.Issues)
 			b.Queue(`UPDATE importer.job SET status='succeeded',progress=100,finished_at=now() WHERE id=$1`, job)
 		})
 	})
@@ -284,6 +287,18 @@ func (b bound) ImportGuardians(ctx context.Context, rows []people.GuardianRow) (
 }
 
 func (b bound) ImportClassGroups(ctx context.Context, rows []roster.ClassGroupRow) ([]people.RowOutcome, error) {
+	if directory, ok := b.people.(people.ImportTeachers); ok {
+		for i, r := range rows {
+			if r.Teacher != (value.ID{}) || r.HomeroomIdentifier == "" {
+				continue
+			}
+			id, e := directory.ImportTeacher(ctx, b.tx, r.HomeroomIdentifier)
+			if e != nil {
+				return nil, e
+			}
+			rows[i].Teacher = id
+		}
+	}
 	return b.roster.ImportClassGroups(ctx, b.tx, rows)
 }
 

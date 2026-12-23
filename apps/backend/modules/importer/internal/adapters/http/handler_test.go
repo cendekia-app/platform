@@ -4,32 +4,31 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/cendekia-app/platform/apps/backend/modules/people"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	a "github.com/cendekia-app/platform/apps/backend/modules/importer/internal/application"
-	"github.com/cendekia-app/platform/apps/backend/modules/org"
 )
 
-type units struct {
-	org.Service
-	unit value.ID
-}
+type units struct{ unit value.ID }
 
-func (u units) Unit(_ context.Context, id value.ID) (org.UnitInfo, error) {
-	if id != u.unit {
-		return org.UnitInfo{}, org.ErrNotFound
+func (u units) ImportGradeLevels(ctx context.Context) ([]string, error) {
+	scope, _ := tenancy.From(ctx)
+	if scope.Unit != u.unit {
+		return nil, errors.New("wrong unit")
 	}
-	return org.UnitInfo{Level: "mts"}, nil
+	return []string{"7", "8", "9"}, nil
 }
-
 func TestDownload(t *testing.T) {
 	unit := value.NewID()
 	ctx := tenancy.With(t.Context(), tenancy.Scope{Unit: unit})
-	h := Handler{Units: units{unit: unit}}
+	h := Handler{Grades: units{unit: unit}}
 	x, e := h.download(ctx, &downloadTemplateInput{Kind: "workbook", Accept: xlsxType})
 	if e != nil || x.ContentType != xlsxType {
 		t.Fatalf("workbook %v", e)
@@ -82,5 +81,41 @@ func TestRetrySkipsQueue(t *testing.T) {
 	var p *app.ProblemDetails
 	if !errors.As(problem(a.ErrKeyReused), &p) || p.Status != 422 || !strings.HasSuffix(p.Type, "/idempotency-key-reused") {
 		t.Fatal("key reuse problem")
+	}
+}
+
+func TestOriginalName(t *testing.T) {
+	for input, want := range map[string]string{
+		"C:\\folder\\siswa.xlsx": "siswa.xlsx", "../kelas/daftar\n\u202e.csv": "daftar.csv",
+		strings.Repeat("a", 197) + ".csv": "invalid", "  ": "invalid", "../": "invalid", " Siswa 7.xlsx ": "Siswa 7.xlsx",
+	} {
+		if actual := originalName(input, "workbook"); actual != want {
+			t.Errorf("unexpected sanitized file name")
+		}
+	}
+}
+
+func TestWideRowIssues(t *testing.T) {
+	var o a.Outcome
+	for i := range 40 {
+		o.Issues = append(o.Issues, people.RowIssue{Column: fmt.Sprintf("Kolom %d", i+1), Code: []string{"unknown-column", "cell-too-long", "formula-not-allowed"}[i%3]})
+	}
+	got := rowIssues(o)
+	if len(got) > 30 {
+		t.Fatal("response exceeds issue limit")
+	}
+	seen := map[string]string{}
+	for _, issue := range got {
+		if len(issue.Column) > 60 {
+			t.Fatal("column label exceeds limit")
+		}
+		for _, column := range strings.Split(issue.Column, ", ") {
+			seen[column] = issue.Code
+		}
+	}
+	for _, issue := range o.Issues {
+		if seen[issue.Column] != issue.Code {
+			t.Fatal("missing diagnostic")
+		}
 	}
 }

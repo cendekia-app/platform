@@ -1,0 +1,505 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
+	a "github.com/cendekia-app/platform/apps/backend/modules/people/internal/application"
+	"github.com/cendekia-app/platform/apps/backend/modules/people/internal/domain"
+)
+
+func issue(col, code, message string) a.RowIssue {
+	return a.RowIssue{Column: col, Code: code, Message: message, Severity: "error"}
+}
+
+func warning(col, code, message string) a.RowIssue {
+	return a.RowIssue{Column: col, Code: code, Message: message, Severity: "warning"}
+}
+
+func reject(n int32, problems ...a.RowIssue) a.RowOutcome {
+	return a.RowOutcome{Row: n, Action: "rejected", Issues: problems}
+}
+
+func invalid(n int32, err error) a.RowOutcome {
+	var fields *domain.ValidationError
+	if !errors.As(err, &fields) {
+		return reject(n, issue("", "rule-violation", "Periksa kembali data pada baris ini."))
+	}
+	labels := map[string]string{"guardianName": "Nama Wali", "guardianPhone": "No. HP Wali", "guardianEmail": "Email Wali", "fullName": "Nama Lengkap", "gender": "Jenis Kelamin", "birthDate": "Tanggal Lahir", "nis": "NIS", "nisn": "NISN", "nik": "NIK", "nip": "NIP", "nuptk": "NUPTK", "email": "Email", "phone": "No. HP", "address": "Alamat", "birthPlace": "Tempat Lahir", "assignment.position": "Jabatan", "assignment.startsOn": "Mulai Bertugas", "admission.originNpsn": "NPSN Asal Sekolah"}
+	out := reject(n)
+	for _, f := range fields.Fields {
+		out.Issues = append(out.Issues, issue(labels[strings.TrimPrefix(f.Location, "body.")], "invalid-format", f.Message))
+	}
+	return out
+}
+
+func optionalImport(v string) *string {
+	if v == "" {
+		return nil
+	}
+	return &v
+}
+
+func duplicates(keys [][]string) map[int]bool {
+	seen := map[string]int{}
+	dup := map[int]bool{}
+	for i, row := range keys {
+		for col, v := range row {
+			if v == "" {
+				continue
+			}
+			key := fmt.Sprintf("%d/%s", col, strings.ToLower(strings.TrimSpace(v)))
+			if prev, ok := seen[key]; ok {
+				dup[prev] = true
+				dup[i] = true
+			}
+			seen[key] = i
+		}
+	}
+	return dup
+}
+
+func duplicate(n int32) a.RowOutcome {
+	return reject(n, issue("", "duplicate-in-file", "Data yang sama muncul lebih dari sekali di file ini."))
+}
+
+func changeNames(changes []domain.Change) []string {
+	names := make([]string, len(changes))
+	for i, c := range changes {
+		names[i] = c.Field
+	}
+	return names
+}
+
+func (s *StudentStore) ImportStudents(ctx context.Context, tx pgx.Tx, rows []a.StudentRow, now time.Time) ([]a.RowOutcome, error) {
+	scope, e := peopleImportScope(ctx, tx)
+	if e != nil {
+		return nil, e
+	}
+	w := &writer{store: s, tx: tx, q: New(tx), unit: scope.Unit, subject: scope.Subject}
+	if e := w.q.LockStudents(ctx, "people.student:"+scope.Unit.String()); e != nil {
+		return nil, fmt.Errorf("lock import: %w", e)
+	}
+	active, err := w.importActive(ctx, scope.Foundation)
+	if err != nil {
+		return nil, err
+	}
+	keys := make([][]string, len(rows))
+	names := map[string]int{}
+	for i, r := range rows {
+		keys[i] = []string{r.NIS, r.NISN}
+		names[domain.NameKey(r.FullName)+"/"+r.BirthDate.String()]++
+	}
+	dup := duplicates(keys)
+	out := make([]a.RowOutcome, len(rows))
+	today := value.DayOf(now)
+	var adding int32
+	for i, r := range rows {
+		if dup[i] {
+			out[i] = duplicate(r.Row)
+			continue
+		}
+		o, e := w.studentImport(ctx, r, now, names[domain.NameKey(r.FullName)+"/"+r.BirthDate.String()] > 1)
+		if e != nil {
+			return nil, e
+		}
+		if o.Action == "created" {
+			adding++
+		}
+		out[i] = o
+	}
+	if adding > 0 {
+		if e := s.Quota.CheckStudentQuota(ctx, active, adding, today); e != nil {
+			if !errors.Is(e, entitlement.ErrQuotaExceeded) {
+				return nil, e
+			}
+			for i := range out {
+				if out[i].Action == "created" {
+					out[i] = reject(out[i].Row, issue("", "student-quota-exceeded", "Jumlah siswa melebihi kuota yayasan."))
+				}
+			}
+		}
+	}
+	return out, nil
+}
+
+func (w *writer) studentImport(ctx context.Context, r a.StudentRow, now time.Time, same bool) (a.RowOutcome, error) {
+	today := value.DayOf(now)
+	input := domain.StudentInput{FullName: r.FullName, Gender: r.Gender, BirthDate: r.BirthDate, BirthPlace: r.BirthPlace, NIS: r.NIS, NISN: r.NISN, NIK: r.NIK, Address: r.Address}
+	input.Admission.Kind = "new"
+	if r.OriginSchoolName != "" {
+		input.Admission.Kind = "transfer_in"
+		input.Admission.OriginSchoolName = r.OriginSchoolName
+		input.Admission.OriginNPSN = r.OriginSchoolNPSN
+	}
+	student, first, e := domain.NewStudent(input, today)
+	if e != nil {
+		return invalid(r.Row, e), nil
+	}
+	var id value.ID
+	// A submitted national identifier is a pending candidate, never a match key.
+	e = w.tx.QueryRow(ctx, `SELECT id FROM student WHERE nis=$1 AND $1<>''`, student.NIS).Scan(&id)
+	if e == nil {
+		return w.updateImport(ctx, id, r, today)
+	}
+	if !errors.Is(e, pgx.ErrNoRows) {
+		return a.RowOutcome{}, fmt.Errorf("find student: %w", e)
+	}
+	matches, e := w.DuplicateCandidates(ctx, student.NameKey, r.BirthDate)
+	if e != nil {
+		return a.RowOutcome{}, e
+	}
+	student.ID = value.NewID()
+	student.CreatedAt = now
+	student.NISN = ""
+	student.NIK = ""
+	student.Admission.OriginNPSN = ""
+	if _, e = w.Insert(ctx, student, nil, first); e != nil {
+		return a.RowOutcome{}, e
+	}
+	o := a.RowOutcome{Row: r.Row, Action: "created", RecordID: &student.ID}
+	if same || len(matches) > 0 {
+		o.Issues = append(o.Issues, warning("Nama Lengkap", "possible-duplicate", "Mungkin siswa ini sudah terdaftar dengan nama dan tanggal lahir yang sama."))
+	}
+	return o, w.reviewImport(ctx, student.ID, r, today)
+}
+
+func (w *writer) reviewImport(ctx context.Context, id value.ID, r a.StudentRow, today value.Date) error {
+	if r.NIK == "" && r.NISN == "" && r.OriginSchoolNPSN == "" {
+		return nil
+	}
+	by, e := value.ParseID(w.subject)
+	if e != nil {
+		return errors.New("missing import actor")
+	}
+	_, e = w.Review(ctx, id, a.Intake{By: by}, a.Identifiers{NISN: optionalImport(r.NISN), NIK: optionalImport(r.NIK), Origin: optionalImport(r.OriginSchoolNPSN)}, today)
+	return e
+}
+
+func (w *writer) updateImport(ctx context.Context, id value.ID, r a.StudentRow, today value.Date) (a.RowOutcome, error) {
+	s, e := w.Get(ctx, id)
+	if e != nil {
+		return a.RowOutcome{}, e
+	}
+	if errors.Is(s.Writable(), domain.ErrStudentReadOnly) {
+		return reject(r.Row, issue("", "student-read-only", "Siswa ini tidak aktif dan tidak bisa diubah.")), nil
+	}
+	previous := s.Version
+	changes, e := s.Edit(domain.StudentPatch{FullName: &r.FullName, Gender: &r.Gender, BirthDate: &r.BirthDate, BirthPlace: optionalImport(r.BirthPlace), Address: optionalImport(r.Address)}, previous, today)
+	if e != nil {
+		return invalid(r.Row, e), nil
+	}
+	o := a.RowOutcome{Row: r.Row, Action: "unchanged", RecordID: &id, ChangedFields: changeNames(changes)}
+	if len(changes) > 0 {
+		o.Action = "updated"
+		if e = w.Update(ctx, s, previous, a.NIKChange{}); e != nil {
+			return o, e
+		}
+	}
+	if r.NISN == s.NISN {
+		r.NISN = ""
+	}
+	return o, w.reviewImport(ctx, id, r, today)
+}
+
+func (s *StudentStore) ImportStaff(ctx context.Context, tx pgx.Tx, rows []a.StaffRow, _ time.Time) ([]a.RowOutcome, error) {
+	scope, e := peopleImportScope(ctx, tx)
+	if e != nil {
+		return nil, e
+	}
+	w := staffWriter{store: NewStaffStore(s), tx: tx, unit: scope.Unit}
+	keys := make([][]string, len(rows))
+	for i, r := range rows {
+		keys[i] = []string{r.NIK, r.NIP, r.NUPTK, r.Email}
+	}
+	dup := duplicates(keys)
+	out := make([]a.RowOutcome, len(rows))
+	for i, r := range rows {
+		if dup[i] {
+			out[i] = duplicate(r.Row)
+			continue
+		}
+		o, e := w.staffImport(ctx, r)
+		if e != nil {
+			return nil, e
+		}
+		out[i] = o
+	}
+	return out, nil
+}
+
+func (w *staffWriter) staffImport(ctx context.Context, r a.StaffRow) (a.RowOutcome, error) {
+	staff, nik, e := domain.NewStaff(domain.StaffInput{FullName: r.FullName, Gender: r.Gender, NIK: r.NIK, NIP: r.NIP, NUPTK: r.NUPTK, Email: r.Email, Phone: r.Phone, Position: r.Position, StartsOn: r.StartsOn})
+	if e != nil {
+		return invalid(r.Row, e), nil
+	}
+	found, e := w.Match(ctx, nil, staff.NIP, staff.NUPTK, staff.Email)
+	if e != nil {
+		return a.RowOutcome{}, e
+	}
+	if len(found) > 1 {
+		return reject(r.Row, issue("Email", "rule-violation", "Data pegawai cocok dengan beberapa orang.")), nil
+	}
+	if len(found) == 0 {
+		return w.insertImportStaff(ctx, r, staff, nik)
+	}
+	return w.updateImportStaff(ctx, r, staff, found[0])
+}
+
+func (w *staffWriter) insertImportStaff(ctx context.Context, r a.StaffRow, staff domain.Staff, nik string) (a.RowOutcome, error) {
+	if nik != "" {
+		staff.NIKLastFour = nik[12:]
+		digest, err := w.store.Vault.Digest(nik)
+		if err != nil {
+			return a.RowOutcome{}, err
+		}
+		collisions, err := w.Match(ctx, digest, "", "", "")
+		if err != nil {
+			return a.RowOutcome{}, err
+		}
+		if len(collisions) > 0 {
+			return nikConflict(r.Row, "NIK"), nil
+		}
+	}
+	if e := w.Insert(ctx, staff, nik); e != nil {
+		return a.RowOutcome{}, e
+	}
+	return a.RowOutcome{Row: r.Row, Action: "created", RecordID: &staff.ID}, nil
+}
+
+func (w *staffWriter) updateImportStaff(ctx context.Context, r a.StaffRow, staff domain.Staff, match a.StaffMatchRow) (a.RowOutcome, error) {
+	id := match.ID
+	o := a.RowOutcome{Row: r.Row, Action: "unchanged", RecordID: &id}
+	if !match.Assigned {
+		o.Action = "updated"
+		o.ChangedFields = []string{"position"}
+		return o, w.AddAssignment(ctx, id, staff.Assignments[0])
+	}
+	old, e := w.Get(ctx, id)
+	if e != nil {
+		return o, e
+	}
+	version := old.Version
+	edit, e := old.Edit(domain.StaffPatch{FullName: &r.FullName, Gender: &r.Gender, NIP: optionalImport(r.NIP), NUPTK: optionalImport(r.NUPTK), Phone: optionalImport(r.Phone), Email: optionalImport(r.Email)}, version)
+	if e != nil {
+		return invalid(r.Row, e), nil
+	}
+	if len(edit.Changes) > 0 {
+		o.Action = "updated"
+		o.ChangedFields = changeNames(edit.Changes)
+		if e = w.Update(ctx, old, version, a.StaffNIKChange{}); e != nil {
+			return o, e
+		}
+	}
+	for _, assignment := range old.Assignments {
+		if assignment.Position == r.Position && assignment.Active(r.StartsOn) {
+			return o, nil
+		}
+	}
+	o.Action = "updated"
+	o.ChangedFields = append(o.ChangedFields, "position")
+	assignment, err := old.AddAssignment(r.Position, r.StartsOn)
+	if err != nil {
+		return invalid(r.Row, err), nil
+	}
+	return o, w.AddAssignment(ctx, id, assignment)
+}
+
+func (s *StudentStore) ImportGuardians(ctx context.Context, tx pgx.Tx, rows []a.GuardianRow, now time.Time) ([]a.RowOutcome, error) {
+	scope, e := peopleImportScope(ctx, tx)
+	if e != nil {
+		return nil, e
+	}
+	counts := map[value.ID]int{}
+	for i, r := range rows {
+		if r.StudentID == (value.ID{}) && r.StudentNIS != "" {
+			e := tx.QueryRow(ctx, `SELECT id FROM student WHERE nis=$1 AND status='active'`, r.StudentNIS).Scan(&rows[i].StudentID)
+			if e != nil && !errors.Is(e, pgx.ErrNoRows) {
+				return nil, fmt.Errorf("resolve guardian student: %w", e)
+			}
+		}
+		if r.IsPrimary {
+			counts[rows[i].StudentID]++
+		}
+	}
+	out := make([]a.RowOutcome, len(rows))
+	for i, r := range rows {
+		switch {
+		case r.StudentID == (value.ID{}):
+			out[i] = reject(r.Row, issue("NIS Siswa", "reference-not-found", "Data rujukan tidak ditemukan di file ini atau di Cendekia."))
+		case r.IsPrimary && counts[r.StudentID] > 1:
+			out[i] = reject(r.Row, issue("Wali Utama", "multiple-primary", "Siswa ini punya lebih dari satu wali utama."))
+		default:
+			o, e := s.guardianImport(ctx, tx, scope.Unit, r, now)
+			if e != nil {
+				return nil, e
+			}
+			out[i] = o
+		}
+	}
+	return out, nil
+}
+
+// An unverified NIK can block a conflicting insert, never identify an update.
+func nikConflict(row int32, column string) a.RowOutcome {
+	return reject(row, issue(column, "rule-violation", "Periksa kembali NIK sebelum menambah data ini."))
+}
+
+func (s *StudentStore) guardianImport(ctx context.Context, tx pgx.Tx, unit value.ID, r a.GuardianRow, now time.Time) (a.RowOutcome, error) {
+	name, err := domain.ImportContact(r.FullName, r.Phone, r.Email)
+	if err != nil {
+		return invalid(r.Row, err), nil
+	}
+	r.FullName = name
+	switch r.Relationship {
+	case "father", "mother", "guardian", "other":
+	default:
+		return reject(r.Row, issue("Hubungan", "invalid-format", "Pilih hubungan wali dengan siswa.")), nil
+	}
+	in := a.GuardianEdit{ID: value.NewID(), Name: &r.FullName, NIK: optionalImport(r.NIK), Phone: optionalImport(r.Phone), Email: optionalImport(r.Email), Acknowledge: true, First: a.LinkEdit{Student: r.StudentID, Relationship: r.Relationship, Primary: &r.IsPrimary}}
+	tail, e := guardianTail(in.NIK)
+	if e != nil {
+		return invalid(r.Row, e), nil
+	}
+	nik, e := s.sealGuardian("nik", in.ID, in.NIK)
+	if e != nil {
+		return a.RowOutcome{}, e
+	}
+	phone, e := s.sealGuardian("phone", in.ID, in.Phone)
+	if e != nil {
+		return a.RowOutcome{}, e
+	}
+	email, e := s.sealGuardian("email", in.ID, in.Email)
+	if e != nil {
+		return a.RowOutcome{}, e
+	}
+	return s.saveGuardianImport(ctx, tx, unit, r, now, in, nik, phone, email, tail)
+}
+
+func (s *StudentStore) saveGuardianImport(ctx context.Context, tx pgx.Tx, unit value.ID, r a.GuardianRow, now time.Time, in a.GuardianEdit, nik, phone, email sealed, tail string) (a.RowOutcome, error) {
+	o := a.RowOutcome{Row: r.Row, Action: "created", RecordID: &in.ID}
+	if r.Phone == "" && r.NIK == "" {
+		var id value.ID
+		err := tx.QueryRow(ctx, `SELECT g.id FROM people.guardian g JOIN people.guardian_link l ON l.guardian_id=g.id
+ WHERE l.student_id=$1 AND l.ended_at IS NULL AND g.name_key=$2 AND l.unit_id=tenancy.current_unit() LIMIT 1`, r.StudentID, domain.NameKey(r.FullName)).Scan(&id)
+		if err == nil {
+			return s.matchGuardianImport(ctx, tx, unit, id, in.First, r, now)
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return o, fmt.Errorf("find linked guardian: %w", err)
+		}
+	}
+	if r.Phone != "" {
+		var existing value.ID
+		e := tx.QueryRow(ctx, `SELECT g.id FROM people.guardian g JOIN people.match_guardian(NULL,$1) m ON g.id=m.id WHERE m.linked AND g.name_key=$2 LIMIT 1`, phone.digest, domain.NameKey(r.FullName)).Scan(&existing)
+		if e == nil {
+			return s.matchGuardianImport(ctx, tx, unit, existing, in.First, r, now)
+		}
+		if !errors.Is(e, pgx.ErrNoRows) {
+			return o, fmt.Errorf("match guardian: %w", e)
+		}
+	} else if r.NIK == "" {
+		o.Issues = []a.RowIssue{warning("No. HP Wali", "guardian-unmatched", "Wali tanpa NIK atau No. HP akan dicatat sebagai wali baru.")}
+	}
+	if nik.digest != nil {
+		var exists bool
+		if err := tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM people.match_guardian($1,NULL))", nik.digest).Scan(&exists); err != nil {
+			return o, fmt.Errorf("check guardian identifier: %w", err)
+		}
+		if exists {
+			return nikConflict(r.Row, "NIK Wali"), nil
+		}
+	}
+	return o, saveGuardian(ctx, tx, unit, in, now, nik, phone, email, tail)
+}
+func (s *StudentStore) matchGuardianImport(ctx context.Context, tx pgx.Tx, unit, id value.ID, link a.LinkEdit, row a.GuardianRow, now time.Time) (a.RowOutcome, error) {
+	o, e := linkExisting(ctx, tx, unit, id, link, row, now)
+	if e != nil || row.Email == "" {
+		return o, e
+	}
+	g, e := s.guardian(ctx, tx, id, now)
+	if e != nil || g.Email == row.Email {
+		return o, e
+	}
+	email, e := s.sealGuardian("email", id, &row.Email)
+	if e != nil {
+		return o, e
+	}
+	o.Action = "updated"
+	o.ChangedFields = append(o.ChangedFields, "email")
+	return o, saveGuardian(ctx, tx, unit, a.GuardianEdit{ID: id, Version: g.Version, Email: &row.Email}, now, sealed{}, sealed{}, email, "")
+}
+
+func linkExisting(ctx context.Context, tx pgx.Tx, unit, id value.ID, link a.LinkEdit, row a.GuardianRow, now time.Time) (a.RowOutcome, error) {
+	var rel string
+	var primary bool
+	e := tx.QueryRow(ctx, `SELECT id,version,relationship,is_primary FROM people.guardian_link WHERE guardian_id=$1 AND student_id=$2 AND ended_at IS NULL`, id, link.Student).Scan(&link.ID, &link.Version, &rel, &primary)
+	o := a.RowOutcome{Row: row.Row, RecordID: &id, Action: "unchanged"}
+	if e == nil && !row.HasPrimary && !row.IsPrimary {
+		link.Primary = &primary
+	}
+	if e == nil && rel == link.Relationship && primary == *link.Primary {
+		return o, nil
+	}
+	if e != nil && !errors.Is(e, pgx.ErrNoRows) {
+		return o, fmt.Errorf("find guardian link: %w", e)
+	}
+	link.Guardian = id
+	o.Action = "updated"
+	if rel != link.Relationship {
+		o.ChangedFields = append(o.ChangedFields, "relationship")
+	}
+	if primary != *link.Primary {
+		o.ChangedFields = append(o.ChangedFields, "isPrimary")
+	}
+	_, e = editLink(ctx, tx, unit, link, now, true)
+	return o, e
+}
+
+func peopleImportScope(ctx context.Context, tx pgx.Tx) (tenancy.Scope, error) {
+	scope, ok := tenancy.From(ctx)
+	if !ok || !scope.Write || scope.Unit == (value.ID{}) {
+		return scope, tenancy.ErrForbidden
+	}
+	if _, e := tx.Exec(ctx, "SET LOCAL search_path = people"); e != nil {
+		return scope, fmt.Errorf("select people schema: %w", e)
+	}
+	return scope, nil
+}
+
+func (s *StudentStore) ImportTeacher(ctx context.Context, tx pgx.Tx, key string, on value.Date) (value.ID, error) {
+	var id value.ID
+	e := tx.QueryRow(ctx, `SELECT DISTINCT s.id FROM people.staff s JOIN people.staff_assignment a ON a.staff_id=s.id
+ WHERE a.unit_id=tenancy.current_unit() AND a.starts_on<=$2 AND (a.ends_on IS NULL OR a.ends_on>=$2)
+ AND (lower(s.email)=lower($1) OR s.nip=$1 OR s.nuptk=$1)`, key, on).Scan(&id)
+	if errors.Is(e, pgx.ErrNoRows) {
+		return value.ID{}, nil
+	}
+	if e != nil {
+		return id, fmt.Errorf("resolve teacher: %w", e)
+	}
+	return id, nil
+}
+
+// Read the count before trial inserts under the same foundation lock as Admit.
+func (w *writer) importActive(ctx context.Context, foundation value.ID) (int32, error) {
+	if w.store.Quota == nil || foundation == (value.ID{}) {
+		return 0, a.ErrUnavailable
+	}
+	if err := w.q.LockStudents(ctx, "people.quota:"+foundation.String()); err != nil {
+		return 0, fmt.Errorf("lock student quota: %w", err)
+	}
+	n, err := w.q.ActiveTotal(ctx, foundation)
+	if err != nil {
+		return 0, fmt.Errorf("count active students: %w", err)
+	}
+	return n, nil
+}

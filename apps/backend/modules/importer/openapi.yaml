@@ -86,6 +86,12 @@ components:
       additionalProperties: false
       description: An uploaded file to check.
       properties:
+        fileName:
+          description: Original spreadsheet filename without its path.
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00-\x1f\x7f]+$
+          type: string
         kind:
           description: workbook for an Excel file, or the one sheet a CSV file holds.
           enum:

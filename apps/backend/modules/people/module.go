@@ -46,6 +46,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 	fx.Provide(fx.Private, postgres.NewVault, newStore, newStaffStore, newHTTP),
 	fx.Provide(func(s *postgres.StudentStore) EvidenceRegistry { return s }),
 	fx.Provide(fx.Annotate(newService, fx.As(new(Service)))),
+	fx.Invoke(subscribe),
 	app.ProvideOutbox(Name),
 	app.ProvideRoutes(func(h *http.Students) app.Routes {
 		return app.Routes{
@@ -59,6 +60,21 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 	}),
 	app.ProvideMigrations(Name, migrations),
 )
+
+type subscriptions struct {
+	fx.In
+	Bus   event.Bus `optional:"true"`
+	Staff *postgres.StaffStore
+}
+
+func subscribe(in subscriptions) error {
+	if in.Bus != nil {
+		if err := in.Bus.Subscribe("notify.email_bounced", "people.mark_email_bounced", in.Staff.EmailBounced); err != nil {
+			return fmt.Errorf("subscribe people email bounced: %w", err)
+		}
+	}
+	return nil
+}
 
 type inputs struct {
 	Units org.Service           `optional:"true"`
@@ -309,20 +325,24 @@ func (s *service) StaffAssignable(ctx context.Context, id StaffID, on value.Date
 	return nil
 }
 
-func (*service) ActiveStudentsInFoundation(context.Context, value.ID) (int32, error) {
-	return 0, pending("ST-06.10")
+func (s *service) ActiveStudentsInFoundation(ctx context.Context, foundation value.ID) (int32, error) {
+	scope, ok := tenancy.From(ctx)
+	if !ok || foundation == (value.ID{}) || scope.Foundation != foundation {
+		return 0, tenancy.ErrForbidden
+	}
+	return s.store.ActiveTotal(ctx, foundation)
 }
 
-func (*service) ImportStaff(context.Context, pgx.Tx, []StaffRow) ([]RowOutcome, error) {
-	return nil, pending("ST-07.3 staff import")
+func (s *service) ImportStaff(ctx context.Context, tx pgx.Tx, rows []StaffRow) ([]RowOutcome, error) {
+	return s.store.ImportStaff(ctx, tx, rows, s.clock.Now())
 }
 
-func (*service) ImportStudents(context.Context, pgx.Tx, []StudentRow) ([]RowOutcome, error) {
-	return nil, pending("ST-07.3 student import")
+func (s *service) ImportStudents(ctx context.Context, tx pgx.Tx, rows []StudentRow) ([]RowOutcome, error) {
+	return s.store.ImportStudents(ctx, tx, rows, s.clock.Now())
 }
 
-func (*service) ImportGuardians(context.Context, pgx.Tx, []GuardianRow) ([]RowOutcome, error) {
-	return nil, pending("ST-07.3 guardian import")
+func (s *service) ImportGuardians(ctx context.Context, tx pgx.Tx, rows []GuardianRow) ([]RowOutcome, error) {
+	return s.store.ImportGuardians(ctx, tx, rows, s.clock.Now())
 }
 
 func (*service) CompletenessCounts(context.Context) (Completeness, error) {
@@ -378,4 +398,8 @@ func (l *pinLimits) allow(id GuardianID, now time.Time) bool {
 	w.attempts++
 	l.byGuardian[id] = w
 	return true
+}
+
+func (s *service) ImportTeacher(ctx context.Context, tx pgx.Tx, key string) (value.ID, error) {
+	return s.store.ImportTeacher(ctx, tx, key, value.Today(s.clock))
 }
