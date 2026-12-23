@@ -216,3 +216,8 @@ func (s Store) Link(ctx context.Context, x a.Export) (string, error) {
 	}
 	return storage.DownloadURL(ctx, x.Key)
 }
+
+// ActiveAccount rechecks the authenticated subject at request, job and link time.
+func (s Store) ActiveAccount(ctx context.Context) bool {
+	return s.Authority.active(ctx)
+}

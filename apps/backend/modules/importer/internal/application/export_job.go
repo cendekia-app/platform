@@ -31,6 +31,7 @@ type Export struct {
 }
 
 type ExportStore interface {
+	ActiveAccount(context.Context) bool
 	Reserve(context.Context, string, ExportRequest) (Export, error)
 	Claim(context.Context, value.ID) (Export, error)
 	Reject(context.Context, value.ID, string) error
@@ -52,7 +53,7 @@ const exportJob = "importer.export"
 func (s *Exports) source(ctx context.Context, name string) (export.Source, error) {
 	for _, src := range s.Sources {
 		if src.Name() == name {
-			if s.Auth.Authorize(ctx, src.Permission()) != nil {
+			if !s.ActiveAccount(ctx) || s.Auth.Authorize(ctx, src.Permission()) != nil {
 				return nil, ErrForbidden
 			}
 			return src, nil
