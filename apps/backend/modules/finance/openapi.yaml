@@ -129,6 +129,10 @@ components:
           format: uuid
           maxLength: 36
           type: string
+        holderName:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
         holderStaffId:
           description: Staff the shortage is booked to.
           format: uuid
@@ -796,6 +800,10 @@ components:
         createdAt:
           format: date-time
           maxLength: 40
+          type: string
+        holderName:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
           type: string
         holderRole:
           enum:

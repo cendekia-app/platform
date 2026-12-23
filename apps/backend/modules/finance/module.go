@@ -255,9 +255,9 @@ func newHTTP(in accountInputs) *http.Savings {
 		cash.Numbers = in.Setting
 	}
 	h.Requests = application.Requests{Store: cash, Roles: in.Access, Clock: in.Clock}
-	h.Differences = application.Differences{Roles: in.Access, Store: cash}
+	h.Differences = application.Differences{People: in.People, Roles: in.Access, Store: cash}
 	h.Tasks = application.SavingsTasks{Roles: in.Access, Store: cash}
-	h.Custody = application.Custody{Roles: in.Access, Store: cash}
+	h.Custody = application.Custody{People: in.People, Roles: in.Access, Store: cash}
 	h.Handovers = application.Handovers{People: in.People, Roles: in.Access, Store: cash}
 	h.Org = in.Org
 	if in.People != nil {
