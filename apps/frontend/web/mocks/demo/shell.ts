@@ -342,6 +342,7 @@ export function createDemoShell(store: DemoStore): ShellRepository {
           { key: "learning.class_work", enabled: true },
           { key: "affairs.student_life", enabled: true },
           { key: "affairs.counselling", enabled: true },
+          { key: "administration.office", enabled: true },
         ],
         access: accessOf(unitId, persona),
       };

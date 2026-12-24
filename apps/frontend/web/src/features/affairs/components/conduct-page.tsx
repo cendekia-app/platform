@@ -16,10 +16,10 @@ import { ListState, Pager } from "~/components/directory/directory-card";
 import { MissingDialog } from "~/components/forms/ask-dialog";
 import { FormSheet } from "~/components/forms/form-sheet";
 import { PickUnit } from "~/components/states/pick-unit";
+import { usePages } from "~/hooks/use-pages";
 import { formText } from "~/lib/form-text";
 
 import { affairsApi, keys, type ReportState } from "../hooks/affairs-api";
-import { usePages } from "../hooks/use-pages";
 import { usePupils } from "../hooks/use-pupils";
 import { ConcludeSheet } from "./conclude-sheet";
 import { PupilField } from "./pupil-fields";

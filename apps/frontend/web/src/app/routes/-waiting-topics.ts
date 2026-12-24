@@ -1,6 +1,7 @@
 import { m } from "@cendekia/i18n/messages";
 
 import type { WaitingTopic } from "~/components/common/waiting-work";
+import { graduationsToIssue, lettersToIssue } from "~/features/administration";
 import { toEnrol, toSelect } from "~/features/admission";
 import type { ApprovalKind } from "~/features/approvals";
 import { leavesToCheck, openRegisters } from "~/features/attendance";
@@ -90,6 +91,8 @@ export function useSchoolTopics(): WaitingTopic[] {
   const absences = "/attendance/leave";
   const inbox = "/messaging/inbox";
   const answers = useCanWrite(inbox, "communication.message.create");
+  const letters = "/administration/letters";
+  const graduation = "/administration/graduation";
   const handsIn = useCanWrite(cards, "grading.report_card.submit");
   return [
     {
@@ -139,6 +142,22 @@ export function useSchoolTopics(): WaitingTopic[] {
       waiting: m.waiting_publish,
       to: cards,
       load: reportsToPublish,
+    },
+    {
+      key: ["office", "letters"],
+      shown: useCanWrite(letters, "administration.letter.approve"),
+      label: m.nav_letters,
+      waiting: m.waiting_letters,
+      to: letters,
+      load: lettersToIssue,
+    },
+    {
+      key: ["office", "graduations"],
+      shown: useCanWrite(graduation, "administration.graduation.approve"),
+      label: m.nav_graduation,
+      waiting: m.waiting_graduation,
+      to: graduation,
+      load: graduationsToIssue,
     },
     {
       key: ["admission", "selection"],

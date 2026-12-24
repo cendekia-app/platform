@@ -22,6 +22,9 @@ import { Route as TasksRouteImport } from "./routes/tasks";
 import { Route as AccessAuditRouteImport } from "./routes/access/audit";
 import { Route as AccessSupportRouteImport } from "./routes/access/support";
 import { Route as AccessUsersRouteImport } from "./routes/access/users";
+import { Route as AdministrationBooksRouteImport } from "./routes/administration/books";
+import { Route as AdministrationGraduationRouteImport } from "./routes/administration/graduation";
+import { Route as AdministrationLettersRouteImport } from "./routes/administration/letters";
 import { Route as AdmissionsWavesRouteImport } from "./routes/admissions/waves";
 import { Route as AssessmentGradebookRouteImport } from "./routes/assessment/gradebook";
 import { Route as AssessmentReportCardsRouteImport } from "./routes/assessment/report-cards";
@@ -173,6 +176,22 @@ const AccessSupportRoute = AccessSupportRouteImport.update({
 const AccessUsersRoute = AccessUsersRouteImport.update({
   id: "/access/users",
   path: "/access/users",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const AdministrationBooksRoute = AdministrationBooksRouteImport.update({
+  id: "/administration/books",
+  path: "/administration/books",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const AdministrationGraduationRoute =
+  AdministrationGraduationRouteImport.update({
+    id: "/administration/graduation",
+    path: "/administration/graduation",
+    getParentRoute: () => rootRouteImport,
+  } as any);
+const AdministrationLettersRoute = AdministrationLettersRouteImport.update({
+  id: "/administration/letters",
+  path: "/administration/letters",
   getParentRoute: () => rootRouteImport,
 } as any);
 const AdmissionsWavesRoute = AdmissionsWavesRouteImport.update({
@@ -631,6 +650,9 @@ export interface FileRoutesByFullPath {
   "/access/audit": typeof AccessAuditRoute;
   "/access/support": typeof AccessSupportRoute;
   "/access/users": typeof AccessUsersRoute;
+  "/administration/books": typeof AdministrationBooksRoute;
+  "/administration/graduation": typeof AdministrationGraduationRoute;
+  "/administration/letters": typeof AdministrationLettersRoute;
   "/admissions/waves": typeof AdmissionsWavesRoute;
   "/assessment/gradebook": typeof AssessmentGradebookRoute;
   "/assessment/report-cards": typeof AssessmentReportCardsRoute;
@@ -733,6 +755,9 @@ export interface FileRoutesByTo {
   "/access/audit": typeof AccessAuditRoute;
   "/access/support": typeof AccessSupportRoute;
   "/access/users": typeof AccessUsersRoute;
+  "/administration/books": typeof AdministrationBooksRoute;
+  "/administration/graduation": typeof AdministrationGraduationRoute;
+  "/administration/letters": typeof AdministrationLettersRoute;
   "/admissions/waves": typeof AdmissionsWavesRoute;
   "/assessment/gradebook": typeof AssessmentGradebookRoute;
   "/assessment/report-cards": typeof AssessmentReportCardsRoute;
@@ -836,6 +861,9 @@ export interface FileRoutesById {
   "/access/audit": typeof AccessAuditRoute;
   "/access/support": typeof AccessSupportRoute;
   "/access/users": typeof AccessUsersRoute;
+  "/administration/books": typeof AdministrationBooksRoute;
+  "/administration/graduation": typeof AdministrationGraduationRoute;
+  "/administration/letters": typeof AdministrationLettersRoute;
   "/admissions/waves": typeof AdmissionsWavesRoute;
   "/assessment/gradebook": typeof AssessmentGradebookRoute;
   "/assessment/report-cards": typeof AssessmentReportCardsRoute;
@@ -940,6 +968,9 @@ export interface FileRouteTypes {
     | "/access/audit"
     | "/access/support"
     | "/access/users"
+    | "/administration/books"
+    | "/administration/graduation"
+    | "/administration/letters"
     | "/admissions/waves"
     | "/assessment/gradebook"
     | "/assessment/report-cards"
@@ -1042,6 +1073,9 @@ export interface FileRouteTypes {
     | "/access/audit"
     | "/access/support"
     | "/access/users"
+    | "/administration/books"
+    | "/administration/graduation"
+    | "/administration/letters"
     | "/admissions/waves"
     | "/assessment/gradebook"
     | "/assessment/report-cards"
@@ -1144,6 +1178,9 @@ export interface FileRouteTypes {
     | "/access/audit"
     | "/access/support"
     | "/access/users"
+    | "/administration/books"
+    | "/administration/graduation"
+    | "/administration/letters"
     | "/admissions/waves"
     | "/assessment/gradebook"
     | "/assessment/report-cards"
@@ -1247,6 +1284,9 @@ export interface RootRouteChildren {
   AccessAuditRoute: typeof AccessAuditRoute;
   AccessSupportRoute: typeof AccessSupportRoute;
   AccessUsersRoute: typeof AccessUsersRoute;
+  AdministrationBooksRoute: typeof AdministrationBooksRoute;
+  AdministrationGraduationRoute: typeof AdministrationGraduationRoute;
+  AdministrationLettersRoute: typeof AdministrationLettersRoute;
   AdmissionsWavesRoute: typeof AdmissionsWavesRoute;
   AssessmentGradebookRoute: typeof AssessmentGradebookRoute;
   AssessmentReportCardsRoute: typeof AssessmentReportCardsRoute;
@@ -1427,6 +1467,27 @@ declare module "@tanstack/react-router" {
       path: "/access/users";
       fullPath: "/access/users";
       preLoaderRoute: typeof AccessUsersRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/administration/books": {
+      id: "/administration/books";
+      path: "/administration/books";
+      fullPath: "/administration/books";
+      preLoaderRoute: typeof AdministrationBooksRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/administration/graduation": {
+      id: "/administration/graduation";
+      path: "/administration/graduation";
+      fullPath: "/administration/graduation";
+      preLoaderRoute: typeof AdministrationGraduationRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/administration/letters": {
+      id: "/administration/letters";
+      path: "/administration/letters";
+      fullPath: "/administration/letters";
+      preLoaderRoute: typeof AdministrationLettersRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/admissions/waves": {
@@ -2055,6 +2116,9 @@ const rootRouteChildren: RootRouteChildren = {
   AccessAuditRoute: AccessAuditRoute,
   AccessSupportRoute: AccessSupportRoute,
   AccessUsersRoute: AccessUsersRoute,
+  AdministrationBooksRoute: AdministrationBooksRoute,
+  AdministrationGraduationRoute: AdministrationGraduationRoute,
+  AdministrationLettersRoute: AdministrationLettersRoute,
   AdmissionsWavesRoute: AdmissionsWavesRoute,
   AssessmentGradebookRoute: AssessmentGradebookRoute,
   AssessmentReportCardsRoute: AssessmentReportCardsRoute,
