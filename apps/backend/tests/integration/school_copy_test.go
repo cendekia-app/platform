@@ -26,6 +26,7 @@ var leftOut = map[string]string{
 	"academic.class_plan":            "a version counter",
 	"academic.school_week":           "a version counter",
 	"academic.timetable":             "a version counter; the lessons are copied",
+	"affairs.counselling_note":       "confidential to the counsellors, never exported (spec 0042)",
 	"finance.effective_deposit_line": "a view over the copied deposits",
 	"finance.fee_bill_run":           "how a bill run was worked through; the invoices are copied",
 	"finance.fee_bill_run_chunk":     "how a bill run was worked through; the invoices are copied",

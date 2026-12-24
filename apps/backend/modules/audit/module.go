@@ -167,6 +167,7 @@ func NewService(pool *pgxpool.Pool) Service {
 	gradingFields(fields)
 	examFields(fields)
 	learningFields(fields)
+	affairsFields(fields)
 	communicationFields(fields)
 	peopleFields(fields)
 	rosterFields(fields)
@@ -266,6 +267,20 @@ func learningFields(fields map[string][]string) {
 	fields["learning.assignment.update"] = []string{"dueOn", "scored"}
 	fields["learning.assignment.record"] = []string{"pupils"}
 	fields["learning.assignment.send"] = []string{"pupils"}
+}
+
+// affairsFields keeps counts, days and outcomes. Names, texts and points stay out, and a counselling note says nothing at all.
+func affairsFields(fields map[string][]string) {
+	fields["affairs.policy.update"] = []string{"rules", "steps"}
+	fields["affairs.incident.create"] = []string{"happenedOn"}
+	fields["affairs.incident.update"] = []string{"happenedOn"}
+	fields["affairs.incident.conclude"] = []string{"outcome"}
+	fields["affairs.achievement.create"] = []string{"pupils"}
+	fields["affairs.achievement.update"] = []string{"pupils"}
+	fields["affairs.club.create"] = []string{"archived"}
+	fields["affairs.club.update"] = []string{"archived"}
+	fields["affairs.club.members"] = []string{"members"}
+	fields["affairs.club.meeting"] = []string{"day", "members"}
 }
 
 // actor reads who acts from ctx: tenancy.ActorFrom, else the signed-in subject as staff. Console scope is a console

@@ -606,6 +606,19 @@ These grants activate only with the requesting release and its feature and scope
 | `learning.plan.update` | Release v0.7.0, for 0041 | — | — | — | own | own | — | — | — | Own only |
 | `learning.assignment.read` | Release v0.7.0, for 0041 | — | — | — | own | own | Y | — | — | Classes in which they teach the subject |
 | `learning.assignment.update` | Release v0.7.0, for 0041 | — | — | — | own | own | — | — | — | Classes in which they teach the subject |
+| `affairs.pupil.read` | Release v0.7.0, for 0042 | Y | — | — | Y | Y | Y | — | — | Names of classes and pupils, to choose from |
+| `affairs.policy.read` | Release v0.7.0, for 0042 | Y | — | — | Y | Y | Y | — | — | School rules |
+| `affairs.policy.update` | Release v0.7.0, for 0042 | Y | — | — | — | — | Y | — | — | School rules |
+| `affairs.incident.read` | Release v0.7.0, for 0042 | — | — | — | own | own | Y | — | — | Own reports, own class; counsellors read all |
+| `affairs.incident.create` | Release v0.7.0, for 0042 | — | — | — | Y | Y | Y | — | — | Any pupil; corrections only by the author |
+| `affairs.incident.conclude` | Release v0.7.0, for 0042 | — | — | — | own | — | Y | — | — | Own class |
+| `affairs.achievement.read` | Release v0.7.0, for 0042 | Y | — | — | Y | Y | Y | — | — | |
+| `affairs.achievement.update` | Release v0.7.0, for 0042 | Y | — | — | own | own | Y | — | — | Own entries |
+| `affairs.club.read` | Release v0.7.0, for 0042 | Y | — | — | own | own | Y | — | — | Clubs they coach |
+| `affairs.club.create` | Release v0.7.0, for 0042 | Y | — | — | — | — | Y | — | — | |
+| `affairs.club.update` | Release v0.7.0, for 0042 | Y | — | — | own | own | Y | — | — | Clubs they coach |
+| `affairs.counselling.read` | Release v0.7.0, for 0042 | — | — | — | own | own | — | — | — | Staff with the position counselor only |
+| `affairs.counselling.update` | Release v0.7.0, for 0042 | — | — | — | own | own | — | — | — | Staff with the position counselor only |
 
 ## Contract
 
@@ -1337,3 +1350,4 @@ Shows: UX-001, UX-002, UX-003
 - 24 December 2026: rows for timetables and teaching journals (0035). A teacher reads and writes only the journals of their own lessons.
 - 24 December 2026: rows for the question bank and exams on paper (0040). The office reads no questions or keys.
 - 24 December 2026: rows for lesson plans and assignments (0041). The office reads neither.
+- 24 December 2026: rows for student affairs (0042). Counselling notes need the position `counselor`; the office, the principal and the foundation read none.
