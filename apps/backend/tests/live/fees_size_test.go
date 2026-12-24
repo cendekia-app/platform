@@ -36,7 +36,7 @@ func (l *slowLink) open(t *testing.T, dsn string) string {
 			if err != nil {
 				return
 			}
-			out, err := net.Dial("tcp", host)
+			out, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", host)
 			if err != nil {
 				_ = in.Close()
 				continue
