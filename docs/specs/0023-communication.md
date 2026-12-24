@@ -1357,3 +1357,5 @@ are rendered literally. User-entered control characters, oversized text and sens
 - 2026-12-05: first draft for EP-29, using Pilot notice, privacy and roster contracts and v0.3.0 prepaid extras.
 
 - 6 December 2026: declared contracts requested by later specs (0005, 0006, 0007, 0009, 0010, 0015).
+- 24 December 2026: announcements for staff moved to [0034](0034-announcements.md), which is built first. This spec keeps
+  delivery to guardians, threads, surveys and moderation.

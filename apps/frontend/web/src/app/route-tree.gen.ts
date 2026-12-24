@@ -59,6 +59,7 @@ import { Route as InstitutionSubjectsRouteImport } from "./routes/institution/su
 import { Route as InstitutionTeachingRouteImport } from "./routes/institution/teaching";
 import { Route as InstitutionUnitsRouteImport } from "./routes/institution/units";
 import { Route as IntegrationPrivacyRouteImport } from "./routes/integration/privacy";
+import { Route as MessagingAnnouncementsRouteImport } from "./routes/messaging/announcements";
 import { Route as MyAccountAppearanceRouteImport } from "./routes/my-account/appearance";
 import { Route as MyAccountNotificationsRouteImport } from "./routes/my-account/notifications";
 import { Route as MyAccountProfileRouteImport } from "./routes/my-account/profile";
@@ -341,6 +342,11 @@ const IntegrationPrivacyRoute = IntegrationPrivacyRouteImport.update({
   path: "/integration/privacy",
   getParentRoute: () => rootRouteImport,
 } as any);
+const MessagingAnnouncementsRoute = MessagingAnnouncementsRouteImport.update({
+  id: "/messaging/announcements",
+  path: "/messaging/announcements",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const MyAccountAppearanceRoute = MyAccountAppearanceRouteImport.update({
   id: "/my-account/appearance",
   path: "/my-account/appearance",
@@ -533,6 +539,7 @@ export interface FileRoutesByFullPath {
   "/institution/teaching": typeof InstitutionTeachingRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
   "/integration/privacy": typeof IntegrationPrivacyRoute;
+  "/messaging/announcements": typeof MessagingAnnouncementsRoute;
   "/my-account/appearance": typeof MyAccountAppearanceRoute;
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
   "/my-account/profile": typeof MyAccountProfileRoute;
@@ -613,6 +620,7 @@ export interface FileRoutesByTo {
   "/institution/teaching": typeof InstitutionTeachingRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
   "/integration/privacy": typeof IntegrationPrivacyRoute;
+  "/messaging/announcements": typeof MessagingAnnouncementsRoute;
   "/my-account/appearance": typeof MyAccountAppearanceRoute;
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
   "/my-account/profile": typeof MyAccountProfileRoute;
@@ -694,6 +702,7 @@ export interface FileRoutesById {
   "/institution/teaching": typeof InstitutionTeachingRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
   "/integration/privacy": typeof IntegrationPrivacyRoute;
+  "/messaging/announcements": typeof MessagingAnnouncementsRoute;
   "/my-account/appearance": typeof MyAccountAppearanceRoute;
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
   "/my-account/profile": typeof MyAccountProfileRoute;
@@ -776,6 +785,7 @@ export interface FileRouteTypes {
     | "/institution/teaching"
     | "/institution/units"
     | "/integration/privacy"
+    | "/messaging/announcements"
     | "/my-account/appearance"
     | "/my-account/notifications"
     | "/my-account/profile"
@@ -856,6 +866,7 @@ export interface FileRouteTypes {
     | "/institution/teaching"
     | "/institution/units"
     | "/integration/privacy"
+    | "/messaging/announcements"
     | "/my-account/appearance"
     | "/my-account/notifications"
     | "/my-account/profile"
@@ -936,6 +947,7 @@ export interface FileRouteTypes {
     | "/institution/teaching"
     | "/institution/units"
     | "/integration/privacy"
+    | "/messaging/announcements"
     | "/my-account/appearance"
     | "/my-account/notifications"
     | "/my-account/profile"
@@ -1017,6 +1029,7 @@ export interface RootRouteChildren {
   InstitutionTeachingRoute: typeof InstitutionTeachingRoute;
   InstitutionUnitsRoute: typeof InstitutionUnitsRoute;
   IntegrationPrivacyRoute: typeof IntegrationPrivacyRoute;
+  MessagingAnnouncementsRoute: typeof MessagingAnnouncementsRoute;
   MyAccountAppearanceRoute: typeof MyAccountAppearanceRoute;
   MyAccountNotificationsRoute: typeof MyAccountNotificationsRoute;
   MyAccountProfileRoute: typeof MyAccountProfileRoute;
@@ -1399,6 +1412,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof IntegrationPrivacyRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/messaging/announcements": {
+      id: "/messaging/announcements";
+      path: "/messaging/announcements";
+      fullPath: "/messaging/announcements";
+      preLoaderRoute: typeof MessagingAnnouncementsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/my-account/appearance": {
       id: "/my-account/appearance";
       path: "/my-account/appearance";
@@ -1649,6 +1669,7 @@ const rootRouteChildren: RootRouteChildren = {
   InstitutionTeachingRoute: InstitutionTeachingRoute,
   InstitutionUnitsRoute: InstitutionUnitsRoute,
   IntegrationPrivacyRoute: IntegrationPrivacyRoute,
+  MessagingAnnouncementsRoute: MessagingAnnouncementsRoute,
   MyAccountAppearanceRoute: MyAccountAppearanceRoute,
   MyAccountNotificationsRoute: MyAccountNotificationsRoute,
   MyAccountProfileRoute: MyAccountProfileRoute,

@@ -1620,6 +1620,14 @@ export const sections: readonly Section[] = [
         icon: MegaphoneIcon,
         route: "/messaging/announcements",
         permission: "communication.announcement",
+        actions: [
+          "communication.announcement.create",
+          "communication.announcement.update",
+          "communication.announcement.publish",
+          "communication.announcement.withdraw",
+        ],
+        flag: "communication.announcements",
+        classScoped: false,
         lenses: ["kelola", "pantau", "kelas"],
       },
       {

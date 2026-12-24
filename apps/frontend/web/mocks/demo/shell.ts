@@ -68,6 +68,11 @@ export function accessOf(unitId: string | null, persona: DemoPersona = "superadm
         ...["gradebook.read", "gradebook.update", "gradebook.submit", "gradebook.return"]
           .concat(["report_card.read", "report_card.update", "report_card.submit"])
           .map((key) => ({ key: `grading.${key}`, relation: "own" as const })),
+        { key: "communication.announcement.read", relation: "all" },
+        ...["create", "update", "publish", "withdraw"].map((action) => ({
+          key: `communication.announcement.${action}`,
+          relation: "own" as const,
+        })),
       ],
     };
   if (persona === "guardian") {
@@ -328,6 +333,7 @@ export function createDemoShell(store: DemoStore): ShellRepository {
           { key: "finance.payout", enabled: true },
           { key: "admission.office", enabled: true },
           { key: "grading.report_cards", enabled: true },
+          { key: "communication.announcements", enabled: true },
         ],
         access: accessOf(unitId, persona),
       };

@@ -136,10 +136,12 @@ type TermClass struct {
 	Homeroom         *value.ID
 }
 
-// Terms gives academic and grading the classes of a year and the semester a report covers (0033).
+// Terms gives academic, grading and communication the classes of a year and the semester a report covers (0033, 0034).
 type Terms interface {
 	// Semester returns ErrNotFound for a semester outside the unit.
 	Semester(ctx context.Context, id SemesterID) (SemesterInfo, error)
 	// YearClasses lists the classes of a year in the unit's order; a year outside the unit is ErrNotFound.
 	YearClasses(ctx context.Context, year SchoolYearID, on value.Date) ([]TermClass, error)
+	// Class returns ErrNotFound for a class outside the unit, archived, or of a closed school year.
+	Class(ctx context.Context, id ClassGroupID, on value.Date) (TermClass, error)
 }

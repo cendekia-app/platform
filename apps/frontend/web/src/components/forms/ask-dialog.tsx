@@ -10,8 +10,8 @@ import {
 } from "@cendekia/ui/components/alert-dialog";
 import { Button } from "@cendekia/ui/components/button";
 
-import { Failure } from "~/components/forms/form-sheet";
-import { useCommand } from "~/components/forms/use-command";
+import { Failure } from "./form-sheet";
+import { useCommand } from "./use-command";
 
 /** Asks once before a step that locks what was filled in. */
 export function AskDialog<T>({
