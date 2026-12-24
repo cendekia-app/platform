@@ -42,7 +42,7 @@ type PrintableCardList struct {
 // IssueCardsRequest names who gets a card.
 type IssueCardsRequest struct {
 	HolderKind string     `json:"holderKind" enum:"student,staff" doc:"Whose cards to issue."`
-	HolderIDs  []value.ID `json:"holderIds" minItems:"1" maxItems:"100" nullable:"false" doc:"Student or staff IDs."`
+	HolderIDs  []value.ID `json:"holderIds" format:"uuid" maxLength:"36" minItems:"1" maxItems:"100" nullable:"false" doc:"Student or staff IDs."`
 }
 
 // StopCardRequest says why a card must stop working.
@@ -53,7 +53,7 @@ type StopCardRequest struct {
 type (
 	listCardsInput struct {
 		HolderKind string     `query:"holderKind" required:"true" enum:"student,staff" doc:"Whose cards to read."`
-		HolderIDs  []value.ID `query:"holderId,explode" required:"true" minItems:"1" maxItems:"100" doc:"Student or staff IDs."`
+		HolderIDs  []value.ID `query:"holderId,explode" format:"uuid" maxLength:"36" required:"true" minItems:"1" maxItems:"100" doc:"Student or staff IDs."`
 	}
 	issueCardsInput struct{ Body IssueCardsRequest }
 	// CardPath names one card.

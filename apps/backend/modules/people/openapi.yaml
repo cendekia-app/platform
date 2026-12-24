@@ -812,6 +812,8 @@ components:
         holderIds:
           description: Student or staff IDs.
           items:
+            format: uuid
+            maxLength: 36
             type: string
           maxItems: 100
           minItems: 1
@@ -2073,6 +2075,8 @@ paths:
           schema:
             description: Student or staff IDs.
             items:
+              format: uuid
+              maxLength: 36
               type: string
             maxItems: 100
             minItems: 1
