@@ -591,6 +591,12 @@ These grants activate only with the requesting release and its feature and scope
 | `grading.report_card.submit` | Release v0.6.0, for 0033 | — | — | — | own | — | — | — | — | Class it leads |
 | `grading.report_card.publish` | Release v0.6.0, for 0033 | — | — | — | — | — | Y | — | — | |
 | `grading.report_card.return` | Release v0.6.0, for 0033 | — | — | — | — | — | Y | — | — | Sends back or reopens |
+| `exam.question.read` | Release v0.7.0, for 0040 | — | — | — | own | own | Y | — | — | Own and shared ones for subjects they teach |
+| `exam.question.update` | Release v0.7.0, for 0040 | — | — | — | own | own | — | — | — | Own only |
+| `exam.paper.read` | Release v0.7.0, for 0040 | — | — | — | own | own | Y | — | — | Own and shared ones for subjects they teach |
+| `exam.paper.update` | Release v0.7.0, for 0040 | — | — | — | own | own | — | — | — | Own only |
+| `exam.result.read` | Release v0.7.0, for 0040 | — | — | — | own | own | Y | — | — | Classes in which they teach the subject |
+| `exam.result.update` | Release v0.7.0, for 0040 | — | — | — | own | own | — | — | — | Classes in which they teach the subject |
 
 ## Contract
 
@@ -1320,3 +1326,4 @@ Shows: UX-001, UX-002, UX-003
 
 - 24 December 2026: `people.card.read` no longer goes to homeroom teachers, because the first slice of 0026 gives them no use for it.
 - 24 December 2026: rows for timetables and teaching journals (0035). A teacher reads and writes only the journals of their own lessons.
+- 24 December 2026: rows for the question bank and exams on paper (0040). The office reads no questions or keys.

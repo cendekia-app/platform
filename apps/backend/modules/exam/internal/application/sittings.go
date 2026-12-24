@@ -46,34 +46,43 @@ type PupilAnswers struct {
 	Clear   []value.ID
 }
 
+// lesson finds the caller's own subject in a class, for a day of the semester.
+func (s *Service) lesson(ctx context.Context, me Person, teaching, semester value.ID, on value.Date) (Teaching, error) {
+	term, err := s.School.Term(ctx, semester)
+	if err != nil {
+		return Teaching{}, err
+	}
+	found, err := s.School.Teaching(ctx, TeachingFilter{ID: teaching, Year: term.SchoolYear, Staff: me.Staff})
+	if err != nil {
+		return Teaching{}, err
+	}
+	if len(found) != 1 || teaching == (value.ID{}) {
+		return Teaching{}, d.ErrClass
+	}
+	if on.Before(term.First) || term.Last.Before(on) {
+		return Teaching{}, &d.FieldError{Field: "body.heldOn", Message: "Tanggal ujian di luar semester ini"}
+	}
+	return found[0], nil
+}
+
 // AddSitting gives a final paper to a class. The same class again returns its sitting.
 func (s *Service) AddSitting(ctx context.Context, paper, teaching, semester value.ID, on value.Date) (AnswerSheet, bool, error) {
 	me, subjects, err := s.writer(ctx, ReadPapers)
 	if err != nil {
 		return AnswerSheet{}, false, err
 	}
-	term, err := s.School.Term(ctx, semester)
+	lesson, err := s.lesson(ctx, me, teaching, semester, on)
 	if err != nil {
 		return AnswerSheet{}, false, err
 	}
-	found, err := s.School.Teaching(ctx, TeachingFilter{ID: teaching, Year: term.SchoolYear, Staff: me.Staff})
-	if err != nil {
-		return AnswerSheet{}, false, err
-	}
-	if len(found) != 1 || teaching == (value.ID{}) {
-		return AnswerSheet{}, false, d.ErrClass
-	}
-	if on.Before(term.First) || term.Last.Before(on) {
-		return AnswerSheet{}, false, &d.FieldError{Field: "body.heldOn", Message: "Tanggal ujian di luar semester ini"}
-	}
-	row := d.Sitting{ID: value.NewID(), Paper: paper, Teaching: teaching, Class: found[0].Class, Semester: semester, HeldOn: on, Version: 1}
+	row := d.Sitting{ID: value.NewID(), Paper: paper, Teaching: teaching, Class: lesson.Class, Semester: semester, HeldOn: on, Version: 1}
 	replay := false
 	err = s.Store.Within(ctx, true, func(tx Session) error {
 		p, err := load(ctx, tx, me, subjects, paper, true)
 		if err != nil {
 			return err
 		}
-		if p.Subject != found[0].Subject {
+		if p.Subject != lesson.Subject {
 			return d.ErrClass
 		}
 		if p.Status != d.Final {
@@ -143,7 +152,7 @@ func (sheet *AnswerSheet) load(ctx context.Context, tx Session, me Person, pupil
 	if err != nil {
 		return err
 	}
-	results, err := tx.Results(ctx, sheet.Sitting.ID)
+	results, err := tx.Results(ctx, sheet.ID)
 	if err != nil {
 		return err
 	}
@@ -293,12 +302,12 @@ func accept(p d.Paper, c PupilChange) (PupilAnswers, error) {
 // Send puts the marks of a complete class in the grade book. Repeating it updates the same assessment.
 func (s *Service) Send(ctx context.Context, id value.ID, version int32, m Marks) (AnswerSheet, int, error) {
 	m.Title, m.Topic = strings.TrimSpace(m.Title), strings.TrimSpace(m.Topic)
-	_, sheet, _, err := s.open(ctx, id, true)
+	sheet, err := s.Sitting(ctx, id)
 	if err != nil {
 		return sheet, 0, err
 	}
-	if sheet, err = s.Sitting(ctx, id); err != nil {
-		return sheet, 0, err
+	if !sheet.Mine {
+		return sheet, 0, d.ErrNotFound
 	}
 	if sheet.Version != version {
 		return sheet, 0, &d.VersionError{Current: sheet.Version}

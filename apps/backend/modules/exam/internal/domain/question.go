@@ -63,9 +63,9 @@ func (q Question) Clean() (Question, error) {
 	if c.Text == "" {
 		return q, &FieldError{"text", "Isi pertanyaannya"}
 	}
-	options := make([]Option, len(c.Options))
+	var options []Option // nil without options, as it is read back
 	right := 0
-	for i, o := range c.Options {
+	for _, o := range c.Options {
 		o.Text, o.Match = text(o.Text), line(o.Match)
 		if o.Text == "" {
 			return q, &FieldError{"options", "Isi setiap pilihan atau pernyataan"}
@@ -78,54 +78,67 @@ func (q Question) Clean() (Question, error) {
 		if o.Correct {
 			right++
 		}
-		options[i] = o
+		options = append(options, o)
 	}
 	c.Options = options
 	return q, checkKey(q.Kind, options, right)
 }
 
 func checkKey(kind string, options []Option, right int) error {
-	n := len(options)
 	switch kind {
 	case Choice, Multiple:
-		if n < 2 || n > 6 {
-			return &FieldError{"options", "Isi 2 sampai 6 pilihan"}
-		}
-		if kind == Choice && right != 1 {
-			return &FieldError{"options", "Tandai satu jawaban benar"}
-		}
-		if right == 0 {
-			return &FieldError{"options", "Tandai jawaban yang benar"}
-		}
-		for i, o := range options {
-			if slices.ContainsFunc(options[:i], func(p Option) bool { return p.Text == o.Text }) {
-				return &FieldError{"options", "Ada pilihan yang sama"}
-			}
-		}
+		return checkChoice(kind, options, right)
 	case Statement:
-		if n < 1 || n > 10 {
+		if len(options) < 1 || len(options) > 10 {
 			return &FieldError{"options", "Isi 1 sampai 10 pernyataan"}
 		}
 	case Match:
-		if n < 2 || n > 10 {
-			return &FieldError{"options", "Isi 2 sampai 10 pasangan"}
-		}
-		for i, o := range options {
-			if o.Match == "" {
-				return &FieldError{"options", "Isi pasangan setiap baris"}
-			}
-			if slices.ContainsFunc(options[:i], func(p Option) bool { return p.Match == o.Match }) {
-				return &FieldError{"options", "Setiap pasangan harus berbeda"}
-			}
-		}
+		return checkPairs(options)
 	case Short, Essay:
-		if n > 0 {
+		if len(options) > 0 {
 			return &FieldError{"options", "Bentuk soal ini tidak memakai pilihan"}
 		}
 	default:
 		return &FieldError{"kind", "Pilih bentuk soal"}
 	}
 	return nil
+}
+
+func checkChoice(kind string, options []Option, right int) error {
+	switch {
+	case len(options) < 2 || len(options) > 6:
+		return &FieldError{"options", "Isi 2 sampai 6 pilihan"}
+	case kind == Choice && right != 1:
+		return &FieldError{"options", "Tandai satu jawaban benar"}
+	case right == 0:
+		return &FieldError{"options", "Tandai jawaban yang benar"}
+	case repeats(options, func(o Option) string { return o.Text }):
+		return &FieldError{"options", "Ada pilihan yang sama"}
+	}
+	return nil
+}
+
+func checkPairs(options []Option) error {
+	switch {
+	case len(options) < 2 || len(options) > 10:
+		return &FieldError{"options", "Isi 2 sampai 10 pasangan"}
+	case slices.ContainsFunc(options, func(o Option) bool { return o.Match == "" }):
+		return &FieldError{"options", "Isi pasangan setiap baris"}
+	case repeats(options, func(o Option) string { return o.Match }):
+		return &FieldError{"options", "Setiap pasangan harus berbeda"}
+	}
+	return nil
+}
+
+func repeats(options []Option, of func(Option) string) bool {
+	seen := map[string]bool{}
+	for _, o := range options {
+		if seen[of(o)] {
+			return true
+		}
+		seen[of(o)] = true
+	}
+	return false
 }
 
 // Matches lists the right sides of the pairs as they are printed: in alphabetical order, so that the page does not
@@ -171,40 +184,33 @@ const Blank = "-"
 // ReadAnswer brings a typed answer to the form of the key and refuses one that the question does not have.
 func (q Question) ReadAnswer(typed string) (string, error) {
 	s := strings.ToUpper(strings.Join(strings.Fields(strings.ReplaceAll(typed, ",", " ")), ""))
-	bad := &FieldError{"answer", "Jawaban tidak sesuai dengan pilihan soal"}
-	if s == Blank {
+	if s == Blank && HasKey(q.Kind) {
 		return s, nil
 	}
 	n := len(q.Content.Options)
-	last := letter(max(n, 1) - 1)
-	in := func(b byte) bool { return b >= 'A' && b <= last }
+	ok := false
 	switch q.Kind {
 	case Choice:
-		if len(s) != 1 || !in(s[0]) {
-			return "", bad
-		}
+		ok = len(s) == 1 && lettersOf(s, n)
 	case Multiple:
 		letters := []byte(s)
 		slices.Sort(letters)
-		if len(s) == 0 || !in(letters[0]) || !in(letters[len(letters)-1]) || len(slices.Compact(letters)) != len(s) {
-			return "", bad
-		}
-		return string(letters), nil
-	case Statement, Match:
-		if len(s) != n {
-			return "", bad
-		}
-		for i := range len(s) {
-			ok := s[i] == Blank[0] || q.Kind == Match && in(s[i]) || q.Kind == Statement && (s[i] == 'B' || s[i] == 'S')
-			if !ok {
-				return "", bad
-			}
-		}
-		if strings.Trim(s, Blank) == "" {
-			return Blank, nil
-		}
-	default:
-		return "", bad
+		s, ok = string(letters), len(s) > 0 && lettersOf(s, n) && len(slices.Compact(letters)) == len(s)
+	case Statement:
+		ok = len(s) == n && strings.Trim(s, "BS"+Blank) == ""
+	case Match:
+		ok = len(s) == n && lettersOf(strings.ReplaceAll(s, Blank, ""), n)
+	}
+	if !ok {
+		return "", &FieldError{"answer", "Jawaban tidak sesuai dengan pilihan soal"}
+	}
+	if strings.Trim(s, Blank) == "" {
+		return Blank, nil
 	}
 	return s, nil
+}
+
+// lettersOf reports whether s holds nothing but the letters of n options.
+func lettersOf(s string, n int) bool {
+	return strings.Trim(s, "ABCDEFGHIJ"[:n]) == ""
 }

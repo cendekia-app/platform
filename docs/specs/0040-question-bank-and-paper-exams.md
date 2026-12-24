@@ -112,14 +112,14 @@ teach. It answers with the grade book's own refusals.
 
 ## Data
 
-| Table             | Holds                                                                                                  |
-| ----------------- | ------------------------------------------------------------------------------------------------------ |
-| `exam.question`   | Author, subject, level, topic, indicator, kind, content, shared, archived                              |
-| `exam.paper`      | Author, subject, level, title, minutes, instructions, shared, status `draft` or `final`                |
-| `exam.paper_item` | Place, points, the question it came from, and the frozen content once final                            |
-| `exam.sitting`    | An exam given to a class on a day, how it is taken (`paper`), and which version went to the grade book |
-| `exam.attempt`    | One pupil in a sitting, and whether they were absent                                                   |
-| `exam.response`   | One pupil's answer to one item, in the letters of the final paper, with the points earned              |
+| Table             | Holds                                                                                     |
+| ----------------- | ----------------------------------------------------------------------------------------- |
+| `exam.question`   | Author, subject, level, topic, indicator, kind, content, shared, archived                 |
+| `exam.paper`      | Author, subject, level, title, minutes, instructions, shared, status `draft` or `final`   |
+| `exam.paper_item` | Place, points, the question it came from, and the frozen content once final               |
+| `exam.sitting`    | An exam given to a class on a day, and which version went to the grade book               |
+| `exam.attempt`    | One pupil in a sitting, and whether they were absent                                      |
+| `exam.response`   | One pupil's answer to one item, in the letters of the final paper, with the points earned |
 
 All carry `unit_id`, `FORCE ROW LEVEL SECURITY` and the tenancy policy. `grading.assessment` gains `source_id`.
 

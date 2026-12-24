@@ -54,7 +54,7 @@ CREATE TABLE paper_item (
     FOREIGN KEY (unit_id, question_id) REFERENCES question (unit_id, id)
 );
 
--- One exam given to one class. Exams on screen will add another way of taking it.
+-- One exam given to one class.
 CREATE TABLE sitting (
     id             uuid PRIMARY KEY,
     unit_id        uuid NOT NULL DEFAULT tenancy.current_unit(),
@@ -63,7 +63,6 @@ CREATE TABLE sitting (
     class_group_id uuid NOT NULL,
     semester_id    uuid NOT NULL,
     held_on        date NOT NULL,
-    taken          text NOT NULL DEFAULT 'paper' CHECK (taken = 'paper'),
     version        integer NOT NULL DEFAULT 1 CHECK (version > 0),
     sent_version   integer,
     sent_at        timestamptz,
@@ -113,7 +112,7 @@ $$;
 GRANT USAGE ON SCHEMA exam TO cendekia_app;
 GRANT SELECT, INSERT ON question, paper, paper_item, sitting, attempt, response TO cendekia_app;
 GRANT UPDATE (subject_id, grade, topic, indicator, kind, content, shared, archived, version) ON question TO cendekia_app;
-GRANT UPDATE (title, minutes, instructions, shared, status, version), DELETE ON paper TO cendekia_app;
+GRANT UPDATE (grade, title, minutes, instructions, shared, status, version), DELETE ON paper TO cendekia_app;
 GRANT UPDATE (position, points, frozen), DELETE ON paper_item TO cendekia_app;
 GRANT UPDATE (version, sent_version, sent_at), DELETE ON sitting TO cendekia_app;
 GRANT UPDATE (absent) ON attempt TO cendekia_app;

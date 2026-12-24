@@ -75,28 +75,33 @@ type school struct {
 	audit audit.Service
 }
 
-func (s school) Caller(ctx context.Context, permission string) (application.Person, error) {
-	by := application.Person{At: s.clock.Now()}
+// open refuses a unit without exams, and a build that lacks a module exam needs.
+func (s school) open(ctx context.Context) error {
 	scope, ok := tenancy.From(ctx)
 	if !ok || s.Flags == nil {
-		return by, domain.ErrOff
+		return domain.ErrOff
 	}
 	for _, key := range [...]string{academic.ReportsFlag, PaperFlag} {
 		on, err := s.Flags.Enabled(ctx, key, scope.Unit, false)
 		if err != nil {
-			return by, fmt.Errorf("read exam flag: %w", err)
+			return fmt.Errorf("read exam flag: %w", err)
 		}
 		if !on {
-			return by, domain.ErrOff
+			return domain.ErrOff
 		}
 	}
 	if s.Access == nil || s.People == nil || s.Roster == nil || s.Terms == nil || s.Teachers == nil || s.Books == nil {
-		return by, domain.ErrUnavailable
+		return domain.ErrUnavailable
+	}
+	return nil
+}
+
+func (s school) Caller(ctx context.Context, permission string) (application.Person, error) {
+	by := application.Person{At: s.clock.Now()}
+	if err := s.open(ctx); err != nil {
+		return by, err
 	}
 	var err error
-	if by.Account, err = value.ParseID(scope.Subject); err != nil {
-		return by, domain.ErrNoStaff
-	}
 	if by.Staff, err = s.Access.CurrentStaff(ctx); err != nil && !errors.Is(err, access.ErrForbidden) {
 		return by, fmt.Errorf("find caller: %w", err)
 	}
@@ -132,7 +137,7 @@ func (s school) Term(ctx context.Context, semester value.ID) (application.Term, 
 	if err != nil {
 		return application.Term{}, fmt.Errorf("read classes: %w", err)
 	}
-	out := application.Term{ID: info.ID, SchoolYear: info.SchoolYearID, First: info.StartsOn, Last: info.EndsOn, Classes: make(map[value.ID]string, len(classes))}
+	out := application.Term{SchoolYear: info.SchoolYearID, First: info.StartsOn, Last: info.EndsOn, Classes: make(map[value.ID]string, len(classes))}
 	for _, c := range classes {
 		out.Classes[c.ID] = c.Name
 	}

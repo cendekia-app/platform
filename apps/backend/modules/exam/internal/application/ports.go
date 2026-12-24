@@ -18,9 +18,9 @@ const (
 
 // Person is the signed-in caller. All means the permission covers the whole unit.
 type Person struct {
-	Account, Staff value.ID
-	All            bool
-	At             time.Time
+	Staff value.ID
+	All   bool
+	At    time.Time
 }
 
 // Teaching is one subject of a class with its teacher.
@@ -30,9 +30,9 @@ type TeachingFilter struct{ ID, Year, Staff value.ID }
 
 // Term is a semester with the names of the classes of its year.
 type Term struct {
-	ID, SchoolYear value.ID
-	First, Last    value.Date
-	Classes        map[value.ID]string
+	SchoolYear  value.ID
+	First, Last value.Date
+	Classes     map[value.ID]string
 }
 
 type Pupil struct {
