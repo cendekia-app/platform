@@ -19,7 +19,7 @@ import type {
   FeeReliefRevokeCreate,
 } from "@cendekia/api-client/finance";
 import { formatIsoDate } from "@cendekia/i18n";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 
 // Synthetic school fees for mock mode. The rules here are only as deep as the screens need; the server keeps the real ones.
 const base = "*/api/v1/finance";
@@ -442,6 +442,7 @@ const planHandlers = [
 ];
 
 const previews = new Map<string, FeeBillSelection>();
+const runs = new Map<string, () => object>();
 const billHandlers = [
   http.get(`${base}/fee-invoices`, ({ request }) => {
     const at = query(request);
@@ -529,24 +530,40 @@ const billHandlers = [
           issuedOn: today(),
         }),
       );
-    store.invoices.push(...added);
-    return HttpResponse.json(
-      {
-        id: crypto.randomUUID(),
-        feePlanId: of.id,
-        occurrence: chosen.occurrence,
-        status: "completed",
-        issuedCount: added.length,
-        skippedCount: 1,
-        totalEligibleCount: added.length,
-        completedChunks: 1,
-        totalChunks: 1,
-        billedAmount: added.reduce((all, row) => all + row.balance, 0),
-        postedOn: today(),
-        version: 1,
-      },
-      { status: 201 },
-    );
+    // Issued in two steps, the way a large school is billed.
+    const run = {
+      id: crypto.randomUUID(),
+      feePlanId: of.id,
+      occurrence: chosen.occurrence,
+      skippedCount: 1,
+      totalEligibleCount: added.length,
+      totalChunks: 2,
+      postedOn: today(),
+    };
+    const upTo = (count: number, version: number) => ({
+      ...run,
+      status: count === added.length ? "completed" : "paused",
+      issuedCount: count,
+      completedChunks: version,
+      billedAmount: added.slice(0, count).reduce((all, row) => all + row.balance, 0),
+      version,
+    });
+    const first = added.slice(0, 3);
+    const rest = added.slice(3);
+    store.invoices.push(...first);
+    if (rest.length)
+      runs.set(run.id, () => {
+        store.invoices.push(...rest);
+        return upTo(added.length, 2);
+      });
+    return HttpResponse.json(upTo(first.length, 1), { status: rest.length ? 202 : 201 });
+  }),
+  http.post(`${base}/fee-bill-runs/:id/resume`, async ({ params }) => {
+    await delay(600);
+    const finish = runs.get(String(params.id));
+    if (!finish) return stale();
+    runs.delete(String(params.id));
+    return HttpResponse.json(finish());
   }),
   http.post(`${base}/fee-invoices/early-issue`, async ({ request }) => {
     const store = storeOf(request);

@@ -19,26 +19,56 @@ func feeOperation[I, O any](h *Savings, c app.Contracts, permission string, op h
 		return
 	}
 	app.Handle[I, result[O]](c, "unit", permission, op, func(ctx context.Context, in *I) (*result[O], error) {
-		if err := h.Fees.Authorize(ctx, permission, op.Method != nethttp.MethodGet); err != nil {
-			return nil, feeProblem(err)
-		}
-		if strings.HasPrefix(permission, "finance.fee_opening_arrear.") {
-			return nil, feeProblem(application.FeeCustodyUnavailable)
-		}
-		cmd := application.FeeCommand{Operation: op.OperationID, Permission: permission, Read: op.Method == nethttp.MethodGet}
-		if !bindFee(&cmd, in) {
-			return nil, feeProblem(application.FeeInvalid)
-		}
-		raw, e := h.Fees.Execute(ctx, cmd)
-		if e != nil {
-			return nil, feeProblem(e)
-		}
 		var response result[O]
-		if e = json.Unmarshal(raw, &response.Body); e != nil {
-			return nil, feeProblem(e)
+		if e := feeCall(ctx, h, permission, op, in, &response.Body); e != nil {
+			return nil, e
 		}
 		return &response, nil
 	})
+}
+
+// feeRun answers 201 or 200 when the run is finished and 202 while pupils remain.
+func feeRun[I any](h *Savings, c app.Contracts, op huma.Operation) {
+	const permission = "finance.fee_bill_run.issue"
+	type output struct {
+		Status int
+		Body   FeeBillRun
+	}
+	if h.Fees == nil {
+		app.Stub[I, output](c, "unit", permission, op)
+		return
+	}
+	app.Handle[I, output](c, "unit", permission, op, func(ctx context.Context, in *I) (*output, error) {
+		out := output{Status: op.DefaultStatus}
+		if e := feeCall(ctx, h, permission, op, in, &out.Body); e != nil {
+			return nil, e
+		}
+		if out.Body.Status != "completed" {
+			out.Status = nethttp.StatusAccepted
+		}
+		return &out, nil
+	})
+}
+
+func feeCall(ctx context.Context, h *Savings, permission string, op huma.Operation, in, out any) error {
+	if err := h.Fees.Authorize(ctx, permission, op.Method != nethttp.MethodGet); err != nil {
+		return feeProblem(err)
+	}
+	if strings.HasPrefix(permission, "finance.fee_opening_arrear.") {
+		return feeProblem(application.FeeCustodyUnavailable)
+	}
+	cmd := application.FeeCommand{Operation: op.OperationID, Permission: permission, Read: op.Method == nethttp.MethodGet}
+	if !bindFee(&cmd, in) {
+		return feeProblem(application.FeeInvalid)
+	}
+	raw, e := h.Fees.Execute(ctx, cmd)
+	if e != nil {
+		return feeProblem(e)
+	}
+	if e = json.Unmarshal(raw, out); e != nil {
+		return feeProblem(e)
+	}
+	return nil
 }
 
 func feeProblem(err error) error {
@@ -62,7 +92,8 @@ var feeProblems = map[application.FeeError]struct {
 	"bank-credit-duplicate":           {409, "Transfer ini sudah tercatat"},
 	"bank-credit-unverified":          {422, "Pastikan dana sudah masuk ke rekening sekolah"},
 	"session-reversal-required":       {409, "Pembayaran beberapa anak harus dibatalkan satu sesi"},
-	"preview-stale":                   {409, "Data sudah berubah. Muat ulang halaman"},
+	"preview-stale":                   {409, "Data berubah sejak diperiksa. Periksa lagi sebelum melanjutkan"},
+	"bill-run-active":                 {409, "Penerbitan sebelumnya untuk biaya dan periode ini belum selesai. Periksa lagi untuk melanjutkannya"},
 	application.FeeConflict:           {409, "Data sudah berubah. Muat ulang halaman"},
 	"idempotency-conflict":            {409, "Data sudah berubah. Muat ulang halaman"},
 	"plan-scope-overlap":              {409, "Sudah ada biaya sejenis untuk tingkat ini"},

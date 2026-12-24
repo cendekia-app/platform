@@ -225,7 +225,8 @@ type FeeBillPreview struct {
 	ProcessingRefusedCount int32               `json:"processingRefusedCount" minimum:"0" maximum:"2147483647"`
 	TotalNetAmount         value.Rupiah        `json:"totalNetAmount" minimum:"0" maximum:"9007199254740991" format:"int64"`
 	ChunkCount             int32               `json:"chunkCount" minimum:"0" maximum:"2147483647"`
-	Rows                   []FeeBillPreviewRow `json:"rows" minItems:"0" maxItems:"200"`
+	Rows                   []FeeBillPreviewRow `json:"rows" minItems:"0" maxItems:"2000"`
+	OpenRun                *FeeBillRun         `json:"openRun,omitempty" nullable:"false" doc:"The unfinished run for the same plan and period. Resume it with this preview instead of issuing a new one."`
 }
 
 type FeeBillRun struct {
@@ -241,7 +242,7 @@ type FeeBillRun struct {
 	BilledAmount       value.Rupiah `json:"billedAmount" minimum:"0" maximum:"9007199254740991" format:"int64"`
 	PostedOn           string       `json:"postedOn" maxLength:"10" format:"date"`
 	PauseReason        *string      `json:"pauseReason,omitempty" nullable:"false" maxLength:"18" enum:"transient_failure,state_changed"`
-	InvoiceIDs         []value.ID   `json:"invoiceIds,omitempty" minItems:"0" maxItems:"200" maxLength:"36" format:"uuid" uniqueItems:"true"`
+	InvoiceIDs         []value.ID   `json:"invoiceIds,omitempty" minItems:"0" maxItems:"2000" maxLength:"36" format:"uuid" uniqueItems:"true"`
 	Version            int32        `json:"version" minimum:"1" maximum:"2147483647"`
 }
 

@@ -192,6 +192,8 @@ func (f *feeTx) dispatchBilling(ctx context.Context) (any, error) {
 		return f.preview(ctx, f.c.Input.(a.FeeBillSelection))
 	case "issueFeeBillRun":
 		return f.issue(ctx, f.c.Input.(a.FeeBillIssue))
+	case "resumeFeeBillRun":
+		return f.resume(ctx, f.c.Input.(a.FeeBillRunResume))
 	case "issueEarlyFeeInvoices":
 		return f.early(ctx, f.c.Input.(a.FeeEarlyIssueCreate))
 	case "getFeeBillRun":

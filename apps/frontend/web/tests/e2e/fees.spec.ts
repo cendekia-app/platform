@@ -23,6 +23,8 @@ for (const width of [360, 1280]) {
       await expect(sheet.getByText("Persetujuan wali belum tercatat")).toBeVisible();
       await shoot(page, "periksa-" + width);
       await sheet.getByRole("button", { name: "Terbitkan 5 tagihan" }).click();
+      await expect(sheet.getByText("Memproses 3 dari 5 murid")).toBeVisible();
+      await shoot(page, "menerbitkan-" + width);
       await expect(sheet).toHaveCount(0);
       await expect(main.getByText("SPP Januari 2027")).toHaveCount(5);
 

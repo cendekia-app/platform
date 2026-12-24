@@ -44,7 +44,9 @@ import {
   type FeeHandoverCreate,
   type FeeHandoverResolve,
   type FeeBillIssue,
+  type FeeBillPreview,
   type FeeBillRun,
+  type FeeBillRunResume,
   type FeeBillSelection,
   type FeePayment,
   type FeePaymentSessionCreate,
@@ -151,10 +153,29 @@ export async function previewRun(unit: string, key: string, body: FeeBillSelecti
   if (result.status !== 200) throw new Error("previewFeeBillRun");
   return result.data;
 }
-export const issueRun = async (unit: string, key: string, body: FeeBillIssue) =>
-  (await issueFeeBillRun(body, keyed(unit, key))).data as FeeBillRun;
-export const resumeRun = async (unit: string, key: string, run: FeeBillRun) =>
-  (await resumeFeeBillRun(run.id, {}, keyed(unit, key, run.version))).data as FeeBillRun;
+/**
+ * Issues what a preview showed to the end, up to 200 pupils per request, and reports each step. Every step has its own key
+ * made from the first one, so a retry after a lost answer carries on where the run stopped and never bills a pupil twice.
+ */
+export async function issueRun(
+  unit: string,
+  key: string,
+  body: FeeBillIssue,
+  { previewId, previewDigest, openRun }: FeeBillPreview,
+  onStep: (run: FeeBillRun) => void,
+) {
+  const resume = async (from: FeeBillRun, reviewed: FeeBillRunResume) =>
+    (await resumeFeeBillRun(from.id, reviewed, keyed(unit, `${key}-${from.version}`, from.version)))
+      .data as FeeBillRun;
+  let run = openRun
+    ? await resume(openRun, { previewId, previewDigest })
+    : ((await issueFeeBillRun(body, keyed(unit, key))).data as FeeBillRun);
+  while (run.status !== "completed") {
+    onStep(run);
+    run = await resume(run, {});
+  }
+  return run;
+}
 export const issueEarly = (unit: string, key: string, body: FeeEarlyIssueCreate) =>
   issueEarlyFeeInvoices(body, keyed(unit, key));
 

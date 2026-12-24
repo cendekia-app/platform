@@ -2029,6 +2029,9 @@ components:
           maximum: 2147483647
           minimum: 0
           type: integer
+        openRun:
+          $ref: "#/components/schemas/FeeBillRun"
+          description: The unfinished run for the same plan and period. Resume it with this preview instead of issuing a new one.
         previewDigest:
           maxLength: 43
           minLength: 43
@@ -2048,7 +2051,7 @@ components:
         rows:
           items:
             $ref: "#/components/schemas/FeeBillPreviewRow"
-          maxItems: 200
+          maxItems: 2000
           minItems: 0
           type: array
         totalEligibleCount:
@@ -2144,7 +2147,7 @@ components:
             format: uuid
             maxLength: 36
             type: string
-          maxItems: 200
+          maxItems: 2000
           minItems: 0
           type: array
           uniqueItems: true
@@ -7341,7 +7344,7 @@ paths:
       x-scope: unit
   /fee-bill-runs:
     post:
-      description: "Issue eligible rows in one logical run executed in <= 200-pupil chunks. Problems: preview-stale, bill-run-active, fee-schedule-invalid, fee-not-authorised, child-processing-refused, dependency-unavailable."
+      description: "Issue eligible rows in one logical run executed in <= 200-pupil chunks. This call issues the first chunk; resume the run while its status is paused. Problems: preview-stale, bill-run-active, fee-schedule-invalid, fee-not-authorised, child-processing-refused, dependency-unavailable."
       operationId: issueFeeBillRun
       parameters:
         - description: Reuse this key only for retries of the same submission.
@@ -7686,7 +7689,7 @@ paths:
       x-scope: unit
   /fee-bill-runs/{billRunId}/resume:
     post:
-      description: "Safely resume uncommitted chunks of a paused bill run. Problems: fee-state-conflict, preview-stale, fee-not-authorised, child-processing-refused, dependency-unavailable."
+      description: "Issue the next chunk of a paused bill run. Without a preview the chunk must still match the reviewed one; with a fresh preview, that preview replaces every chunk not issued yet. Problems: fee-state-conflict, preview-stale, fee-not-authorised, child-processing-refused, dependency-unavailable."
       operationId: resumeFeeBillRun
       parameters:
         - description: Reuse this key only for retries of the same submission.

@@ -123,7 +123,7 @@ func (f *feeTx) candidates(ctx context.Context, p planRecord, in a.FeeBillSelect
 	default:
 		return nil, a.FeeInvalid
 	}
-	if len(ids) > 200 {
+	if len(ids) > maxRunPupils {
 		return nil, a.FeeDependency
 	}
 	slices.SortFunc(ids, func(x, y value.ID) int { return bytes.Compare(x[:], y[:]) })
@@ -165,7 +165,7 @@ func (f *feeTx) evaluate(ctx context.Context, p planRecord, snap billSnapshot, o
 	}
 	out.Ready = len(snap.Lines) > 0
 	if out.Ready {
-		out.ChunkCount = 1
+		out.ChunkCount = chunksOf(out.TotalEligibleCount)
 	}
 	return snap, out, nil
 }
@@ -269,6 +269,9 @@ func (f *feeTx) preview(ctx context.Context, in a.FeeBillSelection) (any, error)
 	out.ExpiresAt = f.clock.Now().Add(15 * time.Minute)
 	out.PreviewDigest = base64.RawURLEncoding.EncodeToString(digest)
 	f.c.Target = out.PreviewID
+	if out.OpenRun, e = f.openRun(ctx, in.FeePlanID, in.Occurrence); e != nil {
+		return nil, e
+	}
 	_, e = f.tx.Exec(ctx, `INSERT INTO fee_preview(id,subject,kind,selection,snapshot,digest,expires_at) VALUES($1,$2,'bill_run',$3,$4,$5,$6)`, out.PreviewID, f.c.Subject, in, s, digest, out.ExpiresAt)
 	return out, feeStorageError("preview", e)
 }

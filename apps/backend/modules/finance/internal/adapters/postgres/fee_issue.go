@@ -1,69 +1,13 @@
 package postgres
 
 import (
-	"bytes"
 	"context"
-	"encoding/base64"
-	"errors"
-
-	"github.com/jackc/pgx/v5"
 
 	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	a "github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 )
 
-const stalePreview a.FeeError = "preview-stale"
-
-func (f *feeTx) issue(ctx context.Context, in a.FeeBillIssue) (any, error) {
-	var old []byte
-	var selection a.FeeBillSelection
-	e := f.tx.QueryRow(ctx, `SELECT selection,digest FROM fee_preview WHERE id=$1 AND subject=$2 AND kind='bill_run' AND consumed_at IS NULL AND expires_at>$3 FOR UPDATE`, in.PreviewID, f.c.Subject, f.clock.Now()).Scan(&selection, &old)
-	if errors.Is(e, pgx.ErrNoRows) {
-		return nil, stalePreview
-	}
-	if e != nil {
-		return nil, feeStorageError("issue", e)
-	}
-	if selection.FeePlanID != in.FeePlanID || selection.Occurrence != in.Occurrence || base64.RawURLEncoding.EncodeToString(old) != in.PreviewDigest {
-		return nil, stalePreview
-	}
-	s, review, e := f.snapshot(ctx, selection, false)
-	if e != nil {
-		return nil, e
-	}
-	digest, e := billDigest(s)
-	if e != nil {
-		return nil, e
-	}
-	if !review.Ready || !bytes.Equal(digest, old) {
-		return nil, stalePreview
-	}
-	run := a.FeeBillRun{ID: value.NewID(), FeePlanID: in.FeePlanID, Occurrence: in.Occurrence, Status: "completed", TotalChunks: 1, CompletedChunks: 1, TotalEligibleCount: review.TotalEligibleCount, IssuedCount: review.TotalEligibleCount, SkippedCount: review.AlreadyBilledCount + review.NotEligibleCount + review.ProcessingRefusedCount, BilledAmount: review.TotalNetAmount, PostedOn: s.Posted.String(), Version: 1}
-	f.c.Target = run.ID
-	_, e = f.tx.Exec(ctx, `INSERT INTO fee_bill_run(id,plan_id,occurrence,preview_id,subject,total_chunks,completed_chunks,status,result) VALUES($1,$2,$3,$4,$5,1,1,'completed',$6)`, run.ID, run.FeePlanID, run.Occurrence, in.PreviewID, f.c.Subject, run)
-	if e != nil {
-		return nil, feeStorageError("issue", e)
-	}
-	ids := make([]value.ID, len(s.Lines))
-	for i, line := range s.Lines {
-		ids[i] = line.Student
-		id, err := f.insertInvoice(ctx, s, line, &run.ID)
-		if err != nil {
-			return nil, err
-		}
-		run.InvoiceIDs = append(run.InvoiceIDs, id)
-	}
-	_, e = f.tx.Exec(ctx, `INSERT INTO fee_bill_run_chunk(id,run_id,chunk_index,student_ids,status,billed_amount,committed_at) VALUES($1,$2,1,$3,'completed',$4,$5)`, value.NewID(), run.ID, ids, run.BilledAmount, f.clock.Now())
-	if e != nil {
-		return nil, feeStorageError("issue", e)
-	}
-	if _, e = f.tx.Exec(ctx, `UPDATE fee_bill_run SET result=$2 WHERE id=$1`, run.ID, run); e != nil {
-		return nil, feeStorageError("issue", e)
-	}
-	_, e = f.tx.Exec(ctx, `UPDATE fee_preview SET consumed_at=$2 WHERE id=$1`, in.PreviewID, f.clock.Now())
-	return run, feeStorageError("issue", e)
-}
 func (f *feeTx) insertInvoice(ctx context.Context, s billSnapshot, line billLine, run *value.ID) (value.ID, error) {
 	id := value.NewID()
 	net := s.Term.Amount - line.Reduction
