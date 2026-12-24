@@ -525,4 +525,10 @@ var matrix = []Grant{
 	{Permission: "boarding.health_keeper.update", Spec: "0063", Release: "v0.6.0", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}},
 	{Permission: "boarding.health_record.read", Spec: "0063", Release: "v0.6.0", Cells: Cells{CellNone, CellNone, CellNone, CellOwn, CellOwn, CellNone, CellNone, CellNone}, Note: "Keepers of the health post only; a guardian for their own child (0063)"},
 	{Permission: "boarding.health_record.update", Spec: "0063", Release: "v0.6.0", Cells: Cells{CellNone, CellNone, CellNone, CellOwn, CellOwn, CellNone, CellNone, CellNone}, Note: "Keepers of the health post only"},
+	{Permission: "inclusive.support_teacher.read", Spec: "0064", Release: "v0.6.0", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}},
+	{Permission: "inclusive.support_teacher.update", Spec: "0064", Release: "v0.6.0", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}},
+	{Permission: "inclusive.accommodation.read", Spec: "0064", Release: "v0.6.0", Cells: Cells{CellNone, CellNone, CellNone, CellOwn, CellOwn, CellAll, CellNone, CellNone}, Note: "Pupils of the classes they lead or teach today"},
+	{Permission: "inclusive.plan.read", Spec: "0064", Release: "v0.6.0", Cells: Cells{CellNone, CellNone, CellNone, CellOwn, CellOwn, CellNone, CellNone, CellNone}, Note: "Special support teachers only; a guardian for their own child (0064)"},
+	{Permission: "inclusive.plan.update", Spec: "0064", Release: "v0.6.0", Cells: Cells{CellNone, CellNone, CellNone, CellOwn, CellOwn, CellNone, CellNone, CellNone}, Note: "Special support teachers only"},
+	{Permission: "inclusive.plan.approve", Spec: "0064", Release: "v0.6.0", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone}, Note: "Guardian role only: own child (0064)"},
 }

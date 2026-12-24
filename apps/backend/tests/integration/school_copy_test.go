@@ -28,6 +28,8 @@ var leftOut = map[string]string{
 	"academic.timetable":                 "a version counter; the lessons are copied",
 	"boarding.health_visit":              "health data, for the keepers of the health post and the guardian only (spec 0063)",
 	"boarding.health_note":               "health data, for the keepers of the health post only (spec 0063)",
+	"inclusive.plan":                     "data on a disability, for the special support teachers and the guardian only (spec 0064)",
+	"inclusive.progress":                 "data on a disability, for the special support teachers and the guardian only (spec 0064)",
 	"affairs.counselling_note":           "confidential to the counsellors, never exported (spec 0042)",
 	"communication.announcement_opening": "how often families read a text; the school sees a number and no names",
 	"communication.guardian_message":     "a private conversation the principal may not read (0037 FR-006)",

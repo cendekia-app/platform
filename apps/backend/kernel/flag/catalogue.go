@@ -65,6 +65,7 @@ func DefaultDefinitions() []Definition {
 		{Key: "tahfizh.progress", Module: "tahfizh", Default: false, Client: true, RemoveBy: "v0.7.0", Description: "Memorisation circles, deposits and juz exams"},
 		{Key: "boarding.residence", Module: "boarding", Default: false, Client: true, RemoveBy: "v0.7.0", Description: "Dormitories, beds, leave and return"},
 		{Key: "boarding.health_post", Module: "boarding", Default: false, Client: true, RemoveBy: "v0.8.0", Description: "Health records of residents, after the DPIA"},
+		{Key: "inclusive.learning_plans", Module: "inclusive", Default: false, Client: true, RemoveBy: "v0.8.0", Description: "Individual learning plans and accommodations, after the DPIA"},
 		{Key: "access.family_portal", Module: "access", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Guardians sign in and see their own children"},
 		{Key: "administration.office", Module: "administration", Default: false, Client: true, RemoveBy: "v0.8.0", Description: "Letters with numbers and approval, and graduation documents"},
 		{Key: "affairs.student_life", Module: "affairs", Default: false, Client: true, RemoveBy: "v0.8.0", Description: "School rules, conduct reports, achievements and clubs"},

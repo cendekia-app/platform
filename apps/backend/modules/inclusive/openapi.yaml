@@ -1,0 +1,2118 @@
+# Generated from the Go code by `api openapi`. Do not edit.
+components:
+  schemas:
+    AccommodationList:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/PupilAccommodations"
+          maxItems: 10000
+          type: array
+        today:
+          format: date
+          maxLength: 10
+          type: string
+      required:
+        - items
+        - today
+      type: object
+    ChildPlan:
+      additionalProperties: false
+      properties:
+        accommodations:
+          items:
+            $ref: "#/components/schemas/PlanAccommodation"
+          maxItems: 20
+          type: array
+        agreedAt:
+          format: date-time
+          maxLength: 64
+          type: string
+        assessedOn:
+          description: When the school looked at what the pupil needs.
+          format: date
+          maxLength: 10
+          type: string
+        barriers:
+          description: What stands in the way of learning. Without a diagnosis.
+          maxLength: 1000
+          pattern: ^[^\x00]*$
+          type: string
+        begins:
+          format: date
+          maxLength: 10
+          type: string
+        endReason:
+          description: Empty until the plan ends.
+          maxLength: 300
+          pattern: ^[^\x00]*$
+          type: string
+        endedAt:
+          format: date-time
+          maxLength: 64
+          type: string
+        goals:
+          items:
+            $ref: "#/components/schemas/PlanGoal"
+          maxItems: 10
+          type: array
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        needs:
+          maxLength: 1000
+          pattern: ^[^\x00]*$
+          type: string
+        progress:
+          description: Newest first.
+          items:
+            $ref: "#/components/schemas/GoalProgress"
+          maxItems: 5000
+          type: array
+        review:
+          description: At most 366 days after begins.
+          format: date
+          maxLength: 10
+          type: string
+        reviewDue:
+          description: In use and past its review. It stays in use.
+          type: boolean
+        sharedAt:
+          format: date-time
+          maxLength: 64
+          type: string
+        state:
+          enum:
+            - shared
+            - agreed
+            - ended
+          type: string
+        strengths:
+          description: What the pupil can do now.
+          maxLength: 1000
+          pattern: ^[^\x00]*$
+          type: string
+      required:
+        - state
+        - progress
+        - id
+        - goals
+        - endReason
+        - reviewDue
+        - assessedOn
+        - strengths
+        - barriers
+        - needs
+        - begins
+        - review
+        - accommodations
+      type: object
+    ChildPlanAnswer:
+      additionalProperties: false
+      properties:
+        agreed:
+          type: boolean
+        note:
+          description: What the guardian wants to talk about. Required without an agreement.
+          maxLength: 500
+          pattern: ^[^\x00]*$
+          type: string
+      required:
+        - agreed
+        - note
+      type: object
+    ChildPlans:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/ChildPlan"
+          maxItems: 500
+          type: array
+        today:
+          format: date
+          maxLength: 10
+          type: string
+      required:
+        - items
+        - today
+      type: object
+    GoalProgress:
+      additionalProperties: false
+      properties:
+        goalId:
+          format: uuid
+          maxLength: 36
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        level:
+          enum:
+            - not_yet
+            - partly
+            - reached
+          type: string
+        note:
+          maxLength: 500
+          pattern: ^[^\x00]*$
+          type: string
+        recordedAt:
+          format: date-time
+          maxLength: 64
+          type: string
+      required:
+        - id
+        - goalId
+        - level
+        - note
+        - recordedAt
+      type: object
+    GoalProgressForm:
+      additionalProperties: false
+      properties:
+        goalId:
+          format: uuid
+          maxLength: 36
+          type: string
+        level:
+          enum:
+            - not_yet
+            - partly
+            - reached
+          type: string
+        note:
+          maxLength: 500
+          pattern: ^[^\x00]*$
+          type: string
+      required:
+        - goalId
+        - level
+        - note
+      type: object
+    KeptProgress:
+      additionalProperties: false
+      properties:
+        goalId:
+          format: uuid
+          maxLength: 36
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        level:
+          enum:
+            - not_yet
+            - partly
+            - reached
+          type: string
+        mine:
+          description: Only its writer may void a note.
+          type: boolean
+        note:
+          maxLength: 500
+          pattern: ^[^\x00]*$
+          type: string
+        recordedAt:
+          format: date-time
+          maxLength: 64
+          type: string
+        staffName:
+          description: Empty when the staff record is gone.
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        voidReason:
+          description: Present for a voided note.
+          maxLength: 300
+          pattern: ^[^\x00]*$
+          type: string
+      required:
+        - staffName
+        - mine
+        - id
+        - goalId
+        - level
+        - note
+        - recordedAt
+      type: object
+    PlanAccommodation:
+      additionalProperties: false
+      properties:
+        detail:
+          description: What a teacher does.
+          maxLength: 300
+          minLength: 1
+          pattern: ^[^\x00]*$
+          type: string
+        kind:
+          enum:
+            - content
+            - questions
+            - tools
+            - time
+            - place
+            - method
+            - other
+          type: string
+      required:
+        - kind
+        - detail
+      type: object
+    PlanAnswerForm:
+      additionalProperties: false
+      properties:
+        agreed:
+          type: boolean
+        guardianId:
+          format: uuid
+          maxLength: 36
+          type: string
+        note:
+          description: What the guardian wants to change; empty for an agreement.
+          maxLength: 500
+          pattern: ^[^\x00]*$
+          type: string
+        via:
+          enum:
+            - in_person
+            - phone
+          type: string
+      required:
+        - guardianId
+        - agreed
+        - via
+        - note
+      type: object
+    PlanDraftForm:
+      additionalProperties: false
+      properties:
+        accommodations:
+          items:
+            $ref: "#/components/schemas/PlanAccommodation"
+          maxItems: 20
+          type: array
+        assessedOn:
+          description: When the school looked at what the pupil needs.
+          format: date
+          maxLength: 10
+          type: string
+        barriers:
+          description: What stands in the way of learning. Without a diagnosis.
+          maxLength: 1000
+          pattern: ^[^\x00]*$
+          type: string
+        begins:
+          format: date
+          maxLength: 10
+          type: string
+        goals:
+          items:
+            $ref: "#/components/schemas/PlanGoalForm"
+          maxItems: 10
+          type: array
+        needs:
+          maxLength: 1000
+          pattern: ^[^\x00]*$
+          type: string
+        review:
+          description: At most 366 days after begins.
+          format: date
+          maxLength: 10
+          type: string
+        strengths:
+          description: What the pupil can do now.
+          maxLength: 1000
+          pattern: ^[^\x00]*$
+          type: string
+      required:
+        - goals
+        - assessedOn
+        - strengths
+        - barriers
+        - needs
+        - begins
+        - review
+        - accommodations
+      type: object
+    PlanGoal:
+      additionalProperties: false
+      properties:
+        aim:
+          description: What the pupil can do at the review.
+          maxLength: 300
+          minLength: 1
+          pattern: ^[^\x00]*$
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        measure:
+          description: How the school sees that it was reached.
+          maxLength: 300
+          pattern: ^[^\x00]*$
+          type: string
+        steps:
+          description: The short steps towards it.
+          maxLength: 500
+          pattern: ^[^\x00]*$
+          type: string
+      required:
+        - id
+        - aim
+        - steps
+        - measure
+      type: object
+    PlanGoalForm:
+      additionalProperties: false
+      properties:
+        aim:
+          description: What the pupil can do at the review.
+          maxLength: 300
+          minLength: 1
+          pattern: ^[^\x00]*$
+          type: string
+        id:
+          description: Absent for a new goal.
+          format: uuid
+          maxLength: 36
+          type: string
+        measure:
+          description: How the school sees that it was reached.
+          maxLength: 300
+          pattern: ^[^\x00]*$
+          type: string
+        steps:
+          description: The short steps towards it.
+          maxLength: 500
+          pattern: ^[^\x00]*$
+          type: string
+      required:
+        - aim
+        - steps
+        - measure
+      type: object
+    PlanGuardian:
+      additionalProperties: false
+      properties:
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        name:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        verified:
+          description: Only a verified guardian may agree.
+          type: boolean
+      required:
+        - verified
+        - id
+        - name
+      type: object
+    PlanNamed:
+      additionalProperties: false
+      properties:
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        name:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - id
+        - name
+      type: object
+    PlanPupil:
+      additionalProperties: false
+      properties:
+        className:
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        making:
+          description: The plan being written. returned came back from the guardian.
+          enum:
+            - draft
+            - returned
+            - shared
+          maxLength: 20
+          type: string
+        review:
+          description: Of the plan in use. Absent without one.
+          format: date
+          maxLength: 10
+          type: string
+        reviewDue:
+          type: boolean
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+        studentName:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - studentId
+        - studentName
+        - className
+        - reviewDue
+      type: object
+    PlanPupils:
+      additionalProperties: false
+      properties:
+        items:
+          description: Every pupil in a class today, by name.
+          items:
+            $ref: "#/components/schemas/PlanPupil"
+          maxItems: 10000
+          type: array
+        today:
+          format: date
+          maxLength: 10
+          type: string
+      required:
+        - items
+        - today
+      type: object
+    PlanReasonForm:
+      additionalProperties: false
+      properties:
+        reason:
+          maxLength: 300
+          minLength: 1
+          pattern: ^[^\x00]*$
+          type: string
+      required:
+        - reason
+      type: object
+    ProblemDetail:
+      additionalProperties: false
+      description: Why one request field was rejected, and where it is.
+      properties:
+        location:
+          examples:
+            - body.lines[0].amount
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        message:
+          examples:
+            - expected number >= 1
+          maxLength: 500
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - message
+      type: object
+    ProblemDetails:
+      additionalProperties: false
+      description: "An RFC 9457 problem: what went wrong, for the user (title) and for the developer (detail)."
+      properties:
+        detail:
+          examples:
+            - "finance: account not found"
+          maxLength: 2000
+          pattern: ^[^\x00-\x08\x0e-\x1f]*$
+          type: string
+        errors:
+          description: One entry per invalid field.
+          items:
+            $ref: "#/components/schemas/ProblemDetail"
+          maxItems: 100
+          type: array
+        status:
+          examples:
+            - 404
+          format: int64
+          maximum: 599
+          minimum: 400
+          type: integer
+        title:
+          description: Shown to the user.
+          examples:
+            - Data tidak ditemukan
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        type:
+          examples:
+            - about:blank
+          format: uri-reference
+          maxLength: 200
+          type: string
+      required:
+        - type
+        - title
+        - status
+      type: object
+    PupilAccommodations:
+      additionalProperties: false
+      properties:
+        accommodations:
+          items:
+            $ref: "#/components/schemas/PlanAccommodation"
+          maxItems: 20
+          type: array
+        className:
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        review:
+          format: date
+          maxLength: 10
+          type: string
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+        studentName:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - studentId
+        - studentName
+        - className
+        - accommodations
+        - review
+      type: object
+    StudentPlan:
+      additionalProperties: false
+      properties:
+        accommodations:
+          items:
+            $ref: "#/components/schemas/PlanAccommodation"
+          maxItems: 20
+          type: array
+        agreedAt:
+          format: date-time
+          maxLength: 64
+          type: string
+        answerNote:
+          description: Of the guardian who wants to talk before agreeing.
+          maxLength: 500
+          pattern: ^[^\x00]*$
+          type: string
+        assessedOn:
+          description: When the school looked at what the pupil needs.
+          format: date
+          maxLength: 10
+          type: string
+        barriers:
+          description: What stands in the way of learning. Without a diagnosis.
+          maxLength: 1000
+          pattern: ^[^\x00]*$
+          type: string
+        begins:
+          format: date
+          maxLength: 10
+          type: string
+        endReason:
+          description: Empty until the plan ends.
+          maxLength: 300
+          pattern: ^[^\x00]*$
+          type: string
+        endedAt:
+          format: date-time
+          maxLength: 64
+          type: string
+        goals:
+          items:
+            $ref: "#/components/schemas/PlanGoal"
+          maxItems: 10
+          type: array
+        guardianId:
+          description: Who agreed.
+          format: uuid
+          maxLength: 36
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        needs:
+          maxLength: 1000
+          pattern: ^[^\x00]*$
+          type: string
+        progress:
+          description: Newest first.
+          items:
+            $ref: "#/components/schemas/KeptProgress"
+          maxItems: 5000
+          type: array
+        review:
+          description: At most 366 days after begins.
+          format: date
+          maxLength: 10
+          type: string
+        reviewDue:
+          description: In use and past its review. It stays in use.
+          type: boolean
+        sharedAt:
+          format: date-time
+          maxLength: 64
+          type: string
+        state:
+          enum:
+            - draft
+            - shared
+            - agreed
+            - ended
+          type: string
+        strengths:
+          description: What the pupil can do now.
+          maxLength: 1000
+          pattern: ^[^\x00]*$
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+        via:
+          enum:
+            - portal
+            - in_person
+            - phone
+          maxLength: 20
+          type: string
+      required:
+        - state
+        - version
+        - answerNote
+        - progress
+        - id
+        - goals
+        - endReason
+        - reviewDue
+        - assessedOn
+        - strengths
+        - barriers
+        - needs
+        - begins
+        - review
+        - accommodations
+      type: object
+    StudentPlans:
+      additionalProperties: false
+      properties:
+        guardians:
+          items:
+            $ref: "#/components/schemas/PlanGuardian"
+          maxItems: 20
+          type: array
+        plans:
+          description: The one in the making first, then newest first.
+          items:
+            $ref: "#/components/schemas/StudentPlan"
+          maxItems: 500
+          type: array
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+        studentName:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        today:
+          format: date
+          maxLength: 10
+          type: string
+      required:
+        - studentId
+        - studentName
+        - plans
+        - guardians
+        - today
+      type: object
+    SupportTeachers:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/PlanNamed"
+          maxItems: 50
+          type: array
+      required:
+        - items
+      type: object
+    SupportTeachersForm:
+      additionalProperties: false
+      properties:
+        staffIds:
+          items:
+            format: uuid
+            maxLength: 36
+            type: string
+          maxItems: 50
+          type: array
+      required:
+        - staffIds
+      type: object
+    VersionConflictProblem:
+      additionalProperties: false
+      description: An RFC 9457 version-conflict problem with the version now saved.
+      properties:
+        currentVersion:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+        detail:
+          maxLength: 2000
+          pattern: ^[^\x00-\x08\x0e-\x1f]*$
+          type: string
+        status:
+          format: int32
+          maximum: 412
+          minimum: 412
+          type: integer
+        title:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        type:
+          enum:
+            - https://cendekia.app/problems/version-conflict
+          maxLength: 200
+          type: string
+      required:
+        - type
+        - title
+        - status
+        - currentVersion
+      type: object
+  securitySchemes:
+    clerk:
+      bearerFormat: JWT
+      description: Clerk session token, a JWT verified against Clerk's JWKS following RFC8725.
+      scheme: bearer
+      type: http
+info:
+  description: Individual learning plans and accommodations.
+  title: Cendekia Inclusive Education API
+  version: 0.1.0
+openapi: 3.1.0
+paths:
+  /accommodations:
+    get:
+      description: "The whole unit for the principal. Shows nothing of the assessment. The read is audited. Problems: inclusive-off, inclusive-unavailable."
+      operationId: listAccommodations
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccommodationList"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read what to do for the pupils one teaches
+      tags:
+        - inclusive
+      x-permission: inclusive.accommodation.read
+      x-scope: unit
+  /family/plans:
+    get:
+      description: "Shared ones, the one in use and those that ended within a year. The read is audited. Problems: child-not-found, inclusive-off."
+      operationId: listChildPlans
+      parameters:
+        - description: The child the request is about, from listMyChildren.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Child-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChildPlans"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read the learning plans of one's own child
+      tags:
+        - inclusive
+      x-permission: inclusive.plan.read
+      x-scope: child
+  /family/plans/{planId}/answer:
+    post:
+      description: "A shared plan is answered once. Problems: child-not-found, inclusive-off, plan-moved-on."
+      operationId: answerChildPlan
+      parameters:
+        - description: Plan ID.
+          in: path
+          name: planId
+          required: true
+          schema:
+            description: Plan ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The child the request is about, from listMyChildren.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Child-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChildPlanAnswer"
+        description: The answer.
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Agree to a plan or ask to talk first
+      tags:
+        - inclusive
+      x-permission: inclusive.plan.approve
+      x-scope: child
+  /plans/{planId}/answer:
+    post:
+      description: "An agreement ends the plan before it. Problems: inclusive-off, inclusive-unavailable, support-teachers-only, guardian-not-verified, plan-moved-on."
+      operationId: recordPlanAnswer
+      parameters:
+        - description: Plan ID.
+          in: path
+          name: planId
+          required: true
+          schema:
+            description: Plan ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlanAnswerForm"
+        description: Who answered and how.
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Record what a guardian answered in a talk
+      tags:
+        - inclusive
+      x-permission: inclusive.plan.update
+      x-scope: unit
+  /plans/{planId}/end:
+    post:
+      description: "It stays readable. Problems: inclusive-off, inclusive-unavailable, support-teachers-only, plan-moved-on."
+      operationId: endPlan
+      parameters:
+        - description: Plan ID.
+          in: path
+          name: planId
+          required: true
+          schema:
+            description: Plan ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlanReasonForm"
+        description: The reason.
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: End a learning plan
+      tags:
+        - inclusive
+      x-permission: inclusive.plan.update
+      x-scope: unit
+  /plans/{planId}/progress:
+    post:
+      description: "Only for a plan in use. The child's guardians can read it. Problems: inclusive-off, inclusive-unavailable, support-teachers-only, plan-moved-on, idempotency-key-reused."
+      operationId: recordGoalProgress
+      parameters:
+        - description: Plan ID.
+          in: path
+          name: planId
+          required: true
+          schema:
+            description: Plan ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: One key per submission, reused for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One key per submission, reused for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoalProgressForm"
+        description: The goal and how far the pupil is.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoalProgress"
+          description: Created
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
+              schema:
+                enum:
+                  - true
+                type: boolean
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Note how far a pupil is with a goal
+      tags:
+        - inclusive
+      x-permission: inclusive.plan.update
+      x-scope: unit
+  /plans/{planId}/share:
+    post:
+      description: "Needs an assessment, a goal and an accommodation. Problems: inclusive-off, inclusive-unavailable, support-teachers-only, plan-incomplete, plan-moved-on, version-conflict."
+      operationId: sharePlan
+      parameters:
+        - description: Plan ID.
+          in: path
+          name: planId
+          required: true
+          schema:
+            description: Plan ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Show a draft to the guardians
+      tags:
+        - inclusive
+      x-permission: inclusive.plan.update
+      x-scope: unit
+  /progress/{progressId}/void:
+    post:
+      description: "Only its writer may. It leaves the portal. Problems: inclusive-off, inclusive-unavailable, support-teachers-only, progress-voided."
+      operationId: voidGoalProgress
+      parameters:
+        - description: Progress note ID.
+          in: path
+          name: progressId
+          required: true
+          schema:
+            description: Progress note ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlanReasonForm"
+        description: The reason.
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Take back a wrong note
+      tags:
+        - inclusive
+      x-permission: inclusive.plan.update
+      x-scope: unit
+  /pupils:
+    get:
+      description: "The read is audited. Problems: inclusive-off, inclusive-unavailable, support-teachers-only."
+      operationId: listPlanPupils
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanPupils"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List the pupils with where their plans stand
+      tags:
+        - inclusive
+      x-permission: inclusive.plan.read
+      x-scope: unit
+  /students/{studentId}/draft:
+    put:
+      description: "Version 0 begins one. A shared plan does not change. Problems: inclusive-off, inclusive-unavailable, support-teachers-only, plan-moved-on, version-conflict."
+      operationId: savePlanDraft
+      parameters:
+        - description: Student ID.
+          in: path
+          name: studentId
+          required: true
+          schema:
+            description: Student ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version, "0" for the first write. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version, "0" for the first write. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"(0|[1-9][0-9]{0,9})"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlanDraftForm"
+        description: The whole draft.
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Write or change the draft of a learning plan
+      tags:
+        - inclusive
+      x-permission: inclusive.plan.update
+      x-scope: unit
+  /students/{studentId}/plans:
+    get:
+      description: "The read is audited. Problems: inclusive-off, inclusive-unavailable, support-teachers-only."
+      operationId: getStudentPlans
+      parameters:
+        - description: Student ID.
+          in: path
+          name: studentId
+          required: true
+          schema:
+            description: Student ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentPlans"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read the learning plans of a pupil
+      tags:
+        - inclusive
+      x-permission: inclusive.plan.read
+      x-scope: unit
+  /support-teachers:
+    get:
+      description: "Shows no plan. Problems: inclusive-off, inclusive-unavailable."
+      operationId: listSupportTeachers
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportTeachers"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read who writes learning plans
+      tags:
+        - inclusive
+      x-permission: inclusive.support_teacher.read
+      x-scope: unit
+    put:
+      description: "Somebody who is left out can open no plan any more. Problems: inclusive-off, inclusive-unavailable."
+      operationId: setSupportTeachers
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupportTeachersForm"
+        description: Every special support teacher from now on.
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Name who writes learning plans
+      tags:
+        - inclusive
+      x-permission: inclusive.support_teacher.update
+      x-scope: unit
+servers:
+  - url: /api/v1/inclusive
+tags:
+  - description: Help for a pupil that every teacher knows about.
+    name: inclusive
