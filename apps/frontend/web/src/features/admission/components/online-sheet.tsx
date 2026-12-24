@@ -103,9 +103,10 @@ export function OnlineSheet({ unit, wave, id, can, onChanged, onTaken, onClose }
             {(data) => <Details unit={unit} form={data} />}
           </ListState>
           {moves?.renewCode && (
-            <Button variant="ghost" className="mt-4" onClick={() => ask("renewCode")}>
-              {m.online_new_code()}
-            </Button>
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-sm">
+              <span className="text-muted-foreground">{m.online_code_lost()}</span>
+              <Button onClick={() => ask("renewCode")}>{m.online_new_code()}</Button>
+            </div>
           )}
         </SheetBody>
         {moves?.take && (

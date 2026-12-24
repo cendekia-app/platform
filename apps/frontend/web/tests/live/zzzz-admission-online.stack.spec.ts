@@ -45,7 +45,10 @@ for (const width of [360, 1280]) {
     await family.getByRole("button", { name: "Kirim pendaftaran" }).click();
     await expect(family.getByText("Wajib diisi.").first()).toBeVisible();
     await shot(family, width, "3-belum-lengkap", true);
-    await family.getByRole("radio", { name: waveName }).click();
+    // A page with one open wave asks nothing about it.
+    const choice = family.getByRole("radio", { name: waveName });
+    if (await choice.count()) await choice.click();
+    else await expect(family.getByText(waveName)).toBeVisible();
     await fillFamily(family, child);
     await family.getByRole("checkbox", { name: /Saya wali anak ini/ }).click();
     await shot(family, width, "4-formulir", true);
