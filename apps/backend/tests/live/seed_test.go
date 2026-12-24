@@ -160,7 +160,7 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 		for _, flag := range []string{"teller_deposit", "cash_custody", "day_close", "withdrawal", "deduction", "payout"} {
 			calendar.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ($1,$2,true)", "finance."+flag, unit)
 		}
-		calendar.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('attendance.daily_register',$1,true),('finance.fees',$1,true),('org.fee_authority_approval',$1,true),('admission.office',$1,true),('grading.report_cards',$1,true),('communication.announcements',$1,true),('people.cards',$1,true),('academic.timetable',$1,true)", unit)
+		calendar.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('attendance.daily_register',$1,true),('finance.fees',$1,true),('org.fee_authority_approval',$1,true),('admission.office',$1,true),('grading.report_cards',$1,true),('communication.announcements',$1,true),('people.cards',$1,true),('academic.timetable',$1,true),('access.family_portal',$1,true)", unit)
 	}
 	if now.Year() > start {
 		semesterStart = from(start+1, time.January, 1)
@@ -268,6 +268,7 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 	s.openingBalances(out)
 	s.schoolWeek(out)
 	s.feeConsent(out)
+	s.guardianSignIns(out)
 	return out
 }
 

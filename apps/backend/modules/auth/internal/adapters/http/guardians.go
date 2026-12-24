@@ -129,7 +129,7 @@ func (h guardianHandlers) register(c app.Contracts) {
 	registerGuardian(h, c, unitScope, "auth.guardian_pairing.confirm", huma.Operation{
 		OperationID: "inviteGuardian", Method: nethttp.MethodPost, Path: "/guardian-invitations",
 		Summary: "Undang wali", DefaultStatus: nethttp.StatusCreated,
-		Description: "Emails a guardian a single-use link valid for seven days and replaces an earlier open one. The guardian needs a PIN and at least one child with verified authority and consent. Problems: guardian-pin-missing, guardian-has-no-visible-child, guardian-already-linked, identity-provider-unavailable.",
+		Description: "Emails a guardian a single-use link valid for seven days and replaces an earlier open one. The guardian needs a PIN and at least one child with verified authority and consent. Problems: guardian-pin-missing, guardian-has-no-visible-child, guardian-has-account, identity-provider-unavailable.",
 		RequestBody: &huma.RequestBody{Description: "The guardian and their email address."},
 		Errors:      append([]int{nethttp.StatusConflict}, bodyErrors...),
 	}, h.invite)
@@ -146,9 +146,9 @@ func (h guardianHandlers) register(c app.Contracts) {
 	registerGuardian(h, c, globalScope, "auth.invitation.inspect", huma.Operation{
 		OperationID: "inspectGuardianInvitation", Method: nethttp.MethodPost, Path: "/guardian-invitations/inspect",
 		Summary:     "Lihat undangan wali",
-		Description: "Shows which school an invitation link belongs to, without a session. The token travels in the X-Invitation-Token header. Problems: invitation-not-found.",
+		Description: "Shows which school an invitation link belongs to, without a session or before the signed-in person has an account. The token travels in the X-Invitation-Token header. Problems: invitation-not-found.",
 		Security:    []map[string][]string{{invitationTokenScheme: {}}},
-		Metadata:    map[string]any{app.Public: true}, Errors: bodyErrors,
+		Metadata:    map[string]any{app.Public: true, app.AllowUnlinked: true}, Errors: bodyErrors,
 	}, h.inspect)
 	registerGuardian(h, c, globalScope, "auth.invitation.accept", huma.Operation{
 		OperationID: "acceptGuardianInvitation", Method: nethttp.MethodPost, Path: "/guardian-invitations/accept",

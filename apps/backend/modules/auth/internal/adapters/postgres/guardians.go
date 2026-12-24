@@ -120,7 +120,7 @@ func (g Guardians) Invite(ctx context.Context, key string, i domain.GuardianInvi
 		if err := g.Enqueue(ctx, tx, i, email, ticket.URL); err != nil {
 			return err
 		}
-		return g.record(ctx, tx, "auth.guardian_pairing.confirm", "auth.guardian_invitation", i.ID, "", "pending")
+		return g.record(ctx, tx, "auth.guardian_invitation.create", "auth.guardian_invitation", i.ID, "", "pending")
 	})
 	return i, replay, err
 }
@@ -217,7 +217,7 @@ func (g Guardians) link(ctx context.Context, tx pgx.Tx, i domain.GuardianInvitat
 	if _, err := tx.Exec(ctx, `UPDATE auth.guardian_invitation SET status='accepted',account_id=$2,accepted_at=$3,version=version+1 WHERE id=$1`, i.ID, account, now); err != nil {
 		return fmt.Errorf("accept guardian invitation: %w", err)
 	}
-	return g.record(ctx, tx, "auth.guardian_pairing.confirm", "auth.guardian_account", id, "", "active")
+	return g.record(ctx, tx, "auth.guardian_account_link.create", "auth.guardian_account", id, "", "active")
 }
 
 func linkError(op string, err error) error {
@@ -270,7 +270,7 @@ func (g Guardians) RevokeInvitation(ctx context.Context, id value.ID) (i domain.
 			return fmt.Errorf("revoke guardian invitation: %w", err)
 		}
 		i.Status, i.Version = "revoked", i.Version+1
-		return g.record(ctx, tx, "auth.guardian_pairing.confirm", "auth.guardian_invitation", id, "pending", "revoked")
+		return g.record(ctx, tx, "auth.guardian_invitation.revoke", "auth.guardian_invitation", id, "pending", "revoked")
 	})
 	return i, err
 }

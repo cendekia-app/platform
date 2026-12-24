@@ -276,8 +276,10 @@ func TestGuardianInvitation(t *testing.T) {
 	if me := w.must(w.as("wali", "GET", "/auth/me", ""), 200); me["linked"] != false {
 		t.Errorf("a refused acceptance made an account: %v", me)
 	}
-	if p := w.must(w.as("", "POST", "/auth/guardian-invitations/inspect", "", "X-Invitation-Token", token), 200); p["status"] != "pending" || strings.Contains(fmt.Sprint(p), "Wali baru") {
-		t.Errorf("preview %v", p)
+	for _, who := range []string{"", "wali"} { // before signing in, and signed in without an account yet
+		if p := w.must(w.as(who, "POST", "/auth/guardian-invitations/inspect", "", "X-Invitation-Token", token), 200); p["status"] != "pending" || strings.Contains(fmt.Sprint(p), "Wali baru") {
+			t.Errorf("preview for %q: %v", who, p)
+		}
 	}
 	got := w.must(w.accept("wali", token, familyPIN), 200)["account"].(map[string]any)
 	if got["kind"] != "guardian" {
@@ -285,7 +287,7 @@ func TestGuardianInvitation(t *testing.T) {
 	}
 	w.must(w.accept("wali", token, "000000"), 200) // a repeated acceptance answers the same and asks nothing again
 	wantProblem(t, w.accept("asing", token, familyPIN), 409, "invitation-used")
-	wantProblem(t, ask(), 409, "guardian-already-linked")
+	wantProblem(t, ask(), 409, "guardian-has-account")
 	if s := w.sees("wali"); !slices.Equal(s, []string{"Siswa a1"}) {
 		t.Errorf("sees %v", s)
 	}
@@ -293,9 +295,10 @@ func TestGuardianInvitation(t *testing.T) {
 	if err := w.db.Owner.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM auth.guardian_invitation i WHERE i::text ILIKE '%wali@example%')+(SELECT count(*) FROM audit.entry e WHERE e::text ILIKE '%wali@example%')`).Scan(&stored); err != nil || stored != 0 {
 		t.Errorf("address stored %d times, %v", stored, err)
 	}
-	var kinds []string
-	if err := w.db.Owner.QueryRow(t.Context(), `SELECT array_agg(DISTINCT actor_kind ORDER BY actor_kind) FROM audit.entry WHERE action='auth.guardian_pairing.confirm'`).Scan(&kinds); err != nil || !slices.Equal(kinds, []string{"guardian", "staff"}) {
-		t.Errorf("audited as %v, %v", kinds, err)
+	var trail []string
+	if err := w.db.Owner.QueryRow(t.Context(), `SELECT array_agg(actor_kind||' '||action ORDER BY occurred_at,id) FROM audit.entry WHERE action LIKE 'auth.guardian%'`).Scan(&trail); err != nil ||
+		!slices.Equal(trail, []string{"staff auth.guardian_invitation.create", "staff auth.guardian_invitation.create", "guardian auth.guardian_account_link.create"}) {
+		t.Errorf("audited %v, %v", trail, err)
 	}
 
 	// A teacher whose child attends keeps the staff account and its roles.

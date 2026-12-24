@@ -16,7 +16,7 @@ import (
 var (
 	ErrGuardianPINMissing = errors.New("guardian-pin-missing")
 	ErrNoVisibleChild     = errors.New("guardian-has-no-visible-child")
-	ErrGuardianLinked     = errors.New("guardian-already-linked")
+	ErrGuardianLinked     = errors.New("guardian-has-account")
 	ErrAccountTaken       = errors.New("account-linked-to-other-guardian")
 	ErrOtherFoundation    = errors.New("account-in-other-foundation")
 	ErrAccountInactive    = errors.New("account-deactivated")

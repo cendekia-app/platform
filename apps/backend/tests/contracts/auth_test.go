@@ -116,7 +116,7 @@ func TestAuthContractsDeclareEveryOperation(t *testing.T) {
 	}
 	flags := map[string][2]bool{ // public, allowUnlinked
 		"getMyAccount": {false, true}, "inspectInvitation": {true, false}, "acceptInvitation": {false, true},
-		"inspectGuardianInvitation": {true, false}, "acceptGuardianInvitation": {false, true},
+		"inspectGuardianInvitation": {true, true}, "acceptGuardianInvitation": {false, true},
 	}
 	for _, c := range authCalls {
 		op := ops[c.op]

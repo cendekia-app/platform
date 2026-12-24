@@ -1693,7 +1693,7 @@ paths:
       x-scope: unit
   /guardian-invitations:
     post:
-      description: "Emails a guardian a single-use link valid for seven days and replaces an earlier open one. The guardian needs a PIN and at least one child with verified authority and consent. Problems: guardian-pin-missing, guardian-has-no-visible-child, guardian-already-linked, identity-provider-unavailable."
+      description: "Emails a guardian a single-use link valid for seven days and replaces an earlier open one. The guardian needs a PIN and at least one child with verified authority and consent. Problems: guardian-pin-missing, guardian-has-no-visible-child, guardian-has-account, identity-provider-unavailable."
       operationId: inviteGuardian
       parameters:
         - description: One unique key per submission. Reuse it for retries.
@@ -1927,7 +1927,7 @@ paths:
       x-scope: global
   /guardian-invitations/inspect:
     post:
-      description: "Shows which school an invitation link belongs to, without a session. The token travels in the X-Invitation-Token header. Problems: invitation-not-found."
+      description: "Shows which school an invitation link belongs to, without a session or before the signed-in person has an account. The token travels in the X-Invitation-Token header. Problems: invitation-not-found."
       operationId: inspectGuardianInvitation
       parameters:
         - description: The token from the invitation link, base64url without padding (32 bytes).
@@ -2024,6 +2024,7 @@ paths:
       summary: Lihat undangan wali
       tags:
         - auth
+      x-allow-unlinked: true
       x-permission: auth.invitation.inspect
       x-public: true
       x-scope: global
