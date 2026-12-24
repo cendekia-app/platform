@@ -2373,6 +2373,7 @@ new approvals without erasing posted or pending verified refund evidence.
 
 ## Changes
 
+- 2026-12-24: The opening-arrears form reads its rows from an Excel or CSV file as well (FR-026). The browser matches pupils by exact NIS, checks the name when the file has one, names every wrong row and adds nothing until all rows are right; preview, proposal and the principal's decision are unchanged (reason: a school that moves mid-year has its unpaid bills in a spreadsheet).
 - 2026-12-23: Clarified per-pupil journals and independent decisions, protected count secrecy across derived reads, bound retries to the original command, prevented reallocation gaps and double billing, and specified the three activation refusals.
 
 - 2026-12-05: Drafted EP-26 plans, relief, invoice issue, counter collection, aging and guardian proof.

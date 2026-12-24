@@ -159,7 +159,32 @@ for (const width of [360, 1280]) {
     await fill(first!.name, "300000");
     // The same debt twice is refused by name, and the rest stays.
     await fill(first!.name, "300000");
-    await fill(second!.name, "150000");
+    // The rest comes from the school's spreadsheet. A file with one wrong row adds nothing.
+    const found = await treasurer.request.get(
+      `/api/v1/people/students?q=${encodeURIComponent(second!.name)}`,
+      { headers: { "X-Unit-ID": unit } },
+    );
+    const nis: string = (await found.json()).items[0].nis;
+    const upload = (rows: string[]) =>
+      sheet.locator("input[type=file]").setInputFiles({
+        name: "tunggakan.csv",
+        mimeType: "text/csv",
+        buffer: Buffer.from(
+          ["NIS;Nama;Jenis biaya;Nama tagihan;Jatuh tempo;Sisa", ...rows].join("\r\n"),
+        ),
+      });
+    const good = `${nis};${second!.name};SPP;${label};30/11/2026;150.000`;
+    await upload([good, `999999;;SPP;${label};30/11/2026;150.000`]);
+    await expect(sheet.getByText("Baris 3: tidak ada murid aktif dengan NIS 999999")).toBeVisible();
+    await expect(sheet.getByRole("button", { name: `Hapus ${second!.name}` })).toHaveCount(0);
+    await sheet.getByText("Baris 3:").scrollIntoViewIfNeeded();
+    await shot(treasurer, width, "16-tunggakan-berkas-salah");
+    await upload([good]);
+    await expect(
+      sheet.getByRole("button", { name: `Hapus ${second!.name}, ${label}` }),
+    ).toBeVisible();
+    await expect(sheet.getByText("Baris 3:")).toHaveCount(0);
+    await shot(treasurer, width, "17-tunggakan-dari-berkas");
     await sheet.getByRole("button", { name: "Ajukan", exact: true }).click();
     await expect(sheet.getByText("Tunggakan ini sudah tercatat")).toBeVisible();
     await sheet.getByText("Tunggakan ini sudah tercatat").scrollIntoViewIfNeeded();
