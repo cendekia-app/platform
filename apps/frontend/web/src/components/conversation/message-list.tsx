@@ -54,8 +54,8 @@ export function MessageList({
               <span className="sr-only">{own ? m.msg_you() : other}</span>
               <p
                 className={cn(
-                  "rounded-xl px-3.5 py-2.5 wrap-anywhere whitespace-pre-line",
-                  own ? "bg-primary-soft" : "bg-muted",
+                  "rounded-xl border px-3.5 py-2.5 wrap-anywhere whitespace-pre-line",
+                  own ? "border-transparent bg-primary-soft" : "border-border-strong bg-muted",
                 )}
               >
                 {message.body}

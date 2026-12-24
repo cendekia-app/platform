@@ -65,6 +65,7 @@ function Teacher({
       <ReaderRow
         title={name}
         about={newest?.body ?? m.msg_none()}
+        subtitle={m.role_homeroom_teacher()}
         isNew={inbox.new}
         foot={
           <MessageForm

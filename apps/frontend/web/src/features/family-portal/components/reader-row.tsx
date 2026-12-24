@@ -17,6 +17,7 @@ import type { ReactNode } from "react";
 export function ReaderRow({
   title,
   about,
+  subtitle = about,
   isNew = false,
   onOpen,
   foot,
@@ -24,6 +25,8 @@ export function ReaderRow({
 }: {
   title: string;
   about: string;
+  /** The line under the title in the sheet, when the row's line would repeat the text. */
+  subtitle?: string;
   /** The guardian has not opened it yet. */
   isNew?: boolean;
   onOpen?: () => void;
@@ -45,7 +48,7 @@ export function ReaderRow({
         <SheetContent width="lg">
           <SheetHeader>
             <SheetTitle className="wrap-anywhere">{title}</SheetTitle>
-            <SheetDescription>{about}</SheetDescription>
+            <SheetDescription>{subtitle}</SheetDescription>
           </SheetHeader>
           <SheetBody>{children}</SheetBody>
           {foot && <SheetFooter>{foot}</SheetFooter>}
