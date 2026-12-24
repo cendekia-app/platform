@@ -68,8 +68,9 @@ for (const { width, group, homeroom, hour } of [
     await field("Asesmen").fill("Tiga soal di akhir pertemuan.");
     await sheet.getByRole("button", { name: "Tambah bahan ajar" }).click();
     await field("Nama bahan 1").fill("Lembar kerja pecahan");
-    await field("Isi").fill("Lipat kertas menjadi dua bagian sama besar.");
+    await field("Isi bahan 1").fill("Lipat kertas menjadi dua bagian sama besar.");
     await shot("04-bahan");
+    expect(await sheet.evaluate(({ scrollTop }) => scrollTop)).toBe(0);
     await sheet.getByRole("button", { name: "Simpan rencana" }).click();
     await expect(sheet).toHaveCount(0);
     await expect(main.getByText("Lengkap", { exact: true })).toBeVisible();
@@ -142,6 +143,9 @@ for (const { width, group, homeroom, hour } of [
     await expect(main.getByText("Di buku nilai")).toBeVisible();
     await button("Kembali ke daftar tugas").click();
     await expect(button(new RegExp(title))).toBeVisible();
+    // Without its class column a phone would show the same work for two classes alike.
+    if (width < 768)
+      await expect(main.getByText(group, { exact: true }).filter({ visible: true })).toBeVisible();
     await shot("16-daftar");
 
     // The office has no way in, and the grade book has the scores.

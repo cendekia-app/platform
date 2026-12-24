@@ -5,6 +5,7 @@ import { Card } from "@cendekia/ui/components/card";
 import { DataList } from "@cendekia/ui/components/data-list";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
+import { Tag } from "@cendekia/ui/components/tag";
 import { ClipboardTextIcon, PlusIcon } from "@phosphor-icons/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { parseAsString, useQueryStates } from "nuqs";
@@ -150,7 +151,11 @@ function Assignments({
                     key: line.id,
                     onClick: () => onOpen(line.id),
                     cells: [
-                      line.title,
+                      // The class column is gone on a phone, where the same work for two classes would look alike.
+                      <span key="title" className="flex min-w-0 flex-col items-start gap-1">
+                        {line.title}
+                        <Tag className="@sm:hidden">{line.classGroupName}</Tag>
+                      </span>,
                       line.classGroupName,
                       lessons.subjectName(line.subjectId),
                       line.mine ? m.exm_you() : (line.staffName ?? m.tch_gone()),
