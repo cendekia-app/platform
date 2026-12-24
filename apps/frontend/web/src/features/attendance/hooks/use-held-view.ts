@@ -1,7 +1,7 @@
 import { parseAsIsoDate, parseAsString, parseAsStringLiteral, useQueryStates } from "nuqs";
-import { useState } from "react";
 
 import { useUnitParameter } from "~/hooks";
+import { useHeld } from "~/hooks/use-held";
 
 export const views = ["harian", "bulanan"] as const;
 const parameters = {
@@ -19,21 +19,21 @@ export function useHeldView(unit: string | null) {
   const [asked, setAsked] = useQueryStates(parameters, { history: "push" });
   const [unitParameter, setUnitParameter] = useUnitParameter();
   const target = { ...asked, unit, unitParameter };
-  const [held, setHeld] = useState<typeof target | null>(null);
-  const shown = held ?? target;
-  const moved =
-    !!held &&
-    (held.kelas !== target.kelas ||
-      held.tampilan !== target.tampilan ||
-      held.unit !== target.unit ||
-      held.tanggal?.getTime() !== target.tanggal?.getTime());
+  const { shown, held, moved, hold, leave } = useHeld(
+    target,
+    (a, b) =>
+      a.kelas === b.kelas &&
+      a.tampilan === b.tampilan &&
+      a.unit === b.unit &&
+      a.tanggal?.getTime() === b.tanggal?.getTime(),
+  );
   return {
     shown,
     held: !!held,
     moved,
     go: (next: Partial<typeof asked>) => void setAsked(next),
-    hold: (dirty: boolean) => setHeld((now) => (dirty ? (now ?? target) : null)),
-    leave: () => setHeld(null),
+    hold,
+    leave,
     stay: () => {
       if (!held) return;
       const { tanggal, kelas, tampilan } = held;

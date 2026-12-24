@@ -49,6 +49,17 @@ export function useCanDecide(route: string, permission: string): boolean {
   });
 }
 
+/** True when the person may do this for themselves or for everyone, and the module of `route` takes changes. */
+export function useCanWrite(route: string, permission: string): boolean {
+  const { context } = useShell();
+  const found = findFeature(route);
+  if (!context || !found) return false;
+  return canAct(permission, "kelas", {
+    access: context.access,
+    state: moduleState(context.entitlements, found.section),
+  });
+}
+
 /** Read access is still available when the workspace disallows writes. */
 export function useReadPermission(permission: string) {
   const { context } = useShell();

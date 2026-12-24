@@ -12,12 +12,12 @@ import { Link } from "@tanstack/react-router";
 
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
+import { LeaveGuard } from "~/components/flow/leave-guard";
 import { PageMessage } from "~/components/states/page-message";
 
 import { classDay } from "../hooks/attendance-api";
 import { useHeldView, type views } from "../hooks/use-held-view";
 import { ClassList } from "./class-list";
-import { LeaveGuard } from "./leave-guard";
 import { MonthPanel } from "./month-panel";
 import { RegisterPanel } from "./register-panel";
 

@@ -123,7 +123,7 @@
   font-weight: 700;
   letter-spacing: 0.1em;
   color: #111111;
-  opacity: 0.06;
+  opacity: 0.12;
   transform: rotate(-30deg);
   pointer-events: none;
 }
@@ -138,7 +138,14 @@
     0 8px 24px rgb(0 0 0 / 0.08);
 }
 
-/* Print: only the document root prints, one sheet per page, no app chrome. */
+/*
+ * Print: only the document root prints, no app chrome. The margins move from the sheet to the page, so a document that
+ * runs on keeps them on its next page.
+ */
+@page doc-a4 {
+  size: A4;
+  margin: 15mm 20mm 20mm 25mm;
+}
 .doc-print {
   display: none;
 }
@@ -159,6 +166,12 @@
     break-after: page;
     box-shadow: none;
     zoom: 1;
+  }
+  body.doc-printing .doc-print .doc-a4 {
+    page: doc-a4;
+    width: auto;
+    min-height: 0;
+    padding: 0;
   }
   body.doc-printing .doc-print .doc-sheet:last-child {
     break-after: auto;

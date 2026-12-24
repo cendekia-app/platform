@@ -76,11 +76,12 @@ describe("UsersPage", () => {
       .getAllByRole("listitem")
       .map((item) => item.textContent ?? "")
       .filter((text) => /^\d/.test(text));
-    expect(ranked).toHaveLength(7);
+    expect(ranked).toHaveLength(8);
     expect(ranked[0]).toContain("Yayasan");
     expect(ranked[0]).toContain("Hanya lihat");
     expect(ranked[1]).toContain("Kepala sekolah");
-    expect(ranked[6]).toContain("Orang tua/wali");
+    expect(ranked.filter((text) => text.includes("Guru mapel"))).toHaveLength(1);
+    expect(ranked[7]).toContain("Orang tua/wali");
   });
 
   it("marks a read-only member and gives the caller's own row no actions", async () => {

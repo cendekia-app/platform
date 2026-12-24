@@ -2,9 +2,10 @@ import { m } from "@cendekia/i18n/messages";
 import { Sheet, SheetContent, SheetTitle } from "@cendekia/ui/components/sheet";
 import { type ReactNode, useEffect, useRef } from "react";
 
+import { useMediaQuery } from "~/hooks/use-media-query";
+
 import { ClassScopeProvider } from "../hooks/use-class-scope";
 import { useConversation } from "../hooks/use-conversation";
-import { useMediaQuery } from "../hooks/use-media-query";
 import { ShellProvider, useShell } from "../hooks/use-shell";
 import { AssistantSlot } from "./assistant-slot";
 import { PhoneClassScope } from "./class-scope-select";

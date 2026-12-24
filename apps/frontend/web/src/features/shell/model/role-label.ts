@@ -8,6 +8,7 @@ const roleName: Record<RoleKey, () => string> = {
   treasurer: m.role_treasurer,
   teller: m.role_teller,
   homeroom_teacher: m.role_homeroom_teacher,
+  teacher: m.role_teacher,
   principal: m.role_principal,
   foundation_board: m.role_foundation_board,
   guardian: m.role_guardian,

@@ -59,6 +59,13 @@ export const roleHierarchy: readonly RoleInfo[] = [
     readOnly: false,
   },
   {
+    key: "teacher",
+    name: m.access_role_teacher,
+    summary: m.access_role_teacher_summary,
+    scope: m.access_role_teacher_scope,
+    readOnly: false,
+  },
+  {
     key: "guardian",
     name: m.access_role_guardian,
     summary: m.access_role_guardian_summary,
@@ -88,17 +95,19 @@ const membershipRoles: readonly MemberRole[] = [
   "treasurer",
   "teller",
   "homeroom_teacher",
+  "teacher",
 ];
 const operatorGrants: readonly MemberRole[] = [
   "operator",
   "treasurer",
   "teller",
   "homeroom_teacher",
+  "teacher",
 ];
 
 /**
- * The roles the caller may give (spec 0005 FR-013): an operator gives operator, bendahara, petugas kas and wali
- * kelas; a principal also gives principal. Anyone else gives none. The server
+ * The roles the caller may give (spec 0005 FR-013): an operator gives operator, bendahara, petugas kas, wali
+ * kelas and guru mapel; a principal also gives principal. Anyone else gives none. The server
  * still decides; this only keeps the picker to what it will accept.
  */
 export function grantableRoles(callerRoles: readonly string[]): MemberRole[] {

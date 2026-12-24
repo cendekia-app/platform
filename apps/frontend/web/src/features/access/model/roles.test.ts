@@ -11,6 +11,7 @@ describe("roleHierarchy", () => {
       "treasurer",
       "teller",
       "homeroom_teacher",
+      "teacher",
       "guardian",
     ]);
   });
@@ -33,8 +34,8 @@ describe("roleHierarchy", () => {
 
 describe("grantableRoles (spec 0005 FR-013)", () => {
   it.each([
-    ["operator", ["operator", "treasurer", "teller", "homeroom_teacher"]],
-    ["principal", ["principal", "operator", "treasurer", "teller", "homeroom_teacher"]],
+    ["operator", ["operator", "treasurer", "teller", "homeroom_teacher", "teacher"]],
+    ["principal", ["principal", "operator", "treasurer", "teller", "homeroom_teacher", "teacher"]],
     ["superadmin", []],
     ["treasurer", []],
     ["teller", []],

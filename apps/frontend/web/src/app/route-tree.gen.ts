@@ -21,6 +21,8 @@ import { Route as AccessAuditRouteImport } from "./routes/access/audit";
 import { Route as AccessSupportRouteImport } from "./routes/access/support";
 import { Route as AccessUsersRouteImport } from "./routes/access/users";
 import { Route as AdmissionsWavesRouteImport } from "./routes/admissions/waves";
+import { Route as AssessmentGradebookRouteImport } from "./routes/assessment/gradebook";
+import { Route as AssessmentReportCardsRouteImport } from "./routes/assessment/report-cards";
 import { Route as AttendanceStudentsRouteImport } from "./routes/attendance/students";
 import { Route as BillingCashRouteImport } from "./routes/billing/cash";
 import { Route as BillingContributionsRouteImport } from "./routes/billing/contributions";
@@ -53,6 +55,8 @@ import { Route as FinanceSavingsRouteImport } from "./routes/finance/savings";
 import { Route as InstitutionPeriodsRouteImport } from "./routes/institution/periods";
 import { Route as InstitutionProfileRouteImport } from "./routes/institution/profile";
 import { Route as InstitutionStructureRouteImport } from "./routes/institution/structure";
+import { Route as InstitutionSubjectsRouteImport } from "./routes/institution/subjects";
+import { Route as InstitutionTeachingRouteImport } from "./routes/institution/teaching";
 import { Route as InstitutionUnitsRouteImport } from "./routes/institution/units";
 import { Route as IntegrationPrivacyRouteImport } from "./routes/integration/privacy";
 import { Route as MyAccountAppearanceRouteImport } from "./routes/my-account/appearance";
@@ -142,6 +146,16 @@ const AccessUsersRoute = AccessUsersRouteImport.update({
 const AdmissionsWavesRoute = AdmissionsWavesRouteImport.update({
   id: "/admissions/waves",
   path: "/admissions/waves",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const AssessmentGradebookRoute = AssessmentGradebookRouteImport.update({
+  id: "/assessment/gradebook",
+  path: "/assessment/gradebook",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const AssessmentReportCardsRoute = AssessmentReportCardsRouteImport.update({
+  id: "/assessment/report-cards",
+  path: "/assessment/report-cards",
   getParentRoute: () => rootRouteImport,
 } as any);
 const AttendanceStudentsRoute = AttendanceStudentsRouteImport.update({
@@ -305,6 +319,16 @@ const InstitutionProfileRoute = InstitutionProfileRouteImport.update({
 const InstitutionStructureRoute = InstitutionStructureRouteImport.update({
   id: "/institution/structure",
   path: "/institution/structure",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const InstitutionSubjectsRoute = InstitutionSubjectsRouteImport.update({
+  id: "/institution/subjects",
+  path: "/institution/subjects",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const InstitutionTeachingRoute = InstitutionTeachingRouteImport.update({
+  id: "/institution/teaching",
+  path: "/institution/teaching",
   getParentRoute: () => rootRouteImport,
 } as any);
 const InstitutionUnitsRoute = InstitutionUnitsRouteImport.update({
@@ -471,6 +495,8 @@ export interface FileRoutesByFullPath {
   "/access/support": typeof AccessSupportRoute;
   "/access/users": typeof AccessUsersRoute;
   "/admissions/waves": typeof AdmissionsWavesRoute;
+  "/assessment/gradebook": typeof AssessmentGradebookRoute;
+  "/assessment/report-cards": typeof AssessmentReportCardsRoute;
   "/attendance/students": typeof AttendanceStudentsRoute;
   "/billing/cash": typeof BillingCashRoute;
   "/billing/contributions": typeof BillingContributionsRoute;
@@ -503,6 +529,8 @@ export interface FileRoutesByFullPath {
   "/institution/periods": typeof InstitutionPeriodsRoute;
   "/institution/profile": typeof InstitutionProfileRoute;
   "/institution/structure": typeof InstitutionStructureRoute;
+  "/institution/subjects": typeof InstitutionSubjectsRoute;
+  "/institution/teaching": typeof InstitutionTeachingRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
   "/integration/privacy": typeof IntegrationPrivacyRoute;
   "/my-account/appearance": typeof MyAccountAppearanceRoute;
@@ -547,6 +575,8 @@ export interface FileRoutesByTo {
   "/access/support": typeof AccessSupportRoute;
   "/access/users": typeof AccessUsersRoute;
   "/admissions/waves": typeof AdmissionsWavesRoute;
+  "/assessment/gradebook": typeof AssessmentGradebookRoute;
+  "/assessment/report-cards": typeof AssessmentReportCardsRoute;
   "/attendance/students": typeof AttendanceStudentsRoute;
   "/billing/cash": typeof BillingCashRoute;
   "/billing/contributions": typeof BillingContributionsRoute;
@@ -579,6 +609,8 @@ export interface FileRoutesByTo {
   "/institution/periods": typeof InstitutionPeriodsRoute;
   "/institution/profile": typeof InstitutionProfileRoute;
   "/institution/structure": typeof InstitutionStructureRoute;
+  "/institution/subjects": typeof InstitutionSubjectsRoute;
+  "/institution/teaching": typeof InstitutionTeachingRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
   "/integration/privacy": typeof IntegrationPrivacyRoute;
   "/my-account/appearance": typeof MyAccountAppearanceRoute;
@@ -624,6 +656,8 @@ export interface FileRoutesById {
   "/access/support": typeof AccessSupportRoute;
   "/access/users": typeof AccessUsersRoute;
   "/admissions/waves": typeof AdmissionsWavesRoute;
+  "/assessment/gradebook": typeof AssessmentGradebookRoute;
+  "/assessment/report-cards": typeof AssessmentReportCardsRoute;
   "/attendance/students": typeof AttendanceStudentsRoute;
   "/billing/cash": typeof BillingCashRoute;
   "/billing/contributions": typeof BillingContributionsRoute;
@@ -656,6 +690,8 @@ export interface FileRoutesById {
   "/institution/periods": typeof InstitutionPeriodsRoute;
   "/institution/profile": typeof InstitutionProfileRoute;
   "/institution/structure": typeof InstitutionStructureRoute;
+  "/institution/subjects": typeof InstitutionSubjectsRoute;
+  "/institution/teaching": typeof InstitutionTeachingRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
   "/integration/privacy": typeof IntegrationPrivacyRoute;
   "/my-account/appearance": typeof MyAccountAppearanceRoute;
@@ -702,6 +738,8 @@ export interface FileRouteTypes {
     | "/access/support"
     | "/access/users"
     | "/admissions/waves"
+    | "/assessment/gradebook"
+    | "/assessment/report-cards"
     | "/attendance/students"
     | "/billing/cash"
     | "/billing/contributions"
@@ -734,6 +772,8 @@ export interface FileRouteTypes {
     | "/institution/periods"
     | "/institution/profile"
     | "/institution/structure"
+    | "/institution/subjects"
+    | "/institution/teaching"
     | "/institution/units"
     | "/integration/privacy"
     | "/my-account/appearance"
@@ -778,6 +818,8 @@ export interface FileRouteTypes {
     | "/access/support"
     | "/access/users"
     | "/admissions/waves"
+    | "/assessment/gradebook"
+    | "/assessment/report-cards"
     | "/attendance/students"
     | "/billing/cash"
     | "/billing/contributions"
@@ -810,6 +852,8 @@ export interface FileRouteTypes {
     | "/institution/periods"
     | "/institution/profile"
     | "/institution/structure"
+    | "/institution/subjects"
+    | "/institution/teaching"
     | "/institution/units"
     | "/integration/privacy"
     | "/my-account/appearance"
@@ -854,6 +898,8 @@ export interface FileRouteTypes {
     | "/access/support"
     | "/access/users"
     | "/admissions/waves"
+    | "/assessment/gradebook"
+    | "/assessment/report-cards"
     | "/attendance/students"
     | "/billing/cash"
     | "/billing/contributions"
@@ -886,6 +932,8 @@ export interface FileRouteTypes {
     | "/institution/periods"
     | "/institution/profile"
     | "/institution/structure"
+    | "/institution/subjects"
+    | "/institution/teaching"
     | "/institution/units"
     | "/integration/privacy"
     | "/my-account/appearance"
@@ -931,6 +979,8 @@ export interface RootRouteChildren {
   AccessSupportRoute: typeof AccessSupportRoute;
   AccessUsersRoute: typeof AccessUsersRoute;
   AdmissionsWavesRoute: typeof AdmissionsWavesRoute;
+  AssessmentGradebookRoute: typeof AssessmentGradebookRoute;
+  AssessmentReportCardsRoute: typeof AssessmentReportCardsRoute;
   AttendanceStudentsRoute: typeof AttendanceStudentsRoute;
   BillingCashRoute: typeof BillingCashRoute;
   BillingContributionsRoute: typeof BillingContributionsRoute;
@@ -963,6 +1013,8 @@ export interface RootRouteChildren {
   InstitutionPeriodsRoute: typeof InstitutionPeriodsRoute;
   InstitutionProfileRoute: typeof InstitutionProfileRoute;
   InstitutionStructureRoute: typeof InstitutionStructureRoute;
+  InstitutionSubjectsRoute: typeof InstitutionSubjectsRoute;
+  InstitutionTeachingRoute: typeof InstitutionTeachingRoute;
   InstitutionUnitsRoute: typeof InstitutionUnitsRoute;
   IntegrationPrivacyRoute: typeof IntegrationPrivacyRoute;
   MyAccountAppearanceRoute: typeof MyAccountAppearanceRoute;
@@ -1079,6 +1131,20 @@ declare module "@tanstack/react-router" {
       path: "/admissions/waves";
       fullPath: "/admissions/waves";
       preLoaderRoute: typeof AdmissionsWavesRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/assessment/gradebook": {
+      id: "/assessment/gradebook";
+      path: "/assessment/gradebook";
+      fullPath: "/assessment/gradebook";
+      preLoaderRoute: typeof AssessmentGradebookRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/assessment/report-cards": {
+      id: "/assessment/report-cards";
+      path: "/assessment/report-cards";
+      fullPath: "/assessment/report-cards";
+      preLoaderRoute: typeof AssessmentReportCardsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/attendance/students": {
@@ -1303,6 +1369,20 @@ declare module "@tanstack/react-router" {
       path: "/institution/structure";
       fullPath: "/institution/structure";
       preLoaderRoute: typeof InstitutionStructureRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/institution/subjects": {
+      id: "/institution/subjects";
+      path: "/institution/subjects";
+      fullPath: "/institution/subjects";
+      preLoaderRoute: typeof InstitutionSubjectsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/institution/teaching": {
+      id: "/institution/teaching";
+      path: "/institution/teaching";
+      fullPath: "/institution/teaching";
+      preLoaderRoute: typeof InstitutionTeachingRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/institution/units": {
@@ -1531,6 +1611,8 @@ const rootRouteChildren: RootRouteChildren = {
   AccessSupportRoute: AccessSupportRoute,
   AccessUsersRoute: AccessUsersRoute,
   AdmissionsWavesRoute: AdmissionsWavesRoute,
+  AssessmentGradebookRoute: AssessmentGradebookRoute,
+  AssessmentReportCardsRoute: AssessmentReportCardsRoute,
   AttendanceStudentsRoute: AttendanceStudentsRoute,
   BillingCashRoute: BillingCashRoute,
   BillingContributionsRoute: BillingContributionsRoute,
@@ -1563,6 +1645,8 @@ const rootRouteChildren: RootRouteChildren = {
   InstitutionPeriodsRoute: InstitutionPeriodsRoute,
   InstitutionProfileRoute: InstitutionProfileRoute,
   InstitutionStructureRoute: InstitutionStructureRoute,
+  InstitutionSubjectsRoute: InstitutionSubjectsRoute,
+  InstitutionTeachingRoute: InstitutionTeachingRoute,
   InstitutionUnitsRoute: InstitutionUnitsRoute,
   IntegrationPrivacyRoute: IntegrationPrivacyRoute,
   MyAccountAppearanceRoute: MyAccountAppearanceRoute,

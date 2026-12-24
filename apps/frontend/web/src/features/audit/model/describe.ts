@@ -15,6 +15,7 @@ const roles: Partial<Record<string, () => string>> = {
   treasurer: m.access_role_treasurer,
   teller: m.access_role_teller,
   homeroom_teacher: m.access_role_homeroom_teacher,
+  teacher: m.access_role_teacher,
   guardian: m.access_role_guardian,
 };
 const kinds = {

@@ -134,6 +134,7 @@ const roleTopics: Record<RoleKey, readonly TopicKey[]> = {
   treasurer: ["finance", "savings", "canteen"],
   teller: ["savings", "canteen"],
   homeroom_teacher: ["academic", "attendance", "savings"],
+  teacher: ["academic", "learning"],
   guardian: [],
   console_staff: [],
 };
@@ -147,6 +148,7 @@ const roleWork: Record<RoleKey, readonly WorkKey[]> = {
   treasurer: ["tasks"],
   teller: ["tasks"],
   homeroom_teacher: ["tasks", "calendar"],
+  teacher: ["tasks", "calendar"],
   guardian: [],
   console_staff: [],
 };
