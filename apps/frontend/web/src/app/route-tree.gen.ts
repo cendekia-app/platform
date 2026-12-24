@@ -104,6 +104,8 @@ import { Route as StudentLearningTasksRouteImport } from "./routes/student-learn
 import { Route as StudentSavingsCardRouteImport } from "./routes/student-savings/card";
 import { Route as StudentSavingsHistoryRouteImport } from "./routes/student-savings/history";
 import { Route as SubscriptionInvoicesRouteImport } from "./routes/subscription/invoices";
+import { Route as TahfizhCirclesRouteImport } from "./routes/tahfizh/circles";
+import { Route as TahfizhMemorisationRouteImport } from "./routes/tahfizh/memorisation";
 import { Route as TellerDeskDepositRouteImport } from "./routes/teller-desk/deposit";
 import { Route as TellerDeskHandoverRouteImport } from "./routes/teller-desk/handover";
 import { Route as TellerDeskMineRouteImport } from "./routes/teller-desk/mine";
@@ -587,6 +589,16 @@ const SubscriptionInvoicesRoute = SubscriptionInvoicesRouteImport.update({
   path: "/subscription/invoices",
   getParentRoute: () => rootRouteImport,
 } as any);
+const TahfizhCirclesRoute = TahfizhCirclesRouteImport.update({
+  id: "/tahfizh/circles",
+  path: "/tahfizh/circles",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const TahfizhMemorisationRoute = TahfizhMemorisationRouteImport.update({
+  id: "/tahfizh/memorisation",
+  path: "/tahfizh/memorisation",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const TellerDeskDepositRoute = TellerDeskDepositRouteImport.update({
   id: "/teller-desk/deposit",
   path: "/teller-desk/deposit",
@@ -699,6 +711,8 @@ export interface FileRoutesByFullPath {
   "/student-savings/card": typeof StudentSavingsCardRoute;
   "/student-savings/history": typeof StudentSavingsHistoryRoute;
   "/subscription/invoices": typeof SubscriptionInvoicesRoute;
+  "/tahfizh/circles": typeof TahfizhCirclesRoute;
+  "/tahfizh/memorisation": typeof TahfizhMemorisationRoute;
   "/teller-desk/deposit": typeof TellerDeskDepositRoute;
   "/teller-desk/handover": typeof TellerDeskHandoverRoute;
   "/teller-desk/mine": typeof TellerDeskMineRoute;
@@ -799,6 +813,8 @@ export interface FileRoutesByTo {
   "/student-savings/card": typeof StudentSavingsCardRoute;
   "/student-savings/history": typeof StudentSavingsHistoryRoute;
   "/subscription/invoices": typeof SubscriptionInvoicesRoute;
+  "/tahfizh/circles": typeof TahfizhCirclesRoute;
+  "/tahfizh/memorisation": typeof TahfizhMemorisationRoute;
   "/teller-desk/deposit": typeof TellerDeskDepositRoute;
   "/teller-desk/handover": typeof TellerDeskHandoverRoute;
   "/teller-desk/mine": typeof TellerDeskMineRoute;
@@ -900,6 +916,8 @@ export interface FileRoutesById {
   "/student-savings/card": typeof StudentSavingsCardRoute;
   "/student-savings/history": typeof StudentSavingsHistoryRoute;
   "/subscription/invoices": typeof SubscriptionInvoicesRoute;
+  "/tahfizh/circles": typeof TahfizhCirclesRoute;
+  "/tahfizh/memorisation": typeof TahfizhMemorisationRoute;
   "/teller-desk/deposit": typeof TellerDeskDepositRoute;
   "/teller-desk/handover": typeof TellerDeskHandoverRoute;
   "/teller-desk/mine": typeof TellerDeskMineRoute;
@@ -1002,6 +1020,8 @@ export interface FileRouteTypes {
     | "/student-savings/card"
     | "/student-savings/history"
     | "/subscription/invoices"
+    | "/tahfizh/circles"
+    | "/tahfizh/memorisation"
     | "/teller-desk/deposit"
     | "/teller-desk/handover"
     | "/teller-desk/mine";
@@ -1102,6 +1122,8 @@ export interface FileRouteTypes {
     | "/student-savings/card"
     | "/student-savings/history"
     | "/subscription/invoices"
+    | "/tahfizh/circles"
+    | "/tahfizh/memorisation"
     | "/teller-desk/deposit"
     | "/teller-desk/handover"
     | "/teller-desk/mine";
@@ -1202,6 +1224,8 @@ export interface FileRouteTypes {
     | "/student-savings/card"
     | "/student-savings/history"
     | "/subscription/invoices"
+    | "/tahfizh/circles"
+    | "/tahfizh/memorisation"
     | "/teller-desk/deposit"
     | "/teller-desk/handover"
     | "/teller-desk/mine";
@@ -1303,6 +1327,8 @@ export interface RootRouteChildren {
   StudentSavingsCardRoute: typeof StudentSavingsCardRoute;
   StudentSavingsHistoryRoute: typeof StudentSavingsHistoryRoute;
   SubscriptionInvoicesRoute: typeof SubscriptionInvoicesRoute;
+  TahfizhCirclesRoute: typeof TahfizhCirclesRoute;
+  TahfizhMemorisationRoute: typeof TahfizhMemorisationRoute;
   TellerDeskDepositRoute: typeof TellerDeskDepositRoute;
   TellerDeskHandoverRoute: typeof TellerDeskHandoverRoute;
   TellerDeskMineRoute: typeof TellerDeskMineRoute;
@@ -1975,6 +2001,20 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof SubscriptionInvoicesRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/tahfizh/circles": {
+      id: "/tahfizh/circles";
+      path: "/tahfizh/circles";
+      fullPath: "/tahfizh/circles";
+      preLoaderRoute: typeof TahfizhCirclesRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/tahfizh/memorisation": {
+      id: "/tahfizh/memorisation";
+      path: "/tahfizh/memorisation";
+      fullPath: "/tahfizh/memorisation";
+      preLoaderRoute: typeof TahfizhMemorisationRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/teller-desk/deposit": {
       id: "/teller-desk/deposit";
       path: "/teller-desk/deposit";
@@ -2095,6 +2135,8 @@ const rootRouteChildren: RootRouteChildren = {
   StudentSavingsCardRoute: StudentSavingsCardRoute,
   StudentSavingsHistoryRoute: StudentSavingsHistoryRoute,
   SubscriptionInvoicesRoute: SubscriptionInvoicesRoute,
+  TahfizhCirclesRoute: TahfizhCirclesRoute,
+  TahfizhMemorisationRoute: TahfizhMemorisationRoute,
   TellerDeskDepositRoute: TellerDeskDepositRoute,
   TellerDeskHandoverRoute: TellerDeskHandoverRoute,
   TellerDeskMineRoute: TellerDeskMineRoute,

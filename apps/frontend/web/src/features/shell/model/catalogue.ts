@@ -360,7 +360,7 @@ export type Section = ModuleRef & {
 
 /** Group order inside a system where the catalogue order is not the order people work in. */
 export const groupOrder: Partial<Record<SystemKey, readonly string[]>> = {
-  students: ["preschool", "student-affairs", "counseling", "graduation"],
+  students: ["preschool", "tahfizh", "student-affairs", "counseling", "graduation"],
   finance: ["billing", "bookkeeping", "accounting", "bos-fund"],
   savings: ["transactions", "cash", "data", "reports"],
 };
@@ -1090,6 +1090,32 @@ export const sections: readonly Section[] = [
         permission: "preschool.observation",
         flag: "preschool.daily_care",
         lenses: ["kelola", "pantau", "kelas"],
+      },
+    ],
+  },
+  {
+    id: "tahfizh",
+    label: m.nav_tahfizh,
+    system: "students",
+    module: "tahfizh",
+    features: [
+      {
+        key: "memorisation",
+        label: m.nav_memorisation,
+        icon: BookOpenTextIcon,
+        route: "/tahfizh/memorisation",
+        permission: "tahfizh.progress",
+        flag: "tahfizh.progress",
+        lenses: ["kelola", "pantau", "kelas"],
+      },
+      {
+        key: "circles",
+        label: m.nav_halaqah,
+        icon: UsersThreeIcon,
+        route: "/tahfizh/circles",
+        permission: "tahfizh.halaqah",
+        flag: "tahfizh.progress",
+        lenses: ["kelola", "pantau"],
       },
     ],
   },

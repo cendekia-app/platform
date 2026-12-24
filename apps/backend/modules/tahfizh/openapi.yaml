@@ -152,6 +152,46 @@ components:
         - last
         - note
       type: object
+    DepositText:
+      additionalProperties: false
+      description: Verses that were heard.
+      properties:
+        first:
+          $ref: "#/components/schemas/Verse"
+        fluency:
+          enum:
+            - fluent
+            - hesitant
+            - repeat
+          maxLength: 8
+          type: string
+        heardOn:
+          format: date
+          maxLength: 10
+          type: string
+        kind:
+          description: "earlier: known before the school began to record."
+          enum:
+            - new
+            - revision
+            - earlier
+          maxLength: 8
+          type: string
+        last:
+          $ref: "#/components/schemas/Verse"
+        note:
+          description: The family reads it.
+          maxLength: 300
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+      required:
+        - heardOn
+        - kind
+        - fluency
+        - first
+        - last
+        - note
+      type: object
     Goal:
       additionalProperties: false
       description: Juz to know by a day.
@@ -394,15 +434,37 @@ components:
         - passed
         - note
       type: object
-    JuzState:
+    JuzSpan:
       additionalProperties: false
-      description: What a pupil knows of one juz.
+      description: Where a juz begins and ends in the Indonesian standard mushaf.
       properties:
+        first:
+          $ref: "#/components/schemas/Verse"
         juz:
           format: int32
           maximum: 30
           minimum: 1
           type: integer
+        last:
+          $ref: "#/components/schemas/Verse"
+      required:
+        - juz
+        - first
+        - last
+      type: object
+    JuzState:
+      additionalProperties: false
+      description: What a pupil knows of one juz.
+      properties:
+        first:
+          $ref: "#/components/schemas/Verse"
+        juz:
+          format: int32
+          maximum: 30
+          minimum: 1
+          type: integer
+        last:
+          $ref: "#/components/schemas/Verse"
         memorised:
           description: Verses.
           format: int32
@@ -420,9 +482,11 @@ components:
           minimum: 1
           type: integer
       required:
-        - juz
         - memorised
         - size
+        - juz
+        - first
+        - last
       type: object
     ProblemDetail:
       additionalProperties: false
@@ -495,11 +559,12 @@ components:
           type: integer
         goal:
           $ref: "#/components/schemas/Goal"
-        lastOn:
+        last:
+          $ref: "#/components/schemas/DepositText"
           description: Absent for a pupil nobody heard yet.
-          format: date
-          maxLength: 10
-          type: string
+        next:
+          $ref: "#/components/schemas/Verse"
+          description: Where new memorisation goes on.
         studentId:
           format: uuid
           maxLength: 36
@@ -565,6 +630,10 @@ components:
           maxLength: 200
           pattern: ^[^\x00-\x1f]*$
           type: string
+        teacherName:
+          description: Who teaches the circle.
+          maxLength: 200
+          type: string
         today:
           format: date
           maxLength: 10
@@ -613,6 +682,12 @@ components:
           format: uuid
           maxLength: 36
           type: string
+        juz:
+          items:
+            $ref: "#/components/schemas/JuzSpan"
+          maxItems: 30
+          minItems: 30
+          type: array
         name:
           maxLength: 100
           pattern: ^[^\x00-\x1f]*$
@@ -630,6 +705,7 @@ components:
         - id
         - name
         - pupils
+        - juz
         - canWrite
         - today
       type: object

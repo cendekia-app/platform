@@ -14,6 +14,8 @@ export interface School {
   closing: [string, string];
   /** A kindergarten of its own foundation, with the classes TK A and TK B. */
   preschool: string;
+  /** An MI of its own foundation, with the classes MI 5 and MI 6. */
+  madrasah: string;
   guardianPin: string;
 }
 
@@ -37,7 +39,11 @@ export type Role =
   | "tk_operator"
   | "tk_teacher"
   | "tk_guardian"
-  | "tk_second_guardian";
+  | "tk_second_guardian"
+  | "mi_operator"
+  | "mi_teacher"
+  | "mi_guardian"
+  | "mi_second_guardian";
 
 function fromStack(name: string): unknown {
   const value = process.env[name];

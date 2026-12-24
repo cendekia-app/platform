@@ -91,7 +91,7 @@ func TestDepositsAddUp(t *testing.T) {
 		t.Errorf("verse 8 of Al-Fatihah: %d %s", rec.Code, rec.Body)
 	}
 	list := w.must(w.teacher("homeroom_b", "GET", "/tahfizh/progress?halaqahId="+w.halaqahOf("a1"), ""), 200)
-	if pupils := rows(list, "pupils"); len(pupils) != 1 || pupils[0]["verses"] != 52.0 || pupils[0]["lastOn"] != today {
+	if pupils := rows(list, "pupils"); len(pupils) != 1 || pupils[0]["verses"] != 52.0 || pupils[0]["last"].(map[string]any)["heardOn"] != today {
 		t.Errorf("circle %v", list)
 	}
 

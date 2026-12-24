@@ -111,6 +111,7 @@ func (s *Service) standings(ctx context.Context, me Caller, out Standings, pupil
 type PupilProgress struct {
 	Standing
 	Circle   *Named
+	Teacher  *value.ID // of the circle
 	Deposits []d.Deposit
 	Exams    []d.Exam
 	Staff    map[value.ID]string
@@ -133,7 +134,7 @@ func (s *Service) Pupil(ctx context.Context, student value.ID) (PupilProgress, e
 	}
 	out := PupilProgress{Standing: Standing{Named: names[0]}, Today: me.Today}
 	if h != nil {
-		out.Circle, out.Mine = &Named{ID: h.ID, Name: h.Name}, me.teaches(*h)
+		out.Circle, out.Teacher, out.Mine = &Named{ID: h.ID, Name: h.Name}, &h.Staff, me.teaches(*h)
 	}
 	if err := s.Store.Within(ctx, func(tx Session) (err error) {
 		if out.Deposits, err = tx.Deposits(ctx, []value.ID{student}); err != nil {
@@ -160,6 +161,9 @@ func (s *Service) Pupil(ctx context.Context, student value.ID) (PupilProgress, e
 
 func heardBy(p PupilProgress) []value.ID {
 	var out []value.ID
+	if p.Teacher != nil {
+		out = append(out, *p.Teacher)
+	}
 	for _, r := range p.Deposits {
 		if r.Staff != nil {
 			out = append(out, *r.Staff)

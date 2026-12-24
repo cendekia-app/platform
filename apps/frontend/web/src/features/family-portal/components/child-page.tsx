@@ -7,6 +7,7 @@ import { ChildAnnouncements } from "./child-announcements";
 import { ChildAttendance } from "./child-attendance";
 import { ChildDiary } from "./child-diary";
 import { ChildLeave } from "./child-leave";
+import { ChildMemorisation } from "./child-memorisation";
 import { ChildMessages } from "./child-messages";
 import { ChildPickup } from "./child-pickup";
 import { ChildReportCards } from "./child-report-cards";
@@ -41,6 +42,7 @@ export function ChildPage({ child }: { child: MyChild }) {
           <ChildMessages child={child.id} />
         </>
       )}
+      <ChildMemorisation child={child.id} />
       <ChildReportCards child={child.id} />
       <ChildAnnouncements child={child.id} />
     </div>

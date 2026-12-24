@@ -109,14 +109,25 @@ func (h Handler) progress(ctx context.Context, in *progressInput) (*app.PrivateB
 		open, id = h.service.Halaqah, in.Halaqah
 	}
 	s, err := open(ctx, id)
-	out := TahfizhProgress{ID: s.ID, Name: s.Name, Pupils: make([]PupilTahfizh, len(s.Pupils)), CanWrite: s.Mine, Today: s.Today}
+	out := TahfizhProgress{ID: s.ID, Name: s.Name, Pupils: make([]PupilTahfizh, len(s.Pupils)), Juz: make([]JuzSpan, domain.Juz), CanWrite: s.Mine, Today: s.Today}
+	for i := range out.Juz {
+		out.Juz[i] = spanOf(int32(i) + 1) //nolint:gosec // 1 to 30
+	}
 	for i, p := range s.Pupils {
 		out.Pupils[i] = PupilTahfizh{StudentID: p.ID, StudentName: p.Name, Verses: p.Verses, CompleteJuz: p.Complete, Goal: goalBody(p.Goal)}
 		if p.Last != nil {
-			out.Pupils[i].LastOn = &p.Last.On
+			out.Pupils[i].Last = new(depositText(*p.Last))
+		}
+		if p.Next != nil {
+			out.Pupils[i].Next = new(Verse(*p.Next))
 		}
 	}
 	return answer(out, err)
+}
+
+func spanOf(juz int32) JuzSpan {
+	r := domain.JuzRange(juz)
+	return JuzSpan{Juz: juz, First: Verse(domain.VerseAt(r.First)), Last: Verse(domain.VerseAt(r.Last))}
 }
 
 func goalBody(g *application.Goal) *Goal {
@@ -136,7 +147,7 @@ func (h Handler) student(ctx context.Context, in *StudentPath) (*app.PrivateBody
 	}
 	out := StudentTahfizh{StudentID: p.ID, StudentName: p.Name, CanWrite: p.Mine, Memorisation: memorisation(p.Progress, p.Goal, p.Deposits, p.Exams, p.Staff, p.Today)}
 	if p.Circle != nil {
-		out.Halaqah = new(TahfizhNamed(*p.Circle))
+		out.Halaqah, out.TeacherName = new(TahfizhNamed(*p.Circle)), nameOf(p.Teacher, p.Staff)
 	}
 	if p.Next != nil {
 		out.Next = new(Verse(*p.Next))
@@ -158,7 +169,7 @@ func (h Handler) childProgress(ctx context.Context, _ *struct{}) (*app.PrivateBo
 func memorisation(p domain.Progress, goal *application.Goal, deposits []domain.Deposit, exams []domain.Exam, staff map[value.ID]string, today value.Date) Memorisation {
 	out := Memorisation{Verses: p.Verses, CompleteJuz: p.Complete, Juz: make([]JuzState, len(p.Juz)), Goal: goalBody(goal), Deposits: make([]Deposit, len(deposits)), Exams: make([]JuzExam, len(exams)), Today: today}
 	for i, j := range p.Juz {
-		out.Juz[i] = JuzState{Juz: j.Juz, Memorised: j.Memorised, Size: j.Size, RevisedOn: j.Revised}
+		out.Juz[i] = JuzState{JuzSpan: spanOf(j.Juz), Memorised: j.Memorised, Size: j.Size, RevisedOn: j.Revised}
 	}
 	for i, d := range deposits {
 		out.Deposits[i] = depositBody(d, staff)
@@ -171,7 +182,11 @@ func memorisation(p domain.Progress, goal *application.Goal, deposits []domain.D
 
 func depositBody(d domain.Deposit, staff map[value.ID]string) Deposit {
 	return Deposit{ID: d.ID, StaffName: nameOf(d.Staff, staff), RecordedAt: d.RecordedAt, VoidReason: reasonOf(d.Voided, d.VoidReason),
-		DepositText: DepositText{HeardOn: d.On, Kind: d.Kind, Fluency: d.Fluency, First: Verse(domain.VerseAt(d.First)), Last: Verse(domain.VerseAt(d.Range.Last)), Note: d.Note}}
+		DepositText: depositText(d)}
+}
+
+func depositText(d domain.Deposit) DepositText {
+	return DepositText{HeardOn: d.On, Kind: d.Kind, Fluency: d.Fluency, First: Verse(domain.VerseAt(d.First)), Last: Verse(domain.VerseAt(d.Range.Last)), Note: d.Note}
 }
 
 func examBody(e domain.Exam, staff map[value.ID]string) JuzExam {

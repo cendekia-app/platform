@@ -53,24 +53,32 @@ type GoalForm struct {
 }
 
 type PupilTahfizh struct {
-	StudentID   value.ID    `json:"studentId" format:"uuid" maxLength:"36"`
-	StudentName string      `json:"studentName" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
-	Verses      int32       `json:"verses" minimum:"0" maximum:"6236" doc:"Memorised, each verse once."`
-	CompleteJuz int32       `json:"completeJuz" minimum:"0" maximum:"30"`
-	LastOn      *value.Date `json:"lastOn,omitempty" format:"date" maxLength:"10" nullable:"false" doc:"Absent for a pupil nobody heard yet."`
-	Goal        *Goal       `json:"goal,omitempty" nullable:"false"`
+	StudentID   value.ID     `json:"studentId" format:"uuid" maxLength:"36"`
+	StudentName string       `json:"studentName" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
+	Verses      int32        `json:"verses" minimum:"0" maximum:"6236" doc:"Memorised, each verse once."`
+	CompleteJuz int32        `json:"completeJuz" minimum:"0" maximum:"30"`
+	Last        *DepositText `json:"last,omitempty" nullable:"false" doc:"Absent for a pupil nobody heard yet."`
+	Next        *Verse       `json:"next,omitempty" nullable:"false" doc:"Where new memorisation goes on."`
+	Goal        *Goal        `json:"goal,omitempty" nullable:"false"`
 }
 
 type TahfizhProgress struct {
 	ID       value.ID       `json:"id" format:"uuid" maxLength:"36" doc:"The circle or the class."`
 	Name     string         `json:"name" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
 	Pupils   []PupilTahfizh `json:"pupils" maxItems:"200" nullable:"false"`
+	Juz      []JuzSpan      `json:"juz" minItems:"30" maxItems:"30" nullable:"false"`
 	CanWrite bool           `json:"canWrite"`
 	Today    value.Date     `json:"today" format:"date" maxLength:"10"`
 }
 
+type JuzSpan struct {
+	Juz   int32 `json:"juz" minimum:"1" maximum:"30"`
+	First Verse `json:"first"`
+	Last  Verse `json:"last"`
+}
+
 type JuzState struct {
-	Juz       int32       `json:"juz" minimum:"1" maximum:"30"`
+	JuzSpan
 	Memorised int32       `json:"memorised" minimum:"0" maximum:"6236" doc:"Verses."`
 	Size      int32       `json:"size" minimum:"1" maximum:"6236" doc:"Verses."`
 	RevisedOn *value.Date `json:"revisedOn,omitempty" format:"date" maxLength:"10" nullable:"false"`
@@ -138,6 +146,7 @@ type StudentTahfizh struct {
 	StudentID   value.ID      `json:"studentId" format:"uuid" maxLength:"36"`
 	StudentName string        `json:"studentName" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
 	Halaqah     *TahfizhNamed `json:"halaqah,omitempty" nullable:"false" doc:"Absent for a pupil in no circle."`
+	TeacherName *string       `json:"teacherName,omitempty" maxLength:"200" nullable:"false" doc:"Who teaches the circle."`
 	Next        *Verse        `json:"next,omitempty" nullable:"false" doc:"Where new memorisation goes on."`
 	CanWrite    bool          `json:"canWrite"`
 	Memorisation
@@ -155,6 +164,9 @@ func (Goal) SchemaDescription() string            { return "Juz to know by a day
 func (GoalForm) SchemaDescription() string        { return "What a pupil aims for." }
 func (PupilTahfizh) SchemaDescription() string    { return "A pupil and how far they are." }
 func (TahfizhProgress) SchemaDescription() string { return "The pupils of a circle or a class." }
+func (JuzSpan) SchemaDescription() string {
+	return "Where a juz begins and ends in the Indonesian standard mushaf."
+}
 func (JuzState) SchemaDescription() string        { return "What a pupil knows of one juz." }
 func (DepositText) SchemaDescription() string     { return "Verses that were heard." }
 func (DepositForm) SchemaDescription() string     { return "Verses that a pupil recited." }
