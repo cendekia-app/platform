@@ -16,7 +16,8 @@ for (const [index, width] of [360, 1280].entries()) {
     test.setTimeout(180_000);
     const { units, students, guardianPin } = school();
     const unit = units[0];
-    // Other journeys leave requests waiting for a PIN on the first pupils, and those hold a payout.
+    // Other journeys leave requests waiting for a PIN on the first pupils and on the whole class. Those hold a payout
+    // until the school cancels them.
     const pupil = students["4B"]![index + 3]!;
     const leaver = students["4A"]![index + 3]!;
     const url = `/savings/payouts?unit=${unit}`;
@@ -26,6 +27,7 @@ for (const [index, width] of [360, 1280].entries()) {
     // that cash.
     const teller = await as(browser, "teller", width);
     const treasurer = await as(browser, "treasurer", width);
+    await cancelDeductions(treasurer.request, unit, pupil.accountId);
     await deposit(teller.request, unit, pupil.accountId, 75_000);
     await deposit(teller.request, unit, leaver.accountId, 60_000);
     await count(teller.request, treasurer.request, unit);
@@ -175,6 +177,22 @@ async function deposit(
     data: { accountId, amount },
   });
   expect(saved.ok(), await saved.text()).toBe(true);
+}
+
+async function cancelDeductions(request: APIRequestContext, unit: string, account: string) {
+  const headers = { "X-Unit-ID": unit };
+  const list = await request.get(
+    `${savings}/deductions?status=pending_approval&accountId=${account}`,
+    { headers },
+  );
+  expect(list.ok(), await list.text()).toBe(true);
+  for (const { id, version } of (await list.json()).items as { id: string; version: number }[]) {
+    const done = await request.post(`${savings}/deductions/${id}/cancel`, {
+      headers: { ...headers, "If-Match": `"${version}"` },
+      data: { reason: "Tabungan dibagikan" },
+    });
+    expect(done.ok(), await done.text()).toBe(true);
+  }
 }
 
 async function balance(request: APIRequestContext, unit: string, account: string) {
