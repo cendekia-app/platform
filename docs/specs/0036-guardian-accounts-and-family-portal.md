@@ -84,6 +84,13 @@ the installation key and pairing QR with an invitation and the PIN the guardian 
 - BR-002: The database decides last. A family request runs as the role `cendekia_family`, which can read only the
   tables and columns granted to it, and only rows of the one child ([ADR 0021](../adrs/0021-give-family-requests-their-own-scope-and-database-role.md)).
 - BR-003: On a shared phone, signing out removes every loaded answer. No child data is written to the device.
+- BR-004: Savings show only money the school has counted. Cash still on its way to the treasurer does not appear
+  until it is counted.
+- BR-005: Attendance covers the semester of the child's newest mark, so a holiday between semesters does not empty the
+  page. The newest accepted revision of a day decides. If the school later declares a marked day a holiday, the report
+  card leaves that day out and this list still shows it.
+- BR-006: A register holds a whole class in one record. A guardian's request therefore never reads the register; a
+  database function returns the marks of the one child.
 
 ## Quality Requirements
 
@@ -99,6 +106,7 @@ the installation key and pairing QR with an invitation and the PIN the guardian 
 - UX-003: The home page shows one card per child. With one child it opens directly on that child.
 - UX-004: A guardian who can no longer see any child reads `Belum ada data anak yang bisa ditampilkan. Hubungi sekolah.`
   The page gives no reason, because the reason can concern the other parent.
+- UX-005: A report card opens as text that fits a phone. The printed sheet comes from the school.
 
 ## Contract
 
@@ -111,9 +119,14 @@ the installation key and pairing QR with an invitation and the PIN the guardian 
 | `inspectGuardianInvitation` | POST /auth/guardian-invitations/inspect               | `auth.invitation.inspect`           | public  |
 | `acceptGuardianInvitation`  | POST /auth/guardian-invitations/accept                | `auth.invitation.accept`            | account |
 | `listMyChildren`            | GET /access/my-children                               | `access.mobile_child.read`          | account |
+| `getChildSavings`           | GET /finance/family/savings                           | `finance.account.read`              | child   |
+| `getChildAttendance`        | GET /attendance/family/attendance                     | `attendance.guardian_day.read`      | child   |
+| `listChildReportCards`      | GET /grading/family/report-cards                      | `grading.report_card.read`          | child   |
+| `listChildAnnouncements`    | GET /communication/family/announcements               | `communication.announcement.read`   | child   |
 
 Reads of one child take the header `X-Child-ID`. Their paths are `/<module>/family/...` and belong to the module that
-owns the record.
+owns the record. A module or flag that is off answers 403 with a title the portal shows in that part. Savings that were
+never opened answer 404 `savings-not-opened`.
 
 ## Acceptance criteria
 

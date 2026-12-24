@@ -92,8 +92,8 @@ for (const { width, role, index } of widths) {
     await guardian.getByRole("button", { name: "Buka data anak" }).click();
     await expect(guardian).toHaveURL(/\/my-children$/);
     await readsOnlyChild(guardian, child, width);
-    expect(await balanceAtSchool(browser, unit, child.accountId)).toBe(
-      await guardian.getByRole("region", { name: "Tabungan" }).getByText(/^Rp/).first().innerText(),
+    await expect(guardian.getByRole("region", { name: "Tabungan" })).toContainText(
+      `Saldo tabungan${await balanceAtSchool(browser, unit, child.accountId)}`,
     );
     const students = await guardian.request.get("/api/v1/people/students", {
       headers: { "X-Unit-ID": unit },
@@ -170,7 +170,9 @@ async function balanceAtSchool(browser: Browser, unit: string, account: string) 
     style: "currency",
     currency: "IDR",
     maximumFractionDigits: 0,
-  }).format(balance);
+  })
+    .format(balance)
+    .replace(/\s/g, " ");
 }
 
 /** The homeroom teacher sends today's register of 4B once, everybody late. The attendance journey opened the calendar. */
